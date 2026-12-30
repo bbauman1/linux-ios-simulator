@@ -28,12 +28,8 @@
 - (id)mutableCopyWithZone:(NSZone *)z { return [self copyWithZone:z]; }
 @end
 
-@interface CALayer (SIMInsert)
-- (void)simInsert:(CALayer *)l at:(NSUInteger)i;
-@end
-
 /// Its filters change what is behind it, not itself.
-@implementation CABackdropLayer { NSSet *_sources; NSHashTable *_hidden; }
+@implementation CABackdropLayer
 - (instancetype)init { if ((self = [super init])) _scale = 1; return self; }
 - (void)simOfferFilters {
   CAFilter *blur = [CAFilter filterWithType:@"gaussianBlur"], *saturate = [CAFilter filterWithType:@"colorSaturate"];
@@ -47,17 +43,37 @@
   _simOwnFilters = YES;
   [super setFilters:f];
 }
-/// A sublayer that a filter takes as its input is never drawn itself.
-- (void)simHideSources {
-  for (CALayer *l in _hidden.allObjects) if (l.superlayer != self || ![_sources containsObject:l.name]) { sr_layer_set_number(l.srLayer, SR_HIDDEN, 0); [_hidden removeObject:l]; }
-  for (CALayer *l in self.sublayers) if (l.name && [_sources containsObject:l.name] && !l.hidden) {
-    if (!_hidden) _hidden = [NSHashTable weakObjectsHashTable];
-    [_hidden addObject:l];
-    sr_layer_set_number(l.srLayer, SR_HIDDEN, 1);
-  }
+@end
+
+/// Sublayers that a layer's filters take as input, by name. They are never drawn themselves; a variable blur is as wide as their alpha says.
+@implementation SIMFilterSources { NSSet *_names; NSHashTable *_hidden; id _contents; CGRect _frame, _bounds, _center; BOOL _made; }
+- (instancetype)initWithNames:(NSSet *)n { if ((self = [super init])) { _names = n; _hidden = [NSHashTable weakObjectsHashTable]; } return self; }
+- (void)hideIn:(CALayer *)layer {
+  for (CALayer *l in _hidden.allObjects) if (l.superlayer != layer || ![_names containsObject:l.name]) { sr_layer_set_number(l.srLayer, SR_HIDDEN, 0); [_hidden removeObject:l]; }
+  for (CALayer *l in layer.sublayers) if (l.name && [_names containsObject:l.name] && !l.hidden) { [_hidden addObject:l]; sr_layer_set_number(l.srLayer, SR_HIDDEN, 1); }
 }
-- (void)simSetSources:(NSSet *)names { _sources = names; [self simHideSources]; }
-- (void)simInsert:(CALayer *)l at:(NSUInteger)i { [super simInsert:l at:i]; [self simHideSources]; }
+- (void)end { for (CALayer *l in _hidden.allObjects) sr_layer_set_number(l.srLayer, SR_HIDDEN, 0); }
+/// Draws the source into a mask as large as the layer, when either has changed.
+- (void)maskIn:(CALayer *)layer {
+  CALayer *source = nil;
+  for (CALayer *l in layer.sublayers) if (l.name && [_names containsObject:l.name]) { source = l; break; }
+  const CGRect f = source ? source.frame : CGRectNull, b = layer.bounds, c = source ? source.contentsCenter : CGRectNull;
+  if (_made && source.contents == _contents && CGRectEqualToRect(f, _frame) && CGRectEqualToRect(b, _bounds) && CGRectEqualToRect(c, _center)) return;
+  _made = YES; _contents = source.contents; _frame = f; _bounds = b; _center = c;
+  if (!_contents || b.size.width < 1 || b.size.height < 1) { sr_layer_set_blur_mask(layer.srLayer, NULL); return; }
+  CALayer *page = [CALayer layer], *copy = [CALayer layer];
+  page.simFollowsViews = copy.simFollowsViews = YES;
+  page.bounds = b; copy.frame = f;
+  copy.contentsScale = source.contentsScale; copy.contents = _contents; copy.contentsCenter = c; copy.contentsGravity = source.contentsGravity;
+  [page addSublayer:copy];
+  const int w = (int)MIN(ceil(b.size.width), 2048), h = (int)MIN(ceil(b.size.height), 2048);
+  CGContextRef g = CGBitmapContextCreate(NULL, w, h, 8, 0, CGColorSpaceCreateDeviceRGB(), kCGImageAlphaPremultipliedLast);
+  CGContextTranslateCTM(g, 0, h); CGContextScaleCTM(g, w / b.size.width, -h / b.size.height); CGContextTranslateCTM(g, -b.origin.x, -b.origin.y);
+  [page renderInContext:g];
+  CGImageRef image = CGBitmapContextCreateImage(g);
+  sr_layer_set_blur_mask(layer.srLayer, SIMImage(image));
+  CGImageRelease(image); CGContextRelease(g);
+}
 @end
 
 // Colour filters work in the order they are listed: m = then after m. Both are 4 x 5, by rows.
@@ -78,12 +94,19 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters) {
   BOOL backdrop = [layer isKindOfClass:[CABackdropLayer class]];
   double blur = 0, saturation = 1, matrix[20];
   memcpy(matrix, kIdentity, sizeof matrix);
-  NSMutableSet *sources = [NSMutableSet set];
+  NSMutableSet *sources = nil;
+  SrImage *mask = NULL;
   for (CAFilter *f in filters) {
     if (![f isKindOfClass:[CAFilter class]] || !f.enabled) continue;
     NSString *source = [f valueForKey:@"inputSourceSublayerName"];
-    if (source) [sources addObject:source];
+    if (source) { if (!sources) sources = [NSMutableSet new]; [sources addObject:source]; }
     if ([f.type isEqualToString:@"gaussianBlur"]) blur = [[f valueForKey:@"inputRadius"] doubleValue];
+    else if ([f.type isEqualToString:@"variableBlur"]) {
+      blur = [[f valueForKey:@"inputRadius"] doubleValue];
+      id image = [f valueForKey:@"inputMaskImage"];
+      if ([image isKindOfClass:[SIMCGImage class]]) mask = SIMImage((__bridge CGImageRef)image);
+      else if (!source) blur = 0;  // nothing says where
+    }
     else if ([f.type isEqualToString:@"colorSaturate"]) {
       double s = [[f valueForKey:@"inputAmount"] doubleValue], n = 1 - s;
       // The renderer saturates what is behind before all else, so only a first one can go that way.
@@ -99,7 +122,10 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters) {
     }
   }
   sr_layer_set_number(layer.srLayer, backdrop ? SR_BACKDROP_BLUR_RADIUS : SR_BLUR_RADIUS, blur);
-  if (backdrop) [(CABackdropLayer *)layer simSetSources:sources];
+  sr_layer_set_blur_mask(layer.srLayer, mask);
+  [layer.simFilterSources end];
+  layer.simFilterSources = sources ? [[SIMFilterSources alloc] initWithNames:sources] : nil;
+  [layer.simFilterSources hideIn:layer];
   if (backdrop) sr_layer_set_number(layer.srLayer, SR_BACKDROP_SATURATION, saturation);
   sr_layer_set(layer.srLayer, backdrop ? SR_BACKDROP_COLOR_MATRIX : SR_COLOR_MATRIX, matrix, 20);
 }

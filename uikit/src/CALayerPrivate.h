@@ -21,7 +21,16 @@ extern NSInteger SIMFiniteAnimations;
 /// Always NULL for apps that don't use that module.
 #define SIM_SWIFT_HALF @package void *_simSwift; @private
 
+/// What a layer's filters take from its sublayers. See CAFilter.m.
+@interface SIMFilterSources : NSObject
+- (instancetype)initWithNames:(NSSet *)names;
+- (void)hideIn:(CALayer *)layer;
+- (void)maskIn:(CALayer *)layer;
+- (void)end;
+@end
+
 @interface CALayer ()
+@property(nonatomic, strong, nullable) SIMFilterSources *simFilterSources;
 /// Set on layers that belong to views: they animate only as part of a UIView animation, never by themselves.
 @property(nonatomic) BOOL simFollowsViews;
 /// A layer that UIKit adds to a view's for itself, and that apps' indexes don't count.

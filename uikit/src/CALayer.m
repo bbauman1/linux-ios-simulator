@@ -403,6 +403,7 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   [_subs insertObject:keep atIndex:i];
   keep->_superlayer = self;
   sr_layer_insert(_sr, keep->_sr, (int32_t)i);
+  [_simFilterSources hideIn:self];
   [self setNeedsLayout];
 }
 - (void)addSublayer:(CALayer *)l { [self simInsert:l at:_subs.count]; }
@@ -540,6 +541,7 @@ NSUInteger SIMLayoutStamp;
 - (void)simDisplayTree {
   _shown = YES;
   [self displayIfNeeded];
+  if (_simFilterSources) { [_simFilterSources hideIn:self]; [_simFilterSources maskIn:self]; }
   for (CALayer *l in [_subs copy]) [l simDisplayTree];
   [_mask simDisplayTree];
 }

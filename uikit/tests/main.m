@@ -6740,6 +6740,23 @@ static void TestLayerContents(void) {
   NEAR(Read(source, SR_HIDDEN), 1, 0); NEAR(Read(other, SR_HIDDEN), 0, 0);
   backdrop.filters = nil;
   NEAR(Read(source, SR_HIDDEN), 0, 0);
+  // Fonts of iOS that other fonts stand in for are found by their exact names.
+  UIFont *menlo = [UIFont fontWithName:@"Menlo-Bold" size:14];
+  CHECK([menlo.fontName isEqual:@"Menlo-Bold"] && [@"iiii" sizeWithAttributes:@{NSFontAttributeName : menlo}].width == [@"WWWW" sizeWithAttributes:@{NSFontAttributeName : menlo}].width);
+  CHECK([UIFont fontWithName:@"HelveticaNeue-Light" size:14] && [UIFont fontWithName:@"TimesNewRomanPSMT" size:14] && ![UIFont fontWithName:@"NoSuchFont-Bold" size:14]);
+  // A variable blur is as wide as the alpha of a named sublayer says: stripes stay sharp on the left and go grey on the right.
+  UIView *stripes = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 40)];
+  for (int i = 0; i < 50; i += 2) { UIView *s = [[UIView alloc] initWithFrame:CGRectMake(2 * i, 0, 2, 40)]; s.backgroundColor = UIColor.blackColor; [stripes addSubview:s]; }
+  UIImageView *half = [[UIImageView alloc] initWithFrame:CGRectMake(50, 0, 50, 40)];
+  half.layer.name = @"source";
+  [variable setValue:@8 forKey:@"inputRadius"];
+  stripes.layer.filters = @[variable];
+  [stripes addSubview:half];
+  half.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(4, 4)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.whiteColor setFill]; UIRectFill(CGRectMake(0, 0, 4, 4)); }];
+  UIImage *part = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(100, 40)] imageWithActions:^(UIGraphicsImageRendererContext *x) { UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 40)]; [page addSubview:stripes]; [page.layer renderInContext:x.CGContext]; }];
+  const int per = UIScreen.mainScreen.scale;
+  NEAR(PixelAt(part, 21 * per, 20 * per, 3), 1, 0.05); NEAR(PixelAt(part, 23 * per, 20 * per, 3), 0, 0.05);
+  NEAR(PixelAt(part, 77 * per, 20 * per, 3), 0.5, 0.08); NEAR(PixelAt(part, 79 * per, 20 * per, 3), 0.5, 0.08);
   // Inverted, then without colour: the order counts behind a layer too
   id grey = filter(@"colorSaturate"); [grey setValue:@0 forKey:@"inputAmount"];
   backdrop.filters = @[ grey ];
