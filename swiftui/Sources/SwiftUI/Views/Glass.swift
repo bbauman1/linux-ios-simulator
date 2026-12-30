@@ -120,10 +120,14 @@ private struct GlassButtonBody: View {
             .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
-            .glassEffect((isInBar && glass == .regular ? .bar : glass).tint(tint), in: shape)
+            .modifier(ButtonGlass(glass: (isInBar && glass == .regular ? .bar : glass).tint(tint), shape: shape, isLeftToBar: isInBar && environment.leavesGlassToBar))
             .opacity(configuration.isPressed ? 0.8 : 1)
             .trait { $0.drawsOwnGlass = true }
     }
+}
+private struct ButtonGlass: ViewModifier {
+    let glass: Glass, shape: ButtonBorderShape, isLeftToBar: Bool
+    func body(content: Content) -> some View { if isLeftToBar { content.trait { $0.barGlass = glass } } else { content.glassEffect(glass, in: shape) } }
 }
 extension EnvironmentValues {
     var tintColor: Color.Resolved { if case .color(let c) = TintShapeStyle().paint(in: self) { return c } else { return Color.accentColor.resolve(in: self) } }
