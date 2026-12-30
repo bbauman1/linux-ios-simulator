@@ -97,11 +97,25 @@ typedef NS_ENUM(NSInteger, UICollectionLayoutListAppearance) {
 };
 typedef NS_ENUM(NSInteger, UICollectionLayoutListHeaderMode) { UICollectionLayoutListHeaderModeNone, UICollectionLayoutListHeaderModeSupplementary, UICollectionLayoutListHeaderModeFirstItemInSection };
 typedef NS_ENUM(NSInteger, UICollectionLayoutListFooterMode) { UICollectionLayoutListFooterModeNone, UICollectionLayoutListFooterModeSupplementary };
+typedef NS_ENUM(NSInteger, UIListSeparatorVisibility) { UIListSeparatorVisibilityAutomatic, UIListSeparatorVisibilityVisible, UIListSeparatorVisibilityHidden } NS_SWIFT_NAME(UIListSeparatorConfiguration.Visibility);
+/// Insets that follow the cell's content, or its `separatorLayoutGuide`.
+UIKIT_EXTERN const NSDirectionalEdgeInsets UIListSeparatorAutomaticInsets NS_SWIFT_NAME(UIListSeparatorConfiguration.automaticInsets);
+@interface UIListSeparatorConfiguration : NSObject <NSCopying>
+- (instancetype)initWithListAppearance:(UICollectionLayoutListAppearance)listAppearance;
+@property(nonatomic) UIListSeparatorVisibility topSeparatorVisibility, bottomSeparatorVisibility;
+@property(nonatomic) NSDirectionalEdgeInsets topSeparatorInsets, bottomSeparatorInsets;
+@property(null_resettable, nonatomic, strong) UIColor *color;
+/// Kept, but not used.
+@property(null_resettable, nonatomic, strong) UIColor *multipleSelectionColor;
+@end
+typedef UIListSeparatorConfiguration *_Nonnull (^UICollectionLayoutListItemSeparatorHandler)(NSIndexPath *indexPath, UIListSeparatorConfiguration *sectionSeparatorConfiguration);
 typedef UISwipeActionsConfiguration *_Nullable (^UICollectionLayoutListSwipeActionsConfigurationProvider)(NSIndexPath *indexPath);
 @interface UICollectionLayoutListConfiguration : NSObject <NSCopying>
 - (instancetype)initWithAppearance:(UICollectionLayoutListAppearance)appearance;
 @property(nonatomic, readonly) UICollectionLayoutListAppearance appearance;
 @property(nonatomic) BOOL showsSeparators;
+@property(nonatomic, copy) UIListSeparatorConfiguration *separatorConfiguration;
+@property(nullable, nonatomic, copy) UICollectionLayoutListItemSeparatorHandler itemSeparatorHandler;
 @property(nullable, nonatomic, strong) UIColor *backgroundColor;
 @property(nonatomic) UICollectionLayoutListHeaderMode headerMode;
 @property(nonatomic) UICollectionLayoutListFooterMode footerMode;
@@ -196,5 +210,7 @@ typedef NS_ENUM(NSInteger, UICellAccessoryOutlineDisclosureStyle) {
 @property(nonatomic) CGFloat indentationWidth;
 @property(nonatomic, copy) NSArray<UICellAccessory *> *accessories;
 - (void)setAccessories:(NSArray<UICellAccessory *> *)accessories animated:(BOOL)animated;
+/// Constrain its leading edge to move the start of the separator.
+@property(nonatomic, readonly) UILayoutGuide *separatorLayoutGuide;
 @end
 NS_ASSUME_NONNULL_END

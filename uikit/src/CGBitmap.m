@@ -207,6 +207,21 @@ CGContextRef CGBitmapContextCreateWithData(void *data, size_t w, size_t h, size_
   c->_format = info; c->_space = s ? Retain(s) : nil;
   return REF(CGContextRef, c);
 }
+/// UIKit's own image contexts: sRGB, 32 bits, top left origin, k pixels per point.
+SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque) {
+  static CGColorSpaceRef srgb; static dispatch_once_t once;
+  dispatch_once(&once, ^{ srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); });
+  uint32_t info = kCGBitmapByteOrder32Little | (opaque ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaPremultipliedFirst);
+  SrPixelFormat f; bool straight;
+  if (w > 32767 || h > 32767 || !Format(8, 32, srgb, info, &f, &straight)) return [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)w, (int32_t)h, k)];
+  size_t stride = (w * 4 + 63) & ~(size_t)63;
+  void *pixels = calloc(h, stride);
+  SrContext *sr = pixels ? sr_context_create_bitmap_on(pixels, (int32_t)w, (int32_t)h, (int64_t)stride, f, k) : NULL;
+  if (!sr) { free(pixels); return [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)w, (int32_t)h, k)]; }
+  SIMCGBitmapContext *c = [[SIMCGBitmapContext alloc] initTaking:sr];
+  c->_data = pixels; c->_w = w; c->_h = h; c->_stride = stride; c->_bpp = 32; c->_owned = YES; c->_format = info; c->_space = Retain(srgb);
+  return c;
+}
 CGContextRef CGBitmapContextCreate(void *data, size_t w, size_t h, size_t bpc, size_t stride, CGColorSpaceRef s, uint32_t info) {
   return CGBitmapContextCreateWithData(data, w, h, bpc, stride, s, info, NULL, NULL);
 }
@@ -259,6 +274,21 @@ CGPathRef CGPathCreateCopyByStrokingPath(CGPathRef p, const CGAffineTransform *m
   CGPathRelease(moved);
   return s ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:s]) : NULL;
 }
+CGPathRef CGPathCreateCopyByDashingPath(CGPathRef p, const CGAffineTransform *m, CGFloat phase, const CGFloat *lengths, size_t count) {
+  if (!p) return NULL;
+  CGPathRef moved = CGPathCreateCopyByTransformingPath(p, m);
+  SrPath *s = sr_path_copy_dashed(SIMPath(moved), phase, lengths, (int32_t)count);
+  CGPathRelease(moved);
+  return s ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:s]) : NULL;
+}
+static CGPathRef Combined(CGPathRef p, CGPathRef other, SrPathOp op) {
+  if (!p || !other) return p ? CGPathCreateCopy(p) : NULL;
+  return REF(CGPathRef, [[SIMCGPath alloc] initTaking:sr_path_copy_op(SIMPath(p), SIMPath(other), op) ?: sr_path_create()]);
+}
+CGPathRef CGPathCreateCopyByUnioningPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_UNION); }
+CGPathRef CGPathCreateCopyByIntersectingPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_INTERSECT); }
+CGPathRef CGPathCreateCopyBySubtractingPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_SUBTRACT); }
+CGPathRef CGPathCreateCopyBySymmetricDifferenceOfPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_XOR); }
 
 @interface SIMCGGradient : NSObject { @public SrColor *_colors; double *_at; int32_t _n; }
 @end

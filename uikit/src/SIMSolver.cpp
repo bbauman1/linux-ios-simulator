@@ -150,7 +150,9 @@ struct SIMSolver {
     int32_t subject = -1;
     bool allDummies = true;
     for (auto &c : row.cells) {
-      if (kinds[c.first] == External) { subject = c.first; break; }
+      // The last view follows from the others, so when nothing says where a column of views goes, the first one stays at 0, as on iOS.
+      // A view's four variables come one after another.
+      if (kinds[c.first] == External && (subject < 0 || c.first - subject >= 4)) subject = c.first;
       if (kinds[c.first] != Dummy) allDummies = false;
     }
     if (subject < 0 && a >= 0 && pivotable(a) && row.coef(a) < 0) subject = a;

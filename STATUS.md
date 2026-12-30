@@ -28,18 +28,17 @@ simulator in light mode.
 | `10-calendar-uikit` | works | 1.2% of pixels differ in the middle one of 11 shots, 1.9% in the worst (wheels-moved-light) |
 | `11-sheets-swiftui` | works | 0.6% of pixels differ in the middle one of 14 shots, 1.1% in the worst (prompt-light) |
 | `11-sheets-uikit` | works | 0.5% of pixels differ in the middle one of 14 shots, 0.6% in the worst (choices-light) |
-| `12-text-swiftui` | does not build | value of type 'TextField<Text>' has no member 'keyboardType' |
-| `12-text-uikit` | does not build | type 'UITextContentType?' has no member 'oneTimeCode' |
+| `12-text-swiftui` | stops | Scenario 1, {"tapLabel":"next"}: not on screen |
+| `12-text-uikit` | works | 1.2% of pixels differ in the middle one of 10 shots, 2.5% in the worst (selected-light) |
 | `13-grids-swiftui` | works | 0.5% of pixels differ in the middle one of 8 shots, 38.2% in the worst (sections-pinned-header-light) |
 | `13-grids-uikit` | works | 0.4% of pixels differ in the middle one of 8 shots, 7.3% in the worst (sections-pinned-header-light) |
 | `14-glass-swiftui` | stops | Scenario 7, {"type":"1"}: The app refused "text": no text field has focus |
-| `14-glass-uikit` | works | 1.2% of pixels differ in the middle one of 17 shots, 97.9% in the worst (bars-minimized-light) |
+| `14-glass-uikit` | works | 1.5% of pixels differ in the middle one of 25 shots, 97.9% in the worst (bars-minimized-light) |
+| `15-charts-swiftui` | works | 1.0% of pixels differ in the middle one of 5 shots, 1.6% in the worst (bars-and-lines-light) |
 <!-- end of results -->
 
 ## What is missing
 
-- **Some of SwiftUI and UIKit**, which the apps marked "does not build" need: resizable sheets and popovers, context menus in
-  UIKit, text editing options, disclosure groups, and the Liquid Glass calls that apps make themselves.
-  [swiftui/README.md](swiftui/README.md) and [uikit/README.md](uikit/README.md) list the known gaps.
+- **Some of SwiftUI and UIKit.** [swiftui/README.md](swiftui/README.md) and [uikit/README.md](uikit/README.md) list the known gaps.
 - **Objective-C mixed with Swift** in one app. [uikit-bridge/README.md](uikit-bridge/README.md) explains why, and lists the other limits.
 - **Exact text.** Apple's system font cannot be shared, so similar open fonts are used and text differs slightly.

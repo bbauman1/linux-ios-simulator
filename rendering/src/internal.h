@@ -81,6 +81,7 @@ struct SrImage : SrObject {
 struct SrPicture : SrObject {
     sk_sp<SkPicture> picture;
     sk_sp<SkDrawable> live;  // the same, for a recording with glass, which has to see the pixels it ends up on
+    bool erases = false;    // clears or replaces pixels: a layer shows it through a buffer, so that what is behind the layer stays
     void draw(SkCanvas *canvas) const { if (live) canvas->drawDrawable(live.get()); else canvas->drawPicture(picture); }
 };
 
