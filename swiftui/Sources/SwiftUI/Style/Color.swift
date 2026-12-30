@@ -79,7 +79,7 @@ public struct Color: Hashable, Sendable {
     static let separator = adaptive(0x3C3C43, 0x545458, 0.29, 0.6)
     static let systemBackground = surface(0xFFFFFF, 0x000000, 0x1C1C1E)
     static let groupedBackground = surface(0xF2F2F7, 0x000000, 0x1C1C1E), groupedCell = surface(0xFFFFFF, 0x1C1C1E, 0x2C2C2E)
-    private static func surface(_ light: UInt32, _ dark: UInt32, _ elevated: UInt32) -> Color {
+    fileprivate static func surface(_ light: UInt32, _ dark: UInt32, _ elevated: UInt32) -> Color {
         guard case .adaptive(let l, let d) = adaptive(light, dark).provider, case .adaptive(_, let e) = adaptive(light, elevated).provider else { fatalError() }
         return Color(.surface(light: l, dark: d, elevated: e))
     }
@@ -92,13 +92,15 @@ public struct Color: Hashable, Sendable {
     public struct SystemColor: Sendable {
         let color: Color
         public static let label = Self(color: .primary), secondaryLabel = Self(color: .secondary), tertiaryLabel = Self(color: .tertiary), quaternaryLabel = Self(color: .quaternary)
-        public static let systemBackground = Self(color: .systemBackground), secondarySystemBackground = Self(color: adaptive(0xF2F2F7, 0x1C1C1E)), tertiarySystemBackground = Self(color: adaptive(0xFFFFFF, 0x2C2C2E))
-        public static let systemGroupedBackground = Self(color: .groupedBackground), secondarySystemGroupedBackground = Self(color: .groupedCell), tertiarySystemGroupedBackground = Self(color: adaptive(0xF2F2F7, 0x2C2C2E))
+        public static let systemBackground = Self(color: .systemBackground), secondarySystemBackground = Self(color: surface(0xF2F2F7, 0x1C1C1E, 0x2C2C2E)), tertiarySystemBackground = Self(color: surface(0xFFFFFF, 0x2C2C2E, 0x3A3A3C))
+        public static let systemGroupedBackground = Self(color: .groupedBackground), secondarySystemGroupedBackground = Self(color: .groupedCell), tertiarySystemGroupedBackground = Self(color: surface(0xF2F2F7, 0x2C2C2E, 0x3A3A3C))
         public static let separator = Self(color: .separator), systemFill = Self(color: .fill), secondarySystemFill = Self(color: .secondaryFill)
         public static let systemGray = Self(color: .gray), systemGray2 = Self(color: adaptive(0xAEAEB2, 0x636366)), systemGray3 = Self(color: adaptive(0xC7C7CC, 0x48484A))
         public static let systemGray4 = Self(color: adaptive(0xD1D1D6, 0x3A3A3C)), systemGray5 = Self(color: adaptive(0xE5E5EA, 0x2C2C2E)), systemGray6 = Self(color: adaptive(0xF2F2F7, 0x1C1C1E))
         public static let systemBlue = Self(color: .blue), systemRed = Self(color: .red), systemGreen = Self(color: .green), systemOrange = Self(color: .orange), systemYellow = Self(color: .yellow)
     }
+    /// A color with a value for light screens, one for dark ones, and one for what lies above a dark screen, such as a sheet.
+    @_spi(Host) public init(light: Resolved, dark: Resolved, elevated: Resolved) { self.init(.surface(light: light, dark: dark, elevated: elevated)) }
     // For files without UIKit. The extra parameter ranks it below UIKit's `Color(UIColor)`, which ranks below the app's own colors.
     @_disfavoredOverload public init(_ color: SystemColor, _rank: Void = ()) { self = color.color }
 
@@ -406,7 +408,10 @@ public struct Material: PaintableStyle {
     let level: Int
     public static let ultraThin = Self(level: 0), thin = Self(level: 1), regular = Self(level: 2), thick = Self(level: 3), ultraThick = Self(level: 4)
     public static let bar = Self(level: 5)
-    static let scrollEdge = Self(level: 6)
+    /// The veil over what scrolls under a bar on iOS 27. It is made of the screen's own background, which its color carries.
+    static func scrollEdge(in env: EnvironmentValues, isGrouped: Bool = false) -> Paint {
+        .material(6, (isGrouped ? Color.groupedBackground : Color.systemBackground).resolve(in: env))
+    }
     func paint(in env: EnvironmentValues) -> Paint {
         .material(level, Color(white: env.colorScheme == .dark ? 0.15 : 0.97).resolve(in: env))
     }

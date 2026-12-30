@@ -7,6 +7,12 @@ final class EffectItem: UnaryItem {
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, space: AnyHashable? = nil, configure: @escaping (inout RenderNode) -> Void) {
         (self.configure, self.space) = (configure, space)
         super.init(base, id: id, env: env)
+        // The bar draws the glass of this button, so it has to know how much of the button is seen.
+        if traits.barGlass != nil {
+            var node = RenderNode(id: id, frame: .zero)
+            configure(&node)
+            traits.barGlass?.opacity *= node.opacity
+        }
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var inner = context.moved(by: rect.origin)
