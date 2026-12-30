@@ -852,7 +852,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
                 HStack {
                     ForEach(children) { $0 }
                     Spacer()
-                    if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
+                    if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { badge }
                     if arrow != .hidden, column != .sidebar || usesGlass { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
                 }
             }
