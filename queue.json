@@ -1,15 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 465,
-   "branch": "telegram/order",
-   "sha": "920ee4d8f58076d4e9c9663ab695bb27141fe466",
-   "title": "Tell layers when they come on the screen, and fix odd sound formats and many-colored particles",
-   "since": 1798650081.947421,
-   "ok": "920ee4d8f58076d4e9c9663ab695bb27141fe466",
-   "on": "8449106048990c8a86ac6e9f04d118f03655e296"
-  },
-  {
    "pr": 475,
    "branch": "apps/untried-swiftui",
    "sha": "45f72857c8973a6a32c8916f41e71307a408690b",
@@ -17,15 +8,6 @@
    "since": 1798654109.2860198,
    "ok": "45f72857c8973a6a32c8916f41e71307a408690b",
    "on": "8449106048990c8a86ac6e9f04d118f03655e296"
-  },
-  {
-   "pr": 478,
-   "branch": "metal/eight",
-   "sha": "e011c92b222b41c2a28eeafe3b59d7353340cbc6",
-   "title": "Metal: eight pixels at once in shaders of larger engines",
-   "since": 1798654298.1730375,
-   "ok": "e011c92b222b41c2a28eeafe3b59d7353340cbc6",
-   "on": "9aa58b397767c64f1a8b51e9cb57b76c9ad9f6e1"
   },
   {
    "pr": 446,
@@ -324,6 +306,8 @@
   467,
   469,
   479,
-  476
+  476,
+  465,
+  478
  ]
 }
