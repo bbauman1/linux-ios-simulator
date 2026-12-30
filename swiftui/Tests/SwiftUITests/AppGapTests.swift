@@ -156,7 +156,7 @@ import Testing
             return own + node.children.flatMap(runs)
         }
         let found = runs(host(300, 200, VStack { Text("a"); Text("b").strikethrough(false) }.strikethrough().tracking(2).italic()).render())
-        #expect(found.map(\.strikethrough) == [true, false] && found.allSatisfy { $0.kerning == 2 && $0.font.isItalic })
+        #expect(found.map { $0.strikethrough != nil } == [true, false] && found.allSatisfy { $0.kerning == 2 && $0.font.isItalic })
     }
 
     @Test func combineLatest() {
