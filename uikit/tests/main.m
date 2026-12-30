@@ -7538,6 +7538,36 @@ static void TestOwnSymbols(void) {
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
 }
 // The first column of a split view can start as an empty navigation controller that gets its page later.
+// Groups in groups that start partway, as Lottie makes them, with a shape that changes and names from Swift.
+static void TestNestedAnimationGroups(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  CAShapeLayer *l = [CAShapeLayer layer]; [w.layer addSublayer:l]; [w makeKeyAndVisible];
+  CGPathRef thin = CGPathCreateWithRect(CGRectMake(0, 0, 10, 100), NULL), wide = CGPathCreateWithRect(CGRectMake(0, 0, 110, 100), NULL);
+  CABasicAnimation *path = [CABasicAnimation animationWithKeyPath:@"path"];
+  path.fromValue = (__bridge id)thin; path.toValue = (__bridge id)wide; path.duration = 10; path.timeOffset = 5;
+  CAKeyframeAnimation *up = [CAKeyframeAnimation animationWithKeyPath:@"position.x"], *down = [CAKeyframeAnimation animationWithKeyPath:@"position.x"];
+  up.values = @[@0, @40]; up.duration = 1; down.values = @[@40, @20]; down.duration = 9; down.beginTime = 1;
+  CAAnimationGroup *moves = [CAAnimationGroup animation]; moves.animations = @[up, down]; moves.duration = 10;
+  CAKeyframeAnimation *gone = [CAKeyframeAnimation animationWithKeyPath:@"isHidden"];
+  gone.values = @[@NO, @YES]; gone.keyTimes = @[@0, @0.55]; gone.calculationMode = kCAAnimationDiscrete; gone.duration = 10;
+  CAAnimationGroup *all = [CAAnimationGroup animation];
+  all.animations = @[path, moves, gone]; all.duration = 10; all.fillMode = kCAFillModeBoth; all.removedOnCompletion = NO;
+  [l addAnimation:all forKey:@"all"];
+  SIMHostAdvance(0.02);
+  UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 200)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [w drawViewHierarchyInRect:w.bounds afterScreenUpdates:NO]; }]; };
+  UIImage *i = shot();
+  int px = i.scale;
+  CHECK(PixelAt(i, 50 * px, 50 * px, 3) > 0.9 && PixelAt(i, 75 * px, 50 * px, 3) < 0.1, "a path that starts halfway: %f %f", PixelAt(i, 50 * px, 50 * px, 3), PixelAt(i, 75 * px, 50 * px, 3));
+  SIMHostAdvance(1);
+  NEAR(((CALayer *)l.presentationLayer).position.x, 40, 0.5);
+  SIMHostAdvance(4.0);
+  CHECK(!((CALayer *)l.presentationLayer).hidden);
+  NEAR(((CALayer *)l.presentationLayer).position.x, 31.1, 0.5);
+  SIMHostAdvance(1);
+  CHECK(((CALayer *)l.presentationLayer).hidden);
+  CGPathRelease(thin); CGPathRelease(wide);
+  w.hidden = YES;
+}
 static void TestEmptySplitColumn(void) {
   UISplitViewController *split = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
   UINavigationController *nav = [UINavigationController new];
@@ -8065,7 +8095,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents(); TestOwnSymbols(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);

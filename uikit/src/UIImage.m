@@ -483,7 +483,6 @@ extern id objc_retainAutorelease(id);
 - (CGImageRef)CGImage { return (__bridge CGImageRef)objc_retainAutorelease((__bridge id)_cg); }
 - (SrImage *)simUpright { return _i; }
 - (UIColor *)simTint { return _tint; }
-- (BOOL)isHighDynamicRange { return NO; }
 - (UIImage *)imageWithRenderingMode:(UIImageRenderingMode)m { UIImage *v = [self simVariant]; v->_renderingMode = m; return v; }
 - (UIImage *)stretchableImageWithLeftCapWidth:(NSInteger)l topCapHeight:(NSInteger)t {
   CGSize s = self.size;
