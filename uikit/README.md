@@ -126,6 +126,9 @@ Each of these has a test in `tests/main.m`:
   folders and saves changes by itself (after 5 seconds, a guess). There is no `UIManagedDocument`, and shaking does nothing
 - Keys: `UIPress.key`, key commands with modifiers, and the standard editing commands. The host sends them as `cmd+shift+z`
 - Badges on bar buttons and ticks on sliders. Their looks are from memory of iOS
+- `CATextLayer`, `CAScrollLayer`, and `CATiledLayer`, which draws only the tiles in view and draws them on the main thread
+- `NSTextList` gives markers, but text views don't draw them. The names for focus and state restoration exist so that apps
+  build; nothing ever has focus, and no state is restored
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
   attributes. Checked against the formulas, not against Apple's simulator. Snap speed and noise fields are guesses, and sliding
   attachments are missing

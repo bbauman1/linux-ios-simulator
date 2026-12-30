@@ -5,6 +5,14 @@
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #pragma clang diagnostic ignored "-Wobjc-property-implicit-mismatch"
 
+// Nothing has focus, so a view or view controller only says what it would like.
+#define SIM_FOCUS(empty) \
+  - (NSArray *)preferredFocusEnvironments { return empty; } \
+  - (void)setNeedsFocusUpdate {} \
+  - (void)updateFocusIfNeeded {} \
+  - (BOOL)shouldUpdateFocusInContext:(UIFocusUpdateContext *)c { return YES; } \
+  - (void)didUpdateFocusInContext:(UIFocusUpdateContext *)c withAnimationCoordinator:(UIFocusAnimationCoordinator *)a {}
+
 /// Something that needs a call every frame while it is registered.
 @protocol SIMFrameClient <NSObject>
 /// Return NO to be unregistered.

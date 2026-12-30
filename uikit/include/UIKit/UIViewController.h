@@ -15,7 +15,7 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
 - (void)willTransitionToTraitCollection:(UITraitCollection *)newCollection withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
 @end
-@interface UIViewController : UIResponder <NSCoding, UITraitEnvironment, UIContentContainer>
+@interface UIViewController : UIResponder <NSCoding, UITraitEnvironment, UIContentContainer, UIFocusEnvironment>
 @property(nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 - (instancetype)initWithNibName:(nullable NSString *)nib bundle:(nullable NSBundle *)bundle;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder;

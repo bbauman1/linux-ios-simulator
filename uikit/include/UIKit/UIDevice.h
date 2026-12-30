@@ -12,6 +12,8 @@ typedef NS_ENUM(NSInteger, UIDeviceBatteryState) { UIDeviceBatteryStateUnknown, 
 @property(class, nonatomic, readonly) UIDevice *currentDevice;
 @property(nonatomic, readonly) NSString *name, *model, *localizedModel, *systemName, *systemVersion;
 @property(nonatomic, readonly) UIUserInterfaceIdiom userInterfaceIdiom;
+/// The click of a key. There is no sound.
+- (void)playInputClick;
 /// Made on first use and kept with the app's other settings.
 @property(nullable, nonatomic, readonly) NSUUID *identifierForVendor;
 @property(nonatomic, readonly) UIDeviceOrientation orientation;
