@@ -102,6 +102,10 @@ Each of these has a test in `tests/main.m`:
 - The "More" tab for a sixth page, tab groups, hidden tabs and `compactTabIdentifiers`. Tabs can't be rearranged, and there is no sidebar
 - `UIFindInteraction` with find and replace in text views, `UIPasteControl`, `UIFontPickerViewController` (with this machine's fonts)
   and letters beside a collection view. The looks are from memory of iOS
+- Printed pages: `UIPrintPageRenderer` with formatters for HTML, text and views lays out and draws pages, which is how apps turn
+  them into PDF files. There is no printer, so the print panel never opens
+- Cells and headers that follow their state (`configurationState`, `configurationUpdateHandler`), and `UIBackgroundConfiguration`
+- Highlighted text (`NSTextHighlightStyle`); its colours are from memory of iOS
 - PDF files: `UIGraphicsPDFRenderer` and the `UIGraphicsBeginPDFContext…` functions, with links and document info. Each page is one
   picture, so its text can't be selected
 - TextKit 2 (`NSTextLayoutManager`, `NSTextContentStorage`, viewport layout, selection navigation) on top of the TextKit 1 layout, all
@@ -197,7 +201,7 @@ compared with Apple; spacing at the other four is scaled from it, and iOS 27 is 
 
 Also covered: search results pages, scope buttons and a search field that folds away, pull to refresh, `UIPageViewController` (its page curl slides), "nothing here" pages (`UIContentUnavailableConfiguration`),
 bar appearances, `viewIsAppearing`, appearance flags and forwarding, and `registerForTraitChanges`. The sizes of the search, refresh,
-page control and "nothing here" parts are measured on iOS 18. Search suggestions work too; their list's look is from memory of iOS.
+page control and "nothing here" parts are measured on iOS 18, and so is how the spinner grows and turns. Search suggestions work too; their list's look is from memory of iOS.
 
 Attributed text can be read from and written to HTML and RTF (`NSAttributedStringDocuments`): fonts, colours, paragraphs, lists and links,
 but not tables or pictures. Outlined text draws with `.strokeWidth` and `.strokeColor`.
