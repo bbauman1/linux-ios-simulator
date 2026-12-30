@@ -99,4 +99,4 @@ const CFStringRef kVTProfileLevel_HEVC_Main_AutoLevel = (__bridge CFStringRef) @
 @end
 #define K(name) NSString *const name = @ #name;
 K(CTServiceRadioAccessTechnologyDidChangeNotification) K(CTRadioAccessTechnologyGPRS) K(CTRadioAccessTechnologyEdge) K(CTRadioAccessTechnologyWCDMA) K(CTRadioAccessTechnologyHSDPA)
-K(CTRadioAccessTechnologyHSUPA) K(CTRadioAccessTechnologyLTE) K(CTRadioAccessTechnologyNRNSA) K(CTRadioAccessTechnologyNR)
+K(CTRadioAccessTechnologyHSUPA) K(CTRadioAccessTechnologyLTE) K(CTRadioAccessTechnologyCDMA1x) K(CTRadioAccessTechnologyCDMAEVDORev0) K(CTRadioAccessTechnologyCDMAEVDORevA) K(CTRadioAccessTechnologyCDMAEVDORevB) K(CTRadioAccessTechnologyeHRPD) K(CTRadioAccessTechnologyNRNSA) K(CTRadioAccessTechnologyNR)

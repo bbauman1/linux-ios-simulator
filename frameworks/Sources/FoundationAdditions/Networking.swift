@@ -129,3 +129,16 @@ extension FileHandle {
   }
   public var bytes: AsyncBytes { AsyncBytes(handle: self) }
 }
+
+extension URLRequest {
+  /// Kept nowhere: a Linux machine's network is neither expensive nor in Low Data Mode, so these change nothing.
+  @_disfavoredOverload public var allowsConstrainedNetworkAccess: Bool { get { true } set {} }
+  @_disfavoredOverload public var allowsExpensiveNetworkAccess: Bool { get { true } set {} }
+  @_disfavoredOverload public var assumesHTTP3Capable: Bool { get { false } set {} }
+}
+
+extension URLCache {
+  public convenience init(memoryCapacity: Int, diskCapacity: Int, directory: URL? = nil) {
+    self.init(memoryCapacity: memoryCapacity, diskCapacity: diskCapacity, diskPath: directory?.path)
+  }
+}

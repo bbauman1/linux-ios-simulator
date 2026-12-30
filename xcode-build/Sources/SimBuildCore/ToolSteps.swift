@@ -122,7 +122,10 @@ public enum ToolSteps {
 
     /// Writes copies of the files that ask about the platform, lets a rewriter change them further, and writes an overlay that
     /// makes the compiler read each copy under the original name.
-    public static func prepareSources(list: String, folder: String, overlay: String, keepConditions: Bool = false,
+    ///
+    /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
+    /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
+    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false,
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
@@ -151,12 +154,28 @@ public enum ToolSteps {
                 copies[path] = copy
             }
         }
+        let record = folder.appending(path: "copies.json")
+        let hashes = try copies.mapValues { stableHash(try read($0)) }
+        if !outputMap.isEmpty {
+            let before = (try? JSONDecoder().decode([String: String].self, from: read(record))) ?? [:]
+            let outputs = try JSONDecoder().decode([String: [String: String]].self, from: read(outputMap))
+            for path in paths where before[path] != hashes[path] {
+                if let object = outputs[path]?["object"], Files.exists(object) { try FileManager.default.removeItem(atPath: object) }
+            }
+        }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let recorded = try encoder.encode(hashes)
+        try recorded.write(to: URL(fileURLWithPath: record))
         let entries = paths.compactMap { path in
             copies[path].map { """
                 {"type": "file", "name": \(jsonString(path)), "external-contents": \(jsonString($0))}
             """ }
         }
+        // The first line makes the module compile again when only a copy changed, such as after an update of the rewriter.
         try Files.writeIfChanged("""
+        # \(stableHash(recorded))
         {"version": 0, "case-sensitive": "true", "use-external-names": "false", "roots": [
         \(entries.joined(separator: ",\n"))
         ]}

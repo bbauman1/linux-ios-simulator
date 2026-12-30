@@ -198,7 +198,9 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     let search = "CAFE", equal = ComparisonResult.orderedSame
     let finds = #Predicate<String> { $0.localizedStandardContains(search) }, equals = #Predicate<String> { $0.caseInsensitiveCompare(search) == equal }
     same(["Café au lait", "cafe", "tea"].map { (try? finds.evaluate($0)) ?? false }, [true, true, false], "text search in a predicate"); same(["Café", "cafe"].map { (try? equals.evaluate($0)) ?? false }, [false, true], "comparing in a predicate")
-    finish("FoundationAdditions")
+    let sizes: NSDictionary = ["a": CGFloat(3), "b": 4]
+same(sizes["a"] as? NSNumber, 3, "CGFloat to NSNumber"); same(sizes["b"] as? CGFloat, 4, "NSNumber to CGFloat"); same(sizes["b"] as? Int, 4, "still an Int")
+finish("FoundationAdditions")
   }
 }
 

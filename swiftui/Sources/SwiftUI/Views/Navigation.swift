@@ -40,6 +40,8 @@ struct BarContent {
     var items: [ToolbarEntry] = []
     var isHidden = false, hidesBack = false
     var search: SearchContent?
+    /// The content's headers stay under the bar and continue its look.
+    var hasPinnedHeaders = false
     /// The content is a grouped list, whose background continues under the bar.
     var isGrouped = false
     var background: AnyShapeStyle?, backgroundVisibility = Visibility.automatic
@@ -55,6 +57,7 @@ struct BarKey: PreferenceKey {
         value.isHidden = value.isHidden || next.isHidden
         value.hidesBack = value.hidesBack || next.hidesBack
         value.search = value.search ?? next.search
+        value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
         value.background = value.background ?? next.background
         if value.backgroundVisibility == .automatic { value.backgroundVisibility = next.backgroundVisibility }
@@ -194,6 +197,7 @@ public struct NavigationStack<Data, Root: View>: View {
                 .environment(\.titleCollapse, title)
                 .observePreference(BarKey.self) {
                     bar.set($0, transaction: .current)
+                    title.hasFixedSearch.set($0.search?.placement.isAlwaysShown == true, transaction: .current)
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil), transaction: .current)
                 }
         }
@@ -242,6 +246,9 @@ public struct NavigationStack<Data, Root: View>: View {
     let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false)
     /// Where the content starts in the window. Set while placing the screen.
     var contentTop: CGFloat = 0
+    /// On iOS 27.2, a list under a search field that always shows starts with its first header right below, until someone searches.
+    var startsAtHeader: Bool { hasFixedSearch.get() && !isSearching.get() }
+    let hasFixedSearch = StateLocation(false)
     var collapsed: CGFloat { isLarge.current && !isSearching.current ? min(max(offset.current, 0), Self.height) : 0 }
 }
 private struct TitleCollapseKey: EnvironmentKey { static var defaultValue: TitleCollapse? { nil } }
@@ -271,12 +278,12 @@ private struct NavigationBarHost: View {
     @Environment(\.isInSheet) private var isInSheet
     @Environment(\.usesGlass) private var usesGlass
     var body: some View {
-        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil, isLarge = title.isLarge.get() && !isSearching
+        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil, isLarge = title.isLarge.get() && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
         if !content.isHidden {
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && offset > (isLarge ? TitleCollapse.height - 1 : 0)
             NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset, 0), TitleCollapse.height) : 0, backTitle: previous?.get().title, back: back)
-                .background(isOverContent ? content.background ?? AnyShapeStyle(usesGlass ? Material.scrollEdge : Material.bar) : AnyShapeStyle(Color.clear))
-                .overlay(alignment: .bottom) { if isOverContent { if usesGlass { Color.primary.opacity(0.1).frame(height: 1 / 3) } else { Divider() } } }
+                .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Material.scrollEdge) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
+                .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders { Color.primary.opacity(0.1).frame(height: 1 / 3) } } else { Divider() } } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
                 .padding(.top, isInSheet || usesGlass ? 0 : -5 - 1 / 3)
         }
@@ -364,9 +371,9 @@ struct NavigationBar: View {
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
         let groups = bar.items.filter { $0.placement.side == side && !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
         return ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
-            ChildrenReader(ForEach(group, id: \.offset) { $0.element.content }) { children in
+            ChildrenReader(ForEach(group, id: \.offset) { $0.element.content.environment(\.fontWeight, .medium) }) { children in
                 let shared = children.filter { !$0.traits.drawsOwnGlass }
-                if !shared.isEmpty { HStack(spacing: 32) { ForEach(shared, id: \.id) { $0 } }.padding(.horizontal, shared.count > 1 ? 12 + 1 / 3 : 10).barButtonGlass().opacity(shared.allSatisfy(\.traits.isUnderMenu) ? 0 : 1) }
+                if !shared.isEmpty { HStack(spacing: 32) { ForEach(shared, id: \.id) { $0 } }.padding(.horizontal, shared.contains { $0.traits.textLeading != nil } ? 16.5 : shared.count > 1 ? 12 + 1 / 3 : 10).barButtonGlass().opacity(shared.allSatisfy(\.traits.isUnderMenu) ? 0 : 1) }
                 ForEach(children.filter { $0.traits.drawsOwnGlass }, id: \.id) { $0 }
             }
         }
@@ -402,10 +409,13 @@ struct NavigationBar: View {
                 HStack(spacing: 11) {
                     SearchField(search: content).environment(\.focusBinding, Binding(get: { search.isSearching.get() }, set: { if $0 { search.isSearching.set(true, transaction: .current); content.isPresented?.wrappedValue = true } }))
                     if isSearching {
-                        Button { content.text.wrappedValue = ""; search.isSearching.set(false, transaction: .current); content.isPresented?.wrappedValue = false } label: { Text(verbatim: "Cancel") }
+                        let cancel: @MainActor () -> Void = { content.text.wrappedValue = ""; search.isSearching.set(false, transaction: .current); content.isPresented?.wrappedValue = false }
+                        if usesGlass {
+                            Button(action: cancel) { Image(systemName: "xmark").font(.system(size: 20, weight: .semibold)).accessibilityLabel("Close") }.tint(Color.primary).barButtonGlass()
+                        } else { Button(action: cancel) { Text(verbatim: "Cancel") } }
                     }
                 }
-                .padding(EdgeInsets(top: isSearching ? 8 + 2 / 3 : 1, leading: 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: 16))
+                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: 10, trailing: 16) : EdgeInsets(top: isSearching ? 8 + 2 / 3 : 1, leading: 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: 16))
             }
         }
     }
