@@ -4140,6 +4140,109 @@ static void TestDocuments(void) {
   CHECK([t.text isEqualToString:@"New"]);
   [t resignFirstResponder];
 }
+// Previews registered the older way open when held.
+@interface PeekPage : UIViewController @property(nonatomic, copy) void (^picked)(void); @end
+@implementation PeekPage
+- (NSArray<id<UIPreviewActionItem>> *)previewActionItems {
+  void (^p)(void) = _picked;
+  return @[ [UIPreviewAction actionWithTitle:@"Keep" style:UIPreviewActionStyleDefault handler:^(UIPreviewAction *a, UIViewController *v) { p(); }],
+            [UIPreviewActionGroup actionGroupWithTitle:@"More" style:UIPreviewActionStyleDefault actions:@[]] ];
+}
+@end
+@interface PeekSource : NSObject <UIViewControllerPreviewingDelegate> @property(nonatomic) int kept, opened; @end
+@implementation PeekSource
+- (UIViewController *)previewingContext:(id<UIViewControllerPreviewing>)c viewControllerForLocation:(CGPoint)p {
+  if (p.y > 50) return nil;
+  PeekPage *v = [PeekPage new];
+  v.view.backgroundColor = UIColor.systemYellowColor;
+  v.preferredContentSize = CGSizeMake(300, 200);
+  v.picked = ^{ self.kept++; };
+  return v;
+}
+- (void)previewingContext:(id<UIViewControllerPreviewing>)c commitViewController:(UIViewController *)v { if ([v isKindOfClass:[PeekPage class]]) _opened++; }
+@end
+static void TestPeeking(NSString *dir) {
+  UIView *root = FreshRoot();
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(50, 500, 200, 100)];
+  v.backgroundColor = UIColor.systemGreenColor;
+  [root addSubview:v];
+  PeekSource *s = [PeekSource new];
+  UIViewController *c = [UIViewController new];
+  id<UIViewControllerPreviewing> p = [c registerForPreviewingWithDelegate:s sourceView:v];
+  void (^hold)(CGFloat) = ^(CGFloat y) {
+    SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, y)); SIMHostAdvance(0.9);
+    SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, y)); SIMHostAdvance(0.6);
+  };
+  hold(520);
+  WriteOutput(dir, @"peek");
+  CHECK(SIMHostFindElement(@"Keep") != nil);
+  if (SIMHostFindElement(@"Keep")) SIMHostTap(Center(@"Keep"));
+  SIMHostAdvance(0.8);
+  CHECK(s.kept == 1);
+  hold(520);
+  SIMHostTap(CGPointMake(160, 560)); SIMHostAdvance(1);
+  CHECK(s.opened == 1, "%d", s.opened);
+  hold(580);
+  CHECK(!SIMHostFindElement(@"Keep"));
+  [c unregisterForPreviewingWithContext:p];
+  hold(520);
+  CHECK(!SIMHostFindElement(@"Keep"));
+  __block int errors = 0;
+  [UIApplication.sharedApplication activateSceneSessionForRequest:[UISceneSessionActivationRequest request] errorHandler:^(NSError *e) { errors++; }];
+  SIMHostAdvance(0.1);
+  CHECK(errors == 1);
+}
+
+// A page whose title opens a menu, and is renamed in place.
+@interface TitlePage : UIViewController <UINavigationItemRenameDelegate>
+@property(nonatomic) NSMutableArray *log;
+@end
+@implementation TitlePage
+- (void)navigationItem:(UINavigationItem *)i didEndRenamingWithTitle:(NSString *)t { [_log addObject:t]; }
+- (BOOL)navigationItem:(UINavigationItem *)i shouldEndRenamingWithTitle:(NSString *)t { return t.length > 0; }
+- (NSString *)navigationItem:(UINavigationItem *)i willBeginRenamingWithSuggestedTitle:(NSString *)t selectedRange:(inout NSRange *)r { *r = NSMakeRange(0, 4); return t; }
+- (void)duplicate:(id)sender { [_log addObject:@"duplicate"]; }
+@end
+static void TestTitleMenu(NSString *dir) {
+  FreshRoot();
+  UIViewController *was = gWindow.rootViewController;
+  TitlePage *p = [TitlePage new];
+  p.log = [NSMutableArray new];
+  p.view.backgroundColor = UIColor.systemBackgroundColor;
+  p.title = @"Trip notes";
+  p.navigationItem.renameDelegate = p;
+  p.navigationItem.titleMenuProvider = ^UIMenu *(NSArray<UIMenuElement *> *suggested) {
+    return [UIMenu menuWithTitle:@"" children:[suggested arrayByAddingObject:[UIAction actionWithTitle:@"Archive" image:nil identifier:nil handler:^(UIAction *a) { [p.log addObject:@"archive"]; }]]];
+  };
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:p];
+  gWindow.rootViewController = n;
+  SIMHostAdvance(0.1);
+  CGPoint title = CGPointMake(gWindow.bounds.size.width / 2, CGRectGetMidY([n.navigationBar convertRect:n.navigationBar.bounds toView:nil]));
+  SIMHostTap(title); SIMHostAdvance(0.6);
+  WriteOutput(dir, @"title-menu");
+  CHECK(SIMHostFindElement(@"Rename") && SIMHostFindElement(@"Duplicate") && SIMHostFindElement(@"Archive") && !SIMHostFindElement(@"Print"));
+  SIMHostTap(Center(@"Duplicate")); SIMHostAdvance(0.6);
+  CHECK([p.log.lastObject isEqual:@"duplicate"]);
+  SIMHostTap(title); SIMHostAdvance(0.6);
+  SIMHostTap(Center(@"Rename")); SIMHostAdvance(0.6);
+  WriteOutput(dir, @"title-rename");
+  SIMHostType(@"Road"); SIMHostAdvance(0.1);
+  SIMHostKey(@"return"); SIMHostAdvance(0.6);
+  CHECK([p.navigationItem.title isEqual:@"Road notes"], "%@", p.navigationItem.title);
+  CHECK([p.log.lastObject isEqual:@"Road notes"]);
+  n.navigationBar.prefersLargeTitles = YES;
+  p.navigationItem.documentProperties = [[UIDocumentProperties alloc] initWithURL:[NSURL fileURLWithPath:@"/tmp/Road.txt"]];
+  SIMHostAdvance(0.3);
+  WriteOutput(dir, @"title-large");
+  SIMHostTap(CGPointMake(60, CGRectGetMaxY([n.navigationBar convertRect:n.navigationBar.bounds toView:nil]) - 25)); SIMHostAdvance(0.6);
+  WriteOutput(dir, @"title-document");
+  CHECK(SIMHostFindElement(@"Archive") != nil);
+  SIMHostTap(Center(@"Archive")); SIMHostAdvance(0.6);
+  CHECK([p.log.lastObject isEqual:@"archive"]);
+  gWindow.rootViewController = was;
+  SIMHostAdvance(0.1);
+}
+
 static void TestTicksAndBadges(NSString *dir) {
   UIView *root = FreshRoot();
   UISlider *s = [[UISlider alloc] initWithFrame:CGRectMake(40, 200, 300, 33)];
@@ -5389,6 +5492,8 @@ int main(int argc, char **argv) {
       SIMHostLaunch(@"AppDelegate");
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
+        if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
+        if (!strcmp(argv[3], "peek")) TestPeeking(dir);
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
         if (!strcmp(argv[3], "names")) TestNamesAgain(dir);
         if (!strcmp(argv[3], "files")) TestImageFiles();
@@ -5444,6 +5549,8 @@ int main(int argc, char **argv) {
     TestSeparators(dir);
     TestDocuments();
     TestTicksAndBadges(dir);
+    TestTitleMenu(dir);
+    TestPeeking(dir);
     TestLayerKinds(dir);
     TestTextLists();
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once

@@ -177,6 +177,10 @@ static id<UIKeyInput> Keys(void) { id r = UIApplication.sharedApplication.simFir
 @implementation UIPrintFormatter
 - (id)copyWithZone:(NSZone *)z { UIPrintFormatter *f = [self.class new]; f.perPageContentInsets = _perPageContentInsets; f.maximumContentHeight = _maximumContentHeight; f.maximumContentWidth = _maximumContentWidth; f.startPage = _startPage; return f; }
 @end
+@implementation UIMarkupTextPrintFormatter
+- (instancetype)initWithMarkupText:(NSString *)t { if ((self = [super init])) _markupText = [t copy]; return self; }
+- (id)copyWithZone:(NSZone *)z { UIMarkupTextPrintFormatter *f = [super copyWithZone:z]; f.markupText = _markupText; return f; }
+@end
 @implementation UISimpleTextPrintFormatter
 - (instancetype)initWithText:(NSString *)t { if ((self = [super init])) _text = [t copy]; return self; }
 - (instancetype)initWithAttributedText:(NSAttributedString *)t { if ((self = [super init])) _attributedText = [t copy]; return self; }

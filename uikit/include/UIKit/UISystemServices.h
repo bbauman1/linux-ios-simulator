@@ -111,6 +111,11 @@ typedef NS_ENUM(NSInteger, UIPrintInfoDuplex) { UIPrintInfoDuplexNone, UIPrintIn
 @property(nonatomic) CGFloat maximumContentHeight, maximumContentWidth;
 @property(nonatomic) NSInteger startPage;
 @end
+/// Kept for the app: nothing prints.
+@interface UIMarkupTextPrintFormatter : UIPrintFormatter
+- (instancetype)initWithMarkupText:(NSString *)markupText;
+@property(nullable, nonatomic, copy) NSString *markupText;
+@end
 @interface UISimpleTextPrintFormatter : UIPrintFormatter
 - (instancetype)initWithText:(NSString *)text;
 - (instancetype)initWithAttributedText:(NSAttributedString *)attributedText;
