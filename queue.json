@@ -17,15 +17,6 @@
    "since": 1798654109.2860198
   },
   {
-   "pr": 476,
-   "branch": "telegram/pinned",
-   "sha": "177b54403d25f25a537f11a0cbdefb5ae1bdb86f",
-   "title": "Keep the picture of a layer whose visible part stays in place while the layer moves",
-   "since": 1798654143.4756944,
-   "ok": "177b54403d25f25a537f11a0cbdefb5ae1bdb86f",
-   "on": "8449106048990c8a86ac6e9f04d118f03655e296"
-  },
-  {
    "pr": 426,
    "branch": "frameworks/system-modules",
    "sha": "95b23ed7e359cdf745bd504a6725d88856b724da",
@@ -196,6 +187,7 @@
   461,
   467,
   469,
-  479
+  479,
+  476
  ]
 }
