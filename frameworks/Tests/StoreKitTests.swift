@@ -38,7 +38,7 @@ final class Shop: NSObject, SKProductsRequestDelegate, SKPaymentTransactionObser
     var groups: [String] = []; for await (group, statuses) in Product.SubscriptionInfo.Status.all { groups.append("\(group) \(statuses.count)") }; same(groups, ["G 1"], "all statuses")
     let app = try await AppTransaction.shared; same(app.unsafePayloadValue.environment, .xcode, "the app's own"); same(app.jwsRepresentation.split(separator: ".", omittingEmptySubsequences: false).count, 3, "signed form")
     var owned: [String] = []; for await item in Transaction.currentEntitlements { owned.append(item.unsafePayloadValue.productID) }; same(owned, ["club", "pro"], "entitlements")
-    let renewal = try await club.subscription!.status.first?.renewalInfo.unsafePayloadValue; same(renewal?.renewalPrice, Decimal(string: "9.99"), "renewal price"); same(renewal?.currencyCode, "USD", "its currency")
+    let renewal = try await club.subscription!.status.first?.renewalInfo.unsafePayloadValue; check(renewal?.willAutoRenew == false && renewal?.renewalPrice == nil && renewal?.currency == nil, "no next price, because nothing renews outside a test session")
     var one: [String] = []; for await item in Transaction.currentEntitlements(for: "club") { one.append(item.unsafePayloadValue.productID) }; same(one, ["club"], "one product's entitlements")
     same(club.subscription?.pricingTerms.first?[offers: .introductory].count, 1, "introductory offers of a plan")
     let mine = SKProductSubscriptionPeriod(); mine.setValue(3, forKey: "numberOfUnits"); mine.setValue(SKProduct.PeriodUnit.week.rawValue, forKey: "unit"); check(mine.numberOfUnits == 3 && mine.unit == .week && SKProduct().productIdentifier == "", "objects that an app makes itself")
