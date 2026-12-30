@@ -3796,11 +3796,7 @@ int main() {
     faint_parts_anywhere();
     direct_shadows();
     kept_layers();
-<<<<<<< HEAD
-=======
     pinned_layers();
-    turned_photos();
->>>>>>> ba3e8d32 (Keep the picture of a layer whose visible part stays in place while the layer moves)
     steady_shadows();
     blur_masks();
     recolored_backdrop();
