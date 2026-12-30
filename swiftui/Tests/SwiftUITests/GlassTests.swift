@@ -185,11 +185,11 @@ private struct Resizing: View {
         func selected() -> Int { host.render(); return host.element(label: "Cart page") != nil ? 1 : 0 }
         #expect(selected() == 0)
         host.touchBegan(at: first, time: 1)
-        #expect(panes(host.render()).map(\.kind) == [.regular, .lens])
+        #expect(panes(host.render()).map(\.kind) == [.regular, .lensBelow, .lens])
         for i in 1...10 { host.touchMoved(at: CGPoint(x: first.x + (second.x - first.x) * Double(i) / 10, y: y), time: 1 + Double(i) / 60) }
         // The page changes when the finger lifts.
         #expect(selected() == 0)
-        #expect(panes(host.render()).map(\.kind) == [.regular, .lens])
+        #expect(panes(host.render()).map(\.kind) == [.regular, .lensBelow, .lens])
         host.touchEnded(at: second, time: 2)
         #expect(selected() == 1)
         #expect(panes(host.render()).map(\.kind) == [.regular])
