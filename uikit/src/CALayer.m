@@ -497,6 +497,7 @@ NSUInteger SIMLayoutStamp;
   if ([d respondsToSelector:@selector(drawLayer:inContext:)]) [d drawLayer:self inContext:c];
 }
 - (void)renderInContext:(CGContextRef)c {
+  [self simDisplayTree];
   SrImage *i = SIMCopyLayerImage(self);
   if (!i) return;
   sr_context_draw_image(SIMContext(c), i, SIMRect(self.bounds));

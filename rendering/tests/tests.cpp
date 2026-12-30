@@ -728,6 +728,14 @@ static void glass_layers() {
     };
     CHECK(contrast(SR_GLASS_REGULAR) > 10);
     CHECK(contrast(SR_GLASS_FROSTED) <= 3);
+    // Next to the screen, with only the shadow in sight, as while a screen slides in: nothing but the shadow is drawn.
+    for (double x : {202., -122.}) {
+        SrLayer *r = box(sr_rect(0, 0, 200, 200), white);
+        glass(sr_rect(x, 70, 120, 60), 30, SR_GLASS_REGULAR, r);
+        Pixels q = render(r, 200, 200, 2);
+        CHECK(is(q.at(200, 200), 255, 255, 255) && is(q.at(x > 0 ? 0 : 399, 200), 255, 255, 255) && q.at(x > 0 ? 399 : 0, 200)[0] > 200);
+        sr_release(r);
+    }
     // The lens is clear in the middle, and bends only what is near its rim.
     sr_layer_set_number(g, SR_GLASS, SR_GLASS_LENS);
     {

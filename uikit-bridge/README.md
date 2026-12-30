@@ -95,5 +95,7 @@ These need the custom compiler:
 
 These could be added here:
 
-- `@objc` methods of generic classes, and `@objc optional` requirements in an app's own protocols.
+- `@objc` methods of generic classes. `@objc optional` members of an app's own protocols work with calls such as `delegate?.done?(self)`,
+  but `if let done = delegate.done` always finds one, because the default counts.
+- An override in an extension works for methods and properties, not for initializers.
 - `async` versions of methods with a completion handler.
