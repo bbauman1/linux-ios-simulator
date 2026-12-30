@@ -68,7 +68,8 @@
    "body": "- `navigationSubtitle` shows a smaller text under the large and the small title with the look of iOS 26 and later. The toolbar places `subtitle`, `largeSubtitle` and `largeTitle` take views of the app's own instead. The text folds away with the large title. Its sizes are estimates until they are measured.\n- Views turned with `rotation3DEffect` take taps where they are drawn. Before, the untilted shape counted.\n- Four new pages in test app 18 for measuring subtitles.\n\nTests: SubtitleTests, TiltedTapTests.",
    "since": 1798669312.2068548,
    "ok": "e4d6f89527b0e37cda2d95eee3f27865bb5e2720",
-   "on": "be3f2524558b97523472760ef1baffcfb0b7603a"
+   "on": "be3f2524558b97523472760ef1baffcfb0b7603a",
+   "pull": 541
   },
   {
    "pr": 1000047,
@@ -479,7 +480,8 @@
   "1000035": 537,
   "1000038": 538,
   "1000039": 539,
-  "1000040": 540
+  "1000040": 540,
+  "1000045": 541
  },
  "clashed": []
 }
