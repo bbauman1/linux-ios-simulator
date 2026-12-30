@@ -10,7 +10,18 @@ struct _CCCryptor {
   size_t pending;  // input bytes the cipher is holding back
   bool encrypt, padding, stream;
   bool chained;    // uses an IV
+  // Apple's counter mode counts in the last 8 bytes only and starts again at zero there. BoringSSL's carries into the first 8.
+  bool counter;
+  uint8_t start[8];  // the first 8 bytes of the counter, which stay
+  uint64_t number;   // the last 8, for the block that comes next or is partly used
+  size_t used;       // bytes of that block
 };
+
+static void startCounter(struct _CCCryptor *c, const uint8_t *iv) {
+  memcpy(c->start, iv, 8);
+  c->number = c->used = 0;
+  for (int i = 8; i < 16; i++) c->number = c->number << 8 | iv[i];
+}
 
 static const EVP_CIPHER *cipherFor(CCAlgorithm alg, CCMode mode, size_t keyLength, CCCryptorStatus *status) {
   *status = kCCUnimplemented;
@@ -61,6 +72,8 @@ CCCryptorStatus CCCryptorCreateWithMode(CCOperation op, CCMode mode, CCAlgorithm
     return kCCUnspecifiedError;
   }
   EVP_CIPHER_CTX_set_padding(c->ctx, c->padding);
+  c->counter = mode == kCCModeCTR;
+  if (c->counter) startCounter(c, iv ? iv : zero);
   *out = c;
   return kCCSuccess;
 }
@@ -101,9 +114,18 @@ CCCryptorStatus CCCryptorUpdate(CCCryptorRef c, const void *in, size_t n, void *
   const uint8_t *p = in;
   while (n) {
     int part = n > 1 << 30 ? 1 << 30 : (int)n, written = 0;
+    uint64_t left = 0 - c->number;  // blocks until the counter starts again, where 0 stands for 2^64
+    bool wraps = c->counter && left && left <= 1 << 26 && (uint64_t)part >= left * 16 - c->used;
+    if (wraps) part = (int)(left * 16 - c->used);
     uint8_t scratch[EVP_MAX_BLOCK_LENGTH * 2];  // when nothing is written, out may be NULL
     if (!EVP_CipherUpdate(c->ctx, need ? (uint8_t *)out + done : scratch, &written, p, part)) return kCCUnspecifiedError;
     done += (size_t)written; p += part; n -= (size_t)part;
+    if (c->counter) { c->used += (size_t)part; c->number += c->used / 16; c->used %= 16; }
+    if (wraps) {
+      uint8_t iv[16] = {0};
+      memcpy(iv, c->start, 8);
+      if (!EVP_CipherInit_ex(c->ctx, NULL, NULL, NULL, iv, -1)) return kCCUnspecifiedError;
+    }
   }
   if (moved) *moved = done;
   return kCCSuccess;
@@ -132,6 +154,7 @@ CCCryptorStatus CCCryptorReset(CCCryptorRef c, const void *iv) {
   if (!c) return kCCParamError;
   if (!c->chained && c->stream) return kCCUnimplemented;  // RC4 would need its key again
   c->pending = 0;
+  if (c->counter) startCounter(c, iv ? iv : zero);
   return EVP_CipherInit_ex(c->ctx, NULL, NULL, NULL, !c->chained ? NULL : iv ? iv : zero, -1) ? kCCSuccess : kCCUnspecifiedError;
 }
 
