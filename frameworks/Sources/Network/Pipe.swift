@@ -11,13 +11,13 @@ public typealias PipeHandler = @convention(c) (UnsafeMutableRawPointer, Int32, U
 final class Pipe: @unchecked Sendable {
     let connection: NWConnection, queue = DispatchQueue(label: "Pipe")
     private let context: UnsafeMutableRawPointer, handler: PipeHandler
-    private var isOver = false
+    private var isOver = false, isOpen = false, isLeaving = false
 
     init(_ connection: NWConnection, _ context: UnsafeMutableRawPointer, _ handler: @escaping PipeHandler) {
         self.connection = connection; self.context = context; self.handler = handler
         connection.stateUpdateHandler = { [self] in
             switch $0 {
-            case .ready: handler(self.context, 1, nil, 0, 0); read()
+            case .ready: isOpen = true; handler(self.context, 1, nil, 0, 0); read()
             case .waiting(let error), .failed(let error): end(error)
             case .cancelled: end(nil)
             case .setup, .preparing: break
@@ -28,8 +28,18 @@ final class Pipe: @unchecked Sendable {
     private func read() {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { [self] data, _, isLast, error in
             if isOver { return }
-            data?.withUnsafeBytes { handler(context, 2, $0.baseAddress, $0.count, 0) }
+            if !isLeaving { data?.withUnsafeBytes { handler(context, 2, $0.baseAddress, $0.count, 0) } }
             if isLast || error != nil { end(error) } else { read() }
+        }
+    }
+    /// Says goodbye and reads on for a moment. Closing while bytes from the other side are unread makes the system reset the
+    /// connection, and then the other side can lose what was sent last, such as the reason for closing.
+    func leave() {
+        queue.async { [self] in
+            guard isOpen, !isOver, !isLeaving else { return connection.cancel() }
+            isLeaving = true
+            connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .idempotent)
+            queue.asyncAfter(deadline: .now() + 2) { self.connection.cancel() }
         }
     }
     private func end(_ error: NWError?) {
@@ -58,4 +68,4 @@ final class Pipe: @unchecked Sendable {
     Unmanaged<Pipe>.fromOpaque(pipe).takeUnretainedValue().connection.send(content: Data(bytes: bytes, count: count), completion: .idempotent)
 }
 /// Call it once. What was sent before still goes out, if the other side takes it.
-@_cdecl("tapsim_pipe_close") public func pipeClose(_ pipe: UnsafeMutableRawPointer) { Unmanaged<Pipe>.fromOpaque(pipe).takeRetainedValue().connection.cancel() }
+@_cdecl("tapsim_pipe_close") public func pipeClose(_ pipe: UnsafeMutableRawPointer) { Unmanaged<Pipe>.fromOpaque(pipe).takeRetainedValue().leave() }
