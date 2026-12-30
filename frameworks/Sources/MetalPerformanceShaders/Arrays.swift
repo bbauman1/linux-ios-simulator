@@ -27,7 +27,8 @@ open class MPSNDArrayDescriptor: NSObject, NSCopying {
   private func start(_ s: [Int]) { whole = s; cuts = s.map { 0..<$0 }; order = Array(s.indices) }
   open func length(ofDimension i: Int) -> Int { cuts.indices.contains(i) ? cuts[i].count : 1 }
   open func sliceRange(forDimension i: Int) -> MPSDimensionSlice { cuts.indices.contains(i) ? MPSDimensionSlice(start: cuts[i].lowerBound, length: cuts[i].count) : MPSDimensionSlice(start: 0, length: 1) }
-  open func sliceDimension(_ i: Int, withSubrange r: MPSDimensionSlice) { let first = cuts[i].lowerBound + r.start; cuts[i] = first..<min(cuts[i].upperBound, first + r.length) }
+  /// Counts in the dimension as it was: a second cut takes the place of the first.
+  open func sliceDimension(_ i: Int, withSubrange r: MPSDimensionSlice) { cuts[i] = r.start..<max(r.start, min(whole[order[i]], r.start + r.length)) }
   open func transposeDimension(_ i: Int, withDimension k: Int) { numberOfDimensions = max(numberOfDimensions, i + 1, k + 1); cuts.swapAt(i, k); order.swapAt(i, k) }
   open func permute(withDimensionOrder p: UnsafeMutablePointer<Int>) { let c = cuts, o = order; for i in c.indices { cuts[i] = c[p[i]]; order[i] = o[p[i]] } }
   open func dimensionOrder() -> SIMD16<UInt8> { var v = SIMD16<UInt8>(); for i in 0..<16 { v[i] = UInt8(i < order.count ? order[i] : i) }; return v }
@@ -68,7 +69,7 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   fileprivate init(_ b: any MTLBuffer, _ offset: Int, _ t: MPSDataType, _ sizes: [Int], _ strides: [Int], _ parent: MPSNDArray?, own: Bool) { device = b.device; data = b; self.offset = offset; dataType = t; self.sizes = sizes; self.strides = strides; self.parent = parent; self.own = own }
   /// Rows start at multiples of 16 bytes, unless the descriptor asks for packed ones.
   public init(device: any MTLDevice, descriptor d: MPSNDArrayDescriptor) {
-    self.device = device; dataType = d.dataType; sizes = d.sizes.isEmpty ? [1] : d.sizes; strides = packed(sizes, dataType.bytes, rows: d.preferPackedRows ? 1 : 16); offset = 0; own = true
+    self.device = device; dataType = d.dataType; sizes = d.sizes.isEmpty ? [1] : d.sizes; strides = packed(sizes, dataType.bytes, rows: d.preferPackedRows ? 1 : 16); offset = 0; own = true; tight = d.preferPackedRows
     data = device.makeBuffer(length: max(16, zip(sizes, strides).map(*).max()!), options: [])!
   }
   public convenience init(device: any MTLDevice, scalar: Double) { self.init(device: device, descriptor: MPSNDArrayDescriptor(.float32, [1])); store(start, .float32, Float(scalar)) }
@@ -80,7 +81,8 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   open func length(ofDimension i: Int) -> Int { if let view { return view.d.whole.indices.contains(i) ? view.d.whole[i] : 1 }; return size(i) }
   func size(_ i: Int) -> Int { sizes.indices.contains(i) ? sizes[i] : 1 }
   open func descriptor() -> MPSNDArrayDescriptor { (view?.d.copy() as? MPSNDArrayDescriptor) ?? MPSNDArrayDescriptor(dataType, sizes) }
-  open func resourceSize() -> Int { zip(sizes, strides).map(*).max()! }
+  open func resourceSize() -> Int { let n = zip(sizes, strides).map(*).max()!; return tight ? n : (n + 15) / 16 * 16 }
+  private var tight = false
   open func userBuffer() -> (any MTLBuffer)? { own ? nil : data }
   open func synchronize(on commandBuffer: any MTLCommandBuffer) {}
 
