@@ -82,7 +82,9 @@
    "sha": "62d893c817c700543768e22402aabcd8a010a40c",
    "title": "Bars from storyboards, a bar button's view, and names that library examples use",
    "body": "Found by building and running the example apps of open source UIKit libraries, unedited. Toast-Swift, TagListView, BottomPopup, JTAppleCalendar, Pastel, DropDown, NotificationBanner and DynamicButton now open and react to taps.\n\n**Fixes**\n- A navigation bar whose title colours come from a storyboard crashed the app at the start (DropDown, Cosmos).\n- `value(forKey: \"view\")` of a bar button gives its view. Many libraries point a pop-up at a button that way.\n- A page from a storyboard has the container's size when a custom presentation controller asks for it, so BottomPopup's card is as wide as the screen.\n- With stock Swift: an override in an extension with a nameless parameter (`forBoundsChange _: CGRect`) compiles, and so does `weak override var`.\n\n**New names**\n- `register(_: UINib?, forDecorationViewOfKind:)`, `UIApplication.supportedInterfaceOrientations(for:)`, `forBaselineLayout()`, `preferredFocusedView`, `CALayer.drawsAsynchronously`.\n\nTests cover each of them, except the card's width.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798671736.989031
+   "since": 1798671736.989031,
+   "ok": "62d893c817c700543768e22402aabcd8a010a40c",
+   "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495"
   },
   {
    "pr": 1000057,
@@ -104,8 +106,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798672431.2762985,
-  "beat": 1798672431.2762988
+  "since": 1798672435.251197,
+  "beat": 1798672435.2511973
  },
  "limit": 8,
  "runs": [
@@ -120,18 +122,6 @@
    ],
    "since": 1798671613.5019515,
    "beat": 1798672367.7873995
-  },
-  {
-   "by": "4c5726c8",
-   "kind": "check",
-   "prs": [
-    1000056
-   ],
-   "shas": [
-    "62d893c817c700543768e22402aabcd8a010a40c"
-   ],
-   "since": 1798671748.1744068,
-   "beat": 1798672422.5053678
   },
   {
    "by": "1109656f",
