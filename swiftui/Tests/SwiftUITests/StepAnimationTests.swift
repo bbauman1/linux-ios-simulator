@@ -50,6 +50,72 @@ import Testing
         if case .shape = node.content, node.frame.height == 10 { return [frame] }
         return node.children.flatMap { shapes($0, frame.origin) }
     }
+    @Test func loopsDontCountAsChanges() async throws {
+        struct Page: View {
+            @State var taps = 0
+            var body: some View { VStack { Button("Tap \(taps)") { taps += 1 }; Color.red.phaseAnimator([1.0, 0.5]) { $0.opacity($1) } animation: { _ in .linear(duration: 0.01) } } }
+        }
+        let host = phone(Page())
+        host.render()
+        #expect(!host.isOnlyLooping)
+        for _ in 0..<200 where !host.needsUpdate { try await Task.sleep(for: .milliseconds(5)) }
+        host.render()
+        #expect(host.isOnlyLooping)
+        host.tap(host.element(label: "Tap 0"))
+        host.render()
+        #expect(!host.isOnlyLooping)
+    }
+    @Test func colorSchemesFillTheWindowAtOnce() {
+        struct Page: View {
+            @State var moves = false
+            var body: some View { Color.red.frame(width: 50, height: moves ? 10 : 20).preferredColorScheme(.dark).onAppear { withAnimation(.linear(duration: 1).repeatForever()) { moves = true } } }
+        }
+        let host = phone(Page()), animator = Animator()
+        animator.update(host.render(at: 0), animation: host.animation, at: 0)
+        func backdrops(_ node: RenderNode) -> [Double] {
+            var own: [Double] = []
+            if case .shape(_, .color(let color), _) = node.content, node.frame.size == host.size, color.opacity == 1, node.opacity == 1 { own = [Double(color.red)] }
+            return own + node.children.flatMap(backdrops)
+        }
+        #expect(backdrops(animator.frame(at: 0.3)) == [0])
+        #expect(animator.isAnimating)
+    }
+    @Test func viewsHearOfEachPhase() {
+        final class Log { var phases: [ScenePhase] = [] }
+        struct Page: View {
+            let log: Log
+            @Environment(\.scenePhase) var phase
+            var body: some View { Text("\(phase)").onChange(of: phase) { log.phases.append($1) } }
+        }
+        let log = Log(), h = phone(Page(log: log))
+        h.enter(.active)
+        #expect(log.phases == [])
+        h.enter(.inactive); h.enter(.background)
+        #expect(log.phases == [.inactive, .background])
+        #expect(h.labels == ["background"])
+    }
+    @Test func changesInOnAppearAnimate() {
+        struct Letter: View {
+            @State var isGone = false
+            var body: some View {
+                Color.red.frame(width: 50, height: 10).opacity(isGone ? 0 : 1).animation(.linear(duration: 1).delay(1).repeatForever(autoreverses: false), value: isGone).onAppear { isGone = true }
+            }
+        }
+        struct Page: View {
+            @State var shows = false
+            var body: some View { VStack { Button("Show") { shows = true }; if shows { Letter() } } }
+        }
+        func opacity(_ node: RenderNode) -> Double { node.children.reduce(node.frame.height == 10 ? node.opacity : 1) { min($0, opacity($1)) } }
+        for page in [AnyView(Letter()), AnyView(Page())] {
+            let host = phone(page), animator = Animator()
+            animator.update(host.render(at: 0), animation: host.animation, at: 0)
+            if let button = host.element(label: "Show") {
+                host.tap(button)
+                animator.update(host.render(at: 0), animation: host.animation, at: 0)
+            }
+            #expect([0.5, 1.5, 2.5, 3.5].map { opacity(animator.frame(at: $0)) } == [1, 0.5, 1, 0.5])
+        }
+    }
     @Test func matchedViewsMoveBetweenPlaces() throws {
         let host = ViewHost(size: CGSize(width: 200, height: 100), rootView: Tabs(content: false)), animator = Animator()
         animator.update(host.render(), animation: nil, at: 0)
