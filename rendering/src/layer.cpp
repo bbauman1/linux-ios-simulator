@@ -252,6 +252,7 @@ struct Renderer {
         SkPaint paint;
         paint.setAntiAlias(true);
         paint.setAlphaf(alpha);
+        paint.setBlendMode(one_drawing);
         if (!clear(tint)) paint.setColorFilter(tint_filter(sk(tint)));
         bool multiplied = times.r != 1 || times.g != 1 || times.b != 1 || times.a != 1;
         if (multiplied) paint.setColorFilter(SkColorFilters::Blend(sk(times), nullptr, SkBlendMode::kModulate)->makeComposed(paint.refColorFilter()));
@@ -282,8 +283,17 @@ struct Renderer {
         } else if (src == SkRect::Make(img->bounds())) {
             draw_image(canvas, img, dst, smp, paint, frame && !frame->records());
         } else {
-            canvas->drawImageRect(img, src, dst, smp, &paint, SkCanvas::kStrict_SrcRectConstraint);
+            draw_image_part(canvas, img, src, dst, smp, paint, frame && !frame->records());
         }
+    }
+    // Half a turn and half a turn back leave a slant of 1e-16, and nothing that looks for upright pictures would find one.
+    static void straighten(SkCanvas *canvas) {
+        SkM44 m = canvas->getLocalToDevice();
+        float most = 0;
+        for (int i = 0; i < 4; i++) most = std::max(most, std::fabs(m.rc(i / 2, i % 2)));
+        bool any = false;
+        for (int i = 0; i < 4; i++) if (float v = std::fabs(m.rc(i / 2, i % 2)); v > 0 && v < most * 1e-6f) m.setRC(i / 2, i % 2, 0), any = true;
+        if (any) canvas->setMatrix(m);
     }
     void draw_gradient(const Presentation &p, float alpha) {
         auto &c = p.get(SR_GRADIENT_COLORS), &loc = p.get(SR_GRADIENT_LOCATIONS), &a = p.get(SR_GRADIENT_START), &b = p.get(SR_GRADIENT_END);
@@ -318,6 +328,7 @@ struct Renderer {
                                       SR_GRADIENT_DRAW_BEFORE | SR_GRADIENT_DRAW_AFTER, &local);
         SkPaint paint;
         paint.setAlphaf(alpha);
+        paint.setBlendMode(one_drawing);
         paint.setShader(std::move(shader));
         fill_shape(p, paint);
     }
@@ -577,6 +588,53 @@ struct Renderer {
         draw_border(p, alpha);
     }
 
+    // What a mask is made of, where it needs no layer of its own.
+    enum class Mask { none, shape, paint, any };
+    // `shape`: solid inside an outline, which then clips. Where that covers pixels in part, drawings over each other would let colours
+    // of the lower ones through, so it is for a layer that is `single`, or for edges that are the edges of pixels. `paint`: one gradient or picture, whose edges are the edges of pixels.
+    Mask kind_of_mask(const SrLayer *l, bool single, SkPath *outline, bool *smooth) {
+        if (!l->mask) return Mask::none;
+        const SrLayer *m = l->mask.get();
+        const Presentation q(m, time);
+        const bool filled = m->kind == SR_LAYER_SHAPE;
+        if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) < 1 || !m->children.empty() || m->picture || m->portal || m->mask || q.num(SR_SHADOW_OPACITY) > 0 || q.num(SR_BORDER_WIDTH) > 0 ||
+            q.num(SR_BLUR_RADIUS) > 0 || q.num(SR_BACKDROP_BLUR_RADIUS) > 0 || q.num(SR_MATERIAL) || q.num(SR_GLASS) || q.num(SR_BLEND_MODE) != SR_BLEND_NORMAL ||
+            q.get(SR_COLOR_MATRIX) != defaults()[SR_COLOR_MATRIX].value || (filled && q.num(SR_MASKS_TO_BOUNDS))) return Mask::any;
+        const SkM44 place = to_parent(q, nullptr);
+        if (place.row(3) != SkV4{0, 0, 0, 1}) return Mask::any;
+        const SkMatrix at = place.asM33();
+        const SkMatrix pixels = canvas->getLocalToDeviceAs3x3() * at;
+        auto on_pixels = [&](const SkRect &r) {
+            if (!pixels.isScaleTranslate() || (!frame && canvas->imageInfo().colorType() == kUnknown_SkColorType)) return false;
+            const SkRect d = pixels.mapRect(r);
+            for (float v : {d.fLeft, d.fTop, d.fRight, d.fBottom}) if (std::fabs(v - std::round(v)) > .01f) return false;
+            return true;
+        };
+        const float back = (float)q.color(SR_BACKGROUND_COLOR).a;
+        if (back >= 1 && !filled) {
+            if (!single && (q.num(SR_CORNER_RADIUS) > 0 || !on_pixels(q.bounds()))) return Mask::any;
+            *smooth = q.num(SR_CORNER_RADIUS) > 0 || q.num(SR_EDGE_ANTIALIASING);
+            *outline = (q.num(SR_CORNER_RADIUS) > 0 ? for_filling(shape(q)) : SkPath::Rect(q.bounds())).makeTransform(at);
+            return Mask::shape;
+        }
+        if (back > 0) return Mask::any;
+        if (filled) {
+            if (m->image || q.color(SR_FILL_COLOR).a < 1 || (!clear(q.color(SR_STROKE_COLOR)) && q.num(SR_LINE_WIDTH) > 0)) return Mask::any;
+            SkPathBuilder b(q.path);
+            b.setFillType(q.num(SR_FILL_EVEN_ODD) ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding);
+            *outline = for_filling(b.detach()).makeTransform(at);
+            *smooth = true;
+            if (SkRect r; !single && !(q.path.isRect(&r) && on_pixels(r))) return Mask::any;
+            return Mask::shape;
+        }
+        if (!on_pixels(q.bounds()) || q.num(SR_CORNER_RADIUS) > 0 || bool(m->image) == (m->kind == SR_LAYER_GRADIENT)) return Mask::any;
+        if (m->image && (q.get(SR_CONTENTS_RECT) != kUnit || q.get(SR_CONTENTS_CENTER) != kUnit || image_rect(m, q) != q.bounds())) return Mask::any;
+        *outline = SkPath::Rect(at.mapRect(q.bounds()));
+        *smooth = false;
+        return Mask::paint;
+    }
+    SkBlendMode one_drawing = SkBlendMode::kSrcOver;  // how draw_gradient and draw_contents draw
+
     // Draws in the layer's own coordinates; the canvas is already placed.
     void draw_layer(const SrLayer *l, const Presentation &p) {
         float opacity = opacity_of(p) * fade;
@@ -591,9 +649,14 @@ struct Renderer {
         // One drawing operation can carry the opacity itself.
         int parts = !clear(p.color(SR_BACKGROUND_COLOR)) + (l->image || l->picture) + (p.num(SR_BORDER_WIDTH) > 0) +
                     (l->kind == SR_LAYER_GRADIENT) + 2 * (l->kind == SR_LAYER_SHAPE) + 2 * (!l->children.empty() || l->portal) + 2 * shadow;
-        bool group = (opacity < 1 && parts > 1) || blend != SR_BLEND_NORMAL || blur > 0 || matrix || l->mask;
+        SkPath outline;
+        bool smooth = false;
+        const Mask mask = kind_of_mask(l, parts <= 1, &outline, &smooth);
+        const bool masked = mask == Mask::paint || mask == Mask::any;
+        if (mask == Mask::shape || mask == Mask::paint) canvas->save(), canvas->clipPath(outline, smooth);
+        bool group = (opacity < 1 && parts > 1) || blend != SR_BLEND_NORMAL || blur > 0 || matrix || masked;
         // Inside a group there is no backdrop to see, so a fade draws it first.
-        bool early = group && !l->mask && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL;
+        bool early = group && !masked && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL;
         // With glass further inside, everything fades by itself.
         if (early && holds_glass(l)) group = early = false;
         // With a backdrop further inside, the group begins as a copy of what is behind it. Then the two are mixed.
@@ -654,7 +717,16 @@ struct Renderer {
         }
         draw_body(l, p, opacity);
         if (shadow) canvas->restore();
-        if (l->mask) {
+        if (mask == Mask::paint) {
+            const Presentation q(l->mask.get(), time);
+            canvas->save();
+            canvas->concat(to_parent(q, nullptr));
+            one_drawing = SkBlendMode::kDstIn;
+            if (l->mask->image) draw_contents(l->mask.get(), q, 1); else draw_gradient(q, 1);
+            one_drawing = SkBlendMode::kSrcOver;
+            canvas->restore();
+        }
+        if (mask == Mask::any) {
             SkPaint in;
             in.setBlendMode(SkBlendMode::kDstIn);
             canvas->saveLayer(nullptr, &in);
@@ -662,6 +734,7 @@ struct Renderer {
             canvas->restore();
         }
         if (group) canvas->restore();
+        if (mask == Mask::shape || mask == Mask::paint) canvas->restore();
         in_glass_container = container;
         fade = around;
     }
@@ -672,6 +745,7 @@ struct Renderer {
         for (SrLayer *s : l->shown_in) if (!portals && (s->portal_flags & SR_PORTAL_HIDES_SOURCE)) return;
         canvas->save();
         canvas->concat(to_parent(p, parent));
+        straighten(canvas);
         bool visible = true;
         if (!p.num(SR_DOUBLE_SIDED)) {
             SkMatrix m = canvas->getLocalToDeviceAs3x3();

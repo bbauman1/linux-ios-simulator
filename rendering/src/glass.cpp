@@ -859,6 +859,7 @@ struct GlassCache::Data {
     std::vector<GlassShape> shapes;
     GlassStyle style;
     float alpha = -1;
+    SkPoint asked = {NAN, NAN};  // where the first shape should have been the last time
     SkIRect source{}, drawn{};
     Map map;
     Print print;
@@ -1090,6 +1091,23 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
     // A keyboard slides in with the same shape. On whole pixels it keeps its map, which is the largest part of drawing it.
     if (style.kind == SR_GLASS_KEYBOARD) for (auto &s : shapes)
         s.rect = SkRect::MakeXYWH(std::round(s.rect.fLeft), std::round(s.rect.fTop), std::round(s.rect.width()), std::round(s.rect.height()));
+    // Other glass keeps its map on a page that slides, at the nearest whole pixel. It gets its exact place once it rests.
+    if (cache.data && style.kind != SR_GLASS_LENS && style.kind != SR_GLASS_LENS_BELOW) {
+        auto &d = *cache.data;
+        const SkPoint now = {shapes[0].rect.fLeft, shapes[0].rect.fTop}, before = d.asked;
+        d.asked = now;
+        bool slides = !g_exact_pictures && before != now && d.shapes.size() == shapes.size();
+        for (size_t i = 0; slides && i < shapes.size(); i++) {
+            const SkRect a = d.shapes[i].rect.makeOffset(-d.shapes[0].rect.fLeft, -d.shapes[0].rect.fTop), b = shapes[i].rect.makeOffset(-now.fX, -now.fY);
+            slides = std::fabs(a.fLeft - b.fLeft) < 0.02f && std::fabs(a.fTop - b.fTop) < 0.02f && std::fabs(a.fRight - b.fRight) < 0.02f && std::fabs(a.fBottom - b.fBottom) < 0.02f;
+        }
+        if (slides) {
+            const float x = now.fX - d.shapes[0].rect.fLeft, y = now.fY - d.shapes[0].rect.fTop;
+            const float dx = std::round(x) - x, dy = std::round(y) - y;
+            for (auto &s : shapes) s.rect.offset(dx, dy);
+            if (std::fabs(dx) > 0.02f || std::fabs(dy) > 0.02f) g_moved_pictures++;
+        }
+    }
     SkImageInfo info;
     size_t stride = 0;
     SkIPoint origin{};

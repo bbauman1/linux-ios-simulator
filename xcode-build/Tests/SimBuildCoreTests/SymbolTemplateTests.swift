@@ -38,6 +38,12 @@ import Testing
         let bytes: [Int] = data[at..<at + 4].map { Int($0) }
         let width: Int = bytes[0] + bytes[1] << 8
         #expect(width == 54 * 64)
+        // The outline: edges, counts, a zero, coordinates, commands. The reader is in symbols/src/simsymbols.c.
+        func number(_ at: Int) -> Int { Int(data[at]) + Int(data[at + 1]) << 8 }
+        let start = number(4 + 12 * 8), verbs = number(start + 8), values = number(start + 10)
+        #expect(number(start + 12) == 0)
+        #expect(verbs == regular.elements.count && values == regular.points.count * 2)
+        #expect(data[start + 14 + values * 2] == 0)  // begins with a move
         #expect(try read("<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0h1'/></svg>") == nil)
     }
     @Test func pathsAreRead() {
