@@ -7,7 +7,7 @@ import UIKit
   guard let folder = ProcessInfo.processInfo.environment["PICTURES"] else { return }; window.layoutIfNeeded(); run(0.4)
   try? UIGraphicsImageRenderer(bounds: window.bounds).image { window.layer.render(in: $0.cgContext) }.pngData()?.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
 }
-final class Ear: NSObject, PKCanvasViewDelegate, PKToolPickerObserver {
+final class Follower: NSObject, PKCanvasViewDelegate, PKToolPickerObserver {
   var changes = 0, rendered = 0, shown: [Bool] = [], tools = 0
   func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) { changes += 1 }
   func canvasViewDidFinishRendering(_ canvasView: PKCanvasView) { rendered += 1 }
@@ -49,7 +49,7 @@ func color(_ image: UIImage, _ x: Int, _ y: Int) -> [UInt8] {
 final class App: UIResponder, UIApplicationDelegate {
   func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { Timer.scheduledTimer(withTimeInterval: 0.01, repeats: false) { _ in MainActor.assumeIsolated { self.test() } }; return true }
   func test() {
-    UIView.setAnimationsEnabled(false); let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852)), root = UIViewController(), canvas = PKCanvasView(frame: CGRect(x: 0, y: 0, width: 393, height: 852)), ear = Ear(); root.view.addSubview(canvas); window.rootViewController = root; window.makeKeyAndVisible(); canvas.delegate = ear; check(canvas.delegate === ear, "delegate")
+    UIView.setAnimationsEnabled(false); let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852)), root = UIViewController(), canvas = PKCanvasView(frame: CGRect(x: 0, y: 0, width: 393, height: 852)), ear = Follower(); root.view.addSubview(canvas); window.rootViewController = root; window.makeKeyAndVisible(); canvas.delegate = ear; check(canvas.delegate === ear, "delegate")
     same(canvas.panGestureRecognizer.minimumNumberOfTouches, 2, "two fingers scroll"); canvas.drawingPolicy = .pencilOnly; same(canvas.panGestureRecognizer.minimumNumberOfTouches, 1, "one without a pencil"); canvas.drawingPolicy = .anyInput
     let colors: [UIColor] = [.systemRed, .darkGray, .systemYellow, .black, .systemBlue, .systemTeal, .systemOrange, .systemPurple]; var strokes: [PKStroke] = []
     for (i, type) in PKInkingTool.InkType.allCases.enumerated() {

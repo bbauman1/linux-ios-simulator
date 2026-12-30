@@ -172,3 +172,9 @@ nonisolated func pixels(_ image: UIImage) -> CGFloat { image.size.width * image.
 check(pixels(small.image { _ in }) == 4, "pictures off the main actor")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)
+// On iOS an action may take nothing, the sender, or the sender and the event.
+final class ActionTarget: NSObject {
+  @IBAction func none() {}
+  @IBAction func one(_ sender: Any) {}
+  @IBAction func two(_ sender: Any, event: UIEvent) {}
+}
