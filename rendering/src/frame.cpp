@@ -472,7 +472,7 @@ private:
                 if (!middle.isEmpty()) middle.offset(-corner);
                 auto part = [&](SkIRect r) {
                     if (!r.intersect(all)) return;
-                    if (!paint.isSrcOver() || paint.getAlpha() != 255 || paint.getColorFilter()) { c->drawRect(SkRect::Make(r), paint); return; }
+                    if (!paint.isSrcOver() || paint.getAlpha() != 255 || paint.getColorFilter()) { c->save(); c->clipIRect(r); c->drawRect(SkRect::Make(r), paint); c->restore(); return; }
                     auto d = sk_make_sp<Prepared>();
                     d->filter = done, d->area = r, d->paint = paint;
                     c->drawDrawable(d.get());

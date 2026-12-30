@@ -2411,6 +2411,47 @@ static void blur_masks() {
     sr_release(full); sr_release(zero); sr_release(half); sr_release(fade);
 }
 // Content that gets blurrier and fainter towards one side, next to the same content with the blur and strength of one row everywhere.
+// The surroundings of a solid picture get its shadow once, also in a frame, where they are drawn in pieces around its middle.
+static void shadow_around_solid() {
+    auto draw = [](SrContext *c, double turn, int around) {
+        sr_context_set_fill_color(c, {1, 1, 1, 1}); sr_context_fill_rect(c, {{0, 0}, {300, 400}});
+        if (around == 1) { sr_context_set_alpha(c, .999); sr_context_begin_layer(c); }
+        if (around == 2) sr_context_begin_filter_layer(c, .2, nullptr);
+        sr_context_save(c);
+        sr_context_concat(c, {turn, 0, 0, turn, 150 * (1 - turn), 200 * (1 - turn)});
+        sr_context_set_shadow(c, {0, 0}, 40, {0, 0, 0, .3});
+        sr_context_begin_layer(c);
+        sr_context_save(c);
+        SrPath *path = sr_path_create();
+        sr_path_add_rounded_rect(path, {{50, 140}, {200, 120}}, 20, 20);
+        sr_context_clip_path(c, path, false);
+        sr_context_set_fill_color(c, {0, .7, .8, 1}); sr_context_fill_rect(c, {{40, 130}, {220, 140}});
+        sr_context_restore(c);
+        sr_context_end_layer(c);
+        sr_context_restore(c);
+        if (around) sr_context_end_layer(c);
+        sr_release(path);
+    };
+    for (const double turn : {1., 1.13}) {
+        std::vector<Pixels> all;
+        for (const int around : {0, 1, 2}) {
+            SrContext *c = sr_context_create_bitmap(900, 1200, 3), *r = sr_context_create_recording({300, 400});
+            draw(c, turn, around), draw(r, turn, around);
+            SrPicture *p = sr_context_finish_recording(r);
+            SrLayer *root = box({{0, 0}, {300, 400}}, none);
+            sr_layer_set_picture(root, p);
+            SrImage *i = sr_context_copy_image(c);
+            all.push_back(read(i)), all.push_back(render(root, 300, 400, 3));
+            sr_release(i); sr_release(root); sr_release(p); sr_release(r); sr_release(c);
+        }
+        for (const Pixels &one : all) {
+            // Half of the shadow falls on the outside of the edge.
+            const int edge = (int)(450 - 300 * turn);
+            NEAR(one.at(edge - 3, 600)[1], 255 * (1 - .3 * .48), 4);
+            for (const int x : {20, 60, 100}) NEAR(one.at(x, 600)[1], all[2].at(x, 600)[1], 2);
+        }
+    }
+}
 static void soft_edges() {
     auto content = [](SrContext *c) {
         for (int i = 0; i < 12; i++) { sr_context_set_fill_color(c, {i / 12., .5, 1 - i / 12., 1}); sr_context_fill_rect(c, {{i * 18. + 3, -20}, {9, 340}}); }
@@ -2565,7 +2606,7 @@ static void anchors_in_front() {
 }
 int main() {
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); blur_masks(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); blur_masks(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
