@@ -60,7 +60,7 @@ static inline SrPath *sim__box(double x, double y, double w, double h, double r)
 }
 
 /// An iPad's bar, from iOS 18.0 on an 11-inch iPad Pro: time and date at the left, upright the dots for several windows in the middle.
-static inline bool sim_status_bar_is_pad(double width, double safe_top) { return width >= 700 && safe_top > 0 && safe_top < 40; }
+static inline bool sim_status_bar_is_pad(double safe_top) { return safe_top > 20 && safe_top < 40; }
 static inline double sim__status_text(SrContext *c, SrFont *font, SrColor ink, const char *text, double x, double foot) {
     SrTextAttributes a = sr_text_attributes_default();
     a.font = font; a.color = ink;
@@ -156,8 +156,8 @@ static inline void sim__status_bar_draw_glass_pad(SrContext *c, double width, in
 /// `ios` the major version, `look` a SimBarLook. On its side, a phone shows no status bar, so don't call this then.
 /// `name` is the app's, which an iPad shows on iOS 27.
 static inline void sim_status_bar_draw(SrContext *c, double width, double safe_top, int ios, int look, const char *name) {
-    if (ios >= 26 && sim_status_bar_is_pad(width, safe_top)) { sim__status_bar_draw_glass_pad(c, width, look, name); return; }
-    if (sim_status_bar_is_pad(width, safe_top)) { sim__status_bar_draw_pad(c, width, look); return; }
+    if (ios >= 26 && sim_status_bar_is_pad(safe_top)) { sim__status_bar_draw_glass_pad(c, width, look, name); return; }
+    if (sim_status_bar_is_pad(safe_top)) { sim__status_bar_draw_pad(c, width, look); return; }
     bool glass = ios >= 26, light = look & SIM_BAR_ICONS_LIGHT;
     double v = light ? 1 : 0, time = look & SIM_BAR_TIME_LIGHT ? 1 : 0;
     SrColor ink = sr_rgba(v, v, v, 1);
@@ -249,7 +249,7 @@ static inline void sim_pad_handle_draw(SrContext *c, double width, double height
 /// Apple's is black or white. iOS 27.2 shows none on iPhones in the captures, and on an iPad also a handle for the window's size. Draw it above everything, like the status bar.
 /// `light` is for a dark page. Devices with a home button have a `safe_bottom` of 0, and no such bar.
 static inline void sim_home_indicator_draw(SrContext *c, double width, double height, double safe_bottom, int ios, bool light) {
-    bool pad = fmin(width, height) >= 700;
+    bool pad = height >= 700 && safe_bottom < 30;  // also in a narrow window; phones have 34 upright, and are lower on their side
     if ((ios >= 27 && !pad) || safe_bottom <= 0) return;
     if (pad && ios >= 26) {
         double long_side = floor(width * 0.3275), x = (width - long_side) / 2, top = height - 13;

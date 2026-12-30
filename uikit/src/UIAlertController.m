@@ -137,7 +137,7 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
   return l;
 }
 - (void)loadView {
-  _UIAlertControllerView *v = [[_UIAlertControllerView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  _UIAlertControllerView *v = [[_UIAlertControllerView alloc] initWithFrame:SIMWindowBounds()];
   v.owner = self;
   self.view = v;
   BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet && !self.simGlass, bubble = self.simInPopover;
