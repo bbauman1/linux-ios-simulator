@@ -4554,6 +4554,37 @@ static void TestNewSearch(NSString *dir) {
   SIMHostSetHardwareKeyboard(YES);
   FreshRoot();
 }
+static void TestLayerContents(void) {
+  UIView *root = FreshRoot(), *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
+  [root addSubview:v];
+  UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10, 10)];
+  __block size_t width = 0, row = 0; __block void *data = NULL;
+  UIImage *image = [r imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    width = CGBitmapContextGetWidth(c.CGContext); row = CGBitmapContextGetBytesPerRow(c.CGContext); data = CGBitmapContextGetData(c.CGContext);
+    [UIColor.redColor setFill]; [c fillRect:CGRectMake(0, 0, 10, 10)];
+  }];
+  CHECK(width == 10 * UIScreen.mainScreen.scale && row >= width * 4 && data);
+  CHECK(CGRectEqualToRect(v.layer.contentsRect, CGRectMake(0, 0, 1, 1)) && CGRectEqualToRect(v.layer.contentsCenter, CGRectMake(0, 0, 1, 1)));
+  v.layer.contents = (__bridge id)image.CGImage;
+  v.layer.contentsCenter = CGRectMake(0.4, 0.4, 0.2, 0.2);
+  CHECK(CGRectEqualToRect(v.layer.contentsCenter, CGRectMake(0.4, 0.4, 0.2, 0.2)));
+  // Filters, made by name because no header has them.
+  id blur = [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:@"gaussianBlur"];
+  [blur setValue:@6 forKey:@"inputRadius"];
+  v.layer.filters = @[blur];
+  NEAR(Read(v, SR_BLUR_RADIUS), 6, 0);
+  v.layer.filters = nil;
+  NEAR(Read(v, SR_BLUR_RADIUS), 0, 0);
+  // A sublayer that a backdrop's filter takes as its input isn't drawn.
+  CALayer *backdrop = [NSClassFromString(@"CABackdropLayer") layer];
+  id variable = [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:@"variableBlur"];
+  [variable setValue:@"source" forKey:@"inputSourceSublayerName"];
+  backdrop.filters = @[variable];
+  UIView *source = [UIView new], *other = [UIView new];
+  source.layer.name = @"source";
+  [backdrop addSublayer:source.layer]; [backdrop addSublayer:other.layer];
+  NEAR(Read(source, SR_HIDDEN), 1, 0); NEAR(Read(other, SR_HIDDEN), 0, 0);
+}
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -4595,7 +4626,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestOwnAnimationName();
@@ -4643,6 +4674,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
+    TestLayerContents();
     TestGlass(dir);
     TestNewSearch(dir);
     printf("%d checks, %d failed\n", gChecks, gFailures);

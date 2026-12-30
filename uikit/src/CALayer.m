@@ -116,6 +116,8 @@ static void AnimationDone(void *user, bool finished) {
   for (SIMAnimationState *s in r->_states) [s releasePendingFinished:finished];
 }
 
+CALayerContentsFilter const kCAFilterNearest = @"nearest", kCAFilterLinear = @"linear", kCAFilterTrilinear = @"trilinear";
+CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFormatRGBA16Float = @"RGBAh", kCAContentsFormatGray8Uint = @"Gray8";
 @implementation CALayer { SIM_SWIFT_HALF
   SrLayer *_sr;
   NSMutableArray<CALayer *> *_subs;
@@ -135,7 +137,7 @@ static void AnimationDone(void *user, bool finished) {
   if ((self = [super init])) {
     _sr = sr_layer_create([[self class] simLayerKind]);
     _subs = [NSMutableArray new];
-    _contentsScale = 1;
+    _contentsScale = 1; _contentsFormat = kCAContentsFormatRGBA8Uint;
     _allowsGroupOpacity = YES;
     // What Apple's simulator draws for a plain cornerRadius isn't quite a circle.
     sr_layer_set_number(_sr, SR_CORNER_CURVE, SR_CORNER_UIKIT);
@@ -333,8 +335,15 @@ COLOR(shadowColor, setShadowColor, _shadow, SR_SHADOW_COLOR)
 }
 - (void)setContents:(id)c {
   _contents = c;
-  sr_layer_set_image(_sr, [c isKindOfClass:[SIMCGImage class]] ? ((SIMCGImage *)c)->_i : NULL);
+  SrImage *i = [c isKindOfClass:[SIMCGImage class]] ? ((SIMCGImage *)c)->_i : NULL;
+  // A CGImage has no scale of its own; the layer says how many of its pixels make a point.
+  if (i && _contentsScale > 0 && _contentsScale != 1 && sr_image_scale(i) == 1) {
+    SrImage *scaled = sr_image_copy_with_scale(i, _contentsScale);
+    sr_layer_set_image(_sr, scaled);
+    sr_release(scaled);
+  } else sr_layer_set_image(_sr, i);
 }
+- (void)setContentsScale:(CGFloat)k { if (k != _contentsScale) { _contentsScale = k; if (_contents) self.contents = _contents; } }
 static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   static NSArray *a; static dispatch_once_t once;
   // Core Animation names edges in a y-up world, so on iOS its "top" is the bottom of the screen.
@@ -348,6 +357,16 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   NSUInteger i = [Gravities() indexOfObject:g];
   sr_layer_set_number(_sr, SR_CONTENTS_GRAVITY, i == NSNotFound ? 0 : i);
 }
+- (CGRect)contentsRect { double v[4] = {0, 0, 1, 1}; sr_layer_get(_sr, SR_CONTENTS_RECT, v, 4); return CGRectMake(v[0], v[1], v[2], v[3]); }
+- (void)setContentsRect:(CGRect)r { double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; [self simSet:SR_CONTENTS_RECT values:v count:4]; }
+- (CGRect)contentsCenter { double v[4] = {0, 0, 1, 1}; sr_layer_get(_sr, SR_CONTENTS_CENTER, v, 4); return CGRectMake(v[0], v[1], v[2], v[3]); }
+- (void)setContentsCenter:(CGRect)r { double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; sr_layer_set(_sr, SR_CONTENTS_CENTER, v, 4); }
+- (CALayerContentsFilter)magnificationFilter { return [self simNumber:SR_CONTENTS_FILTER] == SR_FILTER_NONE ? kCAFilterNearest : kCAFilterLinear; }
+- (void)setMagnificationFilter:(CALayerContentsFilter)f { sr_layer_set_number(_sr, SR_CONTENTS_FILTER, [f isEqualToString:kCAFilterNearest] ? SR_FILTER_NONE : SR_FILTER_LINEAR); }
+- (CALayerContentsFilter)minificationFilter { return self.magnificationFilter; }
+- (void)setMinificationFilter:(CALayerContentsFilter)f { self.magnificationFilter = f; }
+- (BOOL)isDoubleSided { return [self simNumber:SR_DOUBLE_SIDED] != 0; }
+- (void)setDoubleSided:(BOOL)d { sr_layer_set_number(_sr, SR_DOUBLE_SIDED, d); }
 - (CGSize)shadowOffset { double v[2] = {0}; sr_layer_get(_sr, SR_SHADOW_OFFSET, v, 2); return CGSizeMake(v[0], v[1]); }
 - (void)setShadowOffset:(CGSize)s { double v[2] = {s.width, s.height}; [self simSet:SR_SHADOW_OFFSET values:v count:2]; }
 - (void)setMask:(CALayer *)m { _mask = m; sr_layer_set_mask(_sr, m ? m->_sr : NULL); }

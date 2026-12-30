@@ -411,12 +411,13 @@ NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(
 @interface UIGraphicsImageRendererContext () { @public SIMCGContext *_c; CGSize _size; }
 @property(nonatomic) UIGraphicsImageRendererFormat *format;
 @end
+SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CGBitmap.m
 @implementation UIGraphicsImageRendererContext
 - (instancetype)initWithSize:(CGSize)s format:(UIGraphicsImageRendererFormat *)f {
   if ((self = [super init])) {
     CGFloat k = f.scale > 0 ? f.scale : UIScreen.mainScreen.scale;
     _size = s; _format = f;
-    _c = [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)MAX(1, ceil(s.width * k)), (int32_t)MAX(1, ceil(s.height * k)), k)];
+    _c = SIMImageContext(MAX(1, ceil(s.width * k)), MAX(1, ceil(s.height * k)), k, f.opaque);
     if (f.opaque) {
       sr_context_save(_c->_c);
       sr_context_set_fill_color(_c->_c, sr_rgba(0, 0, 0, 1));

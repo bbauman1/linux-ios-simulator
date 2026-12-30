@@ -189,7 +189,11 @@ struct Renderer {
         if (l->picture) {
             canvas->save();
             canvas->clipRect(p.bounds(), true);
-            if (alpha < 1 || !clear(tint)) canvas->drawPicture(l->picture->picture, nullptr, &paint);
+            if (alpha < 1 || !clear(tint) || l->picture->erases) {
+                canvas->saveLayer(nullptr, &paint);
+                l->picture->picture->playback(canvas);
+                canvas->restore();
+            }
             else l->picture->draw(canvas);
             canvas->restore();
             return;
