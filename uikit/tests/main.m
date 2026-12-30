@@ -4937,7 +4937,7 @@ static uint32_t PixelOf(CGImageRef i, size_t x, size_t y) {
 }
 static void TestCorners(void) {
   UIView *root = gWindow.rootViewController.view;
-  UIView *card = Block(root, 100, 200, 100), *in = Block(card, 10, 10, 30);
+  UIView *card = Block(root, 100, 200, 100), *in = Block(card, 25, 25, 30);
   card.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:24]];
   in.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius containerConcentricRadiusWithMinimum:4]];
   SIMHostAdvance(0.05);
@@ -4951,7 +4951,7 @@ static void TestCorners(void) {
   in.cornerConfiguration = nil;
   CHECK(in.layer.cornerRadius == 0 && [in.cornerConfiguration isEqual:[UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:0]]]);
   // Near the corner of the screen
-  UIView *low = Block(root, 8, root.bounds.size.height - 108, 100);
+  UIView *low = Block(root, 58, root.bounds.size.height - 58, 100);
   low.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius containerConcentricRadius]];
   SIMHostAdvance(0.05);
   CGFloat near = [low effectiveRadiusForCorner:UIRectCornerBottomLeft];
