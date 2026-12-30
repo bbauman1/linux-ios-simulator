@@ -1,14 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000063,
-   "branch": "viewer/line-order",
-   "sha": "6ceda553703076a1e55133308ba42167e0dce374",
-   "title": "Later changes let an earlier one go first if they conflict",
-   "body": "A change that touches much and takes long to check found a new conflict with main each time, because smaller ones that arrived later landed while it was in its check. It had to be merged and checked again, four times in one case.\n\nNow a change doesn't join a group while an earlier one in line, which isn't in that group, conflicts with it. It waits until that one has landed, was refused or changed, and then goes on. One that conflicts with main holds nobody up, and while a fault is being searched everything goes as before.\n\nTried on the queue as it is: of eight changes, the four that conflict with the first one would wait. New cases are in `scripts/test-merge.py`.",
-   "since": 1798673200.8911827
-  },
-  {
    "pr": 475,
    "branch": "apps/untried-swiftui",
    "sha": "639127805c3377952c060ad44df30b8b53c51138",
@@ -17,6 +9,14 @@
    "since": 1798663997.0548246,
    "ok": "4435376336462c724c777a120959061f69578c2e",
    "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495"
+  },
+  {
+   "pr": 1000063,
+   "branch": "viewer/line-order",
+   "sha": "6ceda553703076a1e55133308ba42167e0dce374",
+   "title": "Later changes let an earlier one go first if they conflict",
+   "body": "A change that touches much and takes long to check found a new conflict with main each time, because smaller ones that arrived later landed while it was in its check. It had to be merged and checked again, four times in one case.\n\nNow a change doesn't join a group while an earlier one in line, which isn't in that group, conflicts with it. It waits until that one has landed, was refused or changed, and then goes on. One that conflicts with main holds nobody up, and while a fault is being searched everything goes as before.\n\nTried on the queue as it is: of eight changes, the four that conflict with the first one would wait. New cases are in `scripts/test-merge.py`.",
+   "since": 1798673200.8911827
   },
   {
    "pr": 1000044,
