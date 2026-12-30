@@ -41,6 +41,13 @@
    "sha": "d63ef912c118e989d6fe0965896fb91f77f7dcfd",
    "title": "CoreVideo, Spatial, event screens and 79 device and service frameworks",
    "since": 1798613756.442245
+  },
+  {
+   "pr": 292,
+   "branch": "rendering/engine",
+   "sha": "1fff2dbc78dc0511488bee70d427308fae186fca",
+   "title": "Work out shadows only where they show",
+   "since": 1798613957.508681
   }
  ],
  "refused": {},
