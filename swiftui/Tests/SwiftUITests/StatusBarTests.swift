@@ -3,7 +3,9 @@ import Testing
 
 @MainActor @Suite struct StatusBarTests {
     @Test func appsCanHideTheHomeIndicator() {
-        #expect(!phone(Text("a")).statusBar.hidesHomeIndicator && phone(Text("a").persistentSystemOverlays(.hidden)).statusBar.hidesHomeIndicator)
+        let h = phone(Text("a").persistentSystemOverlays(.hidden)), plain = phone(Text("a"))
+        _ = (h.render(), plain.render())
+        #expect(h.statusBar.hidesHomeIndicator && !plain.statusBar.hidesHomeIndicator)
     }
     @Test func appsHideTheStatusBar() {
         struct Page: View {
