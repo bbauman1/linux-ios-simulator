@@ -328,7 +328,8 @@ private struct KeyboardBar: View {
     var body: some View {
         let items = Array(editing.bar.get().enumerated())
         let content = ForEach(items, id: \.offset) { $0.element.content }
-        ChildrenReader(content.transformEnvironment(\.self) { if traits.usesGlass { ($0.fontWeight, $0.tintColor) = (.medium, Color.primary.resolve(in: $0)) } }) { children in
+        // These children are only drawn on glass.
+        ChildrenReader(content.tint(Color.primary).environment(\.fontWeight, .medium)) { children in
             VStack(spacing: 0) {
                 if !children.isEmpty, traits.usesGlass {
                     // What is between two spacers shares a piece of glass.

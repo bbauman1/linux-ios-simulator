@@ -107,8 +107,16 @@ extension UIContentSizeCategory {
 }
 
 extension View {
-    /// Taken for compatibility: there is no on-screen keyboard to change.
-    nonisolated public func keyboardType(_ type: UIKeyboardType) -> some View { self }
+    public func keyboardType(_ type: UIKeyboardType) -> some View {
+        keyboardKind(switch type {
+        case .emailAddress: .email
+        case .URL, .webSearch: .url
+        case .numberPad, .asciiCapableNumberPad: .number
+        case .decimalPad: .decimal
+        case .phonePad: .phone
+        default: .text
+        })
+    }
     /// Taken for compatibility: nothing is filled in by itself.
     nonisolated public func textContentType(_ type: UITextContentType?) -> some View { self }
     public func autocapitalization(_ style: UITextAutocapitalizationType) -> some View {
