@@ -108,7 +108,9 @@ open class MSSticker: NSObject, @unchecked Sendable {
   public convenience init(contentsOfFileURL: URL, localizedDescription: String) throws { self.init(); self.localizedDescription = localizedDescription }
 }
 open class MSMessage: NSObject, @unchecked Sendable {
+  #if !SIM_OBJC_RUNTIME   // Otherwise every object has it.
   open var accessibilityLabel: String? = nil
+  #endif
   open var error: (any Error)? = nil
   open var isPending: Bool = false
   open var layout: MSMessageLayout? = nil

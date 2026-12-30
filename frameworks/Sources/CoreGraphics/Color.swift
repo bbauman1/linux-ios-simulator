@@ -22,6 +22,8 @@ public final class CGColorSpace: Hashable, Sendable {
         guard name.hasPrefix("kCGColorSpace") else { return nil }
         self.init(name, name.contains("Gray") ? .monochrome : name.contains("XYZ") ? .XYZ : name.contains("CMYK") ? .cmyk : .rgb)
     }
+    /// Made once, because almost every color needs one of them.
+    static let standard = CGColorSpace("kCGColorSpaceSRGB", .rgb), standardGray = CGColorSpace("kCGColorSpaceGenericGrayGamma2_2", .monochrome)
     public static func == (a: CGColorSpace, b: CGColorSpace) -> Bool { a.identifier == b.identifier && a.baseColorSpace == b.baseColorSpace }
     public func hash(into hasher: inout Hasher) { hasher.combine(identifier) }
 
@@ -65,11 +67,11 @@ public final class CGColor: Hashable, Sendable {
     }
     public convenience init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { self.init(srgbRed: red, green: green, blue: blue, alpha: alpha) }
     public convenience init(srgbRed: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {
-        self.init(CGColorSpace(name: CGColorSpace.sRGB)!, [srgbRed, green, blue, alpha])
+        self.init(CGColorSpace.standard, [srgbRed, green, blue, alpha])
     }
     public convenience init(gray: CGFloat, alpha: CGFloat) { self.init(genericGrayGamma2_2Gray: gray, alpha: alpha) }
     public convenience init(genericGrayGamma2_2Gray gray: CGFloat, alpha: CGFloat) {
-        self.init(CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!, [gray, alpha])
+        self.init(CGColorSpace.standardGray, [gray, alpha])
     }
     public convenience init(genericCMYKCyan c: CGFloat, magenta: CGFloat, yellow: CGFloat, black: CGFloat, alpha: CGFloat) {
         self.init(CGColorSpace(name: CGColorSpace.genericCMYK)!, [c, magenta, yellow, black, alpha])

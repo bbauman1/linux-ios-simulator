@@ -47,6 +47,17 @@ extension Range where Bound == String.Index {
   }
 }
 
+// On Apple's systems every value that has an Objective-C class can stand for %@. The object is kept, because nobody knows when
+// the formatting is over.
+private func passed(_ object: AnyObject) -> [Int] { [Int(bitPattern: Unmanaged.passRetained(object).toOpaque())] }
+extension Array: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { passed(self as NSArray) } }
+extension Dictionary: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { passed(self as NSDictionary) } }
+extension Set: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { passed(self as NSSet) } }
+extension Date: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { passed(self as NSDate) } }
+extension Data: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { passed(self as NSData) } }
+extension URL: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { passed(self as NSURL) } }
+extension UUID: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { passed(self as NSUUID) } }
+
 /// Passes to `%@` as an NSString.
 extension String: @retroactive CVarArg {
   public var _cVarArgEncoding: [Int] { (self as NSString)._cVarArgEncoding }

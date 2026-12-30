@@ -32,7 +32,13 @@ final class Book: @unchecked Sendable {
 private final class Query: NSPredicate, @unchecked Sendable {
   enum Kind { case events(Date, Date), reminders(done: Bool?, Date?, Date?) }
   let kind: Kind, calendars: Set<String>?
-  init(_ kind: Kind, _ calendars: [EKCalendar]?) { self.kind = kind; self.calendars = calendars.map { Set($0.map(\.calendarIdentifier)) }; super.init(value: true) }
+  init(_ kind: Kind, _ calendars: [EKCalendar]?) { self.kind = kind; self.calendars = calendars.map { Set($0.map(\.calendarIdentifier)) }; 
+    #if SIM_OBJC_RUNTIME
+    super.init()
+    #else
+    super.init(value: true)
+    #endif
+  }
   required init?(coder: NSCoder) { nil }
 }
 

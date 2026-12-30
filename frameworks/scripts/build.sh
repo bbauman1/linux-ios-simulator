@@ -43,6 +43,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Compression/compress
 swift_module Compression Sources/Compression -swift-version 6 -import-underlying-module "$objects/compression.o" -lz -ldl &
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CoreFoundation/breaks.c -o "$objects/breaks.o"
 swift_module CoreFoundation Sources/CoreFoundation -swift-version 5 "$objects/breaks.o" -l_FoundationICU
+swift_module IOSurface Sources/IOSurface -swift-version 5
 # Darwin has a folder of its own, because packages that also support Linux ask whether Darwin exists. It is two levels down,
 # since clang also looks for modules one level below each search path.
 # Darwin shows os_unfair_lock, which comes with the os module of xcode-build/. A copy goes to darwin/os, for those who have no other.

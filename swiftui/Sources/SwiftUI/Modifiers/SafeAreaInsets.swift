@@ -117,11 +117,13 @@ enum EdgeFade {
         }
         return (top.map { $0 > 0.5 ? [veil(31, 0, $0)] : [] } ?? []) + (bottom.map { $0 < area.height - 0.5 ? [veil(35, $0, area.height)] : [] } ?? [])
     }
-    /// How far the blur reaches in each third of the fade, and after it, for `.soft`.
-    static let blurs: [CGFloat] = [0.4, 1.6, 3, 3.5]
-    /// Measured on iOS 27.2 under bars that take 194 and 222 points: content is untouched for 32 points, fades over the
-    /// next 98, and then keeps a third of its strength. How that shrinks with lower bars is a guess.
-    static let begins: CGFloat = 32, fades: CGFloat = 98, rest = 0.335
+    /// For `.soft`, at even distances along the fade: how far the blur reaches, how strong the content still is, and how much of a
+    /// very wide blur is added. After the fade, the last ones go on. Fitted to edge-soft in test app 18 on iOS 27.2.
+    static let blurs = [0, 0.35, 0.6, 0.9, 1.2, 1.55, 1.95, 2.4, 2.8], strengths = [1, 1, 0.85, 0.72, 0.59, 0.475, 0.36, 0.285, 0.24]
+    static let glows = [0, 0.04, 0.12, 0.19, 0.245, 0.285, 0.305, 0.31, 0.33], glowRadius: CGFloat = 25
+    /// Measured on iOS 27.2 under bars that take 194 and 222 points: content is untouched for 32 points and fades over the
+    /// next 98. How that shrinks with lower bars is a guess.
+    static let begins: CGFloat = 32, fades: CGFloat = 98
     /// Draws `children` sharp between `top` and `bottom`, and blurred and fading from there to the ends of `area`.
     /// `topFade` says how far from `top` the fade begins, negative for below it, and how long it is, where the bar's height doesn't.
     static func apply(_ children: [RenderNode], in area: CGRect, top: CGFloat?, bottom: CGFloat?, topFade: (begins: CGFloat, length: CGFloat)? = nil, id: Int) -> [RenderNode] {
@@ -135,24 +137,12 @@ enum EdgeFade {
             strip.allowsHitTesting = false
             strip.accessibility = AccessibilityProperties(element: .ignoreChildren)
             strip.accessibility?.isHidden = true
-            let fade = min((towardsEnd ? fades * below : topFade?.length ?? fades * above).rounded(), to - from), third = fade / CGFloat(blurs.count - 1)
-            for (index, blur) in blurs.enumerated() {
-                let near = (third * CGFloat(index)).rounded(), far = index < blurs.count - 1 ? (third * CGFloat(index + 1)).rounded() : to - from, height = far - near, step = step + 1 + index
-                let first = towardsEnd ? from + near : to - far
-                if height < 0.01 { continue }
-                var band = RenderNode(id: -id - (step << 41) - 1, frame: strip.frame), blurred = RenderNode(id: -id - (step << 41) - 2, frame: strip.frame)
-                band.clip = Path(CGRect(x: 0, y: first, width: area.width, height: height))
-                blurred.blurRadius = blur
-                blurred.children = children.compactMap { $0.echo(step, from: first, to: first + height) }
-                band.children = [blurred]
-                strip.children.append(band)
-            }
-            let stops = (0...8).map { index -> Paint.Stop in
-                let t = Double(index) / 8, at = fade * t / (to - from), strength = 1 - (1 - rest) * t * t * (3 - 2 * t)
-                return .init(color: Color.Resolved(red: 0, green: 0, blue: 0, opacity: Float(strength)), location: towardsEnd ? at : 1 - at)
-            }.sorted { $0.location < $1.location }
-            strip.mask = [RenderNode(id: -id - (step << 41) - 3, frame: CGRect(x: 0, y: from, width: area.width, height: to - from),
-                                     content: .shape(Path(CGRect(x: 0, y: 0, width: area.width, height: to - from)), .linear(stops, .top, .bottom), ShapeDrawing()))]
+            let fade = min((towardsEnd ? fades * below : topFade?.length ?? fades * above).rounded(), to - from)
+            strip.clip = Path(CGRect(x: 0, y: from, width: area.width, height: to - from))
+            var faded = RenderNode(id: -id - (step << 41) - 1, frame: strip.frame)
+            faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: towardsEnd, fade: fade, blurs: blurs, strengths: strengths, glows: glows, glowRadius: glowRadius)
+            faded.children = children.compactMap { $0.echo(step + 1, from: towardsEnd ? from - 2 * glowRadius : from, to: towardsEnd ? to : to + 2 * glowRadius) }
+            strip.children = [faded]
             return strip
         }
         var sharp = RenderNode(id: -id - (30 << 41), frame: CGRect(origin: .zero, size: area.size))

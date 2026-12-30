@@ -4,6 +4,7 @@
 # OVERLAY_DIR needs build-uikit.sh and build-swiftui.sh. Without SIMBUILD, apps have no asset catalogs.
 set -euo pipefail
 export OV=$(realpath "$1"); mkdir -p "$2"; export OUT=$(realpath "$2"); pattern=${3:-*}; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
+export TAPSIM_METALC=$(realpath "$(dirname "$0")/../../objc-frameworks/metal/metalc")
 export APPS=$(realpath "$(dirname "$0")/../../test-apps") SWIFTC UIKIT_LIB SIMBUILD=${SIMBUILD:-}
 export LIBS=$SWIFT_LIB:$OV/lib:$UIKIT_LIB:$RENDERING/lib:$SYMBOLS/lib:$G/lib
 one() {
@@ -16,6 +17,8 @@ one() {
   if [ "$catalog" ] && [ "$SIMBUILD" ]; then
     echo "{\"catalogs\":[\"$catalog\"]}" > "$shots/assets.json"; "$SIMBUILD" tool assets --spec "$shots/assets.json" --output "$app/Assets.simassets" > /dev/null
   fi
+  local shaders; mapfile -t shaders < <(find "$APPS/$a/Sources" -name '*.metal')
+  [ ${#shaders[@]} = 0 ] || TAPSIM_CLANG=$(command -v clang) "$TAPSIM_METALC" -o "$app/default.metallib" "${shaders[@]}" > "$shots/metal.log" 2>&1 || { echo "FAIL $a: its shaders don't compile, see $shots/metal.log"; return 0; }
   python3 -I - "$APPS/$a/flow.json" "$app/$a" "$shots" "$a" <<'P'
 import json, os, subprocess, sys, tempfile
 flow, program, out, name = sys.argv[1:]

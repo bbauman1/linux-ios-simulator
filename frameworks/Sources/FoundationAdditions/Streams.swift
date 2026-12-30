@@ -28,7 +28,7 @@ private final class Events: @unchecked Sendable {
     nonisolated(unsafe) let stream = stream, stillTrue = stillTrue
     let deliver: @Sendable () -> Void = { [self] in
       lock.withLock { _ = waiting.remove(event) }
-      if stillTrue() { stream.delegate?.stream(stream, handle: event) }
+      if stillTrue() { stream.delegate?.stream/*?*/(stream, handle: event) }
     }
     if first.loop === RunLoop.main { return DispatchQueue.main.async(execute: deliver) }
     let timer = Timer(timeInterval: 0, repeats: false) { _ in deliver() }
@@ -84,7 +84,11 @@ private final class BoundOutput: OutputStream {
   var status = Stream.Status.notOpen
   private weak var receiver: (any StreamDelegate)?
   init(_ shared: BoundBuffer) { self.shared = shared; super.init(toMemory: ()) }
+  #if SIM_OBJC_RUNTIME
+  override init(toMemory: ()) { shared = BoundBuffer(1); super.init(toMemory: ()) }
+  #else
   required init(toMemory: ()) { shared = BoundBuffer(1); super.init(toMemory: ()) }
+  #endif
   deinit { shared.with { shared.writerIsDone = true; shared.lock.broadcast() }; shared.input?.tell() }
   override var delegate: (any StreamDelegate)? { get { receiver } set { receiver = newValue } }
   override var streamStatus: Stream.Status { shared.with { status } }

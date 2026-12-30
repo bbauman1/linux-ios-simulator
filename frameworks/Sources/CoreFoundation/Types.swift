@@ -31,6 +31,12 @@ public func CFGetTypeID(_ value: CFTypeRef!) -> CFTypeID {
     case is NSCalendar: CFCalendarGetTypeID()
     case is NSCharacterSet: CFCharacterSetGetTypeID()
     case is NSSet: CFSetGetTypeID()
+    #if SIM_OBJC_RUNTIME   // The objects behind CGColor, CGImage and others say it themselves.
+    case let object as NSObject:
+        if case let ask = NSSelectorFromString("sim_cfTypeID"), object.responds(to: ask) {
+            CFTypeID(unsafeBitCast(object.method(for: ask), to: (@convention(c) (NSObject, Selector) -> UInt).self)(object, ask))
+        } else { 1 }
+    #endif
     default: 1
     }
 }
