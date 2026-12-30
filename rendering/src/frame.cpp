@@ -1,4 +1,5 @@
 #include "frame.h"
+#include "trace.h"
 
 #include "include/core/SkBBHFactory.h"
 #include "include/core/SkDrawable.h"
@@ -13,10 +14,7 @@
 #include "src/core/SkScan.h"
 
 #include <algorithm>
-#include <chrono>
 #include <condition_variable>
-#include <cstdarg>
-#include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <thread>
@@ -98,42 +96,13 @@ private:
 };
 thread_local bool Pool::inside = false;
 
-// With SIMRENDER_TRACE=<milliseconds> in the environment, every frame that took longer prints what its time went to.
-struct Trace {
-    using Clock = std::chrono::steady_clock;
-    static double limit() { static const double ms = [] { const char *v = std::getenv("SIMRENDER_TRACE"); return v ? std::atof(v) : -1; }(); return ms; }
-    static thread_local std::string lines;
-    static thread_local int depth;
-    std::string what;
-    size_t at = 0;
-    Clock::time_point began;
-    const bool on;
-    __attribute__((format(printf, 2, 3))) explicit Trace(const char *format, ...) : on(limit() >= 0 && !Pool::inside) {
-        if (!on) return;
-        char text[200];
-        va_list args;
-        va_start(args, format);
-        std::vsnprintf(text, sizeof text, format, args);
-        va_end(args);
-        what = std::string((size_t)++depth * 2, ' ') + text, at = lines.size(), began = Clock::now();
-    }
-    ~Trace() {
-        if (!on) return;
-        const double ms = std::chrono::duration<double, std::milli>(Clock::now() - began).count();
-        char text[32];
-        std::snprintf(text, sizeof text, ": %.2f ms\n", ms);
-        lines.insert(at, what + text);
-        if (--depth > 0) return;
-        if (ms >= limit()) std::fprintf(stderr, "[simrender]\n%s", lines.c_str());
-        lines.clear();
-    }
-};
-thread_local std::string Trace::lines;
-thread_local int Trace::depth = 0;
+// What one thread does alone. The parts of a parallel job count as that job.
+#define TRACE(name, ...) Trace name; if (Trace::limit() >= 0 && !Pool::inside) name.begin(__VA_ARGS__)
 
 struct Reading final : SkDrawable {
     std::function<void(SkCanvas *)> draw;
-    SkRect onGetBounds() override { return SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f); }
+    SkRect area;
+    SkRect onGetBounds() override { return area; }
     void onDraw(SkCanvas *c) override { draw(c); }
 };
 // A picture that Skia neither unpacks nor cuts to the clip while recording.
@@ -170,9 +139,10 @@ private:
 }  // namespace
 
 void in_parallel(int count, const std::function<void(int)> &work) { Pool::shared().run(count, work); }
-void draw_reading(SkCanvas *canvas, std::function<void(SkCanvas *)> draw) {
+void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw) {
     auto d = sk_make_sp<Reading>();
     d->draw = std::move(draw);
+    d->area = area;
     canvas->drawDrawable(d.get());
 }
 void draw_whole(SkCanvas *canvas, sk_sp<SkPicture> p) {
@@ -225,19 +195,20 @@ private:
         const int first = area.top() / kStrip, last = (area.bottom() - 1) / kStrip;
         if (first == last || !surface_->peekPixels(&all)) { surface_->getCanvas()->drawPicture(p); return; }
         const SkSurfaceProps props = surface_->props();
-        Trace trace("%d calls in %d strips, %d x %d", p->approximateOpCount(true), last - first + 1, area.width(), area.height());
+        TRACE(trace, "%d calls in %d strips, %d x %d", p->approximateOpCount(true), last - first + 1, area.width(), area.height());
         in_parallel(last - first + 1, [&](int i) {
             auto strip = SkSurfaces::WrapPixels(all, &props);
             SkCanvas *c = strip->getCanvas();
             c->clipRect(SkRect::MakeLTRB((float)area.left(), (float)((first + i) * kStrip), (float)area.right(), (float)((first + i + 1) * kStrip)));
             p->playback(c);
         });
+        if (Trace::with_calls() && trace.so_far() * 4 > Trace::limit()) trace.list_calls(p.get(), surface_->width(), surface_->height());
     }
     // With all pixels in reach, and everything before it drawn.
     void read(const std::function<void(SkCanvas *)> &draw) {
-        Trace trace("alone");
+        TRACE(trace, "alone");
         flush();
-        Trace own("only that");
+        TRACE(own, "only that");
         SkCanvas *c = surface_->getCanvas();
         c->save();
         const int count = c->getSaveCount();
@@ -251,8 +222,7 @@ private:
     void begin_layer(const SaveLayerRec &rec) {
         outer_ = {rec.fBounds ? std::optional(*rec.fBounds) : std::nullopt, rec.fPaint ? *rec.fPaint : SkPaint(), rec.fSaveLayerFlags, needs_all(rec), rec.fBackdrop != nullptr, this->getDeviceClipBounds()};
         alone_ = false;
-        SkRTreeFactory bounds;
-        SkCanvas *c = layer_.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &bounds);
+        SkCanvas *c = layer_.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &contents_);
         if (rec.fBackdrop) c->saveLayer(rec); else c->save();
         c->setMatrix(this->getLocalToDevice());
         removeAll();
@@ -270,10 +240,10 @@ private:
         sk_sp<SkImage> image;
         // The same for a wide blur, or each strip would have to draw a lot around it as well.
         const bool soft = is_soft(outer_.paint.getImageFilter());
-        if ((alone_ || soft) && contents_area(matrix, content->getBounds(), &area)) {
+        if ((alone_ || soft) && contents_area(matrix, *contents_.all, &area)) {
             if (area.isEmpty()) return;
             if (auto own = surface_->makeSurface(area.width(), area.height())) {
-                Trace trace("own picture, %d x %d%s%s", area.width(), area.height(), alone_ ? ", read" : "", soft ? ", soft" : "");
+                TRACE(trace, "own picture, %d x %d%s%s", area.width(), area.height(), alone_ ? ", read" : "", soft ? ", soft" : "");
                 FrameCanvas inside(own);
                 inside.translate(-(float)area.left(), -(float)area.top());
                 content->draw(&inside);
@@ -281,7 +251,7 @@ private:
                 image = own->makeImageSnapshot();
             }
         }
-        Trace trace("layer%s", soft && image ? " with its blur" : "");
+        TRACE(trace, "layer%s", soft && image ? " with its blur" : "");
         sk_sp<SkImageFilter> done = soft && image ? soft_prepared(outer_.paint.getImageFilter(), matrix.asM33(), image, area.topLeft(), outer_.clip) : nullptr;
         auto draw = [&](SkCanvas *c) {
             if (done) {
@@ -376,6 +346,7 @@ private:
 
     sk_sp<SkSurface> surface_;
     SkPictureRecorder recorder_, layer_;
+    KnownBounds contents_;  // of layer_
     std::vector<Clip> clips_;
     std::vector<Level> levels_;
     int layers_ = 0;
@@ -388,7 +359,12 @@ private:
 Frame::Frame(sk_sp<SkSurface> s) : canvas_(std::make_unique<FrameCanvas>(std::move(s))) {}
 Frame::~Frame() = default;
 std::unique_ptr<Frame> Frame::make(sk_sp<SkSurface> s) { return s ? std::unique_ptr<Frame>(new Frame(std::move(s))) : nullptr; }
-std::shared_ptr<void> trace_frame(int width, int height) { return std::make_shared<Trace>("frame, %d x %d", width, height); }
+std::shared_ptr<void> trace_frame(int width, int height) {
+    if (Trace::limit() < 0) return nullptr;
+    auto t = std::make_shared<Trace>();
+    t->begin("frame, %d x %d", width, height);
+    return t;
+}
 SkCanvas *Frame::canvas() const { return canvas_.get(); }
 void Frame::flush() { drawn_ = 0; canvas_->flush(); }
 void Frame::count() { if (++drawn_ > 50000) flush(); }

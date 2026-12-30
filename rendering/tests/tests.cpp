@@ -1681,6 +1681,27 @@ static void strips() {
     most = 0;
     for (size_t i = 0; i < seen[0].size(); i++) most = std::max(most, std::abs(seen[0][i] - seen[1][i]));
     NEAR(most, 0, 2);
+
+    const SrColor white = {1, 1, 1, 1};
+    // The same with layers, in a group that starts away from the corner of the screen.
+    for (int grouped = 0; grouped < 2; grouped++) {
+        root = box(sr_rect(0, 0, 640, 640), white);
+        SrLayer *group = box(sr_rect(180, 220, 400, 400), none, root);
+        for (int i = 0; i < 10; i++) box(sr_rect(0, i * 40, 400, 40), i % 2 ? white : blue, group);
+        glass(sr_rect(60, 80, 220, 180), 40, SR_GLASS_REGULAR, group);
+        if (grouped) sr_layer_set_number(group, SR_OPACITY, .999);
+        SrSurface *s = sr_surface_create(640, 640, 2);
+        CHECK(sr_surface_render(s, root, 0, white));
+        int64_t stride = 0;
+        const uint8_t *p = (const uint8_t *)sr_surface_pixels(s, &stride);
+        seen[grouped].clear();
+        for (int y = 0; y < 1280; y++) seen[grouped].insert(seen[grouped].end(), p + y * stride, p + y * stride + 1280 * 4);
+        sr_release(s);
+        sr_release(root);
+    }
+    most = 0;
+    for (size_t i = 0; i < seen[0].size(); i++) most = std::max(most, std::abs(seen[0][i] - seen[1][i]));
+    NEAR(most, 0, 3);
 }
 
 int main() {

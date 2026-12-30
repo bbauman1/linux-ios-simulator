@@ -862,7 +862,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
     if (!(tight.width() < 8192 && tight.height() < 8192 && std::fabs(tight.fLeft) < 1e6f && std::fabs(tight.fTop) < 1e6f)) return false;
     SkIRect layer = SkIRect::MakeXYWH(origin.x(), origin.y(), info.width(), info.height()), clip = canvas->getDeviceClipBounds();
     if (!clip.intersect(layer)) return true;
-    const float reach = 60 * style.scale;
+    const float reach = kGlassReach * style.scale;
     if (!SkRect::Make(clip).intersects(tight.makeOutset(reach, reach))) return true;  // off screen
     if (!cache.data) cache.data = std::make_unique<GlassCache::Data>();
     auto &d = *cache.data;

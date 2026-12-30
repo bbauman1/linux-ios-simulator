@@ -397,6 +397,7 @@ struct SrContext : SrObject {
         SkCanvas *outer;
         SkPaint paint;
         std::unique_ptr<SkPictureRecorder> recorder;
+        std::shared_ptr<SkRect> contents;    // where they are, once recorded
         SkRect least = SkRect::MakeEmpty();  // changes this much even if nothing is drawn there
         SkImageFilter *shader = nullptr;     // held by the paint
         bool live = false;  // holds drawing that has to see the real pixels
@@ -423,10 +424,11 @@ struct SrContext : SrObject {
                 float x = std::max(local.fLeft - out.fLeft, out.fRight - local.fRight), y = std::max(local.fTop - out.fTop, out.fBottom - local.fBottom);
                 local.outset(std::max(x, 0.f), std::max(y, 0.f));
             }
-            Group g{stack.size() + 1, canvas, p, std::make_unique<SkPictureRecorder>()};
-            SkRTreeFactory bounds;
+            Group g{stack.size() + 1, canvas, p, std::make_unique<SkPictureRecorder>(), nullptr};
+            KnownBounds bounds;
             canvas = g.recorder->beginRecording(SkRect::Make(m.asM33().mapRect(local).roundOut()), &bounds);
             canvas->setMatrix(m);
+            g.contents = bounds.all;
             groups.push_back(std::move(g));
         }
         stack.push_back(s());
@@ -443,7 +445,7 @@ struct SrContext : SrObject {
         SkRect box;
         if (g.live) {
             drawable = g.recorder->finishRecordingAsDrawable();
-            box = drawable->getBounds();
+            box = *g.contents;
             (groups.empty() ? live : groups.back().live) = true;
         } else {
             picture = g.recorder->finishRecordingAsPicture();
@@ -466,8 +468,8 @@ struct SrContext : SrObject {
         canvas->restore();
     }
     // Drawing that reads the pixels under it waits until the group is drawn.
-    bool draw_live(std::function<void(SkCanvas *)> draw) {
-        if (on_frame()) { draw_reading(canvas, std::move(draw)); return true; }
+    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere) {
+        if (on_frame()) { draw_reading(canvas, area, std::move(draw)); return true; }
         if (groups.empty() && !recorder) return false;
         struct Live : SkDrawable {
             std::function<void(SkCanvas *)> draw;
@@ -733,7 +735,9 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
             paint.setColor4f(plain_glass(s, alpha));
             for (auto &g : given) canvas->drawRoundRect(sk(g.rect), (float)g.corner_radius, (float)g.corner_radius, paint);
         };
-        if (!c->draw_live(either)) either(c->canvas);
+        SkRect area = SkRect::MakeEmpty();
+        for (auto &g : given) area.join(sk(g.rect).makeOutset((float)g.arrow_height, (float)g.arrow_height));
+        if (!c->draw_live(either, area.makeOutset(kGlassReach, kGlassReach))) either(c->canvas);
         return;
     }
     std::vector<GlassShape> list;

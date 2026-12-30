@@ -3,6 +3,7 @@
 // drawn first, then they are drawn with all pixels in reach.
 #pragma once
 #include "internal.h"
+#include "src/core/SkRTree.h"
 
 class FrameCanvas;
 struct Frame {
@@ -22,8 +23,28 @@ private:
 
 // Times a frame for SIMRENDER_TRACE until it is let go.
 std::shared_ptr<void> trace_frame(int width, int height);
-// Draws something that reads the pixels behind it, on a frame's canvas or in a recording.
-void draw_reading(SkCanvas *, std::function<void(SkCanvas *)>);
+// Remembers where the contents of a recording are.
+struct KnownBounds final : SkBBHFactory {
+    struct Tree final : SkRTree {
+        std::shared_ptr<SkRect> all;
+        void insert(const SkRect r[], int count) override {
+            for (int i = 0; i < count; i++) all->join(r[i]);
+            SkRTree::insert(r, count);
+        }
+    };
+    std::shared_ptr<SkRect> all = std::make_shared<SkRect>(SkRect::MakeEmpty());
+    sk_sp<SkBBoxHierarchy> operator()() const override {
+        auto t = sk_make_sp<Tree>();
+        t->all = all;
+        *all = SkRect::MakeEmpty();
+        return t;
+    }
+};
+
+// Draws something that reads the pixels behind it, on a frame's canvas or in a recording. It reads and draws only in `area`,
+// which counts in the canvas's coordinates.
+constexpr SkRect kAnywhere = {-1e6f, -1e6f, 1e6f, 1e6f};
+void draw_reading(SkCanvas *, const SkRect &area, std::function<void(SkCanvas *)>);
 // Draws a recording into a layer of a frame's canvas. What is outside the clip stays, since a blur can bring it into sight.
 void draw_whole(SkCanvas *, sk_sp<SkPicture>);
 // Calls `work` with 0 ..< count, on several cores where it can.

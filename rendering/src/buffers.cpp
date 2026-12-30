@@ -1,5 +1,7 @@
 // Layers need the same large buffers in every frame. The system takes longer to hand them out and take them back than most
 // drawing takes, so the last ones are kept. The linker sends Skia's own calls here (--wrap).
+#include "frame.h"
+
 #include <sys/mman.h>
 
 #include <algorithm>
@@ -43,7 +45,11 @@ struct Buffers {
                 break;
             }
         }
-        if (p) { if (clear) std::memset(p, 0, size); return p; }
+        if (p) {
+            constexpr size_t kPart = 1 << 20;
+            if (clear) in_parallel((int)((size + kPart - 1) / kPart), [&](int i) { std::memset((char *)p + (size_t)i * kPart, 0, std::min(kPart, size - (size_t)i * kPart)); });
+            return p;
+        }
         p = mmap(nullptr, whole, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         if (p == MAP_FAILED) return nullptr;
         std::lock_guard<std::mutex> hold(lock);
