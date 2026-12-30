@@ -66,7 +66,9 @@
    "sha": "178e2f10064203c16fd678c64e0c5656bda38cf0",
    "title": "Video colors as Apple's simulator has them",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nVideos now have the colors that Apple gives them. I measured what Apple's iOS 18.0 and 27.2 simulators do with ten kinds of files and compared number by number: of 226 lines, 222 are within 3 of 255, and the other 4 are at most 5 off.\n\n- **Files that don't note their colors** count as BT.709, except those of 640 x 480, which count as BT.601. Before, ffmpeg took all of them for BT.601, so reds and greens in most HD videos from the web were off.\n- **Pixel buffers** from readers, player outputs and compositors say which matrix, primaries and curve they have. So do a track's format descriptions, if the file notes them.\n- **`AVAssetWriter`** notes only what the settings or the frames say.\n- **Exports** with a video composition are BT.709, also from BT.601 sources, primaries included.\n- **Pictures from `AVAssetImageGenerator`** are a little brighter, as at Apple, where they keep the video's own curve: middle gray is 139 instead of 128.\n\nTest app 24 next to Apple's pictures: the page with the app's own compositor went from 2.1% to 0.5% different pixels (dark: 2.0% to 0.3%).\n\nNot measured, so a guess: other old television sizes such as 720 x 480, and files with HDR curves, whose pictures are left as they are.\n\nNew test: `uikit-bridge/Tests/colors.swift`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798667623.6576657
+   "since": 1798667623.6576657,
+   "ok": "178e2f10064203c16fd678c64e0c5656bda38cf0",
+   "on": "fa90a12cb175d9d56c9d6336fcf015d4ed8f15f4"
   },
   {
    "pr": 1000036,
@@ -109,23 +111,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798668749.491874,
-  "beat": 1798668749.4918742
+  "since": 1798668755.6464648,
+  "beat": 1798668755.6464648
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "59f747a6",
-   "kind": "check",
-   "prs": [
-    1000035
-   ],
-   "shas": [
-    "178e2f10064203c16fd678c64e0c5656bda38cf0"
-   ],
-   "since": 1798667631.7603955,
-   "beat": 1798668706.588076
-  },
   {
    "by": "a2e04877",
    "kind": "train",
