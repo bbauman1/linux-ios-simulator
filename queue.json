@@ -9,15 +9,6 @@
    "ok": "af60ab293410b20fccc00e6f7659a3ed03375e32"
   },
   {
-   "pr": 460,
-   "branch": "xcode-build/libraries",
-   "sha": "d71cf6d7d64e23b125314df31100aeb126861f8a",
-   "title": "Build tool plugins of packages, XcodeGen and CocoaPods modules, and what more open source apps need",
-   "since": 1798653629.7474523,
-   "ok": "d71cf6d7d64e23b125314df31100aeb126861f8a",
-   "on": "10a24eb33b413c42f37c1031f43cf11084ce1507"
-  },
-  {
    "pr": 475,
    "branch": "apps/untried-swiftui",
    "sha": "45f72857c8973a6a32c8916f41e71307a408690b",
@@ -60,7 +51,8 @@
   "459": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
   "466": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
   "453": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
-  "446": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
+  "446": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "460": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "several machines",
@@ -154,15 +146,16 @@
    "by": "c34c672c",
    "kind": "train",
    "prs": [
-    460,
     479
    ],
    "shas": [
-    "d71cf6d7d64e23b125314df31100aeb126861f8a",
     "6e2b2f23dc5ae3bac5fe89876ac2a47333180cae"
    ],
    "since": 1798654458.640922,
-   "beat": 1798654458.640922
+   "beat": 1798654458.640922,
+   "clashing": [
+    460
+   ]
   }
  ],
  "failed": [],
