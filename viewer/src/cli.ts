@@ -27,7 +27,8 @@ Examples:
   ${me} screenshot out=screen.png
   ${me} start_recording
   ${me} stop_recording out=demo.mp4
-  ${me} send_push payload='{"aps":{"alert":"Hello"}}'`;
+  ${me} send_push payload='{"aps":{"alert":"Hello"}}'
+  ${me} shortcut name="Add Item" values='{"title":"Milk"}'`;
 
 const usage = `Usage:
   simview run [options] -- <app> [args]   Run an app and serve its API and viewer

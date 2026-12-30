@@ -309,7 +309,7 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
       canPlayVideo = true;
       return;
     }
-    if (sim.state.status !== "running") {
+    if (sim.state.status !== "running" || sim.state.away) {
       touches.clear();
       return;
     }
