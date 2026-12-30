@@ -1,4 +1,5 @@
 import Foundation
+import CoreData
 import SwiftData
 
 enum Mood: String, Codable { case good, bad }
@@ -59,6 +60,12 @@ enum Plan: SchemaMigrationPlan {
   @MainActor static func main() async throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sd-\(getpid())"); defer { try? FileManager.default.removeItem(at: folder) }
     let file = folder.appendingPathComponent("a.store")
+
+    // What Core Data says about a store.
+    let stored = folder.appendingPathComponent("models.store"); _ = try ModelContainer(for: Author.self, configurations: ModelConfiguration(url: stored))
+    let metadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(type: .sqlite, at: stored)
+    check(NSManagedObjectModel.makeManagedObjectModel(for: [Author.self])!.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata), "the store fits its models")
+    check(!NSManagedObjectModel.makeManagedObjectModel(for: [Tag.self])!.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata), "and no others")
 
     // Before and after insertion.
     let memory = try ModelContainer(for: Author.self, Tag.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)), context = ModelContext(memory)

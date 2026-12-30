@@ -31,6 +31,11 @@ extension ToolbarItem {
 }
 extension ToolbarItemGroup: CustomizableToolbarContent {}
 extension ToolbarSpacer: CustomizableToolbarContent {}
+extension Group: ToolbarContent where Content: ToolbarContent {
+    public init(@ToolbarContentBuilder content: () -> Content) { self.init(_content: content()) }
+    public var _entries: _ToolbarEntries { _content._entries }
+}
+extension Group: CustomizableToolbarContent where Content: CustomizableToolbarContent {}
 extension _ToolbarList: CustomizableToolbarContent {}
 
 /// A menu that opens from the small title of a screen.

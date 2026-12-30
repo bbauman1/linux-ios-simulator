@@ -82,6 +82,19 @@ public protocol ReturnsValue<Value>: IntentResult {}
 public protocol ProvidesDialog: IntentResult { var dialog: IntentDialog? { get } }
 public protocol ShowsSnippetView: IntentResult {}
 public protocol ShowsSnippetIntent: IntentResult {}
+/// Opens a link when it is what another intent's result opens.
+public struct OpenURLIntent: AppIntent {
+  public static var title: LocalizedStringResource { "Open URL" }
+  public static var openAppWhenRun: Bool { true }
+  public var url: URL
+  public init() { url = URL(string: "about:blank")! }
+  public init(_ url: URL) { self.url = url }
+  public func perform() async throws -> some IntentResult { await Self._open?(url); return .result() }
+  /// Set by what knows how to open links.
+  nonisolated(unsafe) public static var _open: (@MainActor @Sendable (URL) -> Void)?
+}
+public protocol _ResultThatOpens { var opensIntent: (any AppIntent)? { get } }
+extension IntentResultContainer: _ResultThatOpens {}
 public protocol OpensIntent: IntentResult {}
 public struct IntentResultContainer<Value>: ReturnsValue, ProvidesDialog, ShowsSnippetView, ShowsSnippetIntent, OpensIntent, @unchecked Sendable {
   public let value: Value?, dialog: IntentDialog?, opensIntent: (any AppIntent)?
