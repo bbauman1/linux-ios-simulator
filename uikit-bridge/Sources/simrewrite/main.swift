@@ -300,8 +300,10 @@ final class Rewriter: SyntaxVisitor {
         return .visitChildren
     }
     /// In a generic type, private classes without actions stay private, and what is next to them with them.
-    private var allStayPrivate: Bool {
-        let here = path.joined(separator: ".")
+    private func allStayPrivate(beside d: Syntax) -> Bool {
+        // A type's own name is on the path by the time its modifiers are read, and the question is about the type around it.
+        let isOnPath = d.is(StructDeclSyntax.self) || d.is(EnumDeclSyntax.self) || d.is(ClassDeclSyntax.self) || d.is(ActorDeclSyntax.self)
+        let here = (isOnPath ? path.dropLast() : path[...]).joined(separator: ".")
         return isGeneric(here, module) && !module.contains { $0.key.hasPrefix(here + ".") && $0.value.needsTable && !$0.value.staysPrivate }
     }
     override func visit(_ n: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
@@ -317,8 +319,8 @@ final class Rewriter: SyntaxVisitor {
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), [["entity", "insertInto"], ["request", "cachedResponse", "client"]].contains(labels(i.signature.parameterClause)) { edits.append((range(n), "required")) }
         if ["private", "fileprivate"].contains(n.name.text), let i = n.parent?.parent?.as(InitializerDeclSyntax.self), isOverride(i.modifiers), labels(i.signature.parameterClause) == ["entity", "insertInto"] { blank(n) }
         // A class below may stop being private, and its members can use the private types next to it
-        if n.name.text == "private", n.detail == nil, !path.isEmpty, !allStayPrivate, let d = n.parent?.parent, d.is(TypeAliasDeclSyntax.self) || d.is(StructDeclSyntax.self) || d.is(EnumDeclSyntax.self) || d.is(ProtocolDeclSyntax.self) { edits.append((range(n), "fileprivate")) }
-        if n.name.text == "private", n.detail == nil, !path.isEmpty, !allStayPrivate, let d = n.parent?.parent {
+        if n.name.text == "private", n.detail == nil, !path.isEmpty, let d = n.parent?.parent, !allStayPrivate(beside: d), d.is(TypeAliasDeclSyntax.self) || d.is(StructDeclSyntax.self) || d.is(EnumDeclSyntax.self) || d.is(ProtocolDeclSyntax.self) { edits.append((range(n), "fileprivate")) }
+        if n.name.text == "private", n.detail == nil, !path.isEmpty, let d = n.parent?.parent, !allStayPrivate(beside: d) {
             let c = d.as(ClassDeclSyntax.self), t = c.flatMap { module[path.joined(separator: ".")] ?? module[(path + [$0.name.text]).joined(separator: ".")] }
             if d.is(ActorDeclSyntax.self) || c != nil && t?.inherits != true && t?.actions.isEmpty != false { edits.append((range(n), "fileprivate")) }
         }

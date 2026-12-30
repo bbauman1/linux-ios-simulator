@@ -33,6 +33,11 @@ struct Page<Content> {
     private final class Line { var text = "" }
     func parts() -> Int { [Part(line: Line())].count }
 }
+struct Lines {
+    private struct Item<T> { var value: T }
+    private typealias Line = [Item<Int>]
+    func count() -> Int { let line: Line = [Item(value: 1)]; return line.count }
+}
 extension NSObject {
     func watchAll(_ observer: NSObject) {
         var count: UInt32 = 0
@@ -81,7 +86,7 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
         context.persistentStoreCoordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
         check(Record(context: context, id: "x")?.id == "x", "a managed object with initializers of its own")
-        check(Page<Int>().parts() == 1, "private types in a generic one")
+        check(Page<Int>().parts() == 1 && Lines().count() == 1, "private types in a generic one")
         let layer = CALayer(); layer.opacity = 0.5
         check(opacity(of: layer) == 0.5, "a value of an unknown object")
         check(made(NSObject.self) != nil, "an object of an unknown class")
