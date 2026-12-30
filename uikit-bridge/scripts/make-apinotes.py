@@ -132,6 +132,9 @@ STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", 
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
 
 METHODS = """
+UIWindow becomeKeyWindow becomeKey()
+UIWindow resignKeyWindow resignKey()
+UIWindow makeKeyWindow makeKey()
 UIControl beginTrackingWithTouch:withEvent: beginTracking(_:with:)
 UIControl continueTrackingWithTouch:withEvent: continueTracking(_:with:)
 UIControl endTrackingWithTouch:withEvent: endTracking(_:with:)

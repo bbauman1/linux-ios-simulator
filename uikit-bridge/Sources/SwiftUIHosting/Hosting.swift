@@ -83,16 +83,23 @@ public struct UIHostingConfiguration<Content: View, Background: View>: UIContent
 
 @MainActor enum Launch {
     static var delegate: AnyObject?  // the app's own, from UIApplicationDelegateAdaptor
-    static var adapt: (AnyView) -> AnyView = { $0 }
     static var window: UIWindow?
+    /// SwiftUI gives every view the app's own delegate, and that of the scene, if they can be observed.
+    static func sharing(_ delegate: AnyObject?, in view: AnyView) -> AnyView {
+        func observable<T: Observable & AnyObject>(_ o: T) -> AnyView { AnyView(view.environment(o)) }
+        func object<T: ObservableObject>(_ o: T) -> AnyView { AnyView(view.environmentObject(o)) }
+        if let o = delegate as? any (Observable & AnyObject) { return observable(o) }
+        if let o = delegate as? any ObservableObject { return object(o) }
+        return view
+    }
     static func run(_ makeRootView: () -> AnyView) -> Never {
-        let made = makeRootView()  // makes the app's struct, which may set delegate and adapt
-        let root = adapt(made)
+        let made = makeRootView()  // makes the app's struct, which may set the delegate
+        let root = Launch.sharing(delegate, in: made)
         exit(_simStart(delegate: delegate ?? SwiftUIAppDelegate()) {
             // The window comes after the scene, as the app's delegate may prepare things when it is asked about the scene
             let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
             let w = scene.map { UIWindow(windowScene: $0) } ?? UIWindow(frame: UIScreen.main.bounds)
-            w.rootViewController = UIHostingController(rootView: root)
+            w.rootViewController = UIHostingController(rootView: sharing(scene?.delegate, in: root))
             w.makeKeyAndVisible()
             window = w
         })

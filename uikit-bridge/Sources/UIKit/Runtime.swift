@@ -2,6 +2,7 @@
 @_exported import CoreGraphics
 @_exported import CoreImage
 @_exported import UniformTypeIdentifiers
+@_exported import UserNotifications  // UIKit has scene actions for its responses, so it brings it along on iOS
 @_exported import FoundationAdditions  // part of Foundation on iOS
 import SimObjC
 // How a Swift object and its Objective-C half belong together. README.md explains the design.
@@ -9,6 +10,12 @@ import SimObjC
 public typealias _P = UnsafeMutableRawPointer
 
 /// Root of every class that comes from our Objective-C UIKit.
+/// What the source rewriter makes the parent of a direct subclass of UIResponder that has no initializer, such as most app delegates. The compiler
+/// would give such a class an `init()` on the main actor, and refuse it in Swift 6 because the one in `_SIMObject` is on none. Here it inherits this one.
+@preconcurrency @MainActor open class _SIMResponder: UIResponder, @unchecked Sendable {
+    public init(_sim: Void) { super.init() }
+    public override convenience init() { self.init(_sim: ()) }
+}
 open class _SIMObject: NSObject, @unchecked Sendable {
     public final var _p: _P?
     /// The framework class whose methods `super` means; nil for a plain framework object, which uses its own class.
@@ -257,6 +264,7 @@ final class _Classes: @unchecked Sendable {
 
     func own(_ t: AnyClass) -> _SIMMembers? {
         if let m = members[ObjectIdentifier(t)] { return m }
+        if t == _SIMResponder.self { return _SIMMembers(names: [], actions: [:]) }
         guard let g = t as? any _SIMGeneric.Type else { return nil }
         g._simTables()  // a subclass without its own table gets its parent's, for the parent
         return members[ObjectIdentifier(t)]
@@ -290,7 +298,10 @@ final class _Classes: @unchecked Sendable {
         for c in registered { _ = anyClass(c) }
     }
     /// The Objective-C class for any Swift class, also one that isn't UIKit's.
-    func anyClass(_ t: AnyClass) -> _P { t is _SIMObject.Type ? objc(for: t) : boxClass(t) }
+    func anyClass(_ t: AnyClass) -> _P {
+        lock.lock(); defer { lock.unlock() }
+        return t is _SIMObject.Type ? objc(for: t) : boxClass(t)
+    }
     private func add(to c: _P, _ t: AnyClass) {
         let own = own(t), lists = t is _UICollectionViewDiffableDataSource.Type
         var seen: Set<String> = []

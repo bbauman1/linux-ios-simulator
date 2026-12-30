@@ -19,7 +19,7 @@ struct TypeInfo { var isClass = false, isGeneric = false; var names: Set<String>
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
     var extended: [String] = [], replaced: Set<String> = []
     /// For a class: what it says it inherits from first, and where its body starts.
-    var parent = "", body = 0
+    var parent = "", body = 0, parentRange = 0..<0, hasInit = false
     var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
 /// Optional members of @objc protocols: whether they return something, by their Swift name. Properties have no parentheses.
 var optionals: [String: Bool] = [:]
@@ -130,7 +130,10 @@ final class Collector: SyntaxVisitor {
         if inherits && isClass { types[key, default: TypeInfo()].inherits = true }
         if let c = n.as(ClassDeclSyntax.self) {
             types[key, default: TypeInfo()].body = c.memberBlock.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
-            types[key]!.parent = c.inheritanceClause?.inheritedTypes.first?.type.trimmedDescription ?? ""
+            if let p = c.inheritanceClause?.inheritedTypes.first?.type {
+                types[key]!.parent = p.trimmedDescription
+                types[key]!.parentRange = p.positionAfterSkippingLeadingTrivia.utf8Offset..<p.endPositionBeforeTrailingTrivia.utf8Offset
+            }
         }
         return .visitChildren
     }
@@ -215,7 +218,7 @@ final class Collector: SyntaxVisitor {
         return .skipChildren
     }
     override func visit(_ n: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].names.insert(swiftName("init", labels(n.signature.parameterClause))) }
+        if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause))) }
         return .skipChildren
     }
 }
@@ -551,7 +554,7 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
             return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
-        let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
+        let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
         out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(t.names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
         if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit._SIMGeneric {}") }
     }
@@ -588,7 +591,7 @@ for f in files {
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.inherits = m.inherits || t.inherits
-        m.names.formUnion(t.names); m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
+        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }
 }
@@ -605,6 +608,8 @@ for (f, bytes, tree, types) in parsed {
     let usesUIKit = original.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) }
     if usesUIKit {
         for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {
+            // See _SIMResponder. A subclass of it could not call its `super.init()`
+            if t.parent == "UIResponder", !declared.contains("UIResponder"), all[name]?.hasInit != true, !all.values.contains(where: { $0.parent == name || $0.parent.hasSuffix("." + name) }) { r.edits.append((t.parentRange, "UIKit._SIMResponder")) }
             let kind = tables(name, all)
             guard kind != .none else { continue }
             let own = parsed.filter { $0.0 == f || $0.3[name].map { !$0.isClass && !$0.actions.isEmpty && $0.condition.isEmpty } ?? false }
