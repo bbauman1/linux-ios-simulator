@@ -66,8 +66,12 @@ void so_safe_area_changed(void *view);
 void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *));
 // The view takes typed text, but does without UIKit's keyboard on the screen.
 void so_keep_keyboard_away(void *view);
-/// The numbers in an NSValue: 4 for a rectangle, 3 for a size, 2 for a point, 0 for anything else
+/// The numbers in an NSValue: 16 and 6 for transforms, 4 for a rectangle, 3 for a size, 2 for a point, 0 for anything else
 int so_value_geometry(void *value, double *out);
+void *so_value(const double *numbers, int count);
+/// One object from so_box that lives as long as its owner
+void so_attach(void *owner, void *_Nullable box);
+void *_Nullable so_attached(void *owner);
 bool so_share(void *object, void *swift);
 bool so_is_shared(void *object);
 void *_Nullable so_shared_swift(void *object);

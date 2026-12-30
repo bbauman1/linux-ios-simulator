@@ -143,6 +143,7 @@ func _any(_ v: Any?) -> _P? {
     case let v as CGFloat: return so_number_double(Double(v))
     case let v as Float: return so_number_double(Double(v))
     case let v as any BinaryInteger: return so_number_int(Int64(truncatingIfNeeded: v))
+    case let v as NSValue where v._numbers != nil: return so_value(v._numbers!, Int32(v._numbers!.count))
     case let v as NSAttributedString: return _ns(v)
     case let v as IndexPath: return _ns(v)
     case let v as Date: return _ns(v)
@@ -200,11 +201,13 @@ func _fromAny(_ p: _P?) -> Any? {
     case SO_BOX: return Unmanaged<_Box>.fromOpaque(so_box_context(p)).takeUnretainedValue().value
     case SO_NULL: return NSNull()
     case SO_VALUE:
-        var n = [Double](repeating: 0, count: 4)
+        var n = [Double](repeating: 0, count: 16)
         switch so_value_geometry(p, &n) {
         case 4: return NSValue(rect: CGRect(x: n[0], y: n[1], width: n[2], height: n[3]))
         case 3: return NSValue(size: CGSize(width: n[0], height: n[1]))
         case 2: return NSValue(point: CGPoint(x: n[0], y: n[1]))
+        case 16: return n.withUnsafeBytes { NSValue(caTransform3D: $0.load(as: CATransform3D.self)) }
+        case 6: return n.withUnsafeBytes { NSValue(cgAffineTransform: $0.load(as: CGAffineTransform.self)) }
         default: return _values[so_object_class(p)]?(p) ?? _wrap(p)
         }
     case SO_NSERROR: return _error(p)

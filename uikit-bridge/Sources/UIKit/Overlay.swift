@@ -127,6 +127,40 @@ extension NSValue {
     public var cgRectValue: CGRect { rectValue }
     public var cgPointValue: CGPoint { pointValue }
     public var cgSizeValue: CGSize { sizeValue }
+
+    // Linux Foundation has no values of any structure, only of plain arrays, so these are arrays of numbers.
+    private convenience init<T>(numbers: T) {
+        var numbers = numbers
+        self.init(bytes: &numbers, objCType: "[\(MemoryLayout<T>.size / 8)d]")
+    }
+    private func numbers<T>(_ zero: T) -> T {
+        var zero = zero
+        if String(cString: objCType) == "[\(MemoryLayout<T>.size / 8)d]" { getValue(&zero) }
+        return zero
+    }
+    public convenience init(caTransform3D: CATransform3D) { self.init(numbers: caTransform3D) }
+    public convenience init(cgAffineTransform: CGAffineTransform) { self.init(numbers: cgAffineTransform) }
+    public convenience init(uiEdgeInsets: UIEdgeInsets) { self.init(numbers: uiEdgeInsets) }
+    public convenience init(directionalEdgeInsets: NSDirectionalEdgeInsets) { self.init(numbers: directionalEdgeInsets) }
+    public convenience init(uiOffset: UIOffset) { self.init(numbers: uiOffset) }
+    public convenience init(cgVector: CGVector) { self.init(numbers: cgVector) }
+    public var caTransform3DValue: CATransform3D { numbers(CATransform3D()) }
+    public var cgAffineTransformValue: CGAffineTransform { numbers(CGAffineTransform(a: 0, b: 0, c: 0, d: 0, tx: 0, ty: 0)) }
+    public var uiEdgeInsetsValue: UIEdgeInsets { numbers(.zero) }
+    public var directionalEdgeInsetsValue: NSDirectionalEdgeInsets { numbers(.zero) }
+    public var uiOffsetValue: UIOffset { numbers(.zero) }
+    public var cgVectorValue: CGVector { numbers(CGVector(dx: 0, dy: 0)) }
+    /// The numbers inside, for UIKit's own kind of value
+    var _numbers: [Double]? {
+        switch String(cString: objCType) {
+        case let t where t.contains("CGPoint"): return [pointValue.x, pointValue.y].map(Double.init)
+        case let t where t.contains("CGSize"): return [sizeValue.width, sizeValue.height, 0].map(Double.init)
+        case let t where t.contains("CGRect"): return [rectValue.minX, rectValue.minY, rectValue.width, rectValue.height].map(Double.init)
+        case "[16d]": let t = caTransform3DValue; return withUnsafeBytes(of: t) { Array($0.bindMemory(to: Double.self)) }
+        case "[6d]": let t = cgAffineTransformValue; return withUnsafeBytes(of: t) { Array($0.bindMemory(to: Double.self)) }
+        default: return nil
+        }
+    }
 }
 
 extension RunLoop.Mode { public static var tracking: RunLoop.Mode { UITrackingRunLoopMode } }

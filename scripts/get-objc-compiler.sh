@@ -52,6 +52,11 @@ if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
   "$S/setup.sh" > "$logs/objc-setup.log" 2>&1 || { cat "$logs/objc-setup.log" >&2; exit 1; }
 fi
 
+# The folder with UIKit also holds stock Swift's libraries, some under names that are used here too. So it isn't searched itself.
+[ -d "$sim/build/uikit/lib" ] && uikit=$sim/build/uikit/lib || uikit=$sim/modules/uikit
+core=libUIKitCore.so; [ -e "$uikit/$core" ] || core=libUIKit.so
+mkdir -p "$to/uikit"; ln -sfn "$uikit/$core" "$to/uikit/$core"; [ $core = libUIKit.so ] || ln -sfn $core "$to/uikit/libUIKit.so"
+
 # Foundation comes with the compiler, but the repo's version of it can be newer. UIKit, SwiftUI and the other modules have to be compiled by the compiler that uses them, and match the libraries in .sim.
 if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
   now=$( (cd "$root" && find uikit/include uikit/src uikit-bridge swiftui/Sources frameworks compiler/overlay objc-frameworks xcode-build/runtime/os \( -name .build -o -name Tests \) -prune -o -type f -printf '%p %s %T@\n' | sort
@@ -59,7 +64,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
   if [ "$(cat "$to/modules.stamp" 2> /dev/null)" != "$now" ]; then
     say "Compiling Foundation, UIKit, SwiftUI and the other frameworks for it, 10 to 15 minutes on four cores. This happens again only when they change"
     rm -f "$to/toolchain.json" "$to/modules.stamp"
-    export SWIFTC=$S/bin/swiftc GNUSTEP_PREFIX=$S/gnustep UIKIT_LIB=$sim/build/uikit/lib RENDERING=$sim/render SYMBOLS=$sim/symbols
+    export SWIFTC=$S/bin/swiftc GNUSTEP_PREFIX=$S/gnustep UIKIT_LIB=$to/uikit RENDERING=$sim/render SYMBOLS=$sim/symbols
     export ICU_INCLUDE=$sim/swift/usr/lib/swift
     headers=(libegl-dev libgles-dev libicu-dev libssl-dev)
     dpkg -s "${headers[@]}" > /dev/null 2>&1 || {
@@ -92,8 +97,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
   fi
 fi
 
-[ -d "$sim/build/uikit/lib" ] && uikit=$sim/build/uikit/lib || uikit=$sim/modules/uikit
-python3 -I - "$sim" "$S" "$uikit" "$root/objc-frameworks/include" > "$to/toolchain.new" <<'P'
+python3 -I - "$sim" "$S" "$to/uikit" "$root/objc-frameworks/include" > "$to/toolchain.new" <<'P'
 import json, os, sys
 sim, s, uikit, headers = sys.argv[1:]
 more = sim + '/objc/frameworks'
