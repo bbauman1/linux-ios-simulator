@@ -3,6 +3,7 @@
 #import <SIMHost.h>
 #import "../src/CALayerPrivate.h"
 #include <sys/stat.h>
+#include <objc/message.h>
 
 static int gFailures, gChecks;
 #define CHECK(cond, ...) do { gChecks++; if (!(cond)) { gFailures++; \
@@ -1024,6 +1025,84 @@ static void TestTasks(NSString *root) {
 }
 
 // The steps of test-apps/06-store-uikit/flow.json.
+// A bar that an app draws itself and moves the system's lens over, found by name.
+static void TestLiquidLens(NSString *root) {
+  if (SIMSystemVersion() < 26) return;
+  NSString *dir = [root stringByAppendingPathComponent:@"glass"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  UIViewController *page = [UIViewController new];
+  gWindow.rootViewController = page;
+  page.view.backgroundColor = UIColor.whiteColor;
+  for (int i = 0; i < 12; i++) { UIView *stripe = [[UIView alloc] initWithFrame:CGRectMake(0, 640 + 20 * i, 402, 10)]; stripe.backgroundColor = [UIColor colorWithHue:i / 12.0 saturation:0.5 brightness:1 alpha:1]; [page.view addSubview:stripe]; }
+  UIVisualEffectView *bar = [[UIVisualEffectView alloc] initWithEffect:[UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular]];
+  bar.frame = CGRectMake(21, 740, 360, 62);
+  bar.layer.cornerRadius = 31;
+  [page.view addSubview:bar];
+  UIView *holder = [[UIView alloc] initWithFrame:bar.bounds], *chosen = [[UIView alloc] initWithFrame:bar.bounds], *items = [[UIView alloc] initWithFrame:bar.bounds];
+  [bar.contentView addSubview:holder];
+  UIView *pill = [[UIView alloc] initWithFrame:bar.bounds];
+  pill.backgroundColor = [UIColor colorWithWhite:0.85 alpha:1];
+  [chosen addSubview:pill];
+  for (int i = 0; i < 4; i++) for (UIView *into in @[ chosen, items ]) {
+    UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(4 + 88 * i, 0, 88, 62)];
+    l.text = [NSString stringWithFormat:@"Tab %d", i]; l.textAlignment = NSTextAlignmentCenter; l.textColor = into == chosen ? UIColor.redColor : UIColor.blackColor;
+    [into addSubview:l];
+  }
+  [holder addSubview:chosen];
+  UIView *lens = ((UIView * (*)(id, SEL, UIView *))objc_msgSend)([NSClassFromString(@"_UILiquidLensView") alloc], NSSelectorFromString(@"initWithRestingBackground:"), [UIView new]);
+  ((void (*)(id, SEL, UIView *))objc_msgSend)(lens, NSSelectorFromString(@"setLiftedContainerView:"), page.view);
+  ((void (*)(id, SEL, UIView *))objc_msgSend)(lens, NSSelectorFromString(@"setLiftedContentView:"), chosen);
+  ((void (*)(id, SEL, int))objc_msgSend)(lens, NSSelectorFromString(@"setLiftedContentMode:"), 1);
+  ((void (*)(id, SEL, int))objc_msgSend)(lens, NSSelectorFromString(@"setStyle:"), 1);
+  ((void (*)(id, SEL, BOOL))objc_msgSend)(lens, NSSelectorFromString(@"setWarpsContentBelow:"), YES);
+  lens.layer.zPosition = 10;
+  [holder addSubview:lens];
+  [holder addSubview:items];
+  UIView *cut = [UIView new];
+  cut.backgroundColor = UIColor.blackColor;
+  cut.layer.compositingFilter = @"destOut";
+  [holder addSubview:cut];
+  void (^place)(CGFloat, CGFloat) = ^(CGFloat x, CGFloat grow) {
+    for (UIView *v in @[ lens, cut ]) { v.bounds = CGRectMake(0, 0, 88 + 2 * grow, 54 + 2 * grow); v.center = CGPointMake(x, 31); }
+    cut.layer.cornerRadius = 27 + grow;
+  };
+  __block int done = 0;
+  void (^lift)(BOOL, BOOL) = ^(BOOL up, BOOL animated) {
+    ((void (*)(id, SEL, BOOL, BOOL, id, id))objc_msgSend)(lens, NSSelectorFromString(@"setLifted:animated:alongsideAnimations:completion:"), up, animated, nil, ^{ done++; });
+    pill.hidden = up;
+  };
+  BOOL (^lifted)(void) = ^{ return ((BOOL (*)(id, SEL))objc_msgSend)(lens, NSSelectorFromString(@"_lifted")); };
+  // Where the content is on screen, though the lens moves.
+  CGFloat (^still)(void) = ^{ return [chosen.layer.presentationLayer convertPoint:CGPointZero toLayer:holder.layer.presentationLayer].x; };
+  place(48, 0);
+  SIMHostAdvance(0.1);
+  CHECK(!lifted() && fabs(still()) < 0.01);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-rest.png"]);
+  lift(NO, NO);
+  CHECK(done == 1);
+  lift(YES, YES);
+  CHECK(lifted() && done == 1);
+  [UIView animateWithDuration:0.25 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:^{ place(48 + 176, 4); } completion:nil];
+  SIMHostAdvance(0.06);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-moving.png"]);
+  CGFloat x = lens.layer.presentationLayer.position.x;
+  CHECK(x > 60 && x < 220);
+  SIMHostAdvance(1);
+  CHECK(done == 2);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-lifted.png"]);
+  lift(NO, YES); place(48 + 176, 0);
+  SIMHostAdvance(0.05);
+  CHECK(done == 2);
+  SIMHostAdvance(0.1);
+  CHECK(done == 3);  // the glass has faded, so the app's capsule takes over
+  SIMHostAdvance(1);
+  CHECK(done == 3 && !lifted() && fabs(still()) < 0.01);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-landed.png"]);
+  // Taken away while it moves, it still reports back.
+  lift(YES, YES);
+  [lens removeFromSuperview];
+  CHECK(done == 4);
+}
 static void TestStore(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"store"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -6738,7 +6817,7 @@ int main(int argc, char **argv) {
       TestSettings(dir);
       TestTextSizes(dir);
       TestTasks(dir);
-      TestStore(dir);
+      TestStore(dir); TestLiquidLens(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
@@ -6800,7 +6879,7 @@ int main(int argc, char **argv) {
     TestSettings(dir);
     TestTextSizes(dir);
     TestTasks(dir);
-    TestStore(dir);
+    TestStore(dir); TestLiquidLens(dir);
     TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();
