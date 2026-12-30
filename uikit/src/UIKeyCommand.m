@@ -5,8 +5,9 @@ NSString *const UIKeyInputLeftArrow = @"UIKeyInputLeftArrow", *const UIKeyInputR
 NSString *const UIKeyInputEscape = @"UIKeyInputEscape", *const UIKeyInputPageUp = @"UIKeyInputPageUp", *const UIKeyInputPageDown = @"UIKeyInputPageDown";
 NSString *const UIKeyInputHome = @"UIKeyInputHome", *const UIKeyInputEnd = @"UIKeyInputEnd", *const UIKeyInputDelete = @"\b";
 
+UIResponder *SIMKeyResponder(void);
 @implementation UICommand { @protected SEL _action; id _propertyList; }
-@synthesize title = _title, image = _image;
+@synthesize title = _title, image = _image, sender = _sender;
 + (instancetype)commandWithTitle:(NSString *)t image:(UIImage *)i action:(SEL)a propertyList:(id)p {
   UICommand *c = [self new];
   c.title = t; c.image = i; c->_action = a; c->_propertyList = p;
@@ -14,6 +15,11 @@ NSString *const UIKeyInputHome = @"UIKeyInputHome", *const UIKeyInputEnd = @"UIK
 }
 - (instancetype)init { if ((self = [super init])) _title = @""; return self; }
 - (SEL)action { return _action; }
+- (void)performWithSender:(id)s target:(id)t {
+  _sender = s;
+  if (!t) t = [[s isKindOfClass:[UIResponder class]] ? s : SIMKeyResponder() targetForAction:_action withSender:self];
+  if (t && _action) SIMPerform(t, _action, self, nil);
+}
 - (id)propertyList { return _propertyList; }
 - (id)copyWithZone:(NSZone *)z {
   UICommand *c = [[self class] commandWithTitle:self.title image:self.image action:_action propertyList:_propertyList];

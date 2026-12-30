@@ -4977,6 +4977,26 @@ static BOOL Finishes(void (^start)(void (^)(BOOL))) {
   while (got < 0 && end.timeIntervalSinceNow > 0) { SIMHostAdvance(0); usleep(2000); }
   return got == 1;
 }
+@interface Runs : NSObject { @public id got; } @end
+@implementation Runs
+- (void)go:(id)s { got = s; }
+@end
+static void TestRareNames(void) {
+  UIMutableApplicationShortcutItem *m = [[UIMutableApplicationShortcutItem alloc] initWithType:@"new" localizedTitle:@"New"];
+  UIApplicationShortcutItem *was = [m copy];
+  m.localizedTitle = @"Newer"; m.targetContentIdentifier = @"x";
+  CHECK([was.localizedTitle isEqual:@"New"] && ![was isKindOfClass:[UIMutableApplicationShortcutItem class]] && ![was isEqual:m] && [[[m mutableCopy] copy] isEqual:m]);
+  __block id from = nil;
+  UIAction *a = [UIAction actionWithTitle:@"A" image:nil identifier:nil handler:^(UIAction *x) { from = x.sender; }];
+  a.discoverabilityTitle = @"Do A";
+  [(id<UIMenuLeaf>)a performWithSender:@"me" target:nil];
+  CHECK([from isEqual:@"me"] && [[(UIAction *)[a copy] discoverabilityTitle] isEqual:@"Do A"]);
+  Runs *r = [Runs new];
+  UICommand *c = [UICommand commandWithTitle:@"Go" image:nil action:@selector(go:) propertyList:nil];
+  [c performWithSender:a target:r];
+  CHECK(r->got == c && c.sender == a);
+  CHECK([[UILargeContentViewerInteraction alloc] initWithDelegate:nil].delegate == nil && [UIImageView new].accessibilityIdentifier == nil && !((UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject).sizeRestrictions);
+}
 @interface Paged : UIPrintPageRenderer { @public NSMutableArray *seen; } @end
 @implementation Paged
 - (void)drawHeaderForPageAtIndex:(NSInteger)i inRect:(CGRect)r { [seen addObject:[NSString stringWithFormat:@"h%ld %g", (long)i, r.size.height]]; }
@@ -7357,6 +7377,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "links")) TestTextItems(dir);
         if (!strcmp(argv[3], "lines")) TestSeparators(dir);
         if (!strcmp(argv[3], "documents")) TestDocuments();
+        if (!strcmp(argv[3], "rare")) TestRareNames();
         if (!strcmp(argv[3], "printing")) TestPrinting();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
@@ -7400,6 +7421,7 @@ int main(int argc, char **argv) {
     TestInnerPanGoesFirst();
     TestDrawingState();
     TestSeparators(dir);
+    TestRareNames();
     TestPrinting();
     TestDocuments();
     TestTicksAndBadges(dir);

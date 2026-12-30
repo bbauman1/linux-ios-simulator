@@ -183,7 +183,17 @@ typedef NS_ENUM(NSInteger, UIPencilPreferredAction) { UIPencilPreferredActionIgn
 @property(nullable, nonatomic, strong) UIImage *largeContentImage;
 @property(nonatomic) UIEdgeInsets largeContentImageInsets;
 @end
+@class UILargeContentViewerInteraction, UIViewController;
+@protocol UILargeContentViewerInteractionDelegate <NSObject>
+@optional
+- (void)largeContentViewerInteraction:(UILargeContentViewerInteraction *)interaction didEndOnItem:(nullable id<UILargeContentViewerItem>)item atPoint:(CGPoint)point;
+- (nullable id<UILargeContentViewerItem>)largeContentViewerInteraction:(UILargeContentViewerInteraction *)interaction itemAtPoint:(CGPoint)point;
+- (UIViewController *)viewControllerForLargeContentViewerInteraction:(UILargeContentViewerInteraction *)interaction;
+@end
 @interface UILargeContentViewerInteraction : NSObject <UIInteraction>
+- (instancetype)init;
+- (instancetype)initWithDelegate:(nullable id<UILargeContentViewerInteractionDelegate>)delegate;
+@property(nullable, nonatomic, weak, readonly) id<UILargeContentViewerInteractionDelegate> delegate;
 @property(class, nonatomic, readonly, getter=isEnabled) BOOL enabled;
 /// Never begins, because the viewer never opens.
 @property(nonatomic, readonly, strong) UIGestureRecognizer *gestureRecognizerForExclusionRelationship;

@@ -217,6 +217,8 @@ static NSMutableSet *Learned(void) { static NSMutableSet *s; static dispatch_onc
 NSNotificationName const UILargeContentViewerInteractionEnabledStatusDidChangeNotification = @"UILargeContentViewerInteractionEnabledStatusDidChangeNotification";
 @implementation UILargeContentViewerInteraction
 @synthesize view = _view, gestureRecognizerForExclusionRelationship = _exclusion;
+- (instancetype)init { return [self initWithDelegate:nil]; }
+- (instancetype)initWithDelegate:(id<UILargeContentViewerInteractionDelegate>)d { if ((self = [super init])) _delegate = d; return self; }
 - (UIGestureRecognizer *)gestureRecognizerForExclusionRelationship { return _exclusion ?: (_exclusion = [UIGestureRecognizer new]); }
 + (BOOL)isEnabled { return NO; }
 - (void)willMoveToView:(UIView *)v {}

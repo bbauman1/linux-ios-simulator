@@ -17,7 +17,7 @@ typedef NS_ENUM(NSInteger, UIApplicationShortcutIconType) {
 + (instancetype)iconWithTemplateImageName:(NSString *)name;
 + (instancetype)iconWithSystemImageName:(NSString *)name;
 @end
-@interface UIApplicationShortcutItem : NSObject <NSCopying>
+@interface UIApplicationShortcutItem : NSObject <NSCopying, NSMutableCopying>
 - (instancetype)initWithType:(NSString *)type localizedTitle:(NSString *)title localizedSubtitle:(nullable NSString *)subtitle icon:(nullable UIApplicationShortcutIcon *)icon userInfo:(nullable NSDictionary<NSString *, id> *)userInfo;
 - (instancetype)initWithType:(NSString *)type localizedTitle:(NSString *)title;
 @property(nonatomic, copy, readonly) NSString *type, *localizedTitle;
@@ -25,6 +25,13 @@ typedef NS_ENUM(NSInteger, UIApplicationShortcutIconType) {
 @property(nullable, nonatomic, copy, readonly) UIApplicationShortcutIcon *icon;
 @property(nullable, nonatomic, copy, readonly) NSDictionary<NSString *, id> *userInfo;
 @property(nullable, nonatomic, copy, readonly) id targetContentIdentifier;
+@end
+@interface UIMutableApplicationShortcutItem : UIApplicationShortcutItem
+@property(nonatomic, copy) NSString *type, *localizedTitle;
+@property(nullable, nonatomic, copy) NSString *localizedSubtitle;
+@property(nullable, nonatomic, copy) UIApplicationShortcutIcon *icon;
+@property(nullable, nonatomic, copy) NSDictionary<NSString *, id> *userInfo;
+@property(nullable, nonatomic, copy) id targetContentIdentifier;
 @end
 @interface UIApplication (UIShortcutItems)
 @property(nullable, nonatomic, copy) NSArray<UIApplicationShortcutItem *> *shortcutItems;

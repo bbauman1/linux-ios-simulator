@@ -122,6 +122,39 @@ typedef NS_ENUM(NSInteger, UISceneCaptureState) { UISceneCaptureStateUnspecified
 @property(nonatomic, strong, readonly, nullable) NSIndexPath *previouslyFocusedIndexPath, *nextFocusedIndexPath;
 @end
 
+/// Views and bar items have it already.
+@protocol UIAccessibilityIdentification <NSObject>
+@property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
+@end
+@interface UIView (UIAccessibilityIdentification) <UIAccessibilityIdentification>
+@end
+@interface UIBarItem (UIAccessibilityIdentification) <UIAccessibilityIdentification>
+@end
+@interface UIAlertAction (UIAccessibilityIdentification) <UIAccessibilityIdentification>
+@end
+@interface UIMenuElement (UIAccessibilityIdentification) <UIAccessibilityIdentification>
+@end
+@interface UIImage (UIAccessibilityIdentification) <UIAccessibilityIdentification>
+@end
+
+#pragma mark Pressing harder
+@class UIPreviewInteraction;
+@protocol UIPreviewInteractionDelegate <NSObject>
+- (void)previewInteraction:(UIPreviewInteraction *)previewInteraction didUpdatePreviewTransition:(CGFloat)transitionProgress ended:(BOOL)ended;
+- (void)previewInteractionDidCancel:(UIPreviewInteraction *)previewInteraction;
+@optional
+- (BOOL)previewInteractionShouldBegin:(UIPreviewInteraction *)previewInteraction;
+- (void)previewInteraction:(UIPreviewInteraction *)previewInteraction didUpdateCommitTransition:(CGFloat)transitionProgress ended:(BOOL)ended;
+@end
+/// Needs a screen that feels pressure, which no phone since 2019 has. Its delegate hears nothing.
+@interface UIPreviewInteraction : NSObject
+- (instancetype)initWithView:(UIView *)view;
+@property(nonatomic, readonly, weak) UIView *view;
+@property(nonatomic, weak, nullable) id<UIPreviewInteractionDelegate> delegate;
+- (CGPoint)locationInCoordinateSpace:(nullable id<UICoordinateSpace>)coordinateSpace;
+- (void)cancelInteraction;
+@end
+
 #pragma mark Large text
 /// Pictures that grow with the text once it has one of the accessibility sizes.
 @protocol UIAccessibilityContentSizeCategoryImageAdjusting <NSObject>
