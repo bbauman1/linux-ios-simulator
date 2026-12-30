@@ -36,8 +36,15 @@ static void Bitmaps(void) {
   CGContextDrawImage(c2, CGRectMake(0, 0, 4, 4), i);
   CHECK(copy[48] == 255 && copy[0] == 0);
   UIImage *turned = [UIImage imageWithCGImage:i scale:2 orientation:UIImageOrientationRight];  // bottom left goes to top left
+  // As on iOS, the pixels stay as they are, and drawing turns them.
   CFDataRef t = CGDataProviderCopyData(CGImageGetDataProvider(turned.CGImage));
-  CHECK(CFDataGetBytePtr(t)[3] == 255 && CFDataGetBytePtr(t)[48 + 3] == 0 && turned.size.width == 2);
+  CHECK(CFDataGetBytePtr(t)[48 + 3] == 255 && CFDataGetBytePtr(t)[3] == 0 && turned.size.width == 2 && turned.imageOrientation == UIImageOrientationRight);
+  UIGraphicsBeginImageContextWithOptions(CGSizeMake(2, 2), NO, 2);
+  [turned drawAtPoint:CGPointZero];
+  CFDataRef drawn = CGDataProviderCopyData(CGImageGetDataProvider(UIGraphicsGetImageFromCurrentImageContext().CGImage));
+  UIGraphicsEndImageContext();
+  CHECK(CFDataGetBytePtr(drawn)[3] == 255 && CFDataGetBytePtr(drawn)[48 + 3] == 0);
+  CFRelease(drawn);
   uint8_t gray[4] = {0};
   CGColorSpaceRef g = CGColorSpaceCreateDeviceGray();
   CGContextRef c3 = CGBitmapContextCreate(gray, 2, 2, 8, 2, g, kCGImageAlphaNone);
