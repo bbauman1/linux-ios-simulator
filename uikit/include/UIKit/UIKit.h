@@ -75,6 +75,7 @@
 #import <UIKit/UISplitViewController.h>
 #import <UIKit/UIViewMore.h>
 #import <UIKit/UIMoreNames.h>
+#import <UIKit/UIPrinting.h>
 #import <UIKit/UIInputView.h>
 #import <UIKit/UILocalizedIndexedCollation.h>
 #import <UIKit/UIApplicationShortcutItem.h>

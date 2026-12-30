@@ -1777,6 +1777,20 @@ static void TestDocumentFormats(void) {
   CHECK(gone[NSStrikethroughStyleAttributeName] && gone[NSBackgroundColorAttributeName] && IsBold(gone) && IsItalic(gone) && [gone[NSFontAttributeName] pointSize] == 15);
   s = FromHTML(@"<table><tr><td>a<td>b<tr><td>c</table><pre>x\n  y</pre> 1 < 2");
   CHECK([s.string isEqual:@"a\nb\nc\nx\u2028  y\n1 < 2"], "%@", s.string);
+  s = FromHTML(@"<li>One</li><p style='text-indent:20px'><span>x</span></p>");
+  CHECK([s.string isEqual:@"\t•\tOne\nx\n"] && [StyleAt(s, @"x")[NSParagraphStyleAttributeName] firstLineHeadIndent] == 20, "%@", s.string);
+  for (NSString *head in @[ @"\xEF\xBB\xBF", @"" ]) {
+    NSMutableData *page = [NSMutableData dataWithBytes:"\xEF\xBB\xBF" length:head.length ? 3 : 0];
+    if (head.length) [page appendData:[@"<html><b>Bé</b></html>" dataUsingEncoding:NSUTF8StringEncoding]];
+    else { unichar mark = 0xFEFF; [page appendBytes:&mark length:2]; [page appendData:[@"<html><b>Bé</b></html>" dataUsingEncoding:NSUTF16LittleEndianStringEncoding]]; }
+    s = [[NSAttributedString alloc] initWithData:page options:@{} documentAttributes:NULL error:NULL];
+    CHECK([s.string isEqual:@"Bé"], "%@", s.string);
+  }
+  for (NSString *text in @[ @"a  b\tc", @" lead", @"tail ", @"one two" ]) {
+    NSData *kept = [[[NSAttributedString alloc] initWithString:text] dataFromRange:NSMakeRange(0, text.length) documentAttributes:@{NSDocumentTypeDocumentAttribute : NSHTMLTextDocumentType} error:NULL];
+    s = [[NSAttributedString alloc] initWithData:kept options:@{} documentAttributes:NULL error:NULL];
+    CHECK([s.string isEqual:[text stringByAppendingString:@"\n"]], "%@", s.string);
+  }
   CHECK(FromHTML(@"").length == 0 && FromHTML(@"<<<>>&&; <b").length > 0);
   // Without an encoding, iOS reads Windows Latin 1.
   s = [[NSAttributedString alloc] initWithData:[@"é" dataUsingEncoding:NSUTF8StringEncoding] options:@{NSDocumentTypeDocumentOption : NSHTMLTextDocumentType} documentAttributes:NULL error:NULL];
@@ -4963,6 +4977,67 @@ static BOOL Finishes(void (^start)(void (^)(BOOL))) {
   while (got < 0 && end.timeIntervalSinceNow > 0) { SIMHostAdvance(0); usleep(2000); }
   return got == 1;
 }
+@interface Paged : UIPrintPageRenderer { @public NSMutableArray *seen; } @end
+@implementation Paged
+- (void)drawHeaderForPageAtIndex:(NSInteger)i inRect:(CGRect)r { [seen addObject:[NSString stringWithFormat:@"h%ld %g", (long)i, r.size.height]]; }
+- (void)drawFooterForPageAtIndex:(NSInteger)i inRect:(CGRect)r { [seen addObject:[NSString stringWithFormat:@"f%ld %g", (long)i, r.origin.y]]; }
+@end
+static CGFloat Ink(UIImage *i, CGRect r) {  // the share of dark pixels
+  size_t w = CGImageGetWidth(i.CGImage), h = CGImageGetHeight(i.CGImage), n = 0, all = 0;
+  NSMutableData *d = [NSMutableData dataWithLength:w * h * 4];
+  CGColorSpaceRef s = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(d.mutableBytes, w, h, 8, w * 4, s, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), i.CGImage);
+  CGContextRelease(c); CGColorSpaceRelease(s);
+  const uint8_t *b = d.bytes;
+  for (size_t y = (size_t)r.origin.y; y < (size_t)CGRectGetMaxY(r); y++) for (size_t x = (size_t)r.origin.x; x < (size_t)CGRectGetMaxX(r); x++, all++) { const uint8_t *q = b + (y * w + x) * 4; if (q[3] > 128 && q[0] + q[1] + q[2] < 380) n++; }
+  return (CGFloat)n / all;
+}
+static UIImage *PrintedPage(UIPrintPageRenderer *p, NSInteger i) {
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = 1;
+  return [[[UIGraphicsImageRenderer alloc] initWithSize:p.paperRect.size format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.whiteColor setFill]; [c fillRect:p.paperRect]; [p drawPageAtIndex:i inRect:p.printableRect]; }];
+}
+static void TestPrinting(void) {
+  NSMutableString *html = [NSMutableString stringWithString:@"<h1>Bill</h1>"];
+  for (int i = 1; i <= 120; i++) [html appendFormat:@"<p>Line %d</p>", i];
+  UIMarkupTextPrintFormatter *m = [[UIMarkupTextPrintFormatter alloc] initWithMarkupText:html];
+  CHECK(m.pageCount == 0 && CGRectIsEmpty([m rectForPageAtIndex:0]));
+  Paged *p = [Paged new]; p->seen = [NSMutableArray new];
+  [p addPrintFormatter:m startingAtPageAtIndex:0];
+  CHECK(m.printPageRenderer == p && p.numberOfPages == 0);
+  [p setValue:[NSValue valueWithCGRect:CGRectMake(0, 0, 595, 842)] forKey:@"paperRect"];
+  [p setValue:[NSValue valueWithCGRect:CGRectMake(20, 20, 555, 802)] forKey:@"printableRect"];
+  NSInteger n = p.numberOfPages;
+  CHECK(n >= 3 && n <= 6, "%ld pages", (long)n);
+  CGFloat full = [m rectForPageAtIndex:0].size.height, last = [m rectForPageAtIndex:n - 1].size.height;
+  CHECK(full == 802 && last > 0 && last < 802 && CGRectIsEmpty([m rectForPageAtIndex:n]));
+  UIImage *one = PrintedPage(p, 0), *end = PrintedPage(p, n - 1), *past = PrintedPage(p, n);
+  CHECK(Ink(one, CGRectMake(20, 20, 200, 60)) > 0.01 && Ink(one, CGRectMake(0, 0, 595, 19)) == 0 && Ink(one, CGRectMake(20, 740, 100, 80)) > 0.005);
+  CHECK(Ink(end, CGRectMake(20, 20, 100, last)) > 0.005 && Ink(past, CGRectMake(0, 0, 595, 842)) == 0 && !p->seen.count);
+  p.headerHeight = 40; p.footerHeight = 30;
+  m.contentInsets = UIEdgeInsetsMake(100, 10, 0, 10);
+  CHECK(CGRectEqualToRect([m rectForPageAtIndex:0], CGRectMake(30, 160, 535, 632)) && CGRectEqualToRect([m rectForPageAtIndex:1], CGRectMake(30, 60, 535, 732)));
+  PrintedPage(p, 1);
+  CHECK([p->seen isEqual:(@[ @"h1 40", @"f1 792" ])], "%@", p->seen);
+  UISimpleTextPrintFormatter *t = [[UISimpleTextPrintFormatter alloc] initWithText:@"After"];
+  [p addPrintFormatter:t startingAtPageAtIndex:p.numberOfPages];
+  CHECK(t.pageCount == 1 && p.numberOfPages == t.startPage + 1 && [[p printFormattersForPageAtIndex:t.startPage] isEqual:@[ t ]]);
+  [t removeFromPrintPageRenderer];
+  CHECK(!t.printPageRenderer && p.printFormatters.count == 1);
+
+  // A tall view is cut into pages, and made smaller to fit the width.
+  UIView *tall = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 1110, 2000)], *mark = [[UIView alloc] initWithFrame:CGRectMake(0, 1900, 1110, 100)];
+  tall.backgroundColor = UIColor.whiteColor; mark.backgroundColor = UIColor.blackColor; [tall addSubview:mark];
+  Paged *q = [Paged new];
+  [q setValue:[NSValue valueWithCGRect:CGRectMake(0, 0, 595, 842)] forKey:@"paperRect"];
+  [q setValue:[NSValue valueWithCGRect:CGRectMake(20, 20, 555, 802)] forKey:@"printableRect"];
+  UIViewPrintFormatter *v = tall.viewPrintFormatter;
+  [q addPrintFormatter:v startingAtPageAtIndex:0];
+  CHECK(v.view == tall && q.numberOfPages == 2);
+  UIImage *two = PrintedPage(q, 1);  // 950 to 1000 of 1000, less the first 802
+  CHECK(Ink(two, CGRectMake(30, 172, 500, 40)) > 0.99 && Ink(two, CGRectMake(30, 20, 500, 140)) == 0 && Ink(two, CGRectMake(30, 222, 500, 40)) == 0);
+  CHECK([UIPrintInfo printInfoWithDictionary:(@{@"jobName" : @"J", @"orientation" : @1})].orientation == UIPrintInfoOrientationLandscape && !UIPrintInteractionController.printingAvailable);
+}
 static void TestDocuments(void) {
   NSURL *u = [NSURL fileURLWithPath:[Scratch() stringByAppendingPathComponent:@"simnote.txt"]];
   [NSFileManager.defaultManager removeItemAtPath:u.path error:NULL];
@@ -7282,6 +7357,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "links")) TestTextItems(dir);
         if (!strcmp(argv[3], "lines")) TestSeparators(dir);
         if (!strcmp(argv[3], "documents")) TestDocuments();
+        if (!strcmp(argv[3], "printing")) TestPrinting();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
         if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir); }
@@ -7324,6 +7400,7 @@ int main(int argc, char **argv) {
     TestInnerPanGoesFirst();
     TestDrawingState();
     TestSeparators(dir);
+    TestPrinting();
     TestDocuments();
     TestTicksAndBadges(dir);
     TestTitleMenu(dir);
