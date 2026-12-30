@@ -1,5 +1,6 @@
 // Built without ARC: these functions are the retain counting.
 #include <ctype.h>
+#include <unicode/utrans.h>
 #import <SIMFoundation.h>
 #import <CoreFoundation/CoreFoundation.h>
 #import <objc/runtime.h>
@@ -289,6 +290,57 @@ void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void)) 
   CFRelease(o);
 }
 
+#pragma mark Transforms
+// Each name is the ICU transform it stands for.
+const CFStringRef kCFStringTransformStripCombiningMarks = (CFStringRef) @"NFD; [:Mn:] Remove; NFC";
+const CFStringRef kCFStringTransformStripDiacritics = (CFStringRef) @"NFD; [:Diacritic:] Remove; NFC";
+const CFStringRef kCFStringTransformToLatin = (CFStringRef) @"Any-Latin";
+const CFStringRef kCFStringTransformFullwidthHalfwidth = (CFStringRef) @"Fullwidth-Halfwidth";
+const CFStringRef kCFStringTransformLatinKatakana = (CFStringRef) @"Latin-Katakana";
+const CFStringRef kCFStringTransformLatinHiragana = (CFStringRef) @"Latin-Hiragana";
+const CFStringRef kCFStringTransformHiraganaKatakana = (CFStringRef) @"Hiragana-Katakana";
+const CFStringRef kCFStringTransformMandarinLatin = (CFStringRef) @"Han-Latin";
+const CFStringRef kCFStringTransformLatinHangul = (CFStringRef) @"Latin-Hangul";
+const CFStringRef kCFStringTransformLatinArabic = (CFStringRef) @"Latin-Arabic";
+const CFStringRef kCFStringTransformLatinHebrew = (CFStringRef) @"Latin-Hebrew";
+const CFStringRef kCFStringTransformLatinThai = (CFStringRef) @"Latin-Thai";
+const CFStringRef kCFStringTransformLatinCyrillic = (CFStringRef) @"Latin-Cyrillic";
+const CFStringRef kCFStringTransformLatinGreek = (CFStringRef) @"Latin-Greek";
+const CFStringRef kCFStringTransformToXMLHex = (CFStringRef) @"Any-Hex/XML";
+const CFStringRef kCFStringTransformToUnicodeName = (CFStringRef) @"Any-Name";
+Boolean CFStringTransform(CFMutableStringRef string, CFRange *range, CFStringRef transform, Boolean reverse) {
+  NSMutableString *s = (NSMutableString *)string;
+  if (!s || !transform) return false;
+  NSRange r = range ? NSMakeRange(range->location, range->length) : NSMakeRange(0, s.length);
+  NSString *name = (NSString *)transform;
+  UChar id[256];
+  if (name.length >= 256 || NSMaxRange(r) > s.length) return false;
+  [name getCharacters:id range:NSMakeRange(0, name.length)];
+  UErrorCode e = U_ZERO_ERROR;
+  UTransliterator *t = utrans_openU(id, (int32_t)name.length, reverse ? UTRANS_REVERSE : UTRANS_FORWARD, NULL, 0, NULL, &e);
+  if (U_FAILURE(e)) return false;
+  int32_t length = (int32_t)r.length, room = length * 4 + 64, end;
+  UChar *text = NULL;
+  for (;;) {
+    UChar *more = realloc(text, room * sizeof(UChar));
+    if (more) text = more;
+    else { free(text); utrans_close(t); return false; }
+    [s getCharacters:text range:r];
+    int32_t n = length;
+    end = length, e = U_ZERO_ERROR;
+    utrans_transUChars(t, text, &n, room, 0, &end, &e);
+    if (e != U_BUFFER_OVERFLOW_ERROR || room > 1 << 28) break;
+    room = MAX(room * 2, n + 1);
+  }
+  utrans_close(t);
+  if (U_SUCCESS(e)) {
+    [s replaceCharactersInRange:r withString:[NSString stringWithCharacters:text length:end]];
+    if (range) range->length = end;
+  }
+  free(text);
+  return U_SUCCESS(e);
+}
+
 #pragma mark What Foundation has on Apple's systems and GNUstep's lacks
 
 @implementation NSData (SIMFoundation)
@@ -391,6 +443,8 @@ NSString *const NSMetadataQueryAccessibleUbiquitousExternalDocumentsScope = @"NS
 - (instancetype)initWithFilePresenter:(id<NSFilePresenter>)p { return [self init]; }
 @end
 @implementation NSURL (SIMFoundationResources)
+// Backups and iCloud, which most of these are about, don't exist here.
+- (BOOL)setResourceValue:(id)v forKey:(NSString *)k error:(NSError **)e { return self.isFileURL && [NSFileManager.defaultManager fileExistsAtPath:self.path]; }
 - (NSDictionary *)resourceValuesForKeys:(NSArray *)keys error:(NSError **)e {
   NSMutableDictionary *out = [NSMutableDictionary dictionary];
   for (NSString *k in keys) {

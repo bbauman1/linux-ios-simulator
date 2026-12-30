@@ -40,9 +40,16 @@ extern "C" {
 #endif
 _Null_unspecified IMP SIMClassReplaceMethod(_Null_unspecified Class cls, _Null_unspecified SEL name, _Null_unspecified IMP imp, const char *_Null_unspecified types);
 BOOL SIMClassAddMethod(_Null_unspecified Class cls, _Null_unspecified SEL name, _Null_unspecified IMP imp, const char *_Null_unspecified types);
+// Objects of a class with its own retain can be freed with free(), as on Apple's systems.
+_Null_unspecified id SIMClassCreateInstance(_Null_unspecified Class cls, size_t extraBytes) __attribute__((ns_returns_retained));
+void *_Null_unspecified SIMDestructInstance(_Null_unspecified id object);
+_Null_unspecified id SIMObjectDispose(_Null_unspecified id object);
 #ifdef __cplusplus
 }
 #endif
+#define class_createInstance SIMClassCreateInstance
+#define objc_destructInstance SIMDestructInstance
+#define object_dispose SIMObjectDispose
 #define class_replaceMethod SIMClassReplaceMethod
 #define class_addMethod SIMClassAddMethod
 enum { kNilOptions = 0 };
@@ -87,6 +94,8 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 @end
 @interface NSURL (SIMFoundationResources)
 /// Leaves out the keys that aren't known.
+/// Accepts the value of a file that exists, and forgets it.
+- (BOOL)setResourceValue:(nullable id)value forKey:(nonnull NSString *)key error:(NSError *_Nullable *_Nullable)error;
 - (nullable NSDictionary<NSString *, id> *)resourceValuesForKeys:(nonnull NSArray<NSString *> *)keys error:(NSError *_Nullable *_Nullable)error;
 @end
 #define sel_isMapped(selector) ((selector) != NULL)  // every selector that exists is registered
