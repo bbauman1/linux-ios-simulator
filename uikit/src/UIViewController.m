@@ -104,7 +104,7 @@ typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
   _view.simViewController = nil;
   _view = v;
   v.simViewController = self;
-  if (_overrideUserInterfaceStyle) [v simUpdateTraits];
+  if (_overrideUserInterfaceStyle || SIMAnyOverrides) [v simUpdateTraits];
   v.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 16);  // the system minimum on iPhone; the safe area is added to it
 }
 - (UIView *)viewIfLoaded { return _view; }
@@ -138,9 +138,11 @@ typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
 }
 - (UITraitCollection *)traitCollection {
   if (_view) return _view.traitCollection;
-  return [UITraitCollection traitCollectionWithUserInterfaceStyle:_overrideUserInterfaceStyle ?: SIMSystemStyle()];
+  UITraitCollection *t = [UITraitCollection simStyle:_overrideUserInterfaceStyle ?: SIMSystemStyle() elevated:NO];
+  return SIMAnyOverrides ? [t simWith:SIMOverridesOf(self, NO).simValues] : t;
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
+- (void)simUpdateTraits { [_view simUpdateTraits]; }
 - (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [_view simUpdateTraits]; }
 - (NSArray *)childViewControllers { return [_children copy]; }
 - (void)addChildViewController:(UIViewController *)c {
