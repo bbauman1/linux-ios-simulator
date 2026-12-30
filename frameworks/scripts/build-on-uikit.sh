@@ -27,6 +27,7 @@ module AVKit
 module MediaPlayer
 module AuthenticationServices
 module LinkPresentation
+module PDFKit -Xcc -fmodule-map-file="$PWD/Sources/CPDF/module.modulemap"
 if [ -f "$lib/libSwiftUI.so" ]; then
   module _AuthenticationServices_SwiftUI
   module _QuickLook_SwiftUI

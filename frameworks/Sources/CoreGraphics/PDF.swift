@@ -1,4 +1,5 @@
 @_implementationOnly import CPDF
+@_implementationOnly import SimRender
 import Foundation
 
 public enum CGPDFBox: Int32, Sendable { case mediaBox, cropBox, bleedBox, trimBox, artBox }
@@ -96,18 +97,22 @@ extension CGContext {
     public func drawPDFPage(_ page: CGPDFPage) { _drawPDFPage(page, annotations: false) }
     /// For PDFKit, which draws notes and highlights too. The page is drawn at the pixels that it covers, and put in place as an image.
     public func _drawPDFPage(_ page: CGPDFPage, annotations: Bool) {
-        let ctm = self.ctm, canvas = CGRect(x: 0, y: 0, width: width, height: height)
-        let area = page.getBoxRect(.cropBox).applying(ctm).intersection(boundingBoxOfClipPath.applying(ctm)).insetBy(dx: -1, dy: -1).integral.intersection(canvas)
-        guard !area.isNull, area.width >= 1, area.height >= 1, ctm.a * ctm.d - ctm.b * ctm.c != 0 else { return }
+        // The renderer's own space, where y goes down. A context that a view draws in records in points and doesn't say how many
+        // pixels they become, so it gets three for each.
+        let ctm = cg(sr_context_get_ctm(ref)), clip = boundingBoxOfClipPath.applying(ctm), isLive = width == 0, density: CGFloat = isLive ? 3 : 1
+        var area = page.getBoxRect(.cropBox).applying(ctm).intersection(clip)
+        guard !area.isNull, ctm.a * ctm.d - ctm.b * ctm.c != 0 else { return }
+        area = CGRect(x: area.minX * density, y: area.minY * density, width: area.width * density, height: area.height * density).insetBy(dx: -1, dy: -1).integral
+        if !isLive { area = area.intersection(CGRect(x: 0, y: 0, width: width, height: height)) }
+        guard !area.isNull, area.width >= 1, area.height >= 1, area.width * area.height < 1e8 else { return }
         let w = Int(area.width), h = Int(area.height)
-        // Rows go down from the top of the area.
-        let m = ctm.concatenating(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: -area.minX, ty: area.maxY))
+        let m = ctm.concatenating(CGAffineTransform(a: density, b: 0, c: 0, d: density, tx: -area.minX, ty: -area.minY))
         guard let part = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGPDFDocument.layout), let pixels = part.data,
               sim_pdf_page_draw(page._handle, pixels.assumingMemoryBound(to: UInt8.self), Int32(w), Int32(h), Int32(part.bytesPerRow), sim_pdf_matrix(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.tx, ty: m.ty), annotations),
               let image = part.makeImage() else { return }
         saveGState()
-        concatenate(ctm.inverted())
-        draw(image, in: area)
+        concatenate(ctm.inverted()); translateBy(x: area.minX / density, y: area.maxY / density); scaleBy(x: 1 / density, y: -1 / density)
+        draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         restoreGState()
     }
 }
