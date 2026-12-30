@@ -1,20 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 284,
-   "branch": "xcode-build/spritekit",
-   "sha": "f2eb80f08566ab178ce1d87c5c791fa9de6b0d3b",
-   "title": "Open PetNote and ExpenseTracker, show app icons, run small Core ML models",
-   "since": 1798613119.4986107
-  },
-  {
-   "pr": 287,
-   "branch": "uikit/core",
-   "sha": "385b9ba3a8f0f131f24880558bb067504d12f89f",
-   "title": "Home indicator, and the status bar in comparisons",
-   "since": 1798613138.5834482
-  },
-  {
    "pr": 283,
    "branch": "swiftui/merge",
    "sha": "5caba61e4df74bd8332c7b4e9bc85bdb0b802827",
@@ -58,15 +44,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "41b26c51",
-  "prs": [
-   284,
-   287,
-   283
-  ],
-  "since": 1798613415.5968716,
-  "beat": 1798614158.4067504
- },
+ "test": null,
  "limit": null
 }
