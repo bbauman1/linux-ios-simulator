@@ -65,6 +65,13 @@
    "since": 1798657700.3660655,
    "ok": "a24e3597609e85733a09b0895ad6045ce0a0febe",
    "on": "a2e5bb4d3eaa785f08d244e61672c12dc84e9d8c"
+  },
+  {
+   "pr": 474,
+   "branch": "uikit-bridge/objc-compiler",
+   "sha": "7e84fc9ba4ca84607bb4da79b1506ff28d443f20",
+   "title": "Apps with Objective-C from the ready-made install, and calls and names that packages need on stock Swift",
+   "since": 1798658123.907988
   }
  ],
  "refused": {
