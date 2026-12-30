@@ -8,6 +8,7 @@ import UIKit
     case "split-overlay": return SplitPage(style: .doubleColumn, behavior: .overlay)
     case "split-displace": return SplitPage(style: .doubleColumn, behavior: .displace)
     case "split-classic": return classicSplit()
+    case "sidebar-bands": return sidebarOverBands()
     case "tabs": return tabs(hasSidebar: false)
     case "tabs-sidebar": return tabs(hasSidebar: true)
     case "sheets": return UINavigationController(rootViewController: SheetsPage())
@@ -391,4 +392,32 @@ final class BarsPage: MeasuredPage {
         toolbarItems = [UIBarButtonItem(title: "Export"), .flexibleSpace(), UIBarButtonItem(systemItem: .trash)]
         navigationController?.isToolbarHidden = false
     }
+}
+
+// MARK: - A sidebar over plain colors
+
+/// Bands of gray and color that go on under an empty sidebar, to measure what its glass makes of them.
+final class BandsPage: UIViewController {
+    static let colors: [[CGFloat]] = [0, 32, 64, 96, 128, 160, 192, 224, 255].map { [$0, $0, $0] } + [
+        [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0], [0, 255, 255], [255, 0, 255], [128, 64, 64], [64, 64, 128],
+    ]
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        for (index, color) in Self.colors.enumerated() {
+            let band = UIView(frame: CGRect(x: 0, y: 100 + 64 * index, width: 2000, height: 64))
+            band.backgroundColor = UIColor(red: color[0] / 255, green: color[1] / 255, blue: color[2] / 255, alpha: 1)
+            view.addSubview(band)
+        }
+    }
+}
+
+@MainActor func sidebarOverBands() -> UIViewController {
+    let split = UISplitViewController(style: .doubleColumn)
+    split.preferredSplitBehavior = .overlay
+    split.preferredDisplayMode = .secondaryOnly
+    split.setViewController(UIViewController(), for: .primary)
+    split.setViewController(BandsPage(), for: .secondary)
+    return split
 }
