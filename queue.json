@@ -27,6 +27,13 @@
    "sha": "e146d7d18269eec91b7db4b3660c9fffd147fe51",
    "title": "Frameworks: CloudKit, TipKit, HealthKit, EventKit, Speech and more, and location and pushes in running apps",
    "since": 1798603953.6071327
+  },
+  {
+   "pr": 229,
+   "branch": "uikit-bridge/core",
+   "sha": "09a4fee419f096b5b0ba38fd9407069a1c34c6f4",
+   "title": "Show web pages, and add the photo library and its picker",
+   "since": 1798603984.493164
   }
  ],
  "refused": {},
