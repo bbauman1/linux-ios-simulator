@@ -99,7 +99,8 @@ public struct Color: Hashable, Sendable {
         public static let systemGray4 = Self(color: adaptive(0xD1D1D6, 0x3A3A3C)), systemGray5 = Self(color: adaptive(0xE5E5EA, 0x2C2C2E)), systemGray6 = Self(color: adaptive(0xF2F2F7, 0x1C1C1E))
         public static let systemBlue = Self(color: .blue), systemRed = Self(color: .red), systemGreen = Self(color: .green), systemOrange = Self(color: .orange), systemYellow = Self(color: .yellow)
     }
-    @_disfavoredOverload public init(_ color: SystemColor) { self = color.color }
+    // For files without UIKit. The extra parameter ranks it below UIKit's `Color(UIColor)`, which ranks below the app's own colors.
+    @_disfavoredOverload public init(_ color: SystemColor, _rank: Void = ()) { self = color.color }
 
     public func opacity(_ opacity: Double) -> Color { Color(.opacity(self, opacity)) }
     public var gradient: AnyGradient { AnyGradient(Gradient(colors: [mix(with: .white, by: 0.2, in: .device), self])) }

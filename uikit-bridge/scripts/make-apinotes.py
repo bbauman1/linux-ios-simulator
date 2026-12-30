@@ -237,6 +237,8 @@ UICalendarSelectionMultiDate setSelectedDates:animated: setSelectedDates(_:anima
 UICalendarSelectionSingleDate setSelectedDate:animated: setSelected(_:animated:)
 NSCollectionLayoutDimension +fractionalWidthDimension: fractionalWidth(_:)
 NSCollectionLayoutDimension +fractionalHeightDimension: fractionalHeight(_:)
+UIFontMetrics scaledValueForValue: scaledValue(for:)
+UIFontMetrics scaledValueForValue:compatibleWithTraitCollection: scaledValue(for:compatibleWith:)
 NSCollectionLayoutDimension +absoluteDimension: absolute(_:)
 NSCollectionLayoutDimension +estimatedDimension: estimated(_:)
 NSCollectionLayoutSpacing +fixedSpacing: fixed(_:)

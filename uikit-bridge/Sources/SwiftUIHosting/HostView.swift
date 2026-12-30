@@ -59,6 +59,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         super.init(frame: .zero)
         isOpaque = false
         contentMode = .redraw
+        isMultipleTouchEnabled = true
         reference.view = self
         isDark = traitCollection.userInterfaceStyle == .dark
         _simUseTypedText(self)
@@ -145,8 +146,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         guard isMade || window != nil else { return }
         let i = safeAreaInsets
         host.size = bounds.size
-        let covered = keyboardTop.map { max(convert(bounds, to: nil).maxY - $0, 0) } ?? 0
-        host.safeAreaInsets = EdgeInsets(top: i.top, leading: i.left, bottom: max(i.bottom, covered), trailing: i.right)
+        host.safeAreaInsets = EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
+        host.outsideKeyboardHeight = keyboardTop.map { max(convert(bounds, to: nil).maxY - $0, 0) } ?? 0
         _frame(at: now())
     }
 
@@ -201,17 +202,56 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     // MARK: Input
 
     private func point(_ touches: Set<UITouch>) -> CGPoint { touches.first!.location(in: self) }
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { host.touchBegan(at: point(touches), time: now()) }
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { host.touchMoved(at: point(touches), time: now()) }
+    /// The fingers on the view, first ones first. Two of them pinch and turn; from then on until all are up, none of them taps or drags.
+    private var fingers: [UITouch] = [], pinch: (distance: Double, angle: Double)?, hasPinched = false
+    private func spread() -> (center: CGPoint, distance: Double, angle: Double) {
+        let a = fingers[0].location(in: self), b = fingers[1].location(in: self)
+        return (CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), max(hypot(b.x - a.x, b.y - a.y), 1), atan2(b.y - a.y, b.x - a.x))
+    }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        fingers += touches.filter { !fingers.contains($0) }
+        if fingers.count == 2 {
+            let s = spread()
+            pinch = (s.distance, s.angle); hasPinched = true
+            host.pinchBegan(at: s.center, time: now())
+        } else if fingers.count == 1 {
+            hasPinched = false
+            host.touchBegan(at: point(touches), time: now())
+        }
+    }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if let pinch {
+            guard touches.contains(fingers[0]) || touches.contains(fingers[1]) else { return }
+            let s = spread()
+            host.pinchChanged(scale: s.distance / pinch.distance, rotation: .radians(atan2(sin(s.angle - pinch.angle), cos(s.angle - pinch.angle))), time: now())
+        } else if !hasPinched { host.touchMoved(at: point(touches), time: now()) }
+    }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        host.touchEnded(at: point(touches), time: now())
+        let wasPinching = lift(touches)
+        if wasPinching { host.pinchEnded(time: now()) } else if !hasPinched { host.touchEnded(at: point(touches), time: now()) }
         followFocus()
+    }
+    /// Whether that ended a pinch.
+    private func lift(_ touches: Set<UITouch>) -> Bool {
+        let ends = pinch != nil && fingers.prefix(2).contains(where: touches.contains)
+        fingers.removeAll(where: touches.contains)
+        if ends { pinch = nil }
+        return ends
     }
     /// The keyboard is up while a SwiftUI text field has the focus, and only then.
     private func followFocus() {
-        let isEditing = host.type("")
-        guard window != nil, isEditing != isFirstResponder else { return }
-        _ = isEditing ? becomeFirstResponder() : resignFirstResponder()
+        let isEditing = host.type(""), asked = isEditing ? host.wantedKeyboard : nil, isNew = asked != keyboard
+        keyboard = asked
+        guard window != nil else { return }
+        if isEditing != isFirstResponder { _ = isEditing ? becomeFirstResponder() : resignFirstResponder() } else if isEditing, isNew { reloadInputViews() }
+    }
+    private var keyboard: WantedKeyboard?
+    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType) {
+        guard let k = keyboard ?? host.wantedKeyboard else { return (.default, .default, false, .sentences) }
+        let type: UIKeyboardType = switch k.kind { case .text: .default; case .email: .emailAddress; case .url: .URL; case .number: .numberPad; case .decimal: .decimalPad; case .phone: .phonePad }
+        let keys: [String: UIReturnKeyType] = ["done": .done, "go": .go, "send": .send, "join": .join, "route": .route, "search": .search, "next": .next, "continue": .continue]
+        let capitals: UITextAutocapitalizationType = k.capitalization == .never ? .none : k.capitalization == .words ? .words : k.capitalization == .characters ? .allCharacters : .sentences
+        return (type, keys[k.returnKey.lowercased()] ?? .default, k.isSecure, capitals)
     }
     private var keyboardTop: CGFloat?
     func keyboardMoves(_ note: Notification) {
@@ -219,7 +259,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         keyboardTop = note.name == UIResponder.keyboardWillHideNotification || end.isEmpty ? nil : end.minY
         setNeedsLayout()
     }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { host.touchCancelled() }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { if lift(touches) { host.pinchEnded(time: now()) } else { host.touchCancelled() } }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { true }
     var _textBeforeCaret: String { host.textBeforeCaret }

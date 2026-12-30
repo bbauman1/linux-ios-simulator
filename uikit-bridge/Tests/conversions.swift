@@ -57,6 +57,15 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("image size", host.sizeThatFits(in: CGSize(width: 100, height: 100)) == CGSize(width: 10, height: 8))
         check("text sizes", DynamicTypeSize(UIContentSizeCategory.accessibilityLarge) == .accessibility2 && UIContentSizeCategory(DynamicTypeSize.small) == .small)
         check("color scheme", ColorScheme(UIUserInterfaceStyle.dark) == .dark && ColorScheme(.unspecified) == nil && UIUserInterfaceStyle(ColorScheme.light) == .light)
+        // What the user chose, kept in an archive
+        func again<T: NSObject & NSSecureCoding>(_ v: T) -> T? { (try? NSKeyedArchiver.archivedData(withRootObject: v, requiringSecureCoding: true)).flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: T.self, from: $0) } }
+        for font in [UIFont.systemFont(ofSize: 15), .systemFont(ofSize: 21, weight: .heavy), .italicSystemFont(ofSize: 12), .monospacedSystemFont(ofSize: 14, weight: .regular), UIFont(name: "Georgia", size: 18) ?? .boldSystemFont(ofSize: 9)] {
+            let back = again(font)
+            check("archived font \(font.fontName) \(font.pointSize), now \(back?.fontName ?? "none") \(back?.pointSize ?? 0)", back?.fontName == font.fontName && back?.pointSize == font.pointSize)
+        }
+        check("archived color", again(UIColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 0.5)) == UIColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 0.5))
+        check("archived dynamic color", again(UIColor.systemBackground)?.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)) == UIColor(red: 0, green: 0, blue: 0, alpha: 1))
+        check("scaled value", UIFontMetrics(forTextStyle: .body).scaledValue(for: 10) == 10 && UIFontMetrics.default.scaledValue(for: 10, compatibleWith: nil) == 10)
         print(failed == 0 ? "conversions: all passed" : "conversions: \(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }

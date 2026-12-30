@@ -30,7 +30,8 @@ extension SwiftUI.Color {
         _ = DynamicColor.install
         self.init(DynamicColor.prefix + (light + dark).map { String(Float($0)) }.joined(separator: ","))
     }
-    public init(_ color: UIColor) { self.init(uiColor: color) }
+    // As with Xcode, `Color(.label)` means the app's own color of that name if there is one.
+    @_disfavoredOverload public init(_ color: UIColor) { self.init(uiColor: color) }
 }
 extension UIColor {
     public convenience init(_ color: SwiftUI.Color) {
