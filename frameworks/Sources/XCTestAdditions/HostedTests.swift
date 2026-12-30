@@ -62,6 +62,7 @@ public enum XCTestHost {
       if !new.isEmpty { fflush(stdout); FileHandle.standardOutput.write(new) }
     }
     var end: String?
+    let limit = Date() + 60
     while problem == nil, end == nil {
       show()
       usleep(20_000)
@@ -69,6 +70,10 @@ public enum XCTestHost {
         let state = try Driver.shared.ask("state", ["lines": 1]) as? [String: Any]
         if let status = state?["status"] as? String, ["exited", "stopped"].contains(status) { end = state?["exit"] as? String ?? status }
       } catch { problem = "\(error)" }
+      if !hasStarted, Date() > limit {
+        problem = "Its main loop did not run within a minute."
+        _ = try? Driver.shared.ask("terminate")
+      }
     }
     show()
     guard hasStarted else {

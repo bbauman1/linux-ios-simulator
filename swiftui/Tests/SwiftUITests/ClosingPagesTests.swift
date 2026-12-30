@@ -32,4 +32,18 @@ import Testing
         #expect(phone(AnyPath()).labels.contains("Any 7"))
         #expect(phone(AnyPath(path: ["a"])).labels.contains("Text a"))
     }
+
+    private struct Numbered: View {
+        @State var path: [AnyHashable] = []
+        var body: some View { NavigationStack(path: $path) { Button("Both") { path = [99, "sheep"] }.navigationTitle("Home").navigationDestination(for: Int.self) { Text("Number \($0)").navigationTitle("\($0)") }.navigationDestination(for: String.self) { Text("Text \($0)").navigationTitle("Visualise") } } }
+    }
+    @Test func theMiddleOfAShortBackButton() {
+        let host = phone(Numbered())
+        host.tap(host.control(label: "Both"))
+        #expect(host.labels.contains("Text sheep"))
+        host.tap(host.control(label: "99"))
+        #expect(host.labels.contains("Number 99"))
+        host.tap(host.control(label: "Home"))
+        #expect(host.labels.contains("Both"))
+    }
 }

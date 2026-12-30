@@ -809,7 +809,7 @@ public final class Planner {
         let marks = ["@main", "@UIApplicationMain", "@NSApplicationMain"]
         let paths = target.sources.map { target.settings.expand($0.path) }.filter { $0.hasSuffix(".swift") }
         guard paths.contains(where: { path in
-            path.lastPathComponent == "main.swift" || notes.isTrue("starts the app", about: path) { file in readText(file).map { text in marks.contains { text.contains($0) } } ?? false }
+            path.lastPathComponent == "main.swift" || notes.isTrue("starts the app", about: path) { text in marks.contains { text.contains($0) } }
         }) else { return nil }
         return "simbuild_\(target.moduleName)_main"
     }

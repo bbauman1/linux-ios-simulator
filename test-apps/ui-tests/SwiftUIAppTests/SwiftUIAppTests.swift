@@ -4,9 +4,9 @@ import XCTest
 
 /// Unit tests that need the app to run.
 final class SwiftUIAppTests: XCTestCase {
-    func testAppIsRunning() {
+    @MainActor func testAppIsRunning() {
         XCTAssertEqual(Bundle.main.bundleIdentifier, "dev.simref.SwiftUIApp")
-        XCTAssertFalse(UIApplication.shared.connectedScenes.isEmpty)
+        XCTAssertTrue(DemoApp.isOnScreen)
     }
     func testMainQueueWhileTestWaits() {
         let done = expectation(description: "done")

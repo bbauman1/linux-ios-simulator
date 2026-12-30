@@ -43,9 +43,11 @@ final class UIKitAppTests: XCTestCase {
     }
 
     @MainActor func testAsync() async throws {
-        await UIView.animate(withDuration: 0.1) { try? tabs.view.alpha = 0.9 }
+        let view = try XCTUnwrap(tabs.view)
+        view.alpha = 0.9
         try await Task.sleep(nanoseconds: 50_000_000)
-        try tabs.view.alpha = 1
+        await withCheckedContinuation { done in UIView.animate(withDuration: 0.1, animations: { view.alpha = 1 }) { _ in done.resume() } }
+        XCTAssertEqual(view.alpha, 1)
     }
 }
 

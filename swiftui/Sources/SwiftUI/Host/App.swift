@@ -110,5 +110,5 @@ struct AppView<A: App>: View {
 }
 
 /// For XCTestAdditions, which finds these by name. UIKit has the same two.
-@_cdecl("SIMSwiftUIWhenStarted") func whenStarted(_ guest: @escaping @convention(c) () -> Void) { MainActor.assumeIsolated { AppHost.guest = guest } }
-@_cdecl("SIMSwiftUIPump") func pump() -> Bool { MainActor.assumeIsolated { AppHost.pump?(); return AppHost.pump != nil } }
+@_cdecl("SIMSwiftUIWhenStarted") public func _simWhenStarted(_ guest: @escaping @convention(c) () -> Void) { MainActor.assumeIsolated { AppHost.guest = guest } }
+@_cdecl("SIMSwiftUIPump") public func _simPump() -> Bool { MainActor.assumeIsolated { AppHost.pump?(); return AppHost.pump != nil } }

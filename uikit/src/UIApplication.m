@@ -786,8 +786,9 @@ void SIMHostKey(NSString *k) {
 BOOL SIMHostWritePNG(NSString *path) { SIMRender(); return sr_surface_write_png(gSurface, path.fileSystemRepresentation); }
 
 static BOOL gFull;
-// Tests compare edges of neighbours, so they get the exact numbers.
-static NSNumber *Rounded(CGFloat v) { return @(gFull ? v : round(v * 1000) / 1000); }
+// Tests compare the edges of neighbours. Multiples of 1/1024 add up without an error.
+static CGFloat Exact(CGFloat v) { return round(v * 1024) / 1024; }
+static NSNumber *Rounded(CGFloat v) { return @(gFull ? Exact(v) : round(v * 1000) / 1000); }
 // Apple's trees list siblings by where they are: rows from the top, then left
 // to right. Tops up to about 10 points apart count as one row.
 static BOOL Before(CGRect a, CGRect b) {
@@ -919,6 +920,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   for (UIView *s in shown) if (!tab || ![s isKindOfClass:[UILabel class]]) [kids addObject:Element(s, w)];
   if (gFull && [v isKindOfClass:[UITableView class]]) AddRows(kids, (UITableView *)v, w);
   CGRect f = [v convertRect:v.simAccessibilityRect toView:w];
+  if (gFull) f = CGRectMake(Exact(CGRectGetMinX(f)), Exact(CGRectGetMinY(f)), Exact(CGRectGetMaxX(f)) - Exact(CGRectGetMinX(f)), Exact(CGRectGetMaxY(f)) - Exact(CGRectGetMinY(f)));
   id none = [NSNull null];
   BOOL leaf = v.isAccessibilityElement;
   NSString *role = v.simAccessibilityRole;

@@ -561,7 +561,7 @@ struct NavigationBar: View {
         VStack(alignment: .leading, spacing: 0) {
             if !isSearching { Group { if usesGlass { glassButtons } else { HStack(spacing: 16) {
                 if !isRoot, !bar.hidesBack {
-                    Button(action: back) { HStack(spacing: 5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") } }
+                    Button(action: back) { HStack(spacing: 5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") }.contentShape(Rectangle().inset(by: -10)) }  // also between the two and around them
                         .padding(.leading, -8)
                 }
                 ForEach(items(.leading), id: \.offset) { $0.element.content }

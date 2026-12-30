@@ -223,6 +223,20 @@ struct BuildingOptions: ParsableArguments {
     @Flag(help: "Keep going after a step fails.") var keepGoing = false
     @Flag(name: .shortAndLong, help: "Print each command.") var verbose = false
 
+    /// The output of a failed build without its warnings and without the commands, which can be thousands of characters long.
+    static func failures(in output: String) -> String {
+        var isShown = true, skipsNext = false, result = ""
+        for line in output.split(separator: "\n", omittingEmptySubsequences: false) {
+            if skipsNext { skipsNext = false; continue }
+            if line.hasPrefix("FAILED: ") { skipsNext = true; isShown = true; continue }
+            if line.hasPrefix("[") || line.hasPrefix("ninja: ") { isShown = true }
+            else if line.hasPrefix("/"), line.contains(": warning: ") || line.contains(": note: ") { isShown = false }
+            else if line.contains(": error: "), !line.hasPrefix(" ") { isShown = true }
+            if isShown { result += line + "\n" }
+        }
+        return result
+    }
+
     /// `quiet` prints the build's output only if it fails.
     func build(quiet: Bool = false, tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
         let (plan, folder, toolchain) = try planning.makePlan(tests: tests)
@@ -234,7 +248,7 @@ struct BuildingOptions: ParsableArguments {
         if quiet, !verbose {
             let result = try runProcess(arguments)
             guard result.status == 0 else {
-                FileHandle.standardError.write(Data((result.output + result.errors).utf8))
+                FileHandle.standardError.write(Data(Self.failures(in: result.output + result.errors).utf8))
                 throw ExitCode(result.status)
             }
             return (plan, folder, toolchain)
