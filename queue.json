@@ -102,7 +102,9 @@
    "sha": "bc9a6bee3c7192972e2359ac08fae009c6956401",
    "title": "Objective-C compiler: generic extensions, color spaces, Core Data migrations and iPad tests",
    "body": "Repairs and additions for the compiler for Objective-C, before its second release:\n\n- Patch 0018: an extension with Objective-C methods waits until Swift sets its class up, when the class has a generic parent. Such apps stopped at their start, for example with the newest RxSwift.\n- Core Graphics: colors keep their own space and numbers, and convert as on the other route. Shadings, CMYK colors, the named spaces and the older functions are there too. A picture of a context without alpha says so.\n- GNUstep Base: predicates understand `FUNCTION(target, \"selector:\", \u2026)`, `uppercase:(name)` and `CAST(number, \"NSString\")`, which Core Data's mapping models use.\n- Core Data: a migration's contexts belong to the thread that migrates. A queue announced their changes at the same time, which crashed about one run in three. This was on both routes.\n- Foundation: formatted URLs, `allTasks` of a session, `scanUpTo` and `URL(filePath:)` with a text that can fail.\n- Constants for Objective-C code compile whether or not the machine has Core Foundation's headers.\n- `compiler/tests/apps.sh` plays the iPad apps on an iPad.",
-   "since": 1798670683.2542715
+   "since": 1798670683.2542715,
+   "ok": "bc9a6bee3c7192972e2359ac08fae009c6956401",
+   "on": "f87546c02b67a03e76851879d380382173136028"
   },
   {
    "pr": 1000053,
@@ -122,8 +124,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798671407.7368677,
-  "beat": 1798671407.7368677
+  "since": 1798671414.9723945,
+  "beat": 1798671414.9723947
  },
  "limit": 8,
  "runs": [
@@ -138,18 +140,6 @@
    ],
    "since": 1798670298.1808152,
    "beat": 1798671407.7368653
-  },
-  {
-   "by": "6e141939",
-   "kind": "check",
-   "prs": [
-    1000051
-   ],
-   "shas": [
-    "bc9a6bee3c7192972e2359ac08fae009c6956401"
-   ],
-   "since": 1798670691.1843586,
-   "beat": 1798671341.0914693
   },
   {
    "by": "e6592bcd",
