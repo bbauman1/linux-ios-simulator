@@ -4,6 +4,7 @@
 typedef void (*TMEight)(const TMEffectSpan *, volatile int *, float *);  // goes on from pixel *done, and counts there
 typedef void (*TMOrdinary)(const TMEffectSpan *, float *);
 static thread_local void *tm_back[5];
+extern "C" { __attribute__((visibility("hidden"))) thread_local bool tm_asked; }  // a derivative wants blocks of four by two
 // Called where these pixels want to go different ways
 extern "C" __attribute__((noinline, noreturn)) void tm_leave() { __builtin_longjmp(tm_back, 1); }
 __attribute__((noinline)) static bool together(TMEight f, const TMEffectSpan *s, volatile int *done, float *out) {
@@ -39,7 +40,29 @@ __attribute__((noinline)) static bool together(TMEightFragments f, const TMArgum
   return true;
 }
 // The same for a row of a triangle, which has at most 128 pixels
-extern "C" void tm_fragments(TMEightFragments f, TMOrdinaryFragments one, const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live, bool quads) {
+extern "C" void tm_fragments(TMEightFragments f, TMOrdinaryFragments one, const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live, int targets, bool quads, bool lazily) {
+  if (s->count < 8) {
+    // A short row: the places after its end are worked out too, but count for nothing.
+    const int n = s->count;
+    TMSpan whole = *s;
+    whole.count = 8;
+    uint8_t only[8] = {};
+    __builtin_memcpy(only, live, n);
+    alignas(32) float all[8 * 4 * 8];
+    for (int tries = 0; tries < 2 && targets <= 8; tries++) {
+      volatile int done = 0;
+      if (together(f, a, &whole, &done, all, only, quads)) {
+        __builtin_memcpy(colors, all, n * targets * 16);
+        __builtin_memcpy(live, only, n);
+        return;
+      }
+      if (!tm_asked || !lazily || quads) break;
+      tm_asked = false, quads = true;
+      __builtin_memcpy(only, live, n);
+    }
+    one(a, s, colors, depths, live);
+    return;
+  }
   auto ordinary = [&](int i, int n) {
     uint8_t only[128] = {};
     __builtin_memcpy(only + i, live + i, n);
@@ -49,6 +72,7 @@ extern "C" void tm_fragments(TMEightFragments f, TMOrdinaryFragments one, const 
   volatile int done = 0;
   int last = -64, missed = 0;
   while (done + 8 <= s->count && !together(f, a, s, &done, colors, live, quads)) {
+    if (tm_asked && lazily && !quads) { tm_asked = false, quads = true; continue; }
     const int i = done;
     missed = i - last < 32 ? missed + 1 : 0;
     const int n = missed < 4 ? 8 : s->count - i;
@@ -57,7 +81,11 @@ extern "C" void tm_fragments(TMEightFragments f, TMOrdinaryFragments one, const 
   }
   if (done >= s->count) return;
   const int rest = done;
-  if (s->count >= 8 && missed < 4) { done = s->count - 8; if (together(f, a, s, &done, colors, live, quads)) return; }
+  if (s->count >= 8 && missed < 4) {
+    done = s->count - 8;
+    if (together(f, a, s, &done, colors, live, quads)) return;
+    if (tm_asked && lazily && !quads) { tm_asked = false; if (together(f, a, s, &done, colors, live, true)) return; }
+  }
   ordinary(rest, s->count - rest);
 }
 
