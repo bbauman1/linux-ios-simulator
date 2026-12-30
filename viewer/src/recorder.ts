@@ -11,6 +11,8 @@ const MAX_STILL = 1000;
 /** Quick taps stay visible at least this long. */
 const TOUCH_SHOWN = 250;
 const MAX_LENGTH = 10 * 60 * 1000;
+/** Screens show 60 pictures a second. */
+const BEAT = 1000 / 60;
 /** Encoding slows an app that is drawing, so pictures wait until nothing has moved for this long, or until there are too many. */
 const REST = 100;
 /** Bytes for pictures that wait: some 90 of them for an iPhone. */
@@ -39,7 +41,7 @@ export class Recorder {
   #time = 0;
   #now = performance.now();
   /** When the last picture was written, on the video's clock. */
-  #shown = 0;
+  #shown = -BEAT;
   /** When the last sound ended, on the video's clock. The clock doesn't stop during a sound. */
   #heard = 0;
   #touches = new Map<number, { x: number; y: number; since: number; until: number }>();
@@ -73,7 +75,7 @@ export class Recorder {
     this.#ffmpeg.stdin!.write(matroskaHeader(this.#size));
     sim.on("frame", this.#onFrame).on("sound", this.#onSound);
     if (touches) sim.on("touch", this.#onTouch);
-    this.#timer = setInterval(() => this.#tick(), 1000 / 60);
+    this.#timer = setInterval(() => this.#tick(), BEAT);
     this.#tick();
   }
 
@@ -159,14 +161,14 @@ export class Recorder {
   /** Keeps the screen as it is now for the video. */
   #take(): void {
     this.#changed = false;
-    this.#shown = this.#time;
+    this.#shown = showTime(this.#time, this.#shown);
     const { pixels, width, height } = this.#image;
     let frame: Buffer = this.#spare.pop() ?? Buffer.allocUnsafeSlow(pixels.length);
     if (frame.length !== pixels.length) frame = Buffer.allocUnsafeSlow(pixels.length); // the device was turned
     pixels.copy(frame);
     for (const { x, y } of this.#touches.values()) this.#drawTouch(frame, x, y);
     if (width !== this.#size[0] || height !== this.#size[1]) frame = fit(frame, this.#image, this.#size);
-    this.#waiting.push({ time: this.#time, frame });
+    this.#waiting.push({ time: this.#shown, frame });
   }
 
   /** Hands pictures to ffmpeg for as long as the app rests or too many wait. */
@@ -196,6 +198,15 @@ export class Recorder {
       }
     }
   }
+}
+
+/**
+ * When a picture is shown that is ready at `time`, after one shown at `last`. Apps draw 60 pictures a second, but some take longer
+ * than others, so they arrive unevenly. As on a device, each waits for the next beat of the screen, at most one long. Without that,
+ * two fall into one beat when the video plays, and the first is never seen.
+ */
+export function showTime(time: number, last: number): number {
+  return Math.max(time, Math.min(last, time) + BEAT);
 }
 
 /** The picture in the middle of one of another size, as large as fits, on black. */
