@@ -97,6 +97,7 @@ extension RenderNode {
         let own = cut == nil ? shadows.last?.effect : nil
         if own != nil || layer.shadowOpacity > 0 { show(own, 1, on: layer) }
         let wanted = cut != nil && covers && !frame.isEmpty ? shadows : []
+        if cut != nil, !shadows.isEmpty, !covers { if waits == nil { waits = 0; wait() } } else { waits = nil }
         while shadowViews.count > wanted.count { shadowViews.removeLast().removeFromSuperview() }
         while shadowViews.count < wanted.count { let v = UIView(frame: .zero); v.isUserInteractionEnabled = false; v.isOpaque = false; v.clipsToBounds = true; v.addSubview(UIView(frame: .zero)); shadowViews.append(v) }
         for (v, s) in zip(shadowViews, wanted) {
@@ -106,6 +107,14 @@ extension RenderNode {
             let l = v.subviews[0].layer
             l.shadowPath = ((cut?.outline).map { $0.intersection(Path(frame)) } ?? Path(frame)).offsetBy(dx: -area.minX, dy: -area.minY).cgPath
             show(s.effect, cut?.opacity ?? 1, on: l)
+        }
+    }
+    /// A video's first frame comes a moment after the view. Its shadow comes with it.
+    private var waits: Int?
+    private func wait() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self, let n = waits else { return }
+            if covers { waits = nil; superview?.setNeedsLayout(); superview?.setNeedsDisplay() } else if n < 50 { waits = n + 1; wait() }
         }
     }
     private func show(_ s: ShadowEffect?, _ opacity: Double, on l: CALayer) {
