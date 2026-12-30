@@ -13,7 +13,7 @@ public protocol INUIEditVoiceShortcutViewControllerDelegate: NSObjectProtocol {
 private func phrase(of shortcut: INShortcut) -> String { shortcut.intent?.suggestedInvocationPhrase ?? shortcut.userActivity?.suggestedInvocationPhrase ?? shortcut.userActivity?.title ?? "" }
 
 /// A sheet with a title, the phrase to say, and buttons at its foot.
-@MainActor open class _PhraseSheet: UIViewController {
+@preconcurrency @MainActor open class _PhraseSheet: UIViewController {
   let field = UITextField(), close = UIButton(type: .system), done = UIButton(type: .system), remove = UIButton(type: .system), heading = UILabel(), note = UILabel()
   init(_ title: String, _ phrase: String, button: String, removes: Bool) {
     super.init(nibName: nil, bundle: nil)
@@ -38,7 +38,7 @@ private func phrase(of shortcut: INShortcut) -> String { shortcut.intent?.sugges
   @objc func finished() {}
   @objc func removed() {}
 }
-@MainActor open class INUIAddVoiceShortcutViewController: _PhraseSheet {
+@preconcurrency @MainActor open class INUIAddVoiceShortcutViewController: _PhraseSheet {
   open weak var delegate: (any INUIAddVoiceShortcutViewControllerDelegate)?
   private let shortcut: INShortcut
   public init(shortcut: INShortcut) { self.shortcut = shortcut; super.init("Add to Siri", phrase(of: shortcut), button: "Add to Siri", removes: false) }
@@ -46,7 +46,7 @@ private func phrase(of shortcut: INShortcut) -> String { shortcut.intent?.sugges
   override func cancelled() { delegate?.addVoiceShortcutViewControllerDidCancel(self) }
   override func finished() { let new = INVoiceShortcut(field.text ?? "", shortcut); INVoiceShortcutCenter.shared.change(adding: new, removing: nil); delegate?.addVoiceShortcutViewController(self, didFinishWith: new, error: nil) }
 }
-@MainActor open class INUIEditVoiceShortcutViewController: _PhraseSheet {
+@preconcurrency @MainActor open class INUIEditVoiceShortcutViewController: _PhraseSheet {
   open weak var delegate: (any INUIEditVoiceShortcutViewControllerDelegate)?
   private let old: INVoiceShortcut
   public init(voiceShortcut: INVoiceShortcut) { old = voiceShortcut; super.init("Edit Shortcut", voiceShortcut.invocationPhrase, button: "Done", removes: true) }
@@ -66,12 +66,12 @@ extension INImage {
   }
 }
 /// The button that opens the sheet, once the app presents what it hands to its delegate.
-@MainActor public protocol INUIAddVoiceShortcutButtonDelegate: AnyObject {
+@preconcurrency @MainActor public protocol INUIAddVoiceShortcutButtonDelegate: AnyObject {
   func present(_ addVoiceShortcutViewController: INUIAddVoiceShortcutViewController, for addVoiceShortcutButton: INUIAddVoiceShortcutButton)
   func present(_ editVoiceShortcutViewController: INUIEditVoiceShortcutViewController, for addVoiceShortcutButton: INUIAddVoiceShortcutButton)
 }
 public enum INUIAddVoiceShortcutButtonStyle: UInt, Sendable { case white, whiteOutline, black, blackOutline, automatic, automaticOutline }
-@MainActor open class INUIAddVoiceShortcutButton: UIButton {
+@preconcurrency @MainActor open class INUIAddVoiceShortcutButton: UIButton {
   public private(set) var style: INUIAddVoiceShortcutButtonStyle
   open weak var delegate: (any INUIAddVoiceShortcutButtonDelegate)?
   open var cornerRadius: CGFloat = 9 { didSet { layer.cornerRadius = cornerRadius } }

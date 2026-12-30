@@ -27,7 +27,7 @@ extension CMSampleBuffer {
   @discardableResult public func withAudioBufferList<R>(blockBufferMemoryAllocator: CFAllocator? = nil, flags: CMSampleBuffer.Flags, body: @escaping (UnsafeMutableAudioBufferListPointer, CMBlockBuffer) throws -> R) throws -> R { throw _unavailable() }
   public func setDataBuffer(fromAudioBufferList: UnsafePointer<AudioBufferList>, blockBufferMemoryAllocator: CFAllocator? = nil, flags: CMSampleBuffer.Flags) throws { throw _unavailable() }
   public func audioStreamPacketDescriptions() throws -> [AudioStreamPacketDescription] { throw _unavailable() }
-  @discardableResult public func withUnsafeAudioStreamPacketDescriptions<R>(_ a: @escaping (UnsafeBufferPointer<AudioStreamPacketDescription>) throws -> R) throws -> R { throw _unavailable() }
+  @discardableResult public func withUnsafeAudioStreamPacketDescriptions<R>(_ a: (UnsafeBufferPointer<AudioStreamPacketDescription>) throws -> R) throws -> R { throw _unavailable() }
 }
 extension CMSampleBuffer { public enum DataReadiness: Sendable {
   case notReady
@@ -224,7 +224,7 @@ public protocol CMBlockBufferProtocol {
   func replaceDataBytes(with: UnsafeRawBufferPointer) throws
   var isContiguous: Bool { get }
   func makeContiguous(allocator: CFAllocator?, flags: CMBlockBuffer.Flags) throws -> CMBlockBuffer
-  @discardableResult func withContiguousStorage<R>(_ a: @escaping (UnsafeRawBufferPointer) throws -> R) throws -> R
+  @discardableResult func withContiguousStorage<R>(_ a: (UnsafeRawBufferPointer) throws -> R) throws -> R
   var dataLength: Int { get }
   var startIndex: Int { get }
   var endIndex: Int { get }
@@ -237,7 +237,7 @@ extension CMBlockBufferProtocol {
   public func replaceDataBytes(with: UnsafeRawBufferPointer) throws { throw _unavailable() }
   public var isContiguous: Bool { false }
   public func makeContiguous(allocator: CFAllocator?, flags: CMBlockBuffer.Flags) throws -> CMBlockBuffer { throw _unavailable() }
-  @discardableResult public func withContiguousStorage<R>(_ a: @escaping (UnsafeRawBufferPointer) throws -> R) throws -> R { throw _unavailable() }
+  @discardableResult public func withContiguousStorage<R>(_ a: (UnsafeRawBufferPointer) throws -> R) throws -> R { throw _unavailable() }
   public var dataLength: Int { 0 }
 }
 public struct CMSoundDescriptionFlavor: RawRepresentable, Hashable, @unchecked Sendable {
@@ -274,7 +274,7 @@ extension CMFormatDescription {
   public static var extensionKeysCommonWithImageBuffers: [CMFormatDescription.Extensions.Key] { [] }
   public static var typeID: CFTypeID { _missing() }
   public func matchesTaggedBufferGroup(_ a: [CMTaggedBuffer]) -> Bool { _idle(); return false }
-  @discardableResult public func withMagicCookie<R>(_ a: @escaping (UnsafeRawBufferPointer?) throws -> R) rethrows -> R { _missing("withMagicCookie") }
+  @discardableResult public func withMagicCookie<R>(_ a: (UnsafeRawBufferPointer?) throws -> R) rethrows -> R { _missing("withMagicCookie") }
   public func cleanAperture(originIsAtTopLeft: Bool) -> CGRect { _idle(); return .zero }
   public func keyWithLocalID(_ a: OSType) -> [String : CFPropertyList]? { _idle(); return nil }
   public func defaultStyle() throws -> (localFontID: Int, bold: Bool, italic: Bool, underline: Bool, fontSize: CGFloat, colorComponents: [CGFloat]) { throw _unavailable() }
@@ -630,11 +630,11 @@ public struct CMMutableDataBlockBuffer: @unchecked Sendable {
   public func replaceSubrange(_ a: Range<Int>, repeating: UInt8) { _idle() }
   public func replaceSubrange(_ a: Range<Int>, with: some DataProtocol) { _idle() }
   public func replaceSubrange(_ a: Range<Int>, with: UnsafeRawBufferPointer) { _idle() }
-  @discardableResult public func withContiguousMutableStorageIfAvailable<R>(in a: Range<Int>? = nil, _ b: @escaping (UnsafeMutableRawBufferPointer) throws -> R) rethrows -> R? { _idle(); return nil }
-  @discardableResult public func withContiguousStorageIfAvailable<R>(in a: Range<Int>? = nil, _ b: @escaping (UnsafeRawBufferPointer) throws -> R) rethrows -> R? { _idle(); return nil }
-  @discardableResult public func withUnsafeBlockBuffer<R>(_ a: @escaping (CMBlockBuffer) throws -> R) rethrows -> R { _missing("withUnsafeBlockBuffer") }
-  @discardableResult public func withUnsafeBlockRegions<R>(_ a: @escaping ([CMReadOnlyDataBlockBuffer.BlockRegion]) throws -> R) rethrows -> R { _missing("withUnsafeBlockRegions") }
-  @discardableResult public func withUnsafeMutableBlockRegions<R>(_ a: @escaping ([CMMutableDataBlockBuffer.BlockRegion]) throws -> R) rethrows -> R { _missing("withUnsafeMutableBlockRegions") }
+  @discardableResult public func withContiguousMutableStorageIfAvailable<R>(in a: Range<Int>? = nil, _ b: (UnsafeMutableRawBufferPointer) throws -> R) rethrows -> R? { _idle(); return nil }
+  @discardableResult public func withContiguousStorageIfAvailable<R>(in a: Range<Int>? = nil, _ b: (UnsafeRawBufferPointer) throws -> R) rethrows -> R? { _idle(); return nil }
+  @discardableResult public func withUnsafeBlockBuffer<R>(_ a: (CMBlockBuffer) throws -> R) rethrows -> R { _missing("withUnsafeBlockBuffer") }
+  @discardableResult public func withUnsafeBlockRegions<R>(_ a: ([CMReadOnlyDataBlockBuffer.BlockRegion]) throws -> R) rethrows -> R { _missing("withUnsafeBlockRegions") }
+  @discardableResult public func withUnsafeMutableBlockRegions<R>(_ a: ([CMMutableDataBlockBuffer.BlockRegion]) throws -> R) rethrows -> R { _missing("withUnsafeMutableBlockRegions") }
 }
 extension CMMutableDataBlockBuffer { open class MemoryPool: NSObject, @unchecked Sendable {
   public convenience init(ageOutDuration: TimeInterval) { self.init() }
@@ -647,8 +647,8 @@ extension CMMutableDataBlockBuffer { public struct BlockRegion: @unchecked Senda
   public var endIndex: Int = 0
   public var startIndex: Int = 0
   init() {}
-  @discardableResult public func withUnsafeBytes<ResultType>(_ a: @escaping (UnsafeRawBufferPointer) throws -> ResultType) rethrows -> ResultType { _missing("withUnsafeBytes") }
-  @discardableResult public func withUnsafeMutableBytes<ResultType>(_ a: @escaping (UnsafeMutableRawBufferPointer) throws -> ResultType) rethrows -> ResultType { _missing("withUnsafeMutableBytes") }
+  @discardableResult public func withUnsafeBytes<ResultType>(_ a: (UnsafeRawBufferPointer) throws -> ResultType) rethrows -> ResultType { _missing("withUnsafeBytes") }
+  @discardableResult public func withUnsafeMutableBytes<ResultType>(_ a: (UnsafeMutableRawBufferPointer) throws -> ResultType) rethrows -> ResultType { _missing("withUnsafeMutableBytes") }
 } }
 extension CMMutableDataBlockBuffer { public struct BlockSource: @unchecked Sendable {
   private var _allocate: ((Int) -> UnsafeMutableRawBufferPointer)?; public var allocate: (Int) -> UnsafeMutableRawBufferPointer { get { _allocate ?? _missing() } set { _allocate = newValue } }
@@ -672,17 +672,17 @@ public struct CMReadOnlyDataBlockBuffer: @unchecked Sendable {
   init() {}
   public func append(referenceOf: CMReadOnlyDataBlockBuffer, optimizeDepth: Bool) { _idle() }
   public func append(referenceOf: CMMutableDataBlockBuffer, optimizeDepth: Bool) { _idle() }
-  @discardableResult public func withContiguousStorageIfAvailable<R>(_ a: @escaping (UnsafeRawBufferPointer) throws -> R) rethrows -> R? { _idle(); return nil }
-  @discardableResult public func withUnsafeBlockBuffer<R>(_ a: @escaping (CMBlockBuffer) throws -> R) rethrows -> R { _missing("withUnsafeBlockBuffer") }
-  @discardableResult public func withContiguousStorageIfAvailable<R>(_ a: @escaping (UnsafeBufferPointer<UInt8>) throws -> R) rethrows -> R? { _idle(); return nil }
+  @discardableResult public func withContiguousStorageIfAvailable<R>(_ a: (UnsafeRawBufferPointer) throws -> R) rethrows -> R? { _idle(); return nil }
+  @discardableResult public func withUnsafeBlockBuffer<R>(_ a: (CMBlockBuffer) throws -> R) rethrows -> R { _missing("withUnsafeBlockBuffer") }
+  @discardableResult public func withContiguousStorageIfAvailable<R>(_ a: (UnsafeBufferPointer<UInt8>) throws -> R) rethrows -> R? { _idle(); return nil }
 }
 extension CMReadOnlyDataBlockBuffer { public struct BlockRegion: @unchecked Sendable {
   public var count: Int = 0
   public var endIndex: Int = 0
   public var startIndex: Int = 0
   init() {}
-  @discardableResult public func withContiguousStorageIfAvailable<R>(_ a: @escaping (UnsafeBufferPointer<UInt8>) throws -> R) rethrows -> R? { _idle(); return nil }
-  @discardableResult public func withUnsafeBytes<ResultType>(_ a: @escaping (UnsafeRawBufferPointer) throws -> ResultType) rethrows -> ResultType { _missing("withUnsafeBytes") }
+  @discardableResult public func withContiguousStorageIfAvailable<R>(_ a: (UnsafeBufferPointer<UInt8>) throws -> R) rethrows -> R? { _idle(); return nil }
+  @discardableResult public func withUnsafeBytes<ResultType>(_ a: (UnsafeRawBufferPointer) throws -> ResultType) rethrows -> ResultType { _missing("withUnsafeBytes") }
 } }
 public struct CMReadySampleBuffer: @unchecked Sendable {
   public var audioStreamPacketDescriptions: [AudioStreamPacketDescription]? = nil
@@ -709,7 +709,7 @@ public struct CMReadySampleBuffer: @unchecked Sendable {
   public init(unsafeWithTaggedBuffers: CMSampleBuffer) {  }
   init() {}
   public func copyPCMData(fromRange: Range<Int>, into: UnsafeMutablePointer<AudioBufferList>) throws { throw _unavailable() }
-  @discardableResult public func withUnsafeSampleBuffer<R>(_ a: @escaping (CMSampleBuffer) throws -> R) rethrows -> R { _missing("withUnsafeSampleBuffer") }
+  @discardableResult public func withUnsafeSampleBuffer<R>(_ a: (CMSampleBuffer) throws -> R) rethrows -> R { _missing("withUnsafeSampleBuffer") }
 }
 public struct CMSampleDataReference: @unchecked Sendable {
   public var byteOffset: Int = 0
@@ -721,7 +721,7 @@ public struct CMTaggedDynamicBuffer: @unchecked Sendable {
   public var tags: [CMTag] = []
   public init(unsafeBuffer: CMTaggedBuffer) {  }
   init() {}
-  @discardableResult public func withUnsafeTaggedBuffer<R>(_ a: @escaping (CMTaggedBuffer) throws -> R) rethrows -> R { _missing("withUnsafeTaggedBuffer") }
+  @discardableResult public func withUnsafeTaggedBuffer<R>(_ a: (CMTaggedBuffer) throws -> R) rethrows -> R { _missing("withUnsafeTaggedBuffer") }
 }
 extension CMTaggedDynamicBuffer { public enum Content: Sendable {
 } }

@@ -137,6 +137,7 @@ extension NWProtocolTCP { open class Metadata: NWProtocolMetadata, @unchecked Se
 open class NWProtocolQUIC: NWProtocol, @unchecked Sendable {
 }
 extension NWProtocolQUIC { open class Options: NWProtocolOptions, @unchecked Sendable {
+  public let securityProtocolOptions = SecProtocolOptions()
   open var alpn: [String] = []
   open var idleTimeout: Int = 0
   open var initialMaxData: Int = 0

@@ -19,7 +19,7 @@ extension NSManagedObjectModel {
     let infos = Schema(types).models, result = NSManagedObjectModel()
     var entities: [String: ModelEntity] = [:]
     for info in infos {
-      let entity = ModelEntity(); entity.name = info.name; entity.hashOfModel = info.versionHash; entity.uniquenessConstraints = info.unique
+      let entity = ModelEntity(); entity.name = info.name; entity.hashOfModel = sha256(info.versionHash); entity.uniquenessConstraints = info.unique
       entities[info.name] = entity
     }
     var relationships: [String: [String: NSRelationshipDescription]] = [:]

@@ -36,6 +36,8 @@ public final class Planner {
         var linkFlags: [String] = []
         /// Files that `linkFlags` name and the build makes.
         var linkInputs: [String] = []
+        /// Libraries that the linker only looks into for what nothing else has.
+        var lastLibraries: [String] = []
         /// Set when the code lives in its own shared library.
         var library: String?
         var frameworkName: String?
@@ -936,12 +938,13 @@ public final class Planner {
         }
         var allObjects = objects
         var flags: [String] = linkFlags(target)
-        var needsCxx = usesCxx, made: [String] = []
+        var needsCxx = usesCxx, made: [String] = [], last: [String] = []
         for dependency in links.statics {
             guard let product = outputs[dependency] else { continue }
             allObjects += product.objects
             flags += product.linkFlags
-            made += product.linkInputs
+            made += product.linkInputs + product.lastLibraries
+            last += product.lastLibraries
             needsCxx = needsCxx || product.usesCxx
         }
         for library in target.prebuiltLibraries {
@@ -984,6 +987,7 @@ public final class Planner {
         var seen: Set<String> = []
         arguments += flags.filter { seen.insert($0).inserted }
         if needsCxx { arguments.append("-lstdc++") }
+        arguments += last.flatMap { ["-Xlinker", $0] }
         let objectList = try responseFile(allObjects, layout.intermediates.appending(path: "link-objects.rsp"))
         let argumentFile = try responseFile(arguments, layout.intermediates.appending(path: "link-arguments.rsp"))
         add("Link \(target.name)" + (key.host ? " (macro)" : ""),
@@ -1004,14 +1008,15 @@ public final class Planner {
             guard !toolchain.compiledLibrarySupport.isEmpty else { throw SimBuildError("the toolchain file names no \"compiledLibrarySupport\"") }
             let library = try BinaryLibrary.find(in: path)
             try library.check()
-            let archive = layout.intermediates.appending(path: "lib\(target.name).a")
+            let archive = layout.intermediates.appending(path: "lib\(target.name).a"), missing = BinaryLibrary.missingLibrary(for: archive)
             add("Convert \(target.name)", tool("convert-library", [library.archive, archive, toolchain.compiledLibrarySupport, toolchain.clang, toolchain.archiver]),
-                inputs: [library.archive, toolchain.compiledLibrarySupport], outputs: [archive])
+                inputs: [library.archive, toolchain.compiledLibrarySupport], outputs: [archive, missing])
             output.clangFlags = library.clangFlags
             output.interface = library.moduleMap.map { [$0] } ?? []
             output.linkFlags = [archive, "-ldispatch"]
             output.linkInputs = [archive]
-            output.completion = [archive]
+            output.lastLibraries = [missing]
+            output.completion = [archive, missing]
         } catch let error as SimBuildError {
             diagnostics.warn("package target '\(target.name)' is only available compiled and needs a stand-in: \(error)", path: path)
         }

@@ -24,7 +24,7 @@ for another compiler.
 | CoreSpotlight | The index is kept in the app's folder, `CSSearchQuery` finds an app's own items with simple queries, `CSUserQuery` finds them as a person types and suggests how to go on | A search page that shows them |
 | CoreMotion | Every type. As in Apple's simulator, no sensor is available | |
 | Vision | The older `VN` types. Barcode requests read QR codes; the others end without results, and standard error says so | Recognizing anything else, the newer Swift API |
-| Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets, TLS for connections through the system's OpenSSL 3, web sockets on both sides, framers that the app writes, `NWBrowser` and services of the app's own listeners, multicast groups, reports about a connection | Proxies (`ProxyConfiguration` is kept, not used), TLS for listeners and UDP (such a connection fails, it never sends in the clear), client certificates, Bonjour beyond the app itself, framers over UDP, QUIC, `NetworkConnection`, choosing an interface, TCP fast open |
+| Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets, TLS for connections through the system's OpenSSL 3, with the app's own check of the certificate if it wants (pinning), web sockets on both sides, framers that the app writes, `NWBrowser` and services of the app's own listeners, multicast groups, reports about a connection | Proxies (`ProxyConfiguration` is kept, not used), TLS for listeners and UDP (such a connection fails, it never sends in the clear), client certificates, Bonjour beyond the app itself, framers over UDP, QUIC, `NetworkConnection`, choosing an interface, TCP fast open |
 | System | All of Apple's open source swift-system but `io_uring`, and the conversions between `FilePath` and `URL` | Mach ports |
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
@@ -59,12 +59,13 @@ for another compiler.
 | AlarmKit | Alarms at a time or on days of the week, timers, pausing, snoozing, updates, the question for permission. An alarm goes off while the app runs, as a question on the screen | Sound, the lock screen, alarms while the app is closed |
 | StoreKitTest | `SKTestSession`: buying, refunding, renewing at a faster pace, asking to buy, failures that a test asks for | Checked only against Apple's documentation |
 | dnssd | Registering, browsing and resolving services inside one app, looking up addresses and other DNS records such as mail servers, text records | Services of other devices |
+| FileProvider | An app's domains, which stay for the next run, their folders, placeholders and errors | The files themselves: they come from the app's extension, and extensions do not run |
 | CallKit | Providers, transactions, call observers and the audio session's turns | The system's call screen: nothing rings, the app answers from its own screen |
 | Intents, IntentsUI | All of SiriKit's intents, answers and handlers, with callbacks or async; they keep, copy, compare and save what an app puts in. Donations and shortcuts stay on disk, the sheets and the button for a voice shortcut, permission (`SIM_SIRI`), a Focus (`SIM_FOCUS=on`) | Siri and the Shortcuts app: nothing runs a shortcut or an intents extension. The numbers behind enumerations and errors are not Apple's |
 | ContactsUI | A contact's card, the form for a new contact, `CNContactPickerViewController` for one person | Choosing several people or one of their numbers, editing a saved contact |
 | FoundationModels | Sessions, prompts, options, errors, `@Generable` and `@Guide`, schemas made while the app runs, tools, streams of unfinished answers, transcripts that can be saved, an app's own models. Answers come from what `SIM_LANGUAGE_MODEL` names (see below); without it the model says that this device isn't eligible, and a session throws | Apple's model, adapters, sessions made from a `DynamicProfile` |
 | VisionKit | Both scanners say that they are not supported, as in Apple's simulator | Live Text |
-| CoreBluetooth | Managers report `.unsupported`, as in Apple's simulator | Everything after that |
+| CoreBluetooth | Devices that `SIM_BLUETOOTH` describes are found, connected, read, written and listened to; without it managers report `.unsupported`, as in Apple's simulator | Phones that connect to the app's own peripheral, L2CAP channels |
 | WatchConnectivity | A session that activates without a paired watch | Messages: they fail with `deviceNotPaired` |
 | AppTrackingTransparency, AdSupport | The user is asked, or `SIM_TRACKING=allow|deny` answers. The identifier is all zeros, as in Apple's simulator | |
 | CoreTelephony, MetricKit | A device without a SIM card; reports that never come | |
@@ -97,7 +98,7 @@ for another compiler.
 | HealthKit | Units, samples, workouts and their builder, permissions, every kind of query with updates, statistics by interval, the async queries, activity rings added up from the samples, workout routes, heartbeats, in a file of the app | Clinical records, electrocardiograms, live workouts, a switch for each type when it asks, waking the app |
 | JavaScriptCore | Contexts, values, Swift functions as JavaScript functions, promises, exceptions, on [QuickJS](https://github.com/quickjs-ng/quickjs) | `JSExport` members, the C API, `Intl`, Safari's exact error texts, blocks cast to `AnyObject` |
 | GameController | On-screen controllers (`GCVirtualController`) with sticks, direction pad and buttons, which connect and report as real ones do; controllers made by the app; elements by name, snapshots | Real controllers, keyboards and mice; Apple's look of the on-screen controls |
-| CFNetwork, Accounts | The system's proxy settings; an account store that is empty, as since iOS 11 | |
+| CFNetwork, Accounts | The system's proxy settings; HTTP messages (`CFHTTPMessage`), also from pieces; an account store that is empty, as since iOS 11 | Digest authentication, hosts, FTP and HTTP streams in C |
 | PushKit, AdServices | Registries and attribution that never get a token, as in Apple's simulator | |
 | AVKit | `AVPlayerViewController` with simple controls, SwiftUI's `VideoPlayer`, `AVRoutePickerView` | Picture in picture, which apps are told isn't supported |
 | Metal, MetalKit | Drawing and computing on the processor, with the engine in `objc-frameworks/`: buffers, textures of most kinds, also compressed ones (ASTC, BC, ETC2), render, compute and copy passes, argument buffers, function constants, heaps, events, loading files into buffers and textures (`MTLIO`, only files packed here), shaders compiled while the app runs. Metal 4 (which Apple's own simulator lacks): queues, command buffers and allocators, argument tables, `MTL4Compiler`, render and compute encoders, counter heaps, texture view pools, tensors (`MTLTensor`), pipelines specialized from others; the device reports it unless the simulated iOS is older than 26. `CAMetalLayer`, `CAMetalDisplayLink`, `MTKView`, `MTKTextureLoader` (also KTX and PVR files), `MTKMesh`. Needs `TAPSIM_METALC` and `TAPSIM_CLANG` in the environment to compile shaders, which `./tapsim` sets | Mesh shaders, ray tracing and tessellation: their names are there, and asking for them fails as on a device without them. PVRTC, HDR kinds of ASTC, and reading a compressed texture back. Bright (HDR) colors are cut to white |
@@ -307,6 +308,22 @@ Widgets follow their timelines and get new ones when the app calls `WidgetCenter
 `SIM_NFC` holds a tag to the phone: an address, some words, or a file with an NDEF message (`.ndef`), which is written too when the app writes the tag.
 `NFCNDEFReaderSession` and `NFCTagReaderSession` find it as an NTAG216 sticker, and an app can read, write and lock it, or send it the sticker's own commands.
 Messages and records are packed as the NFC Forum's rules say. Without `SIM_NFC` the phone has no reader. Cards for payment, FeliCa and ISO 7816 are never found.
+
+## Bluetooth devices
+
+`SIM_BLUETOOTH` names a JSON file with the devices nearby. `SIM_BLUETOOTH=off` turns Bluetooth off, and `denied` refuses the app.
+
+```json
+{"devices": [{"name": "Strap", "rssi": -48, "manufacturer": "0x4C0001", "services": [
+  {"uuid": "180D", "characteristics": [
+    {"uuid": "2A37", "properties": ["notify"], "notifies": ["0x0048", "0x0049"], "every": 1, "descriptors": {"2901": "Heart Rate"}},
+    {"uuid": "2A39", "properties": ["write", "notify"], "echoes": true}]},
+  {"uuid": "180F", "characteristics": [{"uuid": "2A19", "value": 87}]}]}]}
+```
+
+- A value is bytes (`"0x01FF"`), text, or a number for one byte. `properties` are `read` (the default), `write`, `writeWithoutResponse`, `notify`, `indicate` and `broadcast`.
+- `notifies` are sent in turn, one `every` so many seconds. With `echoes`, what the app writes comes back.
+- A device can also have an `id`, `advertises` (its services, if left out), `serviceData`, and `"connectable": false`, which leaves the app waiting.
 
 ## CarPlay
 

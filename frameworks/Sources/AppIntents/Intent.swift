@@ -100,6 +100,7 @@ public protocol ShowsSnippetIntent: IntentResult {}
 /// Opens a link when it is what another intent's result opens.
 public struct OpenURLIntent: AppIntent {
   public static var title: LocalizedStringResource { "Open URL" }
+  public static var isDiscoverable: Bool { false }
   public static var openAppWhenRun: Bool { true }
   public var url: URL
   public init() { url = URL(string: "about:blank")! }

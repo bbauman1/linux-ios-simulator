@@ -18,7 +18,7 @@ import UIKit
   override func endTracking(_ touch: UITouch?, with event: UIEvent?) { super.endTracking(touch, with: event); if let touch, bounds.insetBy(dx: -10, dy: -10).contains(touch.location(in: self)) { press?() } }
 }
 
-@MainActor public final class CarScreen: UIViewController {
+@preconcurrency @MainActor public final class CarScreen: UIViewController {
   public private(set) static var shared: CarScreen?
   static let size = CGSize(width: 400, height: 240), dock: CGFloat = 44, bar: CGFloat = 40
   public let car: CPInterfaceController

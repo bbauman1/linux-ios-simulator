@@ -112,14 +112,24 @@ public enum ToolSteps {
     public static func link(_ command: [String]) throws -> Never {
         let compiler = command.first ?? "swiftc"
         let folders = compiler.contains("/") ? [compiler.deletingLastPathComponent] : (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
-        let tools = folders.filter { FileManager.default.isExecutableFile(atPath: $0.appending(path: compiler.lastPathComponent)) }.prefix(1)
-            .flatMap { [$0, URL(fileURLWithPath: $0.appending(path: compiler.lastPathComponent)).resolvingSymlinksInPath().path.deletingLastPathComponent] }
-            .map { $0.appending(path: "swift-autolink-extract") }
-        if let tool = tools.first(where: FileManager.default.isExecutableFile(atPath:)) {
+        var places: [String] = []
+        if let folder = folders.first(where: { FileManager.default.isExecutableFile(atPath: $0.appending(path: compiler.lastPathComponent)) }) {
+            let real = URL(fileURLWithPath: folder.appending(path: compiler.lastPathComponent)).resolvingSymlinksInPath().path
+            places = [folder, real.deletingLastPathComponent]
+            // Swiftly puts itself in place of every tool, and refuses to be started by a tool that it started. Its swiftc says where the real one is.
+            if real.lastPathComponent == "swiftly" { places = [try resourceFolder(of: compiler).deletingLastPathComponent.deletingLastPathComponent.appending(path: "bin")] }
+        }
+        if let tool = places.map({ $0.appending(path: "swift-autolink-extract") }).first(where: FileManager.default.isExecutableFile(atPath:)) {
             setenv(autolinkVariable, tool, 1)
             setenv("SWIFT_DRIVER_SWIFT_AUTOLINK_EXTRACT_EXEC", try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), 1)
         }
         try replaceProcess(with: command)
+    }
+
+    /// `usr/lib/swift` of the toolchain.
+    private static func resourceFolder(of compiler: String) throws -> String {
+        struct Info: Decodable { struct Paths: Decodable { var runtimeResourcePath: String }; var paths: Paths }
+        return try JSONDecoder().decode(Info.self, from: Data(runProcess([compiler, "-print-target-info"]).output.utf8)).paths.runtimeResourcePath
     }
 
     public static func extractAutolink(with tool: String, _ arguments: [String]) throws -> Int32 {
@@ -334,7 +344,7 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec"].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
