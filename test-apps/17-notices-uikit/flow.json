@@ -1,0 +1,11 @@
+{
+  "scenarios": [
+    { "args": ["-page", "banner"], "steps": [
+      { "shot": "start" }, { "tap": "ask" }, { "wait": 1 }, { "shot": "permission" }, { "tapLabel": "Allow" }, { "wait": 1 },
+      { "record": "banner" }, { "tap": "send" }, { "wait": 8 }, { "stopRecord": true }, { "shot": "banner-gone" },
+      { "tap": "send" }, { "wait": 1 }, { "shot": "banner" }
+    ] },
+    { "args": ["-page", "prompt"], "steps": [{ "shot": "prompt" }, { "swipe": [200, 700, 200, 300] }, { "wait": 1 }, { "shot": "prompt-scrolled" }] },
+    { "args": ["-page", "prompt-large"], "steps": [{ "shot": "prompt-large" }, { "swipe": [200, 700, 200, 300] }, { "wait": 1 }, { "shot": "prompt-large-scrolled" }] }
+  ]
+}
