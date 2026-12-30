@@ -93,6 +93,14 @@ open class MSConversation: NSObject, @unchecked Sendable {
   open func send(_ a: MSMessage, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
   open func send(_ a: MSSticker, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
   open func sendText(_ a: String, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
+  open func insertAttachment(_ a: URL, withAlternateFilename: String? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in insertAttachment(a, withAlternateFilename: withAlternateFilename, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func insert(_ a: MSMessage) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in insert(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func insert(_ a: MSSticker) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in insert(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func insertText(_ a: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in insertText(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func sendAttachment(_ a: URL, withAlternateFilename: String? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in sendAttachment(a, withAlternateFilename: withAlternateFilename, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func send(_ a: MSMessage) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in send(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func send(_ a: MSSticker) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in send(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func sendText(_ a: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in sendText(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class MSSticker: NSObject, @unchecked Sendable {
   open var imageFileURL: URL = URL(fileURLWithPath: "/")
@@ -178,6 +186,7 @@ open class MSUPIRequest: NSObject, @unchecked Sendable {
   open var validationToken: String = ""
   public convenience init(validationToken: String, recipients: [String]) { self.init(); self.validationToken = validationToken; self.recipients = recipients }
   open func send(completionHandler: @escaping (Bool) -> Void) { completionHandler(false) }
+  @discardableResult open func send() async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in send(completionHandler: { x in done.resume(returning: x) }) } }
 }
 public let MSStickersErrorDomain: String = "MSStickersErrorDomain"
 public let MSMessagesErrorDomain: String = "MSMessagesErrorDomain"

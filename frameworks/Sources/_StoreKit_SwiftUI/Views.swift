@@ -29,9 +29,12 @@ extension View {
 public struct PurchaseAction: Sendable {
   @MainActor @discardableResult public func callAsFunction(_ product: Product, options: Set<Product.PurchaseOption> = []) async throws -> Product.PurchaseResult { try await product.purchase(options: options) }
 }
+/// Shows nothing, because the App Store never has a message here
+public struct DisplayMessageAction: Sendable { @MainActor public func callAsFunction(_ message: Message) throws {} }
 public struct RequestReviewAction: Sendable { @MainActor public func callAsFunction() { AppStore.requestReview(in: NSObject()) } }
 extension EnvironmentValues {
   public var purchase: PurchaseAction { PurchaseAction() }
+  public var displayStoreKitMessage: DisplayMessageAction { DisplayMessageAction() }
   public var requestReview: RequestReviewAction { RequestReviewAction() }
 }
 
@@ -56,6 +59,13 @@ extension Product {
   public enum CollectionTaskState: Sendable { case loading, success([Product], unavailable: [Product.ID]), failure(any Error); public var products: [Product]? { if case .success(let products, _) = self { products } else { nil } } }
 }
 public enum EntitlementTaskState<Value: Sendable>: Sendable { case loading, failure(any Error), success(Value); public var value: Value? { if case .success(let value) = self { value } else { nil } } }
+extension EntitlementTaskState {
+  public func flatMap<New: Sendable>(_ change: (Value) throws -> EntitlementTaskState<New>) rethrows -> EntitlementTaskState<New> { switch self { case .loading: .loading; case .failure(let error): .failure(error); case .success(let value): try change(value) } }
+  public func flatMap<New: Sendable>(_ change: (Value) async throws -> EntitlementTaskState<New>) async rethrows -> EntitlementTaskState<New> { switch self { case .loading: .loading; case .failure(let error): .failure(error); case .success(let value): try await change(value) } }
+  public func map<New: Sendable>(_ change: (Value) throws -> New) rethrows -> EntitlementTaskState<New> { try flatMap { .success(try change($0)) } }
+  public func map<New: Sendable>(_ change: (Value) async throws -> New) async rethrows -> EntitlementTaskState<New> { try await flatMap { .success(try await change($0)) } }
+}
+extension EntitlementTaskState where Value == VerificationResult<StoreKit.Transaction>? { public var transaction: VerificationResult<StoreKit.Transaction>? { value ?? nil } }
 extension View {
   public func storeProductTask(for id: Product.ID, priority: TaskPriority = .medium, action: @escaping @MainActor @Sendable (Product.TaskState) async -> Void) -> some View {
     task(id: id, priority: priority) { await action(.loading); await action(await load(id)) }
@@ -224,6 +234,7 @@ public struct SubscriptionStoreView<Content: View>: View {
   @State private var products: [Product]?
   @State private var chosen: Product.ID?
   @Environment(\.purchaseHandlers) private var handlers
+  @Environment(\.subscriptionStoreLook) private var look
   private init(_ source: Source, _ products: [Product]?, _ content: Content) { self.source = source; self.content = content; _products = State(initialValue: products) }
   public init(productIDs: some Collection<Product.ID>, @ViewBuilder marketingContent: () -> Content) { self.init(.ids(Array(productIDs)), nil, marketingContent()) }
   public init(subscriptions: some Collection<Product>, @ViewBuilder marketingContent: () -> Content) { self.init(.ids(subscriptions.map(\.id)), Array(subscriptions), marketingContent()) }
@@ -240,15 +251,16 @@ public struct SubscriptionStoreView<Content: View>: View {
           ForEach(products) { product in
             Button { chosen = product.id } label: {
               HStack {
+                if let icon = look.icon, let info = product.subscription { icon(product, info) }
                 VStack(alignment: .leading, spacing: 2) { Text(product.displayName).font(.headline); Text(price(product)).font(.subheadline).foregroundStyle(.secondary) }
                 Spacer(); Image(systemName: product.id == chosen ? "checkmark.circle.fill" : "circle").foregroundStyle(product.id == chosen ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
               }
-              .padding().background(Color(white: 0.5, opacity: 0.12), in: RoundedRectangle(cornerRadius: 12))
+              .padding().background { look.item ?? AnyView(RoundedRectangle(cornerRadius: 12).fill(Color(white: 0.5, opacity: 0.12))) }
             }
             .buttonStyle(.plain)
           }
           if let product = products.first(where: { $0.id == chosen }) {
-            Button { Task { await buy(product, handlers) } } label: { Text("Subscribe").fontWeight(.semibold).frame(maxWidth: .infinity).padding(.vertical, 6) }.buttonStyle(.borderedProminent)
+            Button { Task { await buy(product, handlers) } } label: { label(product).frame(maxWidth: .infinity).padding(.vertical, 6) }.buttonStyle(.borderedProminent)
           }
         } else { ProgressView() }
       }
@@ -263,6 +275,10 @@ public struct SubscriptionStoreView<Content: View>: View {
       }
       if chosen == nil { chosen = products?.first?.id }
     }
+  }
+  @ViewBuilder private func label(_ product: Product) -> some View {
+    let main = Text(look.label.shows == "displayName" ? product.displayName : look.label.shows == "price" ? price(product) : "Subscribe").fontWeight(.semibold)
+    if look.label.lines == 2 { VStack(spacing: 2) { main; Text(look.label.shows == "price" ? product.displayName : price(product)).font(.caption) } } else { main }
   }
   private func price(_ product: Product) -> String {
     guard let period = product.subscription?.subscriptionPeriod else { return product.displayPrice }
@@ -282,19 +298,29 @@ extension Product { public struct SubscriptionRelationship: OptionSet, Sendable 
 public struct StoreButtonKind: Hashable, Sendable { let name: String; public static let cancellation = Self(name: "cancellation"), restorePurchases = Self(name: "restore"), policies = Self(name: "policies"), redeemCode = Self(name: "redeem"), signIn = Self(name: "signIn") }
 public struct SubscriptionStoreControlStyleKind: Hashable, Sendable { let name: String
   public static let automatic = Self(name: "automatic"), buttons = Self(name: "buttons"), picker = Self(name: "picker"), prominentPicker = Self(name: "prominentPicker"), compactPicker = Self(name: "compactPicker"), pagedPicker = Self(name: "pagedPicker"), pagedProminentPicker = Self(name: "pagedProminentPicker") }
-public struct SubscriptionStoreButtonLabel: Hashable, Sendable { let name: String
-  public static let automatic = Self(name: "automatic"), multiline = Self(name: "multiline"), singleLine = Self(name: "singleLine"), displayName = Self(name: "displayName"), price = Self(name: "price"), action = Self(name: "action")
-  public var multiline: Self { self }
-  public var displayName: Self { self }
-  public var price: Self { self }
-  public var action: Self { self } }
+public struct SubscriptionStoreButtonLabel: Hashable, Sendable {
+  var shows = "action", lines = 1
+  public static let automatic = Self(), action = Self(), displayName = Self(shows: "displayName"), price = Self(shows: "price"), singleLine = Self(), multiline = Self(lines: 2)
+  public var multiline: Self { Self(shows: shows, lines: 2) }
+  public var singleLine: Self { Self(shows: shows) }
+  public var displayName: Self { Self(shows: "displayName", lines: lines) }
+  public var price: Self { Self(shows: "price", lines: lines) }
+  public var action: Self { Self(shows: "action", lines: lines) }
+}
+struct SubscriptionStoreLook {
+  var label = SubscriptionStoreButtonLabel.automatic, icon: ((Product, Product.SubscriptionInfo) -> AnyView)?, item: AnyView?
+  struct Key: EnvironmentKey { nonisolated(unsafe) static let defaultValue = SubscriptionStoreLook() }
+}
+extension EnvironmentValues { var subscriptionStoreLook: SubscriptionStoreLook { get { self[SubscriptionStoreLook.Key.self] } set { self[SubscriptionStoreLook.Key.self] = newValue } } }
 public enum SubscriptionStorePolicyKind: Hashable, Sendable { case privacyPolicy, termsOfService }
 extension View {
   public func storeButton(_ visibility: Visibility, for buttons: StoreButtonKind...) -> some View { self }
   public func subscriptionStoreControlStyle(_ style: SubscriptionStoreControlStyleKind) -> some View { self }
-  public func subscriptionStoreButtonLabel(_ label: SubscriptionStoreButtonLabel) -> some View { self }
+  public func subscriptionStoreButtonLabel(_ label: SubscriptionStoreButtonLabel) -> some View { transformEnvironment(\.subscriptionStoreLook) { $0.label = label } }
+  public func subscriptionStoreControlIcon(@ViewBuilder icon: @escaping (Product, Product.SubscriptionInfo) -> some View) -> some View { transformEnvironment(\.subscriptionStoreLook) { $0.icon = { AnyView(icon($0, $1)) } } }
   public func subscriptionStoreControlBackground(_ style: some ShapeStyle) -> some View { self }
-  public func subscriptionStorePickerItemBackground(_ style: some ShapeStyle) -> some View { self }
+  public func subscriptionStorePickerItemBackground(_ style: some ShapeStyle) -> some View { subscriptionStorePickerItemBackground(style, in: RoundedRectangle(cornerRadius: 12)) }
+  public func subscriptionStorePickerItemBackground(_ style: some ShapeStyle, in shape: some Shape) -> some View { let item = AnyView(shape.fill(style)); return transformEnvironment(\.subscriptionStoreLook) { $0.item = item } }
   public func subscriptionStorePolicyDestination(url: URL, for button: SubscriptionStorePolicyKind) -> some View { self }
   public func subscriptionStorePolicyForegroundStyle(_ style: some ShapeStyle) -> some View { self }
   public func subscriptionStoreSignInAction(_ action: (() -> Void)?) -> some View { self }

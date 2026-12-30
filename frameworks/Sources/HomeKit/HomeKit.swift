@@ -20,6 +20,10 @@ open class HMHomeManager: NSObject, @unchecked Sendable {
   open func addProvisionalHome(named: String, configuration: HMHomeManager.ProvisionalConfiguration) async throws -> HMHome { throw _unavailable() }
   open func findVendorAccessory(hapPublicKey: Data, completionHandler: @escaping (HMAccessory?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func updatePrimaryHome(_ a: HMHome, completionHandler: @escaping ((any Error)?) -> Void) { primaryHome?.isPrimary = false; a.isPrimary = true; primaryHome = a; completionHandler(nil) }
+  open func addHome(withName: String) async throws -> HMHome { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HMHome, any Error>) in addHome(withName: withName, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func removeHome(_ a: HMHome) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeHome(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func findVendorAccessory(hapPublicKey: Data) async throws -> HMAccessory { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HMAccessory, any Error>) in findVendorAccessory(hapPublicKey: hapPublicKey, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func updatePrimaryHome(_ a: HMHome) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updatePrimaryHome(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public struct HMHomeManagerAuthorizationStatus: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -72,6 +76,27 @@ open class HMHome: NSObject, @unchecked Sendable {
   open func transferProvisionalHome(connectionDetails: HMHome.ProvisionalHomeConnectionDetails, targetHomeUniqueIdentifier: UUID) async throws(HMHome.ProvisionalHomeTransferError) -> HMHome.ProvisionalHomeTransferResult { HMHome.ProvisionalHomeTransferResult() }
   open func addUser(completionHandler: @escaping (HMUser?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func removeUser(_ a: HMUser, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func updateName(_ a: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateName(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addRoom(withName: String) async throws -> HMRoom { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HMRoom, any Error>) in addRoom(withName: withName, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func removeRoom(_ a: HMRoom) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeRoom(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addZone(withName: String) async throws -> HMZone { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HMZone, any Error>) in addZone(withName: withName, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func removeZone(_ a: HMZone) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeZone(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addAndSetupAccessories() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in addAndSetupAccessories(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addAndSetupAccessories(with: HMAccessorySetupPayload) async throws -> [HMAccessory] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[HMAccessory], any Error>) in addAndSetupAccessories(with: with, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func addAccessory(_ a: HMAccessory) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in addAccessory(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func assignAccessory(_ a: HMAccessory, to: HMRoom) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in assignAccessory(a, to: to, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeAccessory(_ a: HMAccessory) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeAccessory(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func unblockAccessory(_ a: HMAccessory) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in unblockAccessory(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addServiceGroup(withName: String) async throws -> HMServiceGroup { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HMServiceGroup, any Error>) in addServiceGroup(withName: withName, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func removeServiceGroup(_ a: HMServiceGroup) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeServiceGroup(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addActionSet(withName: String) async throws -> HMActionSet { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HMActionSet, any Error>) in addActionSet(withName: withName, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func removeActionSet(_ a: HMActionSet) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeActionSet(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func executeActionSet(_ a: HMActionSet) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in executeActionSet(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addTrigger(_ a: HMTrigger) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in addTrigger(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeTrigger(_ a: HMTrigger) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeTrigger(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func manageUsers() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in manageUsers(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addUser() async throws -> HMUser { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HMUser, any Error>) in addUser(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func removeUser(_ a: HMUser) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeUser(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public protocol HMHomeDelegate: NSObjectProtocol {
   func homeDidUpdateName(_ a: HMHome)
@@ -151,6 +176,7 @@ open class HMRoom: NSObject, @unchecked Sendable {
   open var uniqueIdentifier: UUID = UUID()
   open var accessories: [HMAccessory] = []
   open func updateName(_ a: String, completionHandler: @escaping ((any Error)?) -> Void) { name = a; completionHandler(nil) }
+  open func updateName(_ a: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateName(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class HMZone: NSObject, @unchecked Sendable {
   open var name: String = ""
@@ -159,6 +185,9 @@ open class HMZone: NSObject, @unchecked Sendable {
   open func updateName(_ a: String, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func addRoom(_ a: HMRoom, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func removeRoom(_ a: HMRoom, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func updateName(_ a: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateName(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addRoom(_ a: HMRoom) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in addRoom(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeRoom(_ a: HMRoom) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeRoom(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class HMAccessorySetupPayload: NSObject, @unchecked Sendable {
   public convenience init?(url: URL? = nil) { self.init() }
@@ -197,6 +226,8 @@ open class HMAccessory: NSObject, @unchecked Sendable {
   open func updateName(_ a: String, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func identify(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func showManufacturerExtension(for a: HMAccessory.ManufacturerFeature.Kind, featureID: String? = nil) async throws { throw _unavailable() }
+  open func updateName(_ a: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateName(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func identify() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in identify(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public protocol HMAccessoryDelegate: NSObjectProtocol {
   func accessoryDidUpdateName(_ a: HMAccessory)
@@ -274,6 +305,7 @@ open class HMCameraStream: HMCameraSource, @unchecked Sendable {
   open var audioStreamSetting: HMCameraAudioStreamSetting = .muted
   open func updateAudioStreamSetting(_ a: HMCameraAudioStreamSetting, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func setAudioStreamSetting(_ a: HMCameraAudioStreamSetting) {  }
+  open func updateAudioStreamSetting(_ a: HMCameraAudioStreamSetting) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateAudioStreamSetting(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum HMCameraAudioStreamSetting: UInt, Sendable {
   case muted
@@ -334,6 +366,8 @@ open class HMService: NSObject, @unchecked Sendable {
   open var matterEndpointID: UInt16? = nil
   open func updateName(_ a: String, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func updateAssociatedServiceType(_ a: String?, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func updateName(_ a: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateName(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func updateAssociatedServiceType(_ a: String?) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateAssociatedServiceType(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class HMCharacteristic: NSObject, @unchecked Sendable {
   open var uniqueIdentifier: UUID = UUID()
@@ -348,6 +382,10 @@ open class HMCharacteristic: NSObject, @unchecked Sendable {
   open func writeValue(_ a: Any?, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func updateAuthorizationData(_ a: Data?, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func enableNotification(_ a: Bool, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func readValue() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in readValue(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func writeValue(_ a: Any?) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in writeValue(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func updateAuthorizationData(_ a: Data?) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateAuthorizationData(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func enableNotification(_ a: Bool) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in enableNotification(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum HMCharacteristicValueChargingState: Int, Sendable {
   case none
@@ -726,6 +764,9 @@ open class HMServiceGroup: NSObject, @unchecked Sendable {
   open func updateName(_ a: String, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func addService(_ a: HMService, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func removeService(_ a: HMService, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func updateName(_ a: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateName(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addService(_ a: HMService) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in addService(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeService(_ a: HMService) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeService(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class HMActionSet: NSObject, @unchecked Sendable {
   open var uniqueIdentifier: UUID = UUID()
@@ -737,6 +778,9 @@ open class HMActionSet: NSObject, @unchecked Sendable {
   open func updateName(_ a: String, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func addAction(_ a: HMAction, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func removeAction(_ a: HMAction, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func updateName(_ a: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateName(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addAction(_ a: HMAction) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in addAction(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeAction(_ a: HMAction) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeAction(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class HMCharacteristicWriteAction: HMAction, @unchecked Sendable {
   private var _characteristic: HMCharacteristic?; open var characteristic: HMCharacteristic { get { if let it = _characteristic { return it }; let it: HMCharacteristic = HMCharacteristic(); _characteristic = it; return it } set { _characteristic = newValue } }
@@ -755,6 +799,9 @@ open class HMTimerTrigger: HMTrigger, @unchecked Sendable {
   open func updateFireDate(_ a: Date, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func updateRecurrence(_ a: DateComponents?, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func updateTimeZone(_ a: TimeZone?, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func updateFireDate(_ a: Date) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateFireDate(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func updateRecurrence(_ a: DateComponents?) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateRecurrence(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func updateTimeZone(_ a: TimeZone?) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateTimeZone(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class HMEventTrigger: HMTrigger, @unchecked Sendable {
   open var triggerActivationState: HMEventTriggerActivationState = .disabled
@@ -783,6 +830,13 @@ open class HMEventTrigger: HMTrigger, @unchecked Sendable {
   open func removeEvent(_ a: HMEvent, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   public static func predicateForEvaluatingTrigger(occurringBefore: String, applyingOffset: DateComponents? = nil) -> NSPredicate { NSPredicate(value: true) }
   public static func predicateForEvaluatingTrigger(occurringAfter: String, applyingOffset: DateComponents? = nil) -> NSPredicate { NSPredicate(value: true) }
+  open func updateEvents(_ a: [HMEvent]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateEvents(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func updateEndEvents(_ a: [HMEvent]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateEndEvents(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func updateRecurrences(_ a: [DateComponents]?) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateRecurrences(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func updateExecuteOnce(_ a: Bool) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateExecuteOnce(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func updatePredicate(_ a: NSPredicate?) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updatePredicate(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addEvent(_ a: HMEvent) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in addEvent(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeEvent(_ a: HMEvent) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeEvent(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum HMEventTriggerActivationState: UInt, Sendable {
   case disabled
@@ -795,6 +849,7 @@ open class HMLocationEvent: HMEvent, @unchecked Sendable {
   open var region: CLRegion? = nil
   public convenience init(region: CLRegion) { self.init(); self.region = region }
   open func updateRegion(_ a: CLRegion, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func updateRegion(_ a: CLRegion) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateRegion(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class HMMutableLocationEvent: HMLocationEvent, @unchecked Sendable {
 }
@@ -879,6 +934,10 @@ open class HMTrigger: NSObject, @unchecked Sendable {
   open func enable(_ a: Bool, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func addActionSet(_ a: HMActionSet, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func removeActionSet(_ a: HMActionSet, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func updateName(_ a: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateName(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func enable(_ a: Bool) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in enable(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func addActionSet(_ a: HMActionSet) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in addActionSet(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func removeActionSet(_ a: HMActionSet) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeActionSet(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 open class HMUser: NSObject, @unchecked Sendable {
   open var name: String = ""
@@ -966,6 +1025,7 @@ extension HMHomeManager { public struct PairingIdentity: @unchecked Sendable {
 open class HMAccessorySetupManager: NSObject, @unchecked Sendable {
   public static var isSupported: Bool { false }
   open func performAccessorySetup(using: HMAccessorySetupRequest, completionHandler: @escaping (HMAccessorySetupResult?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  open func performAccessorySetup(using: HMAccessorySetupRequest) async throws -> HMAccessorySetupResult { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HMAccessorySetupResult, any Error>) in performAccessorySetup(using: using, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class HMAccessorySetupResult: NSObject, @unchecked Sendable {
   open var accessoryUniqueIdentifiers: [UUID] = []
