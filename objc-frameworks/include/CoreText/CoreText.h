@@ -15,8 +15,9 @@
 NS_ASSUME_NONNULL_BEGIN
 #pragma clang arc_cf_code_audited begin
 
-typedef const struct SIM_BRIDGED __CTFont *CTFontRef;
-typedef const struct SIM_BRIDGED __CTFontDescriptor *CTFontDescriptorRef;
+@class UIFont, UIFontDescriptor;
+typedef const struct __attribute__((objc_bridge(UIFont))) __CTFont *CTFontRef;
+typedef const struct __attribute__((objc_bridge(UIFontDescriptor))) __CTFontDescriptor *CTFontDescriptorRef;
 typedef const struct SIM_BRIDGED __CTLine *CTLineRef;
 typedef const struct SIM_BRIDGED __CTRun *CTRunRef;
 typedef const struct SIM_BRIDGED __CTRunDelegate *CTRunDelegateRef;

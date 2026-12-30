@@ -30,6 +30,10 @@
 typedef uint32_t FourCharCode;
 typedef float Float32;
 typedef double Float64;
+/// The name Swift uses, where Apple's headers or API notes set one
+#ifndef CF_SWIFT_NAME
+#define CF_SWIFT_NAME(name) __attribute__((swift_name(#name)))
+#endif
 #define SIM_CF(kind) __attribute__((objc_bridge(kind)))
 #define SIM_CF_MUTABLE(kind) __attribute__((objc_bridge_mutable(kind)))
 
