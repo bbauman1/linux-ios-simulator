@@ -232,6 +232,11 @@ let linked = AttributedString("né😀 see https://x.y ok"), place = NSRange(loc
 same(part.map { String(linked[$0].characters) }, "https://x.y", "a range of an attributed string"); same(part.map { NSRange($0, in: linked) }, place, "and back"); check(Range(NSRange(location: 90, length: 1), in: linked) == nil, "outside it")
 let session = URLSessionConfiguration.default; session.multipathServiceType = .handover; session.tlsMinimumSupportedProtocolVersion = .TLSv13
 same(session.multipathServiceType, .handover, "several paths"); same((session.copy() as! URLSessionConfiguration).tlsMinimumSupportedProtocolVersion, .TLSv13, "copied too"); same(URLSessionConfiguration.default.tlsMinimumSupportedProtocolVersion, .TLSv12, "the usual one")
+let later = URLSession(configuration: .background(withIdentifier: "x")); let slowly = try Slow(); let asked = later.dataTask(with: URL(string: "http://127.0.0.1:\(slowly.port)/")!); asked.resume(); let waiting = await later.allTasks
+same(waiting, [asked], "the tasks of a session"); later.invalidateAndCancel(); slowly.finish()
+#if !SIM_OBJC_RUNTIME
+check(try URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0 > 0, "free space")
+#endif
 final class Tally: @unchecked Sendable { var count = 0, spin = OS_SPINLOCK_INIT, spun = 0 }
 let tally = Tally(); DispatchQueue.concurrentPerform(iterations: 8) { _ in for _ in 0..<2000 { objc_sync_enter(tally); objc_sync_enter(tally); tally.count += 1; objc_sync_exit(tally); objc_sync_exit(tally); OSSpinLockLock(&tally.spin); tally.spun += 1; OSSpinLockUnlock(&tally.spin) } }
 same(HTTPURLResponse().statusCode, 200, "an empty answer"); check(URLResponse().mimeType == nil, "an empty response"); same(tally.count, 16000, "synchronized"); same(tally.spun, 16000, "spinning"); same(objc_sync_exit(tally), -1, "not held")

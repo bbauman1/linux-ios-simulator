@@ -296,6 +296,11 @@ open class NSExtensionContext: NSObject, @unchecked Sendable {
   open func open(_ url: URL, completionHandler: (@Sendable (Bool) -> Void)? = nil) { completionHandler?(false) }
 }
 
+extension NSNotification.Name {
+  /// About the app that shows the extension. Never sent here, where a view of the app hosts it.
+  public static let NSExtensionHostDidBecomeActive = Self("NSExtensionHostDidBecomeActiveNotification"), NSExtensionHostWillResignActive = Self("NSExtensionHostWillResignActiveNotification")
+  public static let NSExtensionHostDidEnterBackground = Self("NSExtensionHostDidEnterBackgroundNotification"), NSExtensionHostWillEnterForeground = Self("NSExtensionHostWillEnterForegroundNotification")
+}
 public protocol NSExtensionRequestHandling: NSObjectProtocol { func beginRequest(with context: NSExtensionContext) }
 /// What the page's JavaScript found, and what it is given at the end.
 public let NSExtensionJavaScriptPreprocessingResultsKey = "NSExtensionJavaScriptPreprocessingResultsKey"

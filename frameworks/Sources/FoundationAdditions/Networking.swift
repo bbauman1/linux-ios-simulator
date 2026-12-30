@@ -166,6 +166,25 @@ extension URLRequest {
 extension URLSessionConfiguration {
   @_disfavoredOverload public var allowsConstrainedNetworkAccess: Bool { get { true } set {} }
   @_disfavoredOverload public var allowsExpensiveNetworkAccess: Bool { get { true } set {} }
+  /// There is no system here that goes on with transfers after the app has ended, so they run as long as the app does.
+  public class func background(withIdentifier identifier: String) -> URLSessionConfiguration { .default }
+  /// These two only matter for transfers that go on without the app.
+  @_disfavoredOverload public var sessionSendsLaunchEvents: Bool { get { false } set {} }
+  @_disfavoredOverload public var isDiscretionary: Bool { get { false } set {} }
+}
+extension URLSession {
+  @_disfavoredOverload public var allTasks: [URLSessionTask] { get async { await withCheckedContinuation { done in getAllTasks { done.resume(returning: $0) } } } }
+}
+extension URLResourceKey {
+  @_disfavoredOverload public static let volumeAvailableCapacityForImportantUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForImportantUsageKey")
+  @_disfavoredOverload public static let volumeAvailableCapacityForOpportunisticUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForOpportunisticUsageKey")
+}
+extension URLResourceValues {
+  /// The app's folders are all on one volume, and nothing on it is cleared to make room.
+  @_disfavoredOverload public var volumeAvailableCapacityForImportantUsage: Int64? {
+    (try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory())[.systemFreeSize] as? NSNumber)?.int64Value
+  }
+  @_disfavoredOverload public var volumeAvailableCapacityForOpportunisticUsage: Int64? { volumeAvailableCapacityForImportantUsage }
 }
 #endif
 
