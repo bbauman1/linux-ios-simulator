@@ -85,6 +85,7 @@ func _w<T>(_ type: T.Type, _ p: _P?) -> T? {
 /// An object of a protocol type. `proxy` makes a stand-in for private framework objects that have no Swift class of their own.
 func _w<T>(protocol type: T.Type, _ p: _P?, _ proxy: (_P) -> T) -> T? {
     guard let p else { return nil }
+    if p == so_null(), let nothing = NSNull() as? T { return nothing }
     if let o = _wrap(p) as? T { return o }
     return so_is_peer(p) ? nil : proxy(p)
 }
@@ -371,7 +372,7 @@ private let _boxInit: @convention(c) (_P, _P) -> _P? = { p, _ in
 }
 
 /// The Objective-C object for any Swift object.
-func _object(_ o: AnyObject) -> _P { (o as? _SIMObject)?._p ?? _classes.box(o) }
+func _object(_ o: AnyObject) -> _P { (o as? _SIMObject)?._p ?? (o is NSNull ? so_null() : _classes.box(o)) }
 func _objectOrNil(_ o: AnyObject?) -> _P? { guard let o else { return nil }; return (o as? _SIMObject)?._p ?? _classes.box(o) }
 /// The same for a value that a Swift method returns to Objective-C.
 func _returned(_ o: _SIMObject?) -> _P? { o?._p.map { so_autorelease(so_retain($0)) } }

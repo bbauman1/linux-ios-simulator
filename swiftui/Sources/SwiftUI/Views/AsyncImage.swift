@@ -46,6 +46,7 @@ extension Image: Transferable {
 public struct AsyncImage<Content: View>: View {
     let url: URL?, scale: CGFloat, transaction: Transaction, content: (AsyncImagePhase) -> Content
     @State private var phase = AsyncImagePhase.empty
+    @State private var loaded: URL?
     public init(url: URL?, scale: CGFloat = 1, transaction: Transaction = Transaction(), @ViewBuilder content: @escaping (AsyncImagePhase) -> Content) {
         (self.url, self.scale, self.transaction, self.content) = (url, scale, transaction, content)
     }
@@ -63,7 +64,10 @@ public struct AsyncImage<Content: View>: View {
     }
     public var body: some View {
         content(phase).task(id: url) { @MainActor in
+            // Back on its tab or screen, it still has its picture.
+            if phase.image != nil, loaded == url { return }
             if phase.image != nil || phase.error != nil { phase = .empty }
+            loaded = url
             guard let url else { return }
             do {
                 let image = Image(pixels: try await Self.load(url), scale: scale, label: nil)
