@@ -74,7 +74,7 @@ open class CIImageProcessorKernel: NSObject {
         return sheet
       }
       let out = Sheet(area, outputFormat)
-      do { try process(with: inputs == nil ? nil : sources, arguments: arguments, output: Out(sheet: out)); out.run() } catch { return Pixels(area) }
+      do { try process(with: inputs == nil ? nil : sources, arguments: arguments, output: Out(sheet: out)); withExtendedLifetime(sources) { out.run() } } catch { return Pixels(area) }
       return out.pixels
     }
   }

@@ -207,7 +207,8 @@ for another compiler.
   are none. `SIM_CONTACTS=allow|deny|limited` answers the question for access.
 - **Locale.** Linux Foundation always says `en_001`, which gives "18 Mar 2025". `scripts/build-foundation.sh out` builds one of its
   libraries again from the same source with `patches/swift-foundation-locale.patch`. Apps that find that copy first start in `en_US`, or in what
-  `-AppleLocale` and `-AppleLanguages` or `SIM_LOCALE` and `SIM_LANGUAGES` (separated by commas) say. `./sim setup` does this.
+  `-AppleLocale` and `-AppleLanguages` or `SIM_LOCALE` and `SIM_LANGUAGES` (separated by commas) say. That copy can also compare texts without regard
+  to case, accents or width when they hold letters outside ASCII, where Linux Foundation stops the program. `./tapsim setup` does this.
 - **Services and the host.** These use the default notification center. The modules post `SimulatorNotificationPresented`,
   `SimulatorReviewRequested` and `SimulatorBackgroundTaskCompleted`. A host posts `SimulatorNotificationTapped` with "identifier", and maybe
   "action" and "text", and `SimulatorBackgroundTaskLaunch` or `SimulatorBackgroundTaskExpire`.

@@ -220,6 +220,10 @@ final class Named: NSObject { let title = "T" }; same(Named().value(forKey: "tit
 let english = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE"), warm = Measurement(value: 20, unit: UnitTemperature.celsius)
 same(warm.formatted(.measurement(width: .abbreviated).locale(english)), "68°F", "degrees in the US"); same(warm.formatted(.measurement(width: .wide).locale(german)), "20 Grad Celsius", "in words"); same(warm.formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(english)), "20°C", "as it is"); same(warm.formatted(.measurement(width: .abbreviated, usage: .weather, hidesScaleName: true).locale(english)), "68°", "no scale")
 same(Measurement(value: 1500, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road).locale(english)), "0.93 mi", "a road"); same(Measurement(value: 1.5, unit: UnitLength.kilometers).formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(2))).locale(german)), "1,50 Kilometer", "own digits")
+// Names in the order that people expect. With letters outside ASCII it needs the library of build-foundation.sh.
+same(["b10", "b2", "a"].sorted(using: String.StandardComparator.localizedStandard), ["a", "b2", "b10"], "numbers by value")
+struct Bird { var name: String }
+same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDescriptor(\Bird.name, comparator: .localizedStandard, order: .reverse)).count, 3, "accents don't stop the app")
 finish("FoundationAdditions")
   }
 }

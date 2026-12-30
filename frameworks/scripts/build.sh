@@ -36,7 +36,7 @@ swift_module() {  # name, source folders separated by colons, extra flags
     -emit-module-path "$out/$name.swiftmodule" -o "$out/lib$name.so" -I "$out" -L "$out" -Xlinker -rpath -Xlinker '$ORIGIN' "$@" "${files[@]}" || { echo "$name" >> "$objects/failed"; touch "$objects/ended-$name"; return 1; }
   touch "$objects/ended-$name"
 }
-after() { until [ -e "$objects/ended-$1" ]; do sleep 0.2; done; }  # waits for a module that another job builds
+after() { until [ -e "$objects/ended-$1" ]; do [ -d "$objects" ] || exit 1; sleep 0.2; done; }  # waits for a module that another job builds
 swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -suppress-warnings @"$crypto/swift-flags" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCryptoSupport.a" "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Compression/compression.c -o "$objects/compression.o"
