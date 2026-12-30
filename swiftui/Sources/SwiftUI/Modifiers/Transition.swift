@@ -14,6 +14,8 @@ import Foundation
     case unroll(height: CGFloat, cornerRadius: CGFloat)
     /// Glass that comes out of another piece this far away. Its content fades, and the glass does not.
     case glass(offset: CGSize, scale: CGFloat)
+    /// What lies on glass that another view goes on with, whose middle is this far away. It fades there, without its glass.
+    case content(offset: CGSize)
     /// Panels of glass grow out of this rectangle, in the view's own coordinates. Their contents keep their size, and stay
     /// in the middle or at the top left corner.
     case grow(from: CGRect, isCentred: Bool)
@@ -29,6 +31,8 @@ import Foundation
     public var insertion: [TransitionPart], removal: [TransitionPart]
     /// Replaces the animation of the change.
     public var animation: Animation?
+    /// Each view inside comes and goes by itself, because there are several pieces of glass.
+    var goesInside = false
     static let standard = NodeTransition(insertion: [.opacity], removal: [.opacity])
 }
 public struct AnyTransition: Sendable {

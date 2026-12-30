@@ -137,7 +137,8 @@ import Foundation
                 var record = Record(numbers: numbers, shape: shape)
                 record.updateSymbol(node, at: time)
                 let isAllNew = !contains(node, anyOf: known)
-                if isInPlace, isAllNew, let transition = Self.transition(of: node), let animation = transition.animation ?? current, !transition.insertion.isEmpty {
+                let goesInside = isInPlace && isAllNew && Self.transition(of: node)?.goesInside == true
+                if goesInside {} else if isInPlace, isAllNew, let transition = Self.transition(of: node), let animation = transition.animation ?? current, !transition.insertion.isEmpty {
                     record.presence.parts = transition.insertion
                     // A view that comes back while it is leaving starts where it is.
                     let from = removeGhost(node.id, time) ?? 1
@@ -145,7 +146,7 @@ import Foundation
                 }
                 if let parts = node.covered { record.presence = Presence(target: 1, parts: parts) }
                 (record.isLeftOut, record.isSpoke) = (node.isLeftOut, node.spoke != nil)
-                childrenInPlace = !isAllNew
+                childrenInPlace = !isAllNew || goesInside
                 if let animation = current, let start = twins.starts[node.id] {
                     // The same content goes on from how the old view looks. Other content grows out of its place.
                     record.presence = Presence()
@@ -175,14 +176,22 @@ import Foundation
             for child in node.children {
                 if ids.contains(child.id) { previous = child.id; findRemoved(child); continue }
                 if contains(child, anyOf: ids) { findRemoved(child); continue }
+                leave(child, from: node, after: previous, movedBy: .zero)
+            }
+        }
+        func leave(_ child: RenderNode, from node: RenderNode, after previous: Int?, movedBy shift: CGPoint) {
                 let presence = records[child.id]?.presence ?? Presence()
-                let look = present(child, time, applyingPresence: false)
+                var look = present(child, time, applyingPresence: false)
+                look.frame.origin = CGPoint(x: look.frame.minX + shift.x, y: look.frame.minY + shift.y)
                 var transition = Self.transition(of: child)!
+                if transition.goesInside {
+                    for inner in child.children { leave(inner, from: node, after: previous, movedBy: look.frame.origin) }
+                    return
+                }
                 if !glassRemovals.isEmpty, let parts = Self.glassPiece(in: child, where: { glassRemovals[$0.id] != nil }).flatMap({ glassRemovals[$0.id] }), !parts.isEmpty { transition.removal = parts }
                 if let removal = removals[node.id] { transition.removal = removal }
                 if let twin = twins.ends[child.id] { transition.removal = twin }
                 leaving.append((node.id, Ghost(node: look, after: previous, presence: presence), transition))
-            }
         }
         findRemoved(old)
         visit(new, inherited: animation, isInPlace: true)
@@ -351,6 +360,13 @@ import Foundation
         } else if node.children.count == 1 { fadeContent(&node.children[0], away) }
     }
 
+    private static func dropGlass(_ node: inout RenderNode) {
+        for i in node.children.indices {
+            if case .glass = node.children[i].content { node.children[i].content = .group }
+            dropGlass(&node.children[i])
+        }
+    }
+
     /// Makes panels of glass smaller, down to `start` in the node's own coordinates. What lies on them keeps its size, and fades.
     private static func grow(_ node: inout RenderNode, from start: CGRect, isCentred: Bool, _ away: Double) {
         guard let first = node.children.first, case .glass(var glass) = first.content, !glass.shapes.isEmpty else {
@@ -436,6 +452,10 @@ import Foundation
                 node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
                 node.transforms.append(.scale(x: max(1 + (scale - 1) * away, 0.01), y: max(1 + (scale - 1) * away, 0.01), anchor: .center))
                 Self.fadeContent(&node, away)
+            case .content(let offset):
+                node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
+                Self.fadeContent(&node, 2 * away)
+                Self.dropGlass(&node)
             case .grow(let start, let isCentred): Self.grow(&node, from: start, isCentred: isCentred, away)
             case .zoom(let start, let full, let radius): Self.zoom(&node, from: start, full: full, cornerRadius: radius, away)
             case .dim(let opacity):

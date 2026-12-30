@@ -135,6 +135,38 @@ private struct Resizing: View {
         #expect(x.count == 2 && abs(abs(x[1] - x[0]) - 30) < 0.5, "\(x)")
         #expect(xs(4.1).count == 1)
     }
+    /// A row that arrives as a whole does what its pieces do, also when each is clipped to its own shape.
+    @Test func aRowOfGlassComesOutOfItsNeighbour() {
+        let view = host(300, 200, OpeningRow()), animator = Animator()
+        func shapes(_ time: Double) -> [CGRect] { panes(animator.frame(at: time)).flatMap { $0.shapes.map(\.rect) }.sorted { $0.midX < $1.midX } }
+        animator.update(view.render(), animation: nil, at: 0)
+        #expect(shapes(0).count == 1)
+        view.tap(at: CGPoint(x: 150, y: 100))
+        animator.update(view.render(), animation: view.animation, at: 1)
+        for time in [1.0, 1.5] {
+            // One pane, and nothing in it is faded.
+            #expect(panes(animator.frame(at: time)).count == 1, "\(time)")
+            #expect(shapes(time).count == 3, "\(shapes(time))")
+        }
+        let start = shapes(1), end = shapes(3)
+        guard start.count == 3, end.count == 3 else { return }
+        #expect(start.allSatisfy { abs($0.midX - start[0].midX) < 0.5 } && end[2].midX - end[0].midX > 100, "\(start) \(end)")
+        view.tap(at: CGPoint(x: 88, y: 100))
+        animator.update(view.render(), animation: view.animation, at: 4)
+        #expect(shapes(4.5).count == 3 && shapes(6).count == 1)
+    }
+    @Test func glassTurnsIntoAnotherViewWithItsID() {
+        let view = host(300, 200, Turning()), animator = Animator()
+        func shapes(_ time: Double) -> [CGRect] { panes(animator.frame(at: time)).flatMap { $0.shapes.map(\.rect) } }
+        animator.update(view.render(), animation: nil, at: 0)
+        view.tap(at: CGPoint(x: 230, y: 130))
+        animator.update(view.render(), animation: view.animation, at: 1)
+        #expect(shapes(1).map(\.width) == [40], "\(shapes(1))")
+        // From the middle of the button, at the lower right of where the card will be.
+        #expect(abs(shapes(1)[0].midX - 180) < 0.5 && abs(shapes(1)[0].midY - 80) < 0.5, "\(shapes(1))")
+        #expect(shapes(1.5).count == 1 && abs((shapes(1.5).first?.width ?? 0) - 120) < 1, "\(shapes(1.5))")
+        #expect(shapes(3).map(\.width) == [200])
+    }
     @Test func theTabBarShrinksWhenThePageScrollsDown() {
         let host = glassPhone(Shrinking())
         func widths() -> [CGFloat] { panes(host.render()).flatMap { $0.shapes.map(\.rect.width) }.sorted() }
@@ -749,4 +781,33 @@ private struct Resizing: View {
 @MainActor private func styled(_ style: some PrimitiveButtonStyle) -> some View { Button("Go") {}.buttonStyle(style) }
 @MainActor @Test func systemButtonStylesArePrimitive() {
     _ = [AnyView(styled(.glass)), AnyView(styled(.glassProminent)), AnyView(styled(.plain)), AnyView(styled(.borderless)), AnyView(styled(.bordered)), AnyView(styled(.borderedProminent)), AnyView(styled(.automatic))]
+}
+
+private struct OpeningRow: View {
+    @State private var isOpen = false
+    var body: some View {
+        GlassEffectContainer(spacing: 20) {
+            HStack(spacing: 12) {
+                Button { withAnimation(.linear(duration: 1)) { isOpen.toggle() } } label: { Color.clear.frame(width: 50, height: 50).glassEffect().clipShape(Circle()) }.buttonStyle(.plain)
+                if isOpen {
+                    HStack(spacing: 12) { ForEach(0..<2) { _ in Color.clear.frame(width: 50, height: 50).glassEffect(.regular.interactive()).clipShape(Circle()) } }
+                }
+            }
+        }
+    }
+}
+private struct Turning: View {
+    @State private var isOpen = false
+    @Namespace private var names
+    var body: some View {
+        GlassEffectContainer(spacing: 20) {
+            if isOpen {
+                Text("Card").frame(width: 200, height: 100).glassEffect(in: .rect(cornerRadius: 20)).glassEffectID("a", in: names)
+            } else {
+                Button { withAnimation(.linear(duration: 1)) { isOpen = true } } label: { Color.clear.frame(width: 40, height: 40) }.buttonStyle(.plain)
+                    .glassEffect().glassEffectID("a", in: names)
+            }
+        }
+        .frame(width: 200, height: 100, alignment: .bottomTrailing)
+    }
 }
