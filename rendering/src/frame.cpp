@@ -621,8 +621,9 @@ void draw_clipped(SkCanvas *canvas, const SkImage *image, SkIPoint at, const SkP
     }
     in_parallel(count, [&](int i) {
         SkCanvas c(now->pixels, canvas->getBaseProps());
-        c.clipIRect(SkIRect::MakeLTRB(r.left(), (first + i) * kRows, r.right(), (first + i + 1) * kRows));
         for (const Clip &clip : *now->clips) c.setMatrix(clip.matrix), clip.apply(&c);
+        c.resetMatrix();
+        c.clipIRect(SkIRect::MakeLTRB(r.left(), (first + i) * kRows, r.right(), (first + i + 1) * kRows));  // last, as one of them can reset the clip
         draw(&c);
     });
 }
