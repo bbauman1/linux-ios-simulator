@@ -93,6 +93,7 @@ public struct UnitCurve: Hashable, Sendable {
 extension Animation {
     public static func timingCurve(_ curve: UnitCurve, duration: TimeInterval) -> Animation { let c = curve.curve; return timingCurve(c.0, c.1, c.2, c.3, duration: duration) }
     public static func spring(_ spring: Spring, blendDuration: TimeInterval = 0) -> Animation { Animation(curve: .spring(response: spring.response, dampingFraction: spring.dampingRatio)) }
+    public static func interpolatingSpring(duration: TimeInterval = 0.5, bounce: Double = 0, initialVelocity: Double = 0) -> Animation { .spring(Spring(duration: duration, bounce: bounce)) }
     public static func interpolatingSpring(_ spring: Spring, initialVelocity: Double = 0) -> Animation { .spring(spring) }
     public static func interpolatingSpring(mass: Double = 1, stiffness: Double, damping: Double, initialVelocity: Double = 0) -> Animation { .spring(Spring(mass: mass, stiffness: stiffness, damping: damping, allowOverDamping: true)) }
     public static func interactiveSpring(response: Double = 0.15, dampingFraction: Double = 0.86, blendDuration: TimeInterval = 0.25) -> Animation { spring(response: response, dampingFraction: dampingFraction) }

@@ -191,6 +191,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonItemAxisBehavior) { UIBarButtonItemAxisBeh
 @interface UIViewController (UIVerticalBar)
 @property(nonatomic, readonly) UIVerticalBarBehavior preferredVerticalBarBehavior;
 - (void)setNeedsUpdateOfVerticalBarBehavior;
+@property(nonatomic, readonly) UIViewController *childViewControllerForPreferredVerticalBarBehavior;
 @end
 @interface UIBarButtonItem (UIVerticalBar)
 @property(nonatomic) UIBarButtonItemAxisBehavior axisBehavior;

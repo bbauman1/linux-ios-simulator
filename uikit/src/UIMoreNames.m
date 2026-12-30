@@ -165,6 +165,7 @@ static char kGrows;
 @implementation UIViewController (UIVerticalBar)
 - (UIVerticalBarBehavior)preferredVerticalBarBehavior { return UIVerticalBarBehaviorAutomatic; }
 - (void)setNeedsUpdateOfVerticalBarBehavior {}
+- (UIViewController *)childViewControllerForPreferredVerticalBarBehavior { return nil; }
 @end
 @implementation UIBarButtonItem (UIVerticalBar)
 - (UIBarButtonItemAxisBehavior)axisBehavior { return [objc_getAssociatedObject(self, @selector(axisBehavior)) integerValue]; }

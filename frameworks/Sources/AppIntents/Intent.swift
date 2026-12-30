@@ -51,6 +51,9 @@ extension WidgetConfigurationIntent { public func perform() async throws -> some
 public protocol ControlConfigurationIntent: SystemIntent {}
 extension ControlConfigurationIntent { public func perform() async throws -> some IntentResult { .result() } }
 public protocol LiveActivityIntent: SystemIntent {}
+/// Draws the card that another intent shows, again each time the card changes.
+public protocol SnippetIntent: SystemIntent {}
+extension SnippetIntent { public static func reload() {} }
 public protocol AudioPlaybackIntent: SystemIntent {}
 public protocol AudioRecordingIntent: SystemIntent {}
 public protocol CameraCaptureIntent: SystemIntent {}
@@ -97,12 +100,17 @@ public struct IntentResultContainer<Value>: ReturnsValue, ProvidesDialog, ShowsS
 extension IntentResult where Self == IntentResultContainer<Never> {
   public static func result() -> Self { Self(_value: nil) }
   public static func result(dialog: IntentDialog) -> Self { Self(_value: nil, dialog: dialog) }
+  public static func result(snippetIntent: some SnippetIntent) -> Self { Self(_value: nil, opensIntent: snippetIntent) }
+  public static func result(dialog: IntentDialog, snippetIntent: some SnippetIntent) -> Self { Self(_value: nil, dialog: dialog, opensIntent: snippetIntent) }
   public static func result(opensIntent: some AppIntent) -> Self { Self(_value: nil, opensIntent: opensIntent) }
   public static func result(opensIntent: some AppIntent, dialog: IntentDialog) -> Self { Self(_value: nil, dialog: dialog, opensIntent: opensIntent) }
 }
 extension IntentResult {
   public static func result<V>(value: V) -> Self where Self == IntentResultContainer<V> { Self(_value: value) }
   public static func result<V>(value: V, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog) }
+  public static func result<V>(value: V, opensIntent: some AppIntent, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, opensIntent: opensIntent) }
+  public static func result<V>(value: V, snippetIntent: some SnippetIntent) -> Self where Self == IntentResultContainer<V> { Self(_value: value, opensIntent: snippetIntent) }
+  public static func result<V>(value: V, dialog: IntentDialog, snippetIntent: some SnippetIntent) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, opensIntent: snippetIntent) }
   public static func result<V>(value: V, opensIntent: some AppIntent) -> Self where Self == IntentResultContainer<V> { Self(_value: value, opensIntent: opensIntent) }
 }
 

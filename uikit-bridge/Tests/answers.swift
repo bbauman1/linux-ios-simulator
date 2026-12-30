@@ -49,9 +49,11 @@ final class Shy: NSObject, UIGestureRecognizerDelegate {
         window.addSubview(view); window.isHidden = false
         // UIKit itself asks the router, which passes the question on to the second object
         window.addGestureRecognizer(pan)
-        let handle = dlopen(nil, RTLD_NOW), finger = unsafeBitCast(dlsym(handle, "SIMHostTouch"), to: (@convention(c) (Int, Int, Double, Double) -> Void).self)
+        let finger = unsafeBitCast(dlsym(nil, "SIMHostTouch"), to: (@convention(c) (Int, Int, Double, Double) -> Void).self)
+        let advance = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Double) -> Void).self)
+        advance(0.1)
         finger(0, 1, 50, 20)
-        for y in stride(from: 30.0, through: 90, by: 10) { finger(1, 1, 50, y); RunLoop.main.run(until: Date() + 0.02) }
+        for y in stride(from: 30.0, through: 90, by: 10) { finger(1, 1, 50, y); advance(0.02) }
         finger(3, 1, 50, 90)
         check("passed on: \(pan.second.asked)", pan.second.asked == 1)
         var done = 0
@@ -60,7 +62,7 @@ final class Shy: NSObject, UIGestureRecognizerDelegate {
         UIView.animate(.linear(duration: 0.05).repeatCount(2, autoreverses: true)) { view.bounds.size.width = 20 } completion: { done += 1 }
         check("changed at once", view.alpha == 0.5 && view.center.x == 50 && view.bounds.width == 20)
         check("animated", view.layer.animationKeys()?.isEmpty == false)
-        RunLoop.main.run(until: Date() + 1.5)
+        for _ in 0..<30 { advance(0.05) }
         check("completions \(done)", done == 3)
         print(bad.isEmpty ? "answers: all passed" : "FAILED answers: \(bad)")
         exit(bad.isEmpty ? 0 : 1)
