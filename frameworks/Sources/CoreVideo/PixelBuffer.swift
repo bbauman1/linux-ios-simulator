@@ -73,7 +73,11 @@ struct Layout {
 }
 
 public class CVBuffer: Hashable, @unchecked Sendable {
-  struct Plane { var width: Int, height: Int, rowBytes: Int, start: UnsafeMutableRawPointer }
+  struct Plane { var width: Int, height: Int, rowBytes: Int, start: UnsafeMutableRawPointer
+    /// Bytes from the first pixel to the end of the last row. Rows with room on their left end earlier than a whole row after their first pixel.
+    var before = 0
+    var reach: Int { max(0, rowBytes * height - before) }
+  }
   let width: Int, height: Int, format: OSType, planes: [Plane], isPlanar: Bool, size: Int
   let surface: IOSurface?  // whose memory it is, if somebody asked for one
   fileprivate(set) var made = false  // by CVPixelBufferCreate, so the memory is laid out as there
@@ -113,9 +117,9 @@ public func CVPixelBufferCreate(_ allocator: CFAllocator?, _ width: Int, _ heigh
   // Room around the picture, for formats whose pixels have bytes of their own
   var room = CVPixelBufferPadding(left: max(0, whole(attributes, kCVPixelBufferExtendedPixelsLeftKey) ?? 0), right: max(0, whole(attributes, kCVPixelBufferExtendedPixelsRightKey) ?? 0), top: max(0, whole(attributes, kCVPixelBufferExtendedPixelsTopKey) ?? 0), bottom: max(0, whole(attributes, kCVPixelBufferExtendedPixelsBottomKey) ?? 0))
   if room != .zero, layout.contains(where: { $0.block > 1 || room.left % $0.across != 0 || room.top % $0.down != 0 }) || attributes?.object(forKey: kCVPixelBufferIOSurfacePropertiesKey) != nil { room = .zero }
-  var total = 0; let parts = layout.map { l -> (Int, Int, Int, Int) in
+  var total = 0; let parts = layout.map { l -> (Int, Int, Int, Int, Int) in
     let w = (width + l.across - 1) / l.across, h = (height + l.down - 1) / l.down, wide = (width + room.left + room.right + l.across - 1) / l.across, tall = (height + room.top + room.bottom + l.down - 1) / l.down
-    let row = ((wide + l.block - 1) / l.block * l.bytes + align - 1) / align * align; total = (total + planeAlign - 1) / planeAlign * planeAlign; defer { total += row * tall }; return (w, h, row, total + room.top / l.down * row + room.left / l.across * l.bytes)
+    let row = ((wide + l.block - 1) / l.block * l.bytes + align - 1) / align * align; total = (total + planeAlign - 1) / planeAlign * planeAlign; defer { total += row * tall }; return (w, h, row, total + room.top / l.down * row + room.left / l.across * l.bytes, room.left / l.across * l.bytes)
   }
   if parts.count > 1 { total = max(total, reported(parts.map(\.2), layout, height).size) }
   if attributes?.object(forKey: kCVPixelBufferIOSurfacePropertiesKey) != nil {
@@ -126,7 +130,7 @@ public func CVPixelBufferCreate(_ allocator: CFAllocator?, _ width: Int, _ heigh
     let b = CVPixelBuffer(on: surface, format: pixelFormatType); b.made = true; b.wishes = attributes; out.pointee = b; return kCVReturnSuccess
   }
   let memory = UnsafeMutableRawPointer.allocate(byteCount: total, alignment: 64); memset(memory, 0, total)
-  let b = CVPixelBuffer(width: width, height: height, format: pixelFormatType, planes: parts.map { .init(width: $0.0, height: $0.1, rowBytes: $0.2, start: memory + $0.3) }, isPlanar: layout.count > 1, size: total) { memory.deallocate() }; b.made = true; b.padding = room; b.wishes = attributes; out.pointee = b
+  let b = CVPixelBuffer(width: width, height: height, format: pixelFormatType, planes: parts.map { .init(width: $0.0, height: $0.1, rowBytes: $0.2, start: memory + $0.3, before: $0.4) }, isPlanar: layout.count > 1, size: total) { memory.deallocate() }; b.made = true; b.padding = room; b.wishes = attributes; out.pointee = b
   return kCVReturnSuccess
 }
 extension CVBuffer {
