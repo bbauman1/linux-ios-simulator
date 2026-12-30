@@ -42,6 +42,87 @@ static void WriteOutput(NSString *dir, NSString *name) {
   [j writeToFile:[dir stringByAppendingPathComponent:[name stringByAppendingString:@".json"]] atomically:YES];
 }
 
+// The status bar over the app: its colour follows the page, or what the page asks for.
+extern NSString *SIMHostStatusBar(void);
+extern BOOL SIMRender(void);
+@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides; @property(nonatomic) int asked; @end
+@implementation BarPage
+- (UIStatusBarStyle)preferredStatusBarStyle { self.asked++; return self.style; }
+- (BOOL)prefersStatusBarHidden { return self.hides; }
+@end
+static NSString *BarNow(void) { SIMHostAdvance(0.05); SIMRender(); return SIMHostStatusBar(); }
+static void TestStatusBar(NSString *dir) {
+  BarPage *page = [BarPage new];
+  page.view.backgroundColor = UIColor.whiteColor;
+  gWindow.rootViewController = page;
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  WriteOutput(dir, @"status-dark");
+  // The page's colour decides, not dark mode.
+  SIMHostSetDarkMode(YES);
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  SIMHostSetDarkMode(NO);
+  page.view.backgroundColor = UIColor.blackColor;
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  WriteOutput(dir, @"status-light");
+  // It changes over later on the way back than on the way there.
+  page.view.backgroundColor = [UIColor colorWithWhite:0.6 alpha:1];
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  page.view.backgroundColor = [UIColor colorWithWhite:0.8 alpha:1];
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  page.view.backgroundColor = [UIColor colorWithWhite:0.6 alpha:1];
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  page.view.backgroundColor = [UIColor colorWithWhite:0.3 alpha:1];
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  // It never makes a frame of its own.
+  SIMRender();
+  int asked = page.asked;
+  for (int i = 0; i < 5; i++) { SIMHostAdvance(0.05); CHECK(!SIMRender()); }
+  CHECK(page.asked == asked, "asked %d more times", page.asked - asked);
+  // Asking for a style, which counts from setNeedsStatusBarAppearanceUpdate on.
+  page.style = UIStatusBarStyleDarkContent;
+  CHECK([BarNow() isEqual:@"light"]);
+  [page setNeedsStatusBarAppearanceUpdate];
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  page.hides = YES;
+  [page setNeedsStatusBarAppearanceUpdate];
+  CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  CHECK(UIApplication.sharedApplication.statusBarHidden);
+  WriteOutput(dir, @"status-hidden");
+  // A page in front that fills the screen decides; a sheet doesn't.
+  BarPage *front = [BarPage new];
+  front.style = UIStatusBarStyleLightContent;
+  front.modalPresentationStyle = UIModalPresentationPageSheet;
+  [page presentViewController:front animated:NO completion:nil];
+  CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  [page dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(0.5);
+  front.modalPresentationStyle = UIModalPresentationFullScreen;
+  [page presentViewController:front animated:NO completion:nil];
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  [page dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(0.5);
+  CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  // In a navigation controller the bar's style decides, and the page whether it hides.
+  BarPage *inner = [BarPage new];
+  inner.style = UIStatusBarStyleLightContent;
+  inner.view.backgroundColor = UIColor.whiteColor;
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:inner];
+  UITabBarController *tabs = [UITabBarController new];
+  tabs.viewControllers = @[ nav ];
+  gWindow.rootViewController = tabs;
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  nav.navigationBar.barStyle = UIBarStyleBlack;
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  nav.navigationBar.barStyle = UIBarStyleDefault;
+  nav.navigationBarHidden = YES;
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  inner.hides = YES;
+  [inner setNeedsStatusBarAppearanceUpdate];
+  CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  FreshRoot();
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+}
+
 static void TestHello(NSString *dir) {
   CHECK(([gLog isEqualToArray:@[ @"willConnect", @"viewDidLoad", @"viewWillAppear", @"viewDidAppear" ]]), "%@", gLog);
   SIMHostSetDarkMode(YES);
@@ -4162,6 +4243,24 @@ static void TestDocuments(void) {
   opened = Finishes(^(void (^done)(BOOL)) { [n openWithCompletionHandler:done]; });
   CHECK(opened && [n->text isEqualToString:@"two"] && n.fileModificationDate);
 
+  // What counts as unsaved: any state but the one in the file
+  [n updateChangeCount:UIDocumentChangeDone];
+  id first = [n changeCountTokenForSaveOperation:UIDocumentSaveForOverwriting], again = [n changeCountTokenForSaveOperation:UIDocumentSaveForOverwriting];
+  [n updateChangeCountWithToken:first forSaveOperation:UIDocumentSaveForOverwriting];
+  [n updateChangeCountWithToken:again forSaveOperation:UIDocumentSaveForOverwriting];
+  CHECK(!n.hasUnsavedChanges);
+  [n updateChangeCount:UIDocumentChangeDone];
+  CHECK(n.hasUnsavedChanges);
+  [n updateChangeCount:UIDocumentChangeCleared];
+  [n updateChangeCount:UIDocumentChangeUndone];
+  CHECK(n.hasUnsavedChanges);
+  [n updateChangeCount:UIDocumentChangeRedone];
+  CHECK(!n.hasUnsavedChanges);
+  [n updateChangeCount:UIDocumentChangeUndone];
+  [n updateChangeCount:UIDocumentChangeDone];  // another change in place of the saved one
+  CHECK(n.hasUnsavedChanges);
+  [n updateChangeCount:UIDocumentChangeCleared];
+
   // Keys, and undo in texts
   UIWindow *w = FreshRoot().window;
   KeyPage *p = [KeyPage new];
@@ -4184,6 +4283,12 @@ static void TestDocuments(void) {
   CHECK(t.text.length == 0 && !w.undoManager.canUndo);
   SIMHostKey(@"cmd+shift+z");
   CHECK([t.text isEqualToString:@"One two"]);
+  // Typing on after a save is a step of its own.
+  SIMHostType(@"a"); SIMHostAdvance(0.05);
+  [n updateChangeCount:UIDocumentChangeCleared];
+  SIMHostType(@"b"); SIMHostAdvance(0.05);
+  SIMHostKey(@"cmd+z");
+  CHECK([t.text isEqualToString:@"One twoa"], "%@", t.text);
   t.text = @"New";
   CHECK(!w.undoManager.canUndo && !w.undoManager.canRedo);
   SIMHostAdvance(0.05);
@@ -4217,7 +4322,14 @@ static void TestControlMenus(void) {
   b.frame = CGRectMake(50, 200, 100, 44);
   [root addSubview:b];
   CHECK(!b.contextMenuInteraction && !b.contextMenuInteractionEnabled);
+  UINavigationBar *bar = [UINavigationBar new];
+  UINavigationItem *item = [[UINavigationItem alloc] initWithTitle:@"Title"];
+  item.prompt = @"Above";
+  CHECK(bar.intrinsicContentSize.height == 44);
+  bar.items = @[ item ];
+  CHECK(bar.intrinsicContentSize.height == 78 && [bar sizeThatFits:CGSizeMake(300, 0)].height == 78);
   b.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Pick" image:nil identifier:nil handler:^(UIAction *a) {}] ]];
+  CHECK(b.contextMenuInteraction.view == b);
   b.showsMenuAsPrimaryAction = YES;
   CHECK(b.contextMenuInteractionEnabled && b.contextMenuInteraction);
   SIMHostAdvance(0.1);
@@ -4259,10 +4371,12 @@ static void TestControlMenus(void) {
             [UIPreviewActionGroup actionGroupWithTitle:@"More" style:UIPreviewActionStyleDefault actions:@[]] ];
 }
 @end
-@interface PeekSource : NSObject <UIViewControllerPreviewingDelegate> @property(nonatomic) int kept, opened; @end
+@interface PeekSource : NSObject <UIViewControllerPreviewingDelegate> @property(nonatomic) int kept, opened; @property(nonatomic) CGRect part;
+@end
 @implementation PeekSource
 - (UIViewController *)previewingContext:(id<UIViewControllerPreviewing>)c viewControllerForLocation:(CGPoint)p {
   if (p.y > 50) return nil;
+  if (self.part.size.width) c.sourceRect = self.part;
   PeekPage *v = [PeekPage new];
   v.view.backgroundColor = UIColor.systemYellowColor;
   v.preferredContentSize = CGSizeMake(300, 200);
@@ -4297,6 +4411,16 @@ static void TestPeeking(NSString *dir) {
   [c unregisterForPreviewingWithContext:p];
   hold(520);
   CHECK(!SIMHostFindElement(@"Keep"));
+  // One row of a larger view is lifted, not all of it.
+  UIView *row = [[UIView alloc] initWithFrame:CGRectMake(0, 20, 200, 30)];
+  row.backgroundColor = UIColor.redColor;
+  [v addSubview:row];
+  s.part = row.frame;
+  p = [c registerForPreviewingWithDelegate:s sourceView:v];
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, 530)); SIMHostAdvance(0.4);
+  CHECK(v.transform.a == 1 && row.transform.a > 1, "%g %g", v.transform.a, row.transform.a);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 530)); SIMHostAdvance(0.6);
+  [c unregisterForPreviewingWithContext:p];
   __block int errors = 0;
   [UIApplication.sharedApplication activateSceneSessionForRequest:[UISceneSessionActivationRequest request] errorHandler:^(NSError *e) { errors++; }];
   SIMHostAdvance(0.1);
@@ -4432,8 +4556,8 @@ static void TestPromptAndBubble(NSString *dir) {
   CGFloat plain = n.navigationBar.bounds.size.height, safe = page.view.safeAreaInsets.top;
   page.navigationItem.prompt = @"Choose a message to forward";
   SIMHostAdvance(0.2);
-  CHECK(n.navigationBar.bounds.size.height == plain + 30);
-  CHECK(fabs(page.view.safeAreaInsets.top - safe - 30) < 0.01);
+  CHECK(n.navigationBar.bounds.size.height == plain + 34);  // 78 for 44 on iOS 18.0
+  CHECK(fabs(page.view.safeAreaInsets.top - safe - 34) < 0.01);
   NSDictionary *line = SIMHostFindElement(@"Choose a message to forward");
   CHECK(line != nil);
   CHECK(Center(@"Choose a message to forward").y < Center(@"Inbox").y);
@@ -4501,7 +4625,7 @@ static void TestBanners(NSString *dir) {
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
   // One leaves by itself, and one leaves when it is swiped up.
   SIMShowBanner(@"b", @"", @"Kitchen", @"Done", answer);
-  SIMHostAdvance(4);
+  SIMHostAdvance(5);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") != nil);
   SIMHostAdvance(2);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
@@ -4564,6 +4688,41 @@ static void TestLayerKinds(NSString *dir) {
   scroll.zoomScale = 0.3;
   SIMHostAdvance(0.1);
   CHECK(fabs(tiles->scale - 1.5) < 0.01 && fabs(tiles->last.size.width - 200) < 0.01);
+}
+static void TestListMarkers(NSString *dir) {
+  UIView *root = FreshRoot();
+  root.backgroundColor = UIColor.whiteColor;
+  NSTextList *dots = [[NSTextList alloc] initWithMarkerFormat:NSTextListMarkerDisc options:0], *numbers = [[NSTextList alloc] initWithMarkerFormat:@"{decimal}." options:0 startingItemNumber:9];
+  NSMutableAttributedString *s = [NSMutableAttributedString new];
+  void (^add)(NSString *, NSArray *) = ^(NSString *t, NSArray *lists) {
+    NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+    p.textLists = lists;
+    [s appendAttributedString:[[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:17], NSParagraphStyleAttributeName : p}]];
+  };
+  add(@"Shopping\n", @[]);
+  add(@"Bread\n", @[ dots ]);
+  add(@"Cheese, the soft kind that is sold at the market on Saturdays\n", @[ dots ]);
+  add(@"Nine\n", @[ dots, numbers ]);
+  add(@"Ten\n", @[ dots, numbers ]);
+  add(@"Milk\n", @[ dots ]);
+  add(@"Done", @[]);
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 60, 340, 300)];
+  v.attributedText = s;
+  [root addSubview:v];
+  SIMHostAdvance(0.1);
+  CGFloat (^x)(NSString *) = ^(NSString *t) { return [v caretRectForPosition:[v positionFromPosition:v.beginningOfDocument offset:(NSInteger)[v.text rangeOfString:t].location]].origin.x; };
+  CGFloat plain = x(@"Shopping");
+  CHECK(fabs(x(@"Bread") - plain - 36) < 1);
+  CHECK(fabs(x(@"Ten") - plain - 72) < 1);
+  CHECK(fabs(x(@"Done") - plain) < 1);
+  // The app's text stays as it was.
+  CHECK([[v.textStorage attribute:NSParagraphStyleAttributeName atIndex:10 effectiveRange:NULL] headIndent] == 0);
+  CHECK([v.text isEqualToString:s.string]);
+  NSDictionary *marks = [v.layoutManager valueForKey:@"markers"];
+  NSMutableArray *said = [NSMutableArray new];
+  for (NSNumber *k in [marks.allKeys sortedArrayUsingSelector:@selector(compare:)]) [said addObject:[marks[k] string]];
+  CHECK([[said componentsJoinedByString:@" "] isEqualToString:@"\u2022 \u2022 9. 10. \u2022"]);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"list-markers.png"]);
 }
 static void TestTextLists(void) {
   NSString *(^mark)(NSString *, NSInteger) = ^(NSString *f, NSInteger n) { return [[[NSTextList alloc] initWithMarkerFormat:f options:0] markerForItemNumber:n]; };
@@ -5923,8 +6082,9 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
         if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestPromptAndBubble(dir); }
-        if (!strcmp(argv[3], "lists")) TestTextLists();
+        if (!strcmp(argv[3], "lists")) { TestTextLists(); TestListMarkers(dir); }
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
+        if (!strcmp(argv[3], "statusbar")) TestStatusBar(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
         return gFailures != 0;
@@ -5958,8 +6118,10 @@ int main(int argc, char **argv) {
     TestPeeking(dir);
     TestControlMenus();
     TestLayerKinds(dir);
+    TestStatusBar(dir);
     TestBanners(dir); TestPromptAndBubble(dir);
     TestTextLists();
+    TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
     TestMoreTabs(dir);
     TestFinding(dir);

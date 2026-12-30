@@ -6,7 +6,7 @@ set(SIMRENDER_LIBRARY "" CACHE FILEPATH "Built renderer; without it only the lib
 
 file(GLOB SOURCES CONFIGURE_DEPENDS src/*.m src/*.cpp)
 add_library(UIKit SHARED ${SOURCES})
-target_include_directories(UIKit PUBLIC include PRIVATE src ${SIMRENDER_INCLUDE})
+target_include_directories(UIKit PUBLIC include PRIVATE src ${CMAKE_CURRENT_SOURCE_DIR}/../contracts ${SIMRENDER_INCLUDE})
 target_include_directories(UIKit SYSTEM PUBLIC ${GNUSTEP_PREFIX}/include)
 set(CMAKE_CXX_STANDARD 17)
 set(OBJC_FLAGS -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fconstant-string-class=NSConstantString

@@ -527,8 +527,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 }
 @implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; }
 // For bars that an app places by itself. A navigation controller sets the frame of its own.
-- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44); }
-- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44); }
+- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44 + self.simPrompt); }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44 + self.simPrompt); }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _translucent = YES;
@@ -562,8 +562,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 - (BOOL)simSearchFloats { return Glass() && _simOwner && self.simSearch && (!_simOwner.tabBarController || self.simSearchInTabs); }
 // The tab bar turns into the field.
 - (BOOL)simSearchInTabs { return [_simOwner.tabBarController simFieldIn:_simOwner]; }
-// A line of small text above the titles. Its height is from memory of iOS 18; a phone on its side has no room for it.
-- (CGFloat)simPrompt { return self.topItem.prompt.length && !Low() ? 30 : 0; }
+// A line of small text above the titles, measured on iOS 18.0; a phone on its side has no room for it.
+- (CGFloat)simPrompt { return self.topItem.prompt.length && !Low() ? 34 : 0; }
 - (void)simPlacePrompt {
   CGFloat tall = self.simPrompt;
   if (tall > 0 && !_prompt) {
@@ -576,7 +576,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   _prompt.text = self.topItem.prompt;
   _prompt.textColor = _barStyle != UIBarStyleDefault ? UIColor.whiteColor : UIColor.labelColor;
   UIEdgeInsets e = self.safeAreaInsets;
-  _prompt.frame = CGRectMake(e.left + 16, _simPad + 9, MAX(0, self.bounds.size.width - e.left - e.right - 32), 16);
+  _prompt.frame = CGRectMake(e.left + 16, _simPad + 29.0 / 3, MAX(0, self.bounds.size.width - e.left - e.right - 32), 47.0 / 3);
 }
 - (CGFloat)simFixedHeight {
   UISearchController *sc = self.simSearch;
@@ -948,6 +948,10 @@ static const CGFloat kToolbar = 44;
 }
 - (void)viewDidLoad { [super viewDidLoad]; [self simShowTop:0 animated:NO]; }
 - (UIGestureRecognizer *)interactivePopGestureRecognizer { return _edge; }
+// The bar decides, by its style; without one, or for hiding, it is the page.
+- (UIViewController *)childViewControllerForStatusBarStyle { return self.navigationBarHidden ? self.topViewController : nil; }
+- (UIViewController *)childViewControllerForStatusBarHidden { return self.topViewController; }
+- (UIStatusBarStyle)preferredStatusBarStyle { return self.navigationBar.barStyle == UIBarStyleBlack ? UIStatusBarStyleLightContent : UIStatusBarStyleDefault; }
 - (UIViewController *)topViewController { return _stack.lastObject; }
 - (UIViewController *)visibleViewController { return _stack.lastObject; }
 - (NSArray *)viewControllers { return [_stack copy]; }
