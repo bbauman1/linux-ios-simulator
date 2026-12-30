@@ -1,0 +1,739 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Bar",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              188,
+              101.833,
+              26,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "scrollView",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              402,
+              874
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  402,
+                  202
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                402,
+                874
+               ],
+               "children": []
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                162,
+                402,
+                1600
+               ],
+               "children": [
+                {
+                 "role": "staticText",
+                 "label": "Row 0 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  151,
+                  171.833,
+                  100,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 1 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  152.333,
+                  211.833,
+                  97.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 2 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  151.167,
+                  251.833,
+                  99.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 3 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  151,
+                  291.833,
+                  100,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 4 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  150.833,
+                  331.833,
+                  100.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 5 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  151,
+                  371.833,
+                  100,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 6 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  150.833,
+                  411.833,
+                  100.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 7 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  151.5,
+                  451.833,
+                  99,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 8 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  150.833,
+                  491.833,
+                  100.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 9 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  150.833,
+                  531.833,
+                  100.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 10 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.167,
+                  571.833,
+                  107.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 11 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  148.667,
+                  611.833,
+                  104.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 12 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.5,
+                  651.833,
+                  107,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 13 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.333,
+                  691.833,
+                  107.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 14 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.167,
+                  731.833,
+                  107.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 15 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.333,
+                  771.833,
+                  107.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 16 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.167,
+                  811.833,
+                  107.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 17 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.833,
+                  851.833,
+                  106.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 18 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.167,
+                  891.833,
+                  107.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 19 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.167,
+                  931.833,
+                  107.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 20 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146,
+                  971.833,
+                  110,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 21 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.5,
+                  1011.833,
+                  107,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 22 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146.333,
+                  1051.833,
+                  109.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 23 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146,
+                  1091.833,
+                  110,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 24 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146,
+                  1131.833,
+                  110,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 25 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146.167,
+                  1171.833,
+                  109.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 26 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146,
+                  1211.833,
+                  110,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 27 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146.5,
+                  1251.833,
+                  109,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 28 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146,
+                  1291.833,
+                  110,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 29 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146,
+                  1331.833,
+                  110,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 30 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  145.833,
+                  1371.833,
+                  110.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 31 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  147.333,
+                  1411.833,
+                  107.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 32 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146,
+                  1451.833,
+                  110,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 33 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  145.833,
+                  1491.833,
+                  110.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 34 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  145.667,
+                  1531.833,
+                  110.667,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 35 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146,
+                  1571.833,
+                  110,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 36 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  145.833,
+                  1611.833,
+                  110.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 37 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  146.333,
+                  1651.833,
+                  109.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 38 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  145.833,
+                  1691.833,
+                  110.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "Row 39 of text",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  145.833,
+                  1731.833,
+                  110.333,
+                  20.333
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "scrollIndicator",
+               "label": "Vertical scroll bar, 3 pages",
+               "identifier": null,
+               "value": "0%",
+               "frame": [
+                369,
+                162,
+                30,
+                650
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  396,
+                  165,
+                  3,
+                  313.333
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "scrollIndicator",
+               "label": "Vertical scroll bar, 3 pages",
+               "identifier": null,
+               "value": "0%",
+               "frame": [
+                369,
+                162,
+                30,
+                650
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  396,
+                  165,
+                  3,
+                  313.333
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

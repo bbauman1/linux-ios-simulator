@@ -63,6 +63,19 @@ nonisolated(unsafe) public let kCGImageDestinationMergeMetadata = text("kCGImage
 nonisolated(unsafe) public let kCGImageDestinationMetadata = text("kCGImageDestinationMetadata")
 nonisolated(unsafe) public let kCGImageDestinationEmbedThumbnail = text("kCGImageDestinationEmbedThumbnail")
 nonisolated(unsafe) public let kCGImageDestinationLossyCompressionQuality = text("kCGImageDestinationLossyCompressionQuality")
+// HDR. Sources have no gain maps, and what is written has none.
+nonisolated(unsafe) public let kCGImageDestinationEncodeRequest = text("kCGImageDestinationEncodeRequest")
+nonisolated(unsafe) public let kCGImageDestinationEncodeToSDR = text("kCGImageDestinationEncodeToSDR")
+nonisolated(unsafe) public let kCGImageDestinationEncodeToISOHDR = text("kCGImageDestinationEncodeToISOHDR")
+nonisolated(unsafe) public let kCGImageDestinationEncodeToISOGainmap = text("kCGImageDestinationEncodeToISOGainmap")
+nonisolated(unsafe) public let kCGImageSourceDecodeRequest = text("kCGImageSourceDecodeRequest")
+nonisolated(unsafe) public let kCGImageSourceDecodeToSDR = text("kCGImageSourceDecodeToSDR")
+nonisolated(unsafe) public let kCGImageSourceDecodeToHDR = text("kCGImageSourceDecodeToHDR")
+nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeHDRGainMap = text("kCGImageAuxiliaryDataTypeHDRGainMap")
+nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeISOGainMap = text("kCGImageAuxiliaryDataTypeISOGainMap")
+nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeDepth = text("kCGImageAuxiliaryDataTypeDepth")
+nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeDisparity = text("kCGImageAuxiliaryDataTypeDisparity")
+public func CGImageSourceCopyAuxiliaryDataInfoAtIndex(_ source: CGImageSource, _ index: Int, _ type: CFString) -> CFDictionary? { nil }
 nonisolated(unsafe) public let kCGImageDestinationImageMaxPixelSize = text("kCGImageDestinationImageMaxPixelSize")
 
 public enum CGImagePropertyOrientation: UInt32, Sendable {
