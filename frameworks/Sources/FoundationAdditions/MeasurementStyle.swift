@@ -41,3 +41,14 @@ extension FormatStyle {
   public static func measurement<U: Dimension>(width: Measurement<U>.FormatStyle.UnitWidth, usage: MeasurementFormatUnitUsage<U> = .general, numberFormatStyle: FloatingPointFormatStyle<Double>? = nil) -> Self where Self == Measurement<U>.FormatStyle { Self(width: width, usage: usage, numberFormatStyle: numberFormatStyle) }
   public static func measurement(width: Measurement<UnitTemperature>.FormatStyle.UnitWidth = .abbreviated, usage: MeasurementFormatUnitUsage<UnitTemperature> = .general, hidesScaleName: Bool, numberFormatStyle: FloatingPointFormatStyle<Double>? = nil) -> Self where Self == Measurement<UnitTemperature>.FormatStyle { Self(width: width, usage: usage, hidesScaleName: hidesScaleName, numberFormatStyle: numberFormatStyle) }
 }
+
+// The unit that people in a place use for something, such as Fahrenheit for the weather in the United States.
+private func used<U: Dimension>(_ from: U, _ locale: Locale) -> U { MeasurementFormatter.preferred(from, 1, locale, natural: false) as? U ?? from }
+extension UnitTemperature { public convenience init(forLocale locale: Locale, usage: MeasurementFormatUnitUsage<UnitTemperature> = .general) { let u = used(UnitTemperature.celsius, locale); self.init(symbol: u.symbol, converter: u.converter) } }
+extension UnitLength { public convenience init(forLocale locale: Locale, usage: MeasurementFormatUnitUsage<UnitLength> = .general) {
+  let metric = locale.measurementSystem == .metric, u = usage == .person || usage == .personHeight ? (metric ? UnitLength.centimeters : .inches) : used(UnitLength.meters, locale)
+  self.init(symbol: u.symbol, converter: u.converter)
+} }
+extension UnitMass { public convenience init(forLocale locale: Locale, usage: MeasurementFormatUnitUsage<UnitMass> = .general) { let u = used(UnitMass.kilograms, locale); self.init(symbol: u.symbol, converter: u.converter) } }
+extension UnitSpeed { public convenience init(forLocale locale: Locale, usage: MeasurementFormatUnitUsage<UnitSpeed> = .general) { let u = used(UnitSpeed.metersPerSecond, locale); self.init(symbol: u.symbol, converter: u.converter) } }
+extension UnitVolume { public convenience init(forLocale locale: Locale, usage: MeasurementFormatUnitUsage<UnitVolume> = .general) { let u = used(UnitVolume.liters, locale); self.init(symbol: u.symbol, converter: u.converter) } }
