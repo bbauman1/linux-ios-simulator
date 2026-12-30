@@ -192,6 +192,7 @@ private struct FloatingSource<Content: View, Presented: View>: View {
     @State private var own = FloatingAnchor()
     @Environment(\.isInBar) private var isInBar
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.editing) private var editing
     var body: some View {
         let binding = $isPresented, anchor = given ?? own, isLifted = isPresented && (style == .preview || usesGlass && style == .menu), previewShape = previewShape
         let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : gap, style, isInBar ? 44 : style == .menu && !usesGlass ? 34 : 0)
@@ -201,6 +202,10 @@ private struct FloatingSource<Content: View, Presented: View>: View {
             anchor.previewShape = previewShape?(CGRect(origin: .zero, size: anchor.frame.size))
             return presented()
         })
+        .onChange(of: isPresented && style == .menu, initial: true) { _, isOpen in
+            if isOpen { editing?.openMenus.insert(ObjectIdentifier(anchor)) } else { editing?.openMenus.remove(ObjectIdentifier(anchor)) }
+        }
+        .onDisappear { editing?.openMenus.remove(ObjectIdentifier(anchor)) }
     }
 }
 
