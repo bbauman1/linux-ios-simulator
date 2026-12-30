@@ -4,7 +4,7 @@ CFLAGS += -std=gnu11 -Wall -Wextra -Werror
 SOUND = ../frameworks/Sources/SimSound/mixer.c ../frameworks/Sources/SimSound/player.c
 build/fake-app: fake-app/main.c link/simlink.c link/simlink.h $(SOUND) ../frameworks/modules/SimSound/simsound.h
 	mkdir -p build
-	$(CC) $(CFLAGS) -I../frameworks/modules -o $@ fake-app/main.c link/simlink.c $(SOUND) $$(pkg-config --cflags --libs cairo) -lm -lpthread
+	$(CC) $(CFLAGS) -I../frameworks/modules -o $@ fake-app/main.c link/simlink.c $(SOUND) $$(pkg-config --cflags --libs cairo) -lm -lpthread -rdynamic
 
 # The real renderer. SIMRENDER is a folder with simrender.h and libsimrender.so.
 SIMRENDER ?= build/simrender

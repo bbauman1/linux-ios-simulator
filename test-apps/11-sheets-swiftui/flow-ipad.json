@@ -1,0 +1,40 @@
+{
+  "scenarios": [
+    {"steps": [
+      {"shot": "start"},
+      {"tap": "sheet"},
+      {"wait": 1},
+      {"shot": "sheet"}
+    ]},
+    {"steps": [
+      {"tap": "detents"},
+      {"wait": 1},
+      {"shot": "detent-medium"}
+    ]},
+    {"steps": [
+      {"tap": "cover"},
+      {"wait": 1},
+      {"shot": "cover"}
+    ]},
+    {"steps": [
+      {"tap": "alert"},
+      {"wait": 1},
+      {"shot": "alert"}
+    ]},
+    {"keyboard": true, "steps": [
+      {"tap": "prompt"},
+      {"wait": 1},
+      {"shot": "prompt"}
+    ]},
+    {"steps": [
+      {"tap": "choices"},
+      {"wait": 1},
+      {"shot": "choices"}
+    ]},
+    {"steps": [
+      {"tap": "popover"},
+      {"wait": 1},
+      {"shot": "popover"}
+    ]}
+  ]
+}

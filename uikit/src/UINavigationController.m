@@ -13,7 +13,7 @@ static BOOL Low(void) { return SIMSizeClass(YES) == UIUserInterfaceSizeClassComp
 // Of the pieces of glass in a bar, not of titles.
 static CGFloat BarSide(CGFloat w) { return SIMIsPad() ? 10 : SIMSideMargin(w); }
 static CGFloat BarHeight(void) { return Glass() ? 54 : SIMIsPad() ? 50 : 44; }
-static const CGFloat kInlineSearch = 240, kInlineGap = 8, kFloatingSearch = 42 /* as far as the top of the field */, kPushTime = 0.35;
+static const CGFloat kInlineSearch = 240, kActiveSearch = 344 /* with its button */, kInlineGap = 8, kFloatingSearch = 42 /* as far as the top of the field */, kPushTime = 0.35;
 // The field itself, and with the space around it.
 static CGFloat FieldHeight(void) { return SIMSystemVersion() >= 26 ? 44 : 36; }
 static CGFloat SearchHeight(void) { return SIMSystemVersion() >= 26 ? 54 : 52; }
@@ -36,7 +36,9 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 - (void)simReload;
 @property(nonatomic, readonly) CGFloat simLargeSub;
 @property(nonatomic) CGFloat simLarge;         // points of large title showing, more than its usual height when pulled
-@property(nonatomic, readonly) CGFloat simRow;
+@property(nonatomic, readonly) CGFloat simRow, simTitleRow;
+@property(nonatomic, readonly) BOOL simTabSaysTitle, simSearchesInline;
+@property(nonatomic, readonly) CGFloat simInlineWidth;
 @property(nonatomic) CGFloat simPad;           // space above and below the items, in a sheet
 @property(nonatomic) BOOL simShowsBackground;  // content is under the bar
 @property(nonatomic, weak) UINavigationController *simOwner;
@@ -519,7 +521,7 @@ static CGSize SubSize(UIView *v, CGFloat room) {
   _UINavigationBarTitleControl *_opener;
   UITextField *_rename;
   NSArray<UIView *> *_lefts, *_rights;
-  CGFloat _margin, _row, _taken;  // `_taken` by a search field at the end
+  CGFloat _margin, _row, _titleRow, _taken;  // `_taken` by a search field at the end
   NSArray<UIView *> *_middles;
   int _panel;
   BOOL _leads;  // the title comes first, not in the middle
@@ -573,6 +575,7 @@ static CGSize SubSize(UIView *v, CGFloat room) {
   CGFloat own = t.width;
   t.width = MAX(t.width, u.width);  // the two are placed as one
   BOOL blocked = Glass() && !_titleView && ((w - t.width) / 2 < l || (w + t.width) / 2 > w - r);
+  if (_titleRow > 0) l = r = m;
   l += 4; r += 4;
   t.width = MIN(t.width, MAX(0, w - l - r)); own = MIN(own, t.width);
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
@@ -580,6 +583,7 @@ static CGSize SubSize(UIView *v, CGFloat room) {
   if (blocked) x = _lefts.count ? l : m;
   if (_leads) { x = _lefts.count ? l : _panel ? 16 : m; blocked = YES; }
   CGRect place = CGRectMake(round((x + (blocked ? 0 : (t.width - own) / 2)) * k) / k, floor(((Glass() ? 44 : h) - t.height - u.height) / 2 * k) / k, own, t.height);
+  if (_titleRow > 0) place.origin.y = _row - _titleRow + (_titleView ? floor((_titleRow - t.height) / 2) : 3.5);
   _sub.frame = CGRectMake(PxRound(x + (blocked ? 0 : (t.width - u.width) / 2)), CGRectGetMaxY(place), MIN(u.width, t.width), u.height);
   if (_rename) { CGFloat fw = MIN(MAX(0, w - 2 * MAX(l, r)), 280); _rename.frame = CGRectMake(PxRound((w - fw) / 2), PxRound(((Glass() ? 44 : h) - 30) / 2), fw, 30); }
   (_titleView ?: _title).frame = CGRectMake(place.origin.x, place.origin.y, MAX(0, own - arrow), t.height);
@@ -669,6 +673,9 @@ static void FitCustomView(UIView *v) {
 - (BOOL)simSearchInline {
   return SIMIsPad() && !Glass() && _simOwner && self.simSearch && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact && self.topItem.preferredSearchBarPlacement != UINavigationItemSearchBarPlacementStacked;
 }
+// The large title goes meanwhile, as on iOS 18.0.
+- (BOOL)simSearchesInline { UISearchController *s = self.simSearch; return s.active && s.hidesNavigationBarDuringPresentation && self.simSearchInline; }
+- (CGFloat)simInlineWidth { return self.simSearch.active ? kActiveSearch : kInlineSearch; }
 - (BOOL)simSearching { if (self.simSearchInline) return NO; UISearchController *s = self.simSearch; return s.active && s.hidesNavigationBarDuringPresentation; }
 // Above a tab bar the field stays under the titles.
 - (BOOL)simSearchFloats { return Glass() && _simOwner && self.simSearch && (!_simOwner.tabBarController || self.simSearchInTabs); }
@@ -790,19 +797,25 @@ static void FitCustomView(UIView *v) {
   _line.alpha = on ? 1 : 0;
 }
 - (BOOL)simWantsLarge {
-  if (!_prefersLargeTitles || Low() || self.simPanel) return NO;
+  if (!_prefersLargeTitles || Low() || self.simPanel || self.simTabSaysTitle) return NO;
   for (UINavigationItem *i in _items.reverseObjectEnumerator)  // automatic follows the item below
     if (i.largeTitleDisplayMode != UINavigationItemLargeTitleDisplayModeAutomatic) return i.largeTitleDisplayMode == UINavigationItemLargeTitleDisplayModeAlways;
   return YES;
 }
 - (void)setSimLarge:(CGFloat)l { _simLarge = l; [self simPlaceTitles]; [self setNeedsLayout]; }
-- (void)simPlaceTitles { _content->_title.alpha = _content->_sub.alpha = self.simUnderTabs ? 0 : _content->_titleView || _simLarge < 10 ? 1 : 0; }
+- (void)simPlaceTitles { _content->_title.alpha = _content->_sub.alpha = self.simUnderTabs ? self.simTitleRow > 0 : _content->_titleView || (_simLarge < 10 && !(self.simSearchesInline && self.simWantsLarge)) ? 1 : 0; }
+// Measured on iOS 18.0 with test-apps/06-store-uikit: a title that only repeats its tab is left out, also a large one. Another gets a row under the tabs.
+- (BOOL)simTabSaysTitle {
+  UINavigationItem *i = self.topItem;
+  return self.simUnderTabs && !Glass() && !i.titleView && (!i.title.length || [i.title isEqual:_simOwner.tabBarItem.title]);
+}
+- (CGFloat)simTitleRow { return self.simUnderTabs && !Glass() && !self.simTabSaysTitle && !self.simWantsLarge ? 40.5 : 0; }
 // The row of the tabs is taller than a bar, and the buttons stay at its top.
-- (CGFloat)simRow { return BarHeight() + ((self.simUnderTabs || self.simTallRow) && !Glass() ? SIMTopTabsRow - BarHeight() : 0); }
+- (CGFloat)simRow { return BarHeight() + ((self.simUnderTabs || self.simTallRow) && !Glass() ? SIMTopTabsRow - BarHeight() : 0) + self.simTitleRow; }
 - (BOOL)simTallRow { return [objc_getAssociatedObject(self, @selector(simTallRow)) boolValue]; }
-- (void)setSimTallRow:(BOOL)t { if (t == self.simTallRow) return; objc_setAssociatedObject(self, @selector(simTallRow), @(t), OBJC_ASSOCIATION_RETAIN_NONATOMIC); _content->_row = self.simRow; [self simPlaceTitles]; }
+- (void)setSimTallRow:(BOOL)t { if (t == self.simTallRow) return; objc_setAssociatedObject(self, @selector(simTallRow), @(t), OBJC_ASSOCIATION_RETAIN_NONATOMIC); _content->_row = self.simRow; _content->_titleRow = self.simTitleRow; [_content setNeedsLayout]; [self simPlaceTitles]; }
 - (BOOL)simUnderTabs { return [objc_getAssociatedObject(self, @selector(simUnderTabs)) boolValue]; }
-- (void)setSimUnderTabs:(BOOL)u { if (u == self.simUnderTabs) return; objc_setAssociatedObject(self, @selector(simUnderTabs), @(u), OBJC_ASSOCIATION_RETAIN_NONATOMIC); _content->_row = self.simRow; [self simPlaceTitles]; }
+- (void)setSimUnderTabs:(BOOL)u { if (u == self.simUnderTabs) return; objc_setAssociatedObject(self, @selector(simUnderTabs), @(u), OBJC_ASSOCIATION_RETAIN_NONATOMIC); _content->_row = self.simRow; _content->_titleRow = self.simTitleRow; [_content setNeedsLayout]; [self simPlaceTitles]; }
 - (void (^)(void))simToggle { return objc_getAssociatedObject(self, @selector(simToggle)); }
 - (void)setSimToggle:(void (^)(void))t { objc_setAssociatedObject(self, @selector(simToggle), t, OBJC_ASSOCIATION_COPY_NONATOMIC); [self simReload]; }
 - (NSString *)simToggleTitle { return objc_getAssociatedObject(self, @selector(simToggleTitle)); }
@@ -852,7 +865,7 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
   }
   for (UIBarButtonItem *b in top.leftBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [l addObject:v]; }
   int panel = c->_panel = self.simPanel;
-  c->_margin = self.simMargin; c->_row = self.simRow;
+  c->_margin = self.simMargin; c->_row = self.simRow; c->_titleRow = self.simTitleRow;
   if (self.simToggle && !under && self.simToggleTitle) {
     _UIButtonBarButton *b = [[_UIButtonBarButton alloc] initWithItem:nil title:self.simToggleTitle image:[UIImage systemImageNamed:@"chevron.backward"] back:YES];
     b.tapped = self.simToggle;
@@ -870,7 +883,7 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
     NSMutableArray *middles = [NSMutableArray new];
     if (top.style != UINavigationItemStyleNavigator) for (UIBarButtonItem *b in Flat(top.centerItemGroups)) { UIView *v = [self simViewFor:b]; if (v) [middles addObject:v]; }
     c->_middles = middles;
-    if (self.simSearchInline) c->_taken = kInlineSearch;
+    if (self.simSearchInline) c->_taken = self.simInlineWidth;
     UIDeferredMenuElement *more = top.additionalOverflowItems;
     if (c->_leads && (more || (middles.count && top.customizationIdentifier))) {
       UIBarButtonItem *o = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"] style:UIBarButtonItemStylePlain target:nil action:nil];
@@ -1023,10 +1036,13 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
   BOOL searching = _search && self.simSearching;
   if (searching != _searching) { _searching = searching; _content.alpha = searching ? 0 : 1; }
   _content.userInteractionEnabled = !searching;
+  // A window that gets narrower or wider moves the field.
+  CGFloat taken = self.simSearchInline ? self.simInlineWidth : 0;
+  if (_content->_taken != taken) { _content->_taken = taken; [_content setNeedsLayout]; }
   // Measured on iOS 18.0: 1 point below the titles, 8 below the top while searching.
   // From memory: a field that folds away gets lower from below, and its text fades first.
   if (self.simSearchInline) {
-    _search.frame = CGRectMake(x + w - 36 - kInlineSearch, _simPad + self.simPrompt + (BarHeight() - FieldHeight()) / 2, kInlineSearch + 32 /* its own margins */, FieldHeight());
+    _search.frame = CGRectMake(x + w - 36 - self.simInlineWidth, _simPad + self.simPrompt + (BarHeight() - FieldHeight()) / 2, self.simInlineWidth + 32 /* its own margins */, FieldHeight());
     if (_search.alpha < 1 && !_search.simComing) _search.alpha = 1;
   } else if (_simSearchFolds) {
     CGFloat tall = MAX(0, _simSearchShown - (SearchHeight() - FieldHeight()));
@@ -1340,7 +1356,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
 }
 
 #pragma mark Bar layout
-- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && !_navigationBar.simSearching ? LargeHeight() + _navigationBar.simLargeSub : 0; }
+- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && !_navigationBar.simSearching && !_navigationBar.simSearchesInline ? LargeHeight() + _navigationBar.simLargeSub : 0; }
 - (CGFloat)simSearchFold { return !_navigationBarHidden && _navigationBar.simSearchFolds ? SearchHeight() : 0; }
 - (void)simLayoutBarFor:(UIScrollView *)s fresh:(BOOL)fresh {
   if (!_wrapper) return;

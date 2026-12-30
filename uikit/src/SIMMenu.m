@@ -436,8 +436,14 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   [UIView animateWithDuration:0.18 delay:0.04 options:0 animations:^{ v.list.alpha = 1; } completion:nil];
 }
 // The card lies over the control, with one side and the top or bottom in the same place.
+// The control, or the point that it names.
+- (CGRect)placeOf:(UIView *)control {
+  NSValue *p = [control isKindOfClass:[UIControl class]] ? [(UIControl *)control simMenuPointFor:nil] : nil;
+  if (!p) return [control convertRect:control.bounds toView:self.window];
+  return (CGRect){[control convertPoint:p.CGPointValue toView:self.window], CGSizeZero};
+}
 - (void)openOver:(UIView *)control reversible:(BOOL)reversible {
-  CGRect r = [control convertRect:control.bounds toView:self.window], a = self.area;
+  CGRect r = [self placeOf:control], a = self.area;
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMinY(r), above = CGRectGetMaxY(r) - CGRectGetMinY(a);
   BOOL down = below >= above;  // even where there is room below: measured on iOS 27.2
@@ -454,7 +460,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   self.frame = w.bounds;
   [w addSubview:self];
   if (Glass()) { [self openOver:control reversible:reversible]; return; }
-  CGRect r = [control convertRect:control.bounds toView:w], a = self.area;
+  CGRect r = [self placeOf:control], a = self.area;
   if (SIMIsPad()) { r = CGRectInset(r, 0, MAX(0, (r.size.height - 34.5) / 2)); a = CGRectInset(a, 24 - kEdge, 0); }  // from the title, however high the button is
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMaxY(r) - gap, above = CGRectGetMinY(r) - gap - CGRectGetMinY(a);
@@ -475,6 +481,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   UIView *from = p.view;
   UIWindow *w = from.window;
   _source = from;
+  const BOOL plain = Glass() || SIMIsPad();  // no blur
   self.frame = w.bounds;
   CGRect r = [from convertRect:from.bounds toView:w], a = self.area;
   a = CGRectInset(UIEdgeInsetsInsetRect(self.bounds, w.safeAreaInsets), kEdge, kEdge);
@@ -499,7 +506,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
     UIView *still = [w snapshotViewAfterScreenUpdates:YES];
     [self->_backdrop addSubview:still];
     self->_dim = [[UIView alloc] initWithFrame:w.bounds];
-    self->_dim.backgroundColor = Glass() ? [UIColor colorWithWhite:0 alpha:0.2] : [UIColor colorWithRed:24 / 255.0 green:19 / 255.0 blue:42 / 255.0 alpha:0.212];
+    self->_dim.backgroundColor = plain ? [UIColor colorWithWhite:0 alpha:0.2] : [UIColor colorWithRed:24 / 255.0 green:19 / 255.0 blue:42 / 255.0 alpha:0.212];
     self->_dim.alpha = 0;
     self->_backdrop.userInteractionEnabled = self->_dim.userInteractionEnabled = self->_held.userInteractionEnabled = NO;
     [self addSubview:self->_backdrop];
@@ -510,6 +517,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
     self->_held.transform = CGAffineTransformMakeScale(lift, lift);
   }];
   // As large as the screen has room for, up to 1.13 times.
+  CGFloat gap = kPreviewGap + (SIMIsPad() && !Glass() ? 4.2 : 0);
   CGSize size = content ? content.bounds.size : r.size;
   _UIContextMenuView *v = _menu ? [self make:_menu submenu:NO] : nil;
   if (v && !v.cells.count) v = nil;
@@ -517,21 +525,21 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   if (content) {
     CGSize want = content.simViewController.preferredContentSize;
     if (want.width <= 0 || want.height <= 0) want = CGSizeMake(a.size.width - 16, a.size.height * 0.6);
-    size = CGSizeMake(MIN(want.width, a.size.width - 16), MIN(want.height, a.size.height - (v ? MIN(v.wanted, a.size.height / 2) + kPreviewGap : 0)));
+    size = CGSizeMake(MIN(want.width, a.size.width - 16), MIN(want.height, a.size.height - (v ? MIN(v.wanted, a.size.height / 2) + gap : 0)));
   }
   CGFloat k = content || size.width <= 0 ? 1 : MAX(MIN(1, a.size.width / size.width), MIN(kLift, a.size.width / size.width));
-  CGFloat room = a.size.height - (v ? MIN(v.wanted, a.size.height / 2) + kPreviewGap : 0);
+  CGFloat room = a.size.height - (v ? MIN(v.wanted, a.size.height / 2) + gap : 0);
   if (size.height * k > room && size.height > 0) k = room / size.height;
   CGFloat mh = v ? MIN(v.wanted, a.size.height / 2) : 0, ph = size.height * k, pw = size.width * k;
   CGFloat cy = CGRectGetMidY(r), cx = MAX(CGRectGetMinX(a) + pw / 2, MIN(CGRectGetMidX(r), CGRectGetMaxX(a) - pw / 2));
-  BOOL fitsBelow = cy + ph / 2 + kPreviewGap + mh <= CGRectGetMaxY(a), fitsAbove = cy - ph / 2 - kPreviewGap - mh >= CGRectGetMinY(a);
+  BOOL fitsBelow = cy + ph / 2 + gap + mh <= CGRectGetMaxY(a), fitsAbove = cy - ph / 2 - gap - mh >= CGRectGetMinY(a);
   BOOL down = fitsBelow && fitsAbove ? cy < CGRectGetMidY(a) : fitsBelow || !fitsAbove;
-  cy = down ? MIN(cy, CGRectGetMaxY(a) - mh - (v ? kPreviewGap : 0) - ph / 2) : MAX(cy, CGRectGetMinY(a) + mh + kPreviewGap + ph / 2);
+  cy = down ? MIN(cy, CGRectGetMaxY(a) - mh - (v ? gap : 0) - ph / 2) : MAX(cy, CGRectGetMinY(a) + mh + gap + ph / 2);
   cy = MAX(CGRectGetMinY(a) + ph / 2, MIN(cy, CGRectGetMaxY(a) - ph / 2));
   _anchor = r;
   [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
     self->_dim.alpha = 1;
-    if (!Glass()) {  // on iOS 27 the screen behind only gets darker
+    if (!plain) {  // on iOS 27 and on an iPad the screen behind only gets darker
       self->_backdrop.subviews.firstObject.transform = CGAffineTransformMakeScale(0.955, 0.955);
       sr_layer_set_number(self->_backdrop.subviews.firstObject.layer.srLayer, SR_BLUR_RADIUS, 10);
     }
@@ -544,7 +552,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   } completion:nil];
   if (!v) return;
   if (!down && _nearestFirst) { _reversed = YES; v = [self make:_menu submenu:NO]; v.shaded = NO; }
-  CGFloat x = MAX(CGRectGetMinX(a), MIN(cx - v.width / 2, CGRectGetMaxX(a) - v.width)), y = down ? cy + ph / 2 + kPreviewGap : cy - ph / 2 - kPreviewGap - mh;
+  CGFloat x = MAX(CGRectGetMinX(a), MIN(cx - v.width / 2, CGRectGetMaxX(a) - v.width)), y = down ? cy + ph / 2 + gap : cy - ph / 2 - gap - mh;
   if (Glass()) { [self grow:v frame:CGRectMake(PX(x), PX(y), v.width, mh) from:CGRectMake(cx - 22, down ? cy + ph / 2 - 44 : cy - ph / 2, 44, 44)]; return; }
   [self show:v frame:CGRectMake(PX(x), PX(y), v.width, mh) from:CGPointMake(cx, down ? y : CGRectGetMaxY(self.bounds))];
 }

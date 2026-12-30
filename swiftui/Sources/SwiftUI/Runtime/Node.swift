@@ -276,8 +276,8 @@ final class CompositeNode<V: View>: EvaluatingNode {
         let environmentChanged = env.id != self.env.id
         super.update(view, env)
         let changed = old.map { !valuesMatch($0, new) } ?? true
-        let animation = currentAnimation
-        if changed, let old, host.playsAnimatedValues, animation != nil || animated != nil {
+        // Finding the animation goes up to the root, so only for what changed.
+        if changed, let old, host.playsAnimatedValues, case let animation = currentAnimation, animation != nil || animated != nil {
             let (from, to) = (Self.animatable(old), Self.animatable(new))
             if animated == nil { animated = AnimatedValue.make(for: to) }
             animated?.change(from: from, to: to, animation)

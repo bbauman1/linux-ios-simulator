@@ -77,6 +77,12 @@ test("simulated services reach the app", async () => {
   await go("wait_for", { identifier: "push-banner", gone: true });
 });
 
+test("shortcuts are listed and run", async () => {
+  assert.match(await go("shortcuts"), /AddItem {2}"Add Item"\n {2}say: Add to Groceries\n {2}title: String, needed/);
+  assert.match(await go("shortcut", { name: "Add Item", values: { title: 2 } }), /^It says: Added "2"\nIt returns: 2\n.*application/);
+  await assert.rejects(go("shortcut", { name: "Add Item" }), /needs a value for "title"/);
+});
+
 test("a screen that is drawn again without a change is still there for a screenshot", async () => {
   const shot = async () => (await perform(sim, "screenshot", {})).image!;
   await go("tap", { label: "Settings" });
@@ -185,6 +191,27 @@ test("the device turns while the app runs, also during a recording", async () =>
     assert.deepEqual([turning.framebuffer.width, turning.framebuffer.height], [1206, 2622]);
   } finally {
     await turning.close();
+  }
+});
+
+test("an app can be left and opened again", async () => {
+  const { startFake } = await import("./helpers.ts");
+  const left = await startFake();
+  try {
+    await perform(left, "background", {});
+    assert.equal(left.state.away, true);
+    await assert.rejects(perform(left, "tap", { x: 10, y: 10 }), /in the background/);
+    assert.ok((await perform(left, "screenshot", {})).image);
+    await perform(left, "foreground", {});
+    assert.match((await perform(left, "logs", {})).text!, /Now in the background[^]*Now in the foreground/);
+    await perform(left, "background", {});
+    await perform(left, "open_url", { url: "fake://item" });
+    assert.equal(left.state.away, false);
+    await perform(left, "background", {});
+    await perform(left, "restart", {});
+    assert.equal(left.state.away, false);
+  } finally {
+    await left.close();
   }
 });
 

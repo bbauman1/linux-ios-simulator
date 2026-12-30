@@ -36,23 +36,34 @@ public final class NSKeyValueObservation: NSObject, @unchecked Sendable {
   }
 }
 extension NSObjectProtocol where Self: Progress {
-  /// Nothing tells us when a Progress of Linux Foundation changes, so this looks ten times a second. Changes in between arrive as one.
   public func observe<Value: Equatable & Sendable>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
-    let watch = Watch(self[keyPath: keyPath])
-    if options.contains(.initial) { changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? watch.last : nil, oldValue: nil)) }
-    let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
-    nonisolated(unsafe) let keyPath = keyPath
-    timer.setEventHandler { [weak self] in
-      guard let self else { timer.cancel(); return }
-      let now = self[keyPath: keyPath], old = watch.last
-      guard now != old else { return }
-      watch.last = now
-      changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
-    }
-    timer.schedule(deadline: .now() + 0.1, repeating: 0.1)
-    timer.resume()
-    return NSKeyValueObservation { timer.cancel() }
+    poll(self, keyPath, options, changeHandler)
   }
+}
+extension NSObjectProtocol where Self: OperationQueue {
+  /// Apps watch `operations` and `operationCount`, for example to see that all work is done.
+  public func observe<Value: Equatable>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
+    poll(self, keyPath, options, changeHandler)
+  }
+}
+/// Nothing tells us when a Progress or an OperationQueue of Linux Foundation changes, so this looks ten times a second. Changes in between
+/// arrive as one.
+private func poll<Object: NSObject & Sendable, Value: Equatable>(_ object: Object, _ keyPath: KeyPath<Object, Value>, _ options: NSKeyValueObservingOptions,
+                                                      _ changeHandler: @escaping @Sendable (Object, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
+  let watch = Watch(object[keyPath: keyPath])
+  if options.contains(.initial) { changeHandler(object, NSKeyValueObservedChange(_newValue: options.contains(.new) ? watch.last : nil, oldValue: nil)) }
+  let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+  nonisolated(unsafe) let keyPath = keyPath
+  timer.setEventHandler { [weak object] in
+    guard let object else { timer.cancel(); return }
+    let now = object[keyPath: keyPath], old = watch.last
+    guard now != old else { return }
+    watch.last = now
+    changeHandler(object, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
+  }
+  timer.schedule(deadline: .now() + 0.1, repeating: 0.1)
+  timer.resume()
+  return NSKeyValueObservation { timer.cancel() }
 }
 /// Only the timer's queue touches it.
 private final class Watch<Value>: @unchecked Sendable { var last: Value; init(_ value: Value) { last = value } }

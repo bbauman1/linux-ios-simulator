@@ -33,6 +33,7 @@ extension URLError.Code {
 extension Scanner {
   /// Swift for Linux has this only for a String.
   @available(*, deprecated, renamed: "scanUpToString(_:)")
+  @_disfavoredOverload  // for `into: nil`, which fits both
   @discardableResult
   public func scanUpTo(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
     guard let text = scanUpToString(string) else { return false }
@@ -40,6 +41,7 @@ extension Scanner {
     return true
   }
   @available(*, deprecated, renamed: "scanString(_:)")
+  @_disfavoredOverload  // for `into: nil`, which fits both
   @discardableResult
   public func scanString(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
     guard let text = scanString(string) else { return false }

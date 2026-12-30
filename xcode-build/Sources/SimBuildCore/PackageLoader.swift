@@ -452,6 +452,7 @@ final class PackageLoader {
         layer["SWIFT_VERSION"] = standIn == nil ? languageOverride ?? language : "5"
         layer["GCC_C_LANGUAGE_STANDARD"] = package["cLanguageStandard"] as? String ?? ""
         layer["CLANG_CXX_LANGUAGE_STANDARD"] = package["cxxLanguageStandard"] as? String ?? ""
+        layer["SWIFT_ENABLE_BARE_SLASH_REGEX"] = "NO"  // unlike in a project, a package asks for it as a feature
         layer["PROJECT_NAME"] = identity
         layer["CLANG_ENABLE_OBJC_ARC"] = "YES"
         layer["DEVELOPMENT_LANGUAGE"] = package["defaultLocalization"] as? String ?? "en"
