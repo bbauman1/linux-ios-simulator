@@ -48,6 +48,13 @@
    "sha": "c932f55213f92ce59b2d6bc1d740c704abdb47f3",
    "title": "Round markers, room for them on the map, faster close-up streets and six fixes in MapKit",
    "since": 1798631212.463958
+  },
+  {
+   "pr": 379,
+   "branch": "uikit/core",
+   "sha": "d318afa6b8678302eff30bec5279b48d65e79c95",
+   "title": "Whole weeks in calendars, pictures that fill their line, and fonts that keep their names",
+   "since": 1798631626.9286177
   }
  ],
  "refused": {},
