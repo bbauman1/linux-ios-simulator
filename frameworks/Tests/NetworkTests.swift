@@ -1,4 +1,6 @@
+import FoundationNetworking
 import Foundation
+import FoundationNetworking
 import Network
 import SystemConfiguration
 
@@ -27,6 +29,8 @@ import SystemConfiguration
         unsetenv("SIM_NETWORK")
         print("  this machine: \(NWPathMonitor().currentPath)")
         await connections()
+    let through = URLSessionConfiguration.default; through.proxyConfigurations = [ProxyConfiguration(relayHops: [.init(http2RelayEndpoint: .hostPort(host: "a.example", port: 443))])]
+    same(URLSession(configuration: through).configuration.proxyConfigurations.count, 1, "a session keeps its proxies"); check(URLSessionConfiguration.default.proxyConfigurations.isEmpty, "none")
         finish("Network, SystemConfiguration")
     }
 }

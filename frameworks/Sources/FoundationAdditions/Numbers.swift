@@ -17,3 +17,6 @@ extension DispatchTime {
   }
   public func advanced(by n: DispatchTimeInterval) -> DispatchTime { self + n }
 }
+
+/// From Apple's math.h.
+public var HUGE: Double { .infinity }
