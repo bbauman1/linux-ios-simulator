@@ -49,17 +49,6 @@
    "on": "913b9ff0150d6d9ae67a05ecb2f4caad8ce9358d"
   },
   {
-   "pr": 1000003,
-   "branch": "ipad/windows",
-   "sha": "4f2e70f33bbd8805fbba7ecbceff8356c68a6002",
-   "title": "Narrower windows on an iPad, as in Split View",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nAn app on an iPad can get a narrower window while it runs, as in Split View, and the whole screen again:\n\n```sh\ntapsim resize_window width=504\ntapsim resize_window\n```\n\n- The app becomes compact up to 639 points and is regular from 678 on, by the table of sizes in Apple's Human Interface Guidelines. In between it is a guess. `UIScreen.main.bounds` stays the whole screen.\n- In UIKit, split views fold into one stack of pages and take their columns apart again, with the delegate's say. Tabs move between the top and the bottom. Open popovers become sheets, cards become sheets, and choices stand at the bottom, and back. SwiftUI did most of this already.\n- Bug fix, also on iPhone: `traitCollectionDidChange` is called when the size class changes, for example when an iPhone is turned. It never was, because old and new traits both told the present size.\n- Bug fix: a page behind a full height sheet kept a wrong width after the window's size changed.\n\n**Checked**: the pages of both 24-pad test apps at 834, 504 and 834 points again, by eye, in both looks; 17 new checks for UIKit and one test for the viewer; the UIKit suite and the 443 SwiftUI tests. The test apps' screens at full size, on iPad and in eight UIKit apps on iPhone, are as close to Apple's pictures as before.\n\n**Not compared with Apple**: the narrow windows themselves. **Not done**: windows of other heights, a second app or window beside the first, and dragging the window's edge.",
-   "since": 1798662375.2431974,
-   "ok": "4f2e70f33bbd8805fbba7ecbceff8356c68a6002",
-   "on": "2356c8b6d82199aa6d38084aadd31e89c4cb3a50",
-   "pull": 510
-  },
-  {
    "pr": 1000004,
    "branch": "xcode-build/quick-plan",
    "sha": "f403cff611365d5ade8bdaa7734228b25a9b661f",
@@ -318,7 +307,11 @@
   426,
   1000002,
   426,
-  502
+  502,
+  1000002,
+  426,
+  502,
+  1000003
  ],
  "last": 1000006,
  "pulls": {
