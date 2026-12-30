@@ -3811,6 +3811,19 @@ static void TestDrawingState(void) {
   CGImageRef painted = CGBitmapContextCreateImage(own);
   look = [UIImage imageWithCGImage:painted];
   NEAR(PixelAt(look, 0, 0, 0), 0, 0.02); NEAR(PixelAt(look, 0, 0, 1), 0.5, 0.01); NEAR(PixelAt(look, 0, 0, 2), 1, 0.01);
+  // A large picture takes a shorter way there and back
+  UIGraphicsImageRenderer *paint = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(300, 200)];
+  UIImage *large = [paint imageWithActions:^(UIGraphicsImageRendererContext *x) { [[UIColor colorWithRed:0.9 green:0.3 blue:0.1 alpha:1] setFill]; [x fillRect:CGRectMake(0, 0, 150, 200)]; [[UIColor colorWithRed:0.2 green:0.6 blue:0.9 alpha:0.5] setFill]; [x fillRect:CGRectMake(150, 0, 150, 200)]; }];
+  const size_t across = 300 * large.scale, down = 200 * large.scale;
+  CGContextRef big = CGBitmapContextCreate(NULL, across, down, 8, across * 4, p3, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+  CGContextDrawImage(big, CGRectMake(0, 0, across, down), large.CGImage);
+  CGImageRef there = CGBitmapContextCreateImage(big);
+  look = [UIImage imageWithCGImage:there];
+  const uint8_t *kept = CGBitmapContextGetData(big);
+  CHECK(kept[2] < 224 && kept[1] > 80);  // red is less, green more in P3 numbers
+  NEAR(PixelAt(look, 20, 20, 0), 0.9, 0.01); NEAR(PixelAt(look, 20, 20, 1), 0.3, 0.01); NEAR(PixelAt(look, 20, 20, 2), 0.1, 0.01);
+  NEAR(PixelAt(look, across - 20, 20, 0), 0.1, 0.01); NEAR(PixelAt(look, across - 20, 20, 2), 0.45, 0.01); NEAR(PixelAt(look, across - 20, 20, 3), 0.5, 0.01);
+  CGImageRelease(there); CGContextRelease(big);
   CGFloat ones[] = {1, 1, 1, 1};
   CGColorRef white = CGColorCreate(p3, ones);
   NEAR(CGColorGetComponents(white)[0], 1, 0.001); NEAR(CGColorGetComponents(white)[2], 1, 0.001);

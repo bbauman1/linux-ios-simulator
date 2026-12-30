@@ -62,8 +62,8 @@ static const sk_sp<SkColorSpace> &display_p3() {
     static const sk_sp<SkColorSpace> *p3 = new sk_sp<SkColorSpace>(SkColorSpace::MakeRGB(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3));
     return *p3;
 }
-// Display P3 to sRGB for premultiplied pixels, with tables. Grays are the same in both, and neighbours are often alike.
-static void row_from_p3(const uint32_t *from, uint32_t *to, int n) {
+// Between Display P3 and sRGB for premultiplied pixels, with tables. Grays are the same in both, and neighbours are often alike.
+static void convert_row(const uint32_t *from, uint32_t *to, int n, bool to_p3, bool blue_first) {
     struct Tables {
         enum { kIn = 255 * 16, kOut = 16383 };
         float linear[kIn + 1];
@@ -74,9 +74,13 @@ static void row_from_p3(const uint32_t *from, uint32_t *to, int n) {
         }
     };
     static const Tables &t = *new Tables;
+    static const float srgb[9] = {1.2249401f, -0.2249404f, 0, -0.0420569f, 1.0420571f, 0, -0.0196376f, -0.0786361f, 1.0982735f};
+    static const float p3[9] = {0.8224620f, 0.1775380f, 0, 0.0331942f, 0.9668058f, 0, 0.0170826f, 0.0723974f, 0.9105200f};
+    const float *m = to_p3 ? p3 : srgb;
     uint32_t last = 0, made = 0;
     for (int x = 0; x < n; x++) {
-        const uint32_t v = from[x];
+        uint32_t v = from[x];
+        if (blue_first) v = (v & 0xff00ff00) | (v & 255) << 16 | (v >> 16 & 255);
         if (v != last) {
             const uint32_t r = v & 255, g = v >> 8 & 255, b = v >> 16 & 255, a = v >> 24;
             last = made = v;
@@ -85,25 +89,31 @@ static void row_from_p3(const uint32_t *from, uint32_t *to, int n) {
                 const auto in = [&](uint32_t c) { return t.linear[std::min((int)((float)c * up + 0.5f), (int)Tables::kIn)]; };
                 const float R = in(r), G = in(g), B = in(b);
                 const auto out = [&](float c) { return (uint32_t)(t.coded[(int)(std::clamp(c, 0.0f, 1.0f) * Tables::kOut + 0.5f)] * (float)a + 0.5f); };
-                made = out(1.2249401f * R - 0.2249404f * G) | out(-0.0420569f * R + 1.0420571f * G) << 8 | out(-0.0196376f * R - 0.0786361f * G + 1.0982735f * B) << 16 | a << 24;
+                made = out(m[0] * R + m[1] * G) | out(m[3] * R + m[4] * G) << 8 | out(m[6] * R + m[7] * G + m[8] * B) << 16 | a << 24;
             }
         }
         to[x] = made;
     }
 }
+// The image in the other one of the two colour spaces. Null for kinds of pixels it doesn't know.
+static sk_sp<SkImage> convert(const SkImage *i, bool to_p3) {
+    const SkColorSpace *want = to_p3 ? SkColorSpace::MakeSRGB().get() : display_p3().get();
+    SkBitmap b;
+    SkPixmap from;
+    if (!i->peekPixels(&from) || (from.colorType() != kRGBA_8888_SkColorType && from.colorType() != kBGRA_8888_SkColorType) || from.alphaType() == kUnpremul_SkAlphaType || !SkColorSpace::Equals(i->colorSpace(), want)) return nullptr;
+    if (!b.tryAllocPixels(from.info().makeColorType(kRGBA_8888_SkColorType).makeColorSpace(to_p3 ? display_p3() : SkColorSpace::MakeSRGB()))) return nullptr;
+    const int rows = 64, parts = (from.height() + rows - 1) / rows;
+    const auto part = [&](int k) { for (int y = k * rows; y < std::min((k + 1) * rows, from.height()); y++) convert_row(from.addr32(0, y), b.getAddr32(0, y), from.width(), to_p3, from.colorType() == kBGRA_8888_SkColorType); };
+    if ((int64_t)from.width() * from.height() < 40000) { for (int k = 0; k < parts; k++) part(k); }
+    else in_parallel(parts, part);
+    b.setImmutable();
+    return b.asImage();
+}
 // Images are kept in sRGB, so that drawing one again and again costs nothing extra.
 static sk_sp<SkImage> in_srgb(sk_sp<SkImage> i) {
     if (!i || !i->colorSpace() || i->colorSpace()->isSRGB()) return i;
+    if (auto made = convert(i.get(), false)) return made;
     SkBitmap b;
-    SkPixmap from;
-    if (i->peekPixels(&from) && from.colorType() == kRGBA_8888_SkColorType && from.alphaType() != kUnpremul_SkAlphaType && SkColorSpace::Equals(i->colorSpace(), display_p3().get()) && b.tryAllocPixels(from.info().makeColorSpace(SkColorSpace::MakeSRGB()))) {
-        const int rows = 64, parts = (from.height() + rows - 1) / rows;
-        const auto part = [&](int k) { for (int y = k * rows; y < std::min((k + 1) * rows, from.height()); y++) row_from_p3(from.addr32(0, y), b.getAddr32(0, y), from.width()); };
-        if ((int64_t)from.width() * from.height() < 40000) { for (int k = 0; k < parts; k++) part(k); }
-        else in_parallel(parts, part);
-        b.setImmutable();
-        return b.asImage();
-    }
     if (!b.tryAllocPixels(rgba_info(i->width(), i->height()).makeAlphaType(i->isOpaque() ? kOpaque_SkAlphaType : kPremul_SkAlphaType)) || !i->readPixels(nullptr, b.pixmap(), 0, 0)) return i;
     b.setImmutable();
     return b.asImage();
@@ -997,6 +1007,13 @@ void sr_context_draw_image(SrContext *c, const SrImage *i, SrRect r) {
     NEED_CANVAS();
     if (!i) return;
     SkPaint p = c->image_paint();
+    // Large pictures in a Display P3 bitmap: with tables, not pixel by pixel while drawing
+    const SkImageInfo to = c->canvas->imageInfo();
+    if (!c->recorder && to.colorSpace() && !to.colorSpace()->isSRGB() && (int64_t)i->image->width() * i->image->height() >= 40000 && SkColorSpace::Equals(to.colorSpace(), display_p3().get())) {
+        const SkRect on = c->canvas->getLocalToDeviceAs3x3().mapRect(sk(r));
+        if ((float)i->image->width() * (float)i->image->height() <= 1.5f * on.width() * on.height())
+            if (auto made = convert(i->image.get(), true)) return draw_image(c->canvas, made.get(), sk(r), sampling(c->s().filter), p, false);
+    }
     draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, !c->recorder);
 }
 void sr_context_draw_image_tinted(SrContext *c, const SrImage *i, SrRect r, SrColor tint) {
