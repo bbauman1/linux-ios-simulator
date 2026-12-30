@@ -27,6 +27,13 @@
    "sha": "2f1c9fba1435d0d8ce9c84574a1adabd92d22399",
    "title": "Full-size Swift objects, Core Foundation run loops and sockets, and web page fixes",
    "since": 1798642639.8477187
+  },
+  {
+   "pr": 433,
+   "branch": "swiftui/smaller-nodes",
+   "sha": "46c3b2837ecc37af35bc234e123a7adf3f0ed539",
+   "title": "Make the values that describe a picture a quarter of the size",
+   "since": 1798642814.3398669
   }
  ],
  "refused": {},
