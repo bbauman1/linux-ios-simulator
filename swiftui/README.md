@@ -125,7 +125,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - `focusedValue` has a value only in commands and menus whose shortcut is pressed, and `focusedObject` never. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
 - `ConcentricRectangle` follows shapes that the app names with `containerShape`. The screen's own round corners, sheets and glass don't count. `listSectionMargins` was written from Apple's documentation, not measured.
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
-  (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
+  (`Views/FilePickers.swift`).
 - An app with several windows opens the first one.
 - Menu `commands` are never shown. Their keyboard shortcuts work, and so do those in closed menus, but not in `contextMenu`.
 - `TextRenderer` draws each slice as a text of its own, so letters that join, as in Arabic, come out in their separate forms when drawn one by one.
