@@ -19,6 +19,12 @@ import SwiftUI
             case "edge-top": EdgePage(kind: "top")
             case "edge-soft": EdgeSoftPage()
             case "limits": LimitsPage()
+            case "order": OrderPage()
+            case "behind": BehindPage(kind: "fixed")
+            case "behind-filled": BehindPage(kind: "filled")
+            case "accent": AccentPage()
+            case "styles": StylesPage()
+            case "tables": TablesPage()
             case "wrap-short": WrapShortPage()
             default: WrapPage()
             }
@@ -265,5 +271,151 @@ struct WrapShortPage: View {
     }
     var body: some View {
         HStack(alignment: .top, spacing: 8) { column("nnnnnnnn nnnnnn", 126); column("nnnnn nnnnnnnn", 126); column("nnnnnnnnnn nnn", 126) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: Where a background goes that is larger than the screen, without and with the keyboard
+
+struct BehindPage: View {
+    let kind: String
+    @State private var text = ""
+    /// Rings around the middle show where it is.
+    private var rings: some View {
+        ZStack { Color.orange; ForEach(0..<6) { Circle().strokeBorder(.blue, lineWidth: 2).frame(width: 40 + 100 * CGFloat($0), height: 40 + 100 * CGFloat($0)) } }
+    }
+    private static let square = Image(size: CGSize(width: 100, height: 100)) { context in
+        context.fill(Path(CGRect(x: 0, y: 0, width: 100, height: 100)), with: .color(.green))
+        context.fill(Path(ellipseIn: CGRect(x: 40, y: 40, width: 20, height: 20)), with: .color(.blue))
+    }
+    var body: some View {
+        VStack { TextField("Name", text: $text).textFieldStyle(.roundedBorder).accessibilityIdentifier("name"); Spacer(); Text("Bottom") }
+            .padding()
+            .background { if kind == "fixed" { rings.frame(width: 560, height: 1000).ignoresSafeArea() } else { Self.square.resizable().scaledToFill().ignoresSafeArea() } }
+    }
+}
+
+// MARK: What an accent color and a tint change
+
+struct AccentPage: View {
+    @State private var isOn = true
+    private var controls: some View {
+        VStack(spacing: 8) {
+            HStack { Button("Bordered") {}.buttonStyle(.bordered); Button("Prominent") {}.buttonStyle(.borderedProminent); Button("Plain") {} }
+            HStack { Toggle("On", isOn: $isOn).fixedSize(); ProgressView(value: 0.5).frame(width: 80); Image(systemName: "star.fill").foregroundStyle(.tint); Circle().fill(Color.accentColor).frame(width: 20, height: 20) }
+        }
+    }
+    var body: some View {
+        VStack(spacing: 18) {
+            controls
+            controls.accentColor(.red)
+            controls.tint(.red)
+            List {
+                Label("Label", systemImage: "star")
+                Label("Primary", systemImage: "star").foregroundStyle(.primary)
+                Label("Green", systemImage: "star").foregroundStyle(.green)
+                Label("Item tint", systemImage: "star").listItemTint(.purple)
+                Label("Fixed", systemImage: "star").listItemTint(.fixed(.orange))
+                Label("Monochrome", systemImage: "star").listItemTint(.monochrome)
+            }
+            .accentColor(.red)
+        }
+    }
+}
+
+// MARK: Styles that cast shadows and blend
+
+struct StylesPage: View {
+    var body: some View {
+        VStack(spacing: 26) {
+            HStack(spacing: 26) {
+                Circle().fill(.white.shadow(.drop(radius: 6))).frame(width: 80, height: 80)
+                Circle().fill(.white.shadow(.inner(radius: 6))).frame(width: 80, height: 80)
+                Circle().fill(.yellow.shadow(.inner(color: .red, radius: 4, x: 6, y: 6)).shadow(.drop(color: .blue, radius: 2, y: 8))).frame(width: 80, height: 80)
+            }
+            Text("Drop").font(.system(size: 60, weight: .heavy)).foregroundStyle(.orange.shadow(.drop(color: .black.opacity(0.5), radius: 3, y: 4)))
+            Text("Inner").font(.system(size: 60, weight: .heavy)).foregroundStyle(.orange.shadow(.inner(color: .black, radius: 3, y: 4)))
+            HStack(spacing: 26) {
+                Image(systemName: "star.fill").font(.system(size: 60)).foregroundStyle(.yellow.shadow(.drop(radius: 4, y: 4)))
+                Text("Padded").padding().background(.regularMaterial.shadow(.drop(radius: 8)), in: Capsule())
+                Text("Only").padding().background(.shadow(.drop(radius: 8)), in: Capsule())
+            }
+            ZStack {
+                HStack(spacing: 0) { Color.red; Color.white; Color.black; Color.blue }
+                VStack(spacing: 4) {
+                    Rectangle().fill(.gray.blendMode(.multiply)); Rectangle().fill(.gray.blendMode(.screen)); Rectangle().fill(.gray.blendMode(.plusLighter)); Rectangle().fill(.gray.blendMode(.plusDarker))
+                }
+                .padding(8)
+            }
+            .frame(width: 320, height: 160)
+            VStack { Text("Half"); Text("Second").foregroundStyle(.secondary) }.foregroundStyle(HierarchicalShapeStyle.primary.opacity(0.5))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(white: 0.85))
+    }
+}
+
+// MARK: Tables
+
+struct TablesPage: View {
+    struct Fruit: Identifiable { let id: Int, name: String, weight: Int }
+    private let fruits = [Fruit(id: 1, name: "Apple", weight: 5), Fruit(id: 2, name: "Pear", weight: 3), Fruit(id: 3, name: "Plum", weight: 2)]
+    @State private var order = [KeyPathComparator(\Fruit.name)]
+    @State private var chosen = Set<Int>()
+    var body: some View {
+        VStack {
+            Table(fruits, selection: $chosen, sortOrder: $order) {
+                TableColumn("Name", value: \.name)
+                TableColumn("Weight", value: \.weight) { Text("\($0.weight) kg") }
+            }
+            Table(of: Fruit.self) {
+                TableColumn("Name") { fruit in VStack(alignment: .leading) { Text(fruit.name); Text("\(fruit.weight) kg").font(.caption).foregroundStyle(.secondary) } }
+                TableColumn("Weight") { Text("\($0.weight) kg") }
+            } rows: {
+                Section("First") { ForEach(fruits) { TableRow($0) } }
+                Section("Second") { TableRow(Fruit(id: 9, name: "Fig", weight: 1)) }
+            }
+            .tableStyle(.inset)
+        }
+    }
+}
+
+// MARK: In which order appearances, changes and disappearances run
+
+struct OrderPage: View {
+    @Observable final class Model { var filter = "home" }
+    @MainActor static var log: [String] = []
+    static func note(_ text: String) { if log.count < 60 { log.append(text) } }
+    struct Inner: View {
+        @Binding var filter: String
+        @State private var model = Model()
+        var body: some View {
+            VStack {
+                Color.red.onAppear { OrderPage.note("first child appears") }.onDisappear { OrderPage.note("first child goes") }
+                Color.blue.onAppear { OrderPage.note("second child appears") }.onDisappear { OrderPage.note("second child goes") }
+            }
+            .task { OrderPage.note("inner task") }
+            .onAppear { OrderPage.note("inner appears, \(filter)"); model.filter = filter }
+            .onDisappear { OrderPage.note("inner goes") }
+            .onChange(of: filter) { old, new in OrderPage.note("filter \(old) > \(new)"); model.filter = new }
+            .onChange(of: model.filter) { old, new in OrderPage.note("model \(old) > \(new)"); if filter != new, OrderPage.log.count < 60 { filter = new } }
+        }
+    }
+    struct Watched: View {
+        let account: Int, name: String
+        var body: some View { Color.green.onChange(of: account) { OrderPage.note("\(name) sees the change") } }
+    }
+    @State private var filter = "trending"
+    @State private var account = 0
+    @State private var shown: [String] = []
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack { Watched(account: account, name: "before"); Inner(filter: $filter).id(account); Watched(account: account, name: "after") }.frame(height: 20)
+                .onChange(of: account) { Self.note("account changed"); filter = "home" }
+                .onAppear { Self.note("outer appears") }
+            HStack { Button("Change") { Self.note("-- a new account"); account = 1 }.accessibilityIdentifier("change"); Button("Show") { shown = Self.log }.accessibilityIdentifier("show") }
+            ForEach(Array(shown.enumerated()), id: \.offset) { Text("\($0 + 1). \($1)").font(.system(size: 11)) }
+            Spacer()
+        }
+        .padding(.horizontal)
     }
 }

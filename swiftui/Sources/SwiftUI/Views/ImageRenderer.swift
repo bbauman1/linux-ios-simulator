@@ -39,3 +39,13 @@ import Foundation
     static weak var host: ViewHost?
     public static var draw: ((_ tree: RenderNode, _ size: CGSize, _ scale: CGFloat, _ isOpaque: Bool) -> PixelImage?)?
 }
+
+extension Image {
+    /// An image that a canvas draws. It is drawn once, when it is made, in light mode.
+    @MainActor public init(size: CGSize, label: Text? = nil, opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear, renderer: @escaping (inout GraphicsContext) -> Void) {
+        let drawing = ImageRenderer(content: Canvas(opaque: opaque, colorMode: colorMode) { context, _ in renderer(&context) }.frame(width: size.width, height: size.height))
+        drawing.scale = OffscreenDrawing.host?.environment.displayScale ?? 3
+        drawing.isOpaque = opaque
+        self.init(pixels: drawing.pixels(), scale: drawing.scale, label: label)
+    }
+}
