@@ -15,7 +15,7 @@ public struct SymbolEffectConfiguration: Hashable, Sendable {
     func with<Value>(_ path: WritableKeyPath<Self, Value?>, _ value: Value) -> Self { var copy = self; copy[keyPath: path] = value; return copy }
 }
 
-public protocol SymbolEffect { var configuration: SymbolEffectConfiguration { get } }
+public protocol SymbolEffect: Sendable { var configuration: SymbolEffectConfiguration { get } }
 /// Plays when one symbol replaces another.
 public protocol ContentTransitionSymbolEffect {}
 /// Plays when a view comes or goes.
