@@ -10,7 +10,8 @@ let links: [LinkerSetting] = frameworks.map { [.unsafeFlags(["-L", $0, "-Xlinker
 
 var targets: [Target] = [
     .target(name: "Combine", exclude: ["LICENSE-OpenCombine"], swiftSettings: settings),
-    .target(name: "SwiftUI", dependencies: ["Combine"], swiftSettings: settings, linkerSettings: links),
+    .target(name: "DeveloperToolsSupport", swiftSettings: settings),
+    .target(name: "SwiftUI", dependencies: ["Combine", "DeveloperToolsSupport"], swiftSettings: settings, linkerSettings: links),
     // App code that imports only SwiftUI, so the same files also compile in Xcode.
     .target(name: "ExampleApps", dependencies: ["SwiftUI"], path: "Examples/ExampleApps", swiftSettings: settings),
     .testTarget(name: "SwiftUITests", dependencies: ["SwiftUI", "ExampleApps"], swiftSettings: settings),
@@ -39,6 +40,7 @@ let package = Package(
     products: [
         .library(name: "SwiftUI", targets: ["SwiftUI"]),
         .library(name: "Combine", targets: ["Combine"]),
+        .library(name: "DeveloperToolsSupport", targets: ["DeveloperToolsSupport"]),
     ],
     targets: targets
 )

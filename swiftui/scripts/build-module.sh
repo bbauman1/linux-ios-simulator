@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds SwiftUI and Combine as shared libraries with modules, for tools that call swiftc directly.
+# Builds SwiftUI, Combine and DeveloperToolsSupport as shared libraries with modules, for tools that call swiftc directly.
 # usage: scripts/build-module.sh <output folder>
 # `import SwiftUI` then links by itself, given -I <output> -L <output>. `@Entry` and `#Preview` need -plugin-path <output>/plugins. With SIMRENDER_DIR and
 # SIMSYMBOLS_DIR set it also builds libSimRenderHost.so: run an app with SWIFTUI_HOST=<that file> to
@@ -20,7 +20,9 @@ swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -module-
   -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
   -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import SwiftUIMacros/*.swift
 frameworks=(); [ -z "${SIMFRAMEWORKS_DIR:-}" ] || frameworks=(-I "$SIMFRAMEWORKS_DIR" -L "$SIMFRAMEWORKS_DIR" -Xlinker -rpath -Xlinker "$SIMFRAMEWORKS_DIR")
-module Combine
+module Combine & a=$!
+module DeveloperToolsSupport & b=$!
+wait $a; wait $b
 module SwiftUI "${frameworks[@]}"
 if [ "${SIMRENDER_DIR:-}" ] && [ "${SIMSYMBOLS_DIR:-}" ]; then
   clang -c -fPIC HostAutostart/autostart.c -I HostAutostart/include -o "$out/autostart.o"

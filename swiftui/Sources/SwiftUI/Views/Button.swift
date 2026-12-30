@@ -92,14 +92,37 @@ private struct ControlSizeKey: EnvironmentKey { static var defaultValue: Control
 extension EnvironmentValues { public var controlSize: ControlSize { get { self[ControlSizeKey.self] } set { self[ControlSizeKey.self] = newValue } } }
 extension View { public func controlSize(_ size: ControlSize) -> some View { environment(\.controlSize, size) } }
 
+public struct ButtonBorderShape: Equatable, Sendable {
+    enum Kind: Equatable { case automatic, capsule, circle, rounded(CGFloat?) }
+    let kind: Kind
+    public static let automatic = Self(kind: .automatic), capsule = Self(kind: .capsule), circle = Self(kind: .circle), roundedRectangle = Self(kind: .rounded(nil))
+    public static func roundedRectangle(radius: CGFloat) -> Self { Self(kind: .rounded(radius)) }
+}
+extension ButtonBorderShape: InsettableShape {
+    public func path(in rect: CGRect) -> Path {
+        switch kind {
+        case .automatic, .rounded(nil): RoundedRectangle(cornerRadius: 7).path(in: rect)
+        case .rounded(let radius?): RoundedRectangle(cornerRadius: radius).path(in: rect)
+        case .capsule: Capsule().path(in: rect)
+        case .circle: Circle().path(in: rect)
+        }
+    }
+    public func inset(by amount: CGFloat) -> some InsettableShape { _InsetShape(base: self, amount: amount) }
+}
+private struct BorderShapeKey: EnvironmentKey { static var defaultValue: ButtonBorderShape { .automatic } }
+extension EnvironmentValues { public var buttonBorderShape: ButtonBorderShape { get { self[BorderShapeKey.self] } set { self[BorderShapeKey.self] = newValue } } }
+extension View { public func buttonBorderShape(_ shape: ButtonBorderShape) -> some View { environment(\.buttonBorderShape, shape) } }
+
 struct FilledButtonBody: View {
     let configuration: ButtonStyleConfiguration, isProminent: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var size
     @Environment(\.colorScheme) private var scheme
     @Environment(\.tint) private var ownTint
+    @Environment(\.buttonBorderShape) private var border
     var body: some View {
         let padding: (h: CGFloat, v: CGFloat, radius: CGFloat) = size == .large || size == .extraLarge ? (20, 15, 12) : size == .regular ? (12, 7, 7) : (10, 5, 14)
+        let shape = border.kind == .automatic || border.kind == .rounded(nil) ? ButtonBorderShape.roundedRectangle(radius: padding.radius) : border
         let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())
         let label = isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(Color.tertiary)
         let fill = !isEnabled ? AnyShapeStyle(Color.fill) : isProminent ? tint : ownTint != nil || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
@@ -107,8 +130,8 @@ struct FilledButtonBody: View {
             .foregroundStyle(label)
             .opacity(!configuration.isPressed ? 1 : isProminent ? 0.72 : scheme == .dark ? 0.8 : 0.55)
             .padding(EdgeInsets(top: padding.v, leading: padding.h, bottom: padding.v, trailing: padding.h))
-            .background(Color.white.opacity(!configuration.isPressed ? 0 : isProminent ? 0.24 : scheme == .dark ? 0.06 : 0), in: RoundedRectangle(cornerRadius: padding.radius))
-            .background(fill, in: RoundedRectangle(cornerRadius: padding.radius))
+            .background(Color.white.opacity(!configuration.isPressed ? 0 : isProminent ? 0.24 : scheme == .dark ? 0.06 : 0), in: shape)
+            .background(fill, in: shape)
     }
 }
 public struct BorderedButtonStyle: ButtonStyle {
