@@ -164,6 +164,7 @@ sk_sp<SkTypeface> with_letter_widths(const sk_sp<SkTypeface> &face, SkSpan<const
 }
 
 struct Registry {
+    uint64_t changes = 0;  // whatever can make the same text look different
     std::map<int, int> tuned;
     // The face to use for "system" or "system-rounded" in place of an Inter face or our rounded one.
     int tuned_face(int face) {
@@ -209,6 +210,7 @@ struct Registry {
         return true;
     }
     int add(sk_sp<SkData> data) {
+        changes++;
         int added = 0;
         for (int index = 0; index < 64; index++) {
             auto tf = loader->makeFromData(data, index);
@@ -224,7 +226,7 @@ struct Registry {
                 faces.push_back({tf, lower(name.c_str()), ps.c_str(), name.c_str(), st.weight(),
                                  st.slant() != SkFontStyle::kUpright_Slant, st.width() == SkFontStyle::kNormal_Width});
             }
-            added++;
+            changes++;
         }
         if (added) { collection = nullptr; fallback.clear(); }
         return added;
@@ -499,11 +501,13 @@ SkFont SrFont::skfont() const {
     return f;
 }
 
+uint64_t font_changes() { return registry().changes; }
 int32_t sr_fonts_register_file(const char *path) { Lock l(text_mutex()); return path ? registry().add_file(path) : 0; }
 int32_t sr_fonts_register_directory(const char *path) { Lock l(text_mutex()); return path ? registry().add_directory(path) : 0; }
 void sr_fonts_set_language(const char *tag) {
     Lock l(text_mutex());
     const std::string t = lower(tag ? tag : "");
+    registry().changes++;
     hyphen::set_language(t);
     auto starts = [&](const char *s) { return t.rfind(s, 0) == 0; };
     std::string f = starts("ja") ? "noto sans cjk jp" : starts("ko") ? "noto sans cjk kr" : starts("zh-hk") || starts("zh-hant-hk") ? "noto sans cjk hk"

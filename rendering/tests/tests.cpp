@@ -3091,7 +3091,7 @@ static void long_texts() {
     auto paragraph = [&] { Paragraph p; if (next(6)) for (int k = next(5); k >= 0; k--) p.push_back(part()); return p; };
     std::vector<Paragraph> all;
     for (int i = 0; i < 60; i++) all.push_back(paragraph());
-    auto lay = [&](size_t from, size_t to) {
+    auto lay = [&](size_t from, size_t to, int limit = 0) {
         SrText *t = sr_text_create();
         for (size_t i = from; i < to; i++) {
             for (auto &p : all[i]) sr_text_append(t, p.s.data(), p.s.size(), &p.a);
@@ -3101,12 +3101,21 @@ static void long_texts() {
         }
         SrParagraphStyle style = sr_paragraph_style_default();
         style.max_width = 300;
+        style.max_lines = limit;
         SrTextLayout *l = sr_text_layout_create(t, &style);
         sr_release(t);
         return l;
     };
     for (int round = 0; round < 6; round++) {
         SrTextLayout *whole = lay(0, all.size());
+        {   // a limit that the text just keeps to changes nothing, and one line less cuts it off
+            const int lines = sr_text_layout_line_count(whole);
+            SrTextLayout *fits = lay(0, all.size(), lines), *cut = lay(0, all.size(), lines - 1);
+            const SrSize a = sr_text_layout_size(whole), b = sr_text_layout_size(fits);
+            CHECK(sr_text_layout_line_count(fits) == lines && !sr_text_layout_is_truncated(fits) && a.width == b.width && a.height == b.height);
+            CHECK(sr_text_layout_line_count(cut) == lines - 1 && sr_text_layout_is_truncated(cut));
+            sr_release(fits), sr_release(cut);
+        }
         std::vector<SrTextLayout *> alone;
         std::vector<double> tops;
         int line = 0, wrong = 0;

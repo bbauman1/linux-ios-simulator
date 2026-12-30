@@ -90,7 +90,7 @@ struct SIMSolver {
   }
   void put(int32_t s, Row r) {
     save(s);
-    for (auto &c : r.cells) users[c.symbol].push_back(s);
+    if (kinds[s] != External) for (auto &c : r.cells) users[c.symbol].push_back(s);
     rows[s] = std::move(r);
     basic[s] = 1;
   }
@@ -103,11 +103,35 @@ struct SIMSolver {
     u.erase(std::remove_if(u.begin(), u.end(), [&](int32_t r) { return !basic[r] || rows[r].coef(s) == 0; }), u.end());
     return u;
   }
+  // Places and sizes may take any value, so they never decide what gives way, and in a long column each place depends on all sizes
+  // above it. So their rows stay as they are, which still holds, until fresh() is asked for one.
   void substitute(int32_t s, const Row &r, Row *extra = nullptr) {
     for (int32_t p : with(s)) { save(p); rows[p].substitute(s, r, [&](int32_t came) { users[came].push_back(p); }); }
     users[s].clear();
     for (auto &p : objectives) p.second.substitute(s, r);
     if (extra) extra->substitute(s, r);
+  }
+  // The row of a place or size, in symbols that have none themselves.
+  const Row &fresh(int32_t s) {
+    Row &r = rows[s];
+    if (kinds[s] == External) for (size_t i = 0; i < r.cells.size();) {
+      const int32_t in = r.cells[i].symbol;
+      if (!basic[in]) { i++; continue; }
+      r.substitute(in, fresh(in));
+      i = 0;
+    }
+    return r;
+  }
+  // Once all is solved. Symbols without a row are 0.
+  std::vector<double> values;
+  double value(int32_t s) {
+    if (!basic[s]) return 0;
+    if (kinds[s] != External) return rows[s].constant;
+    if (values.size() < rows.size()) values.resize(rows.size(), NAN);
+    if (!std::isnan(values[s])) return values[s];
+    double v = rows[s].constant;
+    for (auto &c : rows[s].cells) if (basic[c.symbol]) v += c.k * value(c.symbol);
+    return values[s] = v;
   }
   // Row with the smallest ratio; ties go to the lowest symbol so it can't cycle.
   int32_t leaving(int32_t entering) {
@@ -179,11 +203,12 @@ struct SIMSolver {
     return ok;
   }
   bool add(const SIMTerm *terms, int n, double constant, SIMRelation rel, double priority) {
+    values.clear();
     bool required = priority >= 1000;
     Row row;
     row.constant = constant;
     for (int i = 0; i < n; i++) {
-      if (basic[terms[i].var]) row.add(rows[terms[i].var], terms[i].coef);
+      if (basic[terms[i].var]) row.add(fresh(terms[i].var), terms[i].coef);
       else row.add(terms[i].var, terms[i].coef);
     }
     int32_t a = -1, b = -1;
@@ -238,5 +263,5 @@ SIMSolver *SIMSolverCreate(void) { return new SIMSolver; }
 void SIMSolverFree(SIMSolver *s) { delete s; }
 int32_t SIMSolverNewVariable(SIMSolver *s) { return s->symbol(External); }
 bool SIMSolverAdd(SIMSolver *s, const SIMTerm *t, int n, double c, SIMRelation r, double p) { return s->add(t, n, c, r, p); }
-void SIMSolverSolve(SIMSolver *s) { s->minimiseAll(); }
-double SIMSolverValue(const SIMSolver *s, int32_t v) { return s->basic[v] ? s->rows[v].constant : 0; }
+void SIMSolverSolve(SIMSolver *s) { s->values.clear(); s->minimiseAll(); }
+double SIMSolverValue(SIMSolver *s, int32_t v) { return s->value(v); }
