@@ -110,3 +110,22 @@ extension URLSession.AsyncBytes {
     public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(url: url) }
   }
 }
+
+extension FileHandle {
+  /// The bytes from the current place on, read a piece at a time.
+  public struct AsyncBytes: AsyncSequence, Sendable {
+    public typealias Element = UInt8
+    let handle: FileHandle
+    public struct AsyncIterator: AsyncIteratorProtocol {
+      let handle: FileHandle
+      var chunk = Data(), at = 0
+      public mutating func next() async throws -> UInt8? {
+        if at >= chunk.endIndex { guard let more = try handle.read(upToCount: 16384), !more.isEmpty else { return nil }; chunk = more; at = more.startIndex }
+        defer { at += 1 }
+        return chunk[at]
+      }
+    }
+    public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(handle: handle) }
+  }
+  public var bytes: AsyncBytes { AsyncBytes(handle: self) }
+}

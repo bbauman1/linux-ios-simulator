@@ -179,6 +179,8 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     progress.completedUnitCount = 10; try await Task.sleep(nanoseconds: 300_000_000)
     same(seen.all, [0, 0.5], "invalidated")
     let settings = URLSessionConfiguration.default; settings.waitsForConnectivity = true; same(settings.waitsForConnectivity, false, "waitsForConnectivity can be set")
+    final class Four { var a = 1, b = 2 }; same(class_getInstanceSize(Four.self), 32, "size of an instance")
+    let key: NSError.UserInfoKey = NSLocalizedDescriptionKey; same(NSError(domain: "a", code: 1, userInfo: [key: "x"]).localizedDescription, "x", "UserInfoKey")
     // A small server that sends its answer in two halves
     let server = try Slow(); let (bytes, response) = try await URLSession.shared.bytes(for: URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/")!))
     same((response as? HTTPURLResponse)?.statusCode, 200, "headers first"); same(server.sentAll, false, "before the end")
