@@ -7,12 +7,12 @@
 - (void)simPlaceIn:(CGRect)cell swipe:(CGFloat)distance;
 @end
 @protocol SIMSwipeCell
-@property(nonatomic) CGFloat simSwipe;
+@property(nonatomic) CGFloat simSwipe;  // to the left; negative when pulled the other way
 @property(nonatomic, copy) NSArray<UIContextualAction *> *simActions;
 @end
 @protocol SIMSwipeOwner
 - (UIView<SIMSwipeCell> *)simSwipeCellAt:(CGPoint)point;
-- (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)cell;
+- (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)cell leading:(BOOL)leading;
 - (BOOL)simShowsCell:(UIView *)cell;
 @end
 /// Follows the finger and keeps track of the one open cell.

@@ -130,3 +130,21 @@ extension VerticalEdge {
         public static let top = Self(rawValue: 1), bottom = Self(rawValue: 2), all = Self(rawValue: 3)
     }
 }
+
+// MARK: - Smaller choices that are not followed yet
+
+public struct MenuOrder: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), priority = Self(name: "priority"), fixed = Self(name: "fixed") }
+extension View {
+    public func menuOrder(_ order: MenuOrder) -> some View { self }
+    /// Every width of the system font is drawn as the standard one.
+    public func fontWidth(_ width: Font.Width?) -> some View { self }
+}
+extension Font {
+    public struct Width: Hashable, Sendable {
+        public var value: CGFloat
+        public init(_ value: CGFloat) { self.value = value }
+        public static let compressed = Self(-0.3), condensed = Self(-0.2), standard = Self(0), expanded = Self(0.2)
+    }
+    public func width(_ width: Width) -> Font { self }
+}
+extension Text { nonisolated public func fontWidth(_ width: Font.Width?) -> Text { self } }

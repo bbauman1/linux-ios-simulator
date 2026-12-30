@@ -102,6 +102,14 @@ typedef NS_OPTIONS(NSInteger, NSStringDrawingOptions) {
 - (void)drawWithRect:(CGRect)rect options:(NSStringDrawingOptions)options attributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes context:(nullable NSStringDrawingContext *)context;
 - (CGRect)boundingRectWithSize:(CGSize)size options:(NSStringDrawingOptions)options attributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes context:(nullable NSStringDrawingContext *)context;
 @end
+typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
+  NSAttributedStringEnumerationReverse = 1 << 1, NSAttributedStringEnumerationLongestEffectiveRangeNotRequired = 1 << 20,
+};
+@interface NSAttributedString (SIMEnumeration)
+/// The block may change the string's attributes, or its characters after the current range.
+- (void)enumerateAttributesInRange:(NSRange)range options:(NSAttributedStringEnumerationOptions)options usingBlock:(void(NS_NOESCAPE ^)(NSDictionary<NSAttributedStringKey, id> *attributes, NSRange range, BOOL *stop))block;
+- (void)enumerateAttribute:(NSAttributedStringKey)name inRange:(NSRange)range options:(NSAttributedStringEnumerationOptions)options usingBlock:(void(NS_NOESCAPE ^)(id _Nullable value, NSRange range, BOOL *stop))block;
+@end
 @interface NSAttributedString (NSStringDrawing)
 - (CGSize)size;
 - (void)drawAtPoint:(CGPoint)point;

@@ -359,6 +359,8 @@ extension Animator {
             node.shadow = shadow
         }
         node.blurRadius = max(node.blurRadius, 0)
+        mark(node.colors == nil ? 0 : 1)
+        if var colors = node.colors { for i in colors.values.indices { code(&colors.values[i]) }; node.colors = colors }
         mark(node.transforms.count)
         for i in node.transforms.indices {
             switch node.transforms[i] {

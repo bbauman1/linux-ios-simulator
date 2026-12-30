@@ -1,6 +1,8 @@
 # Swift names of QuartzCore's constants, as documented by Apple.
 Name: QuartzCore
 Globals:
+- Name: CAFrameRateRangeDefault
+  SwiftName: CAFrameRateRange.default
 - Name: kCACornerCurveCircular
   SwiftName: CALayerCornerCurve.circular
 - Name: kCACornerCurveContinuous
