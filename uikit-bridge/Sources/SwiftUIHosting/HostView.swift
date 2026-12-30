@@ -52,12 +52,15 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     var recognizerCount = 0
     var onIdealSize: ((CGSize) -> Void)?
 
+    /// Made while the app starts. Its views come up inactive and then hear that the app became active, although it already is when they are first laid out.
+    private var isLaunching: Bool
     /// The environment of the representable that is making or updating its view right now
     static var current: EnvironmentValues?
 
     init(root: AnyView) {
         self.root = root
         surrounding = Self.current
+        isLaunching = UIApplication.shared.applicationState == .inactive
         super.init(frame: .zero)
         isOpaque = false
         contentMode = .redraw
@@ -66,6 +69,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         isDark = traitCollection.userInterfaceStyle == .dark
         _simUseTypedText(self)
         _SIMFrames.add(self)
+        for (name, phase) in [(UIApplication.didBecomeActiveNotification, ScenePhase.active), (UIApplication.willResignActiveNotification, .inactive), (UIApplication.didEnterBackgroundNotification, .background), (UIApplication.willEnterForegroundNotification, .inactive)] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.enter(phase) } }
+        }
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in MainActor.assumeIsolated { self?.keyboardMoves(note) } }
         }
@@ -78,6 +84,10 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         var values = surrounding ?? environmentAround() ?? EnvironmentValues()
         values._uiHost = reference
         fill(&values)
+        if isLaunching, values.scenePhase == .active {
+            values.scenePhase = .inactive
+            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if UIApplication.shared.applicationState == .active { self?.enter(.active) } } }
+        }
         _ = Shared.drawing(isDark: isDark)
         // The real size from the start: a GeometryReader may hand its first size to something that keeps it, such as a UIKit view.
         let i = safeAreaInsets
@@ -149,7 +159,13 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: What the platform provides
 
+    private func enter(_ phase: ScenePhase) {
+        guard isMade else { return }
+        host.enter(phase)
+        needsRender = true
+    }
     private func fill(_ values: inout EnvironmentValues) {
+        values.scenePhase = switch UIApplication.shared.applicationState { case .active: .active; case .background: .background; default: .inactive }
         values.colorScheme = isDark ? .dark : .light
         // UIKit's sheets, whose backgrounds are lighter in dark mode and whose navigation bars are lower
         if surrounding == nil, environmentAround() == nil {
@@ -195,6 +211,10 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Frames
 
+    /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
+    private var end = 0.0, loops = false
+    var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
+
     func _frame(at time: Double) {
         guard !isRendering, bounds.width > 0 || sizesContent, isMade || window != nil else { return }
         isRendering = true
@@ -206,6 +226,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             needsRender = false
             let before = intrinsicContentSize, tree = host.render(at: time)
             animator.update(tree, animation: host.animation, at: time)
+            if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             showElements()
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
@@ -334,7 +355,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         var order: [UIView] = []
         for (i, p) in places.enumerated() {
             let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
-            placeViews[p.id] = view
+            if placeViews[p.id] == nil { placeViews[p.id] = view; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() } }
             view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral

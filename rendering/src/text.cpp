@@ -296,13 +296,12 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
         if (r.a.stroke_width) fg.setStrokeMiter(kOutlined + (float)i);
         s.setForegroundPaint(fg);
         if (r.a.background.a > 0) { SkPaint bg; bg.setColor4f(sk(r.a.background)); s.setBackgroundPaint(bg); }
-        if (r.a.underline || r.a.strikethrough) {
-            s.setDecoration(r.a.underline ? tl::kUnderline : tl::kLineThrough);  // with both, draw_strikethrough does the second
+        if (r.a.underline) {  // draw_strikethrough does the other line
+            s.setDecoration(tl::kUnderline);
             s.setDecorationMode(tl::kGaps);
-            int kind = r.a.underline ? r.a.underline : r.a.strikethrough;
-            s.setDecorationStyle(kind == SR_LINE_DOUBLE ? tl::kDouble : kind == SR_LINE_DOTTED ? tl::kDotted : kind == SR_LINE_DASHED ? tl::kDashed : tl::kSolid);
-            SrColor c = r.a.underline ? r.a.underline_color : r.a.strikethrough_color;
-            s.setDecorationColor(sk(c.a > 0 ? c : r.a.color).toSkColor());
+            // The painter puts the pattern into dashed lines.
+            s.setDecorationStyle(r.a.underline == SR_LINE_DOUBLE ? tl::kDouble : r.a.underline >= SR_LINE_DOTTED ? tl::kDashed : tl::kSolid);
+            s.setDecorationColor(sk(r.a.underline_color.a > 0 ? r.a.underline_color : r.a.color).toSkColor());
         }
         if (r.a.shadow_color.a > 0)
             s.addShadow(tl::TextShadow(sk(r.a.shadow_color).toSkColor(), {(float)r.a.shadow_offset.width, (float)r.a.shadow_offset.height}, r.a.shadow_blur / 2));
@@ -934,6 +933,13 @@ SrRange sr_text_layout_word_at(const SrTextLayout *l, int64_t index) {
 
 // ---------------------------------------------------------------- drawing
 namespace {
+// Measured on Apple's side in text of 17 points, where lines are one point thick, 2 below the baseline or 4 above it: a dot is 3 long, a dash 10, and the gaps are 3, between dashes alone 5.
+sk_sp<SkPathEffect> line_pattern(int kind, float unit, float phase) {
+    static const std::vector<float> patterns[] = {{3, 3}, {10, 5}, {10, 3, 3, 3}, {10, 3, 3, 3, 3, 3}};
+    std::vector<SkScalar> p = patterns[std::clamp(kind - SR_LINE_DOTTED, 0, 3)];
+    for (auto &v : p) v *= unit;
+    return SkDashPathEffect::Make(SkSpan<const SkScalar>(p), phase);
+}
 // Moves what SkParagraph paints from its own line positions to ours.
 class Painter : public tl::ParagraphPainter {
 public:
@@ -968,10 +974,11 @@ public:
         c_->drawRect(r.makeOffset(0, shift(r.centerY())), faded(p));
     }
     void drawPath(const SkPath &path, const DecorationStyle &d) override {
-        float dy = shift(path.getBounds().centerY());
+        SkPaint p = faded(d.skPaint());
+        if (underline(path, p)) return;
         c_->save();
-        c_->translate(0, dy);
-        c_->drawPath(path, faded(d.skPaint()));
+        c_->translate(0, shift(path.getBounds().centerY()));
+        c_->drawPath(path, p);
         c_->restore();
     }
     void drawLine(float x0, float y0, float x1, float y1, const DecorationStyle &d) override {
@@ -979,10 +986,44 @@ public:
         c_->drawLine(x0, y0 + dy, x1, y1 + dy, faded(d.skPaint()));
     }
     void clipRect(const SkRect &r) override { c_->clipRect({r.fLeft, -1e6f, r.fRight, 1e6f}); }
-    void translate(float dx, float dy) override { c_->translate(dx, dy); }
-    void save() override { c_->save(); }
-    void restore() override { c_->restore(); }
+    void translate(float dx, float dy) override { c_->translate(dx, dy); moved_.back() += dx; }
+    void save() override { c_->save(); moved_.push_back(moved_.back()); }
+    void restore() override { c_->restore(); moved_.pop_back(); }
 private:
+    // An underline where Apple has it. Letters that reach below it interrupt it, but its pattern goes on behind them.
+    bool underline(const SkPath &path, SkPaint p) const {
+        const SkRect all = path.getBounds();
+        const float x = all.fLeft + moved_.back();
+        const Line *line = l_->line_by_sk_y(p_, all.centerY());
+        if (!line) return false;
+        // The run that the line belongs to, and where that starts in this line of text.
+        int kind = 0;
+        float from = x, size = 0;
+        int64_t start = 0;
+        for (auto &r : l_->runs) {
+            const int64_t a = std::max(start, line->start), b = std::min(start + (int64_t)r.text.size(), line->end);
+            start += (int64_t)r.text.size();
+            if (a >= b) continue;
+            if (!r.a.underline || r.attachment) { kind = 0; continue; }
+            float left = 1e9f, right = -1e9f;
+            for (auto &box : l_->boxes(p_, a, b)) left = std::min(left, box.rect.fLeft), right = std::max(right, box.rect.fRight);
+            if (left > right) continue;
+            if (kind != r.a.underline) kind = r.a.underline, from = left;
+            from = std::min(from, left), size = (float)r.font->size;
+            if (x > left - 0.5f && x < right) break;
+        }
+        if (!kind || kind == SR_LINE_DOUBLE) return false;
+        const float y = (float)line->baseline + size * 2.5f / 17;
+        p.setStrokeWidth(size / 17);
+        SkPath::Iter it(path, false);
+        while (auto step = it.next()) {
+            if (step->fVerb != SkPathVerb::kLine) continue;
+            const float left = step->fPoints[0].x(), right = step->fPoints[1].x();
+            p.setPathEffect(kind >= SR_LINE_DOTTED ? line_pattern(kind, size / 17, left + moved_.back() - from) : nullptr);
+            c_->drawLine(left, y, right, y, p);
+        }
+        return true;
+    }
     // SkParagraph floors the baseline (raised or lowered by the run's offset) to
     // a whole point. Finds which line and offset gave `y`, and undoes that.
     float baseline(float y) const {
@@ -1014,33 +1055,25 @@ private:
     const SrTextLayout *l_;
     const Piece &p_;
     float alpha_;
+    std::vector<float> moved_{0};
 };
 }  // namespace
 
-// SkParagraph has one style for all lines of a run. This is for runs that are underlined too.
 static void draw_strikethrough(SkCanvas *c, const SrTextLayout *l, const Run &r, int64_t from, float alpha) {
-    SkFontMetrics m;
-    SkFont(r.font->typeface, (float)(r.font->size * r.font->draw_scale)).getMetrics(&m);
-    SkScalar thick, at;
-    if (!m.hasStrikeoutThickness(&thick) || !(thick > 0)) thick = (float)r.font->size / 14;
-    if (!m.hasStrikeoutPosition(&at)) at = -m.fXHeight / 2;
+    const float thick = (float)r.font->size / 17, at = (float)r.font->size * -5 / 17;  // measured, as in line_pattern
     SkPaint p;
     p.setAntiAlias(true);
     p.setColor4f(sk(r.a.strikethrough_color.a > 0 ? r.a.strikethrough_color : r.a.color));
     p.setAlphaf(p.getAlphaf() * alpha);
     const int kind = r.a.strikethrough;
-    if (kind == SR_LINE_DASHED || kind == SR_LINE_DOTTED) {
-        const float unit = (float)r.font->size / 14, dash = kind == SR_LINE_DASHED ? 4 * unit : unit, gap = kind == SR_LINE_DASHED ? 2 * unit : 1.5f * unit;
-        p.setPathEffect(SkDashPathEffect::Make(SkSpan<const SkScalar>({dash, gap}), 0));
-        p.setStroke(true), p.setStrokeWidth(thick);
-    }
+    if (kind >= SR_LINE_DOTTED) p.setPathEffect(line_pattern(kind, thick, 0)), p.setStroke(true), p.setStrokeWidth(thick);
     for (auto &line : l->lines) {
         const int64_t a = std::max(from, line.start), b = std::min(from + (int64_t)r.text.size(), line.end);
         const float y = (float)(line.baseline - r.a.baseline_offset) + at;
         for (auto &box : l->boxes(l->piece(line), a, b)) {
             const SkRect d = SkRect::MakeLTRB(box.rect.fLeft, y, box.rect.fRight, y + thick);
             if (d.isEmpty()) continue;
-            if (p.getPathEffect()) { c->drawLine(d.fLeft, y, d.fRight, y, p); continue; }
+            if (p.getPathEffect()) { c->drawLine(d.fLeft, d.centerY(), d.fRight, d.centerY(), p); continue; }
             c->drawRect(d, p);
             if (kind == SR_LINE_DOUBLE) c->drawRect(d.makeOffset(0, 3), p);
         }
@@ -1062,7 +1095,7 @@ void draw_text(SkCanvas *c, const SrTextLayout *l, SkPoint origin, float alpha) 
     }
     int64_t at = 0;
     for (auto &r : l->runs) {
-        if (r.a.underline && r.a.strikethrough) draw_strikethrough(c, l, r, at, alpha);
+        if (r.a.strikethrough) draw_strikethrough(c, l, r, at, alpha);
         if (r.attachment && (r.image || r.picture)) {
             const Line *line = l->line_of(at);
             auto boxes = l->boxes(l->piece(*line), at, at + 1);

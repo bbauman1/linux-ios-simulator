@@ -54,6 +54,8 @@ public struct Transaction: Sendable {
     /// Where a `ScrollPosition` that changes in this transaction puts its view.
     public var scrollTargetAnchor: UnitPoint?
     public var dismissBehavior = DismissBehavior.interactive
+    /// For changes that go on by themselves for good, such as those of a `TimelineView`. Nobody has to wait for their end.
+    var isEndless = false
     var completions: [@MainActor @Sendable () -> Void] = []
     var values = Values()
     public init() {}

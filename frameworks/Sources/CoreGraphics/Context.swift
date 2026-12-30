@@ -22,6 +22,8 @@ public final class CGContext {
     private let flip: CGAffineTransform
     private var pixels: UnsafeMutableRawPointer
     private let ownsPixels: Bool
+    /// The renderer draws on `pixels` itself, so there is nothing to copy between them.
+    private let isDirect: Bool
     private var isShared: Bool
     private var lastSeen: Data
     private var builder = CGMutablePath()  // in base space, so later changes of the CTM do not move it
@@ -39,13 +41,19 @@ public final class CGContext {
               let format = PixelFormat(space: space, info: CGBitmapInfo(rawValue: bitmapInfo), bitsPerPixel: nil) else { return nil }
         guard format.bytes == 4 || format.bytes == 1, format.alpha != .first, format.alpha != .last else { return nil }
         let row = bytesPerRow == 0 ? (width * format.bytes + 15) / 16 * 16 : bytesPerRow
-        guard row >= width * format.bytes, let ref = sr_context_create_bitmap(Int32(width), Int32(height), 1) else { return nil }
+        guard row >= width * format.bytes else { return nil }
+        let pixels = data ?? .allocate(byteCount: row * height, alignment: 16)
+        if data == nil { pixels.initializeMemory(as: UInt8.self, repeating: 0, count: row * height) }
+        let direct = format.direct.flatMap { sr_context_create_bitmap_on(pixels, Int32(width), Int32(height), Int64(row), $0, 1) }
+        guard let ref = direct ?? sr_context_create_bitmap(Int32(width), Int32(height), 1) else {
+            if data == nil { pixels.deallocate() }
+            return nil
+        }
+        self.pixels = pixels; isDirect = direct != nil
         self.ref = ref; self.format = format; self.width = width; self.height = height
         self.bytesPerRow = row; colorSpace = format.alpha == .alphaOnly ? nil : space
-        ownsPixels = data == nil; isShared = data != nil
-        pixels = data ?? .allocate(byteCount: row * height, alignment: 16)
-        lastSeen = Data(count: row * height)
-        if data == nil { pixels.initializeMemory(as: UInt8.self, repeating: 0, count: row * height) }
+        ownsPixels = data == nil; isShared = data != nil && direct == nil
+        lastSeen = Data(count: direct == nil ? row * height : 0)
         flip = CGAffineTransform(1, 0, 0, -1, 0, CGFloat(height))
         readSharedPixels()
         sr_context_concat(ref, sr(flip))
@@ -55,13 +63,15 @@ public final class CGContext {
         self.init(data: data, width: width, height: height, bitsPerComponent: bitsPerComponent, bytesPerRow: bytesPerRow, space: space, bitmapInfo: bitmapInfo.rawValue)
     }
     /// UIKit's own context object, when this is the context that a view is drawing in. See Bridge.swift.
+    /// UIKit may have drawn in this context without a call to it.
+    public var _simDrawnElsewhere = false
     public private(set) var _simOwner: UnsafeMutableRawPointer?
     init(live ref: OpaquePointer, owner: UnsafeMutableRawPointer?) {
         sr_retain(UnsafeMutableRawPointer(ref))
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         self.ref = ref; _simOwner = owner; colorSpace = space; width = 0; height = 0; bytesPerRow = 0; flip = .identity
         format = PixelFormat(space: space, info: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), bitsPerPixel: nil)!
-        pixels = .allocate(byteCount: 1, alignment: 1); ownsPixels = true; isShared = false; lastSeen = Data()
+        pixels = .allocate(byteCount: 1, alignment: 1); ownsPixels = true; isShared = false; isDirect = false; lastSeen = Data()
     }
 
     deinit {
@@ -99,7 +109,8 @@ public final class CGContext {
         if isShared && layers == 0 { writePixels() }
     }
     public var data: UnsafeMutableRawPointer? {
-        if !isShared { isShared = true; writePixels() }
+        if isDirect { return pixels }
+        if !isShared || _simDrawnElsewhere { isShared = true; _simDrawnElsewhere = false; writePixels() }
         return pixels
     }
     public func makeImage() -> CGImage? {
