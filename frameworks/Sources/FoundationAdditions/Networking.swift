@@ -156,3 +156,9 @@ extension URLSessionConfiguration {
   public var tlsMinimumSupportedProtocolVersion: tls_protocol_version_t { get { version("_tlsMinimum", .TLSv12) } set { set(newValue, "_tlsMinimum") } }
   public var tlsMaximumSupportedProtocolVersion: tls_protocol_version_t { get { version("_tlsMaximum", .TLSv13) } set { set(newValue, "_tlsMaximum") } }
 }
+extension URLSessionConfiguration {
+  /// Linux has the name but forbids its use.
+  public enum _MultipathServiceType: Int, Sendable { case none, handover, interactive, aggregate }
+  /// Kept only: there is one network.
+  public var multipathServiceType: _MultipathServiceType { get { connectionProxyDictionary?["_multipath"] as? _MultipathServiceType ?? .none } set { connectionProxyDictionary = (connectionProxyDictionary ?? [:]).merging(["_multipath": newValue]) { $1 } } }
+}

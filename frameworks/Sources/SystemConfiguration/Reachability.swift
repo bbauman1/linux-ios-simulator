@@ -131,3 +131,5 @@ public func SCNetworkReachabilityScheduleWithRunLoop(_ target: SCNetworkReachabi
 public func SCNetworkReachabilityUnscheduleFromRunLoop(_ target: SCNetworkReachability, _ runLoop: RunLoop, _ mode: CFString) -> Bool {
     SCNetworkReachabilitySetDispatchQueue(target, nil)
 }
+/// With a CFRunLoop. Only the main one is meant.
+@_disfavoredOverload @discardableResult public func SCNetworkReachabilityScheduleWithRunLoop(_ target: SCNetworkReachability, _ runLoop: AnyObject?, _ mode: CFString) -> Bool { SCNetworkReachabilityScheduleWithRunLoop(target, RunLoop.main, mode) }

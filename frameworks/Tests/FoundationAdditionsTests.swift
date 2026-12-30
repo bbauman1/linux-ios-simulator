@@ -202,6 +202,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
 same(sizes["a"] as? NSNumber, 3, "CGFloat to NSNumber"); same(sizes["b"] as? CGFloat, 4, "NSNumber to CGFloat"); same(sizes["b"] as? Int, 4, "still an Int")
 let linked = AttributedString("né😀 see https://x.y ok"), place = NSRange(location: 9, length: 11), part = Range(place, in: linked)
 same(part.map { String(linked[$0].characters) }, "https://x.y", "a range of an attributed string"); same(part.map { NSRange($0, in: linked) }, place, "and back"); check(Range(NSRange(location: 90, length: 1), in: linked) == nil, "outside it")
+let session = URLSessionConfiguration.default; session.multipathServiceType = .handover; session.tlsMinimumSupportedProtocolVersion = .TLSv13
+same(session.multipathServiceType, .handover, "several paths"); same((session.copy() as! URLSessionConfiguration).tlsMinimumSupportedProtocolVersion, .TLSv13, "copied too"); same(URLSessionConfiguration.default.tlsMinimumSupportedProtocolVersion, .TLSv12, "the usual one")
+final class Tally: @unchecked Sendable { var count = 0, spin = OS_SPINLOCK_INIT, spun = 0 }
+let tally = Tally(); DispatchQueue.concurrentPerform(iterations: 8) { _ in for _ in 0..<2000 { objc_sync_enter(tally); objc_sync_enter(tally); tally.count += 1; objc_sync_exit(tally); objc_sync_exit(tally); OSSpinLockLock(&tally.spin); tally.spun += 1; OSSpinLockUnlock(&tally.spin) } }
+same(tally.count, 16000, "synchronized"); same(tally.spun, 16000, "spinning"); same(objc_sync_exit(tally), -1, "not held")
+final class Named: NSObject { let title = "T" }; same(Named().value(forKey: "title") as? String, "T", "by name"); check(Named().value(forKey: "nothing") == nil, "no such name")
 finish("FoundationAdditions")
   }
 }
