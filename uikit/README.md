@@ -54,7 +54,7 @@ Each of these has a test in `tests/main.m`:
   its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
   `UIActivityIndicatorView`
 - Table editing (delete, insert and reorder controls, picking several rows, swipe actions on both sides) and navigation controller
-  toolbars. Their look is from memory of iOS, not measured against Apple's simulator
+  toolbars. Their iOS 18 look is from memory of iOS, not measured against Apple's simulator
 - `UITextInput` with tokenizer, selection rectangles and directions, and `NSParagraphStyle.hyphenationFactor`. Smart quotes, dashes and
   spacing settings are kept but do nothing
 - `UIImagePickerController`, `UIDocumentPickerViewController` and similar exist, but have no photos or files to offer
@@ -93,7 +93,8 @@ Each of these has a test in `tests/main.m`:
     that open as a popover from their button, popovers and alert text fields, measured against test apps 09 and 11. Menus open a
     little faster than Apple's, and large glass does not pick up colour from as far around it
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
-  - Missing: the search tab that turns the tab bar into a field (`automaticallyActivatesSearch`), and the glass keyboard
+  - Toolbars at the bottom of a page, whose pieces of glass flow into the next ones in `setToolbarItems:animated:`. Without the blur Apple adds on the way
+  - A search tab with `automaticallyActivatesSearch` gets its own round button, and the tab bar turns into the search field
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
 - `preferredTransition`, with the zoom of iOS 18 for pushed and presented pages, which can be pulled back into the view they came
   from. Its motion is from memory of iOS, not measured, and `dimmingVisualEffect` is not shown
@@ -164,7 +165,7 @@ accessory and input views, `UIToolbar`, the keyboard notifications and `keyboard
 `12-text-uikit` about 1% of a page's pixels differ visibly from iOS 18.0. Text has the edit menu, selection
 handles that drag, and holding to place the caret; the menu leaves out Apple's AutoFill, Look Up and Translate, and there is no
 magnifier. The emoji and dictation keys do nothing, the suggestion
-bar suggests nothing, letters don't pop up under the finger, and iOS 27 gets the same keyboard. Typing on a hardware keyboard
+bar suggests nothing, letters don't pop up under the finger. On iOS 27 it is a piece of glass; how a held key looks there is a guess. Typing on a hardware keyboard
 hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches.
 
 `06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ
