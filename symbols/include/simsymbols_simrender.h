@@ -47,4 +47,29 @@ static inline void sim_symbol_draw(SrContext *context, const SimSymbol *symbol, 
     }
 }
 
+// Draws the icon where symbol effects put its pieces: `motions` has one for each piece, counted with `colored` = color_count > 1.
+static inline void sim_symbol_draw_moving(SrContext *context, const SimSymbol *symbol, const SrColor *colors, int32_t color_count, const SimSymbolMotion *motions) {
+    if (color_count < 1) return;
+    const bool colored = color_count > 1;
+    const int32_t count = sim_symbol_piece_count(symbol, colored);
+    const bool joined = !colored && count > 1 && sim_symbol_is_cut(symbol);
+    SrPath *all = joined ? sr_path_create() : NULL;
+    SrColor first = colors[0];
+    for (int32_t i = 0; i < count; i++) {
+        if (motions[i].opacity <= 0 || motions[i].drawn <= 0) continue;
+        if (joined) {
+            sim_symbol_visit_moving(symbol, colored, i, &motions[i], sim_symbol_add_element_, all);
+            first.a = colors[0].a * motions[i].opacity;
+            continue;
+        }
+        int32_t level = colored ? sim_symbol_layer_level(symbol, sim_symbol_piece(symbol, colored, i).layer) : 0;
+        SrColor color = colors[level < color_count ? level : color_count - 1];
+        color.a *= motions[i].opacity;
+        SrPath *path = sr_path_create();
+        sim_symbol_visit_moving(symbol, colored, i, &motions[i], sim_symbol_add_element_, path);
+        sim_symbol_fill_(context, symbol, path, color);
+    }
+    if (joined) sim_symbol_fill_(context, symbol, all, first);
+}
+
 #endif  // SIMSYMBOLS_SIMRENDER_H

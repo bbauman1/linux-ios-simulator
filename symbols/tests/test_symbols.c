@@ -221,6 +221,42 @@ int main(int argc, char **argv) {
     look("plus.square", &s);
     CHECK(s.variable_steps == 0);
 
+    // Effects: every icon starts and ends at rest, and comes out whole.
+    for (int i = 0; i < count; i++) {
+        SimSymbolMotion m[SIM_SYMBOL_MOST_PIECES], n[SIM_SYMBOL_MOST_PIECES];
+        sim_symbol_lookup(sim_symbol_name_at(i), 100, 4, SIM_SYMBOL_MEDIUM, &s);
+        const int pieces = sim_symbol_piece_count(&s, true);
+        for (int kind = SIM_EFFECT_BOUNCE; kind <= SIM_EFFECT_WIGGLE; kind++) {
+            if (kind == SIM_EFFECT_SCALE) continue;  // it stays scaled
+            SimSymbolEffect e = {.kind = kind, .count = 1, .delay = -1};
+            sim_symbol_rest(m, pieces);
+            CHECK(!sim_symbol_effect_at(&s, true, &e, 60, -1, m));
+            for (int k = 0; k < pieces; k++)
+                CHECK(fabs(m[k].a - 1) + fabs(m[k].d - 1) + fabs(m[k].b) + fabs(m[k].x) + fabs(m[k].y) < 1e-6 && m[k].opacity == 1 && m[k].drawn == 1);
+        }
+        SimSymbolEffect on = {.kind = SIM_EFFECT_DRAW_ON, .delay = -1};
+        sim_symbol_rest(m, pieces);
+        sim_symbol_effect_at(&s, true, &on, 5, -1, m);
+        for (int k = 0; k < pieces; k++) CHECK(m[k].drawn <= 0 || m[k].opacity <= 0);
+        sim_symbol_rest(m, pieces);
+        CHECK(!sim_symbol_effect_at(&s, true, &on, 60, 5, m));
+        for (int k = 0; k < pieces; k++) CHECK(m[k].drawn == 1 && m[k].opacity == 1);
+        // Slashes and badges that come or go leave the new icon whole.
+        char base[128];
+        snprintf(base, sizeof base, "%s", sim_symbol_name_at(i));
+        char *part = strstr(base, ".slash");
+        SimSymbol plain;
+        if (!part) continue;
+        memmove(part, part + 6, strlen(part + 6) + 1);
+        if (sim_symbol_lookup(base, 100, 4, SIM_SYMBOL_MEDIUM, &plain) == SIM_SYMBOL_MISSING) continue;
+        const char *off[2] = {sim_symbol_name_at(i), base}, *onto[2] = {base, sim_symbol_name_at(i)};
+        CHECK(!sim_symbol_replace_at(&s, &plain, false, off, SIM_REPLACE_DOWN_UP, 1, 60, m, n));
+        for (int k = 0; k < sim_symbol_piece_count(&plain, false); k++) CHECK(n[k].opacity == 1 && n[k].drawn == 1);
+        for (int k = 0; k < sim_symbol_piece_count(&s, false); k++) CHECK(m[k].opacity == 0);
+        CHECK(!sim_symbol_replace_at(&plain, &s, false, onto, SIM_REPLACE_DOWN_UP, 1, 60, m, n));
+        for (int k = 0; k < sim_symbol_piece_count(&s, false); k++) CHECK(n[k].opacity == 1 && n[k].drawn == 1);
+    }
+
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }

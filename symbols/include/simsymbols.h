@@ -45,6 +45,7 @@ typedef struct {
         double scale, x, y, stroke;
         int32_t enclosure, steps_on, third, swapped;
         double fill;         // a value that fills a line or column evenly, or -1
+        double size;         // the point size
     } impl;
 } SimSymbol;
 
@@ -101,6 +102,55 @@ typedef struct { int32_t layer, step; } SimSymbolPiece;  // step: as in variable
 SIM_SYMBOL_API int32_t sim_symbol_piece_count(const SimSymbol *, bool colored);
 SIM_SYMBOL_API SimSymbolPiece sim_symbol_piece(const SimSymbol *, bool colored, int32_t index);
 SIM_SYMBOL_API void sim_symbol_visit_piece(const SimSymbol *, bool colored, int32_t index, SimSymbolVisitor, void *user);
+
+// Symbol effects (.symbolEffect, addSymbolEffect). Timing, sizes and fading are measured from clips of Apple's simulator, which
+// are the same on iOS 18.0 and 27.2. An effect says where each piece is at a time; how that gets on the screen is up to the caller.
+typedef enum {
+    SIM_EFFECT_APPEAR, SIM_EFFECT_DISAPPEAR, SIM_EFFECT_BOUNCE, SIM_EFFECT_BREATHE, SIM_EFFECT_PULSE, SIM_EFFECT_ROTATE,
+    SIM_EFFECT_SCALE, SIM_EFFECT_WIGGLE, SIM_EFFECT_VARIABLE_COLOR, SIM_EFFECT_DRAW_ON, SIM_EFFECT_DRAW_OFF
+} SimSymbolEffectKind;
+typedef enum {
+    SIM_EFFECT_ANY_WAY, SIM_EFFECT_UP, SIM_EFFECT_DOWN, SIM_EFFECT_LEFT, SIM_EFFECT_RIGHT, SIM_EFFECT_CLOCKWISE,
+    SIM_EFFECT_COUNTERCLOCKWISE, SIM_EFFECT_ANGLE
+} SimSymbolEffectDirection;
+typedef enum { SIM_EFFECT_BY_LAYER, SIM_EFFECT_WHOLE_SYMBOL, SIM_EFFECT_ONE_BY_ONE } SimSymbolEffectScope;
+typedef struct {
+    SimSymbolEffectKind kind;
+    SimSymbolEffectDirection direction;
+    SimSymbolEffectScope scope;
+    double angle;        // in degrees, for SIM_EFFECT_ANGLE
+    double speed;        // 1 is normal, and so is 0
+    int32_t count;       // how often it plays; 0: until it is stopped
+    double delay;        // seconds between two plays; negative for the effect's own
+    bool plain;          // breathe: without fading
+    bool cumulative, reverses, hides_inactive;  // variable color
+} SimSymbolEffect;
+typedef struct {
+    double a, b, c, d, x, y;  // as in CGAffineTransform, in the points of the image
+    double opacity;
+    double drawn;        // how much of its line is there, from 0 to 1. Pieces that aren't lines fade and grow instead
+    bool from_end;       // which end of the line is there
+} SimSymbolMotion;
+SIM_SYMBOL_API void sim_symbol_rest(SimSymbolMotion *motions, int32_t count);
+// Adds what an effect does `time` seconds after its start to `motions`, one for each piece. `stopped` is the time at which it was
+// switched off, or negative. Returns whether anything will still change by itself. Effects that hold a look, such as
+// disappear and scale, keep it until they are stopped. While draw on is active, the symbol waits hidden, and stopping draws it.
+SIM_SYMBOL_API bool sim_symbol_effect_at(const SimSymbol *, bool colored, const SimSymbolEffect *, double time, double stopped, SimSymbolMotion *motions);
+
+typedef enum { SIM_REPLACE_DOWN_UP, SIM_REPLACE_UP_UP, SIM_REPLACE_OFF_UP } SimSymbolReplaceStyle;
+// One symbol replacing another: both have to be drawn, the old one first. `names`: the old and the new name; symbols that differ only
+// in a badge or a slash keep the rest in place, unless `names` is NULL. Returns false once only the new one is left, at rest.
+SIM_SYMBOL_API bool sim_symbol_replace_at(const SimSymbol *old, const SimSymbol *new_, bool colored, const char *const names[2],
+                                          SimSymbolReplaceStyle, double speed, double time, SimSymbolMotion *old_motions, SimSymbolMotion *new_motions);
+
+// A piece where a motion puts it, without its opacity.
+SIM_SYMBOL_API void sim_symbol_visit_moving(const SimSymbol *, bool colored, int32_t index, const SimSymbolMotion *, SimSymbolVisitor, void *user);
+// The middle of what a piece draws, at rest.
+SIM_SYMBOL_API SimSymbolPoint sim_symbol_piece_middle(const SimSymbol *, bool colored, int32_t index);
+// How long the line is that a piece consists of, in ems and in the direction it is drawn, or 0 if it isn't a line.
+SIM_SYMBOL_API double sim_symbol_line_length(const SimSymbol *, bool colored, int32_t index);
+// Whether pieces are cut out of others, as the sign in `plus.circle.fill`: in one colour they have to be in one even-odd path.
+SIM_SYMBOL_API bool sim_symbol_is_cut(const SimSymbol *);
 
 // Every listed name, in byte order; NULL past the end. Names ending in .circle and so on also work without being listed.
 SIM_SYMBOL_API const char *sim_symbol_name_at(int32_t index);
