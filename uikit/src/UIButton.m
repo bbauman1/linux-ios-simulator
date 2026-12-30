@@ -319,6 +319,13 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   }
   return s;
 }
+// The tint of a disabled prominent button is gray, and lighter for lighter colors, as in SwiftUI's disabledOnGlass.
+static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
+  CGFloat r = 0, g = 0, b = 0, a = 1;
+  [[tint resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];
+  if (t.userInterfaceStyle == UIUserInterfaceStyleDark) return [UIColor colorWithWhite:MIN(0.03 + 0.98 * pow(MAX(0.17 * r + 0.72 * g + 0.11 * b, 0), 1.35), 1) alpha:0.348];
+  return [UIColor colorWithWhite:MIN(MAX(1.3 * (0.16 * r + 0.69 * g + 0.15 * b), 0), 0.76) alpha:0.45];
+}
 - (void)simUpdateConfigured {
   UIButtonConfiguration *c = _configuration;
   if (!_plate) { _plate = [UIView new]; _plate.userInteractionEnabled = NO; _plate.layer.cornerCurve = kCACornerCurveContinuous; [self insertSubview:_plate atIndex:0]; }
@@ -327,9 +334,8 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     if (_glass.kind != kind) { [_glass removeFromSuperview]; _glass = nil; }
     if (!_glass) { _glass = [[SIMGlassView alloc] initWithKind:kind]; [self insertSubview:_glass atIndex:0]; }
     BOOL prominent = c.simLook == GlassProminent || c.simLook == GlassClearProminent;
-    // A disabled prominent button is a little grayer than plain glass. Measured on iOS 27.2.
-    UIColor *off = !prominent ? nil : self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.57 alpha:0.25] : [UIColor colorWithWhite:0.63 alpha:0.3];
-    _glass.glassTint = !self.enabled ? off : c.baseBackgroundColor ?: prominent ? self.simAccent : nil;
+    UIColor *tint = c.baseBackgroundColor ?: prominent ? self.simAccent : nil;
+    _glass.glassTint = self.enabled ? tint : prominent ? OffOnGlass(tint, self.traitCollection) : nil;
   }
   UIBackgroundConfiguration *b = c.background;
   UIView *custom = b.simContent;

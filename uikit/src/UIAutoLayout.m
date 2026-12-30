@@ -65,6 +65,7 @@ static UIView *RootOf(UIView *v) { while (v.superview) v = v.superview; return v
   NSMapTable *_boxes;    // view or guide -> NSValue of Box *
   NSMapTable *_content;  // scroll view -> Box * of its content area
   NSMutableArray<NSMutableData *> *_storage;
+  NSHashTable<UIView *> *_named;  // the views that a constraint mentions
   UIView *_root;
 }
 - (instancetype)initWithRoot:(UIView *)root width:(Expr *)w height:(Expr *)h solver:(SIMSolver *)s {
@@ -116,7 +117,7 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
     return [self store:b for:item in:_boxes];
   }
   UIView *v = item;
-  if (v.translatesAutoresizingMaskIntoConstraints) {
+  if (![self solves:v]) {
     Box p = Outset([self box:v.superview], v.superview == _root ? UIEdgeInsetsZero : v.superview.alignmentRectInsets);
     CGRect f = v.frame;
     b = (Box){Plus(p.x, Constant(f.origin.x), 1), Plus(p.y, Constant(f.origin.y), 1), Constant(f.size.width), Constant(f.size.height)};
@@ -128,6 +129,13 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
     [self fit:b.h to:s.height view:v axis:UILayoutConstraintAxisVertical];
   }
   return [self store:b for:v in:_boxes];
+}
+/// With no constraint and no size of its own, a view keeps the frame it was given.
+- (BOOL)solves:(UIView *)v {
+  if (v.translatesAutoresizingMaskIntoConstraints) return NO;
+  if ([_named containsObject:v]) return YES;
+  CGSize s = v.simLayoutIntrinsicSize;
+  return s.width >= 0 || s.height >= 0;
 }
 - (void)fit:(Expr)e to:(CGFloat)size view:(UIView *)v axis:(UILayoutConstraintAxis)axis {
   if (size < 0) return;  // UIViewNoIntrinsicMetric
@@ -203,6 +211,8 @@ static void Collect(UIView *v, NSMutableArray *constraints, NSMutableArray<UIVie
 - (NSArray<UIView *> *)run {
   NSMutableArray *cs = [NSMutableArray new], *views = [NSMutableArray new];
   Collect(_root, cs, views);
+  _named = [NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
+  for (NSLayoutConstraint *c in cs) for (UIView *v in @[ ViewOf(c.firstItem) ?: _root, ViewOf(c.secondItem) ?: _root ]) [_named addObject:v];
   // Required ones first, so that the solver can say which one doesn't fit.
   for (int required = 1; required >= 0; required--)
     for (NSLayoutConstraint *c in cs) if ((c.priority >= 1000) == required) [self addConstraint:c];
@@ -271,7 +281,7 @@ static void UpdateConstraints(UIView *v) {
         for (UILayoutGuide *g in s->_guides) { CGRect f = [pass rectOf:g]; g.layoutFrame = CGRectOffset(f, -mine.origin.x, -mine.origin.y); }
         CGSize content;
         if ([v isKindOfClass:[UIScrollView class]] && [pass contentSize:&content of:v]) ((UIScrollView *)v).contentSize = content;
-        if (v == root || v.translatesAutoresizingMaskIntoConstraints) continue;
+        if (v == root || ![pass solves:v]) { s->_hasSolved = NO; continue; }
         // Round edges, not sizes, so neighbours still touch.
         CGRect p = [pass frameOf:v.superview];
         CGFloat x0 = Pixel(mine.origin.x) - Pixel(p.origin.x), y0 = Pixel(mine.origin.y) - Pixel(p.origin.y);

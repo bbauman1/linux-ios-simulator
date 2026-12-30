@@ -541,6 +541,8 @@ NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(
 - (BOOL)allowsImageOutput { return NO; }
 @end
 @implementation UIGraphicsImageRendererFormat
++ (instancetype)defaultFormat { return [super defaultFormat]; }
++ (instancetype)preferredFormat { return [super preferredFormat]; }
 - (id)copyWithZone:(NSZone *)z { UIGraphicsImageRendererFormat *f = [super copyWithZone:z]; f.scale = _scale; f.opaque = _opaque; return f; }
 - (instancetype)init { if ((self = [super init])) _scale = UIScreen.mainScreen.scale; return self; }
 @end

@@ -21,7 +21,7 @@ final class BarsController: UITabBarController {
     private static func page(_ title: String) -> UIViewController { UINavigationController(rootViewController: StripesViewController(title: title)) }
 }
 
-final class StripesViewController: UIViewController {
+class StripesViewController: UIViewController {
     init(title: String) {
         super.init(nibName: nil, bundle: nil)
         self.title = title
