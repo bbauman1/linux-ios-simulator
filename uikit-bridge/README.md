@@ -68,7 +68,7 @@ showed until something else replaces them.
    SwiftUI and uses UIKit names gets `import UIKit` there too, because Apple's SwiftUI brings UIKit along.
 6. **Notifications.** What UIKit posts goes on to the `NotificationCenter` of Swift's Foundation, which is a separate one.
 
-`Lists.swift` holds what Apple made generic or a struct for Swift: diffable data sources, cell registrations and accessories, on top of
+`Lists.swift` holds what Apple made generic or a struct for Swift: diffable data sources, section snapshots, cell registrations and accessories, on top of
 generated classes with an underscore. `STRUCT_CLASSES` in `generate.py` lists the classes that become structs by themselves, such as
 `UIButton.Configuration`. They copy their object before a change when someone else may see it too.
 
