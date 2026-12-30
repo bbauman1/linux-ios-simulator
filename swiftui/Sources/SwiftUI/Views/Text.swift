@@ -78,20 +78,20 @@ public struct Text: View, Equatable, Sendable {
         case .localized(let key, let table, let bundle):
             return key.pieces(table, bundle, env).flatMap { piece -> [ResolvedText.Run] in
                 switch piece {
-                case .string(let string, let marks): return [run(string, env, all + marks)]
+                case .string(let string, let marks): return run(string, env, all + marks)
                 case .text(let text, let marks): return text.runs(env, outer: all + marks)
                 }
             }
-        case .attributed(let string): return string.runs.map { run(String(string[$0.range].characters), env, all + Self.modifiers($0.attributes, env)) }
-        case .verbatim(let string): return [run(string, env, all)]
+        case .attributed(let string): return string.runs.flatMap { run(String(string[$0.range].characters), env, all + Self.modifiers($0.attributes, env)) }
+        case .verbatim(let string): return run(string, env, all)
         case .image(let image):
-            var run = run("\u{FFFC}", env, all)
+            var run = run("\u{FFFC}", env, all)[0]
             run.image = image.inline(run.font, run.paint, env)
             return [run]
-        case .date(let date, let style): return [run(Self.format(date, style, env), env, all)]
+        case .date(let date, let style): return run(Self.format(date, style, env), env, all)
         }
     }
-    private func run(_ string: String, _ env: EnvironmentValues, _ modifiers: [Modifier]) -> ResolvedText.Run {
+    private func run(_ string: String, _ env: EnvironmentValues, _ modifiers: [Modifier]) -> [ResolvedText.Run] {
         var font = env.font ?? .body
         var paint = ForegroundStyle().paint(in: env)
         var weight = env.fontWeight, design = env.fontDesign
@@ -130,7 +130,23 @@ public struct Text: View, Equatable, Sendable {
         }
         run.font = font.resolve(in: env)
         run.paint = paint
-        return run
+        return font.capitals.map { Self.smallCaps(run, $0) } ?? [run]
+    }
+    /// Our fonts have no small capitals, so these are capitals at about the height that iOS gives them.
+    private static func smallCaps(_ run: ResolvedText.Run, _ kind: Font.SmallCaps) -> [ResolvedText.Run] {
+        var result: [ResolvedText.Run] = [], wasSmall: Bool?
+        for character in run.string {
+            let isSmall = character.isLowercase ? kind != .uppercase : character.isUppercase && kind == .uppercase
+            if isSmall != wasSmall {
+                var part = run
+                part.string = ""
+                if isSmall { part.font.size *= 0.8 }
+                result.append(part)
+                wasSmall = isSmall
+            }
+            result[result.count - 1].string += isSmall ? character.uppercased() : String(character)
+        }
+        return result.isEmpty ? [run] : result
     }
     private static func format(_ date: Date, _ style: DateStyle, _ env: EnvironmentValues) -> String {
         let formatter = DateFormatter()

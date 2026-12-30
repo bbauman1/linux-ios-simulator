@@ -17,6 +17,8 @@ import Foundation
     case glass(GlassDrawing)
 }
 @_spi(Host) public struct ImageDrawing: Hashable, Sendable {
+    /// For accessibility, instead of the picture's name
+    var label: String?
     /// Draws the image's alpha in this paint.
     public var tint: Paint?
     /// Top, leading, bottom and trailing parts that keep their size, in points.
@@ -275,7 +277,7 @@ extension RenderNode {
             var image = element("image", label: BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
             if let part = drawing.outline { image.frame = [image.frame[0] + image.frame[2] * part.minX, image.frame[1] + image.frame[3] * part.minY, image.frame[2] * part.width, image.frame[3] * part.height] }
             result.insert(image, at: 0)
-        case .image(.named(let name), _): result.insert(element("image", label: BundledName.split(name).name), at: 0)
+        case .image(.named(let name), let drawing): if drawing.label != "" { result.insert(element("image", label: drawing.label ?? BundledName.split(name).name), at: 0) }
         case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)
         case .group, .shape, .glass, .image(.pixels, _): break
         }
