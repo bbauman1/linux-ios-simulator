@@ -62,3 +62,18 @@ extension CocoaError {
   public static var coderValueNotFound: Code { .coderValueNotFound }
   public static var coderInvalidValue: Code { .coderInvalidValue }
 }
+
+// Codable values inside archives. In an array, because a property list can't be a single string or number.
+extension NSKeyedArchiver {
+  public func encodeEncodable<T: Encodable>(_ value: T, forKey key: String) throws {
+    let encoder = PropertyListEncoder(); encoder.outputFormat = .binary
+    encode(try encoder.encode([value]) as NSData, forKey: key)
+  }
+}
+extension NSKeyedUnarchiver {
+  public func decodeTopLevelDecodable<T: Decodable>(_ type: T.Type, forKey key: String) throws -> T? {
+    guard let data = decodeObject(of: NSData.self, forKey: key) else { return nil }
+    return try PropertyListDecoder().decode([T].self, from: data as Data).first
+  }
+  public func decodeDecodable<T: Decodable>(_ type: T.Type, forKey key: String) -> T? { try? decodeTopLevelDecodable(type, forKey: key) }
+}

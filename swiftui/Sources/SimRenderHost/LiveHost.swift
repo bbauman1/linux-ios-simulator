@@ -27,6 +27,10 @@ nonisolated(unsafe) private var lastDrawn = 0.0
     }
 }
 
+/// "stop" ends an app with a signal. The app first goes to the background, as when someone leaves it, because many save their work then.
+/// The signal comes through a pipe, which wakes the run loop. A second one ends an app that hangs.
+private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
+
 /// Runs an app live in the viewer: input comes from its socket, and frames, the accessibility
 /// tree and "now idle" replies go back. The protocol is in viewer/PROTOCOL.md.
 @MainActor final class LiveHost {
@@ -35,12 +39,14 @@ nonisolated(unsafe) private var lastDrawn = 0.0
     private var host: ViewHost!, drawing: Drawing!, assets: AssetCatalog!
     private var size = CGSize.zero, scale: CGFloat = 3, isDark = false
     private let animator = Animator()
-    private var needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
+    private var hasStarted = false, needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
     private var needsSettling = false
     /// The last frame, which the engine may still be drawing. The status bar looks at it before the next one.
     private var started: (pixels: UnsafeMutableRawPointer, bytesPerRow: Int, movedPictures: UInt64?)?
     /// How often in a row a frame was only drawn again for the status bar.
     private var redraws = 0
+    /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since.
+    private var end = 0.0, loops = false
     private var statusBar: StatusBar!
 
     /// The finger that is down, and what to add to its times to get ours.
@@ -66,6 +72,17 @@ nonisolated(unsafe) private var lastDrawn = 0.0
         let input = DispatchSource.makeReadSource(fileDescriptor: simlink_fd(link), queue: .main)
         input.setEventHandler {}
         input.resume()
+        var before = sigaction(), stop: DispatchSourceRead?
+        if sigaction(SIGTERM, nil, &before) == 0, before.__sigaction_handler.sa_handler == nil, pipe(&stopPipe) == 0 {
+            var action = sigaction()
+            action.__sigaction_handler.sa_handler = { _ in var byte: UInt8 = 1; _ = write(stopPipe[1], &byte, 1) }
+            action.sa_flags = Int32(bitPattern: UInt32(SA_RESETHAND)) | SA_RESTART
+            sigaction(SIGTERM, &action, nil)
+            stop = DispatchSource.makeReadSource(fileDescriptor: stopPipe[0], queue: .main)
+            stop?.setEventHandler { MainActor.assumeIsolated { self.leave() } }
+            stop?.resume()
+        }
+        defer { stop?.cancel() }
         var isInside = false
         while true {
             pass()
@@ -83,6 +100,21 @@ nonisolated(unsafe) private var lastDrawn = 0.0
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: wait))
         }
     }
+    private func leave() {
+        sr_drawing_wait()
+        if host != nil {
+            goToBackground()
+            // Tasks that began just now may still save something.
+            let end = now() + 0.2
+            while now() < end { _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02)); usleep(1000) }
+            UserDefaults.standard.synchronize()
+            // Suites of settings and the like, which the additions to Foundation write a little later than the app sets them.
+            if let save = dlsym(nil, "sim_save_defaults") { unsafeBitCast(save, to: (@convention(c) () -> Void).self)() }
+        }
+        fflush(nil)
+        _exit(0)
+    }
+    private func goToBackground() { host.enter(.inactive); host.enter(.background) }
     /// Whether Info.plist lists orientations for such a device, and only sideways ones.
     private func isLandscapeOnly(_ device: String) -> Bool {
         let info = Bundle.main.infoDictionary ?? [:], key = "UISupportedInterfaceOrientations"
@@ -112,8 +144,11 @@ nonisolated(unsafe) private var lastDrawn = 0.0
             if needsRender || host.needsUpdate {
                 needsRender = false
                 let tree = host.render(at: time)
+                // The app is in front once its first screen is there.
+                if !hasStarted { hasStarted = true; host.enter(.active) }
                 statusBar.update(host.statusBar)
                 animator.update(tree, animation: host.animation, at: time)
+                if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             }
             tree = animator.frame(at: time)
         }
@@ -130,7 +165,9 @@ nonisolated(unsafe) private var lastDrawn = 0.0
         let due = lastFrame + 1 / 60
         lastFrame = due <= time && time < due + 1 / 60 ? due : time
         // Work that was queued on the main actor needs a turn of the run loop to show its effect.
-        if started == nil, !needsRender, !needsSettling, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
+        // Animations without an end draw in every pass.
+        let hasDrawn = started == nil || animator.isAnimating && time >= end
+        if hasDrawn, !needsRender, !needsSettling || animator.isAnimating, !host.needsUpdate || loops, !host.isAdvancing, time >= end { quietPasses += 1 } else { quietPasses = 0 }
         if quietPasses > 2 {
             for id in waitingForIdle { simlink_reply_ok(link, id) }
             waitingForIdle = []
@@ -173,6 +210,8 @@ nonisolated(unsafe) private var lastDrawn = 0.0
         case SIMLINK_KEY:
             let key = String(cString: event.text)
             if key == "keyboard" { host.showsKeyboard.toggle(); simlink_reply_ok(link, id); break }
+            if key == "background" { goToBackground(); simlink_reply_ok(link, id); break }
+            if key == "foreground" { host.enter(.inactive); host.enter(.active); simlink_reply_ok(link, id); break }
             if host.isEditingText { host.showsKeyboard = false }
             if host.pressKey(key) { simlink_reply_ok(link, id) } else { simlink_reply_error(link, id, "nothing on this screen uses this key") }
         case SIMLINK_TREE:
@@ -215,6 +254,7 @@ nonisolated(unsafe) private var lastDrawn = 0.0
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
         Self.setSizeClasses(&values, size)
+        values.scenePhase = .inactive
         statusBar = StatusBar(size: size, insets: insets(event), version: values.systemVersion, isDark: isDark)
         host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())

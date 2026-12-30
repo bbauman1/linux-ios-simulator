@@ -27,6 +27,11 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
 @protocol UITabBarDelegate <NSObject>
 @optional
 - (void)tabBar:(UITabBar *)tabBar didSelectItem:(UITabBarItem *)item;
+// Rearranging the items of a bar isn't there yet, so nothing calls these.
+- (void)tabBar:(UITabBar *)tabBar willBeginCustomizingItems:(NSArray<UITabBarItem *> *)items NS_SWIFT_NAME(tabBar(_:willBeginCustomizing:));
+- (void)tabBar:(UITabBar *)tabBar didBeginCustomizingItems:(NSArray<UITabBarItem *> *)items NS_SWIFT_NAME(tabBar(_:didBeginCustomizing:));
+- (void)tabBar:(UITabBar *)tabBar willEndCustomizingItems:(NSArray<UITabBarItem *> *)items changed:(BOOL)changed NS_SWIFT_NAME(tabBar(_:willEndCustomizing:changed:));
+- (void)tabBar:(UITabBar *)tabBar didEndCustomizingItems:(NSArray<UITabBarItem *> *)items changed:(BOOL)changed NS_SWIFT_NAME(tabBar(_:didEndCustomizing:changed:));
 @end
 @interface UITabBar : UIView
 @property(nullable, nonatomic, weak) id<UITabBarDelegate> delegate;
@@ -104,6 +109,10 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 - (nullable id<UIViewControllerInteractiveTransitioning>)tabBarController:(UITabBarController *)tabBarController interactionControllerForAnimationController:(id<UIViewControllerAnimatedTransitioning>)animationController NS_SWIFT_NAME(tabBarController(_:interactionControllerFor:));
 - (UIInterfaceOrientation)tabBarControllerPreferredInterfaceOrientationForPresentation:(UITabBarController *)tabBarController;
 - (UIInterfaceOrientationMask)tabBarControllerSupportedInterfaceOrientations:(UITabBarController *)tabBarController NS_SWIFT_NAME(tabBarControllerSupportedInterfaceOrientations(_:));
+// Nor is there a More screen in which to rearrange tabs.
+- (void)tabBarController:(UITabBarController *)tabBarController willBeginCustomizingViewControllers:(NSArray<__kindof UIViewController *> *)viewControllers NS_SWIFT_NAME(tabBarController(_:willBeginCustomizing:));
+- (void)tabBarController:(UITabBarController *)tabBarController willEndCustomizingViewControllers:(NSArray<__kindof UIViewController *> *)viewControllers changed:(BOOL)changed NS_SWIFT_NAME(tabBarController(_:willEndCustomizing:changed:));
+- (void)tabBarController:(UITabBarController *)tabBarController didEndCustomizingViewControllers:(NSArray<__kindof UIViewController *> *)viewControllers changed:(BOOL)changed NS_SWIFT_NAME(tabBarController(_:didEndCustomizing:changed:));
 @end
 typedef NS_ENUM(NSInteger, UITabBarControllerMode) { UITabBarControllerModeAutomatic, UITabBarControllerModeTabBar, UITabBarControllerModeTabSidebar };
 /// The list of tabs beside the page, in a wide window and with `mode` `.tabSidebar`. A phone never shows it.

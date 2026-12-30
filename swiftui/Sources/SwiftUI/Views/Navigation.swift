@@ -151,11 +151,14 @@ extension View {
 public struct ToolbarItemPlacement: Equatable, Sendable {
     enum Side { case leading, trailing, center, bottom, keyboard }
     let side: Side
-    var isEmphasized = false, isSecondary = false
+    var isEmphasized = false
+    /// Goes behind the button with three dots.
+    var isSecondary = false
+    /// Comes after the other buttons, wherever the app names it.
+    var isLast = false
     public static let largeTitle = Self(side: .center)
     public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing)
-    /// That it is on the trailing side is a guess.
-    public static let destructiveAction = Self(side: .trailing)
+    public static let destructiveAction = Self(side: .trailing, isLast: true)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     /// Behind the button with three dots.
     public static let secondaryAction = Self(side: .trailing, isSecondary: true)
@@ -542,7 +545,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         child = reconcile(child, apart { (view as! PreferenceReporter<Content, K>).content as any View }, env)
-        host.observePreferences(self) { [unowned self] in
+        host.observePreferences(self, isEarly: K.self is any WindowPreferenceKey.Type) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
             checkedVersion = version
@@ -603,7 +606,11 @@ struct NavigationBar: View {
     private var entries: [ToolbarEntry] { isWide ? bar.items.enumerated().sorted { ($1.element.layer, $0.offset) < ($0.element.layer, $1.offset) }.map(\.element) : bar.items }
     var hasInlineSearch: Bool { bar.hasInlineSearch(isPad: isWide, sizeClass) }
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, fold: CGFloat, floats: Bool, backTitle: Text?, back: @MainActor () -> Void
-    private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(shownItems.filter { $0.placement.side == side && !$0.isSpacer }.enumerated()) }
+    private func ordered(_ side: ToolbarItemPlacement.Side) -> [ToolbarEntry] {
+        let all = shownItems.filter { $0.placement.side == side }
+        return all.filter { !$0.placement.isLast } + all.filter(\.placement.isLast)
+    }
+    private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(ordered(side).filter { !$0.isSpacer }.enumerated()) }
     /// Buttons on glass: one capsule for each side, and a tinted one for the main action.
     private var glassButtons: some View {
         GlassBarLayout {
@@ -648,7 +655,7 @@ struct NavigationBar: View {
     }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
-        let groups = shownItems.filter { $0.placement.side == side && !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
+        let groups = ordered(side).filter { !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
         return ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
             ChildrenReader(ForEach(group, id: \.offset) { $0.element.barContent.environment(\.fontWeight, .medium) }) { children in
                 ForEach(Array(children.split { $0.traits.drawsOwnGlass }.enumerated()), id: \.offset) { _, run in
@@ -673,12 +680,12 @@ struct NavigationBar: View {
                         .accessibilityLabel(backTitle ?? Text("Back"))
                         .padding(.leading, -8)
                     }
-                    ForEach(items(.leading), id: \.offset) { $0.element.content }
+                    BarButtons(isTrailing: false, content: ForEach(items(.leading), id: \.offset) { $0.element.content })
                     if isEditor { titleView(isTitle: true).environment(\.labelStyle, AnyLabelStyle()) }
                 }
                 .modifier(BarButtonLook())
                 HStack(spacing: 16) {
-                    BarButtons(content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) })
+                    BarButtons(isTrailing: true, content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) })
                     if hasInlineSearch, let content = bar.search {
                         SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(width: search.isSearching.get() ? 310 : 238).environment(\.isInBar, false).imageScale(.medium).padding(.trailing, 1)
                     }
@@ -727,15 +734,16 @@ struct SharedBarGlass: View {
 private struct BarButtonLook: ViewModifier {
     func body(content: Content) -> some View { content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large) }
 }
-/// Bar buttons next to each other without glass. Room measured on iOS 18.0 for a symbol before a text.
+/// Bar buttons next to each other without glass. Each has room on both sides, measured on iOS 18.0, except at the ends of the bar.
 private struct BarButtons<Content: View>: View {
+    let isTrailing: Bool
     let content: Content
     var body: some View {
         ChildrenReader(content) { children in
             HStack(spacing: 8) {
                 ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
-                    let isSymbol = child.traits.textLeading == nil && child.traits.isButton
-                    child.padding(EdgeInsets(top: 0, leading: index == 0 ? 0 : isSymbol ? 10.8 : 8, bottom: 0, trailing: isSymbol && index < children.count - 1 ? 10.8 : 0))
+                    let isSymbol = child.traits.textLeading == nil && child.traits.isButton, room: CGFloat = isSymbol ? 10.8 : 8
+                    child.padding(EdgeInsets(top: 0, leading: index == 0 && !(isTrailing && child.traits.isButton) ? 0 : room, bottom: 0, trailing: child.traits.isButton && !(isTrailing && index == children.count - 1) ? room : 0))
                 }
             }
         }
@@ -941,7 +949,7 @@ struct PresentationRoot<Content: View>: View {
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
         .observePreference(PreferredSchemeKey.self) { preferredScheme = $0 }
-        .background { if preferredScheme != nil { Color.systemBackground.ignoresSafeArea() } }
+        .modifyItems { [fills = preferredScheme != nil] in WindowColorItem($0, id: $1, env: $2, fills: fills) }
         .environment(\.colorScheme, preferredScheme ?? scheme)
     }
 }
@@ -979,6 +987,17 @@ private struct PresentationView: View {
                 if let anchor = item.anchor { item.content.modifyItems { FloatingItem($0, id: $1, env: $2, anchor: anchor) }.avoidsKeyboard() }
             }
         }
+    }
+}
+/// Fills the window behind the view, however small that is.
+private final class WindowColorItem: UnaryItem {
+    let color: Paint?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, fills: Bool) { color = fills ? AnyShapeStyle(Color.systemBackground).paint(in: env) : nil; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        guard let color else { return super.render(in: rect, p, context) }
+        var back = RenderNode(id: -id, frame: context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y))
+        back.content = .shape(Path(back.bounds), color, ShapeDrawing())
+        return [back] + super.render(in: rect, p, context)
     }
 }
 /// Shrinks the screen behind a sheet into a card on black.

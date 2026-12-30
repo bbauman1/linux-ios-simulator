@@ -662,7 +662,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 
 @interface UIImageView () <SIMFrameClient>
 @end
-@implementation UIImageView { SIMSymbolMotions *_motions; UIImage *_frame; NSTimeInterval _since; BOOL _running, _registered, _tinted; }
+@implementation UIImageView { SIMSymbolMotions *_motions; UIImage *_frame; NSTimeInterval _since; BOOL _running, _registered, _tinted, _onGlass; }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) self.userInteractionEnabled = NO; return self; }
 - (instancetype)initWithImage:(UIImage *)i { return [self initWithImage:i highlightedImage:nil]; }
 - (instancetype)initWithImage:(UIImage *)i highlightedImage:(UIImage *)h {
@@ -689,7 +689,14 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 - (void)setHighlighted:(BOOL)h { _highlighted = h; [self simShowImage]; }
 - (UIImageDynamicRange)imageDynamicRange { return self.image ? UIImageDynamicRangeStandard : UIImageDynamicRangeUnspecified; }
 - (void)setContentMode:(UIViewContentMode)m { [super setContentMode:m]; [self simShowImage]; }
-- (void)tintColorDidChange { [self simShowImage]; }
+- (void)tintColorDidChange { [self simShowImage]; [self simPaintColors]; }
+- (void)simPaintColors {
+  // Only a tint of its own counts, not one from further out.
+  SrBlendMode mode = SIMGlassBlend(self, self.simSetTint);
+  if (mode == SR_BLEND_NORMAL && !_onGlass) return;
+  _onGlass = mode != SR_BLEND_NORMAL;
+  [self.layer simSet:SR_BLEND_MODE number:mode];
+}
 - (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; [self simShowImage]; }
 - (void)simShowImage {
   UITraitCollection *t = self.traitCollection;
@@ -798,4 +805,21 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 @end
 @implementation UIImage (UIImageRendererFormat)
 - (UIGraphicsImageRendererFormat *)imageRendererFormat { UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = self.scale; return f; }
+@end
+
+@implementation UIGraphicsImageRendererFormat (UIImageOlderNames)
+- (BOOL)prefersExtendedRange { return self.preferredRange == UIGraphicsImageRendererFormatRangeExtended; }
+- (void)setPrefersExtendedRange:(BOOL)on { self.preferredRange = on ? UIGraphicsImageRendererFormatRangeExtended : UIGraphicsImageRendererFormatRangeStandard; }
+@end
+@implementation UIImage (UIImageForObjectiveC)
+- (CIImage *)CIImage { return nil; }
++ (BOOL)supportsSecureCoding { return YES; }
+- (instancetype)initWithCoder:(NSCoder *)c {
+  NSData *data = [c decodeObjectOfClass:[NSData class] forKey:@"SIMImageData"];
+  return data ? [self initWithData:data scale:[c decodeDoubleForKey:@"SIMImageScale"] ?: 1] : nil;
+}
+- (void)encodeWithCoder:(NSCoder *)c {
+  [c encodeObject:UIImagePNGRepresentation(self) forKey:@"SIMImageData"];
+  [c encodeDouble:self.scale forKey:@"SIMImageScale"];
+}
 @end

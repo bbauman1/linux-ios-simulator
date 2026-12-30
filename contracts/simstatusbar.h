@@ -15,16 +15,23 @@
 /// the bar, not by dark mode: a white page in dark mode has black contents. `pixels` is the finished frame, four bytes a
 /// pixel in any order of red, green and blue with alpha last. Looks beside the contents, so it doesn't matter if they are
 /// already in the picture. Measured in glass apps on iOS 27.2:
-/// it turns light at gray 0.3 on the way down, is still light at 0.6 on the way up and dark at 0.8. iOS 18 isn't measured.
-static inline bool sim_status_bar_wants_light(const void *pixels, int64_t bytes_per_row, double scale, double width, double safe_top, bool was_light) {
+/// it turns light at gray 0.3 on the way down, is still light at 0.6 on the way up and dark at 0.8. There the time and the
+/// icons at the right each go by the page near them. iOS 18 isn't measured, and gets one look for both.
+typedef enum { SIM_BAR_DARK = 0, SIM_BAR_TIME_LIGHT = 1, SIM_BAR_ICONS_LIGHT = 2, SIM_BAR_LIGHT = 3 } SimBarLook;
+static inline int sim_status_bar_wants_light(const void *pixels, int64_t bytes_per_row, double scale, double width, double safe_top, int ios, int was) {
     const double spots[6] = {0.03, 0.08, 0.28, 0.33, 0.62, 0.67};
-    double sum = 0;
+    double sum[2] = {0, 0};
     for (int i = 0; i < 6; i++) for (int k = 1; k <= 3; k++) {
         const uint8_t *p = (const uint8_t *)pixels + (int64_t)(safe_top * k / 4 * scale) * bytes_per_row + (int64_t)(spots[i] * width * scale) * 4;
-        sum += (p[0] + 2 * p[1] + p[2]) / 1020.0;
+        sum[i > 3] += (p[0] + 2 * p[1] + p[2]) / 1020.0;
     }
-    sum /= 18;
-    return sum < 0.35 ? true : sum > 0.7 ? false : was_light;
+    if (ios < 26) { sum[0] = (sum[0] + sum[1]) / 18; return sum[0] < 0.35 ? SIM_BAR_LIGHT : sum[0] > 0.7 ? SIM_BAR_DARK : was; }
+    int look = 0;
+    for (int side = 0; side < 2; side++) {
+        double tone = sum[side] / (side ? 6 : 12);
+        look |= tone < 0.35 ? 1 << side : tone > 0.7 ? 0 : was & 1 << side;
+    }
+    return look;
 }
 
 static inline void sim__fill(SrContext *c, SrPath *p) { sr_context_draw_path(c, p, SR_DRAW_FILL); sr_release(p); }
@@ -67,9 +74,9 @@ static inline double sim__status_text(SrContext *c, SrFont *font, SrColor ink, c
     sr_release(l); sr_release(t);
     return wide;
 }
-static inline void sim__status_bar_draw_pad(SrContext *c, double width, bool light) {
-    double v = light ? 1 : 0;
-    SrColor ink = sr_rgba(v, v, v, 1);
+static inline void sim__status_bar_draw_pad(SrContext *c, double width, int look) {
+    double v = look & SIM_BAR_ICONS_LIGHT ? 1 : 0, w = look & SIM_BAR_TIME_LIGHT ? 1 : 0;
+    SrColor ink = sr_rgba(v, v, v, 1), left_ink = sr_rgba(w, w, w, 1);
     sr_context_save(c);
     char day[32] = "";
     time_t now = time(NULL);
@@ -78,9 +85,9 @@ static inline void sim__status_bar_draw_pad(SrContext *c, double width, bool lig
     char *gap = strstr(day, "  ");  // %e fills days below 10 with a space
     if (gap) memmove(gap, gap + 1, strlen(gap));
     SrFont *font = sr_font_create(NULL, 12, 600, false);
-    sim__status_text(c, font, ink, "9:41", 25, 16);
-    sim__status_text(c, font, ink, "AM", 51.2, 16);
-    sim__status_text(c, font, ink, day, 81, 16);
+    sim__status_text(c, font, left_ink, "9:41", 25, 16);
+    sim__status_text(c, font, left_ink, "AM", 51.2, 16);
+    sim__status_text(c, font, left_ink, day, 81, 16);
     sr_release(font);
 
     sr_context_set_fill_color(c, sr_rgba(v, v, v, 0.4));
@@ -111,9 +118,9 @@ static inline void sim__status_bar_draw_pad(SrContext *c, double width, bool lig
 
 /// The same on iOS 27.2: higher, with the app's name after the date, and without dots. Apple's shows a full battery as charging
 /// on a computer with a power cord, in green; ours is plain.
-static inline void sim__status_bar_draw_glass_pad(SrContext *c, double width, bool light, const char *name) {
-    double v = light ? 1 : 0;
-    SrColor ink = sr_rgba(v, v, v, 1);
+static inline void sim__status_bar_draw_glass_pad(SrContext *c, double width, int look, const char *name) {
+    double v = look & SIM_BAR_ICONS_LIGHT ? 1 : 0, w = look & SIM_BAR_TIME_LIGHT ? 1 : 0;
+    SrColor ink = sr_rgba(v, v, v, 1), left_ink = sr_rgba(w, w, w, 1);
     sr_context_save(c);
     char day[32] = "";
     time_t now = time(NULL);
@@ -122,13 +129,13 @@ static inline void sim__status_bar_draw_glass_pad(SrContext *c, double width, bo
     char *gap = strstr(day, "  ");
     if (gap) memmove(gap, gap + 1, strlen(gap));
     SrFont *font = sr_font_create(NULL, 14, 500, false);
-    sim__status_text(c, font, ink, "9:41", 25, 21.25);
-    sim__status_text(c, font, ink, "AM", 55.7, 21.25);
-    double end = 87.7 + sim__status_text(c, font, ink, day, 87.7, 21.25);
+    sim__status_text(c, font, left_ink, "9:41", 25, 21.25);
+    sim__status_text(c, font, left_ink, "AM", 55.7, 21.25);
+    double end = 87.7 + sim__status_text(c, font, left_ink, day, 87.7, 21.25);
     sr_release(font);
     if (name && *name) {
         font = sr_font_create(NULL, 14, 700, false);
-        sim__status_text(c, font, ink, name, end + 11.5, 21.25);
+        sim__status_text(c, font, left_ink, name, end + 11.5, 21.25);
         sr_release(font);
     }
     sr_context_set_fill_color(c, ink);
@@ -146,13 +153,13 @@ static inline void sim__status_bar_draw_glass_pad(SrContext *c, double width, bo
 }
 
 /// Draws the bar across the top of a screen `width` points wide. `safe_top` is the height of the safe area at the top, and
-/// `ios` the major version. On its side, a phone shows no status bar, so don't call this then.
+/// `ios` the major version, `look` a SimBarLook. On its side, a phone shows no status bar, so don't call this then.
 /// `name` is the app's, which an iPad shows on iOS 27.
-static inline void sim_status_bar_draw(SrContext *c, double width, double safe_top, int ios, bool light, const char *name) {
-    if (ios >= 26 && sim_status_bar_is_pad(width, safe_top)) { sim__status_bar_draw_glass_pad(c, width, light, name); return; }
-    if (sim_status_bar_is_pad(width, safe_top)) { sim__status_bar_draw_pad(c, width, light); return; }
-    bool glass = ios >= 26;
-    double v = light ? 1 : 0;
+static inline void sim_status_bar_draw(SrContext *c, double width, double safe_top, int ios, int look, const char *name) {
+    if (ios >= 26 && sim_status_bar_is_pad(width, safe_top)) { sim__status_bar_draw_glass_pad(c, width, look, name); return; }
+    if (sim_status_bar_is_pad(width, safe_top)) { sim__status_bar_draw_pad(c, width, look); return; }
+    bool glass = ios >= 26, light = look & SIM_BAR_ICONS_LIGHT;
+    double v = light ? 1 : 0, time = look & SIM_BAR_TIME_LIGHT ? 1 : 0;
     SrColor ink = sr_rgba(v, v, v, 1);
     // The baseline of the time, which is also the foot of the signal bars.
     double foot = safe_top >= 62 ? 38.67 : safe_top >= 59 ? 35.33 : safe_top >= 40 ? safe_top * 0.6 : safe_top * 0.5 + 6;
@@ -162,7 +169,7 @@ static inline void sim_status_bar_draw(SrContext *c, double width, double safe_t
 
     SrFont *font = sr_font_create(NULL, safe_top >= 40 ? 17 : 12, 600, false);
     SrTextAttributes a = sr_text_attributes_default();
-    a.font = font; a.color = ink;
+    a.font = font; a.color = sr_rgba(time, time, time, 1);
     SrText *t = sr_text_create();
     sr_text_append(t, "9:41", 4, &a);
     SrParagraphStyle style = sr_paragraph_style_default();
