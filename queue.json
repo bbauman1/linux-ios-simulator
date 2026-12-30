@@ -1,41 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 403,
-   "branch": "metal/recurrent",
-   "sha": "b746a452c11a837c59360db8a44611c3098c3a5a",
-   "title": "Add recurrent layers, quantized arrays and denoising to Metal Performance Shaders",
-   "since": 1798636569.4835818
-  },
-  {
-   "pr": 404,
-   "branch": "swiftui/merge",
-   "sha": "0273e57e64165fa8f488250f095e35e7dd7c39fb",
-   "title": "Add time texts, tab types, the Animatable macro and concentric corners",
-   "since": 1798636571.489024
-  },
-  {
-   "pr": 405,
-   "branch": "symbols/mark-layers",
-   "sha": "3623a1a1b73a40afafc76ca9fad0a6ad05ed7855",
-   "title": "Icons: color layers for about 350 more icons, badges in the right corner",
-   "since": 1798636667.1856275
-  },
-  {
-   "pr": 406,
-   "branch": "rendering/engine",
-   "sha": "b407707e3a71581b14ae33619e4bd09d8b39ba53",
-   "title": "Fill the straight sides of tall shapes once",
-   "since": 1798636767.930833
-  },
-  {
-   "pr": 407,
-   "branch": "sound/mixer",
-   "sha": "da43629118c1810234cb41ac80bd05068ec3d8cb",
-   "title": "Apps make sound",
-   "since": 1798636872.8988962
-  },
-  {
    "pr": 409,
    "branch": "viewer/release-time",
    "sha": "461a922562546e80e80277b1f72065bcd733a11e",
@@ -72,17 +37,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "867a8d79",
-  "prs": [
-   403,
-   404,
-   405,
-   406,
-   407
-  ],
-  "since": 1798636923.0564728,
-  "beat": 1798637756.52319
- },
+ "test": null,
  "limit": null
 }
