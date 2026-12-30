@@ -76,6 +76,13 @@
    "sha": "9bf9442b62a4301c6c9488ac43a251dc55ca4cc7",
    "title": "Match search, editing, page dots and empty pages, and read HTML and RTF",
    "since": 1798624186.2778835
+  },
+  {
+   "pr": 357,
+   "branch": "viewer/cheaper-recording",
+   "sha": "0977be3846083da4c45d86b0bb746b0f2562b4c9",
+   "title": "Recording slows the app less",
+   "since": 1798625049.041313
   }
  ],
  "refused": {},
