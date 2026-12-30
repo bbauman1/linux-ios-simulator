@@ -96,7 +96,10 @@ final class Password: NWProtocolFramerImplementation {
     static let label = "Password", definition = NWProtocolFramer.Definition(implementation: Password.self)
     required init(framer: NWProtocolFramer.Instance) {}
     func start(framer: NWProtocolFramer.Instance) -> NWProtocolFramer.StartResult { framer.scheduleWakeup(wakeupTime: .milliseconds(30)); return .willMarkReady }
-    func wakeup(framer: NWProtocolFramer.Instance) { framer.writeOutput(data: Data("sesame".utf8)) }
+    /// Ready once its own word is out and the other's is in, whichever comes first. Otherwise a message could go out before the word.
+    private var said = false, heard = false
+    private func next(_ framer: NWProtocolFramer.Instance) { if said, heard { framer.passThroughInput(); framer.passThroughOutput(); framer.markReady() } }
+    func wakeup(framer: NWProtocolFramer.Instance) { framer.writeOutput(data: Data("sesame".utf8)); said = true; next(framer) }
     func stop(framer: NWProtocolFramer.Instance) -> Bool { true }
     func cleanup(framer: NWProtocolFramer.Instance) {}
     func handleOutput(framer: NWProtocolFramer.Instance, message: NWProtocolFramer.Message, messageLength: Int, isComplete: Bool) {}
@@ -104,7 +107,7 @@ final class Password: NWProtocolFramerImplementation {
         var isRight = false
         guard framer.parseInput(minimumIncompleteLength: 6, maximumLength: 6, parse: { buffer, _ in isRight = buffer.map { Data($0) } == Data("sesame".utf8); return 6 }) else { return 6 }
         guard isRight else { framer.markFailed(error: .posix(.EACCES)); return 0 }
-        framer.passThroughInput(); framer.passThroughOutput(); framer.markReady()
+        heard = true; next(framer)
         return 0
     }
 }
