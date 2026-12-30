@@ -48,7 +48,7 @@ public struct DefaultGlassEffectShape: Shape {
     nonisolated public func path(in rect: CGRect) -> Path { Capsule().path(in: rect) }
 }
 extension View {
-    /// Glass has the shape of a rounded rectangle, capsule or circle. Any other shape gets the box around it.
+    /// Glass is lit along its edge as a rounded rectangle, capsule or circle. Any other shape is cut out of the box around it.
     public func glassEffect<S: Shape>(_ glass: Glass = .regular, in shape: S = DefaultGlassEffectShape(), isEnabled: Bool = true) -> some View {
         modifyItems { base, id, env in GlassItem(base, id: id, env: env, glass: isEnabled ? glass : .identity, shape: shape) }
     }
@@ -93,13 +93,21 @@ private struct GlassButtonBody: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.self) private var environment
     @Environment(\.isInBar) private var isInBar
+    @Environment(\.controlSize) private var size
+    @Environment(\.buttonBorderShape) private var border
     var body: some View {
+        let padding: (h: CGFloat, v: CGFloat) = switch size {
+        case .large, .extraLarge: (20, 15)
+        case .regular: (12, 7)
+        case .small, .mini: (10, 5)
+        }
+        let shape = border.kind == .automatic || isInBar ? .capsule : border.kind == .rounded(nil) ? .roundedRectangle(radius: size == .large || size == .extraLarge ? 12 : 7) : border
         let tint = isProminent ? Color(environment.prominentTint ?? environment.tintColor) : glass.tint
         configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil)
             .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
-            .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : 12).padding(.vertical, isInBar ? 0 : 7).frame(minWidth: isInBar ? 44 : nil, minHeight: isInBar ? 44 : nil)
-            .contentShape(Capsule())
-            .glassEffect(glass.tint(isEnabled ? tint : nil))
+            .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? 44 : nil, minHeight: isInBar ? 44 : nil)
+            .contentShape(shape)
+            .glassEffect(glass.tint(isEnabled ? tint : nil), in: shape)
             .opacity(configuration.isPressed ? 0.8 : 1)
             .trait { $0.drawsOwnGlass = true }
     }
@@ -127,17 +135,31 @@ private final class GlassItem: UnaryItem {
         case .frosted: kind = .frosted
         case .lens: kind = .lens
         }
-        let box = shape.path(in: node.bounds).boundingRect, half = min(box.width, box.height) / 2, radius: CGFloat
-        var bottomRadius: CGFloat?
+        let box = shape.path(in: node.bounds).boundingRect, half = min(box.width, box.height) / 2
+        var radius: CGFloat
+        var bottomRadius: CGFloat?, cut: Path?
         switch shape {
         case let shape as SheetShape: (radius, bottomRadius) = (shape.radius, shape.bottomRadius)
         case is DefaultGlassEffectShape, is Capsule, is Circle: radius = half
         case let shape as RoundedRectangle: radius = min(shape.cornerSize.width, half)
-        default: radius = 0
+        case let shape as ButtonBorderShape:
+            switch shape.kind {
+            case .capsule, .circle: radius = half
+            case .automatic, .rounded(nil): radius = min(7, half)
+            case .rounded(let own?): radius = min(own, half)
+            }
+        case let shape as UnevenRoundedRectangle:
+            // The renderer has one radius for the top and one for the bottom, so where left and right differ the path cuts the rounder corner.
+            let corners = shape.cornerRadii
+            radius = min(corners.topLeading, corners.topTrailing, half)
+            bottomRadius = min(corners.bottomLeading, corners.bottomTrailing, half)
+            if corners.topLeading != corners.topTrailing || corners.bottomLeading != corners.bottomTrailing { cut = shape.path(in: node.bounds) }
+        default: (radius, cut) = (0, shape.path(in: node.bounds))
         }
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
         pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius)]))
+        pane.clip = cut
         node.children.insert(pane, at: 0)
         return [node]
     }

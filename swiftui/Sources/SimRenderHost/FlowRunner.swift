@@ -35,6 +35,14 @@ private struct Flow: Decodable {
         UserDefaults.standard.register(defaults: [String(key.dropFirst()): value])
     }
 }
+/// An app can ask for one look in its Info.plist, whatever the system uses.
+func appLook(isDark: Bool) -> Bool {
+    switch Bundle.main.object(forInfoDictionaryKey: "UIUserInterfaceStyle") as? String {
+    case "Dark": true
+    case "Light": false
+    default: isDark
+    }
+}
 @MainActor func launchValues(isDark: Bool) -> EnvironmentValues {
     var values = EnvironmentValues()
     values.colorScheme = isDark ? .dark : .light
@@ -59,7 +67,7 @@ private struct Flow: Decodable {
 
     init(makeRootView: @escaping () -> AnyView) {
         self.makeRootView = makeRootView
-        isDark = environment["SIM_SCHEME"] == "dark"
+        isDark = appLook(isDark: environment["SIM_SCHEME"] == "dark")
         if environment["SIM_DEVICE"] == "iphone16" {
             (size, insets) = (CGSize(width: 393, height: 852), EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0))
         } else {
@@ -211,7 +219,7 @@ private struct Flow: Decodable {
     private func save(_ name: String) {
         let folder = URL(fileURLWithPath: environment["SIM_OUT"] ?? ".")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let base = folder.appendingPathComponent("\(name)-\(isDark ? "dark" : "light")")
+        let base = folder.appendingPathComponent("\(name)-\(ProcessInfo.processInfo.environment["SIM_SCHEME"] == "dark" ? "dark" : "light")")
         write(host.render(), to: base.lastPathComponent)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

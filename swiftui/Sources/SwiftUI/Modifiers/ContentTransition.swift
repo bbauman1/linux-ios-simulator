@@ -41,10 +41,13 @@ extension View {
             func width(_ string: String) -> CGFloat { string.isEmpty ? 0 : item.engine.measure(part(string), in: .unspecified).size.width }
             let full = item.engine.measure(text, in: .unspecified).size
             guard abs(full.width - rect.width) < 1, abs(full.height - rect.height) < 1 else { return nil }
-            var before = "", x: CGFloat = 0
+            var before = "", x: CGFloat = 0, afterSpace = false
             for (index, character) in string.enumerated() {
                 before.append(character)
+                // A space at the end has no width of its own, so the next character finds its place from its own width.
+                if character.isWhitespace { afterSpace = true; continue }
                 let end = width(before)
+                if afterSpace { x = end - width(String(character)); afterSpace = false }
                 // Places count from the end, so that 9 to 10 changes the ones and adds the tens.
                 parts.append((part(String(character)), [AnyHashable(string.count - index), AnyHashable(character)], x, end - x))
                 x = end

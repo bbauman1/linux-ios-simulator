@@ -208,7 +208,7 @@ extension RenderNode {
             AccessibilityElement(role: role, label: label, identifier: nil, value: value, frame: [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) })
         }
         let properties = accessibility
-        if properties?.isHidden == true { return [] }
+        if properties?.isHidden == true || opacity <= 0 { return [] }
         var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)

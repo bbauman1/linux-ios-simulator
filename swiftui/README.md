@@ -117,6 +117,9 @@ portable tests pass here; the other one checks how a key path is printed.
 - These compile and change nothing: `matchedGeometryEffect`, zoom transitions, pointer and hover effects, keyboard shortcuts, `onKeyPress`,
   `textSelection`, `menuOrder`, `fontWidth`, and more windows than one (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints and representations (`Modifiers/Accessibility.swift`).
+- `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
+  (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
+- An app with several windows opens the first one.
 - `ShareLink` and `ColorPicker` show, and tapping them does nothing: there is no share sheet or color panel (`Views/Sharing.swift`).
 - `searchable(isPresented:)` reports when a search begins and ends, but cannot start one. `onScrollPhaseChange` reports only `idle` and `interacting`.
 - Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. They color shapes but not text, and
