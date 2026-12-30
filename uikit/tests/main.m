@@ -4692,7 +4692,7 @@ static void TestTableEditing(NSString *root) {
   CGFloat low = v.tableView.adjustedContentInset.bottom;
   CHECK(n.toolbarHidden && !SIMHostFindElement(@"Tool"));
   [n setToolbarHidden:NO animated:YES]; SIMHostAdvance(0.5);
-  CHECK(v.tableView.adjustedContentInset.bottom == low + 44 && SIMHostFindElement(@"Tool"));
+  CHECK(v.tableView.adjustedContentInset.bottom == low + 49 && SIMHostFindElement(@"Tool"), "%g after %g", v.tableView.adjustedContentInset.bottom, low);  // measured on iOS 18.0
   CHECK(CGRectGetMaxY(n.toolbar.frame) == w.bounds.size.height - w.safeAreaInsets.bottom);
   SIMHostTap(Center(@"Tool")); SIMHostAdvance(0.5);
   CHECK([v.rows[0][0] isEqual:@"tooled"] && SIMHostFindElement(@"tooled"));
