@@ -1,4 +1,5 @@
 #include "frame.h"
+#include "kept.h"
 #include "trace.h"
 
 #include "include/core/SkBBHFactory.h"
@@ -27,7 +28,8 @@
 #define NAME(a, b) JOIN(a, b)
 extern "C" void NAME(__real_, FILL_PATH)(const SkPathRaw &, SkBlitter *, const SkIRect &, const SkIRect &, bool);
 extern "C" void NAME(__wrap_, FILL_PATH)(const SkPathRaw &path, SkBlitter *blitter, const SkIRect &box, const SkIRect &clip, bool rows) {
-    const SkIRect most = SkIRect::MakeLTRB(-8000, -8000, 16000, 16000);
+    // Beyond about 8,000 pixels, Skia's edges lose their way unless it cuts the shape.
+    const SkIRect most = SkIRect::MakeLTRB(-4000, -4000, 7000, 7000);
     if (clip.contains(box) || path.isInverseFillType() || !most.contains(box)) { NAME(__real_, FILL_PATH)(path, blitter, box, clip, rows); return; }
     SkRectClipBlitter inside;
     inside.init(blitter, clip);
@@ -99,12 +101,6 @@ thread_local bool Pool::inside = false;
 // What one thread does alone. The parts of a parallel job count as that job.
 #define TRACE(name, ...) Trace name; if (Trace::limit() >= 0 && !Pool::inside) name.begin(__VA_ARGS__)
 
-struct Reading final : SkDrawable {
-    std::function<void(SkCanvas *)> draw;
-    SkRect area;
-    SkRect onGetBounds() override { return area; }
-    void onDraw(SkCanvas *c) override { draw(c); }
-};
 // A picture that Skia neither unpacks nor cuts to the clip while recording.
 struct Whole final : SkDrawable {
     sk_sp<SkPicture> picture;
@@ -124,7 +120,7 @@ bool has_shader(const SkImageFilter *f) {
 }
 // A wide blur draws a lot around each strip, so it is better done once.
 bool blurs(const SkCanvas::SaveLayerRec &rec) { return rec.fPaint && is_soft(rec.fPaint->getImageFilter()); }
-bool needs_all(const SkCanvas::SaveLayerRec &rec) { return rec.fBackdrop || (rec.fPaint && has_shader(rec.fPaint->getImageFilter())); }
+bool needs_all(const SkCanvas::SaveLayerRec &rec) { return rec.fBackdrop || (rec.fPaint && (has_shader(rec.fPaint->getImageFilter()) || has_variable_blur(rec.fPaint->getImageFilter()))); }
 
 bool is_whole_image(const SkImage *i, const SkRect &from, const SkSamplingOptions &s) { return s.filter == SkFilterMode::kLinear && !s.useCubic && !s.isAniso() && from == SkRect::Make(i->bounds()); }
 
@@ -177,10 +173,11 @@ private:
 }  // namespace
 
 void in_parallel(int count, const std::function<void(int)> &work) { Pool::shared().run(count, work); }
-void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw) {
-    auto d = sk_make_sp<Reading>();
+void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key) {
+    auto d = sk_make_sp<LiveDrawable>();
     d->draw = std::move(draw);
-    d->area = area;
+    d->area = d->whole = area;
+    d->key = key;
     canvas->drawDrawable(d.get());
 }
 void draw_whole(SkCanvas *canvas, sk_sp<SkPicture> p) {
@@ -188,6 +185,48 @@ void draw_whole(SkCanvas *canvas, sk_sp<SkPicture> p) {
     d->picture = std::move(p);
     canvas->drawDrawable(d.get());
 }
+
+namespace {
+// A large part around the middle of the picture where all pixels are solid, or else where all are clear. Empty if there is none.
+SkIRect even_middle(const SkImage &image, bool *clear) {
+    SkPixmap all;
+    if (!image.peekPixels(&all) || all.info().bytesPerPixel() != 4 || (int64_t)all.width() * all.height() < 200000) return SkIRect::MakeEmpty();
+    const int w = all.width(), h = all.height(), kRows = 32, bands = (h + kRows - 1) / kRows;
+    const uint32_t want = *all.addr32(w / 2, h / 2) >> 24;
+    if (want != 0 && want != 255) return SkIRect::MakeEmpty();
+    *clear = want == 0;
+    const uint32_t flip = want ? ~0u : 0;
+    // Of the rows in each band: where they are all as wanted, going out from the middle column
+    std::vector<std::pair<int, int>> span(bands);
+    in_parallel(bands, [&](int i) {
+        int left = 0, right = w;
+        for (int y = i * kRows; y < std::min(h, (i + 1) * kRows) && left < right; y++) {
+            const uint32_t *p = all.addr32(0, y);
+            uint32_t any = 0;
+            for (int x = left; x < right; x++) any |= p[x] ^ flip;
+            if (any >> 24 == 0) continue;
+            int a = w / 2, b = w / 2;
+            while (a > left && p[a - 1] >> 24 == want) a--;
+            while (b < right && p[b] >> 24 == want) b++;
+            left = std::max(left, a), right = std::min(right, b);
+        }
+        span[i] = {left, right};
+    });
+    const auto [left, right] = span[bands / 2];
+    auto fits = [&, l = left, r = right](int i) { return span[i].first <= l && span[i].second >= r; };
+    int first = bands / 2, last = first + 1;
+    while (first > 0 && fits(first - 1)) first--;
+    while (last < bands && fits(last)) last++;
+    const SkIRect r = SkIRect::MakeLTRB(left, first * kRows, right, std::min(h, last * kRows));
+    return left < right && (int64_t)r.width() * r.height() > 100000 ? r : SkIRect::MakeEmpty();
+}
+sk_sp<SkImage> solid_part(const sk_sp<SkImage> &image, const SkIRect &r) {
+    SkPixmap all, part;
+    if (!image->peekPixels(&all) || !all.extractSubset(&part, r)) return nullptr;
+    part.reset(part.info().makeAlphaType(kOpaque_SkAlphaType), part.addr(), part.rowBytes());
+    return SkImages::RasterFromPixmap(part, [](const void *, void *image) { ((SkImage *)image)->unref(); }, SkRef(image.get()));
+}
+}  // namespace
 
 // ----------------------------------------------------------------- canvas
 class FrameCanvas final : public SkNWayCanvas {
@@ -282,28 +321,72 @@ private:
         if (backdrop) { read([&](SkCanvas *c) { c->setMatrix(SkM44()); content->draw(c); }); return; }
 
         // Where something in the layer reads pixels, the layer gets a frame of its own. Then only that is drawn alone.
-        SkIRect area;
+        SkIRect area, needed, most;
         sk_sp<SkImage> image;
+        KeptLayer *kept = nullptr;
         // The same for a wide blur, or each strip would have to draw a lot around it as well.
         const bool soft = is_soft(outer_.paint.getImageFilter());
         // And for a shader, which works on the whole layer with all cores.
         const SkMatrix flat = matrix.asM33();
         const bool shader = is_shader(outer_.paint.getImageFilter()) && flat.isScaleTranslate() && flat.getScaleX() > 0 && flat.getScaleY() > 0 &&
                             outer_.paint.isSrcOver() && !outer_.flags;
-        const bool known = (alone_ || soft || shader) && contents_area(matrix, *contents_.all, &area);
+        const bool known = (alone_ || soft || shader) && contents_area(matrix, *contents_.all, &area, &needed, &most);
         if (known) {
             if (area.isEmpty() && !shader) return;
-            if (auto own = area.isEmpty() ? nullptr : surface_->makeSurface(area.width(), area.height())) {
+            const SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};
+            bool still = false;
+            if (!shader && flat.isScaleTranslate()) {
+                TRACE(looking, "look for its picture");
+                if (auto what = fingerprint([&](SkCanvas *c) { content->draw(c); }, from)) kept = &kept_layer(*what);
+            }
+            if (kept) {
+                const uint64_t now = frames_begun();
+                const bool again = kept->frame && kept->frame + 3 >= now;  // some screens draw a few pictures of their own per frame
+                still = again && kept->last == from;
+                kept->last = from, kept->frame = now;
+                const SkVector by = from - kept->from;
+                const SkIPoint pixels = {(int)std::lround(by.x()), (int)std::lround(by.y())};
+                const bool fits = std::fabs(by.x() - pixels.x()) < 0.02f && std::fabs(by.y() - pixels.y()) < 0.02f && kept->exact;
+                if (kept->image && kept->area.contains(needed.makeOffset(-pixels.x(), -pixels.y())) && (fits || !still)) {
+                    // Between pixels, a moving layer is drawn at the nearest one. It gets its exact place once it rests.
+                    if (!fits) g_moved_pictures++;
+                    image = kept->image, area = kept->area.makeOffset(pixels.x(), pixels.y());
+                } else if (again) {
+                    area = most;
+                } else {
+                    kept = nullptr;
+                }
+            }
+            if (image) {}
+            else if (auto own = area.isEmpty() ? nullptr : surface_->makeSurface(area.width(), area.height())) {
                 TRACE(trace, "own picture, %d x %d%s%s", area.width(), area.height(), alone_ ? ", read" : "", soft ? ", soft" : "");
+                // Pictures in it have to be exact too, as it may stay for long.
+                struct Exact { bool before = g_exact_pictures; ~Exact() { g_exact_pictures = before; } } exact;
+                g_exact_pictures |= kept && still;
                 FrameCanvas inside(own);
                 inside.translate(-(float)area.left(), -(float)area.top());
                 content->draw(&inside);
                 inside.flush();
                 image = own->makeImageSnapshot();
+                if (kept) kept->image = image, kept->area = area, kept->from = from, kept->exact = still, kept->looked = false;
             }
         }
         TRACE(trace, "layer%s", soft && image ? " with its blur" : "");
         sk_sp<SkImageFilter> done = soft && image ? soft_prepared(outer_.paint.getImageFilter(), matrix.asM33(), image, area.topLeft(), outer_.clip) : nullptr;
+        // Nothing shows through the solid middle of a picture, so it is copied without looking at the shadow under it. In the clear
+        // middle of a frame, there is nothing to draw where its shadow doesn't reach.
+        SkIRect middle = SkIRect::MakeEmpty();
+        sk_sp<SkImage> solid;
+        if (done && casts_shadow(outer_.paint.getImageFilter()) && outer_.paint.isSrcOver()) {
+            bool clear = false;
+            if (kept && kept->looked) middle = kept->middle, clear = kept->clear;
+            else middle = even_middle(*image, &clear);
+            if (kept) kept->looked = true, kept->middle = middle, kept->clear = clear;
+            if (middle.isEmpty()) {}
+            else if (clear) middle = soft_beyond(outer_.paint.getImageFilter(), flat, middle);
+            else if (!(solid = solid_part(image, middle))) middle.setEmpty();
+            if (!middle.isEmpty()) middle.offset(area.topLeft());
+        }
         SkIPoint where = {0, 0};
         sk_sp<SkImage> shaded;
         if (shader && known && (image || area.isEmpty())) {
@@ -322,7 +405,21 @@ private:
                 SkPaint paint = outer_.paint;
                 paint.setImageFilter(done);
                 c->setMatrix(SkM44());
-                c->drawRect(done->computeFastBounds({}), paint);
+                const SkIRect all = done->computeFastBounds({}).roundOut();
+                auto part = [&](SkIRect r) { if (r.intersect(all)) c->drawRect(SkRect::Make(r), paint); };
+                if (!SkIRect::Intersects(middle, all)) { part(all); return; }
+                part(SkIRect::MakeLTRB(all.left(), all.top(), all.right(), middle.top()));
+                part(SkIRect::MakeLTRB(all.left(), middle.top(), middle.left(), middle.bottom()));
+                part(SkIRect::MakeLTRB(middle.right(), middle.top(), all.right(), middle.bottom()));
+                part(SkIRect::MakeLTRB(all.left(), middle.bottom(), all.right(), all.bottom()));
+                paint.setImageFilter(nullptr);
+                if (solid) c->drawImage(solid, (float)middle.left(), (float)middle.top(), SkSamplingOptions(), &paint);
+                return;
+            }
+            // A finished picture needs no layer around it.
+            if (image && outer_.paint.isSrcOver() && !outer_.paint.getImageFilter() && !outer_.flags) {
+                c->setMatrix(SkM44());
+                c->drawImage(image, (float)area.left(), (float)area.top(), SkSamplingOptions(), &outer_.paint);
                 return;
             }
             c->setMatrix(matrix);
@@ -343,7 +440,8 @@ private:
         main->restore();
     }
     // The pixels that the layer needs. False if the layer isn't drawn in the pixels of the screen.
-    bool contents_area(const SkM44 &matrix, const SkRect &content, SkIRect *area) const {
+    // `needed`: exactly. `area`: a little more. `most`: also what is out of sight, as far as another screen.
+    bool contents_area(const SkM44 &matrix, const SkRect &content, SkIRect *area, SkIRect *needed, SkIRect *most) const {
         const SkMatrix m = matrix.asM33();
         if (m.hasPerspective()) return false;
         SkIRect seen = outer_.clip;
@@ -351,11 +449,17 @@ private:
             if (!m.isScaleTranslate() && as_IFB(f)->getCTMCapability() != SkImageFilter_Base::MatrixCapability::kComplex) return false;
             seen = f->filterBounds(seen, m, SkImageFilter::kReverse_MapDirection, nullptr);
         }
-        if (outer_.bounds && !seen.intersect(m.mapRect(*outer_.bounds).roundOut())) seen.setEmpty();
-        if (!seen.intersect(content.roundOut())) seen.setEmpty();
+        auto cut = [&](SkIRect r) { return (!outer_.bounds || r.intersect(m.mapRect(*outer_.bounds).roundOut())) && r.intersect(content.roundOut()) ? r : SkIRect::MakeEmpty(); };
+        SkIRect around = cut(seen.makeOutset(surface_->width(), surface_->height()));
+        auto large = [&](const SkIRect &r) { return (int64_t)r.width() * r.height() > (int64_t)surface_->width() * surface_->height() * 2; };
+        if (large(around)) around = cut(seen.makeOutset(surface_->width() / 4, 0));
+        if (large(around)) around = cut(seen);
+        seen = cut(seen);
+        *needed = seen;
         // Blurs work on cells of pixels, which keep their places on the screen in most sizes.
-        if (!seen.isEmpty()) seen.fLeft = seen.fLeft >= 0 ? seen.fLeft / 48 * 48 : -((47 - seen.fLeft) / 48 * 48), seen.fTop = seen.fTop >= 0 ? seen.fTop / 48 * 48 : -((47 - seen.fTop) / 48 * 48);
-        *area = seen;
+        auto down = [](int v) { return v >= 0 ? v / 48 * 48 : -((47 - v) / 48 * 48); };
+        for (SkIRect *r : {&seen, &around}) if (!r->isEmpty()) r->fLeft = down(r->fLeft), r->fTop = down(r->fTop);
+        *area = seen, *most = around;
         return true;
     }
 
@@ -444,7 +548,11 @@ private:
 Frame::Frame(sk_sp<SkSurface> s, bool fresh) : canvas_(std::make_unique<FrameCanvas>(std::move(s), fresh)) {}
 Frame::~Frame() = default;
 static std::atomic<uint64_t> begun{1};
-std::unique_ptr<Frame> Frame::make(sk_sp<SkSurface> s, bool fresh) { begun++; return s ? std::unique_ptr<Frame>(new Frame(std::move(s), fresh)) : nullptr; }
+std::unique_ptr<Frame> Frame::make(sk_sp<SkSurface> s, bool fresh) {
+    begun++;
+    trim_kept_layers();
+    return s ? std::unique_ptr<Frame>(new Frame(std::move(s), fresh)) : nullptr;
+}
 std::shared_ptr<void> trace_frame(int width, int height) {
     if (Trace::limit() < 0) return nullptr;
     auto t = std::make_shared<Trace>();
