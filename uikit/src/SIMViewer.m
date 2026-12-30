@@ -107,7 +107,7 @@ static BOOL Turn(void) {
     switch (e.type) {
       case SIMLINK_CONFIGURE:
         if (started) break;
-        SIMHostSetDevice((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}});
+        SIMHostSetDevice((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}, {e.screen_width, e.screen_height}});
         SIMHostSetDarkMode(e.dark != 0);
         SIMStartApp(gPrincipal, gDelegate);
         started = YES;
@@ -123,7 +123,7 @@ static BOOL Turn(void) {
         break;
       }
       case SIMLINK_TURN: {
-        NSString *problem = started ? SIMHostTurn((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}}, e.by_app) : @"the app has not started";
+        NSString *problem = started ? SIMHostTurn((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}, {e.screen_width, e.screen_height}}, e.by_app) : @"the app has not started";
         if (problem) simlink_reply_error(link, e.request_id, problem.UTF8String); else simlink_reply_ok(link, e.request_id);
         break;
       }

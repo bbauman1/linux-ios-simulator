@@ -55,8 +55,10 @@ open class SCNGeometrySource: NSObject {
 
 open class SCNGeometryElement: NSObject {
   public let data: Data, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, bytesPerIndex: Int
-  open var primitiveRange = NSRange(location: NSNotFound, length: 0) { didSet { Changes.note() } }
-  open var pointSize: CGFloat = 1 { didSet { Changes.note() } }
+  open var primitiveRange = NSRange(location: NSNotFound, length: 0) { didSet { changes += 1; Changes.note() } }
+  open var pointSize: CGFloat = 1 { didSet { changes += 1; Changes.note() } }
+  /// Geometries that use this one make their triangles again when it grows.
+  private(set) var changes = 0
   open var minimumPointScreenSpaceRadius: CGFloat = 1, maximumPointScreenSpaceRadius: CGFloat = 1
   public init(data: Data?, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, bytesPerIndex: Int) {
     (self.data, self.primitiveType, self.primitiveCount, self.bytesPerIndex) = (data ?? Data(), primitiveType, primitiveCount, bytesPerIndex)
@@ -184,20 +186,21 @@ open class SCNGeometry: NSObject, NSCopying {
   open var subdivisionLevel = 0, wantsAdaptiveSubdivision = true, levelsOfDetail: [SCNLevelOfDetail]?, tessellator: Any?
   open var shaderModifiers: [SCNShaderModifierEntryPoint: String]?, program: Any?
   private let given: (sources: [SCNGeometrySource], elements: [SCNGeometryElement])?
-  private var made: Mesh?
+  private var made: Mesh?, madeFrom = 0
 
   public override init() { given = nil; super.init() }
   public init(sources: [SCNGeometrySource], elements: [SCNGeometryElement]?) { given = (sources, elements ?? []); super.init() }
   public required init?(coder: NSCoder) { nil }
-  init(copying other: SCNGeometry) { given = other.given; super.init(); (name, materials, subdivisionLevel, made, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.made, other.levelsOfDetail) }
+  init(copying other: SCNGeometry) { given = other.given; super.init(); (name, materials, subdivisionLevel, made, madeFrom, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.made, other.madeFrom, other.levelsOfDetail) }
 
   func build(_ mesh: Mesh) {}
   final func reshape() { made = nil; Changes.note() }
   var mesh: Mesh {
-    if let made { return made }
+    let changes = given?.elements.reduce(0) { $0 + $1.changes } ?? 0
+    if let made, madeFrom == changes { return made }
     let mesh: Mesh
     if let given { mesh = Mesh(given.sources, given.elements) } else { mesh = Mesh(); build(mesh) }
-    made = mesh; return mesh
+    made = mesh; madeFrom = changes; return mesh
   }
   /// Which material a part gets: they are used over and over.
   func material(for part: Int) -> SCNMaterial? { materials.isEmpty ? nil : materials[part % materials.count] }

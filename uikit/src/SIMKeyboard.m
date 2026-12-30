@@ -17,7 +17,7 @@ NSString *const UIKeyboardIsLocalUserInfoKey = @"UIKeyboardIsLocalUserInfoKey";
 static const CGFloat kRow = 54;
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 // Sideways on a phone the rows are lower, and the keys stay clear of the notch. A guess, no capture shows it.
-static BOOL Low(void) { CGSize s = UIScreen.mainScreen.bounds.size; return !SIMIsPad() && s.width > s.height; }
+static BOOL Low(void) { CGSize s = SIMWindowBounds().size; return !SIMOnPad() && s.width > s.height; }
 static const CGFloat kSquash = 0.7;
 #define kKeysFull (Glass() ? 216.0 : 233.0)
 // The keyboard of an iPad, measured on an 11-inch one with iOS 18.0, held upright and on its side.
@@ -42,7 +42,7 @@ static const PadLook kPadLooks[4] = {
    {7, 71.5, 136, 201}, {64.5, 64.5, 64.5, 64.5}, 5, 8, 22, 14, 15, 20, 47, 20, {25.5, 44}, 7, 8.5, 5, 185, {586, 656, 725.5}, {593, 663, 732.5}, {4, 108.5, 213, 291.5, 370.5, 449, 527.5, 632, 731, 830}},
   {1210, 373, {{8, 127.5, 223, 318.5, 414, 509.5, 605, 700.5, 796, 891.5, 987, 1082.5, 1202}, {8, 156, 251.5, 347, 442.5, 538, 633.5, 729, 824.5, 920, 1015.5, 1202}, {8, 199, 294.5, 390, 485.5, 581, 676.5, 772, 867.5, 963, 1058.5, 1202}, {8, 103.5, 199, 295, 930.5, 1066, 1202}},
    {10, 96, 181.5, 267.5}, {86, 85.5, 86, 85.5}, 7, 11, 27, 18, 19, 29, 59.5, 25, {35.5, 57}, 10, 13.5, 9.5, 222, {867.5, 963, 1058.5}, {867.5, 963, 1058.5}, {8, 151.5, 295, 418, 541, 664, 787, 930.5, 1066, 1202}}};
-static const PadLook *Pad(void) { return &kPadLooks[(Glass() ? 2 : 0) + (UIScreen.mainScreen.bounds.size.width > 1040)]; }
+static const PadLook *Pad(void) { return &kPadLooks[(Glass() ? 2 : 0) + (SIMWindowBounds().size.width > 1040)]; }
 #define kKeysHeight (SIMIsPad() ? Pad()->height : Low() ? 163.0 : kKeysFull)
 #define kBelow (SIMIsPad() ? 0.0 : Low() ? 8.0 : Glass() ? 68.0 : 58.0)
 #define kSuggestions (SIMIsPad() ? 55.0 : Low() ? 38.0 : Glass() ? 44.0 : 45.0)
@@ -787,7 +787,7 @@ CGFloat SIMKeyboardHeight(void) { return gHeight; }
 CGFloat SIMKeyboardOverlap(UIView *v) {
   if (gHeight <= 0 || !v.window || v.window == gWindow) return 0;
   CGRect f = [v convertRect:v.bounds toView:nil];
-  return MAX(0, MIN(f.size.height, CGRectGetMaxY(f) - (UIScreen.mainScreen.bounds.size.height - gHeight)));
+  return MAX(0, MIN(f.size.height, CGRectGetMaxY(f) - (SIMWindowBounds().size.height - gHeight)));
 }
 void SIMFollowKeyboard(id view) {
   if (!gFollowers) gFollowers = [NSHashTable weakObjectsHashTable];
@@ -810,7 +810,7 @@ static void Post(NSNotificationName n, CGRect from, CGRect to, NSTimeInterval d)
 static CGFloat HeightOf(UIView *v, CGFloat fallback) {
   if (v.bounds.size.height > 0) return v.bounds.size.height;
   CGFloat h = v.intrinsicContentSize.height;
-  if (h <= 0) h = [v systemLayoutSizeFittingSize:CGSizeMake(UIScreen.mainScreen.bounds.size.width, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
+  if (h <= 0) h = [v systemLayoutSizeFittingSize:CGSizeMake(SIMWindowBounds().size.width, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
   return h > 0 ? h : fallback;
 }
 static void Swap(UIView *__strong *slot, UIView *v) {
@@ -849,10 +849,10 @@ void SIMUpdateKeyboard(void) {
   BOOL types = [r conformsToProtocol:@protocol(UIKeyInput)] && (![r respondsToSelector:@selector(simWantsKeyboard)] || [(id)r simWantsKeyboard]);
   if ([r respondsToSelector:@selector(simWantsKeyboard)] && !types) input = nil;
   BOOL keys = types && !input && !Hardware(), typing = types && !input && !keys && SIMIsPad() && !Glass();
-  CGSize screen = UIScreen.mainScreen.bounds.size;
+  CGSize screen = SIMWindowBounds().size;
   CGFloat safe = SIMScreenSafeArea().bottom, below = safe > 0 ? kBelow : 0;
   if (!gWindow && (keys || typing || input || accessory)) {
-    gWindow = [[UITextEffectsWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    gWindow = [[UITextEffectsWindow alloc] initWithFrame:SIMWindowBounds()];
     gWindow.windowLevel = 10000;
     gHost = [_UIKBHost new];
     gHost->_back = Glass() ? [[SIMGlassView alloc] initWithKind:SR_GLASS_KEYBOARD] : [UIView new];

@@ -18,11 +18,14 @@ import _SwiftUI_UIKit
 }
 private struct Page: UIViewRepresentable {
   let settings: SceneView
+  /// The camera of the last update: the view may have made one of its own since.
+  final class Memory { weak var eye: SCNNode? }
+  func makeCoordinator() -> Memory { Memory() }
   func makeUIView(context: Context) -> SCNView { SCNView() }
   func updateUIView(_ view: SCNView, context: Context) {
     let options = settings.options
     if view.scene !== settings.scene { view.scene = settings.scene }
-    if let eye = settings.eye, view.pointOfView !== eye { view.pointOfView = eye }
+    if settings.eye !== context.coordinator.eye { view.pointOfView = settings.eye; context.coordinator.eye = settings.eye }
     if view.allowsCameraControl != options.contains(.allowsCameraControl) { view.allowsCameraControl = options.contains(.allowsCameraControl) }
     if view.antialiasingMode != settings.smooth { view.antialiasingMode = settings.smooth }
     view.rendersContinuously = options.contains(.rendersContinuously); view.autoenablesDefaultLighting = options.contains(.autoenablesDefaultLighting)

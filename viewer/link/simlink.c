@@ -256,8 +256,6 @@ simlink *simlink_connect(const char *path) {
         return NULL;
     }
     l->fd = fd;
-    // What the app prints would otherwise wait until there are 4 KB of it, and is lost if the app is stopped before.
-    if (!isatty(STDOUT_FILENO)) setvbuf(stdout, NULL, _IOLBF, 0);
     pthread_mutex_init(&l->lock, NULL);
     pthread_mutex_init(&l->writing, NULL);
     pthread_cond_init(&l->moved, NULL);
@@ -334,6 +332,9 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
     e->text = l->text ? l->text : "";
     e->width = number(json, "width");
     e->height = number(json, "height");
+    e->screen_width = number(json, "screenWidth");
+    e->screen_height = number(json, "screenHeight");
+    if (e->screen_width <= 0 || e->screen_height <= 0) { e->screen_width = e->width; e->screen_height = e->height; }
     e->scale = number(json, "scale");
     e->safe_top = number(json, "safeTop");
     e->safe_bottom = number(json, "safeBottom");

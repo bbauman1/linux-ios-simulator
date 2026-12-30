@@ -41,11 +41,14 @@ after() { until [ -e "$objects/ended-$1" ]; do [ -d "$objects" ] || exit 1; slee
 swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -suppress-warnings @"$crypto/swift-flags" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCryptoSupport.a" "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Compression/compression.c -o "$objects/compression.o"
-swift_module Compression Sources/Compression -swift-version 6 -import-underlying-module "$objects/compression.o" -lz -ldl &
+clang -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Wno-sign-compare -Werror -I modules -c Sources/Compression/blocks.c -o "$objects/blocks.o"
+for file in lzfse_decode_base lzfse_encode lzfse_encode_base lzfse_fse lzvn_decode_base lzvn_encode_base; do clang -O2 -fPIC -fvisibility=hidden -w -c "Sources/Compression/lzfse/$file.c" -o "$objects/$file.o"; done
+swift_module Compression Sources/Compression -swift-version 6 -import-underlying-module "$objects"/{compression,blocks,lzfse_decode_base,lzfse_encode,lzfse_encode_base,lzfse_fse,lzvn_decode_base,lzvn_encode_base}.o -lz -ldl &
 compression=$!
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CoreFoundation/breaks.c -o "$objects/breaks.o"
 swift_module CoreFoundation Sources/CoreFoundation -swift-version 5 "$objects/breaks.o" -l_FoundationICU
 swift_module IOSurface Sources/IOSurface -swift-version 5
+for name in notify dnssd; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 # Darwin has a folder of its own, because packages that also support Linux ask whether Darwin exists. It is two levels down,
 # since clang also looks for modules one level below each search path.
 # Darwin shows os_unfair_lock, which comes with the os module of xcode-build/. A copy goes to darwin/os, for those who have no other.
@@ -69,7 +72,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  swift_module ObjectiveC Sources/ObjectiveC -swift-version 5 && [ ! -f "$out/ObjectiveC.swiftmodule" ] || mv "$out"/ObjectiveC.swift* "$out/objectivec/include/"
  # Macros run inside the compiler, which has swift-syntax loaded already. So the plugins name no folder, and Swift can be anywhere.
  host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
- for name in SwiftData CoreData TipKit FoundationModels; do
+ for name in SwiftData CoreData TipKit FoundationModels AppIntents; do
    [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $name "* ]] || continue
    swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -module-name ${name}Macros -emit-library -o "$out/plugins/lib${name}Macros.so" \
      -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
@@ -85,12 +88,12 @@ if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh
  swift_module JavaScriptCore Sources/JavaScriptCore -swift-version 5 -Xcc -fmodule-map-file=Sources/CJavaScript/module.modulemap "$objects/javascript.o" "$quickjs/libquickjs.a" -Xlinker --exclude-libs=ALL -lm) &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 (after FoundationAdditions; swift_module AppTrackingTransparency Sources/AppTrackingTransparency -swift-version 5) &
-for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork GameController; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &
 (swift_module AudioToolbox Sources/AudioToolbox -swift-version 6; swift_module AudioUnit Sources/AudioUnit -swift-version 6) &
-for name in WidgetKit Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 # The world map, the cities and the reader of map servers, for CoreLocation and MapKit
 clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 (swift_module _MapData Sources/_MapData -swift-version 6 -suppress-warnings -Xcc -fmodule-map-file=Sources/_MapData/module.modulemap "$objects/mapdata.o" -lz
@@ -106,7 +109,7 @@ clang++ -std=c++17 -O2 -fPIC -fsigned-char -fvisibility=hidden -Wno-unused-funct
 clang++ -std=c++17 -O2 -fPIC -fvisibility=hidden -c Sources/CMetal/numbers.cpp -o "$objects/numbers.o"
 wait "$compression"  # Metal unpacks files with it
 wait "$simd"         # and brings simd along
-(swift_module Spatial Sources/Spatial -swift-version 5; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
+swift_module Spatial Sources/Spatial -swift-version 5 &
 swift_module Metal Sources/Metal -swift-version 5 -import-underlying-module -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" "$objects/blocks.o" "$objects/numbers.o" -lstdc++ -ldl -lm
 (swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 -suppress-warnings
  swift_module MetalPerformanceShadersGraph Sources/MetalPerformanceShadersGraph -swift-version 5 -suppress-warnings) &
@@ -114,13 +117,13 @@ swift_module Metal Sources/Metal -swift-version 5 -import-underlying-module -sup
 if [ "${SIMRENDER_DIR:-}" ]; then
   (swift_module CoreGraphics Sources/CoreGraphics -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file=Sources/CPDF/module.modulemap -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib"
-   swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
    swift_module CoreText Sources/CoreText -swift-version 5 -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module CoreVideo Sources/CoreVideo -swift-version 6 -import-underlying-module
+   swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
    swift_module ModelIO Sources/ModelIO -swift-version 5 -suppress-warnings
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module VideoToolbox Sources/VideoToolbox -swift-version 5
@@ -131,7 +134,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
 else
   echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText, ImageIO and CoreImage" >&2
 fi
-(swift_module Network Sources/Network -swift-version 6 -Xcc -fmodule-map-file=Sources/CNetwork/module.modulemap "$objects/network.o" "$objects/tls.o" -ldl; swift_module SystemConfiguration Sources/SystemConfiguration -swift-version 6) &
+(after dnssd; after Security; swift_module Network Sources/Network -swift-version 6 -Xcc -fmodule-map-file=Sources/CNetwork/module.modulemap "$objects/network.o" "$objects/tls.o" -ldl; swift_module SystemConfiguration Sources/SystemConfiguration -swift-version 6) &
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$crypto/include" -c Sources/CSecurity/security.c -o "$objects/security.o"
 swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=Sources/CSecurity/module.modulemap "$objects/security.o" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
@@ -143,14 +146,16 @@ swift_module Accessibility Sources/Accessibility -swift-version 5 &  # needs Cor
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &
-swift_module Intents Sources/Intents -swift-version 5 &
+(after CoreLocation; swift_module Intents Sources/Intents -swift-version 5) &
+swift_module AppleArchive Sources/AppleArchive -swift-version 6 -suppress-warnings -I "$out" -lCompression &
 swift_module FoundationModels Sources/FoundationModels -swift-version 5 &
-(after UserNotifications; swift_module ActivityKit Sources/ActivityKit -swift-version 5) &
-swift_module HealthKit Sources/HealthKit -swift-version 5 &
+(after UserNotifications; after notify; swift_module ActivityKit Sources/ActivityKit -swift-version 5) &
+(after CoreLocation; swift_module HealthKit Sources/HealthKit -swift-version 5) &
 swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swift-version 5 &
 for job in $(jobs -p); do wait "$job"; done
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(tr '\n' ' ' < "$objects/failed")" >&2; exit 1; }
 swift_module AppIntents Sources/AppIntents -swift-version 5
+swift_module WidgetKit Sources/WidgetKit -swift-version 5
 swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
 swift_module PhotosUI Sources/PhotosUI -swift-version 6
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(sort -u "$objects/failed" | tr '\n' ' ')" >&2; exit 1; }

@@ -74,16 +74,16 @@ open class SWHighlightChangeEvent: NSObject, @unchecked Sendable {
   public convenience init(highlight: SWHighlight, trigger: SWHighlightChangeEventTrigger) { self.init() }
 }
 public enum SWHighlightChangeEventTrigger: Int, Sendable {
-  case edit
-  case comment
+  case edit = 1
+  case comment = 2
 }
 open class SWHighlightMembershipEvent: NSObject, @unchecked Sendable {
   open var membershipEventTrigger: SWHighlightMembershipEventTrigger = .addedCollaborator
   public convenience init(highlight: SWHighlight, trigger: SWHighlightMembershipEventTrigger) { self.init() }
 }
 public enum SWHighlightMembershipEventTrigger: Int, Sendable {
-  case addedCollaborator
-  case removedCollaborator
+  case addedCollaborator = 1
+  case removedCollaborator = 2
 }
 open class SWHighlightMentionEvent: NSObject, @unchecked Sendable {
   open var mentionedPersonHandle: String = ""
@@ -94,10 +94,10 @@ open class SWHighlightPersistenceEvent: NSObject, @unchecked Sendable {
   public convenience init(highlight: SWHighlight, trigger: SWHighlightPersistenceEventTrigger) { self.init() }
 }
 public enum SWHighlightPersistenceEventTrigger: Int, Sendable {
-  case created
-  case deleted
-  case renamed
-  case moved
+  case created = 1
+  case deleted = 2
+  case renamed = 3
+  case moved = 4
 }
 open class SWRemoveParticipantAlert: NSObject, @unchecked Sendable {
 }
@@ -156,5 +156,5 @@ extension SWCollaborationViewDelegate {
   public func collaborationViewDidDismissPopover(_ a: SWCollaborationView) {  }
   public func collaborationViewWillPresentPopover(_ a: SWCollaborationView) {  }
 }
-public let SWCollaborationMetadataTypeIdentifier: String = "SWCollaborationMetadataTypeIdentifier"
-public let SWCopyRepresentationTypeIdentifier: String = "SWCopyRepresentationTypeIdentifier"
+public let SWCollaborationMetadataTypeIdentifier: String = "com.apple.SharedWithYou.SWCollaborationMetadata"
+public let SWCopyRepresentationTypeIdentifier: String = "com.apple.SWCopyRepresentationType"
