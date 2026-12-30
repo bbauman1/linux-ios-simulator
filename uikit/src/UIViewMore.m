@@ -61,6 +61,15 @@ KEPT_BOOL(requiresExclusiveTouchType, setRequiresExclusiveTouchType)
 @end
 @implementation UISceneDestructionRequestOptions
 @end
+@implementation UIWindowSceneDestructionRequestOptions
+- (instancetype)init { if ((self = [super init])) _windowDismissalAnimation = UIWindowSceneDismissalAnimationStandard; return self; }
+@end
+@implementation UISceneSessionActivationRequest
++ (instancetype)request { return [self requestWithRole:UIWindowSceneSessionRoleApplication]; }
++ (instancetype)requestWithRole:(UISceneSessionRole)r { UISceneSessionActivationRequest *q = [self new]; q->_role = r; return q; }
++ (instancetype)requestWithSession:(UISceneSession *)s { UISceneSessionActivationRequest *q = [self requestWithRole:s.role]; q->_session = s; return q; }
+- (id)copyWithZone:(NSZone *)z { UISceneSessionActivationRequest *q = [self.class requestWithRole:_role]; q->_session = _session; q.userActivity = _userActivity; q.options = _options; return q; }
+@end
 @implementation UIWindowSceneActivationRequestOptions
 @end
 

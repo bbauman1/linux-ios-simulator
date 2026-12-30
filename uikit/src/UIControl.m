@@ -13,7 +13,17 @@
 static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "inside"
 
 @protocol SIMBoxedValue - (BOOL)simIsBoxedValue; @end
-@implementation UIControl { NSMutableArray<SIMControlTarget *> *_targets; UITouch *_touch; }
+@implementation UIControl { NSMutableArray<SIMControlTarget *> *_targets; UITouch *_touch; UIContextMenuInteraction *_menuInteraction; }
+- (UIContextMenuInteraction *)contextMenuInteraction { return _menuInteraction; }
+- (BOOL)isContextMenuInteractionEnabled { return _menuInteraction != nil; }
+- (void)setContextMenuInteractionEnabled:(BOOL)on {
+  if (on == (_menuInteraction != nil)) return;
+  if (!on) { [self removeInteraction:_menuInteraction]; _menuInteraction = nil; return; }
+  [self addInteraction:_menuInteraction = [[UIContextMenuInteraction alloc] initWithDelegate:self]];
+}
+- (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p { return nil; }
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a {}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willEndForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a {}
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) { _targets = [NSMutableArray new]; _enabled = YES; }
   return self;

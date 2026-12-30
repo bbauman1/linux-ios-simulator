@@ -38,7 +38,8 @@ extension View {
 }
 @MainActor protocol DrawnNode: AnyObject {
     func appear()
-    func leave()
+    /// Returns whether it had appeared.
+    @discardableResult func leave() -> Bool
 }
 /// Tells a node that its content was drawn.
 final class DrawnItem: UnaryItem {

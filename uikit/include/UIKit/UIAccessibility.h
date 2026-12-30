@@ -141,4 +141,17 @@ typedef UIAccessibilityCustomRotorItemResult *_Nullable (^UIAccessibilityCustomR
 @end
 UIKIT_EXTERN CGRect UIAccessibilityConvertFrameToScreenCoordinates(CGRect rect, UIView *view);
 UIKIT_EXTERN UIBezierPath *UIAccessibilityConvertPathToScreenCoordinates(UIBezierPath *path, UIView *view);
+/// Tables that an app draws itself. Nothing reads them yet.
+@protocol UIAccessibilityContainerDataTableCell <NSObject>
+- (NSRange)accessibilityRowRange;
+- (NSRange)accessibilityColumnRange;
+@end
+@protocol UIAccessibilityContainerDataTable <NSObject>
+- (nullable id<UIAccessibilityContainerDataTableCell>)accessibilityDataTableCellElementForRow:(NSUInteger)row column:(NSUInteger)column;
+- (NSUInteger)accessibilityRowCount;
+- (NSUInteger)accessibilityColumnCount;
+@optional
+- (nullable NSArray<id<UIAccessibilityContainerDataTableCell>> *)accessibilityHeaderElementsForRow:(NSUInteger)row;
+- (nullable NSArray<id<UIAccessibilityContainerDataTableCell>> *)accessibilityHeaderElementsForColumn:(NSUInteger)column;
+@end
 NS_ASSUME_NONNULL_END
