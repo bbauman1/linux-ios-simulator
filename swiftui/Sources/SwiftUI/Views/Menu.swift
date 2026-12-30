@@ -144,11 +144,13 @@ private final class PanelShadowItem: UnaryItem {
 }
 /// The panel that menus and date pickers appear on.
 struct FloatingPanel<Content: View>: View {
-    let width: CGFloat?, content: Content
+    let width: CGFloat?
+    var glassRadius = FloatingMetrics.glassRadius
+    let content: Content
     @Environment(\.usesGlass) private var usesGlass
     @ViewBuilder var body: some View {
         if usesGlass {
-            let shape = RoundedRectangle(cornerRadius: FloatingMetrics.glassRadius)
+            let shape = RoundedRectangle(cornerRadius: glassRadius)
             content.frame(width: width).clipShape(shape).glassEffect(.frosted, in: shape)
         } else { opaque }
     }
@@ -159,8 +161,8 @@ struct FloatingPanel<Content: View>: View {
 }
 extension View {
     /// Shows `content` floating next to this view.
-    func floating<V: View>(isPresented: Binding<Bool>, width: CGFloat?, gap: CGFloat = 6, @ViewBuilder content: @escaping () -> V) -> some View {
-        FloatingSource(content: self, isPresented: isPresented, width: width, gap: gap, style: .popover, given: nil, previewShape: nil, presented: { FloatingPanel(width: width, content: content()) })
+    func floating<V: View>(isPresented: Binding<Bool>, width: CGFloat?, gap: CGFloat = 6, glassRadius: CGFloat = FloatingMetrics.glassRadius, @ViewBuilder content: @escaping () -> V) -> some View {
+        FloatingSource(content: self, isPresented: isPresented, width: width, gap: gap, style: .popover, given: nil, previewShape: nil, presented: { FloatingPanel(width: width, glassRadius: glassRadius, content: content()) })
     }
     /// Shows a menu next to this view, or next to an enlarged copy of it.
     func menu<V: View>(isPresented: Binding<Bool>, anchor: FloatingAnchor? = nil, isPreview: Bool = false, previewShape: ((CGRect) -> Path)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {

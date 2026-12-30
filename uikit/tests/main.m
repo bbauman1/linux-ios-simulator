@@ -5009,6 +5009,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestGlass(dir);
     TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
+    TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

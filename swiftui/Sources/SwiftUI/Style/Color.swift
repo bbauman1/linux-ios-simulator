@@ -81,7 +81,7 @@ public struct Color: Hashable, Sendable {
         guard case .adaptive(let l, let d) = adaptive(light, dark).provider, case .adaptive(_, let e) = adaptive(light, elevated).provider else { fatalError() }
         return Color(.surface(light: l, dark: d, elevated: e))
     }
-    static let fill = adaptive(0x787880, 0x787880, 0.2, 0.36), secondaryFill = adaptive(0x787880, 0x787880, 0.16, 0.32), tertiaryFill = adaptive(0x767680, 0x767680, 0.12, 0.24)
+    static let quaternaryFill = adaptive(0x747480, 0x767680, 0.08, 0.18), fill = adaptive(0x787880, 0x787880, 0.2, 0.36), secondaryFill = adaptive(0x787880, 0x787880, 0.16, 0.32), tertiaryFill = adaptive(0x767680, 0x767680, 0.12, 0.24)
     /// The thin line between the halves of a control.
     static let controlDivider = adaptive(0x3C3C43, 0x545458, 0.135, 0.6)
     static let placeholder = adaptive(0x3C3C43, 0xEBEBF5, 0.3, 0.3)
