@@ -417,6 +417,39 @@ static void texts() {
     sr_release(bc); sr_release(l); sr_release(t); sr_release(pic);
 }
 
+// Display P3 pixels in sRGB, next to the same sum done exactly
+static void display_p3() {
+    const int w = 300, h = 200;
+    std::vector<uint8_t> from(w * h * 4), to(w * h * 4);
+    uint32_t seed = 7;
+    const auto next = [&](uint32_t up_to) { seed = seed * 1664525 + 1013904223; return (seed >> 8) % (up_to + 1); };
+    for (int i = 0; i < w * h; i++) {
+        const uint32_t a = i % 3 ? 255 : next(255);
+        for (int k = 0; k < 3; k++) from[i * 4 + k] = (uint8_t)next(a);
+        if (i % 7 == 0) from[i * 4 + 1] = from[i * 4 + 2] = from[i * 4];
+        from[i * 4 + 3] = (uint8_t)a;
+    }
+    SrImage *p3 = sr_image_create_rgba(from.data(), w, h, w * 4, true, 1), *made = sr_image_copy_from_display_p3(p3);
+    CHECK(sr_image_read_rgba(made, to.data(), w * 4, true));
+    double most = 0;
+    int alphas = 0;
+    for (int i = 0; i < w * h; i++) {
+        const double a = from[i * 4 + 3];
+        double in[3], out[3];
+        for (int k = 0; k < 3; k++) { const double v = a > 0 ? from[i * 4 + k] / a : 0; in[k] = v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); }
+        out[0] = 1.2249401 * in[0] - 0.2249404 * in[1];
+        out[1] = -0.0420569 * in[0] + 1.0420571 * in[1];
+        out[2] = -0.0196376 * in[0] - 0.0786361 * in[1] + 1.0982735 * in[2];
+        for (int k = 0; k < 3; k++) {
+            const double v = std::fmin(1, std::fmax(0, out[k])), want = (v <= 0.0031308 ? v * 12.92 : 1.055 * std::pow(v, 1 / 2.4) - 0.055) * a;
+            most = std::fmax(most, std::fabs(want - to[i * 4 + k]));
+        }
+        alphas += to[i * 4 + 3] != from[i * 4 + 3];
+    }
+    CHECK(alphas == 0);
+    CHECK(most <= 1);
+    sr_release(p3), sr_release(made);
+}
 static void contexts() {
     SrContext *c = sr_context_create_bitmap(40, 40, 2);
     sr_context_set_fill_color(c, red);
@@ -2547,6 +2580,7 @@ static void anchors_in_front() {
     sr_release(root);
 }
 int main() {
+    display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
     plus_darker(); kept_layers(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
