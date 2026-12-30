@@ -14,7 +14,9 @@
    "sha": "af48c86d5ec472036ad354db62cdaf1c9a27fe56",
    "title": "Firebase and the newest RxSwift from their source, UIKit layout faults, and the first app for the Objective-C package of releases",
    "body": "More of what apps with Objective-C need, and the first app in the list that turns on their ready-made package in releases.\n\n- **Firebase builds from its source.** C++ next to Objective-C++ sees `__APPLE__`, as its authors expect. Plain C and C++ can include our Core Foundation, which now has `CFStringGetBytes`. The macros of Apple's `sys/cdefs.h`, such as `__deprecated_msg`, are there for Swift's view of a header too. `visionOS` in `@available` no longer stops an older Clang.\n- **Firebase Crashlytics has a stand-in**, like Firebase Analytics. It reads crashes from Apple's kernel and Apple's kind of executables, so its source can't work on Linux. Reports go nowhere, and the app's log says so once.\n- **`Text(_:formatter:)`** was missing in SwiftUI, for every app. The compiler answered with \"unable to type-check this expression in reasonable time\".\n- `NSData` with reading and writing options, `debugDescription` and `NSFileProtectionKey` in Objective-C, GameKit's older identity signature.\n- SwiftUI's host and AVFoundation compile again with the compiler that knows Objective-C (`CGContext.flush`). This is the probable reason why the last release had no package for these apps.\n- An Objective-C file that only has functions now also switches to that compiler.\n- **`SomeProtocol.self` given to Objective-C is a real protocol object.** Until now it was a record that only Apple's runtime understands, so Firebase crashed at its start. `compiler/overlay/ProtocolReferences.c` is linked into every program for this.\n- Firestore, gRPC and abseil agree on the size of a lock, and on where its destructor is.\n- Brings in the branch `compiler/next`: Core Graphics' new names and ten modules compile again with the compiler that knows Objective-C. Since pull request 426, main couldn't compile them.\n- `scripts/outside-apps-objc.txt` has its first app, RxSwift-MVVM-iOS. With an entry there, a release publishes the second package once that app works in it.\n\n**Since that check, for Builder, Blear and Podest, three more open source apps, of which only Builder works so far:**\n\nFor the compiler that knows Objective-C:\n\n- **Extensions of a class whose parent is generic** no longer crash the app at start, as in RxCocoa's proxies (`class P: DelegateProxy<A, B>`, `extension P: UITableViewDataSource`). Swift sets such a class up at first use, but the runtime of compiler-1 adds the extension's methods before that. `ProtocolReferences.c` now holds these extensions back until the class exists. compiler-2 does it in its runtime.\n- **Any target finds the headers that its project lists**, by name, as in Xcode. Before, only the headers in the target's own phases were found.\n- `__nonnull` works in Objective-C files that are compiled with modules, `attemptRecovery(fromError:optionIndex:)` exists on `NSObject`.\n- Brings in `compiler/next`: web views, Core Data, Core Location and notifications for Objective-C code, and video frames as images, without which AVFoundation didn't build there.\n\nUIKit, on both compilers:\n\n- A navigation bar that a storyboard makes black before it has items no longer crashes.\n- A page below a bar that isn't translucent starts below it, also when the bar was set before there was a window.\n- A stack in a scroll view doesn't count the bar in its margins a second time.\n- Text over several lines wraps, although it resists being made narrower with the highest priority.\n\nNames: more codes of `AVError`, `SCNetworkReachability` in sets, dictionaries as `CVarArg`, `kCFURL\u2026 as URLResourceKey`.\n\n- On stock Swift, when a parent class conforms to `UITableViewDataSource` and only a subclass has `numberOfSections(in:)`, UIKit asked and got 0. As on iOS, it now reaches such a method only by its Objective-C name (`@objc(numberOfSectionsInTableView:)`), and else takes the usual answer. Test: `uikit-bridge/Tests/inherited-conformance.swift`.\n- Web sign-in answers when its sheet is gone, so that the app can show something itself.\n\nTested, before the second half was added: the way of a release, locally: setup, `get-objc-compiler.sh` with the published compiler (all framework modules compiled), both packages, install in a bare Ubuntu 24.04. There the RxSwift app builds from its unedited source in 54 seconds, unpacking the compiler included. simbuild's tests pass. The Firebase app Basic-Car-Maintenance builds there too, from its unedited source. With the second half, Builder builds from its unedited source and opens without a network; its login, form and list screens work. All UIKit tests pass, with new ones for the four faults above.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798671451.2261875
+   "since": 1798671451.2261875,
+   "ok": "af48c86d5ec472036ad354db62cdaf1c9a27fe56",
+   "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495"
   },
   {
    "pr": 475,
@@ -128,8 +130,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798672296.4007404,
-  "beat": 1798672296.4007404
+  "since": 1798672300.6036909,
+  "beat": 1798672300.603691
  },
  "limit": 8,
  "runs": [
@@ -167,18 +169,6 @@
     1000044,
     1000047
    ]
-  },
-  {
-   "by": "dae3006e",
-   "kind": "check",
-   "prs": [
-    1000054
-   ],
-   "shas": [
-    "af48c86d5ec472036ad354db62cdaf1c9a27fe56"
-   ],
-   "since": 1798671555.1358063,
-   "beat": 1798672210.2512493
   },
   {
    "by": "8a06c0fe",
