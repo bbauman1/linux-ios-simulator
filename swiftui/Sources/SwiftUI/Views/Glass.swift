@@ -459,6 +459,7 @@ struct GlassTabBar: View {
             .opacity(isSmall ? 0 : 1)
             .offset(x: isSmall ? Self.small / 2 - Self.inset - (pitch + overlap) / 2 - pitch * CGFloat(slot ?? 0) : 0)
             .frame(width: isSmall ? Self.small : width, height: isSmall ? Self.small : Self.height, alignment: .leading)
+            .clipShape(ShrinkingRoom(size: isSmall ? 0 : 1))
             .glassEffect(.bar)
             .scaleEffect(isLifted ? Self.growth : 1)
             .allowsHitTesting(!isSmall).accessibilityHidden(isSmall)
@@ -495,7 +496,8 @@ struct GlassTabBar: View {
                             .transition(.offset(x: -60).combined(with: .opacity))
                     }
                     ZStack(alignment: .leading) {
-                        searchIcon(button, isShown: !isField).frame(width: size, height: size).contentShape(Circle())
+                        // The button's symbol becomes the field's.
+                        searchIcon(button).scaleEffect(isField ? 0.735 : 1).offset(x: isField ? 22 + 1 / 3 - size / 2 : 0).frame(width: size, height: size).contentShape(Circle())
                             .buttonBehavior { edge.minimize(false); select(button) }.allowsHitTesting(!isField).accessibilityHidden(isField)
                         if let search, let field {
                             SearchField(search: search, look: .tabBar)
@@ -524,9 +526,9 @@ struct GlassTabBar: View {
     }
     /// The search tab, if it has its own button.
     private var searchButton: Int? { edge.activatesSearch ? labels.firstIndex(where: \.isSearch) : nil }
-    private func searchIcon(_ index: Int, isShown: Bool) -> some View {
+    private func searchIcon(_ index: Int) -> some View {
         TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
-            .foregroundStyle(Color.primary).opacity(isShown ? 1 : 0)
+            .foregroundStyle(Color.primary)
     }
     private var hasSmallSearch: Bool { labels.indices.contains { labels[$0].isSearch && $0 != current } }
     /// What is left of a tab in the small bar.
@@ -556,6 +558,13 @@ private struct MergedGlass: ViewModifier {
 private struct OptionalGlass: ViewModifier {
     let isEnabled: Bool
     func body(content: Content) -> some View { if isEnabled { content.glassEffect(.bar) } else { content } }
+}
+/// Keeps the labels of a shrinking bar inside it. At full size there is room for the lens, which is larger than the bar.
+private struct ShrinkingRoom: Shape {
+    /// 1 is the whole bar.
+    var size: CGFloat
+    var animatableData: CGFloat { get { size } set { size = newValue } }
+    nonisolated func path(in rect: CGRect) -> Path { Capsule().path(in: rect.insetBy(dx: -30 * max(size * 20 - 19, 0), dy: -30 * max(size * 20 - 19, 0))) }
 }
 /// The selection capsule, or everything but it.
 private struct PillShape: Shape {
