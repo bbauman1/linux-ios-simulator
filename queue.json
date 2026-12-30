@@ -55,6 +55,13 @@
    "sha": "fd310d73974c7d9d5d4c32ff884291855afc8bc0",
    "title": "Metal: run Memola and ImmersiveMap, texture sets, faster shaders with derivatives",
    "since": 1798643309.063613
+  },
+  {
+   "pr": 436,
+   "branch": "rendering/engine",
+   "sha": "8faeb20ceb795639290f2957d301222e11a417b4",
+   "title": "Faster soft circles, gradient titles, mesh gradients and small shadows",
+   "since": 1798643410.7725222
   }
  ],
  "refused": {},
