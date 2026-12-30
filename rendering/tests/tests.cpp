@@ -718,6 +718,21 @@ static SrLayer *glass(SrRect f, double radius, int kind, SrLayer *parent) {
     sr_layer_set_number(l, SR_GLASS, kind);
     return l;
 }
+// Text far from its surroundings in brightness: it keeps its side of them through regular glass, and doesn't turn inside out.
+static void glass_text() {
+    for (bool dark : {false, true}) {
+        const double paper = dark ? 0 : 1, ink = 1 - paper;
+        SrLayer *root = box(sr_rect(0, 0, 200, 200), {paper, paper, paper, 1});
+        for (int x = 60; x < 140; x += 16) box(sr_rect(x, 90, 4, 20), {ink, ink, ink, 1}, root);
+        SrLayer *g = glass(sr_rect(20, 70, 160, 60), 30, SR_GLASS_REGULAR, root);
+        sr_layer_set_number(g, SR_GLASS_DARK, dark);
+        Pixels p = render(root, 200, 200, 2);
+        const int stroke = p.at(188, 200)[1], beside = p.at(204, 200)[1], edge = p.at(184, 200)[1];
+        CHECK(dark ? stroke > beside + 10 : stroke < beside - 5);
+        CHECK(dark ? stroke >= edge : stroke <= edge);
+        sr_release(root);
+    }
+}
 static void glass_layers() {
     const SrColor white = {1, 1, 1, 1}, black = {0, 0, 0, 1};
     // White above, black below: glass across the edge.
@@ -1408,6 +1423,16 @@ static void groups() {
             sr_context_end_layer(c);
         });
         CHECK(is(p.at(20, 20), 255, 0, 0)); CHECK(is(p.at(60, 20), 0, 0, 0, 0)); CHECK(is(p.at(20, 40), 0, 0, 0, 0));
+        // Copying a clear colour takes the shape away and leaves its shadow, though the shadow is still set.
+        p = draw(recorded, [&](SrContext *c) {
+            sr_context_set_shadow(c, {20, 0}, 0, red);
+            sr_context_set_fill_color(c, blue);
+            sr_context_fill_rect(c, sr_rect(5, 5, 10, 10));
+            sr_context_set_blend_mode(c, SR_BLEND_COPY);
+            sr_context_set_fill_color(c, none);
+            sr_context_fill_rect(c, sr_rect(5, 5, 10, 10));
+        });
+        CHECK(is(p.at(20, 20), 0, 0, 0, 0)); CHECK(is(p.at(60, 20), 255, 0, 0));
         // Groups in groups, moved, with a mask in the inner one, then drawing after them.
         p = draw(recorded, [&](SrContext *c) {
             sr_context_translate(c, 10, 10);
@@ -2358,7 +2383,8 @@ static void anchors_in_front() {
     sr_release(root);
 }
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); plus_darker(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front(); caps_without_middle();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
+    plus_darker(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
