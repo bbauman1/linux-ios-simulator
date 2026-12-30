@@ -136,7 +136,8 @@ SR_CLONES void look_at_colors(const uint32_t *__restrict p, int n, uint32_t *set
 struct Axis {
     int cell;
     std::vector<float> g;
-    explicit Axis(float sigma) : cell(std::clamp((int)(sigma / 3), 1, 64)), g{1} {
+    // Pairs of pixels already do for 4 pixels: at most a level off next to the sharpest edge.
+    explicit Axis(float sigma) : cell(std::clamp((int)(sigma / 3), sigma < 4 ? 1 : 2, 64)), g{1} {
         // Averaging over cells and blending between them already blurs a little.
         const float s = std::sqrt(std::max(0.f, sigma * sigma - (cell * cell - 1) / 4.0f)) / cell;
         if (s <= 0.1f) return;
@@ -172,7 +173,9 @@ public:
         // Averages, with enough around them for the blur.
         const int rx = x_.reach(), ry = y_.reach(), pw = w_ + 2 * rx, ph = h_ + 2 * ry;
         const int px = left_ - rx * x_.cell, py = top_ - ry * y_.cell;
-        std::vector<float> rows((size_t)ph * pw * n_);
+        static thread_local std::vector<float> kept;  // new memory is slow
+        std::vector<float> rows = std::move(kept);
+        if (rows.size() < (size_t)ph * pw * n_) rows = std::vector<float>((size_t)ph * pw * n_);
         // Large pictures by several cores, a few rows of cells at a time
         constexpr int kRows = 8;
         const bool large = (int64_t)source.width() * source.height() > 250000;
@@ -181,9 +184,10 @@ public:
           std::vector<float> sums(source.width());
           for (int cy = part * kRows; cy < std::min(ph, (part + 1) * kRows); cy++) {
             const int y0 = std::max(py + cy * y_.cell, source.top()), y1 = std::min(py + (cy + 1) * y_.cell, source.bottom());
-            if (y0 >= y1) continue;
             for (int k = 0; k < n_; k++) {
                 if (kinds_[k] != kOwn) continue;
+                std::fill_n(&rows[((size_t)k * ph + cy) * pw], pw, 0.f);
+                if (y0 >= y1) continue;
                 std::fill(sums.begin(), sums.end(), 0.f);
                 for (int y = y0; y < y1; y++) add_channel(sums.data(), in.getAddr32(0, y - source.top()), n_ == 1 ? 24 : 8 * k, source.width());
                 float *to = &rows[((size_t)k * ph + cy) * pw];
@@ -215,6 +219,7 @@ public:
             weigh(&small_[((size_t)k * h_ + cy) * w_], from.data(), across.data(), 2 * rx + 1, w_);
           }
         });
+        if (rows.size() < 8000000) kept = std::move(rows);
         for (int k = 0; k < 3; k++) if (kinds_[k] == kAlpha) std::copy_n(&small_[(size_t)3 * h_ * w_], (size_t)h_ * w_, &small_[(size_t)k * h_ * w_]);
     }
     bool empty() const { return small_.empty(); }
@@ -285,6 +290,7 @@ public:
             if (kinds_[k] == kClear) { std::fill_n(out + k * n, n, 0.f); continue; }
             if (kinds_[k] == kAlpha) { std::copy_n(out + 3 * n, n, out + k * n); continue; }
             const float *a = &small_[((size_t)k * h_ + cy) * w_];
+            if (x_.cell == 1 && y_.cell == 1 && at[first] + n <= w_) { std::copy_n((ty > 0.5f ? a + w_ : a) + at[first], n, out + k * n); continue; }  // cells are pixels
             std::fill(between.begin(), between.end(), 0.f);
             add_scaled(between.data(), a, 1 - ty, w_);
             add_scaled(between.data(), a + w_, ty, w_);
