@@ -10,8 +10,8 @@ import Testing
         #expect(told.contexts == [DeviceHingeContext(hinge: nil)])
     }
     @Test func picturesAreMadeOnOtherThreads() async {
-        await Task.detached {
-            _ = Image(size: CGSize(width: 20, height: 16), label: Text("a photo")) { $0.fill(Path(CGRect(x: 0, y: 0, width: 20, height: 16)), with: .color(.red)) }
-        }.value
+        // Not async, so that nothing hops to the main actor by itself
+        nonisolated func make() { _ = Image(size: CGSize(width: 20, height: 16), label: Text("a photo")) { $0.fill(Path(CGRect(x: 0, y: 0, width: 20, height: 16)), with: .color(.red)) } }
+        await Task.detached { make() }.value
     }
 }
