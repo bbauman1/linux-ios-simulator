@@ -13,7 +13,7 @@ final class Turret: GKComponent { var ticks = 0; override func update(deltaTime 
     let target = GKAgent2D(); target.position = .init(100, 0)
     let agent = GKAgent2D(); agent.maxSpeed = 50; agent.maxAcceleration = 200; agent.delegate = link; agent.behavior = GKBehavior(goal: GKGoal(toSeekAgent: target), weight: 1); entity.addComponent(agent)
     sprite.position = CGPoint(x: 0, y: 5); for _ in 0..<60 { entity.update(deltaTime: 1.0 / 60) }
-    check(sprite.position.x > 20 && sprite.position.y > 0 && sprite.position.y < 5, "an agent moves its node \(sprite.position)"); same(turret.ticks, 60, "every component is updated")
+    check(abs(sprite.position.x - 50 * exp(-1)) < 1 && sprite.position.y > 0 && sprite.position.y < 5, "an agent moves its node \(sprite.position)"); same(turret.ticks, 60, "every component is updated")
     entity.removeComponent(ofType: GKSKNodeComponent.self); check(sprite.entity == nil, "gone")
     let solid = SCNNode(), body = GKEntity(), flyer = GKAgent3D(), part = GKSCNNodeComponent(node: solid); body.addComponent(part); check(solid.entity === body, "SceneKit too")
     flyer.delegate = part; let far = GKAgent3D(); far.position = .init(0, 0, 9); flyer.behavior = GKBehavior(goal: GKGoal(toSeekAgent: far), weight: 1); for _ in 0..<60 { flyer.update(deltaTime: 1.0 / 60) }; check(solid.position.z > 0.2, "and moves")

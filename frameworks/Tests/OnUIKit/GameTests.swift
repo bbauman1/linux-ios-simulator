@@ -97,9 +97,9 @@ final class Health: GKComponent {
         let twister = GKMersenneTwisterRandomSource(seed: 5489)
         same(twister.nextInt(upperBound: 1 << 32), Int(14_514_284_786_278_117_030 % (1 << 32) as UInt64), "MT19937-64")
         same(twister.nextInt(upperBound: 1 << 32), Int(4_620_546_740_167_642_908 % (1 << 32) as UInt64), "MT19937-64, second")
-        let a = GKMersenneTwisterRandomSource(seed: 7).arrayByShufflingObjects(in: Array(0..<50)) as? [Int]
-        same(a, GKMersenneTwisterRandomSource(seed: 7).arrayByShufflingObjects(in: Array(0..<50)) as? [Int], "same seed, same order")
-        same(a?.sorted(), Array(0..<50), "nothing lost")
+        let shuffled = GKMersenneTwisterRandomSource(seed: 7).arrayByShufflingObjects(in: Array(0..<50)) as? [Int]
+        same(shuffled, GKMersenneTwisterRandomSource(seed: 7).arrayByShufflingObjects(in: Array(0..<50)) as? [Int], "same seed, same order")
+        same(shuffled?.sorted(), Array(0..<50), "nothing lost")
         let bag = GKShuffledDistribution(lowestValue: 1, highestValue: 6)
         same((0..<6).map { _ in bag.nextInt() }.sorted(), [1, 2, 3, 4, 5, 6], "shuffled distribution")
         same((0..<500).allSatisfy { _ in (1...20).contains(GKRandomDistribution.d20().nextInt()) }, true, "d20")
