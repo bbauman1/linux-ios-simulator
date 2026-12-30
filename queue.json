@@ -90,6 +90,13 @@
    "sha": "8aacdc8e1f5f1ef9b5dd609c6a707a3c3e0c2589",
    "title": "Run unit tests inside their app, and fix what open source UI tests found",
    "since": 1798650338.9203274
+  },
+  {
+   "pr": 468,
+   "branch": "viewer/parallel-queue",
+   "sha": "3eb30784c0f793a1bfa78c8e30b05e6835a28329",
+   "title": "Test pull requests on every machine that waits, several groups at once",
+   "since": 1798651138.7088356
   }
  ],
  "refused": {
