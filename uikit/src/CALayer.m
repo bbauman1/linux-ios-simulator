@@ -468,11 +468,14 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (BOOL)containsPoint:(CGPoint)p { return CGRectContainsPoint(self.bounds, p); }
 - (CALayer *)hitTest:(CGPoint)p {
   if (self.hidden) return nil;
-  CGPoint q = self.superlayer ? [self convertPoint:p fromLayer:self.superlayer] : p;
+  CGPoint q = [self convertPoint:p fromLayer:_superlayer];
   BOOL inside = [self containsPoint:q];
   if (!inside && self.masksToBounds) return nil;
-  NSArray<CALayer *> *layers = [self.sublayers sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(CALayer *a, CALayer *b) { return a.zPosition < b.zPosition ? NSOrderedAscending : a.zPosition > b.zPosition ? NSOrderedDescending : NSOrderedSame; }];
-  for (CALayer *l in layers.reverseObjectEnumerator) { CALayer *hit = [l hitTest:q]; if (hit) return hit; }
+  NSArray<CALayer *> *all = [(_model ?: self).sublayers sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(CALayer *a, CALayer *b) { return a.zPosition < b.zPosition ? NSOrderedAscending : a.zPosition > b.zPosition ? NSOrderedDescending : NSOrderedSame; }];
+  for (CALayer *l in all.reverseObjectEnumerator) {
+    CALayer *hit = [_model ? l.presentationLayer : l hitTest:q];
+    if (hit) return hit;
+  }
   return inside ? self : nil;
 }
 

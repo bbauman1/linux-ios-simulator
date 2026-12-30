@@ -1,7 +1,7 @@
 @_exported import CoreAudioTypes
 import Foundation
 
-// The audio engine's formats, buffers and nodes. The microphone hears silence, and what is played keeps time without a sound.
+// The audio engine's formats, buffers, conversion and files. Its nodes are in Nodes.swift and Effects.swift.
 
 public typealias AVAudioFrameCount = UInt32
 public typealias AVAudioFramePosition = Int64
@@ -152,164 +152,6 @@ open class AVAudioConverter: NSObject, @unchecked Sendable {
   }
 }
 
-// MARK: Engine
-open class AVAudioNode: NSObject, @unchecked Sendable {
-  open fileprivate(set) weak var engine: AVAudioEngine?
-  fileprivate var taps: [Int: (size: AVAudioFrameCount, format: AVAudioFormat, block: AVAudioNodeTapBlock)] = [:], formats: [Int: AVAudioFormat] = [:]
-  fileprivate static let standard = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!
-  open var numberOfInputs: Int { 1 }
-  open var numberOfOutputs: Int { 1 }
-  open var lastRenderTime: AVAudioTime? { engine?.now }
-  open func inputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat { formats[bus] ?? Self.standard }
-  open func outputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat { formats[bus] ?? Self.standard }
-  open func name(forInputBus bus: AVAudioNodeBus) -> String? { nil }
-  open func reset() {}
-  open func installTap(onBus bus: AVAudioNodeBus, bufferSize: AVAudioFrameCount, format: AVAudioFormat?, block tapBlock: @escaping AVAudioNodeTapBlock) { let format = format ?? outputFormat(forBus: bus); engine?.sync { taps[bus] = (bufferSize, format, tapBlock) } ?? { taps[bus] = (bufferSize, format, tapBlock) }() }
-  open func removeTap(onBus bus: AVAudioNodeBus) { engine?.sync { taps[bus] = nil } ?? { taps[bus] = nil }() }
-}
-open class AVAudioIONode: AVAudioNode, @unchecked Sendable {
-  open private(set) var isVoiceProcessingEnabled = false
-  open var presentationLatency: TimeInterval { 0 }
-  open func setVoiceProcessingEnabled(_ enabled: Bool) throws { isVoiceProcessingEnabled = enabled }
-}
-public typealias AVAudioSourceNodeRenderBlock = (UnsafeMutablePointer<ObjCBool>, UnsafePointer<AudioTimeStamp>, AVAudioFrameCount, UnsafeMutablePointer<AudioBufferList>) -> OSStatus
-public typealias AVAudioSinkNodeReceiverBlock = (UnsafePointer<AudioTimeStamp>, AVAudioFrameCount, UnsafePointer<AudioBufferList>) -> OSStatus
-/// Sound that the app computes. It is asked for on the engine's thread, as fast as it would be heard.
-open class AVAudioSourceNode: AVAudioNode, @unchecked Sendable {
-  private let block: AVAudioSourceNodeRenderBlock, own: AVAudioFormat?
-  private var frame = 0.0
-  open var volume: Float = 1, pan: Float = 0
-  public init(renderBlock block: @escaping AVAudioSourceNodeRenderBlock) { self.block = block; own = nil }
-  public init(format: AVAudioFormat, renderBlock block: @escaping AVAudioSourceNodeRenderBlock) { self.block = block; own = format }
-  open override var numberOfInputs: Int { 0 }
-  fileprivate func render(_ seconds: Double) {
-    let format = own ?? outputFormat(forBus: 0); var left = Int(format.sampleRate * seconds)
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 512) else { return }
-    while left > 0 {
-      let count = min(left, 512); buffer.frameLength = UInt32(count)
-      var silent = ObjCBool(false), time = AudioTimeStamp(); time.mSampleTime = frame; time.mFlags = .sampleTimeValid
-      guard block(&silent, &time, UInt32(count), buffer.mutableAudioBufferList) == 0 else { return }
-      frame += Double(count); left -= count
-    }
-  }
-}
-/// Hands the app what reaches it, which is silence.
-open class AVAudioSinkNode: AVAudioNode, @unchecked Sendable {
-  private let block: AVAudioSinkNodeReceiverBlock
-  private var frame = 0.0
-  public init(receiverBlock block: @escaping AVAudioSinkNodeReceiverBlock) { self.block = block }
-  open override var numberOfOutputs: Int { 0 }
-  fileprivate func receive(_ seconds: Double) {
-    let format = inputFormat(forBus: 0), count = UInt32(format.sampleRate * seconds)
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count) else { return }
-    buffer.frameLength = count
-    var time = AudioTimeStamp(); time.mSampleTime = frame; time.mFlags = .sampleTimeValid
-    _ = block(&time, count, buffer.audioBufferList); frame += Double(count)
-  }
-}
-open class AVAudioInputNode: AVAudioIONode, @unchecked Sendable {
-  private static let microphone = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!
-  open var isVoiceProcessingBypassed = false, isVoiceProcessingAGCEnabled = true, isVoiceProcessingInputMuted = false
-  open override func inputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat { Self.microphone }
-  open override func outputFormat(forBus bus: AVAudioNodeBus) -> AVAudioFormat { Self.microphone }
-}
-open class AVAudioOutputNode: AVAudioIONode, @unchecked Sendable {}
-open class AVAudioMixerNode: AVAudioNode, @unchecked Sendable { open var outputVolume: Float = 1, volume: Float = 1, pan: Float = 0, rate: Float = 1; public override init() {}; open var nextAvailableInputBus: Int { 0 } }
-open class AVAudioUnit: AVAudioNode, @unchecked Sendable { open var name: String { "" } }
-open class AVAudioUnitEffect: AVAudioUnit, @unchecked Sendable { open var bypass = false }
-open class AVAudioUnitTimeEffect: AVAudioUnit, @unchecked Sendable { open var bypass = false }
-open class AVAudioUnitTimePitch: AVAudioUnitTimeEffect, @unchecked Sendable { open var rate: Float = 1, pitch: Float = 0, overlap: Float = 8; public override init() {} }
-open class AVAudioUnitVarispeed: AVAudioUnitTimeEffect, @unchecked Sendable { open var rate: Float = 1; public override init() {} }
-open class AVAudioUnitReverb: AVAudioUnitEffect, @unchecked Sendable { open var wetDryMix: Float = 0; public override init() {}; open func loadFactoryPreset(_ preset: AVAudioUnitReverbPreset) {} }
-public enum AVAudioUnitReverbPreset: Int, Sendable { case smallRoom, mediumRoom, largeRoom, mediumHall, largeHall, plate, mediumChamber, largeChamber, cathedral, largeRoom2, mediumHall2, mediumHall3, largeHall2 }
-open class AVAudioUnitDelay: AVAudioUnitEffect, @unchecked Sendable { open var delayTime: TimeInterval = 1, feedback: Float = 50, lowPassCutoff: Float = 15000, wetDryMix: Float = 100; public override init() {} }
-public enum AVAudioUnitEQFilterType: Int, Sendable { case parametric, lowPass, highPass, resonantLowPass, resonantHighPass, bandPass, bandStop, lowShelf, highShelf, resonantLowShelf, resonantHighShelf }
-open class AVAudioUnitEQFilterParameters: NSObject, @unchecked Sendable { open var filterType = AVAudioUnitEQFilterType.parametric, frequency: Float = 1000, bandwidth: Float = 1, gain: Float = 0, bypass = true }
-open class AVAudioUnitEQ: AVAudioUnitEffect, @unchecked Sendable { public let bands: [AVAudioUnitEQFilterParameters]; open var globalGain: Float = 0; public init(numberOfBands: Int) { bands = (0..<numberOfBands).map { _ in AVAudioUnitEQFilterParameters() } } }
-public struct AVAudioPlayerNodeBufferOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let loops = Self(rawValue: 1), interrupts = Self(rawValue: 2), interruptsAtLoop = Self(rawValue: 4) }
-public enum AVAudioPlayerNodeCompletionCallbackType: Int, Sendable { case dataConsumed, dataRendered, dataPlayedBack }
-open class AVAudioPlayerNode: AVAudioNode, @unchecked Sendable {
-  private struct Piece { var left: TimeInterval, loops: Bool, done: () -> Void }
-  private let lock = NSLock()
-  private var pieces: [Piece] = [], started: Date?, played = 0.0, round = 0
-  open var volume: Float = 1, pan: Float = 0, rate: Float = 1
-  public override init() {}
-  open var isPlaying: Bool { lock.withLock { started != nil } }
-  open func scheduleBuffer(_ buffer: AVAudioPCMBuffer, at when: AVAudioTime? = nil, options: AVAudioPlayerNodeBufferOptions = [], completionHandler: AVAudioNodeCompletionHandler? = nil) {
-    add(Double(buffer.frameLength) / buffer.format.sampleRate, options) { completionHandler?() }
-  }
-  open func scheduleBuffer(_ buffer: AVAudioPCMBuffer, at when: AVAudioTime? = nil, options: AVAudioPlayerNodeBufferOptions = [], completionCallbackType callbackType: AVAudioPlayerNodeCompletionCallbackType, completionHandler: (@Sendable (AVAudioPlayerNodeCompletionCallbackType) -> Void)? = nil) {
-    add(Double(buffer.frameLength) / buffer.format.sampleRate, options) { completionHandler?(callbackType) }
-  }
-  open func scheduleBuffer(_ buffer: AVAudioPCMBuffer, at when: AVAudioTime? = nil, options: AVAudioPlayerNodeBufferOptions = []) async { await withCheckedContinuation { done in scheduleBuffer(buffer, at: when, options: options, completionHandler: { done.resume() }) } }
-  open func scheduleFile(_ file: AVAudioFile, at when: AVAudioTime?, completionHandler: AVAudioNodeCompletionHandler? = nil) { add(Double(file.length) / file.processingFormat.sampleRate, []) { completionHandler?() } }
-  open func scheduleSegment(_ file: AVAudioFile, startingFrame startFrame: AVAudioFramePosition, frameCount numberFrames: AVAudioFrameCount, at when: AVAudioTime?, completionHandler: AVAudioNodeCompletionHandler? = nil) { add(Double(numberFrames) / file.processingFormat.sampleRate, []) { completionHandler?() } }
-  private func add(_ seconds: TimeInterval, _ options: AVAudioPlayerNodeBufferOptions, _ done: @escaping () -> Void) {
-    let dropped = lock.withLock { () -> [Piece] in defer { pieces.append(Piece(left: seconds, loops: options.contains(.loops), done: done)) }; guard options.contains(.interrupts) else { return [] }; defer { pieces = []; round += 1 }; return pieces }
-    dropped.forEach { $0.done() }; go()
-  }
-  /// Waits for the end of the first piece, one at a time.
-  private func go() {
-    let wait = lock.withLock { () -> (TimeInterval, Int)? in guard let started, let first = pieces.first, !first.loops, !busy else { return nil }; busy = true; return (max(0, first.left - max(0, Date().timeIntervalSince(started) - since)), round) }
-    guard let (seconds, now) = wait else { return }
-    DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { [weak self] in
-      guard let self else { return }
-      self.ended(now)?.done(); self.go()
-    }
-  }
-  private func ended(_ now: Int) -> Piece? { lock.withLock { busy = false; guard now == round, let started, !pieces.isEmpty else { return nil }; since = Date().timeIntervalSince(started); return pieces.removeFirst() } }
-  private var busy = false, since = 0.0
-  open func play() { lock.withLock { if started == nil { started = Date(); since = 0 } }; go() }
-  open func play(at when: AVAudioTime?) { play() }
-  open func pause() { lock.withLock { if let start = started { let now = Date().timeIntervalSince(start); played += now; if !pieces.isEmpty { pieces[0].left -= now - since }; started = nil; round += 1; busy = false } } }
-  open func stop() { let dropped = lock.withLock { () -> [Piece] in defer { pieces = []; started = nil; played = 0; since = 0; round += 1; busy = false }; return pieces }; dropped.forEach { $0.done() } }
-  open func prepare(withFrameCount frameCount: AVAudioFrameCount) {}
-  open func playerTime(forNodeTime nodeTime: AVAudioTime) -> AVAudioTime? { lock.withLock { started.map { AVAudioTime(sampleTime: AVAudioFramePosition((played + Date().timeIntervalSince($0)) * 48000), atRate: 48000) } } }
-}
-extension Notification.Name { public static let AVAudioEngineConfigurationChange = Notification.Name("AVAudioEngineConfigurationChangeNotification") }
-open class AVAudioEngine: NSObject, @unchecked Sendable {
-  private let queue = DispatchQueue(label: "simulator.audio-engine"), key = DispatchSpecificKey<Bool>()
-  private var timer: (any DispatchSourceTimer)?, started = Date(), heard = 0, nodes: [AVAudioNode] = []
-  open private(set) var isRunning = false
-  open var isAutoShutdownEnabled = false
-  public let inputNode = AVAudioInputNode(), outputNode = AVAudioOutputNode(), mainMixerNode = AVAudioMixerNode()
-  open var attachedNodes: Set<AVAudioNode> { Set(nodes) }
-  public override init() { super.init(); queue.setSpecific(key: key, value: true); for node in [inputNode, outputNode, mainMixerNode] { node.engine = self } }
-  deinit { timer?.cancel() }
-  fileprivate func sync(_ body: () -> Void) { if DispatchQueue.getSpecific(key: key) == true { body() } else { queue.sync(execute: body) } }
-  fileprivate var now: AVAudioTime? { isRunning ? AVAudioTime(hostTime: DispatchTime.now().uptimeNanoseconds, sampleTime: AVAudioFramePosition(Date().timeIntervalSince(started) * 48000), atRate: 48000) : nil }
-  open func attach(_ node: AVAudioNode) { node.engine = self; sync { if !nodes.contains(node) { nodes.append(node) } } }
-  open func detach(_ node: AVAudioNode) { sync { nodes.removeAll { $0 === node } }; node.engine = nil }
-  open func connect(_ node1: AVAudioNode, to node2: AVAudioNode, format: AVAudioFormat?) { if let format { node1.formats[0] = format } }
-  open func connect(_ node1: AVAudioNode, to node2: AVAudioNode, fromBus bus1: AVAudioNodeBus, toBus bus2: AVAudioNodeBus, format: AVAudioFormat?) { if let format { node1.formats[bus1] = format } }
-  /// Unlike `connect`, these say what is wrong instead of ending the app.
-  open func connectNode(_ node1: AVAudioNode, to node2: AVAudioNode, format: AVAudioFormat?) throws { try check(node1, node2); connect(node1, to: node2, format: format) }
-  open func connectNode(_ node1: AVAudioNode, to node2: AVAudioNode, fromBus bus1: AVAudioNodeBus, toBus bus2: AVAudioNodeBus, format: AVAudioFormat?) throws { try check(node1, node2); connect(node1, to: node2, fromBus: bus1, toBus: bus2, format: format) }
-  private func check(_ nodes: AVAudioNode...) throws { for node in nodes where node.engine !== self { throw NSError(domain: "com.apple.coreaudio.avfaudio", code: -10875, userInfo: [NSLocalizedDescriptionKey: "The node isn't attached to this engine"]) } }
-  open func disconnectNodeInput(_ node: AVAudioNode) {}
-  open func disconnectNodeOutput(_ node: AVAudioNode) {}
-  open func prepare() {}
-  open func start() throws {
-    sync {
-      guard !isRunning else { return }
-      isRunning = true; started = Date(); heard = 0; let timer = DispatchSource.makeTimerSource(queue: queue); timer.schedule(deadline: .now() + 0.1, repeating: 0.1); timer.setEventHandler { [weak self] in self?.tick() }; timer.resume(); self.timer = timer
-    }
-  }
-  /// Ten times a second, each tap gets a silent buffer.
-  private func tick() {
-    for node in [inputNode, mainMixerNode, outputNode] + nodes {
-      for (_, tap) in node.taps {
-        let frames = AVAudioFrameCount(tap.format.sampleRate / 10); guard let buffer = AVAudioPCMBuffer(pcmFormat: tap.format, frameCapacity: max(frames, 1)) else { continue }
-        buffer.frameLength = frames; tap.block(buffer, AVAudioTime(hostTime: DispatchTime.now().uptimeNanoseconds, sampleTime: AVAudioFramePosition(heard) * AVAudioFramePosition(frames), atRate: tap.format.sampleRate))
-      }
-    }
-    for node in nodes { (node as? AVAudioSourceNode)?.render(0.1); (node as? AVAudioSinkNode)?.receive(0.1) }
-    heard += 1
-  }
-  open func pause() { stop() }
-  open func reset() {}
-  open func stop() { sync { timer?.cancel(); timer = nil; isRunning = false } }
-}
 /// Reads and writes WAV files. Other kinds throw.
 open class AVAudioFile: NSObject, @unchecked Sendable {
   public let url: URL, fileFormat: AVAudioFormat, processingFormat: AVAudioFormat
@@ -352,11 +194,19 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
     for channel in 0..<min(Int(buffer.format.channelCount), Int(fileFormat.channelCount)) { for frame in 0..<count { buffer.set(channel, frame, part.get(channel, frame)) } }
     buffer.frameLength = UInt32(count); framePosition += AVAudioFramePosition(count)
   }
+  /// Frames from anywhere in the file, for a player.
+  func unpack(_ from: Int, _ count: Int, into block: Block, at: Int) {
+    let format = fileFormat, frame = format.width * Int(format.channelCount), count = min(count, Int(length) - from); guard count > 0 else { return }
+    data.withUnsafeBytes { all in AVFoundation.unpack({ all.baseAddress! + from * frame + $0 * format.width }, format, Int(format.channelCount), count, into: block, at: at) }
+  }
   open func write(from buffer: AVAudioPCMBuffer) throws {
     guard writes, let part = AVAudioPCMBuffer(pcmFormat: fileFormat, frameCapacity: max(1, buffer.frameLength)) else { throw Self.bad() }
     for channel in 0..<Int(fileFormat.channelCount) { for frame in 0..<Int(buffer.frameLength) { part.set(channel, frame, buffer.get(min(channel, Int(buffer.format.channelCount) - 1), frame)) } }
-    data.append(Data(bytes: part.list[0].mData!, count: Int(buffer.frameLength) * fileFormat.width * Int(fileFormat.channelCount)))
-    length += AVAudioFramePosition(buffer.frameLength); framePosition = length; try save()
+    let new = Data(bytes: part.list[0].mData!, count: Int(buffer.frameLength) * fileFormat.width * Int(fileFormat.channelCount)); data.append(new)
+    length += AVAudioFramePosition(buffer.frameLength); framePosition = length
+    let file = try FileHandle(forUpdating: url); defer { try? file.close() }
+    try file.seekToEnd(); try file.write(contentsOf: new)
+    for (place, size) in [(4, 36 + data.count), (40, data.count)] { try file.seek(toOffset: UInt64(place)); try withUnsafeBytes(of: UInt32(truncatingIfNeeded: size).littleEndian) { try file.write(contentsOf: Data($0)) } }
   }
   open func close() {}
   private func save() throws {

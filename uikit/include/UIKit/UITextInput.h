@@ -110,6 +110,10 @@ UIKIT_EXTERN UITextContentType const
 @interface UITextInputStringTokenizer : NSObject <UITextInputTokenizer>
 - (instancetype)initWithTextInput:(UIResponder<UITextInput> *)textInput;
 @end
+/// Room kept for text that is still on its way.
+@interface UITextPlaceholder : NSObject
+@property(nonatomic, readonly) NSArray<UITextSelectionRect *> *rects;
+@end
 /// The part of Apple's protocol that apps call. No input method composes text here, so only the app itself marks text, and the marks aren't drawn.
 @protocol UITextInput <UIKeyInput>
 @property(nullable, nonatomic, copy) UITextRange *selectedTextRange;
@@ -145,6 +149,9 @@ UIKIT_EXTERN UITextContentType const
 @property(nonatomic) UITextStorageDirection selectionAffinity;
 /// The view that the positions' rectangles are in.
 @property(nonatomic, readonly) UIView *textInputView;
+/// Only text views have these.
+- (UITextPlaceholder *)insertTextPlaceholderWithSize:(CGSize)size;
+- (void)removeTextPlaceholder:(UITextPlaceholder *)textPlaceholder;
 @end
 /// Editing actions. The host sends copy, cut, paste and selectAll as key names.
 @protocol UIResponderStandardEditActions <NSObject>
