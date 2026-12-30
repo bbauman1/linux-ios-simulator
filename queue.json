@@ -3,7 +3,7 @@
   {
    "pr": 433,
    "branch": "swiftui/smaller-nodes",
-   "sha": "46c3b2837ecc37af35bc234e123a7adf3f0ed539",
+   "sha": "b8f999be069416769da20ed20fb0f160c44df508",
    "title": "Make the values that describe a picture a quarter of the size",
    "since": 1798642814.3398669
   },
