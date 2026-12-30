@@ -46,6 +46,8 @@ final class Receiver: NSObject, StreamDelegate, @unchecked Sendable {
       input.delegate = receiver; output.delegate = receiver
       input.schedule(in: .current, forMode: .default); output.schedule(in: .current, forMode: .default)
       input.open(); output.open()
+      // Before anybody writes: a quick writer can leave no space whenever the loop looks
+      let first = Date() + 5; while !receiver.events.contains("space"), Date() < first { RunLoop.current.run(mode: .default, before: Date() + 0.05) }
       nonisolated(unsafe) let writer = output
       Thread.detachNewThread { for i in 0..<50 { let line = Array("line \(i)\n".utf8); var sent = 0; while sent < line.count { sent += writer.write(Array(line[sent...]), maxLength: line.count - sent) } }; writer.close() }
 

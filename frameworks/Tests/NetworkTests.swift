@@ -32,6 +32,12 @@ import SystemConfiguration
         await connections()
     let through = URLSessionConfiguration.default; through.proxyConfigurations = [ProxyConfiguration(relayHops: [.init(http2RelayEndpoint: .hostPort(host: "a.example", port: 443))])]
     same(URLSession(configuration: through).configuration.proxyConfigurations.count, 1, "a session keeps its proxies"); check(URLSessionConfiguration.default.proxyConfigurations.isEmpty, "none")
+        let browser = NWBrowser(for: .bonjour(type: "_http._tcp", domain: nil), using: NWParameters()), queue = DispatchQueue(label: "browser")
+        let states = AsyncStream<NWBrowser.State> { more in browser.stateUpdateHandler = { more.yield($0); if $0 == .cancelled { more.finish() } } }
+        browser.start(queue: queue)
+        var seen: [NWBrowser.State] = []
+        for await state in states { seen.append(state); if state == .ready { browser.cancel() } }
+        check(seen == [.ready, .cancelled] && browser.browseResults.isEmpty, "a browser that finds nobody: \(seen)")
         finish("Network, SystemConfiguration")
     }
 }

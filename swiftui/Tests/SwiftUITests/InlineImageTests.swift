@@ -47,21 +47,18 @@ extension UserDefaults { fileprivate var level: Int { integer(forKey: "level") }
 }
 #endif
 @MainActor @Suite struct MeshTests {
-    private func pixel(_ gradient: MeshGradient, _ x: Int, _ y: Int) -> [UInt8] {
-        guard case .mesh(let mesh) = gradient.paint(in: EnvironmentValues()) else { return [] }
-        let at = (y * 101 + x) * 4
-        return Array(mesh.pixels(width: 101, height: 101)[at..<at + 4])
-    }
     private let black = Color(red: 0, green: 0, blue: 0), white = Color(red: 1, green: 1, blue: 1)
-    @Test func colorsBlendBetweenPoints() {
-        let square: [SIMD2<Float>] = [[0, 0], [1, 0], [0, 1], [1, 1]], mesh = MeshGradient(width: 2, height: 2, points: square, colors: [black, white, black, white])
-        #expect(pixel(mesh, 0, 50)[0] < 5 && pixel(mesh, 100, 50)[0] > 250)
-        #expect(abs(Int(pixel(mesh, 50, 50)[0]) - 128) < 3 && pixel(mesh, 50, 50)[3] == 255)
-    }
-    @Test func theBackgroundShowsOutside() {
-        let small: [SIMD2<Float>] = [[0.3, 0.3], [0.7, 0.3], [0.3, 0.7], [0.7, 0.7]]
-        let mesh = MeshGradient(width: 2, height: 2, points: small, colors: [white, white, white, white], background: .clear)
-        #expect(pixel(mesh, 10, 10) == [0, 0, 0, 0] && pixel(mesh, 50, 50) == [255, 255, 255, 255])
+    // The engine draws it: see `mesh` in rendering/tests/tests.cpp.
+    @Test func theEngineGetsPointsAndColors() {
+        let square: [SIMD2<Float>] = [[0, 0], [1, 0], [0, 1], [1, 1]], gradient = MeshGradient(width: 2, height: 2, points: square, colors: [black, white, black, white.opacity(0.5)])
+        guard case .mesh(let mesh) = gradient.paint(in: EnvironmentValues()) else { Issue.record("no mesh"); return }
+        let right = mesh.numbers { columns, rows, points, colors, background, smooth, perceptual in
+            // The second corner: its place, then left, up, right and down
+            #expect(points.count == 40 && zip(points[10..<20], [1, 0, 2.0 / 3, 0, 1, -1.0 / 3, 4.0 / 3, 0, 1, 1.0 / 3] as [Float]).allSatisfy { abs($0 - $1) < 0.001 })
+            #expect(colors == [0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0.5, 0.5, 0.5, 0.5] && background == [0, 0, 0, 0])
+            return columns == 2 && rows == 2 && smooth && !perceptual
+        }
+        #expect(right && mesh.fillsItsView)
     }
     @Test func aWrongNumberOfPointsShowsTheBackground() {
         let mesh = MeshGradient(width: 3, height: 3, points: [[0, 0]], colors: [white], background: black)
