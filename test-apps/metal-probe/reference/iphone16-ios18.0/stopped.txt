@@ -4,3 +4,11 @@ shapes
 resizing
 array-math
 array-sums
+graph-math
+graph-windows
+graph-boxes
+graph-random: state, seed 0
+graph-random: state, seed 1
+graph-random: state, seed 7
+graph-random: state, seed 123456789
+graph-random: state from parts

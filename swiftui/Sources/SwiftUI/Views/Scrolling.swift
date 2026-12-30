@@ -139,7 +139,7 @@ final class ScrollItem: UnaryItem {
         container.report(CGSize(width: rect.width - margins.leading - margins.trailing, height: rect.height - margins.top - margins.bottom), context.host)
         // Where the targets start, as scroll positions. Read when a flick ends.
         targets?.frames = []
-        let origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
+        let environment = env, origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
         interaction.scrollAxes = axes
         (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
         // Content that fits doesn't move at all, if the app wants that.
@@ -157,16 +157,25 @@ final class ScrollItem: UnaryItem {
             paging.start = isEnd ? nil : start
             if isEnd, let behavior {
                 func snap(_ value: CGFloat, _ stops: [CGFloat], _ page: CGFloat, from now: CGFloat) -> CGFloat {
-                    if behavior == .paging { return page > 0 ? min(max((value / page).rounded(), (now / page).rounded() - 1), (now / page).rounded() + 1) * page : value }
+                    if case .paging = behavior { return page > 0 ? min(max((value / page).rounded(), (now / page).rounded() - 1), (now / page).rounded() + 1) * page : value }
                     let sorted = stops.sorted()
-                    if behavior == .viewAlignedUnlimited { return sorted.min { abs($0 - value) < abs($1 - value) } ?? value }
+                    if case .viewAlignedUnlimited = behavior { return sorted.min { abs($0 - value) < abs($1 - value) } ?? value }
                     // One flick moves by at most one target.
                     guard let current = sorted.indices.min(by: { abs(sorted[$0] - now) < abs(sorted[$1] - now) }) else { return value }
                     return sorted[max(0, current - 1)...min(sorted.count - 1, current + 1)].min { abs($0 - value) < abs($1 - value) }!
                 }
+                if case .custom(let custom) = behavior {
+                    // A flick covers about half its speed, so that is what the speed was.
+                    let context = ScrollTargetBehaviorContext(originalTarget: ScrollTarget(rect: CGRect(origin: start, size: pageSize)), velocity: CGVector(dx: (x - position.x) * 2, dy: (y - position.y) * 2), contentSize: content, containerSize: pageSize, axes: axes, environment: environment)
+                    var target = ScrollTarget(rect: CGRect(x: min(max(x, 0), limit.x), y: min(max(y, 0), limit.y), width: pageSize.width, height: pageSize.height))
+                    custom.updateTarget(&target, context: context)
+                    let anchor = target.anchor ?? .topLeading
+                    (x, y) = (target.rect.minX + (target.rect.width - pageSize.width) * anchor.x, target.rect.minY + (target.rect.height - pageSize.height) * anchor.y)
+                } else {
                 let frames = targets?.frames ?? []
                 x = snap(x, frames.map { isRTL ? origin.x + pageSize.width - $0.maxX + position.x - margins.trailing : $0.minX - origin.x + position.x - margins.leading }, pageSize.width, from: start.x)
                 y = snap(y, frames.map { $0.minY - origin.y + position.y - margins.top }, pageSize.height, from: start.y)
+                }
                 if let page, pageSize.width > 0 {
                     let index = Int((min(max(x, 0), limit.x) / pageSize.width).rounded())
                     paging.shown = index
@@ -192,7 +201,7 @@ final class ScrollItem: UnaryItem {
         if axes.contains(.horizontal) { (inner.spaces[ScrollSpace.horizontal], inner.spaceSizes[ScrollSpace.horizontal]) = (corner, seen) }
         if axes.contains(.vertical) {
             (inner.spaces[ScrollSpace.vertical], inner.spaceSizes[ScrollSpace.vertical]) = (corner, seen)
-            inner.scrollTop = context.origin.y + rect.minY
+            (inner.scrollTop, inner.scrollBottom) = (context.origin.y + rect.minY, context.origin.y + rect.maxY)
             // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
             inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
         }
@@ -311,7 +320,7 @@ extension View {
 }
 public struct ScrollIndicatorVisibility: Equatable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), visible = Self(name: "visible"), hidden = Self(name: "hidden"), never = Self(name: "never") }
 
-public enum _ScrollTargetBehaviorKind: Sendable { case viewAligned, viewAlignedUnlimited, paging }
+public enum _ScrollTargetBehaviorKind { case viewAligned, viewAlignedUnlimited, paging, custom(any ScrollTargetBehavior) }
 public enum ContentMarginPlacement: Sendable { case automatic, scrollContent, scrollIndicators }
 /// The page that a paged scroll view last moved to, and where the current drag began.
 final class PageState { nonisolated(unsafe) var shown = 0, start: CGPoint?; nonisolated init() {} }
@@ -339,19 +348,35 @@ extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollM
 
 // MARK: - List
 
-struct ListTraits { var insets: EdgeInsets?; var background: AnyView?; var hidesSeparator = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { var insets: EdgeInsets?; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false; var badge: Text?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped, sidebar }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
+private struct ListRowSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
 private struct InListKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
     var listStyle: _ListStyleKind { get { self[ListStyleKey.self] } set { self[ListStyleKey.self] = newValue } }
+    var listRowSpacing: CGFloat? { get { self[ListRowSpacingKey.self] } set { self[ListRowSpacingKey.self] = newValue } }
     var isInList: Bool { get { self[InListKey.self] } set { self[InListKey.self] = newValue } }
 }
 public enum Visibility: Hashable, CaseIterable, Sendable { case automatic, visible, hidden }
 extension View {
     nonisolated public func listRowInsets(_ insets: EdgeInsets?) -> some View { trait { $0.list.insets = insets } }
     nonisolated public func listRowBackground<V: View>(_ view: V?) -> some View { trait { $0.list.background = view.map { AnyView($0) } } }
-    nonisolated public func listRowSeparator(_ visibility: Visibility, edges: Edge.Set = .all) -> some View { trait { $0.list.hidesSeparator = visibility == .hidden } }
+    nonisolated public func listRowSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { trait {
+        if edges.contains(.bottom) { $0.list.hidesSeparator = visibility == .hidden }
+        if edges.contains(.top) { $0.list.hidesTopSeparator = visibility == .hidden }
+    } }
+    /// The color of the line below the row, and for the first row of a plain list also of the one above.
+    nonisolated public func listRowSeparatorTint(_ color: Color?, edges: VerticalEdge.Set = .all) -> some View { trait { if edges.contains(.bottom) { $0.list.separatorTint = color }; if edges.contains(.top) { $0.list.topTint = color } } }
+    nonisolated public func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { trait {
+        if edges.contains(.top) { $0.list.hidesSectionTop = visibility == .hidden }
+        if edges.contains(.bottom) { $0.list.hidesSectionBottom = visibility == .hidden }
+    } }
+    nonisolated public func listSectionSeparatorTint(_ color: Color?, edges: VerticalEdge.Set = .all) -> some View { trait { if edges.contains(.bottom) { $0.list.sectionTint = color }; if edges.contains(.top) { $0.list.sectionTopTint = color } } }
+    /// Room between rows. In lists with rounded sections, every row then is a card of its own.
+    nonisolated public func listRowSpacing(_ spacing: CGFloat?) -> some View { environment(\.listRowSpacing, spacing) }
+    /// While editing, the row can't be picked, and choosing it does nothing.
+    nonisolated public func selectionDisabled(_ isDisabled: Bool = true) -> some View { trait { $0.list.isNotSelectable = isDisabled } }
 }
 
 struct ListSectionLabel<Content: View>: View {
@@ -388,6 +413,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(single: $0) }) }
     public init(selection: Binding<Set<SelectionValue>>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(set: $0) }) }
     @Environment(\.listSectionSpacing) private var spacing
+    @Environment(\.listRowSpacing) private var rowSpacing
     @Environment(\.columnKind) private var columnKind
     @Environment(\.columnFloats) private var columnFloats
     @Environment(\.isWideWindow) private var isWide
@@ -412,6 +438,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let isPlain = style == .plain || isMiddle, isInset = !isPlain && style != .grouped && !isSidebar
         let edge: CGFloat = usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
+        let hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
         ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass || isWide ? 16 : 20
             // On iOS 27.2 a footer at the end has no margin below it.
@@ -429,9 +456,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? spacing ?? 35 + 1 / 3 : spacing.map { max($0 - 17, 0) } ?? 17 + 2 / 3)
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)) }
                     }
-                    LayoutView(layout: VStackLayout(spacing: 0), content:
-                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || !isSidebar && row.id != group.rows.last?.id, startsList: isPlain && !isMiddle && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing, look: look) }.environment(\.appearsWhenDrawn, true), isLazy: true)
-                    .clipShape(RowsShape(radius: isInset ? (usesGlass ? 26 : 10) : nil, beyond: look.isBare ? 30 : 0))
+                    LayoutView(layout: VStackLayout(spacing: rowSpacing ?? 0), content:
+                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: !hasCards && !isSidebar && (isPlain ? row.id != group.rows.last?.id || !row.traits.list.hidesSectionBottom : row.id != group.rows.last?.id), endsSection: row.id == group.rows.last?.id, cardRadius: hasCards ? radius : nil, startsList: isPlain && !isMiddle && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing, look: look) }.environment(\.appearsWhenDrawn, true), isLazy: true)
+                    .clipShape(RowsShape(radius: isInset && !hasCards ? radius : nil, beyond: look.isBare ? 30 : 0))
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
                     ForEach(group.footers) { $0.padding(isPlain && isWide && !usesGlass ? EdgeInsets(top: 12, leading: edge, bottom: 12, trailing: edge) : EdgeInsets(top: 8, leading: edge, bottom: endsLow && group.id == groups.last?.id ? 6 : 8, trailing: edge)) }
                 }
@@ -447,16 +474,17 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
 }
 /// Where a section's rows end in the window. Set while placing them, before the header is placed.
 final class SectionExtent {
-    nonisolated(unsafe) var bottom = CGFloat.infinity
+    nonisolated(unsafe) var top = -CGFloat.infinity, bottom = CGFloat.infinity
     /// For asking the lazy container around the header.
     let section: Int?
     nonisolated init(section: Int? = nil) { self.section = section }
 }
 final class SectionExtentItem: UnaryItem {
-    let extent: SectionExtent
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent) { self.extent = extent; super.init(base, id: id, env: env) }
+    let extent: SectionExtent, startsSection: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent, startsSection: Bool = false) { (self.extent, self.startsSection) = (extent, startsSection); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         extent.bottom = context.origin.y + rect.maxY
+        if startsSection { extent.top = context.origin.y + rect.minY }
         return super.render(in: rect, p, context)
     }
 }
@@ -482,7 +510,13 @@ final class PinnedItem: UnaryItem {
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var frame = rect
-        if let top = context.scrollTop {
+        if traits.section?.role == .footer {
+            // A footer waits at the bottom while its rows come in, and never lies over the header.
+            if let end = context.scrollBottom {
+                let top = extent.section.flatMap { context.sectionStart?($0) } ?? extent.top
+                frame.origin.y = min(rect.minY, max(end - context.origin.y - rect.height, top - context.origin.y))
+            }
+        } else if let top = context.scrollTop {
             let bottom = extent.section.flatMap { context.sectionEnd?($0) } ?? extent.bottom
             frame.origin.y = max(rect.minY, min(top - context.origin.y, bottom - context.origin.y - rect.height))
         }
@@ -518,13 +552,13 @@ private struct ChosenText: ViewModifier {
     func body(content: Content) -> some View { if isOn { content.foregroundStyle(TintShapeStyle()) } else { content } }
 }
 private struct ListRow: View {
-    let row: ChildView, hasSeparator: Bool, startsList: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool, look: RowLook
+    let row: ChildView, hasSeparator: Bool, endsSection: Bool, cardRadius: CGFloat?, startsList: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool, look: RowLook
     @State private var asksToDelete = false
     @State private var swipe = RowSwipe()
     @Environment(\.layoutDirection) private var direction
     private var aside: RowSwiping { RowSwiping(swipe: $swipe, traits: row.traits, direction: direction) }
     private var choose: (@MainActor () -> Void)? {
-        guard let selection, let tag = row.traits.tag, !selection.isMultiple || isEditing else { return nil }
+        guard let selection, let tag = row.traits.tag, !row.traits.list.isNotSelectable, !selection.isMultiple || isEditing else { return nil }
         return { selection.toggle(tag) }
     }
     @Environment(\.defaultMinListRowHeight) private var minimumHeight
@@ -537,7 +571,7 @@ private struct ListRow: View {
                 Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.accessibilityLabel("Remove").onTapGesture { withAnimation { asksToDelete.toggle() } }
             }
             row.frame(maxWidth: .infinity, alignment: .leading)
-            if let badge = row.traits.rowBadge, !row.traits.isRowLink { badge.foregroundStyle(Color.secondary) }
+            if let badge = row.traits.list.badge, !row.traits.list.showsBadge { RowBadgeLabel(label: badge) }
             if isEditing, row.traits.rowDrop?.move != nil {
                 Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder")
             }
@@ -552,7 +586,7 @@ private struct ListRow: View {
         let traits = row.traits
         var insets = traits.list.insets ?? (usesGlass ? EdgeInsets(top: 15, leading: isPlain ? 16 : 20, bottom: 15, trailing: isPlain ? 16 : 20) : EdgeInsets(top: 11, leading: look.margin, bottom: 11, trailing: look.margin))
         let _ = insets.leading += traits.list.indent
-        let picks = isEditing && selection?.isMultiple == true, deletes = isEditing && !picks && traits.delete != nil
+        let picks = isEditing && selection?.isMultiple == true && !traits.list.isNotSelectable, deletes = isEditing && !picks && traits.delete != nil
         let isChosen = selection.flatMap { chosen in traits.tag.map { chosen.chosen.contains($0) } } ?? false
         content(picks: picks, deletes: deletes, isChosen: isChosen)
             .modifier(ChosenText(isOn: look.isBare && isChosen && !look.isMiddle))
@@ -562,7 +596,9 @@ private struct ListRow: View {
             .background { if isChosen { if look.isBare { chosenBox } else { Color.selectedRow } } }
             .movedAside(aside)
             .modifyItems { [aside] in
-                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : look.isBare ? 8 : 0, startsList: startsList)
+                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : look.isBare ? 8 : 0, startsList: startsList && !traits.list.hidesTopSeparator && !traits.list.hidesSectionTop)
+                item.cardRadius = cardRadius
+                item.tint(traits.list, endsSection: endsSection, $2)
                 item.shift = aside.shift
                 if !isEditing, aside.hasActions { item.swipe = aside.moveAside; item.canMove = aside.canMove }
                 return item
@@ -576,7 +612,13 @@ private final class RowItem: UnaryItem {
     let delete: (@MainActor () -> Void)?, choose: (@MainActor () -> Void)?, isEditing: Bool, rowDrop: RowDrop?
     /// The first row of a plain list has a line above it too.
     let startsList: Bool
-    let separatorInset: CGFloat?, separatorEnd: CGFloat, separator: Paint, separatorID: Int, pixel: CGFloat
+    let separatorInset: CGFloat?, separatorEnd: CGFloat, separatorID: Int, pixel: CGFloat
+    var separator: Paint, topSeparator: Paint
+    var cardRadius: CGFloat?
+    func tint(_ traits: ListTraits, endsSection: Bool, _ env: EnvironmentValues) {
+        if let color = traits.separatorTint ?? (endsSection ? traits.sectionTint : nil) { separator = .color(color.resolve(in: env)) }
+        if let color = traits.topTint ?? traits.sectionTopTint { topSeparator = .color(color.resolve(in: env)) }
+    }
     /// How far the content has moved aside.
     var shift: CGFloat = 0
     var swipe: (@MainActor (CGFloat, Int, ViewHost) -> DragHandler)?, canMove: @MainActor (CGFloat) -> Bool = { _ in false }
@@ -587,6 +629,7 @@ private final class RowItem: UnaryItem {
         (self.delete, self.choose, self.isEditing) = (delete, choose, isEditing)
         self.separatorInset = separatorInset
         separator = .color((env.usesGlass ? Color.adaptive(0x000000, 0x545458, 0.09, 0.5) : Color.separator).resolve(in: env))
+        topSeparator = separator
         separatorID = -id
         pixel = env.usesGlass ? 1 : 1 / env.displayScale
         super.init(base, id: id, env: env)
@@ -610,7 +653,7 @@ private final class RowItem: UnaryItem {
         if let choose, isEditing || action == nil { interaction.onTap = { choose() } }
         if !isEditing { interaction.onDelete = delete }
         if let swipe { interaction.swipe = (swipe(rect.width, id, context.host), { [canMove] side in MainActor.assumeIsolated { canMove(side) } }) }
-        if shift != 0 { node.clip = Path(node.bounds) }
+        if let cardRadius { node.clip = RoundedRectangle(cornerRadius: cardRadius).path(in: node.bounds) } else if shift != 0 { node.clip = Path(node.bounds) }
         if let rowDrop {
             interaction.drop = rowDrop.target
             if rowDrop.move != nil {
@@ -638,7 +681,7 @@ private final class RowItem: UnaryItem {
             node.children.append(RenderNode(id: separatorID, frame: line, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
             if startsList {
                 let top = line.offsetBy(dx: 0, dy: (pixel < 1 ? -pixel : 0) - line.minY)
-                node.children.append(RenderNode(id: separatorID - (1 << 41), frame: top, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
+                node.children.append(RenderNode(id: separatorID - (1 << 41), frame: top, content: .shape(Path(CGRect(origin: .zero, size: line.size)), topSeparator, ShapeDrawing())))
             }
         }
         return [node]
@@ -659,11 +702,6 @@ extension List where SelectionValue == Never {
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
     public init<Data: RandomAccessCollection, Row: View>(_ data: Data, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, Data.Element.ID, Row>, Data.Element: Identifiable { content = ForEach(data, content: rowContent) }
     public init<Data: RandomAccessCollection, ID: Hashable, Row: View>(_ data: Data, id: KeyPath<Data.Element, ID>, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, ID, Row> { content = ForEach(data, id: id, content: rowContent) }
-}
-public struct Form<Content: View>: View {
-    let content: Content
-    public init(@ViewBuilder content: () -> Content) { self.content = content() }
-    public var body: some View { List { content } }
 }
 
 private struct ListItemTintKey: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }

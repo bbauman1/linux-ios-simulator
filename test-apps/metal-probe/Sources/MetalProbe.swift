@@ -9,6 +9,7 @@ import IOSurface
 import Metal
 import MetalKit
 import MetalPerformanceShaders
+import MetalPerformanceShadersGraph
 import ModelIO
 import UIKit
 
@@ -496,16 +497,326 @@ func arraySums() -> Section {
     run { r = m.encode(to: $0, sourceArrays: [array([2, 3]), array([3, 2]), array([2, 2])]) }; return ["and a third": numbers(r)]
 }
 
-let sections: [(String, () -> Section)] = [("about", about), ("memory", memory), ("pictures", pictures), ("filters", filters), ("scaling", scaling), ("lookup", lookup), ("matrices", matrices), ("transposed", transposed), ("transposed-same", { transposed(.sizeSame) }),
+// MARK: Graphs
+
+/// Collects results of small graphs. Each name also gets an entry with its shape.
+final class Graphs {
+    var out = Section(), tried: [String] = []
+    let list = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("tried.txt")
+    /// With -resume, a section goes on after the entry that stopped the app.
+    init() {
+        guard UserDefaults.standard.bool(forKey: "resume") else { return }
+        tried = ((try? String(contentsOf: list, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        out = (try? JSONSerialization.jsonObject(with: Data(contentsOf: file(current)))) as? Section ?? [:]
+    }
+    func values(_ d: MPSGraphTensorData) -> [Double] {
+        let a = d.mpsndarray(), n = d.shape.reduce(1) { $0 * $1.intValue }; guard n > 0 else { return [] }
+        switch d.dataType {
+        case .float32: var v = [Float](repeating: 0, count: n); a.readBytes(&v, strideBytes: nil); return v.map(clean)
+        case .complexFloat32: var v = [Float](repeating: 0, count: n * 2); a.readBytes(&v, strideBytes: nil); return v.map(clean)
+        case .int32: var v = [Int32](repeating: 0, count: n); a.readBytes(&v, strideBytes: nil); return v.map(Double.init)
+        case .int64: var v = [Int64](repeating: 0, count: n); a.readBytes(&v, strideBytes: nil); return v.map(Double.init)
+        default: var v = [UInt8](repeating: 0, count: n); a.readBytes(&v, strideBytes: nil); return v.map(Double.init)
+        }
+    }
+    /// JSON has no infinity and no NaN
+    private func clean(_ x: Float) -> Double { x.isFinite ? Double(x) : x.isNaN ? -12345 : x > 0 ? 1e30 : -1e30 }
+    func add(_ name: String, _ make: (MPSGraph) -> [MPSGraphTensor?]) {
+        guard !tried.contains(name) else { return }
+        tried.append(name); try! tried.joined(separator: "\n").write(to: list, atomically: true, encoding: .utf8)
+        fed = [:]; let g = MPSGraph(), t = make(g).compactMap { $0 }, r = g.run(feeds: fed, targetTensors: t, targetOperations: nil)
+        for (k, one) in t.enumerated() { let d = r[one]!, title = t.count == 1 ? name : "\(name), \(k)"; out[title] = values(d); out[title + ", shape"] = d.shape.map(\.doubleValue) }
+        save(out)
+    }
+    /// The same for numbers that don't come from a graph
+    func note(_ name: String, _ make: () -> Section) {
+        guard !tried.contains(name) else { return }
+        tried.append(name); try! tried.joined(separator: "\n").write(to: list, atomically: true, encoding: .utf8)
+        for (k, v) in make() { out[k == "" ? name : "\(name), \(k)"] = v.map { clean(Float($0)) } }
+        save(out)
+    }
+}
+/// Apple's simulator can't make constants of some sizes, so some sections feed their numbers.
+nonisolated(unsafe) var feeding = false
+nonisolated(unsafe) var fed: [MPSGraphTensor: MPSGraphTensorData] = [:]
+extension MPSGraph {
+    func feed(_ d: Data, _ shape: [Int], _ type: MPSDataType) -> MPSGraphTensor {
+        let s = shape.map { NSNumber(value: $0) }, t = placeholder(shape: s, dataType: type, name: nil); fed[t] = MPSGraphTensorData(device: MPSGraphDevice(mtlDevice: device), data: d, shape: s, dataType: type); return t
+    }
+    func list(_ v: [Float], _ shape: [Int]) -> MPSGraphTensor { feeding ? feed(v.withUnsafeBufferPointer { Data(buffer: $0) }, shape, .float32) : constant(v.withUnsafeBufferPointer { Data(buffer: $0) }, shape: shape.map { NSNumber(value: $0) }, dataType: .float32) }
+    func whole(_ v: [Int32], _ shape: [Int]) -> MPSGraphTensor { feeding ? feed(v.withUnsafeBufferPointer { Data(buffer: $0) }, shape, .int32) : constant(v.withUnsafeBufferPointer { Data(buffer: $0) }, shape: shape.map { NSNumber(value: $0) }, dataType: .int32) }
+    /// 1, 2, 3 and so on
+    func counting(_ shape: [Int]) -> MPSGraphTensor { list((0..<shape.reduce(1, *)).map { Float($0 + 1) }, shape) }
+    /// Numbers without an order, between -1 and 1
+    func wild(_ shape: [Int], _ seed: Int = 0) -> MPSGraphTensor { list((0..<shape.reduce(1, *)).map { Float((($0 + seed) * 37 + ($0 + seed) * ($0 + seed) * 11) % 101) / 50 - 1 }, shape) }
+}
+func graphMath() -> Section {
+    let c = Graphs()
+    c.add("sum of all") { [$0.reductionSum(with: $0.counting([2, 3]), axes: nil, name: nil)] }
+    c.add("largest of all") { [$0.reductionMaximum(with: $0.counting([2, 3]), axes: nil, name: nil)] }
+    for (n, t) in [("none", MPSGraphLossReductionType.none), ("sum", .sum), ("mean", .mean)] {
+        c.add("cross entropy, \(n)") { [$0.softMaxCrossEntropy($0.wild([2, 3, 4]), labels: $0.list((0..<24).map { $0 % 4 == 1 ? 1 : 0 }, [2, 3, 4]), axis: 2, reuctionType: t, name: nil)] }
+    }
+    return c.out
+}
+func graphWindows() -> Section {
+    let c = Graphs()
+    for (n, l) in [("NCHW", MPSGraphTensorNamedDataLayout.NCHW), ("NHWC", .NHWC)] {
+        c.add("columns, \(n)") { g in
+            let d = MPSGraphImToColOpDescriptor(kernelWidth: 2, kernelHeight: 2, strideInX: 1, strideInY: 1, dilationRateInX: 1, dilationRateInY: 1, dataLayout: l)!
+            return [g.imToCol(g.counting(n == "NCHW" ? [1, 2, 3, 4] : [1, 3, 4, 2]), descriptor: d, name: nil)]
+        }
+    }
+    for center in [false, true] { for corners in [false, true] { for (m, mode) in [("nearest", MPSGraphResizeMode.nearest), ("linear", .bilinear)] { for size in [3, 7, 10] {
+        c.add("resize \(m) to \(size), centered \(center), corners \(corners)") { [$0.resize($0.wild([1, 5, 5, 1]), size: [NSNumber(value: size), NSNumber(value: size)], mode: mode, centerResult: center, alignCorners: corners, layout: .NHWC, name: nil)] }
+    } } } }
+    for (n, r) in [("prefer ceil", MPSGraphResizeNearestRoundingMode.roundPreferCeil), ("prefer floor", .roundPreferFloor), ("ceil", .ceil), ("floor", .floor), ("to even", .roundToEven), ("to odd", .roundToOdd)] {
+        c.add("nearest, \(n)") { [$0.resizeNearest($0.counting([1, 1, 6, 1]), sizeTensor: $0.whole([1, 4], [2]), nearestRoundingMode: r, centerResult: true, alignCorners: false, layout: .NHWC, name: nil)] }
+    }
+    c.add("resize with scale and offset") { [$0.resize($0.wild([1, 4, 4, 1]), sizeTensor: $0.whole([6, 6], [2]), scaleOffsetTensor: $0.list([1.5, 1.5, 0.25, 0.25], [4]), mode: .bilinear, layout: .NHWC, name: nil)] }
+    for (n, p) in [("constant", MPSGraphPaddingMode.constant), ("reflect", .reflect), ("symmetric", .symmetric), ("clamp", .clampToEdge), ("zero", .zero)] {
+        c.add("pad, \(n)") { [$0.padTensor($0.counting([3, 4]), with: p, leftPadding: [1, 2], rightPadding: [2, 1], constantValue: 9, name: nil)] }
+    }
+    c.add("largest and where") { g in
+        let d = MPSGraphPooling4DOpDescriptor(kernelSizes: [1, 1, 2, 2], strides: [1, 1, 2, 2], dilationRates: [1, 1, 1, 1], paddingValues: [0, 0, 0, 0, 0, 0, 0, 0], paddingStyle: .explicit)!; d.returnIndicesMode = .globalFlatten4D; d.returnIndicesDataType = .int32
+        return g.maxPooling4DReturnIndices(g.wild([1, 2, 4, 4]), descriptor: d, name: nil)
+    }
+    for zeros in [false, true] { for ceil in [false, true] {
+        c.add("average pooling, zeros \(zeros), ceil \(ceil)") { g in
+            let d = MPSGraphPooling2DOpDescriptor(kernelWidth: 3, kernelHeight: 3, strideInX: 2, strideInY: 2, dilationRateInX: 1, dilationRateInY: 1, paddingLeft: 1, paddingRight: 1, paddingTop: 1, paddingBottom: 1, paddingStyle: .explicit, dataLayout: .NCHW)!
+            d.includeZeroPadToAverage = zeros; d.ceilMode = ceil; return [g.avgPooling2D(withSourceTensor: g.counting([1, 1, 6, 6]), descriptor: d, name: nil)]
+        }
+    } }
+    return c.out
+}
+func graphMathFed() -> Section {
+    feeding = true; let c = Graphs()
+    let v: [Float] = [-3.5, -2.5, -1.5, -0.5, -0.0, 0.5, 1.5, 2.5, 3.5]
+    c.add("round") { let x = $0.list(v, [9]); return [$0.round(with: x, name: nil), $0.rint(with: x, name: nil), $0.sign(with: x, name: nil), $0.signbit(with: x, name: nil), $0.truncate(x, name: nil)] }
+    c.add("modulo") { let x = $0.list(v, [9]), y = $0.list([2, -2, 2, -2, 2, -2, 2, -2, 2], [9]); return [$0.modulo(x, y, name: nil), $0.floorModulo(x, y, name: nil)] }
+    c.add("whole division") { let x = $0.whole([-7, -7, 7, 7, 5], [5]), y = $0.whole([2, -2, 2, -2, 5], [5]); return [$0.division(x, y, name: nil), $0.modulo(x, y, name: nil), $0.floorModulo(x, y, name: nil)] }
+    c.add("maximum with NaN") { let x = $0.list([.nan, 1, 2], [3]), y = $0.list([3, .nan, 1], [3]); return [$0.maximum(x, y, name: nil), $0.maximumWithNaNPropagation(x, y, name: nil), $0.minimum(x, y, name: nil)] }
+    c.add("variance") { [$0.variance(of: $0.counting([2, 3]), axes: [1], name: nil), $0.mean(of: $0.counting([2, 3]), axes: [0, 1], name: nil)] }
+    c.add("softmax") { [$0.softMax(with: $0.wild([2, 4]), axis: 1, name: nil)] }
+    c.add("top two") { $0.topK($0.wild([2, 6]), k: 2, name: nil) }
+    c.add("order") { let x = $0.list([3, 1, 3, 2, 1], [5]); return [$0.argSort(x, axis: 0, name: nil), $0.argSort(x, axis: 0, descending: true, name: nil), $0.reductionArgMaximum(with: x, axis: 0, name: nil), $0.reductionArgMinimum(with: x, axis: 0, name: nil)] }
+    c.add("cumulative") { let x = $0.counting([2, 3]); return [$0.cumulativeSum(x, axis: 1, exclusive: true, reverse: false, name: nil), $0.cumulativeSum(x, axis: 1, exclusive: false, reverse: true, name: nil), $0.cumulativeMaximum($0.wild([2, 3]), axis: 1, name: nil)] }
+    c.add("where not zero") { [$0.nonZeroIndices($0.list([0, 1, 2, 0, 3, 0], [2, 3]), name: nil)] }
+    c.add("bands") { [$0.bandPart($0.counting([4, 4]), numLower: 1, numUpper: 0, name: nil), $0.bandPart($0.counting([4, 4]), numLower: -1, numUpper: 1, name: nil)] }
+    c.add("coordinates") { [$0.coordinate(alongAxis: 1, withShape: [2, 3], name: nil)] }
+    return c.out
+}
+func graphWindowsFed() -> Section {
+    feeding = true; let c = Graphs()
+    for (n, s) in [("same", MPSGraphPaddingStyle.TF_SAME), ("same, more first", .ONNX_SAME_LOWER), ("valid", .TF_VALID)] {
+        c.add("convolution, \(n)") { g in
+            let d = MPSGraphConvolution2DOpDescriptor(strideInX: 2, strideInY: 2, dilationRateInX: 1, dilationRateInY: 1, groups: 1, paddingStyle: s, dataLayout: .NHWC, weightsLayout: .HWIO)!
+            return [g.convolution2D(g.counting([1, 6, 6, 1]), weights: g.counting([3, 3, 1, 1]), descriptor: d, name: nil)]
+        }
+    }
+    c.add("stencil") { g in let d = MPSGraphStencilOpDescriptor(paddingStyle: .TF_SAME)!; return [g.stencil(withSourceTensor: g.counting([1, 4, 4, 1]), weightsTensor: g.counting([1, 3, 3, 1]), descriptor: d, name: nil)] }
+    return c.out
+}
+func graphGrid() -> Section {
+    let c = Graphs()
+    for normal in [true, false] { for relative in [false, true] { for corners in [false, true] {
+        c.add("normalized \(normal), relative \(relative), corners \(corners)") { [$0.sampleGrid(withSourceTensor: $0.counting([1, 4, 5, 1]), coordinateTensor: $0.list([-0.5, 0.25, 0, 0, 0.5, 0.75, 1, -1, 1.25, 2, 3, 1], [1, 2, 3, 2]), layout: .NHWC, normalizeCoordinates: normal, relativeCoordinates: relative, alignCorners: corners, paddingMode: .zero, samplingMode: .bilinear, constantValue: 0, name: nil)] }
+    } } }
+    return c.out
+}
+func graphRecurrent() -> Section {
+    let c = Graphs(), steps = 3, n = 2, i = 2
+    func input(_ g: MPSGraph) -> MPSGraphTensor { g.wild([steps, 1, i]) }
+    for back in [false, true] { for both in [false, true] {
+        let k = both ? 2 : 1
+        c.add("simple, reverse \(back), both ways \(both)") { g in
+            let d = MPSGraphSingleGateRNNDescriptor(); d.reverse = back; d.bidirectional = both; d.activation = .tanh
+            return g.singleGateRNN(input(g), recurrentWeight: g.wild(both ? [2, n, n] : [n, n], 5), inputWeight: g.wild([k * n, i], 9), bias: nil, initState: nil, descriptor: d, name: nil)
+        }
+        c.add("LSTM, reverse \(back), both ways \(both)") { g in
+            let d = MPSGraphLSTMDescriptor(); d.reverse = back; d.bidirectional = both; d.produceCell = true
+            return g.LSTM(input(g), recurrentWeight: g.wild(both ? [2, 4 * n, n] : [4 * n, n], 5), inputWeight: g.wild([k * 4 * n, i], 9), bias: g.wild([k * 4 * n], 3), initState: nil, initCell: nil, descriptor: d, name: nil)
+        }
+    } }
+    c.add("LSTM, forget gate last") { g in
+        let d = MPSGraphLSTMDescriptor(); d.forgetGateLast = true; d.produceCell = true
+        return g.LSTM(input(g), recurrentWeight: g.wild([4 * n, n], 5), inputWeight: g.wild([4 * n, i], 9), bias: g.wild([4 * n], 3), initState: nil, initCell: nil, descriptor: d, name: nil)
+    }
+    for first in [false, true] { for after in [false, true] { for flip in [false, true] {
+        c.add("GRU, reset first \(first), reset after \(after), flip \(flip)") { g in
+            let d = MPSGraphGRUDescriptor(); d.resetGateFirst = first; d.resetAfter = after; d.flipZ = flip
+            return g.GRU(input(g), recurrentWeight: g.wild([3 * n, n], 5), inputWeight: g.wild([3 * n, i], 9), bias: g.wild([3 * n], 3), initState: g.list([0.5, -0.25], [1, n]), descriptor: d, name: nil)
+        }
+    } } }
+    return c.out
+}
+func graphActivations() -> Section {
+    let c = Graphs()
+    for (name, a) in [("none", MPSGraphRNNActivation.none), ("relu", .relu), ("tanh", .tanh), ("sigmoid", .sigmoid), ("hardSigmoid", .hardSigmoid)] {
+        c.add(name) { g in
+            let d = MPSGraphSingleGateRNNDescriptor(); d.activation = a
+            return [g.singleGateRNN(g.list([-4, -2, -1, 0, 0.5, 1, 2, 4], [1, 8, 1]), recurrentWeight: g.list([0], [1, 1]), inputWeight: g.list([1], [1, 1]), bias: nil, initState: nil, descriptor: d, name: nil)[0]]
+        }
+    }
+    return c.out
+}
+/// The generator's state is fed: seven whole numbers.
+func graphRandom() -> Section {
+    feeding = true; let c = Graphs()
+    for (n, v) in [("zeros", [0, 0, 0, 0, 0, 0, 0]), ("1 to 7", [1, 2, 3, 4, 5, 6, 7]), ("first is 1", [1, 0, 0, 0, 0, 0, 0]), ("fifth is 1", [0, 0, 0, 0, 1, 0, 0]), ("last is 1", [0, 0, 0, 0, 0, 0, 1])] as [(String, [Int32])] {
+        c.add("even, \(n)") { $0.randomUniformTensor(withShape: [11], stateTensor: $0.whole(v, [7]), name: nil) }
+    }
+    let v: [Int32] = [1, 2, 3, 4, 5, 6, 7]
+    c.add("whole numbers") { let d = MPSGraphRandomOpDescriptor(distribution: .uniform, dataType: .int32)!; d.minInteger = 0; d.maxInteger = 1000; return $0.randomTensor(withShape: [11], descriptor: d, stateTensor: $0.whole(v, [7]), name: nil) }
+    for (n, m) in [("inverse", MPSGraphRandomNormalSamplingMethod.invCDF), ("Box-Muller", .boxMuller)] {
+        c.add("normal, \(n)") { let d = MPSGraphRandomOpDescriptor(distribution: .normal, dataType: .float32)!; d.mean = 0; d.standardDeviation = 1; d.samplingMethod = m; return $0.randomTensor(withShape: [11], descriptor: d, stateTensor: $0.whole(v, [7]), name: nil) }
+        c.add("cut off normal, \(n)") { let d = MPSGraphRandomOpDescriptor(distribution: .truncatedNormal, dataType: .float32)!; d.mean = 0; d.standardDeviation = 1; d.min = -1; d.max = 1; d.samplingMethod = m; return $0.randomTensor(withShape: [11], descriptor: d, stateTensor: $0.whole(v, [7]), name: nil) }
+    }
+    for seed in [0, 1, 7, 123456789] { c.add("state, seed \(seed)") { [$0.randomPhiloxStateTensor(withSeed: seed, name: nil)] } }
+    c.add("state from parts") { [$0.randomPhiloxStateTensor(withCounterLow: 1, counterHigh: 2, key: 3, name: nil)] }
+    for seed in [1, 7] { c.add("even, seed \(seed)") { [$0.randomUniformTensor(withShape: [11], seed: seed, name: nil)] } }
+    c.add("dropout") { g in let x = g.dropout(g.list(.init(repeating: 1, count: 1000), [1000]), rate: 0.25, name: nil); return [g.reductionMaximum(with: x, axis: 0, name: nil)] }
+    return c.out
+}
+func graphFourier() -> Section {
+    let c = Graphs()
+    for (n, m) in [("none", MPSGraphFFTScalingMode.none), ("size", .size), ("unitary", .unitary)] {
+        c.add("real to half, \(n)") { let d = MPSGraphFFTDescriptor(); d.scalingMode = m; return [$0.realToHermiteanFFT($0.wild([2, 8]), axes: [1], descriptor: d, name: nil)] }
+        c.add("back, \(n)") { let d = MPSGraphFFTDescriptor(), e = MPSGraphFFTDescriptor(); e.scalingMode = m; e.inverse = true; return [$0.HermiteanToRealFFT($0.realToHermiteanFFT($0.wild([2, 8]), axes: [1], descriptor: d, name: nil), axes: [1], descriptor: e, name: nil)] }
+    }
+    return c.out
+}
+func graphSparse() -> Section {
+    let c = Graphs()
+    c.add("rows and columns") { g in
+        let s = g.sparseTensor(sparseTensorWithType: .COO, tensors: [g.list([1, 2, 3], [3]), g.whole([0, 1, 2], [3]), g.whole([1, 0, 1], [3])], shape: [3, 3], dataType: .float32, name: nil)
+        return [g.matrixMultiplication(primary: s, secondary: g.counting([3, 2]), name: nil)]
+    }
+    return c.out
+}
+func graphBoxes() -> Section {
+    let c = Graphs()
+    c.add("kept boxes") { g in
+        [g.nonMaximumSuppression(withBoxesTensor: g.list([0, 0, 10, 10, 1, 1, 11, 11, 20, 20, 30, 30], [1, 3, 4]), scoresTensor: g.list([0.9, 0.2, 0.8, 0.3, 0.1, 0.7], [1, 3, 2]), iouThreshold: 0.5, scoreThreshold: 0.15, perClassSuppression: true, coordinateMode: .explicit, name: nil)]
+    }
+    return c.out
+}
+
+// MARK: Training
+
+func losses() -> Section {
+    let c = Graphs(), y: [Float] = [0.3, 0.9, 0.55, 0.125, 0.7, 0.45, 0.2, 0.8, 0.6, 0.35, 0.65, 0.15], t: [Float] = [0, 1, 0.5, 0.25, 0.6, 0.15, 1, 0, 0.75, 0.4, 0.3, 0.9], w: [Float] = [1, 0, 2, 0.5, 1, 0, 1, 3, 0, 1, 1, 0.25]
+    let size = MTLSize(width: 2, height: 2, depth: 3), whole = MTLSize(width: 1, height: 1, depth: 1)
+    func bytes(_ v: [Float]) -> MPSCNNLossDataDescriptor { MPSCNNLossDataDescriptor(data: v.withUnsafeBufferPointer { Data(buffer: $0) }, layout: .HeightxWidthxFeatureChannels, size: size)! }
+    func picture(_ v: [Float]) -> MPSImage { image(2, 2, 3) { v[($1 * 2 + $0) * 3 + $2] } }
+    let kinds: [(String, MPSCNNLossType)] = [("absolute", .meanAbsoluteError), ("squared", .meanSquaredError), ("softmax", .softMaxCrossEntropy), ("sigmoid", .sigmoidCrossEntropy), ("categories", .categoricalCrossEntropy), ("hinge", .hinge), ("huber", .huber), ("cosine", .cosineDistance), ("log", .log), ("divergence", .kullbackLeiblerDivergence)]
+    let sums: [(String, MPSCNNReductionType)] = [("none", .none), ("sum", .sum), ("mean", .mean), ("used", .sumByNonZeroWeights)]
+    func about(_ type: MPSCNNLossType, _ how: MPSCNNReductionType) -> MPSCNNLossDescriptor { let d = MPSCNNLossDescriptor(type: type, reductionType: how); if type == .softMaxCrossEntropy { d.numberOfClasses = 3 }; if type == .huber { d.delta = 0.25 }; return d }
+    func first(_ d: MPSCNNLossDescriptor, weights: Bool = false, _ n: Int = 1) -> Section {
+        let l = (0..<n).map { _ in MPSCNNLossLabels(device: device, lossImageSize: d.reductionType == .none ? size : whole, labelsDescriptor: bytes(t), weightsDescriptor: weights ? bytes(w) : nil) }
+        let k = MPSCNNLoss(device: device, lossDescriptor: d), to = (0..<n).map { _ in image(2, 2, 3) }
+        run { k.encode(commandBuffer: $0, sourceImages: (0..<n).map { i in picture(i == 0 ? y : Array(y.reversed())) }, labels: l, destinationImages: to) }
+        var out: Section = ["loss": numbers(l[0].lossImage()), "gradient": numbers(to[0])]; if n > 1 { out["second loss"] = numbers(l[1].lossImage()); out["second gradient"] = numbers(to[1]) }; return out
+    }
+    func second(_ d: MPSCNNLossDescriptor, weights: Bool = false, by: Float = 2) -> Section {
+        let there = MPSNNForwardLoss(device: device, lossDescriptor: d), back = MPSNNLossGradient(device: device, lossDescriptor: d); there.destinationImageAllocator = MPSImage.defaultAllocator(); back.destinationImageAllocator = MPSImage.defaultAllocator()
+        var o: [MPSImage] = [], g: [MPSImage] = []
+        run {
+            o = there.encodeBatch(commandBuffer: $0, sourceImages: [picture(y)], labels: [picture(t)], weights: weights ? [picture(w)] : nil, outStates: nil, isTemporary: false)
+            g = back.encodeBatch(commandBuffer: $0, sourceGradients: [image(o[0].width, o[0].height, o[0].featureChannels) { _, _, _ in by }], sourceImages: [picture(y)], labels: [picture(t)], weights: weights ? [picture(w)] : nil, sourceStates: nil)
+        }
+        return ["loss": numbers(o[0]), "channels": [Double(o[0].featureChannels)], "gradient": numbers(g[0])]
+    }
+    c.note("defaults") { let d = MPSCNNLossDescriptor(type: .huber, reductionType: .sum); return ["": [Double(d.weight), Double(d.labelSmoothing), Double(d.numberOfClasses), Double(d.epsilon), Double(d.delta), d.reduceAcrossBatch ? 1 : 0]] }
+    for (n, k) in kinds { for (m, h) in sums { c.note("\(n), \(m)") { first(about(k, h)) }; c.note("\(n), \(m), two kernels") { second(about(k, h)) } } }
+    for (n, k) in kinds { c.note("\(n), weights, sum") { first(about(k, .sum), weights: true) }; c.note("\(n), weights, used") { first(about(k, .sumByNonZeroWeights), weights: true) } }
+    c.note("squared, weights, two kernels") { second(about(.meanSquaredError, .mean), weights: true) }
+    for (n, k) in [kinds[2], kinds[3]] { c.note("\(n), smooth") { let d = about(k, .sum); d.labelSmoothing = 0.3; return first(d) } }
+    c.note("squared, weight 3") { let d = about(.meanSquaredError, .mean); d.weight = 3; return first(d) }
+    for (m, h) in sums { c.note("squared, batch, \(m)") { first(about(.meanSquaredError, h), 2) }; c.note("squared, whole batch, \(m)") { let d = about(.meanSquaredError, h); d.reduceAcrossBatch = true; return first(d, 2) } }
+    c.note("squared, gradient of the labels") {
+        let k = MPSNNLossGradient(device: device, lossDescriptor: about(.meanSquaredError, .sum)); k.computeLabelGradients = true; k.destinationImageAllocator = MPSImage.defaultAllocator(); var g: [MPSImage] = []
+        run { g = k.encodeBatch(commandBuffer: $0, sourceGradients: [image(1, 1, 1) { _, _, _ in 1 }], sourceImages: [picture(y)], labels: [picture(t)], weights: nil, sourceStates: nil) }; return ["": numbers(g[0])]
+    }
+    return c.out
+}
+func optimizers() -> Section {
+    let c = Graphs(), g: [Float] = [1, -2, 0.5, 0], v: [Float] = [1, 2, -3, 0.25]
+    func vector(_ v: [Float]) -> MPSVector { MPSVector(buffer: device.makeBuffer(bytes: v, length: v.count * 4, options: .storageModeShared)!, descriptor: MPSVectorDescriptor(length: v.count, dataType: .float32)) }
+    func list(_ v: MPSVector) -> [Double] { (0..<4).map { Double(v.data.contents().assumingMemoryBound(to: Float.self)[$0]) } }
+    func about(_ type: MPSNNRegularizationType = .None, _ much: Float = 0, rescale: Float = 1, clip: Bool = false) -> MPSNNOptimizerDescriptor { MPSNNOptimizerDescriptor(learningRate: 0.1, gradientRescale: rescale, applyGradientClipping: clip, gradientClipMax: 0.75, gradientClipMin: -1, regularizationType: type, regularizationScale: much) }
+    /// Three steps with the same gradient, and what is remembered after each
+    func steps(_ memory: [[Float]] = [], _ go: (any MTLCommandBuffer, MPSVector, MPSVector, [MPSVector]) -> Void) -> Section {
+        let slope = vector(g), values = vector(v), m = memory.map(vector); var out = Section()
+        for i in 1...3 { run { go($0, slope, values, m) }; out["step \(i)"] = list(values); for (k, x) in m.enumerated() { out["step \(i), memory \(k)"] = list(x) } }; return out
+    }
+    let zero: [Float] = [0, 0, 0, 0]
+    for (n, d) in [("plain", about()), ("L1", about(.L1, 0.5)), ("L2", about(.L2, 0.5)), ("scaled", about(rescale: 2)), ("limits", about(clip: true)), ("limits and scaled", about(rescale: 2, clip: true)), ("limits and L2", about(.L2, 0.5, clip: true))] {
+        c.note("descent, \(n)") { let o = MPSNNOptimizerStochasticGradientDescent(device: device, momentumScale: 0, useNesterovMomentum: false, optimizerDescriptor: d); return steps { b, g, v, _ in o.encode(commandBuffer: b, inputGradientVector: g, inputValuesVector: v, inputMomentumVector: nil, resultValuesVector: v) } }
+    }
+    for (n, nesterov) in [("momentum", false), ("Nesterov", true)] {
+        c.note("descent, \(n)") { let o = MPSNNOptimizerStochasticGradientDescent(device: device, momentumScale: 0.5, useNesterovMomentum: nesterov, optimizerDescriptor: about()); return steps([zero]) { o.encode(commandBuffer: $0, inputGradientVector: $1, inputValuesVector: $2, inputMomentumVector: $3[0], resultValuesVector: $2) } }
+    }
+    c.note("RMSProp") { let o = MPSNNOptimizerRMSProp(device: device, decay: 0.75, epsilon: 0.01, optimizerDescriptor: about()); return steps([zero]) { o.encode(commandBuffer: $0, inputGradientVector: $1, inputValuesVector: $2, inputSumOfSquaresVector: $3[0], resultValuesVector: $2) } }
+    c.note("Adam") { let o = MPSNNOptimizerAdam(device: device, beta1: 0.8, beta2: 0.9, epsilon: 0.01, timeStep: 0, optimizerDescriptor: about()); var out = steps([zero, zero]) { o.encode(commandBuffer: $0, inputGradientVector: $1, inputValuesVector: $2, inputMomentumVector: $3[0], inputVelocityVector: $3[1], resultValuesVector: $2) }; out["time"] = [Double(o.timeStep)]; return out }
+    c.note("Adam, largest") { let o = MPSNNOptimizerAdam(device: device, beta1: 0.8, beta2: 0.9, epsilon: 0.01, timeStep: 0, optimizerDescriptor: about()); return steps([zero, zero, [0.3, 0.3, 0.3, 0.3]]) { o.encode(commandBuffer: $0, inputGradientVector: $1, inputValuesVector: $2, inputMomentumVector: $3[0], inputVelocityVector: $3[1], maximumVelocityVector: $3[2], resultValuesVector: $2) } }
+    c.note("defaults") {
+        let s = MPSNNOptimizerStochasticGradientDescent(device: device, learningRate: 0.1), r = MPSNNOptimizerRMSProp(device: device, learningRate: 0.1), a = MPSNNOptimizerAdam(device: device, learningRate: 0.1)
+        return ["descent": [Double(s.momentumScale), s.useNesterovMomentum ? 1 : 0, Double(s.gradientRescale), s.applyGradientClipping ? 1 : 0, Double(s.gradientClipMin), Double(s.gradientClipMax)], "RMSProp": [r.decay, Double(r.epsilon)], "Adam": [a.beta1, a.beta2, Double(a.epsilon), Double(a.timeStep)]]
+    }
+    return c.out
+}
+/// A small network that a loss trains. Says which gradients reach the layers.
+func trainingGraphs() -> Section {
+    let c = Graphs()
+    final class Watched: NSObject, MPSCNNConvolutionDataSource {
+        let about: MPSCNNConvolutionDescriptor, w: UnsafeMutablePointer<Float>, n: Int; var inside = 0, after = 0, slope: [Double] = []
+        init(_ k: Int, _ from: Int, _ to: Int) { about = MPSCNNConvolutionDescriptor(kernelWidth: k, kernelHeight: k, inputFeatureChannels: from, outputFeatureChannels: to); n = k * k * from * to; w = .allocate(capacity: n); for i in 0..<n { w[i] = Float((i * 7 + 3) % 11) / 10 - 0.5 } }
+        func dataType() -> MPSDataType { .float32 }
+        func descriptor() -> MPSCNNConvolutionDescriptor { about }
+        func weights() -> UnsafeMutableRawPointer { UnsafeMutableRawPointer(w) }
+        func biasTerms() -> UnsafeMutablePointer<Float>? { nil }
+        func load() -> Bool { true }
+        func purge() {}
+        func label() -> String? { "watched" }
+        func copy(with zone: NSZone? = nil) -> Any { self }
+        func update(with b: any MTLCommandBuffer, gradientState: MPSCNNConvolutionGradientState, sourceState: MPSCNNConvolutionWeightsAndBiasesState) -> MPSCNNConvolutionWeightsAndBiasesState? { inside += 1; return sourceState }
+        func update(with g: MPSCNNConvolutionGradientState, sourceState: MPSCNNConvolutionWeightsAndBiasesState) -> Bool { after += 1; slope = (0..<n).map { Double(g.gradientForWeights.contents().assumingMemoryBound(to: Float.self)[$0]) }; return true }
+    }
+    for (n, style) in [("style not set", MPSNNTrainingStyle?.none), ("after", .updateDeviceCPU), ("inside", .updateDeviceGPU), ("not trained", .some([]))] {
+        c.note("network, \(n)") {
+            let one = Watched(3, 2, 4), two = Watched(2, 4, 3), l = (0..<2).map { i in MPSCNNLossLabels(device: device, labelsDescriptor: MPSCNNLossDataDescriptor(data: [Float(i), 0.5, 0.25].withUnsafeBufferPointer { Data(buffer: $0) }, layout: .HeightxWidthxFeatureChannels, size: MTLSize(width: 1, height: 1, depth: 3))!) }
+            let a = MPSCNNConvolutionNode(source: MPSNNImageNode(handle: nil), weights: one), b = MPSCNNNeuronTanHNode(source: a.resultImage), p = MPSCNNPoolingMaxNode(source: b.resultImage, filterSize: 2), f = MPSCNNFullyConnectedNode(source: p.resultImage, weights: two), s = MPSCNNSoftMaxNode(source: f.resultImage)
+            let given = Double(a.trainingStyle.rawValue); if let style { a.trainingStyle = style; f.trainingStyle = style }
+            var steps = 0; let ends = MPSCNNLossNode(source: s.resultImage, lossDescriptor: MPSCNNLossDescriptor(type: .meanSquaredError, reductionType: .sum)).trainingGraph(withSourceGradient: nil) { _, _, _, _ in steps += 1 }!
+            let graph = MPSNNGraph(device: device, resultImage: ends[0].resultImage, resultImageIsNeeded: true)!; graph.format = .float32; var o: [MPSImage]?
+            run { b in o = graph.encodeBatch(to: b, sourceImages: [(0..<2).map { i in image(4, 4, 2) { Float(($0 * 3 + $1 * 5 + $2 * 7 + i) % 8) / 8 } }], sourceStates: [l]) }
+            return ["loss": l.flatMap { numbers($0.lossImage()) }, "gradient": o.map { numbers($0[0]) } ?? [], "first weights": one.slope, "second weights": two.slope, "calls": [one.inside, one.after, two.inside, two.after].map(Double.init), "steps": [Double(steps), Double(ends.count)], "standard style": [given]]
+        }
+    }
+    // What the gradient kernels take as their source: the layer's source, or its result
+    for (n, k) in [("softmax", MPSCNNSoftMaxGradient(device: device) as MPSCNNGradientKernel), ("log softmax", MPSCNNLogSoftMaxGradient(device: device))] {
+        c.note("gradient, \(n)") {
+            let there: MPSCNNKernel = n == "softmax" ? MPSCNNSoftMax(device: device) : MPSCNNLogSoftMax(device: device), s = image(2, 1, 3) { Float($0 + $2 * 2) / 4 }, d = image(2, 1, 3), g = image(2, 1, 3) { $0 == 0 && $2 == 1 ? 1 : 0 }, one = image(2, 1, 3), two = image(2, 1, 3)
+            run { b in let t = there.resultState(sourceImage: s, sourceStates: nil, destinationImage: d); there.encode(commandBuffer: b, sourceImage: s, destinationImage: d); guard let t else { return }
+                k.encode(commandBuffer: b, sourceGradient: g, sourceImage: s, gradientState: t, destinationGradient: one); k.encode(commandBuffer: b, sourceGradient: g, sourceImage: d, gradientState: t, destinationGradient: two) }
+            return ["with the source": numbers(one), "with the result": numbers(two), "result": numbers(d)]
+        }
+    }
+    return c.out
+}
+
+let sections: [(String, () -> Section)] = [("train-losses", losses), ("train-optimizers", optimizers), ("train-graphs", trainingGraphs), ("about", about), ("memory", memory), ("pictures", pictures), ("filters", filters), ("scaling", scaling), ("lookup", lookup), ("matrices", matrices), ("transposed", transposed), ("transposed-same", { transposed(.sizeSame) }),
     ("transposed-full", { transposed(.sizeFull) }), ("transposed-valid", { transposed([]) }), ("padding", padding), ("upsampling", upsampling), ("models", models), ("shapes", shapes), ("folding", folding), ("folding-part", foldingPart), ("pad-zero", { padding(.zero) }), ("pad-clamp", { padding(.clamp) }), ("pad-constant", { padding(.constant) }),
     ("pad-mirror", { padding(.mirror) }), ("pad-mirror-edge", { padding(.mirrorWithEdge) }), ("reshaping", reshaping), ("resizing", resizing), ("regions", regions), ("comparing", comparing), ("gram", gram), ("groups", groups), ("grid", grid), ("weighted", weighted),
-    ("defaults", defaults), ("arrays", arrays), ("array-shapes", arrayShapes), ("array-memory", arrayMemory), ("array-buffer", arrayBuffer), ("array-math", arrayMath), ("array-sums", arraySums)]
+    ("defaults", defaults), ("arrays", arrays), ("array-shapes", arrayShapes), ("array-memory", arrayMemory), ("array-buffer", arrayBuffer), ("array-math", arrayMath), ("array-sums", arraySums),
+    ("graph-math", graphMath), ("graph-math-fed", graphMathFed), ("graph-windows", graphWindows), ("graph-windows-fed", graphWindowsFed), ("graph-grid", graphGrid), ("graph-recurrent", graphRecurrent), ("graph-activations", graphActivations), ("graph-random", graphRandom), ("graph-fourier", graphFourier), ("graph-sparse", graphSparse), ("graph-boxes", graphBoxes)]
 nonisolated(unsafe) var current = ""
 /// What is there so far, in case Metal stops the app
 func save(_ all: Section) {
-    let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    try! JSONSerialization.data(withJSONObject: all, options: [.sortedKeys, .prettyPrinted]).write(to: folder.appendingPathComponent("metal-probe-\(current).json"))
+    try! JSONSerialization.data(withJSONObject: all, options: [.sortedKeys, .prettyPrinted]).write(to: file(current))
 }
+func file(_ section: String) -> URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("metal-probe-\(section).json") }
 
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
@@ -514,7 +825,7 @@ func save(_ all: Section) {
         text.isEditable = false; text.font = .monospacedSystemFont(ofSize: 10, weight: .regular); text.text = "Metal, in numbers\n"
         for (name, section) in sections where only == nil || only == name {
             current = name
-            let all = section(); save(all)
+            let all = section(); save(all); try! Data(name.utf8).write(to: file(name).deletingLastPathComponent().appendingPathComponent("finished.txt"))
             text.text += "\(name): \(all.count) entries\n"
         }
         text.text += "done"

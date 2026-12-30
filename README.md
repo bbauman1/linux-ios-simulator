@@ -1,13 +1,20 @@
 # tapsim
 
-Run iOS apps on Linux, from source, without a Mac. Your app is built from its Xcode project into a native Linux program,
-against independently written versions of SwiftUI, UIKit and Apple's other frameworks. Use it in a browser, or let a coding agent drive it.
+**Run iOS apps on Linux. No Mac, no Xcode, no graphics card.**
 
-**Early days.** Our own test apps run, and so do some small open source apps. Larger apps usually don't build yet.
+tapsim builds your app from its Xcode project into a native Linux program, on top of our own versions of SwiftUI, UIKit and dozens of
+Apple's other frameworks. Use the app in your browser, or let a coding agent tap through it and send you screenshots and videos.
 
-<p align="center"><img src="docs/images/demo.gif" width="300" alt="Scrolling a SwiftUI shop app, opening a product and adding it to the cart"></p>
+![Telegram's chat list, a chat and its settings, each in Apple's simulator and in tapsim on Linux, looking nearly the same](docs/images/telegram.png)
 
-*Our own test app, recorded with `tapsim`. Everything pictured here was drawn on Linux. None of it comes from Apple's simulator.*
+*[Telegram's open source iOS app](https://github.com/TelegramMessenger/Telegram-iOS), in Apple's simulator and in tapsim on Linux, with made-up chats.*
+
+- **It runs Telegram.** That is 772 Swift modules plus a lot of Objective-C. Across 39 screenshots next to Apple's simulator, typically about 1% of the pixels clearly differ.
+- **22 open source apps open without a single change**, among them Ice Cubes and Apple's Food Truck sample. So do all the sample projects of Hacking with Swift.
+- **It keeps up with a Mac.** On a 4-core cloud machine, our shop app and lists of 5,000 rows scroll more smoothly than in Apple's simulator on an M1 Max. A one-line change to a small app builds in 0.5 seconds, against 1.9 on the Mac.
+- **It goes deep.** iOS 18 and Liquid Glass, Swift Charts, SwiftData, maps, web views, Metal, SpriteKit and SceneKit.
+
+It isn't finished. Many large apps don't build yet, and Telegram needs our own compiler, which isn't in the normal install. [What works, in detail](#what-works).
 
 ## Install and run your app
 
@@ -44,12 +51,12 @@ The install downloads about 250 MB and usually takes about a minute. Run the sam
 
 ### Will my app run?
 
-Small apps that use common parts of SwiftUI or UIKit have the best chance. We opened 21 open source apps without changing them, among them
-Apple's [Food Truck](https://github.com/apple/sample-food-truck) sample, [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
+If it is written in Swift with SwiftUI or UIKit, there is a good chance, and the smaller it is, the better. These are some of the 22 open source apps that open unchanged:
+Apple's [Food Truck](https://github.com/apple/sample-food-truck) sample, [Ice Cubes](https://github.com/Dimillian/IceCubesApp), a large Mastodon app, [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
 [ExpenseTracker](https://github.com/alfianlosari/SwiftUICDExpenseTrackerCompleted), [clean-architecture-swiftui](https://github.com/nalexn/clean-architecture-swiftui) and
-[swift-2048](https://github.com/austinzheng/swift-2048), and all the sample projects of [Hacking with Swift](https://github.com/twostraws/HackingWithSwift), games included.
-The demo apps of six SwiftUI libraries open too, such as [ScrollKit](https://github.com/danielsaidi/ScrollKit) and [SwiftUIPager](https://github.com/fermoya/SwiftUIPager).
-We checked most of them only on their first screen. The weather and sign-in in Food Truck are stand-ins.
+[swift-2048](https://github.com/austinzheng/swift-2048). All the sample projects of [Hacking with Swift](https://github.com/twostraws/HackingWithSwift) open too, games included.
+So do the demo apps of six SwiftUI libraries, such as [ScrollKit](https://github.com/danielsaidi/ScrollKit) and [SwiftUIPager](https://github.com/fermoya/SwiftUIPager).
+We checked most of them only on their first screen, and Ice Cubes without signing in. The weather and sign-in in Food Truck are stand-ins.
 
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
@@ -63,6 +70,10 @@ the area you look at. Place search, addresses and directions are worked out on y
 The install gives you the latest release. Releases come out a few times a day, so the newest features here can take some hours to reach you.
 
 ## Use
+
+<p align="center"><img src="docs/images/demo.gif" width="300" alt="Scrolling a SwiftUI shop app, opening a product and adding it to the cart"></p>
+
+*Our own test app, recorded with `tapsim`.*
 
 `tapsim run <app folder>` stays in the foreground. Add `--background` to get your terminal back, then:
 
@@ -96,8 +107,15 @@ Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim ru
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
 | Games | 🟡 SpriteKit and SceneKit, with physics. No sound |
 | Metal | 🟡 Shaders, `MTKView`, `CAMetalLayer`, compute, Metal 4, Metal Performance Shaders (filters, matrices, trained networks) and Model I/O, in Swift and Objective-C, all on the processor. Heavy scenes are slow. No ray tracing, tessellation or mesh shaders |
-| Third-party apps | 🟡 21 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet. Telegram runs in our own setup, [see the pictures](#pictures) |
-| Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Scrolling in our shop app is about as smooth there as in Apple's simulator on an M1 Max. A full-screen shader runs at 30 to 40 frames a second there, against 60 on the Mac |
+| Third-party apps | 🟡 22 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet. Telegram runs in our own setup, [see below](#telegram) |
+| Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Our shop app scrolls there at 43 to 52 new pictures a second, against 39 to 40 in Apple's simulator on an M1 Max. A full-screen shader runs at 30 to 40 frames a second there, against 60 on the Mac |
+
+### Telegram
+
+Telegram mixes Swift with Objective-C, so it needs our own Swift compiler, which isn't in the normal install yet. Its source is unchanged except for small stand-ins.
+Calls, the wallet, voice dictation and the extensions are left out, and there is no sound yet. It ran offline with a made-up account, so nobody has signed in.
+
+### How close it looks
 
 [STATUS.md](STATUS.md) shows how closely each test app matches Apple's simulator.
 Text uses the open font Inter in place of Apple's San Francisco.
@@ -105,11 +123,7 @@ Widths are within 0.3% of Apple's on average.
 
 ## Pictures
 
-**Telegram's open source iOS app**, in Apple's simulator and in tapsim, with made-up chats:
-
-![Telegram's chat list, a chat and its settings, each in Apple's simulator and in tapsim on Linux, looking nearly the same](docs/images/telegram.png)
-
-It isn't part of the normal install yet. It needs our own Swift compiler, because it mixes Swift with Objective-C, and small stand-ins for a few parts. It ran offline, so nobody has signed in.
+Everything below was drawn by tapsim on Linux.
 
 **SwiftUI**, our test apps, built from unmodified source:
 
@@ -175,7 +189,7 @@ The simulator contains no Apple code, fonts or icons. `test-apps/` also holds sc
 
 This project's own work is under the [Apache License 2.0](LICENSE). [THIRD_PARTY.md](THIRD_PARTY.md) lists the other software it uses, with licenses.
 The license does not cover the screenshots and clips of Apple's simulator in `test-apps/` and `docs/images/telegram.png`, which show Apple's fonts, icons and emoji.
-It doesn't cover Telegram's design in that picture either. [Telegram's app](https://github.com/TelegramMessenger/Telegram-iOS) has its own license, and this project is not affiliated with Telegram.
+It doesn't cover Telegram's design in that picture either. Telegram's app has its own license, and this project is not affiliated with Telegram.
 
 This is an independent project. It is not affiliated with, authorized, sponsored or otherwise approved by Apple Inc.
 Apple, iPhone, iPad, Mac, SF Symbols, Swift, SwiftUI and Xcode are trademarks of Apple Inc. IOS is a trademark or

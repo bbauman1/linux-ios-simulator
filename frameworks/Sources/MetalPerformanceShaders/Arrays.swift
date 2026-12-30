@@ -66,7 +66,7 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   private let own: Bool
   /// How a view was cut and turned. As Apple's, a view gives the lengths of the array it belongs to; its descriptor knows its own.
   private var view: (base: MPSNDArray, d: MPSNDArrayDescriptor)?
-  fileprivate init(_ b: any MTLBuffer, _ offset: Int, _ t: MPSDataType, _ sizes: [Int], _ strides: [Int], _ parent: MPSNDArray?, own: Bool) { device = b.device; data = b; self.offset = offset; dataType = t; self.sizes = sizes; self.strides = strides; self.parent = parent; self.own = own }
+  init(_ b: any MTLBuffer, _ offset: Int, _ t: MPSDataType, _ sizes: [Int], _ strides: [Int], _ parent: MPSNDArray?, own: Bool) { device = b.device; data = b; self.offset = offset; dataType = t; self.sizes = sizes; self.strides = strides; self.parent = parent; self.own = own }
   /// Rows start at multiples of 16 bytes, unless the descriptor asks for packed ones.
   public init(device: any MTLDevice, descriptor d: MPSNDArrayDescriptor) {
     self.device = device; dataType = d.dataType; sizes = d.sizes.isEmpty ? [1] : d.sizes; strides = packed(sizes, dataType.bytes, rows: d.preferPackedRows ? 1 : 16); offset = 0; own = true; tight = d.preferPackedRows
@@ -169,7 +169,10 @@ open class MPSNDArrayMultiaryBase: MPSKernel {
   let sourceCount: Int
   public init(device: any MTLDevice, sourceCount count: Int) { sourceCount = count; super.init(device: device) }
   open func destinationArrayDescriptor(forSourceArrays sources: [MPSNDArray], sourceState state: MPSState?) -> MPSNDArrayDescriptor { MPSNDArrayDescriptor(sources[0].dataType, resultSizes(sources)) }
-  open func resultState(forSourceArrays sourceArrays: [MPSNDArray], sourceStates: [MPSState]?, destinationArray: MPSNDArray) -> MPSState? { nil }
+  open func resultState(forSourceArrays sourceArrays: [MPSNDArray], sourceStates: [MPSState]?, destinationArray: MPSNDArray) -> MPSState? { let t = newState(); t.sizes = sourceArrays.map(\.sizes); return t }
+  func newState() -> MPSNDArrayGradientState { MPSNDArrayGradientState(resources: nil) }
+  /// Runs, and gives the state that the way back needs.
+  func run(_ b: any MTLCommandBuffer, _ s: [MPSNDArray], _ out: UnsafeMutablePointer<MPSState?>?, _ temporary: Bool) -> MPSNDArray { let d = run(b, s); if let out { out.pointee = resultState(forSourceArrays: s, sourceStates: nil, destinationArray: d); out.pointee?.isTemporary = temporary }; return d }
   func resultSizes(_ s: [MPSNDArray]) -> [Int] { s[0].sizes }
   /// The work, with today's settings
   var work: @Sendable ([MPSNDArray], MPSNDArray) -> Void { { s, d in s[0].moveInto(d) } }
@@ -179,6 +182,7 @@ open class MPSNDArrayMultiaryBase: MPSKernel {
 open class MPSNDArrayMultiaryKernel: MPSNDArrayMultiaryBase {
   open func encode(to b: any MTLCommandBuffer, sourceArrays: [MPSNDArray]) -> MPSNDArray { run(b, sourceArrays) }
   open func encode(to b: any MTLCommandBuffer, sourceArrays: [MPSNDArray], destinationArray: MPSNDArray) { run(b, sourceArrays, destinationArray) }
+  open func encode(to b: any MTLCommandBuffer, sourceArrays: [MPSNDArray], resultState out: UnsafeMutablePointer<MPSState?>?, outputStateIsTemporary: Bool) -> MPSNDArray { run(b, sourceArrays, out, outputStateIsTemporary) }
   open func encode(to b: any MTLCommandBuffer, sourceArrays: [MPSNDArray], resultState: MPSState?, destinationArray: MPSNDArray) { run(b, sourceArrays, destinationArray) }
   open func encode(to encoder: (any MTLComputeCommandEncoder)?, commandBuffer: any MTLCommandBuffer, sourceArrays: [MPSNDArray], destinationArray: MPSNDArray) { run(commandBuffer, sourceArrays, destinationArray) }
 }
@@ -186,12 +190,14 @@ open class MPSNDArrayUnaryKernel: MPSNDArrayMultiaryBase {
   public init(device: any MTLDevice) { super.init(device: device, sourceCount: 1) }
   open func encode(to b: any MTLCommandBuffer, sourceArray: MPSNDArray) -> MPSNDArray { run(b, [sourceArray]) }
   open func encode(to b: any MTLCommandBuffer, sourceArray: MPSNDArray, destinationArray: MPSNDArray) { run(b, [sourceArray], destinationArray) }
+  open func encode(to b: any MTLCommandBuffer, sourceArray: MPSNDArray, resultState out: UnsafeMutablePointer<MPSState?>?, outputStateIsTemporary: Bool) -> MPSNDArray { run(b, [sourceArray], out, outputStateIsTemporary) }
   open func encode(to b: any MTLCommandBuffer, sourceArray: MPSNDArray, resultState: MPSState?, destinationArray: MPSNDArray) { run(b, [sourceArray], destinationArray) }
 }
 open class MPSNDArrayBinaryKernel: MPSNDArrayMultiaryBase {
   public init(device: any MTLDevice) { super.init(device: device, sourceCount: 2) }
   open func encode(to b: any MTLCommandBuffer, primarySourceArray p: MPSNDArray, secondarySourceArray s: MPSNDArray) -> MPSNDArray { run(b, [p, s]) }
   open func encode(to b: any MTLCommandBuffer, primarySourceArray p: MPSNDArray, secondarySourceArray s: MPSNDArray, destinationArray: MPSNDArray) { run(b, [p, s], destinationArray) }
+  open func encode(to b: any MTLCommandBuffer, primarySourceArray p: MPSNDArray, secondarySourceArray s: MPSNDArray, resultState out: UnsafeMutablePointer<MPSState?>?, outputStateIsTemporary: Bool) -> MPSNDArray { run(b, [p, s], out, outputStateIsTemporary) }
   open func encode(to b: any MTLCommandBuffer, primarySourceArray p: MPSNDArray, secondarySourceArray s: MPSNDArray, resultState: MPSState?, destinationArray: MPSNDArray) { run(b, [p, s], destinationArray) }
 }
 
@@ -212,6 +218,7 @@ public final class MPSNDArrayIdentity: MPSNDArrayUnaryKernel {
 public final class MPSNDArrayStridedSlice: MPSNDArrayUnaryKernel {
   public var strides = MPSNDArrayOffsets()
   private var steps: [Int] { withUnsafeBytes(of: strides.dimensions) { Array($0.bindMemory(to: Int.self)).map { max(1, $0) } } }
+  override func newState() -> MPSNDArrayGradientState { let t = MPSNDArrayGradientState(resources: nil); t.steps = steps; return t }
   override func resultSizes(_ s: [MPSNDArray]) -> [Int] { zip(s[0].sizes, steps).map { ($0 + $1 - 1) / $1 } }
   override var work: @Sendable ([MPSNDArray], MPSNDArray) -> Void {
     let steps = steps
@@ -221,6 +228,7 @@ public final class MPSNDArrayStridedSlice: MPSNDArrayUnaryKernel {
 /// Picks from the primary array along `axis`, in the order that the secondary array lists.
 public final class MPSNDArrayGather: MPSNDArrayBinaryKernel {
   public var axis = 0
+  override func newState() -> MPSNDArrayGradientState { let t = MPSNDArrayGatherGradientState(resources: nil); t.axis = axis; return t }
   override func resultSizes(_ s: [MPSNDArray]) -> [Int] { var r = s[0].sizes; r.replaceSubrange(axis...axis, with: s[1].sizes); return r }
   override var work: @Sendable ([MPSNDArray], MPSNDArray) -> Void {
     let axis = axis

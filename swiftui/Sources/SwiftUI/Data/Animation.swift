@@ -48,8 +48,20 @@ public struct Transaction: Sendable {
     public var disablesAnimations = false
     /// Whether a scroll view keeps its place when the content above changes size. Ours never moves by itself.
     public var scrollContentOffsetAdjustmentBehavior = ScrollContentOffsetAdjustmentBehavior.automatic
+    /// Whether the change follows a finger. Ours take their speed from the gesture itself.
+    public var tracksVelocity = false
+    public var scrollPositionUpdatePreservesVelocity = false
+    /// Where a `ScrollPosition` that changes in this transaction puts its view.
+    public var scrollTargetAnchor: UnitPoint?
+    public var dismissBehavior = DismissBehavior.interactive
+    var completions: [@MainActor @Sendable () -> Void] = []
     var values = Values()
     public init() {}
+    /// Runs `completion` when the animation of this transaction is over, or at once without one.
+    public mutating func addAnimationCompletion(criteria: AnimationCompletionCriteria = .logicallyComplete, _ completion: @escaping () -> Void) {
+        nonisolated(unsafe) let completion = completion
+        completions.append { completion() }
+    }
     public init(animation: Animation?) { self.animation = animation }
 
     @TaskLocal private static var active = Transaction()
@@ -60,8 +72,16 @@ public struct Transaction: Sendable {
 }
 
 public func withTransaction<Result>(_ transaction: Transaction, _ body: () throws -> Result) rethrows -> Result {
-    try Transaction.applying(transaction, body)
+    guard !transaction.completions.isEmpty else { return try Transaction.applying(transaction, body) }
+    var inner = transaction
+    inner.completions = []
+    let result = try Transaction.applying(inner, body), duration = transaction.disablesAnimations ? 0 : transaction.animation?.duration ?? 0
+    if duration < .infinity {
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { MainActor.assumeIsolated { for completion in transaction.completions { completion() } } }
+    }
+    return result
 }
+public struct DismissBehavior: Hashable, Sendable { let name: String; public static let interactive = Self(name: "interactive"), destructive = Self(name: "destructive") }
 public func withAnimation<Result>(_ animation: Animation? = .default, _ body: () throws -> Result) rethrows -> Result {
     try Transaction.applying(Transaction(animation: animation), body)
 }

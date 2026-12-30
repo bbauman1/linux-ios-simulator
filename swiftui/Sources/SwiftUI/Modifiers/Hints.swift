@@ -13,7 +13,7 @@ public struct KeyEquivalent: Hashable, Sendable, ExpressibleByExtendedGraphemeCl
     public init(_ character: Character) { self.character = character }
     public init(extendedGraphemeClusterLiteral value: Character) { character = value }
     public static let `return` = Self("\r"), escape = Self("\u{1B}"), delete = Self("\u{8}"), deleteForward = Self("\u{7F}"), tab = Self("\t"), space = Self(" ")
-    public static let upArrow = Self("\u{F700}"), downArrow = Self("\u{F701}"), leftArrow = Self("\u{F702}"), rightArrow = Self("\u{F703}")
+    public static let pageUp = Self("\u{F72C}"), pageDown = Self("\u{F72D}"), upArrow = Self("\u{F700}"), downArrow = Self("\u{F701}"), leftArrow = Self("\u{F702}"), rightArrow = Self("\u{F703}")
 }
 public struct KeyboardShortcut: Hashable, Sendable {
     public var key: KeyEquivalent, modifiers: EventModifiers
@@ -70,8 +70,6 @@ extension TextSelectability where Self == EnabledTextSelectability { public stat
 extension TextSelectability where Self == DisabledTextSelectability { public static var disabled: Self { Self() } }
 private struct TextSelectabilityKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isTextSelectable: Bool { get { self[TextSelectabilityKey.self] } set { self[TextSelectabilityKey.self] = newValue } } }
-public struct FormStyleKind: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), grouped = Self(name: "grouped"), columns = Self(name: "columns") }
-public struct PresentationSizingKind: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), page = Self(name: "page"), form = Self(name: "form"), fitted = Self(name: "fitted") }
 public struct ScrollEdgeEffectStyle: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), hard = Self(name: "hard"), soft = Self(name: "soft") }
 public struct MatchedGeometryProperties: OptionSet, Sendable {
     public let rawValue: UInt32
@@ -87,8 +85,6 @@ public struct KeyPress: Sendable {
 extension View {
     /// Resting a finger on a text then offers to copy all of it, as on iPhone.
     nonisolated public func textSelection<S: TextSelectability>(_ selectability: S) -> some View { environment(\.isTextSelectable, S.allowsSelection) }
-    nonisolated public func formStyle(_ style: FormStyleKind) -> some View { self }
-    nonisolated public func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { self }
     nonisolated public func containerBackground<S: ShapeStyle>(_ style: S, for placement: ContainerBackgroundPlacement) -> some View { background(style) }
     nonisolated public func containerBackground<V: View>(for placement: ContainerBackgroundPlacement, alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { background(alignment: alignment) { content().ignoresSafeArea() } }
 }

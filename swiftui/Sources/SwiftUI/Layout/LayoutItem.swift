@@ -18,8 +18,6 @@ struct ItemTraits {
     var textLeading: CGFloat?
     var top: TextEdge?, bottom: TextEdge?
     var tag: AnyHashable?
-    /// Shown at the end of a row in a list.
-    var rowBadge: Text?, isRowLink = false
     var buttonRole: ButtonRole?
     var layoutValues: [ObjectIdentifier: Any] = [:]
     var container = ContainerValues()
@@ -76,6 +74,7 @@ struct RenderContext {
     var containerShape: ContainerArea?
     /// Top of the visible part of the vertical scroll view around this, in window coordinates.
     var scrollTop: CGFloat?
+    var scrollBottom: CGFloat?
     /// Where bars start under which scrolled content fades out, in window coordinates.
     var fadeTop: CGFloat?, fadeBottom: CGFloat?
     /// How much further in the fades begin because of what is in the bars.
@@ -90,6 +89,8 @@ struct RenderContext {
     var reportChild: ((CGRect) -> Void)?
     /// Where a section of the lazy container around this ends, in window coordinates. Also known when its rows are far away.
     var sectionEnd: ((_ id: Int) -> CGFloat?)?
+    /// The same for where its rows start, below the header.
+    var sectionStart: ((_ id: Int) -> CGFloat?)?
     func moved(by offset: CGPoint) -> RenderContext {
         var copy = self
         copy.origin = origin + offset
