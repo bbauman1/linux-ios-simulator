@@ -14,6 +14,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "tools.h"
 
 extern char **environ;
 
@@ -88,8 +89,7 @@ static void keep(clip *c) {
     }
 }
 
-/// Runs a program and returns the end of a pipe with its output, or -1.
-static int start_tool(const char *name, const char *const *arguments, pid_t *child) {
+int simsound_start_tool(const char *name, const char *const *arguments, pid_t *child) {
     int ends[2];
     if (pipe2(ends, O_CLOEXEC)) return -1;
     posix_spawn_file_actions_t files; posix_spawnattr_t attributes; sigset_t none;
@@ -108,9 +108,7 @@ static int start_tool(const char *name, const char *const *arguments, pid_t *chi
     return ends[0];
 }
 
-/// What ffmpeg and ffprobe need to know to open a sound. Only files and the web, whatever a playlist in a downloaded file names.
-/// `room` keeps the text that the arguments point to: 8 bytes more than the location.
-static int add_input(const char **arguments, int n, const char *location, char *room) {
+int simsound_add_input(const char **arguments, int n, const char *location, char *room) {
     int web = !strncasecmp(location, "http://", 7) || !strncasecmp(location, "https://", 8);
     const char *certificates = getenv("SSL_CERT_FILE");
     arguments[n++] = "-protocol_whitelist";
@@ -127,9 +125,9 @@ static int add_input(const char **arguments, int n, const char *location, char *
 double simsound_length(const char *location) {
     const char *arguments[20] = { "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0" };
     char room[strlen(location) + 8], text[64] = "";
-    arguments[add_input(arguments, 7, location, room)] = NULL;
+    arguments[simsound_add_input(arguments, 7, location, room)] = NULL;
     pid_t child;
-    int in = start_tool("ffprobe", arguments, &child);
+    int in = simsound_start_tool("ffprobe", arguments, &child);
     if (in < 0) return 0;
     size_t have = 0;
     for (ssize_t got; have < sizeof text - 1 && ((got = read(in, text + have, sizeof text - 1 - have)) > 0 || (got < 0 && errno == EINTR));) if (got > 0) have += (size_t)got;
@@ -146,7 +144,7 @@ static int start_decoder(const clip *c, double from, pid_t *child) {
 #define ADD(...) do { const char *more[] = { __VA_ARGS__ }; memcpy(arguments + n, more, sizeof more); n += (int)(sizeof more / sizeof *more); } while (0)
     ADD("ffmpeg", "-v", "error", "-nostdin");
     if (from > 0) { snprintf(start, sizeof start, "%.4f", from); ADD("-ss", start); }
-    n = add_input(arguments, n, c->location, input);
+    n = simsound_add_input(arguments, n, c->location, input);
     // Mono stays mono, because ffmpeg would make it quieter in stereo.
     int at = snprintf(filter, sizeof filter, "aformat=channel_layouts=mono|stereo");
     double rate = c->rate; // One filter only goes down to half the speed.
@@ -154,7 +152,7 @@ static int start_decoder(const clip *c, double from, pid_t *child) {
     if (rate != 1) snprintf(filter + at, sizeof filter - (size_t)at, ",atempo=%.4f", rate);
     ADD("-map", "0:a:0", "-ar", "48000", "-af", filter, "-c:a", "pcm_s16be", "-f", "au", "pipe:1", NULL);
 #undef ADD
-    return start_tool("ffmpeg", arguments, child);
+    return simsound_start_tool("ffmpeg", arguments, child);
 }
 
 /// Room for one more chunk. Frames that were played go, if the clip is too long to be kept.
