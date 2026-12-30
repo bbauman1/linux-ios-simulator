@@ -1,6 +1,7 @@
 // Checks the values that pass between SwiftUI and UIKit. Run with scripts/test.sh.
 import SwiftUI
 import UIKit
+import CoreText
 
 @main struct Test {
     @MainActor static func main() {
@@ -17,6 +18,12 @@ import UIKit
         var w = CGFloat(0), a = CGFloat(0), g = CGFloat(0), b = CGFloat(0)
         _ = back.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).getRed(&w, green: &g, blue: &b, alpha: &a)
         check("SwiftUI color in dark", w == 1 && a == 1)
+        let large = UIFont.systemFont(ofSize: 40), centered = NSMutableParagraphStyle()
+        centered.alignment = .center; centered.firstLineHeadIndent = 7
+        check("UIFont as CTFont", CTFontGetSize(large as CTFont) == 40)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "Wide", attributes: [.font: large, .foregroundColor: UIColor.red, .paragraphStyle: centered]))
+        check("UIKit font in a CTLine", abs(CTLineGetTypographicBounds(line, nil, nil, nil) - Double(("Wide" as NSString).size(withAttributes: [.font: large]).width)) < 1)
+        check("feature keys", UIFontDescriptor.FeatureKey.type == .featureIdentifier)
         check("system font", Font(UIFont.systemFont(ofSize: 20, weight: .semibold)) == .system(size: 20, weight: .semibold, design: .default))
         check("italic font", Font(UIFont.italicSystemFont(ofSize: 11)) == .system(size: 11, weight: .regular, design: .default).italic())
         check("monospaced font", Font(UIFont.monospacedSystemFont(ofSize: 9, weight: .bold)) == .system(size: 9, weight: .bold, design: .monospaced))

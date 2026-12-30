@@ -1,5 +1,6 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
+#import "SIMTransition.h"
 
 static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? d : l; }]; }
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
@@ -12,7 +13,8 @@ UISheetPresentationControllerDetentIdentifier const UISheetPresentationControlle
 CGFloat const UISheetPresentationControllerDetentInactive = -1, UISheetPresentationControllerAutomaticDimension = CGFLOAT_MAX;
 
 #pragma mark Coordinator
-@implementation SIMTransitionCoordinator { UIView *_container; UIViewController *_from, *_to; NSMutableArray *_alongside, *_after; BOOL _ran; }
+@implementation SIMTransitionCoordinator { UIView *_container; UIViewController *_from, *_to; NSMutableArray *_alongside, *_after, *_changes; BOOL _ran; }
+@synthesize initiallyInteractive = _initiallyInteractive, interactive = _interactive, cancelled = _cancelled;
 static SIMTransitionCoordinator *gCoordinator;
 + (SIMTransitionCoordinator *)current { return gCoordinator; }
 + (instancetype)beginIn:(UIView *)container from:(UIViewController *)from to:(UIViewController *)to animated:(BOOL)a duration:(NSTimeInterval)d {
@@ -33,9 +35,9 @@ static SIMTransitionCoordinator *gCoordinator;
   if (animation && !_ran) [_alongside addObject:[animation copy]];
   return !animation || !_ran;
 }
-- (BOOL)initiallyInteractive { return NO; }
-- (BOOL)isInteractive { return NO; }
-- (BOOL)isCancelled { return NO; }
+- (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { if (!_changes) _changes = [NSMutableArray new]; [_changes addObject:[h copy]]; }
+- (void)simInteractionStarted { _initiallyInteractive = _interactive = YES; }
+- (void)simInteractionEnded:(BOOL)cancelled { _interactive = NO; _cancelled = cancelled; for (void (^b)(id) in [_changes copy]) b(self); }
 - (UIView *)containerView { return _container; }
 - (UIViewController *)viewControllerForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewControllerKey] ? _from : [k isEqual:UITransitionContextToViewControllerKey] ? _to : nil; }
 - (UIView *)viewForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewKey] ? _from.view : [k isEqual:UITransitionContextToViewKey] ? _to.view : nil; }
@@ -197,7 +199,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 
 #pragma mark One presentation
 // The views it adds to the window, and what it did to the screen below.
-@interface SIMPresentation : NSObject <UIGestureRecognizerDelegate, UIViewControllerContextTransitioning>
+@interface SIMPresentation : SIMTransitionContext <UIGestureRecognizerDelegate>
 @property(nonatomic) UIViewController *shown;
 @property(nonatomic, weak) UIViewController *below;
 @property(nonatomic) UIPresentationController *controller;
@@ -213,7 +215,6 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) UIView *upper, *lower;    // what cuts its contents to the upper and the lower corners
 @property(nonatomic) _UIGrabber *grabber;
 @property(nonatomic) dispatch_block_t finish;
-@property(nonatomic, copy) void (^complete)(BOOL);
 @property(nonatomic) CGRect firstFrame, lastFrame;
 @end
 @interface UIPresentationController ()
@@ -233,7 +234,19 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) UIPresentationController *simController;
 @end
 
-@implementation SIMPresentation
+@implementation SIMPresentation { NSMutableArray *_homes; }
+// An animator may move the screen behind into its container; afterwards it goes back.
+- (void)rememberHomes {
+  _homes = [NSMutableArray new];
+  for (UIView *v = _below.view; v.superview && _homes.count < 2; v = v.superview) [_homes addObject:@[ v, v.superview, @([v.superview.subviews indexOfObjectIdenticalTo:v]) ]];
+}
+- (void)goHome {
+  for (NSArray *h in _homes) {
+    UIView *v = h[0], *home = h[1];
+    if (v.superview != home) { [home insertSubview:v atIndex:(NSInteger)MIN([h[2] unsignedIntegerValue], home.subviews.count)]; v.frame = home.bounds; }
+  }
+  _homes = nil;
+}
 - (UISheetPresentationController *)sheet {
   if (_style != UIModalPresentationPageSheet) return nil;
   return [_controller isKindOfClass:[UIPopoverPresentationController class]] ? ((UIPopoverPresentationController *)_controller).adaptiveSheetPresentationController
@@ -477,11 +490,9 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return [self wants:[_pan velocityInView:nil] over:[_card hitTest:[_pan locationInView:_card] withEvent:nil]]; }
 
 #pragma mark For custom animations
+@synthesize animated = _animated;
 - (UIView *)containerView { return _stage; }
-- (BOOL)isInteractive { return NO; }
-- (BOOL)transitionWasCancelled { return NO; }
 - (UIModalPresentationStyle)presentationStyle { return _style; }
-- (void)completeTransition:(BOOL)f { void (^c)(BOOL) = _complete; _complete = nil; if (c) c(f); }
 - (UIViewController *)viewControllerForKey:(NSString *)k {
   BOOL from = [k isEqual:UITransitionContextFromViewControllerKey];
   return !from && ![k isEqual:UITransitionContextToViewControllerKey] ? nil : from == _leaving ? _shown : _below;
@@ -727,7 +738,23 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   void (^show)(void) = ^{ if (!animator) [p place:YES]; [p lookBehind:YES]; [k run]; };
   void (^end)(BOOL) = ^(BOOL f) {
     if (!p.busy) return;
+    [p goHome];
     p.busy = NO;
+    if (p.transitionWasCancelled) {
+      vc.simInTransition = root.simInTransition = NO;
+      [vc simBeginDisappear:a]; [vc simEndDisappear];
+      if (covers) { [root simBeginAppear:a]; [root simEndAppear]; }
+      [p lookBehind:NO];
+      [c presentationTransitionDidEnd:NO];
+      [p.stage removeFromSuperview];
+      [vc.view removeFromSuperview];
+      vc.simPresenter = nil; vc.simController = nil;
+      c.simPresentation = nil; root.simPresentation = nil;
+      if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:NO];
+      [k end];
+      if (done) done();
+      return;
+    }
     [p rested];
     vc.simInTransition = root.simInTransition = NO;
     if (covers) { [root simEndDisappear]; p.behind.hidden = YES; }
@@ -742,8 +769,10 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   };
   if (animator) {
     p.complete = end;
-    [UIView animateWithDuration:time animations:show];
-    [animator animateTransition:p];
+    p.simAnimator = animator; p.simCoordinator = k;
+    p.simInteractor = [t respondsToSelector:@selector(interactionControllerForPresentation:)] ? [t interactionControllerForPresentation:animator] : nil;
+    [p rememberHomes];
+    [p simStart:time alongside:show];
   } else if (!a) [UIView performWithoutAnimation:^{ show(); end(YES); }];
   else if (sheet) [UIView animateWithDuration:0.5 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:show completion:end];
   else [UIView animateWithDuration:time animations:show completion:end];
@@ -778,7 +807,21 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   void (^hide)(void) = ^{ if (!animator) [p place:NO]; [p lookBehind:NO]; [k run]; };
   void (^end)(BOOL) = ^(BOOL f) {
     if (!p.leaving) return;
+    [p goHome];
     p.leaving = NO;
+    if (p.transitionWasCancelled) {
+      p.busy = NO;
+      p.stage.userInteractionEnabled = YES;
+      vc.simInTransition = root.simInTransition = NO;
+      if (covers) { [root simBeginDisappear:a]; [root simEndDisappear]; p.behind.hidden = YES; }
+      [vc simBeginAppear:a]; [vc simEndAppear];
+      [p lookBehind:YES];
+      [c dismissalTransitionDidEnd:NO];
+      if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:NO];
+      [k end];
+      if (done) done();
+      return;
+    }
     [c dismissalTransitionDidEnd:YES];
     [p.stage removeFromSuperview];
     if (p.popover) { vc.view.layer.mask = nil; vc.view.simBarInsets = UIEdgeInsetsZero; }
@@ -797,9 +840,12 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
     if (done) done();
   };
   if (animator) {
+    [p simReset];
     p.complete = end;
-    [UIView animateWithDuration:time animations:hide];
-    [animator animateTransition:p];
+    p.simAnimator = animator; p.simCoordinator = k;
+    p.simInteractor = [t respondsToSelector:@selector(interactionControllerForDismissal:)] ? [t interactionControllerForDismissal:animator] : nil;
+    [p rememberHomes];
+    [p simStart:time alongside:hide];
   } else if (a) [UIView animateWithDuration:time animations:hide completion:end];
   else [UIView performWithoutAnimation:^{ hide(); end(YES); }];
 }

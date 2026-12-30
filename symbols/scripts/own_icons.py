@@ -19,15 +19,25 @@ def stroke(path, width):
     return out
 
 
+def combine(a, b, operation):
+    # Edges that almost coincide can make the operation fail. Moving one shape by a hair helps.
+    for shift in (0, 0.013, -0.017, 0.031, -0.043):
+        try:
+            return pathops.op(a, b.transform(1, 0, 0, 1, shift, shift * 0.7) if shift else b, operation)
+        except pathops.PathOpsError:
+            pass
+    raise pathops.PathOpsError("cannot combine these shapes")
+
+
 def union(*paths):
     out = Path()
     for path in paths:
-        out = pathops.op(out, path, PathOp.UNION)
+        out = combine(out, path, PathOp.UNION)
     return out
 
 
 def subtract(a, b):
-    return pathops.op(a, b, PathOp.DIFFERENCE)
+    return combine(a, b, PathOp.DIFFERENCE)
 
 
 def polyline(*points, closed=False):
@@ -120,11 +130,11 @@ def play(w, solid):
 
 
 def pause(w, solid):
-    return union(outlined(box(56, 40, 56, 176, 14), w, solid), outlined(box(144, 40, 56, 176, 14), w, solid))
+    return union(outlined(box(56, 40, 56, 176, 20), w, solid), outlined(box(144, 40, 56, 176, 20), w, solid))
 
 
 def rectangle(w, solid):
-    return outlined(box(16, 40, 224, 176, 28), w, solid)
+    return outlined(box(16, 40, 224, 176, 38), w, solid)
 
 
 def rectangle_inset(w, solid):
@@ -255,12 +265,12 @@ def square_stack(w, solid):
 
 
 def rects3(w, solid):
-    return union(*(outlined(box(*r, 16), w, solid) for r in ((12, 48, 124, 160), (152, 48, 92, 72), (152, 136, 92, 72))))
+    return union(*(outlined(box(*r, 26), w, solid) for r in ((12, 48, 124, 160), (152, 48, 92, 72), (152, 136, 92, 72))))
 
 
 def cells(columns, rows, size, gap, w, solid):
     left, top = 128 - (columns * size + (columns - 1) * gap) / 2, 128 - (rows * size + (rows - 1) * gap) / 2
-    return union(*(outlined(box(left + c * (size + gap), top + r * (size + gap), size, size, 10), w, solid)
+    return union(*(outlined(box(left + c * (size + gap), top + r * (size + gap), size, size, 17), w, solid)
                    for c in range(columns) for r in range(rows)))
 
 
@@ -274,7 +284,7 @@ def split_3x1(w, solid):
 
 
 def squares_below_lines(w, solid):
-    squares = union(*(outlined(box(x, 148, 64, 64, 10), w * 0.9, solid) for x in (20, 96, 172)))
+    squares = union(*(outlined(box(x, 148, 64, 64, 17), w * 0.9, solid) for x in (20, 96, 172)))
     return union(squares, lines(w, (28, 228, 52), (28, 228, 100)))
 
 

@@ -53,14 +53,15 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 @implementation UITextField {
   NSMutableAttributedString *_shown;
   NSMutableDictionary *_attributes;
-  NSRange _selection;
+  NSRange _selection, _marked;
   UIFieldEditor *_editor;
   UIView *_caret;
   UIButton *_clear;
   CGFloat _scroll;  // how far the text has moved left to keep the caret in view
   BOOL _editing;
+  SIMTextSelection *_marks;
 }
-@synthesize inputView = _inputView, inputAccessoryView = _inputAccessoryView;
+@synthesize markedTextStyle = _markedTextStyle, inputView = _inputView, inputAccessoryView = _inputAccessoryView;
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _shown = [NSMutableAttributedString new];
@@ -79,6 +80,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
     _caret.layer.cornerRadius = 1;
     _caret.hidden = YES;
     [self addSubview:_caret];
+    _marks = [[SIMTextSelection alloc] initWithView:self];
   }
   return self;
 }
@@ -161,7 +163,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   return a;
 }
 - (UIColor *)simPlaceholderColor { return UIColor.placeholderTextColor; }
-- (UIColor *)simClearColor { return UIColor.secondaryLabelColor; }
+- (UIColor *)simClearColor { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 1 : 0 alpha:0.2]; }]; }
 - (SrTextLayout *)simLayoutText { return SIMCreateTextLayout([self simVisible], CGSizeZero, 1, NSTextAlignmentLeft, NSLineBreakByClipping); }
 
 #pragma mark Layout
@@ -178,7 +180,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 }
 - (CGRect)editingRectForBounds:(CGRect)b { return [self textRectForBounds:b]; }
 - (CGRect)placeholderRectForBounds:(CGRect)b { return _editing ? [self editingRectForBounds:b] : [self textRectForBounds:b]; }
-- (CGRect)clearButtonRectForBounds:(CGRect)b { return CGRectMake(CGRectGetMaxX(b) - self.simInset - 19, b.origin.y + (b.size.height - 19) / 2, 19, 19); }
+- (CGRect)clearButtonRectForBounds:(CGRect)b { return CGRectMake(CGRectGetMaxX(b) - (_borderStyle == UITextBorderStyleRoundedRect ? 5.33 : self.simInset) - 19.67, b.origin.y + (b.size.height - 19) / 2 + 0.5, 19.67, 19); }
 - (CGRect)leftViewRectForBounds:(CGRect)b { CGSize s = _leftView.bounds.size; return CGRectMake(b.origin.x + self.simInset, b.origin.y + (b.size.height - s.height) / 2, s.width, s.height); }
 - (CGRect)rightViewRectForBounds:(CGRect)b { CGSize s = _rightView.bounds.size; return CGRectMake(CGRectGetMaxX(b) - self.simInset - s.width, b.origin.y + (b.size.height - s.height) / 2, s.width, s.height); }
 - (void)setLeftView:(UIView *)v { [_leftView removeFromSuperview]; _leftView = v; [self setNeedsLayout]; }
@@ -221,6 +223,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   CGRect r = _editing ? [self editingRectForBounds:b] : _shown.length ? [self textRectForBounds:b] : [self placeholderRectForBounds:b];
   _editor.frame = r;
   [self simPlaceCaret];
+  [_marks update];
 }
 // Where the laid out line starts inside the editor.
 - (CGPoint)simOrigin:(SrTextLayout *)l in:(CGRect)r {
@@ -254,7 +257,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
     SrRect box[8];
     int64_t a = (int64_t)_selection.location, b = (int64_t)NSMaxRange(_selection);
     int32_t n = sr_text_layout_rects(l, (SrRange){a, b - a}, box, 8);
-    [[self.tintColor colorWithAlphaComponent:0.2] setFill];
+    [SIMSelectionColor(self) setFill];
     for (int32_t i = 0; i < MIN(n, 8); i++) CGContextFillRect(c, CGRectMake(box[i].origin.x + o.x, box[i].origin.y + o.y, box[i].size.width, box[i].size.height));
   }
   sr_context_draw_text(SIMContext(c), l, sr_point(o.x, o.y));
@@ -294,6 +297,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)willMoveToWindow:(UIWindow *)w { [super willMoveToWindow:w]; if (!w && _editing) [self resignFirstResponder]; }
 - (BOOL)hasText { return _shown.length > 0; }
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s {
+  _marked = NSMakeRange(0, 0);
   id<UITextFieldDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(textField:shouldChangeCharactersInRange:replacementString:)] && ![d textField:self shouldChangeCharactersInRange:r replacementString:s]) return NO;
   [_shown replaceCharactersInRange:r withAttributedString:[[NSAttributedString alloc] initWithString:s attributes:_attributes]];
@@ -308,6 +312,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   [NSNotificationCenter.defaultCenter postNotificationName:UITextFieldTextDidChangeNotification object:self];
 }
 - (void)insertText:(NSString *)t {
+  if (_marked.length) { NSRange r = _marked; _marked = NSMakeRange(0, 0); _selection = r; }
   if ([t isEqualToString:@"\n"]) { [self simReturn]; return; }
   [self simReplace:_selection with:[t stringByReplacingOccurrencesOfString:@"\n" withString:@" "]];
 }
@@ -317,6 +322,17 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if (!r.length) { if (!r.location) return; r = [_shown.string rangeOfComposedCharacterSequenceAtIndex:r.location - 1]; }
   [self simReplace:r with:@""];
 }
+- (UITextRange *)markedTextRange { return _marked.length ? SIMTextRange(_marked) : nil; }
+- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r {
+  NSRange old = _marked.length ? _marked : _selection;
+  _marked = NSMakeRange(0, 0);
+  if (![self simReplace:old with:t ?: @""]) return;
+  _marked = NSMakeRange(old.location, t.length);
+  [self simSelect:NSMakeRange(old.location + MIN(r.location, t.length), MIN(r.length, t.length - MIN(r.location, t.length)))];
+}
+- (void)unmarkText { _marked = NSMakeRange(0, 0); }
+- (BOOL)simWantsKeyboard { return _editing; }
+- (NSString *)simBeforeCaret { NSUInteger at = _selection.location, n = MIN(at, 60u); return [_shown.string substringWithRange:NSMakeRange(at - n, n)]; }
 - (void)simReturn {
   id<UITextFieldDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(textFieldShouldReturn:)] && ![d textFieldShouldReturn:self]) return;
@@ -355,7 +371,10 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   UITouch *t = ts.anyObject;
   BOOL inside = self.touchInside;
   [super touchesEnded:ts withEvent:e];
+  BOOL was = _editing;
+  NSRange before = _selection;
   if (inside && [self becomeFirstResponder]) [self simPress:[t locationInView:_editor] count:t.tapCount];
+  if (inside && _editing) { if (t.tapCount > 1 && _selection.length) [_marks showMenu]; else [_marks tapped:was && NSEqualRanges(before, _selection)]; }
 }
 - (void)simPress:(CGPoint)p count:(NSUInteger)n {
   if (!_shown.length) return;
@@ -403,12 +422,22 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)cut:(id)s { if (_selection.length && !_secureTextEntry) { [self copy:s]; [self deleteBackward]; } }
 - (void)paste:(id)s { NSString *t = UIPasteboard.generalPasteboard.string; if (t.length) [self insertText:t]; }
 - (BOOL)canPerformAction:(SEL)a withSender:(id)s {
-  if (a == @selector(copy:) || a == @selector(cut:)) return _selection.length > 0 && !_secureTextEntry;
-  if (a == @selector(paste:)) return UIPasteboard.generalPasteboard.hasStrings;
-  if (a == @selector(selectAll:)) return _shown.length > _selection.length;
+  if (sel_isEqual(a, @selector(copy:)) || sel_isEqual(a, @selector(cut:))) return _selection.length > 0 && !_secureTextEntry;
+  if (sel_isEqual(a, @selector(paste:))) return UIPasteboard.generalPasteboard.hasStrings;
+  if (sel_isEqual(a, @selector(selectAll:))) return _shown.length > _selection.length;
+  if (sel_isEqual(a, @selector(select:))) return _shown.length && !_selection.length;
   return [super canPerformAction:a withSender:s];
 }
-- (void)selectAll:(id)s { [self simSelect:NSMakeRange(0, _shown.length)]; }
+- (void)selectAll:(id)s { [self simSelect:NSMakeRange(0, _shown.length)]; if ([s isKindOfClass:[UICommand class]]) [_marks showMenu]; }
+- (void)select:(id)s { [self simSelect:[self simWordRangeAt:_selection.location]]; if ([s isKindOfClass:[UICommand class]]) [_marks showMenu]; }
+- (NSRange)simWordRangeAt:(NSUInteger)i {
+  if (!_shown.length) return NSMakeRange(0, 0);
+  SrTextLayout *l = [self simLayoutText];
+  SrRange w = sr_text_layout_word_at(l, (int64_t)MIN(i, _shown.length - 1));
+  sr_release(l);
+  return NSMakeRange((NSUInteger)w.location, (NSUInteger)w.length);
+}
+- (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a { return [self.delegate respondsToSelector:@selector(textField:editMenuForCharactersInRange:suggestedActions:)] ? [self.delegate textField:self editMenuForCharactersInRange:r suggestedActions:a] : nil; }
 
 - (NSString *)simAccessibilityRole { return @"textField"; }
 - (BOOL)isAccessibilityElement { return YES; }

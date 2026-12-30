@@ -1,16 +1,5 @@
 #import "UIKitPrivate.h"
 
-NSNotificationName const UIKeyboardWillShowNotification = @"UIKeyboardWillShowNotification";
-NSNotificationName const UIKeyboardDidShowNotification = @"UIKeyboardDidShowNotification";
-NSNotificationName const UIKeyboardWillHideNotification = @"UIKeyboardWillHideNotification";
-NSNotificationName const UIKeyboardDidHideNotification = @"UIKeyboardDidHideNotification";
-NSNotificationName const UIKeyboardWillChangeFrameNotification = @"UIKeyboardWillChangeFrameNotification";
-NSNotificationName const UIKeyboardDidChangeFrameNotification = @"UIKeyboardDidChangeFrameNotification";
-NSString *const UIKeyboardFrameBeginUserInfoKey = @"UIKeyboardFrameBeginUserInfoKey";
-NSString *const UIKeyboardFrameEndUserInfoKey = @"UIKeyboardFrameEndUserInfoKey";
-NSString *const UIKeyboardAnimationDurationUserInfoKey = @"UIKeyboardAnimationDurationUserInfoKey";
-NSString *const UIKeyboardAnimationCurveUserInfoKey = @"UIKeyboardAnimationCurveUserInfoKey";
-NSString *const UIKeyboardIsLocalUserInfoKey = @"UIKeyboardIsLocalUserInfoKey";
 
 @implementation UIResponder
 - (UIResponder *)nextResponder { return nil; }

@@ -19,11 +19,12 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   NSTextStorage *_storage; NSTextContainer *_container;
   NSMutableDictionary *_typing;
   _UITextCanvasView *_canvas; UIView *_caret;
-  NSRange _selection;
+  NSRange _selection, _marked;
   BOOL _editing, _quiet;
+  SIMTextSelection *_marks;
   CGFloat _upDownX, _layoutWidth;  // where up and down keep to; -1 when nothing is kept
 }
-@synthesize inputView = _inputView, inputAccessoryView = _inputAccessoryView;
+@synthesize markedTextStyle = _markedTextStyle, inputView = _inputView, inputAccessoryView = _inputAccessoryView;
 @dynamic delegate;
 + (instancetype)textViewUsingTextLayoutManager:(BOOL)u { return [self new]; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithFrame:f textContainer:nil]; }
@@ -58,6 +59,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
     _caret.layer.cornerRadius = 1;
     _caret.hidden = YES;
     [self addSubview:_caret];
+    _marks = [[SIMTextSelection alloc] initWithView:self];
     _quiet = NO;
   }
   return self;
@@ -184,17 +186,22 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   CGSize content = CGSizeMake(b.width, SIMCeilToPixel(h + i.top + i.bottom));
   if (!CGSizeEqualToSize(content, self.contentSize)) self.contentSize = content;
   [UIView performWithoutAnimation:^{
-    self->_canvas.frame = CGRectMake(i.left, i.top, b.width - i.left - i.right, ceil(h) + 1);
+    self->_canvas.frame = CGRectMake(i.left, i.top - 1, b.width - i.left - i.right, ceil(h) + 3);  // room for the selection around the first and last line
     self->_caret.hidden = !self->_editing || self->_selection.length;
     self->_caret.backgroundColor = self.tintColor;
     self->_caret.frame = [self caretRectForPosition:SIMPosition((NSInteger)self->_selection.location)];
   }];
+  [_marks update];
 }
+- (NSRange)simWordRangeAt:(NSUInteger)i { return _storage.length ? [_layoutManager simWordAt:i] : NSMakeRange(0, 0); }
+- (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a { return [self.delegate respondsToSelector:@selector(textView:editMenuForTextInRange:suggestedActions:)] ? [self.delegate textView:self editMenuForTextInRange:r suggestedActions:a] : nil; }
 - (void)simDrawText {
+  CGContextTranslateCTM(UIGraphicsGetCurrentContext(), 0, 1);
   NSRange all = [_layoutManager glyphRangeForTextContainer:_container];
   if ((_editing || self.isFirstResponder) && _selection.length) {
-    [[self.tintColor colorWithAlphaComponent:0.2] setFill];
-    [_layoutManager enumerateEnclosingRectsForGlyphRange:_selection withinSelectedGlyphRange:_selection inTextContainer:_container usingBlock:^(CGRect r, BOOL *stop) { CGContextFillRect(UIGraphicsGetCurrentContext(), r); }];
+    [SIMSelectionColor(self) setFill];
+    CGFloat bottom = [_layoutManager usedRectForTextContainer:_container].size.height;
+    [_layoutManager enumerateEnclosingRectsForGlyphRange:_selection withinSelectedGlyphRange:_selection inTextContainer:_container usingBlock:^(CGRect r, BOOL *stop) { r.origin.y -= 1; r.size.height += 1; if (CGRectGetMaxY(r) > bottom - 4) r.size.height = bottom + 1 - r.origin.y; CGContextFillRect(UIGraphicsGetCurrentContext(), r); }];
   }
   [_layoutManager drawBackgroundForGlyphRange:all atPoint:CGPointZero];
   [_layoutManager drawGlyphsForGlyphRange:all atPoint:CGPointZero];
@@ -260,6 +267,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   _typing = d;
 }
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s {
+  _marked = NSMakeRange(0, 0);
   id<UITextViewDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementText:)] && ![d textView:self shouldChangeTextInRange:r replacementText:s]) return NO;
   NSDictionary *typing = [_typing copy];
@@ -273,8 +281,19 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
   return YES;
 }
-- (void)insertText:(NSString *)t { [self simReplace:_selection with:t]; }
+- (void)insertText:(NSString *)t { if (_marked.length) { _selection = _marked; _marked = NSMakeRange(0, 0); } [self simReplace:_selection with:t]; }
 - (void)simType:(NSString *)t { if (_editing) [self insertText:SIMCapitalizeTyped(t, [_storage.string substringToIndex:_selection.location], _autocapitalizationType)]; }
+- (UITextRange *)markedTextRange { return _marked.length ? SIMTextRange(_marked) : nil; }
+- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r {
+  NSRange old = _marked.length ? _marked : _selection;
+  _marked = NSMakeRange(0, 0);
+  if (![self simReplace:old with:t ?: @""]) return;
+  _marked = NSMakeRange(old.location, t.length);
+  self.selectedRange = NSMakeRange(old.location + MIN(r.location, t.length), MIN(r.length, t.length - MIN(r.location, t.length)));
+}
+- (void)unmarkText { _marked = NSMakeRange(0, 0); }
+- (BOOL)simWantsKeyboard { return _editing; }
+- (NSString *)simBeforeCaret { NSUInteger at = _selection.location, n = MIN(at, 60u); return [_storage.string substringWithRange:NSMakeRange(at - n, n)]; }
 - (void)deleteBackward {
   NSRange r = _selection;
   if (!r.length) { if (!r.location) return; r = [_storage.string rangeOfComposedCharacterSequenceAtIndex:r.location - 1]; }
@@ -310,11 +329,15 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   if (![self pointInside:p withEvent:e]) return;
   if (!_editable && t.tapCount == 1 && [self simFollow:p]) return;
   if (!_editable && (!_selectable || t.tapCount < 2)) { if (_selection.length) self.selectedRange = NSMakeRange(_selection.location, 0); return; }
-  if (![self becomeFirstResponder] || !_storage.length) return;
+  BOOL was = self.isFirstResponder;
+  NSRange before = _selection;
+  if (![self becomeFirstResponder]) return;
+  if (!_storage.length) { [_marks tapped:was]; return; }
   NSInteger at = [self closestPositionToPoint:p]->_at;
   if (t.tapCount >= 3) self.selectedRange = [_storage.string paragraphRangeForRange:NSMakeRange((NSUInteger)at, 0)];
   else if (t.tapCount == 2) self.selectedRange = [_layoutManager simWordAt:(NSUInteger)at];
   else self.selectedRange = NSMakeRange((NSUInteger)at, 0);
+  if (t.tapCount > 1 && _selection.length) [_marks showMenu]; else [_marks tapped:was && NSEqualRanges(before, _selection)];
 }
 // Links and attachments, in text that can't be edited.
 - (BOOL)simFollow:(CGPoint)p {
@@ -348,15 +371,15 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (NSString *)textInRange:(UITextRange *)r { return NSMaxRange(r.simRange) <= _storage.length ? [_storage.string substringWithRange:r.simRange] : nil; }
 - (void)replaceRange:(UITextRange *)r withText:(NSString *)t { [self simReplace:r.simRange with:t]; }
 - (CGRect)caretRectForPosition:(UITextPosition *)p {
-  CGFloat pad = _container.lineFragmentPadding, k = UIScreen.mainScreen.scale, h = [_typing[NSFontAttributeName] lineHeight];
-  CGFloat x = _textContainerInset.left + pad, y = _textContainerInset.top;
+  CGFloat pad = _container.lineFragmentPadding, k = UIScreen.mainScreen.scale, h = [_typing[NSFontAttributeName] lineHeight] + [(UIFont *)_typing[NSFontAttributeName] simLineGap];
+  CGFloat x = _textContainerInset.left + pad, y = _textContainerInset.top - 1;  // measured on iOS 18.0: a point above the line, and two thirds below
   if (!_storage.length) {
     CGFloat room = self.bounds.size.width - _textContainerInset.left - _textContainerInset.right - 2 * pad;
     if (_textAlignment == NSTextAlignmentCenter) x += room / 2; else if (_textAlignment == NSTextAlignmentRight) x += room - 2;
-    return CGRectMake(x, y, 2, h);
+    return CGRectMake(x, y, 2, h + 5.0 / 3);
   }
   CGRect c = [_layoutManager simCaretAt:(NSUInteger)p->_at];
-  return CGRectMake(round((_textContainerInset.left + c.origin.x) * k) / k, y + c.origin.y, 2, c.size.height > 0 ? c.size.height : h);
+  return CGRectMake(round((_textContainerInset.left + c.origin.x) * k) / k, y + c.origin.y, 2, (c.size.height > 0 ? c.size.height + [(UIFont *)[_storage attribute:NSFontAttributeName atIndex:MIN((NSUInteger)p->_at, _storage.length - 1) effectiveRange:NULL] simLineGap] : h) + 5.0 / 3);
 }
 - (CGRect)firstRectForRange:(UITextRange *)r {
   __block CGRect first = CGRectNull;
@@ -370,12 +393,14 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (void)copy:(id)s { if (_selection.length && !_secureTextEntry) UIPasteboard.generalPasteboard.string = [_storage.string substringWithRange:_selection]; }
 - (void)cut:(id)s { if (_selection.length && _editing && !_secureTextEntry) { [self copy:s]; [self deleteBackward]; } }
 - (void)paste:(id)s { NSString *t = UIPasteboard.generalPasteboard.string; if (t.length && _editing) [self insertText:t]; }
-- (void)selectAll:(id)s { self.selectedRange = NSMakeRange(0, _storage.length); }
+- (void)selectAll:(id)s { self.selectedRange = NSMakeRange(0, _storage.length); if ([s isKindOfClass:[UICommand class]]) [_marks showMenu]; }
+- (void)select:(id)s { self.selectedRange = [self simWordRangeAt:_selection.location]; if ([s isKindOfClass:[UICommand class]]) [_marks showMenu]; }
 - (BOOL)canPerformAction:(SEL)a withSender:(id)s {
-  if (a == @selector(copy:)) return _selection.length > 0 && !_secureTextEntry;
-  if (a == @selector(cut:)) return _editing && _selection.length > 0 && !_secureTextEntry;
-  if (a == @selector(paste:)) return _editing && UIPasteboard.generalPasteboard.hasStrings;
-  if (a == @selector(selectAll:)) return _selectable && _storage.length > _selection.length;
+  if (sel_isEqual(a, @selector(copy:))) return _selection.length > 0 && !_secureTextEntry;
+  if (sel_isEqual(a, @selector(cut:))) return _editing && _selection.length > 0 && !_secureTextEntry;
+  if (sel_isEqual(a, @selector(paste:))) return _editing && UIPasteboard.generalPasteboard.hasStrings;
+  if (sel_isEqual(a, @selector(select:))) return _selectable && _storage.length && !_selection.length;
+  if (sel_isEqual(a, @selector(selectAll:))) return _selectable && _storage.length > _selection.length;
   return [super canPerformAction:a withSender:s];
 }
 

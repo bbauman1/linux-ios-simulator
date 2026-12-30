@@ -106,7 +106,7 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
   import the module get them, along with the targets that depend on those. Packages that support Linux ask
   `canImport(Darwin)`, and would take their Apple branch if every target could find it.
 - `linuxPackages`: packages to build the way they are built for Linux, by name in lowercase. They get Linux's answers to `#if`
-  and none of the simulator's modules. Use it for packages that support Linux and rely on parts of Apple's systems that the
+  and none of the simulator's modules or headers. Use it for packages that support Linux and rely on parts of Apple's systems that the
   simulator lacks, such as `swift-numerics`.
 - `pluralStrings`: set to false when Foundation cannot read `.stringsdict` files. String catalogs are then built with only
   the "other" form of each plural. The rules, and a project's own `.stringsdict` files, go into files that end in `.plurals`
@@ -192,6 +192,9 @@ custom build rules, build tool plugins, `.embedInCode` resources and binary-only
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
 script and `--scripts none` runs none.
+
+An app is built without its widgets, other extensions and watch app, because the simulator can't start those.
+`--extensions` builds the extensions too, and `--target <name>` builds one by itself.
 
 ## Comparing with Xcode
 

@@ -13,6 +13,10 @@
 #ifndef __deprecated_msg
 #define __deprecated_msg(msg) __attribute__((__deprecated__(msg)))
 #endif
+#ifndef DEPRECATED_ATTRIBUTE
+#define DEPRECATED_ATTRIBUTE __attribute__((__deprecated__))
+#define DEPRECATED_MSG_ATTRIBUTE(msg) __attribute__((__deprecated__(msg)))
+#endif
 #ifndef __deprecated
 #define __deprecated __attribute__((__deprecated__))
 #endif
@@ -51,6 +55,41 @@ enum { noErr = 0 };
 #ifndef NSLocalizedStringWithDefaultValue
 #define NSLocalizedStringWithDefaultValue(key_, table_, bundle_, value_, comment_) [(bundle_) localizedStringForKey:(key_) value:(value_) table:(table_)]
 #endif
+typedef NSUInteger NSDataReadingOptions;
+enum { NSDataReadingMappedIfSafe = 1, NSDataReadingUncached = 2, NSDataReadingMappedAlways = 8 };
+@interface NSData (SIMFoundationURL)
+- (nullable instancetype)initWithContentsOfFile:(nonnull NSString *)path options:(NSDataReadingOptions)options error:(NSError *_Nullable *_Nullable)error;
++ (nullable instancetype)dataWithContentsOfFile:(nonnull NSString *)path options:(NSDataReadingOptions)options error:(NSError *_Nullable *_Nullable)error;
++ (nullable instancetype)dataWithContentsOfURL:(nonnull NSURL *)url options:(NSDataReadingOptions)options error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url options:(NSDataReadingOptions)options error:(NSError *_Nullable *_Nullable)error;
+@end
+@interface NSTextCheckingResult (SIMFoundation)
++ (nonnull NSTextCheckingResult *)linkCheckingResultWithRange:(NSRange)range URL:(nonnull NSURL *)url;
++ (nonnull NSTextCheckingResult *)phoneNumberCheckingResultWithRange:(NSRange)range phoneNumber:(nonnull NSString *)number;
+@end
+/// Finds web addresses and phone numbers by their form. Dates, places and flights are never found.
+@interface NSDataDetector : NSRegularExpression
++ (nullable NSDataDetector *)dataDetectorWithTypes:(NSTextCheckingTypes)types error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithTypes:(NSTextCheckingTypes)types error:(NSError *_Nullable *_Nullable)error;
+@property(readonly) NSTextCheckingTypes checkingTypes;
+@end
+enum { NSURLBookmarkCreationMinimalBookmark = 1 << 9, NSURLBookmarkCreationSuitableForBookmarkFile = 1 << 10 };
+/// Apps aren't kept in a sandbox here: every file is open to them, and a bookmark is the file's address.
+@interface NSURL (SIMFoundation)
+- (BOOL)startAccessingSecurityScopedResource;
+- (void)stopAccessingSecurityScopedResource;
+- (nullable NSData *)bookmarkDataWithOptions:(NSUInteger)options includingResourceValuesForKeys:(nullable NSArray *)keys relativeToURL:(nullable NSURL *)url error:(NSError *_Nullable *_Nullable)error;
++ (nullable instancetype)URLByResolvingBookmarkData:(nonnull NSData *)data options:(NSUInteger)options relativeToURL:(nullable NSURL *)url bookmarkDataIsStale:(nullable BOOL *)stale error:(NSError *_Nullable *_Nullable)error;
+@end
+FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousExternalDocumentsScope;
+@interface NSFileCoordinator (SIMFoundation)
+- (nonnull instancetype)initWithFilePresenter:(nullable id<NSFilePresenter>)presenter;
+@end
+@interface NSURL (SIMFoundationResources)
+/// Leaves out the keys that aren't known.
+- (nullable NSDictionary<NSString *, id> *)resourceValuesForKeys:(nonnull NSArray<NSString *> *)keys error:(NSError *_Nullable *_Nullable)error;
+@end
+#define sel_isMapped(selector) ((selector) != NULL)  // every selector that exists is registered
 @interface NSThread (SIMFoundation)
 /// Kept for source compatibility: every thread runs at the same priority.
 @property double threadPriority;
@@ -84,6 +123,13 @@ enum { noErr = 0 };
 #define sin_len sin_zero[0]
 #define sin6_len sin6_flowinfo
 #define SO_NOSIGPIPE 0x1022  // setsockopt refuses it, and needn't know: SIGPIPE is ignored in every app
+#include <math.h>
+#ifndef MAXFLOAT
+#define MAXFLOAT 3.402823466e+38F
+#endif
+#include <CoreImage/CoreImage.h>  // Apple's UIKit brings it
+enum { kCGImageByteOrder32Little = kCGBitmapByteOrder32Little, kCGImageByteOrder32Big = kCGBitmapByteOrder32Big };  // newer names
+#include <CoreText/SFNTLayoutTypes.h>
 #include <pthread.h>
 #include <sys/syscall.h>
 #include <unistd.h>
