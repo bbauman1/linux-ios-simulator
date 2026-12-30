@@ -42,7 +42,9 @@
 - (void)simClear;
 @end
 @interface UISearchTextField ()
-@property(nonatomic) BOOL simFloats;  // in the glass capsule at the bottom of the screen
+@property(nonatomic) BOOL simFloats;  // in a capsule of iOS 27, at the bottom of the screen or in the navigation bar
+@property(nonatomic) BOOL simBlends;  // the placeholder, with the glass below it
+@property(nonatomic) CGFloat simLead;  // where the text starts there
 @end
 @implementation UISearchTextField { NSArray<UISearchToken *> *_tokens; NSMutableArray<_UISearchTokenView *> *_chips; UIColor *_chipColor; }
 - (NSArray *)tokens { return _tokens ?: @[]; }
@@ -78,12 +80,6 @@
 - (BOOL)simShowsClear { return [super simShowsClear] || (_tokens.count && self.editing); }
 - (void)simClear { if (_tokens.count) self.tokens = @[]; [super simClear]; }
 - (void)drawPlaceholderInRect:(CGRect)r { if (!_tokens.count) [super drawPlaceholderInRect:r]; }
-- (void)layoutSubviews {
-  [super layoutSubviews];
-  CGRect r = [self textRectForBounds:self.bounds];
-  CGFloat x = r.origin.x - [self simChipsWidth];
-  for (UIView *v in _chips) { v.frame = CGRectMake(x, r.origin.y + (r.size.height - v.bounds.size.height) / 2, v.bounds.size.width, v.bounds.size.height); x += v.bounds.size.width + 4; }
-}
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     UIImageView *i = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]];
@@ -115,8 +111,19 @@
   self.font = [UIFont systemFontOfSize:17 weight:f ? UIFontWeightMedium : UIFontWeightRegular];
   [self setNeedsLayout];
 }
+- (void)setSimBlends:(BOOL)b { if (b != _simBlends) { _simBlends = b; [self.simEditor setNeedsDisplay]; [self setNeedsLayout]; } }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self setNeedsLayout]; }
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+  sr_layer_set_number(self.simEditor.layer.srLayer, SR_BLEND_MODE, !_simBlends || self.text.length ? SR_BLEND_NORMAL : dark ? SR_BLEND_GLASS_LABEL_DARK : SR_BLEND_GLASS_LABEL_LIGHT);
+  CGRect r = [self textRectForBounds:self.bounds];
+  CGFloat x = r.origin.x - [self simChipsWidth];
+  for (UIView *v in _chips) { v.frame = CGRectMake(x, r.origin.y + (r.size.height - v.bounds.size.height) / 2, v.bounds.size.width, v.bounds.size.height); x += v.bounds.size.width + 4; }
+}
+
 - (UIColor *)simClearColor { return _simFloats ? UIColor.labelColor : UIColor.secondaryLabelColor; }
-- (UIColor *)simPlaceholderColor { return UIColor.secondaryLabelColor; }
+- (UIColor *)simPlaceholderColor { return _simBlends ? UIColor.labelColor : UIColor.secondaryLabelColor; }
 - (CGRect)leftViewRectForBounds:(CGRect)b { CGSize s = self.leftView.bounds.size; return CGRectMake(b.origin.x + (_simFloats ? 12 : 6), b.origin.y + (_simFloats ? 4 : 25.0 / 3), s.width, s.height); }
 - (CGRect)clearButtonRectForBounds:(CGRect)b {
   if (_simFloats) return CGRectMake(CGRectGetMaxX(b) - 100.0 / 3, b.origin.y + 11.0 / 3, 20, 20);
@@ -124,7 +131,7 @@
 }
 - (CGRect)textRectForBounds:(CGRect)b {
   CGFloat r = (self.text.length || _tokens.count) && self.editing ? 30 : 6;
-  CGFloat l = (_simFloats ? 41 : 31.5) + [self simChipsWidth];
+  CGFloat l = (_simFloats ? _simLead : 31.5) + [self simChipsWidth];
   if (_simFloats) r += 8;
   return CGRectMake(b.origin.x + l, b.origin.y, MAX(0, b.size.width - l - r), b.size.height);
 }
@@ -134,7 +141,7 @@
 @property(nonatomic, copy) void (^simEvent)(int);  // 0 began, 1 text changed, 2 cancel
 @property(nonatomic) BOOL simInBar;
 @end
-@implementation UISearchBar { UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; NSMutableDictionary *_icons; }
+@implementation UISearchBar { UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; UIView *_gray; NSMutableDictionary *_icons; }
 @synthesize inputAccessoryView = _inputAccessoryView;
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -145,24 +152,35 @@
   }
   return self;
 }
-// Measured on iOS 27.2 with test-apps/03-contacts-uikit.
-- (void)setSimFloats:(BOOL)f {
-  if (f == _simFloats) return;
-  _simFloats = f;
+// In a navigation bar or at the bottom of the screen on iOS 27. Measured on iOS 27.2 with test apps 03 and 14.
+// Gray until someone searches, because no content gets below a field that folds away.
+- (BOOL)simIsNew { return _simFloats || (_simInBar && SIMSystemVersion() >= 26); }
+- (void)setSimInBar:(BOOL)b { _simInBar = b; [self simUpdateGlass]; }
+- (void)setSimFoldsAway:(BOOL)f { if (f != _simFoldsAway) { _simFoldsAway = f; [self setNeedsLayout]; } }
+- (void)setSimFloats:(BOOL)f { if (f != _simFloats) { _simFloats = f; [self simUpdateGlass]; } }
+- (void)simUpdateGlass {
+  BOOL f = self.simIsNew;
   if (f && !_glass) {
+    _gray = [UIView new];
+    _gray.backgroundColor = UIColor.tertiarySystemFillColor;
+    _gray.layer.cornerRadius = 22;
+    _gray.layer.cornerCurve = kCACornerCurveContinuous;
+    _gray.userInteractionEnabled = NO;
     _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
     _round = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
     _close = [UIButton buttonWithType:UIButtonTypeCustom];
     [_close setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19 weight:UIImageSymbolWeightMedium]] forState:UIControlStateNormal];
     _close.tintColor = UIColor.labelColor;
-    _close.accessibilityLabel = @"close";
-    [_close addTarget:self action:@selector(simCancel) forControlEvents:UIControlEventTouchUpInside];
+        [_close addTarget:self action:@selector(simCancel) forControlEvents:UIControlEventTouchUpInside];
     [self insertSubview:_glass atIndex:0];
     [self insertSubview:_round atIndex:0];
+    [self insertSubview:_gray atIndex:0];
     [self addSubview:_close];
   }
   _glass.hidden = !f;
+  _close.accessibilityLabel = _simFloats ? @"close" : @"Close";  // as on iOS 27.2
   _searchTextField.simFloats = f;
+  _searchTextField.simLead = _simFloats ? 41 + 1.0 / 3 : 40;
   [self simShowClose];
   [self setNeedsLayout];
 }
@@ -263,7 +281,7 @@
   if (i == UISearchBarIconSearch && s == UIControlStateNormal) ((UIImageView *)_searchTextField.leftView).image = m ?: [UIImage systemImageNamed:@"magnifyingglass"];
   if (i == UISearchBarIconBookmark) [self simUpdateBook];
 }
-- (void)simShowClose { _round.alpha = _close.alpha = _simFloats && _showsCancelButton ? 1 : 0; }
+- (void)simShowClose { _round.alpha = _close.alpha = self.simIsNew && _showsCancelButton ? 1 : 0; }
 - (NSString *)text { return _searchTextField.text; }
 - (void)setText:(NSString *)t { _searchTextField.text = t; }
 - (NSString *)placeholder { return _searchTextField.placeholder; }
@@ -272,7 +290,7 @@
 - (void)setShowsCancelButton:(BOOL)s animated:(BOOL)a {
   if (s == _showsCancelButton) return;
   _showsCancelButton = s;
-  if (s && !_cancel && !_simFloats) {
+  if (s && !_cancel && !self.simIsNew) {
     _cancel = [UIButton buttonWithType:UIButtonTypeSystem];
     _cancel.titleLabel.font = [UIFont systemFontOfSize:17];
     [_cancel setTitle:@"Cancel" forState:UIControlStateNormal];
@@ -286,14 +304,28 @@
 - (CGFloat)simTall { return (_prompt ? 18 : 0) + 56 + self.simScopeHeight; }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, [self simTall]); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, [self simTall]); }
+// The whole capsule starts a search, not only the text.
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
+  UIView *v = [super hitTest:p withEvent:e];
+  return v == self && self.simIsNew && CGRectContainsPoint(_glass.frame, p) ? _searchTextField : v;
+}
 - (void)layoutSubviews {
   [super layoutSubviews];
-  if (_simFloats) {
-    CGSize b = self.bounds.size;
-    CGRect f = CGRectMake(0, 0, b.width - (_showsCancelButton ? b.height + 12 : 0), b.height);
+  if (self.simIsNew) {
+    // The bar is lower than its field while that folds away, and higher with a scope bar.
+    CGFloat m = _simFloats ? 0 : 16, w = self.bounds.size.width, h = _simFloats ? 48 : 44, shown = MIN(h, self.bounds.size.height);
+    BOOL gray = _simFoldsAway && !_simFloats && !_showsCancelButton;
+    CGRect f = CGRectMake(m, 0, w - 2 * m - (_showsCancelButton ? h + (_simFloats ? 12 : 11) : 0), h);
     _glass.frame = f;
-    _searchTextField.frame = CGRectInset(f, 0, 10);
-    _round.frame = CGRectMake(b.width - b.height, 0, b.height, b.height);
+    _glass.alpha = gray ? 0 : 1;
+    _gray.alpha = gray ? 1 : 0;
+    _gray.frame = CGRectMake(m, 0, f.size.width, shown);
+    _gray.layer.cornerRadius = shown / 2;
+    _searchTextField.simBlends = !gray;
+    _searchTextField.frame = CGRectOffset(CGRectInset(f, 0, h / 2 - 14), 0, (shown - h) / 2);
+    _searchTextField.alpha = gray ? MAX(0, 1 - (h - shown) / 9) : 1;
+    _round.frame = CGRectMake(w - m - h, 0, h, h);
+    _scope.frame = CGRectMake(16, h + 8, MAX(0, w - 32), 32);
     _close.frame = CGRectInset(_round.frame, 5, 5);
     _cancel.alpha = 0;
     return;
@@ -307,8 +339,11 @@
   if (_cancel) _cancel.frame = CGRectMake(_showsCancelButton ? w - m - c : w, y + 2, c, 30);
 }
 - (NSArray *)simAccessibilityChildren {
-  if (_simFloats) return _showsCancelButton ? @[ _searchTextField, _close ] : @[ _searchTextField ];
   if (self.alpha < 0.01) return @[];
+  if (self.simIsNew) {
+    NSArray *a = _showsCancelButton ? @[ _searchTextField, _close ] : @[ _searchTextField ];
+    return self.simScopeHeight ? [a arrayByAddingObject:_scope] : a;
+  }
   NSMutableArray *a = [NSMutableArray arrayWithObject:_searchTextField];
   if (_line.text.length) [a insertObject:_line atIndex:0];
   if (_book && !_book.hidden) [a addObject:_book];

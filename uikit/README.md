@@ -87,13 +87,13 @@ Each of these has a test in `tests/main.m`:
   it is, and `interactive` glass does not react to touches yet
 - The iOS 27 look, measured on 27.2 and the default on the iPhone 17. `SIM_IOS=18` or `SIM_IOS=27` chooses for any device.
   - Glass tab bar with the lens that lifts under a finger, `UITab`, `UISearchTab`, `bottomAccessory` and `tabBarMinimizeBehavior`
-  - Bar buttons that share a piece of glass, alerts, and the search field
+  - Bar buttons that share a piece of glass, alerts, and the search field: under the title above a tab bar, otherwise at the bottom of the screen or above the keyboard
   - Glass button configurations; switches, sliders and segmented controls whose handles turn into a lens
   - Menus that grow out of their button, submenus, context menus, sheets that float until they reach full height, action sheets
     that open as a popover from their button, popovers and alert text fields, measured against test apps 09 and 11. Menus open a
     little faster than Apple's, and large glass does not pick up colour from as far around it
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
-  - Missing: a floating search field above a tab bar, and the search field that a search tab opens
+  - Missing: the search tab that turns the tab bar into a field (`automaticallyActivatesSearch`), and the glass keyboard
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
 - `preferredTransition`, with the zoom of iOS 18 for pushed and presented pages, which can be pulled back into the view they came
   from. Its motion is from memory of iOS, not measured, and `dimmingVisualEffect` is not shown

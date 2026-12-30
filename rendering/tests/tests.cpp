@@ -700,6 +700,8 @@ static void glass_layers() {
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
     CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
     CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));
+    CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_LABEL_LIGHT), 151, 151, 151));
+    CHECK(near4(on_grey(43 / 255.0, {1, 1, 1, 1}, SR_BLEND_GLASS_LABEL_DARK), 127, 127, 127));
 
     // A mark behind shows through regular glass, not through frosted glass. (Light glass hides detail over white.)
     sr_layer_set_number(g, SR_GLASS_DARK, 1);

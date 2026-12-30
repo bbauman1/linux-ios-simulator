@@ -232,7 +232,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
     self.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? (inAlert ? [UIColor colorWithRed:28 / 255.0 green:28 / 255.0 blue:30 / 255.0 alpha:1] : UIColor.blackColor) : UIColor.whiteColor; }];  // also in a sheet
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBorderColor]; [_editor setNeedsDisplay]; }
-- (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = self.tintColor; }
+- (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = SIMCaretColor(self); }
 - (void)setEnabled:(BOOL)e { [super setEnabled:e]; if (!e) [self resignFirstResponder]; }
 
 - (NSAttributedString *)simVisible {
@@ -253,6 +253,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   }
   return a;
 }
+- (UIView *)simEditor { return _editor; }
 - (UIColor *)simPlaceholderColor { return UIColor.placeholderTextColor; }
 - (UIColor *)simClearColor { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 1 : 0 alpha:0.2]; }]; }
 - (SrTextLayout *)simLayoutText { return SIMCreateTextLayout([self simVisible], CGSizeZero, 1, NSTextAlignmentLeft, NSLineBreakByClipping); }
@@ -326,7 +327,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)simPlaceCaret {
   BOOL on = _editing && _selection.length == 0;
   _caret.hidden = !on;
-  _caret.backgroundColor = self.tintColor;
+  _caret.backgroundColor = SIMCaretColor(self);
   SrTextLayout *l = [self simLayoutText];
   CGRect r = _editor.frame;
   double x = _shown.length ? sr_text_layout_caret(l, (int64_t)NSMaxRange(_selection)).origin.x : 0;

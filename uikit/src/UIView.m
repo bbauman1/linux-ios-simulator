@@ -575,3 +575,9 @@ ASSOCIATED(NSString *, accessibilityIdentifier, setAccessibilityIdentifier)
 @implementation UIView (UIReservedRegions)
 - (NSArray *)reservedRegionsWithKind:(UIViewReservedRegionKind)k { return @[]; }
 @end
+
+// iOS 27 has a colour of its own for the cursor, unless the app chose a tint. Measured on iOS 27.2.
+UIColor *SIMCaretColor(UIView *v) {
+  BOOL own = v.simOwnTint || v.tintAdjustmentMode == UIViewTintAdjustmentModeDimmed;
+  return own || SIMSystemVersion() < 26 ? v.tintColor : [UIColor colorWithRed:66 / 255.0 green:107 / 255.0 blue:242 / 255.0 alpha:1];
+}
