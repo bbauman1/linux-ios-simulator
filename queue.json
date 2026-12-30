@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 459,
+   "branch": "simd/functions",
+   "sha": "5bafe900d003355019edddbbe4bb1151c43cbbba",
+   "title": "simd: C's math functions for vectors, and quaternions changed in place",
+   "since": 1798649358.235261,
+   "ok": "5bafe900d003355019edddbbe4bb1151c43cbbba"
+  },
+  {
    "pr": 467,
    "branch": "xcode-build/compiled-libraries",
    "sha": "08a8cbae2c8d9f1c17309ded78f9025fb95d0ac5",
@@ -21,14 +29,6 @@
    "title": "Metal: run Memola and ImmersiveMap, texture sets, faster shaders with derivatives",
    "since": 1798647590.9887338,
    "ok": "83dbd3e8f35ee3f3ebe25c1cf54794f213147466"
-  },
-  {
-   "pr": 459,
-   "branch": "simd/functions",
-   "sha": "5bafe900d003355019edddbbe4bb1151c43cbbba",
-   "title": "simd: C's math functions for vectors, and quaternions changed in place",
-   "since": 1798649358.235261,
-   "ok": "5bafe900d003355019edddbbe4bb1151c43cbbba"
   },
   {
    "pr": 460,
