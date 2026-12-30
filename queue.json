@@ -115,6 +115,14 @@
    "title": "Settings that survive, apps that leave and come back, picking many rows, terminals, and what libraries' example apps needed",
    "body": "- Fix: what a Swift app wrote to `UserDefaults` was lost when it ended, because Swift's Foundation for Linux only writes it to disk when an app calls `synchronize()`. It is now saved about 0.1 s after each change, and before the app ends.\n- `tapsim stop` and relaunching first send a UIKit app to the background, as leaving it does on iOS, and wait up to a second for its background tasks. The keys `background` and `foreground` do it without ending the app. `beginBackgroundTask` and `backgroundTimeRemaining` follow.\n- Lists and collection views: pick many rows by dragging two fingers, or one over the circles while editing, with the delegate methods for it.\n- Controls that apps make themselves: menus on touch down, `menuAttachmentPoint(for:)`, previews, `.menuActionTriggered`.\n- Fix: `contextMenuInteraction(_:previewForHighlightingMenuWithConfiguration:)` had a wrong name in Swift, so an app's own preview was never asked for.\n- Members of segmented controls, switches, search bars, sheets, tab bar looks and navigation items. Some are only kept, as uikit/README.md says.\n- For SwiftTerm: the rest of `UIKeyboardHIDUsage`, `.roundedRect`, `UIPointerRegionRequest.modifiers`, `UIPointerStyle(shape:)`, and `as CTFont` and `as UIFont` between the two kinds of font, also through a typealias. The font's weight is kept.\n- For terminals (SwiftTerm draws, scrolls, takes keys and follows the keyboard): fonts and attributes read back from laid out text, scroll views that tell an app's own `contentOffset`, and pages tied to `keyboardLayoutGuide` that resize with nothing else changing.\n- Fix: two attributed texts with the same content had different hashes in Swift, which crashed dictionaries that use them as keys. The same for ordered sets, regular expressions and three more classes.\n- `@IBInspectable` properties and `@objc` methods in an extension of a UIKit class are now found by storyboards and by name, and an `@objc` property that an app adds to UIView can be overridden in its other extensions (SkeletonView).\n- A page with an `inputAccessoryView` that can be first responder becomes it by itself, as on iOS. Its bar stays while a text view inside it has the focus, and grows with its contents (InputBarAccessoryView).\n- Standard icons such as `UIImage.checkmark`, `bouncesVertically`, `stopScrollingAndZooming()` and other members of scroll views.\n- From the review: picking many rows starts at the row where the fingers came down, and a control's menu keeps the configuration that the control gave.\n\nChecked before the last merge of main, whose conflicts (stop signal, rewriter rule for properties in extensions, test lists) were solved afterwards: all UIKit tests on iOS 18 and 27, 48 of the 49 Swift tests (web.swift hangs on main too: its delegate refuses the address that its last step loads), the names tests with stock Swift, a small app that saves a counter when it is stopped, and the example apps of SwiftTerm, SkeletonView, InputBarAccessoryView, PanModal, Parchment and SwiftMessages.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798665340.62667
+  },
+  {
+   "pr": 1000020,
+   "branch": "uikit-bridge/objc-compiler",
+   "sha": "cc2616ccd97a54f3737af4c4fda9f29ce077b5dd",
+   "title": "Firebase from its source, Text with a formatter, and the first app for the Objective-C package of releases",
+   "body": "More of what apps with Objective-C need, and the first app in the list that turns on their ready-made package in releases.\n\n- **Firebase builds from its source.** C++ next to Objective-C++ sees `__APPLE__`, as its authors expect. Plain C and C++ can include our Core Foundation, which now has `CFStringGetBytes`. The macros of Apple's `sys/cdefs.h`, such as `__deprecated_msg`, are there for Swift's view of a header too. `visionOS` in `@available` no longer stops an older Clang.\n- **Firebase Crashlytics has a stand-in**, like Firebase Analytics. It reads crashes from Apple's kernel and Apple's kind of executables, so its source can't work on Linux. Reports go nowhere, and the app's log says so once.\n- **`Text(_:formatter:)`** was missing in SwiftUI, for every app. The compiler answered with \"unable to type-check this expression in reasonable time\".\n- `NSData` with reading and writing options, `debugDescription` and `NSFileProtectionKey` in Objective-C, GameKit's older identity signature.\n- SwiftUI's host and AVFoundation compile again with the compiler that knows Objective-C (`CGContext.flush`). This is the probable reason why the last release had no package for these apps.\n- An Objective-C file that only has functions now also switches to that compiler.\n- `scripts/outside-apps-objc.txt` has its first app, RxSwift-MVVM-iOS. With an entry there, a release publishes the second package once that app works in it.\n\nTested: the way of a release, locally: setup, `get-objc-compiler.sh` with the published compiler (all framework modules compiled), both packages, install in a bare Ubuntu 24.04. There the RxSwift app builds from its unedited source in 54 seconds, unpacking the compiler included. simbuild's tests pass. A Firebase app compiles on the development machine up to its last screen; its complete build on the clean machine was still running when this was opened.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798665396.1685185
   }
  ],
  "refused": {
@@ -124,8 +132,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798665392.8137283,
-  "beat": 1798665392.8137286
+  "since": 1798665399.1457815,
+  "beat": 1798665399.1457818
  },
  "limit": 8,
  "runs": [
@@ -409,7 +417,7 @@
   508,
   1000008
  ],
- "last": 1000019,
+ "last": 1000020,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
