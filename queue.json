@@ -62,6 +62,13 @@
    "sha": "91153059757091a4d24d6fe2ff4663b1983edf8b",
    "title": "Fix accent colors and badges, and add names that Apple's sample apps use",
    "since": 1798620750.0460582
+  },
+  {
+   "pr": 329,
+   "branch": "glass/speed",
+   "sha": "88afdaf03886e9a50d805508170bb66896cd82a7",
+   "title": "Faster fading pages, and the tab bar's lens for apps",
+   "since": 1798620755.8953152
   }
  ],
  "refused": {},
