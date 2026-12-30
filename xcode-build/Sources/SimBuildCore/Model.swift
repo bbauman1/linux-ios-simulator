@@ -199,6 +199,12 @@ public final class BuildGraph {
 
     public var allTargets: [BuildTarget] { order.compactMap { targets[$0] } }
 
+    /// The apps of a project, without App Clips and others that are part of another app.
+    public var startingApps: [BuildTarget] {
+        let apps = allTargets.filter { $0.kind == .application }, inner = Set(apps.flatMap { $0.dependencies.map(\.id) })
+        return apps.filter { !inner.contains($0.id) }
+    }
+
     /// Targets needed to build `roots`, dependencies first.
     public func closure(of roots: [String]) throws -> [BuildTarget] {
         var result: [BuildTarget] = []
