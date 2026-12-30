@@ -2,6 +2,7 @@
 #import <objc/runtime.h>
 @implementation UIViewController (UIOrientation)
 - (BOOL)shouldAutorotate { return YES; }
+- (BOOL)shouldAutorotateToInterfaceOrientation:(UIInterfaceOrientation)o { return o == UIInterfaceOrientationPortrait; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskAllButUpsideDown; }
 - (UIInterfaceOrientation)preferredInterfaceOrientationForPresentation { return UIInterfaceOrientationPortrait; }
 - (UIInterfaceOrientation)interfaceOrientation { return UIInterfaceOrientationPortrait; }

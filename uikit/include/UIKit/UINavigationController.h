@@ -39,7 +39,25 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) CGFloat width;
 @property(nullable, nonatomic, strong) UIColor *tintColor;
+/// Kept for the app; these change nothing on screen, and the button is as wide as its title.
+@property(nonatomic, getter=isSelected) BOOL selected;
+@property(nonatomic) BOOL changesSelectionAsPrimaryAction;
+@property(nullable, nonatomic, copy) NSSet<NSString *> *possibleTitles;
+@property(nonatomic) UIContextMenuConfigurationElementOrder preferredMenuElementOrder;
 @end
+/// Buttons that belong together.
+@interface UIBarButtonItemGroup : NSObject
+- (instancetype)initWithBarButtonItems:(NSArray<UIBarButtonItem *> *)barButtonItems representativeItem:(nullable UIBarButtonItem *)representativeItem;
++ (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
++ (UIBarButtonItemGroup *)movableGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
++ (UIBarButtonItemGroup *)optionalGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier inDefaultCustomization:(BOOL)inDefaultCustomization representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
+@property(nonatomic, copy) NSArray<UIBarButtonItem *> *barButtonItems;
+@property(nullable, nonatomic, strong) UIBarButtonItem *representativeItem;
+@property(nonatomic) BOOL alwaysAvailable;
+@property(nonatomic, getter=isHidden) BOOL hidden;
+@end
+typedef NS_ENUM(NSInteger, UINavigationItemBackButtonDisplayMode) { UINavigationItemBackButtonDisplayModeDefault, UINavigationItemBackButtonDisplayModeGeneric, UINavigationItemBackButtonDisplayModeMinimal };
+typedef NS_ENUM(NSInteger, UINavigationItemStyle) { UINavigationItemStyleNavigator, UINavigationItemStyleBrowser, UINavigationItemStyleEditor };
 
 typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
   UINavigationItemLargeTitleDisplayModeAutomatic, UINavigationItemLargeTitleDisplayModeAlways, UINavigationItemLargeTitleDisplayModeNever,
@@ -51,6 +69,18 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @property(nullable, nonatomic, strong) UIBarButtonItem *backBarButtonItem, *leftBarButtonItem, *rightBarButtonItem;
 @property(nullable, nonatomic, copy) NSArray<UIBarButtonItem *> *leftBarButtonItems, *rightBarButtonItems;
 @property(nonatomic) BOOL hidesBackButton, leftItemsSupplementBackButton;
+- (void)setHidesBackButton:(BOOL)hides animated:(BOOL)animated;
+/// How this page's title is shown on the back button of the next one.
+@property(nonatomic) UINavigationItemBackButtonDisplayMode backButtonDisplayMode;
+/// Runs in place of going back, and shows a back button on a first page too.
+@property(nullable, nonatomic, copy) UIAction *backAction;
+/// The other names of the left and right buttons, in reading order. Groups in the middle show on wide screens only, as on an iPhone.
+@property(nonatomic, copy) NSArray<UIBarButtonItemGroup *> *leadingItemGroups, *trailingItemGroups, *centerItemGroups;
+@property(nullable, nonatomic, strong) UIBarButtonItemGroup *pinnedTrailingGroup;
+@property(nonatomic) UINavigationItemStyle style;
+/// Kept for the app; not shown yet.
+@property(nullable, nonatomic, copy) NSString *prompt;
+@property(nullable, nonatomic, copy) UIMenu *_Nullable (^titleMenuProvider)(NSArray<UIMenuElement *> *suggestedActions);
 @property(nonatomic) UINavigationItemLargeTitleDisplayMode largeTitleDisplayMode;
 - (void)setLeftBarButtonItem:(nullable UIBarButtonItem *)item animated:(BOOL)animated;
 - (void)setLeftBarButtonItems:(nullable NSArray<UIBarButtonItem *> *)items animated:(BOOL)animated;
@@ -106,6 +136,8 @@ typedef NS_ENUM(NSInteger, UINavigationControllerOperation) { UINavigationContro
 - (void)navigationController:(UINavigationController *)nav willShowViewController:(UIViewController *)vc animated:(BOOL)animated;
 - (void)navigationController:(UINavigationController *)nav didShowViewController:(UIViewController *)vc animated:(BOOL)animated;
 @end
+/// How long the bars take to hide or show.
+UIKIT_EXTERN const CGFloat UINavigationControllerHideShowBarDuration;
 @interface UINavigationController : UIViewController
 - (instancetype)initWithRootViewController:(UIViewController *)root;
 - (instancetype)initWithNavigationBarClass:(nullable Class)navigationBarClass toolbarClass:(nullable Class)toolbarClass;
@@ -124,6 +156,14 @@ typedef NS_ENUM(NSInteger, UINavigationControllerOperation) { UINavigationContro
 @property(nonatomic, getter=isToolbarHidden) BOOL toolbarHidden;
 - (void)setToolbarHidden:(BOOL)hidden animated:(BOOL)animated;
 @property(nullable, nonatomic, readonly) UIGestureRecognizer *interactivePopGestureRecognizer;
+/// Scrolling up hides the navigation bar and the toolbar, and scrolling down shows them.
+@property(nonatomic) BOOL hidesBarsOnSwipe;
+@property(nonatomic) BOOL hidesBarsOnTap;
+@property(nonatomic) BOOL hidesBarsWhenKeyboardAppears;
+/// Kept for the app: the screen is never short.
+@property(nonatomic) BOOL hidesBarsWhenVerticallyCompact;
+@property(nonatomic, readonly) UIPanGestureRecognizer *barHideOnSwipeGestureRecognizer;
+@property(nonatomic, readonly) UITapGestureRecognizer *barHideOnTapGestureRecognizer;
 @property(nullable, nonatomic, weak) id<UINavigationControllerDelegate> delegate;
 @end
 @interface UIViewController (UINavigationControllerItem)
