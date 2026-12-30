@@ -80,6 +80,14 @@
    "title": "Objective-C code can use Core Data, WebKit, CoreLocation and notifications",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nObjective-C code can use the frameworks that tapsim has in Swift. Large apps that mix both languages need this; Wikipedia is the first one it is for.\n\n**Core Data from Objective-C**\n- Entities, contexts, fetch requests and stores have Apple's Objective-C names. An app's own subclasses of `NSManagedObject` may be written in either language.\n- Apple's settings for a fetch request have the types that Apple gives them.\n\n**Other frameworks from Objective-C**\n- CoreLocation, WebKit and UserNotifications: classes, structures, option sets, constants and delegates with optional methods. Objective-C classes can inherit from `WKWebView`.\n- ImageIO, Core Text and MobileCoreServices come from `objc-frameworks/`, also where Swift reads a header that mentions them.\n- WebKit no longer loads twice, in Swift and in Objective-C, when an app links the media frameworks.\n\n**Building projects**\n- A package library that exists only as an xcframework that can't be converted gets a stand-in: sources with the library's names that do nothing. simbuild warns about each one.\n\n**Fixes that don't need Objective-C**\n- WebKit: addresses with an app's own scheme also load inside pages that are https. A web view's copy of its configuration keeps every setting.\n- UIKit: `preferredSearchBarPlacement`, the ready-made pictures of `UIImage`, `openURL(_:)` for old apps.\n- PassKit's buttons in SwiftUI.\n\n**Tests**: `compiler/tests/swift.sh` has two new parts, Core Data in both languages and the Swift frameworks from Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798662277.39447
+  },
+  {
+   "pr": 1000002,
+   "branch": "viewer/objc-reason",
+   "sha": "44a4f5c2fe25c7099ff3280cbf00ef18350531af",
+   "title": "Say why a release has no compiler for Objective-C",
+   "body": "Release 2026.12.30-bdeea00 came out without its second package, the one for apps with Objective-C, and nothing said why. Two changes:\n\n- The workflow's warning now holds the end of the failed step's output, which can be read without access to the log.\n- `tapsim build` told people with the newest release to install the newest release. It now says that this release lacks the compiler and that a later one may have it again. Tried with that release on a clean machine.",
+   "since": 1798662287.627176
   }
  ],
  "refused": {
@@ -88,8 +96,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798662284.2150652,
-  "beat": 1798662284.2150652
+  "since": 1798662290.1559935,
+  "beat": 1798662290.155994
  },
  "limit": 8,
  "runs": [
@@ -304,5 +312,5 @@
   503,
   500
  ],
- "last": 1000001
+ "last": 1000002
 }
