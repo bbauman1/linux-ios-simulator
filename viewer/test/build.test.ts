@@ -22,3 +22,13 @@ ld.lld: error: undefined symbol: $s3FooV`;
   assert.deepEqual(found.other.map((p) => p.message), ["missing return in instance method expected to return 'Int'", "undefined symbol: $s3FooV"]);
   assert.match(text(found, "/log"), /MapKit   Tours\/A\.swift:2, Tours\/B\.swift:9[\s\S]*#if !TAPSIM/);
 });
+
+test("modules of a package that could not be read are not reported as missing frameworks", () => {
+  const found = report(`simbuild: error: package resolution failed: error: 'sourcepackages': Invalid manifest
+simbuild: error: App/App needs package product 'Backend', which was not found
+/w/App/A.swift:1:8: error: no such module 'Backend'
+/w/App/A.swift:2:8: error: no such module 'MapKit'`, "/w");
+  assert.deepEqual(found.frameworks.map((p) => p.message), ["MapKit"]);
+  assert.equal(found.packages.length, 2);
+  assert.match(text(found, "/log"), /Not available: Backend\n  package resolution failed/);
+});

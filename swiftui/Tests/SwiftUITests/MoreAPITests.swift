@@ -1,0 +1,178 @@
+@testable @_spi(Host) import SwiftUI
+import Testing
+
+@MainActor @Suite struct MoreAPITests {
+    private struct SheetForm: View {
+        @State private var name = ""
+        @State var isAdding = true
+        var body: some View {
+            Text("Page").sheet(isPresented: $isAdding) {
+                NavigationStack {
+                    Form { TextField("Name", text: $name).accessibilityIdentifier("name") }
+                        .toolbar { Button("Save") { isAdding = false }.disabled(name.isEmpty) }
+                }
+            }
+        }
+    }
+    @Test func toolbarInSheetFollowsState() {
+        let host = phone(SheetForm())
+        #expect(host.element(label: "Save")?.enabled == false)
+        host.tap(host.element(identifier: "name"))
+        host.type("Meditate")
+        #expect(host.element(label: "Save")?.enabled != false)
+    }
+
+    private struct Rows: View {
+        var isList = false
+        var body: some View {
+            ScrollViewReader { proxy in
+                VStack {
+                    Button("Go") { proxy.scrollTo(70, anchor: .top) }
+                    Button("See") { proxy.scrollTo("end") }
+                    if isList { List { rows } } else { ScrollView { LazyVStack { rows } } }
+                }
+            }
+        }
+        @ViewBuilder var rows: some View { ForEach(0..<100) { Text("Row \($0)").frame(height: 40) }; Text("End").id("end") }
+    }
+    @Test(arguments: [false, true]) func readerScrollsToIDs(isList: Bool) {
+        let host = phone(Rows(isList: isList))
+        func y(_ label: String) -> Double { host.element(label: label)!.frame[1] }
+        let top = y("Row 0")
+        host.tap(host.control(label: "Go"))
+        #expect(abs(y("Row 70") - top) < 60)
+        host.tap(host.control(label: "See"))
+        #expect(y("End") > 700 && y("End") < 860)
+    }
+
+    private struct BoundsKey: PreferenceKey { static var defaultValue: [Anchor<CGRect>] { [] }; static func reduce(value: inout [Anchor<CGRect>], nextValue: () -> [Anchor<CGRect>]) { value += nextValue() } }
+    private struct Anchored: View {
+        @State var gap: CGFloat = 10
+        var body: some View {
+            VStack(spacing: gap) {
+                Color.red.frame(width: 50, height: 20)
+                Color.blue.frame(width: 80, height: 30).anchorPreference(key: BoundsKey.self, value: .bounds) { [$0] }
+                Button("More") { gap = 40 }
+            }
+            .overlayPreferenceValue(BoundsKey.self) { anchors in GeometryReader { proxy in ForEach(0..<anchors.count, id: \.self) { i in let r = proxy[anchors[i]]; Text("at \(Int(r.minY)) \(Int(r.width))x\(Int(r.height))") } } }
+        }
+    }
+    @Test func anchorsFollowTheLayout() {
+        let host = phone(Anchored())
+        #expect(host.labels.contains("at 30 80x30"))
+        host.tap(host.control(label: "More"))
+        #expect(host.labels.contains("at 60 80x30"))
+    }
+    @Test func linesKeepTheirRoom() {
+        let host = phone(VStack { Text("a").lineLimit(3, reservesSpace: true).accessibilityIdentifier("a"); Text("b").lineLimit(2...4).accessibilityIdentifier("b"); Text("x\nx\nx").accessibilityIdentifier("three"); Text("x\nx").accessibilityIdentifier("two") })
+        func height(_ id: String) -> Double { host.element(identifier: id)!.frame[3] }
+        #expect(height("a") == height("three") && height("b") == height("two"))
+    }
+    private struct Slide: GeometryEffect {
+        var animatableData: CGFloat
+        nonisolated func effectValue(size: CGSize) -> ProjectionTransform { var t = ProjectionTransform(); t.m31 = animatableData * size.width; return t }
+    }
+    private struct Blink: AnimatableModifier { var animatableData: CGFloat; func body(content: Content) -> some View { content.opacity(1 - Double(animatableData)) } }
+    @Test func geometryEffectMovesDrawingAndTouches() {
+        var taps = 0
+        let host = phone(Button("Tap") { taps += 1 }.frame(width: 100, height: 40).contentShape(Rectangle()).modifier(Slide(animatableData: 1)).modifier(Blink(animatableData: 0.5)))
+        #expect(!host.tap(at: CGPoint(x: host.size.width / 2, y: host.size.height / 2)) || taps == 0)
+        #expect(host.render().contentFrame.width > 0)
+    }
+    @Test func projectionsInvert() {
+        var t = ProjectionTransform()
+        (t.m11, t.m12, t.m31, t.m13) = (2, 0.5, 7, 0.001)
+        let one = t.concatenating(t.inverted())
+        #expect(zip(one.values, ProjectionTransform().values).allSatisfy { abs($0 - $1) < 1e-9 })
+    }
+    private struct Tabs: View {
+        @State var tab: Int? = 1
+        var body: some View {
+            TabView(selection: $tab) {
+                Tab("One", systemImage: "star", value: 1) { Text("First") }
+                Tab(String("Two"), systemImage: "heart", value: 2, role: nil) { ContentUnavailableView("Nothing", systemImage: "tray", description: Text("Come back later")) }
+                Tab(value: 3, role: .search) { ContentUnavailableView.search }
+            }
+        }
+    }
+    @Test func tabsWithDefaultLabels() {
+        let host = phone(Tabs())
+        #expect(host.labels.contains("First"))
+        host.tap(host.control(label: "Two"))
+        #expect(host.labels.contains("Nothing") && host.labels.contains("Come back later"))
+        host.tap(host.control(label: "Search"))
+        #expect(host.labels.contains("No Results"))
+    }
+
+    private struct Pages: View {
+        var body: some View {
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    Text("Page").containerRelativeFrame(.horizontal).accessibilityIdentifier("page")
+                    Text("Third").containerRelativeFrame(.horizontal, count: 3, spacing: 10)
+                }
+            }.frame(width: 310, height: 100)
+        }
+    }
+    @Test func framesFollowTheScrollView() {
+        let host = phone(Pages())
+        let frames = (host.element(label: "Page")!.frame, host.element(label: "Third")!.frame)
+        // The middles of the two frames are half of each apart.
+        #expect(abs((frames.1[0] + frames.1[2] / 2) - (frames.0[0] + frames.0[2] / 2) - (310.0 + 290.0 / 3) / 2) < 1)
+    }
+    private struct LongForm: View {
+        @State var text = ""
+        var body: some View { Form { ForEach(0..<12) { Text("Row \($0)") }; TextField("Last", text: $text).accessibilityIdentifier("last"); ForEach(20..<30) { Text("Row \($0)") } } }
+    }
+    @Test func fieldsMoveAboveTheKeyboard() {
+        let host = phone(LongForm())
+        host.showsKeyboard = true
+        let before = host.element(identifier: "last")!.frame
+        host.tap(host.element(identifier: "last"))
+        let after = host.element(identifier: "last")!.frame
+        #expect(before[1] > host.keyboardFrame.minY && after[1] + after[3] <= host.keyboardFrame.minY)
+        // Scrolling closes the keyboard.
+        host.touchBegan(at: CGPoint(x: 200, y: 400), time: 1)
+        host.touchMoved(at: CGPoint(x: 200, y: 370), time: 1.1)
+        host.touchMoved(at: CGPoint(x: 200, y: 350), time: 1.2)
+        #expect(host.keyboardFrame.height == 0)
+        host.touchEnded(at: CGPoint(x: 200, y: 350), time: 1.3)
+    }
+    private struct Dark: View { @Environment(\.colorScheme) var scheme; var body: some View { Text(scheme == .dark ? "dark" : "light") } }
+    @Test func preferredSchemeReachesTheWindow() {
+        #expect(phone(VStack { Dark(); Text("a").preferredColorScheme(.dark) }).labels.contains("dark"))
+        #expect(phone(Dark()).labels.contains("light"))
+    }
+
+    #if canImport(Symbols)
+    private struct Bouncing: View {
+        @State var count = 0
+        @State var isLive = false
+        var body: some View {
+            VStack {
+                Image(systemName: "star").symbolEffect(.bounce, value: count)
+                Image(systemName: "heart").symbolEffect(.pulse, isActive: isLive)
+                Button("Bounce") { count += 1 }
+                Button("Live") { isLive.toggle() }
+            }
+        }
+    }
+    private func drawings(_ host: ViewHost, _ times: [Double]) -> Set<String> {
+        func describe(_ node: RenderNode) -> String { "\(node.opacity) \(node.transforms)" + node.children.map(describe).joined() }
+        return Set(times.map { host.advanceValues(to: $0); return describe(host.render(at: $0)) })
+    }
+    @Test func symbolEffectsPlay() {
+        let host = phone(Bouncing())
+        host.playsAnimatedValues = true
+        _ = drawings(host, [0, 1])
+        #expect(drawings(host, [2, 2.1, 2.2]).count == 1)
+        host.tap(host.control(label: "Bounce"))
+        #expect(drawings(host, [3, 3.1, 3.2, 3.3]).count > 2)
+        #expect(drawings(host, [6, 6.2, 6.4]).count == 1)
+        host.tap(host.control(label: "Live"))
+        #expect(drawings(host, [10, 10.2, 10.4, 15.3]).count > 2)
+        host.tap(host.control(label: "Live"))
+        #expect(drawings(host, [20, 20.2, 20.4]).count == 1)
+    }
+    #endif
+}

@@ -38,7 +38,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled, GlassLook, GlassPromin
   c->_title = _title; c->_subtitle = _subtitle; c->_attributedTitle = _attributedTitle; c->_attributedSubtitle = _attributedSubtitle;
   c->_titleTextAttributesTransformer = _titleTextAttributesTransformer; c->_subtitleTextAttributesTransformer = _subtitleTextAttributesTransformer;
   c->_contentInsets = _contentInsets; c->_simOwnInsets = _simOwnInsets;
-  c->_imagePlacement = _imagePlacement; c->_imagePadding = _imagePadding; c->_titlePadding = _titlePadding; c->_titleAlignment = _titleAlignment;
+  c->_imagePlacement = _imagePlacement; c->_imagePadding = _imagePadding; c->_titlePadding = _titlePadding; c->_titleAlignment = _titleAlignment; c->_titleLineBreakMode = _titleLineBreakMode; c->_subtitleLineBreakMode = _subtitleLineBreakMode;
   c->_automaticallyUpdateForSelection = _automaticallyUpdateForSelection; c->_indicator = _indicator;
   return c;
 }
@@ -324,13 +324,15 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   UIFont *f = [UIFont preferredFontForTextStyle:small ? UIFontTextStyleSubheadline : UIFontTextStyleBody], *g = [UIFont preferredFontForTextStyle:small ? UIFontTextStyleCaption2 : UIFontTextStyleCaption1];
   UIColor *color = [self simForeground];
   if (_shownMenu) color = c.simLook == Filled ? [color colorWithAlphaComponent:0.44] : [self simFaded:color];
-  _label.numberOfLines = 0;
-  _label.lineBreakMode = NSLineBreakByWordWrapping;
+  _label.numberOfLines = c.titleLineBreakMode > NSLineBreakByCharWrapping ? 1 : 0;
+  _label.lineBreakMode = c.titleLineBreakMode;
   _label.attributedText = [self simText:self.simTitle rich:self.simRich font:f color:color transformer:c.titleTextAttributesTransformer];
   if (self.simTitle.length) [self simPut:_label]; else [_label removeFromSuperview];
   if (c.subtitle.length) {
     if (!_sub) { _sub = [UILabel new]; _sub.isAccessibilityElement = NO; _sub.numberOfLines = 0; }
     _sub.attributedText = [self simText:c.subtitle rich:c.attributedSubtitle font:g color:color transformer:c.subtitleTextAttributesTransformer];
+    _sub.numberOfLines = c.subtitleLineBreakMode > NSLineBreakByCharWrapping ? 1 : 0;
+    _sub.lineBreakMode = c.subtitleLineBreakMode;
     [self simPut:_sub];
   } else { [_sub removeFromSuperview]; _sub = nil; }
   NSTextAlignment side = c.titleAlignment == UIButtonConfigurationTitleAlignmentCenter || (c.titleAlignment == UIButtonConfigurationTitleAlignmentAutomatic && (!self.simImage || c.imagePlacement & (NSDirectionalRectEdgeTop | NSDirectionalRectEdgeBottom))) ? NSTextAlignmentCenter

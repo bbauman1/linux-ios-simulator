@@ -42,6 +42,7 @@ struct BarContent {
     var search: SearchContent?
     /// The content is a grouped list, whose background continues under the bar.
     var isGrouped = false
+    var background: AnyShapeStyle?, backgroundVisibility = Visibility.automatic
     func showsLargeTitle(isRoot: Bool) -> Bool { title != nil && (mode == .large || (mode == .automatic && isRoot)) }
 }
 struct BarKey: PreferenceKey {
@@ -54,6 +55,8 @@ struct BarKey: PreferenceKey {
         value.isHidden = value.isHidden || next.isHidden
         value.search = value.search ?? next.search
         value.isGrouped = value.isGrouped || next.isGrouped
+        value.background = value.background ?? next.background
+        if value.backgroundVisibility == .automatic { value.backgroundVisibility = next.backgroundVisibility }
     }
 }
 extension View {
@@ -268,9 +271,9 @@ private struct NavigationBarHost: View {
     var body: some View {
         let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil, isLarge = title.isLarge.get() && !isSearching
         if !content.isHidden {
-            let isOverContent = offset > (isLarge ? TitleCollapse.height - 1 : 0)
+            let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && offset > (isLarge ? TitleCollapse.height - 1 : 0)
             NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset, 0), TitleCollapse.height) : 0, backTitle: previous?.get().title, back: back)
-                .background(isOverContent ? AnyShapeStyle(usesGlass ? Material.scrollEdge : Material.bar) : AnyShapeStyle(Color.clear))
+                .background(isOverContent ? content.background ?? AnyShapeStyle(usesGlass ? Material.scrollEdge : Material.bar) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { Color.primary.opacity(0.1).frame(height: 1 / 3) } else { Divider() } } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
                 .padding(.top, isInSheet || usesGlass ? 0 : -5 - 1 / 3)
@@ -495,6 +498,9 @@ struct PresentationRoot<Content: View>: View {
     @State private var presented: [Presentation] = []
     @State private var motion = Animation.present
     @State private var editMode = EditMode.inactive
+    @State private var container = ContainerSize()
+    @State private var preferredScheme: ColorScheme?
+    @Environment(\.colorScheme) private var scheme
     /// Sheets that leave part of the screen behind them uncovered.
     @State private var partial: Set<Int> = []
     @Environment(\.editing) private var editing
@@ -502,7 +508,7 @@ struct PresentationRoot<Content: View>: View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
-            Single(content: content).avoidsKeyboard()
+            Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
                 .environment(\.isTintDimmed, presented.contains { $0.kind != .floating })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }] in
                     // Changes of the content have their own animations.
@@ -533,6 +539,9 @@ struct PresentationRoot<Content: View>: View {
         .animation(motion, value: presented.map(\.id))
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
+        .observePreference(PreferredSchemeKey.self) { preferredScheme = $0 }
+        .background { if preferredScheme != nil { Color.systemBackground.ignoresSafeArea() } }
+        .environment(\.colorScheme, preferredScheme ?? scheme)
     }
 }
 private struct PresentationView: View {
@@ -583,6 +592,11 @@ private final class SheetBackdropItem: UnaryItem {
     }
 }
 /// Adds a presentation while `isPresented`.
+/// Builds its content in a body of its own, so that it follows the state that the closure reads.
+private struct Deferred<Content: View>: View {
+    let make: () -> Content
+    var body: some View { make() }
+}
 struct PresentationSource<Content: View, Presented: View>: View {
     let content: Content, isPresented: Bool, kind: Presentation.Kind
     var anchor: FloatingAnchor?
@@ -595,7 +609,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
         let environment = environment, dismiss = dismiss, kind = kind, anchor = anchor
         content.transformPreference(PresentationKey.self) { list in
             guard isPresented else { return }
-            let view = PresentationRoot(content: presented())
+            let view = PresentationRoot(content: Deferred(make: presented))
                 .transformEnvironment(\.self) {
                     $0 = environment
                     $0.dismiss = DismissAction(action: dismiss)

@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <sys/mman.h>
+#include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
 typedef int kern_return_t;
@@ -14,9 +15,31 @@ enum { KERN_SUCCESS = 0, KERN_NO_SPACE = 3, KERN_FAILURE = 5 };
 enum { VM_PROT_NONE = 0, VM_PROT_READ = 1, VM_PROT_WRITE = 2, VM_PROT_EXECUTE = 4, VM_FLAGS_ANYWHERE = 1 };
 static inline mach_port_t mach_task_self(void) { return 1; }
 static inline kern_return_t vm_allocate(vm_map_t t, vm_address_t *at, vm_size_t size, int flags) {
-  void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
   if (p == MAP_FAILED) return KERN_NO_SPACE;
   *at = (vm_address_t)p;
+  return KERN_SUCCESS;
+}
+// Shared memory, because only that can be mapped twice.
+enum { ERR_SUCCESS = 0, VM_FLAGS_FIXED = 0 };
+typedef unsigned int vm_inherit_t;
+typedef int boolean_t;
+#define VM_INHERIT_SHARE 0u
+#define VM_INHERIT_COPY 1u
+#define VM_INHERIT_NONE 2u
+#define VM_INHERIT_DEFAULT VM_INHERIT_COPY
+#define vm_page_size ((vm_size_t)getpagesize())
+#define round_page(x) (((vm_size_t)(x) + vm_page_size - 1) & ~(vm_page_size - 1))
+#define trunc_page(x) ((vm_size_t)(x) & ~(vm_page_size - 1))
+/// Shows memory from vm_allocate at a second address too. Copies aren't supported.
+static inline kern_return_t vm_remap(vm_map_t t, vm_address_t *at, vm_size_t size, vm_address_t mask, int flags, vm_map_t from, vm_address_t source, boolean_t copy, vm_prot_t *now, vm_prot_t *most, vm_inherit_t inherit) {
+  if (copy) return KERN_FAILURE;
+  // 1: may move. 2: exactly there. 0 as the old size leaves the first mapping in place.
+  long p = flags & VM_FLAGS_ANYWHERE ? syscall(SYS_mremap, source, 0, size, 1) : syscall(SYS_mremap, source, 0, size, 3, *at);
+  if (p == -1) return KERN_NO_SPACE;
+  *at = (vm_address_t)p;
+  if (now) *now = VM_PROT_READ | VM_PROT_WRITE;
+  if (most) *most = VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE;
   return KERN_SUCCESS;
 }
 static inline kern_return_t vm_deallocate(vm_map_t t, vm_address_t at, vm_size_t size) { return munmap((void *)at, size) ? KERN_FAILURE : KERN_SUCCESS; }

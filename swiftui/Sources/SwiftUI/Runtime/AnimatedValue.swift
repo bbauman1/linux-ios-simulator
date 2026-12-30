@@ -9,7 +9,7 @@ class AnimatedValue {
         func open<A: Animatable>(_ value: A) -> AnimatedValue? { A.AnimatableData.self == EmptyAnimatableData.self ? nil : AnimatedData<A>() }
         return (value as? any Animatable).flatMap { open($0) }
     }
-    func change(from old: Any, to new: Any, _ animation: Animation) {}
+    func change(from old: Any, to new: Any, _ animation: Animation?) {}
     /// The value to show instead of the final one.
     func current(_ target: Any) -> Any { target }
     /// Changes start when the first frame that knows the time shows them.
@@ -21,10 +21,12 @@ private final class AnimatedData<A: Animatable>: AnimatedValue {
     private struct Motion { let delta: A.AnimatableData, animation: Animation; var start: Double? }
     private var motions: [Motion] = [], time = 0.0
 
-    override func change(from old: Any, to new: Any, _ animation: Animation) {
+    override func change(from old: Any, to new: Any, _ animation: Animation?) {
         let delta = (old as! A).animatableData - (new as! A).animatableData
-        guard delta != .zero, animation.duration > 0 else { return }
+        guard delta != .zero else { return }
+        // Any change ends what repeats forever.
         motions.removeAll { $0.animation.duration == .infinity }
+        guard let animation, animation.duration > 0 else { return }
         motions.append(Motion(delta: delta, animation: animation))
     }
     override func current(_ target: Any) -> Any {
