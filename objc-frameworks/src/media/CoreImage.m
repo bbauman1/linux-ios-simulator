@@ -2,8 +2,11 @@
 #import <UIKit/UIKit.h>
 CIFormat const kCIFormatRGBA8 = 24, kCIFormatBGRA8 = 26, kCIFormatARGB8 = 23;
 #define K(name) NSString *const name = @ #name;
-K(kCIContextWorkingColorSpace) K(kCIContextOutputColorSpace) K(kCIContextUseSoftwareRenderer) K(kCIImageColorSpace)
+K(kCIContextWorkingColorSpace) K(kCIContextOutputColorSpace) K(kCIContextUseSoftwareRenderer) K(kCIImageColorSpace) K(kCIContextCacheIntermediates) K(kCIContextPriorityRequestLow) K(kCIContextName) K(kCIContextWorkingFormat)
 NSString *const kCIInputImageKey = @"inputImage", *const kCIInputRadiusKey = @"inputRadius", *const kCIOutputImageKey = @"outputImage";
+#define I(n) NSString *const kCIInput##n##Key = @"input" #n;
+I(BackgroundImage) I(MaskImage) I(Scale) I(Sharpness) I(Contrast) I(AspectRatio) I(Intensity) I(Saturation) I(Brightness) I(Center) I(Angle) I(Color) I(Transform) I(Extent)
+#undef I
 K(CIDetectorTypeFace) K(CIDetectorTypeRectangle) K(CIDetectorTypeQRCode) K(CIDetectorAccuracy) K(CIDetectorAccuracyLow) K(CIDetectorAccuracyHigh) K(CIDetectorMinFeatureSize) K(CIDetectorTracking) K(CIDetectorImageOrientation)
 
 @implementation CIColor
@@ -54,6 +57,8 @@ static CGContextRef bufferContext(CVPixelBufferRef b) CF_RETURNS_RETAINED {
   CGColorSpaceRelease(rgb);
   return c;
 }
+- (instancetype)initWithCVImageBuffer:(CVImageBufferRef)b { return [self initWithCVPixelBuffer:(CVPixelBufferRef)b]; }
+- (instancetype)initWithCVImageBuffer:(CVImageBufferRef)b options:(NSDictionary *)o { return [self initWithCVPixelBuffer:(CVPixelBufferRef)b]; }
 - (instancetype)initWithCGImage:(CGImageRef)image options:(NSDictionary *)options {
   if (!image || !(self = [super init])) return nil;
   CGRect r = _extent = CGRectMake(0, 0, CGImageGetWidth(image), CGImageGetHeight(image));
@@ -143,7 +148,12 @@ static CGContextRef bufferContext(CVPixelBufferRef b) CF_RETURNS_RETAINED {
 @interface CIImage (SIM)
 - (void)simDraw:(CGContextRef)c;
 @end
-@implementation CIContext
+@implementation CIContext { CGContextRef _into; }
+- (void)dealloc { CGContextRelease(_into); }
+- (instancetype)initWithOptions:(NSDictionary *)o { return [super init]; }
++ (CIContext *)contextWithMTLDevice:(id<MTLDevice>)d { return [self new]; }
++ (CIContext *)contextWithMTLDevice:(id<MTLDevice>)d options:(NSDictionary *)o { return [self new]; }
++ (CIContext *)contextWithCGContext:(CGContextRef)c options:(NSDictionary *)o { CIContext *x = [self new]; x->_into = CGContextRetain(c); return x; }
 + (instancetype)context { return [self new]; }
 + (instancetype)contextWithOptions:(NSDictionary *)o { return [self new]; }
 + (instancetype)contextWithEAGLContext:(EAGLContext *)c { return [self new]; }
@@ -171,7 +181,28 @@ static CGContextRef bufferContext(CVPixelBufferRef b) CF_RETURNS_RETAINED {
   CGContextRelease(c);
 }
 - (void)render:(CIImage *)image toCVPixelBuffer:(CVPixelBufferRef)b { [self render:image toCVPixelBuffer:b bounds:CGRectMake(0, 0, CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(b)) colorSpace:NULL]; }
-- (void)drawImage:(CIImage *)image inRect:(CGRect)in fromRect:(CGRect)from {}
+- (void)drawImage:(CIImage *)image inRect:(CGRect)in fromRect:(CGRect)from {
+  if (!_into || CGRectIsEmpty(from) || CGRectIsEmpty(in)) return;
+  CGContextSaveGState(_into);
+  CGContextClipToRect(_into, in);
+  CGContextTranslateCTM(_into, in.origin.x, in.origin.y);
+  CGContextScaleCTM(_into, in.size.width / from.size.width, in.size.height / from.size.height);
+  CGContextTranslateCTM(_into, -from.origin.x, -from.origin.y);
+  [image simDraw:_into];
+  CGContextRestoreGState(_into);
+}
+- (void)render:(CIImage *)image toBitmap:(void *)data rowBytes:(ptrdiff_t)rowBytes bounds:(CGRect)b format:(CIFormat)format colorSpace:(CGColorSpaceRef)space {
+  if (!data || CGRectIsEmpty(b) || CGRectIsInfinite(b)) return;
+  CGBitmapInfo info = format == kCIFormatBGRA8 ? (CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little : format == kCIFormatARGB8 ? (CGBitmapInfo)kCGImageAlphaPremultipliedFirst : (CGBitmapInfo)kCGImageAlphaPremultipliedLast;
+  CGColorSpaceRef rgb = space ? CGColorSpaceRetain(space) : CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(data, b.size.width, b.size.height, 8, rowBytes, rgb, info);
+  CGColorSpaceRelease(rgb);
+  if (!c) return;
+  CGContextTranslateCTM(c, -b.origin.x, -b.origin.y);
+  CGContextClearRect(c, b);
+  [image simDraw:c];
+  CGContextRelease(c);
+}
 - (NSData *)JPEGRepresentationOfImage:(CIImage *)image colorSpace:(CGColorSpaceRef)space options:(NSDictionary *)o {
   CGImageRef drawn = [self createCGImage:image fromRect:image.extent];
   NSNumber *quality = o[(__bridge NSString *)kCGImageDestinationLossyCompressionQuality];
