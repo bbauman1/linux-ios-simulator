@@ -358,6 +358,23 @@ static void TestAutoLayout(NSString *dir) {
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"autolayout.png"]);
 }
 
+static void TestLooseColumn(void) {
+  UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 600)];
+  UIView *before = nil, *first = nil;
+  for (int i = 0; i < 4; i++) {
+    UIView *v = [UIView new]; v.translatesAutoresizingMaskIntoConstraints = NO; [root addSubview:v];
+    [v.widthAnchor constraintEqualToAnchor:root.widthAnchor].active = YES; [v.heightAnchor constraintEqualToConstant:88].active = YES;
+    if (before) [v.topAnchor constraintEqualToAnchor:before.bottomAnchor constant:10].active = YES; else first = v;
+    before = v;
+  }
+  [root layoutIfNeeded];
+  CHECK(first.frame.origin.y == 0 && before.frame.origin.y == 294, "a column that nothing places starts at 0, not %g to %g", first.frame.origin.y, before.frame.origin.y);
+  UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+  cell.frame = CGRectMake(0, 0, 300, 50);
+  cell.imageView.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 100)] imageWithActions:^(UIGraphicsImageRendererContext *c) {}];
+  [cell layoutIfNeeded];
+  CHECK(cell.imageView.frame.size.width == 100 && cell.imageView.frame.size.height == 50, "a large picture shrinks to its row");
+}
 static void TestStacksAndScroll(NSString *dir) {
   UIView *root = FreshRoot();
   NSMutableArray<UIView *> *vs = [NSMutableArray new];
@@ -5073,7 +5090,7 @@ int main(int argc, char **argv) {
     TestControlsAndGestures();
     TestScroll(dir);
     TestAnimation();
-    TestAutoLayout(dir);
+    TestAutoLayout(dir); TestLooseColumn();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
     TestDarkMode();
