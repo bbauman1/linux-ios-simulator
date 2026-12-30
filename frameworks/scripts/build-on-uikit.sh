@@ -23,6 +23,8 @@ module WebKit
 module SafariServices
 module QuickLook
 module MessageUI
+module _Metal_UIKit
+module MetalKit
 module QuartzCore
 module AVFoundation
 module AVFAudio

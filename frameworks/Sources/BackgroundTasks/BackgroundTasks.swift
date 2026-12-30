@@ -38,7 +38,7 @@ open class BGAppRefreshTask: BGTask, @unchecked Sendable {}
 open class BGProcessingTask: BGTask, @unchecked Sendable {}
 open class BGContinuedProcessingTask: BGTask, ProgressReporting, @unchecked Sendable {
   open private(set) var title: String, subtitle: String
-  public let progress = Progress(totalUnitCount: 0)  // Progress() is only there once FoundationAdditions is
+  public let progress = Progress(totalUnitCount: 0)
   init(_ request: BGContinuedProcessingTaskRequest) { title = request.title; subtitle = request.subtitle; super.init(request.identifier) }
   open func updateTitle(_ title: String, subtitle: String) { self.title = title; self.subtitle = subtitle }
 }

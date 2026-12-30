@@ -55,6 +55,7 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)viewWillDisappear:(BOOL)animated;
 - (void)viewDidDisappear:(BOOL)animated;
 - (void)viewWillLayoutSubviews;
+- (void)didReceiveMemoryWarning;
 - (void)viewDidLayoutSubviews;
 - (void)viewSafeAreaInsetsDidChange;
 @property(nonatomic) UIEdgeInsets additionalSafeAreaInsets;
