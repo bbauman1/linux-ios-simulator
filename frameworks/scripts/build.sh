@@ -21,6 +21,7 @@ c_module() {  # name, extra flags
   local name=$1; shift
   clang -O2 -fPIC -shared -Wall -Wextra -Werror -fvisibility=default -I modules Sources/"$name"/*.c -o "$out/lib$name.so" "$@"
 }
+c_module SimSound -lm -lpthread  # what AudioToolbox, AVFoundation and the game frameworks play sound with
 # Symbols of static archives stay hidden, so an app with its own copy of BoringSSL does not clash with ours.
 hidden="-Wl,-Bsymbolic -Wl,--exclude-libs,ALL"
 c_module CommonCrypto -I "$crypto/include" $hidden "$crypto/libCCryptoBoringSSL.a" -lstdc++ -lpthread &
@@ -71,7 +72,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
  for name in SwiftData CoreData TipKit FoundationModels; do
    [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $name "* ]] || continue
-   swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -module-name ${name}Macros -emit-library -o "$out/plugins/lib${name}Macros.so" \
+   swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -module-name ${name}Macros -emit-library -o "$out/plugins/lib${name}Macros.so" \
      -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
      -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import Sources/${name}Macros/*.swift
  done

@@ -3193,6 +3193,46 @@ static void own_memory() {
     sr_release(plain);
     sr_release(root);
 }
+// The straight sides of a tall frame are worked out once and repeated. A short one, where they aren't, has the same corners.
+static void tall_frames() {
+    uint32_t seed = 11;
+    auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
+    int wrong = 0, empty = 0;
+    for (int scene = 0; scene < 60; scene++) {
+        const int w = 200, h = 1300, more = 1 + (int)any(100, 1100), low = 62;
+        const double x = any(-20, 60), y = any(0, 4), width = any(40, 180), height = any(50, 57), corner = any(3, 20), line = any(1.5, 6), solid = any(0, 1) < .5 ? 1 : .6;
+        std::vector<uint8_t> pixels[2] = {std::vector<uint8_t>(w * h * 4), std::vector<uint8_t>(w * h * 4)};
+        for (int tall = 0; tall < 2; tall++) {
+            SrContext *c = scene % 2 ? sr_context_create_frame_on(pixels[tall].data(), w, h, w * 4, 1) : sr_context_create_bitmap_on(pixels[tall].data(), w, h, w * 4, SR_PIXELS_RGBA, 1);
+            SrPath *p = sr_path_create();
+            const SrRect r = sr_rect(x, y, width, height + (tall ? more : 0));
+            sr_path_add_rounded_rect(p, r, corner, corner);
+            sr_context_set_fill_color(c, sr_rgba(.8, .3, .1, solid));
+            sr_context_set_stroke_color(c, sr_rgba(.1, .3, .8, solid));
+            sr_context_set_line_width(c, line);
+            if (scene % 3 == 0) sr_context_draw_path(c, p, SR_DRAW_STROKE);
+            else {
+                sr_path_add_rounded_rect(p, sr_rect(x + line, y + line, width - 2 * line, r.size.height - 2 * line), corner / 2, corner / 2);
+                if (scene % 3 == 1) sr_context_draw_path(c, p, SR_DRAW_EVEN_ODD);
+                else sr_context_clip_path(c, p, true), sr_context_fill_rect(c, sr_rect(0, 0, w, h));
+            }
+            sr_context_flush(c);
+            sr_release(c);
+            sr_release(p);
+        }
+        // Down to the middle of the short one, its middle row again and again, and the rest
+        bool any_pixel = false;
+        for (int i = 0; i < low + more; i++) {
+            const uint8_t *a = &pixels[1][i * w * 4], *b = &pixels[0][(i < 27 ? i : i < 27 + more ? 27 : i - more) * w * 4];
+            for (int k = 0; k < w * 4; k++) wrong += std::abs(a[k] - b[k]) > 4, any_pixel |= b[k] != 0;
+        }
+        empty += !any_pixel;
+    }
+    // Skia itself is off in a pixel here and there.
+    if (wrong > 30) std::printf("tall frames: %d wrong\n", wrong);
+    CHECK(wrong <= 30);
+    CHECK(empty == 0);
+}
 // What is blurred or recolored behind a layer, inside something that fades: half of it, mixed with what is there.
 static void backdrop_in_a_fade() {
     const double grey[20] = {0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 1, 0};
@@ -3221,7 +3261,7 @@ static void backdrop_in_a_fade() {
 int main() {
     ios_font_names(); display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); faint_parts_anywhere(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks(); blended_rows(); blending_layers();
+    tall_frames(); plus_darker(); smaller_pictures(); faint_groups(); faint_parts_anywhere(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks(); blended_rows(); blending_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
