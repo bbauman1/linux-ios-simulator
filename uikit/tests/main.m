@@ -4045,6 +4045,85 @@ static void TestZoomPages(NSString *dir) {
   gWindow.rootViewController = was;
   SIMHostAdvance(0.1);
 }
+// More pages than places, and tabs in groups.
+@interface TabWatcher : NSObject <UITabBarControllerDelegate>
+@property(nonatomic, strong) UIViewController *last;
+@end
+@implementation TabWatcher
+- (void)tabBarController:(UITabBarController *)t didSelectViewController:(UIViewController *)c { _last = c; }
+@end
+static void TestMoreTabs(NSString *dir) {
+  UIViewController *was = gWindow.rootViewController;
+  UITabBarController *t = [UITabBarController new];
+  TabWatcher *w = [TabWatcher new];
+  t.delegate = w;
+  NSMutableArray<UIViewController *> *pages = [NSMutableArray new];
+  NSArray *names = @[ @"One", @"Two", @"Three", @"Four", @"Five", @"Six", @"Seven" ];
+  for (NSString *n in names) {
+    UIViewController *c = [UIViewController new];
+    c.title = n;
+    c.view.backgroundColor = UIColor.systemBackgroundColor;
+    UIViewController *page = [n isEqualToString:@"Six"] ? [[UINavigationController alloc] initWithRootViewController:c] : c;
+    page.tabBarItem = [[UITabBarItem alloc] initWithTitle:n image:[UIImage systemImageNamed:@"star.fill"] tag:0];
+    [pages addObject:page];
+  }
+  t.viewControllers = pages;
+  gWindow.rootViewController = t;
+  SIMHostAdvance(0.3);
+  CHECK(t.tabBar.items.count == 5 && [t.tabBar.items.lastObject.title isEqualToString:@"More"]);
+  CHECK(t.selectedIndex == 0);
+  CGFloat y = 852 - 34 - 25;
+  SIMHostTap(CGPointMake(353, y));
+  SIMHostAdvance(0.5);
+  CHECK(w.last == t.moreNavigationController && t.selectedViewController == t.moreNavigationController && t.selectedIndex == NSNotFound);
+  CHECK(SIMHostFindElement(@"Five") && SIMHostFindElement(@"Seven"));
+  WriteOutput(dir, @"more-tab");
+  // A plain page, and back.
+  t.selectedIndex = 4;
+  SIMHostAdvance(0.5);
+  CHECK(pages[4].view.window && t.selectedViewController == pages[4] && t.tabBar.selectedItem == t.tabBar.items.lastObject);
+  [t.moreNavigationController popViewControllerAnimated:YES];
+  SIMHostAdvance(1);
+  CHECK(!pages[4].view.window && t.selectedIndex == NSNotFound && pages[4].tabBarController == t);
+  // A page with its own navigation controller lends its pages.
+  t.selectedIndex = 5;
+  SIMHostAdvance(0.5);
+  UINavigationController *six = (UINavigationController *)pages[5];
+  CHECK(t.moreNavigationController.viewControllers.count == 2 && [t.moreNavigationController.topViewController.title isEqualToString:@"Six"]);
+  SIMHostTap(CGPointMake(40, y));
+  SIMHostAdvance(0.5);
+  CHECK(t.selectedIndex == 0 && pages[0].view.window && six.viewControllers.count == 1);
+  // A new item for a page behind the list leaves the bar as it is.
+  pages[6].tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Last" image:nil tag:0];
+  CHECK(t.tabBar.items.count == 5 && [t.tabBar.items.lastObject.title isEqualToString:@"More"]);
+  t.viewControllers = [pages subarrayWithRange:NSMakeRange(0, 5)];
+  CHECK(t.tabBar.items.count == 5 && [t.tabBar.items.lastObject.title isEqualToString:@"Five"]);
+
+  // Groups.
+  UITabBarController *g = [UITabBarController new];
+  UITab *(^tab)(NSString *) = ^(NSString *n) {
+    return [[UITab alloc] initWithTitle:n image:[UIImage systemImageNamed:@"star.fill"] identifier:n viewControllerProvider:^UIViewController *(UITab *x) { UIViewController *c = [UIViewController new]; c.title = x.title; return c; }];
+  };
+  UITab *a = tab(@"a"), *b = tab(@"b"), *home = tab(@"home"), *extra = tab(@"extra");
+  UITabGroup *lib = [[UITabGroup alloc] initWithTitle:@"Library" image:nil identifier:@"library" children:@[ a, b ] viewControllerProvider:nil];
+  g.tabs = @[ home, lib, extra ];
+  gWindow.rootViewController = g;
+  SIMHostAdvance(0.3);
+  CHECK(g.tabBar.items.count == 3 && [g.tabBar.items[1].title isEqualToString:@"Library"]);
+  CHECK(a.parent == lib && [g tabForIdentifier:@"b"] == b && g.selectedTab == home);
+  g.selectedTab = b;
+  SIMHostAdvance(0.3);
+  CHECK(lib.selectedChild == b && g.selectedTab == b && b.viewController.view.window != nil);
+  CHECK([g.tabBar.items[1].title isEqualToString:@"Library"] && g.tabBar.selectedItem == g.tabBar.items[1]);
+  extra.hidden = YES;
+  CHECK(g.tabBar.items.count == 2 && g.selectedTab == b);
+  extra.hidden = NO;
+  g.compactTabIdentifiers = @[ @"extra", @"home" ];
+  CHECK(g.tabBar.items.count == 2 && [g.tabBar.items[0].title isEqualToString:@"extra"]);
+  gWindow.rootViewController = was;
+  SIMHostAdvance(0.3);
+}
+
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -4196,6 +4275,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "pages")) TestPages(dir);
         if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
+        if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
@@ -4217,6 +4297,7 @@ int main(int argc, char **argv) {
     TestTraits(); TestImageFiles(); TestListEditing(dir);
     TestDynamics();
     TestDragging(dir);
+    TestMoreTabs(dir);
     TestServices(dir);
     TestZoomPages(dir);
     TestTextInput(); TestMoreNames(dir);
