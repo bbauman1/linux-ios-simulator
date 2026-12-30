@@ -1,6 +1,6 @@
 import Foundation
 @_exported import StoreKit
-@_exported import SwiftUI
+import SwiftUI
 
 // Views that sell the products of the .storekit file. They look plain: Apple's have no public measures.
 
@@ -28,9 +28,12 @@ extension View {
 public struct PurchaseAction: Sendable {
   @MainActor @discardableResult public func callAsFunction(_ product: Product, options: Set<Product.PurchaseOption> = []) async throws -> Product.PurchaseResult { try await product.purchase(options: options) }
 }
+/// Shows nothing, because the App Store never has a message here
+public struct DisplayMessageAction: Sendable { @MainActor public func callAsFunction(_ message: Message) throws {} }
 public struct RequestReviewAction: Sendable { @MainActor public func callAsFunction() { AppStore.requestReview(in: NSObject()) } }
 extension EnvironmentValues {
   public var purchase: PurchaseAction { PurchaseAction() }
+  public var displayStoreKitMessage: DisplayMessageAction { DisplayMessageAction() }
   public var requestReview: RequestReviewAction { RequestReviewAction() }
 }
 

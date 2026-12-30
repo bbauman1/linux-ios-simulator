@@ -216,6 +216,10 @@ final class Named: NSObject { let title = "T" }; same(Named().value(forKey: "tit
       func use() -> () -> Bool { let d = NSMutableData(length: 9)!; _ = d as Data; _ = Data(referencing: d); weak let seen = d; return { seen == nil } }
       check(use()(), "let go of")
     }
+// Measurement.FormatStyle. The units per region are ICU's.
+let english = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE"), warm = Measurement(value: 20, unit: UnitTemperature.celsius)
+same(warm.formatted(.measurement(width: .abbreviated).locale(english)), "68°F", "degrees in the US"); same(warm.formatted(.measurement(width: .wide).locale(german)), "20 Grad Celsius", "in words"); same(warm.formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(english)), "20°C", "as it is"); same(warm.formatted(.measurement(width: .abbreviated, usage: .weather, hidesScaleName: true).locale(english)), "68°", "no scale")
+same(Measurement(value: 1500, unit: UnitLength.meters).formatted(.measurement(width: .abbreviated, usage: .road).locale(english)), "0.93 mi", "a road"); same(Measurement(value: 1.5, unit: UnitLength.kilometers).formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(2))).locale(german)), "1,50 Kilometer", "own digits")
 finish("FoundationAdditions")
   }
 }
