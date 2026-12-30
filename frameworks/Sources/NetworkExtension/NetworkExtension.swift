@@ -639,7 +639,7 @@ public enum NETrafficDirection: Int, Sendable {
 public enum NETunnelProviderRoutingMethod: Int, Sendable {
   case destinationIP = 1
   case sourceApplication = 2
-  case networkRule = "networkRule"
+  case networkRule = 3
 }
 open class NETunnelProviderProtocol: NEVPNProtocol, @unchecked Sendable {
   open var providerConfiguration: [String : Any]? = nil
