@@ -762,6 +762,7 @@ static void FitCustomView(UIView *v) {
 }
 // Titles and buttons in the colours for now, which can change when content goes under the bar.
 - (void)simStyleTitles {
+  if (!_content) return;  // a bar without items, as from a storyboard
   UINavigationBarAppearance *a = self.simLook;
   __block UIColor *plain = _barStyle != UIBarStyleDefault ? UIColor.whiteColor : UIColor.labelColor;
   void (^style)(UILabel *, NSDictionary *, NSDictionary *, UIFont *) = ^(UILabel *l, NSDictionary *old, NSDictionary *new, UIFont *font) {
