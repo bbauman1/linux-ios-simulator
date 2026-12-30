@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 // Key-value observing of views and layers, which are looked at once a frame, and small names.
-@_silgen_name("SIMFrame") private func frame()
+private let frame = unsafeBitCast(dlsym(nil, "SIMFrame"), to: (@convention(c) () -> Void).self)
 final class Watcher: UIViewController {
     var seen: [CGFloat] = []
     override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {

@@ -153,9 +153,9 @@ extension NSValue {
     /// The numbers inside, for UIKit's own kind of value
     var _numbers: [Double]? {
         switch String(cString: objCType) {
-        case let t where t.contains("CGPoint"): return [pointValue.x, pointValue.y].map(Double.init)
-        case let t where t.contains("CGSize"): return [sizeValue.width, sizeValue.height, 0].map(Double.init)
-        case let t where t.contains("CGRect"): return [rectValue.minX, rectValue.minY, rectValue.width, rectValue.height].map(Double.init)
+        case let t where t.hasPrefix("{CGPoint"): return [pointValue.x, pointValue.y].map(Double.init)
+        case let t where t.hasPrefix("{CGSize"): return [sizeValue.width, sizeValue.height, 0].map(Double.init)
+        case let t where t.hasPrefix("{CGRect"): return [rectValue.minX, rectValue.minY, rectValue.width, rectValue.height].map(Double.init)
         case "[16d]": let t = caTransform3DValue; return withUnsafeBytes(of: t) { Array($0.bindMemory(to: Double.self)) }
         case "[6d]": let t = cgAffineTransformValue; return withUnsafeBytes(of: t) { Array($0.bindMemory(to: Double.self)) }
         default: return nil
