@@ -64,6 +64,15 @@ static void TestStatusBar(NSString *dir) {
   page.view.backgroundColor = UIColor.blackColor;
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
   WriteOutput(dir, @"status-light");
+  // It changes over later on the way back than on the way there.
+  page.view.backgroundColor = [UIColor colorWithWhite:0.6 alpha:1];
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  page.view.backgroundColor = [UIColor colorWithWhite:0.8 alpha:1];
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  page.view.backgroundColor = [UIColor colorWithWhite:0.6 alpha:1];
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  page.view.backgroundColor = [UIColor colorWithWhite:0.3 alpha:1];
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
   // It never makes a frame of its own.
   SIMRender();
   int asked = page.asked;

@@ -12,7 +12,8 @@
 /// Whether the bar's contents should be light, for an app that leaves that to the system. iOS then goes by the page under
 /// the bar, not by dark mode: a white page in dark mode has black contents. `pixels` is the finished frame, four bytes a
 /// pixel in any order of red, green and blue with alpha last. Looks beside the contents, so it doesn't matter if they are
-/// already in the picture. Where exactly iOS changes over is a guess; a page in between keeps what was there.
+/// already in the picture. Measured in glass apps on iOS 27.2:
+/// it turns light at gray 0.3 on the way down, is still light at 0.6 on the way up and dark at 0.8. iOS 18 isn't measured.
 static inline bool sim_status_bar_wants_light(const void *pixels, int64_t bytes_per_row, double scale, double width, double safe_top, bool was_light) {
     const double spots[6] = {0.03, 0.08, 0.28, 0.33, 0.62, 0.67};
     double sum = 0;
@@ -21,7 +22,7 @@ static inline bool sim_status_bar_wants_light(const void *pixels, int64_t bytes_
         sum += (p[0] + 2 * p[1] + p[2]) / 1020.0;
     }
     sum /= 18;
-    return sum < 0.45 ? true : sum > 0.55 ? false : was_light;
+    return sum < 0.35 ? true : sum > 0.7 ? false : was_light;
 }
 
 static inline void sim__fill(SrContext *c, SrPath *p) { sr_context_draw_path(c, p, SR_DRAW_FILL); sr_release(p); }
