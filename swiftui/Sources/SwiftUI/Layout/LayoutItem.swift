@@ -56,6 +56,8 @@ struct RenderContext {
     var scrollTop: CGFloat?
     /// The scroll view around this.
     var viewport: ScrollViewport?
+    /// Belongs to the screen around this.
+    var zoom: ZoomBox?
     /// Receives the frames of the next layout container's children, in window coordinates.
     var reportChild: ((CGRect) -> Void)?
     func moved(by offset: CGPoint) -> RenderContext {

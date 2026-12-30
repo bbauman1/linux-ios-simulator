@@ -136,6 +136,8 @@ public struct NavigationStack<Data, Root: View>: View {
     @State private var entries: [NavigationEntry] = []
     @State private var nextID = 1
     @Environment(\.sheetFloat) private var sheetFloat
+    @Environment(\.splitColumn) private var column
+    @Environment(\.previousBar) private var previousBar
     @State private var store = NavigationStore()
 
     public init(@ViewBuilder root: () -> Root) where Data == NavigationPath { (self.root, path) = (root(), nil) }
@@ -174,24 +176,28 @@ public struct NavigationStack<Data, Root: View>: View {
         }
     }
     public var body: some View {
-        let screens = screens
+        let screens = screens, back = column?.holdsStack == true ? column?.back : nil
         ZStack {
-            screen(root, id: 0, previous: nil).transformPreference(KeyboardBarKey.self) { if !screens.isEmpty { $0 = [] } }.screen(isCovered: !screens.isEmpty, by: Self.behind)
+            screen(root, id: 0, previous: nil, leave: back).transformPreference(KeyboardBarKey.self) { if !screens.isEmpty { $0 = [] } }.screen(isCovered: !screens.isEmpty, by: Self.behind)
             ForEach(Array(screens.enumerated()), id: \.element.id) { index, entry in
                 screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).transformPreference(KeyboardBarKey.self) { if index != screens.count - 1 { $0 = [] } }.screen(isCovered: index != screens.count - 1, by: Self.behind)
-                    .transition(.parts(insertion: [.window(.trailing, 1)], removal: [.window(.trailing, 1)]))
+                    .transition(.parts(insertion: [.window(.trailing, 1)], removal: [.window(.trailing, 1)])).zoomsFromSource()
             }
         }
+        .coversInPlace()
         .animation(.push, value: screens.map(\.id))
         .environment(\.navigator, Navigator(push: push, remove: remove))
+        .transformEnvironment(\.splitColumn) { $0 = $0?.inside }
+        // In a column of a split view, this bar takes the place of the column's own.
+        .transformPreference(BarKey.self) { if column?.holdsStack == true { $0.isHidden = true } }
         .observePreference(DestinationKey.self) { [store] in store.update($0) }
     }
     /// A screen moves aside a little and gets darker under the next one.
     private static var behind: [TransitionPart] { [.window(.leading, 0.3), .dim(0.1)] }
-    private func screen(_ content: some View, id: Int, previous: Int?) -> some View {
+    private func screen(_ content: some View, id: Int, previous: Int?, leave: (@MainActor () -> Void)? = nil) -> some View {
         let bar = store.bar(for: id), title = store.title(for: id)
         return VStack(spacing: 0) {
-            NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)), back: pop).zIndex(1)
+            NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)) ?? leave.map { _ in previousBar ?? bar }, back: leave ?? pop).zIndex(1)
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title)
@@ -205,6 +211,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .interactive { if previous != nil { $0.goBack = pop } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = DismissAction(action: pop) } }
         .environment(\.isPresented, previous != nil)
+        .environment(\.previousBar, previous.map(store.bar(for:)))
     }
 }
 /// What the screens of a stack report. Each part is stored separately and read by its own small
@@ -444,8 +451,10 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     /// Opens and closes the screen from the app's state, for the older initializers.
     var isActive: Binding<Bool>?
     @State private var opened: Int?
+    @State private var latest = LatestScreen()
     @Environment(\.navigator) private var navigator
     @Environment(\.isInList) private var isInList
+    @Environment(\.pickInList) private var pickInList
     public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination()))) }
     public init(destination: Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination))) }
     public init(destination: Destination, isActive: Binding<Bool>, @ViewBuilder label: () -> Label) { self.init(destination: destination, label: label); self.isActive = isActive }
@@ -457,16 +466,18 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     }
     public init<V: Hashable>(tag: V, selection: Binding<V?>, @ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { self.init(destination: destination(), tag: tag, selection: selection, label: label) }
     public var body: some View {
+        let _ = { if case .view(let view)? = target { latest.update(view) } }()
         if let isActive {
             button.onChange(of: isActive.wrappedValue, initial: true) { _, isOpen in
                 if isOpen, opened == nil, let target {
-                    opened = navigator?.push(target) { opened = nil; isActive.wrappedValue = false }
+                    opened = navigator?.push(current(target)) { opened = nil; isActive.wrappedValue = false }
                 } else if !isOpen, let id = opened { opened = nil; navigator?.remove(id) }
             }
         } else { button }
     }
+    private func current(_ target: NavigationEntry.Target) -> NavigationEntry.Target { if case .view(let view) = target { latest.open(view) } else { target } }
     @ViewBuilder private var button: some View {
-        let button = Button { if let isActive { isActive.wrappedValue = true } else if let target { _ = navigator?.push(target, nil) } } label: {
+        let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { _ = navigator?.push(current(target), nil) } } label: {
             if isInList {
                 HStack {
                     label
@@ -476,7 +487,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
                 .contentShape(Rectangle())
             } else { label }
         }
-        .disabled(target == nil || navigator == nil)
+        .disabled(target == nil || navigator == nil && pickInList == nil)
         if isInList { button.buttonStyle(.plain) } else { button }
     }
 }
@@ -563,7 +574,7 @@ private struct PresentationView: View {
     @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         switch item.kind {
-        case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)]))
+        case .cover: item.content.frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
         case .sheet:
             SheetView(item: item, setFull: setFull)
         case .popover:
@@ -615,6 +626,22 @@ private final class SheetBackdropItem: UnaryItem {
 }
 /// Adds a presentation while `isPresented`.
 /// Builds its content in a body of its own, so that it follows the state that the closure reads.
+/// A pushed screen, which changes along with the view that opened it.
+@MainActor private final class LatestScreen {
+    private let content = StateLocation<AnyView?>(nil)
+    private var isOpen = false
+    nonisolated init() {}
+    func open(_ view: AnyView) -> NavigationEntry.Target {
+        isOpen = true
+        content.set(view, transaction: .current)
+        return .view(AnyView(LatestScreenView(content: content)))
+    }
+    func update(_ view: AnyView) { if isOpen { content.set(view, transaction: .current) } }
+}
+private struct LatestScreenView: View {
+    let content: StateLocation<AnyView?>
+    var body: some View { content.get() }
+}
 private struct Deferred<Content: View>: View {
     let make: () -> Content
     var body: some View { make() }
@@ -995,11 +1022,13 @@ private struct PushedScreen<Destination: View>: ViewModifier {
     @Binding var isPresented: Bool
     let destination: () -> Destination
     @State private var opened: Int?
+    @State private var latest = LatestScreen()
     @Environment(\.navigator) private var navigator
     func body(content: Content) -> some View {
+        let _ = latest.update(AnyView(Deferred(make: destination)))
         content.onChange(of: isPresented, initial: true) { _, isOpen in
             if isOpen, opened == nil {
-                opened = navigator?.push(.view(AnyView(Deferred(make: destination)))) { opened = nil; isPresented = false }
+                opened = navigator?.push(latest.open(AnyView(Deferred(make: destination)))) { opened = nil; isPresented = false }
             } else if !isOpen, let id = opened { opened = nil; navigator?.remove(id) }
         }
     }

@@ -121,7 +121,7 @@ extension EnvironmentValues {
 private final class GlassItem: UnaryItem {
     let glass: Glass, isDark: Bool, tint: Color.Resolved?, shape: any Shape
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, glass: Glass, shape: any Shape) {
-        (self.glass, self.shape, isDark, tint) = (glass, shape, env.colorScheme == .dark, glass.tint?.resolve(in: env))
+        (self.glass, self.shape, isDark, tint) = (glass, (shape as? AnyShape)?.base ?? shape, env.colorScheme == .dark, glass.tint?.resolve(in: env))
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {

@@ -223,7 +223,9 @@ public protocol Shape: View, Animatable, Sendable {
 }
 public struct AnyShape: Shape {
     private let make: @Sendable (CGRect) -> Path, fit: @Sendable (ProposedViewSize) -> CGSize
-    nonisolated public init<S: Shape>(_ shape: S) { (make, fit) = ({ shape.path(in: $0) }, { shape.sizeThatFits($0) }) }
+    /// The shape itself, for what draws some shapes in its own way.
+    let base: any Shape
+    nonisolated public init<S: Shape>(_ shape: S) { (base, make, fit) = ((shape as? AnyShape)?.base ?? shape, { shape.path(in: $0) }, { shape.sizeThatFits($0) }) }
     nonisolated public func path(in rect: CGRect) -> Path { make(rect) }
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { fit(proposal) }
 }
