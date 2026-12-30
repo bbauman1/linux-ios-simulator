@@ -207,14 +207,16 @@ FOUNDATION_EXPORT void _objc_msgForward_stret(id receiver, SEL selector, ...);
 FOUNDATION_EXPORT id objc_msgSendSuper(struct objc_super *super, SEL selector, ...);
 FOUNDATION_EXPORT void objc_msgSendSuper_stret(struct objc_super *super, SEL selector, ...);
 #endif
+NS_ASSUME_NONNULL_BEGIN
+@interface NSObject (NSErrorRecoveryAttempting)
+- (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex;
+- (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo;
+@end
+NS_ASSUME_NONNULL_END
 #ifndef __swift__  // Swift has its own names for these
 NS_ASSUME_NONNULL_BEGIN
 @interface NSObject (AppleDebugDescription)
 @property(readonly, copy) NSString *debugDescription;
-@end
-@interface NSObject (NSErrorRecoveryAttempting)
-- (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex;
-- (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo;
 @end
 typedef NSString *NSFileAttributeKey;
 typedef NSString *NSFileProtectionType;
