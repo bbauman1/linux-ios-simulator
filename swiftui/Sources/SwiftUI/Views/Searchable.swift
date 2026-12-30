@@ -203,7 +203,7 @@ struct SearchField: View {
     var look = Look.bar
     private var hasTokens: Bool { search.tokens?.isEmpty() == false }
     @Environment(\.usesGlass) private var usesGlass
-    var body: some View { Group { if usesGlass { glass } else { plain } }.transformEnvironment(\.submitLabel) { if $0 == .return { $0 = .search } } }
+    var body: some View { Group { if usesGlass { glass } else { plain } }.transformEnvironment(\.submitLabel) { if $0 == .return { $0 = .search } }.environment(\.submitNeedsText, true) }
     /// Measured on iOS 27.2 with test apps 03 and 14.
     private var glass: some View {
         let floats = look == .floating || look == .tabBar, height: CGFloat = floats ? 48 : 44, inset = (height - 20 - 1 / 3) / 2

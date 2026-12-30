@@ -10,7 +10,8 @@ import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 import { perform } from "../src/actions.ts";
-import type { Change } from "../src/framebuffer.ts";
+import type { Change, Rect } from "../src/framebuffer.ts";
+import { ReducedImage } from "../src/reduced.ts";
 import { SharedPictures } from "../src/shared.ts";
 import type { Simulator } from "../src/simulator.ts";
 import { fakeApp, screen, startFake } from "./helpers.ts";
@@ -95,6 +96,56 @@ test("a recording keeps every picture of a motion, in order and at its time", as
   } finally {
     await sim.close();
     await rm(folder, { recursive: true });
+  }
+});
+
+test("the app's small pictures are those the server would make, and only a recording asks for them", async () => {
+  const sim = await startFake("iphone-17", { FAKE_NOISE: "1" });
+  try {
+    await sim.settle();
+    let small = 0, none = 0;
+    const image = new ReducedImage(sim.framebuffer);
+    const note = (rect: Rect, { half }: Change) => { image.update(rect, half); if (half) small++; else none++; };
+    sim.on("frame", note);
+    await perform(sim, "swipe", { direction: "up" });
+    await sim.settle();
+    assert.ok(none > 5 && !small, `${none} without, ${small} small`);
+    await sim.startRecording({ touches: false });
+    await perform(sim, "swipe", { direction: "down" });
+    await perform(sim, "tap", { label: "Settings" });
+    await sim.settle();
+    assert.ok(small > 5, `${small} small`);
+    assert.ok(image.pixels.equals(new ReducedImage(sim.framebuffer).pixels));
+    await sim.stopRecording();
+  } finally {
+    await sim.close();
+  }
+});
+
+test("pictures that the app kept are there for a viewer who comes later, and after the app has ended", async () => {
+  const sim = await startFake("iphone-17", { FAKE_NOISE: "1" });
+  try {
+    await perform(sim, "swipe", { direction: "up" });
+    await sim.settle();
+    // Nobody has looked at the last pictures yet.
+    sim.viewersChanged(1);
+    const changes: Change[] = [];
+    const count = (_: unknown, change: Change) => { changes.push(change); noiseFrame(sim); };
+    sim.on("frame", count);
+    await perform(sim, "tap", { label: "Settings" });
+    await sim.settle();
+    sim.off("frame", count);
+    assert.ok(changes.length > 5 && changes.every((change) => change.packed));
+    sim.viewersChanged(-1);
+    await perform(sim, "tap", { identifier: "back-button" });
+    await sim.settle();
+    const last = noiseFrame(sim);
+    await perform(sim, "tap", { label: "Settings" });
+    await sim.settle();
+    await sim.terminate();
+    assert.ok(noiseFrame(sim) > last);
+  } finally {
+    await sim.close();
   }
 });
 

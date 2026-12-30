@@ -96,6 +96,60 @@ extern id SIMFilter(NSString *type);
 /// Grows and lights up a view with interactive glass while a finger is on it.
 extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tint);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
+// The tabs of a wide window: names in a row at the top, or a list in a sidebar.
+@class UITabBarItem, UITab;
+extern UIColor *SIMListLine(void);  // between rows
+extern CGFloat SIMTopRow(void);
+#define SIMTopTabsRow SIMTopRow()
+@interface SIMTopTabs : UIView
+- (void)showItems:(NSArray<UITabBarItem *> *)items search:(UITabBarItem *)search;
+@property(nonatomic) UITabBarItem *selectedItem;
+@property(nonatomic, copy) void (^tapped)(UITabBarItem *item);
+@property(nonatomic, copy) dispatch_block_t toggle;  // opens the sidebar; nil without one
+@end
+@interface SIMTabSidebar : UIView
+@property(class, nonatomic, readonly) CGFloat width;
+@property(nonatomic) BOOL covers;  // lies over the page
+- (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected;
+@property(nonatomic, copy) void (^tapped)(UITab *tab);
+@property(nonatomic, copy) dispatch_block_t toggle;
+@end
+// The columns of a split view in a wide window.
+@class UISplitViewController;
+@interface SIMSplitColumns : UIView
+- (instancetype)initWithOwner:(UISplitViewController *)owner;
+- (void)put:(UIViewController *)vc in:(int)column;
+- (UIViewController *)simIn:(int)column;
+- (void)show:(int)column;
+- (void)hide:(int)column;
+- (void)next;
+- (BOOL)shows:(int)column;
+@property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
+@property(nonatomic, readonly) NSInteger mode, behavior;
+- (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
+@end
+/// Whether the view is in a column that lies over the last one. Lists are clear there, on the column's material.
+/// Of readableContentGuide at the usual text size.
+extern CGFloat SIMReadableWidth(void);
+extern UIColor *SIMSidebarColor(void);  // of iOS 27, beside a page
+extern void SIMSetSidebar(UIView *view, BOOL over);  // the same as a background, or see-through over a page
+UIColor *SIMSidebarHeaderColor(void);
+extern BOOL SIMInFloatingColumn(UIView *view);
+@interface SIMPanelShadow : UIView
+@property(nonatomic) CGFloat strength;  // 1 for a menu
+- (void)around:(UIBezierPath *)shape in:(CGRect)frame;
+- (void)green;  // of a card on iOS 27
+- (void)small;  // of a chosen row
+@end
+@interface UINavigationBar (SIMToggle)
+@property(nonatomic, copy) NSString *simToggleTitle;   // the button looks like one that goes back to this page
+@property(nonatomic) CGFloat simMargin;                // of titles and buttons; 0 for the usual one
+@property(nonatomic, copy) NSString *simToggleLabel;   // for VoiceOver
+@property(nonatomic) int simPanel;                     // the bar of a sidebar on iOS 27, beside the page (1) or over it (2)
+@property(nonatomic, copy) void (^simToggle)(void);  // shows and hides the columns of a split view
+@property(nonatomic) BOOL simTallRow;                  // as high as the row of the tabs, which are in a sidebar now
+@property(nonatomic) BOOL simUnderTabs;                // tabs are in the middle of its row, instead of the title
+@end
 @interface SIMGlassView : UIView
 - (instancetype)initWithKind:(SrGlass)kind;
 @property(nonatomic, readonly) SrGlass kind;
@@ -273,6 +327,8 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView () <SIMFrameClient>
+/// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
+@property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
 - (void)simStayInside;
 /// A navigation bar follows this scroll view.
@@ -420,6 +476,7 @@ UIColor *SIMKeyboardColor(void);
 CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @interface UIListContentView ()
 @property(nonatomic, readonly) CGFloat simTextLeading;
+@property(nonatomic) BOOL simPicked;  // in a chosen row of a sidebar
 @end
 @interface UIContextualAction ()
 @property(nonatomic, copy) void (^simHandler)(UIContextualAction *, UIView *, void (^)(BOOL));
@@ -676,7 +733,14 @@ extern CGFloat SIMStatusBarHeight(void);  // as apps are told; a little less tha
 extern BOOL SIMHeldSideways(void);
 extern void SIMTurnIfNeeded(void);
 extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
+/// Whether the app has a wide window on an iPad. In a narrow one it looks as it does on an iPhone.
 extern BOOL SIMIsPad(void);
+extern BOOL SIMOnPad(void);
+/// What the app has of the screen. Its windows start in the corner of it.
+extern CGRect SIMWindowBounds(void);
+/// After the window became wide or narrow: what is presented over this page takes the form that fits, such as a sheet for a popover.
+extern void SIMAdaptPresentations(UIViewController *_Nullable below);
+extern void SIMUnshrink(UIViewController *_Nullable below);
 extern UIInterfaceOrientation SIMOrientation(void);
 extern UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical);
 
@@ -696,6 +760,8 @@ extern void SIMApplyAppearance(id object, UIResponder *container);
 @property(nonatomic, readonly) NSDictionary<NSString *, id> *simValues;
 @end
 @interface UIViewController (SIMTraits)
+/// Before traitCollectionDidChange, for UIKit's own containers: apps may override that one without calling super.
+- (void)simWidthClassChanged;
 - (void)simUpdateTraits;
 @end
 // The letters down the side of a plain table or of a collection view.
