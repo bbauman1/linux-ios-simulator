@@ -44,8 +44,10 @@ UIPageViewControllerOptionsKey const UIPageViewControllerOptionSpineLocationKey 
 
 - (BOOL)simUpright { return _navigationOrientation == UIPageViewControllerNavigationOrientationVertical; }
 - (CGFloat)simStep { return self.simUpright ? _scroll.bounds.size.height : _scroll.bounds.size.width; }
-- (CGFloat)simOffset { return self.simUpright ? _scroll.contentOffset.y : _scroll.contentOffset.x; }
-- (CGPoint)simPointFor:(NSInteger)i { CGFloat x = i * self.simStep; return self.simUpright ? CGPointMake(0, x) : CGPointMake(x, 0); }
+// From the first page on, which is the rightmost one when reading goes from right to left.
+- (CGFloat)simFromFirst:(CGFloat)x { return self.view.simRTL ? _scroll.contentSize.width - self.simStep - x : x; }
+- (CGFloat)simOffset { return self.simUpright ? _scroll.contentOffset.y : [self simFromFirst:_scroll.contentOffset.x]; }
+- (CGPoint)simPointFor:(NSInteger)i { CGFloat x = self.simUpright ? i * self.simStep : [self simFromFirst:i * self.simStep]; return self.simUpright ? CGPointMake(0, x) : CGPointMake(x, 0); }
 - (NSArray<UIViewController *> *)simPages {
   NSMutableArray *a = [NSMutableArray new];
   if (_before) [a addObject:_before];
