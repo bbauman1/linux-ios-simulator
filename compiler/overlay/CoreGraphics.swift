@@ -300,6 +300,8 @@ extension CGColor { public static var typeID: UInt { CGColorGetTypeID() } }
 extension CGPath { public static var typeID: UInt { CGPathGetTypeID() } }
 extension CGColorSpace { public static var typeID: UInt { CGColorSpaceGetTypeID() } }
 extension CGContext { public static var typeID: UInt { CGContextGetTypeID() } }
+// Drawing goes to memory right away.
+extension CGContext { public func flush() {}; public func synchronize() {} }
 extension CGColorRenderingIntent { public static var defaultIntent: Self { Self(rawValue: 0)! } }
 extension CGColorSpace { public var supportsOutput: Bool { model != .pattern && model != .indexed } }
 extension CGColorSpaceModel { public static let rgb = CGColorSpaceModel.RGB, cmyk = CGColorSpaceModel.CMYK, xyz = CGColorSpaceModel.XYZ }
@@ -359,3 +361,4 @@ extension CGAffineTransform: @retroactive Codable {
 @_silgen_name("sr_thread_yields") private func threadYields(_ yields: Bool)
 /// Draws in the background of a thread that draws frames: the frames get most cores. Other frameworks of ours use it.
 public func _simYielding<T>(_ draw: () -> T) -> T { threadYields(true); defer { threadYields(false) }; return draw() }
+extension CGContext { public func flush() {} }  // What was drawn is in the picture at once.

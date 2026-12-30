@@ -194,7 +194,8 @@ public final class MPSCNNDropout: MPSCNNKernel {
   public let keepProbability: Float, seed: Int, maskStrideInPixels: MTLSize
   private var runs: UInt64 = 0
   override func newState() -> MPSNNGradientState { MPSCNNDropoutGradientState(resources: nil) }
-  override func note(_ t: MPSNNGradientState, _ s: MPSImage, _ d: MPSImage) { super.note(t, s, d); (t as? MPSCNNDropoutGradientState)?.chance = chance(max(1, runs)) }
+  override func note(_ t: MPSNNGradientState, _ s: MPSImage, _ d: MPSImage) { super.note(t, s, d); (t as? MPSCNNDropoutGradientState)?.chance = chance(max(1, d.dropped)) }
+  override public func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, destinationImage d: MPSImage) { super.encode(commandBuffer: b, sourceImage: s, destinationImage: d); d.dropped = runs }
   /// Says which numbers stay in a run.
   private func chance(_ run: UInt64) -> @Sendable (Int, Int, Int) -> Bool {
     let start = UInt64(bitPattern: Int64(seed)) &* 0x9e37_79b9_7f4a_7c15 &+ run, keep = keepProbability, step = (max(1, maskStrideInPixels.width), max(1, maskStrideInPixels.height), max(1, maskStrideInPixels.depth))

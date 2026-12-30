@@ -2,7 +2,7 @@ import Dispatch
 import FoundationAdditions
 @_exported import Foundation
 
-open class UNNotificationSettings: NSObject, @unchecked Sendable {
+/*@objc(UNNotificationSettings)*/ /*@objcMembers*/ open class UNNotificationSettings: NSObject, @unchecked Sendable {
   public let authorizationStatus: UNAuthorizationStatus
   private let options: UNAuthorizationOptions
   init(_ status: UNAuthorizationStatus, _ options: UNAuthorizationOptions) { authorizationStatus = status; self.options = options }
@@ -49,9 +49,9 @@ extension UNUserNotificationCenterDelegate {
 /// Notifications of this app, for as long as it runs. The user's side is played through the default notification center:
 /// `SimulatorNotificationPresented` is posted when one is shown, with the UNNotification as its object. Posting
 /// `SimulatorNotificationTapped` with "identifier", and maybe "action" and "text", answers a delivered one.
-open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
+/*@objc(UNUserNotificationCenter)*/ /*@objcMembers*/ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
   private static let shared = UNUserNotificationCenter()
-  open class func current() -> UNUserNotificationCenter { shared }
+  /*@objc(currentNotificationCenter)*/ open class func current() -> UNUserNotificationCenter { shared }
 
   private let lock = NSLock(), queue = DispatchQueue(label: "UNUserNotificationCenter")
   private var pending: [(request: UNNotificationRequest, timer: DispatchWorkItem)] = [], delivered: [UNNotification] = [], banner: UNNotification?, categories: Set<UNNotificationCategory> = []
@@ -92,18 +92,18 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
     }
   }
   @discardableResult
-  open func requestAuthorization(options: UNAuthorizationOptions = []) async throws -> Bool {
+  /*@nonobjc*/ open func requestAuthorization(options: UNAuthorizationOptions = []) async throws -> Bool {
     try await withCheckedThrowingContinuation { continuation in requestAuthorization(options: options) { granted, error in if let error { continuation.resume(throwing: error) } else { continuation.resume(returning: granted) } } }
   }
-  open func getNotificationSettings(completionHandler: @escaping @Sendable (UNNotificationSettings) -> Void) { queue.async { completionHandler(self.settings) } }
-  open func notificationSettings() async -> UNNotificationSettings { settings }
+  /*@nonobjc*/ open func getNotificationSettings(completionHandler: @escaping @Sendable (UNNotificationSettings) -> Void) { queue.async { completionHandler(self.settings) } }
+  /*@nonobjc*/ open func notificationSettings() async -> UNNotificationSettings { settings }
 
   open func setNotificationCategories(_ categories: Set<UNNotificationCategory>) { lock.withLock { self.categories = categories } }
-  open func getNotificationCategories(completionHandler: @escaping @Sendable (Set<UNNotificationCategory>) -> Void) { queue.async { completionHandler(self.lock.withLock { self.categories }) } }
-  open func notificationCategories() async -> Set<UNNotificationCategory> { lock.withLock { categories } }
+  /*@nonobjc*/ open func getNotificationCategories(completionHandler: @escaping @Sendable (Set<UNNotificationCategory>) -> Void) { queue.async { completionHandler(self.lock.withLock { self.categories }) } }
+  /*@nonobjc*/ open func notificationCategories() async -> Set<UNNotificationCategory> { lock.withLock { categories } }
 
   // MARK: Scheduling
-  open func add(_ request: UNNotificationRequest, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
+  /*@objc(addNotificationRequest:withCompletionHandler:)*/ open func add(_ request: UNNotificationRequest, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
     let status = settings.authorizationStatus
     var problem: UNError?
     if status == .denied || status == .notDetermined { problem = UNError(.notificationsNotAllowed) }
@@ -111,7 +111,7 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
     if problem == nil { schedule(request) }
     queue.async { [problem] in completionHandler?(problem) }
   }
-  open func add(_ request: UNNotificationRequest) async throws {
+  /*@nonobjc*/ open func add(_ request: UNNotificationRequest) async throws {
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in add(request) { if let error = $0 { continuation.resume(throwing: error) } else { continuation.resume() } } }
   }
   private func schedule(_ request: UNNotificationRequest) {
@@ -185,20 +185,20 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
   }
 
   // MARK: Lists
-  open func getPendingNotificationRequests(completionHandler: @escaping @Sendable ([UNNotificationRequest]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.pending.map(\.request) }) } }
-  open func pendingNotificationRequests() async -> [UNNotificationRequest] { lock.withLock { pending.map(\.request) } }
+  /*@nonobjc*/ open func getPendingNotificationRequests(completionHandler: @escaping @Sendable ([UNNotificationRequest]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.pending.map(\.request) }) } }
+  /*@nonobjc*/ open func pendingNotificationRequests() async -> [UNNotificationRequest] { lock.withLock { pending.map(\.request) } }
   open func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
     lock.withLock { pending.removeAll { item in let gone = identifiers.contains(item.request.identifier); if gone { item.timer.cancel() }; return gone } }
   }
   open func removeAllPendingNotificationRequests() { lock.withLock { pending.forEach { $0.timer.cancel() }; pending = [] } }
-  open func getDeliveredNotifications(completionHandler: @escaping @Sendable ([UNNotification]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.delivered }) } }
-  open func deliveredNotifications() async -> [UNNotification] { lock.withLock { delivered } }
+  /*@nonobjc*/ open func getDeliveredNotifications(completionHandler: @escaping @Sendable ([UNNotification]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.delivered }) } }
+  /*@nonobjc*/ open func deliveredNotifications() async -> [UNNotification] { lock.withLock { delivered } }
   open func removeDeliveredNotifications(withIdentifiers identifiers: [String]) { lock.withLock { delivered.removeAll { identifiers.contains($0.request.identifier) } } }
   open func removeAllDeliveredNotifications() { lock.withLock { delivered = [] } }
   open func setBadgeCount(_ count: Int, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
     UserDefaults.standard.set(count, forKey: "simulator.badge"); queue.async { completionHandler?(count < 0 ? UNError(.badgeInputInvalid) : nil) }
   }
-  open func setBadgeCount(_ count: Int) async throws { if count < 0 { throw UNError(.badgeInputInvalid) }; UserDefaults.standard.set(count, forKey: "simulator.badge") }
+  /*@nonobjc*/ open func setBadgeCount(_ count: Int) async throws { if count < 0 { throw UNError(.badgeInputInvalid) }; UserDefaults.standard.set(count, forKey: "simulator.badge") }
 }
 
 /// For the program that runs the app: the viewer's requests come through here. The answer is nil or an error for the caller to free.

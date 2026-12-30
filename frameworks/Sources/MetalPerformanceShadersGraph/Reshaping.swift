@@ -222,7 +222,7 @@ extension MPSGraph {
 
   // MARK: Gathering and scattering
 
-  open func gatherAlongAxisTensor(_ axis: MPSGraphTensor, updates: MPSGraphTensor, indices: MPSGraphTensor, name: String?) -> MPSGraphTensor { move("gatherAlongAxis", updates, [indices, axis], name) { x, o, fill in x.ghost || o[0].ghost ? Value(ghost: o[0].shape, x.type) : x.picked(o[0].shape, whereAlong(o[0], x.axis(o[1].ints[0]), x.shape), other: fill) } }
+  open func gatherAlongAxisTensor(_ axis: MPSGraphTensor, updates: MPSGraphTensor, indices: MPSGraphTensor, name: String?) -> MPSGraphTensor { move("gatherAlongAxis", updates, [indices, axis], name) { x, o, fill in x.ghost || o[0].ghost || o[1].ghost ? Value(ghost: o[0].shape, x.type) : x.picked(o[0].shape, whereAlong(o[0], x.axis(o[1].ints[0]), x.shape), other: fill) } }
   open func gatherAlongAxis(_ axis: Int, updates: MPSGraphTensor, indices: MPSGraphTensor, name: String?) -> MPSGraphTensor { gatherAlongAxisTensor(number(axis), updates: updates, indices: indices, name: name) }
   open func gather(withUpdatesTensor updates: MPSGraphTensor, indicesTensor: MPSGraphTensor, axis: Int, batchDimensions: Int, name: String?) -> MPSGraphTensor { move("gather", updates, [indicesTensor], name) { x, o, fill in let (s, at) = whereSlices(o[0], x.axis(axis), batchDimensions, x.shape); return x.ghost || o[0].ghost ? Value(ghost: s, x.type) : x.picked(s, at, other: fill) } }
   open func gatherND(withUpdatesTensor updates: MPSGraphTensor, indicesTensor: MPSGraphTensor, batchDimensions: Int, name: String?) -> MPSGraphTensor { move("gatherND", updates, [indicesTensor], name) { x, o, fill in let (s, at) = whereND(o[0], batchDimensions, x.shape); return x.ghost || o[0].ghost ? Value(ghost: s, x.type) : x.picked(s, at, other: fill) } }
