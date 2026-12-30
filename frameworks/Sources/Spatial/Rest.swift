@@ -78,7 +78,7 @@ extension CoordinateSpace3D {
   public func convert<T, Space>(value: T, to: Space) throws -> T { throw _unavailable() }
   public func convert<T>(value: T, to: Self) throws -> T { throw _unavailable() }
 }
-public protocol CoordinateSpace3DFloat {
+public protocol CoordinateSpace3DFloat: CoordinateSpace3D {
   func convert<T, Space>(value: T, from: Space) throws -> T
   func convert<T, Space>(value: T, to: Space) throws -> T
 }
@@ -95,7 +95,7 @@ extension CoordinateSpaceValue3D {
 }
 public protocol ProjectiveTransformable3D {
 }
-public protocol ProjectiveTransformable3DFloat {
+public protocol ProjectiveTransformable3DFloat: ProjectiveTransformable3D {
 }
 public struct WorldReferenceCoordinateSpace: @unchecked Sendable {
   init() {}
@@ -133,7 +133,7 @@ public protocol SpatialTypeProtocol {
   associatedtype Size
   associatedtype Vector
 }
-public protocol Transform3DProtocol {
+public protocol Transform3DProtocol: SpatialTypeProtocol {
   var inverse: Self? { get }
   var isIdentity: Bool { get }
   var isRectilinear: Bool { get }

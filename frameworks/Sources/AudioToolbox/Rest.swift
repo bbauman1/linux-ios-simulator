@@ -899,7 +899,7 @@ public enum AUSpatialMixerPersonalizedHRTFMode: UInt32, Sendable {
   case off = 0
   case on = 1
 }
-public protocol SpatialAudioExperience {
+public protocol SpatialAudioExperience: Decodable, Encodable, Hashable, Sendable {
   static var automatic: AutomaticSpatialAudio { get }
   static var bypassed: BypassedSpatialAudio { get }
   static var fixed: FixedSpatialAudio { get }

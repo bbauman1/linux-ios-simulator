@@ -585,7 +585,7 @@ open class AVAssetReaderOutputCaptionAdaptor: NSObject, @unchecked Sendable {
   open func nextCaptionGroup() -> AVCaptionGroup? { _idle(); return nil }
   open func captionsNotPresentInPreviousGroups(in a: AVCaptionGroup) -> [AVCaption] { _idle(); return [] }
 }
-public protocol AVAssetReaderCaptionValidationHandling {
+public protocol AVAssetReaderCaptionValidationHandling: NSObjectProtocol {
   func captionAdaptor(_ a: AVAssetReaderOutputCaptionAdaptor, didVendCaption: AVCaption, skippingUnsupportedSourceSyntaxElements: [String])
 }
 extension AVAssetReaderCaptionValidationHandling {
@@ -1112,7 +1112,7 @@ extension AVPlayerItemIntegratedTimeline { public struct PeriodicTimes: @uncheck
 extension AVPlayerItemIntegratedTimeline.PeriodicTimes { public struct Iterator: @unchecked Sendable {
   init() {}
 } }
-public protocol AVPlayerItemIntegratedTimelineObserver {
+public protocol AVPlayerItemIntegratedTimelineObserver: NSObjectProtocol {
 }
 public struct AVMetrics: @unchecked Sendable {
   init() {}
@@ -2292,7 +2292,7 @@ extension AVCapturePhoto {
   public func fileDataRepresentation(withReplacementMetadata: [String : Any]? = nil, replacementEmbeddedThumbnailPhotoFormat: [String : Any]? = nil, replacementEmbeddedThumbnailPixelBuffer: CVPixelBuffer? = nil, replacementDepthData: AVDepthData? = nil) -> Data? { _idle(); return nil }
   public func semanticSegmentationMatte(for a: AVSemanticSegmentationMatte.MatteType) -> AVSemanticSegmentationMatte? { _idle(); return nil }
 }
-public protocol AVCapturePhotoFileDataRepresentationCustomizer {
+public protocol AVCapturePhotoFileDataRepresentationCustomizer: NSObjectProtocol {
   func replacementMetadata(for a: AVCapturePhoto) -> [String : Any]?
   func replacementEmbeddedThumbnailPixelBuffer(withPhotoFormat: UnsafeMutablePointer<NSDictionary?>, for b: AVCapturePhoto) -> Unmanaged<CVPixelBuffer>?
   func replacementDepthData(for a: AVCapturePhoto) -> AVDepthData?

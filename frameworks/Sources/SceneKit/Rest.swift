@@ -28,7 +28,7 @@ public protocol SCNSceneExportDelegate: NSObjectProtocol {
 extension SCNSceneExportDelegate {
   public func write(_ a: UIImage, withSceneDocumentURL: URL, originalImageURL: URL?) -> URL? { nil }
 }
-public protocol SCNCameraControlConfiguration {
+public protocol SCNCameraControlConfiguration: NSObjectProtocol {
   var allowsTranslation: Bool { get }
   var autoSwitchToFreeCamera: Bool { get }
   var flyModeVelocity: CGFloat { get }
@@ -68,7 +68,7 @@ extension SCNCameraControllerDelegate {
 }
 extension SCNNode {
 }
-public protocol SCNBoundingVolume {
+public protocol SCNBoundingVolume: NSObjectProtocol {
   var boundingBox: (min: SCNVector3, max: SCNVector3) { get }
   var boundingSphere: (center: SCNVector3, radius: Float) { get }
 }
@@ -126,7 +126,7 @@ public enum SCNTessellationSmoothingMode: Int, Sendable {
 extension SCNGeometrySource.Semantic {
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
-public protocol SCNActionable {
+public protocol SCNActionable: NSObjectProtocol {
   func runAction(_ a: SCNAction)
   func runAction(_ a: SCNAction, completionHandler: (() -> Void)?)
   func runAction(_ a: SCNAction, forKey: String?)
@@ -165,7 +165,7 @@ open class SCNTimingFunction: NSObject, @unchecked Sendable {
   public convenience init(caMediaTimingFunction: CAMediaTimingFunction) { self.init() }
   public convenience init(timingMode: SCNActionTimingMode) { self.init() }
 }
-public protocol SCNShadable {
+public protocol SCNShadable: NSObjectProtocol {
   var program: SCNProgram? { get }
   var shaderModifiers: [SCNShaderModifierEntryPoint : String]? { get }
   var minimumLanguageVersion: NSNumber? { get }
@@ -206,7 +206,7 @@ public enum SCNBufferFrequency: Int, Sendable {
   case perNode = 1
   case perShadable = 2
 }
-public protocol SCNBufferStream {
+public protocol SCNBufferStream: NSObjectProtocol {
   func writeBytes(_ a: UnsafeRawPointer, count: Int)
 }
 extension SCNBufferStream {
@@ -219,7 +219,7 @@ open class SCNTechnique: NSObject, @unchecked Sendable {
   public convenience init?(bySequencingTechniques: [SCNTechnique]) { self.init() }
   open func setObject(_ a: Any?, forKeyedSubscript: any NSCopying) { _idle() }
 }
-public protocol SCNTechniqueSupport {
+public protocol SCNTechniqueSupport: NSObjectProtocol {
   var technique: SCNTechnique? { get }
 }
 extension SCNTechniqueSupport {

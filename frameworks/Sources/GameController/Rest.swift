@@ -219,7 +219,7 @@ extension GCStylus { public struct DidDisconnectMessage: @unchecked Sendable {
   public init(stylus: GCStylus) { self.stylus = stylus }
   init() {}
 } }
-public protocol GCDevicePhysicalInput {
+public protocol GCDevicePhysicalInput: GCDevicePhysicalInputState {
   var device: (any GCDevice)? { get }
   func nextInputState() -> (any GCDevicePhysicalInputState & GCDevicePhysicalInputStateDiff)?
   var inputStateAvailableHandler: ((any GCDevicePhysicalInput) -> Void)? { get }
@@ -238,7 +238,7 @@ extension GCDevicePhysicalInput {
   public var queue: DispatchQueue? { nil }
   public func inputState(forSpatialAccessoryAnchorTimestamp: TimeInterval) -> (any GCDevicePhysicalInputState)? { nil }
 }
-public protocol GCDevicePhysicalInputState {
+public protocol GCDevicePhysicalInputState: NSObjectProtocol {
   var device: (any GCDevice)? { get }
   var lastEventTimestamp: TimeInterval { get }
   var lastEventLatency: TimeInterval { get }
@@ -248,7 +248,7 @@ extension GCDevicePhysicalInputState {
   public var lastEventTimestamp: TimeInterval { 0 }
   public var lastEventLatency: TimeInterval { 0 }
 }
-public protocol GCDevicePhysicalInputStateDiff {
+public protocol GCDevicePhysicalInputStateDiff: NSObjectProtocol {
   func change(for a: any GCPhysicalInputElement) -> GCDevicePhysicalInputElementChange
   func changedElements() -> NSEnumerator?
 }
@@ -264,7 +264,7 @@ public enum GCDevicePhysicalInputElementChange: Int, Sendable {
 public struct GCPhysicalInputElementCollection: @unchecked Sendable {
   init() {}
 }
-public protocol GCPhysicalInputElement {
+public protocol GCPhysicalInputElement: NSObjectProtocol {
   var localizedName: String? { get }
   var sfSymbolsName: String? { get }
   var aliases: Set<String> { get }
@@ -274,7 +274,7 @@ extension GCPhysicalInputElement {
   public var sfSymbolsName: String? { nil }
   public var aliases: Set<String> { [] }
 }
-public protocol GCButtonElement {
+public protocol GCButtonElement: GCPhysicalInputElement {
   var touchedInput: (any GCTouchedStateInput)? { get }
   var pressedInput: any GCLinearInput & GCPressedStateInput { get }
   var forceInput: (any GCLinearInput)? { get }
@@ -283,17 +283,17 @@ extension GCButtonElement {
   public var touchedInput: (any GCTouchedStateInput)? { nil }
   public var forceInput: (any GCLinearInput)? { nil }
 }
-public protocol GCAxisElement {
+public protocol GCAxisElement: GCPhysicalInputElement {
   var absoluteInput: (any GCAxisInput)? { get }
   var relativeInput: any GCRelativeInput { get }
 }
 extension GCAxisElement {
   public var absoluteInput: (any GCAxisInput)? { nil }
 }
-public protocol GCSwitchElement {
+public protocol GCSwitchElement: GCPhysicalInputElement {
   var positionInput: any GCSwitchPositionInput { get }
 }
-public protocol GCDirectionPadElement {
+public protocol GCDirectionPadElement: GCPhysicalInputElement {
   var left: any GCLinearInput & GCPressedStateInput { get }
   var right: any GCLinearInput & GCPressedStateInput { get }
   var up: any GCLinearInput & GCPressedStateInput { get }
@@ -302,7 +302,7 @@ public protocol GCDirectionPadElement {
   var yAxis: any GCAxisInput { get }
   var xyAxes: any GCAxis2DInput { get }
 }
-public protocol GCAxis2DInput {
+public protocol GCAxis2DInput: NSObjectProtocol {
   var canWrap: Bool { get }
   var isAnalog: Bool { get }
   var value: GCPoint2 { get }
@@ -325,7 +325,7 @@ public struct GCPoint2: @unchecked Sendable {
   public init() {  }
   public init(x: Float, y: Float) { self.x = x; self.y = y }
 }
-public protocol GCPhysicalInputSource {
+public protocol GCPhysicalInputSource: NSObjectProtocol {
   var elementLocalizedName: String? { get }
   var sfSymbolsName: String? { get }
   var elementAliases: Set<String> { get }
@@ -350,7 +350,7 @@ public struct GCPhysicalInputElementName: @unchecked Sendable {
   public static var shifter: GCPhysicalInputElementName { var it = GCPhysicalInputElementName(); it._which = "shifter"; return it }
   init() {}
 }
-public protocol GCPhysicalInputElementTypedName {
+public protocol GCPhysicalInputElementTypedName: Hashable, RawRepresentable<String>, Sendable {
   associatedtype PhysicalInputElement
 }
 public struct GCButtonElementName: @unchecked Sendable {
@@ -488,7 +488,7 @@ open class GCColor: NSObject, @unchecked Sendable {
   open var blue: Float = 0
   public convenience init(red: Float, green: Float, blue: Float) { self.init(); self.red = red; self.green = green; self.blue = blue }
 }
-public protocol GCTouchedStateInput {
+public protocol GCTouchedStateInput: NSObjectProtocol {
   var isTouched: Bool { get }
   var lastTouchedStateTimestamp: TimeInterval { get }
   var lastTouchedStateLatency: TimeInterval { get }
@@ -502,7 +502,7 @@ extension GCTouchedStateInput {
   public var touchedDidChangeHandler: ((any GCPhysicalInputElement, any GCTouchedStateInput, Bool) -> Void)? { nil }
   public var sources: Set<AnyHashable> { [] }
 }
-public protocol GCPressedStateInput {
+public protocol GCPressedStateInput: NSObjectProtocol {
   var isPressed: Bool { get }
   var lastPressedStateTimestamp: TimeInterval { get }
   var lastPressedStateLatency: TimeInterval { get }
@@ -527,7 +527,7 @@ open class GCRacingWheelInputState: NSObject, @unchecked Sendable {
   open var clutchPedal: (any GCButtonElement)? = nil
   open var shifter: GCGearShifterElement? = nil
 }
-public protocol GCAxisInput {
+public protocol GCAxisInput: NSObjectProtocol {
   var canWrap: Bool { get }
   var isAnalog: Bool { get }
   var value: Float { get }
@@ -549,7 +549,7 @@ open class GCGearShifterElement: NSObject, @unchecked Sendable {
   open var patternInput: (any GCSwitchPositionInput)? = nil
   open var sequentialInput: (any GCRelativeInput)? = nil
 }
-public protocol GCRelativeInput {
+public protocol GCRelativeInput: NSObjectProtocol {
   var isAnalog: Bool { get }
   var delta: Float { get }
   var deltaDidChangeHandler: ((any GCPhysicalInputElement, any GCRelativeInput, Float) -> Void)? { get }
@@ -568,7 +568,7 @@ extension GCRelativeInput {
 open class GCSteeringWheelElement: NSObject, @unchecked Sendable {
   open var maximumDegreesOfRotation: Float = 0
 }
-public protocol GCSwitchPositionInput {
+public protocol GCSwitchPositionInput: NSObjectProtocol {
   var positionRange: NSRange { get }
   var isSequential: Bool { get }
   var canWrap: Bool { get }
@@ -588,7 +588,7 @@ extension GCSwitchPositionInput {
   public var lastPositionLatency: TimeInterval { 0 }
   public var sources: Set<AnyHashable> { [] }
 }
-public protocol GCLinearInput {
+public protocol GCLinearInput: NSObjectProtocol {
   var canWrap: Bool { get }
   var isAnalog: Bool { get }
   var value: Float { get }
@@ -743,7 +743,7 @@ extension GCSpatialAccessory { public struct DidDisconnectMessage: @unchecked Se
   public init(spatialAccessory: GCSpatialAccessory) { self.spatialAccessory = spatialAccessory }
   init() {}
 } }
-public protocol GCPhysicalInputExtents {
+public protocol GCPhysicalInputExtents: NSObjectProtocol {
   var maximumValue: Double { get }
   var minimumValue: Double { get }
   var scaledValue: Double { get }

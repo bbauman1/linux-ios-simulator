@@ -321,17 +321,17 @@ public enum SSLClientCertificateState: Int32, Sendable {
   case certSent
   case certRejected
 }
-public protocol OS_sec_certificate {
+public protocol OS_sec_certificate: NSObjectProtocol {
 }
-public protocol OS_sec_identity {
+public protocol OS_sec_identity: NSObjectProtocol {
 }
-public protocol OS_sec_object {
+public protocol OS_sec_object: NSObjectProtocol {
 }
-public protocol OS_sec_protocol_metadata {
+public protocol OS_sec_protocol_metadata: NSObjectProtocol {
 }
-public protocol OS_sec_protocol_options {
+public protocol OS_sec_protocol_options: NSObjectProtocol {
 }
-public protocol OS_sec_trust {
+public protocol OS_sec_trust: NSObjectProtocol {
 }
 public struct extension_data_format: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt32

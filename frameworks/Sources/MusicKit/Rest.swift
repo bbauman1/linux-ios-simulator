@@ -85,7 +85,7 @@ extension SongFilter {
 public protocol StationFilter {
   var id: MusicItemID { get }
 }
-public protocol FilterableMusicItem {
+public protocol FilterableMusicItem: MusicItem {
   associatedtype FilterType
 }
 extension MusicDataRequest {
@@ -157,7 +157,7 @@ extension MusicSubscriptionOffer { public struct Options: @unchecked Sendable {
   public init(action: MusicSubscriptionOffer.Action, messageIdentifier: MusicSubscriptionOffer.MessageIdentifier, itemID: MusicItemID? = nil, affiliateToken: String? = nil, campaignToken: String? = nil) { self.action = action; self.messageIdentifier = messageIdentifier; self.itemID = itemID; self.affiliateToken = affiliateToken; self.campaignToken = campaignToken }
   init() {}
 } }
-public protocol MusicDeveloperTokenProvider {
+public protocol MusicDeveloperTokenProvider: Sendable {
   func developerToken(options: MusicTokenRequestOptions) async throws -> String
 }
 extension MusicDeveloperTokenProvider {
@@ -364,15 +364,15 @@ extension LibraryTrackSortProperties {
   public var title: String { "" }
   public var trackNumber: Int? { nil }
 }
-public protocol MusicCatalogTopLevelResourceRequesting {
+public protocol MusicCatalogTopLevelResourceRequesting: MusicItem {
 }
 public protocol MusicLibraryRequestFilterValueEquatable {
 }
 public protocol MusicLibraryRequestFilterValueMembershipComparable {
 }
-public protocol MusicPersonalRecommendationItem {
+public protocol MusicPersonalRecommendationItem: MusicItem {
 }
-public protocol PickableMusicItem {
+public protocol PickableMusicItem: MusicItem, Decodable, Encodable, Hashable {
 }
 extension MusicCatalogResourceRequestOption {
 }

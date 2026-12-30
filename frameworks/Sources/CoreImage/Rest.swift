@@ -87,7 +87,7 @@ extension CIFilterProtocol {
 extension CIPhotoEffect {
   public var extrapolate: Bool { false }
 }
-public protocol CICoreMLModel {
+public protocol CICoreMLModel: CIFilterProtocol {
   var headIndex: Float { get }
   var inputImage: CIImage? { get }
   var softmaxNormalization: Bool { get }
@@ -97,7 +97,7 @@ extension CICoreMLModel {
   public var inputImage: CIImage? { nil }
   public var softmaxNormalization: Bool { false }
 }
-public protocol CIPersonSegmentation {
+public protocol CIPersonSegmentation: CIFilterProtocol {
   var inputImage: CIImage? { get }
   var qualityLevel: Int { get }
 }
@@ -105,7 +105,7 @@ extension CIPersonSegmentation {
   public var inputImage: CIImage? { nil }
   public var qualityLevel: Int { 0 }
 }
-public protocol CISaliencyMap {
+public protocol CISaliencyMap: CIFilterProtocol {
   var inputImage: CIImage? { get }
 }
 extension CISaliencyMap {

@@ -258,7 +258,7 @@ open class PDFAnnotationTextWidget: NSObject, @unchecked Sendable {
   open func setAttributedStringValue(_ a: NSAttributedString!) { _idle() }
   open func setIsMultiline(_ a: Bool) { _idle() }
 }
-public protocol PDFPageOverlayViewProvider {
+public protocol PDFPageOverlayViewProvider: NSObjectProtocol {
   func pdfView(_ a: PDFView, overlayViewFor: PDFPage) -> UIView?
   func pdfView(_ a: PDFView, willDisplayOverlayView: UIView, for c: PDFPage)
   func pdfView(_ a: PDFView, willEndDisplayingOverlayView: UIView, for c: PDFPage)

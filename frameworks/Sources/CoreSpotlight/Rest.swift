@@ -389,7 +389,7 @@ public struct SearchableItemAttribute: Hashable, @unchecked Sendable {
   public static var supportsPhoneCall: SearchableItemAttribute { var it = SearchableItemAttribute(); it._which = "supportsPhoneCall"; return it }
   init() {}
 }
-public protocol CustomStage {
+public protocol CustomStage: Decodable, Encodable, Sendable {
   static var name: String { get }
   static var description: String { get }
   static var inputTypes: [SearchPipelineDataType] { get }
@@ -450,7 +450,7 @@ public struct ScoredSearchableItem: @unchecked Sendable {
   public init(item: SearchableItem, score: Double) { self.item = item; self.score = score }
   init() {}
 }
-public protocol ContactResolver {
+public protocol ContactResolver: Sendable {
   func userIdentity() -> ResolvedContact
 }
 extension ContactResolver {

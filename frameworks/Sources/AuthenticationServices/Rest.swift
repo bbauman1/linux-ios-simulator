@@ -148,7 +148,7 @@ public struct ASAuthorizationPublicKeyCredentialResidentKeyPreference: RawRepres
 extension ASAuthorizationPublicKeyCredentialDescriptor {
   public var credentialID: Data { Data() }
 }
-public protocol ASAuthorizationWebBrowserExternallyAuthenticatableRequest {
+public protocol ASAuthorizationWebBrowserExternallyAuthenticatableRequest: NSObjectProtocol {
   var authenticatedContext: LAContext? { get }
 }
 extension ASAuthorizationWebBrowserExternallyAuthenticatableRequest {
@@ -331,7 +331,7 @@ extension ASCredentialIdentityStoreError { public enum Code: Int, Sendable {
   case storeBusy = 2
   case storeDisabled = 1
 } }
-public protocol ASCredentialRequest {
+public protocol ASCredentialRequest: NSCopying, NSSecureCoding, NSObjectProtocol {
   var type: ASCredentialRequestType { get }
   var credentialIdentity: any ASCredentialIdentity { get }
 }
@@ -674,7 +674,7 @@ open class ASAuthorizationSingleSignOnCredential: NSObject, @unchecked Sendable 
   open var authorizedScopes: [ASAuthorization.Scope] = []
   open var authenticatedResponse: HTTPURLResponse? = nil
 }
-public protocol ASAuthorizationProviderExtensionAuthorizationRequestHandler {
+public protocol ASAuthorizationProviderExtensionAuthorizationRequestHandler: NSObjectProtocol {
   func beginAuthorization(with: ASAuthorizationProviderExtensionAuthorizationRequest)
   func cancelAuthorization(with: ASAuthorizationProviderExtensionAuthorizationRequest)
 }
@@ -723,7 +723,7 @@ open class ASAuthorizationProviderExtensionAuthorizationResult: NSObject, @unche
   public convenience init(HTTPAuthorizationHeaders: [String : String]) { self.init() }
   public convenience init(HTTPResponse: HTTPURLResponse, httpBody: Data? = nil) { self.init(); self.httpBody = httpBody }
 }
-public protocol ASAuthorizationProviderExtensionRegistrationHandler {
+public protocol ASAuthorizationProviderExtensionRegistrationHandler: NSObjectProtocol {
   func beginDeviceRegistration(loginManager: ASAuthorizationProviderExtensionLoginManager, options: ASAuthorizationProviderExtensionRequestOptions, completion: @escaping (ASAuthorizationProviderExtensionRegistrationResult) -> Void)
   func beginUserRegistration(loginManager: ASAuthorizationProviderExtensionLoginManager, userName: String?, method: ASAuthorizationProviderExtensionAuthenticationMethod, options: ASAuthorizationProviderExtensionRequestOptions, completion: @escaping (ASAuthorizationProviderExtensionRegistrationResult) -> Void)
   func registrationDidComplete()
@@ -943,7 +943,7 @@ extension ASAccountAuthenticationModificationControllerDelegate {
   public func accountAuthenticationModificationController(_ a: ASAccountAuthenticationModificationController, didSuccessfullyComplete: ASAccountAuthenticationModificationRequest, userInfo: [AnyHashable : Any]?) {  }
   public func accountAuthenticationModificationController(_ a: ASAccountAuthenticationModificationController, didFail: ASAccountAuthenticationModificationRequest, error: any Error) {  }
 }
-public protocol ASAccountAuthenticationModificationControllerPresentationContextProviding {
+public protocol ASAccountAuthenticationModificationControllerPresentationContextProviding: NSObjectProtocol {
 }
 open class ASAccountAuthenticationModificationExtensionContext: NSObject, @unchecked Sendable {
   open func completeUpgradeToSignInWithApple(userInfo: [AnyHashable : Any]? = nil) {  }

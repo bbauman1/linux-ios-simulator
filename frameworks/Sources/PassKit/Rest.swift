@@ -424,7 +424,7 @@ open class PKIdentityIntentToStore: NSObject, @unchecked Sendable {
   public static let willNotStore: PKIdentityIntentToStore = PKIdentityIntentToStore()
   public static func mayStore(days: Int) -> Self { _missing("mayStore") }
 }
-public protocol PKIdentityDocumentDescriptor {
+public protocol PKIdentityDocumentDescriptor: NSObjectProtocol {
   var elements: [PKIdentityElement] { get }
   var issuerIdentifiers: [Data] { get }
   func addElements(_ a: [PKIdentityElement], intentToStore: PKIdentityIntentToStore)
@@ -635,7 +635,7 @@ open class PKIssuerProvisioningExtensionPassEntry: NSObject, @unchecked Sendable
 open class PKIssuerProvisioningExtensionPaymentPassEntry: PKIssuerProvisioningExtensionPassEntry, @unchecked Sendable {
   private var _addRequestConfiguration: PKAddPaymentPassRequestConfiguration?; open var addRequestConfiguration: PKAddPaymentPassRequestConfiguration { get { if let it = _addRequestConfiguration { return it }; let it: PKAddPaymentPassRequestConfiguration = PKAddPaymentPassRequestConfiguration(); _addRequestConfiguration = it; return it } set { _addRequestConfiguration = newValue } }
 }
-public protocol PKIssuerProvisioningExtensionAuthorizationProviding {
+public protocol PKIssuerProvisioningExtensionAuthorizationProviding: NSObjectProtocol {
   var completionHandler: ((PKIssuerProvisioningExtensionAuthorizationResult) -> Void)? { get }
 }
 extension PKIssuerProvisioningExtensionAuthorizationProviding {

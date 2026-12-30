@@ -585,7 +585,7 @@ extension HKQuery {
   public static func predicateForUserAnnotatedMedications(isArchived: Bool) -> NSPredicate { _idle(); return NSPredicate(value: true) }
   public static func predicateForWorkoutEffortSamplesRelated(workout: HKWorkout, activity: HKWorkoutActivity? = nil) -> NSPredicate { _idle(); return NSPredicate(value: true) }
 }
-public protocol HKCategoryValuePredicateProviding {
+public protocol HKCategoryValuePredicateProviding: Hashable, RawRepresentable {
 }
 public struct HKQuantitySeriesSampleQueryDescriptor: @unchecked Sendable {
   private var _options: HKQuantitySeriesSampleQueryDescriptor.Options?; public var options: HKQuantitySeriesSampleQueryDescriptor.Options { get { _options ?? HKQuantitySeriesSampleQueryDescriptor.Options() } set { _options = newValue } }

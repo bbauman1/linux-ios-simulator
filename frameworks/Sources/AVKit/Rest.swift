@@ -63,7 +63,7 @@ extension AVPlayerViewControllerDelegate {
   public func playerViewController(_ a: AVPlayerViewController, skipToPreviousChannel: @escaping (Bool) -> Void) {  }
   public func playerViewController(_ a: AVPlayerViewController, restoreUserInterfaceForFullScreenExitWithCompletionHandler: @escaping (Bool) -> Void) { restoreUserInterfaceForFullScreenExitWithCompletionHandler(false) }
 }
-public protocol AVPlayerViewControllerAnimationCoordinator {
+public protocol AVPlayerViewControllerAnimationCoordinator: NSObjectProtocol {
   func addCoordinatedAnimations(_ a: (() -> Void)?, completion: ((Bool) -> Void)?)
 }
 extension AVPlayerViewControllerAnimationCoordinator {

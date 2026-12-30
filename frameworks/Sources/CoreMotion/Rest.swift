@@ -14,7 +14,7 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 extension CMMotionManager {
   public static var authorizationStatus: CMAuthorizationStatus { .notDetermined }
 }
-public protocol CMBodyIdentifiable {
+public protocol CMBodyIdentifiable: NSObjectProtocol {
 }
 extension CMCalibratedMagneticField {
   public init(field: CMMagneticField, accuracy: CMMagneticFieldCalibrationAccuracy) { self.field = field; self.accuracy = accuracy }

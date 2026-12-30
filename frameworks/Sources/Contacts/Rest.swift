@@ -100,7 +100,7 @@ open class CNChangeHistoryUpdateContactEvent: NSObject, @unchecked Sendable {
 open class CNChangeHistoryUpdateGroupEvent: NSObject, @unchecked Sendable {
   private var _group: CNGroup?; open var group: CNGroup { get { if let it = _group { return it }; let it: CNGroup = CNGroup(); _group = it; return it } set { _group = newValue } }
 }
-public protocol CNChangeHistoryEventVisitor {
+public protocol CNChangeHistoryEventVisitor: NSObjectProtocol {
   func visit(_ a: CNChangeHistoryAddContactEvent)
   func visit(_ a: CNChangeHistoryUpdateContactEvent)
   func visit(_ a: CNChangeHistoryDeleteContactEvent)

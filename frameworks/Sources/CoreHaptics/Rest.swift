@@ -15,7 +15,7 @@ extension CHHapticDeviceCapability {
   public func attributes(forDynamicParameter: CHHapticDynamicParameter.ID) throws -> any CHHapticParameterAttributes { throw _unavailable() }
   public func attributes(forEventParameter: CHHapticEvent.ParameterID, eventType: CHHapticEvent.EventType) throws -> any CHHapticParameterAttributes { throw _unavailable() }
 }
-public protocol CHHapticParameterAttributes {
+public protocol CHHapticParameterAttributes: NSObjectProtocol {
   var defaultValue: Float { get }
   var minValue: Float { get }
   var maxValue: Float { get }

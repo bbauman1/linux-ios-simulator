@@ -136,7 +136,7 @@ extension SubscriptionStoreControlStyleConfiguration.Section { public struct ID:
 extension SubscriptionStoreControlStyleConfiguration { public struct Icon: @unchecked Sendable {
   init() {}
 } }
-public protocol SubscriptionStoreControlPlacement {
+public protocol SubscriptionStoreControlPlacement: RawRepresentable {
   static var automatic: Self { get }
 }
 public struct AutomaticSubscriptionOfferViewStyle: @unchecked Sendable {

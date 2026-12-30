@@ -21,7 +21,7 @@ open class VTFrameProcessor: NSObject, @unchecked Sendable {
   open func endSession() { _idle() }
   open func process(parameters: any VTFrameProcessorParameters) async throws -> any VTFrameProcessorParameters { try await withCheckedThrowingContinuation { (done: CheckedContinuation<any VTFrameProcessorParameters, any Error>) in process(parameters: parameters, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
-public protocol VTFrameProcessorConfiguration {
+public protocol VTFrameProcessorConfiguration: NSObjectProtocol, Sendable {
   static var isSupported: Bool { get }
   static var maximumDimensions: CMVideoDimensions? { get }
   static var minimumDimensions: CMVideoDimensions? { get }
@@ -48,7 +48,7 @@ extension VTFrameProcessorFrame { public struct ReadOnlyFrame: @unchecked Sendab
   public var timeStamp: CMTime = .invalid
   init() {}
 } }
-public protocol VTFrameProcessorParameters {
+public protocol VTFrameProcessorParameters: NSObjectProtocol {
   var sourceFrame: VTFrameProcessorFrame { get }
   var destinationFrame: VTFrameProcessorFrame? { get }
   var destinationFrames: [VTFrameProcessorFrame]? { get }

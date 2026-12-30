@@ -311,7 +311,7 @@ open class MPPlayableContentManager: NSObject, @unchecked Sendable {
   open func endUpdates() { _idle() }
   open func reloadData() { _idle() }
 }
-public protocol MPPlayableContentDataSource {
+public protocol MPPlayableContentDataSource: NSObjectProtocol {
   func contentItem(at: IndexPath) -> MPContentItem?
   func contentItem(forIdentifier: String, completionHandler: @escaping (MPContentItem?, (any Error)?) -> Void)
   func beginLoadingChildItems(at: IndexPath, completionHandler: @escaping ((any Error)?) -> Void)

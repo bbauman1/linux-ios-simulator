@@ -90,7 +90,7 @@ extension SpeechDetector { public struct Result: @unchecked Sendable {
 extension SpeechModule {
   public var availableCompatibleAudioFormats: [AVAudioFormat] { [] }
 }
-public protocol LocaleDependentSpeechModule {
+public protocol LocaleDependentSpeechModule: SpeechModule {
   var selectedLocales: [Locale] { get }
   static var supportedLocales: [Locale] { get }
   static func supportedLocale(equivalentTo: Locale) async -> Locale?

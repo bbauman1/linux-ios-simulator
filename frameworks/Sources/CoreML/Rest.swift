@@ -169,7 +169,7 @@ open class MLMetricKey: NSObject, @unchecked Sendable {
   public static let epochIndex: MLMetricKey = MLMetricKey()
   public static let miniBatchIndex: MLMetricKey = MLMetricKey()
 }
-public protocol MLWritable {
+public protocol MLWritable: NSObjectProtocol {
   func write(to: URL) throws
 }
 extension MLWritable {
@@ -286,7 +286,7 @@ open class MLGPUComputeDevice: NSObject, @unchecked Sendable {
 open class MLNeuralEngineComputeDevice: NSObject, @unchecked Sendable {
   open var totalCoreCount: Int = 0
 }
-public protocol MLComputeDeviceProtocol {
+public protocol MLComputeDeviceProtocol: NSObjectProtocol {
 }
 open class MLComputePlan: NSObject, @unchecked Sendable {
   open var modelStructure: MLModelStructure = .unsupported
@@ -478,9 +478,9 @@ extension MLTensor { public enum PaddingMode: Sendable {
   case reflection
   case symmetric
 } }
-public protocol MLTensorScalar {
+public protocol MLTensorScalar: Sendable {
 }
-public protocol MLTensorRangeExpression {
+public protocol MLTensorRangeExpression: Sendable {
   static var newAxis: any MLTensorRangeExpression { get }
   static var squeezeAxis: any MLTensorRangeExpression { get }
   static var fillAll: any MLTensorRangeExpression { get }

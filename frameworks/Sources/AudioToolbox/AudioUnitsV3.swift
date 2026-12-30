@@ -268,7 +268,7 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
     let inner = internalRenderBlock, waiting = waiting
     return { [weak self] flags, at, frames, bus, out, pull in
       guard let self, allocated else { return kAudioUnitErr_Uninitialized }; guard frames <= maximumFramesToRender else { return kAudioUnitErr_TooManyFramesToProcess }
-      let watching = lock.withLock { Array(observers.values) }; for one in watching { one([.unitRenderAction_PreRender], at, frames, bus) }
+      let watching = lock.withLock { Array(self.observers.values) }; for one in watching { one([.unitRenderAction_PreRender], at, frames, bus) }
       let events = waiting.take(Int64(at.pointee.mSampleTime), Int64(frames)); defer { for one in events { UnsafeMutableRawPointer(one).deallocate() } }
       let status = inner(flags, at, frames, bus, out, events.first.map { UnsafePointer($0) }, pull)
       for one in watching { one(status == noErr ? [.unitRenderAction_PostRender] : [.unitRenderAction_PostRender, .unitRenderAction_PostRenderError], at, frames, bus) }; return status

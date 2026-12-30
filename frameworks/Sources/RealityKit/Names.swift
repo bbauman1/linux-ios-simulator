@@ -34,7 +34,7 @@ extension Entity {
   public func applyTapForBehaviors() -> Bool { false }
   public func playAudio(_ a: AudioResource, at: AVAudioTime) throws -> AudioPlaybackController { throw _unavailable() }
 }
-public protocol Resource {
+public protocol Resource: Sendable {
 }
 public struct ReferenceComponent: @unchecked Sendable {
   public var loadingPolicy: ReferenceComponent.LoadingPolicy = .immediate
@@ -374,7 +374,7 @@ extension ARView { public struct RenderCallbacks: @unchecked Sendable {
   public var postProcess: ((ARView.PostProcessContext) -> Void)? = nil
   public init() {  }
 } }
-public protocol PostProcessEffect {
+public protocol PostProcessEffect: Sendable {
   func prepare(for a: any MTLDevice)
 }
 extension PostProcessEffect {
@@ -751,7 +751,7 @@ extension SceneUnderstandingComponent { public enum Origin: Sendable {
   case system
   case user
 } }
-public protocol HasSceneUnderstanding {
+public protocol HasSceneUnderstanding: Entity {
   var sceneUnderstanding: SceneUnderstandingComponent { get }
 }
 public enum AnchorStateEvents: Sendable {
@@ -1144,9 +1144,9 @@ open class BehaviorTreeResource: NSObject, @unchecked Sendable {
   public convenience init(definition: Data) throws { self.init() }
   public static func validate(definition: Data) -> [String] { [] }
 }
-public protocol BehaviorTreeAction {
+public protocol BehaviorTreeAction: EntityAction {
 }
-public protocol BehaviorTreeActionHandler {
+public protocol BehaviorTreeActionHandler: ActionHandlerProtocol {
 }
 public enum ActionResult: Sendable {
   case success
@@ -1644,7 +1644,7 @@ public struct OrientedBoundingBox: @unchecked Sendable {
 extension MeshBufferContainer {
   public var blendShapeNames: [String] { [] }
 }
-public protocol MeshBufferSemantic {
+public protocol MeshBufferSemantic: Identifiable {
   associatedtype Element
   var id: MeshBuffers.Identifier { get }
 }
@@ -2620,7 +2620,7 @@ extension BodyTrackingComponent { public enum Target: Sendable, Equatable {
 } }
 open class BodyTrackedEntity: NSObject, @unchecked Sendable {
 }
-public protocol HasBodyTracking {
+public protocol HasBodyTracking: HasTransform {
   var bodyTracking: BodyTrackingComponent { get }
 }
 public struct ProjectiveTransformCameraComponent: @unchecked Sendable {
@@ -2774,7 +2774,7 @@ extension NetworkCompatibilityToken { public enum Compatibility: Sendable {
   case compatible
   case sessionProtocolVersionMismatch
 } }
-public protocol TransientComponent {
+public protocol TransientComponent: Component {
 }
 public struct SpatialAudioComponent: @unchecked Sendable {
   private var _directivity: Audio.Directivity?; public var directivity: Audio.Directivity { get { _directivity ?? _missing() } set { _directivity = newValue } }
@@ -3101,7 +3101,7 @@ public struct MeshDeformerComponent: @unchecked Sendable {
   public init(from: [MeshDeformationStack]) throws {  }
   init() {}
 }
-public protocol MeshDeformer {
+public protocol MeshDeformer: Decodable, Encodable, Equatable, Sendable {
   static var type: String { get }
   var type: String { get }
   var mode: MeshDeformerExecutionMode { get }
@@ -4459,7 +4459,7 @@ public struct GeometricPinsComponent: @unchecked Sendable {
   public func removePin(named: String) -> GeometricPin? { nil }
   public func set(pin: GeometricPin) {  }
 }
-public protocol PhysicsJoint {
+public protocol PhysicsJoint: Equatable {
   var checksForInternalCollisions: Bool { get }
   var isActive: Bool { get }
   var pin0: GeometricPin { get }
