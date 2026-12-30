@@ -39,3 +39,26 @@ typealias fpos_t = Int64
 // Linux Foundation marks these as unavailable. Its URLSession never asks for them, so code that handles them compiles and does not run.
 @usableFromInline nonisolated let NSURLAuthenticationMethodServerTrust = "NSURLAuthenticationMethodServerTrust"
 @usableFromInline nonisolated let NSURLAuthenticationMethodClientCertificate = "NSURLAuthenticationMethodClientCertificate"
+
+// Apple's versions are older than Swift's rules for concurrency. Code in Swift 5 that touches the main actor in these blocks gets a warning there,
+// and an error from Linux's.
+extension NotificationCenter {
+  @preconcurrency @usableFromInline
+  nonisolated func addObserver(forName name: Notification.Name?, object: Any?, queue: OperationQueue?, using block: @escaping @Sendable (Notification) -> Void) -> any NSObjectProtocol {
+    simulatorObserver(self, name, object, queue, block)
+  }
+}
+extension Timer {
+  @preconcurrency @usableFromInline
+  nonisolated convenience init(timeInterval interval: TimeInterval, repeats: Bool, block: @escaping @Sendable (Timer) -> Void) {
+    self.init(fire: Date(timeIntervalSinceNow: interval), interval: interval, repeats: repeats, block: block)
+  }
+}
+extension OperationQueue {
+  @preconcurrency @usableFromInline
+  nonisolated func addOperation(_ block: @escaping @Sendable () -> Void) { addOperation(BlockOperation(block: block)) }
+}
+extension RunLoop {
+  @preconcurrency @usableFromInline
+  nonisolated func perform(_ block: @escaping @Sendable () -> Void) { simulatorPerform(self, block) }
+}

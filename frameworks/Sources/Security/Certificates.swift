@@ -286,3 +286,8 @@ public func SecCreateSharedWebCredentialPassword() -> CFString? {
 // MARK: Certificates of servers. URLSession on Linux checks them by itself and never asks the app.
 extension URLProtectionSpace { public var serverTrust: SecTrust? { nil } }
 extension URLCredential { public convenience init(trust: SecTrust) { self.init(user: "", password: "", persistence: .none) } }
+
+extension URLCredential {
+    /// Linux's URLSession shows no certificate of its own to a server, so such a server refuses the connection.
+    public convenience init(identity: SecIdentity, certificates: [Any]?, persistence: URLCredential.Persistence) { self.init(user: "", password: "", persistence: persistence) }
+}

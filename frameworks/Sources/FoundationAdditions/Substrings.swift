@@ -49,3 +49,7 @@ extension URLResourceValues {
   public var volumeAvailableCapacityForImportantUsage: Int64? { room() }
   public var volumeAvailableCapacityForOpportunisticUsage: Int64? { room() }
 }
+extension StringProtocol {
+  /// Linux has this for String only.
+  public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { NSString(string: String(self)).applyingTransform(transform, reverse: reverse) }
+}

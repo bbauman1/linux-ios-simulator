@@ -1,13 +1,11 @@
 @_exported import AppIntents
 @_exported import SwiftUI
 
-extension IntentResult where Self == IntentResultContainer<Never> {
-  public static func result(view: some View) -> Self { Self(_value: nil, view: view) }
-  public static func result(dialog: IntentDialog, view: some View) -> Self { Self(_value: nil, dialog: dialog, view: view) }
-}
 extension IntentResult {
-  public static func result<V>(value: V, view: some View) -> Self where Self == IntentResultContainer<V> { Self(_value: value, view: view) }
-  public static func result<V>(value: V, dialog: IntentDialog, view: some View) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, view: view) }
+  public static func result<S: View>(view: S) -> Self where Self == IntentResultContainer<Never, Never, S, Never> { Self(_value: nil, view: view) }
+  public static func result<S: View>(dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<Never, Never, S, IntentDialog> { Self(_value: nil, dialog: dialog, view: view) }
+  public static func result<V, S: View>(value: V, view: S) -> Self where Self == IntentResultContainer<V, Never, S, Never> { Self(_value: value, view: view) }
+  public static func result<V, S: View>(value: V, dialog: IntentDialog, view: S) -> Self where Self == IntentResultContainer<V, Never, S, IntentDialog> { Self(_value: value, dialog: dialog, view: view) }
 }
 @MainActor private func run(_ intent: some AppIntent) {
   OpenURLIntent._open = { EnvironmentValues().openURL($0) }

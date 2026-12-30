@@ -71,6 +71,7 @@ public struct LocalizedStringResource: ExpressibleByStringInterpolation, Equatab
   public enum BundleDescription: Equatable, Codable, Sendable {
     case main, atURL(URL)
     public static func forClass(_ type: AnyClass) -> Self { .atURL(Bundle(for: type).bundleURL) }
+    init(_ bundle: Bundle) { self = bundle == .main ? .main : .atURL(bundle.bundleURL) }
     var bundle: Bundle { switch self { case .main: .main; case .atURL(let url): Bundle(url: url) ?? .main } }
   }
   public let key: String
@@ -84,6 +85,12 @@ public struct LocalizedStringResource: ExpressibleByStringInterpolation, Equatab
   }
   public init(_ key: StaticString, defaultValue: String.LocalizationValue, table: String? = nil, locale: Locale = .current, bundle: BundleDescription = .main, comment: StaticString? = nil) {
     self.key = "\(key)"; self.defaultValue = defaultValue; self.table = table; self.locale = locale; self.bundle = bundle
+  }
+  public init(_ keyAndValue: String.LocalizationValue, table: String? = nil, locale: Locale = .current, bundle: Bundle, comment: StaticString? = nil) {
+    self.init(keyAndValue, table: table, locale: locale, bundle: BundleDescription(bundle), comment: comment)
+  }
+  public init(_ key: StaticString, defaultValue: String.LocalizationValue, table: String? = nil, locale: Locale = .current, bundle: Bundle, comment: StaticString? = nil) {
+    self.init(key, defaultValue: defaultValue, table: table, locale: locale, bundle: BundleDescription(bundle), comment: comment)
   }
   public init(stringLiteral value: String) { self.init(String.LocalizationValue(value)) }
   public init(stringInterpolation: String.LocalizationValue.StringInterpolation) { self.init(String.LocalizationValue(stringInterpolation: stringInterpolation)) }

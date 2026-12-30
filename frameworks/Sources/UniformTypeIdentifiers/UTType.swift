@@ -216,3 +216,16 @@ private func extensionToAdd(for type: UTType, current: String) -> String? {
     if type.tags[.filenameExtension]?.contains(current.lowercased()) == true { return nil }
     return type.preferredFilenameExtension
 }
+
+/// Linux's Foundation knows no content types. The path that it gives for this key is enough to find them.
+extension URLResourceKey { public static let contentTypeKey = URLResourceKey.pathKey }
+extension URLResourceValues {
+    public var contentType: UTType? {
+        guard let path else { return nil }
+        let name = (path as NSString).pathExtension
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) else { return nil }
+        if isFolder.boolValue { return (name.isEmpty ? nil : UTType(filenameExtension: name, conformingTo: .directory)) ?? .folder }
+        return (name.isEmpty ? nil : UTType(filenameExtension: name)) ?? .data
+    }
+}

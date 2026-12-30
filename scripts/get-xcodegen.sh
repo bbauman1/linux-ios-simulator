@@ -13,7 +13,9 @@ work=$(mktemp -d "$sim/xcodegen.XXXXXX"); trap 'rm -rf "$work"' EXIT
     [ "$(git -C "$work/source" rev-parse HEAD)" = $commit ] &&
     PATH=$sim/swift/usr/bin:$PATH swift build -c release --product xcodegen --package-path "$work/source"; } > "$sim/logs/xcodegen.log" 2>&1 ||
   { tail -20 "$sim/logs/xcodegen.log" >&2; echo "XcodeGen could not be built. All output: $sim/logs/xcodegen.log" >&2; exit 1; }
-mkdir "$work/new"; cp -r "$work"/source/.build/release/{xcodegen,XcodeGen_XcodeGenKit.resources} "$work/new/"
+# It looks for its presets beside itself. The link to them that SwiftPM makes leads nowhere.
+mkdir "$work/new"; cp "$work/source/.build/release/xcodegen" "$work/new/"; cp -r "$work/source/SettingPresets" "$work/new/"
+[ -f "$work/new/SettingPresets/base.yml" ] || { echo "XcodeGen has no presets" >&2; exit 1; }
 strip "$work/new/xcodegen" 2> /dev/null || true
 echo $version > "$work/new/.version"
 rm -rf "$to"; mv "$work/new" "$to"

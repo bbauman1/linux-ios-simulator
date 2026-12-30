@@ -77,7 +77,7 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
   }
   private var fixed: String? { ProcessInfo.processInfo.environment["SIM_NOTIFICATIONS"] }
   private var denied: Bool { fixed.map { $0 == "deny" } ?? UserDefaults.standard.bool(forKey: Self.refusedKey) }
-  open func requestAuthorization(options: UNAuthorizationOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) {
+  @preconcurrency open func requestAuthorization(options: UNAuthorizationOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) {
     let finish: @Sendable () -> Void = {
       if !self.denied || self.fixed != nil { UserDefaults.standard.set(Int(options.rawValue), forKey: Self.key) }
       self.queue.async { completionHandler(!self.denied, self.fixed == "deny" ? UNError(.notificationsNotAllowed) : nil) }

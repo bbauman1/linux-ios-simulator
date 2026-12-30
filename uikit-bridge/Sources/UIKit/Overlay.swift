@@ -174,6 +174,7 @@ extension UIPointerStyle {
     public convenience init(effect: UIPointerEffect) { self.init(effect: effect, shape: nil) }
     public convenience init(shape: UIPointerShape) { self.init(shape: shape, constrainedAxes: []) }
 }
+extension UIPointerRegion { public convenience init(rect: CGRect) { self.init(rect: rect, identifier: nil) } }
 extension UIPointerShape {
     public static let defaultCornerRadius: CGFloat = 8
     public static func path(_ path: UIBezierPath) -> UIPointerShape { UIPointerShape(path: path) }
@@ -183,6 +184,7 @@ extension UIPointerShape {
 }
 extension UIPointerEffect {
     public typealias TintMode = UIPointerEffectTintMode
+    public static func automatic(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerEffect(preview: preview) }
     public static func highlight(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerHighlightEffect(preview: preview) }
     public static func lift(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerLiftEffect(preview: preview) }
     public static func hover(_ preview: UITargetedPreview, preferredTintMode: UIPointerEffect.TintMode = .overlay, prefersShadow: Bool = false, prefersScaledContent: Bool = true) -> UIPointerEffect {

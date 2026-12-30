@@ -64,6 +64,13 @@ public struct IPv6Address: IPAddress {
     public var debugDescription: String { print(AF_INET6, rawValue) }
 }
 
+/// What C code calls an endpoint. Nothing here makes one.
+public final class OS_nw_endpoint: Hashable, Sendable {
+    init() {}
+    public static func == (a: OS_nw_endpoint, b: OS_nw_endpoint) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+}
+public typealias nw_endpoint_t = OS_nw_endpoint
 public enum NWEndpoint: Hashable, Sendable, CustomDebugStringConvertible {
     public enum Host: Hashable, Sendable, CustomDebugStringConvertible, ExpressibleByStringLiteral {
         case name(String, NWInterface?)
@@ -114,6 +121,7 @@ public enum NWEndpoint: Hashable, Sendable, CustomDebugStringConvertible {
     case service(name: String, type: String, domain: String, interface: NWInterface?)
     case unix(path: String)
     case url(URL)
+    case opaque(nw_endpoint_t)
 
     public var interface: NWInterface? {
         switch self {
@@ -128,6 +136,7 @@ public enum NWEndpoint: Hashable, Sendable, CustomDebugStringConvertible {
         case .service(let name, let type, let domain, _): "\(name).\(type)\(domain)"
         case .unix(let path): path
         case .url(let url): url.absoluteString
+        case .opaque: "opaque"
         }
     }
 }

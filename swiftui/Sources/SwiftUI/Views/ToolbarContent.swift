@@ -27,8 +27,11 @@ extension View {
 }
 extension ToolbarItem {
     /// An item that people could move in a bar they can customize. Bars here can't be customized, so the name isn't used.
-    public init(id: String, placement: ToolbarItemPlacement = .automatic, showsByDefault: Bool = true, @ViewBuilder content: () -> Content) { self.init(placement: placement, content: content) }
+    public init(id: String, placement: ToolbarItemPlacement = .automatic, showsByDefault: Bool = true, @ViewBuilder content: () -> Content) where ID == String {
+        (self.id, self.placement, self.content) = (id, placement, content())
+    }
 }
+extension ToolbarItem: Identifiable where ID: Hashable {}
 extension ToolbarItemGroup: CustomizableToolbarContent {}
 extension ToolbarSpacer: CustomizableToolbarContent {}
 extension Group: ToolbarContent where Content: ToolbarContent {

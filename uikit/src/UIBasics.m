@@ -26,6 +26,7 @@ const UIFontWeight UIFontWeightUltraLight = -0.8, UIFontWeightThin = -0.6, UIFon
 UIFontTextStyle const UIFontTextStyleLargeTitle = @"UICTFontTextStyleTitle0", UIFontTextStyleSubheadline = @"UICTFontTextStyleSubhead";
 STYLE(Title1) STYLE(Title2) STYLE(Title3) STYLE(Headline)
 STYLE(Body) STYLE(Callout) STYLE(Footnote) STYLE(Caption1) STYLE(Caption2)
+STYLE(ExtraLargeTitle) STYLE(ExtraLargeTitle2)
 
 // UIKit weights are -1...1; the renderer takes 100...900.
 static double RendererWeight(UIFontWeight w) {

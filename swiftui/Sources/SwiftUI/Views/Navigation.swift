@@ -174,10 +174,11 @@ private struct ScrollEdgeStyle: PaintableStyle {
     func paint(in env: EnvironmentValues) -> Paint { Material.scrollEdge(in: env, isGrouped: isGrouped) }
 }
 public struct _ToolbarEntries { let list: [ToolbarEntry] }
-public struct ToolbarItem<Content: View>: ToolbarContent {
+public struct ToolbarItem<ID, Content: View>: ToolbarContent {
     public typealias Body = Never
+    public let id: ID
     let placement: ToolbarItemPlacement, content: Content
-    public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
+    public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) where ID == () { (self.id, self.placement, self.content) = ((), placement, content()) }
     public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content.environment(\.isInBar, true)))]) }
 }
 public struct ToolbarItemGroup<Content: View>: ToolbarContent {

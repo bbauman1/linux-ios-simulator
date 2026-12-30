@@ -38,6 +38,7 @@ enum SwiftFeatures {
         let concurrency = settings.string("SWIFT_STRICT_CONCURRENCY")
         if !concurrency.isEmpty, !isSwift6 { result.append("-strict-concurrency=" + concurrency) }
         if settings.string("SWIFT_DEFAULT_ACTOR_ISOLATION") == "MainActor" { result += ["-default-isolation", "MainActor"] }
+        if settings.string("SWIFT_OBJC_INTEROP_MODE") == "objcxx" { result.append("-cxx-interoperability-mode=default") }
         if settings.bool("SWIFT_STRICT_MEMORY_SAFETY") { result.append("-strict-memory-safety") }
         if settings.bool("SWIFT_ENABLE_BARE_SLASH_REGEX"), !isSwift6 { result.append("-enable-bare-slash-regex") }
         return result

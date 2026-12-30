@@ -527,6 +527,7 @@ extension Menu where Label == Text {
 }
 extension Menu where Label == SwiftUI.Label<Text, Image> {
     public init(_ title: LocalizedStringKey, systemImage: String, @ViewBuilder content: () -> Content) { self.init(content: content) { SwiftUI.Label(title, systemImage: systemImage) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, @ViewBuilder content: () -> Content) { self.init(content: content) { SwiftUI.Label(title, systemImage: systemImage) } }
 }
 private struct PreviewShapeKey: PreferenceKey {
     static var defaultValue: PreviewShape? { nil }

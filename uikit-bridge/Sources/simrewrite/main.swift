@@ -855,7 +855,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
 
         \(r.imports.contains("Foundation") ? "" : r.access + "import Foundation")
         fileprivate extension Foundation.Timer {
-            @discardableResult static func scheduledTimer(withTimeInterval interval: Foundation.TimeInterval, repeats: Bool, block: @escaping @Sendable (Foundation.Timer) -> Void) -> Foundation.Timer {
+            @preconcurrency @discardableResult static func scheduledTimer(withTimeInterval interval: Foundation.TimeInterval, repeats: Bool, block: @escaping @Sendable (Foundation.Timer) -> Void) -> Foundation.Timer {
                 let t = Foundation.Timer(timeInterval: interval, repeats: repeats, block: block)
                 Foundation.RunLoop.current.add(t, forMode: .default)
                 return t

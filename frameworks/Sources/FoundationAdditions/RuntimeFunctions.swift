@@ -4,7 +4,7 @@ import Foundation
 
 public typealias Method = OpaquePointer
 /// The implementation of a method. It can only be called through a closure type of one of the shapes in UIKit's `unsafeBitCast`.
-public struct IMP { public let object: AnyObject, name: String; public init(object: AnyObject, name: String) { self.object = object; self.name = name } }
+public struct IMP: Equatable { public static func == (a: Self, b: Self) -> Bool { a.object === b.object && a.name == b.name }; public let object: AnyObject, name: String; public init(object: AnyObject, name: String) { self.object = object; self.name = name } }
 public typealias objc_property_t = OpaquePointer
 public typealias Ivar = OpaquePointer
 
