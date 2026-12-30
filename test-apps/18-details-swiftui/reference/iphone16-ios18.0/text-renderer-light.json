@@ -1,0 +1,162 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Plain words, then marked ones, and enough of them for several lines.",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              74.167,
+              219.333,
+              244.667,
+              64.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Plain words, then marked ones, and enough of them for several lines.",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              64.167,
+              297.667,
+              264.667,
+              84.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Plain words, then marked ones, and enough of them for several lines.",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              64.167,
+              386,
+              264.667,
+              84.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Plain words, then marked ones, and enough of them for several lines.",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              64.167,
+              474.333,
+              264.667,
+              84.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Plain words, then marked ones, and enough of them for several lines.",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              59.667,
+              562.667,
+              273.667,
+              40.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Big letters",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              113.667,
+              607,
+              165.667,
+              60.667
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
