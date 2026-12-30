@@ -1,0 +1,156 @@
+import Foundation
+import UIKit
+
+public enum MPMusicPlaybackState: Int, Sendable { case stopped, playing, paused, interrupted, seekingForward, seekingBackward }
+public enum MPMusicRepeatMode: Int, Sendable { case `default`, none, one, all }
+public enum MPMusicShuffleMode: Int, Sendable { case `default`, off, songs, albums }
+extension NSNotification.Name {
+  public static let MPMusicPlayerControllerPlaybackStateDidChange = Self("MPMusicPlayerControllerPlaybackStateDidChangeNotification")
+  public static let MPMusicPlayerControllerNowPlayingItemDidChange = Self("MPMusicPlayerControllerNowPlayingItemDidChangeNotification")
+  public static let MPMusicPlayerControllerVolumeDidChange = Self("MPMusicPlayerControllerVolumeDidChangeNotification")
+  public static let MPMusicPlayerControllerQueueDidChange = Self("MPMusicPlayerControllerQueueDidChangeNotification")
+}
+public protocol MPMediaPlayback: AnyObject {
+  func prepareToPlay()
+  var isPreparedToPlay: Bool { get }
+  func play()
+  func pause()
+  func stop()
+  var currentPlaybackTime: TimeInterval { get set }
+  var currentPlaybackRate: Float { get set }
+  func beginSeekingForward()
+  func beginSeekingBackward()
+  func endSeeking()
+}
+open class MPMusicPlayerQueueDescriptor: NSObject, @unchecked Sendable {}
+open class MPMusicPlayerStoreQueueDescriptor: MPMusicPlayerQueueDescriptor, @unchecked Sendable {
+  open var storeIDs: [String]?, startItemID: String?
+  var starts: [String: TimeInterval] = [:]
+  public init(storeIDs: [String]) { self.storeIDs = storeIDs }
+  open func setStartTime(_ startTime: TimeInterval, forItemWithStoreID storeID: String) { starts[storeID] = startTime }
+  open func setEndTime(_ endTime: TimeInterval, forItemWithStoreID storeID: String) {}
+}
+open class MPMusicPlayerMediaItemQueueDescriptor: MPMusicPlayerQueueDescriptor, @unchecked Sendable {
+  public let query: MPMediaQuery, itemCollection: MPMediaItemCollection
+  open var startItem: MPMediaItem?
+  public init(query: MPMediaQuery) { self.query = query; itemCollection = MPMediaItemCollection(items: query.items ?? []) }
+  public init(itemCollection: MPMediaItemCollection) { query = MPMediaQuery(); self.itemCollection = itemCollection }
+}
+open class MPMusicPlayerPlayParameters: NSObject, @unchecked Sendable {
+  public let dictionary: [String: Any]
+  public init?(dictionary: [String: Any]) { guard dictionary["id"] is String else { return nil }; self.dictionary = dictionary }
+}
+open class MPMusicPlayerPlayParametersQueueDescriptor: MPMusicPlayerQueueDescriptor, @unchecked Sendable {
+  open var playParametersQueue: [MPMusicPlayerPlayParameters], startItemPlayParameters: MPMusicPlayerPlayParameters?
+  public init(playParametersQueue: [MPMusicPlayerPlayParameters]) { self.playParametersQueue = playParametersQueue }
+}
+
+/// Keeps a queue and a state, and makes no sound. Without access it can't be prepared and stays stopped.
+open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendable {
+  private static let system = MPMusicPlayerController(), queuePlayer = MPMusicPlayerApplicationController()
+  open class var systemMusicPlayer: MPMusicPlayerController & MPSystemMusicPlayerController { system }
+  open class var applicationMusicPlayer: MPMusicPlayerController { queuePlayer }
+  open class var applicationQueuePlayer: MPMusicPlayerApplicationController { queuePlayer }
+  private var items: [MPMediaItem] = [], starts: [String: TimeInterval] = [:], index = 0, played: TimeInterval = 0, since: Date?, announces = 0
+
+  open private(set) var playbackState = MPMusicPlaybackState.stopped { didSet { if playbackState != oldValue { post(.MPMusicPlayerControllerPlaybackStateDidChange) } } }
+  open var repeatMode = MPMusicRepeatMode.default, shuffleMode = MPMusicShuffleMode.default
+  open var nowPlayingItem: MPMediaItem? {
+    get { items.indices.contains(index) ? items[index] : nil }
+    set { if let newValue, let at = items.firstIndex(where: { $0 === newValue }) { go(at) } }
+  }
+  open var indexOfNowPlayingItem: Int { items.indices.contains(index) ? index : NSNotFound }
+  open func beginGeneratingPlaybackNotifications() { announces += 1 }
+  open func endGeneratingPlaybackNotifications() { announces = max(announces - 1, 0) }
+  private func post(_ name: NSNotification.Name) { if announces > 0 { DispatchQueue.main.async { NotificationCenter.default.post(name: name, object: self) } } }
+  private func go(_ to: Int) { index = to; played = nowPlayingItem.flatMap { starts[$0.playbackStoreID] } ?? 0; if since != nil { since = Date() }; post(.MPMusicPlayerControllerNowPlayingItemDidChange) }
+
+  open func setQueue(with storeIDs: [String]) { setQueue(with: MPMusicPlayerStoreQueueDescriptor(storeIDs: storeIDs)) }
+  open func setQueue(with query: MPMediaQuery) { setQueue(with: MPMusicPlayerMediaItemQueueDescriptor(query: query)) }
+  open func setQueue(with itemCollection: MPMediaItemCollection) { setQueue(with: MPMusicPlayerMediaItemQueueDescriptor(itemCollection: itemCollection)) }
+  open func setQueue(with descriptor: MPMusicPlayerQueueDescriptor) {
+    stop(); items = Self.items(descriptor); starts = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.starts ?? [:]
+    let first = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.startItemID ?? (descriptor as? MPMusicPlayerPlayParametersQueueDescriptor)?.startItemPlayParameters?.dictionary["id"] as? String
+    let item = (descriptor as? MPMusicPlayerMediaItemQueueDescriptor)?.startItem
+    post(.MPMusicPlayerControllerQueueDidChange); go(items.firstIndex { $0 === item || $0.playbackStoreID == first } ?? 0)
+  }
+  private static func items(_ descriptor: MPMusicPlayerQueueDescriptor) -> [MPMediaItem] {
+    let ids = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.storeIDs ?? (descriptor as? MPMusicPlayerPlayParametersQueueDescriptor)?.playParametersQueue.compactMap { $0.dictionary["id"] as? String }
+    return ids?.map { MPMediaItem(values: [MPMediaItemPropertyPlaybackStoreID: $0]) } ?? (descriptor as? MPMusicPlayerMediaItemQueueDescriptor)?.itemCollection.items ?? []
+  }
+  open func append(_ descriptor: MPMusicPlayerQueueDescriptor) { items += Self.items(descriptor); post(.MPMusicPlayerControllerQueueDidChange) }
+  open func prepend(_ descriptor: MPMusicPlayerQueueDescriptor) { items.insert(contentsOf: Self.items(descriptor), at: min(index + 1, items.count)); post(.MPMusicPlayerControllerQueueDidChange) }
+
+  open private(set) var isPreparedToPlay = false
+  open func prepareToPlay() { isPreparedToPlay = isAllowed && !items.isEmpty }
+  open func prepareToPlay(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { prepareToPlay(); let error = isPreparedToPlay ? nil : MPError(isAllowed ? .notFound : .permissionDenied); DispatchQueue.main.async { completionHandler(error) } }
+  open func prepareToPlay() async throws { prepareToPlay(completionHandler: { _ in }); if !isPreparedToPlay { throw MPError(isAllowed ? .notFound : .permissionDenied) } }
+  open func play() { prepareToPlay(); guard isPreparedToPlay else { return }; if since == nil { since = Date() }; playbackState = .playing }
+  open func pause() { guard since != nil else { return }; played = currentPlaybackTime; since = nil; playbackState = .paused }
+  open func stop() { played = 0; since = nil; playbackState = .stopped }
+  open var currentPlaybackTime: TimeInterval { get { played + (since.map { Date().timeIntervalSince($0) } ?? 0) } set { played = newValue; if since != nil { since = Date() } } }
+  open var currentPlaybackRate: Float { get { since == nil ? 0 : 1 } set { if newValue == 0 { pause() } else { play() } } }
+  open func beginSeekingForward() { if since != nil { playbackState = .seekingForward } }
+  open func beginSeekingBackward() { if since != nil { playbackState = .seekingBackward } }
+  open func endSeeking() { if since != nil { playbackState = .playing } }
+  open func skipToNextItem() { if index + 1 < items.count { go(index + 1) } else { stop() } }
+  open func skipToBeginning() { currentPlaybackTime = 0 }
+  open func skipToPreviousItem() { if index > 0 { go(index - 1) } else { skipToBeginning() } }
+}
+public protocol MPSystemMusicPlayerController: MPMediaPlayback { func openToPlay(_ queueDescriptor: MPMusicPlayerQueueDescriptor) }
+/// iOS switches to the Music app.
+extension MPMusicPlayerController: MPSystemMusicPlayerController { public func openToPlay(_ queueDescriptor: MPMusicPlayerQueueDescriptor) { setQueue(with: queueDescriptor); play() } }
+open class MPMusicPlayerApplicationController: MPMusicPlayerController, @unchecked Sendable {}
+
+// MARK: The lock screen
+
+public enum MPNowPlayingPlaybackState: UInt, Sendable { case unknown, playing, paused, stopped, interrupted }
+public enum MPNowPlayingInfoMediaType: UInt, Sendable { case none, audio, video }
+public let MPNowPlayingInfoPropertyElapsedPlaybackTime = "MPNowPlayingInfoPropertyElapsedPlaybackTime", MPNowPlayingInfoPropertyPlaybackRate = "MPNowPlayingInfoPropertyPlaybackRate", MPNowPlayingInfoPropertyDefaultPlaybackRate = "MPNowPlayingInfoPropertyDefaultPlaybackRate"
+public let MPNowPlayingInfoPropertyPlaybackQueueIndex = "MPNowPlayingInfoPropertyPlaybackQueueIndex", MPNowPlayingInfoPropertyPlaybackQueueCount = "MPNowPlayingInfoPropertyPlaybackQueueCount", MPNowPlayingInfoPropertyChapterNumber = "MPNowPlayingInfoPropertyChapterNumber", MPNowPlayingInfoPropertyChapterCount = "MPNowPlayingInfoPropertyChapterCount"
+public let MPNowPlayingInfoPropertyIsLiveStream = "MPNowPlayingInfoPropertyIsLiveStream", MPNowPlayingInfoPropertyMediaType = "MPNowPlayingInfoPropertyMediaType", MPNowPlayingInfoPropertyAssetURL = "MPNowPlayingInfoPropertyAssetURL", MPNowPlayingInfoPropertyExternalContentIdentifier = "MPNowPlayingInfoPropertyExternalContentIdentifier"
+public let MPNowPlayingInfoPropertyPlaybackProgress = "MPNowPlayingInfoPropertyPlaybackProgress", MPNowPlayingInfoPropertyServiceIdentifier = "MPNowPlayingInfoPropertyServiceIdentifier"
+/// Remembers what it is told. No lock screen shows it.
+open class MPNowPlayingInfoCenter: NSObject, @unchecked Sendable {
+  private static let shared = MPNowPlayingInfoCenter()
+  open class func `default`() -> MPNowPlayingInfoCenter { shared }
+  open var nowPlayingInfo: [String: Any]?, playbackState = MPNowPlayingPlaybackState.unknown
+}
+
+public enum MPRemoteCommandHandlerStatus: Int, Sendable { case success = 0, noSuchContent = 100, noActionableNowPlayingItem = 110, deviceNotFound = 120, commandFailed = 200 }
+public enum MPSeekCommandEventType: UInt, Sendable { case beginSeeking, endSeeking }
+public enum MPRepeatType: Int, Sendable { case off, one, all }
+public enum MPShuffleType: Int, Sendable { case off, items, collections }
+open class MPRemoteCommandEvent: NSObject, @unchecked Sendable { public let command: MPRemoteCommand, timestamp = Date().timeIntervalSinceReferenceDate; init(_ command: MPRemoteCommand) { self.command = command } }
+public final class MPSkipIntervalCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var interval: TimeInterval { 15 } }
+public final class MPSeekCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var type: MPSeekCommandEventType { .beginSeeking } }
+public final class MPRatingCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var rating: Float { 0 } }
+public final class MPFeedbackCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var isNegative: Bool { false } }
+public final class MPChangePlaybackRateCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var playbackRate: Float { 1 } }
+public final class MPChangePlaybackPositionCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var positionTime: TimeInterval { 0 } }
+public final class MPChangeRepeatModeCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var repeatType: MPRepeatType { .off }; public var preservesRepeatMode: Bool { false } }
+public final class MPChangeShuffleModeCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var shuffleType: MPShuffleType { .off }; public var preservesShuffleMode: Bool { false } }
+/// Headphones and the lock screen would send these. Nothing does here.
+open class MPRemoteCommand: NSObject, @unchecked Sendable {
+  private struct Target { let token: AnyObject; let handler: ((MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus)? }
+  private var targets: [Target] = []
+  open var isEnabled = true
+  open func addTarget(_ target: Any, action: Selector) { targets.append(Target(token: target as AnyObject, handler: nil)) }
+  @discardableResult open func addTarget(handler: @escaping (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus) -> Any { let token = NSObject(); targets.append(Target(token: token, handler: handler)); return token }
+  open func removeTarget(_ target: Any?, action: Selector? = nil) { if let target { targets.removeAll { $0.token === target as AnyObject } } else { targets = [] } }
+}
+public final class MPSkipIntervalCommand: MPRemoteCommand, @unchecked Sendable { public var preferredIntervals: [NSNumber] = [] }
+public final class MPFeedbackCommand: MPRemoteCommand, @unchecked Sendable { public var isActive = false, localizedTitle = "", localizedShortTitle = "" }
+public final class MPRatingCommand: MPRemoteCommand, @unchecked Sendable { public var minimumRating: Float = 0, maximumRating: Float = 1 }
+public final class MPChangePlaybackRateCommand: MPRemoteCommand, @unchecked Sendable { public var supportedPlaybackRates: [NSNumber] = [] }
+public final class MPChangePlaybackPositionCommand: MPRemoteCommand, @unchecked Sendable {}
+public final class MPChangeRepeatModeCommand: MPRemoteCommand, @unchecked Sendable { public var currentRepeatType = MPRepeatType.off }
+public final class MPChangeShuffleModeCommand: MPRemoteCommand, @unchecked Sendable { public var currentShuffleType = MPShuffleType.off }
+open class MPRemoteCommandCenter: NSObject, @unchecked Sendable {
+  private static let one = MPRemoteCommandCenter()
+  open class func shared() -> MPRemoteCommandCenter { one }
+  public let playCommand = MPRemoteCommand(), pauseCommand = MPRemoteCommand(), stopCommand = MPRemoteCommand(), togglePlayPauseCommand = MPRemoteCommand(), nextTrackCommand = MPRemoteCommand(), previousTrackCommand = MPRemoteCommand()
+  public let seekForwardCommand = MPRemoteCommand(), seekBackwardCommand = MPRemoteCommand(), enableLanguageOptionCommand = MPRemoteCommand(), disableLanguageOptionCommand = MPRemoteCommand()
+  public let skipForwardCommand = MPSkipIntervalCommand(), skipBackwardCommand = MPSkipIntervalCommand(), ratingCommand = MPRatingCommand(), likeCommand = MPFeedbackCommand(), dislikeCommand = MPFeedbackCommand(), bookmarkCommand = MPFeedbackCommand()
+  public let changePlaybackRateCommand = MPChangePlaybackRateCommand(), changePlaybackPositionCommand = MPChangePlaybackPositionCommand(), changeRepeatModeCommand = MPChangeRepeatModeCommand(), changeShuffleModeCommand = MPChangeShuffleModeCommand()
+}

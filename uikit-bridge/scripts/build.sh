@@ -51,6 +51,8 @@ swiftc ${UIKIT_OPT:--O} -wmo -num-threads 4 -emit-library -emit-module -module-n
 
 # With a SwiftUI build at hand, also the module that joins the two. build-hosting.sh can also run by itself later.
 [ ! -f "$swiftui/libSwiftUI.so" ] || SWIFTUI=$swiftui "$here/scripts/build-hosting.sh" "$build"
+# The modules of frameworks/ that need UIKit, such as AuthenticationServices
+GNUSTEP=$gnustep "$root/frameworks/scripts/build-on-uikit.sh" "$build"
 
 # For simbuild (xcode-build/). Paths are relative to this file, except in flags.
 cat > "$build/toolchain.json" <<JSON
