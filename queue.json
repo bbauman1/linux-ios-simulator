@@ -3,8 +3,8 @@
   {
    "pr": 444,
    "branch": "sound/players",
-   "sha": "544b453b2b498321a57757e89199924fbbe178a2",
-   "title": "Music players: keep added songs, follow a chosen entry, stop at one that can't play",
+   "sha": "75c3b8d9900c0ca7d2d71bfedb8c6c90c1d4b429",
+   "title": "Apps can record and play the user's music, and fixes for the music players",
    "since": 1798644903.548075
   },
   {
