@@ -48,6 +48,8 @@ open class AVAudioFormat: NSObject, @unchecked Sendable {
   private init(_ format: AVAudioCommonFormat, _ rate: Double, _ channels: AVAudioChannelCount, _ interleaved: Bool, _ layout: AVAudioChannelLayout?, _ other: AudioStreamBasicDescription? = nil) { commonFormat = format; sampleRate = rate; channelCount = channels; isInterleaved = interleaved; channelLayout = layout; self.other = other }
   /// For us, with any number of channels.
   convenience init(plain rate: Double, _ channels: Int, _ format: AVAudioCommonFormat = .pcmFormatFloat32, interleaved: Bool = false) { let count = UInt32(max(1, channels)); self.init(format, rate, count, interleaved, count > 2 ? AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | count) : nil) }
+  /// 48,000 samples a second in stereo.
+  public convenience override init() { self.init(plain: 48000, 2) }
   /// More than two channels need a layout.
   public convenience init?(commonFormat format: AVAudioCommonFormat, sampleRate: Double, channels: AVAudioChannelCount, interleaved: Bool) {
     guard channels > 0, channels <= 2, format != .otherFormat else { return nil }
