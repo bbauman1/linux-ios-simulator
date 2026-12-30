@@ -445,6 +445,13 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @end
 extern UIColor *SIMSelectionColor(UIView *view);
 /// Selection handles, holding to place the caret, and the edit menu of a text field or text view.
+/// The end of a selection, which a finger can drag. It sits in the window, so that nothing cuts it off.
+@interface _UITextHandle : UIView <UITextSelectionHandleView>
+@property(nonatomic) BOOL start;
+@property(nonatomic, copy) void (^moved)(_UITextHandle *handle, UITouch *touch);
+/// `caret` in the coordinates of the window.
+- (void)simShow:(CGRect)caret color:(UIColor *)color;
+@end
 @interface SIMTextSelection : NSObject
 - (instancetype)initWithView:(UIView<UITextInput> *)view;
 - (void)update;

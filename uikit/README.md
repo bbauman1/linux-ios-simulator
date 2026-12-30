@@ -110,7 +110,7 @@ Each of these has a test in `tests/main.m`:
   -NSForceRightToLeftWritingDirection YES`: leading and trailing constraints, `semanticContentAttribute`, lists, bars, controls, page
   moves and swipes, compositional layouts, and arrows such as `chevron.forward`. Compared with Apple's iOS 18
   simulator in nine test apps (`simview play --rtl`). The iOS 27 tab bar's lens is mirrored but untested
-- `UITextInteraction` and `UITextSelectionDisplayInteraction` for views that lay out their own text, without handles to drag or a loupe,
+- `UITextInteraction` and `UITextSelectionDisplayInteraction` for views that lay out their own text, without a loupe,
   and `UIDocumentBrowserViewController` as a plain list. Hover styles, Scribble, canvas feedback and scene activation conditions are kept and do nothing
 - `UISearchToken`, `UIInputViewController` as an app's own keyboard, `NSDataAsset`, `UIUpdateLink`, `UIStatusBarManager`,
   `UIPageControlProgress`, `UIImageReader`, unwinding through containers, and symbol effects on image views (in Swift, moving the

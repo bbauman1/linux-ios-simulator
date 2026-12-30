@@ -5788,7 +5788,26 @@ static void TestOwnText(NSString *dir) {
   CHECK(r.a == 6 && r.b == 13 && t.subviews.count == 1);
   NEAR(t.subviews.firstObject.subviews.firstObject.frame.size.width, 70, 0.1);
   WriteOutput(dir, @"own-text");
+  // Its end is dragged to the end of the text, and back past the start.
+  UITextSelectionDisplayInteraction *shown = nil;
+  for (id one in t.interactions) if ([one isKindOfClass:[UITextSelectionDisplayInteraction class]]) shown = one;
+  CHECK(shown.handleViews.count == 2 && shown.handleViews[1].window && shown.handleViews[0].direction == NSDirectionalRectEdgeTop);
+  void (^drag)(CGFloat) = ^(CGFloat by) {
+    CGPoint from = shown.handleViews[1].center;
+    SIMHostTouch(UITouchPhaseBegan, 0, from);
+    for (int k = 1; k <= 10; k++) { SIMHostAdvance(1 / 60.0); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(from.x + by * k / 10, from.y)); }
+    SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(from.x + by, from.y));
+    SIMHostAdvance(0.1);
+  };
+  drag(-30);
+  r = (OwnRange *)t.selectedTextRange;
+  CHECK(r.a == 6 && r.b == 10, "%ld %ld", (long)r.a, (long)r.b);
+  drag(-200);
+  r = (OwnRange *)t.selectedTextRange;
+  CHECK(r.a == 6 && r.b == 7, "%ld %ld", (long)r.a, (long)r.b);
+  UIView *handle = shown.handleViews[0];
   [t removeInteraction:i];
+  CHECK(!handle.superview);
   [t resignFirstResponder];
   [t removeFromSuperview];
   SIMHostAdvance(0.8);

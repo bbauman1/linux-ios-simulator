@@ -13,7 +13,7 @@ typedef NS_ENUM(NSInteger, UITextInteractionMode) { UITextInteractionModeEditabl
 - (void)interactionDidEnd:(UITextInteraction *)interaction;
 @end
 /// A tap places the caret, two taps select a word, three a paragraph, and a held finger moves the caret and then opens the edit menu.
-/// The ends of a selection can't be dragged.
+/// The ends of a selection can be dragged.
 @interface UITextInteraction : NSObject <UIInteraction>
 + (instancetype)textInteractionForMode:(UITextInteractionMode)mode;
 @property(nullable, nonatomic, weak) id<UITextInteractionDelegate> delegate;
@@ -27,6 +27,13 @@ typedef NS_ENUM(NSInteger, UITextInteractionMode) { UITextInteractionModeEditabl
 @property(nonatomic, getter=isBlinking) BOOL blinking;
 - (void)resetBlinkAnimation;
 @end
+/// The end of a selection. `customShape` is kept but not drawn.
+@protocol UITextSelectionHandleView <UICoordinateSpace>
+@property(nonatomic) NSDirectionalRectEdge direction;
+@property(nonatomic, readonly, getter=isVertical) BOOL vertical;
+@property(nullable, nonatomic, strong) UIBezierPath *customShape;
+- (CGRect)preferredFrameForRect:(CGRect)rect NS_SWIFT_NAME(preferredFrame(for:));
+@end
 @protocol UITextSelectionDisplayInteractionDelegate <NSObject>
 @optional
 - (nullable UIView *)selectionContainerViewBelowTextForSelectionDisplayInteraction:(UITextSelectionDisplayInteraction *)interaction;
@@ -38,6 +45,8 @@ typedef NS_ENUM(NSInteger, UITextInteractionMode) { UITextInteractionModeEditabl
 @property(nullable, nonatomic, readonly, weak) UIView<UITextInput> *textInput;
 @property(nullable, nonatomic, readonly, weak) id<UITextSelectionDisplayInteractionDelegate> delegate;
 @property(nonatomic, strong) UIView *cursorView, *highlightView;
+/// The start and the end. Views of an app's own are placed in the interaction's view, by their `preferredFrameForRect:`.
+@property(nonatomic, copy) NSArray<UIView<UITextSelectionHandleView> *> *handleViews;
 - (void)layoutManagedSubviews;
 - (void)setNeedsSelectionUpdate;
 @end

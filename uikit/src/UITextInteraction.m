@@ -25,11 +25,42 @@
     _cursorView.userInteractionEnabled = NO;
     _highlightView = [_UITextHighlightView new];
     _highlightView.userInteractionEnabled = NO;
+    _UITextHandle *a = [_UITextHandle new], *b = [_UITextHandle new];
+    a.start = YES;
+    _handleViews = @[ a, b ];
   }
   return self;
 }
+- (void)dealloc { for (UIView *h in _handleViews) [h removeFromSuperview]; }
+- (void)setHandleViews:(NSArray *)v { for (UIView *h in _handleViews) [h removeFromSuperview]; _handleViews = [v copy]; [self setNeedsSelectionUpdate]; }
+// Also when nothing but the text's place on the screen changed.
+- (void)simPlaceHandles {
+  UIView *v = _view;
+  UIView<UITextInput> *t = _textInput;
+  UITextRange *r = t.selectedTextRange;
+  BOOL on = v.window && t && r && !r.empty && _activated;
+  for (NSUInteger i = 0; i < _handleViews.count; i++) {
+    UIView<UITextSelectionHandleView> *h = _handleViews[i];
+    if (!on || i > 1) { [h removeFromSuperview]; continue; }
+    CGRect c = [t caretRectForPosition:i ? r.end : r.start];
+    [UIView performWithoutAnimation:^{
+      if ([h isKindOfClass:[_UITextHandle class]]) {
+        if (h.superview != v.window) [v.window addSubview:h];
+        UIView *clip = v;  // the text may be in a scroll view that moved it away
+        while (clip && !clip.clipsToBounds) clip = clip.superview;
+        h.hidden = clip && !CGRectContainsPoint(CGRectInset(clip.bounds, -4, -4), [t convertPoint:CGPointMake(c.origin.x, CGRectGetMidY(c)) toView:clip]);
+        CGRect at = [t convertRect:c toView:nil];
+        at.size.width = 2;
+        [(_UITextHandle *)h simShow:at color:v.tintColor];
+      } else {
+        if (h.superview != v) [v addSubview:h];
+        h.frame = [h preferredFrameForRect:t == v ? c : [t convertRect:c toView:v]];
+      }
+    }];
+  }
+}
 - (UIView *)view { return _view; }
-- (void)willMoveToView:(UIView *)v { if (!v) { [_cursorView removeFromSuperview]; [_highlightView removeFromSuperview]; } }
+- (void)willMoveToView:(UIView *)v { if (!v) { for (UIView *h in _handleViews) [h removeFromSuperview]; [_cursorView removeFromSuperview]; [_highlightView removeFromSuperview]; } }
 - (void)didMoveToView:(UIView *)v { _view = v; [self setNeedsSelectionUpdate]; }
 - (void)setCursorView:(UIView *)v { [_cursorView removeFromSuperview]; _cursorView = v; [self setNeedsSelectionUpdate]; }
 - (void)setHighlightView:(UIView *)v { [_highlightView removeFromSuperview]; _highlightView = v; [self setNeedsSelectionUpdate]; }
@@ -45,6 +76,7 @@
   UIView<UITextInput> *t = _textInput;
   UITextRange *r = t.selectedTextRange;
   BOOL on = v && t && r && _activated;
+  [self simPlaceHandles];
   [UIView performWithoutAnimation:^{
     if (!on || !r.empty) [self->_cursorView removeFromSuperview];
     else {
@@ -65,6 +97,9 @@
 }
 @end
 
+@interface UITextSelectionDisplayInteraction (SIMHandles)
+- (void)simPlaceHandles;
+@end
 @interface UITextInteraction ()
 - (BOOL)simFrame;
 @end
@@ -76,7 +111,7 @@
 - (BOOL)simNeverSettles { return YES; }
 - (BOOL)simFrameAtTime:(NSTimeInterval)t { return [_owner simFrame]; }
 @end
-@implementation UITextInteraction { __weak UIView *_view; NSArray<UIGestureRecognizer *> *_gestures; UITextSelectionDisplayInteraction *_display; BOOL _framing; UITextRange *_seen; BOOL _was; __weak SIMEditMenu *_menu; }
+@implementation UITextInteraction { __weak UIView *_view; NSArray<UIGestureRecognizer *> *_gestures; UITextSelectionDisplayInteraction *_display; BOOL _framing; UITextRange *_seen; BOOL _was; __weak SIMEditMenu *_menu; UITextPosition *_other; CGPoint _grip; }
 + (instancetype)textInteractionForMode:(UITextInteractionMode)m {
   UITextInteraction *i = [self new];
   i->_textInteractionMode = m;
@@ -113,8 +148,31 @@
   // An input that shows its selection by itself keeps doing so.
   for (id i in v.interactions) if ([i isKindOfClass:[UITextSelectionDisplayInteraction class]]) return;
   _display = [[UITextSelectionDisplayInteraction alloc] initWithTextInput:(UIView<UITextInput> *)t delegate:nil];
+  __weak UITextInteraction *me = self;
+  for (_UITextHandle *h in _display.handleViews) h.moved = ^(_UITextHandle *one, UITouch *t) { [me simDrag:one by:t]; };
   [v addInteraction:_display];
   [self simWatch];
+}
+- (void)simDrag:(_UITextHandle *)h by:(UITouch *)g {
+  UIView<UITextInput> *t = (UIView<UITextInput> *)_textInput;
+  UITextRange *r = t.selectedTextRange;
+  CGPoint p = [g locationInView:t];
+  if (g.phase == UITouchPhaseBegan) {
+    CGRect c = [t caretRectForPosition:h.start ? r.start : r.end];
+    _other = h.start ? r.end : r.start;
+    _grip = CGPointMake(c.origin.x - p.x, CGRectGetMidY(c) - p.y);
+    [_menu close];
+    [self simBegin];
+  }
+  if (g.phase == UITouchPhaseMoved && _other) {
+    UITextPosition *at = [t closestPositionToPoint:CGPointMake(p.x + _grip.x, p.y + _grip.y)];
+    // One character always stays selected, and the ends don't cross.
+    NSComparisonResult o = at ? [t comparePosition:at toPosition:_other] : NSOrderedSame;
+    if (o != (h.start ? NSOrderedAscending : NSOrderedDescending)) at = [t positionFromPosition:_other offset:h.start ? -1 : 1];
+    if (at) t.selectedTextRange = h.start ? [t textRangeFromPosition:at toPosition:_other] : [t textRangeFromPosition:_other toPosition:at];
+    [_display layoutManagedSubviews];
+  }
+  if (g.phase == UITouchPhaseEnded || g.phase == UITouchPhaseCancelled) { _other = nil; if (g.phase == UITouchPhaseEnded) [self simShowMenu]; [self simEnd]; }
 }
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)a shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)b { return [_gestures containsObject:b] && [a isKindOfClass:[UITapGestureRecognizer class]] && [b isKindOfClass:[UITapGestureRecognizer class]]; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
@@ -173,7 +231,7 @@
   BOOL on = _view.window && r && (t.isFirstResponder || (_textInteractionMode == UITextInteractionModeNonEditable && !r.empty));
   if (!t.isFirstResponder) _was = NO;
   BOOL same = _seen && r && [t comparePosition:_seen.start toPosition:r.start] == NSOrderedSame && [t comparePosition:_seen.end toPosition:r.end] == NSOrderedSame;
-  if (on == _display.activated && (!on || same)) return YES;
+  if (on == _display.activated && (!on || same)) { if (on) [_display simPlaceHandles]; return YES; }
   if (!same) [_menu close];
   _seen = r;
   _display.activated = on;
