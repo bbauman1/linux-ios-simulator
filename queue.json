@@ -38,6 +38,13 @@
    "sha": "a58a0b6f4bffdf5b9d4b3f9de20a705c4d83bdd5",
    "title": "SwiftUI animations that start on appearing, views tilted in 3D, scenePhase, and measured controls",
    "since": 1798656979.090324
+  },
+  {
+   "pr": 489,
+   "branch": "metal/video",
+   "sha": "4eda4609f12f735caf1149d58e867f1864b95f77",
+   "title": "Video for Metal apps: player frames, compositions, sound mixes, movies from clips, and UIKit in an app's own bitmaps",
+   "since": 1798657033.946984
   }
  ],
  "refused": {
