@@ -50,7 +50,8 @@ public struct AppLauncher {
         let path = executable.deletingLastPathComponent.appending(path: "Info.plist")
         guard let data = FileManager.default.contents(atPath: path),
               let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return [] }
-        return (info["UIAppFonts"] as? [String] ?? []).filter { !$0.split(separator: "/").contains("..") }
+        // Xcode leaves an empty line in the list easily, and a font can be there twice.
+        return Set(info["UIAppFonts"] as? [String] ?? []).filter { !$0.isEmpty && !$0.split(separator: "/").contains("..") }.sorted()
     }
 
     public func environment(_ inherited: [String: String]) -> [String: String] {
