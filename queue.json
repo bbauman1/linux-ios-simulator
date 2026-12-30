@@ -19,7 +19,7 @@
   {
    "pr": 474,
    "branch": "uikit-bridge/objc-compiler",
-   "sha": "75d4964c6bb29c2d21967a6b2f98d7092b052895",
+   "sha": "8cd1f06e3d4f5d202cd0a6636f61511ddc17d39c",
    "title": "Apps with Objective-C from the ready-made install, and calls and names that packages need on stock Swift",
    "since": 1798656137.473902,
    "ok": "75d4964c6bb29c2d21967a6b2f98d7092b052895",
