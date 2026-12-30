@@ -521,7 +521,6 @@ open class PKTransitPassProperties: PKStoredValuePassProperties, @unchecked Send
 open class PKSuicaPassProperties: PKTransitPassProperties, @unchecked Sendable {
   open var isGreenCarTicketUsed: Bool = false
   open var isInShinkansenStation: Bool = false
-  private var _transitBalance: NSDecimalNumber?; open var transitBalance: NSDecimalNumber { get { _transitBalance ?? _missing() } set { _transitBalance = newValue } }
   open var isBalanceAllowedForCommute: Bool = false
   open var isLowBalanceGateNotificationEnabled: Bool = false
   public convenience init?(for a: PKPass) { self.init() }
