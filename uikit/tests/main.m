@@ -3533,6 +3533,8 @@ static void TestListEditing(NSString *dir) {
   [d applySnapshot:tree toSection:@"one" animatingDifferences:NO];
   [d collectionView:c moveItemAtIndexPath:AT(2, 0) toIndexPath:AT(3, 0)]; SIMHostAdvance(0.1);
   CHECK([[d snapshotForSection:@"one"].visibleItems isEqual:(@[ @"File", @"Folder", @"Next", @"Inside", @"Last" ])] && [[[d snapshotForSection:@"one"] parentOfChildItem:@"Inside"] isEqual:@"Folder"]);
+  [d collectionView:c moveItemAtIndexPath:AT(1, 0) toIndexPath:AT(4, 0)]; SIMHostAdvance(0.5);
+  CHECK([[d.snapshot itemIdentifiersInSectionWithIdentifier:@"one"] isEqual:(@[ @"File", @"Last", @"Folder", @"Next", @"Inside" ])] && [c numberOfItemsInSection:0] == 5);
   FreshRoot();
 }
 // A 2 x 1 GIF: red, then see-through.
@@ -3554,6 +3556,42 @@ static void TestImageFiles(void) {
   CHECK(PixelAt(drawn, 8, 4, 0) > 0.9 && PixelAt(drawn, 8, 28, 2) > 0.9);
   UIImage *again = [UIImage imageWithData:UIImagePNGRepresentation(p)];
   CHECK(again.size.width == 16 && again.imageOrientation == UIImageOrientationUp && [p imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate].imageOrientation == UIImageOrientationRight);
+}
+#pragma mark Traits
+@interface ThemeTrait : NSObject <UINSIntegerTraitDefinition>
+@end
+@implementation ThemeTrait
++ (NSInteger)defaultValue { return 7; }
+@end
+static void TestTraits(void) {
+  UITraitCollection *none = [UITraitCollection new];
+  CHECK(none.displayScale == 0 && none.horizontalSizeClass == UIUserInterfaceSizeClassUnspecified && none.userInterfaceLevel == UIUserInterfaceLevelUnspecified);
+  UITraitCollection *both = [UITraitCollection traitCollectionWithTraitsFromCollections:@[ [UITraitCollection traitCollectionWithDisplayScale:2], [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark] ]];
+  CHECK(both.displayScale == 2 && both.userInterfaceStyle == UIUserInterfaceStyleDark && [both containsTraitsInCollection:[UITraitCollection traitCollectionWithDisplayScale:2]] && ![none containsTraitsInCollection:both]);
+  UIView *root = FreshRoot(), *box = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 300, 200)];
+  UILabel *big = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 300, 50)], *late = [UILabel new];
+  for (UILabel *l in @[ big, late ]) { l.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody]; l.adjustsFontForContentSizeCategory = YES; }
+  [root addSubview:box]; [box addSubview:big];
+  CHECK([root.traitCollection containsTraitsInCollection:[UITraitCollection traitCollectionWithHorizontalSizeClass:UIUserInterfaceSizeClassCompact]]);
+  __block NSInteger told = 0;
+  [big registerForTraitChanges:@[ [ThemeTrait class] ] withHandler:^(UIView *v, UITraitCollection *old) { told += [v.traitCollection valueForNSIntegerTrait:[ThemeTrait class]] * 100 + [old valueForNSIntegerTrait:[ThemeTrait class]]; }];
+  box.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryExtraExtraExtraLarge;
+  [box addSubview:late];
+  CHECK(big.font.pointSize == 23 && late.font.pointSize == 23 && told == 0);
+  [root.traitOverrides setNSIntegerValue:3 forTrait:[ThemeTrait class]];
+  CHECK(told == 307 && [late.traitCollection valueForNSIntegerTrait:[ThemeTrait class]] == 3 && late.traitCollection.displayScale == UIScreen.mainScreen.scale);
+  root.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassRegular;
+  CHECK(big.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular && [root.traitOverrides containsTrait:[UITraitHorizontalSizeClass class]] && told == 307);
+  box.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryUnspecified;
+  [root.traitOverrides removeTrait:[ThemeTrait class]];
+  CHECK(big.font.pointSize == 17 && told == 307 + 703);
+  UIViewController *parent = [UIViewController new], *child = [UIViewController new];
+  [parent addChildViewController:child]; [parent.view addSubview:child.view];
+  [parent setOverrideTraitCollection:[UITraitCollection traitCollectionWithHorizontalSizeClass:UIUserInterfaceSizeClassRegular] forChildViewController:child];
+  CHECK(child.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular && parent.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact);
+  UITraitCollection *made = [root.traitCollection traitCollectionByModifyingTraits:^(id<UIMutableTraits> m) { m.legibilityWeight = UILegibilityWeightBold; }];
+  CHECK(made.legibilityWeight == UILegibilityWeightBold && made.displayScale == UIScreen.mainScreen.scale && ![made isEqual:root.traitCollection]);
+  FreshRoot();
 }
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
@@ -3701,6 +3739,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
         if (!strcmp(argv[3], "names")) TestNamesAgain(dir);
         if (!strcmp(argv[3], "files")) TestImageFiles();
+        if (!strcmp(argv[3], "traits")) TestTraits();
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -3718,7 +3757,7 @@ int main(int argc, char **argv) {
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
-    TestImageFiles(); TestListEditing(dir);
+    TestTraits(); TestImageFiles(); TestListEditing(dir);
     TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;

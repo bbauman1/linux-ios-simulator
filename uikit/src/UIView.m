@@ -25,7 +25,7 @@ static BOOL gAnimationsEnabled = YES;
     _layer.simFollowsViews = YES;
     _layer.contentsScale = UIScreen.mainScreen.scale;
     _subviews = [NSMutableArray new];
-    _traits = [UITraitCollection traitCollectionWithUserInterfaceStyle:SIMSystemStyle()];
+    _traits = [UITraitCollection simStyle:SIMSystemStyle() elevated:NO];
     _userInteractionEnabled = YES;
     _autoresizesSubviews = YES;
     _opaque = YES;
@@ -406,19 +406,26 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (UITraitCollection *)traitCollection {
   UIUserInterfaceStyle s = UIUserInterfaceStyleUnspecified;
   BOOL up = NO;
+  NSMutableDictionary *more = nil;  // the nearest override wins
   for (UIView *v = self; v; v = v->_superview) {
-    if (!s) s = v->_overrideUserInterfaceStyle ?: v.simViewController.overrideUserInterfaceStyle;
+    if (SIMAnyOverrides) for (id who in v.simViewController ? @[ v, v.simViewController ] : @[ v ]) {
+      NSDictionary *d = SIMOverridesOf(who, NO).simValues;
+      if (!more && d.count) more = [NSMutableDictionary new];
+      for (NSString *k in d) if (!more[k] && !(s && [k isEqual:@"userInterfaceStyle"])) more[k] = d[k];
+    }
+    if (!s && !more[@"userInterfaceStyle"]) s = v->_overrideUserInterfaceStyle ?: v.simViewController.overrideUserInterfaceStyle;
     up |= v->_simElevated;
   }
-  return [UITraitCollection simStyle:s ?: SIMSystemStyle() elevated:up];
+  UITraitCollection *t = [UITraitCollection simStyle:s ?: SIMSystemStyle() elevated:up];
+  return more ? [t simWith:more] : t;
 }
 - (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [self simUpdateTraits]; }
 - (void)setSimElevated:(BOOL)e { if (e != _simElevated) { _simElevated = e; [self simUpdateTraits]; } }
 - (void)simUpdateTraits {
   UITraitCollection *now = self.traitCollection, *old = _traits;
-  if (now == old) return;
+  if ([now isEqual:old]) return;
   _traits = now;
-  BOOL resized = old && old.preferredContentSizeCategory != now.preferredContentSizeCategory;
+  BOOL resized = SIMSizeIndex(now.preferredContentSizeCategory) != (old ? SIMSizeIndex(old.preferredContentSizeCategory) : SIMSystemSizeIndex());
   [now performAsCurrentTraitCollection:^{
     [self simPaint];
     [self setNeedsDisplay];
