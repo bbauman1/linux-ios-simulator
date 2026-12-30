@@ -82,8 +82,10 @@ public:
         // Whole cells, and one more on each side to blend with.
         SkIRect wanted = area;
         if (!wanted.intersect(box)) return;
-        left_ = wanted.left() - x_.cell, top_ = wanted.top() - y_.cell;
-        w_ = wanted.width() / x_.cell + 4, h_ = wanted.height() / y_.cell + 4;
+        // Cells have fixed places, so that parts of a picture that are blurred one by one fit together.
+        auto down = [](int v, int cell) { return (v >= 0 ? v / cell : -((cell - 1 - v) / cell)) * cell; };
+        left_ = down(wanted.left(), x_.cell) - x_.cell, top_ = down(wanted.top(), y_.cell) - y_.cell;
+        w_ = wanted.width() / x_.cell + 5, h_ = wanted.height() / y_.cell + 5;
         // Averages, with enough around them for the blur.
         const int rx = x_.reach(), ry = y_.reach(), pw = w_ + 2 * rx, ph = h_ + 2 * ry;
         const int px = left_ - rx * x_.cell, py = top_ - ry * y_.cell;
@@ -164,7 +166,12 @@ private:
 
     struct Mapped { float sx, sy; SkIPoint offset; int rx, ry; };
     Mapped mapped(const skif::Mapping &map) const {
-        const SkMatrix m = map.layerMatrix().asM33();
+        SkMatrix m = map.layerMatrix().asM33();
+        if (m.hasPerspective()) {  // a recording can end up in a layer that is tilted later: the scale where it starts
+            SkPoint p[3] = {{0, 0}, {1, 0}, {0, 1}};
+            m.mapPoints(p, p);
+            m = SkMatrix::MakeAll(p[1].x() - p[0].x(), p[2].x() - p[0].x(), 0, p[1].y() - p[0].y(), p[2].y() - p[0].y(), 0, 0, 0, 1);
+        }
         const float sx = sigma_.width() * std::hypot(m.getScaleX(), m.getSkewY()), sy = sigma_.height() * std::hypot(m.getSkewX(), m.getScaleY());
         const SkVector o = m.mapVector(offset_.x(), offset_.y());
         auto sane = [](float v, float most) { return std::isfinite(v) ? std::clamp(v, -most, most) : 0; };
