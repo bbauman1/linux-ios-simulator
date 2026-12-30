@@ -293,9 +293,9 @@ struct Run: ParsableCommand {
     func run() throws {
         let (plan, folder, toolchain) = try options.build(quiet: true)
         var apps = plan.startingApps
-        // --target can name an app's widgets. They run with the app's home folder: its identifier is the first part of theirs.
+        // --target can name an app's widgets or share extension. They run with the app's home folder: its identifier is the first part of theirs.
         if apps.isEmpty {
-            apps = plan.products.filter { $0.kind == .appExtension && $0.isForWidgets == true }.map {
+            apps = plan.products.filter { $0.kind == .appExtension && $0.showsItself == true }.map {
                 var widgets = $0
                 widgets.kind = .application
                 widgets.bundleIdentifier = $0.bundleIdentifier.split(separator: ".").dropLast().joined(separator: ".")
@@ -522,12 +522,13 @@ struct Tool: ParsableCommand {
         @Option var overlay: String
         @Option var outputMap = ""
         @Flag var keepConditions = false
+        @Flag var hasCamera = false
         @Flag var separateNetworking = false
         @Flag(name: .customLong("has-uikit")) var hasUIKit = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
-            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, separateNetworking: separateNetworking, hasUIKit: hasUIKit,
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit,
                                          module: module, rewriter: rewriter)
         }
     }

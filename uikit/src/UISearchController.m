@@ -154,7 +154,7 @@
 @property(nonatomic, copy) void (^simEvent)(int);  // 0 began, 1 text changed, 2 cancel
 @property(nonatomic) BOOL simInBar;
 @end
-@implementation UISearchBar { NSMutableDictionary<NSNumber *, NSDictionary *> *_scopeLooks; NSMutableDictionary<NSNumber *, UIImage *> *_scopeBacks; NSMutableDictionary<NSNumber *, NSValue *> *_iconMoves; UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; UIView *_gray, *_inside, *_wall, *_top, *_bottom; SIMGlassView *_scopeGlass; NSMutableDictionary *_icons; }
+@implementation UISearchBar { NSMutableDictionary<NSNumber *, NSDictionary *> *_scopeLooks; NSMutableDictionary<NSNumber *, UIImage *> *_scopeBacks, *_scopeLines; NSMutableDictionary<NSNumber *, NSValue *> *_iconMoves; UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; UIView *_gray, *_inside, *_wall, *_top, *_bottom; SIMGlassView *_scopeGlass; NSMutableDictionary *_icons; }
 @synthesize inputAccessoryView = _inputAccessoryView;
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -275,6 +275,8 @@
 - (void)setScopeBarButtonTitleTextAttributes:(NSDictionary *)a forState:(UIControlState)s { if (!_scopeLooks) _scopeLooks = [NSMutableDictionary new]; _scopeLooks[@(s)] = [a copy]; [_scope setTitleTextAttributes:a forState:s]; }
 - (NSDictionary *)scopeBarButtonTitleTextAttributesForState:(UIControlState)s { return _scopeLooks[@(s)]; }
 - (void)setScopeBarButtonBackgroundImage:(UIImage *)i forState:(UIControlState)s { if (!_scopeBacks) _scopeBacks = [NSMutableDictionary new]; _scopeBacks[@(s)] = i; [_scope setBackgroundImage:i forState:s barMetrics:UIBarMetricsDefault]; }
+- (void)setScopeBarButtonDividerImage:(UIImage *)i forLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r { if (!_scopeLines) _scopeLines = [NSMutableDictionary new]; _scopeLines[@(l << 16 | r)] = i; [_scope setDividerImage:i forLeftSegmentState:l rightSegmentState:r barMetrics:UIBarMetricsDefault]; }
+- (UIImage *)scopeBarButtonDividerImageForLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r { return _scopeLines[@(l << 16 | r)]; }
 - (UIImage *)scopeBarButtonBackgroundImageForState:(UIControlState)s { return _scopeBacks[@(s)]; }
 - (void)setSearchFieldBackgroundImage:(UIImage *)i forState:(UIControlState)s {
   if (s == UIControlStateNormal) { _searchTextField.background = i; if (i) _searchTextField.backgroundColor = UIColor.clearColor; } else if (s == UIControlStateDisabled) _searchTextField.disabledBackground = i;
@@ -291,6 +293,7 @@
     _selectedScopeButtonIndex = MIN(_selectedScopeButtonIndex, (NSInteger)t.count - 1);
     _scope.selectedSegmentIndex = _selectedScopeButtonIndex;
     for (NSNumber *s in _scopeLooks) [_scope setTitleTextAttributes:_scopeLooks[s] forState:s.unsignedIntegerValue];
+    for (NSNumber *k in _scopeLines) [_scope setDividerImage:_scopeLines[k] forLeftSegmentState:k.unsignedIntegerValue >> 16 rightSegmentState:k.unsignedIntegerValue & 0xffff barMetrics:UIBarMetricsDefault];
     for (NSNumber *s in _scopeBacks) [_scope setBackgroundImage:_scopeBacks[s] forState:s.unsignedIntegerValue barMetrics:UIBarMetricsDefault];
     _scope.hidden = !_showsScopeBar;
     [_scope addTarget:self action:@selector(simScoped) forControlEvents:UIControlEventValueChanged];

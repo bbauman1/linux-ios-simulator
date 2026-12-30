@@ -199,3 +199,27 @@ struct SolidPage: View {
 
     private func row(_ title: String) -> some View { Text(title).frame(width: 370, height: 60) }
 }
+
+/// See-through tints. The page is green on the left and gray on the right.
+struct TintedPage: View {
+    private let tints: [(String, Color?)] = [
+        ("No tint", nil), ("White 10%", .white.opacity(0.1)), ("White 30%", .white.opacity(0.3)), ("Black 20%", .black.opacity(0.2)),
+        ("Red 20%", Color(red: 0.9, green: 0.2, blue: 0.25).opacity(0.2)), ("Purple 50%", Color(red: 0.5, green: 0.2, blue: 0.8).opacity(0.5)),
+        ("Purple", Color(red: 0.5, green: 0.2, blue: 0.8)),
+    ]
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            HStack(spacing: 0) { Color(red: 0.25, green: 0.6, blue: 0.4); Color(white: 0.75) }
+            ForEach(tints.indices, id: \.self) { index in
+                Text(tints[index].0).frame(width: 370, height: 48)
+                    .glassEffect(.regular.tint(tints[index].1), in: .rect(cornerRadius: 24)).offset(x: 16, y: 62 + CGFloat(index) * 60)
+            }
+            ForEach(0..<2) { index in
+                Text(tints[index].0).frame(width: 370, height: 165)
+                    .glassEffect(.regular.tint(tints[index].1), in: .rect(cornerRadius: 34)).offset(x: 16, y: 486 + CGFloat(index) * 180)
+            }
+        }
+        .ignoresSafeArea()
+    }
+}

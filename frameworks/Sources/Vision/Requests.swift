@@ -4,7 +4,7 @@ import CoreMedia
 import Foundation
 import ImageIO
 
-// The Swift API of iOS 18. As with the older types, only QR codes are recognized: the rest find nothing, and say so once.
+// The Swift API of iOS 18. As with the older types, only barcodes are recognized: the rest find nothing, and say so once.
 
 public enum VisionError: Error, Sendable, Equatable { case invalidImage(String), invalidArgument(String), operationFailed(String), requestCancelled(String), unsupportedRequest(String), notImplemented(String) }
 
@@ -61,12 +61,20 @@ public struct FaceObservation: VisionObservation, BoundingBoxProviding {
 }
 public struct ClassificationObservation: VisionObservation { public let uuid = UUID(), confidence: Float, identifier: String }
 public enum BarcodeSymbology: Hashable, Codable, Sendable, CaseIterable { case aztec, codabar, code39, code39Checksum, code39FullASCII, code39FullASCIIChecksum, code93, code93i, code128, dataMatrix, ean8, ean13, gs1DataBar, gs1DataBarExpanded, gs1DataBarLimited, i2of5, i2of5Checksum, itf14, microPDF417, microQR, msiPlessey, pdf417, qr, upce }
+extension BarcodeSymbology {
+  /// The older API spells the same names with other capitals.
+  var _older: VNBarcodeSymbology {
+    let all: [VNBarcodeSymbology] = [.aztec, .code39, .code93, .code128, .dataMatrix, .ean8, .ean13, .i2of5, .itf14, .pdf417, .qr, .upce, .code39Checksum, .code39FullASCII, .code39FullASCIIChecksum, .code93i, .i2of5Checksum,
+                                     .gs1DataBar, .gs1DataBarExpanded, .gs1DataBarLimited, .microPDF417, .msiPlessey]
+    return all.first { $0.rawValue.lowercased() == "vnbarcodesymbology\(self)".lowercased() } ?? VNBarcodeSymbology(rawValue: "VNBarcodeSymbology\(self)")
+  }
+}
 public struct BarcodeObservation: VisionObservation, QuadrilateralProviding {
-  public let uuid = UUID(), confidence: Float = 1, symbology = BarcodeSymbology.qr, payloadString: String?, payloadData: Data?
+  public let uuid = UUID(), confidence: Float = 1, symbology: BarcodeSymbology, payloadString: String?, payloadData: Data?
   public let boundingBox: NormalizedRect, topLeft: NormalizedPoint, topRight: NormalizedPoint, bottomRight: NormalizedPoint, bottomLeft: NormalizedPoint
   init(_ o: VNBarcodeObservation) {
     func point(_ p: CGPoint) -> NormalizedPoint { .init(x: p.x, y: p.y) }
-    payloadString = o.payloadStringValue; payloadData = o.payloadData; boundingBox = .init(normalizedRect: o.boundingBox)
+    symbology = BarcodeSymbology.allCases.first { $0._older == o.symbology } ?? .qr; payloadString = o.payloadStringValue; payloadData = o.payloadData; boundingBox = .init(normalizedRect: o.boundingBox)
     topLeft = point(o.topLeft); topRight = point(o.topRight); bottomRight = point(o.bottomRight); bottomLeft = point(o.bottomLeft)
   }
 }
@@ -135,8 +143,8 @@ public struct DetectBarcodesRequest: ImageProcessingRequest {
   public init(_ revision: Revision? = nil) {}
   public typealias Result = [BarcodeObservation]
   public func _find(in image: CIImage?) throws -> Result {
-    guard let image, symbologies.isEmpty || symbologies.contains(.qr) else { return [] }
-    let request = VNDetectBarcodesRequest(); request.symbologies = [.qr]; request.regionOfInterest = regionOfInterest.cgRect
+    guard let image else { return [] }
+    let request = VNDetectBarcodesRequest(); request.symbologies = symbologies.map(\._older); request.regionOfInterest = regionOfInterest.cgRect
     try VNImageRequestHandler(ciImage: image).perform([request])
     return (request.results ?? []).map(BarcodeObservation.init)
   }

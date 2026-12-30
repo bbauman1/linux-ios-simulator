@@ -127,6 +127,7 @@ extern CGFloat SIMTopRow(void);
 @property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
 @property(nonatomic, readonly) NSInteger mode, behavior;
 - (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
+- (void)setChosen:(NSInteger)mode from:(UISplitViewControllerDisplayMode)before animated:(BOOL)animated;
 @end
 /// Whether the view is in a column that lies over the last one. Lists are clear there, on the column's material.
 /// Of readableContentGuide at the usual text size.
@@ -382,11 +383,18 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 @end
 /// Shows `menu` next to `from` and calls back with what was picked. `title` is the control's text, which the rows line up with.
 @class _UIContextMenuContainerView;
+@interface UIControl (SIMMenus)
+- (NSValue *)simMenuPointFor:(UIContextMenuConfiguration *)c;
+@end
+@interface UIContextMenuConfiguration (SIMMenus)
+@property(nonatomic, readonly) UIMenu *simMenu;
+@end
 _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect title, BOOL reversible, void (^chosen)(UIAction *action), void (^closing)(void));
 @interface UIContextMenuInteraction ()
 - (void)simStandFor:(UIView *)view;  // without a gesture of its own
 /// A menu that its control opened: tells the delegate, here and when it closes.
 - (void)simOpened:(_UIContextMenuContainerView *)menu;
+- (void)simOpened:(_UIContextMenuContainerView *)menu configuration:(UIContextMenuConfiguration *)configuration;  // the control's own
 - (void)simClosed;
 @end
 @interface UIMenu ()
@@ -606,6 +614,7 @@ extern void SIMFollowKeyboard(id view);
 extern UIWindow *SIMKeyboardWindow(void);
 /// The first responder wants another keyboard than before.
 extern void SIMReloadKeyboard(void);
+extern void SIMDropBarOf(UIResponder *owner);  // its page leaves
 /// Notification banners: the window above everything, and what shows one. `answer` gets the identifier of a tapped one.
 extern UIWindow *SIMBannerWindow(void);
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *identifier, NSString *action, NSString *text));
@@ -717,12 +726,16 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @end
 
 @interface UIApplication ()
+/// The scene of an app that knows nothing of scenes, or nil
+@property (nonatomic, readonly) UIWindowScene *simOwnScene;
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
 @property(nonatomic, weak) UIResponder *simFirstResponder;
 @property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;
 - (void)simSetActive:(BOOL)active;
+- (void)simSetInBackground:(BOOL)away;
+@property(nonatomic, readonly) BOOL simHasTasks;
 @property(nonatomic, readonly) CALayer *simScreenLayer;
 @end
 
@@ -735,6 +748,7 @@ extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
 /// Whether the app has a wide window on an iPad. In a narrow one it looks as it does on an iPhone.
 extern BOOL SIMIsPad(void);
 extern BOOL SIMOnPad(void);
+extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist
 /// What the app has of the screen. Its windows start in the corner of it.
 extern CGRect SIMWindowBounds(void);
 /// After the window became wide or narrow: what is presented over this page takes the form that fits, such as a sheet for a popover.

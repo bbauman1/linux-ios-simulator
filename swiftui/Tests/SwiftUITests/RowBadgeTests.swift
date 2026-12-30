@@ -20,6 +20,22 @@ import Testing
         let link = try #require(h.element(label: "Order, 24"))
         #expect(link.frame[2] > 300)
     }
+    @Test func onlyProminentBadgesAreRed() throws {
+        let h = phone(NavigationStack {
+            List {
+                Text("First").badge(3).badgeProminence(.increased)
+                NavigationLink("Second") { Text("There") }.badge(4)
+                Text("Third").badge(5).badgeProminence(.standard)
+            }.badgeProminence(.increased)
+        })
+        let red = Color.red.resolve(in: EnvironmentValues())
+        func reds(_ node: RenderNode) -> Int {
+            let own = if case .shape(_, .color(let color), _) = node.content, color == red { 1 } else { 0 }
+            return node.children.reduce(own) { $0 + reds($1) }
+        }
+        #expect(reds(h.render(at: 0)) == 2)
+        #expect(h.labels.contains { $0.contains("3") } && h.labels.contains { $0.contains("5") })
+    }
     @Test func paletteColorsDoNotReferToEachOther() {
         var env = EnvironmentValues()
         env.foregroundStyle = AnyShapeStyle(LeveledStyles(styles: [AnyShapeStyle(.secondary), AnyShapeStyle(Color.clear), AnyShapeStyle(Color.red)]))

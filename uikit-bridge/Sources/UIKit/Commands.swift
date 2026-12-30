@@ -2,7 +2,14 @@
 import Foundation
 import FoundationAdditions
 
+/// What the host of an extension gave to its first view controller.
+@MainActor public enum _SIMExtension { public static var contexts: [ObjectIdentifier: NSExtensionContext] = [:] }
+
 extension UIViewController {
-    /// Extensions don't run here, so there never is one.
-    public var extensionContext: NSExtensionContext? { nil }
+    /// Only the controllers of an extension that was started by itself have one: see ExtensionHost.swift.
+    public var extensionContext: NSExtensionContext? {
+        var c: UIViewController? = self
+        while let k = c { if let known = _SIMExtension.contexts[ObjectIdentifier(k)] { return known }; c = k.parent }
+        return nil
+    }
 }

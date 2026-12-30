@@ -1,0 +1,24 @@
+{
+  "scenarios": [
+    {"steps": [
+      {"tap": "options"},
+      {"wait": 1},
+      {"shot": "pull-down"}
+    ]},
+    {"steps": [
+      {"tap": "size"},
+      {"wait": 1},
+      {"shot": "pop-up"}
+    ]},
+    {"steps": [
+      {"longPress": "card"},
+      {"wait": 1},
+      {"shot": "context-menu"}
+    ]},
+    {"steps": [
+      {"tap": "more"},
+      {"wait": 1},
+      {"shot": "bar-menu"}
+    ]}
+  ]
+}
