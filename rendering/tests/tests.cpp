@@ -3277,6 +3277,37 @@ static void own_memory() {
     sr_release(plain);
     sr_release(root);
 }
+// A soft mask over the whole of a page that is mostly empty: only what is there gets masked, copied and cleared.
+static void masked_parts() {
+    const int w = 600, h = 1600;
+    int most = 0, drawn = 0;
+    for (int step = 0; step < 12; step++) {  // the buffers of one step hold what the last one left
+        std::vector<uint8_t> pixels[2] = {std::vector<uint8_t>(w * h * 4), std::vector<uint8_t>(w * h * 4)};
+        SrLayer *root = box({{0, 0}, {300, 800}}, {1, 1, 1, 1}), *page = box({{0, 0}, {300, 800}}, none, root);
+        box({{10, 60. * step}, {120, 90}}, {.1, .4, .8, 1}, page);
+        SrLayer *bar = box({{40, 60. * step + 20}, {200, 40}}, none, page);
+        sr_layer_set_number(bar, SR_BACKDROP_BLUR_RADIUS, 8);
+        if (step % 4 == 3) box({{200, 700}, {60, 80}}, {.8, .4, .1, .5}, page);
+        SrLayer *mask = sr_layer_create(SR_LAYER_GRADIENT);
+        sr_layer_set_frame(mask, {{0, 0}, {300, 800}});
+        const double colors[12] = {0, 0, 0, .2, 0, 0, 0, 1, 0, 0, 0, .3};
+        sr_layer_set(mask, SR_GRADIENT_COLORS, colors, 12);
+        box({{0, 0}, {0, 0}}, none, mask);  // or it would need no layer
+        sr_layer_set_mask(page, mask);
+        if (step % 2) sr_layer_set_number(page, SR_OPACITY, .7);
+        for (int direct = 0; direct < 2; direct++) {
+            SrContext *c = direct ? sr_context_create_bitmap_on(pixels[1].data(), w, h, w * 4, SR_PIXELS_RGBA, 2) : sr_context_create_frame_on(pixels[0].data(), w, h, w * 4, 2);
+            sr_layer_render(root, c, 0);
+            sr_context_flush(c);
+            sr_release(c);
+        }
+        for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i])), drawn += pixels[0][i] < 200;
+        sr_release(mask), sr_release(root);
+    }
+    if (most > 2) std::printf("masked parts: %d\n", most);
+    CHECK(most <= 2);
+    CHECK(drawn > 100000);
+}
 // The straight sides of a tall frame are worked out once and repeated. A short one, where they aren't, has the same corners.
 static void tall_frames() {
     uint32_t seed = 11;
@@ -3343,9 +3374,70 @@ static void backdrop_in_a_fade() {
     }
 }
 int main() {
-    ios_font_names(); display_p3();
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    tall_frames(); plus_darker(); smaller_pictures(); faint_groups(); faint_parts_anywhere(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); pictures_by_rows(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks(); blended_rows(); blending_layers();
+    ios_font_names();
+    display_p3();
+    paths();
+    corners();
+    texts();
+    contexts();
+    groups();
+    other_scripts();
+    hyphenation();
+    glyph_runs();
+    menu_shadow();
+    image_files();
+    heic_files();
+    rounded_rect_order();
+    two_lines_of_a_run();
+    wheels();
+    paragraph_formats();
+    apple_details();
+    materials();
+    orientation();
+    layers();
+    glass_layers();
+    glass_text();
+    animations();
+    clocks();
+    repeated_images();
+    shaders();
+    soft_effects();
+    strips();
+    wide_clips();
+    erasing();
+    backdrop_places();
+    moving_photos();
+    rounded_font();
+    still_gradients();
+    copies_of_layers();
+    caps_without_middle();
+    tall_frames();
+    masked_parts();
+    plus_darker();
+    smaller_pictures();
+    faint_groups();
+    faint_parts_anywhere();
+    direct_shadows();
+    kept_layers();
+    steady_shadows();
+    blur_masks();
+    faded_blur();
+    shadow_around_solid();
+    soft_edges();
+    outlined_text();
+    far_corners();
+    anchors_in_front();
+    own_memory();
+    covered();
+    pictures_by_rows();
+    backdrop_in_a_fade();
+    drawn_later();
+    gradient_rows();
+    sliding_glass();
+    shared_backgrounds();
+    simple_masks();
+    blended_rows();
+    blending_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

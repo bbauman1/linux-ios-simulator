@@ -895,12 +895,12 @@ wind wind
 tornado tornado
 hurricane hurricane
 umbrella umbrella f
-thermometer thermometer-simple
-thermometer.medium thermometer
+thermometer own:thermometer_medium
+thermometer.medium own:thermometer_medium
 thermometer.low own:thermometer_low
 thermometer.high own:thermometer_high
-thermometer.sun thermometer-hot f
-thermometer.snowflake thermometer-cold
+thermometer.sun own:thermometer_high|at=84,128,224|with=sun@200,84,104 f=own:thermometer_high|at=84,128,224|with=sun!@200,84,104
+thermometer.snowflake own:thermometer_low|at=84,128,224|with=snowflake@200,84,92
 humidity soft:damp f
 rainbow rainbow
 leaf leaf f

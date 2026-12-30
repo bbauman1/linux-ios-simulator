@@ -488,6 +488,10 @@ PICKED = {name: spec for spec, names in (line.split(": ") for line in """
 2 3 4 5 6: calendar.day.timeline.left calendar.day.timeline.right
 3 4 5: checklist list.bullet list.bullet.indent list.dash list.triangle
 4 5 6 7: text.viewfinder
+1: thermometer thermometer.low thermometer.medium thermometer.high
+2;1: thermometer.snowflake
+1;2 3 4 5 6: thermometer.sun
+1;2 3 4 5 6 7 8 9 10: thermometer.sun.fill
 0;1 5 6 7 8 9 10: cloud.sun.rain cloud.sun.rain.fill
 mark: appletv.fill bolt.shield.fill building.2.crop.circle.fill die.face.5.fill die.face.6.fill face.smiling.fill face.smiling.inverse
 mark: smiley.fill lock.shield.fill lock.square.stack.fill person.2.crop.square.stack.fill person.crop.circle.fill
@@ -511,8 +515,17 @@ def picked(path, spec, model):
     layer_of = lambda i: next((n for n, group in enumerate(groups) if i in group), len(groups))
     places = [shape[0].bounds for shape in separate(model)]
     layers, screen = [own.Path() for _ in range(len(groups) + 1)], own.Path()
-    for shape in separate(path):
-        i = min(range(len(places)), key=lambda i: sum(abs(a - b) for a, b in zip(shape[0].bounds, places[i])))
+    shapes = separate(path)
+    pairs = sorted((sum(abs(a - b) for a, b in zip(shape[0].bounds, place)), n, i)
+                   for n, shape in enumerate(shapes) for i, place in enumerate(places))
+    found = {}  # each shape has a place of its own, as far as there are enough
+    for _, n, i in pairs:
+        if n not in found and i not in found.values():
+            found[n] = i
+    for _, n, i in pairs:
+        found.setdefault(n, i)
+    for n, shape in enumerate(shapes):
+        i = found[n]
         for contour in shape:
             layers[layer_of(i)].addPath(contour)
         if str(i) in screens.split():
@@ -522,6 +535,26 @@ def picked(path, spec, model):
     if list(screen):
         parts.append((screen, len(groups) | PART_SCREEN, 0))
     return own.assembled(parts) if len(parts) > 1 else path
+
+
+# iOS 26 and later fill these evenly by a variable value, see simsymbols.c: from the top, from the side, and up.
+FILLED_EVENLY = {
+    250: ["accessibility", "circle", "circle.circle", "circle.inset.filled", "largecircle.fill.circle", "record.circle",
+          "smallcircle.fill.circle", "smallcircle.filled.circle"],
+    251: ["heart", "bolt.heart"],
+    252: ["thermometer", "thermometer.low", "thermometer.medium", "thermometer.high", "thermometer.sun", "thermometer.sun.fill",
+          "thermometer.snowflake"],
+}
+
+
+def evenly(path, kind):
+    parts = list(getattr(path, "parts", None) or [(path, 0, 0)])
+    at = 0 if kind == 252 else len(parts) - 1
+    part, layer, _ = parts[at]
+    if len(list(part.contours)) != (1 if kind == 252 else 2):
+        return path  # the parts touch: only at widths that are tried and not used, which the tests check
+    parts[at] = (part, layer, kind)
+    return own.assembled(parts)
 
 
 def source_of(text):
@@ -618,6 +651,10 @@ def read_table():
             rule = split_rule(draw(16), share)
             if rule:
                 icons[name] = (f"{art}/{rule}", lambda w, draw=draw, rule=rule, model=split(draw(16), rule): split_like(draw(w), rule, model), *rest)
+    for kind, names in FILLED_EVENLY.items():
+        for name in names:
+            art, draw, *rest = icons[name]
+            icons[name] = (f"{art}~{kind}", lambda w, draw=draw, kind=kind: evenly(draw(w), kind), *rest)
     # Names starting with "=" are only used inside .circle and .square, and for the missing-icon picture.
     for letter in own.LETTERS:
         add("=" + letter, "=" + letter, lambda w, x=letter: own.letter(x, w), "=" + letter, False, ["own:letters"])
@@ -640,8 +677,8 @@ def encode(path):
     parts = getattr(path, "parts", None) or [(path, 0, 0)]
     lengths = [sum(1 for _ in part) for part, _, _ in parts]
     assert sum(lengths) == len(verbs)
-    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), len(parts) if len(parts) > 1 else 0) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
-    if len(parts) > 1:
+    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), len(parts) if len(parts) > 1 or parts[0][2] else 0) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
+    if len(parts) > 1 or parts[0][2]:
         for i, (length, (_, layer, step)) in enumerate(zip(lengths, parts)):
             raw += struct.pack("<HBB", length, layer | (0x80 if i == 0 and path.sign else 0), step)
     return raw + b"\0" * (-len(raw) % 2)
@@ -724,6 +761,7 @@ def main():
         flags = int(stand_in)
         share = LAYERS.get(name, (1, 0, 0))
         flags |= (share[2] > share[1]) << 15  # the layer behind takes the third colour
+        flags |= name.startswith(("battery.25", "battery.50", "battery.75")) << 14  # colours the other way round before iOS 26
         plain = name.removeprefix("=")
         checked = name in measured or name.startswith("=") and enclosed
         for i, shape in enumerate(SHAPES):
