@@ -1,25 +1,11 @@
 {
  "waiting": [
   {
-   "pr": 353,
-   "branch": "uikit/core",
-   "sha": "79cb1303daa28a74e603153bc2d4d2f39ce9f1b0",
-   "title": "Print pages, cells that follow their state, HTML and RTF, and iOS 18 looks",
-   "since": 1798629668.5478716
-  },
-  {
    "pr": 370,
    "branch": "glass/speed",
    "sha": "a2f611ee05737e98814f0764a482dc9f389cd66a",
    "title": "Soft edges under bars of any height, and disabled glass buttons",
    "since": 1798629677.7658122
-  },
-  {
-   "pr": 366,
-   "branch": "viewer/lazy-notes",
-   "sha": "aa8f649395d9d4b8fd12d5b70aa74aa50b6a9f2b",
-   "title": "Free closed long lists, and place rows and headers right after a jump",
-   "since": 1798629765.3466246
   },
   {
    "pr": 371,
@@ -51,16 +37,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "c383ff5e",
-  "prs": [
-   353,
-   370,
-   366,
-   371
-  ],
-  "since": 1798629987.8552825,
-  "beat": 1798630452.3945348
- },
+ "test": null,
  "limit": null
 }
