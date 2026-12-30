@@ -17,6 +17,13 @@ import Testing
         })
         #expect(red(color("own", in: h.render())) && red(color("bordered", in: h.render())) && blue(color("plain", in: h.render())))
     }
+    @Test func anAppsColorWinsOnGlassToo() {
+        let h = phone(VStack {
+            Button("own") {}.buttonStyle(.glass).foregroundStyle(.primary)
+            Button("tinted") {}.buttonStyle(.glass)
+        }.tint(.red), ios: 27).render()
+        #expect(red(color("tinted", in: h)) && !red(color("own", in: h)))
+    }
     @Test func buttonsInHeadersKeepTheirTint() {
         let h = phone(List { Section { Text("row") } header: { HStack { Text("head"); Button("more") {} } } })
         #expect(blue(color("more", in: h.render()) ?? color("MORE", in: h.render())))
