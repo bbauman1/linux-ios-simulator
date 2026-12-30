@@ -11,6 +11,11 @@ typedef NS_OPTIONS(NSUInteger, UIRectEdge) {
   UIRectEdgeNone = 0, UIRectEdgeTop = 1 << 0, UIRectEdgeLeft = 1 << 1, UIRectEdgeBottom = 1 << 2,
   UIRectEdgeRight = 1 << 3, UIRectEdgeAll = 15,
 };
+typedef struct UIFloatRange { CGFloat minimum, maximum; } UIFloatRange;
+UIKIT_EXTERN const UIFloatRange UIFloatRangeZero, UIFloatRangeInfinite;
+static inline UIFloatRange UIFloatRangeMake(CGFloat minimum, CGFloat maximum) { return (UIFloatRange){minimum, maximum}; }
+static inline BOOL UIFloatRangeIsEqualToRange(UIFloatRange a, UIFloatRange b) { return a.minimum == b.minimum && a.maximum == b.maximum; }
+UIKIT_EXTERN BOOL UIFloatRangeIsInfinite(UIFloatRange range);
 UIKIT_EXTERN const UIEdgeInsets UIEdgeInsetsZero;
 static inline UIEdgeInsets UIEdgeInsetsMake(CGFloat t, CGFloat l, CGFloat b, CGFloat r) { UIEdgeInsets i = {t, l, b, r}; return i; }
 static inline NSDirectionalEdgeInsets NSDirectionalEdgeInsetsMake(CGFloat t, CGFloat l, CGFloat b, CGFloat r) { NSDirectionalEdgeInsets i = {t, l, b, r}; return i; }

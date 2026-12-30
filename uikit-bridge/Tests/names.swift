@@ -25,11 +25,25 @@ final class FollowingView: UIView, UIContentView {
   init(_ c: Following) { configuration = c; super.init(frame: .zero) }
   required init?(coder: NSCoder) { nil }
 }
+final class LineWide: NSTextAttachment {
+  var seen: CGFloat = 0
+  override func attachmentBounds(for textContainer: NSTextContainer?, proposedLineFragment lineFrag: CGRect, glyphPosition position: CGPoint, characterIndex charIndex: Int) -> CGRect {
+    seen = lineFrag.width; return CGRect(x: 0, y: 0, width: lineFrag.width - 10, height: 20)
+  }
+}
 final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
   func searchTextField(_ searchTextField: UISearchTextField, didSelect suggestion: any UISearchSuggestion) {}
   func tableView(_ tableView: UITableView, didUpdateFocusIn context: UITableViewFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) { _ = context.nextFocusedIndexPath }
 }
 @MainActor func paint(_ r: UIGraphicsRenderer) -> CGFloat { r.format.bounds.width }
+// Pictures belong to no actor
+actor Shrinker {
+  func size(_ data: Data) -> CGSize? {
+    guard let image = UIImage(data: data), image.jpegData(compressionQuality: 0.5) != nil else { return nil }
+    return image.size
+  }
+}
+nonisolated func pixels(_ image: UIImage) -> CGFloat { image.size.width * image.scale }
 @main struct Main {
   @MainActor static func main() {
     var bad = 0
@@ -128,7 +142,45 @@ final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
     check(ran)
     let shortcut = UIMutableApplicationShortcutItem(type: "a", localizedTitle: "A"); shortcut.localizedTitle = "B"
     check(shortcut.localizedTitle == "B" && UIPrintInfo(dictionary: ["jobName": "J"]).jobName == "J")
-    print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
-    exit(bad == 0 ? 0 : 1)
+    let weeks = UICalendarSelectionWeekOfYear(delegate: nil), days = UICalendarView()
+    days.selectionBehavior = weeks
+    weeks.setSelected(DateComponents(weekOfYear: 3, yearForWeekOfYear: 2026), animated: false)
+    check(weeks.selectedWeekOfYear?.weekOfYear == 3)
+    let wide = LineWide(), page2 = UITextView(frame: CGRect(x: 0, y: 0, width: 210, height: 300))
+    wide.image = page
+    page2.attributedText = NSAttributedString(attachment: wide); page2.layoutIfNeeded()
+    check(wide.seen == 210)
+    final class Gauge: UIView {
+      @Invalidating(.layout, .display) var level = 0
+      var laid = 0
+      override func layoutSubviews() { super.layoutSubviews(); laid += 1 }
+    }
+    let gauge = Gauge(frame: CGRect(x: 0, y: 0, width: 50, height: 50))
+    gauge.layoutIfNeeded()
+    let laid = gauge.laid
+    gauge.level = 0; gauge.layoutIfNeeded()
+    check(gauge.laid == laid)
+    gauge.level = 4; gauge.layoutIfNeeded()
+    check(gauge.laid == laid + 1 && gauge.level == 4)
+    let rail = UIAttachmentBehavior.slidingAttachment(with: gauge, attachmentAnchor: gauge.center, axisOfTranslation: CGVector(dx: 1, dy: 0))
+    rail.attachmentRange = UIFloatRange(minimum: -5, maximum: 5)
+    check(rail.attachmentRange.maximum == 5 && UIFloatRange.infinite.isInfinite)
+    let region = gauge.layoutGuide(for: .margins(cornerAdaptation: .horizontal))
+    check(region === gauge.layoutMarginsGuide && gauge.edgeInsets(for: .safeArea()).top == 0)
+    let help = UIButton(); help.toolTip = "Help"
+    let pointer = UIPointerStyle.system(); pointer.accessories = [.arrow(.top)]
+    check(help.toolTipInteraction?.defaultToolTip == "Help" && pointer.accessories[0].position == .top)
+    let shape = UIGraphicsImageRendererFormat.default(); shape.scale = 1; shape.opaque = true
+    let small = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4), format: shape)
+    UIGraphicsImageRendererFormat.preferred().scale = 2
+    UIGraphicsPDFRendererFormat.default().documentInfo = [:]
+    check(small.image { _ in }.scale == 1 && small.jpegData(withCompressionQuality: 0.8) { _ in }.count > 100)
+    let shrunk = Task.detached { await Shrinker().size(small.pngData { _ in }) }
+    Task { @MainActor in
+      check(await shrunk.value == CGSize(width: 4, height: 4) && pixels(small.image { _ in }) == 4 && (small.image { _ in } as Any) is UIAccessibilityIdentification)
+      print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
+      exit(bad == 0 ? 0 : 1)
+    }
+    RunLoop.main.run()
   }
 }
