@@ -95,6 +95,23 @@ func condition(_ n: some SyntaxProtocol) -> String {
 }
 func swiftName(_ base: String, _ labels: [String]) -> String { base + "(" + labels.map { $0 + ":" }.joined() + ")" }
 
+/// Foundation and Combine come with every file of a build here, so an app's package that has a type of one of these names clashes with it in files that
+/// import only that package. The module's other files often write `Models.Notification`, which tells whose it is.
+let foundationNames: Set = ["Notification", "Operation", "OperationQueue", "Process", "Thread", "Port", "Stream", "Host", "Scanner", "Timer", "Bundle", "Progress", "Unit", "Measurement", "Formatter",
+                            "Data", "Date", "Calendar", "Locale", "TimeZone", "Decimal", "IndexPath", "IndexSet", "CharacterSet", "Dimension", "Predicate", "Expression", "Cancellable", "Record", "Publisher", "Subject"]
+var packageTypes: [String: Set<String>] = [:]  // by name, the modules that were written before it
+
+final class PackageTypes: SyntaxVisitor {
+    override func visit(_ n: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
+        if foundationNames.contains(n.name.text), let m = n.baseType.as(IdentifierTypeSyntax.self) { packageTypes[n.name.text, default: []].insert(m.name.text) }
+        return .visitChildren
+    }
+    override func visit(_ n: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+        if foundationNames.contains(n.declName.baseName.text), let m = n.base?.as(DeclReferenceExprSyntax.self) { packageTypes[n.declName.baseName.text, default: []].insert(m.baseName.text) }
+        return .visitChildren
+    }
+}
+
 /// First pass: what every type in the module declares.
 final class Collector: SyntaxVisitor {
     var types: [String: TypeInfo] = [:]
@@ -432,6 +449,9 @@ final class Rewriter: SyntaxVisitor {
     var imports: Set<String> = [], usesUIKitNames = false, usesSelector = false
     var access = ""  // public, package and so on, of the SwiftUI import
     override func visit(_ t: TokenSyntax) -> SyntaxVisitorContinueKind {
+        if case .identifier(let s) = t.tokenKind, let owners = packageTypes[s], !declared.contains(where: { $0 == s || $0.hasSuffix("." + s) }),
+           t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true && t.parent?.parent?.as(MemberAccessExprSyntax.self)?.declName.id != t.parent?.id,
+           let owner = owners.first(where: { imports.contains($0) && !["Foundation", "SwiftUI", "UIKit", "Combine"].contains($0) }) { edits.append((range(t), owner + "." + s)) }
         if case .identifier("Selector") = t.tokenKind, !declared.contains("Selector"), t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true { usesSelector = true }
         if case .identifier("NSSelectorFromString") = t.tokenKind { usesSelector = true }
         if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
@@ -562,6 +582,7 @@ for f in files {
     let text = try String(contentsOfFile: f, encoding: .utf8), tree = Parser.parse(source: text)
     let c = Collector(viewMode: .sourceAccurate)
     c.walk(tree)
+    if foundationNames.contains(where: { text.contains("." + $0) }) { PackageTypes(viewMode: .sourceAccurate).walk(tree) }
     parsed.append((f, Array(text.utf8), tree, c.types))
     declared.formUnion(c.declared)
     for (name, t) in c.types {
