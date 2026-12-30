@@ -115,3 +115,17 @@ extension CGRect: CustomDebugStringConvertible {
 extension CGPoint { public func equalTo(_ other: CGPoint) -> Bool { self == other } }
 extension CGSize { public func equalTo(_ other: CGSize) -> Bool { self == other } }
 extension CGRect { public func equalTo(_ other: CGRect) -> Bool { self == other } }
+
+// As on Apple's systems, these are written as lists of numbers.
+extension CGPoint: @retroactive Codable {
+  public init(from decoder: any Decoder) throws { var c = try decoder.unkeyedContainer(); let x = try c.decode(CGFloat.self); self.init(x: x, y: try c.decode(CGFloat.self)) }
+  public func encode(to encoder: any Encoder) throws { var c = encoder.unkeyedContainer(); try c.encode(x); try c.encode(y) }
+}
+extension CGSize: @retroactive Codable {
+  public init(from decoder: any Decoder) throws { var c = try decoder.unkeyedContainer(); let w = try c.decode(CGFloat.self); self.init(width: w, height: try c.decode(CGFloat.self)) }
+  public func encode(to encoder: any Encoder) throws { var c = encoder.unkeyedContainer(); try c.encode(width); try c.encode(height) }
+}
+extension CGRect: @retroactive Codable {
+  public init(from decoder: any Decoder) throws { var c = try decoder.unkeyedContainer(); let o = try c.decode(CGPoint.self); self.init(origin: o, size: try c.decode(CGSize.self)) }
+  public func encode(to encoder: any Encoder) throws { var c = encoder.unkeyedContainer(); try c.encode(origin); try c.encode(size) }
+}

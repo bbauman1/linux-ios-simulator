@@ -135,6 +135,7 @@ extension CGMutablePath {
 // MARK: Images and gradients
 
 extension CGImage {
+  public var renderingIntent: CGColorRenderingIntent { .defaultIntent }
   public var width: Int { CGImageGetWidth(self) }
   public var height: Int { CGImageGetHeight(self) }
   public var bitsPerComponent: Int { CGImageGetBitsPerComponent(self) }
@@ -142,6 +143,8 @@ extension CGImage {
   public var bytesPerRow: Int { CGImageGetBytesPerRow(self) }
   public var alphaInfo: CGImageAlphaInfo { CGImageGetAlphaInfo(self) }
   public var bitmapInfo: CGBitmapInfo { CGImageGetBitmapInfo(self) }
+  /// The format of the file that it came from, which nothing remembers.
+  public var utType: CFString? { nil }
   public var colorSpace: CGColorSpace? { CGImageGetColorSpace(self) }
   public var dataProvider: CGDataProvider? { CGImageGetDataProvider(self) }
   public func copy() -> CGImage? { CGImageCreateCopy(self) }

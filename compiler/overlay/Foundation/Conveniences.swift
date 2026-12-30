@@ -91,3 +91,23 @@ extension Process { // macOS only, and what tools for it use
     launch()
   }
 }
+
+extension OperationQueue {
+  public class var defaultMaxConcurrentOperationCount: Int { -1 }
+  public var qualityOfService: QualityOfService { get { QualityOfService(rawValue: simQualityOfService) ?? .default } set { simQualityOfService = newValue.rawValue } }
+  /// The queue that runs the operations. Nil means threads of its own.
+  public var underlyingQueue: DispatchQueue? {
+    get { self === OperationQueue.main ? .main : simUnderlyingQueue.map { unsafeBitCast($0 as AnyObject, to: DispatchQueue.self) } }
+    set { simUnderlyingQueue = newValue }
+  }
+}
+
+extension URL {
+  /// Files outside the app's own folder need permission on iOS. Here every file is open to it.
+  public func startAccessingSecurityScopedResource() -> Bool { true }
+  public func stopAccessingSecurityScopedResource() {}
+}
+extension NSURL {
+  @nonobjc public func startAccessingSecurityScopedResource() -> Bool { true }
+  @nonobjc public func stopAccessingSecurityScopedResource() {}
+}

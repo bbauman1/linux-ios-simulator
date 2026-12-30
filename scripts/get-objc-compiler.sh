@@ -103,7 +103,7 @@ defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_N
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
 out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in stock} | {
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
-    'swiftc': s + '/bin/swiftc', 'objcInterop': True, 'nativePlatformConditions': True,
+    'swiftc': s + '/bin/swiftc', 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-simulate-ios',
                    '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness'] for w in ('-Xcc', d))],
     'objcFlags': [*defines, '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',

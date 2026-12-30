@@ -23,7 +23,7 @@ NSUnitFuelEfficiency NSUnitIlluminance NSUnitLength NSUnitMass NSUnitPower NSUni
 NSUnitTemperature NSUnitVolume NSURLAuthenticationChallenge NSURLCache NSURLCredential NSURLCredentialStorage
 NSURLProtectionSpace NSURLProtocol NSURLResponse NSURLSession NSURLSessionConfiguration NSURLSessionDataTask
 NSURLSessionDownloadTask NSURLSessionStreamTask NSURLSessionTask NSURLSessionUploadTask
-NSValueTransformer NSXMLDTD NSXMLDTDNode NSXMLDocument NSXMLElement NSXMLNode NSXMLParser NSDirectoryEnumerator'''.split()
+NSValueTransformer NSXMLParser NSDirectoryEnumerator'''.split()
 PROTOCOLS = '''NSURLSessionDelegate NSURLSessionTaskDelegate NSURLSessionDataDelegate NSURLSessionDownloadDelegate NSURLProtocolClient
 NSURLAuthenticationChallengeSender NSStreamDelegate NSXMLParserDelegate NSNetServiceBrowserDelegate NSNetServiceDelegate'''.split()
 SPECIAL = {'NSTask': 'Process', 'NSDirectoryEnumerator': 'NSFileManager.DirectoryEnumerator'}

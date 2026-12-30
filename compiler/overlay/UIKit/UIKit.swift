@@ -4,6 +4,8 @@
 @_exported import CoreGraphics
 #if canImport(CoreText)
 @_exported import CoreText
+@_exported import CoreImage
+@_exported import UserNotifications
 #endif
 import Glibc
 

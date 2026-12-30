@@ -28,6 +28,8 @@ public struct URLRequest: Equatable, Hashable, @unchecked Sendable {
   public mutating func addValue(_ value: String, forHTTPHeaderField field: String) { own().addValue(value, forHTTPHeaderField: field) }
 
   // Kept here, because GNUstep's requests don't have them.
+  public typealias NetworkServiceType = NSURLRequest.NetworkServiceType
+  public var networkServiceType = NetworkServiceType.default
   public var allowsCellularAccess = true, allowsExpensiveNetworkAccess = true, allowsConstrainedNetworkAccess = true, assumesHTTP3Capable = false
   public var httpShouldUsePipelining = false
 
@@ -42,4 +44,15 @@ extension URLRequest: _FoundationValue {
   public typealias _ObjectiveCType = NSURLRequest
   public func _bridgeToObjectiveC() -> NSURLRequest { request.copy() as! NSURLRequest }
   public init?(_bridging source: NSURLRequest) { storage = Storage(source.mutableCopy() as! NSMutableURLRequest) }
+}
+
+/// Kept, but not followed.
+extension NSURLRequest {
+  public enum NetworkServiceType: UInt, Sendable { case `default` = 0, voip, video, background, voice, responsiveData = 6, avStreaming = 8, responsiveAV, callSignaling = 11 }
+}
+extension URLSessionConfiguration {
+  public var networkServiceType: NSURLRequest.NetworkServiceType {
+    get { NSURLRequest.NetworkServiceType(rawValue: UInt(__simNetworkServiceType)) ?? .default }
+    set { __simNetworkServiceType = Int(newValue.rawValue) }
+  }
 }

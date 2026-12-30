@@ -34,7 +34,8 @@ clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGN
   -c "$root/uikit-bridge/Sources/SimObjC/Flow.m" -o "$out/maps/Flow.o"
 # The framework classes that apps watch, such as AVPlayer, tell their watchers themselves. Observing.swift needs Combine.
 [ -e "$inc/Combine.swiftmodule" ] || build Combine -wmo -swift-version 5 -suppress-warnings $(find "$root/swiftui/Sources/Combine" -name "*.swift" | sort)
+build _CombineNames "$root/swiftui/Sources/_CombineNames/Names.swift" # what apps see without importing Combine
 sed 's/_SIMObject/NSObject/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
-# UIKit brings the functions of Core Text along.
-[ -z "${RENDERING:-}" ] || SWIFTC="$SWIFTC" UIKIT_LIB="$UIKIT_LIB" "$here/build-frameworks.py" "$out" CoreText
+# UIKit brings these along, and Core Image brings Image I/O.
+[ -z "${RENDERING:-}" ] || SWIFTC="$SWIFTC" UIKIT_LIB="$UIKIT_LIB" "$here/build-frameworks.py" "$out" CoreText IOSurface Metal CoreVideo ImageIO CoreImage UserNotifications
 build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames}.swift "$out/maps/Observing.swift" "$out/maps/Flow.o"

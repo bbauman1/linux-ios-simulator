@@ -7,6 +7,7 @@
 #import <Foundation/NSError.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <Foundation/NSOperation.h>
+#import <Foundation/NSStream.h>
 #import <Foundation/NSURL.h>
 #import <Foundation/NSURLCredential.h>
 #import <Foundation/NSURLProtectionSpace.h>
@@ -41,6 +42,33 @@ typedef unsigned int CFStringEncoding;
 #endif
 @class CIImage, CIFilter, CIColor, CIContext;
 #endif
+#ifndef NS_ERROR_ENUM
+#define SIM_ERROR_ENUM_1(domain) enum __attribute__((ns_error_domain(domain)))
+#define SIM_ERROR_ENUM_2(domain, name) enum name : NSInteger name; enum __attribute__((ns_error_domain(domain))) name : NSInteger
+#define SIM_ERROR_ENUM_PICK(a, b, pick, ...) pick
+#define NS_ERROR_ENUM(...) SIM_ERROR_ENUM_PICK(__VA_ARGS__, SIM_ERROR_ENUM_2, SIM_ERROR_ENUM_1)(__VA_ARGS__)
+#endif
+@interface NSOperationQueue (AppleUnderlyingQueue)
+/// The dispatch queue that runs the operations. Swift calls it underlyingQueue.
+@property(strong, nullable) id simUnderlyingQueue;
+/// Kept, but not followed.
+@property NSInteger simQualityOfService;
+@end
+@interface NSURLSessionConfiguration (AppleNames)
+/// All of these are kept, but not followed. A connection that isn't there fails at once.
+@property BOOL allowsCellularAccess, allowsExpensiveNetworkAccess, allowsConstrainedNetworkAccess, waitsForConnectivity, sessionSendsLaunchEvents,
+    shouldUseExtendedBackgroundIdleMode;
+@property(getter=isDiscretionary) BOOL discretionary;
+@property(copy, nullable) NSString *sharedContainerIdentifier;
+#ifndef __swift__
+@property NSURLRequestNetworkServiceType networkServiceType;
+#else
+@property NSInteger simNetworkServiceType __attribute__((swift_private));
+#endif
+@end
+@interface NSOutputStream (AppleNames)
+- (nullable instancetype)initWithURL:(NSURL *)url append:(BOOL)shouldAppend;
+@end
 @interface NSURLSessionDownloadTask (AppleNames)
 /// There is never anything to resume from.
 - (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));

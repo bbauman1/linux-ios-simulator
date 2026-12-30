@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationAdditions)
+@_exported import FoundationAdditions
+#endif
 
 open class NSPersistentStoreDescription: NSObject, NSCopying, @unchecked Sendable {
   open var type = NSSQLiteStoreType, configuration: String?, url: URL?, isReadOnly = false, timeout: TimeInterval = 240, shouldAddStoreAsynchronously = false
@@ -59,6 +62,8 @@ public protocol NSFetchedResultsControllerDelegate: AnyObject {
   func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange anObject: Any, at indexPath: IndexPath?, for type: NSFetchedResultsChangeType, newIndexPath: IndexPath?)
   func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange sectionInfo: any NSFetchedResultsSectionInfo, atSectionIndex sectionIndex: Int, for type: NSFetchedResultsChangeType)
   func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, sectionIndexTitleForSectionName sectionName: String) -> String?
+  /// Also comes after the first fetch.
+  func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith snapshot: NSDiffableDataSourceSnapshotReference)
   func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith diff: CollectionDifference<NSManagedObjectID>)
 }
 extension NSFetchedResultsControllerDelegate {
@@ -68,6 +73,7 @@ extension NSFetchedResultsControllerDelegate {
   public func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange sectionInfo: any NSFetchedResultsSectionInfo, atSectionIndex sectionIndex: Int, for type: NSFetchedResultsChangeType) {}
   public func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, sectionIndexTitleForSectionName sectionName: String) -> String? { sectionName.first.map { String($0).uppercased() } }
   public func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith diff: CollectionDifference<NSManagedObjectID>) {}
+  public func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith snapshot: NSDiffableDataSourceSnapshotReference) {}
 }
 struct Section: NSFetchedResultsSectionInfo { var name: String, items: [NSManagedObject]; var indexTitle: String? { name.first.map { String($0).uppercased() } }; var numberOfObjects: Int { items.count }; var objects: [Any]? { items } }
 /// What controllers of different types share, since delegates get one of the general type.
@@ -91,6 +97,12 @@ final class Results {
   func perform() throws {
     sections = try load()
     if observer == nil { observer = NotificationCenter.default.addObserver(forName: .NSManagedObjectContextObjectsDidChange, object: context, queue: nil) { [weak self] in self?.changed($0) } }
+    if delegate != nil { delegate?.controller(controller, didChangeContentWith: snapshot([])) }
+  }
+  private func snapshot(_ updates: [NSManagedObject]) -> NSDiffableDataSourceSnapshotReference {
+    let made = NSDiffableDataSourceSnapshotReference(); made.appendSections(withIdentifiers: (sections ?? []).map(\.name))
+    for section in sections ?? [] { made.appendItems(withIdentifiers: section.items.map(\.objectID), intoSectionWithIdentifier: section.name) }
+    made.reloadItems(withIdentifiers: updates.map(\.objectID)); return made
   }
   private func changed(_ note: Notification) {
     guard let old = sections, let new = try? load() else { return }
@@ -116,6 +128,7 @@ final class Results {
       else if touched.contains(item) { delegate?.controller(controller, didChange: item, at: was, for: .update, newIndexPath: place) }
     }
     delegate?.controller(controller, didChangeContentWith: difference)
+    delegate?.controller(controller, didChangeContentWith: snapshot(updates))
     delegate?.controllerDidChangeContent(controller)
   }
 }

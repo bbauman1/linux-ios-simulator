@@ -334,14 +334,19 @@ FIXES = {
                                (r'^@property\(readonly\)(?= NS\w+ \*)', '@property(readonly, nullable)')],
     'NSHTTPCookieStorage.h': [(r'^- \((NSArray<NSHTTPCookie \*> \*)\)(?= cookiesForURL:)', r'- (nullable \1)')],
     'NSURLCredentialStorage.h': [(r'^- \(NSDictionary \*\)(?= credentialsForProtectionSpace:)', '- (nullable NSDictionary<NSString *, NSURLCredential *> *)')],
-    'NSURLProtectionSpace.h': [(r'(\b(?:protocol|realm|authenticationMethod): \()(?=NSString)', r'\1nullable ')],
+    'NSURLProtectionSpace.h': [(r'(\b(?:protocol|realm|authenticationMethod): \()(?=NSString)', r'\1nullable '), (r'nullable(?=\) NSString \* host;)', 'nonnull')],
     'NSOperation.h': [(r'nonnull\) id mainQueue;', 'nonnull) NSOperationQueue *mainQueue;')],
     'NSFileHandle.h': [(r'^\+ \((?:id|instancetype)\) fileHandleWith(Standard\w+|NullDevice);', r'@property (class, readonly, nonnull) NSFileHandle *fileHandleWith\1;'),
                        (r'^\+ \(instancetype\)(?= fileHandleFor\w+AtPath)', '+ (nullable instancetype)')],
     'NSIndexSet.h': [(r'^\+ \(id\)', '+ (instancetype)'), (r'^- \(id\)(?= init)', '- (instancetype)')],
     # Regions are added per declaration below, and one can't open inside another.
     'NSURLCache.h': [(r'(?<=diskPath: \()(?=NSString \*\))', 'nullable ')],
+    'NSScanner.h': [(r'^@property \(readonly, nonatomic, nullable\) NSCharacterSet\* charactersToBeSkipped;\n- \(void\) setCharactersToBeSkipped: [^;]*;', '@property (readwrite, nonatomic, copy, nullable) NSCharacterSet *charactersToBeSkipped;')]
+                   + [(r'^(- \(BOOL\) ' + old + r'[^;]*);', r'\1 __attribute__((swift_name("' + new + '")));') for old, new in (
+                       ('scanInt:', 'scanInt32(_:)'), ('scanInteger:', 'scanInt(_:)'), ('scanLongLong:', 'scanInt64(_:)'), ('scanHexInt:', 'scanHexInt32(_:)'), ('scanHexLongLong:', 'scanHexInt64(_:)'),
+                       ('scanString:', 'scanString(_:into:)'), ('scanUpToString:', 'scanUpTo(_:into:)'), ('scanCharactersFromSet:', 'scanCharacters(from:into:)'), ('scanUpToCharactersFromSet:', 'scanUpToCharacters(from:into:)'))],
     'NSURLSession.h': [
+                       (r'^@property \(readonly, nonatomic, nullable\) NSArray \* protocolClasses;', '@property (readwrite, nonatomic, copy, nullable) NSArray<Class> *protocolClasses;'),
                        # Nothing collects metrics or caches yet, but apps and packages pass these messages on.
                        (r'^@class NSHTTPURLResponse;', '@class NSHTTPURLResponse, NSURLSessionTaskMetrics, NSCachedURLResponse;'),
                        (r'(?<=needNewBodyStream: )(\(void \(\^\)\(NSInputStream[^;]*;)', r'\1\n- (void) URLSession: (NSURLSession *)session task: (NSURLSessionTask *)task didFinishCollectingMetrics: (NSURLSessionTaskMetrics *)metrics;'),
