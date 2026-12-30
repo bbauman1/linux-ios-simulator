@@ -76,6 +76,13 @@ import Testing
         host.tap(host.element(label: "Rename"))
         #expect(host.labels == ["Renamed"])
     }
+    @available(*, deprecated) @Test func contextMenuMadeApartFromItsView() {
+        let menu = ContextMenu { Button("Rename") {} }
+        let host = phone(VStack { Text("Hold").contextMenu(menu); Text("None").contextMenu(nil as ContextMenu<Button<Text>>?) })
+        let frame = host.frame(label: "Hold")!
+        #expect(host.longPress(at: CGPoint(x: frame[0] + 5, y: frame[1] + 5)))
+        #expect(host.labels.contains("Rename"))
+    }
     @Test func longBackTitlesMakeRoomForTheTitle() {
         struct Page: View {
             let first: String, second: String

@@ -3,7 +3,7 @@
 @_exported import ObjectiveC
 
 /// Objective-C's BOOL. libobjc2 uses `unsigned char` here on Linux.
-@frozen public struct ObjCBool: ExpressibleByBooleanLiteral, CustomStringConvertible {
+@frozen public struct ObjCBool: ExpressibleByBooleanLiteral, CustomStringConvertible, @unchecked Sendable {
   @usableFromInline var _value: UInt8
   @_transparent public init(_ value: Bool) { _value = value ? 1 : 0 }
   @_transparent public init(booleanLiteral value: Bool) { self.init(value) }
@@ -15,7 +15,7 @@ public func _convertBoolToObjCBool(_ x: Bool) -> ObjCBool { ObjCBool(x) }
 public func _convertObjCBoolToBool(_ x: ObjCBool) -> Bool { x.boolValue }
 
 /// An Objective-C selector: `#selector(...)` produces one of these.
-@frozen public struct Selector: ExpressibleByStringLiteral, Hashable, CustomStringConvertible {
+@frozen public struct Selector: ExpressibleByStringLiteral, Hashable, CustomStringConvertible, @unchecked Sendable {
   @usableFromInline var ptr: OpaquePointer
   public init(_ name: String) { self = sel_registerName(name)! }
   public init(stringLiteral value: String) { self.init(value) }

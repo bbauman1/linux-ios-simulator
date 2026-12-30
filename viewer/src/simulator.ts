@@ -142,11 +142,13 @@ export class Simulator extends EventEmitter<Events> {
     if (this.#recorder) throw new Error("Already recording. Use stop_recording to get the video");
     this.#requireRunning();
     const recorder = this.#recorder = new Recorder(this, join(this.#directory, "recording.mp4"), options.touches ?? true);
+    this.#tellApp();
     try {
       await recorder.started();
     } catch (error) {
       recorder.cancel();
       this.#recorder = null;
+      this.#tellApp();
       throw error;
     }
     this.#update({ recording: true });
@@ -157,6 +159,7 @@ export class Simulator extends EventEmitter<Events> {
     const recorder = this.#recorder;
     if (!recorder) throw new Error("Nothing is being recorded. Use start_recording first");
     this.#recorder = null;
+    this.#tellApp();
     const file = join(this.#directory, "recording.mp4");
     try {
       const seconds = await recorder.stop();
@@ -276,7 +279,7 @@ export class Simulator extends EventEmitter<Events> {
     const [file, ...args] = this.#command as [string, ...string[]];
     try {
       this.#pictures = new SharedPictures();
-      this.#pictures.welcome = !this.#viewers;
+      this.#tellApp();
     } catch {} // all frames come through the socket then
     const child = spawn(file, args, {
       env: { ...(this.#appEnvironment ?? process.env), ...this.#environment, SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
@@ -296,6 +299,7 @@ export class Simulator extends EventEmitter<Events> {
 
   #exited(reason: string): void {
     this.#child = null;
+    void this.framebuffer.pixels; // reads the last picture, which stays on the screen
     this.#pictures?.close();
     this.#pictures = null;
     this.#socket?.destroy();
@@ -350,22 +354,43 @@ export class Simulator extends EventEmitter<Events> {
     });
   }
 
+  /** The app runs once it has drawn something. */
+  #shown(): void {
+    if (this.state.status !== "starting") return;
+    this.#update({ status: "running" });
+    const wanted = this.#wantedTurn;
+    this.#wantedTurn = undefined;
+    if (wanted !== undefined) this.#turnForApp(wanted);
+  }
+
   /** A frame whose rows are in shared memory. */
   #receivePicture(message: LinkMessage, rect: Rect): void {
     const [width, height] = [message.width as number, message.height as number];
-    if (!this.#pictures || rect[0] !== 0 || rect[2] !== width) throw new Error("this frame cannot come through shared memory");
+    const pictures = this.#pictures;
+    if (!pictures || rect[0] !== 0 || rect[2] !== width) throw new Error("this frame cannot come through shared memory");
     const { framebuffer } = this;
-    framebuffer.readRows(width, height, rect[1], rect[3], (to) => this.#pictures!.read(message.shared as number, to, message.number as number));
-    if (this.state.status === "starting") this.#update({ status: "running" });
+    if (message.left) framebuffer.postpone(width, height, (to) => { pictures.readNewest(width, height, to); });
+    else framebuffer.readRows(width, height, rect[1], rect[3], (to) => pictures.read(message.shared as number, to, message.number as number));
+    this.#shown();
     let data: Buffer | undefined;
     // Only viewers need a copy, and only right now is it this frame's.
-    this.emit("frame", rect, { shift: 0, moved: [], rects: [rect], packed: false, get data() { return data ??= framebuffer.crop(rect); } });
+    const row = Math.floor(width / 4) * 8;
+    const half = message.half ? (to: Buffer, y: number, rows: number) => pictures.readHalf(message.half as number + y * row, to.subarray(y * row, (y + rows) * row)) : undefined;
+    this.emit("frame", rect, { shift: 0, moved: [], rects: [rect], packed: false, half, get data() { return data ??= framebuffer.crop(rect); } });
+    if (half) pictures.done(message.number as number);
   }
 
   /** Counts the pages that show this simulator. */
   viewersChanged(by: 1 | -1): void {
     this.#viewers += by;
-    if (this.#pictures) this.#pictures.welcome = !this.#viewers;
+    this.#tellApp();
+  }
+
+  /** How pictures should come. */
+  #tellApp(): void {
+    if (!this.#pictures) return;
+    this.#pictures.welcome = !this.#viewers;
+    this.#pictures.leave(this.#recorder !== null && this.framebuffer.width > 1000); // as in ReducedImage
   }
 
   #receive(socket: Socket, message: LinkMessage, payload: Buffer): void {
@@ -382,16 +407,11 @@ export class Simulator extends EventEmitter<Events> {
     if (!this.state.app) throw new Error("the first message must be hello");
     if (message.type === "frame") {
       const rect = message.rect as Rect;
-      if (message.shared !== undefined) return this.#receivePicture(message, rect);
+      if (message.shared !== undefined || message.left) return this.#receivePicture(message, rect);
       // Without `rects`, the payload is all of `rect`.
       const change: Change = { shift: (message.shift ?? 0) as number, moved: (message.moved ?? []) as Rect[], rects: (message.rects ?? [rect]) as Rect[], packed: message.packed === true, data: payload };
       this.framebuffer.apply(message.width as number, message.height as number, change);
-      if (this.state.status === "starting") {
-        this.#update({ status: "running" });
-        const wanted = this.#wantedTurn;
-        this.#wantedTurn = undefined;
-        if (wanted !== undefined) this.#turnForApp(wanted);
-      }
+      this.#shown();
       this.emit("frame", rect, change);
     } else if (message.type === "turn") {
       // An app may ask while it starts. It is turned once it has shown something.
