@@ -371,6 +371,8 @@ void SIMRunAfterLayout(void) {
 + (NSValue *)valueWithCGAffineTransform:(CGAffineTransform)v { return [NSValue valueWithBytes:&v objCType:@encode(CGAffineTransform)]; }
 - (CGAffineTransform)CGAffineTransformValue { CGAffineTransform v; [self getValue:&v]; return v; }
 + (NSValue *)valueWithUIEdgeInsets:(UIEdgeInsets)v { return [NSValue valueWithBytes:&v objCType:@encode(UIEdgeInsets)]; }
++ (NSValue *)valueWithUIOffset:(UIOffset)v { return [NSValue valueWithBytes:&v objCType:@encode(UIOffset)]; }
+- (UIOffset)UIOffsetValue { UIOffset v; [self getValue:&v]; return v; }
 - (UIEdgeInsets)UIEdgeInsetsValue { UIEdgeInsets v; [self getValue:&v]; return v; }
 + (NSValue *)valueWithDirectionalEdgeInsets:(NSDirectionalEdgeInsets)v { return [NSValue valueWithBytes:&v objCType:@encode(NSDirectionalEdgeInsets)]; }
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsValue { NSDirectionalEdgeInsets v; [self getValue:&v]; return v; }

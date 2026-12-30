@@ -20,10 +20,31 @@ UIKIT_EXTERN BOOL UIContentSizeCategoryIsAccessibilityCategory(UIContentSizeCate
 UIKIT_EXTERN NSComparisonResult UIContentSizeCategoryCompareToCategory(UIContentSizeCategory lhs, UIContentSizeCategory rhs);
 UIKIT_EXTERN NSNotificationName const UIContentSizeCategoryDidChangeNotification;
 UIKIT_EXTERN NSString *const UIContentSizeCategoryNewValueKey;
+@protocol UIMutableTraits;
+@class UITraitOverrides;
 /// What a view needs to know about its surroundings. Immutable.
 @interface UITraitCollection : NSObject <NSCopying>
 + (UITraitCollection *)traitCollectionWithUserInterfaceStyle:(UIUserInterfaceStyle)style;
 + (UITraitCollection *)traitCollectionWithPreferredContentSizeCategory:(UIContentSizeCategory)category;
++ (UITraitCollection *)traitCollectionWithUserInterfaceLevel:(UIUserInterfaceLevel)level;
++ (UITraitCollection *)traitCollectionWithUserInterfaceIdiom:(UIUserInterfaceIdiom)idiom;
++ (UITraitCollection *)traitCollectionWithHorizontalSizeClass:(UIUserInterfaceSizeClass)sizeClass;
++ (UITraitCollection *)traitCollectionWithVerticalSizeClass:(UIUserInterfaceSizeClass)sizeClass;
++ (UITraitCollection *)traitCollectionWithDisplayScale:(CGFloat)scale;
++ (UITraitCollection *)traitCollectionWithLayoutDirection:(UITraitEnvironmentLayoutDirection)direction;
++ (UITraitCollection *)traitCollectionWithDisplayGamut:(UIDisplayGamut)gamut;
++ (UITraitCollection *)traitCollectionWithForceTouchCapability:(UIForceTouchCapability)capability;
++ (UITraitCollection *)traitCollectionWithAccessibilityContrast:(UIAccessibilityContrast)contrast;
++ (UITraitCollection *)traitCollectionWithLegibilityWeight:(UILegibilityWeight)weight;
+/// Later collections win.
++ (UITraitCollection *)traitCollectionWithTraitsFromCollections:(NSArray<UITraitCollection *> *)collections;
+- (BOOL)containsTraitsInCollection:(nullable UITraitCollection *)other;
++ (UITraitCollection *)traitCollectionWithTraits:(void (NS_NOESCAPE ^)(id<UIMutableTraits> traits))mutations NS_REFINED_FOR_SWIFT;
+- (UITraitCollection *)traitCollectionByModifyingTraits:(void (NS_NOESCAPE ^)(id<UIMutableTraits> traits))mutations NS_REFINED_FOR_SWIFT;
+/// For Swift, by the name of the property or of the app's own trait.
+- (nullable id)simValue:(NSString *)trait;
++ (UITraitCollection *)traitCollectionWithSimTraits:(UITraitOverrides *)traits;
+- (UITraitCollection *)simApplying:(UITraitOverrides *)traits;
 /// Set while UIKit draws, lays out or updates a view; dynamic colours resolve against it.
 @property(class, nonatomic, strong) UITraitCollection *currentTraitCollection;
 - (void)performAsCurrentTraitCollection:(void (NS_NOESCAPE ^)(void))actions;

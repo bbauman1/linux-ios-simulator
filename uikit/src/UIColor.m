@@ -1,39 +1,5 @@
 #import "UIKitPrivate.h"
 
-#pragma mark Traits
-
-@implementation UITraitCollection
-static UITraitCollection *gCurrent;
-+ (UITraitCollection *)traitCollectionWithUserInterfaceStyle:(UIUserInterfaceStyle)s { return [self simStyle:s elevated:NO]; }
-+ (UITraitCollection *)traitCollectionWithPreferredContentSizeCategory:(UIContentSizeCategory)c { return [self simStyle:0 elevated:NO size:SIMSizeIndex(c)]; }
-+ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up { return [self simStyle:s elevated:up size:SIMSystemSizeIndex()]; }
-+ (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up size:(NSInteger)size {
-  static UITraitCollection *all[6 * 13];
-  if (s < 0 || s > 2) s = 0;
-  NSInteger i = s + (up ? 3 : 0) + 6 * (size + 1);
-  if (!all[i]) { all[i] = [UITraitCollection new]; all[i]->_userInterfaceStyle = s; all[i]->_userInterfaceLevel = up ? UIUserInterfaceLevelElevated : UIUserInterfaceLevelBase; all[i]->_preferredContentSizeCategory = SIMSizeCategoryAt(size); }
-  return all[i];
-}
-+ (UITraitCollection *)currentTraitCollection { return gCurrent ?: [self traitCollectionWithUserInterfaceStyle:SIMSystemStyle()]; }
-+ (void)setCurrentTraitCollection:(UITraitCollection *)t { gCurrent = t; }
-- (void)performAsCurrentTraitCollection:(void (NS_NOESCAPE ^)(void))actions {
-  UITraitCollection *old = gCurrent;
-  gCurrent = self;
-  @try { actions(); } @finally { gCurrent = old; }
-}
-- (id)copyWithZone:(NSZone *)z { return self; }
-- (UIUserInterfaceIdiom)userInterfaceIdiom { return UIUserInterfaceIdiomPhone; }
-- (UIUserInterfaceSizeClass)horizontalSizeClass { return UIUserInterfaceSizeClassCompact; }
-- (UIUserInterfaceSizeClass)verticalSizeClass { return UIUserInterfaceSizeClassRegular; }
-- (CGFloat)displayScale { return UIScreen.mainScreen.scale; }
-- (UITraitEnvironmentLayoutDirection)layoutDirection { return (UITraitEnvironmentLayoutDirection)UIApplication.sharedApplication.userInterfaceLayoutDirection; }
-- (UIDisplayGamut)displayGamut { return UIDisplayGamutSRGB; }
-- (UIForceTouchCapability)forceTouchCapability { return UIForceTouchCapabilityUnavailable; }
-- (UIAccessibilityContrast)accessibilityContrast { return UIAccessibilityContrastNormal; }
-- (UILegibilityWeight)legibilityWeight { return UILegibilityWeightRegular; }
-- (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(UITraitCollection *)o { return o.userInterfaceStyle != _userInterfaceStyle || o.userInterfaceLevel != _userInterfaceLevel; }
-@end
-
 #pragma mark UIColor
 
 static double Encode(double v) { return v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1 / 2.4) - 0.055; }
