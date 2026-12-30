@@ -42,10 +42,18 @@ import Foundation
 
 extension Image {
     /// An image that a canvas draws. It is drawn once, when it is made, in light mode.
-    @MainActor public init(size: CGSize, label: Text? = nil, opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear, renderer: @escaping (inout GraphicsContext) -> Void) {
-        let drawing = ImageRenderer(content: Canvas(opaque: opaque, colorMode: colorMode) { context, _ in renderer(&context) }.frame(width: size.width, height: size.height))
-        drawing.scale = OffscreenDrawing.host?.environment.displayScale ?? 3
-        drawing.isOpaque = opaque
-        self.init(pixels: drawing.pixels(), scale: drawing.scale, label: label)
+    nonisolated public init(size: CGSize, label: Text? = nil, opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear, renderer: @escaping (inout GraphicsContext) -> Void) {
+        nonisolated(unsafe) let renderer = renderer
+        let draw: @Sendable () -> (PixelImage?, CGFloat) = {
+            MainActor.assumeIsolated {
+                let drawing = ImageRenderer(content: Canvas(opaque: opaque, colorMode: colorMode) { context, _ in renderer(&context) }.frame(width: size.width, height: size.height))
+                drawing.scale = OffscreenDrawing.host?.environment.displayScale ?? 3
+                drawing.isOpaque = opaque
+                return (drawing.pixels(), drawing.scale)
+            }
+        }
+        // Apps make such images on other threads too, but views are only drawn on the main one.
+        let (pixels, scale) = Thread.isMainThread ? draw() : DispatchQueue.main.sync(execute: draw)
+        self.init(pixels: pixels, scale: scale, label: label)
     }
 }

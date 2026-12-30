@@ -19,6 +19,14 @@ public func class_getName(_ type: AnyClass?) -> UnsafePointer<CChar> {
         return new
     }.text
 }
+/// An object made in Swift keeps its class, so this changes nothing and gives the class that it has.
+@discardableResult public func object_setClass(_ object: Any?, _ type: AnyClass) -> AnyClass? { object_getClass(object) }
+/// Classes can't be made while an app runs, so there is never a new one.
+public func objc_allocateClassPair(_ superclass: AnyClass?, _ name: UnsafePointer<CChar>, _ extraBytes: Int) -> AnyClass? { nil }
+public func objc_registerClassPair(_ type: AnyClass) {}
+public func objc_disposeClassPair(_ type: AnyClass) {}
+public func imp_implementationWithBlock(_ block: Any) -> IMP { IMP(object: block as AnyObject, name: "") }
+@discardableResult public func imp_removeBlock(_ implementation: IMP) -> Bool { false }
 public func class_getSuperclass(_ type: AnyClass?) -> AnyClass? { type.flatMap { _getSuperclass($0) } }
 
 // Generic, because Selector belongs to the UIKit module.

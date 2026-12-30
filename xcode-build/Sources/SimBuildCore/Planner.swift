@@ -645,6 +645,8 @@ public final class Planner {
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
         arguments += conditions(settings).flatMap { ["-D", $0] }
         arguments += SwiftFeatures.flags(settings)
+        // Our modules add overloads that Apple's don't have, so long expressions can take more steps here than the compiler allows by default (1,000,000).
+        if !host { arguments += ["-Xfrontend", "-solver-scope-threshold=20000000"] }
         arguments += otherSwiftFlags(settings)
         arguments += ["-I", layout.modules]
         // The compiler's shared cache confuses modules of the same name from other builds.

@@ -30,7 +30,7 @@ extension Bundle {
 }
 extension URL {
   @usableFromInline
-  nonisolated func resourceValues(forKeys keys: Set<URLResourceKey>) throws -> URLResourceValues { try simulatorResourceValues(self, keys) }
+  nonisolated func resourceValues(forKeys keys: Swift.Set<URLResourceKey>) throws -> URLResourceValues { try simulatorResourceValues(self, keys) }
 }
 
 // A number on Apple, a structure on Linux. For code that makes its own files with funopen.

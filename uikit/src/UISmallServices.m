@@ -124,3 +124,21 @@ UIActivityItemsConfigurationInteraction const UIActivityItemsConfigurationIntera
 - (void)setCurrentMode:(UIScreenMode *)m {}
 - (NSArray *)availableModes { return @[ self.preferredMode ]; }
 @end
+
+#pragma mark Hinges
+@implementation UIHinge
+- (id)copyWithZone:(NSZone *)zone { return self; }
+@end
+@implementation UIHingeInteractionUpdate
+@end
+@implementation UIHingeInteraction {
+  void (^_handler)(UIHingeInteraction *, UIHingeInteractionUpdate *);
+}
+@synthesize view = _view;
+- (instancetype)initWithUpdateHandler:(void (^)(UIHingeInteraction *, UIHingeInteractionUpdate *))updateHandler {
+  if ((self = [super init])) { _handler = [updateHandler copy]; _enabled = YES; }
+  return self;
+}
+- (void)willMoveToView:(UIView *)view { _view = view; }
+- (void)didMoveToView:(UIView *)view { _view = view; }
+@end

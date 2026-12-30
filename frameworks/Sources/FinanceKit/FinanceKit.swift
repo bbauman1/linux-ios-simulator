@@ -111,7 +111,7 @@ public struct AccountBalanceQuery: @unchecked Sendable {
   public static func predicate(availableSince: Date, until: Date? = nil) -> Predicate<AccountBalance> { _missing("predicate") }
   public static func predicate(bookedSince: Date, until: Date? = nil) -> Predicate<AccountBalance> { _missing("predicate") }
 }
-public struct Balance: @unchecked Sendable {
+public struct Balance: Hashable, @unchecked Sendable {
   private var _amount: CurrencyAmount?; public var amount: CurrencyAmount { get { _amount ?? CurrencyAmount() } set { _amount = newValue } }
   public var asOfDate: Date = Date(timeIntervalSince1970: 0)
   public var creditDebitIndicator: CreditDebitIndicator = .credit
@@ -142,7 +142,7 @@ public struct AccountCreditInformation: @unchecked Sendable {
   public var overduePaymentAmount: CurrencyAmount? = nil
   init() {}
 }
-public struct CurrencyAmount: @unchecked Sendable {
+public struct CurrencyAmount: Hashable, @unchecked Sendable {
   public var amount: Decimal = 0
   public var currencyCode: String = ""
   init() {}
