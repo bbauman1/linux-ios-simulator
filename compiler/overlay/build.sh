@@ -11,6 +11,10 @@ python3 -I "$here/foundation-names.py" "$out/include"
 cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/TargetConditionals.h" "$out/include/"
 cp -r "$here"/include/{sys,pthread} "$out/include/" # C headers that Apple has and Linux lacks or fills differently
 [ -z "${C_CORE_FOUNDATION:-}" ] || echo '#pragma once' > "$out/include/MacTypes.h" # see below: that Core Foundation brings Boolean and Apple's old number names itself
+# Foundation.h has it all; these make `import Foundation.NSObject` and the like compile.
+names=$(cd "$out/include/Foundation" && printf '  module %s {}\n' $(ls NS*.h | sed 's/\.h$//'))
+sed -i "/header \"Foundation\/Foundation.h\"/{n;r /dev/stdin
+}" "$out/include/module.modulemap" <<< "$names"
 "$here/flags.sh" "$out" > "$out/flags"
 rm -rf "$out/essentials"/Dispatch.swift* # where older versions of build-essentials.sh put it
 cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/"

@@ -28,6 +28,9 @@ public func class_getMethodImplementation<S>(_ type: AnyClass?, _ name: S) -> IM
 @discardableResult public func class_addMethod<S>(_ type: AnyClass?, _ name: S, _ implementation: IMP, _ types: UnsafePointer<CChar>?) -> Bool { noMethods(type, name); return false }
 @discardableResult public func class_replaceMethod<S>(_ type: AnyClass?, _ name: S, _ implementation: IMP, _ types: UnsafePointer<CChar>?) -> IMP? { nil }
 public func class_getProperty(_ type: AnyClass?, _ name: UnsafePointer<CChar>) -> objc_property_t? { nil }
+public func property_getName(_ property: objc_property_t) -> UnsafePointer<CChar> { sel_empty }
+public func property_getAttributes(_ property: objc_property_t) -> UnsafePointer<CChar>? { nil }
+private nonisolated(unsafe) let sel_empty = UnsafePointer(strdup("")!)
 public func class_copyPropertyList(_ type: AnyClass?, _ count: UnsafeMutablePointer<UInt32>?) -> UnsafeMutablePointer<objc_property_t>? { count?.pointee = 0; return nil }
 public func class_copyMethodList(_ type: AnyClass?, _ count: UnsafeMutablePointer<UInt32>?) -> UnsafeMutablePointer<Method>? { count?.pointee = 0; return nil }
 

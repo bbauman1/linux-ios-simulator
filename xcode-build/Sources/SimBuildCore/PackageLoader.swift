@@ -197,7 +197,7 @@ final class PackageLoader {
         let state = scratch.appending(path: "workspace-state.json")
         let manifest = scratch.appending(path: "simbuild-manifest.swift")
         let manifestChanged = try FileManager.default.contents(atPath: package.appending(path: "Package.swift"))
-            .map { try Files.writeIfChanged($0, to: manifest) } ?? true
+            .map { try Files.writeIfChanged($0 + Data("\n// FIREBASE_SOURCE_FIRESTORE".utf8), to: manifest) } ?? true
         let incomplete = scratch.appending(path: "simbuild-incomplete")
         if changed || manifestChanged || options.updatePackages { try? FileManager.default.removeItem(atPath: incomplete) }
         if Files.exists(incomplete) { return checkouts(in: scratch) }
@@ -245,7 +245,8 @@ final class PackageLoader {
     /// `swift package`, with manifests compiled by `ToolSteps.compileManifest`.
     private var swiftPackage: [String] {
         get throws {
-            let command = [options.toolchain.hostSwift, "package"]
+            // Firestore comes as a binary for Apple's systems, or as source when its manifest sees this.
+            let command = ["FIREBASE_SOURCE_FIRESTORE=1", options.toolchain.hostSwift, "package"]
             guard let tool = options.tool else { return command }
             let script = options.locations.packages.appending(path: "compile-manifest")
             let words = [tool, "tool", "compile-manifest", "--compiler", options.toolchain.hostSwiftc].map(shellQuote).joined(separator: " ")
@@ -277,6 +278,7 @@ final class PackageLoader {
         let manager = FileManager.default
         var key = Data(options.toolchain.hostSwift.utf8)
         if options.tool != nil { key.append(Data("macOS".utf8)) }
+        key.append(Data("FIREBASE_SOURCE_FIRESTORE".utf8))
         for name in ((try? manager.contentsOfDirectory(atPath: path)) ?? []).sorted()
         where name.hasPrefix("Package") && name.hasSuffix(".swift") {
             key.append(manager.contents(atPath: path.appending(path: name)) ?? Data())
@@ -441,6 +443,9 @@ final class PackageLoader {
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
         } else if kind == .binary {
             target.prebuiltLibraries = compiledLibrary(name, json, directory: directory).map { [$0] } ?? []
+            if options.toolchain.modulePathsWhenImported[name] == nil, target.prebuiltLibraries.isEmpty {
+                graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
+            }
         } else if kind != .systemLibrary {
             addFiles(json, root: root, toolsVersion: toolsVersion, to: target)
         }
@@ -464,7 +469,9 @@ final class PackageLoader {
 
     /// Sources for a compiled library that can't be converted, with the reason. See `StandIn`.
     private func standIn(for name: String, _ json: [String: Any], identity: String, directory: String) -> (library: StandIn, folder: String, reason: String)? {
-        guard let path = compiledLibrary(name, json, directory: directory), path.pathExtension == "xcframework" else { return nil }
+        // The toolchain may have a better one.
+        guard options.toolchain.modulePathsWhenImported[name] == nil,
+              let path = compiledLibrary(name, json, directory: directory), path.pathExtension == "xcframework" else { return nil }
         let reason: String
         do { try BinaryLibrary.find(in: path).check(); return nil } catch { reason = "\(error)" }
         // Its classes are Objective-C's when it has headers of its own.

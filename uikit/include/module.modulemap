@@ -123,6 +123,7 @@ module UIKit [system] {
   module UIViewMore {}
   module UIViewPropertyAnimator {}
   module UIVisualEffectView {}
+  module UIWebView {}
   module UIWindow {}
   module UIZoomTransition {}
 }

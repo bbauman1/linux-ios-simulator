@@ -92,7 +92,7 @@ Storyboards find the app's classes by name, because all of them get their Object
 These need the custom compiler:
 
 - Apps and packages that mix Swift with Objective-C, including categories on Swift classes.
-- Key-value observing of a Swift property (`observe(\.name)`). `addObserver` works for UIKit's objects, layers, players and web views. For other objects the app builds and runs, the observer isn't called, and one line on the error output says so.
+- Key-value observing of a Swift property (`observe(\.name)`). `addObserver` works for UIKit's objects, layers, players, web views and `UserDefaults`. For other objects the app builds and runs, the observer isn't called, and one line on the error output says so.
 - Swapping methods while the app runs (`method_exchangeImplementations`). The functions exist but find no methods, and one line says so. The compiler that knows Objective-C can do it.
 - Prebuilt binary frameworks: every module has to be built from source.
 

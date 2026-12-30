@@ -298,7 +298,7 @@ FIXES = {
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
                              (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
     # FoundationEssentials uses these options too.
-    'NSUserDefaults.h': [(r'(?<=setObject: \()id(?=\)value)', 'nullable id'), (r'^- \([^()]*\)( ?initWithSuiteName: \()(?:nullable )?', r'- (nullable instancetype)\1nullable '), (r'^- \(([^()]*)\)(?= ?stringArrayForKey:)', r'- (nullable \1)'), (r'nullable NSDictionary\s*\*\)(?= ?dictionaryForKey:)', 'nullable NSDictionary<NSString *, id> *)'),
+    'NSUserDefaults.h': [(r'(?<=setObject: \()id(?=\)value forKey: )', 'nullable id'), (r'^- \([^()]*\)( ?initWithSuiteName: \()(?:nullable )?', r'- (nullable instancetype)\1nullable '), (r'^- \(([^()]*)\)(?= ?stringArrayForKey:)', r'- (nullable \1)'), (r'nullable NSDictionary\s*\*\)(?= ?dictionaryForKey:)', 'nullable NSDictionary<NSString *, id> *)'),
                            (r'^- \((?:nullable )?NSDictionary\s*\*\)(?= persistentDomainForName:)', '- (nullable NSDictionary<NSString *, id> *)'),
                            (r'^- \(NSDictionary\s*\*\)(?= volatileDomainForName:)', '- (NSDictionary<NSString *, id> *)'), (r'^@property \([^)]*\) NSDictionary\s*\*\s*dictionaryRepresentation;', '- (NSDictionary<NSString *, id> *) dictionaryRepresentation;'),
                            (r'(?<=Domain: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *'), (r'(?<=registerDefaults: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *')],
@@ -310,7 +310,7 @@ FIXES = {
                              (r'^([-+] \()NSArray( \*\) availableTagSchemes)', r'\1NSArray<NSLinguisticTagScheme>\2'), (r'nonnull\) NSArray \* tagSchemes', 'nonnull) NSArray<NSLinguisticTagScheme> *tagSchemes'),
                              (r'nonnull\) NSString \* string', 'nullable) NSString *string'), (r'\bNSRangePointer\)', 'nullable NSRangePointer)'),
                              (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
-    'NSObject.h': [(r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)')],
+    'NSObject.h': [(r'(?<=isEqual: \()id(?=\))', 'nullable id'), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
@@ -362,7 +362,7 @@ FIXES = {
                        # Nothing collects metrics or caches yet, but apps and packages pass these messages on.
                        (r'^@class NSHTTPURLResponse;', '@class NSHTTPURLResponse, NSURLSessionTaskMetrics, NSCachedURLResponse;'),
                        (r'(?<=needNewBodyStream: )(\(void \(\^\)\(NSInputStream[^;]*;)', r'\1\n- (void) URLSession: (NSURLSession *)session task: (NSURLSessionTask *)task didFinishCollectingMetrics: (NSURLSessionTaskMetrics *)metrics;'),
-                       (r'(?<=didReceiveData: \(NSData \*\)data;)', '\n- (void) URLSession: (NSURLSession *)session dataTask: (NSURLSessionDataTask *)dataTask willCacheResponse: (NSCachedURLResponse *)proposedResponse completionHandler: (void (^)(NSCachedURLResponse *_Nullable cachedResponse))completionHandler;'),
+                       (r'(?<=didReceiveData: \(NSData \*\)data;)', '\n- (void) URLSession: (NSURLSession *)session dataTask: (NSURLSessionDataTask *)dataTask willCacheResponse: (NSCachedURLResponse *)proposedResponse completionHandler: (void (^)(NSCachedURLResponse *_Nullable cachedResponse))completionHandler;\n- (void) URLSession: (NSURLSession *)session dataTask: (NSURLSessionDataTask *)dataTask didBecomeDownloadTask: (NSURLSessionDownloadTask *)downloadTask;'),
                        (r'NSURLCredential\s*\*(?=\s*credential\))', 'NSURLCredential *_Nullable '), (r'\(\^\)\(NSURLRequest \*\)', '(^)(NSURLRequest *_Nullable)'), (r'NSInputStream \*(?=bodyStream\))', 'NSInputStream *_Nullable '), (r'^NS_ASSUME_NONNULL_(BEGIN|END)$', '')],
     'NSURLRequest.h': [(r'^- \(void\) set(?!Debug|Assumes|Value)([A-Z]\w*): \(([^)]*?)\s*\)\w+;',
                         lambda m: f"@property (readwrite, nonatomic{', copy, nullable' if '*' in m[2] else ''}) {m[2]} {m[1] if m[1][1].isupper() else m[1][0].lower() + m[1][1:]};"),
@@ -407,7 +407,7 @@ def main(src, dst):
     t = t.replace('__has_include(<CoreFoundation/CoreFoundation.h>)', '0 // The Swift module CoreFoundation brings it')
     # Apple's Foundation brings these. Swift has its own names for them, so there they are only for headers that Swift imports.
     # AppleNames.h has what GNUstep's headers lack. It takes over __nonnull, so it comes last.
-    open(p, 'w').write('#include <MacTypes.h>\n#include <TargetConditionals.h>\n#include <SIMDarwinNames.h>\n' + t + '\n#import <Foundation/AppleNames.h>\n#include <Foundation/SIMAppleMacros.h>\n#import <Foundation/AppleFiles.h>\n')
+    open(p, 'w').write('#include <MacTypes.h>\n#include <TargetConditionals.h>\n#include <SIMDarwinNames.h>\n' + t + '\n#import <Foundation/AppleNames.h>\n#import <Foundation/AppleFiles.h>\n')
     here = os.path.dirname(os.path.abspath(__file__))
     for own in ('Foundation/AppleNames.h', 'Foundation/AppleFiles.h', '../../uikit/include/CoreGraphics/SIMAppleMacros.h'):
         shutil.copy(os.path.join(here, own), os.path.join(dst, 'Foundation'))

@@ -96,6 +96,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
   [super setHidden:h];
   [UIApplication.sharedApplication simWindow:self visible:!h];
   if (!h) [self simInstallRoot];
+  [NSNotificationCenter.defaultCenter postNotificationName:h ? UIWindowDidBecomeHiddenNotification : UIWindowDidBecomeVisibleNotification object:self];
 }
 - (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
@@ -301,6 +302,8 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 
 static UIApplication *gApp;
 
+NSNotificationName const UIWindowDidBecomeVisibleNotification = @"UIWindowDidBecomeVisibleNotification", UIWindowDidBecomeHiddenNotification = @"UIWindowDidBecomeHiddenNotification";
+NSNotificationName const UIWindowDidBecomeKeyNotification = @"UIWindowDidBecomeKeyNotification", UIWindowDidResignKeyNotification = @"UIWindowDidResignKeyNotification";
 const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid = 0;
 #define NOTE(n) NSNotificationName const UIApplication##n = @"UIApplication" #n;
 NOTE(DidFinishLaunchingNotification) NOTE(DidBecomeActiveNotification) NOTE(WillResignActiveNotification) NOTE(DidEnterBackgroundNotification)
@@ -378,9 +381,12 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 }
 - (void)simMakeKey:(UIWindow *)w {
   if (_key == w) return;
-  [_key resignKeyWindow];
+  UIWindow *old = _key;
+  [old resignKeyWindow];
   _key = w;
+  if (old) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidResignKeyNotification object:old];
   [w becomeKeyWindow];
+  if (w) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidBecomeKeyNotification object:w];
 }
 - (UIResponder *)nextResponder {
   id d = self.delegate;

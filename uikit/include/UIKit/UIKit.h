@@ -69,6 +69,7 @@
 #import <UIKit/UIContentUnavailableConfiguration.h>
 #import <UIKit/UIBarAppearance.h>
 #import <UIKit/UIPopoverController.h>
+#import <UIKit/UIWebView.h>
 #import <UIKit/UIPickers.h>
 #import <UIKit/UIPointerInteraction.h>
 #import <UIKit/UIMenuBuilder.h>

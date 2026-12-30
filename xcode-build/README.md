@@ -80,7 +80,8 @@ simbuild run App.xcworkspace
 
 Pods can be static libraries or frameworks (`use_frameworks!`). CocoaPods copies frameworks and resources into the app with
 scripts that need a Mac, so simbuild does that itself from the lists that belong to those scripts. Pods that come as
-`.xcframework` files are not converted yet. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
+`.xcframework` files are not converted yet. Two parts of Firebase come that way: Firestore, for which simbuild asks Firebase's manifest for
+the source instead (it sets `FIREBASE_SOURCE_FIRESTORE`), and Analytics, for which the compiler for Objective-C has a stand-in that sends nothing. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
 Masonry works once our UIKit has the few names that it lacks.
 Swift that uses Objective-C pods, or the other way round, also needs a compiler with interop, see below.
 

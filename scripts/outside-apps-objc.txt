@@ -1,0 +1,2 @@
+# Open source apps with Objective-C in them or in their packages, like outside-apps.txt. They need the second compiler,
+# and so a release tries them with OUTSIDE_LIST=outside-apps-objc.txt before it publishes that.
