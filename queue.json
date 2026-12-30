@@ -51,6 +51,14 @@
    "title": "Large dark glass keeps strong colors and is darker over black",
    "body": "Large dark glass (panels, menus, alerts from about 62 points of height on, iOS 27 look) had a fit that was made without strong flat colors behind it. Next to Apple's simulator, iOS 27.2:\n\n- Over black it was gray 38 instead of 32. Now 33, and at most 2 levels off for eight grays from black to white.\n- Over saturated stripes (`-page glass-menus` in test app 14) blue and purple were up to 24 levels too dull. At most sampled points of the large panel the difference is now 3 levels or less.\n- A colored neighbor on a black page now lights the glass from about 30 points away instead of 15.\n\nHow: the tone is a curve of the luminance behind the glass, with the color on top (`kDeep`), and a fifth of the blur is a very wide one, worked out on coarse cells. It reads no more pixels than before.\n\n| pixels off by more than 16 levels | before | now |\n| --- | --- | --- |\n| glass-menus | 1.38% | 1.15% |\n| its bar menu | 2.47% | 1.71% |\n| pull-down menu | 1.09% | 0.72% |\n| submenu | 1.10% | 0.79% |\n\nThe other dark screens of the menus, sheets and glass apps change by at most 0.03 points. The mean error over glass-probe stays 2.14. Drawing a dark sheet costs the same within the usual swing (1.86 and 1.88 ms).\n\nLight glass and glass up to 62 points of height are unchanged. Still different: over a black stripe between bright ones, large dark glass is up to 20 levels too red.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798663431.256459
+  },
+  {
+   "pr": 1000008,
+   "branch": "xcode-build/libraries",
+   "sha": "f52336e6bd1edc7e4dae6d49aa340aa03d421a3d",
+   "title": "The folding iPhone's hinge, and pictures drawn from any thread",
+   "body": "What swift-paperless, an open source client for Paperless, still needed:\n\n- `UIHingeInteraction`, `UIHinge` and SwiftUI's `onHingeChange`, from iOS 27.1. The devices here don't fold, so they say that there is no hinge.\n- `Image(size:label:renderer:)` works on any thread and draws on the main one.\n- `BGTaskScheduler.Error.Code.immediateRunIneligible`.\n\nAlso `XCTestCase.description`, written as Xcode does.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798663507.1355639
   }
  ],
  "refused": {
@@ -61,8 +69,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663499.1290035,
-  "beat": 1798663499.1290038
+  "since": 1798663510.2771459,
+  "beat": 1798663510.2771459
  },
  "limit": 8,
  "runs": [
@@ -257,7 +265,7 @@
   502,
   1000003
  ],
- "last": 1000007,
+ "last": 1000008,
  "pulls": {
   "1000002": 509,
   "1000003": 510
