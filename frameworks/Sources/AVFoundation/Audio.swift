@@ -170,7 +170,7 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
     do { try self.init(file, url: nil, data: data) } catch { try? FileManager.default.removeItem(at: file); throw error }
   }
   private init(_ file: URL, url: URL?, data: Data?) throws {
-    guard let info = Media.probe(file), let track = info.tracks.first(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
+    guard let info = Media.sound(file), let track = info.tracks.first(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
     self.url = url; self.data = data; duration = info.duration; numberOfChannels = max(track.channels, 1); copy = url == nil ? file : nil
     settings = [AVSampleRateKey: track.sampleRate, AVNumberOfChannelsKey: max(track.channels, 1)]
     format = AVAudioFormat(plain: track.sampleRate, track.channels)
