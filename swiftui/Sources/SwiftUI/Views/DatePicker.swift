@@ -20,6 +20,7 @@ public struct DatePicker<Label: View>: View {
     @Environment(\.datePickerStyle) private var style
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.stacksControls) private var isStacked
     @Environment(\.isInList) private var isInList
     @Environment(\.usesGlass) private var usesGlass
     private init(_ selection: Binding<Date>, _ range: ClosedRange<Date>, _ components: DatePickerComponents, _ label: Label) { (_selection, self.range, self.components, self.label) = (selection, range, components, label) }
@@ -38,7 +39,7 @@ public struct DatePicker<Label: View>: View {
     private var dates: DateFormats { DateFormats(calendar: calendar, locale: locale, timeZone: timeZone) }
     private func field(_ string: String, _ isOpen: Binding<Bool>, name: String? = nil) -> some View {
         Text(verbatim: string).foregroundStyle(!isEnabled ? AnyShapeStyle(Color.tertiary) : isOpen.wrappedValue ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(ForegroundStyle()))
-            .lineLimit(1).fixedSize().padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 7 : 0, leading: 12, bottom: typeSize.isAccessibilitySize ? 7 : 0, trailing: 12)).frame(minHeight: isInList ? 34.67 : 36).background(Color.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: usesGlass ? 17 : 6))
+            .lineLimit(1).fixedSize().padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 7 : 0, leading: 12, bottom: typeSize.isAccessibilitySize ? 7 : 0, trailing: 12)).frame(minHeight: isInList && !isStacked ? 34.67 : 36).background(Color.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: usesGlass ? 17 : 6))
             .contentShape(Rectangle())
             // Not a button, because only the field itself opens it, not the whole list row.
             .onTapGesture { isOpen.wrappedValue = true }

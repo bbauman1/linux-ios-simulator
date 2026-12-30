@@ -224,6 +224,8 @@ private func isRightToLeft() -> Bool {
         // Lets tasks and timers run. Screenshots show the final state without playing animations,
         // so scripted waits can be shorter.
         settle(isRecording ? step.wait ?? 0 : min(step.wait ?? 0, 0.3))
+        // The bars of scroll views have faded after 0.65 seconds.
+        if !isRecording, step.wait ?? 0 > 0.65 { host.hideScrollBars() }
     }
     private func settle(_ seconds: TimeInterval) {
         if !isRecording { host.render() }

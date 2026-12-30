@@ -674,3 +674,11 @@ extension RenderNode {
         }
     }
 }
+extension RenderNode {
+    /// For hosts that draw parts of a tree by themselves.
+    @_spi(Host) public static func group(id: Int, frame: CGRect, _ children: [RenderNode]) -> RenderNode {
+        var node = RenderNode(id: id, frame: frame)
+        node.children = children
+        return node
+    }
+}

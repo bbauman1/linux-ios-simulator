@@ -20,12 +20,18 @@ final class FloatingAnchor {
     nonisolated(unsafe) var isNearestFirst = false, isAbove = false
     /// What a held view looks like, drawn above the blurred screen while its menu is open.
     nonisolated(unsafe) var preview: [RenderNode] = [], previewShape: Path?
+    /// The outline of the list row that is lifted instead of the view. The app may give the view an outline of its own.
+    nonisolated(unsafe) var rowShape: Path?, hasOwnShape = false
+    /// Opens the context menu.
+    nonisolated(unsafe) var open: (() -> Void)?
     /// What the app shows in place of the held view.
     nonisolated(unsafe) var ownPreview: RenderNode?
     /// What closing without a choice does.
     nonisolated(unsafe) var cancel: (() -> Void)?
     nonisolated init() {}
 }
+/// The context menus in a list row. iOS lifts the whole row for them, and holding it anywhere opens the first.
+final class RowMenus { nonisolated(unsafe) var found: [(anchor: FloatingAnchor, isLifted: Bool)] = [] }
 final class FloatingAnchorItem: UnaryItem {
     let anchor: FloatingAnchor, isLifted: Bool
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isLifted: Bool = false) { (self.anchor, self.isLifted) = (anchor, isLifted); super.init(base, id: id, env: env) }
@@ -35,7 +41,10 @@ final class FloatingAnchorItem: UnaryItem {
         var node = RenderNode(id: id, frame: rect)
         node.children = super.render(in: node.bounds, p, context.moved(by: rect.origin))
         anchor.preview = node.children
-        node.opacity = isLifted ? 0 : 1
+        if anchor.style == .preview, !anchor.hasOwnShape, let row = context.rowMenus {
+            // The row hides as a whole.
+            row.found.append((anchor, isLifted))
+        } else { node.opacity = isLifted ? 0 : 1 }
         return [node]
     }
 }
@@ -96,7 +105,7 @@ final class FloatingItem: UnaryItem {
         // A menu on glass may lie over a bar button, right below the safe area.
         if usesGlass, anchor.style == .menu { area.origin.y -= 8; area.size.height += 8 }
         // A held view grows, as far as the screen has room for it.
-        let lift = isPreview && anchor.ownPreview == nil && anchor.frame.width > 0 ? max(1, min(1.13, area.width / anchor.frame.width)) : 1
+        let lift = isPreview && anchor.ownPreview == nil && anchor.frame.width > 0 ? min(1.13, (area.width - 16) / anchor.frame.width) : 1
         var from = isPreview ? anchor.frame.insetBy(dx: anchor.frame.width * (1 - lift) / 2, dy: anchor.frame.height * (1 - lift) / 2) : anchor.frame.insetBy(dx: -anchor.barMargin, dy: min(0, (anchor.frame.height - anchor.minHeight) / 2)), gap = isPreview ? 16 : anchor.gap
         let proposal = ProposedViewSize(width: area.width, height: area.height), size = base.size(proposal)
         if isPreview, let own = anchor.ownPreview {
@@ -109,7 +118,8 @@ final class FloatingItem: UnaryItem {
         // middle as far as 16 points at the sides of the screen allow that.
         let covers = usesGlass && anchor.style == .menu
         if isMenu, !covers {
-            x = from.midX - size.width / 2
+            // Under a list row from edge to edge, which shrinks, it starts at the row's edge.
+            x = lift < 1 ? from.minX : from.midX - size.width / 2
             if let end = anchor.titleEnd, from.midX > area.midX { x = end + 16 - size.width }
         } else if covers { x = max(min(from.midX - size.width / 2, area.maxX - 8 - size.width), area.minX + 8) }
         else { x = from.midX > area.midX ? from.maxX + anchor.overhang - size.width : from.minX - anchor.overhang }
@@ -135,7 +145,7 @@ final class FloatingItem: UnaryItem {
         guard isPreview else { return [node] }
         var held = RenderNode(id: -id - (1 << 41), frame: anchor.frame.offsetBy(dx: -context.origin.x, dy: -context.origin.y))
         held.children = anchor.preview.map(\.copyWithOwnIDs)
-        held.clip = anchor.previewShape
+        held.clip = anchor.previewShape ?? anchor.rowShape
         held.transforms = [.scale(x: lift, y: lift, anchor: .center)]
         held.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: usesGlass ? 0.3 : 0.36), radius: usesGlass ? 20 : 13, offset: .zero)
         held.allowsHitTesting = false
@@ -211,6 +221,7 @@ private struct FloatingSource<Content: View, Presented: View>: View {
         // A menu that shows the current choice keeps its order, and so does one among rows.
         let _ = anchor.isNearestFirst = style == .menu && (order == .priority || order == .automatic && !isInList && anchor.titleEnd == nil)
         let isCalendar = isWide && !usesGlass && style == .popover && gap < 0, _ = anchor.overhang = isCalendar ? 3.5 : 0
+        let _ = anchor.hasOwnShape = previewShape != nil
         PresentationSource(content: content.modifyItems { FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor, isLifted: isLifted) }.trait { $0.isButton = true; if isLifted { $0.isUnderMenu = true } }, isPresented: isPresented, kind: .floating, anchor: anchor,
                            dismiss: { binding.wrappedValue = false }, presented: { [presented] in
             anchor.previewShape = previewShape?(CGRect(origin: .zero, size: anchor.frame.size))
@@ -553,6 +564,7 @@ private struct ContextMenu<Items: View>: ViewModifier {
                 anchor.ownPreview = preview.flatMap { host.draw($0.background(Color.systemBackground), in: env, room).first }
                 isOpen = true
             }
+            anchor.open = interaction.isEnabled ? interaction.onLongPress : nil
             return EffectItem(base, id: id, env: env) { $0.interaction = interaction }
         }.accessible { $0.givesFrameToContent = true }.menu(isPresented: $isOpen, anchor: anchor, isPreview: true, previewShape: shape?.path) { items }
     }
