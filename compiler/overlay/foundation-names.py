@@ -29,7 +29,7 @@ NSURLAuthenticationChallengeSender NSStreamDelegate NSXMLParserDelegate NSNetSer
 SPECIAL = {'NSTask': 'Process', 'NSDirectoryEnumerator': 'NSFileManager.DirectoryEnumerator'}
 # NSFileManager, NSNotificationCenter and NSProcessInfo get their names in Foundation/Names.swift instead, because
 # FoundationEssentials has classes with the short names and only a Swift declaration hides those.
-TAGS = '''NSFileWrapperReadingOptions FileWrapper.ReadingOptions|NSFileWrapperWritingOptions FileWrapper.WritingOptions|NSJSONReadingOptions JSONSerialization.ReadingOptions|NSJSONWritingOptions JSONSerialization.WritingOptions
+TAGS = '''NSHTTPCookieAcceptPolicy HTTPCookie.AcceptPolicy|NSFileWrapperReadingOptions FileWrapper.ReadingOptions|NSFileWrapperWritingOptions FileWrapper.WritingOptions|NSJSONReadingOptions JSONSerialization.ReadingOptions|NSJSONWritingOptions JSONSerialization.WritingOptions
 NSPropertyListMutabilityOptions PropertyListSerialization.MutabilityOptions|NSPropertyListFormat PropertyListSerialization.PropertyListFormat|NSRegularExpressionOptions NSRegularExpression.Options
 NSMatchingOptions NSRegularExpression.MatchingOptions|NSMatchingFlags NSRegularExpression.MatchingFlags
 NSSearchPathDirectory NSFileManager.SearchPathDirectory|NSSearchPathDomainMask NSFileManager.SearchPathDomainMask
@@ -107,14 +107,14 @@ isValidJSONObject: isValidJSONObject(_:)''',
 removeCharactersInString: removeCharacters(in:)|formIntersectionWithCharacterSet: formIntersection(with:)|formUnionWithCharacterSet: formUnion(with:)''',
 'NSDateFormatter': 'localizedStringFromDate:dateStyle:timeStyle: localizedString(from:dateStyle:timeStyle:)',
 'NSDirectoryEnumerator': 'fileAttributes __fileAttributes()',
-'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)'}
+'NSTimer': 'initWithFireDate:interval:target:selector:userInfo:repeats: init(fireAt:interval:target:selector:userInfo:repeats:)|scheduledTimerWithTimeInterval:target:selector:userInfo:repeats: scheduledTimer(timeInterval:target:selector:userInfo:repeats:)'}
 SETS = '''controlCharacterSet controlCharacters|whitespaceCharacterSet whitespaces|whitespaceAndNewlineCharacterSet whitespacesAndNewlines
 decimalDigitCharacterSet decimalDigits|letterCharacterSet letters|lowercaseLetterCharacterSet lowercaseLetters|uppercaseLetterCharacterSet uppercaseLetters
 nonBaseCharacterSet nonBaseCharacters|alphanumericCharacterSet alphanumerics|decomposableCharacterSet decomposables|illegalCharacterSet illegalCharacters
 punctuationCharacterSet punctuationCharacters|capitalizedLetterCharacterSet capitalizedLetters|symbolCharacterSet symbols|newlineCharacterSet newlines
 URLFragmentAllowedCharacterSet urlFragmentAllowed|URLHostAllowedCharacterSet urlHostAllowed|URLPasswordAllowedCharacterSet urlPasswordAllowed
 URLPathAllowedCharacterSet urlPathAllowed|URLQueryAllowedCharacterSet urlQueryAllowed|URLUserAllowedCharacterSet urlUserAllowed'''
-CLASS_LEVEL = {'backgroundSessionConfigurationWithIdentifier:', 'sharedCookieStorageForGroupContainerIdentifier:', 'localizedStringFromDate:dateStyle:timeStyle:', 'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
+CLASS_LEVEL = {'scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:', 'backgroundSessionConfigurationWithIdentifier:', 'sharedCookieStorageForGroupContainerIdentifier:', 'localizedStringFromDate:dateStyle:timeStyle:', 'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
 
 SET = 'Object Bool Double Float Integer'.split()
 def write_methods(f, c):
@@ -157,6 +157,7 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     for m in 'Class:', 'Classes:': f.write(f"  - Selector: 'unarchivedObjectOf{m}fromData:error:'\n" + hidden.format('Class'))
     f.write("- Name: NSKeyedArchiver\n  Methods:\n  - Selector: 'archivedDataWithRootObject:requiringSecureCoding:error:'\n" + hidden.format('Class'))
     f.write('- Name: NSUserDefaults\n  SwiftName: UserDefaults\n  Methods:\n')
+    f.write("  - Selector: 'registerDefaults:'\n    MethodKind: Instance\n    SwiftName: 'register(defaults:)'\n")
     for t in SET: f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
     f.write('- Name: NSUbiquitousKeyValueStore\n  Methods:\n')
     for t in 'Array', 'Bool', 'Data', 'Dictionary', 'Double', 'LongLong', 'Object', 'String':

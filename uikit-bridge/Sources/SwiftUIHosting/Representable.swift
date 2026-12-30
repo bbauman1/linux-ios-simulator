@@ -164,7 +164,7 @@ public struct _RepresentedView: View {
     init(maker: Maker) { self.maker = maker }
     public var body: some View {
         let made = holder.update(maker, environment)
-        return ViewLayout(made: made) { SwiftUI.Color.clear }.accessibilityElement(children: .ignore).accessibilityIdentifier(made.id)
+        return ViewLayout(made: made) { SwiftUI.Color.clear }.accessibilityElement(children: .ignore).accessibilityIdentifier(made.id)._tellingCoveredEdges()
     }
 }
 private struct ViewLayout: Layout {
