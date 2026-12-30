@@ -155,6 +155,12 @@ def source(text):
         out.append(re.sub(r"^open class (NS\w+):", named, part, flags=re.M))
     return "".join(out)
 
+def others(text):
+    """Rest.swift has the names that do nothing. Objective-C's own classes have some of them already, and the rest are for Swift only."""
+    text = re.sub(r"^  public (?:static )?func (new|observeValue|observationInfo|setObservationInfo)\(.*\n", "", text, flags=re.M)
+    text = re.sub(r"^  open func (value\(forKey|setValue\()", r"  open override func \1", text, flags=re.M)
+    return re.sub(r"^extension ", "@nonobjc extension ", text, flags=re.M)
+
 def strings(folder):
     """The constants of the Swift source, for Objective-C."""
     found = []
@@ -174,6 +180,7 @@ def header(path):
 if sys.argv[1] == "--header": header(pathlib.Path(sys.argv[2]))
 elif sys.argv[1] == "--strings": print(strings(pathlib.Path(sys.argv[2])))
 else:
-    text = source(pathlib.Path(sys.argv[1]).read_text())
+    text = pathlib.Path(sys.argv[1]).read_text()
+    text = others(text) if sys.argv[1].endswith("/Rest.swift") else source(text)
     if sys.argv[1].endswith("Fetch.swift"): text += MORE
     pathlib.Path(sys.argv[2]).write_text(text)

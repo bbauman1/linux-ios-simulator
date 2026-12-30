@@ -182,7 +182,7 @@ def build(n):
     try: extra = SPECIAL.get(n, list)()
     except subprocess.CalledProcessError as e: log.write(f'{e}: error: {e.stderr or ""}'); return False
     if extra is None: return True
-    files = swift_files(d)
+    files = swift_files(d); classes = {c for f in files if n in OBJC for c in re.findall(r'\bclass (\w+)', open(f).read())}
     for f in files:   # Our Foundation has all that stock Swift takes from these.
         s = open(f).read(); t = re.sub(r'^(\s*)(@_exported )?import (FoundationAdditions|FoundationNetworking)$', r'\1', s, flags=re.M)
         t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override')
@@ -192,6 +192,7 @@ def build(n):
         t = re.sub(r'@_specialize\(where T == \w+\) ?', '', t) # The compiler stops on some of these. The optimizer makes the versions that are called by itself.
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
         t = subclassed(n, t)
+        if n in OBJC and f.endswith('/Rest.swift'): t = re.sub(r'^extension (?=(\w+) )', lambda m: '@nonobjc extension ' if m[1] in classes else m[0], t, flags=re.M)  # names for Swift that do nothing
         if t != s: open(f, 'w').write(t)
     try: objc, finish = header(n, files)
     except subprocess.CalledProcessError as e: log.write(f'{e}: error: the constants of {n} did not compile'); return False
