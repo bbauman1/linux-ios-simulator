@@ -50,6 +50,33 @@ TMTexture texture(const SkBitmap &b) {
 bool known(SkColorType t) { return t == kRGBA_8888_SkColorType || t == kBGRA_8888_SkColorType || t == kRGBA_F16_SkColorType; }
 
 // On all cores, if it is worth starting threads.
+// The loops are compiled for several generations of CPUs.
+#if defined(__x86_64__)
+#define SR_CLONES __attribute__((target_clones("arch=x86-64-v4", "arch=x86-64-v3", "default")))
+#else
+#define SR_CLONES
+#endif
+SR_CLONES void numbers(float *__restrict to, const uint32_t *__restrict from, int red, int n) {
+    for (int i = 0; i < n; i++) {
+        const uint32_t p = from[i];
+        to[i * 4] = (float)(int)(p >> red & 255) * (1 / 255.f), to[i * 4 + 1] = (float)(int)(p >> 8 & 255) * (1 / 255.f);
+        to[i * 4 + 2] = (float)(int)(p >> (16 - red) & 255) * (1 / 255.f), to[i * 4 + 3] = (float)(int)(p >> 24) * (1 / 255.f);
+    }
+}
+// Red first. Returns whether some color is brighter than its alpha allows.
+SR_CLONES bool bytes(uint32_t *__restrict to, const float *__restrict from, int n) {
+    int over = 0;
+    for (int i = 0; i < n; i++) {
+        const float *c = from + i * 4;
+        float a = c[3] > 0 ? c[3] : 0;
+        a = a < 1 ? a : 1;
+        const float r = c[0] > 0 ? c[0] : 0, g = c[1] > 0 ? c[1] : 0, b = c[2] > 0 ? c[2] : 0, most = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        over |= (int)(most > a + .002f) & (int)(a < 1);
+        to[i] = (uint32_t)(int)((r < a ? r : a) * 255 + .5f) | (uint32_t)(int)((g < a ? g : a) * 255 + .5f) << 8 | (uint32_t)(int)((b < a ? b : a) * 255 + .5f) << 16 | (uint32_t)(int)(a * 255 + .5f) << 24;
+    }
+    return over;
+}
+
 void in_bands(int height, int width, const std::function<void(int, int)> &run) {
     const int most = std::clamp((int)std::thread::hardware_concurrency(), 1, 8), n = std::min({most, height, 1 + width * height / 20000});
     std::vector<std::thread> threads;
@@ -156,7 +183,15 @@ private:
             for (int y = from; y < to; y++) {
                 s.y = y;
                 if (effect_ == SR_SHADER_COLOR) {
-                    for (int x = 0; x < w; x++) pixel(x + r.left() - at.x(), y + r.top() - at.y(), &colors[x * 4]);
+                    const int row = y + r.top() - at.y(), first = r.left() - at.x();
+                    if (layer.levels && layer.format != 115 && row >= 0 && row < in.height()) {
+                        const int a = std::clamp(-first, 0, w), b = std::clamp(in.width() - first, a, w);
+                        std::fill_n(colors.begin(), a * 4, 0.f);
+                        if (a < b) numbers(&colors[a * 4], in.getAddr32(a + first, row), layer.format == 80 ? 16 : 0, b - a);
+                        std::fill(colors.begin() + b * 4, colors.end(), 0.f);
+                    } else {
+                        for (int x = 0; x < w; x++) pixel(x + first, row, &colors[x * 4]);
+                    }
                     s.colors = colors.data();
                 }
                 f->effect(&s, result.data());
@@ -176,18 +211,7 @@ private:
                     _Float16 *to16 = (_Float16 *)out.getAddr(0, y);
                     for (int i = 0; i < w * 4; i++) to16[i] = (_Float16)(std::isfinite(result[i]) ? std::clamp(result[i], 0.f, i % 4 == 3 ? 1.f : 64.f) : 0);
                 } else {
-                    uint8_t *to8 = (uint8_t *)out.getAddr(0, y);
-                    bool all = true;
-                    for (int x = 0; x < w; x++) {
-                        const float *c = &result[x * 4];
-                        const float a = c[3] > 0 ? std::min(c[3], 1.f) : 0;
-                        for (int i = 0; i < 3; i++) {
-                            all = all && !(c[i] > a + .002f && a < 1);
-                            to8[x * 4 + i] = (uint8_t)((c[i] > 0 ? std::min(c[i], a) : 0) * 255 + .5f);
-                        }
-                        to8[x * 4 + 3] = (uint8_t)(a * 255 + .5f);
-                    }
-                    if (!all) fits = false;
+                    if (bytes((uint32_t *)out.getAddr(0, y), result.data(), w)) fits = false;
                 }
             }
         });

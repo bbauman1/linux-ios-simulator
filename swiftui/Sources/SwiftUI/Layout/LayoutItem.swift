@@ -21,6 +21,7 @@ struct ItemTraits {
     var section: SectionTrait?
     /// Removes the row, from `ForEach.onDelete`.
     var delete: (@MainActor () -> Void)?
+    var swipeActions: [RowActions] = []
     /// From `ForEach.onMove` and `onInsert`.
     var rowDrop: RowDrop?
     var isMoveDisabled = false, isDeleteDisabled = false
