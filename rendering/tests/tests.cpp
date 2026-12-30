@@ -995,6 +995,19 @@ static void glass_layers() {
     sr_layer_set_number(group, SR_GLASS_SPACING, 30);
     CHECK(render(root, 200, 100, 2).at(196, 100)[0] > 100);
     sr_release(root);
+
+    // A lens in a container still lies over what is drawn before it there.
+    Pixels lens[2];
+    for (const int in : {0, 1}) {
+        root = box(sr_rect(0, 0, 200, 100), {1, 1, 1, 1});
+        group = box(sr_rect(0, 0, 200, 100), none, root);
+        if (in) sr_layer_set_number(group, SR_GLASS_SPACING, 30);
+        for (int i = 0; i < 10; i++) box({{i * 20., 0}, {10, 100}}, red, group);
+        glass(sr_rect(40, 15, 120, 70), 35, SR_GLASS_LENS, group);
+        lens[in] = render(root, 200, 100, 2);
+        sr_release(root);
+    }
+    CHECK(lens[0].v == lens[1].v);
 }
 
 static double value(SrLayer *l, SrLayerProperty p, double t, int i = 0) {
