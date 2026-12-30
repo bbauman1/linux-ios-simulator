@@ -290,7 +290,8 @@ enum NibSchema {
             "spineLocation": .create("spineLocation", ["none": 0, "min": 1, "mid": 2, "max": 3]), "pageSpacing": .handled,
         ]),
         "splitViewController": Element(className: "UISplitViewController", parent: "viewController", rules: [
-            "allowDoubleColumnStyle": .ignore,
+            // Interface Builder's name for the styles with columns. A supplementary column makes it three, when the app runs.
+            "allowDoubleColumnStyle": .create("style", ["NO": 0, "YES": 1]),
             "preferredDisplayMode": .choice("preferredDisplayMode", ["automatic": 0, "secondaryOnly": 1, "oneBesideSecondary": 2,
                                                                      "beside": 2, "oneOverSecondary": 3, "twoBesideSecondary": 4,
                                                                      "twoOverSecondary": 5, "twoDisplaceSecondary": 6]),

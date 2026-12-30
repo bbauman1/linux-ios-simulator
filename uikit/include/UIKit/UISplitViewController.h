@@ -4,6 +4,7 @@
 NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, UISplitViewControllerStyle) { UISplitViewControllerStyleUnspecified, UISplitViewControllerStyleDoubleColumn, UISplitViewControllerStyleTripleColumn };
 typedef NS_ENUM(NSInteger, UISplitViewControllerColumn) { UISplitViewControllerColumnPrimary, UISplitViewControllerColumnSupplementary, UISplitViewControllerColumnSecondary, UISplitViewControllerColumnCompact };
+typedef NS_ENUM(NSInteger, UISplitViewControllerBackgroundStyle) { UISplitViewControllerBackgroundStyleNone, UISplitViewControllerBackgroundStyleSidebar };
 typedef NS_ENUM(NSInteger, UISplitViewControllerDisplayMode) {
   UISplitViewControllerDisplayModeAutomatic, UISplitViewControllerDisplayModeSecondaryOnly, UISplitViewControllerDisplayModeOneBesideSecondary,
   UISplitViewControllerDisplayModeOneOverSecondary, UISplitViewControllerDisplayModeTwoBesideSecondary, UISplitViewControllerDisplayModeTwoOverSecondary,
@@ -28,6 +29,7 @@ UIKIT_EXTERN const CGFloat UISplitViewControllerAutomaticDimension;
 @interface UISplitViewController : UIViewController
 - (instancetype)initWithStyle:(UISplitViewControllerStyle)style;
 @property(nonatomic, readonly) UISplitViewControllerStyle style;
+@property(nonatomic) UISplitViewControllerBackgroundStyle primaryBackgroundStyle;
 @property(nullable, nonatomic, weak) id<UISplitViewControllerDelegate> delegate;
 @property(nonatomic, copy) NSArray<__kindof UIViewController *> *viewControllers;
 @property(nonatomic, readonly, getter=isCollapsed) BOOL collapsed;

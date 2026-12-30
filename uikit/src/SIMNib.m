@@ -109,6 +109,15 @@ static id Image(NSDictionary *v, NSBundle *bundle) {
   if (system) return ((id(*)(id, SEL, id))objc_msgSend)(images, s, v[@"image"]);
   return ((id(*)(id, SEL, id, id, id))objc_msgSend)(images, s, v[@"image"], bundle, nil);
 }
+static UIImageSymbolConfiguration *Symbols(NSDictionary *v) {
+  NSUInteger scale = [@[ @"default", @"unspecified", @"small", @"medium", @"large" ] indexOfObject:v[@"scale"] ?: @"unspecified"];
+  NSUInteger weight = [@[ @"unspecified", @"ultraLight", @"thin", @"light", @"regular", @"medium", @"semibold", @"bold", @"heavy", @"black" ] indexOfObject:v[@"weight"] ?: @"unspecified"];
+  UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithScale:scale == NSNotFound ? UIImageSymbolScaleUnspecified : (NSInteger)scale - 1];
+  if (v[@"font"]) c = [c configurationByApplyingConfiguration:[UIImageSymbolConfiguration configurationWithFont:Font(v[@"font"])]];
+  if (v[@"size"]) c = [c configurationByApplyingConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:[v[@"size"] doubleValue]]];
+  if (weight && weight != NSNotFound) c = [c configurationByApplyingConfiguration:[UIImageSymbolConfiguration configurationWithWeight:weight]];
+  return c;
+}
 static double N(NSArray *a, NSUInteger i) { return i < a.count ? [a[i] doubleValue] : 0; }
 
 /// Apple's other frameworks are written in Swift here, so SKView is called SpriteKit.SKView.
@@ -160,6 +169,8 @@ static Class ClassNamed(NSString *name) {
   if (v[@"color"] || v[@"systemColor"] || v[@"namedColor"]) return Color(v, self.bundle);
   if (v[@"font"]) return Font(v[@"font"]);
   if (v[@"image"]) return Image(v, self.bundle);
+  if (v[@"buttonConfiguration"]) return [self buttonConfiguration:v[@"buttonConfiguration"]];
+  if (v[@"symbolConfiguration"]) return Symbols(v[@"symbolConfiguration"]);
   if (v[@"object"]) return [self make:v[@"object"]];
   if ((a = v[@"rect"])) { CGRect r = CGRectMake(N(a, 0), N(a, 1), N(a, 2), N(a, 3)); return [NSValue valueWithBytes:&r objCType:@encode(CGRect)]; }
   if ((a = v[@"size"])) { CGSize s = CGSizeMake(N(a, 0), N(a, 1)); return [NSValue valueWithBytes:&s objCType:@encode(CGSize)]; }
@@ -193,6 +204,7 @@ static Class ClassNamed(NSString *name) {
     }
     return;
   }
+  if ([value isEqual:@"automatic"] && [path isEqualToString:@"estimatedItemSize"]) value = [NSValue valueWithBytes:&UICollectionViewFlowLayoutAutomaticSize objCType:@encode(CGSize)];
   const char *type = [signature getArgumentTypeAtIndex:2];
   while (strchr("rnNoORV", *type)) type++;
   if (*type == '{') {
@@ -306,13 +318,37 @@ static Class ClassNamed(NSString *name) {
     if (value) self.objects[guide] = value; else Missing(@"%@ has no %@", [object class], name);
   }];
   if ([object isKindOfClass:[UIView class]]) [self decodeView:node into:object];
-  if ([object isKindOfClass:[UIButton class]]) for (NSDictionary *state in node[@"states"]) [self apply:state toButton:object];
+  // The states of a button with a configuration only hold what Interface Builder put there first, such as the title "Button".
+  if ([object isKindOfClass:[UIButton class]] && !node[@"properties"][@"configuration"]) for (NSDictionary *state in node[@"states"]) [self apply:state toButton:object];
 }
 
+- (UIButtonConfiguration *)buttonConfiguration:(NSDictionary *)v {
+  SEL make = NSSelectorFromString([v[@"style"] ?: @"plain" stringByAppendingString:@"ButtonConfiguration"]);
+  if (![UIButtonConfiguration respondsToSelector:make]) { Missing(@"UIButtonConfiguration has no %@", NSStringFromSelector(make)); make = @selector(plainButtonConfiguration); }
+  UIButtonConfiguration *c = ((id (*)(id, SEL))objc_msgSend)([UIButtonConfiguration class], make);
+  NSDictionary *names = @{
+    @"imagePlacement" : @{@"top" : @1, @"leading" : @2, @"bottom" : @4, @"trailing" : @8, @"all" : @15},
+    @"cornerStyle" : @{@"fixed" : @(-1), @"dynamic" : @0, @"small" : @1, @"medium" : @2, @"large" : @3, @"capsule" : @4},
+    @"buttonSize" : @{@"medium" : @0, @"small" : @1, @"mini" : @2, @"large" : @3},
+    @"titleAlignment" : @{@"automatic" : @0, @"leading" : @1, @"center" : @2, @"trailing" : @3},
+  };
+  for (NSString *key in v) {
+    if ([key isEqualToString:@"style"]) continue;
+    if ([key isEqualToString:@"font"]) {
+      UIFont *font = Font(v[key][@"font"] ?: v[key]);
+      c.titleTextAttributesTransformer = ^(NSDictionary *a) { NSMutableDictionary *m = [a mutableCopy]; m[NSFontAttributeName] = font; return m; };
+      continue;
+    }
+    id value = names[key] ? names[key][v[key]] : [v[key] isKindOfClass:[NSDictionary class]] ? [self value:v[key]] : v[key];
+    if (value) [self set:key of:c to:value]; else Missing(@"%@ of a button's configuration can't be %@", key, v[key]);
+  }
+  return c;
+}
 - (void)apply:(NSDictionary *)state toButton:(UIButton *)button {
   NSUInteger flag = [state[@"state"] unsignedIntegerValue];
   for (NSString *key in state) {
     if ([key isEqualToString:@"state"]) continue;
+    if ([key isEqualToString:@"symbolConfiguration"]) { [button setPreferredSymbolConfiguration:[self value:state[key]] forImageInState:flag]; continue; }
     SEL s = NSSelectorFromString([NSString stringWithFormat:@"set%@%@:forState:", [key substringToIndex:1].uppercaseString, [key substringFromIndex:1]]);
     if (![button respondsToSelector:s]) { Missing(@"UIButton has no %@", NSStringFromSelector(s)); continue; }
     ((void (*)(id, SEL, id, NSUInteger))objc_msgSend)(button, s, [self value:state[key]], flag);
@@ -345,6 +381,12 @@ static Class ClassNamed(NSString *name) {
       ((void (*)(id, SEL, id, id))objc_msgSend)(view, registers, [self nibForCell:cell], cell[@"reuseIdentifier"]);
     else Missing(@"%@ cannot register cells", [view class]);
   }
+  if ([view isKindOfClass:[UICollectionView class]])
+    for (NSString *key in @[ @"sectionHeaderView", @"sectionFooterView" ]) {
+      NSDictionary *part = node[key];
+      if (part[@"reuseIdentifier"])
+        [(UICollectionView *)view registerNib:[self nibForCell:part] forSupplementaryViewOfKind:[key isEqual:@"sectionHeaderView"] ? UICollectionElementKindSectionHeader : UICollectionElementKindSectionFooter withReuseIdentifier:part[@"reuseIdentifier"]];
+    }
   // A table with prototypes can carry an empty list of sections.
   if ([node[@"sections"] count] && [view isKindOfClass:[UITableView class]]) {
     NSMutableArray *sections = [NSMutableArray new];
@@ -569,6 +611,12 @@ static Class ClassNamed(NSString *name) {
     return;
   }
   if ([kind isEqualToString:@"relationship"]) {
+    NSNumber *column = @{@"masterViewController" : @0, @"supplementaryViewController" : @1, @"detailViewController" : @2, @"compactViewController" : @3}[s[@"relationship"] ?: @""];
+    if (column && [controller isKindOfClass:[UISplitViewController class]]) {
+      UIViewController *child = [self destination:s sender:nil];
+      if (child) [(UISplitViewController *)controller simSetFromNib:child column:column.integerValue];
+      return;
+    }
     if (![controller respondsToSelector:@selector(setViewControllers:)]) { Missing(@"%@ cannot hold other controllers", [controller class]); return; }
     UIViewController *child = [self destination:s sender:nil];
     if (child) [controller setValue:[([controller valueForKey:@"viewControllers"] ?: @[]) arrayByAddingObject:child] forKey:@"viewControllers"];
