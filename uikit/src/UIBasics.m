@@ -264,9 +264,16 @@ static SrParagraphFormat Format(NSParagraphStyle *p, NSTextAlignment align, CGFl
   f.tabs = tabs;
   return f;
 }
+__unsafe_unretained NSTextContainer *SIMLaidOutContainer;
+NSUInteger SIMLaidOutFrom;
 SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger lines, NSTextAlignment align, NSLineBreakMode lineBreak) {
   static dispatch_once_t once;
   dispatch_once(&once, ^{ NSString *l = [NSLocale preferredLanguages].firstObject; if (l.length) sr_fonts_set_language(l.UTF8String); });  // for hyphens, and for characters that differ by language
+  // Taken here, because a picture may lay out other text while it works out its size.
+  NSTextContainer *container = SIMLaidOutContainer;
+  NSUInteger start = SIMLaidOutFrom;
+  SIMLaidOutContainer = nil;
+  CGFloat width = limit.width > 0 && container ? limit.width + 2 * container.lineFragmentPadding : limit.width;
   SrText *t = sr_text_create();
   NSParagraphStyle *para = nil;
   CGFloat gap = 0;
@@ -301,8 +308,10 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
     NSString *part = [s.string substringWithRange:run];
     NSTextAttachment *at = d[NSAttachmentAttributeName];
     if (at && [part characterAtIndex:0] == 0xFFFC) {
-      CGRect box; UIImage *image = [at simImageWithFont:font color:fg box:&box];
-      for (NSUInteger k = 0; k < part.length; k++) sr_text_append_attachment(t, sr_rect(box.origin.x, -CGRectGetMaxY(box), box.size.width, box.size.height), image.simUpright);
+      for (NSUInteger k = 0; k < part.length; k++) {
+        CGRect box; UIImage *image = [at simImageWithFont:font color:fg width:width in:container at:start + i + k box:&box];
+        sr_text_append_attachment(t, sr_rect(box.origin.x, -CGRectGetMaxY(box), box.size.width, box.size.height), image.simUpright);
+      }
     } else {
       NSData *utf8 = [part dataUsingEncoding:NSUTF8StringEncoding];
       sr_text_append(t, utf8.bytes, utf8.length, &a);
@@ -333,6 +342,7 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
   if (p.align == SR_ALIGN_NATURAL && SIMAppIsRightToLeft()) p.align = SR_ALIGN_RIGHT;
   SrTextLayout *l = sr_text_layout_create(t, &p);
   sr_release(t);
+  SIMLaidOutContainer = container;
   return l;
 }
 

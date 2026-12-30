@@ -78,6 +78,7 @@ private struct Switch: View {
             .overlay(alignment: isOn ? .trailing : .leading) { GlassKnob(isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: 37, height: 24).padding(2) }
             .animation(.control, value: isOn)
             .dimmedAsOne(!isEnabled)
+            .padding(.trailing, isInList ? -2 : 0)
     }
     private var plain: some View {
         Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.secondaryFill))
@@ -129,7 +130,7 @@ public struct Slider<Label: View>: View {
             if usesGlass {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(0.1)).frame(height: 6)
-                    Capsule().fill(.tint).frame(width: x + knob / 2, height: 6)
+                    Capsule().fill(ControlTintShapeStyle()).frame(width: x + knob / 2, height: 6)
                     GlassKnob(hasShadow: true, isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: knob, height: 24).offset(x: x)
                 }
                 .frame(height: proxy.size.height)
@@ -224,7 +225,7 @@ struct ProgressBody: View {
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.fill)
-                        Capsule().fill(.tint).frame(width: proxy.size.width * (value ?? 0))
+                        Capsule().fill(ControlTintShapeStyle()).frame(width: proxy.size.width * (value ?? 0))
                     }
                 }
                 .frame(height: 4)
@@ -552,6 +553,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     private var isDark: Bool { scheme == .dark }
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
+    @Environment(\.areControlsDimmed) private var areControlsDimmed
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.buttonStyle) private var buttonStyle
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -574,7 +576,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
         }
     }
     /// Next to glass, a grey button with the choice has black text.
-    private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
+    private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @ViewBuilder private var control: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
