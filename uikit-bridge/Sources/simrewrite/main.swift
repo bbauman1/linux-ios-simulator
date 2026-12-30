@@ -98,6 +98,7 @@ func swiftName(_ base: String, _ labels: [String]) -> String { base + "(" + labe
 /// First pass: what every type in the module declares.
 final class Collector: SyntaxVisitor {
     var optionals: [String: Bool] = [:]
+    var aliases: [String: [String]] = [:]
     var types: [String: TypeInfo] = [:]
     var declared: Set<String> = []  // without those that are only extended
     var path: [String] = []
@@ -577,6 +578,7 @@ for (f, text, tree, c) in try spread(files, { f in
     parsed.append((f, Array(text.utf8), tree, c.types))
     declared.formUnion(c.declared)
     optionals.merge(c.optionals) { $1 }
+    aliases.merge(c.aliases) { $0 + $1 }
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.inherits = m.inherits || t.inherits
