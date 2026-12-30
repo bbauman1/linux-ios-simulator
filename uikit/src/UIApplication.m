@@ -202,10 +202,6 @@ UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSe
   return _name;
 }
 @end
-@implementation UIOpenURLContext
-@end
-@implementation UISceneOpenURLOptions
-@end
 UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsURLKey = @"UIApplicationLaunchOptionsURLKey";
 UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsSourceApplicationKey = @"UIApplicationLaunchOptionsSourceApplicationKey";
 UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsAnnotationKey = @"UIApplicationLaunchOptionsAnnotationKey";
@@ -755,7 +751,9 @@ void SIMFrameWithoutMainQueue(void) {
     SIMStartFreshAnimations();
   }
 }
-void SIMHostLaunchWith(id d, void (^f)(void)) { gDelegate = d; gLaunched = [f copy]; }
+static BOOL gSwiftUIApp;
+BOOL SIMAppIsSwiftUI(void) { return gSwiftUIApp; }
+void SIMHostLaunchWith(id d, void (^f)(void)) { gSwiftUIApp = YES; gDelegate = d; gLaunched = [f copy]; }
 void SIMStartApp(NSString *principal, NSString *delegate) {
   Class appClass = principal ? NSClassFromString(principal) : [UIApplication class];
   gApp = [appClass new];

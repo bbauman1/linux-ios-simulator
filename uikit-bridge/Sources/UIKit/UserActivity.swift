@@ -1,7 +1,6 @@
 import FoundationAdditions
 
-/// What can go on with an activity from another device. Nothing sends activities here, so `application(_:continue:restorationHandler:)`
-/// and `restoreUserActivityState(_:)` are only called by the app itself.
+/// What can go on with an activity. The only ones that arrive here are links to web pages, from `tapsim open_url`.
 @MainActor public protocol UIUserActivityRestoring: AnyObject {
     func restoreUserActivityState(_ userActivity: NSUserActivity)
 }
@@ -17,4 +16,23 @@ extension UISceneSession {
 extension UIScene.ConnectionOptions {
     /// Nothing hands work over to an app here.
     public var userActivities: Set<NSUserActivity> { [] }
+}
+@_silgen_name("SIMIgnoreLink") func SIMIgnoreLink()
+@_silgen_name("SIMLinkWasIgnored") private func linkWasIgnored() -> Bool
+@_silgen_name("SIMAppIsSwiftUI") private func appIsSwiftUI() -> Bool
+@_silgen_name("SIMAddLinkTaker") private func addLinkTaker(_ taker: @convention(c) (UnsafePointer<CChar>, Bool) -> Bool)
+/// Links to web pages reach the delegates as an activity, whose type only exists in Swift.
+let _takesWebLinks: Void = addLinkTaker { text, web in
+    guard web, let url = URL(string: String(cString: text)) else { return false }
+    return MainActor.assumeIsolated {
+        let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb), app = UIApplication.shared
+        activity.webpageURL = url
+        guard let scene = app.connectedScenes.first, let delegate = scene.delegate else {
+            return !appIsSwiftUI() && app.delegate?.application(app, continue: activity) { $0?.forEach { $0.restoreUserActivityState(activity) } } == true
+        }
+        _ = linkWasIgnored()
+        delegate.scene(scene, willContinueUserActivityWithType: activity.activityType)
+        delegate.scene(scene, continue: activity)
+        return !linkWasIgnored()
+    }
 }
