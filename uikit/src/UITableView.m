@@ -336,7 +336,8 @@ UIColor *SIMListLine(void) {
       BOOL asks = ([ds respondsToSelector:title] && !own) || [d respondsToSelector:@selector(tableView:viewForHeaderInSection:)];
       h = !asks && c.navigationController.simLargeHeight > 0 ? 0 : 35;
     } else h = self.simGrouped ? 17.5 : 0;
-    if (v) h = SIMCeilToPixel(h);
+    if (v && made && self.simGrouped && SIMIsPad() && SIMSystemVersion() < 26) { CGFloat k = UIScreen.mainScreen.scale; h = floor(h * k + 0.01) / k; }  // 38 points on an iPad too
+    else if (v) h = SIMCeilToPixel(h);
     h = MAX(h, least);
   }
   *out = h;

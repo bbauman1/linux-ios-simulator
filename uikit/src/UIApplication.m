@@ -571,6 +571,8 @@ static UIInterfaceOrientationMask FromInfo(void) {
        : [o hasSuffix:@"UpsideDown"] ? UIInterfaceOrientationMaskPortraitUpsideDown : UIInterfaceOrientationMaskPortrait;
   return m ?: UIInterfaceOrientationMaskPortrait;
 }
+// Whether Info.plist names all four, or none. Only such an app can be beside others on an iPad.
+BOOL SIMTurnsAllWays(void) { return !NSBundle.mainBundle.infoDictionary[@"UISupportedInterfaceOrientations"] || FromInfo() == UIInterfaceOrientationMaskAll; }
 // What the app allows, by its delegate or Info.plist, and the screen in front.
 static UIInterfaceOrientationMask Allowed(void) {
   UIWindow *w = gApp.keyWindow ?: gApp.windows.firstObject;
