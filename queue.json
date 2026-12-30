@@ -48,6 +48,13 @@
    "sha": "14ad95439dca15551c9d2d14c12727d59ac404a4",
    "title": "Room for an app's markers on the map, and faster close-up streets",
    "since": 1798626473.2773006
+  },
+  {
+   "pr": 360,
+   "branch": "glass/speed",
+   "sha": "4b8870fbe038ff60a3ba0d6e5864b9a6cba1e715",
+   "title": "Glass that reacts to a finger, a cleaner search animation, and a truer tab bar lens",
+   "since": 1798626697.754306
   }
  ],
  "refused": {},
