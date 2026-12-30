@@ -59,8 +59,13 @@ final class Page2: Page1 { override func words(_ a: String) -> String { "2 " + s
             let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in label.drawText(in: label.bounds) }.cgImage!, bytes = image.dataProvider!.data! as Data
             return (0..<image.height * 45 / 100).contains { y in (image.width * 7 / 10..<image.width).contains { x in bytes[bytes.startIndex + y * image.bytesPerRow + x * 4 + 3] > 60 } }
         }
+        let small = UIButton(frame: CGRect(x: 0, y: 0, width: 32, height: 32)), round = UIButton(frame: CGRect(x: 0, y: 0, width: 96, height: 96))
+        small.setImage(UIGraphicsImageRenderer(size: CGSize(width: 60, height: 60)).image { _ in }, for: .normal); small.layoutIfNeeded()
+        round.setTitle("Start Tracking", for: .normal); round.titleLabel?.font = .boldSystemFont(ofSize: 16); round.titleLabel?.numberOfLines = 2; round.layoutIfNeeded()
+        let buttons = small.imageView?.frame.size == CGSize(width: 32, height: 32) && (round.titleLabel?.frame.height ?? 0) > 30
+        if !buttons { print("buttons: \(String(describing: small.imageView?.frame)) \(String(describing: round.titleLabel?.frame))") }
         if !whole { print("a label that shrinks lost letters") }
-        let ignored = a.isIgnoringInteractionEvents && whole && windows
+        let ignored = a.isIgnoringInteractionEvents && whole && buttons && NSClassFromString("UIStackView") is UIStackView.Type && NSClassFromString("NoSuchView") == nil && windows
         a.endIgnoringInteractionEvents()
         let hosting = UIHostingController(rootView: Text("A"))
         hosting.safeAreaRegions = []

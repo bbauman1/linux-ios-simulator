@@ -164,7 +164,7 @@ extension MKMapViewDelegate {
   private var views: [ObjectIdentifier: MKAnnotationView] = [:], classes: [String: MKAnnotationView.Type] = [:], spare: [String: [MKAnnotationView]] = [:]
   private var clusters: [MKClusterAnnotation] = [], clusterScale = (0.0, 0.0), clustersAreOld = true
   private let feed = PictureFeed(), ground = UIImageView(), names = UIImageView(), low = Shapes(), high = Shapes()
-  private let callout = Callout(), credit = UILabel(), compass = MKCompassButton(), ruler = MKScaleView(), tracker = MKUserTrackingButton(type: .system)
+  private let callout = Callout(), credit = UILabel(), compass = MKCompassView(), ruler = MKScaleView(), tracker = MKUserTrackingButton(type: .system)
   private var fingers: Fingers!, flight: Flight?, started = false, told = false, locations: Locations?
 
   /// Draws shapes, below or above the names on the map.

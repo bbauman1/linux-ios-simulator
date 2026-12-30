@@ -482,6 +482,7 @@ final class Rewriter: SyntaxVisitor {
     // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
+        if !["CoreData", "SpriteKit"].contains(moduleName), ["NSClassFromString", "Foundation.NSClassFromString"].contains(n.calledExpression.trimmedDescription) { edits.append((range(n.calledExpression), "_simClass")) }
         // Every class of Objective-C has a description
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "description", n.arguments.isEmpty, n.trailingClosure == nil,
            let t = m.base?.as(FunctionCallExprSyntax.self), t.calledExpression.trimmedDescription == "type", t.arguments.count == 1, t.arguments.first?.label?.text == "of" {

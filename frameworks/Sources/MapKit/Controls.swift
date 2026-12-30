@@ -108,6 +108,8 @@ private final class Watcher {
   open override var intrinsicContentSize: CGSize { CGSize(width: 44, height: 44) }
   open override func draw(_ rect: CGRect) { if let context = UIGraphicsGetCurrentContext() { drawCompass(context, bounds, heading: mapView?.projection.heading ?? 0, dark: traitCollection.userInterfaceStyle == .dark) } }
 }
+/// The compass inside a map. Apps look for it by this name to move it.
+final class MKCompassView: MKCompassButton {}
 @_spi(SwiftUI) @MainActor public func drawCompass(_ context: CGContext, _ bounds: CGRect, heading: Double, dark: Bool) {
   let r = min(bounds.width, bounds.height) / 2 - 1
   UIGraphicsPushContext(context); defer { UIGraphicsPopContext() }
