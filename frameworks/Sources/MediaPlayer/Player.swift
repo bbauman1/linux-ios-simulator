@@ -96,8 +96,13 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
     let ids = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.storeIDs ?? (descriptor as? MPMusicPlayerPlayParametersQueueDescriptor)?.playParametersQueue.compactMap { $0.dictionary["id"] as? String }
     return ids?.map { id in MPMediaItem.library.first { String($0.persistentID) == id } ?? MPMediaItem(values: [MPMediaItemPropertyPlaybackStoreID: id]) } ?? (descriptor as? MPMusicPlayerMediaItemQueueDescriptor)?.itemCollection.items ?? []
   }
-  open func append(_ descriptor: MPMusicPlayerQueueDescriptor) { items += Self.items(descriptor); post(.MPMusicPlayerControllerQueueDidChange) }
-  open func prepend(_ descriptor: MPMusicPlayerQueueDescriptor) { items.insert(contentsOf: Self.items(descriptor), at: min(index + 1, items.count)); post(.MPMusicPlayerControllerQueueDidChange) }
+  open func append(_ descriptor: MPMusicPlayerQueueDescriptor) { let new = Self.items(descriptor); items += new; ordered? += new; post(.MPMusicPlayerControllerQueueDidChange) }
+  open func prepend(_ descriptor: MPMusicPlayerQueueDescriptor) {
+    // Also where shuffling will go back to
+    let new = Self.items(descriptor), now = nowPlayingItem; items.insert(contentsOf: new, at: min(index + 1, items.count))
+    if let all = ordered { ordered!.insert(contentsOf: new, at: all.firstIndex { $0 === now }.map { $0 + 1 } ?? 0) }
+    post(.MPMusicPlayerControllerQueueDidChange)
+  }
 
   open private(set) var isPreparedToPlay = false
   private var canPlay: Bool { nowPlayingItem?.assetURL != nil || nowPlayingItem != nil && SimulatorMusic.hasSubscription }

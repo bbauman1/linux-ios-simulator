@@ -41,6 +41,8 @@ import MusicKit
     player.pause(); same(player.playbackState, .paused, "pauses"); await wait(0.1); begin = Ear.now; await wait(0.2); same(ear.heard(begin, Ear.now).seconds, 0, "silent"); player.repeatMode = .none
     player.skipToNextItem(); player.currentPlaybackTime = 0.3; begin = Ear.now; player.play(); await wait(0.25); near(player.currentPlaybackTime, 0.55, 0.08, "from the middle"); near(ear.heard(begin, Ear.now).tone(700, from: 0.08, to: 0.18), 0.5, 0.08, "heard"); player.stop()
     player.setQueue(with: MPMediaQuery.songs()); player.shuffleMode = .songs; let now = player.nowPlayingItem; same(player.indexOfNowPlayingItem, 0, "shuffled"); player.shuffleMode = .off; check(player.nowPlayingItem === now, "stays")
+    player.setQueue(with: MPMediaItemCollection(items: [songs[1], songs[0]])); player.shuffleMode = .songs; player.append(MPMusicPlayerMediaItemQueueDescriptor(itemCollection: MPMediaItemCollection(items: [songs[2]]))); player.shuffleMode = .off
+    player.skipToNextItem(); player.skipToNextItem(); same(player.nowPlayingItem?.title, "Gamma", "a song added while shuffled stays")
     player.setQueue(with: ["1440833098"]); same(await failure { try await player.prepareToPlay() } == "none", false, "a song from the store needs a subscription"); player.play(); same(player.playbackState, .stopped, "stays stopped")
 
     // MusicKit's library
@@ -62,6 +64,9 @@ import MusicKit
     try await music.skipToPreviousEntry(); same(music.queue.currentEntry?.title, "Beta", "back"); music.playbackTime = 0.5; same(music.playbackTime, 0.5, "moved"); music.stop()
     let store = try JSONDecoder().decode(Song.self, from: Data(#"{"id": "1440833098", "type": "songs", "attributes": {"name": "Store", "artistName": "Ann"}}"#.utf8))
     music.queue = [store]; same(await failure { try await music.play() }, "MPMusicPlayerControllerErrorDomain 6", "a song from the store"); check(music.state.playbackStatus != .playing, "doesn't play")
+    let own2 = try await MusicLibraryRequest<Song>().response().items; music.queue = [own2[0], own2[2]]; try await music.play(); await wait(0.2); begin = Ear.now; music.queue.currentEntry = music.queue.entries[1]; try await music.play(); await wait(0.3)
+    near(ear.heard(begin, Ear.now).tone(900, from: 0.1, to: 0.2), 0.5, 0.08, "another entry is heard at once"); check(music.playbackTime < 0.5, "from its start"); music.stop()
+    music.queue = [own2[0], store]; try await music.play(); await wait(1.1); same(music.queue.currentEntry?.title, "Store", "on to the one from the store"); same(music.state.playbackStatus, .stopped, "which stops it")
     finish("Music folder")
   }
 }

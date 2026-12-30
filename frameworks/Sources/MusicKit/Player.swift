@@ -49,7 +49,9 @@ public class MusicPlayer: @unchecked Sendable {
     /// Nothing keeps a history here.
     public var affectsListeningHistory = true
     var all: [Entry] { willSet { objectWillChange.send() } }
-    public var currentEntry: Entry? { willSet { objectWillChange.send() } }
+    public var currentEntry: Entry? { willSet { objectWillChange.send() } didSet { if currentEntry?.id != oldValue?.id { moved?() } } }
+    /// Tells the player that has this queue.
+    var moved: (() -> Void)?
 
     public required init(arrayLiteral elements: any PlayableMusicItem...) { all = elements.flatMap { Self.entries($0) }; currentEntry = all.first }
     /// An album from the library is its songs.
@@ -84,23 +86,27 @@ public class MusicPlayer: @unchecked Sendable {
   private func sound() { if since != nil, let file { deck.play(file, at: played, rate: Double(state.playbackRate)) } else { deck.pause() } }
   private func ended() {
     guard let at = current.all.firstIndex(where: { $0.id == current.currentEntry?.id }) else { return stop() }
-    let next = state.repeatMode == .one ? at : at + 1; played = 0; since = Date()
-    if current.all.indices.contains(next) { current.currentEntry = current.all[next] } else if state.repeatMode == .all { current.currentEntry = current.all.first } else { stop(); current.currentEntry = current.all.first; return }
-    sound()
+    let next = state.repeatMode == .one ? at : at + 1
+    if current.all.indices.contains(next) { go(current.all[next]) } else { if state.repeatMode != .all { stop() }; go(current.all.first) }
   }
-  var current: Queue = []
+  private func go(_ entry: Queue.Entry?) { let stays = entry?.id == current.currentEntry?.id; current.currentEntry = entry; if stays { moved() } }
+  /// Another entry begins, or the same one again. One that can't be heard stops the player.
+  private func moved() { played = 0; if since != nil { since = Date(); if !canPlay { return stop() } }; sound() }
+  private var canPlay: Bool { file != nil || current.currentEntry != nil && SimulatorMusic.hasSubscription }
+  private func watch() { current.moved = { [weak self] in self?.moved() } }
+  var current: Queue = [] { didSet { oldValue.moved = nil; watch() } }
   public var playbackTime: TimeInterval {
     get { min(played + (since.map { Date().timeIntervalSince($0) * Double(state.playbackRate) } ?? 0), current.currentEntry.flatMap { $0.endTime ?? $0.duration } ?? .infinity) }
     set { played = max(0, newValue); if since != nil { since = Date(); sound() } }
   }
   public private(set) var isPreparedToPlay = false
-  fileprivate init() { deck.isOver = { [weak self] in self?.ended() } }
+  fileprivate init() { watch(); deck.isOver = { [weak self] in self?.ended() } }
   func replace(_ queue: Queue) { stop(); current = queue; isPreparedToPlay = false }
 
   public func prepareToPlay() async throws {
     guard MusicAuthorization.currentStatus == .authorized else { throw MusicSubscription.Error.permissionDenied }
     // What iOS says when there is nothing to play, or no subscription for it
-    guard file != nil || SimulatorMusic.hasSubscription else { throw NSError(domain: "MPMusicPlayerControllerErrorDomain", code: 6, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare to play", NSDebugDescriptionErrorKey: "Failed to prepare to play"]) }
+    guard canPlay else { throw NSError(domain: "MPMusicPlayerControllerErrorDomain", code: 6, userInfo: [NSLocalizedDescriptionKey: "Failed to prepare to play", NSDebugDescriptionErrorKey: "Failed to prepare to play"]) }
     isPreparedToPlay = true
   }
   public func play() async throws {
@@ -118,8 +124,7 @@ public class MusicPlayer: @unchecked Sendable {
   public func skipToPreviousEntry() async throws { skip(-1) }
   private func skip(_ by: Int) {
     guard let at = current.all.firstIndex(where: { $0.id == current.currentEntry?.id }) else { return }
-    played = 0; if since != nil { since = Date() }; defer { sound() }
-    if current.all.indices.contains(at + by) { current.currentEntry = current.all[at + by] } else if by > 0 { stop(); current.currentEntry = nil }
+    if current.all.indices.contains(at + by) { go(current.all[at + by]) } else if by > 0 { stop(); go(nil) } else { restartCurrentEntry() }
   }
 }
 
