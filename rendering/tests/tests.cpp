@@ -2328,8 +2328,9 @@ static void faint_groups() {
 }
 static void faint_parts_anywhere() {
     // The same drawing with opacity, directly and in recordings that lie elsewhere, and moved. All look the same.
-    // `nested` 1: inside another faint layer, 2: faint through a mask that is one rectangle.
-    for (int nested = 0; nested < 3; nested++) {
+    // `nested` 1: inside another faint layer, 2: faint through a mask that is one rectangle, 3: which is in a
+    // recording of its own.
+    for (int nested = 0; nested < 4; nested++) {
         Pixels got[5];
         for (int kind = 0; kind < 5; kind++) {
             SrContext *c = sr_context_create_bitmap(200, 200, 1), *to = c;
@@ -2346,11 +2347,20 @@ static void faint_parts_anywhere() {
             sr_path_add_ellipse(p, {{at, at}, {40, 40}});
             sr_context_draw_path(to, p, SR_DRAW_FILL);
             sr_release(p);
-            if (nested == 2) {
+            if (nested >= 2) {
                 sr_context_set_blend_mode(to, SR_BLEND_DESTINATION_IN);
                 sr_context_begin_layer(to);
-                sr_context_set_fill_color(to, {0, 0, 0, .5});
-                sr_context_fill_rect(to, {{at - 200, at - 200}, {500, 500}});
+                SrContext *mask = nested == 3 ? sr_context_create_recording_rect({{at - 200, at - 200}, {500, 500}}) : to;
+                sr_context_save(mask);
+                sr_context_translate(mask, 5, 5);
+                sr_context_set_fill_color(mask, {0, 0, 0, .5});
+                sr_context_fill_rect(mask, {{at - 200, at - 200}, {500, 500}});
+                sr_context_restore(mask);
+                if (nested == 3) {
+                    SrPicture *r = sr_context_finish_recording(mask);
+                    sr_context_draw_picture(to, r);
+                    sr_release(r); sr_release(mask);
+                }
                 sr_context_end_layer(to);
             }
             sr_context_end_layer(to);
