@@ -7,7 +7,7 @@ import Foundation
 public final class _SIMWatchers: @unchecked Sendable {
     private let lock = NSRecursiveLock()
     private var looks: [Int: () -> Void] = [:], next = 0
-    fileprivate var named: [(observer: Weak, path: String, token: NSKeyValueObservation)] = []
+    var named: [(observer: Weak, path: String, token: NSKeyValueObservation)] = []
     struct Weak { weak var object: NSObject? }
     public init() {}
     /// Something may have changed: everyone compares what they watch.
@@ -25,7 +25,7 @@ public protocol _SIMWatched: NSObject {
     func _watchedValue(_ keyPath: String) -> Any?
 }
 
-private func same<T>(_ a: T, _ b: T) -> Bool {
+func _same<T>(_ a: T, _ b: T) -> Bool {
     func equal<E: Equatable>(_ x: E) -> Bool { (b as? E) == x }
     if let a = a as? any Equatable { return equal(a) }
     let x = Mirror(reflecting: a), y = Mirror(reflecting: b)
@@ -41,7 +41,7 @@ extension _SIMWatched {
         return _watchers.add { [weak self] in
             guard let self else { return }
             let now = self[keyPath: keyPath], old = last
-            guard !same(now, old) else { return }
+            guard !_same(now, old) else { return }
             last = now
             changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
         }
@@ -72,7 +72,7 @@ extension _SIMWatched {
             guard let self else { return }
             let now = _watchedValue(path), old = last
             if now == nil && old == nil { return }
-            if let a = now, let b = old, same(a, b) { return }
+            if let a = now, let b = old, _same(a, b) { return }
             last = now
             tell(now, old)
         }

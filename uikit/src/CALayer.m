@@ -133,7 +133,12 @@ static void AnimationDone(void *user, bool finished) {
 
 CALayerContentsFilter const kCAFilterNearest = @"nearest", kCAFilterLinear = @"linear", kCAFilterTrilinear = @"trilinear";
 CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFormatRGBA16Float = @"RGBAh", kCAContentsFormatGray8Uint = @"Gray8";
+// Who wants to know when a layer, or the view it belongs to, changes. Only stock Swift needs it: Objective-C has key-value observing.
+typedef struct SIMWatcher { void (*changed)(void *), (*gone)(void *); void *context; } SIMWatcher;
+static void TellWatcher(SIMWatcher **w) { if (*w) (*w)->changed((*w)->context); }
+
 @implementation CALayer { SIM_SWIFT_HALF
+  SIMWatcher *_watcher;
   SrLayer *_sr;
   NSMutableArray<CALayer *> *_subs;
   CGColorRef _background, _border, _shadow;
@@ -164,6 +169,7 @@ CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFo
   return self;
 }
 - (void)dealloc {
+  if (_watcher) { SIMWatcher *w = _watcher; _watcher = NULL; w->gone(w->context); free(w); }
   for (CALayer *l in _subs) l->_superlayer = nil;
   sr_layer_remove_from_parent(_sr);
   sr_release(_sr);
@@ -188,6 +194,7 @@ CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFo
   double old[kMax], shown[kMax];
   int32_t had = sr_layer_get(_sr, prop, old, kMax);
   if (had == n && n <= kMax && memcmp(old, v, sizeof(double) * n) == 0) return;
+  __attribute__((cleanup(TellWatcher))) SIMWatcher *watcher = _watcher;
   if (had != n || n > kMax) { sr_layer_set(_sr, prop, v, n); return; }
   if (!_simFollowsViews) { [self simSetAlone:prop from:old to:v count:n]; return; }
   SIMAnimationState *state = [SIMAnimationState current];
@@ -315,7 +322,9 @@ NUMBER(CGFloat, shadowRadius, setShadowRadius, SR_SHADOW_RADIUS)
 
 // Not interpolated: always set at once.
 - (BOOL)isHidden { return [self simNumber:SR_HIDDEN] != 0; }
-- (void)setHidden:(BOOL)h { sr_layer_set_number(_sr, SR_HIDDEN, h ? 1 : 0); }
+- (void)setHidden:(BOOL)h { sr_layer_set_number(_sr, SR_HIDDEN, h ? 1 : 0); [self simTellWatchers]; }
+- (void)simTellWatchers { TellWatcher(&_watcher); }
+- (void)simWatch:(SIMWatcher)w { if (!_watcher) { _watcher = malloc(sizeof w); *_watcher = w; } }
 - (BOOL)masksToBounds { return [self simNumber:SR_MASKS_TO_BOUNDS] != 0; }
 - (void)setMasksToBounds:(BOOL)m { sr_layer_set_number(_sr, SR_MASKS_TO_BOUNDS, m ? 1 : 0); }
 - (CACornerMask)maskedCorners { return (CACornerMask)[self simNumber:SR_CORNER_MASK]; }
@@ -467,7 +476,7 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (BOOL)containsPoint:(CGPoint)p { return CGRectContainsPoint(self.bounds, p); }
 - (CALayer *)hitTest:(CGPoint)p {
   if (self.hidden) return nil;
-  CGPoint own = self.superlayer ? [self convertPoint:p fromLayer:self.superlayer] : p;
+  CGPoint own = [self convertPoint:p fromLayer:self.superlayer];
   BOOL inside = [self containsPoint:own];
   if (self.masksToBounds && !inside) return nil;
   // Front to back: the highest zPosition, then the last added
@@ -671,3 +680,11 @@ NUMBER(lineDashPhase, setLineDashPhase, SR_LINE_DASH_PHASE)
   sr_layer_set(self.srLayer, SR_LINE_DASH_PATTERN, v, (int32_t)d.count);
 }
 @end
+
+// For the stock Swift bridge. The layer of a view stands for the view.
+extern void *SIMWatch(id viewOrLayer, void (*changed)(void *), void (*gone)(void *), void *context);
+void *SIMWatch(id o, void (*changed)(void *), void (*gone)(void *), void *context) {
+  CALayer *l = [o isKindOfClass:[CALayer class]] ? o : [o layer];
+  [l simWatch:(SIMWatcher){changed, gone, context}];
+  return (__bridge void *)l;
+}

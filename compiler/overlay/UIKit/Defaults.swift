@@ -97,8 +97,6 @@ extension UIView.KeyframeAnimationOptions { public static var calculationModeLin
 extension NSLayoutConstraint.FormatOptions { public static var directionLeadingToTrailing: Self { [] } }
 extension UIWindow.Level: @retroactive Comparable {
   public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
-  public static func + (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue + b) }
-  public static func - (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue - b) }
 }
 extension UIFontDescriptor.FeatureKey {
   public static let type = featureIdentifier, selector = typeIdentifier

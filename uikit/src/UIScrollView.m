@@ -101,6 +101,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   [self simInsetsMayHaveChanged];
   [self simPlaceBars];
   if (_simBarOwner && self.window) [self.simTabs simUpdateBackground];
+  [self.layer simTellWatchers];
 }
 - (UITabBarController *)simTabs { return [_simBarOwner isKindOfClass:[UITabBarController class]] ? (UITabBarController *)_simBarOwner : _simBarOwner.tabBarController; }
 // An app's own inset moves content only as far as it must: an offset that is still possible stays.
