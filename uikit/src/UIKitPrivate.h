@@ -714,6 +714,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @interface UIControl ()
 - (void)simStateChanged;
 @property(nonatomic, readonly) BOOL simPrimaryOnTap;
+- (void)simPrimary:(UIAction *)action;
+- (void)simValueChanged;  // by the person, not by the app
 @end
 
 @interface UIApplication ()

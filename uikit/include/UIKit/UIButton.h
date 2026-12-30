@@ -63,7 +63,6 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 + (instancetype)systemButtonWithPrimaryAction:(nullable UIAction *)action;
 + (instancetype)buttonWithConfiguration:(UIButtonConfiguration *)configuration primaryAction:(nullable UIAction *)action;
 - (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
-- (instancetype)initWithFrame:(CGRect)frame primaryAction:(nullable UIAction *)action;
 @property(nonatomic, readonly) UIButtonType buttonType;
 /// Destructive buttons with a configuration are red; the other roles look the same.
 @property(nonatomic) UIButtonRole role;

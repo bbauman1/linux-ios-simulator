@@ -307,7 +307,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   [self simUpdate];
   [_openMonth refresh];
   [_openWheels show:_date animated:YES];
-  [self sendActionsForControlEvents:UIControlEventValueChanged];
+  [self simValueChanged];
 }
 - (NSString *)simSpoken {
   NSString *t = [_dates string:_date dateStyle:NSDateFormatterNoStyle timeStyle:NSDateFormatterShortStyle];

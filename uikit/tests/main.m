@@ -4462,6 +4462,37 @@ static void TestBarAppearance(NSString *root) {
 @implementation Counter
 - (void)count { _n++; }
 @end
+// The primary action of a control with a value runs when that has changed, and sees the new one.
+static void TestPrimaryActions(void) {
+  gWindow.rootViewController = [UIViewController new];
+  UIView *v = gWindow.rootViewController.view;
+  __block int n = 0; __block BOOL on = NO;
+  UISwitch *s = [[UISwitch alloc] initWithFrame:CGRectMake(100, 200, 0, 0) primaryAction:[UIAction actionWithHandler:^(UIAction *a) { n++; on = ((UISwitch *)a.sender).on; }]];
+  [v addSubview:s]; SIMHostAdvance(0.1);
+  SIMHostTap(CGPointMake(120, 215));
+  CHECK(n == 1 && on && s.on, "%d %d", n, on);
+  __block float value = 0;
+  UISlider *l = [[UISlider alloc] initWithFrame:CGRectMake(50, 300, 300, 30) primaryAction:[UIAction actionWithHandler:^(UIAction *a) { value = ((UISlider *)a.sender).value; }]];
+  [v addSubview:l]; SIMHostAdvance(0.1);
+  SIMHostSwipe(CGPointMake(64, 315), CGPointMake(200, 315), 0.3);
+  CHECK(l.value > 0.3 && value == l.value, "%f %f", l.value, value);
+  [l sendActionsForControlEvents:UIControlEventValueChanged];
+}
+// A page's guides already have their size when it is about to lay out its views for the first time.
+@interface GuidePage : UIViewController { @public CGRect safe, margins; }
+@end
+@implementation GuidePage
+- (void)viewWillLayoutSubviews { [super viewWillLayoutSubviews]; if (!safe.size.width) { safe = self.view.safeAreaLayoutGuide.layoutFrame; margins = self.view.layoutMarginsGuide.layoutFrame; } }
+@end
+static void TestGuideFrames(void) {
+  GuidePage *p = [GuidePage new];
+  gWindow.rootViewController = p; SIMHostAdvance(0.1);
+  CGRect b = p.view.bounds; UIEdgeInsets i = p.view.safeAreaInsets;
+  CHECK(CGRectEqualToRect(p->safe, UIEdgeInsetsInsetRect(b, i)), "%@", NSStringFromCGRect(p->safe));
+  CHECK(p->margins.size.width < b.size.width && p->margins.size.width > b.size.width - 80, "%@", NSStringFromCGRect(p->margins));
+  UIView *none = [UIView new];
+  CHECK(CGRectEqualToRect(none.safeAreaLayoutGuide.layoutFrame, CGRectZero));
+}
 static void TestRefresh(NSString *root) {
   for (int large = 0; large < 2; large++) {
     UITableViewController *page = [UITableViewController new];
@@ -9441,7 +9472,7 @@ int main(int argc, char **argv) {
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);

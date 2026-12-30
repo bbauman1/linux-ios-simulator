@@ -96,9 +96,8 @@ NSString *SIMFirstText(UIView *v) {
   [super touchesEnded:t withEvent:e];
   if (!flip) return;
   [self setOn:!_on animated:YES];
-  [self sendActionsForControlEvents:UIControlEventValueChanged];
+  [self simValueChanged];
 }
-- (BOOL)simPrimaryOnTap { return YES; }
 - (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, 0, 2); }
 - (CGSize)intrinsicContentSize { CGSize s = [self simSize]; return CGSizeMake(s.width - 2, s.height); }
 - (CGSize)sizeThatFits:(CGSize)z { return [self simSize]; }
@@ -302,11 +301,11 @@ NSString *SIMFirstText(UIView *v) {
   CGFloat f = to > from ? ([self simAcross:[t locationInView:self].x - _grab] - from) / (to - from) : 0;
   float was = _value;
   self.value = [self simReachable:_minimumValue + (float)MAX(0, MIN(1, f)) * (_maximumValue - _minimumValue)];
-  if (_continuous && was != _value) [self sendActionsForControlEvents:UIControlEventValueChanged];
+  if (_continuous && was != _value) [self simValueChanged];
   return YES;
 }
 - (void)cancelTrackingWithEvent:(UIEvent *)e { [super cancelTrackingWithEvent:e]; _thumb.lifted = NO; }
-- (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { _thumb.lifted = NO; if (!_continuous) [self sendActionsForControlEvents:UIControlEventValueChanged]; }
+- (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { _thumb.lifted = NO; if (!_continuous) [self simValueChanged]; }
 // The page doesn't scroll while the thumb is held.
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return g.view == self || !self.tracking; }
 - (CGRect)simAccessibilityRect { CGRect b = self.bounds; return Now() ? b : CGRectMake(-2, 5.0 / 3, b.size.width + 4, 31); }
@@ -381,7 +380,7 @@ NSString *SIMFirstText(UIView *v) {
   double v = _value + d, was = _value;
   if (_wraps) { if (v > _maximumValue) v = _minimumValue; if (v < _minimumValue) v = _maximumValue; }
   self.value = v;
-  if (was != _value && _continuous) [self sendActionsForControlEvents:UIControlEventValueChanged];
+  if (was != _value && _continuous) [self simValueChanged];
 }
 - (void)simHold:(double)d {
   [self simStep:d];
@@ -392,7 +391,7 @@ NSString *SIMFirstText(UIView *v) {
 }
 - (void)simUp { [self simHold:_stepValue]; }
 - (void)simDown { [self simHold:-_stepValue]; }
-- (void)simStopRepeat { [_repeat invalidate]; _repeat = nil; if (!_continuous) [self sendActionsForControlEvents:UIControlEventValueChanged]; }
+- (void)simStopRepeat { [_repeat invalidate]; _repeat = nil; if (!_continuous) [self simValueChanged]; }
 - (void)dealloc { [_repeat invalidate]; }
 - (CGSize)intrinsicContentSize { return CGSizeMake(94, 32); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(94, 32); }
@@ -692,7 +691,7 @@ NSString *SIMFirstText(UIView *v) {
   [UIView animateWithDuration:0.25 animations:^{ self.selectedSegmentIndex = i; [self layoutIfNeeded]; }];
   [self simChosen:i];
 }
-- (void)simChosen:(NSInteger)i { [_segments[i].action simPerformFrom:self]; [self sendActionsForControlEvents:UIControlEventValueChanged]; }
+- (void)simChosen:(NSInteger)i { [_segments[i].action simPerformFrom:self]; [self simValueChanged]; }
 - (NSString *)simAccessibilityRole { return @"tabGroup"; }
 - (NSArray *)simAccessibilityChildren { return [_segments copy]; }
 @end
