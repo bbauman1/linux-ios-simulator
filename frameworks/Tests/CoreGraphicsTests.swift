@@ -164,6 +164,8 @@ extension CGContext {
         layer.context!.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); layer.context!.fill(CGRect(x: 0, y: 0, width: 1, height: 1)); sheet.draw(layer, at: CGPoint(x: 2, y: 2))
         same([sheet.pixel(2, 1), sheet.pixel(3, 1), sheet.pixel(0, 3)], [[255, 0, 0, 255], [0, 0, 0, 0], [0, 0, 0, 0]], "CGLayer")
         same("\(cut)".contains("(kCGContextTypeBitmap)"), true, "description")
+    var kinds: [CGPathElementType] = []; withUnsafeMutablePointer(to: &kinds) { CGPath(rect: CGRect(x: 0, y: 0, width: 1, height: 1), transform: nil).apply(info: $0) { $0!.assumingMemoryBound(to: [CGPathElementType].self).pointee.append($1.pointee.type) } }
+    same(kinds, [.moveToPoint, .addLineToPoint, .addLineToPoint, .addLineToPoint, .closeSubpath], "with a C function")
         finish("CoreGraphics, ImageIO")
     }
 }

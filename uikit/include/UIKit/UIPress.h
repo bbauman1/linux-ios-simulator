@@ -27,8 +27,4 @@ typedef NS_ENUM(NSInteger, UIPressType) { UIPressTypeUpArrow, UIPressTypeDownArr
 - (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(nullable UIPressesEvent *)event;
 - (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(nullable UIPressesEvent *)event;
 @end
-@interface UIFocusSystem : NSObject
-/// nil, as on an iPhone without a keyboard.
-+ (nullable UIFocusSystem *)focusSystemForEnvironment:(id)environment;
-@end
 NS_ASSUME_NONNULL_END

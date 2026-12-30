@@ -121,7 +121,9 @@ import Foundation
         case SIMLINK_APPEARANCE:
             setAppearance(isDark: appLook(isDark: event.dark != 0))
             simlink_reply_ok(link, id)
-        default: simlink_reply_error(link, id, "not supported by SwiftUI yet")
+        default:
+            var event = event
+            if simlink_serve(link, &event) == 0 { simlink_reply_error(link, id, "not supported by SwiftUI yet") }
         }
     }
     private func launch(_ event: simlink_event) {

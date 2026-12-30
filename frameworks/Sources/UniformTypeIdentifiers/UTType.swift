@@ -1,5 +1,5 @@
 @_exported import CoreFoundation
-import Foundation
+@_exported import Foundation
 internal import Synchronization
 
 /// What is known about one type. App types come from the exported and imported declarations in Info.plist.

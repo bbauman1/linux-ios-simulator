@@ -7,6 +7,11 @@ import Foundation
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) { heard.append("at \(locations.last!.coordinate.latitude)") }
   func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) { heard.append("error \((error as? CLError)?.code == .denied)") }
 }
+extension Listener {
+  func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) { heard.append("enter \(region.identifier)") }
+  func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) { heard.append("exit \(region.identifier)") }
+}
+let move = unsafeBitCast(dlsym(nil, "tapsim_set_location"), to: (@convention(c) (Double, Double) -> Void).self)
 @main struct LocationTests {
   @MainActor static func main() async throws {
     let berlin = CLLocation(latitude: 52.5163, longitude: 13.3777), paris = CLLocation(latitude: 48.8584, longitude: 2.2945)
@@ -23,6 +28,16 @@ import Foundation
     same(listener.heard, place ? ["status 0", "status 4", "at 52.5"] : ["status 0", "status 2", "error true"], "after the answer")
     for try await update in CLLocationUpdate.liveUpdates() { same(update.location?.coordinate.latitude, place ? 52.5 : nil, "live"); break }
     do { _ = try await CLGeocoder().reverseGeocodeLocation(berlin); check(false, "geocoder") } catch CLError.network {} 
+    // The viewer moves the device.
+    let near = CLCircularRegion(center: paris.coordinate, radius: 500, identifier: "paris"), lazy = CLLocationManager(), other = Listener()
+    lazy.delegate = other; lazy.distanceFilter = 1000; lazy.startUpdatingLocation(); manager.startMonitoring(for: near)
+    try await Task.sleep(nanoseconds: 50_000_000); listener.heard = []; other.heard = []
+    var live = CLLocationUpdate.liveUpdates().makeAsyncIterator(); _ = try await live.next()
+    move(48.8584, 2.2945); try await Task.sleep(nanoseconds: 50_000_000)
+    same(listener.heard, place ? ["at 48.8584", "enter paris"] : ["status 4", "at 48.8584"], "moved to Paris"); same(manager.authorizationStatus, .authorizedWhenInUse, "a place allows")
+    same(try await live.next()?.location?.coordinate.latitude, 48.8584, "live"); other.heard = []; listener.heard = []
+    move(48.8590, 2.2945); move(200, 0); try await Task.sleep(nanoseconds: 50_000_000); same(listener.heard, ["at 48.859"], "a little further"); same(other.heard, [], "less than the filter")
+    move(48.9, 2.2945); try await Task.sleep(nanoseconds: 50_000_000); same(listener.heard.last, "exit paris", "left"); same(other.heard, ["at 48.9"], "more than the filter")
     finish("CoreLocation")
   }
 }
