@@ -60,7 +60,7 @@ for another compiler.
 | StoreKitTest | `SKTestSession`: buying, refunding, renewing at a faster pace, asking to buy, failures that a test asks for | Checked only against Apple's documentation |
 | dnssd | Registering, browsing and resolving services inside one app, looking up addresses, text records | Services of other devices |
 | CallKit | Providers, transactions, call observers and the audio session's turns | The system's call screen: nothing rings, the app answers from its own screen |
-| Intents, IntentsUI | Messages and calls as intents, people, images, shortcuts, the sheets that add and edit a voice shortcut | Siri: donations are forgotten |
+| Intents, IntentsUI | All of SiriKit's intents, answers and handlers, with callbacks or async; they keep, copy, compare and save what an app puts in. Donations and shortcuts stay on disk, the sheets and the button for a voice shortcut, permission (`SIM_SIRI`), a Focus (`SIM_FOCUS=on`) | Siri and the Shortcuts app: nothing runs a shortcut or an intents extension. The numbers behind enumerations and errors are not Apple's |
 | ContactsUI | A contact's card, the form for a new contact, `CNContactPickerViewController` for one person | Choosing several people or one of their numbers, editing a saved contact |
 | FoundationModels | Sessions, prompts, options, errors, `@Generable` and `@Guide`, schemas made while the app runs, tools, streams of unfinished answers, transcripts that can be saved, an app's own models. Answers come from what `SIM_LANGUAGE_MODEL` names (see below); without it the model says that this device isn't eligible, and a session throws | Apple's model, adapters, sessions made from a `DynamicProfile` |
 | VisionKit | Both scanners say that they are not supported, as in Apple's simulator | Live Text |
@@ -219,6 +219,7 @@ for another compiler.
 - **Sound.** Everything that an app plays goes through `SimSound` (Sources/SimSound, a small C library that Objective-C code can use too;
   its header says how). One thread mixes it, 100 times a second, and sends it to the viewer, which plays it in the browser and puts it in
   recordings. Without the viewer, sounds take their time and nobody hears them. `Tests/Support/Ear.swift` listens in tests.
+- **Siri.** `SIM_SIRI=authorized|denied` answers the question for permission. `SIM_FOCUS=on|off` says whether a Focus is on, and lets the app know.
 - **Speech.** `SIM_SPEECH="open the door"` is what a listener hears, one word each fifth of a second once the app sends sound.
   `SIM_SPEECH=deny` refuses permission.
 - **Sounds that apps recognize.** `SIM_SOUNDS="laughter@2-4:0.8,speech"` is what Sound Analysis hears: names, and if you like the seconds and how sure it is.
