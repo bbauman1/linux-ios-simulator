@@ -17,7 +17,7 @@ extension CIImage {
 extension CIContext {
   public convenience init(mtlDevice: any MTLDevice, options: [CIContextOption: Any]? = nil) { self.init(options: options) }
   public convenience init(mtlCommandQueue: any MTLCommandQueue, options: [CIContextOption: Any]? = nil) { self.init(options: options) }
-  /// The top of the picture goes into row 0. With a command buffer it's drawn when that runs, after what comes before it.
+  /// The bottom of the picture goes into row 0, as in Apple's simulator, so a texture that becomes a picture and is drawn again stays the right way up. With a command buffer it's drawn when that runs, after what comes before it.
   public func render(_ image: CIImage, to texture: any MTLTexture, commandBuffer: (any MTLCommandBuffer)?, bounds: CGRect, colorSpace: CGColorSpace) {
     let area = bounds.integral, w = min(Int(area.width), texture.width), h = min(Int(area.height), texture.height)
     guard w > 0, h > 0 else { return }
@@ -29,7 +29,7 @@ extension CIContext {
       var bytes = [UInt8](repeating: 0, count: w * h * size)
       bytes.withUnsafeMutableBytes {
         render(image, toBitmap: $0.baseAddress!, rowBytes: w * size, bounds: CGRect(x: area.minX, y: area.minY, width: CGFloat(w), height: CGFloat(h)), format: format, colorSpace: colorSpace)
-        texture.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: $0.baseAddress!, bytesPerRow: w * size)
+        for y in 0..<h { texture.replace(region: MTLRegionMake2D(0, h - 1 - y, w, 1), mipmapLevel: 0, withBytes: $0.baseAddress! + y * w * size, bytesPerRow: w * size) }
       }
     }
     if let commandBuffer { _simRun(commandBuffer, draw) } else { draw() }

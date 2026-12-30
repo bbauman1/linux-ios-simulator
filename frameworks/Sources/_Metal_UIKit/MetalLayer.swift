@@ -23,6 +23,8 @@ open class CAMetalLayer: CALayer, @unchecked Sendable {
   open var framebufferOnly = true, presentsWithTransaction = false, allowsNextDrawableTimeout = true, displaySyncEnabled = true, wantsExtendedDynamicRangeContent = false
   open var edrMetadata: CAEDRMetadata?
   open var maximumDrawableCount = 3
+  /// What the layer's drawables live in. Memory is always at hand here, so it stays empty.
+  public private(set) lazy var residencySet: any MTLResidencySet = try! (device ?? preferredDevice!).makeResidencySet(descriptor: MTLResidencySetDescriptor())
   open var developerHUDProperties: [AnyHashable: Any]?
   private var chosen: CGSize?
   /// Follows the layer's size until the app sets one.
