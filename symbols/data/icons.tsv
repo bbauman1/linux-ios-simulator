@@ -178,12 +178,14 @@ arrow.left.and.right.text.vertical	match	text_between_arrows	this project
 arrow.left.arrow.right	match	arrows-left-right	Phosphor Icons 2.1.1 (MIT)
 arrow.left.to.line	match	arrow-line-left	Phosphor Icons 2.1.1 (MIT)
 arrow.left.to.line.alt	match	arrow_to_line	this project
+arrow.left.to.line.compact	match	arrow-line-left	Phosphor Icons 2.1.1 (MIT)
 arrow.merge	match	arrow_merging	this project
 arrow.right	match	arrow-right	Phosphor Icons 2.1.1 (MIT)
 arrow.right.arrow.left	match	arrows-left-right	Phosphor Icons 2.1.1 (MIT)
 arrow.right.doc.on.clipboard	match	clipboard, doc, arrow-right	this project; Phosphor Icons 2.1.1 (MIT)
 arrow.right.to.line	match	arrow-line-right	Phosphor Icons 2.1.1 (MIT)
 arrow.right.to.line.alt	match	arrow_to_line	this project
+arrow.right.to.line.compact	match	arrow-line-right	Phosphor Icons 2.1.1 (MIT)
 arrow.swap	match	swap	Phosphor Icons 2.1.1 (MIT)
 arrow.triangle.2.circlepath	match	arrows-clockwise	Phosphor Icons 2.1.1 (MIT)
 arrow.triangle.2.circlepath.camera	match	camera-rotate	Phosphor Icons 2.1.1 (MIT)

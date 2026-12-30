@@ -1335,6 +1335,8 @@ arrow.trianglehead.2.clockwise arrows-clockwise
 arrow.trianglehead.counterclockwise.rotate.90 arrow-counter-clockwise|rot=90
 arrow.up.backward.and.arrow.down.forward arrows-out-simple|flipx
 arrow.up.to.line.compact arrow-line-up|at=128,128,176
+arrow.right.to.line.compact arrow-line-right|at=128,128,176
+arrow.left.to.line.compact arrow-line-left|at=128,128,176
 arrow.up.trash trash-simple|with=arrow-up@128,144,88 f
 button.horizontal.top.press own:button_pressed f
 cable.connector own:wire_plugs
