@@ -13,6 +13,13 @@
    "sha": "cc1b9329b9710e6ed4db856c1c1490e0b41a49a9",
    "title": "Audio Toolbox, Core Foundation, Accelerate, GameKit, WeatherKit, PencilKit, Core MIDI and more",
    "since": 1798619924.656533
+  },
+  {
+   "pr": 320,
+   "branch": "uikit-bridge/media",
+   "sha": "f9f2223c0e1b12c5bc8f1ec5940f440e6424080d",
+   "title": "Sign in on web pages, and give the keyboard to UIKit views in SwiftUI",
+   "since": 1798620095.915931
   }
  ],
  "refused": {},
