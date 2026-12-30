@@ -1,0 +1,73 @@
+@_exported import CoreGraphics
+@_exported import Foundation
+@_exported import UIKit
+
+// There is no OpenGL ES here. The view and its controller keep time and call their delegates, but nothing that is drawn shows.
+
+@MainActor public protocol GLKViewDelegate: AnyObject { func glkView(_ view: GLKView, drawIn rect: CGRect) }
+@MainActor open class GLKView: UIView {
+  open weak var delegate: (any GLKViewDelegate)?
+  open var enableSetNeedsDisplay = true
+  open var drawableWidth: Int { Int(bounds.width * contentScaleFactor) }
+  open var drawableHeight: Int { Int(bounds.height * contentScaleFactor) }
+  open var snapshot: UIImage { UIGraphicsImageRenderer(bounds: bounds).image { layer.render(in: $0.cgContext) } }
+  open func bindDrawable() {}
+  open func deleteDrawable() {}
+  open func display() { if let delegate { delegate.glkView(self, drawIn: bounds) } else { draw(bounds) } }
+}
+@MainActor public protocol GLKViewControllerDelegate: AnyObject { func glkViewControllerUpdate(_ controller: GLKViewController); func glkViewController(_ controller: GLKViewController, willPause pause: Bool) }
+extension GLKViewControllerDelegate { public func glkViewController(_ controller: GLKViewController, willPause pause: Bool) {} }
+@MainActor open class GLKViewController: UIViewController, GLKViewDelegate {
+  open weak var delegate: (any GLKViewControllerDelegate)?
+  open var preferredFramesPerSecond = 30 { didSet { link?.preferredFramesPerSecond = preferredFramesPerSecond } }
+  open var framesPerSecond: Int { preferredFramesPerSecond }
+  open var pauseOnWillResignActive = true, resumeOnDidBecomeActive = true
+  open private(set) var framesDisplayed = 0
+  private var link: CADisplayLink?, began = CACurrentMediaTime(), resumed = CACurrentMediaTime(), updated: Double?, drawn: Double?
+  open var timeSinceFirstResume: TimeInterval { CACurrentMediaTime() - began }
+  open var timeSinceLastResume: TimeInterval { CACurrentMediaTime() - resumed }
+  open private(set) var timeSinceLastUpdate: TimeInterval = 0
+  open var timeSinceLastDraw: TimeInterval { drawn.map { CACurrentMediaTime() - $0 } ?? 0 }
+  open var isPaused = false { didSet { guard isPaused != oldValue else { return }; delegate?.glkViewController(self, willPause: isPaused); link?.isPaused = isPaused; if !isPaused { resumed = CACurrentMediaTime(); updated = nil } } }
+  open override func loadView() { let new = GLKView(frame: UIScreen.main.bounds); new.delegate = self; view = new }
+  open func glkView(_ view: GLKView, drawIn rect: CGRect) {}
+  /// Called before each frame, unless the delegate is
+  open func update() {}
+  open override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); guard link == nil else { return }; let new = CADisplayLink(target: self, selector: #selector(beat(_:))); new.preferredFramesPerSecond = preferredFramesPerSecond; new.isPaused = isPaused; new.add(to: .main, forMode: .common); link = new; began = CACurrentMediaTime(); resumed = began }
+  open override func viewDidDisappear(_ animated: Bool) { super.viewDidDisappear(animated); link?.invalidate(); link = nil }
+  @objc private func beat(_ link: CADisplayLink) { let now = CACurrentMediaTime(); timeSinceLastUpdate = updated.map { now - $0 } ?? 0; updated = now; if let delegate { delegate.glkViewControllerUpdate(self) } else { update() }; (view as? GLKView)?.display(); framesDisplayed += 1; drawn = now }
+}
+
+// MARK: Effects and textures
+
+public protocol GLKNamedEffect: AnyObject { func prepareToDraw() }
+public enum GLKLightingType: Int32, Sendable { case perVertex, perPixel, perPixelSpotlight }
+public enum GLKTextureEnvMode: Int32, Sendable { case replace, modulate, decal }
+public enum GLKTextureTarget: UInt32, Sendable { case target2D = 0x0DE1, targetCubeMap = 0x8513 }
+public enum GLKFogMode: Int32, Sendable { case exp, exp2, linear }
+public enum GLKVertexAttrib: Int, Sendable { case position, normal, color, texCoord0, texCoord1 }
+open class GLKEffectProperty: NSObject {}
+open class GLKEffectPropertyTransform: GLKEffectProperty { open var modelviewMatrix = GLKMatrix4Identity, projectionMatrix = GLKMatrix4Identity; open var normalMatrix: GLKMatrix3 { GLKMatrix3InvertAndTranspose(GLKMatrix4GetMatrix3(modelviewMatrix), nil) } }
+open class GLKEffectPropertyMaterial: GLKEffectProperty { open var ambientColor = GLKVector4Make(0.2, 0.2, 0.2, 1), diffuseColor = GLKVector4Make(0.8, 0.8, 0.8, 1), specularColor = GLKVector4Make(0, 0, 0, 1), emissiveColor = GLKVector4Make(0, 0, 0, 1), shininess: Float = 0 }
+open class GLKEffectPropertyLight: GLKEffectProperty { open var enabled: UInt8 = 0, position = GLKVector4Make(0, 0, 1, 0), ambientColor = GLKVector4Make(0, 0, 0, 1), diffuseColor = GLKVector4Make(1, 1, 1, 1), specularColor = GLKVector4Make(1, 1, 1, 1), spotDirection = GLKVector3Make(0, 0, -1), spotExponent: Float = 0, spotCutoff: Float = 180, constantAttenuation: Float = 1, linearAttenuation: Float = 0, quadraticAttenuation: Float = 0; public let transform = GLKEffectPropertyTransform() }
+open class GLKEffectPropertyTexture: GLKEffectProperty { open var enabled: UInt8 = 1, name: UInt32 = 0, target = GLKTextureTarget.target2D, envMode = GLKTextureEnvMode.modulate }
+open class GLKEffectPropertyFog: GLKEffectProperty { open var enabled: UInt8 = 0, mode = Int32(0x0800), color = GLKVector4Make(0, 0, 0, 0), density: Float = 1, start: Float = 0, end: Float = 1 }
+open class GLKBaseEffect: NSObject, GLKNamedEffect {
+  open var label: String?, colorMaterialEnabled: UInt8 = 0, lightModelTwoSided: UInt8 = 0, useConstantColor: UInt8 = 1, lightingType = GLKLightingType.perVertex, lightModelAmbientColor = GLKVector4Make(0.2, 0.2, 0.2, 1), constantColor = GLKVector4Make(1, 1, 1, 1), textureOrder: [GLKEffectPropertyTexture]?
+  public let transform = GLKEffectPropertyTransform(), material = GLKEffectPropertyMaterial(), light0 = GLKEffectPropertyLight(), light1 = GLKEffectPropertyLight(), light2 = GLKEffectPropertyLight(), texture2d0 = GLKEffectPropertyTexture(), texture2d1 = GLKEffectPropertyTexture(), fog = GLKEffectPropertyFog()
+  open func prepareToDraw() {}
+}
+open class GLKReflectionMapEffect: GLKBaseEffect { public let textureCubeMap = GLKEffectPropertyTexture(); open var matrix = GLKMatrix3Identity }
+open class GLKSkyboxEffect: NSObject, GLKNamedEffect { open var label: String?, center = GLKVector3(), xSize: Float = 1, ySize: Float = 1, zSize: Float = 1; public let textureCubeMap = GLKEffectPropertyTexture(), transform = GLKEffectPropertyTransform(); open func prepareToDraw() {}; open func draw() {} }
+public let GLKTextureLoaderApplyPremultiplication = "GLKTextureLoaderApplyPremultiplication", GLKTextureLoaderGenerateMipmaps = "GLKTextureLoaderGenerateMipmaps", GLKTextureLoaderOriginBottomLeft = "GLKTextureLoaderOriginBottomLeft", GLKTextureLoaderGrayscaleAsAlpha = "GLKTextureLoaderGrayscaleAsAlpha", GLKTextureLoaderSRGB = "GLKTextureLoaderSRGB", GLKTextureLoaderErrorDomain = "GLKTextureLoaderErrorDomain"
+open class GLKTextureInfo: NSObject { public let name: UInt32 = 0, target: UInt32 = 0x0DE1, width: UInt32 = 0, height: UInt32 = 0, containsMipmaps = false }
+/// Every request fails: a texture needs OpenGL ES
+open class GLKTextureLoader: NSObject {
+  static var none: any Error { CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "There is no OpenGL ES here."]) }
+  open class func texture(withContentsOfFile path: String, options: [String: NSNumber]? = nil) throws -> GLKTextureInfo { throw none }
+  open class func texture(withContentsOf url: URL, options: [String: NSNumber]? = nil) throws -> GLKTextureInfo { throw none }
+  open class func texture(withContentsOf data: Data, options: [String: NSNumber]? = nil) throws -> GLKTextureInfo { throw none }
+  open class func texture(with image: CGImage, options: [String: NSNumber]? = nil) throws -> GLKTextureInfo { throw none }
+  open class func cubeMap(withContentsOfFile path: String, options: [String: NSNumber]? = nil) throws -> GLKTextureInfo { throw none }
+  open class func cubeMap(withContentsOf url: URL, options: [String: NSNumber]? = nil) throws -> GLKTextureInfo { throw none }
+}

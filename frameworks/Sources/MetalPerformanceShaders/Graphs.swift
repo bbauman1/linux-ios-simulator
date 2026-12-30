@@ -30,6 +30,11 @@ open class MPSCNNConvolutionNode: MPSNNFilterNode {
   public init(source: MPSNNImageNode, weights: any MPSCNNConvolutionDataSource) { self.weights = weights; super.init(sources: [source]) }
   override func step(_ d: any MTLDevice) -> Step { kernel(MPSCNNConvolution(device: d, weights: weights)) }
 }
+public final class MPSCNNConvolutionTransposeNode: MPSCNNConvolutionNode {
+  public init(source: MPSNNImageNode, convolutionGradientState: MPSCNNConvolutionGradientStateNode?, weights: any MPSCNNConvolutionDataSource) { super.init(source: source, weights: weights) }
+  override func step(_ d: any MTLDevice) -> Step { kernel(MPSCNNConvolutionTranspose(device: d, weights: weights)) }
+}
+public final class MPSCNNConvolutionGradientStateNode: NSObject { override init() {} }
 public final class MPSCNNFullyConnectedNode: MPSCNNConvolutionNode {
   override public init(source: MPSNNImageNode, weights: any MPSCNNConvolutionDataSource) { super.init(source: source, weights: weights); paddingPolicy = MPSNNDefaultPadding(method: .validOnly) }
   override func step(_ d: any MTLDevice) -> Step { kernel(MPSCNNFullyConnected(device: d, weights: weights)) }

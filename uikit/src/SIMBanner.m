@@ -18,6 +18,7 @@ static const NSTimeInterval kStay = 6;
 @end
 
 static _UIBannerWindow *gBanners;
+static const UIWindowLevel kLevel = 20000, kLevelAsking = 9000;  // an answer is typed under the keyboard, which is at 10000
 UIWindow *SIMBannerWindow(void) { return gBanners; }
 
 @interface _UIBannerView : UIView <SIMFrameClient, UIGestureRecognizerDelegate> {
@@ -217,6 +218,7 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
   _list = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
   _list.layer.cornerRadius = 12; _list.layer.cornerCurve = kCACornerCurveContinuous; _list.clipsToBounds = YES;
   UIView *rows = ((UIVisualEffectView *)_list).contentView;
+  __weak _UIBannerView *banner = self;
   [_actions enumerateObjectsUsingBlock:^(NSDictionary *a, NSUInteger i, BOOL *stop) {
     BOOL danger = [a[@"destructive"] boolValue];
     UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -227,7 +229,7 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
     b.contentEdgeInsets = UIEdgeInsetsMake(0, 16, 0, 16);
     [b setTitle:a[@"title"] forState:UIControlStateNormal];
     [b setTitleColor:danger ? UIColor.systemRedColor : UIColor.labelColor forState:UIControlStateNormal];
-    [b addAction:[UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(UIAction *x) { [self pick:a]; }] forControlEvents:UIControlEventTouchUpInside];
+    [b addAction:[UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(UIAction *x) { [banner pick:a]; }] forControlEvents:UIControlEventTouchUpInside];
     if (a[@"icon"]) {
       UIImageView *icon = [[UIImageView alloc] initWithImage:[a[@"systemIcon"] boolValue] ? [UIImage systemImageNamed:a[@"icon"]] : [UIImage imageNamed:a[@"icon"]]];
       icon.tintColor = danger ? UIColor.systemRedColor : UIColor.labelColor;
@@ -262,7 +264,7 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
   [ask addTextFieldWithConfigurationHandler:^(UITextField *f) { f.placeholder = a[@"placeholder"]; }];
   __weak UIAlertController *asked = ask;
   __weak _UIBannerView *me = self;
-  void (^end)(void) = ^{ gBanners.rootViewController = nil; [me leave]; };
+  void (^end)(void) = ^{ gBanners.rootViewController = nil; gBanners.windowLevel = kLevel; [me leave]; };
   [ask addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x) { end(); }]];
   [ask addAction:[UIAlertAction actionWithTitle:a[@"textButton"] style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
     NSString *typed = asked.textFields.firstObject.text ?: @"";
@@ -271,6 +273,7 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
   }]];
   UIViewController *page = [UIViewController new];
   page.view.userInteractionEnabled = NO;
+  gBanners.windowLevel = kLevelAsking;
   gBanners.rootViewController = page;
   [page presentViewController:ask animated:YES completion:nil];
 }
@@ -287,9 +290,9 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
 void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *, NSString *, NSString *)) {
   if (!gBanners) {
     gBanners = [[_UIBannerWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
-    gBanners.windowLevel = 20000;
   }
   gBanners.windowScene = UIApplication.sharedApplication.keyWindow.windowScene;
+  gBanners.windowLevel = kLevel;
   gBanners.hidden = NO;
   // A new one takes the place of the one before.
   for (UIView *old in [gBanners.subviews copy]) if ([old isKindOfClass:[_UIBannerView class]]) [(_UIBannerView *)old leave];

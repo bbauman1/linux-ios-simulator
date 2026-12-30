@@ -33,6 +33,14 @@ import Foundation
     private var preferenceObservers: [ObjectIdentifier: WeakObserver] = [:]
     private struct WeakObserver { weak var node: Node?; let check: () -> Void }
     private var pendingAnimation: Animation?
+    /// Drawings since the last `render()` that came before a change with another animation.
+    private var steps: [DrawingStep] = []
+    /// Whether a state has changed, or views were placed, since the last step or `render()`.
+    private var hasChanged = false, hasLaidOut = false
+    /// While the actions of views run in the middle of an update, when nothing is being evaluated or placed.
+    private var isActing = false
+    /// Changes without an animation that answer another change move along with it.
+    private var mergesPlainChanges = false
     /// The animation of the changes that are being applied.
     var currentAnimation: Animation? { pendingAnimation }
     /// Whether views with animatable data of their own run through the values in between. For hosts
@@ -162,6 +170,20 @@ import Foundation
 
     // MARK: Services for nodes
 
+    /// Called before a state changes. Changes with different animations are applied one after the other, so that
+    /// in `x = 1; withAnimation { x = 0 }` the view jumps to 1 and moves from there.
+    func willChange(_ transaction: Transaction) {
+        let new = transaction.disablesAnimations ? nil : transaction.animation
+        guard hasChanged || hasLaidOut, new != pendingAnimation, !(new == nil && mergesPlainChanges), !isRendering || isActing, steps.count < 200 else { return }
+        let wasRendering = isRendering, wasActing = isActing
+        (isRendering, isActing) = (true, false)
+        updateDirtyNodes()
+        if needsLayout { layout() }
+        (isRendering, isActing) = (wasRendering, wasActing)
+        steps.append(DrawingStep(tree: tree, animation: pendingAnimation))
+        (pendingAnimation, hasChanged, hasLaidOut) = (nil, false, false)
+        requestUpdate()
+    }
     func nextNodeID() -> Int { lastNodeID += 1; return lastNodeID }
     func itemID(_ node: Int, _ item: Int) -> Int {
         let key = ItemKey(node: node, item: item)
@@ -172,6 +194,7 @@ import Foundation
     }
     func enqueue(_ node: EvaluatingNode) {
         dirty.append(node)
+        hasChanged = true
         noteAnimation()
         requestUpdate()
     }
@@ -224,8 +247,13 @@ import Foundation
         isUpdateRequested = false
         animation = pendingAnimation
         pendingAnimation = nil
+        (hasChanged, hasLaidOut) = (false, false)
         drawingCount += 1
-        return tree
+        guard !steps.isEmpty else { return tree }
+        var drawing = tree
+        drawing.earlier = steps
+        steps = []
+        return drawing
     }
     /// Settles the tree after input or before a query. The platform still gets the animation
     /// from its next `render()`.
@@ -240,7 +268,9 @@ import Foundation
             updateDirtyNodes()
             if needsLayout { layout() }
             runAfterLayout()
+            (isActing, mergesPlainChanges) = (true, true)
             for observer in preferenceObservers.values where observer.node?.isMounted == true { observer.check() }
+            (isActing, mergesPlainChanges) = (false, false)
             if dirty.isEmpty, !needsLayout, afterLayout.isEmpty, events.isEmpty { return tree }
         }
         print("SwiftUI: the view tree did not settle after 32 updates in one frame")
@@ -264,6 +294,7 @@ import Foundation
     private func layout() {
         needsLayout = false
         layoutCount += 1
+        hasLaidOut = true
         let window = CGRect(origin: .zero, size: size)
         let isRTL = environment.layoutDirection == .rightToLeft
         let safe = CGRect(x: isRTL ? safeAreaInsets.trailing : safeAreaInsets.leading, y: safeAreaInsets.top,
@@ -279,8 +310,11 @@ import Foundation
     private func runAfterLayout() {
         let actions = afterLayout
         afterLayout = []
+        (isActing, mergesPlainChanges) = (true, true)
+        defer { (isActing, mergesPlainChanges) = (false, false) }
         for action in actions { action() }
         runEvents(.change)
+        mergesPlainChanges = false
         runEvents(.appearance)
         if dirty.isEmpty, !needsLayout { runEvents(.disappearance) }
     }
@@ -324,6 +358,8 @@ import Foundation
             interaction.onPress?(false)
             interaction.onTap?()
             if interaction.isSwipeButton { openRow = nil }
+            editing.isCopiedNew = false
+            editing.endCopy()
             update()
             return true
         }
@@ -364,6 +400,40 @@ import Foundation
             }
             update()
         }
+        return true
+    }
+    /// Presses a key of a hardware keyboard: "return", "delete", "tab", "escape", "space", "up", "down", "left", "right" or a
+    /// character, with "command+", "shift+", "option+" or "control+" before it. The focused view comes first,
+    /// then `keyboardShortcut`, and then what the key does in a text field.
+    @discardableResult public func pressKey(_ name: String) -> Bool {
+        guard let press = KeyPress(name) else { return false }
+        if perform(press, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); return true }
+        let isPlain = press.modifiers.isSubset(of: .shift)
+        // Plain keys belong to the text field, except those that it has no use for.
+        if !isPlain || editing.input == nil || [.escape, .tab].contains(press.key), performShortcut(press) { return true }
+        guard isPlain, editing.input != nil else { return false }
+        switch press.key {
+        case .leftArrow: return moveCaret(by: -1)
+        case .rightArrow: return moveCaret(by: 1)
+        case .return: return type("\n")
+        case .delete: return type("\u{8}")
+        case .escape, .tab, .upArrow, .downArrow, .deleteForward: return false
+        default: return type(press.characters, capitalizes: false)
+        }
+    }
+    private func performShortcut(_ press: KeyPress) -> Bool {
+        let wanted = KeyboardShortcut(press.key, modifiers: press.modifiers)
+        func tap(in node: RenderNode) -> Interaction? {
+            if let own = node.interaction, own.onTap != nil { return own }
+            return node.children.lazy.compactMap(tap).first
+        }
+        // What lies on top comes last. Hidden buttons count, because apps use them for this.
+        func find(in node: RenderNode) -> Interaction? {
+            node.children.reversed().lazy.compactMap(find).first ?? (node.shortcut == wanted ? tap(in: node) : nil)
+        }
+        guard let found = find(in: update()), found.isEnabled else { return false }
+        found.onTap?()
+        update()
         return true
     }
     /// The focused text field's text up to the cursor, for a keyboard outside this host.

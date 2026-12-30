@@ -172,7 +172,10 @@ typedef enum {  // same numbering as CGBlendMode
     // "destOut"). SR_BLEND_DESTINATION_OUT cuts everything up to the next group, or the whole screen.
     SR_BLEND_CUT_SIBLINGS = 111
 } SrBlendMode;
-typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
+// How pictures are scaled. LINEAR and HIGH look at all pixels when they make a picture smaller. BILINEAR is what iOS does with a
+// layer's contents and with SwiftUI's images: it looks at the four nearest pixels at any size, which is sharper. For layers,
+// LINEAR means that too, and HIGH is the trilinear filter.
+typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2, SR_FILTER_BILINEAR = 3 } SrImageFilter;
 typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
 enum { SR_GRADIENT_DRAW_BEFORE = 1, SR_GRADIENT_DRAW_AFTER = 2 };  // = CGGradientDrawingOptions
 enum { SR_DRAW_FILL = 1, SR_DRAW_EVEN_ODD = 2, SR_DRAW_STROKE = 4 };
@@ -187,6 +190,11 @@ SR_API SrPicture *sr_context_finish_recording(SrContext *);  // +1; the context 
 // A context that owns pixels, transparent at first.
 SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
 SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
+// For a whole frame on the caller's memory, such as memory shared with another process: 8 bits each for red, green, blue and
+// alpha, premultiplied. Starts transparent, whatever is in the memory. Unlike sr_context_create_bitmap_on, it draws on several
+// cores and only when asked: the pixels are there after sr_context_flush. The memory must outlive the context.
+SR_API SrContext *sr_context_create_frame_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, double scale);
+SR_API void sr_context_flush(SrContext *);  // bitmap contexts only; does nothing for the others
 // The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate.
 typedef enum { SR_PIXELS_RGBA = 0, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY,
                SR_PIXELS_DISPLAY_P3 = 16 } SrPixelFormat;  // in memory order; premultiplied. Add the last one for pixels in Display P3 instead of sRGB
@@ -717,6 +725,11 @@ SR_API bool sr_surface_render(SrSurface *, SrLayer *root, double time, SrColor b
 // often that happened. If it went up while drawing the last frame before things come to rest, draw that frame once more, for
 // the exact places. sr_surface_render does so by itself, so keep calling it.
 SR_API uint64_t sr_moved_picture_count(void);
+// From the next frame that sr_surface_render really draws, the pixels go to this memory instead of the surface's own: red,
+// green, blue, alpha. It must outlive the surface, or the frame that follows the next call. Until then, and as long as
+// sr_surface_render returns false, the last frame stays where it is, so a screen with several buffers gives the next one
+// before each frame, and shows it if that returned true. NULL: memory of its own again. False: too few bytes_per_row.
+SR_API bool sr_surface_set_pixels(SrSurface *, void *pixels, int64_t bytes_per_row);
 SR_API int32_t sr_surface_pixel_width(const SrSurface *);
 SR_API int32_t sr_surface_pixel_height(const SrSurface *);
 // Premultiplied RGBA, valid until the next render. For streaming.

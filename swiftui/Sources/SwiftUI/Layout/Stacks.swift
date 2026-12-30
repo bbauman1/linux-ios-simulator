@@ -175,7 +175,7 @@ public struct LazyVStack<Content: View>: View {
 private struct PinnedSections: View {
     let children: [ChildView]
     var body: some View {
-        let extents = Dictionary(uniqueKeysWithValues: Set(children.compactMap { $0.section?.id }).map { ($0, SectionExtent()) })
+        let extents = Dictionary(uniqueKeysWithValues: Set(children.compactMap { $0.section?.id }).map { ($0, SectionExtent(section: $0)) })
         ForEach(children) { child in
             if let section = child.section, let extent = extents[section.id] {
                 let isHeader = section.role == .header

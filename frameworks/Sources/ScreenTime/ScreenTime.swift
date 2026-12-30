@@ -32,6 +32,8 @@ open class STWebHistory: NSObject, @unchecked Sendable {
   open func deleteHistory(for a: URL) {  }
   open func fetchAllHistory(completionHandler: @escaping (Set<URL>?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func fetchHistory(during: DateInterval, completionHandler: @escaping (Set<URL>?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  open func fetchAllHistory() async throws -> Set<URL> { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Set<URL>, any Error>) in fetchAllHistory(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func fetchHistory(during: DateInterval) async throws -> Set<URL> { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Set<URL>, any Error>) in fetchHistory(during: during, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 extension STWebHistory { public struct ProfileIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String

@@ -89,6 +89,10 @@ open class BEWebContentFilter: NSObject, @unchecked Sendable {
   open func evaluateURL(_ a: URL, completionHandler: @escaping (Bool, Data?) -> Void) { completionHandler(false, nil) }
   open func evaluateURL(_ a: URL, mainFrameURL: URL, isMainFrame: Bool, completionHandler: @escaping (Bool, Data?) -> Void) { completionHandler(false, nil) }
   open func requestPermission(for a: URL, referrerURL: URL? = nil, presenting: UIView? = nil, completionHandler: @escaping (BEWebContentFilter.PermissionDecision, (any Error)?) -> Void) { completionHandler(.allowed, _unavailable()) }
+  @discardableResult open func allow(_ a: URL) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in allow(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  open func evaluateURL(_ a: URL) async -> (Bool, Data?) { await withCheckedContinuation { (done: CheckedContinuation<(Bool, Data?), Never>) in evaluateURL(a, completionHandler: { x, y in done.resume(returning: (x, y)) }) } }
+  open func evaluateURL(_ a: URL, mainFrameURL: URL, isMainFrame: Bool) async -> (Bool, Data?) { await withCheckedContinuation { (done: CheckedContinuation<(Bool, Data?), Never>) in evaluateURL(a, mainFrameURL: mainFrameURL, isMainFrame: isMainFrame, completionHandler: { x, y in done.resume(returning: (x, y)) }) } }
+  open func requestPermission(for a: URL, referrerURL: URL? = nil, presenting: UIView? = nil) async throws -> BEWebContentFilter.PermissionDecision { try await withCheckedThrowingContinuation { (done: CheckedContinuation<BEWebContentFilter.PermissionDecision, any Error>) in requestPermission(for: a, referrerURL: referrerURL, presenting: presenting, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 extension BEWebContentFilter { public enum PermissionDecision: Int, Sendable {
   case allowed
@@ -560,6 +564,7 @@ open class BEDownloadMonitor: NSObject, @unchecked Sendable {
   open func useDownloadsFolder(placeholderType: UTType? = nil, finalFileCreatedHandler: @escaping (BEDownloadMonitor.Location?) -> Void) { finalFileCreatedHandler(nil) }
   open func beginMonitoring() async throws -> BEDownloadMonitor.Location? { throw _unavailable() }
   open func resumeMonitoring(placeholderURL: URL) async throws { throw _unavailable() }
+  open func useDownloadsFolder(placeholderType: UTType? = nil) async -> BEDownloadMonitor.Location? { await withCheckedContinuation { (done: CheckedContinuation<BEDownloadMonitor.Location?, Never>) in useDownloadsFolder(placeholderType: placeholderType, finalFileCreatedHandler: { x in done.resume(returning: x) }) } }
 }
 extension BEDownloadMonitor { open class Location: NSObject, @unchecked Sendable {
   open var url: URL = URL(fileURLWithPath: "/")

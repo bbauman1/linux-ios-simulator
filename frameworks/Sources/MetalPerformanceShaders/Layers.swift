@@ -294,6 +294,67 @@ open class MPSCNNFullyConnected: MPSCNNConvolution {
   override func settle() { super.settle(); offset = MPSOffset(x: kernelWidth / 2, y: kernelHeight / 2, z: 0); padding = MPSNNDefaultPadding(method: .validOnly) }
 }
 
+/// Training isn't here, so nobody can have one of these. Layers take nil.
+open class MPSCNNConvolutionGradientState: MPSState {}
+/// The way back of a convolution: every source pixel adds its kernel, times its value, to the result. The kernels lie as in MPSCNNConvolution, but turned by half a circle.
+open class MPSCNNConvolutionTranspose: MPSCNNKernel {
+  let descriptor: MPSCNNConvolutionDescriptor
+  private var weights: Weights
+  public let dataSource: any MPSCNNConvolutionDataSource
+  open var accumulatorPrecisionOption = MPSNNConvolutionAccumulatorPrecisionOption.float
+  /// 0 puts the middle of the kernel, at (width - 1) / 2, on the source pixel. More moves the result to the left.
+  open var kernelOffsetX = 0, kernelOffsetY = 0
+  open var inputFeatureChannels: Int { descriptor.inputFeatureChannels }
+  open var outputFeatureChannels: Int { descriptor.outputFeatureChannels }
+  open var groups: Int { descriptor.groups }
+  public init(device: any MTLDevice, weights s: any MPSCNNConvolutionDataSource) {
+    descriptor = s.descriptor().copy() as! MPSCNNConvolutionDescriptor; weights = Weights(s, descriptor); dataSource = s; super.init(device: device)
+    (kernelWidth, kernelHeight, strideInPixelsX, strideInPixelsY, dilationRateX, dilationRateY) = (descriptor.kernelWidth, descriptor.kernelHeight, descriptor.strideInPixelsX, descriptor.strideInPixelsY, descriptor.dilationRateX, descriptor.dilationRateY)
+  }
+  open func reloadWeightsAndBiasesFromDataSource() { weights = Weights(dataSource, descriptor) }
+  override func resultChannels(_ source: Int) -> Int { outputFeatureChannels }
+  override open func destinationImageDescriptor(sourceImages all: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor {
+    let s = all[0], m = padding.paddingMethod()
+    let across = (kernelWidth - 1) * dilationRateX + 1, down = (kernelHeight - 1) * dilationRateY + 1, same = m.contains(.sizeSame), full = m.contains(.sizeFull)
+    func size(_ n: Int, _ step: Int, _ k: Int) -> Int { max(1, (n - 1) * step + (same ? 1 : full ? k : 2 - k)) }
+    // How far the result moves to the left: whole source pixels go into the offset, the rest into the kernel's.
+    func start(_ k: Int, _ step: Int) -> (Int, Int) { let all = same ? 0 : full ? -((k - 1) / 2) : k / 2, whole = all >= 0 ? all / step : -((step - 1 - all) / step); return (whole, all - whole * step) }
+    let (x, moreX) = start(across, strideInPixelsX), (y, moreY) = start(down, strideInPixelsY); offset = MPSOffset(x: x, y: y, z: 0); (kernelOffsetX, kernelOffsetY) = (moreX, moreY)
+    let d = MPSImageDescriptor(channelFormat: s.featureChannelFormat == .none ? .float16 : s.featureChannelFormat, width: size(s.width, strideInPixelsX, across), height: size(s.height, strideInPixelsY, down), featureChannels: outputFeatureChannels, numberOfImages: s.numberOfImages, usage: [.shaderRead, .shaderWrite])
+    return m.contains(.custom) || type(of: padding) != MPSNNDefaultPadding.self ? padding.destinationImageDescriptor(forSourceImages: all, sourceStates: sourceStates, for: self, suggestedDescriptor: d) : d
+  }
+  open func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, convolutionGradientState: MPSCNNConvolutionGradientState?) -> MPSImage { encode(commandBuffer: b, sourceImage: s) }
+  open func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, convolutionGradientState: MPSCNNConvolutionGradientState?, destinationImage d: MPSImage) { encode(commandBuffer: b, sourceImage: s, destinationImage: d) }
+  open func encodeBatch(commandBuffer b: any MTLCommandBuffer, sourceImages: [MPSImage], convolutionGradientStates: [MPSCNNConvolutionGradientState]?) -> [MPSImage] { encodeBatch(commandBuffer: b, sourceImages: sourceImages) }
+  open func encodeBatch(commandBuffer b: any MTLCommandBuffer, sourceImages: [MPSImage], convolutionGradientStates: [MPSCNNConvolutionGradientState]?, destinationImages: [MPSImage]) { encodeBatch(commandBuffer: b, sourceImages: sourceImages, destinationImages: destinationImages) }
+
+  override var layer: Layer {
+    let w = weights, out = outputFeatureChannels, split = descriptor.split, each = inputFeatureChannels / split, made = out / split, f = descriptor.neuronType() == .none ? nil : descriptor.fusedNeuronDescriptor.function
+    let across = (kernelWidth - 1) * dilationRateX + 1, down = (kernelHeight - 1) * dilationRateY + 1, x0 = kernelOffsetX + (across - 1) / 2, y0 = kernelOffsetY + (down - 1) / 2
+    return { s, q in
+      let n = q.windowX * q.windowY * each
+      return s.data.withUnsafeBufferPointer { from in w.kernel.withUnsafeBufferPointer { kernel in
+        nonisolated(unsafe) let from = from, kernel = kernel
+        return Tensor(q.width, q.height, out, cost: n) { y, to in
+          for x in 0..<q.width {
+            let row = to + x * out
+            for j in 0..<q.windowY {
+              // The source pixel that this place of the kernel reaches the result from
+              let v = y + q.y * q.stepY + y0 - j * q.spreadY; guard v >= 0, v % q.stepY == 0, v / q.stepY < s.height else { continue }
+              for i in 0..<q.windowX {
+                let u = x + q.x * q.stepX + x0 - i * q.spreadX; guard u >= 0, u % q.stepX == 0, u / q.stepX < s.width else { continue }
+                let p = from.baseAddress! + (v / q.stepY * s.width + u / q.stepX) * s.channels
+                for o in 0..<out { row[o] += dot(p + o / made * each, kernel.baseAddress! + (o + 1) * n - (j * q.windowX + i + 1) * each, each) }
+              }
+            }
+            for o in 0..<out { let v = row[o] + (w.bias?[o] ?? 0); row[o] = f.map { $0(v, o) } ?? v }
+          }
+        }
+      } }
+    }
+  }
+}
+
 // MARK: Pooling
 
 open class MPSCNNPooling: MPSCNNKernel {
@@ -442,18 +503,19 @@ open class MPSCNNInstanceNormalization: MPSCNNKernel {
 open class MPSCNNUpsampling: MPSCNNKernel {
   public let scaleFactorX: Double, scaleFactorY: Double, alignCorners: Bool
   let smooth: Bool
-  init(_ device: any MTLDevice, _ x: Int, _ y: Int, _ align: Bool, _ smooth: Bool) { scaleFactorX = Double(x); scaleFactorY = Double(y); alignCorners = align; self.smooth = smooth; super.init(device: device); edgeMode = .clamp }
+  init(_ device: any MTLDevice, _ x: Int, _ y: Int, _ align: Bool, _ smooth: Bool) { scaleFactorX = Double(x); scaleFactorY = Double(y); alignCorners = align; self.smooth = smooth; super.init(device: device) }
   override var growth: (Int, Int) { (Int(scaleFactorX), Int(scaleFactorY)) }
   override var layer: Layer {
     let sx = Float(scaleFactorX), sy = Float(scaleFactorY), align = alignCorners, smooth = smooth
     return { s, f in let n = s.channels
       return Tensor(f.width, f.height, n) { y, to in
-        func from(_ i: Int, _ scale: Float, _ size: Int, _ whole: Int) -> Float { align && whole > 1 ? Float(i) * Float(size - 1) / Float(whole - 1) : (Float(i) + 0.5) / scale - 0.5 }
+        // Pixel i lies at i / scale, so the last ones reach outside. Aligned corners count, except that Apple's ignores them at twice the size.
+        func from(_ i: Int, _ scale: Float, _ size: Int, _ whole: Int) -> Float { align && scale != 2 && whole > 1 ? Float(i) * Float(size - 1) / Float(whole - 1) : Float(i) / scale }
+        func at(_ x: Int, _ y: Int, _ c: Int) -> Float { x < s.width && y < s.height ? s[x, y, c] : f.edge == .zero || f.edge == .constant ? 0 : s[place(x, s.width, f.edge), place(y, s.height, f.edge), c] }
         for x in 0..<f.width {
           if !smooth { let u = min(max(0, (x + f.x) / Int(sx)), s.width - 1), v = min(max(0, (y + f.y) / Int(sy)), s.height - 1); for c in 0..<n { to[x * n + c] = s[u, v, c] }; continue }
-          let u = min(max(from(x + f.x, sx, s.width, f.wholeWidth), 0), Float(s.width - 1)), v = min(max(from(y + f.y, sy, s.height, f.wholeHeight), 0), Float(s.height - 1))
-          let i = Int(u), j = Int(v), i1 = min(i + 1, s.width - 1), j1 = min(j + 1, s.height - 1), p = u - Float(i), q = v - Float(j)
-          for c in 0..<n { let a = s[i, j, c] * (1 - p) + s[i1, j, c] * p, b = s[i, j1, c] * (1 - p) + s[i1, j1, c] * p; to[x * n + c] = a * (1 - q) + b * q }
+          let u = max(0, from(x + f.x, sx, s.width, f.wholeWidth)), v = max(0, from(y + f.y, sy, s.height, f.wholeHeight)), i = Int(u), j = Int(v), p = u - Float(i), q = v - Float(j)
+          for c in 0..<n { let a = at(i, j, c) * (1 - p) + (p > 0 ? at(i + 1, j, c) * p : 0), b = q > 0 ? at(i, j + 1, c) * (1 - p) + (p > 0 ? at(i + 1, j + 1, c) * p : 0) : 0; to[x * n + c] = a * (1 - q) + b * q }
         }
       }
     }

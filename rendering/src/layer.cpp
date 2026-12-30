@@ -271,7 +271,8 @@ struct Renderer {
         float w = (float)img->width(), h = (float)img->height();
         SkRect src = SkRect::MakeXYWH((float)cr[0] * w, (float)cr[1] * h, (float)cr[2] * w, (float)cr[3] * h);
         SkRect dst = image_rect(l, p);
-        auto smp = sampling((int)p.num(SR_CONTENTS_FILTER));
+        const int filter = (int)p.num(SR_CONTENTS_FILTER);
+        auto smp = sampling(filter == SR_FILTER_LINEAR ? SR_FILTER_BILINEAR : filter);
         if (cc != kUnit) {
             double pw = src.width() / l->image->scale, ph = src.height() / l->image->scale;
             double caps[4] = {cc[0] * pw, cc[1] * ph, (1 - cc[0] - cc[2]) * pw, (1 - cc[1] - cc[3]) * ph};
@@ -608,9 +609,10 @@ struct Renderer {
                 SkPaint paint;
                 paint.setAntiAlias(true);
                 paint.setColor4f(sk(c));
-                // Skia looks no more than 128 pixels past the clip, which cuts wide blurs off.
+                // Skia looks no more than 128 pixels past the clip, which cuts wide blurs off. And for large shapes its blur is slow.
                 const SkMatrix m = canvas->getLocalToDeviceAs3x3();
-                const bool wide = 3 * sigma * std::sqrt(std::fabs(m.getScaleX() * m.getScaleY() - m.getSkewX() * m.getSkewY())) > 128;
+                const float area = std::fabs(m.getScaleX() * m.getScaleY() - m.getSkewX() * m.getSkewY());
+                const bool wide = 3 * sigma * std::sqrt(area) > 128 || (sigma > 0 && area * cast.getBounds().width() * cast.getBounds().height() > 500000);
                 if (sigma > 0 && !wide) paint.setMaskFilter(SkMaskFilter::MakeBlur(kNormal_SkBlurStyle, sigma));
                 canvas->save();
                 canvas->translate((float)o[0], (float)o[1]);
@@ -861,7 +863,7 @@ void sr_layer_write_json(const SrLayer *root, double time, SrDataWriter write, v
 
 // ----------------------------------------------------------------- surface
 struct SrSurface : SrObject {
-    sk_sp<SkSurface> surface;
+    sk_sp<SkSurface> surface, next;  // next: what the next frame is drawn on, if another
     double scale = 1;
     const SrLayer *last_root = nullptr;
     uint64_t version = 0;
@@ -879,6 +881,14 @@ SrSurface *sr_surface_create(double w, double h, double scale) {
     r->scale = scale;
     return r;
 }
+bool sr_surface_set_pixels(SrSurface *s, void *pixels, int64_t stride) {
+    if (!s) return false;
+    const int w = s->surface->width(), h = s->surface->height();
+    auto next = pixels ? surface_on(pixels, w, h, stride) : make_surface(w, h);
+    if (!next) return false;
+    s->next = std::move(next);
+    return true;
+}
 bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor background) {
     if (!s) return false;
     uint64_t version = g_tree_version;
@@ -887,6 +897,7 @@ bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor backgro
         ((!animating && !s->animating) || s->last_time == time);
     if (same && !s->settle) return false;
     const uint64_t moved = g_moved_pictures;
+    if (s->next) s->surface = std::move(s->next);
     auto trace = trace_frame(s->surface->width(), s->surface->height());
     auto frame = Frame::make(s->surface, true);
     SkCanvas *c = frame->canvas();

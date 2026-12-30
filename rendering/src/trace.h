@@ -14,7 +14,7 @@ struct Trace {
     ~Trace() { if (on_) end(); }
     void begin(const char *format, ...) __attribute__((format(printf, 2, 3)));
     double so_far() const;
-    void list_calls(const SkPicture *, int width, int height);
+    void list_calls(SkDrawable *, int width, int height);
 
 private:
     void end();

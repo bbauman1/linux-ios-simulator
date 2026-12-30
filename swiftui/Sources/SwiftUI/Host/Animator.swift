@@ -40,6 +40,10 @@ import Foundation
 
     /// Takes the next drawing. `animation` is the host's animation for the changes in it.
     public func update(_ new: RenderNode, animation: Animation?, at time: Double) {
+        for step in new.earlier { take(step.tree, animation: step.animation, at: time) }
+        take(new, animation: animation, at: time)
+    }
+    private func take(_ new: RenderNode, animation: Animation?, at time: Double) {
         prune(time)
         guard let old = tree else {
             tree = new
@@ -565,6 +569,9 @@ extension Animator {
             for i in mesh.colors.indices { self.code(&mesh.colors[i]) }
             self.code(&mesh.background)
             paint = .mesh(mesh)
+        case .image(let i, let part, var scale, var o):
+            mark(8); self.code(&scale); self.code(&o)
+            paint = .image(i, part: part, scale: scale, opacity: min(max(o, 0), 1))
         case .shader(let s, var o): mark(6); self.code(&o); paint = .shader(s, opacity: min(max(o, 0), 1))
         }
     }
