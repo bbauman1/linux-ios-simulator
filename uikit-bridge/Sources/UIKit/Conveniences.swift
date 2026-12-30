@@ -146,14 +146,6 @@ extension UIColor {
     public var ciColor: CIColor { CIColor(color: self) }
 }
 
-extension UIStoryboard {
-    public func instantiateInitialViewController<ViewController: UIViewController>(creator: ((NSCoder) -> ViewController?)? = nil) -> ViewController? {
-        _instantiateInitialViewController(creator: creator.map { make in { make($0) } }) as? ViewController
-    }
-    public func instantiateViewController<ViewController: UIViewController>(identifier: String, creator: ((NSCoder) -> ViewController?)? = nil) -> ViewController {
-        _instantiateViewController(identifier: identifier, creator: creator.map { make in { make($0) } }) as! ViewController
-    }
-}
 extension UIDocumentPickerViewController {
     public convenience init(forOpeningContentTypes types: [UTType], asCopy: Bool = false) { self.init(documentTypes: types.map(\.identifier), in: asCopy ? .import : .open) }
 }
