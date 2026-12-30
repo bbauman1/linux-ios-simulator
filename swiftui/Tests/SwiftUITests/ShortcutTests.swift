@@ -33,6 +33,38 @@ import Testing
         #expect(log.events == ["save", "submit ax"])
     }
 
+    struct NoteKey: FocusedValueKey { typealias Value = String }
+    struct NoteCommands: Commands {
+        let log: Log
+        @FocusedValue(\.note) private var note
+        var body: some Commands {
+            CommandGroup(replacing: .newItem) { Button("New") { log.events.append("new after " + (note ?? "nothing")) }.keyboardShortcut("n") }
+            CommandMenu("Note") { Button("Print") { log.events.append("print") }.keyboardShortcut("p") }
+        }
+    }
+    /// Nothing opens: the key finds the button inside.
+    @Test func keysReachClosedMenusAndCommands() {
+        struct V: View {
+            let log: Log
+            @State private var count = 0
+            var body: some View {
+                VStack {
+                    Text("Count \(count)").focusedSceneValue(\.note, "Shopping")
+                    Menu("More") {
+                        Button("Add") { count += 1 }.keyboardShortcut("d")
+                        Menu("Inner") { Button("Deep") { log.events.append("deep") }.keyboardShortcut("e") }
+                    }
+                }
+            }
+        }
+        let log = Log(), scene = WindowGroup { V(log: log) }.commands { NoteCommands(log: log) }
+        let h = phone(windowView(of: scene))
+        for key in ["command+d", "command+e", "command+n", "command+p"] { #expect(h.pressKey(key)) }
+        #expect(!h.pressKey("command+x"))
+        #expect(log.events == ["deep", "new after Shopping", "print"])
+        #expect(h.labels.contains("Count 1") && !h.labels.contains("Add"))
+    }
+
     @Test func imagesArePaint() {
         let h = phone(Rectangle().fill(.image(Image(systemName: "star"), sourceRect: CGRect(x: 0, y: 0, width: 0.5, height: 1), scale: 2).opacity(0.5)))
         func paints(_ node: RenderNode) -> [Paint] {
@@ -49,3 +81,4 @@ import Testing
         #expect(found)
     }
 }
+extension FocusedValues { fileprivate var note: String? { get { self[ShortcutTests.NoteKey.self] } set { self[ShortcutTests.NoteKey.self] = newValue } } }

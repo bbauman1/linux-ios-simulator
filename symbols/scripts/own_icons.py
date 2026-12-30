@@ -1094,9 +1094,30 @@ def rounded(path, radius, w):
                 continue
             core = subtract(shape, stroke(shape, 2 * size))
             soft = union(core, stroke(core, 2 * size)) if abs(core.area) > 1 else core
+            filled = []  # the wide line can leave a small ring inside a dot
+            for contour in soft.contours:
+                filled.append(Path())
+                filled[-1].addPath(contour)
+            soft = union(*filled) if len(filled) > 1 else soft
             if abs(soft.area) > 0.93 * area:
                 shape = soft
                 break
         outer.append(((l, t, r, b), shape))
         out = combine(out, shape, PathOp.XOR)
     return out
+
+
+def chart_axes(w, solid):
+    return stroke(polyline((36, 40), (36, 212), (224, 212)), w)
+
+
+def trend_up(w, solid):
+    return union(stroke(polyline((60, 168), (108, 116), (140, 144), (208, 72)), w), stroke(polyline((160, 68), (212, 68), (212, 120)), w))
+
+
+def trend_down(w, solid):
+    return trend_up(w, solid).transform(1, 0, 0, -1, 0, 236)
+
+
+def zigzag(w, solid):
+    return stroke(polyline((56, 160), (100, 100), (150, 144), (212, 72)), w)

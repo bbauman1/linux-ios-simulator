@@ -215,6 +215,13 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         result["value"] = element.value
         result["enabled"] = element.enabled
         result["activationPoint"] = element.activationPoint.map { [Double($0.x), Double($0.y)] }
+        if let details = element.details {
+            result["type"] = details.type
+            result["placeholder"] = details.placeholder
+            result["selected"] = details.selected
+            result["focused"] = details.focused
+            result["hittable"] = details.hittable
+        }
         return result
     }
 

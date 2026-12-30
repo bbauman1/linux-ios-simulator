@@ -108,6 +108,11 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (NSString *)simAccessibilityRole { return @"slider"; }
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)accessibilityValue { return [NSString stringWithFormat:@"%ld", (long)_chosen]; }
+- (NSString *)simTestDetails {  // a test asks for the row's words
+  UIView *v = _shown[@(_chosen)];
+  NSString *words = [v isKindOfClass:[UILabel class]] ? ((UILabel *)v).text : v.accessibilityLabel;
+  return words ? [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:@{@"value" : words} options:0 error:NULL] encoding:NSUTF8StringEncoding] : nil;
+}
 - (NSArray *)simAccessibilityChildren { return @[]; }
 - (CGRect)simAccessibilityRect { return CGRectInset(self.bounds, 0, -37.5); }  // the drum reaches past what shows of it
 @end

@@ -2664,6 +2664,27 @@ static void soft_edges() {
         const int left = glows ? 51 : 128;
         CHECK(is(even.at(200, 300), left, left, 255)); CHECK(is(even.at(0, 0), left, left, 255)); CHECK(is(even.at(399, 599), left, left, 255));
     }
+    // Glass that lies half in the edge looks the same on both sides of the line where the edge begins.
+    for (const bool frame : {false, true}) for (const bool down : {true, false}) {
+        const SrRect whole = {{0, 0}, {200, 300}}, sharp = {{0, down ? 0. : 150}, {200, 150}}, soft = {{0, down ? 150. : 0}, {200, 150}};
+        const double blurs[] = {0, 3}, strengths[] = {1, .5}, glows[] = {0, .3};
+        auto pane = [&](SrContext *c) {
+            const SrGlassShape shape = {sr_rect(20, 60, 160, 180), 24};
+            const SrGlassStyle style = {SR_GLASS_REGULAR, true, none, 0};
+            sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+        };
+        const Pixels got = shot(frame, 2, [&](SrContext *c) {
+            sr_context_set_fill_color(c, {.3, .3, .3, 1}); sr_context_fill_rect(c, whole);
+            sr_context_save(c); sr_context_clip_rect(c, sharp); pane(c); sr_context_restore(c);
+            sr_context_save(c); sr_context_clip_rect(c, soft);
+            sr_context_begin_edge_layer(c, soft, down, 100, blurs, strengths, glows, 25, 2); pane(c); sr_context_end_layer(c);
+            sr_context_restore(c);
+        });
+        const int above = got.at(200, 296)[0], below = got.at(200, 303)[0];
+        std::printf("glass across a soft edge, frame %d, down %d: %d %d\n", frame, down, above, below);
+        CHECK(std::abs(above - below) <= 1); CHECK(above > 85);
+        CHECK(is(got.at(10, down ? 590 : 10), 77, 77, 77, 255, 1));  // the page itself stays
+    }
     // A glow of the upper half: half as strong at its end, and nothing far away
     const Pixels far = shot(true, 2, [&](SrContext *c) {
         const double none_of_it[] = {0};
@@ -2829,6 +2850,59 @@ static void covered() {
         CHECK(other <= 500);
     }
     std::printf("covered: at most %d of %d values differ by more than 4\n", most, w * h * 4);
+}
+// Pictures between two rows of pixels, and stretched parts with one color per row: frames work out whole rows at once.
+static void pictures_by_rows() {
+    const int w = 600, h = 500;  // large enough for strips
+    uint32_t seed = 11;
+    auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
+    int most = 0;
+    for (int scene = 0; scene < 60; scene++) {
+        std::vector<uint8_t> px, pixels[2];
+        seed = 104729 * (scene + 1);
+        const bool clear = scene % 3 != 0;
+        for (int i = 0; i < 24 * 30; i++) {
+            const int a = clear ? (int)any(0, 256) : 255;
+            for (int k = 0; k < 3; k++) px.push_back((uint8_t)any(0, a));
+            px.push_back((uint8_t)a);
+        }
+        for (int y = 0; y < 30; y++) for (int x = 10; x < 13; x++) std::memcpy(&px[(size_t)(y * 24 + x) * 4], &px[(size_t)(y * 24 + 10) * 4], 4);  // the part that stretches
+        SrImage *i = sr_image_create_rgba(px.data(), 24, 30, 24 * 4, true, 1);
+        const uint32_t start = seed;
+        for (int direct = 0; direct < 2; direct++) {
+            seed = start;
+            pixels[direct].resize(w * h * 4);
+            SrContext *c = direct ? sr_context_create_bitmap_on(pixels[1].data(), w, h, w * 4, SR_PIXELS_RGBA, 1) : sr_context_create_bitmap(w, h, 1);
+            sr_context_set_fill_color(c, sr_rgba(.9, .8, .3, 1));
+            sr_context_fill_rect(c, sr_rect(0, 0, w, h));
+            for (int step = 0; step < 16; step++) {
+                sr_context_save(c);
+                if (any(0, 1) < .3) {
+                    SrPath *round = sr_path_create();
+                    sr_path_add_rounded_rect(round, sr_rect(any(0, 200), any(0, 200), 300, 250), 30, 30);
+                    sr_context_clip_path(c, round, false);
+                    sr_release(round);
+                }
+                if (any(0, 1) < .3) sr_context_set_alpha(c, any(.2, 1));
+                const double x = std::floor(any(-20, 450)), y = any(-20, 450);
+                if (any(0, 1) < .4) sr_context_draw_image(c, i, sr_rect(x, y, 24, 30));
+                else sr_context_draw_image_nine(c, i, 12, 10, 15, 11, sr_rect(x, y, std::floor(any(30, 200)), any(35, 120)));
+                sr_context_restore(c);
+            }
+            if (!direct) {
+                SrImage *made = sr_context_copy_image(c);
+                sr_image_read_rgba(made, pixels[0].data(), w * 4, true);
+                sr_release(made);
+            }
+            sr_release(c);
+        }
+        sr_release(i);
+        int far = 0;
+        for (size_t k = 0; k < pixels[0].size(); k++) far = std::max(far, std::abs(pixels[0][k] - pixels[1][k]));
+        most = std::max(most, far);
+    }
+    std::printf("pictures by rows: at most %d levels from the usual way\n", most);
+    CHECK(most <= 4);
 }
 // Frames on memory that the caller gives, with rows that are longer than the picture and rubbish in it from before.
 // Frames drawn on the engine's thread, while the layers already change for the next ones.
@@ -3292,8 +3366,68 @@ static void backdrop_in_a_fade() {
 int main() {
     ios_font_names();
     display_p3();
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    tall_frames(); masked_parts(); plus_darker(); smaller_pictures(); faint_groups(); faint_parts_anywhere(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks(); blended_rows(); blending_layers();
+    paths();
+    corners();
+    texts();
+    contexts();
+    groups();
+    other_scripts();
+    hyphenation();
+    glyph_runs();
+    menu_shadow();
+    image_files();
+    heic_files();
+    rounded_rect_order();
+    two_lines_of_a_run();
+    wheels();
+    paragraph_formats();
+    apple_details();
+    materials();
+    orientation();
+    layers();
+    glass_layers();
+    glass_text();
+    animations();
+    clocks();
+    repeated_images();
+    shaders();
+    soft_effects();
+    strips();
+    wide_clips();
+    erasing();
+    backdrop_places();
+    moving_photos();
+    rounded_font();
+    still_gradients();
+    copies_of_layers();
+    caps_without_middle();
+    tall_frames();
+    masked_parts();
+    plus_darker();
+    smaller_pictures();
+    faint_groups();
+    faint_parts_anywhere();
+    direct_shadows();
+    kept_layers();
+    steady_shadows();
+    blur_masks();
+    faded_blur();
+    shadow_around_solid();
+    soft_edges();
+    outlined_text();
+    far_corners();
+    anchors_in_front();
+    own_memory();
+    covered();
+    pictures_by_rows();
+    backdrop_in_a_fade();
+    drawn_later();
+    gradient_rows();
+    sliding_glass();
+    shared_backgrounds();
+    simple_masks();
+    blended_rows();
+    blending_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
