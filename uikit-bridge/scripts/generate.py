@@ -840,6 +840,7 @@ class Generator:
         if t.default: return t.default
         if t.swift == "String": return '""'
         if t.swift == "Any": return "NSNull()"
+        if t.swift == "any NSTextLocation": return "_NoTextLocation()"
         raise SystemExit(f"no default for {t.swift}")
 
     def designated_init(self, name, d, up, override):

@@ -309,3 +309,6 @@ extension NSIndexPath {
   public var row: Int { index(atPosition: 1) }
   public var item: Int { index(atPosition: 1) }
 }
+
+/// Stands for a place in a text where an inherited initializer has none.
+final class _NoTextLocation: NSObject, NSTextLocation { func compare(_ location: any NSTextLocation) -> ComparisonResult { .orderedSame } }
