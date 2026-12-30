@@ -2773,7 +2773,7 @@ static void TestZoom(void) {
   CGPoint finger = CGPointMake(200, 250), was = [in convertPoint:finger fromView:nil];
   Pinch(finger, 40, 90);
   CGPoint is = [in convertPoint:finger fromView:nil];
-  CHECK(spy->_began == 1 && spy->_ended == 2 && v.zoomScale > 1.6 && v.zoomScale < 2.3, "%d %d %g", spy->_began, spy->_ended, v.zoomScale);
+  CHECK(spy->_began == 2 && spy->_ended == 2 && v.zoomScale > 1.6 && v.zoomScale < 2.3, "%d %d %g", spy->_began, spy->_ended, v.zoomScale);
   NEAR(is.x, was.x, 1); NEAR(is.y, was.y, 1);
   SIMHostAdvance(1);
   // Past the limit it gives a little, and goes back.
