@@ -11,29 +11,29 @@ simulator in light mode.
 | `02-canvas-swiftui` | works | 0.0% of pixels differ in the middle one of 6 shots, 4.1% in the worst (text-light) |
 | `02-canvas-uikit` | works | 0.0% of pixels differ in the middle one of 6 shots, 3.8% in the worst (text-light) |
 | `03-contacts-swiftui` | works | 1.3% of pixels differ in the middle one of 7 shots, 3.8% in the worst (scrolled-light) |
-| `03-contacts-uikit` | works | 0.9% of pixels differ in the middle one of 7 shots, 3.7% in the worst (scrolled-light) |
-| `04-settings-swiftui` | works | 1.5% of pixels differ in the middle one of 6 shots, 2.5% in the worst (accessibility-text-size-light) |
-| `04-settings-uikit` | works | 1.3% of pixels differ in the middle one of 6 shots, 2.0% in the worst (accessibility-text-size-light) |
+| `03-contacts-uikit` | works | 0.9% of pixels differ in the middle one of 7 shots, 3.8% in the worst (scrolled-light) |
+| `04-settings-swiftui` | works | 1.4% of pixels differ in the middle one of 6 shots, 2.7% in the worst (accessibility-text-size-light) |
+| `04-settings-uikit` | works | 1.3% of pixels differ in the middle one of 6 shots, 1.9% in the worst (accessibility-text-size-light) |
 | `05-tasks-swiftui` | works | 0.6% of pixels differ in the middle one of 6 shots, 0.7% in the worst (after-relaunch-light) |
 | `05-tasks-uikit` | works | 0.5% of pixels differ in the middle one of 6 shots, 0.6% in the worst (after-relaunch-light) |
-| `06-store-swiftui` | works | 0.9% of pixels differ in the middle one of 8 shots, 12.6% in the worst (carousel-scrolled-light) |
-| `06-store-uikit` | works | 0.8% of pixels differ in the middle one of 8 shots, 1.1% in the worst (product-light) |
+| `06-store-swiftui` | works | 0.9% of pixels differ in the middle one of 8 shots, 1.2% in the worst (order-placed-light) |
+| `06-store-uikit` | works | 0.8% of pixels differ in the middle one of 8 shots, 1.1% in the worst (order-placed-light) |
 | `07-mixed-swiftui` | works | 0.4% of pixels differ in the middle one of 2 shots, 0.4% in the worst (initial-light) |
 | `07-mixed-uikit` | works | 0.4% of pixels differ in the middle one of 2 shots, 0.4% in the worst (three-taps-light) |
 | `08-motion-swiftui` | works | 0.3% of pixels differ in the middle one of 8 shots, 0.3% in the worst (transitions-start-light) |
 | `08-motion-uikit` | works | 0.3% of pixels differ in the middle one of 8 shots, 0.4% in the worst (transitions-start-light) |
-| `09-menus-swiftui` | works | 0.5% of pixels differ in the middle one of 10 shots, 1.4% in the worst (submenu-light) |
-| `09-menus-uikit` | does not build | cannot find type 'UIContextMenuInteractionDelegate' in scope |
-| `10-calendar-swiftui` | works | 1.5% of pixels differ in the middle one of 11 shots, 2.3% in the worst (wheels-moved-light) |
-| `10-calendar-uikit` | works | 1.3% of pixels differ in the middle one of 11 shots, 2.0% in the worst (wheels-moved-light) |
-| `11-sheets-swiftui` | does not build | cannot find 'PresentationDetent' in scope |
-| `11-sheets-uikit` | does not build | cannot find type 'UIPopoverPresentationControllerDelegate' in scope |
+| `09-menus-swiftui` | works | 0.5% of pixels differ in the middle one of 10 shots, 1.1% in the worst (submenu-light) |
+| `09-menus-uikit` | works | 0.3% of pixels differ in the middle one of 10 shots, 1.1% in the worst (submenu-light) |
+| `10-calendar-swiftui` | works | 1.3% of pixels differ in the middle one of 11 shots, 2.0% in the worst (wheels-moved-light) |
+| `10-calendar-uikit` | works | 1.2% of pixels differ in the middle one of 11 shots, 1.9% in the worst (wheels-moved-light) |
+| `11-sheets-swiftui` | works | 0.6% of pixels differ in the middle one of 14 shots, 1.1% in the worst (prompt-light) |
+| `11-sheets-uikit` | works | 0.5% of pixels differ in the middle one of 14 shots, 0.6% in the worst (choices-light) |
 | `12-text-swiftui` | does not build | value of type 'TextField<Text>' has no member 'keyboardType' |
 | `12-text-uikit` | does not build | type 'UITextContentType?' has no member 'oneTimeCode' |
-| `13-grids-swiftui` | does not build | cannot find 'DisclosureGroup' in scope |
-| `13-grids-uikit` | does not build | value of type 'NSCollectionLayoutSection' has no member 'supplementaryContentInsetsReference' |
-| `14-glass-swiftui` | does not build | type annotation missing in pattern |
-| `14-glass-uikit` | does not build | value of type 'UIVisualEffectView' has no member 'cornerConfiguration' |
+| `13-grids-swiftui` | works | 0.5% of pixels differ in the middle one of 8 shots, 38.2% in the worst (sections-pinned-header-light) |
+| `13-grids-uikit` | works | 0.4% of pixels differ in the middle one of 8 shots, 7.3% in the worst (sections-pinned-header-light) |
+| `14-glass-swiftui` | stops | Scenario 4, {"type":"1"}: The app refused "text": no text field has focus |
+| `14-glass-uikit` | runs | No Apple screenshots to compare with |
 <!-- end of results -->
 
 ## What is missing
