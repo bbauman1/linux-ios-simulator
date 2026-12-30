@@ -48,13 +48,19 @@ static SIMTransitionCoordinator *gCoordinator;
 @interface SIMStage : UITransitionView
 @property(nonatomic, weak) UIPresentationController *controller;
 @property(nonatomic, copy) BOOL (^passes)(CGPoint, UIView *);  // let this touch through to the screen behind
+@property(nonatomic, copy) dispatch_block_t turned;
 @end
-@implementation SIMStage
+@implementation SIMStage {
+  CGSize _was;
+}
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
   UIView *v = [super hitTest:p withEvent:e];
   return _passes && _passes(p, v) ? nil : v;
 }
 - (void)layoutSubviews {
+  // The device was turned.
+  if (!CGSizeEqualToSize(self.bounds.size, _was) && _was.width && _turned) _turned();
+  _was = self.bounds.size;
   [_controller containerViewWillLayoutSubviews];
   [super layoutSubviews];
   [_controller containerViewDidLayoutSubviews];
@@ -802,6 +808,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
       return;
     }
     [p rested];
+    p.stage.turned = ^{ if (!weak.leaving) [UIView performWithoutAnimation:^{ [weak place:YES]; [weak lookBehind:YES]; [weak rested]; }]; };
     vc.simInTransition = root.simInTransition = NO;
     if (covers) { [root simEndDisappear]; p.behind.hidden = YES; }
     [vc simEndAppear];
@@ -809,6 +816,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
     [c presentationTransitionDidEnd:YES];
     [k end];
     if (done) done();
+    SIMTurnIfNeeded();
     dispatch_block_t next = p.finish;
     p.finish = nil;
     if (next) next();
@@ -893,6 +901,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
     if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];
     [k end];
     if (done) done();
+    SIMTurnIfNeeded();
   };
   if (animator) {
     [p simReset];

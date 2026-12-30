@@ -156,7 +156,7 @@ export class Simulator extends EventEmitter<Events> {
     this.emit("touch", touch);
   }
 
-  async request(type: string, fields: Record<string, unknown> = {}, timeout = REQUEST_TIMEOUT): Promise<LinkMessage> {
+  async request(type: string, fields: Record<string, unknown> = {}, timeout = REQUEST_TIMEOUT, done?: () => void): Promise<LinkMessage> {
     const socket = this.#requireRunning();
     const id = this.#nextId++;
     const reply = await new Promise<LinkMessage>((resolve, reject) => {
@@ -164,7 +164,7 @@ export class Simulator extends EventEmitter<Events> {
         this.#pending.delete(id);
         reject(new TimeoutError(`The app did not answer "${type}" within ${timeout} ms`));
       }, timeout);
-      this.#pending.set(id, { resolve, reject, timer });
+      this.#pending.set(id, { resolve: (message) => { if (message.error === undefined) done?.(); resolve(message); }, reject, timer });
       socket.write(encodeMessage({ ...fields, type, id }));
     });
     if (reply.error !== undefined) throw new Error(`The app refused "${type}": ${reply.error}`);
@@ -184,6 +184,13 @@ export class Simulator extends EventEmitter<Events> {
       if (error instanceof TimeoutError) return false;
       throw error;
     }
+  }
+
+  /** Turns the device on its side or upright. Fails if the app does not turn that way. */
+  async turn(landscape: boolean, byApp = false): Promise<void> {
+    const device = landscape ? turned(this.#upright) : this.#upright;
+    // The state changes with the reply, because the frames after it have the new size.
+    await this.request("turn", { ...geometry(device), byApp }, REQUEST_TIMEOUT, () => this.#update({ device }));
   }
 
   async setDark(dark: boolean): Promise<void> {
@@ -295,10 +302,7 @@ export class Simulator extends EventEmitter<Events> {
       const sideways = isPad(this.#upright) ? message.landscapePad : message.landscapePhone;
       const device = sideways === true ? turned(this.#upright) : this.#upright;
       this.#update({ app: { name: String(message.name), bundleId: String(message.bundleId) }, device });
-      const { width, height, scale, safeTop, safeBottom, safeLeft = 0, safeRight = 0 } = device;
-      socket.write(encodeMessage({
-        type: "configure", width, height, scale, safeTop, safeBottom, safeLeft, safeRight, dark: this.state.dark,
-      }));
+      socket.write(encodeMessage({ type: "configure", ...geometry(device), dark: this.state.dark }));
       return;
     }
     if (!this.state.app) throw new Error("the first message must be hello");
@@ -309,6 +313,8 @@ export class Simulator extends EventEmitter<Events> {
       this.framebuffer.apply(message.width as number, message.height as number, change);
       if (this.state.status === "starting") this.#update({ status: "running" });
       this.emit("frame", rect, change);
+    } else if (message.type === "turn") {
+      if (this.state.status === "running") this.turn(message.landscape === true, true).catch((error: Error) => this.#log("simulator", error.message));
     } else if (message.type === "reply") {
       const pending = this.#pending.get(message.id as number);
       if (!pending) return; // answered after its timeout
@@ -317,6 +323,11 @@ export class Simulator extends EventEmitter<Events> {
       pending.resolve(message);
     }
   }
+}
+
+/** What an app is told about the device's screen. */
+function geometry({ width, height, scale, safeTop, safeBottom, safeLeft = 0, safeRight = 0 }: Device) {
+  return { width, height, scale, safeTop, safeBottom, safeLeft, safeRight };
 }
 
 export class TimeoutError extends Error {}

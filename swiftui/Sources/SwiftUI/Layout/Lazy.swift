@@ -1,7 +1,7 @@
 import Foundation
 
-// Lists, lazy stacks and lazy grids build and measure every child, but draw only those near the visible part of the
-// scroll view. `onAppear` and `task` of a child wait until it is drawn, so an app that loads its next page when the
+// Lists, lazy stacks and lazy grids draw only the children near the visible part of the scroll view, and build only
+// those of a long `ForEach` (LazyRows.swift). `onAppear` and `task` of a child wait until it is drawn, so an app that loads its next page when the
 // last row appears does so when the user gets there.
 
 private struct LazyKey: EnvironmentKey { static var defaultValue: Bool { false } }
@@ -65,7 +65,8 @@ final class DrawnItem: UnaryItem {
     mutating func drew(_ cell: Int) { cells[cell] = pass }
     func wasDrawn(_ cell: Int) -> Bool { cells[cell].map { $0 >= pass - 1 } ?? false }
     /// While something moves, what was there stays.
-    func mayLeaveOut(_ cell: Int) -> Bool { !wasDrawn(cell) || Date() >= movingUntil }
+    func mayLeaveOut(_ cell: Int) -> Bool { !wasDrawn(cell) || !isMoving }
+    var isMoving: Bool { Date() < movingUntil }
     /// Whether the node is new here.
     mutating func drew(_ node: any DrawnNode) -> Bool {
         let key = ObjectIdentifier(node), isNew = nodes[key]?.node !== node
