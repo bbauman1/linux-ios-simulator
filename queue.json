@@ -41,6 +41,13 @@
    "sha": "b7fc8b1240ceb9d87d40bc8ed9e45edcbb9bc615",
    "title": "Menus above the keyboard, and soft edges in part of a screen",
    "since": 1798632480.8318303
+  },
+  {
+   "pr": 386,
+   "branch": "metal/details",
+   "sha": "5861e558223de6f46e70a0f0c1c6baa8bf1ad246",
+   "title": "MPSGraph on the processor, and faster convolutions and matrix products",
+   "since": 1798632746.972226
   }
  ],
  "refused": {},
