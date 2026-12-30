@@ -298,7 +298,7 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
     NSTextAttachment *at = d[NSAttachmentAttributeName];
     if (at && [part characterAtIndex:0] == 0xFFFC) {
       CGRect box; UIImage *image = [at simImageWithFont:font color:fg box:&box];
-      for (NSUInteger k = 0; k < part.length; k++) sr_text_append_attachment(t, sr_rect(box.origin.x, -CGRectGetMaxY(box), box.size.width, box.size.height), image ? SIMImage(image.CGImage) : NULL);
+      for (NSUInteger k = 0; k < part.length; k++) sr_text_append_attachment(t, sr_rect(box.origin.x, -CGRectGetMaxY(box), box.size.width, box.size.height), image.simUpright);
     } else {
       NSData *utf8 = [part dataUsingEncoding:NSUTF8StringEncoding];
       sr_text_append(t, utf8.bytes, utf8.length, &a);

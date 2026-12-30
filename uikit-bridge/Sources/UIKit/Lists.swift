@@ -155,7 +155,12 @@ extension AttributedString {
 
 public struct UICellAccessory {
     let object: _UICellAccessory
-    init(_ o: _UICellAccessory, _ tint: UIColor?) { object = o; if let tint { o.tintColor = tint } }
+    init(_ o: _UICellAccessory, _ tint: UIColor?, _ displayed: DisplayedState = .always, hidden: Bool? = nil) {
+        object = o
+        if let tint { o.tintColor = tint }
+        o.displayedState = displayed == .always ? .always : displayed == .whenEditing ? .whenEditing : .whenNotEditing
+        if let hidden { o.isHidden = hidden }
+    }
     init(_p p: _P) { object = _w(_UICellAccessory.self, p)! }
     var _pointer: _P { object._o }
 
@@ -167,6 +172,29 @@ public struct UICellAccessory {
         public init(isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil) { self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor }
     }
     public typealias CheckmarkOptions = DisclosureIndicatorOptions
+    public typealias DetailOptions = DisclosureIndicatorOptions
+    public struct DeleteOptions {
+        public var isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?, backgroundColor: UIColor?
+        public init(isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil, backgroundColor: UIColor? = nil) {
+            self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor; self.backgroundColor = backgroundColor
+        }
+    }
+    public typealias InsertOptions = DeleteOptions
+    public typealias MultiselectOptions = DeleteOptions
+    public struct ReorderOptions {
+        public var isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?, showsVerticalSeparator: Bool?
+        public init(isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil, showsVerticalSeparator: Bool? = nil) {
+            self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor; self.showsVerticalSeparator = showsVerticalSeparator
+        }
+    }
+    public struct OutlineDisclosureOptions {
+        public enum Style: Hashable, Sendable { case automatic, header, cell }
+        public var style: Style, isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?
+        public init(style: Style = .automatic, isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil) {
+            self.style = style; self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor
+        }
+    }
+    public typealias ActionHandler = () -> Void
     public struct LabelOptions {
         public var isHidden: Bool?, reservedLayoutWidth: LayoutDimension?, tintColor: UIColor?, font: UIFont?, adjustsFontForContentSizeCategory: Bool?
         public init(isHidden: Bool? = nil, reservedLayoutWidth: LayoutDimension? = nil, tintColor: UIColor? = nil, font: UIFont? = nil, adjustsFontForContentSizeCategory: Bool? = nil) {
@@ -179,14 +207,46 @@ public struct UICellAccessory {
             self.customView = customView; self.placement = placement; self.isHidden = isHidden; self.reservedLayoutWidth = reservedLayoutWidth; self.tintColor = tintColor; self.maintainsFixedSize = maintainsFixedSize
         }
     }
-    public static func disclosureIndicator(displayed: DisplayedState = .always, options: DisclosureIndicatorOptions = .init()) -> UICellAccessory { .init(_UICellAccessoryDisclosureIndicator(), options.tintColor) }
-    public static func checkmark(displayed: DisplayedState = .always, options: CheckmarkOptions = .init()) -> UICellAccessory { .init(_UICellAccessoryCheckmark(), options.tintColor) }
+    public static func disclosureIndicator(displayed: DisplayedState = .always, options: DisclosureIndicatorOptions = .init()) -> UICellAccessory { .init(_UICellAccessoryDisclosureIndicator(), options.tintColor, displayed, hidden: options.isHidden) }
+    public static func checkmark(displayed: DisplayedState = .always, options: CheckmarkOptions = .init()) -> UICellAccessory { .init(_UICellAccessoryCheckmark(), options.tintColor, displayed, hidden: options.isHidden) }
     public static func label(text: String, displayed: DisplayedState = .always, options: LabelOptions = .init()) -> UICellAccessory {
         let l = _UICellAccessoryLabel(text: text)
         if let f = options.font { l.font = f }
-        return .init(l, options.tintColor)
+        return .init(l, options.tintColor, displayed, hidden: options.isHidden)
     }
-    public static func customView(configuration: CustomViewConfiguration) -> UICellAccessory { .init(_UICellAccessoryCustomView(customView: configuration.customView), configuration.tintColor) }
+    public static func customView(configuration: CustomViewConfiguration) -> UICellAccessory {
+        let o = _UICellAccessoryCustomView(customView: configuration.customView)
+        switch configuration.placement {
+        case .leading(let displayed): o.placement = .leading; return .init(o, configuration.tintColor, displayed, hidden: configuration.isHidden)
+        case .trailing(let displayed): return .init(o, configuration.tintColor, displayed, hidden: configuration.isHidden)
+        }
+    }
+    /// Opens the row's trailing swipe actions unless there is an action handler.
+    public static func delete(displayed: DisplayedState = .whenEditing, options: DeleteOptions = .init(), actionHandler: ActionHandler? = nil) -> UICellAccessory {
+        let o = _UICellAccessoryDelete(); o.actionHandler = actionHandler
+        return .init(o, options.tintColor ?? options.backgroundColor, displayed, hidden: options.isHidden)
+    }
+    public static func insert(displayed: DisplayedState = .whenEditing, options: InsertOptions = .init(), actionHandler: ActionHandler? = nil) -> UICellAccessory {
+        let o = _UICellAccessoryInsert(); o.actionHandler = actionHandler
+        return .init(o, options.tintColor ?? options.backgroundColor, displayed, hidden: options.isHidden)
+    }
+    public static func reorder(displayed: DisplayedState = .whenEditing, options: ReorderOptions = .init()) -> UICellAccessory {
+        let o = _UICellAccessoryReorder()
+        if let s = options.showsVerticalSeparator { o.showsVerticalSeparator = s }
+        return .init(o, options.tintColor, displayed, hidden: options.isHidden)
+    }
+    public static func multiselect(displayed: DisplayedState = .whenEditing, options: MultiselectOptions = .init()) -> UICellAccessory {
+        .init(_UICellAccessoryMultiselect(), options.tintColor ?? options.backgroundColor, displayed, hidden: options.isHidden)
+    }
+    public static func detail(displayed: DisplayedState = .always, options: DetailOptions = .init(), actionHandler: ActionHandler? = nil) -> UICellAccessory {
+        let o = _UICellAccessoryDetail(); o.actionHandler = actionHandler
+        return .init(o, options.tintColor, displayed, hidden: options.isHidden)
+    }
+    public static func outlineDisclosure(displayed: DisplayedState = .always, options: OutlineDisclosureOptions = .init(), actionHandler: ActionHandler? = nil) -> UICellAccessory {
+        let o = _UICellAccessoryOutlineDisclosure(); o.actionHandler = actionHandler
+        o.style = options.style == .header ? .header : options.style == .cell ? .cell : .automatic
+        return .init(o, options.tintColor, displayed, hidden: options.isHidden)
+    }
 }
 
 // MARK: Registrations
@@ -270,6 +330,92 @@ public struct NSDiffableDataSourceSnapshot<SectionIdentifierType: Hashable, Item
     var settled: Self { var s = self; s.reloadedSectionIdentifiers = []; s.reloadedItemIdentifiers = []; s.reconfiguredItemIdentifiers = []; return s }
 }
 
+/// The items of one section as a tree, for lists whose rows open and close.
+public struct NSDiffableDataSourceSectionSnapshot<ItemIdentifierType: Hashable> {
+    typealias I = ItemIdentifierType
+    public private(set) var rootItems: [ItemIdentifierType] = []
+    private var below: [I: [I]] = [:], above: [I: I] = [:], known: Set<I> = [], open: Set<I> = []
+    public init() {}
+
+    public var items: [ItemIdentifierType] { walk(rootItems) { _ in true } }
+    public var visibleItems: [ItemIdentifierType] { walk(rootItems, open.contains) }
+    public var expandedItems: [ItemIdentifierType] { items.filter(open.contains) }
+    public func contains(_ item: ItemIdentifierType) -> Bool { known.contains(item) }
+    public func isExpanded(_ item: ItemIdentifierType) -> Bool { open.contains(need(item)) }
+    public func isVisible(_ item: ItemIdentifierType) -> Bool { var i = need(item); while let p = above[i] { if !open.contains(p) { return false }; i = p }; return true }
+    public func level(of item: ItemIdentifierType) -> Int { var i = need(item), n = 0; while let p = above[i] { n += 1; i = p }; return n }
+    public func index(of item: ItemIdentifierType) -> Int? { items.firstIndex(of: item) }
+    public func parent(of child: ItemIdentifierType) -> ItemIdentifierType? { above[need(child)] }
+    public func snapshot(of parent: ItemIdentifierType, includingParent: Bool = false) -> NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> {
+        var s = Self()
+        s.graft(self, includingParent ? [need(parent)] : below[need(parent)] ?? [], to: nil, at: 0)
+        return s
+    }
+    public func visualDescription() -> String {
+        items.map { String(repeating: "  ", count: level(of: $0)) + (below[$0, default: []].isEmpty ? "*" : open.contains($0) ? "-" : "+") + " \($0)\n" }.joined()
+    }
+
+    public mutating func append(_ items: [ItemIdentifierType], to parent: ItemIdentifierType? = nil) {
+        if let parent { _ = need(parent) }
+        put(items, to: parent, at: children(parent).count)
+    }
+    public mutating func insert(_ items: [ItemIdentifierType], before item: ItemIdentifierType) { let (p, n) = spot(item); put(items, to: p, at: n) }
+    public mutating func insert(_ items: [ItemIdentifierType], after item: ItemIdentifierType) { let (p, n) = spot(item); put(items, to: p, at: n + 1) }
+    public mutating func insert(_ snapshot: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>, before item: ItemIdentifierType) { let (p, n) = spot(item); graft(snapshot, snapshot.rootItems, to: p, at: n) }
+    @discardableResult
+    public mutating func insert(_ snapshot: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>, after item: ItemIdentifierType) -> ItemIdentifierType {
+        let (p, n) = spot(item)
+        graft(snapshot, snapshot.rootItems, to: p, at: n + 1)
+        return snapshot.rootItems.last ?? item
+    }
+    public mutating func replace(childrenOf parent: ItemIdentifierType, using snapshot: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>) {
+        for c in children(need(parent)) { drop(c) }
+        below[parent] = nil
+        graft(snapshot, snapshot.rootItems, to: parent, at: 0)
+    }
+    public mutating func delete(_ items: [ItemIdentifierType]) {
+        for i in items where known.contains(i) {  // it may have gone with its parent
+            let (p, n) = spot(i)
+            if let p { below[p]!.remove(at: n) } else { rootItems.remove(at: n) }
+            drop(i)
+        }
+    }
+    public mutating func deleteAll() { self = Self() }
+    public mutating func expand(_ items: [ItemIdentifierType]) { for i in items { open.insert(need(i)) } }
+    public mutating func collapse(_ items: [ItemIdentifierType]) { for i in items { open.remove(need(i)) } }
+
+    private func need(_ i: I) -> I { precondition(known.contains(i), "Item \(i) is not in the section snapshot"); return i }
+    private func children(_ p: I?) -> [I] { p.map { below[$0] ?? [] } ?? rootItems }
+    private func spot(_ i: I) -> (I?, Int) { let p = above[need(i)]; return (p, children(p).firstIndex(of: i)!) }
+    private func walk(_ from: [I], _ into: (I) -> Bool) -> [I] { from.flatMap { i in [i] + (into(i) ? walk(below[i] ?? [], into) : []) } }
+    private mutating func put(_ new: [I], to parent: I?, at n: Int) {
+        for i in new {
+            precondition(known.insert(i).inserted, "Item identifiers must be unique: \(i) is already in the section snapshot")
+            above[i] = parent
+        }
+        if let parent { below[parent, default: []].insert(contentsOf: new, at: n) } else { rootItems.insert(contentsOf: new, at: n) }
+    }
+    private mutating func graft(_ s: Self, _ branches: [I], to parent: I?, at n: Int) {
+        put(branches, to: parent, at: n)
+        for b in branches {
+            if s.open.contains(b) { open.insert(b) }
+            if let c = s.below[b], !c.isEmpty { graft(s, c, to: b, at: 0) }
+        }
+    }
+    private mutating func drop(_ i: I) { for c in below[i] ?? [] { drop(c) }; below[i] = nil; above[i] = nil; known.remove(i); open.remove(i) }
+}
+/// What the user changed by dragging an item.
+public struct NSDiffableDataSourceTransaction<SectionIdentifierType: Hashable, ItemIdentifierType: Hashable> {
+    public let initialSnapshot, finalSnapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>
+    public let difference: CollectionDifference<ItemIdentifierType>
+    public let sectionTransactions: [NSDiffableDataSourceSectionTransaction<SectionIdentifierType, ItemIdentifierType>]
+}
+public struct NSDiffableDataSourceSectionTransaction<SectionIdentifierType: Hashable, ItemIdentifierType: Hashable> {
+    public let sectionIdentifier: SectionIdentifierType
+    public let initialSnapshot, finalSnapshot: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>
+    public let difference: CollectionDifference<ItemIdentifierType>
+}
+
 /// Objective-C sees a number in place of each section and item. Equal values get the same number.
 final class _Numbers<Value: Hashable> {
     private var numbers: [Value: Int] = [:], values: [Int: Value] = [:], last = 0
@@ -321,19 +467,113 @@ open class UICollectionViewDiffableDataSource<SectionIdentifierType: Hashable, I
     public typealias CellProvider = (_ collectionView: UICollectionView, _ indexPath: IndexPath, _ itemIdentifier: ItemIdentifierType) -> UICollectionViewCell?
     public typealias SupplementaryViewProvider = (_ collectionView: UICollectionView, _ elementKind: String, _ indexPath: IndexPath) -> UICollectionReusableView?
     let differ = _Differ<SectionIdentifierType, ItemIdentifierType>()
+    private var trees: [SectionIdentifierType: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>] = [:]  // of the sections that have one
+
+    public struct ReorderingHandlers {
+        /// Items can't be moved without it.
+        public var canReorderItem: ((ItemIdentifierType) -> Bool)?
+        public var willReorder: ((NSDiffableDataSourceTransaction<SectionIdentifierType, ItemIdentifierType>) -> Void)?
+        public var didReorder: ((NSDiffableDataSourceTransaction<SectionIdentifierType, ItemIdentifierType>) -> Void)?
+        public init() {}
+    }
+    public struct SectionSnapshotHandlers<ItemType: Hashable> {
+        public var shouldExpandItem: ((ItemType) -> Bool)?
+        public var willExpandItem: ((ItemType) -> Void)?
+        public var shouldCollapseItem: ((ItemType) -> Bool)?
+        public var willCollapseItem: ((ItemType) -> Void)?
+        public var snapshotForExpandingParent: ((ItemType, NSDiffableDataSourceSectionSnapshot<ItemType>) -> NSDiffableDataSourceSectionSnapshot<ItemType>)?
+        public init() {}
+    }
+    open var reorderingHandlers = ReorderingHandlers()
+    open var sectionSnapshotHandlers = SectionSnapshotHandlers<ItemIdentifierType>()
     public init(collectionView: UICollectionView, cellProvider: @escaping CellProvider) {
         _begin(); super.init()
         let items = differ.items
         let provider: (UICollectionView, IndexPath, NSNumber) -> UICollectionViewCell? = { cellProvider($0, $1, items.value($2)) }
         if _end() { _construct(self, _sel_initCollection) { o, f in _makeDataSource(f, o, _sel_initCollection, collectionView, _providerBlock(provider)) } }
+        simToggle = { [weak self] p in self?.toggle(p) }
+        simBranch = { [weak self] p in
+            guard let self, let i = self.differ.current.item(p), let t = self.trees[self.differ.current.sections[p.section].id] else { return -1 }
+            return t.level(of: i) * 2 + (t.isExpanded(i) ? 1 : 0)
+        }
     }
     open func snapshot() -> NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType> { differ.current }
     open func apply(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>, animatingDifferences: Bool = true, completion: (() -> Void)? = nil) {
+        prune(snapshot)
         _applySnapshot(self, differ.objc(snapshot), animatingDifferences: animatingDifferences, completion: completion)
     }
     open func applySnapshotUsingReloadData(_ snapshot: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>, completion: (() -> Void)? = nil) {
+        prune(snapshot)
         _reloadSnapshot(self, differ.objc(snapshot)); completion?()
     }
+
+    open func apply(_ snapshot: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>, to section: SectionIdentifierType, animatingDifferences: Bool = true, completion: (() -> Void)? = nil) {
+        var all = differ.current
+        if all.indexOfSection(section) == nil { all.appendSections([section]) }
+        all.deleteItems(all.itemIdentifiers(inSection: section))
+        all.appendItems(snapshot.visibleItems, toSection: section)
+        trees[section] = snapshot
+        apply(all, animatingDifferences: animatingDifferences, completion: completion)
+    }
+    open func snapshot(for section: SectionIdentifierType) -> NSDiffableDataSourceSectionSnapshot<ItemIdentifierType> {
+        if let t = trees[section] { return t }
+        var t = NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>()
+        if differ.current.indexOfSection(section) != nil { t.append(differ.current.itemIdentifiers(inSection: section)) }
+        return t
+    }
+    // A tree is forgotten once a plain snapshot gives its section other items.
+    private func prune(_ s: NSDiffableDataSourceSnapshot<SectionIdentifierType, ItemIdentifierType>) {
+        for (id, t) in trees where s.indexOfSection(id).map({ s.sections[$0].items != t.visibleItems }) ?? true { trees[id] = nil }
+    }
+    private func toggle(_ p: IndexPath) {
+        guard let i = differ.current.item(p), let section = sectionIdentifier(for: p.section), var t = trees[section], t.contains(i) else { return }
+        let h = sectionSnapshotHandlers
+        if t.isExpanded(i) {
+            guard h.shouldCollapseItem?(i) ?? true else { return }
+            h.willCollapseItem?(i)
+            t.collapse([i])
+        } else {
+            guard h.shouldExpandItem?(i) ?? true else { return }
+            h.willExpandItem?(i)
+            if let more = h.snapshotForExpandingParent { t.replace(childrenOf: i, using: more(i, t.snapshot(of: i))) }
+            t.expand([i])
+        }
+        apply(t, to: section)
+    }
+
+    open override func collectionView(_ collectionView: UICollectionView, canMoveItemAt indexPath: IndexPath) -> Bool {
+        differ.current.item(indexPath).flatMap { reorderingHandlers.canReorderItem?($0) } ?? false
+    }
+    open override func collectionView(_ collectionView: UICollectionView, moveItemAt from: IndexPath, to: IndexPath) {
+        let old = differ.current
+        guard let item = old.item(from), let a = sectionIdentifier(for: from.section), let b = sectionIdentifier(for: to.section) else { return }
+        var new = old
+        new.deleteItems([item])
+        let next = new.item(to), last = new.itemIdentifiers(inSection: b).last
+        if let next { new.insertItems([item], beforeItem: next) } else { new.appendItems([item], toSection: b) }
+        let was = snapshot(for: a), was2 = snapshot(for: b), branch = was.snapshot(of: item, includingParent: true)
+        var ta = was
+        ta.delete([item])
+        var tb = a == b ? ta : was2
+        // Under the last item of its own folder it stays in there.
+        let above = to.item > 0 ? new.itemIdentifiers(inSection: b)[to.item - 1] : nil
+        if a == b, let above, let folder = was.parent(of: item), tb.parent(of: above) == folder { tb.insert(branch, after: above) }
+        else if let next { tb.insert(branch, before: next) } else if let last { tb.insert(branch, after: last) } else { tb = branch }
+        if a == b { ta = tb }
+        func part(_ id: SectionIdentifierType, _ x: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>, _ y: NSDiffableDataSourceSectionSnapshot<ItemIdentifierType>) -> NSDiffableDataSourceSectionTransaction<SectionIdentifierType, ItemIdentifierType> {
+            .init(sectionIdentifier: id, initialSnapshot: x, finalSnapshot: y, difference: y.items.difference(from: x.items))
+        }
+        let t = NSDiffableDataSourceTransaction(initialSnapshot: old, finalSnapshot: new, difference: new.itemIdentifiers.difference(from: old.itemIdentifiers),
+                                                sectionTransactions: a == b ? [part(a, was, ta)] : [part(a, was, ta), part(b, was2, tb)])
+        reorderingHandlers.willReorder?(t)
+        super.collectionView(collectionView, moveItemAt: from, to: to)
+        differ.current = new
+        if trees[a] != nil { trees[a] = ta }
+        if trees[b] != nil { trees[b] = tb }
+        // Once the collection view has caught up, so that the app may apply another snapshot.
+        if let done = reorderingHandlers.didReorder { DispatchQueue.main.async { done(t) } }
+    }
+
     open func itemIdentifier(for indexPath: IndexPath) -> ItemIdentifierType? { differ.current.item(indexPath) }
     open func indexPath(for itemIdentifier: ItemIdentifierType) -> IndexPath? { differ.current.path(itemIdentifier) }
     open func sectionIdentifier(for index: Int) -> SectionIdentifierType? { differ.current.sections.indices.contains(index) ? differ.current.sections[index].id : nil }

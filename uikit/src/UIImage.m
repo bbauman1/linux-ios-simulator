@@ -112,6 +112,9 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
 static NSString *SymbolLook(UITraitCollection *t) { return [NSString stringWithFormat:@"%d %d", (int)(t.userInterfaceStyle == UIUserInterfaceStyleDark), (int)t.userInterfaceLevel]; }
 
 @implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; NSString *_drawnFor; UIImageAsset *_asset; }
+static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOrientation
+// _i is upright and what gets drawn; CGImage has the pixels as they were stored.
+- (void)simKeep:(CGImageRef)i as:(UIImageOrientation)o { CGImageRetain(i); CGImageRelease(_cg); _cg = i; _imageOrientation = o; }
 // Takes over the caller's reference.
 - (instancetype)initTaking:(SrImage *)i {
   if (!i) return nil;
@@ -122,6 +125,7 @@ static NSString *SymbolLook(UITraitCollection *t) { return [NSString stringWithF
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (UIImage *)simVariant {
   UIImage *v = [[UIImage alloc] initTaking:sr_retain(_i)];
+  [v simKeep:_cg as:_imageOrientation];
   v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode;
   v->_simResizable = _simResizable; v->_tint = _tint; v->_bundle = _bundle; v->_name = _name;
   v->_images = _images; v->_duration = _duration;
@@ -309,37 +313,41 @@ static NSString *SymbolLook(UITraitCollection *t) { return [NSString stringWithF
   return d ? [self initWithData:d scale:[base hasSuffix:@"@3x"] ? 3 : [base hasSuffix:@"@2x"] ? 2 : 1] : nil;
 }
 - (instancetype)initWithData:(NSData *)d { return [self initWithData:d scale:1]; }
-- (instancetype)initWithData:(NSData *)d scale:(CGFloat)s { return [self initTaking:sr_image_create_encoded(d.bytes, d.length, s)]; }
+- (instancetype)initWithData:(NSData *)d scale:(CGFloat)s {
+  SrImageFile *f = d.length ? sr_image_file_open(d.bytes, d.length) : NULL;
+  int32_t turn = f ? sr_image_file_orientation(f) : 1;
+  BOOL opaque = f && !sr_image_file_has_alpha(f);
+  SrImage *i = sr_image_create_encoded(d.bytes, d.length, s);
+  if (!i && f) {  // GIFs, and files that are cut off
+    SrImage *first = sr_image_file_copy_frame(f, 0, 0);
+    if (first) { i = sr_image_copy_with_scale(first, s); sr_release(first); }
+  }
+  if (f) sr_release(f);
+  if (!i) return nil;
+  CGImageRef cg = (CGImageRef)(__bridge_retained void *)[[SIMCGImage alloc] initTaking:i];
+  ((__bridge SIMCGImage *)(void *)cg)->_opaque = opaque;
+  UIImageOrientation o = UIImageOrientationUp;
+  for (int k = 0; k < 8; k++) if (kExif[k] == turn) o = k;
+  self = [self initWithCGImage:cg scale:s orientation:o];
+  CGImageRelease(cg);
+  return self;
+}
 + (UIImage *)imageWithCGImage:(CGImageRef)i scale:(CGFloat)s orientation:(UIImageOrientation)o { return [[self alloc] initWithCGImage:i scale:s orientation:o]; }
 - (instancetype)initWithCGImage:(CGImageRef)i scale:(CGFloat)s orientation:(UIImageOrientation)o {
   if (!i) return nil;
-  if (o == UIImageOrientationUp) return [self initTaking:sr_image_copy_with_scale(SIMImage(i), s)];
-  double w = CGImageGetWidth(i), h = CGImageGetHeight(i);
-  BOOL side = o == UIImageOrientationLeft || o == UIImageOrientationRight || o == UIImageOrientationLeftMirrored || o == UIImageOrientationRightMirrored;
-  SrContext *c = sr_context_create_bitmap(side ? h : w, side ? w : h, 1);
-  switch (o) {  // from stored pixels to upright ones
-    case UIImageOrientationDown: sr_context_concat(c, (SrAffine){-1, 0, 0, -1, w, h}); break;
-    case UIImageOrientationLeft: sr_context_concat(c, (SrAffine){0, -1, 1, 0, 0, w}); break;
-    case UIImageOrientationRight: sr_context_concat(c, (SrAffine){0, 1, -1, 0, h, 0}); break;
-    case UIImageOrientationUpMirrored: sr_context_concat(c, (SrAffine){-1, 0, 0, 1, w, 0}); break;
-    case UIImageOrientationDownMirrored: sr_context_concat(c, (SrAffine){1, 0, 0, -1, 0, h}); break;
-    case UIImageOrientationLeftMirrored: sr_context_concat(c, (SrAffine){0, 1, 1, 0, 0, 0}); break;
-    default: sr_context_concat(c, (SrAffine){0, -1, -1, 0, h, w});
-  }
-  sr_context_set_image_filter(c, SR_FILTER_NONE);
-  sr_context_draw_image(c, SIMImage(i), sr_rect(0, 0, w, h));
-  SrImage *turned = sr_context_copy_image(c);
-  SrImage *scaled = sr_image_copy_with_scale(turned, s);
-  sr_release(turned); sr_release(c);
-  return [self initTaking:scaled];
+  if (o == UIImageOrientationUp) { if ((self = [self initTaking:sr_image_copy_with_scale(SIMImage(i), s)])) [self simKeep:i as:o]; return self; }
+  SrImage *upright = sr_image_copy_upright(SIMImage(i), kExif[o]), *scaled = sr_image_copy_with_scale(upright, s);
+  sr_release(upright);
+  if ((self = [self initTaking:scaled])) [self simKeep:i as:o];
+  return self;
 }
-- (UIImageOrientation)imageOrientation { return UIImageOrientationUp; }
-- (instancetype)initWithCGImage:(CGImageRef)i { return [self initTaking:sr_retain(SIMImage(i))]; }
+- (instancetype)initWithCGImage:(CGImageRef)i { return [self initWithCGImage:i scale:1 orientation:UIImageOrientationUp]; }
 - (CGSize)size { SrSize s = sr_image_size(_i); return CGSizeMake(s.width, s.height); }
 - (CGFloat)scale { return sr_image_scale(_i); }
 // Lives until the autorelease pool drains, as apps often let go of the UIImage and keep using this.
 extern id objc_retainAutorelease(id);
 - (CGImageRef)CGImage { return (__bridge CGImageRef)objc_retainAutorelease((__bridge id)_cg); }
+- (SrImage *)simUpright { return _i; }
 - (UIColor *)simTint { return _tint; }
 - (UIImage *)imageWithRenderingMode:(UIImageRenderingMode)m { UIImage *v = [self simVariant]; v->_renderingMode = m; return v; }
 - (UIImage *)stretchableImageWithLeftCapWidth:(NSInteger)l topCapHeight:(NSInteger)t {
@@ -377,7 +385,7 @@ extern id objc_retainAutorelease(id);
 static void Append(void *user, const void *bytes, size_t n) { [(__bridge NSMutableData *)user appendBytes:bytes length:n]; }
 static NSData *Encode(UIImage *i, double q) {
   NSMutableData *d = [NSMutableData new];
-  return i && sr_image_encode(SIMImage(i.CGImage), q, Append, (__bridge void *)d) ? d : nil;
+  return i && sr_image_encode(i.simUpright, q, Append, (__bridge void *)d) ? d : nil;
 }
 void UIImageWriteToSavedPhotosAlbum(UIImage *i, id target, SEL done, void *context) {
   NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Photos"];
@@ -495,7 +503,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   UIImage *i = [[self simConfigured:_running && _frame ? _frame : _highlighted && _highlightedImage ? _highlightedImage : _image] simImageForTraits:t];
   CALayer *l = self.layer;
   SrLayer *s = l.srLayer;
-  l.contents = (__bridge id)i.CGImage;
+  l.contents = i.imageOrientation == UIImageOrientationUp ? (__bridge id)i.CGImage : (id)[[SIMCGImage alloc] initTaking:sr_retain(i.simUpright)];
   UIViewContentMode m = self.contentMode;  // SrGravity is the same list without Redraw
   sr_layer_set_number(s, SR_CONTENTS_GRAVITY, m < UIViewContentModeRedraw ? (int)m : m == UIViewContentModeRedraw ? 0 : (int)m - 1);
   BOOL template = i.renderingMode == UIImageRenderingModeAlwaysTemplate || (i.symbolImage && i.renderingMode == UIImageRenderingModeAutomatic);
