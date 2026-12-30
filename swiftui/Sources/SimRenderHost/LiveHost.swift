@@ -20,6 +20,8 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
     private var started: (pixels: UnsafeMutableRawPointer, bytesPerRow: Int, movedPictures: UInt64?)?
     /// How often in a row a frame was only drawn again for the status bar.
     private var redraws = 0
+    /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since.
+    private var end = 0.0, loops = false
     private var statusBar: StatusBar!
 
     /// The finger that is down, and what to add to its times to get ours.
@@ -81,6 +83,7 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
                 let tree = host.render(at: time)
                 statusBar.update(host.statusBar)
                 animator.update(tree, animation: host.animation, at: time)
+                if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             }
             tree = animator.frame(at: time)
         }
@@ -94,7 +97,9 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         let due = lastFrame + 1 / 60
         lastFrame = due <= time && time < due + 1 / 60 ? due : time
         // Work that was queued on the main actor needs a turn of the run loop to show its effect.
-        if started == nil, !needsRender, !needsSettling, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
+        // Animations without an end draw in every pass.
+        let hasDrawn = started == nil || animator.isAnimating && time >= end
+        if hasDrawn, !needsRender, !needsSettling || animator.isAnimating, !host.needsUpdate || loops, !host.isAdvancing, time >= end { quietPasses += 1 } else { quietPasses = 0 }
         if quietPasses > 2 {
             for id in waitingForIdle { simlink_reply_ok(link, id) }
             waitingForIdle = []

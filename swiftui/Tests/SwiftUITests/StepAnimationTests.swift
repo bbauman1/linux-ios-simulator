@@ -50,6 +50,21 @@ import Testing
         if case .shape = node.content, node.frame.height == 10 { return [frame] }
         return node.children.flatMap { shapes($0, frame.origin) }
     }
+    @Test func loopsDontCountAsChanges() async throws {
+        struct Page: View {
+            @State var taps = 0
+            var body: some View { VStack { Button("Tap \(taps)") { taps += 1 }; Color.red.phaseAnimator([1.0, 0.5]) { $0.opacity($1) } animation: { _ in .linear(duration: 0.01) } } }
+        }
+        let host = phone(Page())
+        host.render()
+        #expect(!host.isOnlyLooping)
+        for _ in 0..<200 where !host.needsUpdate { try await Task.sleep(for: .milliseconds(5)) }
+        host.render()
+        #expect(host.isOnlyLooping)
+        host.tap(host.element(label: "Tap 0"))
+        host.render()
+        #expect(!host.isOnlyLooping)
+    }
     @Test func changesInOnAppearAnimate() {
         struct Letter: View {
             @State var isGone = false

@@ -38,7 +38,9 @@ public struct PhaseAnimator<Phase: Equatable, Content: View>: View {
                     repeat {
                         for next in 1...phases.count {
                             let next = next % phases.count, animation = animation(phases[next])
-                            withAnimation(animation) { index = next }
+                            var transaction = Transaction(animation: animation)
+                            transaction.isEndless = trigger == nil
+                            withTransaction(transaction) { index = next }
                             // A step without an animation still shows for a frame.
                             let wait = min(max(animation?.duration ?? 0, 1 / 60), 1e6)
                             do { try await Task.sleep(nanoseconds: UInt64(wait * 1e9)) } catch { return }

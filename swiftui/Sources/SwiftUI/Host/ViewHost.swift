@@ -37,6 +37,9 @@ import Foundation
     private var steps: [DrawingStep] = []
     /// Whether a state has changed, or views were placed, since the last step or `render()`.
     private var hasChanged = false, hasLaidOut = false
+    private var hasOwnChange = true
+    /// Whether the last `render()` only shows changes that go on for good, see `Transaction.isEndless`.
+    public private(set) var isOnlyLooping = false
     /// While the actions of views run in the middle of an update, when nothing is being evaluated or placed.
     private var isActing = false
     /// Changes without an animation that answer another change move along with it.
@@ -215,6 +218,7 @@ import Foundation
     /// Asks for another layout from inside one, because sizes turned out to be others than assumed.
     func measureAgain() { needsLayout = true }
     private func noteAnimation() {
+        if !Transaction.current.isEndless { hasOwnChange = true }
         if let animation = Transaction.current.animation, !Transaction.current.disablesAnimations { pendingAnimation = animation }
     }
     /// Runs `action` once the current update has been laid out.
@@ -262,6 +266,7 @@ import Foundation
         isUpdateRequested = false
         animation = pendingAnimation
         pendingAnimation = nil
+        (isOnlyLooping, hasOwnChange) = (!hasOwnChange, false)
         (hasChanged, hasLaidOut) = (false, false)
         drawingCount += 1
         guard !steps.isEmpty else { return tree }
