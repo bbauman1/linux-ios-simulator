@@ -147,7 +147,7 @@ private struct GaugeStyleBody<S: GaugeStyle>: View {
 private struct GaugeStyleKey: EnvironmentKey { static var defaultValue: AnyGaugeStyle? { nil } }
 extension EnvironmentValues { var gaugeStyle: AnyGaugeStyle? { get { self[GaugeStyleKey.self] } set { self[GaugeStyleKey.self] = newValue } } }
 extension View {
-    nonisolated public func gaugeStyle<S: GaugeStyle>(_ style: S) -> some View { environment(\.gaugeStyle, AnyGaugeStyle { AnyView(GaugeStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+    nonisolated public func gaugeStyle<S: GaugeStyle>(_ style: S) -> some View { changeEnvironment(\.gaugeStyle, by: style) { $0 = AnyGaugeStyle { AnyView(GaugeStyleBody(box: StyleBox(style: style), configuration: $0)) } } }
 }
 
 public struct Gauge<Label: View, CurrentValueLabel: View, BoundsLabel: View, MarkedValueLabels: View>: View {

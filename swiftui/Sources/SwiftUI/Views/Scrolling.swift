@@ -332,10 +332,8 @@ extension View {
     /// Whether lists, forms and text editors have their usual background.
     nonisolated public func scrollContentBackground(_ visibility: Visibility) -> some View { environment(\.hidesScrollBackground, visibility == .hidden) }
     nonisolated public func scrollIndicators(_ visibility: ScrollIndicatorVisibility, axes: Axis.Set = [.vertical, .horizontal]) -> some View {
-        transformEnvironment(\.self) {
-            if axes.contains(.horizontal) { $0.horizontalScrollIndicatorVisibility = visibility }
-            if axes.contains(.vertical) { $0.verticalScrollIndicatorVisibility = visibility }
-        }
+        transformEnvironment(\.horizontalScrollIndicatorVisibility) { if axes.contains(.horizontal) { $0 = visibility } }
+            .transformEnvironment(\.verticalScrollIndicatorVisibility) { if axes.contains(.vertical) { $0 = visibility } }
     }
     // Indicators aren't drawn, so there is nothing to flash.
     /// The index at the side of a list isn't drawn.

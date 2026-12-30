@@ -1,11 +1,11 @@
 import Foundation
 import FoundationAdditions
 
-public enum CLAuthorizationStatus: Int32, Sendable { case notDetermined, restricted, denied, authorizedAlways, authorizedWhenInUse; public static var authorized: Self { .authorizedAlways } }
-public enum CLAccuracyAuthorization: Int, Sendable { case fullAccuracy, reducedAccuracy }
-public enum CLActivityType: Int, Sendable { case other = 1, automotiveNavigation, fitness, otherNavigation, airborne }
-public enum CLDeviceOrientation: Int32, Sendable { case unknown, portrait, portraitUpsideDown, landscapeLeft, landscapeRight, faceUp, faceDown }
-public enum CLRegionState: Int, Sendable { case unknown, inside, outside }
+/*@objc(CLAuthorizationStatus)*/ public enum CLAuthorizationStatus: Int32, Sendable { case notDetermined, restricted, denied, authorizedAlways, authorizedWhenInUse; public static var authorized: Self { .authorizedAlways } }
+/*@objc(CLAccuracyAuthorization)*/ public enum CLAccuracyAuthorization: Int, Sendable { case fullAccuracy, reducedAccuracy }
+/*@objc(CLActivityType)*/ public enum CLActivityType: Int, Sendable { case other = 1, automotiveNavigation, fitness, otherNavigation, airborne }
+/*@objc(CLDeviceOrientation)*/ public enum CLDeviceOrientation: Int32, Sendable { case unknown, portrait, portraitUpsideDown, landscapeLeft, landscapeRight, faceUp, faceDown }
+/*@objc(CLRegionState)*/ public enum CLRegionState: Int, Sendable { case unknown, inside, outside }
 
 /// Where the device is: SIM_LOCATION=<latitude>,<longitude>, and then where `tapsim set_location` moves it. SIM_LOCATION also answers the
 /// question for permission: yes with a place, no with "deny". Without it the user is asked once, and an app that may know the place hears that
@@ -109,7 +109,7 @@ extension CLLocationManagerDelegate {
 }
 
 /// The delegate hears everything on the main thread. A manager reports a location when it starts and whenever the device moves.
-open class CLLocationManager: NSObject, @unchecked Sendable {
+/*@objc(CLLocationManager)*/ /*@objcMembers*/ open class CLLocationManager: NSObject, @unchecked Sendable {
   /// The first thing a delegate hears is the status, as on iOS.
   open weak var delegate: (any CLLocationManagerDelegate)? { didSet { if delegate != nil { tellStatus() } } }
   open var desiredAccuracy = kCLLocationAccuracyBest, distanceFilter = kCLDistanceFilterNone, headingFilter: CLLocationDegrees = 1
@@ -135,8 +135,8 @@ open class CLLocationManager: NSObject, @unchecked Sendable {
   open func requestWhenInUseAuthorization() { Device.ask(.authorizedWhenInUse) }
   open func requestAlwaysAuthorization() { Device.ask(.authorizedAlways) }
   open func requestTemporaryFullAccuracyAuthorization(withPurposeKey purposeKey: String, completion: (((any Error)?) -> Void)? = nil) { completion?(nil) }
-  open func requestTemporaryFullAccuracyAuthorization(withPurposeKey purposeKey: String) async throws {}
-  @_disfavoredOverload open func requestTemporaryFullAccuracyAuthorization(withPurposeKey purposeKey: String) {}
+  /*@nonobjc*/ open func requestTemporaryFullAccuracyAuthorization(withPurposeKey purposeKey: String) async throws {}
+  /*@nonobjc*/ @_disfavoredOverload open func requestTemporaryFullAccuracyAuthorization(withPurposeKey purposeKey: String) {}
 
   func tellStatus() {
     tell { $0.locationManagerDidChangeAuthorization($1); $0.locationManager($1, didChangeAuthorization: Device.status) }

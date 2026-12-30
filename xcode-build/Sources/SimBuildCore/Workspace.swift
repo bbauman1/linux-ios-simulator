@@ -80,6 +80,7 @@ public enum Workspace {
                 for plugin in target.pluginProducts { packages.connectPlugin(target, named: plugin.product, package: plugin.package) }
             }
         }
+        CompiledLibraries.adopt(graph)
         CocoaPods.adapt(graph)
         LinkerFlags.resolve(graph)
         for target in graph.allTargets where !target.buildRulePatterns.isEmpty {
