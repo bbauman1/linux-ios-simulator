@@ -339,6 +339,7 @@ struct SrContext : SrObject {
     std::vector<State> stack{State{}};
     State &s() { return stack.back(); }
 
+    bool turns() const { return !recorder && canvas->getLocalToDeviceAs3x3().isSimilarity(); }
     sk_sp<SkImageFilter> shadow() {
         State &st = s();
         if (st.shadow.fA <= 0) return nullptr;
@@ -352,7 +353,7 @@ struct SrContext : SrObject {
             k = std::sqrt(std::fabs(i->getScaleX() * i->getScaleY() - i->getSkewX() * i->getSkewY()));
         }
         float sigma = (float)st.shadow_blur / 2 * k;
-        return SkImageFilters::DropShadow(off.x(), off.y(), sigma, sigma, st.shadow, SkColorSpace::MakeSRGB(), nullptr);
+        return soft_shadow(off, sigma, st.shadow, turns());
     }
     SkPaint paint(bool stroke = false) {
         State &st = s();
@@ -645,7 +646,10 @@ void sr_context_draw_gradient(SrContext *c, SrGradientType type, const SrColor *
     if (!shader) return;
     SkPaint p = c->image_paint();
     p.setShader(std::move(shader));
-    c->canvas->drawPaint(p);
+    // Recorded, a paint counts as covering everything, and so would a shadow or blur around it.
+    const SkRect area = c->canvas->getLocalClipBounds();
+    if (p.getImageFilter() || c->canvas->getTotalMatrix().hasPerspective()) c->canvas->drawPaint(p);
+    else if (!area.isEmpty()) c->canvas->drawRect(area.makeOutset(1, 1), p);
 }
 void sr_context_draw_text(SrContext *c, const SrTextLayout *t, SrPoint origin) {
     NEED_CANVAS();
@@ -729,7 +733,7 @@ void sr_context_begin_filter_layer(SrContext *c, double blur, const double *matr
     // Colour first, then blur, then the shadow of the result.
     sk_sp<SkImageFilter> f;
     if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(matrix), nullptr);
-    if (blur > 0) f = SkImageFilters::Blur((float)blur, (float)blur, f);
+    if (blur > 0) f = soft_blur((float)blur, c->turns(), f);
     if (auto shadow = p.refImageFilter()) f = f ? SkImageFilters::Compose(shadow, f) : shadow;
     p.setImageFilter(std::move(f));
     c->begin_group(p);

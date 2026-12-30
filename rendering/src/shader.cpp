@@ -107,7 +107,8 @@ private:
         SkIRect r(ctx.desiredOutput());
         if (effect_ >= 0) {
             const Box need = outset(map, ctx.desiredOutput(), {reach_.width() + 1, reach_.height() + 1});
-            auto [image, origin] = this->getChildOutput(0, ctx.withNewDesiredOutput(need)).imageAndOffset(ctx);
+            const skif::Context wider = ctx.withNewDesiredOutput(need);  // what is asked for also crops the picture
+            auto [image, origin] = this->getChildOutput(0, wider).imageAndOffset(wider);
             if (image) {
                 if (!SkSpecialImages::AsBitmap(image.get(), &in)) return {};
                 if (!known(in.colorType())) {

@@ -285,6 +285,7 @@ struct Renderer {
         paint.setColor4f(sk(c));
         canvas->drawPath(ring.detach(), paint);
     }
+    bool turns() const { return canvas->getSurface() && canvas->getLocalToDeviceAs3x3().isSimilarity(); }
     void draw_backdrop(const Presentation &p, float alpha) {
         if (auto &v = p.get(SR_MATERIAL); v != defaults()[SR_MATERIAL].value) {
             SrMaterial m;
@@ -444,7 +445,7 @@ struct Renderer {
             set_blend(paint, blend);
             sk_sp<SkImageFilter> f;
             if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
-            if (blur > 0) f = SkImageFilters::Blur((float)blur, (float)blur, f);
+            if (blur > 0) f = soft_blur((float)blur, turns(), f);
             paint.setImageFilter(std::move(f));
             SkRect b = extent(l, p);
             // Skia takes a blender of its own kind to change everything it can reach.
@@ -471,7 +472,7 @@ struct Renderer {
                 shadow = false;
             } else {
                 SkPaint paint;
-                paint.setImageFilter(SkImageFilters::DropShadow((float)o[0], (float)o[1], sigma, sigma, sk(c), SkColorSpace::MakeSRGB(), nullptr));
+                paint.setImageFilter(soft_shadow({(float)o[0], (float)o[1]}, sigma, sk(c), turns()));
                 SkRect b = extent(l, p);
                 canvas->saveLayer(&b, &paint);
             }
