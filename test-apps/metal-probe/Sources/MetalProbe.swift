@@ -1029,7 +1029,98 @@ func smoothing() -> Section {
     return c.out
 }
 
-let sections: [(String, () -> Section)] = [("train-recurrent", recurrent), ("train-recurrent-weights", recurrentTraining), ("train-boxes", boxLoss), ("train-small", smallNumbers), ("train-smooth", smoothing),
+// MARK: A second look at what the first left open
+
+/// Copies weights into matrices of the layer's own types, with a bias as a column.
+func weightCopies() -> Section {
+    let c = Graphs(), kinds = recurrentKinds()
+    let ids: [(String, Int, MPSRNNMatrixId, Int, Int, MPSDataType)] = [
+        ("one gate, input", 0, .SingleGateInputWeights, 2, 3, .float16), ("one gate, recurrent", 0, .singleGateRecurrentWeights, 2, 2, .float16), ("one gate, bias", 0, .singleGateBiasTerms, 2, 1, .float32),
+        ("LSTM, forget input", 2, .lstmForgetGateInputWeights, 2, 3, .float16), ("LSTM, forget bias", 2, .lstmForgetGateBiasTerms, 2, 1, .float32), ("LSTM, forget memory", 2, .lstmForgetGateMemoryWeights, 2, 2, .float32), ("GRU, output input", 4, .gruOutputGateInputWeights, 2, 3, .float16)]
+    for (n, i, id, rows, columns, type) in ids { c.note(n) {
+        let found = NSMutableArray(), k = MPSRNNMatrixTrainingLayer(device: device, rnnDescriptor: kinds[i].1, trainableWeights: found), row = MPSMatrixDescriptor.rowBytes(forColumns: columns, dataType: type)
+        let m = MPSMatrix(device: device, descriptor: MPSMatrixDescriptor(rows: rows, columns: columns, rowBytes: row, dataType: type))
+        run { k.encodeCopyWeights(commandBuffer: $0, weights: found.compactMap { $0 as? MPSMatrix }, matrixId: id, matrix: m, copyFromWeightsToMatrix: true, matrixOffset: MTLOrigin(x: 0, y: 0, z: 0)) }
+        return ["": (0..<rows * columns).map { let p = m.data.contents() + $0 / columns * row; return type == .float16 ? Double(p.load(fromByteOffset: $0 % columns * 2, as: Float16.self)) : Double(p.load(fromByteOffset: $0 % columns * 4, as: Float.self)) }]
+    } }
+    return c.out
+}
+
+/// Boxes with sizes above zero, in grids of other shapes and with other losses
+func moreBoxes() -> Section {
+    let c = Graphs(); typealias Loss = MPSCNNLossType
+    /// Real boxes: cell, box, x, y, width, height, class
+    func go(_ w: Int, _ h: Int, _ anchors: [Float], _ classes: Int, _ real: [(Int, Int, [Float], Int)], _ kinds: [Loss] = [.sigmoidCrossEntropy, .huber, .sigmoidCrossEntropy, .softMaxCrossEntropy], how: MPSCNNReductionType = .none, _ change: (MPSCNNYOLOLossDescriptor) -> Void = { _ in }) -> Section {
+        let boxes = anchors.count / 2, each = 5 + classes, n = boxes * each, y = wild(w * h * n, 7); var t = [Float](repeating: 0, count: w * h * n)
+        for (cell, box, place, kind) in real { let at = cell * n + box * each; for i in 0..<4 { t[at + i] = place[i] }; t[at + 4] = 1; t[at + 5 + kind] = 1 }
+        let d = MPSCNNYOLOLossDescriptor.cnnLossDescriptor(withXYLossType: kinds[0], whLossType: kinds[1], confidenceLossType: kinds[2], classesLossType: kinds[3], reductionType: how, anchorBoxes: anchors.withUnsafeBufferPointer { Data(buffer: $0) }, numberOfAnchorBoxes: boxes)
+        if kinds[3] == .softMaxCrossEntropy { d.classesLossDescriptor.numberOfClasses = classes }
+        (d.scaleXY, d.scaleWH, d.scaleNoObject, d.scaleObject, d.scaleClass) = (1, 1, 1, 1, 1); change(d)
+        let size = MTLSize(width: w, height: h, depth: n), k = MPSCNNYOLOLoss(device: device, lossDescriptor: d), to = image(w, h, n), l = MPSCNNLossLabels(device: device, lossImageSize: how == .none ? size : MTLSize(width: 1, height: 1, depth: 1), labelsDescriptor: MPSCNNLossDataDescriptor(data: t.withUnsafeBufferPointer { Data(buffer: $0) }, layout: .HeightxWidthxFeatureChannels, size: size)!, weightsDescriptor: nil)
+        run { k.encode(commandBuffer: $0, sourceImage: image(w, h, n) { y[($1 * w + $0) * n + $2] }, labels: l, destinationImage: to) }; return ["gradient": numbers(to), "loss": numbers(l.lossImage())]
+    }
+    let one: [(Int, Int, [Float], Int)] = [(0, 0, [0.4, 0.6, 0.5, 0.4], 0)], two: [(Int, Int, [Float], Int)] = [(1, 0, [0.3, 0.7, 0.6, 0.5], 1), (3, 0, [0.6, 0.2, 0.3, 0.8], 2)]
+    c.note("1 x 1, one box") { go(1, 1, [0.5, 0.6], 2, one) }
+    c.note("1 x 1, one box, one class") { go(1, 1, [0.5, 0.6], 1, one) }
+    c.note("1 x 1, one box, three classes") { go(1, 1, [0.5, 0.6], 3, one) }
+    c.note("2 x 1, one box") { go(2, 1, [0.5, 0.6], 2, one) }
+    c.note("2 x 2, one box") { go(2, 2, [0.5, 0.6], 2, one) }
+    c.note("2 x 2, two boxes") { go(2, 2, [0.5, 0.6, 0.3, 0.2], 2, one) }
+    c.note("2 x 2, two boxes, second") { go(2, 2, [0.5, 0.6, 0.3, 0.2], 2, [(3, 1, [0.4, 0.6, 0.5, 0.4], 0)]) }
+    c.note("3 x 2, one box, three classes") { go(3, 2, [0.5, 0.6], 3, two) }
+    c.note("3 x 2, sum") { go(3, 2, [0.5, 0.6], 3, two, how: .sum) }; c.note("3 x 2, mean") { go(3, 2, [0.5, 0.6], 3, two, how: .mean) }
+    c.note("3 x 2, used") { go(3, 2, [0.5, 0.6], 3, two, how: .sumByNonZeroWeights) }
+    c.note("3 x 2, squared") { go(3, 2, [0.5, 0.6], 3, two, [.meanSquaredError, .meanSquaredError, .meanSquaredError, .meanSquaredError]) }
+    c.note("3 x 2, absolute") { go(3, 2, [0.5, 0.6], 3, two, [.meanAbsoluteError, .meanAbsoluteError, .meanAbsoluteError, .sigmoidCrossEntropy]) }
+    c.note("3 x 2, large boxes") { go(3, 2, [2, 3], 3, two) }
+    c.note("3 x 2, any overlap counts") { go(3, 2, [2, 3], 3, two) { $0.minIOUForObjectPresence = 0.1; $0.maxIOUForObjectAbsence = 0.05 } }
+    c.note("3 x 2, scales") { go(3, 2, [0.5, 0.6], 3, two) { ($0.scaleXY, $0.scaleWH, $0.scaleNoObject, $0.scaleObject, $0.scaleClass) = (2, 3, 5, 7, 11) } }
+    return c.out
+}
+
+/// Smoothing again, with counts in whole numbers, motion as a share of the picture and weights other than the usual ones
+func moreSmoothing() -> Section {
+    let c = Graphs(), w = 12, h = 8
+    func half(_ f: MTLPixelFormat, _ v: (Int, Int) -> [Float]) -> any MTLTexture {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: w, height: h, mipmapped: false); d.usage = [.shaderRead, .shaderWrite]; let t = device.makeTexture(descriptor: d)!; var all: [Float16] = []
+        for y in 0..<h { for x in 0..<w { all += v(x, y).map { Float16($0) } } }; t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: &all, bytesPerRow: all.count / h * 2); return t
+    }
+    func whole(_ v: (Int, Int) -> Int) -> any MTLTexture {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r16Uint, width: w, height: h, mipmapped: false); d.usage = [.shaderRead, .shaderWrite]; let t = device.makeTexture(descriptor: d)!; var all: [UInt16] = []
+        for y in 0..<h { for x in 0..<w { all.append(UInt16(v(x, y))) } }; t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: &all, bytesPerRow: w * 2); return t
+    }
+    func back(_ t: any MTLTexture, _ n: Int) -> [Double] { var all = [Float16](repeating: 0, count: w * h * n); t.getBytes(&all, bytesPerRow: w * n * 2, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0); return all.map(Double.init) }
+    func backWhole(_ t: any MTLTexture) -> [Double] { var all = [UInt16](repeating: 0, count: w * h); t.getBytes(&all, bytesPerRow: w * 2, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0); return all.map(Double.init) }
+    func noise(_ s: Int) -> any MTLTexture { half(.rgba16Float) { x, y in let e = sin(Float(x * 7 + y * 31 + s * 13) * 1.37) * 0.2, v: Float = x < 6 ? 0.8 : 0.3; return [v + e, v + e * 0.5, v, 0.02] } }
+    func empty(_ f: MTLPixelFormat, _ n: Int) -> any MTLTexture { half(f) { _, _ in .init(repeating: 0, count: n) } }
+    func motion(_ x: Float, _ y: Float) -> any MTLTexture { half(.rg16Float) { _, _ in [x / Float(w), y / Float(h)] } }
+    let walls = half(.rgba16Float) { x, _ in x < 6 ? [1, 0, 0, 1] : [3, 1, 0, 0] }, slope = half(.rgba16Float) { x, _ in [1 + Float(x) * 0.1, 0, 0, 1] }
+    let flat = half(.rgba16Float) { _, _ in [1, 0, 0, 1] }, bent = half(.rgba16Float) { x, y in let a = Float(x + y) * 0.1; return [1, sin(a), 0, cos(a)] }
+    let moments = half(.rg16Float) { x, y in [0.5 + Float(x) * 0.01, 0.3 + Float(y) * 0.01] }
+    func reproject(_ k: MPSSVGF, _ m: (any MTLTexture)?, _ now: any MTLTexture, _ before: any MTLTexture) -> Section {
+        let o = empty(.rgba16Float, 4), q = empty(.rg16Float, 2), t = whole { _, _ in 0 }
+        run { k.encodeReprojection(to: $0, sourceTexture: noise(1), previousTexture: noise(2), destinationTexture: o, previousLuminanceMomentsTexture: moments, destinationLuminanceMomentsTexture: q, previousFrameCount: whole { x, y in (x + y) % 7 }, destinationFrameCount: t, motionVectorTexture: m, depthNormalTexture: now, previousDepthNormalTexture: before) }
+        return ["": back(o, 4), "moments": back(q, 2), "frames": backWhole(t)]
+    }
+    for (n, way) in [("average", MPSTemporalWeighting.average), ("moving average", .exponentialMovingAverage)] { c.note("reprojection, still, \(n)") { let k = MPSSVGF(device: device); k.temporalWeighting = way; return reproject(k, nil, flat, flat) } }
+    for (n, x, y) in [("one to the right", 1, 0), ("one down", 0, 1), ("half", 0.5, 0), ("a quarter both ways", 0.25, -0.25)] as [(String, Float, Float)] { c.note("reprojection, \(n)") { reproject(MPSSVGF(device: device), motion(x, y), flat, flat) }; c.note("reprojection, \(n), walls") { reproject(MPSSVGF(device: device), motion(x, y), walls, walls) } }
+    // Depths and normals that are off by a little more from pixel to pixel
+    for limit in [Float(0.01), 0.1] {
+        for deep in [Float(1), 4] { c.note("reprojection, depth, \(deep), \(limit)") { let k = MPSSVGF(device: device); k.reprojectionThreshold = limit; return reproject(k, nil, half(.rgba16Float) { _, _ in [deep, 0, 0, 1] }, half(.rgba16Float) { x, y in [deep + Float(x + y * 12) * 0.005, 0, 0, 1] }) } }
+        c.note("reprojection, normals, \(limit)") { let k = MPSSVGF(device: device); k.reprojectionThreshold = limit; return reproject(k, nil, flat, half(.rgba16Float) { x, y in let a = Float(x + y * 12) * 0.02; return [1, sin(a), 0, cos(a)] }) }
+    }
+    for least in [4, 2] { c.note("variance, frames, \(least)") { let k = MPSSVGF(device: device), o = empty(.rgba16Float, 4); k.minimumFramesForVarianceEstimation = least; run { k.encodeVarianceEstimation(to: $0, sourceTexture: noise(1), luminanceMomentsTexture: moments, destinationTexture: o, frameCount: whole { x, _ in x % 7 }, depthNormalTexture: flat) }; return ["": back(o, 4)] } }
+    for (n, s) in [("slope", slope), ("bent", bent)] { for (deep, turn) in [(Float(1), Float(128)), (3, 8)] { c.note("filter, \(n), \(Int(deep))") { let k = MPSSVGF(device: device), o = empty(.rgba16Float, 4); k.depthWeight = deep; k.normalWeight = turn; run { k.encodeBilateralFilter(to: $0, stepDistance: 1, sourceTexture: noise(1), destinationTexture: o, depthNormalTexture: s) }; return ["": back(o, 4)] } } }
+    c.note("filter, one channel") { let k = MPSSVGF(device: device), o = empty(.rgba16Float, 4); k.channelCount = 1; run { k.encodeBilateralFilter(to: $0, stepDistance: 1, sourceTexture: noise(1), destinationTexture: o, depthNormalTexture: flat) }; return ["": back(o, 4)] }
+    let step = half(.r16Float) { x, _ in [x < 6 ? 0.2 : 0.6] }, deep = half(.r16Float) { x, y in [0.5 + Float((x * 5 + y * 3) % 11) * 0.02] }, each = half(.rg16Float) { x, y in [Float(x % 3 - 1) / 12, Float(y % 3 - 1) / 8] }
+    for (n, m, z) in [("depth only", nil, step), ("no motion", motion(0, 0), nil), ("one to the right", motion(1, 0), nil), ("one down", motion(0, 1), nil), ("half", motion(0.5, 0.25), nil), ("own motion", each, nil), ("own motion, step", each, step), ("own motion, depths", each, deep)] as [(String, (any MTLTexture)?, (any MTLTexture)?)] { c.note("over time, \(n)") {
+        let k = MPSTemporalAA(device: device), o = empty(.rgba16Float, 4); run { k.encode(to: $0, sourceTexture: noise(1), previousTexture: noise(2), destinationTexture: o, motionVectorTexture: m, depthTexture: z) }; return ["": back(o, 4)]
+    } }
+    return c.out
+}
+
+
+let sections: [(String, () -> Section)] = [("train-recurrent", recurrent), ("train-recurrent-weights", recurrentTraining), ("train-boxes", boxLoss), ("train-small", smallNumbers), ("train-smooth", smoothing), ("train-copies", weightCopies), ("train-boxes-more", moreBoxes), ("train-smooth-more", moreSmoothing),
     ("train-losses", losses), ("train-optimizers", optimizers), ("train-graphs", trainingGraphs), ("about", about), ("memory", memory), ("pictures", pictures), ("filters", filters), ("scaling", scaling), ("lookup", lookup), ("matrices", matrices), ("transposed", transposed), ("transposed-same", { transposed(.sizeSame) }),
     ("transposed-full", { transposed(.sizeFull) }), ("transposed-valid", { transposed([]) }), ("padding", padding), ("upsampling", upsampling), ("models", models), ("shapes", shapes), ("folding", folding), ("folding-part", foldingPart), ("pad-zero", { padding(.zero) }), ("pad-clamp", { padding(.clamp) }), ("pad-constant", { padding(.constant) }),
     ("pad-mirror", { padding(.mirror) }), ("pad-mirror-edge", { padding(.mirrorWithEdge) }), ("reshaping", reshaping), ("resizing", resizing), ("regions", regions), ("comparing", comparing), ("gram", gram), ("groups", groups), ("grid", grid), ("weighted", weighted),

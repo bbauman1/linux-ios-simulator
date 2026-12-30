@@ -11,7 +11,7 @@ docs="$(xcrun simctl get_app_container "$SIM" dev.simref.MetalProbe data)/Docume
 [ $# -gt 0 ] || rm -f "$OUT/stopped.txt"  # one section alone leaves what is known about the others
 for section in ${*:-about memory pictures filters scaling lookup matrices transposed transposed-same transposed-full transposed-valid padding upsampling models shapes \
     folding folding-part pad-zero pad-clamp pad-constant pad-mirror pad-mirror-edge reshaping resizing regions comparing gram groups grid weighted defaults arrays array-shapes array-memory array-buffer array-math array-sums \
-    graph-math graph-math-fed graph-windows graph-windows-fed graph-grid graph-recurrent graph-activations graph-random graph-fourier graph-sparse graph-boxes train-losses train-optimizers train-graphs train-recurrent train-recurrent-weights train-boxes train-small train-smooth}; do
+    graph-math graph-math-fed graph-windows graph-windows-fed graph-grid graph-recurrent graph-activations graph-random graph-fourier graph-sparse graph-boxes train-losses train-optimizers train-graphs train-recurrent train-recurrent-weights train-boxes train-small train-smooth train-copies train-boxes-more train-smooth-more}; do
   rm -f "$docs/metal-probe-$section.json" "$docs/finished.txt" "$docs/tried.txt"; resume=
   # The app writes finished.txt when a section is over. Until then it runs, or something stopped it.
   for again in $(seq 40); do
