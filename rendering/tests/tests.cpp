@@ -2365,6 +2365,35 @@ static void kept_layers() {
         CHECK(worst <= 1);
     }
 }
+static void steady_shadows() {
+    // A see-through page with a faint shadow of its own holds a wide shadow and a bar. As it slides, the shadow stays the same next to the bar.
+    for (const double scale : {1., 1.5, 3.}) for (const double fade : {.8, 1.}) for (int solid = 0; solid < 2; solid++) for (const double from : {4., 260.}) {
+        SrLayer *root = box({{0, 0}, {800, 852}}, {1, 1, 1, 1}), *page = box({{0, 0}, {393, 852}}, none, root), *cast = box({{0, 0}, {393, 852}}, none, page);
+        SrSurface *s = sr_surface_create(from < 100 ? 393 : 800, 852, scale);
+        sr_layer_set_number(page, SR_OPACITY, fade);
+        sr_layer_set_number(page, SR_SHADOW_OPACITY, .18), sr_layer_set_number(page, SR_SHADOW_RADIUS, 3), sr_layer_set_point(page, SR_SHADOW_OFFSET, 0, 1);
+        sr_layer_set_number(cast, SR_SHADOW_OPACITY, .19), sr_layer_set_number(cast, SR_SHADOW_RADIUS, 25), sr_layer_set_point(cast, SR_SHADOW_OFFSET, 0, 0);
+        SrPath *all = sr_path_create();
+        sr_path_add_rect(all, {{0, 0}, {393, 852}});
+        sr_layer_set_shadow_path(cast, all);
+        box({{0, 0}, {393, solid ? 852. : 44.}}, {1, 1, 1, 1}, page);
+        int low = 255, high = 0;
+        for (int k = 0; k < 40; k++) {
+            const double x = from + (from < 100 ? k : 39 - k) * 3.1;
+            sr_layer_set_point(page, SR_POSITION, x + 196.5, 426);
+
+            sr_surface_render(s, root, k / 60., {1, 1, 1, 1});
+            SrImage *copy = sr_surface_copy_image(s);
+            Pixels p = read(copy);
+            const int X = (int)((x - 4) * scale);
+            low = std::min<int>(low, *p.at(X, (int)(20 * scale))), high = std::max<int>(high, *p.at(X, (int)(20 * scale)));
+            sr_release(copy);
+        }
+        if (high - low > 5) printf("steady_shadows %g %g %d from %g: %d to %d\n", scale, fade, solid, from, low, high);
+        CHECK(high - low <= 5 && high < 245);
+        sr_release(all); sr_release(s); sr_release(root);
+    }
+}
 static void blur_masks() {
     // Blurs that follow a mask's alpha, of a layer and of what is behind one, on a plain canvas and in a frame.
     auto even = [](int from, int to) {
@@ -2606,7 +2635,7 @@ static void anchors_in_front() {
 }
 int main() {
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); blur_masks(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
