@@ -56,6 +56,16 @@ typedef NS_ENUM(NSInteger, UIScrollViewKeyboardDismissMode) {
 @property(nonatomic, getter=isPagingEnabled) BOOL pagingEnabled;
 @property(nonatomic, getter=isDirectionalLockEnabled) BOOL directionalLockEnabled;
 @property(nonatomic) BOOL bounces, alwaysBounceVertical, alwaysBounceHorizontal;
+/// YES at first. `bounces` turns both directions off.
+@property(nonatomic) BOOL bouncesVertically, bouncesHorizontally;
+/// Kept for the app: at its end, a scroll view here never hands the finger to the one around it.
+@property(nonatomic) BOOL transfersVerticalScrollingToParent, transfersHorizontalScrollingToParent;
+/// During setContentOffset:animated: and setZoomScale:animated:.
+@property(nonatomic, readonly, getter=isScrollAnimating) BOOL scrollAnimating;
+@property(nonatomic, readonly, getter=isZoomAnimating) BOOL zoomAnimating;
+/// Ends momentum and animations where the content is now.
+- (void)stopScrollingAndZooming;
+- (void)withScrollIndicatorsShownForContentOffsetChanges:(void (^)(void))changes NS_SWIFT_NAME(withScrollIndicatorsShown(forContentOffsetChanges:));
 @property(nonatomic) BOOL showsVerticalScrollIndicator, showsHorizontalScrollIndicator;
 @property(nonatomic) UIScrollViewDecelerationRate decelerationRate;
 @property(nonatomic, readonly, getter=isTracking) BOOL tracking;

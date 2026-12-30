@@ -48,6 +48,8 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGPoint _pinchAt;  // the spot of the zoomed view under the fingers
   BOOL _rebase;      // the pan starts again from where the pinch left off
   BOOL _fits;        // setContentInset: places the content itself
+  int _zoomAnimations;
+  BOOL _own;         // the next setContentOffset: comes from a finger, momentum or an animation
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
 - (UIScrollEdgeEffect *)topEdgeEffect { return [self simEdge:0]; }
@@ -58,6 +60,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 - (BOOL)touchesShouldCancelInContentView:(UIView *)v { return ![v isKindOfClass:UIControl.class]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
+    _bouncesVertically = _bouncesHorizontally = _transfersVerticalScrollingToParent = _transfersHorizontalScrollingToParent = YES;
     _scrollEnabled = _bounces = _scrollsToTop = _delaysContentTouches = _canCancelContentTouches = YES;
     _showsVerticalScrollIndicator = _showsHorizontalScrollIndicator = YES;
     _decelerationRate = UIScrollViewDecelerationRateNormal;
@@ -84,7 +87,18 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 
 #pragma mark Geometry
 - (CGPoint)contentOffset { return self.bounds.origin; }
-- (void)setContentOffset:(CGPoint)o { [self simStop]; [self simMoveTo:o]; }
+- (void)setContentOffset:(CGPoint)o {
+  if (_own) { _own = NO; [self simApply:o]; return; }
+  [self simStop];
+  [self simApply:o];
+}
+// Moves by fingers, momentum and animations go through the setter too, as at Apple, where apps override it to follow them. Only an app's own call stops the motion.
+- (void)simMoveTo:(CGPoint)o {
+  if (CGPointEqualToPoint(self.bounds.origin, o)) return;
+  _own = YES;
+  self.contentOffset = o;
+  _own = NO;
+}
 // Fingers, their momentum and animations move the content by whole pixels, so what was drawn for it stays sharp. Where they end is exact.
 - (void)simGlideTo:(CGPoint)o {
   CGPoint was = self.contentOffset, lo = self.simMin, hi = self.simMax;
@@ -94,7 +108,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   };
   [self simMoveTo:CGPointMake(whole(o.x, was.x, lo.x, hi.x, _axis[0].target), whole(o.y, was.y, lo.y, hi.y, _axis[1].target))];
 }
-- (void)simMoveTo:(CGPoint)o {
+- (void)simApply:(CGPoint)o {
   CGRect b = self.bounds;
   if (CGPointEqualToPoint(b.origin, o)) return;
   CGFloat by = o.y - b.origin.y;
@@ -181,7 +195,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 - (BOOL)simCanScroll:(int)axis {
   CGPoint lo = self.simMin, hi = self.simMax;
-  return axis == 0 ? hi.x > lo.x || (_bounces && _alwaysBounceHorizontal) : hi.y > lo.y || (_bounces && (_alwaysBounceVertical || _simRefresh));
+  return axis == 0 ? hi.x > lo.x || ([self simBounces:0] && _alwaysBounceHorizontal) : hi.y > lo.y || ([self simBounces:1] && (_alwaysBounceVertical || _simRefresh));
 }
 
 #pragma mark Dragging
@@ -236,10 +250,11 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
     default: break;
   }
 }
-- (CGFloat)simBand:(CGFloat)x lo:(CGFloat)lo hi:(CGFloat)hi view:(CGFloat)d {
+- (BOOL)simBounces:(int)i { return _bounces && (i ? _bouncesVertically : _bouncesHorizontally); }
+- (CGFloat)simBand:(CGFloat)x lo:(CGFloat)lo hi:(CGFloat)hi view:(CGFloat)d axis:(int)i {
   if (x >= lo && x <= hi) return x;
   CGFloat edge = x < lo ? lo : hi;
-  return _bounces ? edge + RubberBand(x - edge, d) : edge;
+  return [self simBounces:i] ? edge + RubberBand(x - edge, d) : edge;
 }
 // The finger offset that would show this content offset; the inverse of simBand.
 - (CGPoint)simUnband:(CGPoint)o {
@@ -258,8 +273,8 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 - (void)simDragBy:(CGPoint)t {
   CGPoint lo = self.simFree, hi = self.simMax, o = self.contentOffset;
   CGSize s = self.bounds.size;
-  if (_lock != 2 && [self simCanScroll:0]) o.x = [self simBand:_dragStart.x - t.x lo:lo.x hi:hi.x view:s.width];
-  if (_lock != 1 && [self simCanScroll:1]) o.y = [self simBand:_dragStart.y - t.y lo:lo.y hi:hi.y view:s.height];
+  if (_lock != 2 && [self simCanScroll:0]) o.x = [self simBand:_dragStart.x - t.x lo:lo.x hi:hi.x view:s.width axis:0];
+  if (_lock != 1 && [self simCanScroll:1]) o.y = [self simBand:_dragStart.y - t.y lo:lo.y hi:hi.y view:s.height axis:1];
   [self simGlideTo:o];
   [_simRefresh simDragged];
 }
@@ -306,7 +321,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   for (int i = 0; i < 2; i++) {
     BOOL chosen = _pagingEnabled || tt[i] != to[i], outside = at[i] < mn[i] || at[i] > mx[i];
     BOOL go = v[i] != 0 || outside || (chosen && tt[i] != at[i]);
-    if (!_bounces && !chosen && ((at[i] <= mn[i] && v[i] < 0) || (at[i] >= mx[i] && v[i] > 0))) go = NO;
+    if (![self simBounces:i] && !chosen && ((at[i] <= mn[i] && v[i] < 0) || (at[i] >= mx[i] && v[i] > 0))) go = NO;
     _axis[i] = (SIMAxis){go, chosen || outside, now, at[i], v[i], outside && !chosen ? (at[i] < mn[i] ? mn[i] : mx[i]) : tt[i]};
     moving |= go;
   }
@@ -346,7 +361,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
     double x = a->x0 + a->v0 / k * (1 - exp(-k * t)), v = a->v0 * exp(-k * t);
     if (x >= lo && x <= hi) { if (fabs(v) < 10) a->active = NO; return x; }
     double edge = x < lo ? lo : hi;
-    if (!_bounces) { a->active = NO; return edge; }
+    if (![self simBounces:i]) { a->active = NO; return edge; }
     // Work out when it crossed the edge, and let the spring take over from there.
     double left = 1 - (edge - a->x0) * k / a->v0;
     double hit = left > 0 ? -log(left) / k : t;
@@ -445,7 +460,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGPoint o = CGPointMake(corner.x + (spot.x - b.origin.x) * s - at.x, corner.y + (spot.y - b.origin.y) * s - at.y), lo = self.simMin, hi = self.simMax;
   CGSize z = self.bounds.size;
   if (inside) o = CGPointMake(MAX(lo.x, MIN(hi.x, o.x)), MAX(lo.y, MIN(hi.y, o.y)));
-  else o = CGPointMake([self simBand:o.x lo:lo.x hi:hi.x view:z.width], [self simBand:o.y lo:lo.y hi:hi.y view:z.height]);
+  else o = CGPointMake([self simBand:o.x lo:lo.x hi:hi.x view:z.width axis:0], [self simBand:o.y lo:lo.y hi:hi.y view:z.height axis:1]);
   [self simMoveTo:o];
   [self setNeedsLayout];
   [self simPlaceBars];
@@ -458,7 +473,9 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   [self simStop];
   if (!animated) { [self simZoom:s spot:spot at:at inside:YES]; return; }
   id<UIScrollViewDelegate> d = self.delegate;
+  _zoomAnimations++;
   [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ [self simZoom:s spot:spot at:at inside:YES]; } completion:^(BOOL done) {
+    self->_zoomAnimations--;
     self->_zoomBouncing = NO;
     if ([d respondsToSelector:@selector(scrollViewDidEndZooming:withView:atScale:)]) [d scrollViewDidEndZooming:self withView:v atScale:self.zoomScale];
   }];
@@ -514,6 +531,10 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   _indicatorStyle = s;
   for (int i = 0; i < 2; i++) _bars[i].backgroundColor = [UIColor colorWithWhite:s == UIScrollViewIndicatorStyleWhite ? 1 : 0 alpha:0.35].CGColor;
 }
+- (BOOL)isScrollAnimating { return _animating; }
+- (BOOL)isZoomAnimating { return _zoomAnimations > 0; }
+- (void)stopScrollingAndZooming { [self simStop]; }
+- (void)withScrollIndicatorsShownForContentOffsetChanges:(void (^)(void))changes { changes(); [self flashScrollIndicators]; }
 - (void)flashScrollIndicators {
   [self simPlaceBars];
   CGSize b = self.bounds.size;

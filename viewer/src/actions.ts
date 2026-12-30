@@ -165,6 +165,23 @@ async function afterwards(sim: Simulator, timeout: number): Promise<Result> {
   return { text: outline(tree), data: tree, settled };
 }
 
+/** They may load something first. */
+const SHORTCUT_TIMEOUT = 60_000;
+
+type ShortcutList = {
+  shortcuts: { intent: string; title: string | null; phrases: string[] }[];
+  intents: { name: string; title: string | null; description: string | null; parameters: { name: string; type: string; required: boolean; choices: string[] }[] }[];
+};
+
+function describeShortcuts({ shortcuts, intents }: ShortcutList): string {
+  if (!shortcuts.length && !intents.length) return "The app has no shortcuts";
+  return intents.map(({ name, title, description, parameters }) => [
+    [name, title && `"${title}"`, description].filter(Boolean).join("  "),
+    ...shortcuts.filter(({ intent }) => intent === name).flatMap(({ phrases }) => phrases.map((phrase) => `  say: ${phrase}`)),
+    ...parameters.map((p) => `  ${p.name}: ${p.type}${p.required ? ", needed" : ""}${p.choices.length ? `, one of ${p.choices.join(", ")}` : ""}`),
+  ].join("\n")).join("\n");
+}
+
 const direction = z.enum(["up", "down", "left", "right"]);
 
 export const actions: Record<string, Action> = {
@@ -384,6 +401,24 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  background: action({
+    description: "Leave the app, as with the home gesture. It keeps running, and the screen keeps its last picture until foreground",
+    input: { settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.setAway(true);
+      return { text: "The app is in the background", settled: await sim.settle(input.settle_timeout) };
+    },
+  }),
+
+  foreground: action({
+    description: "Come back to the app after background",
+    input: { settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.setAway(false);
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
   resize_window: action({
     description: "Give the app a narrower window on an iPad, as in Split View. Up to 639 points wide it is compact, as on an iPhone. " +
       "Without a width it gets the whole screen again",
@@ -419,8 +454,36 @@ export const actions: Record<string, Action> = {
     description: "Open a deep link or universal link in the app",
     input: { url: z.string().min(1), settle_timeout: settleTimeout },
     run: async (sim, input) => {
+      await sim.setAway(false); // iOS opens the app for a link
       await sim.request("openURL", { url: input.url });
       return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
+  shortcuts: action({
+    description: "The shortcuts and intents that the app offers to Shortcuts and Siri, and what they need",
+    input: {},
+    readOnly: true,
+    run: async (sim) => {
+      const data = (await sim.request("shortcuts", {}, SHORTCUT_TIMEOUT)).result as ShortcutList;
+      return { data, text: describeShortcuts(data) };
+    },
+  }),
+
+  shortcut: action({
+    description: "Run one of the app's shortcuts or intents, as Shortcuts or Siri would",
+    input: {
+      name: z.string().min(1).describe("Its name or title, or something to say, such as one of the phrases in shortcuts"),
+      values: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({})
+        .describe('What to fill in, by parameter, such as {"title":"Milk"}'),
+      settle_timeout: settleTimeout,
+    },
+    run: async (sim, input) => {
+      const values = Object.fromEntries(Object.entries(input.values).map(([key, value]) => [key, String(value)]));
+      const { error, dialog, value } = (await sim.request("shortcut", { request: { name: input.name, values } }, SHORTCUT_TIMEOUT)).result as Record<string, string>;
+      if (error) throw new Error(`The shortcut did not run: ${error}`);
+      const screen = await afterwards(sim, input.settle_timeout);
+      return { ...screen, text: [dialog && `It says: ${dialog}`, value && `It returns: ${value}`, screen.text].filter(Boolean).join("\n") };
     },
   }),
 
@@ -447,6 +510,8 @@ export const actions: Record<string, Action> = {
   }),
 };
 
+const NEEDS_SCREEN = new Set(["tap", "long_press", "swipe", "pinch", "scroll_to", "type_text", "press_key"]);
+
 const queues = new WeakMap<Simulator, Promise<unknown>>();
 
 /** Checks the input and runs the action. Actions that change the app take turns. */
@@ -456,7 +521,10 @@ export async function perform(sim: Simulator, name: string, input: unknown): Pro
   const parsed = z.strictObject(chosen.input).safeParse(input ?? {});
   if (!parsed.success) throw new InputError(z.prettifyError(parsed.error));
   if (chosen.readOnly) return chosen.run(sim, parsed.data);
-  const turn = (queues.get(sim) ?? Promise.resolve()).then(() => chosen.run(sim, parsed.data));
+  const turn = (queues.get(sim) ?? Promise.resolve()).then(() => {
+    if (sim.state.away && NEEDS_SCREEN.has(name)) throw new Error("The app is in the background. Bring it back with foreground");
+    return chosen.run(sim, parsed.data);
+  });
   queues.set(sim, turn.catch(() => {}));
   return turn;
 }
