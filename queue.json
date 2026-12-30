@@ -1,46 +1,11 @@
 {
  "waiting": [
   {
-   "pr": 289,
-   "branch": "viewer/turning",
-   "sha": "c0f396f21872c65d32772a1eea7d9f7bde00f5d6",
-   "title": "Turn a running device, and never miss a quick edit",
-   "since": 1798615937.0812502
-  },
-  {
-   "pr": 295,
-   "branch": "viewer/recording",
-   "sha": "12cbf4625bd63b16b7b176f7263ec433c278a2a3",
-   "title": "Record each new picture at its own time, and space frames evenly",
-   "since": 1798615967.1535811
-  },
-  {
-   "pr": 299,
-   "branch": "mapkit/search",
-   "sha": "865b86e34b7e7594bf2ea9e6517ef5065d0f3c42",
-   "title": "Search places, addresses and routes in MapKit",
-   "since": 1798615969.1369832
-  },
-  {
-   "pr": 296,
-   "branch": "glass/bottom-bar",
-   "sha": "e4f59b91e4b1df8041fefa94e7f3e6f7b5492754",
-   "title": "Faster see-through pages and small blurs",
-   "since": 1798616007.4676743
-  },
-  {
    "pr": 300,
    "branch": "swiftui/merge",
    "sha": "6a8e64e0679490bcdcee5e131d263032ed62b8a1",
    "title": "Let styles cast shadows, draw the home indicator, and scroll charts as on iOS 27",
    "since": 1798616118.2580767
-  },
-  {
-   "pr": 301,
-   "branch": "mapkit/client-name",
-   "sha": "ce4d40f9d3e2b759e40339a44a153cf94e868e48",
-   "title": "Ask map servers with a generic client name",
-   "since": 1798616521.8199456
   },
   {
    "pr": 304,
@@ -72,19 +37,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "50748473",
-  "prs": [
-   289,
-   295,
-   299,
-   296,
-   300,
-   301,
-   304
-  ],
-  "since": 1798616761.854124,
-  "beat": 1798617407.165768
- },
+ "test": null,
  "limit": null
 }
