@@ -49,6 +49,19 @@ final class Box: NSObject, @unchecked Sendable {
     nonisolated(unsafe) var value = 0
     for _ in 0..<100 { c.async(flags: .barrier) { value += 1 } }
     check(c.sync { value } == 100, "barrier")
+    // Queues are Objective-C objects.
+    let any: Any = q
+    check(any is DispatchQueue && any is NSObject && !(any is DispatchGroup), "a queue's class")
+    check(NSArray(array: [q, c]).contains(c) && Set([q, q, c]).count == 2, "queues in collections")
+    var owner: DispatchQueue? = DispatchQueue(label: "test.weak")
+    weak var seen = owner
+    let alive = seen === owner; owner = nil
+    check(alive && seen == nil, "weak reference to a queue")
+    nonisolated(unsafe) var racing = 0
+    DispatchQueue.concurrentPerform(iterations: 8) { _ in
+      for _ in 0..<2000 { let short = DispatchQueue(label: "short"); weak let w = short; if w != nil { q.async { racing += 1 } }; short.async {} }
+    }
+    check(q.sync { racing } == 16000, "weak references while queues come and go on several threads")
     print(failures, "failures"); exit(failures == 0 ? 0 : 1)
   }
 }

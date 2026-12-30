@@ -18,7 +18,7 @@ Works, each covered by a test that passes:
 - Key-value observing and coding on Swift properties
 - `Task`, actors, `@MainActor` classes and `async` methods on `NSObject` subclasses, which Objective-C sees with a completion handler
 - `Data`, `Date`, `URL` and twelve more value types, JSON and property list coding, time zones, locales, `Notification`
-- `DispatchQueue`, groups, semaphores, timers and work items
+- `DispatchQueue`, groups, semaphores, timers and work items, also as Objective-C properties, arguments and block results
 - One app target with both languages: a bridging header one way, the generated `-Swift.h` the other
 - `URLSession` and `URLRequest`, attributed strings with typed keys, regular expressions, measurements, index sets and localized strings
 - 12 of the 14 UIKit test apps, unmodified, on `uikit/`, each playing every step of its flow. 07 needs a SwiftUI built with this compiler, and
@@ -29,17 +29,19 @@ Not tested yet: Core Data managed classes, prebuilt frameworks, threads under lo
 Known gaps:
 - Foundation here is GNUstep's classes with swift-foundation's value types on top. `PersonNameComponents` isn't there as a Swift value yet.
 - Bridging a collection copies it. Apple's doesn't.
-- `DispatchQueue` is a Swift wrapper, so it can't be passed to an Objective-C method that takes `dispatch_queue_t`.
+- Key-value observing or associated objects on a dispatch queue would break it. Dispatch sources for processes and Mach ports don't exist.
 - `os(iOS)` and `targetEnvironment(simulator)` are false.
 - Printing an `NSObject` subclass's name gives the mangled form.
 
 ## Pieces
 - `patches/000*.patch`: the Swift fork, on the base above. `patches/libobjc2-swift-subclasses.patch`: libobjc2 v2.3 at the tag. It copies Swift's
   method table into the hidden subclasses used for observing, and fixes a lookup bug in `class_setSuperclass`.
-  `patches/gnustep-base-home-and-run-loop.patch`: GNUstep Base with JSON written as Apple writes it, an app's home folder taken from `HOME`, and timers in the common run loop
+  `patches/libdispatch-objc-objects.patch`: swift-corelibs-libdispatch at `ffcd1b8`, with queues, groups and so on as Objective-C objects. It needs the GNUstep Base patch, and
+  goes into the same prefix as GNUstep.
+  `patches/gnustep-base-home-and-run-loop.patch`: GNUstep Base with those objects' classes, secure coding, protocols that are `NSObject`s, JSON written as Apple writes it, an app's home folder taken from `HOME`, and timers in the common run loop
   modes. Configure GNUstep Base with libcurl, or `URLSession` is missing.
-- `overlay/build-essentials.sh SOURCES OUT`: swift-foundation (release/6.3 at `d72ae913dc24`, with `patches/swift-foundation.patch` and `../frameworks/patches/swift-foundation-locale.patch`) and Dispatch. Slow, needed once, runs before `build.sh`.
-- `overlay/build.sh OUT`: the Swift modules ObjectiveC, CoreFoundation, Foundation, os and Darwin over GNUstep. `overlay/build-uikit.sh OUT` adds CoreGraphics and UIKit.
+- `overlay/build-essentials.sh SOURCES OUT`: swift-foundation (release/6.3 at `d72ae913dc24`, with `patches/swift-foundation.patch` and `../frameworks/patches/swift-foundation-locale.patch`). Slow, needed once, runs before `build.sh`.
+- `overlay/build.sh OUT`: the Swift modules ObjectiveC, Dispatch, CoreFoundation, Foundation, os and Darwin over GNUstep. `overlay/build-uikit.sh OUT` adds CoreGraphics and UIKit.
 - `overlay/CoreFoundation/CGFloat.swift` comes from swift-corelibs-foundation (Apache-2.0 with runtime exception).
 - `package.sh OUT.tar.xz`: everything above as one archive that runs from any folder. `package-readme.md` says how to install it.
 - `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation, value types, Dispatch, async code and the mixed app.

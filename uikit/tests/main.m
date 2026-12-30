@@ -3970,6 +3970,50 @@ static void TestBarMembers(NSString *dir) {
   CHECK(!n.navigationBarHidden);
   FreshRoot();
 }
+// The iOS 27 look of search, in a tab and without tabs. The places are Apple's, from test app 14.
+static void TestNewSearch(NSString *dir) {
+  UISearchController *(^search)(UIViewController *) = ^(UIViewController *c) {
+    UIScrollView *s = [[UIScrollView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    s.contentSize = CGSizeMake(402, 3000);
+    c.view = s;
+    return c.navigationItem.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
+  };
+  CGRect (^place)(UISearchController *) = ^(UISearchController *c) { return CGRectIntegral([c.searchBar convertRect:c.searchBar.bounds toView:nil]); };
+  UIViewController *page = [UIViewController new], *alone = [UIViewController new];
+  UISearchController *find = search(page);
+  UITabBarController *tabs = [UITabBarController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  UISearchTab *tab = [[UISearchTab alloc] initWithViewControllerProvider:^(UITab *t) { return n; }];
+  tab.automaticallyActivatesSearch = YES;
+  tabs.tabs = @[ [[UITab alloc] initWithTitle:@"One" image:nil identifier:@"one" viewControllerProvider:^(UITab *t) { return [UIViewController new]; }], tab ];
+  gWindow.rootViewController = tabs; SIMHostAdvance(0.5);
+  SIMHostTap(Center(@"Search")); SIMHostAdvance(1);
+  CHECK(find.active);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(0, 62, 402, 44)), "%@", NSStringFromCGRect(place(find)));
+  CHECK(!SIMHostFindElement(@"Cancel"));
+  SIMHostTap(Center(@"Close")); SIMHostAdvance(1);
+  CHECK(!find.active);
+  // Pulling down shows the field under the title, and scrolling folds it away.
+  SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 400), 0.4); SIMHostAdvance(1.5);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(0, 116, 402, 44)), "%@", NSStringFromCGRect(place(find)));
+  SIMHostTap(CGPointMake(300, 119)); SIMHostAdvance(1);
+  CHECK(find.active);  // the edge of the capsule counts too
+  find.active = NO; SIMHostAdvance(1);
+
+  find = search(alone);
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:alone]; SIMHostAdvance(0.5);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(28, 798, 346, 48)), "%@", NSStringFromCGRect(place(find)));
+  SIMHostSetHardwareKeyboard(NO);
+  SIMHostTap(CGPointMake(180, 822)); SIMHostAdvance(1);
+  CGRect f = [find.searchBar convertRect:find.searchBar.bounds toView:nil];
+  CHECK(find.active && f.origin.x == 8 && CGRectGetMaxY(f) < 600, "%@", NSStringFromCGRect(f));
+  WriteOutput(dir, @"search-over-keyboard");
+  SIMHostTap(Center(@"close")); SIMHostAdvance(1);
+  CHECK(!find.active);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(28, 798, 346, 48)), "%@", NSStringFromCGRect(place(find)));
+  SIMHostSetHardwareKeyboard(YES);
+  FreshRoot();
+}
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -4048,6 +4092,7 @@ int main(int argc, char **argv) {
     TestButtons();
     TestEffects();
     TestGlass(dir);
+    TestNewSearch(dir);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

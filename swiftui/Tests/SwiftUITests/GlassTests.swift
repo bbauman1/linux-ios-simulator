@@ -214,6 +214,33 @@ private struct Resizing: View {
         #expect(row.count == 2 && row[1].width == 44)
         #expect(host.element(label: "Close") != nil)
     }
+    private struct Finding: View {
+        @State private var query = ""
+        var body: some View { NavigationStack { ScrollView { Text("Page"); Color.red.frame(height: 3000) }.navigationTitle("Title").navigationBarTitleDisplayMode(.inline).searchable(text: $query) } }
+    }
+    @Test func searchFloatsAtTheBottomWithoutTabs() {
+        let host = glassPhone(Finding())
+        func field() -> [Double] { host.render(); return host.control(label: "Search")?.frame ?? [] }
+        #expect(abs(field()[1] - 803) < 6)
+        let sizes = panes(host.render()).flatMap(\.shapes).map(\.rect.size)
+        #expect(sizes.count == 1 && abs(sizes[0].width - 346) < 0.1 && sizes[0].height == 48, "\(sizes)")
+        host.showsKeyboard = true
+        #expect(host.tap(host.control(label: "Search")))
+        // The title goes away, and the field moves above the keyboard.
+        #expect(host.element(label: "Title") == nil && field()[1] < 600)
+        #expect(host.tap(host.element(label: "close")))
+        #expect(host.element(label: "Title") != nil && field()[1] > 790)
+    }
+    @Test func searchInATabFoldsAway() {
+        let host = glassPhone(TabView { Finding().tabItem { Text("One") } })
+        host.render()
+        // Gray and not glass until someone searches.
+        #expect(host.control(label: "Search") != nil && panes(host.render()).count == 1)
+        host.touchBegan(at: CGPoint(x: 200, y: 600), time: 1)
+        for i in 1...10 { host.touchMoved(at: CGPoint(x: 200, y: 600 - 20 * Double(i)), time: 1 + Double(i) / 10) }
+        host.touchEnded(at: CGPoint(x: 200, y: 400), time: 3); host.render(); host.render()
+        #expect(host.control(label: "Search") == nil && host.element(label: "Title") != nil)
+    }
     @Test func rowsAreTallerInTheNewLook() {
         struct Rows: View {
             var body: some View { List { ForEach(0..<3) { Text("Row \($0)") } }.listStyle(.plain) }

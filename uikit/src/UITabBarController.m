@@ -11,7 +11,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 
 @interface UITabBar ()
 - (void)simReload;
-@property(nonatomic) BOOL simWide, simShrinks;      // as wide as the screen allows, for a search tab or an accessory; may become small
+@property(nonatomic) BOOL simWide, simShrinks;      // as wide as the screen allows, for an accessory; may become small
 @property(nonatomic, readonly) BOOL simSmall;
 @property(nonatomic, weak) UITabBarItem *simSearchItem;
 @property(nonatomic, strong) UIView *simAccessory;  // the app's view
@@ -529,7 +529,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     if ([i isKindOfClass:[UISearchTab class]]) search = i.viewController.tabBarItem;
   }
   _tabBar.simSearchItem = search;
-  _tabBar.simWide = search || _bottomAccessory;
+  _tabBar.simWide = _bottomAccessory != nil;
   [self setViewControllers:pages animated:a];
 }
 - (UITab *)simTabOf:(UIViewController *)c { for (UITab *t in _tabs) if (c && t.viewController == c) return t; return nil; }
@@ -540,7 +540,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _bottomAccessory = a;
   if (!Glass()) return;
   _tabBar.simAccessory = a.contentView;
-  _tabBar.simWide = _tabBar.simSearchItem || a;
+  _tabBar.simWide = a != nil;
   [self simInsetAll];
 }
 - (void)simInsetAll { for (UIViewController *c in _viewControllers) if (c.viewIfLoaded) [self simInset:c]; }
@@ -620,7 +620,11 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   if ([_delegate respondsToSelector:@selector(tabBarController:shouldSelectViewController:)] && ![_delegate tabBarController:self shouldSelectViewController:c]) return;
   UITab *tab = [self simTabOf:c];
   if (tab && [_delegate respondsToSelector:@selector(tabBarController:shouldSelectTab:)] && ![_delegate tabBarController:self shouldSelectTab:tab]) return;
-  if (n != _index) self.selectedIndex = n;
+  if (n != _index) {
+    self.selectedIndex = n;
+    UIViewController *top = [c isKindOfClass:[UINavigationController class]] ? ((UINavigationController *)c).topViewController : c;
+    if ([tab isKindOfClass:[UISearchTab class]] && ((UISearchTab *)tab).automaticallyActivatesSearch) top.navigationItem.searchController.active = YES;
+  }
   else if ([c isKindOfClass:[UINavigationController class]]) [self simAgain:(UINavigationController *)c];
   if ([_delegate respondsToSelector:@selector(tabBarController:didSelectViewController:)]) [_delegate tabBarController:self didSelectViewController:c];
   if (tab && [_delegate respondsToSelector:@selector(tabBarController:didSelectTab:previousTab:)]) [_delegate tabBarController:self didSelectTab:tab previousTab:was];
