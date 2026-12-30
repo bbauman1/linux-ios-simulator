@@ -203,8 +203,8 @@ for another compiler.
   without a question; `SIM_LOCATION` with a place means yes and `SIM_LOCATION=deny` no, and `SIM_CAMERA=allow|deny` answers for the camera.
   Apps made only of SwiftUI can't show the question yet, and there the answer is yes.
 - **Camera.** As in Apple's simulator there is none, unless `SIM_CAMERA=/path/to/file` names a picture or a video. A back and a front camera then
-  see it, a video over and over: preview layers, frames, photos, movies and QR codes (`AVCaptureMetadataOutput`) work with it. The file is what
-  an upright phone sees, so 9:16 fits best; one of a very different shape is shown whole, on gray. Zoom works, light and focus change nothing.
+  see it, a video over and over: preview layers, frames, photos, movies, QR codes and barcodes (`AVCaptureMetadataOutput`, and VisionKit's `DataScannerViewController`) work with it. The file is what
+  an upright phone sees, so 9:16 fits best; one of a very different shape is shown whole, on gray. Zoom works, and `tapsim rotate` turns the camera with the phone; light and focus change nothing.
   Set it while building too: files that use a camera are then built as for a device, because many apps leave theirs out of simulators.
 - **Microphone.** `SIM_MICROPHONE=allow|deny` answers the question. The microphone then hears silence. `SIM_MICROPHONE=/path/to/file` says yes
   and lets apps hear that sound file, from its start each time something begins to listen, and silence after it.
