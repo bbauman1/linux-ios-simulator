@@ -1103,7 +1103,9 @@ static void TestEffects(void) {
   CABasicAnimation *sharpen = [CABasicAnimation animationWithKeyPath:@"filters.gaussianBlur.inputRadius"];
   sharpen.fromValue = @20; sharpen.toValue = @0; sharpen.duration = 1;
   [behind addAnimation:sharpen forKey:@"sharpen"];
-  CHECK([behind animationForKey:@"sharpen"] != nil && sr_layer_has_animation(behind.srLayer, "sharpen"));
+  double seen = 0;
+  sr_layer_get_presentation(behind.srLayer, SR_BACKDROP_BLUR_RADIUS, sr_layer_convert_time(behind.srLayer, SIMNow()), &seen, 1);
+  CHECK(seen > 15);  // the value itself is 12
   [behind removeAllAnimations];
   [soft traitCollectionDidChange:nil];
   NEAR(Read(behindView, SR_MATERIAL), 0, 0);
