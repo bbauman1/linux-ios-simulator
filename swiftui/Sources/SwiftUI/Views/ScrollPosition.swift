@@ -211,6 +211,17 @@ extension View {
     }
     /// The finger moves the content, unless it moves on by itself.
     func moved() { if phase == .idle || phase == .tracking { enter(.interacting) } }
+    private var animation = 0
+    /// The app scrolls, which counts as a phase of its own if it is animated.
+    func animates(from old: CGPoint, to new: CGPoint) {
+        let transaction = Transaction.current
+        guard observer != nil, old != new, !transaction.disablesAnimations, let duration = transaction.animation?.duration, duration > 0 else { return }
+        enter(.animating)
+        animation += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self, animation] in
+            MainActor.assumeIsolated { if let self, self.animation == animation, self.phase == .animating { self.enter(.idle) } }
+        }
+    }
     let places = ScrollPlaces()
     nonisolated init() {}
 }

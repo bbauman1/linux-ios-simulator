@@ -77,6 +77,7 @@ open class SHMediaItem: NSObject, @unchecked Sendable {
   open var shazamID: String? = nil
   public convenience init(properties: [SHMediaItemProperty : Any]) { self.init() }
   public static func fetch(shazamID: String, completionHandler: @escaping (SHMediaItem?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  public static func fetch(shazamID: String) async throws -> SHMediaItem { try await withCheckedThrowingContinuation { (done: CheckedContinuation<SHMediaItem, any Error>) in fetch(shazamID: shazamID, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 public struct SHMediaItemProperty: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -117,6 +118,7 @@ open class SHSignatureGenerator: NSObject, @unchecked Sendable {
   open func append(_ a: AVAudioPCMBuffer, at: AVAudioTime? = nil) throws { throw _unavailable() }
   open func signature() -> SHSignature { SHSignature() }
   public static func generateSignature(from: AVAsset, completionHandler: @escaping (SHSignature?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  public static func generateSignature(from: AVAsset) async throws -> SHSignature { try await withCheckedThrowingContinuation { (done: CheckedContinuation<SHSignature, any Error>) in generateSignature(from: from, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class SHCustomCatalog: SHCatalog, @unchecked Sendable {
   open var dataRepresentation: Data = Data()
@@ -138,6 +140,7 @@ open class SHLibrary: NSObject, @unchecked Sendable {
 open class SHMediaLibrary: NSObject, @unchecked Sendable {
   public static let `default`: SHMediaLibrary = SHMediaLibrary()
   open func add(_ a: [SHMediaItem], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  open func add(_ a: [SHMediaItem]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in add(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public struct SHError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]

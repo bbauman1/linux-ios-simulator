@@ -1,7 +1,7 @@
 // What SwiftUI gets when a file imports both it and SwiftData.
 import FoundationAdditions
 @_exported import SwiftData
-@_exported import SwiftUI
+import SwiftUI  // not exported: who only imports SwiftData would see SwiftUI's names, such as Transaction
 
 private struct ModelContextKey: EnvironmentKey { nonisolated(unsafe) static var defaultValue: ModelContext { fallback }
   /// Views without a container above them read from an empty store, and what they insert is gone at the end.
