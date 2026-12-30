@@ -7461,6 +7461,12 @@ static void TestLayerContents(void) {
   // A scroll view's own layers don't show up among the sublayers, so an index from there fits insertSubview:atIndex:.
   UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   scroll.contentSize = CGSizeMake(100, 900); [scroll layoutIfNeeded]; [scroll flashScrollIndicators];
+  // Its bars are views that apps can ask for, but not subviews.
+  UIView *bar = [scroll valueForKey:@"_verticalScrollIndicator"];
+  NEAR(CGRectGetMaxX(bar.frame), 94 + 3, 0.001); NEAR(bar.alpha, 1, 0); CHECK(scroll.subviews.count == 0);
+  bar.transform = CGAffineTransformMakeScale(-1, 1); scroll.contentOffset = CGPointMake(0, 400);
+  NEAR(CGRectGetMaxX(bar.frame), 97, 0.001); CHECK(bar.frame.origin.y > 400);
+  CHECK([[scroll valueForKey:@"_horizontalScrollIndicator"] isKindOfClass:UIView.class]);
   UIView *one = [UIView new], *two = [UIView new], *between = [UIView new];
   [scroll addSubview:one]; [scroll addSubview:two];
   CHECK(scroll.layer.sublayers.count == 2 && [scroll.layer.sublayers indexOfObjectIdenticalTo:two.layer] == 1);
