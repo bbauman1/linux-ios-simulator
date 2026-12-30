@@ -53,7 +53,7 @@ Two devices, because iOS 26 and later draw system controls in a different style:
 
 Comparing against Linux output:
 
-- Ignore the status bar and the home indicator. The system draws them, not the app.
+- Ignore the home indicator, which the system draws, and what can stand under the clock: a link back to the app that was open before. The status bar counts.
 - Text uses Apple's system font, which cannot be shipped on Linux, so compare frames strictly and glyphs loosely.
 - Mask the text caret in the `search` shots. It blinks.
 - Roles are AXe's names in lower camel case, such as `staticText`, `button` and `genericElement`. The root is `application`.
