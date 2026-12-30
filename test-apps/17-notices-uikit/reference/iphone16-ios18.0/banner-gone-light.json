@@ -1,0 +1,138 @@
+{
+ "role": "application",
+ "label": "NoticesUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            178.667,
+            384,
+            36,
+            84
+           ],
+           "children": [
+            {
+             "role": "button",
+             "label": "Ask",
+             "identifier": "ask",
+             "value": null,
+             "frame": [
+              178.667,
+              384,
+              36,
+              30
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": "Ask",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                183.667,
+                390,
+                26,
+                18
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Send",
+             "identifier": "send",
+             "value": null,
+             "frame": [
+              178.667,
+              438,
+              36,
+              30
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                178.667,
+                444,
+                36,
+                18
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
