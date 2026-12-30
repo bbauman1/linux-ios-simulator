@@ -2773,6 +2773,7 @@ static void TestPages(NSString *root) {
   __block int done = 0;
   [c setViewControllers:@[ [maker page:2] ] direction:UIPageViewControllerNavigationDirectionForward animated:YES completion:^(BOOL f) { done++; }];
   CHECK(done == 0); SIMHostAdvance(1);
+  CHECK(((UIPageControl *)c.view.subviews.lastObject).currentPage == 2);
   CHECK(done == 1 && PAGE.number == 2 && ![gPages containsString:@"w"] && ![gPages containsString:@"d"], "%@", gPages);
   // Nothing after the last page.
   SIMHostSwipe(CGPointMake(300, 400), CGPointMake(60, 400), 0.2); SIMHostAdvance(2);
@@ -2780,6 +2781,10 @@ static void TestPages(NSString *root) {
   SIMHostSwipe(CGPointMake(60, 400), CGPointMake(300, 400), 0.2); SIMHostAdvance(2);
   CHECK(PAGE.number == 1);
   CHECK(CGRectEqualToRect([PAGE.view convertRect:PAGE.view.bounds toView:nil], CGRectMake(0, 0, c.view.bounds.size.width, c.view.bounds.size.height - 37 - c.view.safeAreaInsets.bottom)));
+  // Without a data source, fingers no longer turn pages.
+  c.dataSource = nil; SIMHostAdvance(0.1);
+  SIMHostSwipe(CGPointMake(300, 400), CGPointMake(60, 400), 0.2); SIMHostAdvance(2);
+  CHECK(PAGE.number == 1 && c.childViewControllers.count == 1);
   FreshRoot();
 }
 static void TestTextInput(void) {
@@ -3712,6 +3717,11 @@ static void TestDynamics(void) {
   CGPoint v = [i linearVelocityForItem:a];
   NEAR(v.x, 100, 0.5); NEAR(v.y, -50, 0.5); CHECK(!push.active);
   [m removeAllBehaviors];
+  // An animator that nobody keeps stops.
+  __weak UIDynamicAnimator *gone;
+  @autoreleasepool { UIDynamicAnimator *x = [[UIDynamicAnimator alloc] initWithReferenceView:root]; [x addBehavior:[[UIGravityBehavior alloc] initWithItems:@[ b ]]]; gone = x; SIMHostAdvance(0.1); }
+  SIMHostAdvance(0.1);
+  CHECK(!gone);
   // A field pulls only inside its region.
   a.center = CGPointMake(100, 300); b.hidden = NO; b.transform = CGAffineTransformIdentity; b.center = CGPointMake(100, 700);
   m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
@@ -3873,6 +3883,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "files")) TestImageFiles();
         if (!strcmp(argv[3], "traits")) TestTraits();
         if (!strcmp(argv[3], "physics")) TestDynamics();
+        if (!strcmp(argv[3], "pages")) TestPages(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);

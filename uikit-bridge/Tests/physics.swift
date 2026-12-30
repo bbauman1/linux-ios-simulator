@@ -1,6 +1,9 @@
 // Checks UIDynamicAnimator from Swift: falling, landing, delegate calls and a behavior of the app's own. Run with scripts/test.sh.
 import UIKit
 
+/// Moves the simulator's clock.
+let advance = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Double) -> Void).self)
+
 final class Ball: UIView {
     override var collisionBoundsType: UIDynamicItemCollisionBoundsType { .ellipse }
 }
@@ -36,7 +39,7 @@ final class Listener: NSObject, UICollisionBehaviorDelegate, UIDynamicAnimatorDe
         drop.add(ball)
         animator.addBehavior(drop)
         check("running", animator.isRunning && drop.gravity.dynamicAnimator === animator && drop.childBehaviors.count == 3)
-        SIMHostAdvance(6)
+        advance(6)
         check("landed \(ball.center) \(listener.hits)", abs(ball.center.y - (page.view.bounds.height - 30)) < 1 && listener.hits > 1 && listener.paused == 1)
         animator.removeAllBehaviors()
         let field = UIFieldBehavior.radialGravityField(position: CGPoint(x: 300, y: 300))
@@ -48,7 +51,7 @@ final class Listener: NSObject, UICollisionBehaviorDelegate, UIDynamicAnimatorDe
         check("kinds", push.mode == .instantaneous && rope.attachedBehaviorType == .anchor && rope.length == 0)
         let before = ball.center.y
         animator.addBehavior(push)
-        SIMHostAdvance(0.3)
+        advance(0.3)
         check("pushed", ball.center.y < before - 20 && !push.active)
         print(failed == 0 ? "physics: all passed" : "\(failed) failed")
         if failed > 0 { exit(1) }

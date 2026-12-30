@@ -400,7 +400,16 @@ static V Unit(V a) { double l = Len(a); return l > 1e-6 ? Mul(a, 1 / l) : Mk(0, 
 
 #pragma mark The animator
 
-@interface UIDynamicAnimator () <SIMFrameClient>
+@interface UIDynamicAnimator ()
+- (BOOL)simFrameAtTime:(NSTimeInterval)now;
+- (BOOL)simNeverSettles;
+@end
+// The clock keeps what it calls, but an animator that its app lets go must stop.
+@interface SIMAnimatorTick : NSObject <SIMFrameClient> { @public __weak UIDynamicAnimator *animator; }
+@end
+@implementation SIMAnimatorTick
+- (BOOL)simFrameAtTime:(NSTimeInterval)now { UIDynamicAnimator *a = animator; return a ? [a simFrameAtTime:now] : NO; }
+- (BOOL)simNeverSettles { UIDynamicAnimator *a = animator; return a ? a.simNeverSettles : YES; }
 @end
 @implementation UIDynamicAnimator {
   NSMutableArray<UIDynamicBehavior *> *_behaviors;
@@ -408,6 +417,7 @@ static V Unit(V a) { double l = Len(a); return l > 1e-6 ? Mul(a, 1 / l) : Mk(0, 
   UICollectionViewLayout *__weak _layout;
   NSTimeInterval _last, _rest; double _calm, _awake;
   BOOL _running;
+  SIMAnimatorTick *_tick;
 }
 - (instancetype)init {
   if ((self = [super init])) { _behaviors = [NSMutableArray new]; _bodies = [NSMapTable mapTableWithKeyOptions:NSPointerFunctionsStrongMemory | NSPointerFunctionsObjectPointerPersonality valueOptions:NSPointerFunctionsStrongMemory]; }
@@ -426,7 +436,8 @@ static V Unit(V a) { double l = Len(a); return l > 1e-6 ? Mul(a, 1 / l) : Mk(0, 
   if (!_behaviors.count) return;
   if ([_delegate respondsToSelector:@selector(dynamicAnimatorWillResume:)]) [_delegate dynamicAnimatorWillResume:self];
   _running = YES; _last = 0; _rest = 0; _awake = 0;
-  SIMAddFrameClient(self);
+  if (!_tick) { _tick = [SIMAnimatorTick new]; _tick->animator = self; }
+  SIMAddFrameClient(_tick);
 }
 static void Flatten(NSArray *from, NSMutableArray *to) { for (UIDynamicBehavior *b in from) { [to addObject:b]; Flatten(b->_children, to); } }
 - (NSArray<UIDynamicBehavior *> *)all { NSMutableArray *a = [NSMutableArray new]; Flatten(_behaviors, a); return a; }
