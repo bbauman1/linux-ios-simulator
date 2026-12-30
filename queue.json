@@ -34,6 +34,13 @@
    "sha": "8ccfaf398e674c8117d6879deb952d37c7928ae7",
    "title": "Write each message to the viewer as a whole, also while a frame is sent",
    "since": 1798634197.1871324
+  },
+  {
+   "pr": 382,
+   "branch": "swiftui/merge",
+   "sha": "8270035f8f3ad27f817bec14b6d341f0fbb6e319",
+   "title": "Styles for forms, custom scroll targets, swiping back, sections in grids, badges in rows",
+   "since": 1798634298.9715528
   }
  ],
  "refused": {},
