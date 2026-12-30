@@ -22,6 +22,8 @@ enum Deceleration {
         case spent
     }
     var phase = Phase.pending
+    /// The gestures that work next to what `phase` says.
+    var sides: [SideTouch] = []
     let start: CGPoint, startTime: Double, targets: [Target]
     var samples: [(time: Double, point: CGPoint)]
     var location: CGPoint { samples.last!.point }
@@ -68,21 +70,26 @@ extension ViewHost {
     public func touchBegan(at point: CGPoint, time: Double) {
         guard touch == nil else { return }
         advance(to: time)
-        let targets = interactions(at: point).compactMap { hit in
+        let all = interactions(at: point).compactMap { hit in
             let interaction = hit.interaction
             return node(where: { $0.interaction === interaction }).map { (interaction, $0.node.id) as TouchTracker.Target } }
+        let targets = all.filter { !$0.interaction.isSimultaneous }
         var stopped = false
         if let coasting, targets.contains(where: { $0.node == coasting.node }) { self.coasting = nil; stopped = true; settle(coasting.node, .zero) }
         touch = TouchTracker(point, time, targets, stoppedScrolling: stopped)
+        touch?.sides = stopped ? [] : all.filter { $0.interaction.isSimultaneous && $0.interaction.isEnabled }.map { SideTouch($0.interaction, $0.node) }
         if let open = openRow, place(ofNode: open.node) == nil { openRow = nil }
         if let open = openRow, !targets.contains(where: { $0.interaction.isSwipeButton }) {
             // The row itself can still be moved on. Any other touch only closes it.
             if targets.contains(where: { $0.node == open.node }) { return }
             touch?.phase = .spent
+            touch?.sides = []
             closeRow()
             return settleTree()
         }
         if !targets.contains(where: { $0.interaction.onScroll != nil }) { showPress() }
+        targets.first { $0.interaction.onScroll != nil }?.interaction.onScrollPhase?(.tracking)
+        moveSides(time)
         // A drag without a minimum distance starts as the finger comes down, unless a button inside the view takes the touch.
         for (interaction, _) in targets where interaction.isEnabled {
             if interaction.onTap != nil || interaction.onLongPress != nil || interaction.text != nil || interaction.onSlide != nil { break }
@@ -103,6 +110,7 @@ extension ViewHost {
             // The movement that decided it counts too.
             step = touch.translation
         }
+        moveSides(time)
         switch touch.phase {
         case .pending, .spent: break
         case .dragging(let handler, let origin): handler.changed(dragPoint(touch, time), origin)
@@ -143,7 +151,9 @@ extension ViewHost {
         guard let touch else { return }
         if point != touch.location { touchMoved(at: point, time: time) } else { advance(to: time) }
         self.touch = nil
-        let velocity = touch.velocity(at: time)
+        stopTracking(touch)
+        let velocity = touch.velocity(at: time), sides = touch.sides
+        defer { if !sides.isEmpty { end(sides, touch, time) } }
         switch touch.phase {
         case .pending:
             if let held = touch.held { held.endOfPress?(); release(touch, at: time); break }
@@ -160,7 +170,10 @@ extension ViewHost {
             let isFast = hypot(velocity.width, velocity.height) > 50 && touch.stretch == .zero
             if target.settlesOnTargets || !isFast {
                 settle(id, isFast ? CGSize(width: Deceleration.distance(velocity.width), height: Deceleration.distance(velocity.height)) : .zero)
-            } else { coasting = Coasting(node: id, velocity: velocity, start: time) }
+            } else {
+                target.onScrollPhase?(.decelerating)
+                coasting = Coasting(node: id, velocity: velocity, start: time)
+            }
         case .sliding: release(touch, at: time)
         case .carrying: drop()
         case .spent: break
@@ -170,6 +183,8 @@ extension ViewHost {
     public func touchCancelled() {
         guard let touch else { return }
         self.touch = nil
+        stopTracking(touch)
+        for side in touch.sides { side.cancelled() }
         touch.pressed?.onPress?(false)
         if case .pending = touch.phase { touch.held?.endOfPress?() }
         if case .dragging(let handler, _) = touch.phase { handler.cancelled() }
@@ -180,6 +195,7 @@ extension ViewHost {
     /// Moves long presses, highlights and coasting scroll views on. Call it before each frame.
     public func advance(to time: Double) {
         if let (interaction, end) = releasing, time >= end { releasing = nil; interaction.onPress?(false) }
+        if let touch { for side in touch.sides { side.advanced(time - touch.startTime) } }
         if let touch, case .pending = touch.phase {
             let held = time - touch.startTime
             if touch.pressed == nil, held >= Self.pressDelay, !touch.stoppedScrolling { showPress() }
@@ -223,6 +239,7 @@ extension ViewHost {
     /// Whether `advance` has something to do as time passes, even when no more input comes.
     public var isAdvancing: Bool { coasting != nil || dragSession != nil || releasing != nil || pendingLongPress || isPlayingValues }
     private var pendingLongPress: Bool {
+        if touch?.sides.contains(where: \.waitsForPress) == true { return true }
         guard let touch, case .pending = touch.phase else { return false }
         return touch.pressed == nil || (touch.held == nil && touch.targets.contains { $0.interaction.onLongPress != nil })
     }
@@ -231,6 +248,28 @@ extension ViewHost {
         let row = openRow
         openRow = nil
         row?.close()
+    }
+
+    // MARK: Gestures next to others
+
+    private func moveSides(_ time: Double) {
+        guard let touch, !touch.sides.isEmpty else { return }
+        let point = dragPoint(touch, time)
+        for side in touch.sides { side.moved(point, place(ofNode: side.node)?.origin ?? .zero, slop: Self.slop) }
+    }
+    private func end(_ sides: [SideTouch], _ touch: TouchTracker, _ time: Double) {
+        let point = dragPoint(touch, time)
+        for side in sides {
+            let origin = place(ofNode: side.node)?.origin ?? .zero
+            guard side.ended(point, origin) else { continue }
+            if side.interaction.tapCount > 1 {
+                let count = sideTaps[side.node].map { time - $0.time < 0.35 ? $0.count + 1 : 1 } ?? 1
+                sideTaps[side.node] = count < side.interaction.tapCount ? (time, count) : nil
+                if count < side.interaction.tapCount { continue }
+            }
+            side.tap(at: point.location, origin)
+        }
+        settleTree()
     }
 
     // MARK: Steps
@@ -286,6 +325,12 @@ extension ViewHost {
         node.interaction?.onSlide?(min(max((point.x - origin.x) / node.frame.width, 0), 1))
     }
     /// Lets a scroll view travel the rest of its way and stop on a target, a page or a full title.
+    /// A touch that didn't scroll after all.
+    private func stopTracking(_ touch: TouchTracker) {
+        guard let first = touch.targets.first(where: { $0.interaction.onScroll != nil }) else { return }
+        if case .scrolling(let id) = touch.phase, id == first.node { return }
+        interaction(first.node)?.onScrollPhase?(.idle)
+    }
     private func settle(_ id: Int, _ rest: CGSize) {
         withAnimation(.smooth) {
             interaction(id)?.onScroll?(rest, true)

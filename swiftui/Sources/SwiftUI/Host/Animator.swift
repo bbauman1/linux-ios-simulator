@@ -479,7 +479,10 @@ extension Animator {
         case .image(let source, var drawing):
             mark(2)
             mark(source.hashValue)
-            if var tint = drawing.tint { code(&tint); drawing.tint = tint; node.content = .image(source, drawing) }
+            if var tint = drawing.tint { code(&tint); drawing.tint = tint }
+            mark(drawing.layers.count)
+            for index in drawing.layers.indices { code(&drawing.layers[index]) }
+            node.content = .image(source, drawing)
         case .glass(var glass):
             mark(4); mark(glass.kind.rawValue); mark(glass.isDark ? 1 : 0); mark(glass.tint == nil ? 0 : 1); mark(glass.shapes.count)
             if var tint = glass.tint { code(&tint); glass.tint = tint }
@@ -487,7 +490,7 @@ extension Animator {
             for i in glass.shapes.indices {
                 var rect = glass.shapes[i].rect, w = rect.width, h = rect.height
                 code(&rect.origin.x); code(&rect.origin.y); code(&w); code(&h); code(&glass.shapes[i].cornerRadius)
-                mark(glass.shapes[i].bottomRadius == nil ? 0 : 1); mark(glass.shapes[i].arrow == nil ? 0 : 1)
+                mark(glass.shapes[i].bottomRadius == nil ? 0 : 1); mark(glass.shapes[i].arrow == nil ? 0 : 1); mark(glass.shapes[i].isEased ? 1 : 0)
                 if var bottom = glass.shapes[i].bottomRadius { code(&bottom); glass.shapes[i].bottomRadius = bottom }
                 if var arrow = glass.shapes[i].arrow { code(&arrow.x); glass.shapes[i].arrow = arrow }
                 rect.size = CGSize(width: max(w, 0), height: max(h, 0))

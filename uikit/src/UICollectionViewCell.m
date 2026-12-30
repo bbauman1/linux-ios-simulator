@@ -12,12 +12,21 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 }
 - (UITraitCollection *)traitCollection { return _traitCollection ?: UITraitCollection.currentTraitCollection; }
 @end
-@implementation UIBackgroundConfiguration
+@implementation UIBackgroundConfiguration {
+  UIImageView *_picture;
+}
+- (UIView *)simContent {
+  if (_customView || !_image) return _customView;
+  if (!_picture) { _picture = [UIImageView new]; _picture.clipsToBounds = YES; }
+  _picture.image = _image; _picture.contentMode = _imageContentMode;
+  return _picture;
+}
 + (instancetype)clearConfiguration { return [self new]; }
 + (instancetype)listPlainCellConfiguration { UIBackgroundConfiguration *c = [self new]; c.backgroundColor = UIColor.systemBackgroundColor; return c; }
 + (instancetype)listGroupedCellConfiguration { UIBackgroundConfiguration *c = [self new]; c.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor; return c; }
 - (id)copyWithZone:(NSZone *)z {
   UIBackgroundConfiguration *c = [UIBackgroundConfiguration new];
+  c.image = _image; c.imageContentMode = _imageContentMode;
   c.customView = _customView; c.cornerRadius = _cornerRadius; c.backgroundInsets = _backgroundInsets; c.backgroundColor = _backgroundColor; c.strokeColor = _strokeColor; c.strokeWidth = _strokeWidth;
   return c;
 }
@@ -26,6 +35,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 @implementation UICollectionReusableView
 - (instancetype)initWithCoder:(NSCoder *)c { if ((self = [super initWithCoder:c])) _simReuse = [[c decodeObjectForKey:@"reuseIdentifier"] copy]; return self; }
 - (NSString *)reuseIdentifier { return _simReuse; }
+- (void)setBackgroundColor:(UIColor *)c { [super setBackgroundColor:c]; if (self.simPinned) SIMVeil(self, YES); }
 - (void)prepareForReuse {}
 - (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)a {}
 - (UIView *)simFitted { return self; }
@@ -70,11 +80,11 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   [self setNeedsLayout];
 }
 - (void)setBackgroundConfiguration:(UIBackgroundConfiguration *)c {
-  _backgroundConfiguration = [c copy];
+  _backgroundConfiguration = c = [c copy];
   if (!c) { [_plate removeFromSuperview]; _plate = nil; return; }
   if (!_plate) { _plate = [UIView new]; _plate.userInteractionEnabled = NO; [self insertSubview:_plate atIndex:0]; }
-  for (UIView *v in _plate.subviews) if (v != c.customView) [v removeFromSuperview];
-  if (c.customView && c.customView.superview != _plate) [_plate addSubview:c.customView];
+  for (UIView *v in _plate.subviews) if (v != c.simContent) [v removeFromSuperview];
+  if (c.simContent && c.simContent.superview != _plate) [_plate addSubview:c.simContent];
   _plate.backgroundColor = c.backgroundColor;
   _plate.layer.cornerRadius = c.cornerRadius;
   _plate.layer.borderWidth = c.strokeWidth;
@@ -95,7 +105,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   _backgroundView.frame = _selectedBackgroundView.frame = self.bounds;
   NSDirectionalEdgeInsets i = _backgroundConfiguration.backgroundInsets;
   _plate.frame = UIEdgeInsetsInsetRect(self.bounds, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
-  _backgroundConfiguration.customView.frame = _plate.bounds;
+  _backgroundConfiguration.simContent.frame = _plate.bounds;
 }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self.simCollection simCell:self touch:UITouchPhaseBegan]; }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {}

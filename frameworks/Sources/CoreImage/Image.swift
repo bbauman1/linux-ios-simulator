@@ -44,7 +44,8 @@ private let linearTable = (0...255).map { linear(Float($0) / 255) }
 public struct CIImageOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
   public static let applyOrientationProperty = Self(rawValue: "kCIImageApplyOrientationProperty"), colorSpace = Self(rawValue: "kCIImageColorSpace"), properties = Self(rawValue: "kCIImageProperties") }
 public struct CIFormat: RawRepresentable, Hashable, Sendable { public let rawValue: Int32; public init(rawValue: Int32) { self.rawValue = rawValue }
-  public static let ARGB8 = Self(rawValue: 1), BGRA8 = Self(rawValue: 2), RGBA8 = Self(rawValue: 3), RGBAh = Self(rawValue: 4), RGBAf = Self(rawValue: 5) }
+  public static let ARGB8 = Self(rawValue: 1), BGRA8 = Self(rawValue: 2), RGBA8 = Self(rawValue: 3), RGBAh = Self(rawValue: 4), RGBAf = Self(rawValue: 5), ABGR8 = Self(rawValue: 6), R8 = Self(rawValue: 7), Rh = Self(rawValue: 8), Rf = Self(rawValue: 9)
+  public static let RG8 = Self(rawValue: 10), RGh = Self(rawValue: 11), RGf = Self(rawValue: 12), A8 = Self(rawValue: 13), L8 = Self(rawValue: 14), R16 = Self(rawValue: 15), RGBA16 = Self(rawValue: 16) }
 
 public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   public let extent: CGRect
@@ -285,15 +286,12 @@ public final class CIContext: NSObject, @unchecked Sendable {
   public func createCGImage(_ image: CIImage, from rect: CGRect, format: CIFormat, colorSpace: CGColorSpace?) -> CGImage? { createCGImage(image, from: rect) }
   public func draw(_ image: CIImage, in rect: CGRect, from source: CGRect) { if let target, let made = createCGImage(image, from: source) { target.draw(made, in: rect) } }
   public func render(_ image: CIImage, toBitmap data: UnsafeMutableRawPointer, rowBytes: Int, bounds: CGRect, format: CIFormat, colorSpace: CGColorSpace?) {
-    let area = Area(bounds), all = image.render(area)
-    for y in 0..<area.height { for x in 0..<area.width {
-      let one = all.data[(area.height - 1 - y) * area.width + x], a = min(max(one.w, 0), 1)
-      func channel(_ c: Int) -> Float { a == 0 ? 0 : colorSpace == nil ? one[c] : encoded(min(max(one[c] / a, 0), 1)) * a }
-      let v = SIMD4<Float>(channel(0), channel(1), channel(2), a)
-      if format == .RGBAf { data.advanced(by: y * rowBytes + x * 16).storeBytes(of: v, as: SIMD4<Float>.self); continue }
-      let order: [Int] = format == .BGRA8 ? [2, 1, 0, 3] : format == .ARGB8 ? [3, 0, 1, 2] : [0, 1, 2, 3]
-      for (k, c) in order.enumerated() { data.storeBytes(of: UInt8((min(max(v[c], 0), 1) * 255).rounded()), toByteOffset: y * rowBytes + x * 4 + k, as: UInt8.self) }
-    } }
+    write(image.render(Area(bounds)), to: data, rowBytes: rowBytes, format: format) { one in
+      if colorSpace == nil { return one }
+      let a = min(max(one.w, 0), 1); if a == 0 { return .zero }
+      func channel(_ c: Int) -> Float { encoded(min(max(one[c] / a, 0), 1)) * a }
+      return .init(channel(0), channel(1), channel(2), a)
+    }
   }
   private func file(_ image: CIImage, _ type: String, _ options: [CIImageRepresentationOption: Any]) -> Data? {
     let data = NSMutableData()

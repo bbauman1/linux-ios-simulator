@@ -57,6 +57,8 @@ struct PixelFormat {
 
     /// Turns pixels in this format into premultiplied RGBA without padding between rows.
     func toRGBA(_ source: UnsafeRawPointer, width: Int, height: Int, bytesPerRow: Int) -> [UInt8] {
+        let plain = bytes == 4 && isPremultiplied && !isOpaque && offsets.r == 0 && offsets.g == 1 && offsets.b == 2
+        if plain, bytesPerRow == width * 4 { return [UInt8](UnsafeRawBufferPointer(start: source, count: width * height * 4)) }
         var out = [UInt8](repeating: 255, count: width * height * 4)
         out.withUnsafeMutableBufferPointer { out in
             for y in 0..<height {
@@ -98,7 +100,8 @@ struct PixelFormat {
 
 public final class CGDataProvider: @unchecked Sendable {
     public let data: CFData?
-    public init?(data: CFData) { self.data = (data as Data) as NSData }
+    /// A copy. `data as Data` would go through NSData byte by byte.
+    public init?(data: CFData) { self.data = NSData(bytes: data.bytes, length: data.length) }
     public init?(url: CFURL) {
         guard let bytes = try? Data(contentsOf: url as URL) else { return nil }
         data = bytes as NSData
@@ -169,6 +172,10 @@ public final class CGImage: Hashable, @unchecked Sendable {
     }
 
     public var bitsPerComponent: Int { 8 }
+    /// Always packed: images have 8 bits for each component, without a range beyond white.
+    public var pixelFormatInfo: CGImagePixelFormatInfo { .packed }
+    public var contentHeadroom: Float { 1 }
+    public var decode: UnsafePointer<CGFloat>? { nil }
     public var bitsPerPixel: Int { format.bytes * 8 }
     public var alphaInfo: CGImageAlphaInfo { format.alpha }
     public var bitmapInfo: CGBitmapInfo { format.info }

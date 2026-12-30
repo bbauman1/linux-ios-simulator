@@ -66,7 +66,8 @@ open class UIDocument: NSObject {
     }
     public var progress: Progress? { nil }  // files are never fetched from elsewhere
     private let files = DispatchQueue(label: "UIDocument File Access")
-    private var changes = 0, waits = 0
+    /// Every state that undo and redo can reach, by number, which of them is current, and which the file has.
+    private var states = [0], at = 0, saved = 0, made = 0, waits = 0
     private nonisolated(unsafe) var watching: [any NSObjectProtocol] = [], leaving: [any NSObjectProtocol] = []
 
     public init(fileURL url: URL) {
@@ -102,15 +103,26 @@ open class UIDocument: NSObject {
             }
         }
     }
-    open var hasUnsavedChanges: Bool { changes != 0 }
+    open var hasUnsavedChanges: Bool { states[at] != saved }
+    private func markSaved() { saved = states[at]; _endTypingSteps() }
     open func updateChangeCount(_ change: ChangeKind) {
-        // Undoing what is already saved is a change as well.
-        switch change { case .cleared: changes = 0; case .undone: changes -= 1; case .done, .redone: changes += 1 }
+        func new() -> Int { made += 1; return made }
+        switch change {
+        case .cleared: markSaved()
+        case .undone: if at > 0 { at -= 1 } else { states.insert(new(), at: 0) }
+        case .redone:
+            at += 1
+            if at == states.count { states.append(new()) }
+        case .done:  // what was undone can't come back
+            states.removeSubrange((at + 1)...)
+            states.append(new())
+            at += 1
+        }
         if hasUnsavedChanges { saveSoon() }
     }
-    open func changeCountToken(for saveOperation: SaveOperation) -> Any { changes }
+    open func changeCountToken(for saveOperation: SaveOperation) -> Any { states[at] }
     open func updateChangeCount(withToken token: Any, for saveOperation: SaveOperation) {
-        changes -= token as? Int ?? 0
+        if let state = token as? Int { saved = state }
         if hasUnsavedChanges { saveSoon() }
     }
     // The delay is from memory.
@@ -146,7 +158,7 @@ open class UIDocument: NSObject {
     }
     open func open(completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
         read(fileURL) { ok in
-            if ok { self.changes = 0; self.ownUndo?.removeAllActions(); self.documentState = .normal }
+            if ok { self.markSaved(); self.ownUndo?.removeAllActions(); self.documentState = .normal }
             completionHandler?(ok)
         }
     }
@@ -155,7 +167,7 @@ open class UIDocument: NSObject {
         disableEditing()
         documentState.insert(.editingDisabled)
         read(url) { ok in
-            if ok { self.changes = 0; self.ownUndo?.removeAllActions() }
+            if ok { self.markSaved(); self.ownUndo?.removeAllActions() }
             self.documentState.remove(.editingDisabled)
             self.enableEditing()
             completionHandler?(ok)
@@ -178,6 +190,7 @@ open class UIDocument: NSObject {
     open func save(to url: URL, for saveOperation: SaveOperation, completionHandler: (@MainActor @Sendable (Bool) -> Void)? = nil) {
         nonisolated(unsafe) let made = Result { (try contents(forType: savingFileType ?? "public.data"), try fileAttributesToWrite(to: url, for: saveOperation)) }
         nonisolated(unsafe) let token = changeCountToken(for: saveOperation)
+        _endTypingSteps()
         performAsynchronousFileAccess {
             let result = Result {
                 let (contents, attributes) = try made.get()
@@ -222,6 +235,8 @@ open class UIDocument: NSObject {
     open func finishedHandlingError(_ error: Error, recovered: Bool) {}
     open func userInteractionNoLongerPermitted(forError error: Error) {}
 }
+/// What is typed after this is an undo step, and so a change, of its own.
+private func _endTypingSteps() { unsafeBitCast(_symbol("SIMEndTypingSteps")!, to: (@convention(c) () -> Void).self)() }
 /// The type of a file name's extension, or the extension of a type.
 private func _fileType(_ key: String, _ back: Bool) -> String? {
     unsafeBitCast(_symbol("SIMFileType")!, to: (@convention(c) (_P, UInt8) -> _P?).self)(_ns(key), back ? 1 : 0).map { _string($0) }

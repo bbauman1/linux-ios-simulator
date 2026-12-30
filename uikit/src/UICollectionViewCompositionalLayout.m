@@ -343,6 +343,12 @@ static CGRect PixelRect(CGRect r) {
   (void)firstOther;
   return z;
 }
+// What a phone on its side has beside its content, unless the scroll view already keeps clear of it.
+- (UIEdgeInsets)simEdges {
+  UICollectionView *v = self.collectionView;
+  UIEdgeInsets s = v.safeAreaInsets, a = v.adjustedContentInset;
+  return UIEdgeInsetsMake(0, MAX(0, s.left - a.left), 0, MAX(0, s.right - a.right));
+}
 - (CGFloat)addEdges:(BOOL)top at:(CGFloat)y width:(CGFloat)w to:(SIMCompositionalSection *)s section:(NSInteger)si {
   NSCollectionLayoutSection *sec = s->_section;
   NSDirectionalEdgeInsets c = sec.contentInsets;
@@ -352,6 +358,7 @@ static CGRect PixelRect(CGRect r) {
     c.leading = m.left; c.trailing = m.right;
   } else if (ref != UIContentInsetsReferenceAutomatic) c.leading = c.trailing = 0;
   if (!sec.supplementariesFollowContentInsets || (sec->_list && !Now())) c.leading = c.trailing = 0;  // iOS 18 list titles run the whole width
+  if (ref == UIContentInsetsReferenceAutomatic || ref == UIContentInsetsReferenceSafeArea) { UIEdgeInsets e = self.simEdges; c.leading += e.left; c.trailing += e.right; }
   CGFloat start = y;
   for (NSCollectionLayoutBoundarySupplementaryItem *x in sec.boundarySupplementaryItems) {
     NSRectAlignment k = x.alignment;
@@ -418,6 +425,7 @@ static CGRect PixelRect(CGRect r) {
     NSDirectionalEdgeInsets c = sec.contentInsets;
     UIContentInsetsReference ref = sec.contentInsetsReference ?: _configuration.contentInsetsReference;
     if (ref == UIContentInsetsReferenceLayoutMargins || ref == UIContentInsetsReferenceReadableContent) { UIEdgeInsets m = v.layoutMargins; c.leading += m.left; c.trailing += m.right; }
+    if (!across && (ref == UIContentInsetsReferenceAutomatic || ref == UIContentInsetsReferenceSafeArea)) { UIEdgeInsets e = self.simEdges; c.leading += e.left; c.trailing += e.right; }
     if (across) y = [self addAcross:s at:y section:i count:count insets:c];
     if (!across) {
     if (i == 0 && [sec->_list grouped] && c.top > 0) c.top *= 2;  // the first group has no footer above it
@@ -511,8 +519,10 @@ static CGRect PixelRect(CGRect r) {
   }
   BOOL low = f.origin.y - s->_start > (s->_end - s->_start) / 2 && s->_items.count;
   f.origin.y = low ? MAX(MIN(f.origin.y, CGRectGetMaxY(b) - f.size.height), s->_start) : MIN(MAX(f.origin.y, b.origin.y), s->_end - f.size.height);
+  BOOL moved = !CGPointEqualToPoint(f.origin, e.frame.origin);
   e = [e copy];
   e.frame = f;
+  e.simPinned = moved;
   return e;
 }
 - (NSArray *)layoutAttributesForElementsInRect:(CGRect)r {

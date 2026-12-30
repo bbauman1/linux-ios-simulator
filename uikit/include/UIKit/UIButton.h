@@ -93,6 +93,7 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 - (nullable UIColor *)titleColorForState:(UIControlState)state;
 - (nullable UIImage *)imageForState:(UIControlState)state;
 - (nullable UIImage *)backgroundImageForState:(UIControlState)state;
+@property(nonatomic) UIContextMenuConfigurationElementOrder preferredMenuElementOrder;
 /// Opens on a tap with `showsMenuAsPrimaryAction`.
 @property(nullable, nonatomic, copy) UIMenu *menu;
 /// The title follows the menu item that is on; without a menu, a tap turns `selected` on and off.

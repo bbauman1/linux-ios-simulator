@@ -182,6 +182,7 @@ static BOOL IsPad(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t =
   id c = _client;
   return [c respondsToSelector:@selector(simBeforeCaret)] ? [c simBeforeCaret] : @"";
 }
+- (void)simForget { _client = nil; }
 - (void)simShow:(id<UIKeyInput>)client {
   BOOL new = client != _client;
   _client = client;
@@ -569,6 +570,12 @@ static void Swap(UIView *__strong *slot, UIView *v) {
   if ((*slot).superview == gHost) [*slot removeFromSuperview];
   *slot = v;
   if (v) [gHost addSubview:v];
+}
+
+void SIMReloadKeyboard(void) {
+  if (!gHost) return;  // It comes with the next frame
+  [gHost->_keyboard simForget];
+  SIMUpdateKeyboard();
 }
 
 // Called every frame: the first responder may have changed, or its text.

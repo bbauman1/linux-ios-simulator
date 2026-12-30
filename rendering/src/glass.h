@@ -9,6 +9,7 @@ struct GlassShape {
     float radius = 0;  // device pixels
     float low = 0;     // the same for the bottom corners
     bool turned = false;  // a square standing on its corner, inside rect
+    bool eased = false;   // a capsule whose round ends ease into the long sides, as in the bars of iOS 27
     bool operator==(const GlassShape &) const = default;
 };
 // The shape for a popover's arrow, next to that of the popover itself. `at` is where it points along the side.

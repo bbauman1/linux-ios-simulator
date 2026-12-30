@@ -52,6 +52,19 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   return best;
 }
 
+UIImage *SIMAppIcon(void) {
+  NSDictionary *assets = SIMAssets(nil), *best = nil;
+  NSString *name = assets[@"appIcon"];
+  double most = 0;
+  for (NSDictionary *r in name ? assets[@"appIcons"][name][@"renditions"] : nil) {
+    if ([r[@"traits"][@"luminosity"] isEqual:@"dark"] || !r[@"file"]) continue;
+    id size = r[@"size"];
+    double w = [([size isKindOfClass:[NSArray class]] ? [size firstObject] : size) doubleValue] * ([r[@"scale"] doubleValue] ?: 1);
+    if (!best || w > most) { best = r; most = w; }
+  }
+  return best ? [UIImage imageWithContentsOfFile:[assets[@"root"] stringByAppendingPathComponent:best[@"file"]]] : nil;
+}
+
 #pragma mark Symbols
 
 @implementation UIImageConfiguration

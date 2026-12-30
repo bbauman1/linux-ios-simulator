@@ -99,7 +99,8 @@ public struct Color: Hashable, Sendable {
         public static let systemGray4 = Self(color: adaptive(0xD1D1D6, 0x3A3A3C)), systemGray5 = Self(color: adaptive(0xE5E5EA, 0x2C2C2E)), systemGray6 = Self(color: adaptive(0xF2F2F7, 0x1C1C1E))
         public static let systemBlue = Self(color: .blue), systemRed = Self(color: .red), systemGreen = Self(color: .green), systemOrange = Self(color: .orange), systemYellow = Self(color: .yellow)
     }
-    @_disfavoredOverload public init(_ color: SystemColor) { self = color.color }
+    // For files without UIKit. The extra parameter ranks it below UIKit's `Color(UIColor)`, which ranks below the app's own colors.
+    @_disfavoredOverload public init(_ color: SystemColor, _rank: Void = ()) { self = color.color }
 
     public func opacity(_ opacity: Double) -> Color { Color(.opacity(self, opacity)) }
     public var gradient: AnyGradient { AnyGradient(Gradient(colors: [mix(with: .white, by: 0.2, in: .device), self])) }
@@ -252,7 +253,7 @@ extension Color: ShapeStyle {}
 extension Color.Resolved: PaintableStyle { func paint(in env: EnvironmentValues) -> Paint { .color(self) } }
 
 public struct AnyShapeStyle: PaintableStyle {
-    private let style: any ShapeStyle
+    let style: any ShapeStyle
     public init<S: ShapeStyle>(_ style: S) { self.style = (style as? AnyShapeStyle)?.style ?? style }
     func paint(in env: EnvironmentValues) -> Paint {
         func open<S: ShapeStyle>(_ style: S) -> Paint {
@@ -295,7 +296,34 @@ public struct SeparatorShapeStyle: PaintableStyle {
 public struct HierarchicalShapeStyle: PaintableStyle {
     let level: Int
     public static let primary = Self(level: 0), secondary = Self(level: 1), tertiary = Self(level: 2), quaternary = Self(level: 3)
-    func paint(in env: EnvironmentValues) -> Paint { .color(Color(.hierarchical(level)).resolve(in: env)) }
+    /// A level of the style around the view, such as half of its red. Without one, the system's label colors.
+    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.level(level)?.paint(in: env) ?? .color(Color(.hierarchical(level)).resolve(in: env)) }
+}
+/// What `foregroundStyle` with two or three styles sets: a style for everything, and those for `.secondary` and `.tertiary`.
+struct LeveledStyles: PaintableStyle, ViewValueComparable {
+    let styles: [AnyShapeStyle]
+    func paint(in env: EnvironmentValues) -> Paint { styles[0].paint(in: env) }
+    func isSameViewValue(as other: Any) -> Bool {
+        guard let other = other as? LeveledStyles, other.styles.count == styles.count else { return false }
+        return zip(styles, other.styles).allSatisfy { $0.isSameViewValue(as: $1) }
+    }
+}
+extension AnyShapeStyle {
+    /// Nil where the system's label colors apply.
+    func level(_ level: Int) -> AnyShapeStyle? {
+        if style is HierarchicalShapeStyle || (style as? Color) == .primary { return nil }
+        if let leveled = style as? LeveledStyles, level < leveled.styles.count { return leveled.styles[level] }
+        return level == 0 ? self : AnyShapeStyle(_LevelShapeStyle(base: self, level: level))
+    }
+}
+extension EnvironmentValues {
+    /// The colors for the layers of a symbol, front first. Empty for a single color.
+    func symbolLayers(_ mode: SymbolRenderingMode?) -> [Paint] {
+        let style = foregroundStyle?.style, paint = ForegroundStyle().paint(in: self)
+        if let leveled = style as? LeveledStyles, mode ?? symbolRenderingMode ?? .palette == .palette { return leveled.styles.map { $0.paint(in: self) } }
+        guard let mode = mode ?? symbolRenderingMode, mode == .hierarchical || mode == .palette else { return [] }
+        return [paint, paint.opacity(0.5), paint.opacity(0.25)]
+    }
 }
 /// The gray of controls, which lets a little of the background through.
 public struct FillShapeStyle: PaintableStyle {

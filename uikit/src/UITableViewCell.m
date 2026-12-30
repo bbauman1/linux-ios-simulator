@@ -21,7 +21,11 @@ CGFloat SIMFitHeight(UIView *v, CGFloat w) {
 static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 static CGFloat Margin(void) { return Now() ? 16 : 20; }  // of the text; separators and accessories always use 20
 // Extra space above and below a grouped header's text at the accessibility sizes: measured at the second one, scaled for the rest.
-static UIEdgeInsets HeaderExtra(UIFont *f) { CGFloat k = SIMAccessibilitySizes() && !Now() ? (f.pointSize - 13) / 14 : 0; return UIEdgeInsetsMake(24.75 * k, 0, 4.35 * k, 0); }
+static UIEdgeInsets HeaderExtra(UIFont *f) {
+  if (!SIMAccessibilitySizes()) return UIEdgeInsetsZero;
+  CGFloat k = Now() ? (f.pointSize - 17) / 16 : (f.pointSize - 13) / 14;
+  return Now() ? UIEdgeInsetsMake(21 * k, 0, 4.67 * k, 0) : UIEdgeInsetsMake(24.75 * k, 0, 4.35 * k, 0);
+}
 static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1 : 1 / UIScreen.mainScreen.scale; }
 
 // What a cell draws behind its content.
@@ -179,7 +183,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 - (CGFloat)simIndent { return _editing && _shouldIndentWhileEditing && !_simStaysPut && (_simPicks || _simEditStyle != UITableViewCellEditingStyleNone) ? kEditIndent : 0; }
 - (CGFloat)simGripWidth { return _editing && _simMoves && _showsReorderControl ? kReorder : 0; }
 - (void)simPlaceEditing:(CGFloat)dx {
-  CGFloat h = self.bounds.size.height, w = self.bounds.size.width;
+  CGFloat h = self.bounds.size.height, w = self.bounds.size.width - _simEdges.left - _simEdges.right;
   _control.frame = CGRectMake(dx + 9, 0, 44, h);
   _controlImage.center = CGPointMake(22, h / 2);
   _grip.frame = CGRectMake(w - kReorder - 8 + dx, 0, kReorder, h);
@@ -279,6 +283,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   _contentView.layoutMargins = i;
   [self setNeedsLayout];
 }
+- (void)setSimEdges:(UIEdgeInsets)e { if (UIEdgeInsetsEqualToEdgeInsets(e, _simEdges)) return; _simEdges = e; [self setNeedsLayout]; }
 - (void)setSimEndRoom:(CGFloat)r { if (r == _simEndRoom) return; _simEndRoom = r; [self setNeedsLayout]; }
 - (void)setIndentationLevel:(NSInteger)l { if (l == _indentationLevel) return; _indentationLevel = l; [self setNeedsLayout]; }
 - (void)setIndentationWidth:(CGFloat)w { _indentationWidth = w; [self setNeedsLayout]; }
@@ -314,11 +319,13 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   CGRect b = self.bounds;
   CGFloat w = b.size.width, h = b.size.height, dx = -_simSwipe, k = UIScreen.mainScreen.scale;
 #define PX(v) (round((v) * k) / k)
-  CGFloat cw = [self simContentWidth:w];
   _backgroundView.frame = CGRectOffset(b, dx, 0);
   UIView *sel = _selectedBackgroundView ?: _defaultSelected;
   sel.frame = CGRectOffset(b, dx, 0);
   _system.frame = CGRectOffset(b, dx, 0);
+  // The backgrounds and the end of the line reach the edges, everything else stays clear of them.
+  w -= _simEdges.left + _simEdges.right; dx += _simEdges.left;
+  CGFloat cw = [self simContentWidth:w];
   CGFloat level = _indentationLevel * _indentationWidth, ind = [self simIndent] + (_content ? level : 0), grip = [self simGripWidth];
   _contentView.frame = CGRectMake(dx + ind, 0, cw, Now() || _separator.hidden ? h : h - SeparatorRoom());
   CGSize a = _accessory.bounds.size;
@@ -364,9 +371,9 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   BOOL has = _hasInset || every;
   CGFloat l = has ? own.left : left, r = has ? own.right : Now() ? _simTextMargin : 0;
   _separator.backgroundColor = self.simTable.separatorColor ?: UIColor.separatorColor;
-  _separator.frame = CGRectMake(l + dx, h - SeparatorRoom(), MAX(0, w - _simEndRoom - l - r), SeparatorRoom());
+  _separator.frame = CGRectMake(l + dx, h - SeparatorRoom(), MAX(0, w - _simEndRoom - l - r + (r > 0 ? 0 : _simEdges.right)), SeparatorRoom());
   _topSeparator.backgroundColor = _separator.backgroundColor;
-  _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20), SeparatorRoom());
+  _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20 + _simEdges.right), SeparatorRoom());
   [_pull simPlaceIn:b swipe:_simSwipe];
 #undef PX
 }
@@ -474,10 +481,16 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   return _contentView.subviews.count ? SIMFitHeight(_contentView, w) : 28;
 }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITableViewHeaderFooterView]; }]; }
+- (void)setSimEdges:(UIEdgeInsets)e {
+  if (UIEdgeInsetsEqualToEdgeInsets(e, _simEdges)) return;
+  _simEdges = e;
+  CGRect b = self.bounds;
+  _contentView.frame = CGRectMake(e.left, 0, MAX(0, b.size.width - e.left - e.right), b.size.height);
+}
 - (void)simPlaceUITableViewHeaderFooterView {
   [super layoutSubviews];
   CGSize s = _label.intrinsicContentSize;
-  CGRect b = self.bounds;
+  CGRect b = _contentView.bounds;
   _label.frame = CGRectMake(Margin(), (b.size.height - s.height) / 2, MAX(0, b.size.width - 32), s.height);
 }
 @end

@@ -80,6 +80,13 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, readonly) NSString *documentContextBeforeInput, *documentContextAfterInput, *selectedText;
 - (void)adjustTextPositionByCharacterOffset:(NSInteger)offset;
 @end
+/// The user's text replacements. There are none here.
+@interface UILexiconEntry : NSObject <NSCopying>
+@property(nonatomic, readonly) NSString *documentText, *userInput;
+@end
+@interface UILexicon : NSObject <NSCopying>
+@property(nonatomic, readonly) NSArray<UILexiconEntry *> *entries;
+@end
 @interface UIInputViewController : UIViewController
 @property(nullable, nonatomic, strong) UIInputView *inputView;
 /// Reads and edits what is being typed in.
@@ -87,6 +94,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, copy) NSString *primaryLanguage;
 @property(nonatomic) BOOL hasDictationKey;
 @property(nonatomic, readonly) BOOL hasFullAccess, needsInputModeSwitchKey;
+- (void)requestSupplementaryLexiconWithCompletion:(void (^)(UILexicon *lexicon))completionHandler;
 - (void)dismissKeyboard;
 /// There is only one keyboard to go to.
 - (void)advanceToNextInputMode;
@@ -110,6 +118,11 @@ typedef NS_ENUM(NSInteger, UIPrintInfoDuplex) { UIPrintInfoDuplexNone, UIPrintIn
 @property(nonatomic) UIEdgeInsets perPageContentInsets;
 @property(nonatomic) CGFloat maximumContentHeight, maximumContentWidth;
 @property(nonatomic) NSInteger startPage;
+@end
+/// Kept for the app: nothing prints.
+@interface UIMarkupTextPrintFormatter : UIPrintFormatter
+- (instancetype)initWithMarkupText:(NSString *)markupText;
+@property(nullable, nonatomic, copy) NSString *markupText;
 @end
 @interface UISimpleTextPrintFormatter : UIPrintFormatter
 - (instancetype)initWithText:(NSString *)text;
@@ -179,5 +192,8 @@ typedef NS_ENUM(NSInteger, UIPencilPreferredAction) { UIPencilPreferredActionIgn
 @end
 @interface UILargeContentViewerInteraction : NSObject <UIInteraction>
 @property(class, nonatomic, readonly, getter=isEnabled) BOOL enabled;
+/// Never begins, because the viewer never opens.
+@property(nonatomic, readonly, strong) UIGestureRecognizer *gestureRecognizerForExclusionRelationship;
 @end
+UIKIT_EXTERN NSNotificationName const UILargeContentViewerInteractionEnabledStatusDidChangeNotification NS_SWIFT_NAME(UILargeContentViewerInteraction.enabledStatusDidChangeNotification);
 NS_ASSUME_NONNULL_END

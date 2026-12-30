@@ -5,9 +5,9 @@ import MobileCoreServices
 import UserNotifications
 
 final class Delegate: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
-  var shown: [String] = [], answers: [String] = []
+  var shown: [String] = [], answers: [String] = [], options: UNNotificationPresentationOptions = [.banner, .list, .badge]
   func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-    shown.append(notification.request.identifier); completionHandler([.banner, .list, .badge])
+    shown.append(notification.request.identifier); completionHandler(options)
   }
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
     let answer = response.actionIdentifier + ((response as? UNTextInputNotificationResponse).map { ":" + $0.userText } ?? "")
@@ -43,6 +43,9 @@ nonisolated(unsafe) var banners: [[String]] = []
     check(pushed?.content.title == "Hi" && pushed?.content.body == "There" && pushed?.content.badge == 2 && pushed?.content.userInfo["id"] as? Int == 7 && pushed?.trigger is UNPushNotificationTrigger, "what it says")
     same(banners.map { Array($0.dropFirst()) }, [["Hi", "There"]], "banner"); delegate.answers = []; answer(banners[0][0], nil); try await Task.sleep(for: .milliseconds(100)); same(delegate.answers, [UNNotificationDefaultActionIdentifier], "banner tapped")
     check(send("[]") != nil && send("{}") != nil && send(#"{"aps":{"content-available":1}}"#) != nil, "pushes that can't be shown"); same(send(#"{"aps":{"alert":"Short"}}"#), nil, "short form")
+    try await Task.sleep(for: .milliseconds(100)); center.removeAllDeliveredNotifications(); banners = []; delegate.answers = []; delegate.options = .banner
+    try await center.add(request("brief", nil)); try await Task.sleep(for: .milliseconds(100)); same(await center.deliveredNotifications().count, 0, "only a banner")
+    answer("brief", nil); answer("brief", nil); try await Task.sleep(for: .milliseconds(100)); same(delegate.answers, [UNNotificationDefaultActionIdentifier], "tapped once")
     var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "UTC")!
     let daily = UNCalendarNotificationTrigger(dateMatching: DateComponents(calendar: calendar, timeZone: calendar.timeZone, hour: 9, minute: 30), repeats: true).nextTriggerDate()!
     check(calendar.component(.hour, from: daily) == 9 && calendar.component(.minute, from: daily) == 30 && daily > Date() && daily.timeIntervalSinceNow <= 86_400, "next half past nine")

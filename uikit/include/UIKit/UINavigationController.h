@@ -72,6 +72,22 @@ typedef NS_ENUM(NSInteger, UINavigationItemStyle) { UINavigationItemStyleNavigat
 typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
   UINavigationItemLargeTitleDisplayModeAutomatic, UINavigationItemLargeTitleDisplayModeAlways, UINavigationItemLargeTitleDisplayModeNever,
 };
+@class UIDocumentProperties, UIActivityViewController, UINavigationItem;
+@protocol UIDragSession;
+@protocol UINavigationItemRenameDelegate <NSObject>
+- (void)navigationItem:(UINavigationItem *)navigationItem didEndRenamingWithTitle:(NSString *)title NS_SWIFT_NAME(navigationItem(_:didEndRenamingWith:));
+@optional
+- (BOOL)navigationItemShouldBeginRenaming:(UINavigationItem *)navigationItem;
+- (NSString *)navigationItem:(UINavigationItem *)navigationItem willBeginRenamingWithSuggestedTitle:(NSString *)title selectedRange:(inout NSRange *)selectedRange;
+- (BOOL)navigationItem:(UINavigationItem *)navigationItem shouldEndRenamingWithTitle:(NSString *)title NS_SWIFT_NAME(navigationItem(_:shouldEndRenamingWith:));
+@end
+@interface UIDocumentProperties : NSObject
+- (instancetype)initWithURL:(NSURL *)url;
+@property(nullable, nonatomic, copy) UIActivityViewController *(^activityViewControllerProvider)(void);
+/// Kept for the app; the title can't be dragged.
+@property(nullable, nonatomic, copy) NSArray *(^dragItemsProvider)(id<UIDragSession> session);
+@property(nonatomic) BOOL wantsIconRepresentation;
+@end
 @interface UINavigationItem : NSObject
 - (instancetype)initWithTitle:(NSString *)title;
 @property(nullable, nonatomic, copy) NSString *title, *backButtonTitle;
@@ -88,9 +104,14 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @property(nonatomic, copy) NSArray<UIBarButtonItemGroup *> *leadingItemGroups, *trailingItemGroups, *centerItemGroups;
 @property(nullable, nonatomic, strong) UIBarButtonItemGroup *pinnedTrailingGroup;
 @property(nonatomic) UINavigationItemStyle style;
-/// Kept for the app; not shown yet.
+/// A line of small text above the title, which makes the bar taller.
 @property(nullable, nonatomic, copy) NSString *prompt;
+/// Opens from the title. The suggested actions are renaming, for an item with a rename delegate, and duplicate:, move:,
+/// export: and print: where something in the responder chain has them.
 @property(nullable, nonatomic, copy) UIMenu *_Nullable (^titleMenuProvider)(NSArray<UIMenuElement *> *suggestedActions);
+@property(nullable, nonatomic, weak) id<UINavigationItemRenameDelegate> renameDelegate;
+/// Names the document at the top of the title's menu, and shares it.
+@property(nullable, nonatomic, strong) UIDocumentProperties *documentProperties;
 @property(nonatomic) UINavigationItemLargeTitleDisplayMode largeTitleDisplayMode;
 - (void)setLeftBarButtonItem:(nullable UIBarButtonItem *)item animated:(BOOL)animated;
 - (void)setLeftBarButtonItems:(nullable NSArray<UIBarButtonItem *> *)items animated:(BOOL)animated;

@@ -1,0 +1,124 @@
+import Foundation
+import Metal
+
+// Filters that an app writes itself, on the processor.
+
+public protocol CIImageProcessorInput {
+  var region: CGRect { get }
+  var bytesPerRow: Int { get }
+  var format: CIFormat { get }
+  var baseAddress: UnsafeRawPointer { get }
+  var metalTexture: (any MTLTexture)? { get }
+}
+public protocol CIImageProcessorOutput {
+  var region: CGRect { get }
+  var bytesPerRow: Int { get }
+  var format: CIFormat { get }
+  var baseAddress: UnsafeMutableRawPointer { get }
+  var metalTexture: (any MTLTexture)? { get }
+  var metalCommandBuffer: (any MTLCommandBuffer)? { get }
+}
+/// A part of a picture in memory, its top row first
+private final class Sheet: CIImageProcessorInput {
+  let area: Area, format: CIFormat, bytesPerRow: Int, memory: UnsafeMutableRawPointer
+  init(_ area: Area, _ format: CIFormat) {
+    self.area = area; self.format = format; bytesPerRow = (area.width * format.size + 15) / 16 * 16
+    memory = .allocate(byteCount: max(bytesPerRow * area.height, 1), alignment: 16); memset(memory, 0, bytesPerRow * area.height)
+  }
+  deinit { memory.deallocate() }
+  var region: CGRect { CGRect(x: area.x, y: area.y, width: area.width, height: area.height) }
+  var baseAddress: UnsafeRawPointer { UnsafeRawPointer(memory) }
+  var metalTexture: (any MTLTexture)? { nil }
+  var pixels: Pixels { Pixels(area) { [self] x, y in format.read(memory + (area.y + area.height - 1 - y) * bytesPerRow + (x - area.x) * format.size) } }
+}
+private struct Out: CIImageProcessorOutput {
+  let sheet: Sheet
+  var region: CGRect { sheet.region }
+  var bytesPerRow: Int { sheet.bytesPerRow }
+  var format: CIFormat { sheet.format }
+  var baseAddress: UnsafeMutableRawPointer { sheet.memory }
+  var metalTexture: (any MTLTexture)? { nil }
+  var metalCommandBuffer: (any MTLCommandBuffer)? { nil }
+}
+
+open class CIImageProcessorKernel: NSObject {
+  open class func process(with inputs: [any CIImageProcessorInput]?, arguments: [String: Any]?, output: any CIImageProcessorOutput) throws {}
+  open class func roi(forInput input: Int32, arguments: [String: Any]?, outputRect: CGRect) -> CGRect { outputRect }
+  open class func formatForInput(at input: Int32) -> CIFormat { .RGBAh }
+  open class var outputFormat: CIFormat { .RGBAh }
+  open class var outputIsOpaque: Bool { false }
+  open class var synchronizeInputs: Bool { true }
+  /// The kernel runs when a context draws the picture. If it throws then, that part stays clear.
+  open class func apply(withExtent extent: CGRect, inputs: [CIImage]?, arguments: [String: Any]?) throws -> CIImage {
+    CIImage(extent) { area in
+      let rect = CGRect(x: area.x, y: area.y, width: area.width, height: area.height)
+      let sources = (inputs ?? []).enumerated().map { i, image -> Sheet in
+        let part = Area(roi(forInput: Int32(i), arguments: arguments, outputRect: rect)), sheet = Sheet(part, formatForInput(at: Int32(i)))
+        write(image.render(part), to: sheet.memory, rowBytes: sheet.bytesPerRow, format: sheet.format) { $0 }
+        return sheet
+      }
+      let out = Sheet(area, outputFormat)
+      do { try process(with: inputs == nil ? nil : sources, arguments: arguments, output: Out(sheet: out)) } catch { return Pixels(area) }
+      return out.pixels
+    }
+  }
+}
+
+extension CIFormat {
+  /// Bytes for one pixel
+  var size: Int {
+    switch self {
+    case .R8, .A8, .L8: 1
+    case .Rh, .RG8, .R16: 2
+    case .RGh, .Rf: 4
+    case .RGBAh, .RGf, .RGBA16: 8
+    case .RGBAf: 16
+    default: 4
+    }
+  }
+  /// Which channels it holds, in order
+  var channels: [Int] {
+    switch self {
+    case .R8, .Rh, .Rf, .R16, .L8: [0]
+    case .A8: [3]
+    case .RG8, .RGh, .RGf: [0, 1]
+    case .BGRA8: [2, 1, 0, 3]
+    case .ARGB8: [3, 0, 1, 2]
+    case .ABGR8: [3, 2, 1, 0]
+    default: [0, 1, 2, 3]
+    }
+  }
+  func store(_ v: SIMD4<Float>, _ to: UnsafeMutableRawPointer, _ channels: [Int]) {
+    let each = size / channels.count
+    for (k, c) in channels.enumerated() {
+      switch each {
+      case 1: to.storeBytes(of: UInt8((min(max(v[c], 0), 1) * 255).rounded()), toByteOffset: k, as: UInt8.self)
+      case 2 where self == .R16 || self == .RGBA16: to.storeBytes(of: UInt16((min(max(v[c], 0), 1) * 65535).rounded()), toByteOffset: k * 2, as: UInt16.self)
+      case 2: to.storeBytes(of: half(v[c]), toByteOffset: k * 2, as: UInt16.self)
+      default: to.storeBytes(of: v[c], toByteOffset: k * 4, as: Float.self)
+      }
+    }
+  }
+  func read(_ from: UnsafeRawPointer) -> SIMD4<Float> {
+    let channels = channels, each = size / channels.count; var v = SIMD4<Float>(0, 0, 0, channels.contains(3) ? 0 : 1)
+    for (k, c) in channels.enumerated() {
+      v[c] = switch each {
+      case 1: Float(from.load(fromByteOffset: k, as: UInt8.self)) / 255
+      case 2 where self == .R16 || self == .RGBA16: Float(from.loadUnaligned(fromByteOffset: k * 2, as: UInt16.self)) / 65535
+      case 2: whole(from.loadUnaligned(fromByteOffset: k * 2, as: UInt16.self))
+      default: from.loadUnaligned(fromByteOffset: k * 4, as: Float.self)
+      }
+    }
+    if self == .L8 { v.y = v.x; v.z = v.x }
+    return v
+  }
+}
+func half(_ v: Float) -> UInt16 { Float16(v).bitPattern }
+func whole(_ v: UInt16) -> Float { Float(Float16(bitPattern: v)) }
+func write(_ all: Pixels, to data: UnsafeMutableRawPointer, rowBytes: Int, format: CIFormat, _ change: (SIMD4<Float>) -> SIMD4<Float>) {
+  let area = all.area, size = format.size, channels = format.channels
+  rows(area.height, area.width) { y in
+    let from = (area.height - 1 - y) * area.width, to = data + y * rowBytes
+    for x in 0..<area.width { format.store(change(all.data[from + x]), to + x * size, channels) }
+  }
+}

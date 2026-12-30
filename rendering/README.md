@@ -86,20 +86,22 @@ brightness as of the last frame; UIKit and SwiftUI decide when to switch, and an
 `test-apps/glass-probe`: colours inside the glass are off by 2.5 levels of 255 on average, and by 6.8 for the worst piece.
 
 `simrender_glass --time` gives the speed. For a full iPhone 17 screen with the content behind the glass scrolling, on a
-4-core 2.8 GHz cloud machine without a GPU (the frame itself takes 1.7 ms;
+4-core 2.8 GHz cloud machine without a GPU (the frame itself takes 0.8 ms; "all cores" adds up what each of them worked;
 everything can take a quarter longer from run to run):
 
-| | Added per frame |
-|---|---|
-| Tab bar, plain `SR_BACKDROP_BLUR_RADIUS` for comparison | 5.5 ms |
-| Tab bar, glass | 1.2 ms |
-| Alert, 300 x 170 points | 2.7 ms |
-| Six pieces: tab bar, search field, buttons | 4.4 ms |
-| Tab bar, changing size every frame | 3.1 ms |
-| Tab bar, nothing behind it moves | 0.2 ms |
-| Tab bar with the lens being dragged | 5.3 ms |
-| Sheet, 386 x 420 points | 7.7 ms |
-| Sheet, changing height every frame | 15.2 ms |
+| | Added per frame | All cores |
+|---|---|---|
+| Tab bar, plain `SR_BACKDROP_BLUR_RADIUS` for comparison | 4.1 ms | 4.3 ms |
+| Tab bar, glass | 0.8 ms | 1.9 ms |
+| Alert, 300 x 170 points | 1.0 ms | 2.7 ms |
+| Six pieces: tab bar, search field, buttons | 3.2 ms | 5.9 ms |
+| Tab bar, changing size every frame | 1.2 ms | 3.1 ms |
+| Tab bar, nothing behind it moves | 0.2 ms | 0.6 ms |
+| Tab bar with the lens being dragged | 2.4 ms | 5.9 ms |
+| Sheet, 386 x 420 points | 1.8 ms | 5.0 ms |
+| Sheet, changing height every frame | 2.9 ms | 7.9 ms |
+| On-screen keyboard, 402 x 328 points | 1.9 ms | 5.6 ms |
+| Blur under a title bar, 402 x 116 points | 1.1 ms | 3.0 ms |
 
 A whole frame of a real app, `test-apps/06-store-swiftui`, takes 17 ms while its photos scroll behind a glass tab bar and a
 blurred navigation bar, or 15 ms with the iOS 18 bars: 4 ms for views and layout, 10 to 12 for drawing and 1.6 to read the
@@ -140,6 +142,9 @@ them. `scripts/fit-font-widths.py` works the adjustments out from string widths 
 or glyph data is used. The average error is 0.31%, or about 0.4 to 0.5% on strings that were not part of the fit, and 2.3% at most, so a line that
 only just fits can still wrap differently.
 The adjusted copy of Inter exists only in memory; asking for "Inter" gives the original.
+
+`"system-rounded"` is Inter with rounded stroke ends. `scripts/make-rounded-fonts.py` makes those files, which are kept in `fonts/`,
+and `scripts/fit-font-widths.py` fits their widths to `test-apps/reference-data/system-font-widths-rounded.json` in the same way.
 
 ## Glyphs of a layout
 

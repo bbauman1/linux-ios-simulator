@@ -47,6 +47,7 @@ void SIMHostSetContentSizeCategory(UIContentSizeCategory c) {
   NSCAssert(i >= 0, @"Unknown text size %@", c);
   if (i < 0 || i == SIMSystemSizeIndex()) return;
   gCategory = i;
+  SIMSceneTraitsChanged();
   for (UIWindow *w in UIApplication.sharedApplication.simWindows) [w simUpdateTraits];
   [NSNotificationCenter.defaultCenter postNotificationName:UIContentSizeCategoryDidChangeNotification object:UIApplication.sharedApplication
                                                   userInfo:@{UIContentSizeCategoryNewValueKey : c}];

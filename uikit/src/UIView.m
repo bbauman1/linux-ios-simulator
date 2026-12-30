@@ -159,7 +159,15 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (CGRect)simAccessibilityRect { return self.bounds; }
 - (void)safeAreaInsetsDidChange {}
 - (CGSize)sizeThatFits:(CGSize)s { return self.bounds.size; }
-- (void)sizeToFit { CGRect b = self.bounds; b.size = [self sizeThatFits:b.size]; self.bounds = b; }
+- (void)sizeToFit {
+  CGPoint corner = self.frame.origin, middle = self.center;
+  CGRect b = self.bounds;
+  b.size = [self sizeThatFits:b.size];
+  self.bounds = b;
+  // The upper left corner stays in place.
+  CGPoint now = self.frame.origin;
+  if (now.x != corner.x || now.y != corner.y) self.center = CGPointMake(middle.x + corner.x - now.x, middle.y + corner.y - now.y);
+}
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric); }
 - (void)invalidateIntrinsicContentSize {
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
@@ -186,6 +194,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   }
   [v willMoveToSuperview:self];
   if (oldWindow != w) [v simWillMoveToWindow:w];
+  UIColor *tint = v->_tint ? nil : v.simOwnTint;
   if (old) {
     [v simDropOutsideConstraints];
     [old willRemoveSubview:v];
@@ -196,6 +205,10 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [_subviews insertObject:v atIndex:i];
   v->_superview = self;
   [self simPlaceLayer:v at:i];
+  if (!v->_tint) {
+    UIColor *now = v.simOwnTint;
+    if (now != tint && ![now isEqual:tint]) [v simTintChanged];
+  }
   [v simUpdateTraits];
   if (oldWindow != w) [v simSetWindow:w];
   [v didMoveToSuperview];
@@ -231,7 +244,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self simInsert:b at:lo];
   [self simInsert:a at:hi + 1];
 }
-- (void)bringSubviewToFront:(UIView *)v { if (v.superview == self) [self simInsert:v at:_subviews.count]; }
+- (void)bringSubviewToFront:(UIView *)v { if (v.superview == self && v != _subviews.lastObject) [self simInsert:v at:_subviews.count]; }
 - (void)sendSubviewToBack:(UIView *)v { if (v.superview == self) [self simInsert:v at:0]; }
 - (void)removeFromSuperview {
   UIView *parent = _superview;

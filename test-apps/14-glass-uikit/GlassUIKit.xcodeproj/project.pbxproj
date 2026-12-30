@@ -14,10 +14,12 @@
 		49A6032BE679CE2020889C4D /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86B01D871FD8892B2BAA73BF /* AppDelegate.swift */; };
 		6F19A721B8700B456FB6807B /* Backdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE361C18FA835FFE8643E755 /* Backdrop.swift */; };
 		96635DF39DCEA209D222A8FC /* MergeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA44AA354FCB80119EA0229 /* MergeViewController.swift */; };
+		B6F230853A5AB478B3143A12 /* LooksControllers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4204436761C8903C2FAFF366 /* LooksControllers.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0CA44AA354FCB80119EA0229 /* MergeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MergeViewController.swift; sourceTree = "<group>"; };
+		4204436761C8903C2FAFF366 /* LooksControllers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LooksControllers.swift; sourceTree = "<group>"; };
 		86B01D871FD8892B2BAA73BF /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		AE361C18FA835FFE8643E755 /* Backdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Backdrop.swift; sourceTree = "<group>"; };
 		BA9F2E0996E14E67C99725E3 /* ControlsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsViewController.swift; sourceTree = "<group>"; };
@@ -38,6 +40,7 @@
 				DBA17837BC09A9921CF427EA /* ToolbarController.swift */,
 				BA9F2E0996E14E67C99725E3 /* ControlsViewController.swift */,
 				0CA44AA354FCB80119EA0229 /* MergeViewController.swift */,
+				4204436761C8903C2FAFF366 /* LooksControllers.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -120,6 +123,7 @@
 				94E8489A51D644EF6146A4BC /* ToolbarController.swift in Sources */,
 				43045DEC5F4063B721399376 /* ControlsViewController.swift in Sources */,
 				96635DF39DCEA209D222A8FC /* MergeViewController.swift in Sources */,
+				B6F230853A5AB478B3143A12 /* LooksControllers.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

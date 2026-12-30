@@ -1,0 +1,158 @@
+import UIKit
+
+private func makeGlass(_ title: String, _ frame: CGRect, style: UIGlassEffect.Style = .regular, tint: UIColor? = nil, radius: CGFloat? = nil) -> UIVisualEffectView {
+    let effect = UIGlassEffect(style: style)
+    effect.tintColor = tint
+    let glass = UIVisualEffectView(effect: effect)
+    glass.frame = frame
+    glass.cornerConfiguration = radius.map { .corners(radius: .fixed($0)) } ?? .capsule()
+    let label = UILabel(frame: glass.bounds)
+    label.text = title
+    label.textColor = .label
+    label.textAlignment = .center
+    glass.contentView.addSubview(label)
+    return glass
+}
+
+/// Small and large glass over one flat gray. A tap on the page goes to the next gray, dark and then bright again, to show where
+/// the glass turns from light to dark and back.
+final class FlipController: UIViewController {
+    private let grays: [CGFloat] = [1, 0.8, 0.6, 0.5, 0.4, 0.3, 0.2, 0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1]
+    private var step = 0
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Flip"
+        view.backgroundColor = UIColor(white: 1, alpha: 1)
+        view.addSubview(makeGlass("Small", CGRect(x: 40, y: 200, width: 120, height: 44)))
+        view.addSubview(makeGlass("Clear", CGRect(x: 40, y: 280, width: 120, height: 44), style: .clear))
+        view.addSubview(makeGlass("Large", CGRect(x: 40, y: 360, width: 320, height: 200), radius: 34))
+        let round = makeGlass("", CGRect(x: 240, y: 190, width: 62, height: 62))
+        let heart = UIImageView(image: UIImage(systemName: "heart"))
+        heart.tintColor = .label
+        heart.contentMode = .center
+        heart.frame = round.bounds
+        round.contentView.addSubview(heart)
+        view.addSubview(round)
+        view.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(next(_:))))
+        navigationItem.rightBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), primaryAction: UIAction { _ in })
+        navigationItem.rightBarButtonItem?.image = UIImage(systemName: "square.and.arrow.up")
+        navigationItem.rightBarButtonItem?.accessibilityLabel = "Share"
+        toolbarItems = [UIBarButtonItem(title: "Select", primaryAction: UIAction(title: "Select") { _ in })]
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setToolbarHidden(false, animated: false)
+    }
+
+    @objc private func next(_ sender: UITapGestureRecognizer) {
+        step += 1
+        view.backgroundColor = UIColor(white: grays[step % grays.count], alpha: 1)
+    }
+}
+
+/// Glass that is turned, tilted or scaled as a whole.
+final class TurnedController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.addSubview(StripesView(count: 15, width: 440))
+        func add(_ title: String, _ x: CGFloat, _ y: CGFloat, _ change: (UIView) -> Void) {
+            let glass = makeGlass(title, CGRect(x: x, y: y, width: 140, height: 60))
+            change(glass)
+            view.addSubview(glass)
+        }
+        add("15", 40, 110) { $0.transform = CGAffineTransform(rotationAngle: .pi / 12) }
+        add("45", 220, 110) { $0.transform = CGAffineTransform(rotationAngle: .pi / 4) }
+        add("90", 40, 310) { $0.transform = CGAffineTransform(rotationAngle: .pi / 2) }
+        add("Scaled", 220, 310) { $0.transform = CGAffineTransform(scaleX: 1.4, y: 1.4) }
+        add("Tilted", 40, 510) {
+            var tilt = CATransform3DIdentity
+            tilt.m34 = -1 / 500
+            $0.transform3D = CATransform3DRotate(tilt, 40 * .pi / 180, 0, 1, 0)
+        }
+        add("Faded", 220, 510) { $0.alpha = 0.5 }
+    }
+}
+
+/// Glass at opacities of 1, 0.7, 0.4 and 0.1 on a flat dark green, to show how it fades: plain glass, and buttons that are on and off.
+final class FadedController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.1, green: 0.25, blue: 0.15, alpha: 1)
+        for (index, alpha) in [1, 0.7, 0.4, 0.1].enumerated() {
+            let y = 110 + CGFloat(index) * 170
+            func add(_ item: UIView) {
+                item.alpha = alpha
+                view.addSubview(item)
+            }
+            func button(_ title: String, _ configuration: UIButton.Configuration, _ x: CGFloat, _ y: CGFloat) -> UIButton {
+                let button = UIButton(configuration: configuration)
+                button.configuration?.title = title
+                button.frame = CGRect(x: x, y: y, width: 160, height: 50)
+                return button
+            }
+            add(makeGlass("Glass", CGRect(x: 25, y: y, width: 160, height: 50)))
+            let off = button("Off", .prominentGlass(), 215, y)
+            off.isEnabled = false
+            add(off)
+            add(button("Prominent", .prominentGlass(), 25, y + 75))
+            add(button("Button", .glass(), 215, y + 75))
+        }
+    }
+}
+
+/// Tinted glass and controls with another accent than blue: `-accent orange|green|pink|yellow`.
+final class AccentController: UITabBarController {
+    private let accents: [String: UIColor] = ["orange": .systemOrange, "green": .systemGreen, "pink": .systemPink, "yellow": .systemYellow]
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let accent = accents[UserDefaults.standard.string(forKey: "accent") ?? ""] ?? .systemOrange
+        view.tintColor = accent
+        tabs = [
+            UITab(title: "Home", image: UIImage(systemName: "house"), identifier: "home") { _ in AccentPageController(accent: accent) },
+            UITab(title: "Library", image: UIImage(systemName: "books.vertical"), identifier: "library") { _ in
+                UINavigationController(rootViewController: StripesViewController(title: "Library"))
+            },
+        ]
+    }
+}
+
+final class AccentPageController: UIViewController {
+    private let accent: UIColor
+
+    init(accent: UIColor) {
+        self.accent = accent
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.addSubview(StripesView(count: 15, width: 440))
+        func button(_ title: String, _ configuration: UIButton.Configuration, _ x: CGFloat) {
+            var configuration = configuration
+            configuration.title = title
+            let button = UIButton(configuration: configuration)
+            button.frame.origin = CGPoint(x: x, y: 110)
+            button.sizeToFit()
+            button.frame.origin = CGPoint(x: x, y: 110)
+            view.addSubview(button)
+        }
+        button("Prominent", .prominentGlass(), 40)
+        button("Glass", .glass(), 220)
+        view.addSubview(makeGlass("Tinted", CGRect(x: 40, y: 190, width: 140, height: 60), tint: accent))
+        view.addSubview(makeGlass("Half", CGRect(x: 220, y: 190, width: 140, height: 60), tint: accent.withAlphaComponent(0.5)))
+        view.addSubview(makeGlass("Clear", CGRect(x: 40, y: 290, width: 140, height: 60), style: .clear, tint: accent))
+        let toggle = UISwitch()
+        toggle.frame.origin = CGPoint(x: 220, y: 300)
+        toggle.isOn = true
+        toggle.onTintColor = accent
+        view.addSubview(toggle)
+        let slider = UISlider(frame: CGRect(x: 40, y: 390, width: 320, height: 34))
+        slider.value = 0.5
+        view.addSubview(slider)
+    }
+}

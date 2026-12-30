@@ -722,8 +722,37 @@ static void glass_layers() {
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
     CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
     CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));
+    // The selection capsule makes the colour behind stronger, not only darker.
+    auto on_color = [&](SrColor behind, int mode, SrColor c = {0, 0, 0, 1}) {
+        SrLayer *r = box(sr_rect(0, 0, 20, 20), behind), *top = box(sr_rect(5, 5, 10, 10), c, r);
+        sr_layer_set_number(top, SR_BLEND_MODE, mode);
+        auto px = render(r, 20, 20, 1).at(10, 10);
+        std::array<int, 4> out = {px[0], px[1], px[2], px[3]};
+        sr_release(r);
+        return out;
+    };
+    CHECK(near4(on_color({1, 140 / 255.0, 1, 1}, SR_BLEND_GLASS_FILL_LIGHT), 243, 107, 243));
+    CHECK(near4(on_color({231 / 255.0, 65 / 255.0, 1, 1}, SR_BLEND_GLASS_FILL_DARK), 222, 23, 251));
+    CHECK(near4(on_color({243 / 255.0, 107 / 255.0, 243 / 255.0, 1}, SR_BLEND_GLASS_TINT_LIGHT, {0, 136 / 255.0, 1, 1}), 0, 122, 237));
+    CHECK(near4(on_color({61 / 255.0, 178 / 255.0, 242 / 255.0, 1}, SR_BLEND_GLASS_TINT_LIGHT, {0, 136 / 255.0, 1, 1}), 0, 94, 200));
+    CHECK(near4(on_color({0, 116 / 255.0, 247 / 255.0, 1}, SR_BLEND_GLASS_TINT_DARK, accent), 118, 255, 255));
+    CHECK(near4(on_color({0, 165 / 255.0, 38 / 255.0, 1}, SR_BLEND_GLASS_TINT_DARK, accent), 50, 195, 255));
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_LABEL_LIGHT), 151, 151, 151));
     CHECK(near4(on_grey(43 / 255.0, {1, 1, 1, 1}, SR_BLEND_GLASS_LABEL_DARK), 127, 127, 127));
+
+    // The ends of a capsule with continuous corners start to curve earlier. Everything else stays where it was.
+    sr_layer_set_number(g, SR_GLASS_DARK, 1);
+    Pixels round = render(root, 200, 200, 3);
+    sr_layer_set_number(g, SR_CORNER_CURVE, SR_CORNER_CONTINUOUS);
+    Pixels eased = render(root, 200, 200, 3);
+    sr_layer_set_number(g, SR_CORNER_CURVE, SR_CORNER_CIRCULAR);
+    int moved = 0, middle = 0;
+    for (int y = 0; y < 600; y++) for (int x = 0; x < 600; x++) {
+        auto a = round.at(x, y), b = eased.at(x, y);
+        bool differs = std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]) > 6;
+        (x > 294 && x < 306 ? middle : moved) += differs;
+    }
+    CHECK(moved > 0 && middle == 0);
 
     // A mark behind shows through regular glass, not through frosted glass. (Light glass hides detail over white.)
     sr_layer_set_number(g, SR_GLASS_DARK, 1);
@@ -1793,6 +1822,39 @@ static void moving_photos() {
         sr_release(copy); sr_release(s); sr_release(root);
         return p;
     };
+    // A stretchable picture without fixed edges is a plain one, and also uses the copies.
+    {
+        SrImage *i = photo();
+        SrContext *c = sr_context_create_bitmap(200, 200, 2);
+        const uint64_t before = sr_moved_picture_count();
+        for (int k = 0; k < 8; k++) sr_context_draw_image_nine(c, i, 0, 0, 0, 0, {{5, 5.3 + k * 1.15}, {90, 90}});
+        CHECK(sr_moved_picture_count() > before);
+        sr_release(c); sr_release(i);
+    }
+    // The same when nothing else is drawn afterwards: the surface draws the last frame once more, and then stops.
+    {
+        SrImage *a = photo(), *b = photo();
+        Pixels got[2];
+        for (int fresh = 0; fresh < 2; fresh++) {
+            SrLayer *root = box({{0, 0}, {120, 120}}, {1, 1, 1, 1}), *l = box({{10, 10}, {90, 90}}, none, root);
+            sr_layer_set_image(l, fresh ? b : a);
+            SrSurface *s = sr_surface_create(120, 120, 2);
+            for (int k = fresh ? 19 : 0; k < 20; k++) {
+                const double at[2] = {55, 60.05 - k * 1.15};
+                sr_layer_set(l, SR_POSITION, at, 2);
+                CHECK(sr_surface_render(s, root, k, {1, 1, 1, 1}));
+            }
+            CHECK(sr_surface_render(s, root, 20, {1, 1, 1, 1}) == !fresh);
+            CHECK(!sr_surface_render(s, root, 21, {1, 1, 1, 1}));
+            SrImage *copy = sr_surface_copy_image(s);
+            got[fresh] = read(copy);
+            sr_release(copy); sr_release(s); sr_release(root);
+        }
+        int worst = 0;
+        for (size_t i = 0; i < got[0].v.size(); i++) worst = std::max(worst, std::abs(got[0].v[i] - got[1].v[i]));
+        CHECK(worst <= 1);
+        sr_release(a); sr_release(b);
+    }
     SrImage *a = photo(), *b = photo();
     Pixels moved = shot(a, true), still = shot(b, false);
     int worst = 0;
@@ -1826,6 +1888,26 @@ static void moving_photos() {
         CHECK(worst <= (step ? 6 : 1));
         sr_release(big[0]); sr_release(big[1]);
     }
+}
+static void rounded_font() {
+    // Widths on iOS 18.0, from test-apps/reference-data/system-font-widths-rounded.json.
+    auto width = [](const char *family, double size, double weight, const char *text) {
+        SrTextAttributes a = sr_text_attributes_default();
+        SrFont *f = sr_font_create(family, size, weight, false);
+        a.font = f;
+        SrText *t = sr_text_create();
+        sr_text_append(t, text, std::strlen(text), &a);
+        SrTextLayout *l = sr_text_layout_create(t, nullptr);
+        const double w = sr_text_layout_size(l).width;
+        sr_release(l); sr_release(t); sr_release(f);
+        return w;
+    };
+    NEAR(width("system-rounded", 11, 400, "Privacy & Security") / 93.26, 1, .015);
+    NEAR(width("system-rounded", 15, 500, "Airplane Mode") / 99.58, 1, .015);
+    NEAR(width("system-rounded", 17, 600, "Control Center") / 115.26, 1, .015);
+    NEAR(width("system-rounded", 28, 700, "Notifications") / 167.80, 1, .015);
+    NEAR(width("system-rounded", 34, 800, "Personal Hotspot") / 285.63, 1, .015);
+    CHECK(std::fabs(width("system-rounded", 11, 400, "Privacy & Security") - width("system", 11, 400, "Privacy & Security")) > .5);  // a font of its own
 }
 static void copies_of_layers() {
     SrLayer *root = box({{0, 0}, {100, 100}}, {1, 1, 1, 1});
@@ -1875,7 +1957,7 @@ static void copies_of_layers() {
     sr_release(root);
 }
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); copies_of_layers();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); copies_of_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

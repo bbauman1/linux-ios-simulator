@@ -1,0 +1,33 @@
+"""Writes a small .scn file, a keyed archive as Xcode's scene editor makes it. usage: make-3d-scene.py <file>"""
+import plistlib, struct, sys
+from plistlib import UID
+def archive():
+    objects = ["$null"]
+    def add(o): objects.append(o); return UID(len(objects) - 1)
+    def kind(*names): return add({"$classname": names[0], "$classes": list(names)})
+    def done(root): return plistlib.dumps({"$archiver": "NSKeyedArchiver", "$version": 100000, "$top": {"root": root}, "$objects": objects}, fmt=plistlib.FMT_BINARY)
+    return add, kind, done
+def floats(*v): return struct.pack("<%df" % len(v), *v)
+
+add, kind, done = archive()
+color, array, data, material, prop, node = kind("NSColor", "NSObject"), kind("NSMutableArray"), kind("NSMutableData"), kind("SCNMaterial"), kind("SCNMaterialProperty"), kind("SCNNode")
+def many(*all): return add({"$class": array, "NS.objects": list(all)})
+def paint(text): return add({"$class": prop, "color": add({"$class": color, "NSColorSpace": 1, "NSRGB": text.encode() + b"\0"}), "intensity": 1.0})
+def look(name, text): return add({"$class": material, "name": add(name), "diffuse": paint(text), "lightingModelName": add("SCNLightingModelConstant"), "transparency": 1.0, "doubleSided": True})
+box = add({"$class": kind("SCNBox", "SCNGeometry"), "name": add("box"), "boxwidth": 2.0, "boxheight": 2.0, "boxlength": 2.0, "boxchamferRadius": 0.0, "materials": many(look("red", "1 0 0"))})
+points = add({"$class": data, "NS.data": floats(-1, -1, 0, 1, -1, 0, 0, 1, 0)})
+source = add({"$class": kind("SCNGeometrySource"), "data": points, "semantic": add("kGeometrySourceSemanticVertex"), "vectorCount": 3, "componentsPerVector": 3, "bytesPerComponent": 4, "floatComponents": True, "dataOffset": 0, "dataStride": 12})
+element = add({"$class": kind("SCNGeometryElement"), "elementData": add({"$class": data, "NS.data": struct.pack("<3H", 0, 1, 2)}), "bytesPerIndex": 2, "primitiveCount": 1, "primitiveType": 0})
+free = add({"$class": kind("SCNGeometry"), "kGeometrySourceSemanticVertex": many(source), "elements": many(element), "materials": many(look("blue", "0 0 1"))})
+# A light's color is an archive inside the archive.
+inner, inner_kind, inner_done = archive()
+yellow = inner_done(inner({"$class": inner_kind("NSColor", "NSObject"), "NSColorSpace": 1, "NSRGB": b"1 1 0\0"}))
+light = add({"$class": kind("SCNLight"), "type": add("spot"), "color": add({"$class": data, "NS.data": yellow}), "intensity": 500.0, "castsShadow": True, "spotInnerAngle": 10.0, "spotOuterAngle": 60.0})
+camera = add({"$class": kind("SCNCamera"), "xFov": 0.0, "yFov": 40.0, "zNear": 0.5, "zFar": 50.0})
+spin = add({"$class": kind("SCNActionRepeat"), "_forever": True, "_repeatedAction": add({"$class": kind("SCNActionRotate"), "_rotX": 0.0, "_rotY": 1.0, "_rotZ": 0.0, "_isRelative": True, "_duration": 1.0})})
+actions = add({"$class": kind("NSMutableDictionary"), "NS.keys": [add("spin")], "NS.objects": [spin]})
+def place(name, at, *children, **more): return add({"$class": node, "name": add(name), "position": floats(*at), "scale": floats(1, 1, 1), "rotation": floats(0, 0, 1, 0), "opacity": 1.0, "hidden": False, "childNodes": many(*children), **more})
+child = place("triangle", (0, 3, 0), geometry=free)
+root = place("root", (0, 0, 0), place("box", (1, 0, 0), child, geometry=box, actions=actions, **{"action-keys": many(add("spin"))}), place("lamp", (0, 9, 0), light=light), place("eye", (0, 0, 10), camera=camera))
+with open(sys.argv[1], "wb") as f:
+    f.write(done(add({"$class": kind("SCNScene"), "rootNode": root, "background": paint("0 1 0"), "fogStartDistance": 0.0, "fogEndDistance": 0.0})))

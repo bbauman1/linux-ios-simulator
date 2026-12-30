@@ -126,7 +126,7 @@ def run(*command):
         try: status = running.wait()
         finally: stop_running()
         log.seek(start)
-        return None if status == 0 else log.read()[-3500:]
+        return None if status == 0 else log.read()[-3500:].strip() or f"{command[0]} ended with status {status} and no output"
 
 def stop_running():
     global running
@@ -134,29 +134,43 @@ def stop_running():
         with contextlib.suppress(ProcessLookupError): os.killpg(running.pid, signal.SIGKILL)
     running = None
 
-def test():
+def test(changed_parts):
     git("clean", "-fdq", cwd=TREE)
-    return run("./tapsim", "setup") or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui")
+    error = run("./tapsim", "setup")
+    if not error and changed_parts & {"swiftui", "rendering", "symbols"}:
+        # The package also builds without frameworks/, with types of its own, which setup doesn't show.
+        error = run("env", f"PATH={TREE}/.sim/swift/usr/bin:{os.environ['PATH']}", f"SIMRENDER_DIR={TREE}/.sim/render", f"SIMSYMBOLS_DIR={TREE}/.sim/symbols",
+                    "swift", "build", "--package-path", "swiftui", "--scratch-path", ".sim/build/swiftui-package")
+    return error or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui")
 
 
 # Merging
 
-def merge(entry):
+def merged(entry):
+    """Whether it is merged already. One that no longer is what was tested is refused."""
     pull = github(f"pulls/{entry['pr']}")
-    if pull["merged"]: return
+    if pull["merged"]: return True
     if pull["state"] != "open" or pull["head"]["sha"] != entry["sha"]: raise Refused("the pull request was closed or changed while it waited. Run this again")
+    return False
+
+def merge(entry):
+    if merged(entry): return
     for wait in (3, 5, 10, 20):
         time.sleep(wait)  # GitHub needs a moment to see that a pull request can be merged
         try: return github(f"pulls/{entry['pr']}/merge", "PUT", merge_method="merge", sha=entry["sha"])
         except RuntimeError as problem: error = problem
     raise Refused(str(error))
 
-def finish(done, refused={}, limit=None):
+def finish(batch, done, refused={}, limit=None):
+    """Ends the test. Entries of the batch that are neither done nor refused go on waiting."""
+    tested = {e["pr"]: e["sha"] for e in batch}
     def edit(queue):
         if (queue.get("test") or {}).get("by") != ME: raise Lost
-        gone = {e["pr"] for e in done} | set(refused)
+        # Somebody may have sent a newer version of a pull request during the test. That one stays, untouched by this result.
+        newer = {e["pr"] for e in queue["waiting"] if e["sha"] != tested.get(e["pr"], e["sha"])}
+        gone = ({e["pr"] for e in done} | set(refused)) - newer
         queue["waiting"] = [e for e in queue["waiting"] if e["pr"] not in gone]
-        queue["refused"].update({str(pr): reason for pr, reason in refused.items()})
+        queue["refused"].update({str(pr): reason for pr, reason in refused.items() if pr not in newer})
         queue["limit"] = limit
         queue["test"] = None
     change(edit)
@@ -189,7 +203,7 @@ def lead(batch):
             error = None
             if joined and mine:
                 say(f"Testing {numbers(joined)} together with main at {base[:7]} ({', '.join(sorted(mine))}). Output: .sim/merge.log")
-                error = test()
+                error = test(mine)
             if lost.is_set(): raise Lost
             if error: break
             # Only something that goes around the queue can have changed main meanwhile. That matters if it touches the same part.
@@ -197,22 +211,27 @@ def lead(batch):
             both = mine & parts(changed(base, "origin/main"))
             if not both: break
             say(f"Main changed meanwhile in the same part ({', '.join(sorted(both))}), so this is tested again")
-        else: return finish([], limit=len(batch))
+        else: return finish(batch, [], limit=len(batch))
         if error and len(joined) > 1:
             say(f"The test failed. Smaller groups are tested next, to find the reason. The end of the output:\n{error[-1500:]}")
-            return finish([], refused, limit=len(joined) // 2)
+            return finish(batch, [], refused, limit=len(joined) // 2)
         if error:
             refused[joined[0]["pr"]] = f"setup or the test apps fail on your branch together with main at {base[:7]}. If main alone fails too, tell the thread that owns the part. The end of the output:\n{error}"
-            return finish([], refused)
+            return finish(batch, [], refused)
         done = []
+        # They were tested together, so if one of them is gone, the others need a new test without it.
+        for entry in joined:
+            try: merged(entry)
+            except Refused as problem: refused[entry["pr"]] = str(problem)
+        if any(entry["pr"] in refused for entry in joined): return finish(batch, [], refused)
         for entry in joined:
             if lost.is_set(): raise Lost
             try: merge(entry); done.append(entry); say(f"Merged #{entry['pr']}")
-            except Refused as problem: refused[entry["pr"]] = str(problem)
-        finish(done, refused)
+            except Refused as problem: refused[entry["pr"]] = str(problem); break
+        finish(batch, done, refused)
     except Lost: say("Another machine has taken over this test")
     except BaseException:
-        with contextlib.suppress(BaseException): finish([], limit=len(batch))
+        with contextlib.suppress(BaseException): finish(batch, [], limit=len(batch))
         raise
     finally: ended.set(); stop_running()
 

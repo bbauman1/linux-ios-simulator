@@ -1,0 +1,214 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "A quiet song for a long evening",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              23.5,
+              118.333,
+              100,
+              64.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Tomorrow we leave early",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              143.5,
+              118.333,
+              106.667,
+              42.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "A quiet song for a long evening",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              23.5,
+              192.667,
+              138.667,
+              42.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Tomorrow we leave early",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              183.5,
+              192.667,
+              106.667,
+              42.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "A quiet song for a long evening",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              23.5,
+              245.0,
+              138.667,
+              42.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "A quiet song for a long evening",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              58.167,
+              297.333,
+              276.667,
+              76.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Tomorrow we leave early",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              88.833,
+              384,
+              215.333,
+              76.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Green hills and rivers beyond",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              78.333,
+              470.667,
+              236.333,
+              76.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "One two three four five six seven eight",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              47.333,
+              557.333,
+              298.333,
+              76.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Slow trains cross extraordinary landscapes",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              60.333,
+              644.0,
+              272.333,
+              114.667
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

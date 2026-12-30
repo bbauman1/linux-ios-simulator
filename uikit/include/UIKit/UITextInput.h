@@ -141,5 +141,11 @@ UIKIT_EXTERN UITextContentType const
 - (void)delete:(nullable id)sender;
 - (void)select:(nullable id)sender;
 - (void)selectAll:(nullable id)sender;
+/// Offered by the menu of a page's title where something has them.
+- (void)duplicate:(nullable id)sender;
+- (void)move:(nullable id)sender;
+- (void)rename:(nullable id)sender;
+- (void)export:(nullable id)sender;
+- (void)print:(nullable id)sender NS_SWIFT_NAME(printContent(_:));
 @end
 NS_ASSUME_NONNULL_END

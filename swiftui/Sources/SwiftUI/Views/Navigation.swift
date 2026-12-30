@@ -66,6 +66,7 @@ struct BarKey: PreferenceKey {
         value.bottomBackground = value.bottomBackground ?? next.bottomBackground
         if value.bottomVisibility == .automatic { value.bottomVisibility = next.bottomVisibility }
         value.search = value.search ?? next.search
+        value.titleMenu = value.titleMenu ?? next.titleMenu
         value.suggestions = value.suggestions ?? next.suggestions
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
@@ -88,9 +89,7 @@ extension View {
         }
     }
     nonisolated public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View {
-        let entries = content().entries
-        let bar = entries.filter { $0.placement.side != .keyboard }, keyboard = entries.filter { $0.placement.side == .keyboard }
-        return transformPreference(BarKey.self) { $0.items += bar }.transformPreference(KeyboardBarKey.self) { $0 += keyboard }
+        toolbarEntries(content()._entries.list)
     }
     nonisolated public func toolbar<C: View>(@ViewBuilder content: () -> C) -> some View {
         let entry = ToolbarEntry(placement: .automatic, content: AnyView(content()))
@@ -108,16 +107,16 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom)
 }
-struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false }
-@MainActor @preconcurrency public protocol ToolbarContent { var _entries: _ToolbarEntries { get } }
+struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false }
 public struct _ToolbarEntries { let list: [ToolbarEntry] }
-extension ToolbarContent { var entries: [ToolbarEntry] { _entries.list } }
 public struct ToolbarItem<Content: View>: ToolbarContent {
+    public typealias Body = Never
     let placement: ToolbarItemPlacement, content: Content
     public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
     public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content.environment(\.isInBar, true)))]) }
 }
 public struct ToolbarItemGroup<Content: View>: ToolbarContent {
+    public typealias Body = Never
     let placement: ToolbarItemPlacement, content: Content
     public init(placement: ToolbarItemPlacement = .automatic, @ViewBuilder content: () -> Content) { (self.placement, self.content) = (placement, content()) }
     public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(content.environment(\.isInBar, true)))]) }
@@ -125,11 +124,12 @@ public struct ToolbarItemGroup<Content: View>: ToolbarContent {
 public struct SpacerSizing: Equatable, Sendable { let name: String; public static let fixed = Self(name: "fixed"), flexible = Self(name: "flexible") }
 /// Splits the buttons on one side of a bar into separate pieces of glass. In the iOS 18 look it does nothing.
 public struct ToolbarSpacer: ToolbarContent {
+    public typealias Body = Never
     let placement: ToolbarItemPlacement, sizing: SpacerSizing
     public init(_ sizing: SpacerSizing = .flexible, placement: ToolbarItemPlacement = .automatic) { (self.placement, self.sizing) = (placement, sizing) }
     public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(EmptyView()), isSpacer: true, isFlexible: sizing == .flexible)]) }
 }
-public struct _ToolbarList: ToolbarContent { public let _entries: _ToolbarEntries }
+public struct _ToolbarList: ToolbarContent { public typealias Body = Never; public let _entries: _ToolbarEntries }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
     public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList { .init(_entries: content._entries) }
     public static func buildBlock(_ parts: _ToolbarList...) -> _ToolbarList { join(parts) }
@@ -1077,7 +1077,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         VStack(spacing: 0) {
             ChildrenReader(content.environment(\.tabBarEdge, edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)) { children in
                 let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
-                ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(maxWidth: .infinity, maxHeight: .infinity).culled($0 != current) } }
+                // A page larger than the screen must not push the bar out of it.
+                ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity).culled($0 != current) } }
                     .avoidsKeyboard()
                     .modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) }
                 let select: @MainActor (Int) -> Void = { offset in

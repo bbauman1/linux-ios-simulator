@@ -5,6 +5,7 @@
 typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; UICollectionLayoutListAppearance look; } SIMListRow;
 @interface UICollectionViewLayoutAttributes ()
 @property(nonatomic) BOOL simSelfWidth, simSelfHeight;  // the view decides
+@property(nonatomic) BOOL simPinned;                   // held at an edge, away from its own place
 @property(nonatomic) NSInteger simScroller;             // the section that scrolls sideways, or -1
 @property(nonatomic) SIMListRow simRow;
 @property(nonatomic, strong) UIListSeparatorConfiguration *simSeparator;
@@ -45,6 +46,8 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 @property(nonatomic, copy) NSString *simReuse, *simKind;
 @property(nonatomic) SIMListRow simRow;
 @property(nonatomic) BOOL simNeedsMeasure, simHiddenByLayout;
+@property(nonatomic) BOOL simPinned;
+@property(nonatomic) NSInteger simVeil;  // shows what is behind it while pinned: 0 no, 1 in light mode, 2 in dark
 @property(nonatomic, weak) UICollectionView *simCollection;
 @end
 @interface UICollectionViewDiffableDataSource ()
@@ -74,3 +77,5 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 /// Takes the data source's new content. The blocks give each old item's and section's new place.
 - (void)simChangeItems:(NSIndexPath * (^)(NSIndexPath *))items sections:(NSInteger (^)(NSInteger))sections animated:(BOOL)animated completion:(void (^)(BOOL))done;
 @end
+/// Lets a pinned header with the system background show a little of what scrolls behind it, in the iOS 27 look.
+void SIMVeil(UICollectionReusableView *v, BOOL pinned);

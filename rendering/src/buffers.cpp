@@ -37,12 +37,14 @@ struct Buffers {
         void *p = nullptr;
         {
             std::lock_guard<std::mutex> hold(lock);
-            for (size_t i = idle.size(); i-- > 0;) if (idle[i].second == whole) {
-                p = idle[i].first;
-                idle.erase(idle.begin() + (long)i);
-                kept -= whole;
-                used[p] = whole;
-                break;
+            // The smallest that is large enough, since a layer that slides off the screen is a little smaller in every frame.
+            size_t best = idle.size();
+            for (size_t i = idle.size(); i-- > 0;) if (idle[i].second >= whole && idle[i].second <= whole * 2 && (best == idle.size() || idle[i].second < idle[best].second)) best = i;
+            if (best < idle.size()) {
+                p = idle[best].first;
+                kept -= idle[best].second;
+                used[p] = idle[best].second;
+                idle.erase(idle.begin() + (long)best);
             }
         }
         if (p) {

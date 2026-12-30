@@ -1,0 +1,583 @@
+import CoreText
+
+public enum SCNGeometryPrimitiveType: Int, Sendable { case triangles, triangleStrip, line, point, polygon }
+
+open class SCNGeometrySource: NSObject {
+  public struct Semantic: RawRepresentable, Hashable, Sendable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let vertex = Semantic(rawValue: "kGeometrySourceSemanticVertex"), normal = Semantic(rawValue: "kGeometrySourceSemanticNormal"), color = Semantic(rawValue: "kGeometrySourceSemanticColor")
+    public static let texcoord = Semantic(rawValue: "kGeometrySourceSemanticTexcoord"), tangent = Semantic(rawValue: "kGeometrySourceSemanticTangent")
+    public static let boneWeights = Semantic(rawValue: "kGeometrySourceSemanticBoneWeights"), boneIndices = Semantic(rawValue: "kGeometrySourceSemanticBoneIndices")
+  }
+  public let data: Data, semantic: Semantic, vectorCount: Int, usesFloatComponents: Bool, componentsPerVector: Int, bytesPerComponent: Int, dataOffset: Int, dataStride: Int
+  public init(data: Data, semantic: Semantic, vectorCount: Int, usesFloatComponents: Bool, componentsPerVector: Int, bytesPerComponent: Int, dataOffset: Int, dataStride: Int) {
+    (self.data, self.semantic, self.vectorCount, self.usesFloatComponents) = (data, semantic, vectorCount, usesFloatComponents)
+    (self.componentsPerVector, self.bytesPerComponent, self.dataOffset, self.dataStride) = (componentsPerVector, bytesPerComponent, dataOffset, dataStride)
+    super.init()
+  }
+  private convenience init<T>(_ list: [T], _ semantic: Semantic, _ parts: Int, bytes: Int = 4) {
+    self.init(data: list.withUnsafeBytes { Data($0) }, semantic: semantic, vectorCount: list.count, usesFloatComponents: true, componentsPerVector: parts, bytesPerComponent: bytes, dataOffset: 0, dataStride: MemoryLayout<T>.stride)
+  }
+  public convenience init(vertices: [SCNVector3]) { self.init(vertices, .vertex, 3) }
+  public convenience init(normals: [SCNVector3]) { self.init(normals, .normal, 3) }
+  public convenience init(textureCoordinates: [CGPoint]) { self.init(textureCoordinates, .texcoord, 2, bytes: 8) }
+  public convenience init(vertices: UnsafePointer<SCNVector3>, count: Int) { self.init(vertices: Array(UnsafeBufferPointer(start: vertices, count: count))) }
+  public convenience init(normals: UnsafePointer<SCNVector3>, count: Int) { self.init(normals: Array(UnsafeBufferPointer(start: normals, count: count))) }
+  public convenience init(textureCoordinates: UnsafePointer<CGPoint>, count: Int) { self.init(textureCoordinates: Array(UnsafeBufferPointer(start: textureCoordinates, count: count))) }
+
+  func vectors(rest: Float = 0) -> [SIMD4<Float>] {
+    let stride = dataStride == 0 ? componentsPerVector * bytesPerComponent : dataStride
+    return data.withUnsafeBytes { raw in
+      (0..<vectorCount).map { i in
+        var v = SIMD4<Float>(0, 0, 0, rest)
+        for c in 0..<min(componentsPerVector, 4) {
+          let at = dataOffset + i * stride + c * bytesPerComponent
+          guard at + bytesPerComponent <= raw.count else { continue }
+          switch (usesFloatComponents, bytesPerComponent) {
+          case (true, 8): v[c] = Float(raw.loadUnaligned(fromByteOffset: at, as: Double.self))
+          case (true, 2): v[c] = half(raw.loadUnaligned(fromByteOffset: at, as: UInt16.self))
+          case (true, _): v[c] = raw.loadUnaligned(fromByteOffset: at, as: Float.self)
+          case (false, 1): v[c] = Float(raw[at]) / (semantic == .color ? 255 : 1)
+          case (false, 2): v[c] = Float(raw.loadUnaligned(fromByteOffset: at, as: UInt16.self)) / (semantic == .color ? 65535 : 1)
+          default: v[c] = Float(raw.loadUnaligned(fromByteOffset: at, as: Int32.self))
+          }
+        }
+        return v
+      }
+    }
+  }
+  private func half(_ h: UInt16) -> Float {
+    let sign: Float = h >> 15 == 1 ? -1 : 1, e = Int(h >> 10 & 31), m = Float(h & 1023)
+    return e == 0 ? sign * m * exp2(-24) : e == 31 ? .infinity * sign : sign * (1 + m / 1024) * exp2(Float(e - 15))
+  }
+}
+
+open class SCNGeometryElement: NSObject {
+  public let data: Data, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, bytesPerIndex: Int
+  open var primitiveRange = NSRange(location: NSNotFound, length: 0) { didSet { Changes.note() } }
+  open var pointSize: CGFloat = 1 { didSet { Changes.note() } }
+  open var minimumPointScreenSpaceRadius: CGFloat = 1, maximumPointScreenSpaceRadius: CGFloat = 1
+  public init(data: Data?, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, bytesPerIndex: Int) {
+    (self.data, self.primitiveType, self.primitiveCount, self.bytesPerIndex) = (data ?? Data(), primitiveType, primitiveCount, bytesPerIndex)
+    ordered = data == nil
+    super.init()
+  }
+  private let ordered: Bool
+  public convenience init<I: FixedWidthInteger>(indices: [I], primitiveType: SCNGeometryPrimitiveType) {
+    let n = indices.count, count: Int
+    switch primitiveType {
+    case .triangles: count = n / 3
+    case .triangleStrip: count = max(n - 2, 0)
+    case .line: count = n / 2
+    case .point: count = n
+    case .polygon: var i = 0, faces = 0, left = n; while left > 0 { left -= 1 + Int(indices[i]); i += 1; faces += 1 }; count = faces
+    }
+    if MemoryLayout<I>.size == 8 { self.init(data: indices.map { UInt32(truncatingIfNeeded: $0) }.withUnsafeBytes { Data($0) }, primitiveType: primitiveType, primitiveCount: count, bytesPerIndex: 4) }
+    else { self.init(data: indices.withUnsafeBytes { Data($0) }, primitiveType: primitiveType, primitiveCount: count, bytesPerIndex: MemoryLayout<I>.size) }
+  }
+  /// As triangles, or as pairs or single points.
+  func faces() -> [Int32] {
+    let wanted: Int
+    switch primitiveType {
+    case .triangles: wanted = primitiveCount * 3
+    case .triangleStrip: wanted = primitiveCount + 2
+    case .line: wanted = primitiveCount * 2
+    case .point: wanted = primitiveCount
+    case .polygon: wanted = data.count / max(bytesPerIndex, 1)
+    }
+    let all: [Int32] = ordered ? (0..<Int32(wanted)).map { $0 } : data.withUnsafeBytes { raw in
+      (0..<min(wanted, raw.count / max(bytesPerIndex, 1))).map {
+        switch bytesPerIndex {
+        case 1: Int32(raw[$0])
+        case 2: Int32(raw.loadUnaligned(fromByteOffset: $0 * 2, as: UInt16.self))
+        case 8: Int32(truncatingIfNeeded: raw.loadUnaligned(fromByteOffset: $0 * 8, as: Int.self))
+        default: raw.loadUnaligned(fromByteOffset: $0 * 4, as: Int32.self)
+        }
+      }
+    }
+    var out: [Int32]
+    switch primitiveType {
+    case .triangles, .line, .point: out = all
+    case .triangleStrip:
+      out = []
+      for i in 0..<max(all.count - 2, 0) { let odd = i % 2; out += [all[i + odd], all[i + 1 - odd], all[i + 2]] }
+    case .polygon:
+      out = []; var at = primitiveCount
+      for count in all.prefix(primitiveCount).map(Int.init) where at + count <= all.count {
+        if count > 2 { for i in 1..<count - 1 { out += [all[at], all[at + i], all[at + i + 1]] } }
+        at += count
+      }
+    }
+    if primitiveRange.location != NSNotFound {
+      let size = primitiveType == .line ? 2 : primitiveType == .point ? 1 : 3
+      out = Array(out.dropFirst(primitiveRange.location * size).prefix(primitiveRange.length * size))
+    }
+    return out
+  }
+}
+
+/// A geometry as the renderer wants it.
+final class Mesh {
+  struct Part { var type: SCNGeometryPrimitiveType, faces: [Int32], pointSize: Float }
+  var points: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], places: [SIMD2<Float>] = [], colors: [SIMD4<Float>] = [], parts: [Part] = []
+  private(set) lazy var box: (min: SIMD3<Float>, max: SIMD3<Float>) = {
+    guard var low = points.first else { return (.zero, .zero) }
+    var high = low; for p in points { low = simd_min(low, p); high = simd_max(high, p) }
+    return (low, high)
+  }()
+
+  init() {}
+  init(_ sources: [SCNGeometrySource], _ elements: [SCNGeometryElement]) {
+    func list(_ s: SCNGeometrySource.Semantic) -> [SIMD4<Float>] { sources.first { $0.semantic == s }?.vectors(rest: s == .color ? 1 : 0) ?? [] }
+    points = list(.vertex).map(\.xyz); normals = list(.normal).map(\.xyz); places = list(.texcoord).map { SIMD2($0.x, $0.y) }; colors = list(.color)
+    parts = elements.map { Part(type: $0.primitiveType, faces: $0.faces().filter { $0 >= 0 && $0 < points.count }, pointSize: Float($0.pointSize)) }
+    if places.count < points.count { places += Array(repeating: .zero, count: points.count - places.count) }
+    if colors.count < points.count { colors = [] }
+    if normals.count < points.count { flatNormals() }
+  }
+  private func flatNormals() {
+    normals = Array(repeating: .zero, count: points.count)
+    for part in parts where part.type != .line && part.type != .point {
+      for i in stride(from: 0, to: part.faces.count - 2, by: 3) {
+        let (a, b, c) = (Int(part.faces[i]), Int(part.faces[i + 1]), Int(part.faces[i + 2])), n = simd_cross(points[b] - points[a], points[c] - points[a])
+        normals[a] += n; normals[b] += n; normals[c] += n
+      }
+    }
+    normals = normals.map { simd_length_squared($0) > 0 ? simd_normalize($0) : $0 }
+  }
+
+  // MARK: Building
+
+  func part() { parts.append(Part(type: .triangles, faces: [], pointSize: 1)) }
+  @discardableResult func add(_ p: SIMD3<Float>, _ n: SIMD3<Float>, _ t: SIMD2<Float>) -> Int32 { points.append(p); normals.append(n); places.append(t); return Int32(points.count - 1) }
+  func face(_ a: Int32, _ b: Int32, _ c: Int32) { parts[parts.count - 1].faces += [a, b, c] }
+  /// A net of quads. Its front is seen when u runs right and v runs down.
+  func net(_ across: Int, _ down: Int, _ at: (Float, Float) -> (SIMD3<Float>, SIMD3<Float>, SIMD2<Float>)) {
+    let start = Int32(points.count), row = Int32(across + 1)
+    for j in 0...down { for i in 0...across { let (p, n, t) = at(Float(i) / Float(across), Float(j) / Float(down)); add(p, n, t) } }
+    for j in 0..<Int32(down) { for i in 0..<Int32(across) {
+      let a = start + j * row + i
+      face(a, a + row, a + 1); face(a + 1, a + row, a + row + 1)
+    } }
+  }
+  /// A flat ring around the y axis, looking up or down.
+  func disc(_ inner: Float, _ outer: Float, y: Float, up: Bool, _ around: Int) {
+    net(around, 1) { u, v in
+      let angle = (up ? u : 1 - u) * 2 * .pi, r = inner + (outer - inner) * v, p = SIMD3(sin(angle) * r, y, cos(angle) * r)
+      return (p, SIMD3(0, up ? 1 : -1, 0), SIMD2(0.5 + p.x / outer / 2, 0.5 + (up ? 1 : -1) * p.z / outer / 2))
+    }
+  }
+}
+
+open class SCNGeometry: NSObject, NSCopying {
+  open var name: String?
+  open var materials: [SCNMaterial] = [SCNMaterial()] { didSet { Changes.note() } }
+  open var firstMaterial: SCNMaterial? {
+    get { materials.first }
+    set { if let newValue { if materials.isEmpty { materials = [newValue] } else { materials[0] = newValue } } else if !materials.isEmpty { materials.removeFirst() } }
+  }
+  open func insertMaterial(_ material: SCNMaterial, at index: Int) { materials.insert(material, at: index) }
+  open func removeMaterial(at index: Int) { materials.remove(at: index) }
+  open func replaceMaterial(at index: Int, with material: SCNMaterial) { materials[index] = material }
+  open func material(named name: String) -> SCNMaterial? { materials.first { $0.name == name } }
+  open var subdivisionLevel = 0, wantsAdaptiveSubdivision = true, levelsOfDetail: [SCNLevelOfDetail]?, tessellator: Any?
+  open var shaderModifiers: [SCNShaderModifierEntryPoint: String]?, program: Any?
+  private let given: (sources: [SCNGeometrySource], elements: [SCNGeometryElement])?
+  private var made: Mesh?
+
+  public override init() { given = nil; super.init() }
+  public init(sources: [SCNGeometrySource], elements: [SCNGeometryElement]?) { given = (sources, elements ?? []); super.init() }
+  public required init?(coder: NSCoder) { nil }
+  init(copying other: SCNGeometry) { given = other.given; super.init(); (name, materials, subdivisionLevel, made, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.made, other.levelsOfDetail) }
+
+  func build(_ mesh: Mesh) {}
+  final func reshape() { made = nil; Changes.note() }
+  var mesh: Mesh {
+    if let made { return made }
+    let mesh: Mesh
+    if let given { mesh = Mesh(given.sources, given.elements) } else { mesh = Mesh(); build(mesh) }
+    made = mesh; return mesh
+  }
+  /// Which material a part gets: they are used over and over.
+  func material(for part: Int) -> SCNMaterial? { materials.isEmpty ? nil : materials[part % materials.count] }
+
+  open var sources: [SCNGeometrySource] {
+    if let given { return given.sources }
+    return [SCNGeometrySource(vertices: mesh.points.map { SCNVector3($0) }), SCNGeometrySource(normals: mesh.normals.map { SCNVector3($0) }), SCNGeometrySource(textureCoordinates: mesh.places.map { CGPoint(x: Double($0.x), y: Double($0.y)) })]
+  }
+  open func sources(for semantic: SCNGeometrySource.Semantic) -> [SCNGeometrySource] { sources.filter { $0.semantic == semantic } }
+  open var elements: [SCNGeometryElement] { given?.elements ?? mesh.parts.map { SCNGeometryElement(indices: $0.faces, primitiveType: .triangles) } }
+  open var elementCount: Int { given?.elements.count ?? mesh.parts.count }
+  open func element(at index: Int) -> SCNGeometryElement { elements[index] }
+  open var boundingBox: (min: SCNVector3, max: SCNVector3) { get { (SCNVector3(mesh.box.min), SCNVector3(mesh.box.max)) } set { _ = newValue } }
+  open var boundingSphere: (center: SCNVector3, radius: Float) { let b = mesh.box; return (SCNVector3((b.min + b.max) / 2), simd_length(b.max - b.min) / 2) }
+  open func copy(with zone: NSZone? = nil) -> Any { duplicate() }
+  func duplicate() -> SCNGeometry { SCNGeometry(sources: sources, elements: elements).taking(self) }
+  func taking(_ other: SCNGeometry) -> Self { (name, materials, subdivisionLevel, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.levelsOfDetail); return self }
+  open func setValue(_ value: Any?, forKey key: String) { extra[key] = value }
+  open func value(forKey key: String) -> Any? { extra[key] }
+  private var extra: [String: Any] = [:]
+}
+public struct SCNShaderModifierEntryPoint: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let geometry = Self(rawValue: "SCNShaderModifierEntryPointGeometry"), surface = Self(rawValue: "SCNShaderModifierEntryPointSurface")
+  public static let lightingModel = Self(rawValue: "SCNShaderModifierEntryPointLightingModel"), fragment = Self(rawValue: "SCNShaderModifierEntryPointFragment")
+}
+open class SCNLevelOfDetail: NSObject {
+  public let geometry: SCNGeometry?, screenSpaceRadius: CGFloat, worldSpaceDistance: CGFloat
+  public init(geometry: SCNGeometry?, screenSpaceRadius radius: CGFloat) { (self.geometry, screenSpaceRadius, worldSpaceDistance) = (geometry, radius, 0); super.init() }
+  public init(geometry: SCNGeometry?, worldSpaceDistance distance: CGFloat) { (self.geometry, screenSpaceRadius, worldSpaceDistance) = (geometry, 0, distance); super.init() }
+}
+
+// MARK: Basic shapes
+
+open class SCNPlane: SCNGeometry {
+  open var width: CGFloat { didSet { reshape() } }
+  open var height: CGFloat { didSet { reshape() } }
+  open var cornerRadius: CGFloat = 0 { didSet { reshape() } }
+  open var widthSegmentCount = 1 { didSet { reshape() } }
+  open var heightSegmentCount = 1 { didSet { reshape() } }
+  open var cornerSegmentCount = 10 { didSet { reshape() } }
+  public init(width: CGFloat, height: CGFloat) { (self.width, self.height) = (width, height); super.init() }
+  public convenience override init() { self.init(width: 1, height: 1) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { let c = SCNPlane(width: width, height: height); (c.cornerRadius, c.widthSegmentCount, c.heightSegmentCount) = (cornerRadius, widthSegmentCount, heightSegmentCount); return c.taking(self) }
+  override func build(_ m: Mesh) {
+    let w = Float(width), h = Float(height), r = min(Float(cornerRadius), w / 2, h / 2), n = SIMD3<Float>(0, 0, 1); m.part()
+    guard r > 0 else { return m.net(max(widthSegmentCount, 1), max(heightSegmentCount, 1)) { u, v in (SIMD3((u - 0.5) * w, (0.5 - v) * h, 0), n, SIMD2(u, v)) } }
+    func put(_ p: SIMD2<Float>) -> Int32 { m.add(SIMD3(p, 0), n, SIMD2(p.x / w + 0.5, 0.5 - p.y / h)) }
+    let middle = put(.zero), steps = max(cornerSegmentCount, 1); var edge: [Int32] = []
+    for (i, c) in [SIMD2(w / 2 - r, h / 2 - r), SIMD2(r - w / 2, h / 2 - r), SIMD2(r - w / 2, r - h / 2), SIMD2(w / 2 - r, r - h / 2)].enumerated() {
+      for s in 0...steps { let a = (Float(i) + Float(s) / Float(steps)) * .pi / 2; edge.append(put(c + r * SIMD2(cos(a), sin(a)))) }
+    }
+    for i in edge.indices { m.face(middle, edge[i], edge[(i + 1) % edge.count]) }
+  }
+}
+
+open class SCNBox: SCNGeometry {
+  open var width: CGFloat { didSet { reshape() } }
+  open var height: CGFloat { didSet { reshape() } }
+  open var length: CGFloat { didSet { reshape() } }
+  open var chamferRadius: CGFloat { didSet { reshape() } }
+  open var widthSegmentCount = 1 { didSet { reshape() } }
+  open var heightSegmentCount = 1 { didSet { reshape() } }
+  open var lengthSegmentCount = 1 { didSet { reshape() } }
+  open var chamferSegmentCount = 5 { didSet { reshape() } }
+  public init(width: CGFloat, height: CGFloat, length: CGFloat, chamferRadius: CGFloat) { (self.width, self.height, self.length, self.chamferRadius) = (width, height, length, chamferRadius); super.init() }
+  public convenience override init() { self.init(width: 1, height: 1, length: 1, chamferRadius: 0) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { SCNBox(width: width, height: height, length: length, chamferRadius: chamferRadius).taking(self) }
+  /// Front, right, back, left, top, bottom.
+  override func build(_ m: Mesh) {
+    let half = SIMD3(Float(width), Float(height), Float(length)) / 2, r = max(0, min(Float(chamferRadius), half.min())), inner = half - r
+    let sides: [(SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)] = [([1, 0, 0], [0, 1, 0], [0, 0, 1]), ([0, 0, -1], [0, 1, 0], [1, 0, 0]), ([-1, 0, 0], [0, 1, 0], [0, 0, -1]), ([0, 0, 1], [0, 1, 0], [-1, 0, 0]), ([1, 0, 0], [0, 0, -1], [0, 1, 0]), ([1, 0, 0], [0, 0, 1], [0, -1, 0])]
+    /// Where the lines of the net are, from -1 to 1 of the flat part, and how far they lean over the rounded edge.
+    func lines(_ flat: Int) -> [(Float, Float)] {
+      let middle = (0...max(flat, 1)).map { (Float($0) / Float(max(flat, 1)) * 2 - 1, Float(0)) }
+      guard r > 0 else { return middle }
+      let steps = max(chamferSegmentCount, 1)
+      return (0..<steps).map { (-1, Float($0) / Float(steps) - 1) } + middle + (1...steps).map { (1, Float($0) / Float(steps)) }
+    }
+    for (i, (x, y, z)) in sides.enumerated() {
+      m.part()
+      let across = lines([0, 2].contains(i) || i > 3 ? widthSegmentCount : lengthSegmentCount), down = lines(i > 3 ? lengthSegmentCount : heightSegmentCount)
+      m.net(across.count - 1, down.count - 1) { u, v in
+        let a = across[Int((u * Float(across.count - 1)).rounded())], b = down[down.count - 1 - Int((v * Float(down.count - 1)).rounded())]
+        let flat = x * a.0 * simd_dot(abs(x), inner) + y * b.0 * simd_dot(abs(y), inner) + z * simd_dot(abs(z), inner)
+        let n = simd_normalize(z + x * tan(a.1 * .pi / 4) + y * tan(b.1 * .pi / 4)), p = flat + n * r
+        return (p, n, SIMD2(simd_dot(p, x) / simd_dot(abs(x), half) / 2 + 0.5, 0.5 - simd_dot(p, y) / simd_dot(abs(y), half) / 2))
+      }
+    }
+  }
+}
+
+open class SCNPyramid: SCNGeometry {
+  open var width: CGFloat { didSet { reshape() } }
+  open var height: CGFloat { didSet { reshape() } }
+  open var length: CGFloat { didSet { reshape() } }
+  open var widthSegmentCount = 1, heightSegmentCount = 1, lengthSegmentCount = 1
+  public init(width: CGFloat, height: CGFloat, length: CGFloat) { (self.width, self.height, self.length) = (width, height, length); super.init() }
+  public convenience override init() { self.init(width: 1, height: 1, length: 1) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { SCNPyramid(width: width, height: height, length: length).taking(self) }
+  /// It stands on the ground: its origin is the middle of its base.
+  override func build(_ m: Mesh) {
+    let w = Float(width) / 2, l = Float(length) / 2, top = SIMD3<Float>(0, Float(height), 0), base: [SIMD3<Float>] = [[-w, 0, l], [w, 0, l], [w, 0, -l], [-w, 0, -l]]
+    for i in 0..<4 {
+      let a = base[i], b = base[(i + 1) % 4], n = simd_normalize(simd_cross(b - a, top - a)); m.part()
+      m.face(m.add(a, n, [0, 1]), m.add(b, n, [1, 1]), m.add(top, n, [0.5, 0]))
+    }
+    m.part(); m.net(1, 1) { u, v in ([(u * 2 - 1) * w, 0, (1 - v * 2) * l], [0, -1, 0], [u, v]) }
+  }
+}
+
+open class SCNSphere: SCNGeometry {
+  open var radius: CGFloat { didSet { reshape() } }
+  open var isGeodesic = false { didSet { reshape() } }
+  open var segmentCount = 48 { didSet { reshape() } }
+  public init(radius: CGFloat) { self.radius = radius; super.init() }
+  public convenience override init() { self.init(radius: 0.5) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { let c = SCNSphere(radius: radius); (c.isGeodesic, c.segmentCount) = (isGeodesic, segmentCount); return c.taking(self) }
+  override func build(_ m: Mesh) {
+    let r = Float(radius), n = max(segmentCount, 3); m.part()
+    m.net(n, max(n / 2, 2)) { u, v in
+      let a = u * 2 * .pi, b = v * .pi, d = SIMD3(-sin(a) * sin(b), cos(b), -cos(a) * sin(b))
+      return (d * r, d, SIMD2(u, v))
+    }
+  }
+}
+
+open class SCNCylinder: SCNGeometry {
+  open var radius: CGFloat { didSet { reshape() } }
+  open var height: CGFloat { didSet { reshape() } }
+  open var radialSegmentCount = 48 { didSet { reshape() } }
+  open var heightSegmentCount = 1 { didSet { reshape() } }
+  public init(radius: CGFloat, height: CGFloat) { (self.radius, self.height) = (radius, height); super.init() }
+  public convenience override init() { self.init(radius: 0.5, height: 1) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { let c = SCNCylinder(radius: radius, height: height); c.radialSegmentCount = radialSegmentCount; return c.taking(self) }
+  /// Side, top, bottom.
+  override func build(_ m: Mesh) { barrel(m, Float(radius), Float(radius), Float(height), radialSegmentCount, heightSegmentCount) }
+}
+private func barrel(_ m: Mesh, _ top: Float, _ bottom: Float, _ h: Float, _ around: Int, _ down: Int) {
+  m.part()
+  m.net(max(around, 3), max(down, 1)) { u, v in
+    let a = u * 2 * .pi, r = top + (bottom - top) * v, d = SIMD3(-sin(a), 0, -cos(a))
+    return (SIMD3(d.x * r, h / 2 - v * h, d.z * r), simd_normalize(SIMD3(d.x * h, bottom - top, d.z * h)), SIMD2(u, v))
+  }
+  if top > 0 { m.part(); m.disc(0, top, y: h / 2, up: true, max(around, 3)) }
+  if bottom > 0 { m.part(); m.disc(0, bottom, y: -h / 2, up: false, max(around, 3)) }
+}
+
+open class SCNCone: SCNGeometry {
+  open var topRadius: CGFloat { didSet { reshape() } }
+  open var bottomRadius: CGFloat { didSet { reshape() } }
+  open var height: CGFloat { didSet { reshape() } }
+  open var radialSegmentCount = 48 { didSet { reshape() } }
+  open var heightSegmentCount = 1 { didSet { reshape() } }
+  public init(topRadius: CGFloat, bottomRadius: CGFloat, height: CGFloat) { (self.topRadius, self.bottomRadius, self.height) = (topRadius, bottomRadius, height); super.init() }
+  public convenience override init() { self.init(topRadius: 0, bottomRadius: 0.5, height: 1) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { let c = SCNCone(topRadius: topRadius, bottomRadius: bottomRadius, height: height); c.radialSegmentCount = radialSegmentCount; return c.taking(self) }
+  override func build(_ m: Mesh) { barrel(m, Float(topRadius), Float(bottomRadius), Float(height), radialSegmentCount, heightSegmentCount) }
+}
+
+open class SCNTube: SCNGeometry {
+  open var innerRadius: CGFloat { didSet { reshape() } }
+  open var outerRadius: CGFloat { didSet { reshape() } }
+  open var height: CGFloat { didSet { reshape() } }
+  open var radialSegmentCount = 48 { didSet { reshape() } }
+  open var heightSegmentCount = 1 { didSet { reshape() } }
+  public init(innerRadius: CGFloat, outerRadius: CGFloat, height: CGFloat) { (self.innerRadius, self.outerRadius, self.height) = (innerRadius, outerRadius, height); super.init() }
+  public convenience override init() { self.init(innerRadius: 0.25, outerRadius: 0.5, height: 1) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { let c = SCNTube(innerRadius: innerRadius, outerRadius: outerRadius, height: height); c.radialSegmentCount = radialSegmentCount; return c.taking(self) }
+  /// Outside, inside, top, bottom.
+  override func build(_ m: Mesh) {
+    let h = Float(height), around = max(radialSegmentCount, 3), down = max(heightSegmentCount, 1)
+    for (r, way) in [(Float(outerRadius), Float(1)), (Float(innerRadius), -1)] {
+      m.part(); m.net(around, down) { u, v in let a = u * 2 * .pi * way, d = SIMD3(-sin(a), 0, -cos(a)); return (SIMD3(d.x * r, h / 2 - v * h, d.z * r), d * way, SIMD2(u, v)) }
+    }
+    for up in [true, false] { m.part(); m.disc(Float(innerRadius), Float(outerRadius), y: up ? h / 2 : -h / 2, up: up, around) }
+  }
+}
+
+open class SCNCapsule: SCNGeometry {
+  open var capRadius: CGFloat { didSet { reshape() } }
+  open var height: CGFloat { didSet { reshape() } }
+  open var radialSegmentCount = 48 { didSet { reshape() } }
+  open var heightSegmentCount = 1
+  open var capSegmentCount = 24 { didSet { reshape() } }
+  public init(capRadius: CGFloat, height: CGFloat) { (self.capRadius, self.height) = (capRadius, height); super.init() }
+  public convenience override init() { self.init(capRadius: 0.5, height: 2) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { SCNCapsule(capRadius: capRadius, height: height).taking(self) }
+  override func build(_ m: Mesh) {
+    let r = Float(capRadius), h = Float(height), straight = max(h / 2 - r, 0), cap = max(capSegmentCount / 2, 2), rows = cap * 2 + 1; m.part()
+    m.net(max(radialSegmentCount, 3), rows) { u, v in
+      let row = Int((v * Float(rows)).rounded()), low = row > cap, b = Float(low ? row - 1 : row) / Float(cap * 2) * .pi, a = u * 2 * .pi
+      let d = SIMD3(-sin(a) * sin(b), cos(b), -cos(a) * sin(b)), p = d * r + SIMD3(0, low ? -straight : straight, 0)
+      return (p, d, SIMD2(u, 0.5 - p.y / h))
+    }
+  }
+}
+
+open class SCNTorus: SCNGeometry {
+  open var ringRadius: CGFloat { didSet { reshape() } }
+  open var pipeRadius: CGFloat { didSet { reshape() } }
+  open var ringSegmentCount = 48 { didSet { reshape() } }
+  open var pipeSegmentCount = 24 { didSet { reshape() } }
+  public init(ringRadius: CGFloat, pipeRadius: CGFloat) { (self.ringRadius, self.pipeRadius) = (ringRadius, pipeRadius); super.init() }
+  public convenience override init() { self.init(ringRadius: 0.5, pipeRadius: 0.25) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { SCNTorus(ringRadius: ringRadius, pipeRadius: pipeRadius).taking(self) }
+  override func build(_ m: Mesh) {
+    let ring = Float(ringRadius), pipe = Float(pipeRadius); m.part()
+    m.net(max(ringSegmentCount, 3), max(pipeSegmentCount, 3)) { u, v in
+      let a = u * 2 * .pi, b = v * 2 * .pi, out = SIMD3(-sin(a), 0, -cos(a)), n = -out * cos(b) + SIMD3(0, sin(b), 0)
+      return (out * ring + n * pipe, n, SIMD2(u, v))
+    }
+  }
+}
+
+/// It goes on for ever, which here means a long way.
+open class SCNFloor: SCNGeometry {
+  open var reflectivity: CGFloat = 0.25, reflectionFalloffStart: CGFloat = 0, reflectionFalloffEnd: CGFloat = 0, reflectionResolutionScaleFactor: CGFloat = 0.5, reflectionCategoryBitMask = -1
+  open var width: CGFloat = 0 { didSet { reshape() } }
+  open var length: CGFloat = 0 { didSet { reshape() } }
+  public override init() { super.init() }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { let c = SCNFloor(); (c.width, c.length, c.reflectivity) = (width, length, reflectivity); return c.taking(self) }
+  override func build(_ m: Mesh) {
+    let w = width > 0 ? Float(width) : 2000, l = length > 0 ? Float(length) : 2000; m.part()
+    m.net(1, 1) { u, v in let p = SIMD3((u - 0.5) * w, 0, (v - 0.5) * l); return (p, [0, 1, 0], width > 0 ? SIMD2(u, v) : SIMD2(p.x, p.z)) }
+  }
+}
+
+// MARK: Outlines with depth
+
+public enum SCNChamferMode: Int, Sendable { case both, front, back }
+
+/// The inside of a path as triangles. Slices it where edges start, end or cross.
+private func fill(_ rings: [[SIMD2<Double>]], evenOdd: Bool, _ put: (SIMD2<Double>, SIMD2<Double>, SIMD2<Double>) -> Void) {
+  struct Edge { var a: SIMD2<Double>, b: SIMD2<Double>, way: Int; func x(_ y: Double) -> Double { a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y) } }
+  var edges: [Edge] = [], heights: [Double] = []
+  for ring in rings { for i in ring.indices {
+    let a = ring[i], b = ring[(i + 1) % ring.count]; heights.append(a.y)
+    if a.y < b.y { edges.append(Edge(a: a, b: b, way: 1)) } else if a.y > b.y { edges.append(Edge(a: b, b: a, way: -1)) }
+  } }
+  edges.sort { $0.a.y < $1.a.y }
+  heights = Array(Set(heights)).sorted()
+  for (low, high) in zip(heights, heights.dropFirst()) where high - low > 1e-9 {
+    let mid = (low + high) / 2, across = edges.filter { $0.a.y <= low && $0.b.y >= high }.sorted { $0.x(mid) < $1.x(mid) }
+    var wind = 0, open: Edge?
+    for e in across {
+      let was = evenOdd ? wind % 2 != 0 : wind != 0; wind += evenOdd ? 1 : e.way; let now = evenOdd ? wind % 2 != 0 : wind != 0
+      if !was, now { open = e } else if was, !now, let left = open {
+        let a = SIMD2(left.x(low), low), b = SIMD2(e.x(low), low), c = SIMD2(e.x(high), high), d = SIMD2(left.x(high), high)
+        if b.x - a.x > 1e-9 { put(a, b, c) }
+        if c.x - d.x > 1e-9 { put(a, c, d) }
+      }
+    }
+  }
+}
+/// A path as closed rings of straight lines.
+private func rings(_ path: CGPath, flatness: Double) -> [[SIMD2<Double>]] {
+  var out: [[SIMD2<Double>]] = [], ring: [SIMD2<Double>] = []
+  func close() { if ring.count > 1, ring.first == ring.last { ring.removeLast() }; if ring.count > 2 { out.append(ring) }; ring = [] }
+  func curve(_ steps: Int, _ at: (Double) -> SIMD2<Double>) { for i in 1...steps { ring.append(at(Double(i) / Double(steps))) } }
+  path.applyWithBlock { e in
+    let p = e.pointee.points; func v(_ i: Int) -> SIMD2<Double> { SIMD2(Double(p[i].x), Double(p[i].y)) }
+    let from = ring.last ?? .zero
+    func steps(_ length: Double) -> Int { max(2, min(24, Int((length / max(flatness, 1e-6)).squareRoot().rounded(.up)))) }
+    switch e.pointee.type {
+    case .moveToPoint: close(); ring = [v(0)]
+    case .addLineToPoint: if v(0) != from { ring.append(v(0)) }
+    case .addQuadCurveToPoint: let (a, b) = (v(0), v(1)); curve(steps(simd_length(a - from) + simd_length(b - a))) { t in let u = 1 - t; let x = from * (u * u) + a * (2 * u * t); return x + b * (t * t) }
+    case .addCurveToPoint:
+      let (a, b, c) = (v(0), v(1), v(2))
+      curve(steps(simd_length(a - from) + simd_length(b - a) + simd_length(c - b))) { t in let u = 1 - t; let x = from * (u * u * u) + a * (3 * u * u * t); return x + b * (3 * u * t * t) + c * (t * t * t) }
+    case .closeSubpath: let first = ring.first; close(); if let first { ring = [first] }
+    @unknown default: break
+    }
+  }
+  close(); return out
+}
+/// Front, back, sides. `depth` 0 gives one flat face.
+private func extrude(_ m: Mesh, _ path: CGPath, evenOdd: Bool, depth: Float, flatness: Double, centered: Bool) {
+  let all = rings(path, flatness: flatness), box = path.boundingBoxOfPath, front = centered ? depth / 2 : depth, back = centered ? -depth / 2 : 0
+  func place(_ p: SIMD2<Double>) -> SIMD2<Float> { SIMD2(Float((p.x - Double(box.minX)) / max(Double(box.width), 1e-9)), Float(1 - (p.y - Double(box.minY)) / max(Double(box.height), 1e-9))) }
+  func at(_ p: SIMD2<Double>, _ z: Float) -> SIMD3<Float> { SIMD3(Float(p.x), Float(p.y), z) }
+  for isFront in depth > 0 ? [true, false] : [true] {
+    m.part(); let n = SIMD3<Float>(0, 0, isFront ? 1 : -1), z = isFront ? front : back
+    fill(all, evenOdd: evenOdd) { a, b, c in
+      let (i, j, k) = (m.add(at(a, z), n, place(a)), m.add(at(b, z), n, place(b)), m.add(at(c, z), n, place(c)))
+      if isFront { m.face(i, j, k) } else { m.face(i, k, j) }
+    }
+  }
+  guard depth > 0 else { return }
+  m.part()
+  func inside(_ p: SIMD2<Double>) -> Bool { path.contains(CGPoint(x: p.x, y: p.y), using: evenOdd ? .evenOdd : .winding) }
+  let size = max(Double(max(box.width, box.height)), 1e-6)
+  for ring in all {
+    // The side of the longest edge on which the shape is tells which way a ring runs.
+    let longest = ring.indices.max { simd_length(ring[($0 + 1) % ring.count] - ring[$0]) < simd_length(ring[($1 + 1) % ring.count] - ring[$1]) }!
+    let a = ring[longest], d = simd_normalize(ring[(longest + 1) % ring.count] - a), middle = (a + ring[(longest + 1) % ring.count]) / 2, left = inside(middle + SIMD2(-d.y, d.x) * (size * 1e-4))
+    let line = left ? ring : ring.reversed(), count = line.count
+    let normals = line.indices.map { i -> SIMD2<Double> in let d = simd_normalize(line[(i + 1) % count] - line[i]); return SIMD2(d.y, -d.x) }
+    for i in line.indices {
+      let p = line[i], q = line[(i + 1) % count], n = normals[i]
+      func smooth(_ other: SIMD2<Double>) -> SIMD3<Float> { let s = simd_dot(n, other) > 0.8 ? simd_normalize(n + other) : n; return SIMD3(Float(s.x), Float(s.y), 0) }
+      let np = smooth(normals[(i + count - 1) % count]), nq = smooth(normals[(i + 1) % count]), u = Float(i) / Float(count), v = Float(i + 1) / Float(count)
+      let a = m.add(at(p, back), np, [u, 1]), b = m.add(at(q, back), nq, [v, 1]), c = m.add(at(q, front), nq, [v, 0]), d = m.add(at(p, front), np, [u, 0])
+      m.face(a, b, c); m.face(a, c, d)
+    }
+  }
+}
+
+open class SCNShape: SCNGeometry {
+  open var path: UIBezierPath? { didSet { reshape() } }
+  open var extrusionDepth: CGFloat { didSet { reshape() } }
+  open var chamferRadius: CGFloat = 0, chamferMode = SCNChamferMode.both, chamferProfile: UIBezierPath?
+  public init(path: UIBezierPath?, extrusionDepth: CGFloat) { (self.path, self.extrusionDepth) = (path, extrusionDepth); super.init() }
+  public convenience override init() { self.init(path: nil, extrusionDepth: 1) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { SCNShape(path: path, extrusionDepth: extrusionDepth).taking(self) }
+  override func build(_ m: Mesh) {
+    guard let path else { return }
+    extrude(m, path.cgPath, evenOdd: path.usesEvenOddFillRule, depth: Float(extrusionDepth), flatness: min(0.6, Double(max(path.bounds.width, path.bounds.height)) / 100), centered: true)
+  }
+}
+
+/// Its origin is the lower left corner of the first line's box, and it grows towards the viewer.
+open class SCNText: SCNGeometry {
+  open var string: Any? { didSet { reshape() } }
+  open var extrusionDepth: CGFloat { didSet { reshape() } }
+  open var font: UIFont! = UIFont.systemFont(ofSize: 36) { didSet { reshape() } }
+  open var isWrapped = false { didSet { reshape() } }
+  open var containerFrame = CGRect.zero { didSet { reshape() } }
+  open var truncationMode = "none"
+  open var alignmentMode = "natural" { didSet { reshape() } }
+  open var flatness: CGFloat = 0.6 { didSet { reshape() } }
+  open var chamferRadius: CGFloat = 0, chamferProfile: UIBezierPath?
+  public init(string: Any?, extrusionDepth: CGFloat) { (self.string, self.extrusionDepth) = (string, extrusionDepth); super.init() }
+  public convenience override init() { self.init(string: nil, extrusionDepth: 1) }
+  public required init?(coder: NSCoder) { nil }
+  override func duplicate() -> SCNGeometry { let c = SCNText(string: string, extrusionDepth: extrusionDepth); (c.font, c.isWrapped, c.containerFrame, c.alignmentMode, c.flatness) = (font, isWrapped, containerFrame, alignmentMode, flatness); return c.taking(self) }
+  open var textSize: CGSize { let b = mesh.box; return CGSize(width: Double(b.max.x - b.min.x), height: Double(b.max.y - b.min.y)) }
+
+  override func build(_ m: Mesh) {
+    let font = self.font ?? UIFont.systemFont(ofSize: 36), ct = CTFontCreateWithName(font.fontName as NSString, font.pointSize, nil)
+    let text = (string as? NSAttributedString).map { NSMutableAttributedString(attributedString: $0) } ?? NSMutableAttributedString(string: string.map { "\($0)" } ?? "")
+    guard text.length > 0 else { return }
+    text.enumerateAttribute(.font, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+      let f = (value as? UIFont).map { CTFontCreateWithName($0.fontName as NSString, $0.pointSize, nil) } ?? ct
+      text.addAttribute(NSAttributedString.Key(kCTFontAttributeName as! String), value: f, range: range)
+    }
+    let setter = CTTypesetterCreateWithAttributedString(text), all = CGMutablePath(), wide = isWrapped && containerFrame.width > 0 ? Double(containerFrame.width) : 1e7
+    let step = Double(font.ascender - font.descender + font.leading), words = text.string as NSString
+    var at = 0, lines: [(CTLine, Double)] = []
+    while at < text.length {
+      let hard = words.range(of: "\n", options: [], range: NSRange(location: at, length: text.length - at)).location, end = hard == NSNotFound ? text.length : hard
+      let count = max(min(CTTypesetterSuggestLineBreak(setter, at, wide), end - at), end == at ? 0 : 1)
+      let line = CTTypesetterCreateLine(setter, CFRange(location: at, length: count)); lines.append((line, CTLineGetTypographicBounds(line, nil, nil, nil)))
+      at += count; if at == hard { at += 1 }
+    }
+    let widest = containerFrame.width > 0 ? Double(containerFrame.width) : lines.map(\.1).max() ?? 0
+    var y = containerFrame.height > 0 ? Double(containerFrame.maxY) - Double(font.ascender) : Double(lines.count - 1) * step - Double(font.descender)
+    for (line, width) in lines {
+      let x = Double(containerFrame.minX) + (alignmentMode == "center" ? (widest - width) / 2 : alignmentMode == "right" ? widest - width : 0)
+      for run in CTLineGetGlyphRuns(line) as! [CTRun] {
+        let n = CTRunGetGlyphCount(run); var glyphs = [CGGlyph](repeating: 0, count: n), places = [CGPoint](repeating: .zero, count: n)
+        CTRunGetGlyphs(run, CFRange(location: 0, length: n), &glyphs); CTRunGetPositions(run, CFRange(location: 0, length: n), &places)
+        let f = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont? ?? ct
+        for (glyph, place) in zip(glyphs, places) { if let p = CTFontCreatePathForGlyph(f, glyph, nil) { all.addPath(p, transform: CGAffineTransform(translationX: CGFloat(x) + place.x, y: CGFloat(y) + place.y)) } }
+      }
+      y -= step
+    }
+    extrude(m, all, evenOdd: false, depth: Float(extrusionDepth), flatness: Double(flatness), centered: false)
+  }
+}
