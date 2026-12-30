@@ -573,6 +573,15 @@ class Generator:
             discard = ("@MainActor " if d.name in MAIN_METHODS else "") + "" if d.ret.swift == "Void" else "@discardableResult "
             self.line(f"  {discard}{lead.strip()} func {d.shown}({ps}){result} {{ {guard}return {call} }}")
 
+    def late(self, d):
+        """In the empty version of an optional method: a class whose parent conforms may have the method under its Objective-C name, which Swift's conformance doesn't see."""
+        if d.cls or not d.params or any("->" in p.type.swift for p in d.params): return ""
+        call = f"f(self, [{', '.join(p.name for p in d.params)}])"
+        found = f"if let f = _added(self, {self.sel(d.selector)})"
+        if d.ret.swift == "Void": return f"{found} {{ _ = {call}; return }}; "
+        if d.ret.optional: return f"{found} {{ return {call} as? {d.ret.swift.rstrip('?!')} }}; "
+        return f"{found}, let r = {call} as? {d.ret.swift} {{ return r }}; "
+
     def zero(self, t):
         if t.swift == "Void": return "return"
         if t.optional: return "_simMissing(); return nil"
@@ -651,7 +660,7 @@ class Generator:
         for d in decls:
             if not d.optional: continue
             if d.kind == "var": self.line(f"  public var {d.name}: {d.type.swift} {{ get {{ {self.zero(d.type)} }}{' set {}' if d.settable else ''} }}")
-            else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {'SIMIgnoreLink(); ' if any(p.name == 'URLContexts' for p in d.params) else ''}{self.zero(d.ret)} }}")
+            else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {self.late(d)}{'SIMIgnoreLink(); ' if any(p.name == 'URLContexts' for p in d.params) else ''}{self.zero(d.ret)} }}")
         self.line("}")
         self.protocol_decls.append((name, decls))
         entries = [x for d in decls for x in self.forwarder(name, d, True)]

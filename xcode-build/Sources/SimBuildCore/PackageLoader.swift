@@ -395,6 +395,8 @@ final class PackageLoader {
         case "test": kind = .unitTestBundle
         default: return
         }
+        // Firebase Crashlytics has its source, but works only with Apple's kernel. Its stand-in replaces it like that of a compiled library.
+        if kind == .packageModule, name.hasPrefix("Firebase"), options.toolchain.modulePathsWhenImported[name] != nil { kind = .binary }
 
         let toolsVersion = Self.toolsVersion(package)
         let languages = package["swiftLanguageVersions"] as? [String] ?? []
