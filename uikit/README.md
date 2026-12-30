@@ -129,6 +129,8 @@ Each of these has a test in `tests/main.m`:
   buttons and `UISpringLoadedInteraction`. Looks and times are from memory of iOS. `UIActivityItemsConfiguration`,
   `UIScreenshotService` and `UIEventAttribution` exist, but nothing outside the app asks for them
 - Menus and taps for links, attachments and tagged text (`UITextItem`), and list separators that the app sets per row
+- The old `beginAnimations` and `commitAnimations`, with delegates, repeats and flips (page curls fade), and constraints with the
+  system spacing of 8 points
 - Undo: every window has an undo manager, typing is undoable, and Command-Z works. `UIDocument` opens, saves and reverts files and
   folders and saves changes by itself (after 5 seconds, a guess). There is no `UIManagedDocument`, and shaking does nothing
 - Keys: `UIPress.key`, key commands with modifiers, and the standard editing commands. The host sends them as `cmd+shift+z`
