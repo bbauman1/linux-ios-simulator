@@ -195,7 +195,7 @@ final class LazyLinesItem: LayoutItem {
             (spacing.isFlexibleGap, spacing.top, spacing.bottom) = (traits.isSpacer, traits.top, traits.bottom)
         }
         let old = plan.heights[line], assumed = (plan.spacings.first { $0 != nil } ?? nil) ?? ViewSpacing()
-        let hasOtherSpace = layout.lineSpacing == nil && (assumed.isFlexibleGap, assumed.textLeading) != (spacing.isFlexibleGap, spacing.textLeading)
+        let hasOtherSpace = layout.lineSpacing == nil && !spacing.isSame(as: assumed)
         let isWider = size[cross] > plan.fullWidth + 0.001
         (plan.isKnown[line], plan.heights[line], plan.spacings[line]) = (true, size[axis], spacing)
         plan.fullWidth = max(plan.fullWidth, size[cross])
