@@ -196,26 +196,32 @@ extension AVCaptureAudioDataOutput: CameraSink {
 }
 
 extension AVCaptureMetadataOutput: CameraSink {
-  /// Looks for codes about eight times a second. A still picture needs only one look.
+  /// Looks for codes up to eight times a second, beside the session's own queue, so that the preview stays smooth. A still picture needs only one look.
   func tick(_ t: Double, _ session: AVCaptureSession) {
     count += 1
     guard count % 4 == 1, let c = made, c.isEnabled, metadataObjectsDelegate != nil else { return }
     let kinds = Set((metadataObjectTypes ?? []).compactMap { Self.kinds[$0] })
-    guard !kinds.isEmpty else { return }
+    guard !kinds.isEmpty, !looks.withLock({ isLooking }) else { return }
     var view = session.view(c); view.angle = 90; view.mirrored = false
     let k = 960 / Double(max(view.width, 1)); view.width = 960; view.height = Int(Double(view.height) * k / 2) * 2
     let (w, h) = view.size
     guard let (data, isNew) = reels.data(t, view, kCVPixelFormatType_32BGRA) else { return }
     if isNew || kinds != asked {
-      asked = kinds
+      looks.withLock { asked = kinds }
       guard let kind = PixelKind.of(kCVPixelFormatType_32BGRA), let buffer = kind.buffer(data, w, h) else { return }
-      seen = _barcodes(in: CIImage(cvPixelBuffer: buffer), kinds).map { code in
-        // From an upright picture, y growing upwards, to the sensor that lies on its side
-        func place(_ p: CGPoint) -> CGPoint { CGPoint(x: 1 - p.y / CGFloat(h), y: 1 - p.x / CGFloat(w)) }
-        return AVMetadataMachineReadableCodeObject(Self.kinds.first { $0.value == code.kind }?.key ?? .qr, code.text, [code.topLeft, code.bottomLeft, code.bottomRight, code.topRight].map(place))
+      let sent = _Sent(buffer)
+      looks.withLock { isLooking = true }
+      DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        let new = _barcodes(in: CIImage(cvPixelBuffer: sent.value), kinds).map { code in
+          // From an upright picture, y growing upwards, to the sensor that lies on its side
+          func place(_ p: CGPoint) -> CGPoint { CGPoint(x: 1 - p.y / CGFloat(h), y: 1 - p.x / CGFloat(w)) }
+          return AVMetadataMachineReadableCodeObject(Self.kinds.first { $0.value == code.kind }?.key ?? .qr, code.text, [code.topLeft, code.bottomLeft, code.bottomRight, code.topRight].map(place))
+        }
+        guard let self else { return }
+        looks.withLock { if !asked.isEmpty { seen = new }; isLooking = false }
       }
     }
-    let area = rectOfInterest, found = seen.filter { $0.bounds.intersects(area) }
+    let area = rectOfInterest, found = looks.withLock({ seen }).filter { $0.bounds.intersects(area) }
     guard !found.isEmpty || told else { return }  // once more when the last one is gone
     told = !found.isEmpty
     for o in found { o.at = CMTime(seconds: t, preferredTimescale: 1_000_000_000) }
@@ -225,7 +231,7 @@ extension AVCaptureMetadataOutput: CameraSink {
       metadataObjectsDelegate?.metadataOutput(self, didOutput: objects.value, from: c)
     }
   }
-  func rest() { reels.stop(); seen = []; told = false }
+  func rest() { reels.stop(); looks.withLock { seen = []; asked = [] }; told = false }
 }
 
 /// What a preview layer shows. The zoom is a part of the picture, so that a pinch is smooth.

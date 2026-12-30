@@ -42,7 +42,7 @@ public struct VNBarcodeSymbology: RawRepresentable, Hashable, Sendable {
 }
 open class VNBarcodeObservation: VNRectangleObservation, @unchecked Sendable {
   private let code: _QRCode, extent: CGRect
-  fileprivate init(_ code: _QRCode, in extent: CGRect) {
+  public init(_ code: _QRCode, in extent: CGRect) {
     self.code = code; self.extent = extent
     super.init(boundingBox: CGRect(x: (code.bounds.minX - extent.minX) / extent.width, y: (code.bounds.minY - extent.minY) / extent.height, width: code.bounds.width / extent.width, height: code.bounds.height / extent.height))
   }

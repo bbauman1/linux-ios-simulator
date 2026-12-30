@@ -318,7 +318,8 @@ open class AVCaptureMetadataOutput: AVCaptureOutput, @unchecked Sendable {
   /// What the reader of barcodes calls them
   static let kinds: [AVMetadataObject.ObjectType: String] = [.qr: "QR", .ean13: "EAN13", .ean8: "EAN8", .upce: "UPCE", .code128: "Code128", .code39: "Code39", .itf14: "ITF14", .interleaved2of5: "I2of5"]
   let reels = ReelHolder(), handing = Handing()
-  var count = 0, seen: [AVMetadataMachineReadableCodeObject] = [], told = false, asked: Set<String> = []
+  var count = 0, seen: [AVMetadataMachineReadableCodeObject] = [], told = false, asked: Set<String> = [], isLooking = false
+  let looks = NSLock()
   open func setMetadataObjectsDelegate(_ d: (any AVCaptureMetadataOutputObjectsDelegate)?, queue: DispatchQueue?) { metadataObjectsDelegate = d; metadataObjectsCallbackQueue = queue }
 }
 public protocol AVCaptureVideoDataOutputSampleBufferDelegate: NSObjectProtocol {
