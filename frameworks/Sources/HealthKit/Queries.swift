@@ -219,6 +219,7 @@ extension HKSamplePredicate {
   public static func categorySample(type: HKCategoryType, predicate: NSPredicate? = nil) -> HKSamplePredicate<HKCategorySample> { .init(type: type, predicate: predicate) }
   public static func correlation(type: HKCorrelationType, predicate: NSPredicate? = nil) -> HKSamplePredicate<HKCorrelation> { .init(type: type, predicate: predicate) }
   public static func workout(_ predicate: NSPredicate? = nil) -> HKSamplePredicate<HKWorkout> { .init(type: HKObjectType.workoutType(), predicate: predicate) }
+  public static func workoutRoute(_ predicate: NSPredicate? = nil) -> HKSamplePredicate<HKWorkoutRoute> { .init(type: HKSeriesType.workoutRoute(), predicate: predicate) }
 }
 /// A sequence that asks again after every change of the types.
 public struct HKUpdates<Element: Sendable>: AsyncSequence, Sendable {

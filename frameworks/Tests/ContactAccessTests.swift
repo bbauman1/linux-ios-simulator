@@ -4,6 +4,7 @@ import Foundation
 
 @main struct ContactAccessTests {
   static func main() async throws {
+    let book = NSTemporaryDirectory() + "/book-\(getpid()).vcf"; try "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Example;Bob;;;\r\nFN:Bob Example\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nN:Example;Cid;;;\r\nFN:Cid Example\r\nEND:VCARD\r\n".write(toFile: book, atomically: true, encoding: .utf8); setenv("SIMULATOR_CONTACTS", book, 1)
     let one = CNMutableContact(); one.givenName = "Ada"; one.contactType = .organization; one.birthday = DateComponents(month: 12, day: 10); one.imageData = Data([1, 2])
     one.phoneNumbers = [.init(label: CNLabelHome, value: CNPhoneNumber(stringValue: "555 0101"))]; one.emailAddresses = [.init(label: nil, value: "ada@example.com" as NSString)]; one.dates = [.init(label: "Met", value: NSDateComponents())]
     let place = CNMutablePostalAddress(); place.city = "London"; one.postalAddresses = [.init(label: CNLabelWork, value: place)]; one.contactRelations = [.init(label: "Friend", value: CNContactRelation(name: "Mary"))]

@@ -44,6 +44,7 @@ public enum MLMultiArrayDataType: Int, Sendable {
 open class MLMultiArray: NSObject, @unchecked Sendable {
     public let dataPointer: UnsafeMutableRawPointer, dataType: MLMultiArrayDataType, shape: [NSNumber], strides: [NSNumber]
     private let steps: [Int], free: () -> Void
+    var picture: CVPixelBuffer?
     public var count: Int { shape.reduce(1) { $0 * $1.intValue } }
 
     public init(shape: [NSNumber], dataType: MLMultiArrayDataType) throws {
@@ -191,26 +192,8 @@ open class MLArrayBatchProvider: NSObject, MLBatchProvider, @unchecked Sendable 
 // MARK: Models
 open class MLFeatureDescription: NSObject, @unchecked Sendable {
     public let name: String, type: MLFeatureType, isOptional: Bool
-    /// Which arrays a model takes or gives. Nil for everything else.
-    public let multiArrayConstraint: MLMultiArrayConstraint?
-    init(name: String, type: MLFeatureType, isOptional: Bool, array: MLMultiArrayConstraint? = nil) { self.name = name; self.type = type; self.isOptional = isOptional; multiArrayConstraint = array }
-}
-open class MLMultiArrayConstraint: NSObject, @unchecked Sendable {
-    public let shape: [NSNumber], dataType: MLMultiArrayDataType, shapeConstraint: MLMultiArrayShapeConstraint
-    init(_ m: Message) throws {
-        shape = try m.ints(1).map { NSNumber(value: $0) }; dataType = MLMultiArrayDataType(rawValue: m.int(2)) ?? .double
-        let ranges = try m.message(31).messages(1).map { NSRange(location: $0.int(1), length: $0.int(2) < 0 ? Int(Int32.max) : Swift.max(0, $0.int(2) - $0.int(1))) }
-        shapeConstraint = MLMultiArrayShapeConstraint(shapes: try m.message(21).messages(1).map { try $0.ints(1).map { NSNumber(value: $0) } }, ranges: ranges, shape: shape)
-    }
-}
-open class MLMultiArrayShapeConstraint: NSObject, @unchecked Sendable {
-    public let type: MLMultiArrayShapeConstraintType, enumeratedShapes: [[NSNumber]], sizeRangeForDimension: [NSValue]
-    init(shapes: [[NSNumber]], ranges: [NSRange], shape: [NSNumber]) {
-        // An array with one fixed shape is a list of one shape.
-        type = !ranges.isEmpty ? .range : !shapes.isEmpty || !shape.isEmpty ? .enumerated : .unspecified
-        enumeratedShapes = ranges.isEmpty ? (shapes.isEmpty && !shape.isEmpty ? [shape] : shapes) : []
-        sizeRangeForDimension = (ranges.isEmpty ? shape.map { NSRange(location: $0.intValue, length: 1) } : ranges).map { NSValue(range: $0) }
-    }
+    var rule: Message?
+    init(name: String, type: MLFeatureType, isOptional: Bool) { self.name = name; self.type = type; self.isOptional = isOptional }
 }
 open class MLModelDescription: NSObject, @unchecked Sendable {
     let runner: Runner?

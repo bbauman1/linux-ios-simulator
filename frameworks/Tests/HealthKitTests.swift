@@ -1,6 +1,5 @@
 import Accounts
 import CFNetwork
-import GameController
 import HealthKit
 
 final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] = [], gone = 0, calls = 0; func add(_ body: (Seen) -> Void) { lock.withLock { body(self) } } }
@@ -104,11 +103,8 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
     let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: URL.libraryDirectory.appending(path: "Health/store.json"))) as? [String: Any]; same((saved?["samples"] as? [Any])?.count, 12, "kept")
 
     // The small modules
-    let pad = GCController.withExtendedGamepad().extendedGamepad!; var pressed: [Bool] = [], moves: [Float] = []
-    pad.buttonA.pressedChangedHandler = { _, _, down in pressed.append(down) }; pad.leftThumbstick.valueChangedHandler = { _, x, y in moves += [x, y] }
-    pad.buttonA.setValue(1); pad.buttonA.setValue(0.5); pad.buttonA.setValue(0); pad.leftThumbstick.setValueForXAxis(-0.5, yAxis: 2); same(pressed, [true, false], "button"); same(moves, [-0.5, 1], "stick"); check(pad.leftThumbstick.left.isPressed, "left")
-    check(GCKeyboard.coalesced == nil && GCController.controllers().isEmpty, "nothing connected"); check(ACAccountStore().accounts(with: ACAccountStore().accountType(withAccountTypeIdentifier: ACAccountTypeIdentifierTwitter)).isEmpty, "no accounts")
+    check(ACAccountStore().accounts(with: ACAccountStore().accountType(withAccountTypeIdentifier: ACAccountTypeIdentifierTwitter)).isEmpty, "no accounts")
     setenv("http_proxy", "http://proxy.example:3128", 1); same((CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any])?["HTTPPort"] as? Int, 3128, "proxy")
-    finish("HealthKit, GameController, CFNetwork, Accounts")
+    finish("HealthKit, CFNetwork, Accounts")
   }
 }

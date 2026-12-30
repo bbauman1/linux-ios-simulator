@@ -13,7 +13,6 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension AppIntent {
-  public func continueInForeground(_ a: IntentDialog?, alwaysConfirm: Bool) async throws { throw _unavailable() }
   public func requestChoice(between: [IntentChoiceOption], dialog: IntentDialog?) async throws -> IntentChoiceOption { throw _unavailable() }
   @discardableResult public func requestChoice<Content>(between: [IntentChoiceOption], dialog: IntentDialog?, content: @escaping () -> Content) async throws -> IntentChoiceOption { throw _unavailable() }
   public func requestChoice<Content>(between: [IntentChoiceOption], dialog: IntentDialog?, view: Content) async throws -> IntentChoiceOption { throw _unavailable() }
@@ -640,9 +639,6 @@ public protocol FileEntity {
 extension FileEntity {
   public static var supportedContentTypes: [UTType] { [] }
 }
-extension IndexedEntity {
-  public var hideInSpotlight: Bool { false }
-}
 public protocol SyncableEntity {
 }
 public protocol UniqueAppEntity {
@@ -656,21 +652,7 @@ public protocol AppUnionValue {
 public protocol AppUnionValueCasesProviding {
   associatedtype UnionValue
 }
-public struct EntityCollection: @unchecked Sendable {
-  public var count: Int = 0
-  public var isEmpty: Bool = false
-  init() {}
-}
 public protocol AppEntityCollectionValue {
-}
-public struct EntityIdentifier: Hashable, @unchecked Sendable {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }; public func hash(into h: inout Hasher) { _idle(); return h.combine(String(describing: self)) }
-  public var identifier: String = ""
-  private var _entityType: (any AppEntity.Type)?; public var entityType: any AppEntity.Type { get { _entityType ?? _missing() } set { _entityType = newValue } }
-  public static var valueMaximumLength: Int { 0 }
-  public init<Entity>(for a: Entity) {  }
-  public init?(activityIdentifier: String) {  }
-  init() {}
 }
 public struct FileEntityIdentifier: @unchecked Sendable {
   public var draftIdentifier: String? = nil
@@ -685,10 +667,6 @@ public protocol PersistentlyIdentifiable {
 }
 extension PersistentlyIdentifiable {
   public static var persistentIdentifier: String { "" }
-}
-public struct SyncableEntityIdentifier: Hashable, @unchecked Sendable {
-  public var entityIdentifierString: String = ""
-  init() {}
 }
 public struct AttributedEntityIdentifier: @unchecked Sendable {
   private var _entityType: AttributedTypeIdentifier?; public var entityType: AttributedTypeIdentifier { get { _entityType ?? AttributedTypeIdentifier() } set { _entityType = newValue } }
@@ -713,74 +691,12 @@ public protocol IndexedEntityQuery {
 extension EnumerableEntityQuery {
   public static var findIntentDescription: IntentDescription? { nil }
 }
-public protocol EntityPropertyQuery {
-  associatedtype ComparatorMappingType
-  static var findIntentDescription: IntentDescription? { get }
-}
-extension EntityPropertyQuery {
-  public static var findIntentDescription: IntentDescription? { nil }
-}
-public enum EntityQueryComparatorMode: Sendable {
-  case and
-  case or
-}
-public struct EntityQueryProperties: @unchecked Sendable {
-  init() {}
-}
-public enum EntityQueryPropertiesBuilder: Sendable {
-}
-open class EntityQueryPropertyDeclaration: NSObject, @unchecked Sendable {
-}
-open class EntityQueryProperty: NSObject, @unchecked Sendable {
-}
-public enum EntityQueryComparatorsBuilder: Sendable {
-}
-public struct AnyEntityQueryComparator: @unchecked Sendable {
-  init() {}
-}
-open class EntityQueryComparator: NSObject, @unchecked Sendable {
-}
-open class EqualToComparator: NSObject, @unchecked Sendable {
-}
-open class NotEqualToComparator: NSObject, @unchecked Sendable {
-}
-open class GreaterThanComparator: NSObject, @unchecked Sendable {
-}
-open class GreaterThanOrEqualToComparator: NSObject, @unchecked Sendable {
-}
-open class LessThanComparator: NSObject, @unchecked Sendable {
-}
-open class LessThanOrEqualToComparator: NSObject, @unchecked Sendable {
-}
-open class IsBetweenComparator: NSObject, @unchecked Sendable {
-}
-open class HasPrefixComparator: NSObject, @unchecked Sendable {
-}
-open class HasSuffixComparator: NSObject, @unchecked Sendable {
-}
 public enum StringComparisonOperator: Sendable {
   case contains
   case doesNotContain
   case hasPrefix
   case hasSuffix
 }
-open class ContainsComparator: NSObject, @unchecked Sendable {
-}
-public struct EntityQuerySortingOptions: @unchecked Sendable {
-  public init() {  }
-}
-public enum EntityQuerySortingOptionsBuilder: Sendable {
-}
-public struct EntityQuerySortableByProperty: @unchecked Sendable {
-  init() {}
-}
-public struct EntityQuerySort: @unchecked Sendable {
-  init() {}
-}
-extension EntityQuerySort { public enum Ordering: Sendable {
-  case ascending
-  case descending
-} }
 public protocol UniqueAppEntityQuery {
   associatedtype Unique
   func uniqueEntity() async throws -> Self.Unique
@@ -924,162 +840,10 @@ extension IntentPaymentMethod { public enum PaymentType: Sendable {
   case store
   case unknown
 } }
-public struct IntentItem: @unchecked Sendable {
-  init() {}
-}
-extension IntentItem { public enum Builder: Sendable {
-} }
-public struct IntentItemSection: @unchecked Sendable {
-  public var description: DisplayRepresentation? = nil
-  init() {}
-}
-extension IntentItemSection { public enum Builder: Sendable {
-} }
 public struct IntentResponseStream: @unchecked Sendable {
   init() {}
 }
 public protocol AppIntentsExtension {
-}
-extension AppSchema { public protocol AudioIntent {
-} }
-extension AppSchema { public protocol AudioEntity {
-} }
-extension AppSchema { public protocol AudioEnum {
-} }
-extension AppSchema { public protocol CalendarIntent {
-} }
-extension AppSchema { public protocol CalendarEntity {
-} }
-extension AppSchema { public protocol CalendarEnum {
-} }
-extension AppSchema { public protocol CameraIntent {
-} }
-extension AppSchema { public protocol CameraEnum {
-} }
-extension AppSchema { public protocol ClockIntent {
-} }
-extension AppSchema { public protocol ClockEntity {
-} }
-extension AppSchema { public protocol ClockEnum {
-} }
-extension AppSchema { public protocol MailIntent {
-} }
-extension AppSchema { public protocol MailEntity {
-} }
-extension AppSchema { public protocol MapsIntent {
-} }
-extension AppSchema { public protocol MapsEntity {
-} }
-extension AppSchema { public protocol MapsEnum {
-} }
-extension AppSchema { public protocol MessagesIntent {
-} }
-extension AppSchema { public protocol MessagesEntity {
-} }
-extension AppSchema { public protocol MessagesEnum {
-} }
-extension AppSchema { public protocol NotesIntent {
-} }
-extension AppSchema { public protocol NotesEntity {
-} }
-extension AppSchema { public protocol PhoneIntent {
-} }
-extension AppSchema { public protocol PhoneEntity {
-} }
-extension AppSchema { public protocol PhoneEnum {
-} }
-extension AppSchema { public protocol PhotosIntent {
-} }
-extension AppSchema { public protocol PhotosEntity {
-} }
-extension AppSchema { public protocol PhotosEnum {
-} }
-extension AppSchema { public protocol RemindersEntity {
-} }
-extension AppSchema { public protocol RemindersEnum {
-} }
-extension AppSchema { public protocol SystemIntent {
-} }
-extension AppSchema { public protocol VideoIntent {
-} }
-extension AppSchema { public protocol VideoEntity {
-} }
-extension AppSchema { public protocol VideoEnum {
-} }
-extension AppSchema { public protocol AssistantIntent {
-} }
-extension AppSchema { public protocol VisualIntelligenceIntent {
-} }
-extension AppSchema { public protocol BooksIntent {
-} }
-extension AppSchema { public protocol BooksEntity {
-} }
-extension AppSchema { public protocol BooksEnum {
-} }
-extension AppSchema { public protocol BrowserIntent {
-} }
-extension AppSchema { public protocol BrowserEntity {
-} }
-extension AppSchema { public protocol BrowserEnum {
-} }
-extension AppSchema { public protocol FilesIntent {
-} }
-extension AppSchema { public protocol FilesEntity {
-} }
-extension AppSchema { public protocol JournalIntent {
-} }
-extension AppSchema { public protocol JournalEntity {
-} }
-extension AppSchema { public protocol PresentationIntent {
-} }
-extension AppSchema { public protocol PresentationEntity {
-} }
-extension AppSchema { public protocol ReaderIntent {
-} }
-extension AppSchema { public protocol ReaderEntity {
-} }
-extension AppSchema { public protocol ReaderEnum {
-} }
-extension AppSchema { public protocol SpreadsheetIntent {
-} }
-extension AppSchema { public protocol SpreadsheetEntity {
-} }
-extension AppSchema { public protocol WhiteboardIntent {
-} }
-extension AppSchema { public protocol WhiteboardEntity {
-} }
-extension AppSchema { public protocol WhiteboardEnum {
-} }
-extension AppSchema { public protocol WordProcessorIntent {
-} }
-extension AppSchema { public protocol WordProcessorEntity {
-} }
-public struct AppSchema: @unchecked Sendable {
-  public init(_ a: some AppSchemaIntent) {  }
-  public init(_ a: some AppSchemaEnum) {  }
-  public init(_ a: some AppSchemaEntity) {  }
-  init() {}
-}
-extension AppSchema { public protocol Kind {
-} }
-extension AppSchema { public protocol MailEnum {
-} }
-extension AppSchema { public protocol RemindersIntent {
-} }
-extension AppSchema { public struct Entity: @unchecked Sendable {
-  init() {}
-} }
-extension AppSchema { public struct Enum: @unchecked Sendable {
-  init() {}
-} }
-extension AppSchema { public struct Intent: @unchecked Sendable {
-  init() {}
-} }
-public protocol AppSchemaEnum {
-}
-public protocol AppSchemaEntity {
-}
-public protocol AppSchemaIntent {
 }
 public protocol AssistantEnum {
 }
@@ -1120,89 +884,6 @@ extension AssistantSchema { public struct EnumSchema: @unchecked Sendable {
 extension AssistantSchema { public struct IntentSchema: @unchecked Sendable {
   init() {}
 } }
-public enum AssistantSchemas: Sendable {
-}
-extension AssistantSchemas { public protocol AssistantIntent {
-} }
-extension AssistantSchemas { public protocol BooksEntity {
-} }
-extension AssistantSchemas { public protocol BooksEnum {
-} }
-extension AssistantSchemas { public protocol BooksIntent {
-} }
-extension AssistantSchemas { public protocol BrowserEntity {
-} }
-extension AssistantSchemas { public protocol BrowserEnum {
-} }
-extension AssistantSchemas { public protocol BrowserIntent {
-} }
-extension AssistantSchemas { public protocol CameraEnum {
-} }
-extension AssistantSchemas { public protocol CameraIntent {
-} }
-extension AssistantSchemas { public protocol Entity {
-} }
-extension AssistantSchemas { public protocol Enum {
-} }
-extension AssistantSchemas { public protocol FilesEntity {
-} }
-extension AssistantSchemas { public protocol FilesIntent {
-} }
-extension AssistantSchemas { public protocol Intent {
-} }
-extension AssistantSchemas { public protocol JournalEntity {
-} }
-extension AssistantSchemas { public protocol JournalIntent {
-} }
-extension AssistantSchemas { public protocol MailEntity {
-} }
-extension AssistantSchemas { public protocol MailIntent {
-} }
-extension AssistantSchemas { public protocol Model {
-} }
-extension AssistantSchemas { public protocol PhotosEntity {
-} }
-extension AssistantSchemas { public protocol PhotosEnum {
-} }
-extension AssistantSchemas { public protocol PhotosIntent {
-} }
-extension AssistantSchemas { public protocol PresentationEntity {
-} }
-extension AssistantSchemas { public protocol PresentationIntent {
-} }
-extension AssistantSchemas { public protocol ReaderEntity {
-} }
-extension AssistantSchemas { public protocol ReaderEnum {
-} }
-extension AssistantSchemas { public protocol ReaderIntent {
-} }
-extension AssistantSchemas { public protocol SpreadsheetEntity {
-} }
-extension AssistantSchemas { public protocol SpreadsheetIntent {
-} }
-extension AssistantSchemas { public protocol SystemIntent {
-} }
-extension AssistantSchemas { public protocol VisualIntelligenceIntent {
-} }
-extension AssistantSchemas { public protocol WhiteboardEntity {
-} }
-extension AssistantSchemas { public protocol WhiteboardEnum {
-} }
-extension AssistantSchemas { public protocol WhiteboardIntent {
-} }
-extension AssistantSchemas { public protocol WordProcessorEntity {
-} }
-extension AssistantSchemas { public protocol WordProcessorIntent {
-} }
-extension AssistantSchemas { public struct EntitySchema: @unchecked Sendable {
-  init() {}
-} }
-extension AssistantSchemas { public struct EnumSchema: @unchecked Sendable {
-  init() {}
-} }
-extension AssistantSchemas { public struct IntentSchema: @unchecked Sendable {
-  init() {}
-} }
 public protocol SnippetIntent {
   static func reload()
 }
@@ -1233,7 +914,7 @@ public enum EntitySnippetContentBuilder: Sendable {
 }
 public struct AppEntityUIElement: @unchecked Sendable {
   public var bounds: CGRect = .zero
-  private var _identifier: EntityIdentifier?; public var identifier: EntityIdentifier { get { _identifier ?? EntityIdentifier() } set { _identifier = newValue } }
+  private var _identifier: EntityIdentifier?; public var identifier: EntityIdentifier { get { _identifier! } set { _identifier = newValue } }
   private var _state: AppEntityUIElement.State?; public var state: AppEntityUIElement.State { get { _state ?? AppEntityUIElement.State() } set { _state = newValue } }
   public var subelements: [AppEntityUIElement] = []
   public init<Entity>(_ a: Entity, bounds: CGRect, state: AppEntityUIElement.State, subelements: [AppEntityUIElement]) { self.bounds = bounds; self.state = state; self.subelements = subelements }
@@ -1485,9 +1166,6 @@ public protocol CustomAppIntentErrorConvertible {
   var appIntentError: AppIntentError { get }
 }
 public protocol AudioStartingIntent {
-}
-extension ForegroundContinuableIntent {
-  @discardableResult public func requestToContinueInForeground<ResultValue>(_ a: IntentDialog?, continuation: @escaping () async throws -> ResultValue) async throws -> ResultValue { throw _unavailable() }
 }
 public protocol LiveActivityStartingIntent {
 }

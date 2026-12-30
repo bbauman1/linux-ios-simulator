@@ -1,5 +1,5 @@
-// The names of Apple's Accessibility, as its public documentation lists them. Nothing here does anything by itself:
-// what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
+// The names of Apple's Accessibility, as its public documentation lists them. Working.swift and Braille.swift
+// hold what does something. No assistive technology runs on Linux, so the settings are those of an iPhone without any.
 @_exported import Foundation
 @_exported import CoreGraphics
 
@@ -95,12 +95,6 @@ open class AXLiveAudioGraph: NSObject, @unchecked Sendable {
   public static func stop() {  }
   public static func updateValue(_ a: Double) {  }
 }
-open class AXBrailleMap: NSObject, @unchecked Sendable {
-  open var dimensions: CGSize = .zero
-  open func setHeight(_ a: Float, at: CGPoint) {  }
-  open func height(at: CGPoint) -> Float { 0 }
-  open func present(_ a: CGImage) {  }
-}
 public protocol AXBrailleMapRenderer {
   var accessibilityBrailleMapRenderRegion: CGRect { get }
   var accessibilityBrailleMapRenderer: (AXBrailleMap) -> Void { get }
@@ -158,26 +152,6 @@ extension AccessibilitySettings { public struct ApplicationAccessibilityEnabledD
 } }
 public enum AccessibilityNotification: Sendable {
 }
-extension AccessibilityNotification { public struct Announcement: @unchecked Sendable {
-  public init(_ a: String) {  }
-  public init(_ a: NSAttributedString) {  }
-  public init(_ a: AttributedString) {  }
-  init() {}
-} }
-extension AccessibilityNotification { public struct LayoutChanged: @unchecked Sendable {
-  public init(_ a: Any?) {  }
-  init() {}
-} }
-extension AccessibilityNotification { public struct ScreenChanged: @unchecked Sendable {
-  public init(_ a: Any?) {  }
-  init() {}
-} }
-extension AccessibilityNotification { public struct PageScrolled: @unchecked Sendable {
-  public init(_ a: String) {  }
-  public init(_ a: AttributedString) {  }
-  public init(_ a: NSAttributedString) {  }
-  init() {}
-} }
 public struct AccessibilityTechnology: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
@@ -194,15 +168,6 @@ open class AccessibilityRequest: NSObject, @unchecked Sendable {
   private var _technology: AccessibilityTechnology?; open var technology: AccessibilityTechnology { get { _technology ?? _missing() } set { _technology = newValue } }
   public static var current: AccessibilityRequest? { nil }
 }
-open class AXCustomContent: NSObject, @unchecked Sendable {
-  open var label: String = ""
-  open var attributedLabel: NSAttributedString = NSAttributedString(string: "")
-  open var value: String = ""
-  open var attributedValue: NSAttributedString = NSAttributedString(string: "")
-  open var importance: AXCustomContent.Importance = .`default`
-  public convenience init(attributedLabel: NSAttributedString, attributedValue: NSAttributedString) { self.init(); self.attributedLabel = attributedLabel; self.attributedValue = attributedValue }
-  public convenience init(label: String, value: String) { self.init(); self.label = label; self.value = value }
-}
 extension AXCustomContent { public enum Importance: UInt, Sendable {
   case `default`
   case high
@@ -216,110 +181,11 @@ extension AXCustomContentProvider {
   public var accessibilityCustomContentBlock: AXCustomContentReturnBlock? { nil }
 }
 public typealias AXCustomContentReturnBlock = () -> [AXCustomContent]?
-open class AXBrailleTable: NSObject, @unchecked Sendable {
-  open var identifier: String = ""
-  open var isEightDot: Bool = false
-  private var _language: Locale.Language?; open var language: Locale.Language { get { if let it = _language { return it }; let it: Locale.Language = Locale.current.language; _language = it; return it } set { _language = newValue } }
-  open var locales: Set<Locale> = []
-  open var localizedName: String = ""
-  open var localizedProviderName: String = ""
-  open var providerIdentifier: String = ""
-  public convenience init?(identifier: String) { self.init(); self.identifier = identifier }
-  public static func defaultTable(for a: Locale) -> AXBrailleTable? { nil }
-  public static func languageAgnosticTables() -> Set<AXBrailleTable> { [] }
-  public static func supportedLocales() -> Set<Locale> { [] }
-  public static func tables(for a: Locale) -> Set<AXBrailleTable> { [] }
-}
-open class AXBrailleTranslator: NSObject, @unchecked Sendable {
-  public convenience init(brailleTable: AXBrailleTable) { self.init() }
-  open func backTranslateBraille(_ a: String) -> AXBrailleTranslationResult { AXBrailleTranslationResult() }
-  open func translatePrintText(_ a: String) -> AXBrailleTranslationResult { AXBrailleTranslationResult() }
-}
-open class AXBrailleTranslationResult: NSObject, @unchecked Sendable {
-  open var resultString: String = ""
-  open func inputIndex(forResultIndex: String.Index) -> String.Index? { nil }
-}
-open class AXMathExpressionNumber: NSObject, @unchecked Sendable {
-  open var content: String = ""
-  public convenience init(content: String) { self.init(); self.content = content }
-}
-open class AXMathExpressionIdentifier: NSObject, @unchecked Sendable {
-  open var content: String = ""
-  public convenience init(content: String) { self.init(); self.content = content }
-}
-open class AXMathExpressionOperator: NSObject, @unchecked Sendable {
-  open var content: String = ""
-  public convenience init(content: String) { self.init(); self.content = content }
-}
-open class AXMathExpressionText: NSObject, @unchecked Sendable {
-  open var content: String = ""
-  public convenience init(content: String) { self.init(); self.content = content }
-}
-open class AXMathExpressionFenced: NSObject, @unchecked Sendable {
-  open var closeString: String = ""
-  open var expressions: [AXMathExpression] = []
-  open var openString: String = ""
-  public convenience init(expressions: [AXMathExpression], open: String, close: String) { self.init(); self.expressions = expressions }
-  public convenience init(expressions: [AXMathExpression], openString: String, closeString: String) { self.init(); self.expressions = expressions; self.openString = openString; self.closeString = closeString }
-}
-open class AXMathExpressionRow: NSObject, @unchecked Sendable {
-  open var expressions: [AXMathExpression] = []
-  public convenience init(expressions: [AXMathExpression]) { self.init(); self.expressions = expressions }
-}
-open class AXMathExpressionTable: NSObject, @unchecked Sendable {
-  open var expressions: [AXMathExpression] = []
-  public convenience init(expressions: [AXMathExpression]) { self.init(); self.expressions = expressions }
-}
-open class AXMathExpressionTableCell: NSObject, @unchecked Sendable {
-  open var expressions: [AXMathExpression] = []
-  public convenience init(expressions: [AXMathExpression]) { self.init(); self.expressions = expressions }
-}
-open class AXMathExpressionTableRow: NSObject, @unchecked Sendable {
-  open var expressions: [AXMathExpression] = []
-  public convenience init(expressions: [AXMathExpression]) { self.init(); self.expressions = expressions }
-}
-open class AXMathExpressionUnderOver: NSObject, @unchecked Sendable {
-  private var _baseExpression: AXMathExpression?; open var baseExpression: AXMathExpression { get { if let it = _baseExpression { return it }; let it: AXMathExpression = AXMathExpression(); _baseExpression = it; return it } set { _baseExpression = newValue } }
-  private var _overExpression: AXMathExpression?; open var overExpression: AXMathExpression { get { if let it = _overExpression { return it }; let it: AXMathExpression = AXMathExpression(); _overExpression = it; return it } set { _overExpression = newValue } }
-  private var _underExpression: AXMathExpression?; open var underExpression: AXMathExpression { get { if let it = _underExpression { return it }; let it: AXMathExpression = AXMathExpression(); _underExpression = it; return it } set { _underExpression = newValue } }
-  public convenience init(baseExpression: AXMathExpression, underExpression: AXMathExpression, overExpression: AXMathExpression) { self.init(); self.baseExpression = baseExpression; self.underExpression = underExpression; self.overExpression = overExpression }
-}
-open class AXMathExpressionSubSuperscript: NSObject, @unchecked Sendable {
-  private var _baseExpression: AXMathExpression?; open var baseExpression: AXMathExpression { get { if let it = _baseExpression { return it }; let it: AXMathExpression = AXMathExpression(); _baseExpression = it; return it } set { _baseExpression = newValue } }
-  open var subscriptExpressions: [AXMathExpression] = []
-  open var superscriptExpressions: [AXMathExpression] = []
-  public convenience init(baseExpression: [AXMathExpression], subscriptExpressions: [AXMathExpression], superscriptExpressions: [AXMathExpression]) { self.init(); self.subscriptExpressions = subscriptExpressions; self.superscriptExpressions = superscriptExpressions }
-}
-open class AXMathExpressionFraction: NSObject, @unchecked Sendable {
-  private var _denimonatorExpression: AXMathExpression?; open var denimonatorExpression: AXMathExpression { get { if let it = _denimonatorExpression { return it }; let it: AXMathExpression = AXMathExpression(); _denimonatorExpression = it; return it } set { _denimonatorExpression = newValue } }
-  private var _numeratorExpression: AXMathExpression?; open var numeratorExpression: AXMathExpression { get { if let it = _numeratorExpression { return it }; let it: AXMathExpression = AXMathExpression(); _numeratorExpression = it; return it } set { _numeratorExpression = newValue } }
-  public convenience init(numeratorExpression: AXMathExpression, denimonatorExpression: AXMathExpression) { self.init(); self.numeratorExpression = numeratorExpression; self.denimonatorExpression = denimonatorExpression }
-}
-open class AXMathExpressionMultiscript: NSObject, @unchecked Sendable {
-  private var _baseExpression: AXMathExpression?; open var baseExpression: AXMathExpression { get { if let it = _baseExpression { return it }; let it: AXMathExpression = AXMathExpression(); _baseExpression = it; return it } set { _baseExpression = newValue } }
-  open var postscriptExpressions: [AXMathExpressionSubSuperscript] = []
-  open var prescriptExpressions: [AXMathExpressionSubSuperscript] = []
-  public convenience init(baseExpression: AXMathExpression, prescriptExpressions: [AXMathExpressionSubSuperscript], postscriptExpressions: [AXMathExpressionSubSuperscript]) { self.init(); self.baseExpression = baseExpression; self.prescriptExpressions = prescriptExpressions; self.postscriptExpressions = postscriptExpressions }
-}
-open class AXMathExpressionRoot: NSObject, @unchecked Sendable {
-  open var radicandExpressions: [AXMathExpression] = []
-  private var _rootIndexExpression: AXMathExpression?; open var rootIndexExpression: AXMathExpression { get { if let it = _rootIndexExpression { return it }; let it: AXMathExpression = AXMathExpression(); _rootIndexExpression = it; return it } set { _rootIndexExpression = newValue } }
-  public convenience init(radicandExpressions: [AXMathExpression], rootIndexExpression: AXMathExpression) { self.init(); self.radicandExpressions = radicandExpressions; self.rootIndexExpression = rootIndexExpression }
-}
-open class AXMathExpression: NSObject, @unchecked Sendable {
-}
 public protocol AXMathExpressionProvider {
   func accessibilityMathExpression() -> AXMathExpression?
 }
 extension AXMathExpressionProvider {
   public func accessibilityMathExpression() -> AXMathExpression? { nil }
-}
-open class AXFeatureOverrideSession: NSObject, @unchecked Sendable {
-}
-open class AXFeatureOverrideSessionManager: NSObject, @unchecked Sendable {
-  public static let sharedInstance: AXFeatureOverrideSessionManager = AXFeatureOverrideSessionManager()
-  open func beginOverrideSession(enabling: AXFeatureOverrideSession.Options = [], disabling: AXFeatureOverrideSession.Options = []) throws -> AXFeatureOverrideSession { throw _unavailable() }
-  open func end(_ a: AXFeatureOverrideSession) throws { throw _unavailable() }
 }
 extension AXFeatureOverrideSession { public struct Options: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -347,7 +213,6 @@ extension AXFeatureOverrideSessionError { public enum Code: Int, Sendable {
   case overrideNotFoundForUUID
   case undefined
 } }
-public func AXNameFromColor(_ a: CGColor) -> String { "" }
 public let AXFeatureOverrideSessionErrorDomain: String = "AXFeatureOverrideSessionErrorDomain"
 public func AXAnimatedImagesEnabled() -> Bool { false }
 public func AXPrefersHeadAnchorAlternative() -> Bool { false }

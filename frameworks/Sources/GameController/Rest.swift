@@ -12,21 +12,12 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension GCController {
-  public func capture() -> GCController { _idle(); return GCController() }
-}
 open class GCControllerLiveInput: NSObject, @unchecked Sendable {
   open var unmapped: GCControllerLiveInput? = nil
   open func nextInputState() -> (any GCControllerInputState & GCDevicePhysicalInputStateDiff)? { _idle(); return nil }
   open func capture() -> GCControllerInputState { _idle(); return GCControllerInputState() }
 }
 open class GCControllerInputState: NSObject, @unchecked Sendable {
-}
-extension GCPhysicalInputProfile {
-  public func capture() -> Self { _missing("capture") }
-  public func setStateFromPhysicalInput(_ a: GCPhysicalInputProfile) { _idle() }
-  public func mappedElementAlias(forPhysicalInputName: String) -> String { _idle(); return "" }
-  public func mappedPhysicalInputNames(forElementAlias: String) -> Set<String> { _idle(); return [] }
 }
 open class GCMouseInput: NSObject, @unchecked Sendable {
   private var _leftButton: GCControllerButtonInput?; open var leftButton: GCControllerButtonInput { get { if let it = _leftButton { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _leftButton = it; return it } set { _leftButton = newValue } }
@@ -36,7 +27,6 @@ open class GCMouseInput: NSObject, @unchecked Sendable {
   private var _scroll: GCDeviceCursor?; open var scroll: GCDeviceCursor { get { if let it = _scroll { return it }; let it: GCDeviceCursor = GCDeviceCursor(); _scroll = it; return it } set { _scroll = newValue } }
 }
 extension GCExtendedGamepad {
-  public func setStateFrom(_ a: GCExtendedGamepad) { _idle() }
   public func saveSnapshot() -> GCExtendedGamepadSnapshot { _idle(); return GCExtendedGamepadSnapshot() }
 }
 open class GCDualShockGamepad: NSObject, @unchecked Sendable {
@@ -498,22 +488,6 @@ open class GCColor: NSObject, @unchecked Sendable {
   open var blue: Float = 0
   public convenience init(red: Float, green: Float, blue: Float) { self.init(); self.red = red; self.green = green; self.blue = blue }
 }
-open class GCVirtualController: NSObject, @unchecked Sendable {
-  open var controller: GCController? = nil
-  public convenience init(configuration: GCVirtualController.Configuration) { self.init() }
-  open func updateConfiguration(forElement: String, configuration: @escaping (GCVirtualController.ElementConfiguration) -> GCVirtualController.ElementConfiguration) { _idle() }
-  open func disconnect() { _idle() }
-  open func setPosition(_ a: CGPoint, forDirectionPadElement: String) { _idle() }
-  open func setValue(_ a: CGFloat, forButtonElement: String) { _idle() }
-}
-extension GCVirtualController { open class Configuration: NSObject, @unchecked Sendable {
-  open var elements: Set<String> = []
-  open var isHidden: Bool = false
-} }
-extension GCVirtualController { open class ElementConfiguration: NSObject, @unchecked Sendable {
-  open var isHidden: Bool = false
-  open var actsAsTouchpad: Bool = false
-} }
 public protocol GCTouchedStateInput {
   var isTouched: Bool { get }
   var lastTouchedStateTimestamp: TimeInterval { get }

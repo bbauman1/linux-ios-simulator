@@ -464,26 +464,6 @@ open class MXAppRunTimeMetric: NSObject, @unchecked Sendable {
   private var _cumulativeBackgroundAudioTime: Measurement<UnitDuration>?; open var cumulativeBackgroundAudioTime: Measurement<UnitDuration> { get { if let it = _cumulativeBackgroundAudioTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeBackgroundAudioTime = it; return it } set { _cumulativeBackgroundAudioTime = newValue } }
   private var _cumulativeBackgroundLocationTime: Measurement<UnitDuration>?; open var cumulativeBackgroundLocationTime: Measurement<UnitDuration> { get { if let it = _cumulativeBackgroundLocationTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeBackgroundLocationTime = it; return it } set { _cumulativeBackgroundLocationTime = newValue } }
 }
-open class MXForegroundExitData: NSObject, @unchecked Sendable {
-  open var cumulativeNormalAppExitCount: Int = 0
-  open var cumulativeAbnormalExitCount: Int = 0
-  open var cumulativeAppWatchdogExitCount: Int = 0
-  open var cumulativeMemoryResourceLimitExitCount: Int = 0
-  open var cumulativeBadAccessExitCount: Int = 0
-  open var cumulativeIllegalInstructionExitCount: Int = 0
-}
-open class MXBackgroundExitData: NSObject, @unchecked Sendable {
-  open var cumulativeNormalAppExitCount: Int = 0
-  open var cumulativeAbnormalExitCount: Int = 0
-  open var cumulativeAppWatchdogExitCount: Int = 0
-  open var cumulativeCPUResourceLimitExitCount: Int = 0
-  open var cumulativeMemoryResourceLimitExitCount: Int = 0
-  open var cumulativeMemoryPressureExitCount: Int = 0
-  open var cumulativeSuspendedWithLockedFileExitCount: Int = 0
-  open var cumulativeBadAccessExitCount: Int = 0
-  open var cumulativeIllegalInstructionExitCount: Int = 0
-  open var cumulativeBackgroundTaskAssertionTimeoutExitCount: Int = 0
-}
 open class MXAnimationMetric: NSObject, @unchecked Sendable {
 }
 open class MXDiskSpaceUsageMetric: NSObject, @unchecked Sendable {

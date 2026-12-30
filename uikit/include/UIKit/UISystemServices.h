@@ -111,9 +111,11 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol UITextDocumentProxy <UIKeyInput>
 @property(nullable, nonatomic, readonly) NSString *documentContextBeforeInput, *documentContextAfterInput, *selectedText;
 - (void)adjustTextPositionByCharacterOffset:(NSInteger)offset;
-@property(nonatomic, readonly, copy) NSUUID *documentIdentifier;
 - (void)setMarkedText:(NSString *)markedText selectedRange:(NSRange)selectedRange;
 - (void)unmarkText;
+@property(nullable, nonatomic, readonly) UITextInputMode *documentInputMode;
+/// The same for as long as one field is being edited.
+@property(nonatomic, readonly, copy) NSUUID *documentIdentifier;
 @end
 /// The user's text replacements. There are none here.
 @interface UILexiconEntry : NSObject <NSCopying>

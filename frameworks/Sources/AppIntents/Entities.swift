@@ -1,4 +1,5 @@
 import Foundation
+@_exported import CoreSpotlight
 import FoundationAdditions
 
 // MARK: Names and pictures
@@ -32,7 +33,7 @@ public protocol TypeDisplayRepresentable { static var typeDisplayRepresentation:
 public protocol InstanceDisplayRepresentable { var displayRepresentation: DisplayRepresentation { get } }
 public protocol DisplayRepresentable: TypeDisplayRepresentable, InstanceDisplayRepresentable {}
 
-public protocol AppEnum: RawRepresentable, CaseIterable, Hashable, Sendable, DisplayRepresentable where RawValue: LosslessStringConvertible { static var caseDisplayRepresentations: [Self: DisplayRepresentation] { get } }
+public protocol AppEnum: _IntentValue, RawRepresentable, CaseIterable, Hashable, Sendable, DisplayRepresentable where RawValue: LosslessStringConvertible { static var caseDisplayRepresentations: [Self: DisplayRepresentation] { get } }
 extension AppEnum { public var displayRepresentation: DisplayRepresentation { Self.caseDisplayRepresentations[self] ?? DisplayRepresentation(stringLiteral: "\(rawValue)") } }
 
 // MARK: Entities
@@ -41,24 +42,65 @@ extension String: EntityIdentifierConvertible { public var entityIdentifierStrin
 extension Int: EntityIdentifierConvertible { public var entityIdentifierString: String { String(self) }; public static func entityIdentifier(for text: String) -> Int? { Int(text) } }
 extension UUID: EntityIdentifierConvertible { public var entityIdentifierString: String { uuidString }; public static func entityIdentifier(for text: String) -> UUID? { UUID(uuidString: text) } }
 
-public protocol AppEntity: Identifiable, Sendable, DisplayRepresentable where ID: Sendable {
+public protocol AppEntity: _IntentValue, Identifiable, Sendable, DisplayRepresentable where ID: Sendable {
   associatedtype DefaultQuery: EntityQuery
   static var defaultQuery: DefaultQuery { get }
 }
 extension AppEntity { public typealias Property = EntityProperty }
-public protocol TransientAppEntity: Sendable, DisplayRepresentable { init() }
-public protocol IndexedEntity: AppEntity {}
-@propertyWrapper public final class EntityProperty<Value>: @unchecked Sendable {
+public protocol TransientAppEntity: _IntentValue, Sendable, DisplayRepresentable { init() }
+/// An entity that Spotlight finds. Its properties fill in the attributes that their `indexingKey` names.
+public protocol IndexedEntity: AppEntity { var attributeSet: CSSearchableItemAttributeSet { get }; var hideInSpotlight: Bool { get } }
+extension IndexedEntity {
+  public var hideInSpotlight: Bool { false }
+  public var attributeSet: CSSearchableItemAttributeSet { defaultAttributeSet }
+  public var defaultAttributeSet: CSSearchableItemAttributeSet {
+    let set = CSSearchableItemAttributeSet(contentType: .item), shown = displayRepresentation
+    set.displayName = String(localized: shown.title); set.title = set.displayName; set.contentDescription = shown.subtitle.map { String(localized: $0) }
+    set.alternateNames = shown.synonyms.isEmpty ? nil : shown.synonyms.map { String(localized: $0) }
+    for child in Mirror(reflecting: self).children { (child.value as? any _IndexedProperty)?._index(in: set) }
+    return set
+  }
+}
+protocol _IndexedProperty { func _index(in set: CSSearchableItemAttributeSet) }
+extension CSSearchableIndex {
+  private func domain(_ type: any AppEntity.Type) -> String { "\(type)" }
+  public func indexAppEntities<Entity: IndexedEntity>(_ entities: [Entity], priority: Int = 0) async throws {
+    try await indexSearchableItems(entities.filter { !$0.hideInSpotlight }.map { CSSearchableItem(uniqueIdentifier: EntityIdentifier(for: $0).identifier, domainIdentifier: "\(Entity.self)", attributeSet: $0.attributeSet) })
+  }
+  public func deleteAppEntities<Entity: IndexedEntity>(identifiedBy identifiers: [Entity.ID], ofType type: Entity.Type) async throws { try await deleteSearchableItems(withIdentifiers: identifiers.map { EntityIdentifier(for: type, identifier: $0).identifier }) }
+  public func deleteAppEntities<Entity: IndexedEntity>(ofType type: Entity.Type) async throws { try await deleteSearchableItems(withDomainIdentifiers: ["\(type)"]) }
+}
+/// A property that Shortcuts can read. It holds a value, or asks for one when it's read.
+@propertyWrapper public final class EntityProperty<Value>: @unchecked Sendable, _IndexedProperty {
   private var stored: Value?
-  public let title: LocalizedStringResource?
-  public init() { title = nil }
-  public init(title: LocalizedStringResource) { self.title = title }
-  public init(identifier: String, title: LocalizedStringResource? = nil) { self.title = title }
+  private let get: (() -> Value)?, set: ((Value) -> Void)?, later: (() async throws -> Value)?
+  public let identifier: String?, title: LocalizedStringResource?, description: LocalizedStringResource?, authenticationPolicy: IntentAuthenticationPolicy?, customIndexingKey: CSCustomAttributeKey?, indexingKey: PartialKeyPath<CSSearchableItemAttributeSet>?
+  private init(_ identifier: String?, _ title: LocalizedStringResource?, _ description: LocalizedStringResource?, _ policy: IntentAuthenticationPolicy?, _ key: PartialKeyPath<CSSearchableItemAttributeSet>?, _ custom: CSCustomAttributeKey?, get: (() -> Value)? = nil, set: ((Value) -> Void)? = nil, later: (() async throws -> Value)? = nil) {
+    self.identifier = identifier; self.title = title; self.description = description; authenticationPolicy = policy; indexingKey = key; customIndexingKey = custom; self.get = get; self.set = set; self.later = later
+  }
+  public convenience init() { self.init(nil, nil, nil, nil, nil, nil) }
+  public convenience init(title: LocalizedStringResource) { self.init(nil, title, nil, nil, nil, nil) }
+  public convenience init(identifier: String, title: LocalizedStringResource? = nil) { self.init(identifier, title, nil, nil, nil, nil) }
+  @_disfavoredOverload public convenience init(identifier: String? = nil, title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil) { self.init(identifier, title, description, authenticationPolicy, nil, nil) }
+  public convenience init(identifier: String? = nil, title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil, indexingKey: PartialKeyPath<CSSearchableItemAttributeSet>) { self.init(identifier, title, description, authenticationPolicy, indexingKey, nil) }
+  public convenience init(identifier: String? = nil, title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil, customIndexingKey: CSCustomAttributeKey) { self.init(identifier, title, description, authenticationPolicy, nil, customIndexingKey) }
+  public convenience init(identifier: String? = nil, title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil, indexingKey: PartialKeyPath<CSSearchableItemAttributeSet>? = nil, customIndexingKey: CSCustomAttributeKey? = nil, getter: @escaping () -> Value) { self.init(identifier, title, description, authenticationPolicy, indexingKey, customIndexingKey, get: getter) }
+  public convenience init(identifier: String? = nil, title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil, indexingKey: PartialKeyPath<CSSearchableItemAttributeSet>? = nil, customIndexingKey: CSCustomAttributeKey? = nil, getSetter: (get: () -> Value, set: (Value) -> Void)) { self.init(identifier, title, description, authenticationPolicy, indexingKey, customIndexingKey, get: getSetter.get, set: getSetter.set) }
+  public convenience init(identifier: String? = nil, title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil, indexingKey: PartialKeyPath<CSSearchableItemAttributeSet>? = nil, customIndexingKey: CSCustomAttributeKey? = nil, asyncGetter: @escaping () async throws -> Value) { self.init(identifier, title, description, authenticationPolicy, indexingKey, customIndexingKey, later: asyncGetter) }
   public var wrappedValue: Value {
-    get { if let stored { return stored }; if let optional = Value.self as? any ExpressibleByNilLiteral.Type { return (optional.init(nilLiteral: ()) as Any) as! Value }; fatalError("A property of an entity was read before it was set.") }
-    set { stored = newValue }
+    get { if let get { return get() }; if let stored { return stored }; if let optional = Value.self as? any ExpressibleByNilLiteral.Type { return (optional.init(nilLiteral: ()) as Any) as! Value }; fatalError("A property of an entity was read before it was set.") }
+    set { if let set { set(newValue) } else { stored = newValue } }
   }
   public var projectedValue: EntityProperty<Value> { self }
+  /// The value, also of a property that takes time.
+  public func _value() async throws -> Value { if let later { return try await later() }; return wrappedValue }
+  func _index(in set: CSSearchableItemAttributeSet) {
+    guard later == nil, get != nil || stored != nil else { return }
+    let value = wrappedValue
+    if let customIndexingKey { set.setValue(value as? any NSSecureCoding, forCustomKey: customIndexingKey) }
+    if let path = indexingKey as? ReferenceWritableKeyPath<CSSearchableItemAttributeSet, Value> { set[keyPath: path] = value }
+    else if let path = indexingKey as? ReferenceWritableKeyPath<CSSearchableItemAttributeSet, Value?> { set[keyPath: path] = value }
+  }
 }
 
 public protocol DynamicOptionsProvider: Sendable {
@@ -88,13 +130,6 @@ extension EnumerableEntityQuery {
   public func suggestedEntities() async throws -> [Entity] { try await allEntities() }
 }
 public struct UniqueIDEntityQuery {}
-public typealias IntentItemCollection<Item> = ItemCollection<Item>
-public struct ItemCollection<Item> {
-  public struct Section { public let title: LocalizedStringResource?, items: [Item]; public init(_ title: LocalizedStringResource? = nil, items: [Item]) { self.title = title; self.items = items } }
-  public let sections: [Section]
-  public init(sections: [Section]) { self.sections = sections }
-  public init(items: [Item]) { sections = [Section(items: items)] }
-}
 
 // MARK: Summaries
 public protocol ParameterSummary: Sendable {}
@@ -157,20 +192,25 @@ public struct IntentModes: OptionSet, Hashable, Sendable {
 public enum AppShortcutPhraseToken: Sendable { case applicationName }
 public struct AppShortcutPhrase<Intent: AppIntent>: ExpressibleByStringInterpolation, Hashable, Sendable {
   public struct StringInterpolation: StringInterpolationProtocol {
-    var text = ""
+    var text = "", pieces: [_PhrasePiece] = []
     public init(literalCapacity: Int, interpolationCount: Int) {}
-    public mutating func appendLiteral(_ literal: String) { text += literal }
-    public mutating func appendInterpolation(_ token: AppShortcutPhraseToken) { text += (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName")) as? String ?? "" }
-    public mutating func appendInterpolation<V>(_ parameter: KeyPath<Intent, IntentParameter<V>>) { text += "${parameter}" }
+    public mutating func appendLiteral(_ literal: String) { text += literal; pieces.append(.text(literal)) }
+    public mutating func appendInterpolation(_ token: AppShortcutPhraseToken) { appendLiteral((Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName")) as? String ?? "") }
+    public mutating func appendInterpolation<V>(_ parameter: KeyPath<Intent, IntentParameter<V>>) { text += "${parameter}"; nonisolated(unsafe) let path = parameter; pieces.append(.parameter { ($0 as? Intent)?[keyPath: path] }) }
   }
-  let text: String
-  public init(stringLiteral value: String) { text = value }
-  public init(stringInterpolation: StringInterpolation) { text = stringInterpolation.text }
+  let text: String, pieces: [_PhrasePiece]
+  public init(stringLiteral value: String) { text = value; pieces = [.text(value)] }
+  public init(stringInterpolation: StringInterpolation) { text = stringInterpolation.text; pieces = stringInterpolation.pieces }
+  public static func == (a: Self, b: Self) -> Bool { a.text == b.text }
+  public func hash(into hasher: inout Hasher) { hasher.combine(text) }
 }
+/// A part of a phrase: words, or the place of a parameter with a way to reach it in an intent.
+enum _PhrasePiece: Sendable { case text(String), parameter(@Sendable (any AppIntent) -> (any _FillableParameter)?) }
 public struct AppShortcut: Sendable {
+  let _pieces: [[_PhrasePiece]]
   public let _intent: any AppIntent, _phrases: [String], _shortTitle: LocalizedStringResource?, _systemImageName: String?
-  public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>]) { _intent = intent; _phrases = phrases.map(\.text); _shortTitle = nil; _systemImageName = nil }
-  public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], shortTitle: LocalizedStringResource, systemImageName: String) { _intent = intent; _phrases = phrases.map(\.text); _shortTitle = shortTitle; _systemImageName = systemImageName }
+  public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>]) { _intent = intent; _phrases = phrases.map(\.text); _pieces = phrases.map(\.pieces); _shortTitle = nil; _systemImageName = nil }
+  public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], shortTitle: LocalizedStringResource, systemImageName: String) { _intent = intent; _phrases = phrases.map(\.text); _pieces = phrases.map(\.pieces); _shortTitle = shortTitle; _systemImageName = systemImageName }
 }
 @resultBuilder public enum AppShortcutsBuilder {
   public static func buildExpression(_ shortcut: AppShortcut) -> [AppShortcut] { [shortcut] }

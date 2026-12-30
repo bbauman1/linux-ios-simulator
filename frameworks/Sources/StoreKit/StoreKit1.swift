@@ -19,38 +19,63 @@ public struct SKError: CustomNSError, Error, Sendable {
   public static let unknown = Code.unknown, clientInvalid = Code.clientInvalid, paymentCancelled = Code.paymentCancelled, paymentInvalid = Code.paymentInvalid, paymentNotAllowed = Code.paymentNotAllowed, storeProductNotAvailable = Code.storeProductNotAvailable, cloudServicePermissionDenied = Code.cloudServicePermissionDenied, cloudServiceNetworkConnectionFailed = Code.cloudServiceNetworkConnectionFailed, cloudServiceRevoked = Code.cloudServiceRevoked, privacyAcknowledgementRequired = Code.privacyAcknowledgementRequired, unauthorizedRequestData = Code.unauthorizedRequestData, invalidOfferIdentifier = Code.invalidOfferIdentifier, invalidSignature = Code.invalidSignature, missingOfferParams = Code.missingOfferParams, invalidOfferPrice = Code.invalidOfferPrice, overlayCancelled = Code.overlayCancelled, overlayInvalidConfiguration = Code.overlayInvalidConfiguration, overlayTimeout = Code.overlayTimeout, ineligibleForOffer = Code.ineligibleForOffer, unsupportedPlatform = Code.unsupportedPlatform, overlayPresentedInBackgroundScene = Code.overlayPresentedInBackgroundScene
 }
 
+/// Values that an app sets by name, as unit tests and previews do to make products of their own.
+final class Named: @unchecked Sendable {
+  private let lock = NSLock(); private var values: [String: Any] = [:]
+  func set(_ value: Any?, _ key: String) { lock.withLock { values[key] = value } }
+  func get<T>(_ key: String) -> T? { lock.withLock { values[key] }.flatMap { $0 as? T } }
+  /// An enumeration can also come as its number.
+  func get<T: RawRepresentable>(_ key: String) -> T? where T.RawValue == UInt {
+    let value: Any? = get(key); return value as? T ?? (value as? UInt ?? (value as? Int).map(UInt.init(bitPattern:)) ?? (value as? NSNumber)?.uintValue).flatMap(T.init)
+  }
+}
 open class SKProductSubscriptionPeriod: NSObject, @unchecked Sendable {
-  public let numberOfUnits: Int, unit: SKProduct.PeriodUnit
-  init(_ period: Product.SubscriptionPeriod) { numberOfUnits = period.value; unit = switch period.unit { case .day: .day; case .week: .week; case .month: .month; case .year: .year } }
+  private var units = 0, kind = SKProduct.PeriodUnit.day; private let named = Named()
+  open var numberOfUnits: Int { named.get("numberOfUnits") ?? units }
+  open var unit: SKProduct.PeriodUnit { named.get("unit") ?? kind }
+  public override init() {}
+  open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  init(_ period: Product.SubscriptionPeriod) { units = period.value; kind = switch period.unit { case .day: .day; case .week: .week; case .month: .month; case .year: .year } }
 }
 open class SKProductDiscount: NSObject, @unchecked Sendable {
   public enum PaymentMode: UInt, Sendable { case payAsYouGo, payUpFront, freeTrial }
   public enum `Type`: UInt, Sendable { case introductory, subscription }
-  let offer: Product.SubscriptionOffer
+  let offer: Product.SubscriptionOffer?; private let named = Named()
+  public override init() { offer = nil }
   init(_ offer: Product.SubscriptionOffer) { self.offer = offer }
-  open var identifier: String? { offer.id }
-  open var type: `Type` { offer.type == .introductory ? .introductory : .subscription }
-  open var price: NSDecimalNumber { NSDecimalNumber(decimal: offer.price) }
-  open var priceLocale: Locale { offer.locale }
-  open var numberOfPeriods: Int { offer.periodCount }
-  open var subscriptionPeriod: SKProductSubscriptionPeriod { .init(offer.period) }
-  open var paymentMode: PaymentMode { switch offer.paymentMode { case .payAsYouGo: .payAsYouGo; case .payUpFront: .payUpFront; default: .freeTrial } }
+  open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  open var identifier: String? { named.get("identifier") ?? offer?.id }
+  open var type: `Type` { named.get("type") ?? (offer.map { $0.type == .introductory } ?? true ? .introductory : .subscription) }
+  open var price: NSDecimalNumber { named.get("price") ?? NSDecimalNumber(decimal: offer?.price ?? 0) }
+  open var priceLocale: Locale { named.get("priceLocale") ?? offer?.locale ?? Locale(identifier: "en_US") }
+  open var numberOfPeriods: Int { named.get("numberOfPeriods") ?? offer?.periodCount ?? 0 }
+  open var subscriptionPeriod: SKProductSubscriptionPeriod { named.get("subscriptionPeriod") ?? offer.map { .init($0.period) } ?? .init() }
+  open var paymentMode: PaymentMode {
+    if let mode: PaymentMode = named.get("paymentMode") { return mode }
+    return switch offer?.paymentMode { case .payUpFront: .payUpFront; case .freeTrial: .freeTrial; default: .payAsYouGo }
+  }
 }
 open class SKProduct: NSObject, @unchecked Sendable {
   public enum PeriodUnit: UInt, Sendable { case day, week, month, year }
-  let product: Product
+  /// None in a product that the app makes itself.
+  let product: Product?; private let named = Named()
+  public override init() { product = nil }
   init(_ product: Product) { self.product = product }
-  open var productIdentifier: String { product.id }
-  open var localizedTitle: String { product.displayName }
-  open var localizedDescription: String { product.description }
-  open var price: NSDecimalNumber { NSDecimalNumber(decimal: product.price) }
-  open var priceLocale: Locale { product.locale }
-  open var isFamilyShareable: Bool { product.isFamilyShareable }
-  open var subscriptionGroupIdentifier: String? { product.subscription?.subscriptionGroupID }
-  open var subscriptionPeriod: SKProductSubscriptionPeriod? { product.subscription.map { .init($0.subscriptionPeriod) } }
-  open var introductoryPrice: SKProductDiscount? { product.subscription?.introductoryOffer.map(SKProductDiscount.init) }
-  open var discounts: [SKProductDiscount] { product.subscription?.promotionalOffers.map(SKProductDiscount.init) ?? [] }
+  open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  open var productIdentifier: String { named.get("productIdentifier") ?? product?.id ?? "" }
+  open var localizedTitle: String { named.get("localizedTitle") ?? product?.displayName ?? "" }
+  open var localizedDescription: String { named.get("localizedDescription") ?? product?.description ?? "" }
+  open var price: NSDecimalNumber { named.get("price") ?? NSDecimalNumber(decimal: product?.price ?? 0) }
+  open var priceLocale: Locale { named.get("priceLocale") ?? product?.locale ?? Locale(identifier: "en_US") }
+  open var isFamilyShareable: Bool { named.get("isFamilyShareable") ?? product?.isFamilyShareable ?? false }
+  open var subscriptionGroupIdentifier: String? { named.get("subscriptionGroupIdentifier") ?? product?.subscription?.subscriptionGroupID }
+  open var subscriptionPeriod: SKProductSubscriptionPeriod? { named.get("subscriptionPeriod") ?? product?.subscription.map { .init($0.subscriptionPeriod) } }
+  open var introductoryPrice: SKProductDiscount? { named.get("introductoryPrice") ?? product?.subscription?.introductoryOffer.map(SKProductDiscount.init) }
+  open var discounts: [SKProductDiscount] { named.get("discounts") ?? product?.subscription?.promotionalOffers.map(SKProductDiscount.init) ?? [] }
+  /// Content that Apple hosted for a purchase. Apple stopped this.
   open var isDownloadable: Bool { false }
+  open var downloadContentLengths: [NSNumber] { [] }
+  open var downloadContentVersion: String { "" }
   open var contentVersion: String { "" }
 }
 
@@ -66,12 +91,17 @@ open class SKRequest: NSObject, @unchecked Sendable {
 open class SKReceiptRefreshRequest: SKRequest, @unchecked Sendable { public init(receiptProperties: [String: Any]? = nil) {} }
 public protocol SKProductsRequestDelegate: SKRequestDelegate { func productsRequest(_ request: SKProductsRequest, didReceive response: SKProductsResponse) }
 open class SKProductsResponse: NSObject, @unchecked Sendable {
-  public let products: [SKProduct], invalidProductIdentifiers: [String]
-  init(_ products: [SKProduct], _ invalid: [String]) { self.products = products; invalidProductIdentifiers = invalid }
+  private let found: [SKProduct], missing: [String]
+  open var products: [SKProduct] { found }
+  open var invalidProductIdentifiers: [String] { missing }
+  public override init() { found = []; missing = [] }
+  init(_ products: [SKProduct], _ invalid: [String]) { found = products; missing = invalid }
 }
 open class SKProductsRequest: SKRequest, @unchecked Sendable {
   private let identifiers: Set<String>
   public init(productIdentifiers: Set<String>) { identifiers = productIdentifiers }
+  /// Asks for nothing.
+  public override init() { identifiers = [] }
   override func finish() {
     let found = Store.shared.products.filter { identifiers.contains($0.id) }
     (delegate as? any SKProductsRequestDelegate)?.productsRequest(self, didReceive: SKProductsResponse(found.map(SKProduct.init), identifiers.subtracting(found.map(\.id)).sorted()))
@@ -99,10 +129,12 @@ open class SKMutablePayment: SKPayment, @unchecked Sendable {
 }
 public enum SKPaymentTransactionState: Int, Sendable { case purchasing, purchased, failed, restored, deferred }
 open class SKPaymentTransaction: NSObject, @unchecked Sendable {
-  public let payment: SKPayment
+  private let paid: SKPayment
+  open var payment: SKPayment { paid }
   open fileprivate(set) var transactionState = SKPaymentTransactionState.purchasing, error: (any Error)?, transactionIdentifier: String?, transactionDate: Date?, original: SKPaymentTransaction?
   open var downloads: [SKDownload] { [] }
-  init(_ payment: SKPayment) { self.payment = payment }
+  public override init() { paid = SKPayment() }
+  init(_ payment: SKPayment) { paid = payment }
 }
 public protocol SKPaymentTransactionObserver: NSObjectProtocol {
   func paymentQueue(_ queue: SKPaymentQueue, updatedTransactions transactions: [SKPaymentTransaction])

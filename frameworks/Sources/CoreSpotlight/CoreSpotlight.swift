@@ -70,6 +70,11 @@ public protocol CSSearchableIndexDelegate: NSObjectProtocol {
 /// What is kept of an item between launches
 struct Entry: Codable {
   var id: String, domain: String?, type: String?, title: String?, description: String?, words: [String], expires: Date
+  var item: CSSearchableItem {
+    let attributes = CSSearchableItemAttributeSet(itemContentType: type ?? "public.item")
+    attributes.title = title; attributes.contentDescription = description
+    return CSSearchableItem(uniqueIdentifier: id, domainIdentifier: domain, attributeSet: attributes)
+  }
 }
 private final class Shelf: @unchecked Sendable {
   let file: URL, lock = NSLock()
@@ -104,6 +109,8 @@ open class CSSearchableIndex: NSObject, @unchecked Sendable {
   public init(name: String) { shelf = Self.shelves.withLock { let s = Self.open[name] ?? Shelf(name); Self.open[name] = s; return s } }
   public convenience init(name: String, protectionClass: FileProtectionType?) { self.init(name: name) }
   open class func `default`() -> CSSearchableIndex { shared }
+  /// Every index of the app that was opened, the default one too.
+  static func opened() -> [CSSearchableIndex] { _ = shared; return shelves.withLock { Array(open.keys) }.sorted().map { CSSearchableIndex(name: $0) } }
   open class func isIndexingAvailable() -> Bool { true }
 
   private func change(_ done: (@Sendable ((any Error)?) -> Void)?, _ body: @escaping (inout [String: Entry]) -> Void) {
@@ -145,19 +152,17 @@ open class CSSearchableIndex: NSObject, @unchecked Sendable {
   func all() -> [Entry] { queue.sync { shelf.change({ entries, _ in entries.values.filter { $0.expires > Date() }.sorted { $0.id < $1.id } }, saves: false) } }
 }
 
-/// Finds an app's own items. Of the query language it knows comparisons with ==, joined by && and ||, whose text may have * and the letters c and d after it.
+/// Finds an app's own items. Without a name it knows, a comparison looks through all words. Of the query language it knows comparisons with ==, joined by && and ||, whose text may have * and the letters c and d after it.
 open class CSSearchQuery: NSObject, @unchecked Sendable {
   public let queryString: String
   open var foundItemsHandler: (([CSSearchableItem]) -> Void)?, completionHandler: (((any Error)?) -> Void)?, protectionClasses: [FileProtectionType] = []
   open private(set) var foundItemCount = 0, isCancelled = false
   public init(queryString: String, attributes: [String]?) { self.queryString = queryString }
+  public convenience init(queryString: String, queryContext: CSSearchQueryContext?) { self.init(queryString: queryString, attributes: queryContext?.fetchAttributes) }
+  func find() -> [CSSearchableItem] { CSSearchableIndex.everything().filter { matches($0) }.map(\.item) }
   open func start() {
     DispatchQueue.global().async { [self] in
-      let found = CSSearchableIndex.default().all().filter { matches($0) }.map { entry in
-        let attributes = CSSearchableItemAttributeSet(itemContentType: entry.type ?? "public.item")
-        attributes.title = entry.title; attributes.contentDescription = entry.description
-        return CSSearchableItem(uniqueIdentifier: entry.id, domainIdentifier: entry.domain, attributeSet: attributes)
-      }
+      let found = find()
       guard !isCancelled else { return }
       foundItemCount = found.count
       if !found.isEmpty { foundItemsHandler?(found) }

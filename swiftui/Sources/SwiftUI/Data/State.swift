@@ -89,6 +89,7 @@ extension State: ViewValueComparable {
 
 // All of the core runs on the main actor.
 extension Binding: @unchecked Sendable where Value: Sendable {}
+extension State: @unchecked Sendable where Value: Sendable {}
 @propertyWrapper
 @dynamicMemberLookup
 public struct Binding<Value> {

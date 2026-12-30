@@ -23,6 +23,8 @@ import SystemConfiguration
         same(NWPathMonitor(requiredInterfaceType: .cellular).currentPath.status, .unsatisfied, "no cellular")
 
         var flags = SCNetworkReachabilityFlags()
+        check(SCError() == 0 && SCNetworkReachabilityCreateWithName(nil, "") == nil && SCError() == 1002, "the last error")
+        same(String(cString: SCErrorString(SCError())), "Invalid argument", "its words"); same(SCCopyLastError().localizedDescription, "Invalid argument", "as an error")
         let target = SCNetworkReachabilityCreateWithName(nil, "example.com")!
         check(SCNetworkReachabilityGetFlags(target, &flags) && flags == .reachable, "reachable")
         setenv("SIM_NETWORK", "none", 1)

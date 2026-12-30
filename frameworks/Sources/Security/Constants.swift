@@ -157,6 +157,7 @@ public let errSecUnimplemented: OSStatus = -4
 public let errSecDiskFull: OSStatus = -34
 public let errSecIO: OSStatus = -36
 public let errSecInvalidValue: OSStatus = -67694
+public let errSecInternalError: OSStatus = -67671
 public let errSecOpWr: OSStatus = -49
 public let errSecParam: OSStatus = -50
 public let errSecWrPerm: OSStatus = -61

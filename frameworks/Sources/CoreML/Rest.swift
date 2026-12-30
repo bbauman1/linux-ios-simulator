@@ -21,9 +21,6 @@ extension MLModel {
   public func parameterValue(for a: MLParameterKey) throws -> Any { throw _unavailable() }
   public static func load(_ a: MLModelAsset, configuration: MLModelConfiguration) async throws -> MLModel { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModel, any Error>) in load(a, configuration: configuration, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
-extension MLFeatureDescription {
-  public func isAllowedValue(_ a: MLFeatureValue) -> Bool { _idle(); return false }
-}
 open class MLImageConstraint: NSObject, @unchecked Sendable {
   open var pixelsWide: Int = 0
   open var pixelsHigh: Int = 0
@@ -47,6 +44,16 @@ open class MLImageSize: NSObject, @unchecked Sendable {
 }
 open class MLDictionaryConstraint: NSObject, @unchecked Sendable {
   open var keyType: MLFeatureType = .int64
+}
+open class MLMultiArrayConstraint: NSObject, @unchecked Sendable {
+  open var shape: [NSNumber] = []
+  open var dataType: MLMultiArrayDataType = .int8
+  private var _shapeConstraint: MLMultiArrayShapeConstraint?; open var shapeConstraint: MLMultiArrayShapeConstraint { get { if let it = _shapeConstraint { return it }; let it: MLMultiArrayShapeConstraint = MLMultiArrayShapeConstraint(); _shapeConstraint = it; return it } set { _shapeConstraint = newValue } }
+}
+open class MLMultiArrayShapeConstraint: NSObject, @unchecked Sendable {
+  open var enumeratedShapes: [[NSNumber]] = []
+  open var sizeRangeForDimension: [NSValue] = []
+  open var type: MLMultiArrayShapeConstraintType = .enumerated
 }
 public enum MLMultiArrayShapeConstraintType: Int, Sendable {
   case enumerated = 2

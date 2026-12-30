@@ -6,14 +6,14 @@ What exactly works in a framework, and what doesn't, is in the table of [README.
 | | How many | What it means |
 | --- | --- | --- |
 | Works | 24 | Most of it does what it does on iOS |
-| Partly | 76 | The parts that apps use most do real work, other parts are missing or do nothing |
-| Needs a device or Apple's servers | 82 | Apps build and run, and are told that the feature isn't available, as far as we know in the way iOS says it. Some can be given made-up answers with settings |
-| Only builds | 60 | The names are there so that apps compile. Calls do nothing or fail. Real behavior is possible for many of them |
-| Missing | 6 | An app that imports it doesn't build |
+| Partly | 89 | The parts that apps use most do real work, other parts are missing or do nothing |
+| Needs a device or Apple's servers | 83 | Apps build and run, and are told that the feature isn't available, as far as we know in the way iOS says it. Some can be given made-up answers with settings |
+| Only builds | 52 | The names are there so that apps compile. Calls do nothing or fail. Real behavior is possible for many of them |
+| Missing | 0 | An app that imports it doesn't build |
 | No code to import | 9 | File formats, settings, or left out on purpose |
 
 **Names here** counts the public names in Apple's documentation, without those marked as deprecated, that a program can also use here:
-66,247 of 139,814 (47%), leaving out Matter, whose 16,083 names would hide everything else. It says whether code compiles, not whether it works.
+99,400 of 142,180 (69%), leaving out Matter, whose 16,083 names would hide everything else. It says whether code compiles, not whether it works.
 The real share is higher: Apple's pages for shared frameworks such as Accelerate, Core Audio, Core Services and Security also list names that only exist on the Mac, and a name
 that is written differently here counts as missing.
 
@@ -21,7 +21,7 @@ that is written differently here counts as missing.
 | Framework | Names here |
 | --- | --- |
 | Apple CryptoKit | 619 of 667 |
-| Background Tasks | 46 of 56 |
+| Background Tasks | 47 of 56 |
 | Combine | 896 of 965 |
 | Compression | 63 of 65 |
 | Core MIDI | 731 of 869 |
@@ -29,15 +29,15 @@ that is written differently here counts as missing.
 | Darwin Notify |  |
 | Dispatch | 196 of 303 |
 | Distributed |  |
-| GameplayKit | 134 of 449 |
+| GameplayKit | 440 of 449 |
 | IOSurface | 161 of 172 |
 | Observation |  |
 | RegexBuilder |  |
 | Spatial | 654 of 932 |
 | Swift |  |
-| Swift Charts | 252 of 464 |
-| SwiftData | 180 of 456 |
-| Symbols | 110 of 114 |
+| Swift Charts | 254 of 464 |
+| SwiftData | 321 of 456 |
+| Symbols | 113 of 114 |
 | Synchronization |  |
 | System | 319 of 390 |
 | Tabular Data | 436 of 595 |
@@ -48,82 +48,95 @@ that is written differently here counts as missing.
 ## Partly
 | Framework | Names here |
 | --- | --- |
-| Accelerate | 933 of 6,031 |
-| ActivityKit | 67 of 97 |
-| App Intents | 241 of 2,406 |
-| Audio Toolbox | 671 of 3,193 |
+| Accelerate | 1,959 of 6,031 |
+| Accessibility | 249 of 256 |
+| ActivityKit | 87 of 97 |
+| AlarmKit | 99 of 111 |
+| App Intents | 1,845 of 2,406 |
+| Apple Archive | 230 of 237 |
+| Audio Toolbox | 2,197 of 3,193 |
 | Audio Unit |  |
-| Authentication Services | 238 of 1,269 |
-| AVFAudio | 446 of 1,408 |
-| AVFoundation | 617 of 4,685 |
+| Authentication Services | 1,207 of 1,269 |
+| AVFAudio | 619 of 1,408 |
+| AVFoundation | 869 of 4,685 |
 | AVKit | 57 of 523 |
 | CallKit | 148 of 262 |
 | CFNetwork | 4 of 300 |
-| CloudKit | 406 of 854 |
-| Contacts | 303 of 667 |
-| Contacts UI | 28 of 47 |
-| Core Animation | 438 of 621 |
+| CloudKit | 748 of 854 |
+| Contacts | 649 of 667 |
+| Contacts UI | 37 of 47 |
+| Core Animation | 512 of 621 |
 | Core Audio | 8 of 752 |
-| Core Audio Types | 491 of 580 |
-| Core Data | 538 of 1,009 |
+| Core Audio Types | 498 of 580 |
+| Core Data | 913 of 1,009 |
 | Core Foundation | 1,519 of 2,343 |
-| Core Graphics | 419 of 1,542 |
-| Core Image | 430 of 1,832 |
-| Core Location | 289 of 341 |
+| Core Graphics | 859 of 1,542 |
+| Core Image | 1,687 of 1,832 |
+| Core Location | 326 of 341 |
 | Core Location UI | 26 of 26 |
-| Core Media | 375 of 2,149 |
-| Core ML | 127 of 646 |
-| Core Spotlight | 143 of 759 |
-| Core Text | 343 of 2,200 |
-| Core Video | 218 of 864 |
-| Developer Tools Support | 4 of 69 |
-| EventKit | 249 of 385 |
+| Core Media | 1,620 of 2,149 |
+| Core ML | 499 of 646 |
+| Core Spotlight | 623 of 759 |
+| Core Text | 1,733 of 2,200 |
+| Core Video | 829 of 864 |
+| Developer Tools Support | 11 of 69 |
+| EventKit | 348 of 385 |
 | EventKit UI | 49 of 49 |
 | Foundation | 6,665 of 11,450 |
-| Game Controller | 113 of 945 |
+| Foundation Models | 618 of 691 |
+| Game Controller | 760 of 945 |
 | GameKit | 529 of 550 |
+| GeoToolbox | 15 of 19 |
 | GLKit | 263 of 341 |
-| HealthKit | 705 of 1,948 |
-| Image I/O | 112 of 869 |
-| JavaScriptCore | 95 of 347 |
+| HealthKit | 1,770 of 1,948 |
+| Image I/O | 863 of 869 |
+| JavaScriptCore | 131 of 347 |
 | Link Presentation | 4 of 54 |
 | Local Authentication | 46 of 214 |
-| MapKit | 634 of 1,100 |
-| Media Player | 353 of 531 |
+| MapKit | 965 of 1,100 |
+| Media Accessibility | 82 of 85 |
+| Media Player | 357 of 531 |
 | Message UI | 45 of 78 |
-| Metal | 1,905 of 3,499 |
-| Metal Performance Shaders | 244 of 2,831 |
-| MetalKit | 0 of 114 |
+| Messages | 142 of 144 |
+| Metal | 3,458 of 3,499 |
+| Metal Performance Shaders | 2,278 of 2,831 |
+| Metal Performance Shaders Graph | 796 of 796 |
+| MetalKit | 110 of 114 |
 | Model I/O | 862 of 870 |
 | Multipeer Connectivity |  |
-| MusicKit | 565 of 880 |
-| Natural Language | 154 of 288 |
-| Network | 264 of 1,749 |
+| MusicKit | 574 of 880 |
+| Natural Language | 282 of 288 |
+| Network | 1,049 of 1,749 |
 | Objective-C Runtime | 0 of 545 |
 | os | 0 of 176 |
 | OSLog | 0 of 87 |
-| PassKit (Apple Pay and Wallet) | 167 of 977 |
-| PDFKit | 336 of 535 |
+| PassKit (Apple Pay and Wallet) | 838 of 977 |
+| PDFKit | 464 of 535 |
 | PencilKit | 212 of 322 |
 | PhotoKit |  |
 | Quick Look | 28 of 101 |
 | Quick Look Thumbnailing | 58 of 63 |
-| RealityKit | 4,458 of 5,573 |
+| RealityKit | 4,640 of 5,573 |
 | Safari Services | 45 of 165 |
 | SceneKit |  |
-| Security | 305 of 4,609 |
-| Speech | 125 of 370 |
-| SpriteKit | 602 of 948 |
-| StoreKit | 432 of 1,051 |
-| SwiftUI | 2,953 of 6,593 |
-| System Configuration | 21 of 558 |
+| Security | 1,646 of 4,609 |
+| SiriKit (Intents) | 2,277 of 2,366 |
+| Social | 53 of 55 |
+| Sound Analysis | 56 of 56 |
+| Speech | 337 of 370 |
+| SpriteKit | 621 of 948 |
+| StoreKit | 874 of 1,051 |
+| StoreKit Test | 236 of 239 |
+| SwiftUI | 3,949 of 6,593 |
+| System Configuration | 528 of 558 |
 | Translation | 52 of 67 |
-| UIKit | 6,018 of 10,120 |
-| Video Toolbox | 106 of 756 |
+| UIKit | 6,625 of 10,120 |
+| Video Toolbox | 724 of 756 |
 | Watch Connectivity | 82 of 102 |
 | WeatherKit | 411 of 421 |
-| WebKit | 323 of 1,136 |
-| WidgetKit | 34 of 260 |
+| WebKit | 430 of 1,136 |
+| WidgetKit | 207 of 260 |
+| WorkoutKit | 146 of 146 |
 
 ## Needs a device or Apple's servers
 | Framework | Names here |
@@ -136,7 +149,7 @@ that is written differently here counts as missing.
 | AdServices | 6 of 13 |
 | AdSupport | 3 of 3 |
 | App Tracking Transparency | 9 of 10 |
-| ARKit | 978 of 1,212 |
+| ARKit | 1,020 of 1,212 |
 | AudioAccessoryKit | 43 of 47 |
 | Automated Device Enrollment |  |
 | Automatic Assessment Configuration | 137 of 141 |
@@ -145,11 +158,11 @@ that is written differently here counts as missing.
 | CarKey | 82 of 82 |
 | CarPlay | 983 of 1,037 |
 | ClassKit | 164 of 165 |
-| Core Bluetooth | 209 of 332 |
-| Core Haptics | 113 of 206 |
-| Core Motion | 184 of 409 |
+| Core Bluetooth | 310 of 332 |
+| Core Haptics | 162 of 206 |
+| Core Motion | 364 of 409 |
 | Core NFC | 401 of 403 |
-| Core Telephony | 27 of 141 |
+| Core Telephony | 134 of 141 |
 | CrashReportExtension | 24 of 28 |
 | CryptoTokenKit | 265 of 267 |
 | Declared Age Range | 42 of 43 |
@@ -157,14 +170,13 @@ that is written differently here counts as missing.
 | DeviceCheck | 24 of 25 |
 | DeviceDiscoveryExtension | 95 of 101 |
 | DeviceDiscoveryUI | 9 of 19 |
-| DockKit | 138 of 151 |
+| DockKit | 140 of 151 |
 | EnergyKit | 196 of 196 |
 | Exposure Notification | 1 of 1 |
 | External Accessory | 84 of 84 |
-| Family Controls | 43 of 48 |
+| Family Controls | 44 of 48 |
 | FinanceKit | 170 of 178 |
 | FinanceKitUI | 15 of 24 |
-| Foundation Models | 111 of 691 |
 | Group Activities | 200 of 223 |
 | HomeKit | 1,238 of 1,265 |
 | hvf | 115 of 118 |
@@ -179,10 +191,12 @@ that is written differently here counts as missing.
 | Managed Settings UI | 19 of 20 |
 | ManagedApp | 28 of 32 |
 | MarketplaceKit | 159 of 161 |
+| Matter | 2,669 of 16,083 |
+| MatterSupport | 31 of 64 |
 | Media Device | 77 of 86 |
 | Media Setup | 17 of 17 |
-| MetricKit | 0 of 303 |
-| Nearby Interaction | 134 of 141 |
+| MetricKit | 282 of 303 |
+| Nearby Interaction | 135 of 141 |
 | Network Extension | 973 of 994 |
 | Now Playing | 200 of 219 |
 | PermissionKit | 79 of 94 |
@@ -191,7 +205,7 @@ that is written differently here counts as missing.
 | PushKit | 19 of 22 |
 | RelevanceKit | 28 of 28 |
 | ReplayKit | 1 of 1 |
-| RoomPlan | 233 of 252 |
+| RoomPlan | 235 of 252 |
 | SafetyKit | 43 of 44 |
 | Screen Time | 27 of 27 |
 | Sensitive Content Analysis | 35 of 36 |
@@ -205,7 +219,7 @@ that is written differently here counts as missing.
 | TranslationUIProvider | 11 of 12 |
 | Trust Insights | 75 of 85 |
 | Video Subscriber Account | 121 of 121 |
-| VisionKit | 75 of 240 |
+| VisionKit | 79 of 240 |
 | Visual Intelligence | 2 of 7 |
 | Wi-Fi Aware | 141 of 157 |
 | Wi-Fi Infrastructure | 147 of 164 |
@@ -214,14 +228,11 @@ that is written differently here counts as missing.
 ## Only builds
 | Framework | Names here |
 | --- | --- |
-| Accessibility | 249 of 256 |
 | Accounts |  |
 | Address Book | 261 of 344 |
 | Address Book UI |  |
-| AlarmKit | 105 of 111 |
 | App Clips | 12 of 13 |
 | App Intents Testing | 98 of 130 |
-| Apple Archive | 210 of 237 |
 | AppMigrationKit | 58 of 62 |
 | Assets Library |  |
 | Assignables | 162 of 216 |
@@ -235,65 +246,54 @@ that is written differently here counts as missing.
 | Compute Graph | 392 of 539 |
 | ContactProvider | 65 of 65 |
 | Core AI | 228 of 274 |
-| Core Services | 0 of 1,240 |
 | CoreAudioKit | 36 of 45 |
+| Create ML | 1,046 of 1,285 |
 | Create ML Components | 740 of 1,337 |
 | DataDetection | 110 of 111 |
+| dnssd | 111 of 232 |
 | Evaluations | 250 of 335 |
 | ExtensionFoundation | 62 of 75 |
 | ExtensionKit | 17 of 33 |
 | File Provider | 431 of 440 |
 | File Provider UI | 13 of 16 |
 | GameSave | 48 of 49 |
-| GeoToolbox | 15 of 19 |
 | GSS | 131 of 271 |
 | iAd |  |
 | ImageCaptureCore | 577 of 646 |
 | LightweightCodeRequirements | 147 of 191 |
 | LinkSecurity | 6 of 6 |
 | Local Authentication Embedded UI | 3 of 6 |
-| Media Accessibility | 82 of 85 |
 | Media Intelligence | 57 of 67 |
 | Media Intents | 12 of 20 |
 | Media Toolbox | 30 of 30 |
-| Messages | 139 of 144 |
 | MetalFX | 257 of 265 |
 | ML Compute |  |
 | Music Understanding | 77 of 88 |
 | Notification Center |  |
 | PaperKit | 278 of 317 |
-| PHASE | 452 of 473 |
+| PHASE | 455 of 473 |
 | ScreenCaptureKit | 310 of 314 |
 | ServicesAccountLinking | 16 of 16 |
 | Siri Evaluations | 87 of 129 |
-| Social | 53 of 55 |
-| Sound Analysis | 56 of 56 |
-| StoreKit Test | 234 of 239 |
 | Suggested Actions | 8 of 8 |
 | Touch Controller | 265 of 273 |
+| USDKit | 1,019 of 1,077 |
 | User Notifications UI | 18 of 18 |
-| WorkoutKit | 143 of 146 |
 | XPC | 100 of 317 |
 
 ## Missing
 | Framework | Names here |
 | --- | --- |
-| Create ML | 0 of 1,285 |
-| dnssd | 0 of 232 |
-| Matter | 0 of 16,083 |
-| MatterSupport | 0 of 64 |
-| Metal Performance Shaders Graph | 0 of 796 |
-| USDKit | 0 of 1,077 |
 
 ## No code to import
 | Framework | Names here | |
 | --- | --- | --- |
 | Bundle Resources | 0 of 3 | Info.plist keys |
+| Core Services | 0 of 1,240 | its names are for the Mac; MobileCoreServices, which older iOS apps import, works |
 | Device Management |  | a file format |
 | DriverKit |  | drivers for Macs and iPads |
 | IOKit | 0 of 549 | left out on purpose: code takes `canImport(IOKit)` to mean a Mac |
 | OpenGL ES |  | needs a drawing engine of its own |
 | ShaderGraph | 0 of 231 | a file format |
-| SiriKit |  | see Intents |
 | Wallet Orders |  | a file format |
 | Wallet Passes |  | a file format |
