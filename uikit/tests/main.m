@@ -582,6 +582,21 @@ static void TestStacksAndScroll(NSString *dir) {
   SIMHostAdvance(0);
   FRAME(sv, 0, 200, 402, 674);
   CHECK(CGSizeEqualToSize(sv.contentSize, CGSizeMake(402, 1510)), "%@", NSStringFromCGSize(sv.contentSize));
+  // Only left and top are tied to the content: its size stays what the app set, here a pager of three pages.
+  UIScrollView *pages = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 402, 600)];
+  UIView *page = [UIView new];
+  page.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:pages]; [pages addSubview:page];
+  [NSLayoutConstraint activateConstraints:@[ [page.leftAnchor constraintEqualToAnchor:pages.leftAnchor constant:402], [page.topAnchor constraintEqualToAnchor:pages.topAnchor],
+    [page.widthAnchor constraintEqualToConstant:402], [page.heightAnchor constraintEqualToAnchor:pages.heightAnchor] ]];
+  pages.contentSize = CGSizeMake(1206, 0);
+  [root layoutIfNeeded];
+  CHECK(CGSizeEqualToSize(pages.contentSize, CGSizeMake(1206, 0)), "%@", NSStringFromCGSize(pages.contentSize));
+  CHECK(CGRectEqualToRect(page.frame, CGRectMake(402, 0, 402, 600)), "%@", NSStringFromCGRect(page.frame));
+  [page.bottomAnchor constraintEqualToAnchor:pages.bottomAnchor].active = YES;
+  [root layoutIfNeeded];
+  CHECK(CGSizeEqualToSize(pages.contentSize, CGSizeMake(1206, 600)), "%@", NSStringFromCGSize(pages.contentSize));
+  [pages removeFromSuperview];
   SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 400), 0.1);
   SIMHostAdvance(3);
   CHECK(sv.contentOffset.y > 200);
@@ -2241,6 +2256,44 @@ static void TestBarsAndCommands(void) {
   [scene openURL:[NSURL URLWithString:@"nothing-has-this:x"] options:nil completionHandler:^(BOOL ok) { answered = ok ? 1 : 2; }];
   for (int i = 0; i < 5 && !answered; i++) { SIMHostAdvance(0.1); [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
   CHECK(!scene || answered == 2, "links from a scene: %d", answered);
+}
+// Pages start below bars that aren't translucent.
+static void TestSolidBars(void) {
+  UIViewController *was = gWindow.rootViewController;
+  UIViewController *page = [UIViewController new], *next = [UIViewController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  gWindow.rootViewController = n; [gWindow layoutIfNeeded];
+  CGFloat high = gWindow.bounds.size.height, top = page.view.safeAreaInsets.top, low = page.view.safeAreaInsets.bottom;
+  CHECK(page.view.frame.origin.y == 0 && page.view.bounds.size.height == high && top > 90, "under a translucent bar: %g", top);
+  n.navigationBar.translucent = NO; [gWindow layoutIfNeeded];
+  CHECK(fabs(page.view.frame.origin.y - top) < 0.01 && page.view.bounds.size.height - high + top < 0.01 && page.view.safeAreaInsets.top == 0 && page.view.safeAreaInsets.bottom == low, "below a solid bar: %g %g", page.view.frame.origin.y, page.view.safeAreaInsets.top);
+  page.extendedLayoutIncludesOpaqueBars = YES; [gWindow layoutIfNeeded];
+  CHECK(page.view.frame.origin.y == 0 && page.view.safeAreaInsets.top == top, "under it by its own wish");
+  page.edgesForExtendedLayout = UIRectEdgeNone;
+  CHECK(page.view.frame.origin.y == 0, "a page's edges count from the next layout on");
+  page.edgesForExtendedLayout = UIRectEdgeAll;
+  [n pushViewController:next animated:NO]; [gWindow layoutIfNeeded];
+  CHECK(fabs(next.view.frame.origin.y - top) < 0.01 && next.view.safeAreaInsets.top == 0, "a pushed page: %g", next.view.frame.origin.y);
+  next.edgesForExtendedLayout = UIRectEdgeNone; n.navigationBar.translucent = YES; [gWindow layoutIfNeeded];
+  CHECK(fabs(next.view.frame.origin.y - top) < 0.01, "no edge under bars");
+  [n setNavigationBarHidden:YES animated:NO]; [gWindow layoutIfNeeded];
+  CHECK(next.view.frame.origin.y == 0, "without a bar: %g", next.view.frame.origin.y);
+  UITableViewController *list = [UITableViewController new];
+  n = [[UINavigationController alloc] initWithRootViewController:list]; n.navigationBar.translucent = NO;
+  UITabBarController *tabs = [UITabBarController new]; UIViewController *plain = [UIViewController new];
+  tabs.viewControllers = @[ n, plain ]; tabs.tabBar.translucent = NO;
+  gWindow.rootViewController = tabs; [gWindow layoutIfNeeded];
+  CGFloat bar = tabs.tabBar.frame.origin.y;
+  CHECK(list.tableView.contentOffset.y == 0 && list.tableView.adjustedContentInset.top == 0 && fabs(list.tableView.frame.origin.y - top) < 0.01, "a list: %g", list.tableView.contentOffset.y);
+  CHECK(CGRectGetMaxY(list.view.frame) == bar, "above a solid tab bar: %g %g", CGRectGetMaxY(list.view.frame), bar);
+  // Measured on iOS 18.0 and 27.2: a solid tab bar doesn't count for a page that goes on under it.
+  list.extendedLayoutIncludesOpaqueBars = YES; [gWindow layoutIfNeeded];
+  CHECK(list.view.frame.size.height == high && list.view.safeAreaInsets.top == top && list.view.safeAreaInsets.bottom == low, "under a solid tab bar by its own wish: %g", list.view.safeAreaInsets.bottom);
+  tabs.selectedIndex = 1; [gWindow layoutIfNeeded];
+  CHECK(plain.view.frame.size.height == bar && plain.view.safeAreaInsets.bottom == 0, "a page without navigation: %g %g", plain.view.frame.size.height, bar);
+  tabs.tabBar.translucent = YES; [gWindow layoutIfNeeded];
+  CHECK(plain.view.frame.size.height == high && plain.view.safeAreaInsets.bottom == high - bar, "translucent again: %g", plain.view.safeAreaInsets.bottom);
+  gWindow.rootViewController = was; [gWindow layoutIfNeeded];
 }
 @interface SIMRangesDelegate : NSObject <UITextFieldDelegate, UITextViewDelegate>
 @property(nonatomic) int many, one, shown, closed;
@@ -4602,6 +4655,14 @@ static void TestTextInput(void) {
   NEAR(at.frame.size.width, 20, 0.01);
   UINavigationController *n = [[UINavigationController alloc] initWithNavigationBarClass:nil toolbarClass:[UIToolbar class]];
   CHECK(n.navigationBar != nil && n.toolbar != nil);
+  // the older pictures of a toolbar: an empty one shows nothing
+  UIToolbar *bar = [[UIToolbar alloc] initWithFrame:CGRectMake(0, 0, 100, 44)];
+  UIView *line = bar.subviews.firstObject.subviews.lastObject;
+  CHECK(line.alpha > 0);
+  [bar setBackgroundImage:[UIImage new] forToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault];
+  [bar setShadowImage:[UIImage new] forToolbarPosition:UIBarPositionAny];
+  CHECK(line.alpha == 0);
+  CHECK([bar backgroundImageForToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault] && [bar shadowImageForToolbarPosition:UIBarPositionAny]);
 }
 static void TestMoreNames(NSString *root) {
   UIView *r = FreshRoot();
@@ -9422,6 +9483,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "pdf")) TestPDF(dir);
         if (!strcmp(argv[3], "textdrag")) TestTextDragging(dir);
         if (!strcmp(argv[3], "small")) TestSmallServices();
+        if (!strcmp(argv[3], "solid")) TestSolidBars();
         if (!strcmp(argv[3], "rtl")) TestRightToLeft(dir);
         if (!strcmp(argv[3], "textkit2")) TestTextKit2(dir);
         if (!strcmp(argv[3], "ownname")) TestOwnAnimationName();
@@ -9466,7 +9528,7 @@ int main(int argc, char **argv) {
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
-    TestTextDragging(dir); TestSmallServices();
+    TestTextDragging(dir); TestSmallServices(); TestSolidBars();
     TestPDF(dir);
     TestTextKit2(dir);
     TestOwnAnimationName();
