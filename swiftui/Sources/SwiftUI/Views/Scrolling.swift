@@ -192,7 +192,7 @@ final class ScrollItem: UnaryItem {
         if axes.contains(.horizontal) { (inner.spaces[ScrollSpace.horizontal], inner.spaceSizes[ScrollSpace.horizontal]) = (corner, seen) }
         if axes.contains(.vertical) {
             (inner.spaces[ScrollSpace.vertical], inner.spaceSizes[ScrollSpace.vertical]) = (corner, seen)
-            inner.scrollTop = context.origin.y + rect.minY
+            (inner.scrollTop, inner.scrollBottom) = (context.origin.y + rect.minY, context.origin.y + rect.maxY)
             // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
             inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
         }
@@ -413,16 +413,17 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
 }
 /// Where a section's rows end in the window. Set while placing them, before the header is placed.
 final class SectionExtent {
-    nonisolated(unsafe) var bottom = CGFloat.infinity
+    nonisolated(unsafe) var top = -CGFloat.infinity, bottom = CGFloat.infinity
     /// For asking the lazy container around the header.
     let section: Int?
     nonisolated init(section: Int? = nil) { self.section = section }
 }
 final class SectionExtentItem: UnaryItem {
-    let extent: SectionExtent
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent) { self.extent = extent; super.init(base, id: id, env: env) }
+    let extent: SectionExtent, startsSection: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent, startsSection: Bool = false) { (self.extent, self.startsSection) = (extent, startsSection); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         extent.bottom = context.origin.y + rect.maxY
+        if startsSection { extent.top = context.origin.y + rect.minY }
         return super.render(in: rect, p, context)
     }
 }
@@ -446,7 +447,13 @@ final class PinnedItem: UnaryItem {
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var frame = rect
-        if let top = context.scrollTop {
+        if traits.section?.role == .footer {
+            // A footer waits at the bottom while its rows come in, and never lies over the header.
+            if let end = context.scrollBottom {
+                let top = extent.section.flatMap { context.sectionStart?($0) } ?? extent.top
+                frame.origin.y = min(rect.minY, max(end - context.origin.y - rect.height, top - context.origin.y))
+            }
+        } else if let top = context.scrollTop {
             let bottom = extent.section.flatMap { context.sectionEnd?($0) } ?? extent.bottom
             frame.origin.y = max(rect.minY, min(top - context.origin.y, bottom - context.origin.y - rect.height))
         }
