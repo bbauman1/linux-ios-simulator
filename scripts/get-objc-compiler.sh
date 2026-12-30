@@ -118,7 +118,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
       start=$SECONDS
       if ! { [ $part = objective-c ] && wait $other || { [ $part != objective-c ] && build $part; }; }; then
         # Most apps can do without one of the many frameworks.
-        [[ $part = frameworks || $part = stand-ins ]] && say "Some $part could not be compiled, see $logs/objc-$part.log" ||
+        [[ $part = frameworks || $part = stand-ins ]] && say "Some $part could not be compiled: $(sed -n "s/^FAILED \([^ ]*\).*/\1/p" "$logs/objc-$part.log" | paste -sd " " -). See $logs/objc-$part.log" ||
           { say "Could not compile them. The end of $logs/objc-$part.log:"; tail -25 "$logs/objc-$part.log" >&2; kill $other 2> /dev/null || true; exit 1; }
       fi
       say "Built $part in $((SECONDS - start)) s"
