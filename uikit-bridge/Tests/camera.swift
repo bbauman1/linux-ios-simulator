@@ -98,7 +98,7 @@ import UIKit
         photos.capturePhoto(with: AVCapturePhotoSettings(), delegate: eyes)
         wait { eyes.photo != nil }
         if let photo = eyes.photo, let data = photo.fileDataRepresentation(), let image = UIImage(data: data) {
-            check(photo.cgImageRepresentation()?.width == 1280 && image.cgImage?.width == 1280, "the photo lies: \(image.size)")
+            check(photo.cgImageRepresentation()?.width == 1280 && image.imageOrientation == .right && image.size == CGSize(width: 720, height: 1280), "the photo lies, and is shown upright: \(image.imageOrientation.rawValue) \(image.size)")
             let source = CGImageSourceCreateWithData(data as CFData, nil)!, about = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any]
             check(about?["Orientation"] as? UInt32 == 6, "and its file says how to turn it: \(about?["Orientation"] ?? "nothing")")
         } else { check(false, "a photo") }

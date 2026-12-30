@@ -363,7 +363,13 @@ open class AVCapturePhoto: NSObject, @unchecked Sendable {
     let data = NSMutableData()
     guard let to = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
     CGImageDestinationAddImage(to, image, [kCGImagePropertyOrientation as String: Int(turned), kCGImageDestinationLossyCompressionQuality as String: 0.9] as CFDictionary)
-    return CGImageDestinationFinalize(to) ? data as Data : nil
+    return CGImageDestinationFinalize(to) ? Self.tagged(data as Data, turned) : nil
+  }
+  /// The orientation as an Exif block right after the start of a JPEG file, unless ImageIO wrote one.
+  static func tagged(_ jpeg: Data, _ turned: UInt32) -> Data {
+    guard jpeg.starts(with: [0xff, 0xd8]), jpeg.prefix(4096).range(of: Data("Exif\0\0".utf8)) == nil else { return jpeg }
+    let exif = Data("Exif\0\0MM\0".utf8) + [42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, UInt8(turned), 0, 0, 0, 0, 0, 0]
+    return jpeg.prefix(2) + [0xff, 0xe1, 0, UInt8(exif.count + 2)] + exif + jpeg.dropFirst(2)
   }
   open func cgImageRepresentation() -> CGImage? { image }
   open func previewCGImageRepresentation() -> CGImage? { nil }
