@@ -60,3 +60,8 @@ extension CGRect {
         return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
     }
 }
+
+// Printed the way iOS prints them; Linux would list the type and the names of its parts.
+extension CGPoint: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(x), \(y))" } }
+extension CGSize: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(width), \(height))" } }
+extension CGRect: @retroactive CustomDebugStringConvertible { public var debugDescription: String { "(\(origin.x), \(origin.y), \(size.width), \(size.height))" } }

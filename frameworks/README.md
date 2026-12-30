@@ -24,8 +24,8 @@ for another compiler.
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
 | CoreTransferable | `Transferable`, the Codable, Data, File and Proxy representations, `NSItemProvider` loading | Encoders other than JSON, history between apps. `AttributedString` travels as plain text |
 | Compression | The C API, `InputFilter` and `OutputFilter`, all with zlib | Other algorithms return an error |
-| CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB, `CGFont` and glyphs | PDF, patterns, clipping to a mask, 16-bit and float pixels |
-| ImageIO | Reading PNG, JPEG, animated GIF and WebP, and icon files with PNG frames, also while they load; thumbnails, orientation; writing PNG, JPEG and animated GIF | HEIC, animated PNG, metadata other than size, orientation and animation |
+| CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB, patterns, image masks, `CGLayer`, `CGFont` and glyphs | PDF (its contexts are nil), 16-bit and float pixels |
+| ImageIO | Reading PNG, JPEG, animated GIF and WebP, Windows bitmaps and icons, also while they load; thumbnails, orientation; writing PNG, JPEG and animated GIF | HEIC, animated PNG, metadata other than size, orientation and animation |
 | Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
 | FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, nested lists and tables in Markdown, iCloud |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
@@ -44,8 +44,9 @@ for another compiler.
 | PassKit | The types of a payment request | Paying: `canMakePayments()` is false. Reading passes, and the buttons and views |
 | WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
 | Accelerate | The common vector arithmetic of vDSP, box and tent blur and channel order of vImage. Plain loops, not tuned for speed | Everything else: FFT, BLAS, vForce, image scaling and conversion |
-| MusicKit | Songs, albums, artists, playlists and the rest from the JSON of Apple Music's API, `with(_:)`, search and lookups with the app's own developer token, `ArtworkImage`. Access is denied and there is no subscription; `SIM_MUSIC=authorized` turns both on | Sound: a player keeps its queue, state and time, silently. The library is empty, filters are ignored |
+| MusicKit | Songs, albums, artists, playlists and the rest from the JSON of Apple Music's API, `with(_:)`, search, suggestions, charts, recommendations, recently played and lookups with the app's own developer token, `ArtworkImage`. Access is denied and there is no subscription; `SIM_MUSIC=authorized` turns both on | Sound: a player keeps its queue, state and time, silently. The library is empty, filters are ignored |
 | CoreLocation | The device stays at `SIM_LOCATION=<latitude>,<longitude>`; without it, access is denied when the app asks. Distances follow the shape of the Earth | Finding addresses and places, headings, beacons, movement |
+| MapKit | `MKMapView` with annotations, shapes, selection and panning; SwiftUI's `Map`, `Marker`, `Annotation`, shapes and camera positions, and the forms before iOS 17; map points and regions. Built with UIKit, by `scripts/build-overlays.sh` | Map pictures: lines of latitude and longitude show instead. Searches, directions and Look Around answer as without a network. Clusters, pinching, turning, tiles, the compass and the scale |
 | simd | Vectors, matrices and quaternions of `Float` and `Double` | Half precision, noise and packed types |
 | CoreHaptics | Says that the device has no haptics, as the iOS simulator does; making an engine throws | Playing anything |
 | CoreImage | About 65 filters: blurs, color, blending, compositing, gradients, scaling, QR codes; the typed names of `CIFilterBuiltins`, `CIContext`. Drawn on the processor | The other filters, kernels, detectors, raw photos. The photo effects (`CIPhotoEffect…`) only resemble Apple's |

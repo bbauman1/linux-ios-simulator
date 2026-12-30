@@ -3735,6 +3735,112 @@ static void TestDynamics(void) {
   CHECK([[m itemsInRect:CGRectMake(50, 650, 100, 100)] isEqual:@[ b ]]);
   [m removeAllBehaviors];
 }
+// Dragging between views, within a table and within a collection view.
+@interface Dragger : NSObject <UIDragInteractionDelegate, UIDropInteractionDelegate, UITableViewDataSource, UITableViewDragDelegate, UITableViewDropDelegate, UICollectionViewDataSource, UICollectionViewDragDelegate> { @public NSMutableArray *log; NSMutableArray<NSString *> *rows; UIDropOperation op; UITableViewDropIntent intent; NSString *said; }
+@end
+@implementation Dragger
+- (instancetype)init { if ((self = [super init])) { log = [NSMutableArray new]; rows = [@[ @"a", @"b", @"c", @"d", @"e" ] mutableCopy]; op = UIDropOperationCopy; intent = UITableViewDropIntentInsertAtDestinationIndexPath; } return self; }
+- (void)say:(NSString *)s { if (![log.lastObject isEqual:s]) [log addObject:s]; }
+static UIDragItem *Carry(id x) { UIDragItem *i = [[UIDragItem alloc] initWithItemProvider:x]; i.localObject = x; return i; }
+- (NSArray *)dragInteraction:(UIDragInteraction *)i itemsForBeginningSession:(id<UIDragSession>)s { [self say:@"items"]; return @[ Carry(@"box") ]; }
+- (void)dragInteraction:(UIDragInteraction *)i sessionWillBegin:(id<UIDragSession>)s { [self say:@"begin"]; }
+- (void)dragInteraction:(UIDragInteraction *)i session:(id<UIDragSession>)s willEndWithOperation:(UIDropOperation)o { [self say:[NSString stringWithFormat:@"ending%d", (int)o]]; }
+- (void)dragInteraction:(UIDragInteraction *)i session:(id<UIDragSession>)s didEndWithOperation:(UIDropOperation)o { [self say:[NSString stringWithFormat:@"ended%d", (int)o]]; }
+- (BOOL)dropInteraction:(UIDropInteraction *)i canHandleSession:(id<UIDropSession>)s { return [s.localDragSession.items[0].localObject isEqual:@"box"]; }
+- (void)dropInteraction:(UIDropInteraction *)i sessionDidEnter:(id<UIDropSession>)s { [self say:@"enter"]; }
+- (void)dropInteraction:(UIDropInteraction *)i sessionDidExit:(id<UIDropSession>)s { [self say:@"exit"]; }
+- (UIDropProposal *)dropInteraction:(UIDropInteraction *)i sessionDidUpdate:(id<UIDropSession>)s { [self say:@"update"]; return [[UIDropProposal alloc] initWithDropOperation:op]; }
+- (void)dropInteraction:(UIDropInteraction *)i performDrop:(id<UIDropSession>)s { CGPoint p = [s locationInView:i.view]; [self say:[NSString stringWithFormat:@"drop %.0f %.0f", p.x, p.y]]; }
+- (void)dropInteraction:(UIDropInteraction *)i concludeDrop:(id<UIDropSession>)s { [self say:@"done"]; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)rows.count; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; c.textLabel.text = rows[p.row]; return c; }
+- (NSArray *)tableView:(UITableView *)t itemsForBeginningDragSession:(id<UIDragSession>)s atIndexPath:(NSIndexPath *)p { return p.row == 4 ? @[] : @[ Carry(rows[p.row]) ]; }
+- (UITableViewDropProposal *)tableView:(UITableView *)t dropSessionDidUpdate:(id<UIDropSession>)s withDestinationIndexPath:(NSIndexPath *)p { return [[UITableViewDropProposal alloc] initWithDropOperation:op intent:intent]; }
+- (void)tableView:(UITableView *)t performDropWithCoordinator:(id<UITableViewDropCoordinator>)c {
+  NSIndexPath *from = c.items[0].sourceIndexPath, *to = c.destinationIndexPath;
+  NSString *x = c.items[0].dragItem.localObject;
+  said = [NSString stringWithFormat:@"%@ %@ %@", x, from ? @(from.row) : @"-", @(to.row)];
+  if (intent == UITableViewDropIntentInsertIntoDestinationIndexPath) { [c dropItem:c.items[0].dragItem intoRowAtIndexPath:to rect:CGRectMake(0, 0, 40, 40)]; return; }
+  [t performBatchUpdates:^{
+    if (from) { [self->rows removeObjectAtIndex:from.row]; [t deleteRowsAtIndexPaths:@[ from ] withRowAnimation:UITableViewRowAnimationAutomatic]; }
+    [self->rows insertObject:x atIndex:to.row]; [t insertRowsAtIndexPaths:@[ to ] withRowAnimation:UITableViewRowAnimationAutomatic];
+  } completion:nil];
+  [c dropItem:c.items[0].dragItem toRowAtIndexPath:to];
+}
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return (NSInteger)rows.count; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p { UICollectionViewCell *x = [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p]; x.backgroundColor = UIColor.systemTealColor; return x; }
+- (void)collectionView:(UICollectionView *)c moveItemAtIndexPath:(NSIndexPath *)f toIndexPath:(NSIndexPath *)t { NSString *x = rows[f.item]; [rows removeObjectAtIndex:f.item]; [rows insertObject:x atIndex:t.item]; }
+- (NSArray *)collectionView:(UICollectionView *)c itemsForBeginningDragSession:(id<UIDragSession>)s atIndexPath:(NSIndexPath *)p { return @[ Carry(rows[p.item]) ]; }
+@end
+static void Carried(CGPoint a, CGPoint b, void (^before)(void)) {
+  SIMHostTouch(UITouchPhaseBegan, 1, a); SIMHostAdvance(0.8);
+  for (int i = 1; i <= 10; i++) { SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(a.x + (b.x - a.x) * i / 10, a.y + (b.y - a.y) * i / 10)); SIMHostAdvance(0.05); }
+  SIMHostAdvance(0.3);
+  if (before) before();
+  SIMHostTouch(UITouchPhaseEnded, 1, b); SIMHostAdvance(1);
+}
+static void TestDragging(NSString *dir) {
+  UIView *root = FreshRoot();
+  Dragger *d = [Dragger new];
+  UIView *a = Block(root, 100, 200, 80), *b = Block(root, 280, 500, 160);
+  b.backgroundColor = UIColor.systemGray5Color;
+  a.userInteractionEnabled = YES;
+  UIDragInteraction *drag = [[UIDragInteraction alloc] initWithDelegate:d];
+  [a addInteraction:drag]; [b addInteraction:[[UIDropInteraction alloc] initWithDelegate:d]];
+  CHECK(drag.view == a && drag.enabled && UIDragInteraction.enabledByDefault);
+  Carried(CGPointMake(100, 200), CGPointMake(280, 480), ^{ WriteOutput(dir, @"drag-copy"); });
+  NSArray *want = @[ @"items", @"begin", @"enter", @"update", @"ending2", @"drop 80 60", @"done", @"ended2" ];
+  CHECK([d->log isEqual:want], "%@", d->log);
+  CHECK(root.window.subviews.count == 1);
+  // Let go elsewhere, or where it is not allowed, it goes back.
+  [d->log removeAllObjects];
+  Carried(CGPointMake(100, 200), CGPointMake(100, 700), nil);
+  want = @[ @"items", @"begin", @"ending0", @"ended0" ];
+  CHECK([d->log isEqual:want], "%@", d->log);
+  [d->log removeAllObjects]; d->op = UIDropOperationForbidden;
+  Carried(CGPointMake(100, 200), CGPointMake(280, 480), ^{ WriteOutput(dir, @"drag-forbidden"); });
+  want = @[ @"items", @"begin", @"enter", @"update", @"ending0", @"exit", @"ended0" ];
+  CHECK([d->log isEqual:want], "%@", d->log);
+  // Held without moving, nothing begins; switched off, it isn't even asked.
+  [d->log removeAllObjects];
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, 200)); SIMHostAdvance(0.8); SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 200)); SIMHostAdvance(1);
+  CHECK([d->log isEqual:@[ @"items" ]] && root.window.subviews.count == 1, "%@", d->log);
+  drag.enabled = NO; [d->log removeAllObjects];
+  Carried(CGPointMake(100, 200), CGPointMake(280, 480), nil);
+  CHECK(!d->log.count);
+
+  // A table: the others make way, then the data changes.
+  root = FreshRoot(); d = [Dragger new]; d->op = UIDropOperationMove;
+  UITableView *t = [[UITableView alloc] initWithFrame:CGRectMake(0, 100, root.bounds.size.width, 500)];
+  t.dataSource = d; t.dragDelegate = d; t.dropDelegate = d;
+  CHECK(t.dragInteractionEnabled && t.dragDelegate == d);
+  [root addSubview:t]; SIMHostAdvance(0.2);
+  CGFloat h = [t rectForRowAtIndexPath:AT(0, 0)].size.height;
+#define ROW(i) CGPointMake(150, 100 + h * ((i) + 0.5))
+  __weak UITableView *wt = t;
+  Carried(ROW(0), ROW(2.2), ^{ CHECK(wt.hasActiveDrag && wt.hasActiveDrop); NEAR([wt cellForRowAtIndexPath:AT(1, 0)].frame.origin.y, 0, 0.5); CHECK([wt cellForRowAtIndexPath:AT(0, 0)].alpha == 0); WriteOutput(dir, @"drag-table"); });
+  CHECK([d->said isEqual:@"a 0 2"], "%@", d->said);
+  CHECK([[d->rows componentsJoinedByString:@""] isEqual:@"bcade"] && !t.hasActiveDrag);
+  for (int i = 0; i < 5; i++) { UITableViewCell *c = [t cellForRowAtIndexPath:AT(i, 0)]; CHECK([c.textLabel.text isEqual:d->rows[i]] && c.alpha == 1); NEAR(c.frame.origin.y, i * h, 0.5); }
+  // Into a row; and a row without items stays.
+  d->intent = UITableViewDropIntentInsertIntoDestinationIndexPath;
+  Carried(ROW(0), ROW(3), ^{ CHECK([wt cellForRowAtIndexPath:AT(3, 0)].highlighted); });
+  CHECK([d->said isEqual:@"b 0 3"] && ![t cellForRowAtIndexPath:AT(3, 0)].highlighted, "%@", d->said);
+  d->said = nil; Carried(ROW(4), ROW(1), nil); CHECK(!d->said);
+
+  // A collection view without a drop delegate moves items through its data source.
+  root = FreshRoot(); d = [Dragger new];
+  UICollectionViewFlowLayout *l = [UICollectionViewFlowLayout new];
+  l.itemSize = CGSizeMake(80, 80); l.minimumInteritemSpacing = l.minimumLineSpacing = 10;
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(10, 100, 350, 400) collectionViewLayout:l];
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  c.dataSource = d; c.dragDelegate = d;
+  [root addSubview:c]; SIMHostAdvance(0.2);
+  Carried(CGPointMake(50, 140), CGPointMake(240, 145), ^{ WriteOutput(dir, @"drag-grid"); });
+  CHECK([[d->rows componentsJoinedByString:@""] isEqual:@"bcade"], "%@", d->rows);
+  for (UICollectionViewCell *x in c.visibleCells) CHECK(x.alpha == 1);
+  CHECK(c.visibleCells.count == 5);
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -3928,6 +4034,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "traits")) TestTraits();
         if (!strcmp(argv[3], "physics")) TestDynamics();
         if (!strcmp(argv[3], "pages")) TestPages(dir);
+        if (!strcmp(argv[3], "drag")) TestDragging(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -3947,6 +4054,7 @@ int main(int argc, char **argv) {
     TestNamesAgain(dir);
     TestTraits(); TestImageFiles(); TestListEditing(dir);
     TestDynamics();
+    TestDragging(dir);
     TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;

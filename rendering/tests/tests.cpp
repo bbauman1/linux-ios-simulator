@@ -1,5 +1,6 @@
 // Unit tests. Prints each failure and returns the number of them.
 #include "simrender.h"
+#include "heic.h"
 
 #include <cmath>
 #include <fstream>
@@ -1419,6 +1420,37 @@ static void image_files() {
     sr_release(lying); sr_release(up);
 }
 
+static void heic_files() {
+    auto near = [](const Pixels &p, int x, int y, int r, int g, int b, int a) {
+        const uint8_t *c = p.at(x, y);
+        return std::abs(c[0] - r) < 4 && std::abs(c[1] - g) < 4 && std::abs(c[2] - b) < 4 && std::abs(c[3] - a) < 4;
+    };
+    SrImageFile *f = sr_image_file_open(kTurnedHeic, sizeof kTurnedHeic);
+    if (!f) { std::printf("Skipped HEIC: libheif isn't installed\n"); return; }
+    CHECK(sr_image_file_format(f) == SR_IMAGE_HEIC && sr_image_file_is_complete(f) && sr_image_file_frame_count(f) == 1);
+    CHECK(sr_image_file_width(f) == 64 && sr_image_file_height(f) == 48 && sr_image_file_orientation(f) == 6 && !sr_image_file_has_alpha(f));
+    SrImage *stored = sr_image_file_copy_frame(f, 0, 0), *upright = sr_image_copy_upright(stored, 6), *small = sr_image_file_copy_frame(f, 0, 32);
+    Pixels p = read(stored);
+    CHECK(near(p, 16, 12, 255, 0, 0, 255) && near(p, 48, 12, 0, 255, 0, 255) && near(p, 16, 36, 0, 0, 255, 255) && near(p, 48, 36, 255, 255, 0, 255));
+    p = read(upright);
+    CHECK(sr_image_pixel_width(upright) == 48 && near(p, 12, 16, 0, 0, 255, 255) && near(p, 36, 16, 255, 0, 0, 255) && near(p, 36, 48, 0, 255, 0, 255));
+    CHECK(sr_image_pixel_width(small) == 32 && sr_image_pixel_height(small) == 24);
+    sr_release(stored), sr_release(upright), sr_release(small), sr_release(f);
+    SrImage *clear = sr_image_create_encoded(kClearHeic, sizeof kClearHeic, 2);
+    CHECK(clear && sr_image_scale(clear) == 2 && sr_image_encoded_orientation(kTurnedHeic, sizeof kTurnedHeic) == 6);
+    if (clear) {
+        p = read(clear);
+        CHECK(near(p, 48, 36, 128, 128, 0, 128) && near(p, 16, 12, 255, 0, 0, 255));
+    }
+    sr_release(clear);
+    // Cut off or damaged files give nothing, and don't crash.
+    for (size_t n = 0; n < sizeof kClearHeic; n += 37) {
+        std::vector<uint8_t> bad(kClearHeic, kClearHeic + sizeof kClearHeic);
+        bad[n] ^= 0xFF;
+        sr_release(sr_image_create_encoded(bad.data(), bad.size(), 1));
+        sr_release(sr_image_create_encoded(kClearHeic, n, 1));
+    }
+}
 static void shaders() {
     auto draw = [](double scale, auto body) {
         SrContext *c = sr_context_create_bitmap((int)(40 * scale), (int)(20 * scale), scale);
@@ -1509,7 +1541,7 @@ static void shaders() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

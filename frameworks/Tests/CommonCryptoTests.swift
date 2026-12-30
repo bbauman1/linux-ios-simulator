@@ -129,6 +129,8 @@ func crypt(_ op: Int, _ alg: Int, _ options: Int, key: Data, iv: Data?, _ input:
             }
             CCCryptorRelease(cryptor)
         }
+        let chip = try! SecureEnclave.P256.Signing.PrivateKey(), again = try! SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: chip.dataRepresentation), note = Data("note".utf8)
+        same(chip.publicKey.isValidSignature(try! again.signature(for: note), for: note), true, "Secure Enclave stand-in key")
         finish("CommonCrypto")
     }
 }

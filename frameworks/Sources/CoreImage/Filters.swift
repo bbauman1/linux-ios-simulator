@@ -76,7 +76,7 @@ private func blend(_ mix: @escaping (Float, Float) -> Float) -> Recipe {
 private func composite(_ mix: @escaping (SIMD4<Float>, SIMD4<Float>) -> SIMD4<Float>) -> Recipe {
   Recipe(images: [kCIInputImageKey, kCIInputBackgroundImageKey]) { f in
     guard let top = f.image() else { return nil }
-    return top.blended(with: f.image(kCIInputBackgroundImageKey) ?? .empty(), mix)
+    return f.image(kCIInputBackgroundImageKey).map { top.blended(with: $0, mix) }
   }
 }
 private func blendWithMask(_ share: @escaping (SIMD4<Float>) -> Float) -> Recipe {

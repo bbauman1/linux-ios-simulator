@@ -36,7 +36,7 @@ KEY(MediaType); KEY(OriginalImage); KEY(EditedImage); KEY(CropRect); KEY(MediaUR
   NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Photos"];
   NSMutableArray *f = [NSMutableArray new];
   for (NSString *n in [[NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:NULL] sortedArrayUsingSelector:@selector(compare:)])
-    if ([@[ @"png", @"jpg", @"jpeg", @"gif", @"webp" ] containsObject:n.pathExtension.lowercaseString]) [f addObject:[dir stringByAppendingPathComponent:n]];
+    if ([@[ @"png", @"jpg", @"jpeg", @"gif", @"webp", @"heic", @"avif" ] containsObject:n.pathExtension.lowercaseString]) [f addObject:[dir stringByAppendingPathComponent:n]];
   _files = f;
   CGFloat side = floor((self.view.bounds.size.width - 4) / 3);
   ((UICollectionViewFlowLayout *)self.collectionViewLayout).itemSize = CGSizeMake(side, side);
