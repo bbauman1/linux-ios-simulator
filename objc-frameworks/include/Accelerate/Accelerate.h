@@ -48,3 +48,40 @@ CF_EXPORT vImage_Error vImageConvert_420Yp8_CbCr8ToARGB8888(const vImage_Buffer 
 CF_EXPORT vImage_Error vImageConvert_420Yp8_Cb8_Cr8ToARGB8888(const vImage_Buffer *yp, const vImage_Buffer *cb, const vImage_Buffer *cr, const vImage_Buffer *dst, const vImage_YpCbCrToARGB *info, const uint8_t map[4], uint8_t alpha, vImage_Flags flags);
 CF_EXPORT vImage_Error vImageConvert_ARGB8888To420Yp8_CbCr8(const vImage_Buffer *src, const vImage_Buffer *yp, const vImage_Buffer *cbcr, const vImage_ARGBToYpCbCr *info, const uint8_t map[4], vImage_Flags flags);
 CF_EXPORT vImage_Error vImageConvert_ARGB8888To420Yp8_Cb8_Cr8(const vImage_Buffer *src, const vImage_Buffer *yp, const vImage_Buffer *cb, const vImage_Buffer *cr, const vImage_ARGBToYpCbCr *info, const uint8_t map[4], vImage_Flags flags);
+
+// One channel at a time.
+typedef uint8_t Pixel_8;
+CF_EXPORT vImage_Error vImageBuffer_Init(vImage_Buffer *buffer, vImagePixelCount height, vImagePixelCount width, uint32_t pixelBits, vImage_Flags flags);
+/// Kernels must be odd. Edges are always extended.
+CF_EXPORT vImage_Error vImageBoxConvolve_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x, vImagePixelCount y, uint32_t kernelHeight, uint32_t kernelWidth, Pixel_8 background, vImage_Flags flags);
+/// Each pixel becomes the brightest one around it.
+CF_EXPORT vImage_Error vImageMax_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x, vImagePixelCount y, vImagePixelCount kernelHeight, vImagePixelCount kernelWidth, vImage_Flags flags);
+CF_EXPORT vImage_Error vImagePremultiplyData_Planar8(const vImage_Buffer *src, const vImage_Buffer *alpha, const vImage_Buffer *dst, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_PlanarToChunky8(const vImage_Buffer *_Nullable *_Nonnull planes, void *_Nullable *_Nonnull channels, unsigned int count, size_t strideBytes, vImagePixelCount width, vImagePixelCount height, size_t rowBytes, vImage_Flags flags);
+/// How often each of the 256 values occurs, for each channel.
+CF_EXPORT vImage_Error vImageHistogramCalculation_ARGB8888(const vImage_Buffer *src, vImagePixelCount *_Nullable *_Nonnull histogram, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_BGRA8888toRGB565(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_RGB565toBGRA8888(Pixel_8 alpha, const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
+
+// vDSP: Fourier transforms. Swift's Accelerate module has the simple vector functions and the names for lengths and strides.
+#ifndef __swift__
+typedef unsigned long vDSP_Length;
+typedef long vDSP_Stride;
+#endif
+typedef struct DSPComplex { float real, imag; } DSPComplex;
+typedef struct DSPSplitComplex { float *_Nonnull realp, *_Nonnull imagp; } DSPSplitComplex;
+typedef struct OpaqueFFTSetup *FFTSetup;
+typedef int FFTDirection, FFTRadix;
+enum { kFFTDirection_Forward = 1, kFFTDirection_Inverse = -1, kFFTRadix2 = 0, kFFTRadix3 = 1, kFFTRadix5 = 2 };
+enum { FFT_FORWARD = 1, FFT_INVERSE = -1, FFT_RADIX2 = 0 };
+enum { vDSP_HANN_DENORM = 0, vDSP_HALF_WINDOW = 1, vDSP_HANN_NORM = 2 };
+CF_EXPORT FFTSetup _Nullable vDSP_create_fftsetup(unsigned long log2n, FFTRadix radix);
+CF_EXPORT void vDSP_destroy_fftsetup(FFTSetup _Nullable setup);
+/// A real signal of 2^log2n values, even ones in realp and odd ones in imagp. Forward gives twice the transform; the last frequency sits in imagp[0].
+CF_EXPORT void vDSP_fft_zrip(FFTSetup setup, const DSPSplitComplex *c, long stride, unsigned long log2n, FFTDirection direction);
+/// The interleaved input's stride counts floats, so it is 2 for packed values.
+CF_EXPORT void vDSP_ctoz(const DSPComplex *c, long ic, const DSPSplitComplex *z, long iz, unsigned long n);
+CF_EXPORT void vDSP_ztoc(const DSPSplitComplex *z, long iz, DSPComplex *c, long ic, unsigned long n);
+CF_EXPORT void vDSP_zvabs(const DSPSplitComplex *a, long ia, float *c, long ic, unsigned long n);
+CF_EXPORT void vDSP_zvmags(const DSPSplitComplex *a, long ia, float *c, long ic, unsigned long n);
+CF_EXPORT void vDSP_hann_window(float *c, unsigned long n, int flags);

@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const token = new URLSearchParams(location.hash.slice(1)).get("token");
 const canvas = $("canvas");
 const context = canvas.getContext("2d", { alpha: false });
+context.imageSmoothingEnabled = false;
 const screen = $("screen");
 
 let socket = null;
@@ -93,7 +94,7 @@ function decodeVideo(data, key) {
 
 async function drawFrame(buffer) {
   const length = new DataView(buffer).getUint32(0, true);
-  const { kind, key, width, height, strips } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length)));
+  const { kind, key, width, height, steps } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length)));
   let offset = 4 + length;
   if (kind === "video") {
     const frame = await decodeVideo(new Uint8Array(buffer, offset), key);
@@ -102,18 +103,29 @@ async function drawFrame(buffer) {
     refreshTreeSoon();
     return;
   }
-  const images = await Promise.all(strips.map(async ({ rect: [x, y, w, h], bytes }) => {
+  const unpack = (bytes) => {
     const packed = new Blob([new Uint8Array(buffer, offset, bytes)]);
     offset += bytes;
-    const raw = packed.stream().pipeThrough(new DecompressionStream("deflate-raw"));
-    const pixels = new Uint8ClampedArray(await new Response(raw).arrayBuffer());
-    return [new ImageData(pixels, w, h), x, y];
+    return new Response(packed.stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+  };
+  const pixels = await Promise.all(steps.map(async ({ parts }) => {
+    const raw = await Promise.all(parts.map(unpack));
+    return raw.length === 1 ? raw[0] : new Blob(raw).arrayBuffer();
   }));
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
+    context.imageSmoothingEnabled = false; // a new size resets it
   }
-  for (const [image, x, y] of images) context.putImageData(image, x, y);
+  steps.forEach(({ shift, moved, rects }, i) => {
+    // Scrolled parts are on the canvas already, some rows away.
+    for (const [x, y, w, h] of moved) context.drawImage(canvas, x, y + shift, w, h, x, y, w, h);
+    let at = 0;
+    for (const [x, y, w, h] of rects) {
+      context.putImageData(new ImageData(new Uint8ClampedArray(pixels[i], at, w * h * 4), w, h), x, y);
+      at += w * h * 4;
+    }
+  });
   refreshTreeSoon();
 }
 

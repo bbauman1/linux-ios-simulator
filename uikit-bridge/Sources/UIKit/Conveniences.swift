@@ -10,6 +10,10 @@ extension UIAction {
     }
 }
 extension UIBarButtonItem {
+    public convenience init(systemItem: SystemItem, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
+        self.init(barButtonSystemItem: systemItem, menu: menu)
+        self.primaryAction = primaryAction
+    }
     public convenience init(title: String? = nil, image: UIImage? = nil, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
         self.init(primaryAction: primaryAction, menu: menu)
         if let title { self.title = title }
@@ -33,11 +37,6 @@ extension UIImage {
     public func byPreparingThumbnail(ofSize size: CGSize) async -> UIImage? { preparingThumbnail(of: size) }
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
     public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
-}
-extension UIApplication.LaunchOptionsKey {
-    public static let url = Self(rawValue: "UIApplicationLaunchOptionsURLKey"), sourceApplication = Self(rawValue: "UIApplicationLaunchOptionsSourceApplicationKey")
-    public static let remoteNotification = Self(rawValue: "UIApplicationLaunchOptionsRemoteNotificationKey"), location = Self(rawValue: "UIApplicationLaunchOptionsLocationKey")
-    public static let userActivityDictionary = Self(rawValue: "UIApplicationLaunchOptionsUserActivityDictionaryKey"), shortcutItem = Self(rawValue: "UIApplicationLaunchOptionsShortcutItemKey")
 }
 extension UICalendarView.Decoration {
     public static func customView(_ provider: @escaping () -> UIView) -> UICalendarView.Decoration { .init(customViewProvider: provider) }
@@ -70,4 +69,8 @@ extension UIAppearance where Self: _SIMObject {
         guard let known = _classes.byClass[c], let view = _adopting(_Pending(type: known.type, object: proxy, isInitialized: true), { so_retain(proxy); return known.make() }) as? Self else { return _new(Self.self) as! Self }
         return view
     }
+}
+
+extension UIViewController.Transition {
+    public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
 }

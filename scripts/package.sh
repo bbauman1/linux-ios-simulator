@@ -40,6 +40,7 @@ cp "$sim/build/simbuild/release/simbuild" "$to/.sim/build/simbuild/release/"
 cp -r viewer/{bin,src,web,package.json,package-lock.json} "$to/viewer/"
 (cd "$to/viewer" && npm ci --omit=dev --no-audit --no-fund --silent)
 cp tapsim LICENSE THIRD_PARTY.md "$to/"; mkdir -p "$to/xcode-build/runtime"; cp -r xcode-build/runtime/umbrella-headers "$to/xcode-build/runtime/"
+mkdir -p "$to/objc-frameworks"; cp -r objc-frameworks/metal "$to/objc-frameworks/"
 cp scripts/write-toolchain.sh "$to/scripts/"; cp -r licenses "$to/"
 cp /usr/share/doc/libxml2/copyright "$to/licenses/libxml2.txt"  # its headers are in modules/uikit/libxml
 echo "$version" > "$to/VERSION"

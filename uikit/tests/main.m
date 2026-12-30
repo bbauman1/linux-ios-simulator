@@ -3841,6 +3841,546 @@ static void TestDragging(NSString *dir) {
   for (UICollectionViewCell *x in c.visibleCells) CHECK(x.alpha == 1);
   CHECK(c.visibleCells.count == 5);
 }
+// The smaller classes around the app: files, status bar, frame link, keyboards of the app's own.
+@interface PlainPage : UIViewController
+@end
+@implementation PlainPage
+- (BOOL)prefersStatusBarHidden { return YES; }
+- (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleLightContent; }
+@end
+@interface OwnKeys : UIInputViewController { @public int came, went; }
+@end
+@implementation OwnKeys
+- (void)viewDidLoad { [super viewDidLoad]; self.view.frame = CGRectMake(0, 0, 393, 200); }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; came++; }
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; went++; }
+@end
+@interface OwnField : UITextField
+@property(nonatomic, strong) OwnKeys *keys;
+@end
+@implementation OwnField
+- (UIInputViewController *)inputViewController { return _keys; }
+@end
+static void TestServices(NSString *dir) {
+  UIView *root = FreshRoot();
+  NSDataAsset *seed = [[NSDataAsset alloc] initWithName:@"seed"];
+  CHECK([[[NSString alloc] initWithData:seed.data encoding:NSUTF8StringEncoding] containsString:@"items"]);
+  CHECK([seed.typeIdentifier isEqual:@"public.json"] && [seed.name isEqual:@"seed"]);
+  CHECK([[NSDataAsset alloc] initWithName:@"nothing"] == nil);
+
+  UIStatusBarManager *bar = gWindow.windowScene.statusBarManager;
+  UIViewController *was = gWindow.rootViewController;
+  NEAR(bar.statusBarFrame.size.height, 59, 0.1);
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+  gWindow.rootViewController = n;
+  CHECK(!bar.statusBarHidden && bar.statusBarStyle == UIStatusBarStyleDefault);
+  gWindow.rootViewController = [PlainPage new];
+  CHECK(bar.statusBarHidden && bar.statusBarStyle == UIStatusBarStyleLightContent && CGRectIsEmpty(bar.statusBarFrame));
+  gWindow.rootViewController = was;
+
+  UIView *v = Block(root, 20, 100, 50);
+  __block int ticks = 0;
+  UIUpdateLink *link = [UIUpdateLink updateLinkForView:v actionHandler:^(UIUpdateLink *l, UIUpdateInfo *i) { ticks++; }];
+  link.enabled = YES;
+  SIMHostAdvance(0.5);
+  CHECK(ticks >= 28 && ticks <= 32);
+  [v removeFromSuperview];
+  int before = ticks;
+  SIMHostAdvance(0.2);
+  CHECK(ticks == before);
+  link.enabled = NO;
+  __weak UIUpdateLink *gone;
+  @autoreleasepool { UIUpdateLink *l = [UIUpdateLink updateLinkForView:root actionHandler:^(UIUpdateLink *l, UIUpdateInfo *i) {}]; l.enabled = YES; gone = l; }
+  SIMHostAdvance(0.1);
+  CHECK(gone == nil);
+
+  // A part of an animation that plays three times; the whole ends after it.
+  UIView *w = Block(root, 20, 200, 50);
+  __block double ended = 0;
+  SIMHostAdvance(0.1);
+  double start = CACurrentMediaTime();
+  [UIView animateWithDuration:0.2 animations:^{ [UIView modifyAnimationsWithRepeatCount:3 autoreverses:NO animations:^{ w.alpha = 0; }]; } completion:^(BOOL f) { ended = CACurrentMediaTime(); }];
+  SIMHostAdvance(0.3);
+  CHECK(!ended);
+  NEAR([w.layer.presentationLayer opacity], 0.5, 0.1);
+  SIMHostAdvance(0.5);
+  NEAR(ended - start, 0.6, 0.05);
+
+  CHECK(!w.needsUpdateConstraints);
+  [w setNeedsUpdateConstraints];
+  CHECK(w.needsUpdateConstraints);
+
+  // The app's own keyboard edits the field.
+  OwnField *f = [[OwnField alloc] initWithFrame:CGRectMake(20, 300, 300, 40)];
+  f.keys = [OwnKeys new];
+  [root addSubview:f];
+  [f becomeFirstResponder];
+  SIMHostAdvance(1);
+  CHECK(f.keys.view.window != nil && f.keys->came == 1);
+  NEAR([f.keys.view convertRect:f.keys.view.bounds toView:nil].origin.y, 852 - 34 - 200, 1);
+  id<UITextDocumentProxy> doc = f.keys.textDocumentProxy;
+  [doc insertText:@"hello there"];
+  [doc adjustTextPositionByCharacterOffset:-6];
+  CHECK([doc.documentContextBeforeInput isEqual:@"hello"] && [doc.documentContextAfterInput isEqual:@" there"]);
+  [doc deleteBackward];
+  CHECK([f.text isEqual:@"hell there"]);
+  CHECK(doc.keyboardType == UIKeyboardTypeDefault);
+  [f.keys dismissKeyboard];
+  SIMHostAdvance(1);
+  CHECK(!f.isFirstResponder && f.keys->went == 1);
+
+  // Tokens before the text of a search field.
+  UISearchTextField *s = [[UISearchTextField alloc] initWithFrame:CGRectMake(20, 360, 350, 36)];
+  [root addSubview:s];
+  s.tokens = @[ [UISearchToken tokenWithIcon:[UIImage systemImageNamed:@"photo"] text:@"Photos"], [UISearchToken tokenWithIcon:nil text:@"2024"] ];
+  CGRect plain = [[UISearchTextField new] textRectForBounds:s.bounds];
+  CHECK([s textRectForBounds:s.bounds].origin.x > plain.origin.x + 100);
+  [s becomeFirstResponder];
+  [s insertText:@"a"];
+  SIMHostAdvance(1);
+  WriteOutput(dir, @"search-tokens");
+  [s deleteBackward];
+  CHECK(s.tokens.count == 2);
+  [s deleteBackward];
+  CHECK(s.tokens.count == 1);
+  [s insertText:@"cat dog"];
+  [s replaceTextualPortionOfRange:[s textRangeFromPosition:s.beginningOfDocument toPosition:[s positionFromPosition:s.beginningOfDocument offset:4]] withToken:[UISearchToken tokenWithIcon:nil text:@"Cat"] atIndex:1];
+  CHECK(s.tokens.count == 2 && [s.text isEqual:@"dog"]);
+  [s resignFirstResponder];
+  SIMHostAdvance(1);
+
+  // A page control whose current dot fills, then moves on.
+  UIPageControl *p = [[UIPageControl alloc] initWithFrame:CGRectMake(20, 420, 200, 26)];
+  p.numberOfPages = 3;
+  p.backgroundColor = UIColor.darkGrayColor;
+  CGFloat width = p.intrinsicContentSize.width;
+  UIPageControlTimerProgress *t = [[UIPageControlTimerProgress alloc] initWithPreferredDuration:1];
+  p.progress = t;
+  CHECK(p.intrinsicContentSize.width > width);
+  [root addSubview:p];
+  [t resumeTimer];
+  SIMHostAdvance(0.6);
+  NEAR(t.currentProgress, 0.57, 0.06);
+  WriteOutput(dir, @"page-progress");
+  SIMHostAdvance(0.8);
+  CHECK(p.currentPage == 1);
+  SIMHostAdvance(3);
+  CHECK(p.currentPage == 2 && !t.isRunning);
+
+  CHECK(!UIPrintInteractionController.isPrintingAvailable && ![UIReferenceLibraryViewController dictionaryHasDefinitionForTerm:@"tree"]);
+  CHECK([[UITextChecker new] rangeOfMisspelledWordInString:@"teh" range:NSMakeRange(0, 3) startingAt:0 wrap:NO language:@"en"].location == NSNotFound);
+  NSLayoutConstraint *c = [w.widthAnchor constraintEqualToConstant:50];
+  [root.keyboardLayoutGuide setConstraints:@[ c ] activeWhenNearEdge:NSDirectionalRectEdgeBottom];
+  CHECK(c.active);
+  [root.keyboardLayoutGuide setConstraints:@[] activeWhenNearEdge:NSDirectionalRectEdgeBottom];
+  CHECK(!c.active);
+}
+// Pages that grow out of a view, and can be pulled back into it.
+@interface ZoomPage : UIViewController
+@property(nonatomic) UIColor *color;
+@end
+@implementation ZoomPage
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.view.backgroundColor = _color;
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 200, 393, 400)];
+  t.text = [@"" stringByPaddingToLength:3000 withString:@"Some words to scroll. " startingAtIndex:0];
+  t.editable = t.selectable = NO;
+  [self.view addSubview:t];
+}
+@end
+static void Pull(CGPoint a, CGPoint b, int steps) {
+  if (steps > 10) SIMHostTouch(UITouchPhaseBegan, 1, a);  // else the finger is down already
+  for (int i = 1; i <= steps; i++) { SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(a.x + (b.x - a.x) * i / steps, a.y + (b.y - a.y) * i / steps)); SIMHostAdvance(1 / 60.0); }
+}
+static void TestZoomPages(NSString *dir) {
+  UIViewController *was = gWindow.rootViewController, *first = [UIViewController new];
+  first.view.backgroundColor = UIColor.systemBackgroundColor;
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:first];
+  first.title = @"Cards";
+  gWindow.rootViewController = n;
+  UIView *tile = Block(first.view, 120, 300, 120);
+  tile.backgroundColor = UIColor.systemOrangeColor;
+  tile.layer.cornerRadius = 16;
+  SIMHostAdvance(0.2);
+  ZoomPage *page = [ZoomPage new];
+  page.color = UIColor.systemYellowColor;
+  page.preferredTransition = [UIViewControllerTransition zoomWithOptions:nil sourceViewProvider:^UIView *(UIZoomTransitionSourceViewProviderContext *c) { CHECK(c.zoomedViewController == page && c.sourceViewController == first); return tile; }];
+  [n pushViewController:page animated:YES];
+  SIMHostAdvance(0.08);
+  UIView *card = page.view.superview;
+  CGFloat w = card.layer.presentationLayer.bounds.size.width;
+  CHECK(w > 120 && w < 393 && tile.alpha == 0);
+  WriteOutput(dir, @"zoom-push");
+  SIMHostAdvance(1);
+  CHECK(n.topViewController == page && page.view.window && tile.alpha == 1 && CGRectEqualToRect([page.view convertRect:page.view.bounds toView:nil], gWindow.bounds));
+  // The text scrolls up as ever, and a pull down from its top takes the page.
+  UITextView *t = (UITextView *)page.view.subviews.lastObject;
+  Pull(CGPointMake(200, 500), CGPointMake(200, 300), 12);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, 300));
+  SIMHostAdvance(2);
+  CHECK(t.contentOffset.y > 100 && n.topViewController == page);
+  t.contentOffset = CGPointZero;
+  Pull(CGPointMake(200, 300), CGPointMake(230, 420), 12);
+  CHECK(page.view.superview != nil && page.view.superview.frame.size.width < 380);
+  WriteOutput(dir, @"zoom-pull");
+  // Pushed back up it stays.
+  Pull(CGPointMake(230, 420), CGPointMake(200, 310), 10);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, 310));
+  SIMHostAdvance(1);
+  CHECK(n.topViewController == page && n.viewControllers.count == 2 && CGAffineTransformIsIdentity(page.view.transform));
+  Pull(CGPointMake(200, 300), CGPointMake(220, 560), 12);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(220, 560));
+  SIMHostAdvance(1);
+  CHECK(n.topViewController == first && tile.alpha == 1 && first.view.window && !page.view.window);
+  // The same page presented, then pulled to the side.
+  [first presentViewController:page animated:YES completion:nil];
+  SIMHostAdvance(1);
+  CHECK(first.presentedViewController == nil ? n.presentedViewController == page : first.presentedViewController == page);
+  NEAR([page.view convertPoint:CGPointZero toView:nil].y, 0, 0.1);
+  Pull(CGPointMake(100, 700), CGPointMake(330, 710), 12);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(330, 710));
+  SIMHostAdvance(1);
+  CHECK(n.presentedViewController == nil && first.view.window && tile.alpha == 1);
+  gWindow.rootViewController = was;
+  SIMHostAdvance(0.1);
+}
+// More pages than places, and tabs in groups.
+@interface TabWatcher : NSObject <UITabBarControllerDelegate>
+@property(nonatomic, strong) UIViewController *last;
+@end
+@implementation TabWatcher
+- (void)tabBarController:(UITabBarController *)t didSelectViewController:(UIViewController *)c { _last = c; }
+@end
+static void TestMoreTabs(NSString *dir) {
+  UIViewController *was = gWindow.rootViewController;
+  UITabBarController *t = [UITabBarController new];
+  TabWatcher *w = [TabWatcher new];
+  t.delegate = w;
+  NSMutableArray<UIViewController *> *pages = [NSMutableArray new];
+  NSArray *names = @[ @"One", @"Two", @"Three", @"Four", @"Five", @"Six", @"Seven" ];
+  for (NSString *n in names) {
+    UIViewController *c = [UIViewController new];
+    c.title = n;
+    c.view.backgroundColor = UIColor.systemBackgroundColor;
+    UIViewController *page = [n isEqualToString:@"Six"] ? [[UINavigationController alloc] initWithRootViewController:c] : c;
+    page.tabBarItem = [[UITabBarItem alloc] initWithTitle:n image:[UIImage systemImageNamed:@"star.fill"] tag:0];
+    [pages addObject:page];
+  }
+  t.viewControllers = pages;
+  gWindow.rootViewController = t;
+  SIMHostAdvance(0.3);
+  CHECK(t.tabBar.items.count == 5 && [t.tabBar.items.lastObject.title isEqualToString:@"More"]);
+  CHECK(t.selectedIndex == 0);
+  CGFloat y = 852 - 34 - 25;
+  SIMHostTap(CGPointMake(353, y));
+  SIMHostAdvance(0.5);
+  CHECK(w.last == t.moreNavigationController && t.selectedViewController == t.moreNavigationController && t.selectedIndex == NSNotFound);
+  CHECK(SIMHostFindElement(@"Five") && SIMHostFindElement(@"Seven"));
+  WriteOutput(dir, @"more-tab");
+  // A plain page, and back.
+  t.selectedIndex = 4;
+  SIMHostAdvance(0.5);
+  CHECK(pages[4].view.window && t.selectedViewController == pages[4] && t.tabBar.selectedItem == t.tabBar.items.lastObject);
+  [t.moreNavigationController popViewControllerAnimated:YES];
+  SIMHostAdvance(1);
+  CHECK(!pages[4].view.window && t.selectedIndex == NSNotFound && pages[4].tabBarController == t);
+  // A page with its own navigation controller lends its pages.
+  t.selectedIndex = 5;
+  SIMHostAdvance(0.5);
+  UINavigationController *six = (UINavigationController *)pages[5];
+  CHECK(t.moreNavigationController.viewControllers.count == 2 && [t.moreNavigationController.topViewController.title isEqualToString:@"Six"]);
+  SIMHostTap(CGPointMake(40, y));
+  SIMHostAdvance(0.5);
+  CHECK(t.selectedIndex == 0 && pages[0].view.window && six.viewControllers.count == 1);
+  // A new item for a page behind the list leaves the bar as it is.
+  pages[6].tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Last" image:nil tag:0];
+  CHECK(t.tabBar.items.count == 5 && [t.tabBar.items.lastObject.title isEqualToString:@"More"]);
+  t.viewControllers = [pages subarrayWithRange:NSMakeRange(0, 5)];
+  CHECK(t.tabBar.items.count == 5 && [t.tabBar.items.lastObject.title isEqualToString:@"Five"]);
+
+  // Groups.
+  UITabBarController *g = [UITabBarController new];
+  UITab *(^tab)(NSString *) = ^(NSString *n) {
+    return [[UITab alloc] initWithTitle:n image:[UIImage systemImageNamed:@"star.fill"] identifier:n viewControllerProvider:^UIViewController *(UITab *x) { UIViewController *c = [UIViewController new]; c.title = x.title; return c; }];
+  };
+  UITab *a = tab(@"a"), *b = tab(@"b"), *home = tab(@"home"), *extra = tab(@"extra");
+  UITabGroup *lib = [[UITabGroup alloc] initWithTitle:@"Library" image:nil identifier:@"library" children:@[ a, b ] viewControllerProvider:nil];
+  g.tabs = @[ home, lib, extra ];
+  gWindow.rootViewController = g;
+  SIMHostAdvance(0.3);
+  CHECK(g.tabBar.items.count == 3 && [g.tabBar.items[1].title isEqualToString:@"Library"]);
+  CHECK(a.parent == lib && [g tabForIdentifier:@"b"] == b && g.selectedTab == home);
+  g.selectedTab = b;
+  SIMHostAdvance(0.3);
+  CHECK(lib.selectedChild == b && g.selectedTab == b && b.viewController.view.window != nil);
+  CHECK([g.tabBar.items[1].title isEqualToString:@"Library"] && g.tabBar.selectedItem == g.tabBar.items[1]);
+  extra.hidden = YES;
+  CHECK(g.tabBar.items.count == 2 && g.selectedTab == b);
+  extra.hidden = NO;
+  g.compactTabIdentifiers = @[ @"extra", @"home" ];
+  CHECK(g.tabBar.items.count == 2 && [g.tabBar.items[0].title isEqualToString:@"extra"]);
+  gWindow.rootViewController = was;
+  SIMHostAdvance(0.3);
+}
+
+// Finding in a text view, the paste button, the font list and the letters beside a grid.
+@interface LetterGrid : NSObject <UICollectionViewDataSource, UIFontPickerViewControllerDelegate>
+@property(nonatomic) NSInteger picks, cancels;
+@end
+@implementation LetterGrid
+- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)c { return 26; }
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 6; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *v = [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  v.backgroundColor = UIColor.systemTealColor;
+  return v;
+}
+- (NSArray *)indexTitlesForCollectionView:(UICollectionView *)c { NSMutableArray *a = [NSMutableArray new]; for (int i = 0; i < 26; i++) [a addObject:[NSString stringWithFormat:@"%c", 'A' + i]]; return a; }
+- (NSIndexPath *)collectionView:(UICollectionView *)c indexPathForIndexTitle:(NSString *)t atIndex:(NSInteger)i { return [NSIndexPath indexPathForItem:0 inSection:i]; }
+- (void)fontPickerViewControllerDidPickFont:(UIFontPickerViewController *)c { _picks++; }
+- (void)fontPickerViewControllerDidCancel:(UIFontPickerViewController *)c { _cancels++; }
+@end
+static void TestFinding(NSString *dir) {
+  UIViewController *was = gWindow.rootViewController, *c = [UIViewController new];
+  c.view.backgroundColor = UIColor.systemBackgroundColor;
+  gWindow.rootViewController = c;
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 60, 393, 400)];
+  t.font = [UIFont systemFontOfSize:17];
+  NSMutableString *text = [NSMutableString stringWithString:@"The cat sat on the mat. Cats concatenate.\n"];
+  for (int i = 0; i < 40; i++) [text appendString:@"Nothing to see here.\n"];
+  [text appendString:@"One last cat."];
+  t.text = text;
+  [c.view addSubview:t];
+  SIMHostAdvance(0.2);
+  CHECK(!t.findInteraction);
+  t.findInteractionEnabled = YES;
+  UIFindInteraction *f = t.findInteraction;
+  f.searchText = @"cat";
+  [f presentFindNavigatorShowingReplace:NO];
+  SIMHostAdvance(0.8);
+  CHECK(f.findNavigatorVisible && f.activeFindSession.resultCount == 4 && f.activeFindSession.highlightedResultIndex == 0);
+  CHECK(SIMHostFindElement(@"Find") && SIMHostFindElement(@"Done"));
+  WriteOutput(dir, @"find");
+  [f findPrevious];
+  SIMHostAdvance(0.3);
+  CHECK(f.activeFindSession.highlightedResultIndex == 3 && t.contentOffset.y > 300);
+  [f findNext];
+  SIMHostAdvance(0.3);
+  CHECK(f.activeFindSession.highlightedResultIndex == 0 && t.contentOffset.y < 10);
+  SIMHostType(@"s");
+  SIMHostAdvance(0.3);
+  CHECK(f.activeFindSession.resultCount == 1 && [f.searchText isEqualToString:@"cats"]);
+  f.searchText = @"cat";
+  [f presentFindNavigatorShowingReplace:YES];
+  f.replacementText = @"dog";
+  SIMHostAdvance(0.5);
+  WriteOutput(dir, @"find-replace");
+  CHECK(SIMHostFindElement(@"Replace") && SIMHostFindElement(@"All"));
+  [f.activeFindSession performSingleReplacementWithSearchQuery:@"cat" replacementString:@"dog" options:nil];
+  CHECK([t.text hasPrefix:@"The dog sat on the mat. Cats"] && f.activeFindSession.resultCount == 3);
+  [f.activeFindSession replaceAllInstancesOfSearchQuery:@"cat" withReplacementString:@"dog" options:nil];
+  CHECK([t.text hasPrefix:@"The dog sat on the mat. dogs condogenate."] && [t.text hasSuffix:@"One last dog."] && f.activeFindSession.resultCount == 0);
+  [f dismissFindNavigator];
+  SIMHostAdvance(0.8);
+  CHECK(!f.findNavigatorVisible && !f.activeFindSession && !SIMHostFindElement(@"Find"));
+  t.text = @"";
+
+  UIPasteControlConfiguration *pc = [UIPasteControlConfiguration new];
+  pc.baseBackgroundColor = UIColor.systemRedColor;
+  UIPasteControl *p = [[UIPasteControl alloc] initWithConfiguration:pc];
+  UIPasteboard.generalPasteboard.items = @[];
+  p.target = t;
+  CGSize z = p.intrinsicContentSize;
+  p.frame = CGRectMake(100, 500, z.width, z.height);
+  [c.view addSubview:p];
+  [t becomeFirstResponder];
+  SIMHostAdvance(0.6);
+  SIMHostTap(p.center);
+  SIMHostAdvance(0.2);
+  CHECK(t.text.length == 0);
+  UIPasteboard.generalPasteboard.string = @"pasted";
+  SIMHostAdvance(0.2);
+  WriteOutput(dir, @"paste-control");
+  p.frame = CGRectMake(100, 300, z.width, z.height);
+  SIMHostAdvance(0.1);
+  SIMHostTap(p.center);
+  SIMHostAdvance(0.2);
+  CHECK([t.text isEqualToString:@"pasted"]);
+  [t resignFirstResponder];
+  [p removeFromSuperview];
+  [t removeFromSuperview];
+  SIMHostAdvance(0.6);
+
+  LetterGrid *g = [LetterGrid new];
+  UICollectionViewFlowLayout *l = [UICollectionViewFlowLayout new];
+  l.itemSize = CGSizeMake(100, 100);
+  l.sectionInset = UIEdgeInsetsMake(10, 10, 10, 20);
+  UICollectionView *cv = [[UICollectionView alloc] initWithFrame:c.view.bounds collectionViewLayout:l];
+  [cv registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  cv.dataSource = g;
+  [c.view addSubview:cv];
+  SIMHostAdvance(0.3);
+  WriteOutput(dir, @"grid-index");
+  SIMHostTap(CGPointMake(386, 852 / 2.0 + 30));
+  SIMHostAdvance(0.2);
+  CHECK(cv.contentOffset.y > 1500 && cv.contentOffset.y < 4500);
+  [cv removeFromSuperview];
+
+  UIFontPickerViewController *fp = [UIFontPickerViewController new];
+  fp.delegate = g;
+  [c presentViewController:fp animated:YES completion:nil];
+  SIMHostAdvance(1);
+  WriteOutput(dir, @"font-picker");
+  SIMHostTap(CGPointMake(120, 280));
+  SIMHostAdvance(1);
+  CHECK(g.picks == 1 && fp.selectedFontDescriptor && !c.presentedViewController);
+  gWindow.rootViewController = was;
+  SIMHostAdvance(0.3);
+}
+
+// A view that lays out its own text, one line of ten-point-wide letters, with positions of its own.
+@interface OwnPosition : UITextPosition
+@property(nonatomic) NSInteger i;
+@end
+@implementation OwnPosition
+@end
+@interface OwnRange : UITextRange
+@property(nonatomic) NSInteger a, b;
+@end
+static OwnPosition *At(NSInteger i) { OwnPosition *p = [OwnPosition new]; p.i = i; return p; }
+@implementation OwnRange
+- (UITextPosition *)start { return At(_a); }
+- (UITextPosition *)end { return At(_b); }
+- (BOOL)isEmpty { return _a == _b; }
+@end
+static OwnRange *Span(NSInteger a, NSInteger b) { OwnRange *r = [OwnRange new]; r.a = MIN(a, b); r.b = MAX(a, b); return r; }
+@interface OwnRect : UITextSelectionRect { @public CGRect at; }
+@end
+@implementation OwnRect
+- (CGRect)rect { return at; }
+@end
+@interface OwnText : UIView <UITextInput>
+@property(nonatomic, strong) NSMutableString *text;
+@end
+@implementation OwnText { UITextInputStringTokenizer *_tokenizer; }
+@synthesize selectedTextRange = _selectedTextRange, markedTextStyle, inputDelegate;
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (BOOL)hasText { return _text.length > 0; }
+- (void)insertText:(NSString *)t { OwnRange *r = (OwnRange *)self.selectedTextRange; [_text replaceCharactersInRange:NSMakeRange(r.a, r.b - r.a) withString:t]; self.selectedTextRange = Span(r.a + t.length, r.a + t.length); }
+- (void)deleteBackward {}
+- (UITextPosition *)beginningOfDocument { return At(0); }
+- (UITextPosition *)endOfDocument { return At(_text.length); }
+- (NSString *)textInRange:(UITextRange *)r { OwnRange *o = (OwnRange *)r; return [_text substringWithRange:NSMakeRange(o.a, o.b - o.a)]; }
+- (void)replaceRange:(UITextRange *)r withText:(NSString *)t {}
+- (UITextRange *)textRangeFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return Span([(OwnPosition *)a i], [(OwnPosition *)b i]); }
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p offset:(NSInteger)o { NSInteger i = [(OwnPosition *)p i] + o; return i < 0 || i > (NSInteger)_text.length ? nil : At(i); }
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p inDirection:(UITextLayoutDirection)d offset:(NSInteger)o { return [self positionFromPosition:p offset:d == UITextLayoutDirectionLeft ? -o : o]; }
+- (NSComparisonResult)comparePosition:(UITextPosition *)a toPosition:(UITextPosition *)b { NSInteger x = [(OwnPosition *)a i], y = [(OwnPosition *)b i]; return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame; }
+- (NSInteger)offsetFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return [(OwnPosition *)b i] - [(OwnPosition *)a i]; }
+- (UITextRange *)markedTextRange { return nil; }
+- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r {}
+- (void)unmarkText {}
+- (CGRect)caretRectForPosition:(UITextPosition *)p { return CGRectMake([(OwnPosition *)p i] * 10, 0, 2, 20); }
+- (CGRect)firstRectForRange:(UITextRange *)r { OwnRange *o = (OwnRange *)r; return CGRectMake(o.a * 10, 0, (o.b - o.a) * 10, 20); }
+- (NSArray *)selectionRectsForRange:(UITextRange *)r { OwnRect *o = [OwnRect new]; o->at = [self firstRectForRange:r]; return @[ o ]; }
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p { return At(MAX(0, MIN((NSInteger)_text.length, (NSInteger)round(p.x / 10)))); }
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p withinRange:(UITextRange *)r { return [self closestPositionToPoint:p]; }
+- (UITextRange *)characterRangeAtPoint:(CGPoint)p { return nil; }
+- (id<UITextInputTokenizer>)tokenizer { if (!_tokenizer) _tokenizer = [[UITextInputStringTokenizer alloc] initWithTextInput:self]; return _tokenizer; }
+@end
+@interface BrowserWatcher : NSObject <UIDocumentBrowserViewControllerDelegate, UITextInteractionDelegate>
+@property(nonatomic) NSURL *picked, *made, *landed;
+@property(nonatomic) NSInteger begun, ended;
+@end
+@implementation BrowserWatcher
+- (void)documentBrowser:(UIDocumentBrowserViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)u { _picked = u.firstObject; }
+- (void)documentBrowser:(UIDocumentBrowserViewController *)c didRequestDocumentCreationWithHandler:(void (^)(NSURL *, UIDocumentBrowserImportMode))h { h(_made, UIDocumentBrowserImportModeMove); }
+- (void)documentBrowser:(UIDocumentBrowserViewController *)c didImportDocumentAtURL:(NSURL *)a toDestinationURL:(NSURL *)b { _landed = b; }
+- (void)interactionWillBegin:(UITextInteraction *)i { _begun++; }
+- (void)interactionDidEnd:(UITextInteraction *)i { _ended++; }
+@end
+static void TestOwnText(NSString *dir) {
+  UIViewController *was = gWindow.rootViewController, *c = [UIViewController new];
+  c.view.backgroundColor = UIColor.systemBackgroundColor;
+  gWindow.rootViewController = c;
+  BrowserWatcher *w = [BrowserWatcher new];
+  OwnText *t = [[OwnText alloc] initWithFrame:CGRectMake(40, 200, 300, 20)];
+  t.text = [@"hello brave world" mutableCopy];
+  [c.view addSubview:t];
+  UITextInteraction *i = [UITextInteraction textInteractionForMode:UITextInteractionModeEditable];
+  i.textInput = t;
+  i.delegate = w;
+  [t addInteraction:i];
+  SIMHostAdvance(0.3);
+  CHECK(t.subviews.count == 0 && i.gesturesForFailureRequirements.count > 0);
+  SIMHostTap(CGPointMake(40 + 71, 210));
+  SIMHostAdvance(0.8);
+  OwnRange *r = (OwnRange *)t.selectedTextRange;
+  CHECK(t.isFirstResponder && r.a == 7 && r.b == 7 && w.begun == 1 && w.ended == 1);
+  CHECK(t.subviews.count == 1);
+  NEAR(t.subviews.firstObject.frame.origin.x, 70, 0.1);
+  SIMHostType(@"xy");
+  SIMHostAdvance(0.3);
+  CHECK([t.text isEqualToString:@"hello bxyrave world"]);
+  NEAR(t.subviews.firstObject.frame.origin.x, 90, 0.1);
+  SIMHostTap(CGPointMake(40 + 81, 210));
+  SIMHostTap(CGPointMake(40 + 81, 210));
+  SIMHostAdvance(0.5);
+  r = (OwnRange *)t.selectedTextRange;
+  CHECK(r.a == 6 && r.b == 13 && t.subviews.count == 1);
+  NEAR(t.subviews.firstObject.subviews.firstObject.frame.size.width, 70, 0.1);
+  WriteOutput(dir, @"own-text");
+  [t removeInteraction:i];
+  [t resignFirstResponder];
+  [t removeFromSuperview];
+  SIMHostAdvance(0.8);
+
+  NSFileManager *m = NSFileManager.defaultManager;
+  w.made = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"Fresh note.txt"]];
+  [@"hi" writeToURL:w.made atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  UIDocumentBrowserViewController *b = [[UIDocumentBrowserViewController alloc] initForOpeningContentTypes:nil];
+  b.delegate = w;
+  gWindow.rootViewController = b;
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(365, 81));
+  SIMHostAdvance(0.5);
+  CHECK(w.landed && [m fileExistsAtPath:w.landed.path] && ![m fileExistsAtPath:w.made.path] && SIMHostFindElement(@"Fresh note"));
+  WriteOutput(dir, @"document-browser");
+  [m removeItemAtURL:w.landed error:NULL];
+  UIView *v = [UIView new];
+  v.hoverStyle = [UIHoverStyle styleWithShape:UIShape.capsuleShape];
+  CHECK(v.hoverStyle.shape && v.hoverStyle.enabled);
+  gWindow.rootViewController = was;
+  SIMHostAdvance(0.3);
+}
+
+// An animation of a name that only the app knows moves nothing, and still ends.
+@interface EndWatcher : NSObject <CAAnimationDelegate>
+@property(nonatomic) int begun, ended, finished;
+@end
+@implementation EndWatcher
+- (void)animationDidStart:(CAAnimation *)a { _begun++; }
+- (void)animationDidStop:(CAAnimation *)a finished:(BOOL)f { _ended++; _finished += f; }
+@end
+static void TestOwnAnimationName(void) {
+  UIView *v = Block(gWindow.rootViewController.view, 100, 100, 50);
+  EndWatcher *w = [EndWatcher new];
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"myOwnThing"];
+  a.fromValue = @0; a.toValue = @1; a.duration = 0.4; a.delegate = w;
+  [v.layer addAnimation:a forKey:@"own"];
+  SIMHostAdvance(0.2);
+  CHECK(w.begun == 1 && w.ended == 0 && [v.layer animationForKey:@"own"] && v.layer.presentationLayer.opacity == 1);
+  SIMHostAdvance(0.4);
+  CHECK(w.ended == 1 && w.finished == 1 && ![v.layer animationForKey:@"own"]);
+  [v.layer addAnimation:a forKey:@"own"];
+  SIMHostAdvance(0.1);
+  [v.layer removeAnimationForKey:@"own"];
+  SIMHostAdvance(0.1);
+  CHECK(w.ended == 2 && w.finished == 1);
+  [v removeFromSuperview];
+}
+
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -4034,6 +4574,12 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "traits")) TestTraits();
         if (!strcmp(argv[3], "physics")) TestDynamics();
         if (!strcmp(argv[3], "pages")) TestPages(dir);
+        if (!strcmp(argv[3], "services")) TestServices(dir);
+        if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
+        if (!strcmp(argv[3], "ownname")) TestOwnAnimationName();
+        if (!strcmp(argv[3], "owntext")) TestOwnText(dir);
+        if (!strcmp(argv[3], "finding")) TestFinding(dir);
+        if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
@@ -4052,9 +4598,15 @@ int main(int argc, char **argv) {
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
+    TestOwnAnimationName();
     TestTraits(); TestImageFiles(); TestListEditing(dir);
     TestDynamics();
     TestDragging(dir);
+    TestMoreTabs(dir);
+    TestFinding(dir);
+    TestOwnText(dir);
+    TestServices(dir);
+    TestZoomPages(dir);
     TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;

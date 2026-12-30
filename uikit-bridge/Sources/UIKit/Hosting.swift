@@ -29,6 +29,12 @@ private final class _Dismisser { let run: () -> Bool; init(_ run: @escaping () -
 }
 /// For views that take typed text, but show a keyboard of their own if any.
 @MainActor public func _simKeepKeyboardAway(_ v: UIView) { so_keep_keyboard_away(v._o) }
+/// A view that tells the keyboard which text is before its cursor, so that shift goes on and off by itself.
+public protocol _SIMTypedText: UIView { var _textBeforeCaret: String { get } }
+@MainActor public func _simUseTypedText(_ v: any _SIMTypedText) {
+    let text: @convention(c) (_P, _P) -> _P? = { o, _ in (_live(o) as? any _SIMTypedText).map { v in _ns(MainActor.assumeIsolated { v._textBeforeCaret }) } }
+    so_add_method(_classes.objc(for: type(of: v)), so_sel("simBeforeCaret"), unsafeBitCast(text, to: _P.self), "@@:", nil)
+}
 @MainActor public func _simUseRole(_ v: any _SIMAccessibilityRole) {
     let c = _classes.objc(for: type(of: v))
     guard _withRole.insert(c).inserted else { return }

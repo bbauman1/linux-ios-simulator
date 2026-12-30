@@ -233,11 +233,16 @@ public final class Planner {
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
         let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
         let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel"].contains($0.pathExtension) }
-        for source in sources where [.metal, .model].contains(fileRole(source.path)) && !models.contains(source.path) {
+        var shaders = sources.map(\.path).filter { fileRole($0) == .metal }
+        if !shaders.isEmpty, toolchain.metalCompiler.isEmpty {
+            diagnostics.warn("\(target.id): the toolchain file names no \"metalCompiler\", so Metal shaders are left out", path: shaders[0])
+            shaders = []
+        }
+        for source in sources where fileRole(source.path) == .model && !models.contains(source.path) {
             diagnostics.warn("\(source.path.pathExtension) files are not compiled yet", path: source.path)
         }
 
-        let resourceBundle = key.host || (target.resources.isEmpty && models.isEmpty) ? nil
+        let resourceBundle = key.host || (target.resources.isEmpty && models.isEmpty && shaders.isEmpty) ? nil
             : target.package.map { "\($0.name)_\(target.name)" }
         if let resourceBundle, !swift.isEmpty {
             swift.append(try write(Templates.bundleAccessor(resourceBundle, objcInterop: toolchain.objcInterop),
@@ -263,7 +268,8 @@ public final class Planner {
             if model.generatesObjectiveC { diagnostics.warn("\(target.id): Objective-C classes are not generated from models yet", path: path) }
             if model.generatesSwift, target.sources.contains(where: { fileRole($0.path) == .swift }) {
                 let output = layout.derived.appending(path: path.lastPathComponent.deletingPathExtension + "+CoreDataClasses.swift")
-                add("Generate classes for \(path.lastPathComponent)", tool("data-model-classes", (toolchain.objcInterop ? [] : ["--macros"]) + ["--output", output, path]),
+                add("Generate classes for \(path.lastPathComponent)", tool("data-model-classes", (toolchain.objcInterop ? [] : ["--macros"])
+                    + model.identifiable(in: sources.map(\.path).filter { fileRole($0) == .swift }).flatMap { ["--identifiable", $0] } + ["--output", output, path]),
                     inputs: Files.allFiles(path), outputs: [output])
                 swift.append(output)
             }
@@ -333,6 +339,11 @@ public final class Planner {
             output.bundles = [bundle]
         } else if let wrapper = layout.wrapper {
             completion += try planResources(target, layout, models: models, into: wrapper, infoPlist: true)
+        }
+
+        if !shaders.isEmpty, !key.host {
+            if let folder = output.bundles.first ?? layout.wrapper { completion.append(planShaders(shaders, of: target, into: folder)) }
+            else { diagnostics.warn("\(target.id): a static library has no place for Metal shaders, so they are left out", path: shaders[0]) }
         }
 
         switch target.kind {
@@ -556,7 +567,8 @@ public final class Planner {
         // Otherwise a lone file is treated as a script.
         if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
         if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
-        if let package = target.package { arguments += ["-package-name", c99Identifier(package.identity)] }
+        let packageName = target.package.map { c99Identifier($0.identity) } ?? settings.string("SWIFT_PACKAGE_NAME")
+        if !packageName.isEmpty { arguments += ["-package-name", packageName] }
         arguments += conditions(settings).flatMap { ["-D", $0] }
         arguments += SwiftFeatures.flags(settings)
         arguments += otherSwiftFlags(settings)
@@ -583,6 +595,8 @@ public final class Planner {
                     tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),
                                              "--overlay", overlay, "--output-map", outputMap]
                                             + (toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
+                                            + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
+                                            + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] : [])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter : [])),
                     inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool]
                         + (rewrites ? toolchain.sourceRewriter.filter { $0.hasPrefix("/") && Files.exists($0) } : []), outputs: [overlay])
@@ -746,6 +760,17 @@ public final class Planner {
             links.statics += more.statics.filter { !links.statics.contains($0) }
             links.libraries += more.libraries.filter { !links.libraries.contains($0) }
         }
+        // Importing a framework links it, even if the project does not list it. It is among the dependencies of something listed.
+        let unlisted = closure(of: key).filter { dependency in
+            dependency.host == key.host && [.framework, .staticFramework].contains(graph.targets[dependency.id]?.kind) && !links.statics.contains(dependency) && !links.libraries.contains(dependency)
+        }
+        if !unlisted.isEmpty {
+            let texts = ([key] + links.statics).flatMap { graph.targets[$0.id]?.sources ?? [] }.compactMap { readText(settings.expand($0.path)) }
+            for dependency in unlisted {
+                guard let framework = graph.targets[dependency.id], texts.contains(where: { ImportReport.imports(framework.moduleName, $0) }) else { continue }
+                if framework.kind == .framework { links.libraries.append(dependency) } else { links.statics.append(dependency) }
+            }
+        }
         var allObjects = objects
         var flags: [String] = linkFlags(target)
         var needsCxx = usesCxx
@@ -802,6 +827,17 @@ public final class Planner {
     }
 
     // MARK: Resources, copying and scripts
+
+    /// All of a target's shaders become one library, because they may call each other's functions.
+    private func planShaders(_ shaders: [String], of target: BuildTarget, into folder: String) -> String {
+        let settings = target.settings, output = folder.appending(path: "default.metallib")
+        let options = settings.list("MTL_HEADER_SEARCH_PATHS").flatMap { ["-I", $0] } + settings.list("MTL_PREPROCESSOR_DEFINITIONS").flatMap { ["-D", $0] }
+        // Shaders and the app's own code often share headers.
+        let headers = target.headers.map { settings.expand($0.path) }.filter(Files.exists)
+        add("Compile Metal shaders of \(target.name)", toolchain.metalCompiler + options + ["-o", output] + shaders,
+            inputs: shaders + headers + toolchain.metalCompiler.filter { $0.hasPrefix("/") && Files.exists($0) }, outputs: [output])
+        return output
+    }
 
     private func planCopy(_ source: String, to destination: String, _ layout: Layout, inputs: [String]) -> String {
         let stamp = layout.intermediates.appending(

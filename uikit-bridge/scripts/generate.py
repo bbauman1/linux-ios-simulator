@@ -48,7 +48,7 @@ NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer"
 # Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
-NARROWED = {"UIScrollView": "delegate", "UINavigationController": "delegate", "UIPresentationController": "delegate"}
+NARROWED = {"UIScrollView": "delegate", "UINavigationController": "delegate", "UIPresentationController": "delegate", "UIPageControlProgress": "delegate"}
 # #colorLiteral and #imageLiteral. The initializers are `required`, so an extension can't have them.
 LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) { self.init(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha)) }",
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
@@ -146,13 +146,15 @@ class World:
         if "&" in text: return T(f"any {text}", "_P?", lambda e: f"_object({e})", lambda e: f"_w(protocol: (any {text}).self, {e}) {{ _ in fatalError() }}!")
         if text == "UIContentConfiguration": return T("any UIContentConfiguration", "_P?", lambda e: f"_content({e})", lambda e: f"_contentValue({e}!)")
         if text == "NSCopying": return T("any NSCopying", "_P?", lambda e: f"_any({e})!", lambda e: f"_copying({e}!)")
+        if text == "NSObjectProtocol": return T("any NSObjectProtocol", "_P?", lambda e: f"_any({e})!", lambda e: f"_fromAny({e}!) as! any NSObjectProtocol")
         if text not in self.protocols: raise Unsupported("protocol " + text)
         return T(f"any {text}", "_P?", lambda e: f"_object({e})", lambda e: f"_w(protocol: (any {text}).self, {e}) {{ _Proxy_{text}($0) }}!")
 
     def generic_type(self, name, args):
         if name in ("UnsafeMutablePointer", "UnsafePointer"):
             x = args[0].replace("SIMFloat", "CGFloat")
-            if x not in ("CGFloat", "CGPoint"): raise Unsupported(name + "<" + x + ">")
+            x = {"BOOL": "ObjCBool", "Bool": "ObjCBool", "CGGlyph": "UInt16", "Int": "Int", "UInt": "UInt"}.get(x, x)
+            if x not in ("CGFloat", "CGPoint", "CGRect", "CGSize", "NSRange", "ObjCBool", "UInt16", "Float", "Int", "UInt", "UInt8", "NSLayoutManager.GlyphProperty"): raise Unsupported(name + "<" + x + ">")
             if name == "UnsafePointer": return T(f"UnsafePointer<{x}>", "_P?", lambda e: f"_P(mutating: {e})", lambda e: f"UnsafePointer({e}!.assumingMemoryBound(to: {x}.self))", "^d")
             return T(f"UnsafeMutablePointer<{x}>", "_P?", lambda e: f"_P({e})", lambda e: f"{e}!.assumingMemoryBound(to: {x}.self)", "^d")
         if name == "Unmanaged": return self.type(args[0])
@@ -190,6 +192,9 @@ class World:
         if n in ("BOOL", "Bool"): t = T("Bool", "UInt8", lambda e: f"({e} ? 1 : 0)", lambda e: f"({e} != 0)", "C"); t.default = "false"; return t
         if n == "SIMFloat": t = T("CGFloat", "Double", lambda e: f"Double({e})", lambda e: f"CGFloat({e})", "d"); t.default = "0"; return t
         if n in ("NSTimeInterval", "CFTimeInterval"): return T("TimeInterval", "Double", lambda e: e, lambda e: e, "d")
+        if n in ("NSComparisonResult", "ComparisonResult"): return T("ComparisonResult", "Int", lambda e: f"{e}.rawValue", lambda e: f"ComparisonResult(rawValue: {e})!", "q")
+        if n in ("NSStringCompareOptions", "NSString.CompareOptions"): return T("NSString.CompareOptions", "UInt", lambda e: f"{e}.rawValue", lambda e: f"NSString.CompareOptions(rawValue: {e})", "Q")
+        if n == "CGGlyph": return T("UInt16", "UInt16", lambda e: e, lambda e: e, "S")
         if n == "NSRange": return T("NSRange", "SORange", lambda e: f"_cRange({e})", lambda e: f"NSRange(location: {e}.a, length: {e}.b)", "{_NSRange=QQ}")
         if n in SCALARS: t = T(n, n, lambda e: e, lambda e: e, SCALARS[n]); t.default = "0"; return t
         if n in STRUCTS:
@@ -420,7 +425,9 @@ class Generator:
         found.update({usr: x["key.name"] for usr, (x, _, outer) in self.globals.items() if outer == full})
         for usr, name in found.items():
             shown = f"`{name}`" if name in KEYWORDS else name
-            self.line(f"  public static let {shown} = {self.load(usr.split('@')[-1], self.w.named(full))}")
+            own = re.search(r": ([^{:]*)$", self.globals[usr][1]) if usr in self.globals else None  # UIContentSizeCategory.didChangeNotification isn't a category
+            t = self.w.type(own[1].strip()) if own and "NSNotification" in own[1] else self.w.named(full)
+            self.line(f"  public static let {shown} = {self.load(usr.split('@')[-1], t)}")
 
     def load(self, c_name, t):
         if c_name not in self.exports: self.exports.append(c_name)

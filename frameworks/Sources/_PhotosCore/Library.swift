@@ -1,0 +1,129 @@
+import CoreGraphics
+@_exported import CoreTransferable
+@_exported import Foundation
+import FoundationAdditions
+import ImageIO
+@_exported import UniformTypeIdentifiers
+
+// What Photos and PhotosUI share: the pictures and films in one folder, which stands for the device's photo library.
+// It is the folder in SIM_PHOTOS. Without that, a few pictures are drawn into the app's caches, so that a picker is never empty.
+
+/// A picture or film in the library.
+public struct _PhotoAsset: Hashable, Identifiable, Sendable {
+  /// The path within the library. It serves as `itemIdentifier` and `localIdentifier`.
+  public let id: String
+  public let url: URL, type: UTType, date: Date
+  public init(id: String, url: URL, type: UTType, date: Date) { (self.id, self.url, self.type, self.date) = (id, url, type, date) }
+  public var isVideo: Bool { type.conforms(to: .movie) }
+  /// Without reading the picture. Nil for films.
+  public var pixelSize: CGSize? {
+    guard !isVideo, let source = CGImageSourceCreateWithURL(url as CFURL, nil), let values = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+          let width = (values["PixelWidth"] as? NSNumber)?.doubleValue, let height = (values["PixelHeight"] as? NSNumber)?.doubleValue else { return nil }
+    return CGSize(width: width, height: height)
+  }
+  /// Upright, and at most this many pixels on its longer side.
+  public func image(maxPixelSize: Int? = nil) -> CGImage? {
+    guard !isVideo, let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    var options: [String: Any] = ["kCGImageSourceCreateThumbnailFromImageAlways": true, "kCGImageSourceCreateThumbnailWithTransform": true]
+    if let maxPixelSize { options["kCGImageSourceThumbnailMaxPixelSize"] = maxPixelSize }
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+  }
+  public func itemProvider() -> NSItemProvider {
+    let provider = NSItemProvider(), url = url
+    provider.suggestedName = url.deletingPathExtension().lastPathComponent
+    provider.registerFileRepresentation(forTypeIdentifier: type.identifier, fileOptions: [], visibility: .all) { done in done(url, false, nil); return nil }
+    return provider
+  }
+}
+public final class _PhotoLibrary: @unchecked Sendable {
+  public static let shared = _PhotoLibrary()
+  /// Sent after `add` and `remove`, on the thread that called them.
+  public static let didChange = Notification.Name("SimulatorPhotoLibraryDidChange")
+  private let lock = NSLock()
+  private var known: URL?
+
+  public var folder: URL {
+    lock.withLock {
+      if let known { return known }
+      let folder: URL
+      if let path = ProcessInfo.processInfo.environment["SIM_PHOTOS"], !path.isEmpty { folder = URL(fileURLWithPath: path) } else {
+        folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("SimulatorPhotos")
+        if !FileManager.default.fileExists(atPath: folder.path) { SamplePictures.write(to: folder) }
+      }
+      known = folder
+      return folder
+    }
+  }
+  /// The newest first.
+  public func assets() -> [_PhotoAsset] {
+    let root = folder.resolvingSymlinksInPath()
+    var result: [_PhotoAsset] = []
+    for case let path as String in FileManager.default.enumerator(atPath: root.path) ?? .init() where !path.split(separator: "/").contains(where: { $0.hasPrefix(".") }) {
+      if let asset = asset(path, in: root) { result.append(asset) }
+    }
+    return result.sorted { ($1.date, $0.id) < ($0.date, $1.id) }
+  }
+  public func asset(id: String) -> _PhotoAsset? { id.split(separator: "/").contains("..") ? nil : asset(id, in: folder.resolvingSymlinksInPath()) }
+  private func asset(_ path: String, in root: URL) -> _PhotoAsset? {
+    let url = root.appendingPathComponent(path)
+    guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image) || type.conforms(to: .movie),
+          let values = try? FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path) else { return nil }
+    return _PhotoAsset(id: path, url: url, type: type, date: values[.modificationDate] as? Date ?? .distantPast)
+  }
+  /// Saves a picture or film as a new asset. This writes into the folder of SIM_PHOTOS.
+  @discardableResult public func add(_ data: Data, type: UTType) throws -> _PhotoAsset {
+    let folder = folder, name = "IMG_\(UUID().uuidString.prefix(8)).\(type.preferredFilenameExtension ?? "png")"
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try data.write(to: folder.appendingPathComponent(name), options: .atomic)
+    NotificationCenter.default.post(name: Self.didChange, object: self)
+    guard let asset = asset(id: name) else { throw CocoaError(.fileWriteUnknown) }
+    return asset
+  }
+  public func remove(_ asset: _PhotoAsset) throws {
+    try FileManager.default.removeItem(at: asset.url)
+    NotificationCenter.default.post(name: Self.didChange, object: self)
+  }
+}
+
+/// Eight landscapes under different skies, the same each time.
+private enum SamplePictures {
+  static func write(to folder: URL) {
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let skies: [(UInt32, UInt32, UInt32)] = [(0x4A90D9, 0xD8ECFA, 0x3F7D4E), (0xF2709C, 0xFFC29B, 0x5B3A6E), (0x141E4A, 0x5B5FA8, 0x10182E), (0x36B5A2, 0xF5F3C7, 0x2A6E63),
+                                             (0xF7B733, 0xFFF0C2, 0xB5651D), (0x8E9EAB, 0xEEF2F3, 0x55626B), (0x7F53AC, 0xF3C5FF, 0x3D2C5E), (0xD9483B, 0xFAD0A0, 0x4A1F2B)]
+    for (index, colors) in skies.enumerated() {
+      let isTall = index % 3 == 1, width = isTall ? 900 : 1200, height = isTall ? 1200 : 900
+      guard let image = draw(colors, index, width, height) else { continue }
+      let url = folder.appendingPathComponent("IMG_\(String(format: "%04d", index + 1)).png")
+      guard let target = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { continue }
+      CGImageDestinationAddImage(target, image, nil)
+      _ = CGImageDestinationFinalize(target)
+      try? FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_735_689_600 + Double(index) * 86_400)], ofItemAtPath: url.path)
+    }
+  }
+  private static func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
+    CGColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: alpha)
+  }
+  private static func draw(_ colors: (UInt32, UInt32, UInt32), _ index: Int, _ width: Int, _ height: Int) -> CGImage? {
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!, w = CGFloat(width), h = CGFloat(height)
+    guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+          let sky = CGGradient(colorsSpace: space, colors: [color(colors.1), color(colors.0)] as CFArray, locations: [0, 1]) else { return nil }
+    context.drawLinearGradient(sky, start: CGPoint(x: 0, y: h * 0.3), end: CGPoint(x: 0, y: h), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    let sun = CGFloat(110 + index * 9), x = w * (0.2 + 0.08 * CGFloat(index))
+    context.setFillColor(color(0xFFFFFF, 0.85))
+    context.fillEllipse(in: CGRect(x: x, y: h * 0.62, width: sun, height: sun))
+    for layer in 0..<3 {
+      let base = h * (0.42 - 0.13 * CGFloat(layer)), path = CGMutablePath()
+      path.move(to: .zero)
+      for step in 0...60 {
+        let t = CGFloat(step) / 60, wave = sin(t * .pi * CGFloat(2 + layer) + CGFloat(index) * 1.3 + CGFloat(layer) * 2)
+        path.addLine(to: CGPoint(x: t * w, y: base + wave * h * 0.06))
+      }
+      path.addLine(to: CGPoint(x: w, y: 0)); path.closeSubpath()
+      context.addPath(path)
+      context.setFillColor(color(colors.2, 0.45 + 0.27 * CGFloat(layer)))
+      context.fillPath()
+    }
+    return context.makeImage()
+  }
+}

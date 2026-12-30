@@ -36,6 +36,7 @@ final class Log: @unchecked Sendable {
     private let lock = NSLock(); private var items: [String] = [], bytes = Data()
     func add(_ item: String) { lock.withLock { items.append(item) } }
     func add(_ data: Data) { lock.withLock { bytes.append(data) } }
+    func reset() { lock.withLock { items = [] } }
     var all: [String] { lock.withLock { items } }
     var data: Data { lock.withLock { bytes } }
     func wait(_ test: @Sendable (Log) -> Bool) async -> Bool {
@@ -136,12 +137,80 @@ extension Main {
             same(datagrams.all.filter { $0 == "accepted" }.count, 1, "one connection for each peer")
             udp.cancel(); server.cancel(); peers.cancel()
 
-            let secure = NWConnection(host: "127.0.0.1", port: 443, using: .tls), tls = Log()
-            secure.stateUpdateHandler = { if case .failed = $0 { tls.add("failed") } }
-            secure.start(queue: queue)
-            sure(await tls.wait(for: "failed"), "TLS fails instead of sending in the clear")
+            try await secure()
         } catch { check(false, "\(error)") }
     }
 }
 extension NWParameters { var isUDP: Bool { defaultProtocolStack.transportProtocol is NWProtocolUDP.Options } }
 func sure(_ value: Bool, _ what: String) { check(value, what) }
+
+extension Main {
+    /// Against `openssl s_server -rev`, which sends each line back reversed, with certificates made here.
+    static func secure() async throws {
+        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/openssl") else { return print("  no openssl command: leaving out TLS") }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tls-\(getpid())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func openssl(_ line: String) throws -> Process {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/openssl"); process.currentDirectoryURL = folder
+            process.arguments = line.split(separator: " ").map(String.init)
+            process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice; process.standardInput = Pipe()
+            try process.run()
+            return process
+        }
+        func make(_ line: String) throws { let p = try openssl(line); p.waitUntilExit(); same(p.terminationStatus, 0, line) }
+        for (name, days) in [("good", 30), ("other", 30)] { try make("req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout \(name).key -out \(name).pem -days \(days) -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1") }
+        setenv("SSL_CERT_FILE", folder.appendingPathComponent("good.pem").path, 1)
+        defer { unsetenv("SSL_CERT_FILE") }
+
+        // A free port for each server
+        func free() async throws -> UInt16 {
+            let l = try NWListener(using: .tcp), log = Log()
+            l.stateUpdateHandler = { log.add("\($0)") }; l.start(queue: queue)
+            sure(await log.wait(for: "ready"), "a free port"); let port = l.port!.rawValue; l.cancel(); sure(await log.wait(for: "cancelled"), "freed")
+            return port
+        }
+        func attempt(_ host: String, _ port: UInt16, _ change: (NWProtocolTLS.Options) -> Void = { _ in }) async -> (NWConnection, Log) {
+            let options = NWProtocolTLS.Options(), log = Log()
+            change(options)
+            for _ in 0..<100 {  // until the server listens
+                let c = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port)!, using: NWParameters(tls: options))
+                c.stateUpdateHandler = { log.add("\($0)") }
+                c.start(queue: queue)
+                c.send(content: Data("hello\n".utf8), completion: .contentProcessed { log.add("sent \($0 == nil)") })  // waits for the handshake
+                _ = await log.wait { $0.all.contains { $0 == "ready" || $0.hasPrefix("failed") || $0.hasPrefix("waiting") } }
+                guard log.all.contains(where: { $0.hasPrefix("waiting") }) else { return (c, log) }
+                c.cancel(); try? await Task.sleep(nanoseconds: 50_000_000)
+                sure(await log.wait(for: "cancelled"), "cancelled"); log.reset()
+            }
+            return (NWConnection(host: "x", port: 1, using: .tcp), log)
+        }
+        let port = try await free(), server = try openssl("s_server -accept \(port) -cert good.pem -key good.key -alpn h2,echo -rev -quiet")
+        defer { server.terminate() }
+        for version in [tls_protocol_version_t.TLSv12, .TLSv13] {
+            let (c, log) = await attempt("localhost", port) {
+                sec_protocol_options_add_tls_application_protocol($0.securityProtocolOptions, "echo")
+                sec_protocol_options_set_max_tls_protocol_version($0.securityProtocolOptions, version)
+            }
+            check(log.all.contains("ready"), "TLS ready: \(log.all)")
+            c.receive(minimumIncompleteLength: 6, maximumLength: 100) { data, _, _, _ in log.add(data ?? Data()); log.add("got") }
+            sure(await log.wait(for: "got"), "answer"); same(String(decoding: log.data, as: UTF8.self), "olleh\n", "encrypted both ways")
+            let metadata = (c.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata)?.securityProtocolMetadata
+            same(metadata.map(sec_protocol_metadata_get_negotiated_tls_protocol_version), version, "version")
+            same(metadata.flatMap { sec_protocol_metadata_get_negotiated_protocol($0) }.map { String(cString: $0) }, "echo", "protocol")
+            c.cancel(); sure(await log.wait(for: "cancelled"), "TLS cancelled")
+        }
+        let (byAddress, log) = await attempt("127.0.0.1", port); check(log.all.contains("ready"), "certificate for an address"); byAddress.cancel()
+        let (wrong, wrongLog) = await attempt("localhost", port) { sec_protocol_options_set_tls_server_name($0.securityProtocolOptions, "example.com") }
+        check(wrongLog.all.contains { $0.contains("-9843") } && !wrongLog.all.contains("ready"), "another host's certificate: \(wrongLog.all)")
+        sure(await wrongLog.wait(for: "sent false"), "nothing sent"); wrong.cancel()
+
+        let second = try await free(), untrusted = try openssl("s_server -accept \(second) -cert other.pem -key other.key -rev -quiet")
+        defer { untrusted.terminate() }
+        let (stranger, strangerLog) = await attempt("localhost", second)
+        check(strangerLog.all.contains { $0.contains("-9807") || $0.contains("-9808") }, "unknown certificate: \(strangerLog.all)"); stranger.cancel()
+        let (allowed, allowedLog) = await attempt("localhost", second) { sec_protocol_options_set_peer_authentication_required($0.securityProtocolOptions, false) }
+        check(allowedLog.all.contains("ready"), "allowed by the app"); allowed.cancel()
+    }
+}

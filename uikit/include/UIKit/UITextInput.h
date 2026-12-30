@@ -24,13 +24,34 @@ typedef NS_ENUM(NSInteger, UIReturnKeyType) {
   UIReturnKeyDefault, UIReturnKeyGo, UIReturnKeyGoogle, UIReturnKeyJoin, UIReturnKeyNext, UIReturnKeyRoute, UIReturnKeySearch, UIReturnKeySend,
   UIReturnKeyYahoo, UIReturnKeyDone, UIReturnKeyEmergencyCall, UIReturnKeyContinue,
 };
+typedef NS_ENUM(NSInteger, UITextInlinePredictionType) { UITextInlinePredictionTypeDefault, UITextInlinePredictionTypeNo, UITextInlinePredictionTypeYes };
+typedef NS_ENUM(NSInteger, UITextMathExpressionCompletionType) { UITextMathExpressionCompletionTypeDefault, UITextMathExpressionCompletionTypeNo, UITextMathExpressionCompletionTypeYes };
+typedef NS_ENUM(NSInteger, UIWritingToolsBehavior) { UIWritingToolsBehaviorNone = -1, UIWritingToolsBehaviorDefault = 0, UIWritingToolsBehaviorComplete, UIWritingToolsBehaviorLimited };
 typedef NSString *UITextContentType NS_TYPED_ENUM;
+/// Kept for the app to read: there is nothing to fill in here.
+UIKIT_EXTERN UITextContentType const
+    UITextContentTypeName, UITextContentTypeNamePrefix, UITextContentTypeGivenName, UITextContentTypeMiddleName,
+    UITextContentTypeFamilyName, UITextContentTypeNameSuffix, UITextContentTypeNickname, UITextContentTypeJobTitle,
+    UITextContentTypeOrganizationName, UITextContentTypeLocation, UITextContentTypeFullStreetAddress, UITextContentTypeStreetAddressLine1,
+    UITextContentTypeStreetAddressLine2, UITextContentTypeAddressCity, UITextContentTypeAddressState, UITextContentTypeAddressCityAndState,
+    UITextContentTypeSublocality, UITextContentTypeCountryName, UITextContentTypePostalCode, UITextContentTypeTelephoneNumber,
+    UITextContentTypeEmailAddress, UITextContentTypeURL, UITextContentTypeCreditCardNumber, UITextContentTypeCreditCardName,
+    UITextContentTypeCreditCardGivenName, UITextContentTypeCreditCardMiddleName, UITextContentTypeCreditCardFamilyName, UITextContentTypeCreditCardSecurityCode,
+    UITextContentTypeCreditCardExpiration, UITextContentTypeCreditCardExpirationMonth, UITextContentTypeCreditCardExpirationYear, UITextContentTypeCreditCardType,
+    UITextContentTypeUsername, UITextContentTypePassword, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode,
+    UITextContentTypeDateTime, UITextContentTypeFlightNumber, UITextContentTypeShipmentTrackingNumber, UITextContentTypeBirthdate,
+    UITextContentTypeBirthdateDay, UITextContentTypeBirthdateMonth, UITextContentTypeBirthdateYear, UITextContentTypeCellularEID,
+    UITextContentTypeCellularIMEI;
 @class UIResponder;
 @protocol UITextInputTraits <NSObject>
 @optional
 @property(nonatomic) UITextAutocapitalizationType autocapitalizationType;
 @property(nonatomic) UITextAutocorrectionType autocorrectionType;
 @property(nonatomic) UITextSpellCheckingType spellCheckingType;
+/// Kept: nothing predicts, solves or rewrites text here.
+@property(nonatomic) UITextInlinePredictionType inlinePredictionType;
+@property(nonatomic) UITextMathExpressionCompletionType mathExpressionCompletionType;
+@property(nonatomic) UIWritingToolsBehavior writingToolsBehavior;
 /// The smart types are kept but do nothing: typed text is never changed.
 @property(nonatomic) UITextSmartQuotesType smartQuotesType;
 @property(nonatomic) UITextSmartDashesType smartDashesType;

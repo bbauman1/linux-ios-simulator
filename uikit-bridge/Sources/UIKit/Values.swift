@@ -66,7 +66,13 @@ func _ns(_ i: DateInterval) -> _P { so_date_interval(i.start.timeIntervalSinceRe
 func _interval(_ p: _P) -> DateInterval { DateInterval(start: Date(timeIntervalSinceReferenceDate: so_date_interval_start(p)), duration: so_date_interval_duration(p)) }
 func _ns(_ b: Bundle) -> _P { so_identified(SO_BUNDLE, _ns(b.bundlePath)) }
 func _bundle(_ p: _P) -> Bundle { Bundle(path: _string(so_identifier(SO_BUNDLE, p))) ?? .main }
-func _ns(_ n: NSNumber) -> _P { so_number_double(n.doubleValue) }
+func _ns(_ n: NSNumber) -> _P {
+    switch UInt8(bitPattern: n.objCType.pointee) {
+    case UInt8(ascii: "d"), UInt8(ascii: "f"): return so_number_double(n.doubleValue)
+    case UInt8(ascii: "B"): return so_number_bool(n.boolValue)
+    default: return so_number_int(n.int64Value)
+    }
+}
 func _ns(_ e: Error) -> _P { let n = e as NSError; return so_error(_ns(n.domain), n.code, _ns(n.localizedDescription)) }
 func _error(_ p: _P) -> Error { NSError(domain: _string(so_error_domain(p)), code: so_error_code(p), userInfo: [NSLocalizedDescriptionKey: _string(so_error_message(p))]) }
 
@@ -111,7 +117,8 @@ func _any(_ v: Any?) -> _P? {
     case let v as _SIMObject: return v._p
     case let v as any _SIMValue: return v._pointer
     case let v as String: return _ns(v)
-    case let v as NSNumber where Swift.type(of: v as Any) is AnyClass: return so_number_double(v.doubleValue)
+    // Swift's own numbers can be cast to NSNumber too, but keep their kind below.
+    case let n as NSNumber where Swift.type(of: v) is AnyClass: return _ns(n)
     case let v as Bool: return so_number_bool(v)
     case let v as Double: return so_number_double(v)
     case let v as CGFloat: return so_number_double(Double(v))
@@ -171,6 +178,14 @@ func _fromAny(_ p: _P?) -> Any? {
     case SO_ATTRIBUTED: return _attributed(p)
     case SO_BOX: return Unmanaged<_Box>.fromOpaque(so_box_context(p)).takeUnretainedValue().value
     case SO_NULL: return NSNull()
+    case SO_VALUE:
+        var n = [Double](repeating: 0, count: 4)
+        switch so_value_geometry(p, &n) {
+        case 4: return NSValue(rect: CGRect(x: n[0], y: n[1], width: n[2], height: n[3]))
+        case 3: return NSValue(size: CGSize(width: n[0], height: n[1]))
+        case 2: return NSValue(point: CGPoint(x: n[0], y: n[1]))
+        default: return _values[so_object_class(p)]?(p) ?? _wrap(p)
+        }
     case SO_NSERROR: return _error(p)
     case SO_TIME_ZONE: return _timeZone(p)
     case SO_LOCALE: return _locale(p)
