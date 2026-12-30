@@ -26,13 +26,6 @@
    "on": "cbcdb2e474443063f2cd13c7bddaa1e57c8f0e7c"
   },
   {
-   "pr": 489,
-   "branch": "metal/video",
-   "sha": "951d4f3c098c22330809d1697e00d19039ca6c05",
-   "title": "Video for Metal apps: player frames, compositions, sound mixes, movies from clips, and UIKit in an app's own bitmaps",
-   "since": 1798656407.6666315
-  },
-  {
    "pr": 490,
    "branch": "compiler/interop",
    "sha": "9f3e7f8bafdaf74346c312dda7c9b3af1e50df3e",
@@ -50,33 +43,21 @@
  "refused": {
   "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed.",
   "426": "it conflicts with main in compiler/overlay/build-frameworks.py, frameworks/Sources/simd/Double.swift, xcode-build/Sources/simbuild/SimBuild.swift. Merge origin/main into your branch, commit, and run this again",
-  "484": "it conflicts with main in swiftui/Sources/SimRenderHost/StatusBar.swift, uikit/src/UILabel.m. Merge origin/main into your branch, commit, and run this again"
+  "484": "it conflicts with main in swiftui/Sources/SimRenderHost/StatusBar.swift, uikit/src/UILabel.m. Merge origin/main into your branch, commit, and run this again",
+  "489": "setup or the test apps fail on your branch together with main at cbcdb2e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 7 s\nBuilt frameworks in 204 s\nBuilt simbuild in 210 s\nBuilt swiftui in 73 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\nUIKIT_EXTERN NSString *const UIAccessibilityAssistiveTechnologyKey;\n                             ^\n/home/claude/verify/.sim/merge/.sim/build/uikit/headers/UIKit/UIAccessibility.h:60:30: note: please report this issue to the owners of 'UIKit'\nUIKIT_EXTERN NSString *const UIAccessibilityAssistiveTechnologyKey;\n                             ^\n/home/claude/verify/.sim/merge/.sim/build/uikit/headers/UIKit/NSAttributedStringDocuments.h:5:75: warning: imported declaration 'NSAttributedStringDocumentType' could not be mapped to 'NSAttributedString.DocumentType' [#ClangDeclarationImport]\ntypedef NSString *NSAttributedStringDocumentType NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentType);\n                                                                          ^\n/home/claude/verify/.sim/merge/.sim/build/uikit/headers/UIKit/NSAttributedStringDocuments.h:5:75: note: please report this issue to the owners of 'UIKit'\ntypedef NSString *NSAttributedStringDocumentType NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentType);\n                                                                          ^\n/home/claude/verify/.sim/merge/.sim/build/uikit/headers/UIKit/NSAttributedStringDocuments.h:6:83: warning: imported declaration 'NSAttributedStringDocumentAttributeKey' could not be mapped to 'NSAttributedString.DocumentAttributeKey' [#ClangDeclarationImport]\ntypedef NSString *NSAttributedStringDocumentAttributeKey NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentAttributeKey);\n                                                                                  ^\n/home/claude/verify/.sim/merge/.sim/build/uikit/headers/UIKit/NSAttributedStringDocuments.h:6:83: note: please report this issue to the owners of 'UIKit'\ntypedef NSString *NSAttributedStringDocumentAttributeKey NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentAttributeKey);\n                                                                                  ^\n/home/claude/verify/.sim/merge/.sim/build/uikit/headers/UIKit/NSAttributedStringDocuments.h:7:87: warning: imported declaration 'NSAttributedStringDocumentReadingOptionKey' could not be mapped to 'NSAttributedString.DocumentReadingOptionKey' [#ClangDeclarationImport]\ntypedef NSString *NSAttributedStringDocumentReadingOptionKey NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentReadingOptionKey);\n                                                                                      ^\n/home/claude/verify/.sim/merge/.sim/build/uikit/headers/UIKit/NSAttributedStringDocuments.h:7:87: note: please report this issue to the owners of 'UIKit'\ntypedef NSString *NSAttributedSt435 classes, 167 protocols, 5116 selectors, 45 skipped\nringDocumentReadingOptionKey NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.DocumentReadingOptionKey);\n                                                                                      ^\nTerminated"
  },
  "test": {
   "by": "several machines",
   "prs": [
    486,
    488,
-   489,
    490
   ],
-  "since": 1798656415.9817047,
-  "beat": 1798656984.827132
+  "since": 1798656812.9375875,
+  "beat": 1798656987.2485769
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "b4c95173",
-   "kind": "check",
-   "prs": [
-    489
-   ],
-   "shas": [
-    "951d4f3c098c22330809d1697e00d19039ca6c05"
-   ],
-   "since": 1798656415.9817047,
-   "beat": 1798656984.8271172
-  },
   {
    "by": "c9c56f3c",
    "kind": "check",
