@@ -5,7 +5,7 @@ usage: generate.py <toolchain usr folder> <staged headers> <GNUstep include fold
 
 Swift's own importer supplies every name, so they follow the rules that Apple's SDK gets. For each declaration this writes a
 Swift one that calls the Objective-C method, and for methods that an app can implement, a C function that Objective-C can call.
-Writes Generated.swift, Exports.m and skipped.txt (declarations that have no Swift counterpart yet).
+Writes Generated0.swift and so on, Exports.m and skipped.txt (declarations that have no Swift counterpart yet).
 """
 import json, pathlib, re, subprocess, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
@@ -555,7 +555,7 @@ class Generator:
             elif is_protocol: find = f"guard let v = _live(o) as? any {owner} else {{ {dead} }}"
             else: find = f"guard let l = _live(o) else {{ {dead} }}; let v = unsafeDowncast(l, to: {owner}.self)"
             iso = "@MainActor " if d.name in MAIN_METHODS else "" if owner in NONISOLATED_PROTOCOLS or not (is_protocol or self.is_main(owner)) else "@MainActor "
-            self.line(f"{iso}private func _f{n}(_ o: _P, _ s: _P{typed}) -> {ret.c} {{ {find}; {body} }}")
+            self.line(f"{iso}func _f{n}(_ o: _P, _ s: _P{typed}) -> {ret.c} {{ {find}; {body} }}")
             enc = ret.enc + "@:" + "".join(t.enc for t in params)
             entries.append(f'_Entry(name: "{d.name}", selector: {self.sel(selector)}, types: "{enc}", imp: unsafeBitCast({{ {iso}{closure_names(len(params))} in _f{n}({closure_names(len(params))}) }} as {iso}{c}, to: _P.self), isClass: {"true" if d.cls else "false"}, isOptional: {"true" if d.optional else "false"})')
         void = self.w.named("Void")
@@ -799,7 +799,7 @@ class Generator:
         typed = "".join(f", _ a{k}: {t.c}" for k, t in enumerate(ts)); names = "".join(f", a{k}" for k in range(len(ts)))
         c = self.cfunc(ts, "_P?")
         arguments = ", ".join(t.frm(f"a{k}") + ("" if not t.optional else " as Any?") for k, t in enumerate(ts))
-        self.pending.append(f"private func _f{n}(_ o: _P, _ s: _P{typed}) -> _P? {{ if let r = _create(o, {name}.self, {i}, [{arguments}]) {{ return r }}; return unsafeBitCast(_framework(o, s), to: ({c}).self)(o, s{names}) }}")
+        self.pending.append(f"func _f{n}(_ o: _P, _ s: _P{typed}) -> _P? {{ if let r = _create(o, {name}.self, {i}, [{arguments}]) {{ return r }}; return unsafeBitCast(_framework(o, s), to: ({c}).self)(o, s{names}) }}")
         return f'_Entry(name: "{d.name}", selector: {self.sel(d.selector)}, types: "@@:{"".join(t.enc for t in ts)}", imp: unsafeBitCast(_f{n} as {c}, to: _P.self))'
 
     def default(self, p):
@@ -815,6 +815,21 @@ class Generator:
         args = [(p.type, p.name) for p in d.params]
         call = f"unsafeBitCast(f, to: ({self.cfunc([t for t, _ in args], '_P?')}).self)({', '.join(['o', f'_S[{s}]!'] + [t.to(e) for t, e in args])})"
         self.line(f"  public {'override ' if override else ''}init({', '.join(p.declare() for p in d.params)}) {{ _begin(); super.init({a}); if _end() {{ _construct(self, {s}, {{ o, f in {call} }}) }} }}")
+
+    def write_parts(self):
+        """Several files of about the same size, so that Swift can compile them at the same time."""
+        blocks = []
+        for line in "\n".join(self.out).split("\n"):
+            # A declaration starts in the first column. An attribute alone on a line belongs to the one after it.
+            starts = line[:1] not in ("", " ", "}", ")", "]", "#", "/")
+            if starts and not (blocks and re.fullmatch(r"@[\w@() ,\"]+", blocks[-1][-1])): blocks.append([line])
+            elif blocks: blocks[-1].append(line)
+        imports = [b[0] for b in blocks if b[0].startswith("import ")]
+        blocks = ["\n".join(b) for b in blocks if not b[0].startswith("import ")]
+        parts = [[] for _ in range(PARTS)]; total = sum(map(len, blocks)); done = 0
+        for b in blocks: parts[min(PARTS - 1, done * PARTS // total)].append(b); done += len(b)
+        for old in self.outdir.glob("Generated*.swift"): old.unlink()
+        for i, part in enumerate(parts): (self.outdir / f"Generated{i}.swift").write_text("\n".join(["// Written by scripts/generate.py"] + imports + part) + "\n")
 
     def emit_functions(self):
         for usr, (e, text, outer) in self.globals.items():
@@ -863,10 +878,10 @@ class Generator:
         for name in order: self.emit_class(name)
         structs = [n for n in STRUCT_CLASSES if INNER[n] in self.w.classes]
         for name in structs: self.emit_struct(name)
-        self.line("func _generatedValues() -> [(String, (_P) -> Any)] {\n  [" + ",\n   ".join(f'("{self.w.classes[INNER[n]]["key.usr"].split(")")[-1]}", {{ {n}(_p: $0) }})' for n in structs) + "]\n}")
+        self.line(ONCE + " func _generatedValues() -> [(String, (_P) -> Any)] {\n  [" + ",\n   ".join(f'("{self.w.classes[INNER[n]]["key.usr"].split(")")[-1]}", {{ {n}(_p: $0) }})' for n in structs) + "]\n}")
         self.out += self.pending
         self.emit_functions()
-        self.line("func _generatedClasses() -> [_Generated] {\n  var all: [_Generated] = []")
+        self.line(ONCE + " func _generatedClasses() -> [_Generated] {\n  var all: [_Generated] = []")
         for i, (name, entries) in enumerate(self.class_tables):
             c = self.w.classes[name]["key.usr"].split(")")[-1]
             p = self.primary[name]
@@ -874,14 +889,14 @@ class Generator:
             maker = f'"$s5UIKit{len(name)}{name}C1xACyt_tcfC"' if name in self.makers else "nil"
             self.line(f'  all.append(_Generated(name: "{c}", type: {name}.self, make: _free {{ {name}({a}) }}, maker: {maker}, entries: _table{i}()))')
         self.line("  return all\n}")
-        for i, (name, entries) in enumerate(self.class_tables): self.line(f"private func _table{i}() -> [_Entry] {{ [{', '.join(entries)}] }}")
-        self.line("func _generatedProtocolList() -> [_GeneratedProtocol] {\n  var all: [_GeneratedProtocol] = []")
+        for i, (name, entries) in enumerate(self.class_tables): self.line(f"{ONCE} func _table{i}() -> [_Entry] {{ [{', '.join(entries)}] }}")
+        self.line(ONCE + " func _generatedProtocolList() -> [_GeneratedProtocol] {\n  var all: [_GeneratedProtocol] = []")
         for i, (name, entries) in enumerate(self.protocol_tables): self.line(f'  all.append(_GeneratedProtocol(name: "{name}", matches: {{ $0 is any {name}.Type }}, entries: _ptable{i}()))')
         self.line("  return all\n}")
-        for i, (name, entries) in enumerate(self.protocol_tables): self.line(f"private func _ptable{i}() -> [_Entry] {{ [{', '.join(entries)}] }}")
+        for i, (name, entries) in enumerate(self.protocol_tables): self.line(f"{ONCE} func _ptable{i}() -> [_Entry] {{ [{', '.join(entries)}] }}")
         for name, constant in NAMED.items(): self.line(f"let {constant} = {self.sel(name)}")
         self.sel("initWithCoder:")
-        (self.outdir / "Generated.swift").write_text("\n".join(self.out) + "\n")
+        self.write_parts()
         names = sorted(self.selectors, key=self.selectors.get)
         (self.outdir / "Exports.m").write_text("// Written by scripts/generate.py\n#import <UIKit/UIKit.h>\n#include \"SimObjC.h\"\n"
             + "const char *const so_selector_names[] = {" + ", ".join(f'"{n}"' for n in names) + "};\n" + f"const int so_selector_count = {len(names)};\n"
@@ -893,6 +908,10 @@ class Generator:
         (self.outdir / "selectors.json").write_text(json.dumps({k: v for k, v in table.items() if v}, indent=1, sort_keys=True))
         (self.outdir / "skipped.txt").write_text("\n".join(sorted(set(self.skipped))) + "\n")
         print(f"{len(self.w.classes)} classes, {len(self.w.protocols)} protocols, {len(names)} selectors, {len(set(self.skipped))} skipped")
+
+# The tables are read once, when the app starts. Optimizing them took a third of the build and gains nothing.
+ONCE = "@_optimize(none)"
+PARTS = 12
 
 def member_key(d): return (d.name, d.cls, d.selector)
 def closure_names(n): return ", ".join(["o", "s"] + [f"a{i}" for i in range(n)])

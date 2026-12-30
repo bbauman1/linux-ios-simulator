@@ -60,6 +60,21 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 // Measured on iOS 18.0 with the store on a phone on its side: a bar of 32 points, with each title beside its symbol.
 static BOOL Low(void) { return !Glass() && SIMSizeClass(YES) == UIUserInterfaceSizeClassCompact; }
 static CGFloat TabHeight(void) { return Low() ? 32 : 49; }
+// Symbols and titles blur as they come and go on glass.
+static void Appear(UIView *v, BOOL on) {
+  if ((v.alpha > 0) == on) return;
+  v.alpha = on ? 1 : 0;
+  NSTimeInterval d = UIView.inheritedAnimationDuration;
+  if (!Glass() || d <= 0 || !UIView.areAnimationsEnabled) return;
+  id blur = SIMFilter(@"gaussianBlur");
+  [blur setValue:@0 forKey:@"inputRadius"];
+  v.layer.filters = @[ blur ];
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"filters.gaussianBlur.inputRadius"];
+  a.fromValue = @(on ? 8 : 0); a.toValue = @(on ? 0 : 8);
+  a.duration = d;
+  a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+  [v.layer addAnimation:a forKey:@"simAppear"];
+}
 @implementation _UITabBarButton { @package BOOL _folded, _gone; UITabBarItem *_item; UIImageView *_icon; UILabel *_label, *_badge; UIView *_dot; }
 - (instancetype)initWithItem:(UITabBarItem *)item {
   if ((self = [super initWithFrame:CGRectZero])) {
@@ -115,8 +130,9 @@ static CGFloat TabHeight(void) { return Low() ? 32 : 49; }
   CGSize i = _icon.intrinsicContentSize, t = _label.intrinsicContentSize;
   CGFloat mid = CGRectGetMidX(self.bounds), k = UIScreen.mainScreen.scale, y = _folded ? self.bounds.size.height / 2 : Glass() ? 20 : 18;
   // Each part fades by itself: a group with an opacity would hide the glass from the parts that blend with it.
-  _icon.alpha = _gone ? 0 : 1;
-  _label.alpha = _dot.alpha = _folded ? 0 : 1;
+  Appear(_icon, !_gone);
+  Appear(_label, !_folded);
+  _dot.alpha = _folded ? 0 : 1;
   CGFloat x = round((mid - i.width / 2) * k) / k;
   if (!_item.image) i = CGSizeZero;
   _icon.frame = UIEdgeInsetsInsetRect(CGRectMake(x, round((y - i.height / 2) * k) / k, i.width, i.height), _item.imageInsets);
@@ -153,7 +169,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   NSArray<_UITabBarButton *> *_buttons;
   // Glass only. _bar holds the rest: _back, the tabs, the same tabs again as seen through the lens, and the lens.
   UIView *_bar, *_base, *_glow, *_over, *_overBase, *_room;
-  SIMGlassView *_lens, *_tail, *_accessoryGlass;  // the lens; the search button that splits off
+  SIMGlassView *_lens, *_below, *_tail, *_accessoryGlass;  // the lens; the search button that splits off
   CAShapeLayer *_hole;
   NSArray<_UITabBarButton *> *_overs;
   CADisplayLink *_link;
@@ -178,6 +194,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
       _glow.layer.cornerRadius = kGlassHeight / 2;
       _glow.layer.cornerCurve = kCACornerCurveContinuous;
       _lens = [[SIMGlassView alloc] initWithKind:SR_GLASS_LENS];
+      _below = [[SIMGlassView alloc] initWithKind:SR_GLASS_LENS_BELOW];
       _hole = [CAShapeLayer new];
       _hole.simFollowsViews = YES;
       _hole.fillRule = kCAFillRuleEvenOdd;
@@ -185,7 +202,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
       _tab = kGlassTab;
       _tail = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
       _tail.hidden = YES;
-      for (UIView *v in @[ _back, _tail, _base, _over, _lens ]) [_bar addSubview:v];
+      for (UIView *v in @[ _back, _tail, _below, _base, _over, _lens ]) [_bar addSubview:v];
       [_back addSubview:_glow];
       _pill = [UIView new];
       _pill.layer.cornerRadius = 27;
@@ -297,7 +314,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     _pill.frame = _back.bounds;
     _pill.layer.cornerRadius = kSmall / 2;
     _pill.alpha = _glow.alpha = 0;
-    _over.hidden = _lens.hidden = YES;
+    _over.hidden = _lens.hidden = _below.hidden = YES;
     _base.layer.mask = nil;
     return;
   }
@@ -306,7 +323,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   CGFloat clear = MIN(MAX((up - 0.2) / 0.6, 0), 1);
   _pill.alpha = 1 - clear;
   _glow.alpha = MIN(up, 1);
-  _over.hidden = _lens.hidden = !on;
+  _over.hidden = _lens.hidden = _below.hidden = !on;
   CGFloat s = 1 + (kBarGrow - 1) * up, g = 1 + (kLensGrow - 1) * up;
   _bar.transform = on ? CGAffineTransformMakeScale(s, s) : CGAffineTransformIdentity;
   if (_simParts) {  // the search button beside it stays as it is
@@ -316,7 +333,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     _tail.transform = b.transform = t;
   }
   if (!on) { _base.layer.mask = nil; return; }
-  _over.frame = _lens.frame = r;
+  _over.frame = _lens.frame = _below.frame = r;
   _overBase.frame = CGRectMake(-r.origin.x, -r.origin.y, _bar.bounds.size.width, kGlassHeight);
   for (UIView *b in _overs) b.transform = CGAffineTransformMakeScale(g, g);
   _lens.alpha = clear;

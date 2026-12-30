@@ -23,6 +23,8 @@ typedef void (^UIActionHandler)(__kindof UIAction *action);
 @property(nonatomic) UIMenuElementAttributes attributes;
 @property(nonatomic) UIMenuElementState state;
 @property(nonatomic, readonly, nullable) id sender;
+/// Runs the handler, with `sender` as the action's sender. The target is for commands.
+- (void)performWithSender:(nullable id)sender target:(nullable id)target NS_SWIFT_NAME(performWithSender(_:target:));
 @end
 typedef NS_OPTIONS(NSUInteger, UIMenuOptions) { UIMenuOptionsDisplayInline = 1 << 0, UIMenuOptionsDestructive = 1 << 1, UIMenuOptionsSingleSelection = 1 << 5, UIMenuOptionsDisplayAsPalette = 1 << 7 };
 typedef NSString *UIMenuIdentifier NS_TYPED_EXTENSIBLE_ENUM;

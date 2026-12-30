@@ -246,7 +246,7 @@ struct Renderer {
     void draw_contents(const SrLayer *l, const Presentation &p, float alpha) {
         SrColor tint = p.color(SR_CONTENTS_TINT);
         SrColor times = p.color(SR_CONTENTS_MULTIPLY);
-        if (tint.r == 1 && tint.g == 1 && tint.b == 1 && tint.a == 1) std::swap(tint, times);  // the same in one step
+        if (tint.r == 1 && tint.g == 1 && tint.b == 1 && tint.a == 1 && !clear(times)) std::swap(tint, times);  // the same in one step
         SkPaint paint;
         paint.setAntiAlias(true);
         paint.setAlphaf(alpha);
@@ -397,6 +397,7 @@ struct Renderer {
 
     // ---- glass
     struct Glass { GlassStyle style; float alpha; std::vector<GlassShape> shapes; std::vector<SkRRect> plain; };
+    static bool is_lens(const Presentation &p) { const int kind = (int)p.num(SR_GLASS); return kind == SR_GLASS_LENS || kind == SR_GLASS_LENS_BELOW; }
     static float opacity_of(const Presentation &p) { return (float)std::clamp(p.num(SR_OPACITY), 0.0, 1.0); }
     // Adds this layer's glass to the group with the same style. `m` maps the layer to the device.
     static void add_glass(std::vector<Glass> &groups, const Presentation &p, const SkMatrix &m, float spacing, float alpha) {
@@ -419,7 +420,7 @@ struct Renderer {
             Presentation q(c.get(), time);
             if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) <= 0 || q.num(SR_GLASS_SPACING) > 0) continue;
             SkMatrix n = m * to_parent(q, &p).asM33();
-            if (q.num(SR_GLASS) && (int)q.num(SR_GLASS) != SR_GLASS_LENS && n.isScaleTranslate()) add_glass(groups, q, n, spacing, alpha * opacity_of(q));
+            if (q.num(SR_GLASS) && !is_lens(q) && n.isScaleTranslate()) add_glass(groups, q, n, spacing, alpha * opacity_of(q));
             collect_glass(groups, c.get(), q, n, spacing, alpha * opacity_of(q));
         }
     }
@@ -471,7 +472,7 @@ struct Renderer {
             draw_glass_groups(l, groups);
         } else if (p.num(SR_GLASS)) {
             if (m.isScaleTranslate()) {
-                if (in_glass_container && (int)p.num(SR_GLASS) != SR_GLASS_LENS) return;  // drawn with its container; a lens bends what is drawn before it
+                if (in_glass_container && !is_lens(p)) return;  // drawn with its container; a lens bends what is drawn before it
                 std::vector<Glass> one;
                 add_glass(one, p, m, 0, alpha);
                 draw_glass_groups(l, one);

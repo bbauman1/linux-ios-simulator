@@ -9,7 +9,7 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 | Core Text | Fonts, descriptors, lines, runs, run delegates, typesetters, truncated and justified lines, frames and paragraph styles. A `CTFont` is a `UIFont`. Frames fill the bounding box of their path; vertical text and fonts made from a `CGFont` are missing |
 | ImageIO | Reads PNG, JPEG, WebP, GIF, HEIC and AVIF, also while they load (not HEIC and AVIF), with thumbnails, orientation and animation delays. Writes PNG, JPEG and GIF. Writing HEIC, TIFF and animated PNG are missing |
 | Metal, MetalKit, MetalPerformanceShaders, IOSurface | Runs on the CPU: textures, buffers, copies, vertex, fragment and compute shaders, depth, stencil, blending, multisampling, mipmaps, `CAMetalLayer`, `MTKView`, `MTKTextureLoader`. Shaders need compiling first, see below. Swift apps have Metal modules of their own in [`frameworks/`](../frameworks), over the same engine. Missing here: array, cube and 3D textures in shaders, tessellation, argument buffers, indirect drawing. The filters of MetalPerformanceShaders copy the picture unchanged, and histograms stay empty |
-| Core Media | Times, time ranges, and samples that hold a picture. Samples with sound or encoded data are missing |
+| Core Media | Times, time ranges, and samples that hold pictures, sound or encoded data |
 | CFNetwork, sockets on run loops | Host names and `CFSocket`'s read callback work. `CFStream` pairs can't be made, so TLS through `CFStream` or Secure Transport fails with an error |
 | CommonCrypto | The code of `frameworks/`, on the system's OpenSSL |
 | Security | Random bytes. The keychain and `SecKey` answer `errSecUnimplemented` |
@@ -21,7 +21,8 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 | AVFoundation, AVKit | A device without camera, microphone or codecs: access is denied, files have no tracks, players don't play, and exports fail with an error. `AVSampleBufferDisplayLayer` shows pictures |
 | Photos, PhotosUI | An empty library that can be read but not changed |
 | UniformTypeIdentifiers | 25 common types |
-| Core Motion, Core Telephony, Vision, MediaPlayer, QuickLook, VideoToolbox | The names apps use most. No sensors, nothing found, empty views |
+| VideoToolbox | Decoding of H.264, HEVC, MPEG-4, AV1, VP9 and JPEG, also for `AVSampleBufferDisplayLayer`. It needs the system's libavcodec, libavutil and libswscale (FFmpeg) when it's built, and finds no decoder without them. No encoding |
+| Core Motion, Core Telephony, Vision, MediaPlayer, QuickLook | The names apps use most. No sensors, nothing found, empty views |
 | WebKit | Settings, scripts, cookies and delegates. There is no web engine: loading a page asks the delegate as usual and then reports an error, and so does running a script |
 | CloudKit | Containers, databases and records. Every request reports that no iCloud account is signed in |
 | LinkPresentation | A link view with title and host. Nothing is fetched: a request for a page's details ends with an error |
