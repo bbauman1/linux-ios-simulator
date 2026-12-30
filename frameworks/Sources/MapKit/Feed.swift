@@ -47,6 +47,13 @@ import UIKit
     isSettled = picture?.isComplete == true
     if isSettled, !was { onChange?() }
   }
+  private nonisolated(unsafe) static var count = 0, isEnding = false
+  /// While a process ends, the renderer's fonts go away, and a picture that is still being drawn would crash. So the end waits for it.
+  /// What was set up last goes away first: that is why this is done again after the first pictures, which set up the fonts.
+  private nonisolated static func stopAtExit() {
+    count += 1
+    if count <= 4 { atexit { if !PictureFeed.isEnding { PictureFeed.isEnding = true; PictureFeed.queue.sync { PictureFeed.queue.suspend() } } } }
+  }
   private func tilesCame() { isStale = true; draw() }
   private func draw() {
     guard !isDrawing, let scene = wanted else { return }
@@ -55,6 +62,7 @@ import UIKit
     let large = Self.larger(scene)
     Self.queue.async { [weak self] in
       let new = Painter(large).picture()
+      Self.stopAtExit()
       DispatchQueue.main.async {
         MainActor.assumeIsolated {
           guard let self else { return }
