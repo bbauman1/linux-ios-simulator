@@ -32,7 +32,7 @@ extension Data: _FoundationValue, @retroactive _ObjectiveCBridgeable {
   }
   public init?(_bridging source: NSData) {
     let n = Int(source.length)
-    if n == 0 { self.init() } else { self.init(bytes: source.bytes!, count: n) }
+    if n == 0 { self.init() } else { self.init(bytes: source.bytes, count: n) }
   }
   public init(referencing source: NSData) { self.init(_bridging: source)! }
   public static func _fromNil() -> Data { Data() }

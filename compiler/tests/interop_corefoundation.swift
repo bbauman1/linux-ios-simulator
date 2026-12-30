@@ -66,4 +66,8 @@ do { // NSCalendar's own methods
   var from: NSDate?; var length: TimeInterval = 0
   check(c.range(of: .month, start: &from, interval: &length, for: day) && length == 29 * 86400, "a month's length")
 }
+do { // Geometry in JSON
+  let text = String(decoding: try! JSONEncoder().encode([CGRect(x: 1, y: 2, width: 3, height: 4.5)]), as: UTF8.self); check(text == "[[[1,2],[3,4.5]]]", "a rectangle in JSON: \(text)")
+  check(try! JSONDecoder().decode([CGPoint].self, from: Data("[[5,6]]".utf8)) == [CGPoint(x: 5, y: 6)], "a point from JSON")
+}
 exit(failed == 0 ? 0 : 1)

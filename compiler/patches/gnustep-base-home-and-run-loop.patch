@@ -45,7 +45,7 @@ index f7b8d6a..95857fd 100644
  @class NSString, NSTimer;
  
 diff --git a/Headers/Foundation/NSCalendar.h b/Headers/Foundation/NSCalendar.h
-index 90540f4..20a4ce6 100644
+index 90540f4..21c7c2c 100644
 --- a/Headers/Foundation/NSCalendar.h
 +++ b/Headers/Foundation/NSCalendar.h
 @@ -148,7 +148,7 @@ enum
@@ -66,6 +66,56 @@ index 90540f4..20a4ce6 100644
  {
  @private
    void  *_NSCalendarInternal;
+@@ -441,6 +441,49 @@ yearForWeekOfYear: (NSInteger *)yearValuePointer
+  */
+ - (NSInteger) component: (NSCalendarUnit)unit 
+                fromDate: (NSDate *)date;
++/* What apps ask most of a calendar, in the terms of -component:fromDate: */
++- (NSRange) minimumRangeOfUnit: (NSCalendarUnit) unit;
++- (NSDate *) startOfDayForDate: (NSDate *) date;
++- (BOOL) isDateInToday: (NSDate *) date;
++- (BOOL) isDateInYesterday: (NSDate *) date;
++- (BOOL) isDateInTomorrow: (NSDate *) date;
++- (BOOL) isDateInWeekend: (NSDate *) date;
++- (BOOL) isDate: (NSDate *) date1 inSameDayAsDate: (NSDate *) date2;
++- (BOOL) isDate: (NSDate *) date1
++    equalToDate: (NSDate *) date2
++toUnitGranularity: (NSCalendarUnit) unit;
++- (NSComparisonResult) compareDate: (NSDate *) date1
++                            toDate: (NSDate *) date2
++                 toUnitGranularity: (NSCalendarUnit) unit;
++- (nullable NSDate *) dateByAddingUnit: (NSCalendarUnit) unit
++                                 value: (NSInteger) value
++                                toDate: (NSDate *) date
++                               options: (NSCalendarOptions) options;
++- (nullable NSDate *) dateBySettingUnit: (NSCalendarUnit) unit
++                                  value: (NSInteger) value
++                                 ofDate: (NSDate *) date
++                                options: (NSCalendarOptions) options;
++- (nullable NSDate *) dateBySettingHour: (NSInteger) hour
++                                 minute: (NSInteger) minute
++                                 second: (NSInteger) second
++                                 ofDate: (NSDate *) date
++                                options: (NSCalendarOptions) options;
++- (nullable NSDate *) dateWithEra: (NSInteger) era
++                              year: (NSInteger) year
++                             month: (NSInteger) month
++                               day: (NSInteger) day
++                              hour: (NSInteger) hour
++                            minute: (NSInteger) minute
++                            second: (NSInteger) second
++                        nanosecond: (NSInteger) nanosecond;
++- (nullable NSDate *) nextDateAfterDate: (NSDate *) date
++                     matchingComponents: (NSDateComponents *) comps
++                                options: (NSCalendarOptions) options;
++- (void) enumerateDatesStartingAfterDate: (NSDate *) start
++                      matchingComponents: (NSDateComponents *) comps
++                                 options: (NSCalendarOptions) options
++                              usingBlock: (void (NS_NOESCAPE ^)(NSDate * _Nullable date, BOOL exactMatch, BOOL *stop)) block;
++- (BOOL) date: (NSDate *) date matchesComponents: (NSDateComponents *) comps;
+ #endif
+ 
+ @end
 diff --git a/Headers/Foundation/NSCharacterSet.h b/Headers/Foundation/NSCharacterSet.h
 index 16c7185..7370d3d 100644
 --- a/Headers/Foundation/NSCharacterSet.h
@@ -1211,6 +1261,283 @@ index 1762a8e..6478d0d 100644
  }
  
  - (NSArray *) localizations
+diff --git a/Source/NSCalendar.m b/Source/NSCalendar.m
+index 867b155..46314d0 100644
+--- a/Source/NSCalendar.m
++++ b/Source/NSCalendar.m
+@@ -25,6 +25,7 @@
+ #import "Foundation/NSCalendar.h"
+ #import "Foundation/NSCoder.h"
+ #import "Foundation/NSDate.h"
++#import "Foundation/NSDateInterval.h"
+ #import "Foundation/NSDictionary.h"
+ #import "Foundation/NSException.h"
+ #import "Foundation/NSLocale.h"
+@@ -252,6 +253,34 @@ static NSRecursiveLock *classLock = nil;
+ }
+ @end
+ 
++/* Ranges, intervals and searches are worked out by Swift's Calendar, which
++ * Foundation for Swift adds to this class under these names.
++ */
++@interface NSCalendar (Swift)
++- (NSRange) sim_rangeOfUnit: (NSUInteger)smaller
++                     inUnit: (NSUInteger)larger
++                    forDate: (NSDate*)date;
++- (NSInteger) sim_ordinalityOfUnit: (NSUInteger)smaller
++                            inUnit: (NSUInteger)larger
++                           forDate: (NSDate*)date;
++- (NSDateInterval*) sim_intervalOfUnit: (NSUInteger)unit
++                               forDate: (NSDate*)date;
++- (NSDate*) sim_dateByAddingUnit: (NSUInteger)unit
++                           value: (NSInteger)value
++                          toDate: (NSDate*)date
++                           wraps: (BOOL)wraps;
++- (NSDate*) sim_nextDateAfterDate: (NSDate*)date
++               matchingComponents: (NSDateComponents*)comps
++                          options: (NSUInteger)options;
++- (NSDate*) sim_dateBySettingUnit: (NSUInteger)unit
++                            value: (NSInteger)value
++                           ofDate: (NSDate*)date;
++- (BOOL) sim_isDateInWeekend: (NSDate*)date;
++- (BOOL) sim_date: (NSDate*)date matchesComponents: (NSDateComponents*)comps;
++@end
++
++#define HAS_SWIFT(X) [self respondsToSelector: @selector(X)]
++
+ @implementation NSCalendar
+ 
+ + (void) initialize
+@@ -860,18 +889,31 @@ do \
+   return result;
+ }
+ 
++- (NSRange) minimumRangeOfUnit: (NSCalendarUnit) unit
++{
++  return [self minimumRangeofUnit: unit];
++}
++
+ - (NSUInteger) ordinalityOfUnit: (NSCalendarUnit) smaller
+                          inUnit: (NSCalendarUnit) larger
+                         forDate: (NSDate *) date
+ {
+-  return 0;
++  if (HAS_SWIFT(sim_ordinalityOfUnit:inUnit:forDate:))
++    {
++      return [self sim_ordinalityOfUnit: smaller inUnit: larger forDate: date];
++    }
++  return NSNotFound;
+ }
+ 
+ - (NSRange) rangeOfUnit: (NSCalendarUnit) smaller
+                  inUnit: (NSCalendarUnit) larger
+                 forDate: (NSDate *) date
+ {
+-  return NSMakeRange (0, 0);
++  if (HAS_SWIFT(sim_rangeOfUnit:inUnit:forDate:))
++    {
++      return [self sim_rangeOfUnit: smaller inUnit: larger forDate: date];
++    }
++  return NSMakeRange (NSNotFound, NSNotFound);
+ }
+ 
+ - (BOOL) rangeOfUnit: (NSCalendarUnit) unit
+@@ -879,7 +921,194 @@ do \
+             interval: (NSTimeInterval *)tip
+              forDate: (NSDate *)date
+ {
+-  return NO;
++  NSDateInterval        *found = nil;
++
++  if (HAS_SWIFT(sim_intervalOfUnit:forDate:))
++    {
++      found = [self sim_intervalOfUnit: unit forDate: date];
++    }
++  if (nil == found)
++    {
++      return NO;
++    }
++  if (datep != 0) *datep = [found startDate];
++  if (tip != 0) *tip = [found duration];
++  return YES;
++}
++
++- (NSDate *) startOfDayForDate: (NSDate *) date
++{
++  NSDate        *start = nil;
++
++  if ([self rangeOfUnit: NSCalendarUnitDay
++              startDate: &start
++               interval: 0
++                forDate: date])
++    {
++      return start;
++    }
++  return [self dateFromComponents: [self components:
++    NSCalendarUnitEra | NSCalendarUnitYear | NSCalendarUnitMonth
++    | NSCalendarUnitDay fromDate: date]];
++}
++
++- (BOOL) isDate: (NSDate *) date1 inSameDayAsDate: (NSDate *) date2
++{
++  return [[self startOfDayForDate: date1]
++    isEqualToDate: [self startOfDayForDate: date2]];
++}
++
++- (BOOL) isDateInToday: (NSDate *) date
++{
++  return [self isDate: date inSameDayAsDate: [NSDate date]];
++}
++
++- (BOOL) isDateInYesterday: (NSDate *) date
++{
++  return [self isDate: date inSameDayAsDate: [self dateByAddingUnit:
++    NSCalendarUnitDay value: -1 toDate: [NSDate date] options: 0]];
++}
++
++- (BOOL) isDateInTomorrow: (NSDate *) date
++{
++  return [self isDate: date inSameDayAsDate: [self dateByAddingUnit:
++    NSCalendarUnitDay value: 1 toDate: [NSDate date] options: 0]];
++}
++
++- (BOOL) isDateInWeekend: (NSDate *) date
++{
++  NSInteger     day;
++
++  if (HAS_SWIFT(sim_isDateInWeekend:))
++    {
++      return [self sim_isDateInWeekend: date];
++    }
++  day = [self component: NSCalendarUnitWeekday fromDate: date];
++  return 1 == day || 7 == day;
++}
++
++- (NSComparisonResult) compareDate: (NSDate *) date1
++                            toDate: (NSDate *) date2
++                 toUnitGranularity: (NSCalendarUnit) unit
++{
++  NSDate        *a = nil;
++  NSDate        *b = nil;
++
++  if ([self rangeOfUnit: unit startDate: &a interval: 0 forDate: date1]
++    && [self rangeOfUnit: unit startDate: &b interval: 0 forDate: date2])
++    {
++      return [a compare: b];
++    }
++  return [date1 compare: date2];
++}
++
++- (BOOL) isDate: (NSDate *) date1
++    equalToDate: (NSDate *) date2
++toUnitGranularity: (NSCalendarUnit) unit
++{
++  return NSOrderedSame
++    == [self compareDate: date1 toDate: date2 toUnitGranularity: unit];
++}
++
++- (NSDate *) dateByAddingUnit: (NSCalendarUnit) unit
++                        value: (NSInteger) value
++                       toDate: (NSDate *) date
++                      options: (NSCalendarOptions) options
++{
++  NSDateComponents      *comps;
++
++  if (HAS_SWIFT(sim_dateByAddingUnit:value:toDate:wraps:))
++    {
++      return [self sim_dateByAddingUnit: unit
++                                  value: value
++                                 toDate: date
++                                  wraps: (options & 1) ? YES : NO];
++    }
++  comps = AUTORELEASE([NSDateComponents new]);
++  [comps setValue: value forComponent: unit];
++  return [self dateByAddingComponents: comps toDate: date options: options];
++}
++
++- (NSDate *) dateBySettingUnit: (NSCalendarUnit) unit
++                         value: (NSInteger) value
++                        ofDate: (NSDate *) date
++                       options: (NSCalendarOptions) options
++{
++  return HAS_SWIFT(sim_dateBySettingUnit:value:ofDate:)
++    ? [self sim_dateBySettingUnit: unit value: value ofDate: date] : nil;
++}
++
++- (NSDate *) dateBySettingHour: (NSInteger) hour
++                        minute: (NSInteger) minute
++                        second: (NSInteger) second
++                        ofDate: (NSDate *) date
++                       options: (NSCalendarOptions) options
++{
++  NSDateComponents      *comps = [self components: NSCalendarUnitEra
++    | NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay
++    fromDate: date];
++
++  if (hour < 0 || hour > 23 || minute < 0 || minute > 59
++    || second < 0 || second > 59)
++    {
++      return nil;
++    }
++  [comps setHour: hour];
++  [comps setMinute: minute];
++  [comps setSecond: second];
++  return [self dateFromComponents: comps];
++}
++
++- (NSDate *) dateWithEra: (NSInteger) era
++                    year: (NSInteger) year
++                   month: (NSInteger) month
++                     day: (NSInteger) day
++                    hour: (NSInteger) hour
++                  minute: (NSInteger) minute
++                  second: (NSInteger) second
++              nanosecond: (NSInteger) nanosecond
++{
++  NSDateComponents      *comps = AUTORELEASE([NSDateComponents new]);
++
++  [comps setEra: era];
++  [comps setYear: year];
++  [comps setMonth: month];
++  [comps setDay: day];
++  [comps setHour: hour];
++  [comps setMinute: minute];
++  [comps setSecond: second];
++  [comps setNanosecond: nanosecond];
++  return [self dateFromComponents: comps];
++}
++
++- (NSDate *) nextDateAfterDate: (NSDate *) date
++            matchingComponents: (NSDateComponents *) comps
++                       options: (NSCalendarOptions) options
++{
++  return HAS_SWIFT(sim_nextDateAfterDate:matchingComponents:options:)
++    ? [self sim_nextDateAfterDate: date
++               matchingComponents: comps
++                          options: options] : nil;
++}
++
++- (void) enumerateDatesStartingAfterDate: (NSDate *) start
++                      matchingComponents: (NSDateComponents *) comps
++                                 options: (NSCalendarOptions) options
++                              usingBlock: (void (NS_NOESCAPE ^)(NSDate *date, BOOL exactMatch, BOOL *stop)) block
++{
++  BOOL  stop = NO;
++
++  while (NO == stop && (start = [self nextDateAfterDate: start
++    matchingComponents: comps options: options]) != nil)
++    {
++      block(start, [self date: start matchesComponents: comps], &stop);
++    }
++}
++
++- (BOOL) date: (NSDate *) date matchesComponents: (NSDateComponents *) comps
++{
++  return HAS_SWIFT(sim_date:matchesComponents:)
++    ? [self sim_date: date matchesComponents: comps] : NO;
+ }
+ 
+ - (BOOL) isEqual: (id) obj
 diff --git a/Source/NSData.m b/Source/NSData.m
 index 08c891c..6fb0d9d 100644
 --- a/Source/NSData.m
@@ -5482,10 +5809,156 @@ index 0f0ccef..961504f 100644
        /* Used for line unfolding */
        [taskData setObject: key forKey: @"lastHeaderKey"];
 diff --git a/Source/NSUnit.m b/Source/NSUnit.m
-index eb8a12d..95574e7 100644
+index eb8a12d..d05fee7 100644
 --- a/Source/NSUnit.m
 +++ b/Source/NSUnit.m
-@@ -244,7 +244,7 @@
+@@ -24,6 +24,7 @@
+ #import "Foundation/NSArchiver.h"
+ #import "Foundation/NSKeyedArchiver.h"
+ #import "Foundation/NSUnit.h"
++#import "Foundation/NSValue.h"
+ 
+ // Private methods...
+ @interface NSDimension (Private)
+@@ -112,6 +113,57 @@
+ {
+   return (baseUnitValue - _constant) / _coefficient;
+ }
++
++- (BOOL) isEqual: (id)other
++{
++  return self == other || ([other isKindOfClass: [NSUnitConverterLinear class]]
++    && [other coefficient] == _coefficient && [other constant] == _constant);
++}
++
++- (NSUInteger) hash
++{
++  return [[NSNumber numberWithDouble: _coefficient + _constant] hash];
++}
++@end
++
++// For units that count the other way round: miles per gallon
++@interface GSUnitConverterReciprocal : NSUnitConverter
++{
++  double _reciprocal;
++}
++- (instancetype) initWithReciprocal: (double)reciprocal;
++@end
++
++@implementation GSUnitConverterReciprocal
++- (instancetype) initWithReciprocal: (double)reciprocal
++{
++  if ((self = [super init]) != nil)
++    {
++      _reciprocal = reciprocal;
++    }
++  return self;
++}
++
++- (double) baseUnitValueFromValue: (double)value
++{
++  return _reciprocal / value;
++}
++
++- (double) valueFromBaseUnitValue: (double)baseUnitValue
++{
++  return _reciprocal / baseUnitValue;
++}
++
++- (BOOL) isEqual: (id)other
++{
++  return self == other || ([other isMemberOfClass: [self class]]
++    && ((GSUnitConverterReciprocal*)other)->_reciprocal == _reciprocal);
++}
++
++- (NSUInteger) hash
++{
++  return (NSUInteger)_reciprocal;
++}
+ @end
+ 
+ // Abstract unit...
+@@ -135,11 +187,11 @@
+ {
+   if ([coder allowsKeyedCoding])
+     {
+-      _symbol = [coder decodeObjectForKey: @"NS.symbol"];
++      ASSIGN(_symbol, [coder decodeObjectForKey: @"NS.symbol"]);
+     }
+   else
+     {
+-      _symbol = [coder decodeObject];
++      ASSIGN(_symbol, [coder decodeObject]);
+     }
+   return self;
+ }
+@@ -158,7 +210,24 @@
+ 
+ - (instancetype) copyWithZone: (NSZone *)zone
+ {
+-  return [[NSUnit allocWithZone: zone] initWithSymbol: [self symbol]];
++  return RETAIN(self);  // It never changes.
++}
++
++- (void) dealloc
++{
++  RELEASE(_symbol);
++  [super dealloc];
++}
++
++- (BOOL) isEqual: (id)other
++{
++  return self == other || ([other isMemberOfClass: [self class]]
++    && [_symbol isEqual: [other symbol]]);
++}
++
++- (NSUInteger) hash
++{
++  return [_symbol hash];
+ }
+ 
+ - (NSString *) symbol
+@@ -208,15 +277,28 @@
+   self = [super initWithCoder: coder];
+   if ([coder allowsKeyedCoding])
+     {
+-      _converter = [coder decodeObjectForKey: @"NS.converter"];
++      ASSIGN(_converter, [coder decodeObjectForKey: @"NS.converter"]);
+     }
+   else
+     {
+-      _symbol = [coder decodeObject];
++      ASSIGN(_converter, [coder decodeObject]);
+     }
+   return self;
+ }
+ 
++- (void) dealloc
++{
++  RELEASE(_converter);
++  [super dealloc];
++}
++
++- (BOOL) isEqual: (id)other
++{
++  return self == other || ([super isEqual: other]
++    && (_converter == [other converter]
++    || [_converter isEqual: [other converter]]));
++}
++
+ - (void) encodeWithCoder: (NSCoder *)coder
+ {
+   [super encodeWithCoder: coder];
+@@ -226,7 +308,7 @@
+     }
+   else
+     {
+-      [coder encodeObject: _symbol];
++      [coder encodeObject: _converter];
+     }
+ }
+ 
+@@ -244,7 +326,7 @@
  // Base unit - metersPerSecondSquared
  + (NSUnitAcceleration *) metersPerSecondSquared
  {
@@ -5494,7 +5967,7 @@ index eb8a12d..95574e7 100644
                                                      coefficient: 1.0
                                                         constant: 0.0]);
  }
-@@ -268,29 +268,29 @@
+@@ -268,29 +350,29 @@
  // Base unit - degrees
  + (NSUnitAngle *) degrees
  {
@@ -5530,7 +6003,7 @@ index eb8a12d..95574e7 100644
                                                  constant: 0.0]);
  }
  
-@@ -320,98 +320,98 @@
+@@ -320,98 +402,98 @@
  // Base unit - squareMeters
  + (NSUnitArea *) squareMegameters
  {
@@ -5643,7 +6116,7 @@ index eb8a12d..95574e7 100644
                                              coefficient: 10000.0
                                                 constant: 0.0]);
  }
-@@ -476,7 +476,7 @@
+@@ -476,7 +558,7 @@
  // Base unit - seconds
  + (NSUnitDuration *) seconds
  {
@@ -5652,7 +6125,7 @@ index eb8a12d..95574e7 100644
                                                  coefficient: 1.0
                                                     constant: 0.0]);
  }
-@@ -528,21 +528,21 @@
+@@ -528,21 +610,21 @@
  
  + (NSUnitElectricCharge *) ampereHours
  {
@@ -5677,7 +6150,7 @@ index eb8a12d..95574e7 100644
                                                        coefficient: 0.0036
                                                           constant: 0.0]);
  }
-@@ -587,7 +587,7 @@
+@@ -587,7 +669,7 @@
  
  + (NSUnitElectricCurrent *) microamperes
  {
@@ -5686,7 +6159,7 @@ index eb8a12d..95574e7 100644
                                                         coefficient: 0.000001
                                                            constant: 0.0]);
  }
-@@ -632,7 +632,7 @@
+@@ -632,7 +714,7 @@
  
  + (NSUnitElectricPotentialDifference *) microvolts
  {
@@ -5695,7 +6168,7 @@ index eb8a12d..95574e7 100644
                                                                     coefficient: 0.000001
                                                                        constant: 0.0]);
  }
-@@ -649,35 +649,35 @@
+@@ -649,35 +731,35 @@
  // Base unit - ohms
  + (NSUnitElectricResistance *) megaohms
  {
@@ -5737,7 +6210,7 @@ index eb8a12d..95574e7 100644
                                                            coefficient: 0.000001
                                                               constant: 0.0]);
  }
-@@ -741,28 +741,28 @@
+@@ -741,28 +823,28 @@
  
  + (NSUnitFrequency *) terahertz
  {
@@ -5770,7 +6243,7 @@ index eb8a12d..95574e7 100644
                                                   coefficient: 1000.0
                                                      constant: 0.0]);
  }
-@@ -783,7 +783,7 @@
+@@ -783,7 +865,7 @@
  
  + (NSUnitFrequency *) microhertz
  {
@@ -5779,7 +6252,30 @@ index eb8a12d..95574e7 100644
                                                   coefficient: 0.000001
                                                      constant: 0.0]);
  }
-@@ -849,7 +849,7 @@
+@@ -815,18 +897,16 @@
+ 
+ + (NSUnitFuelEfficiency *) milesPerImperialGallon
+ {
+-  // FIXME
+   return AUTORELEASE([[NSUnitFuelEfficiency alloc] initWithSymbol: @"mpg"
+-                                                      coefficient: 0.0
+-                                                         constant: 0.0]);
++    converter: AUTORELEASE([[GSUnitConverterReciprocal alloc]
++      initWithReciprocal: 282.481])]);
+ }
+ 
+ + (NSUnitFuelEfficiency *) milesPerGallon
+ {
+-  // FIXME
+   return AUTORELEASE([[NSUnitFuelEfficiency alloc] initWithSymbol: @"mpg"
+-                                                      coefficient: 0.0
+-                                                         constant: 0.0]);
++    converter: AUTORELEASE([[GSUnitConverterReciprocal alloc]
++      initWithReciprocal: 235.215])]);
+ }
+ 
+ @end
+@@ -849,7 +929,7 @@
  
  + (NSUnitLength *) kilometers
  {
@@ -5788,7 +6284,7 @@ index eb8a12d..95574e7 100644
                                                coefficient: 1000.0
                                                   constant: 0.0]);
  }
-@@ -870,7 +870,7 @@
+@@ -870,7 +950,7 @@
  
  + (NSUnitLength *) meters
  {
@@ -5797,7 +6293,7 @@ index eb8a12d..95574e7 100644
                                                coefficient: 1.0
                                                   constant: 0.0]);
  }
-@@ -898,7 +898,7 @@
+@@ -898,7 +978,7 @@
  
  + (NSUnitLength *) micrometers
  {
@@ -5806,7 +6302,7 @@ index eb8a12d..95574e7 100644
                                                coefficient: 0.000001
                                                   constant: 0.0]);
  }
-@@ -920,7 +920,7 @@
+@@ -920,7 +1000,7 @@
  + (NSUnitLength *) inches
  {
    return AUTORELEASE([[NSUnitLength alloc] initWithSymbol: @"in"
@@ -5815,7 +6311,7 @@ index eb8a12d..95574e7 100644
                                                   constant: 0.0]);
  }
  
-@@ -1006,7 +1006,7 @@
+@@ -1006,7 +1086,7 @@
  // Base unit - lux
  + (NSUnitIlluminance *) lux
  {
@@ -5824,7 +6320,7 @@ index eb8a12d..95574e7 100644
                                                     coefficient: 1.0
                                                        constant: 0.0]);
  }
-@@ -1059,7 +1059,7 @@
+@@ -1059,7 +1139,7 @@
  
  + (NSUnitMass *) micrograms
  {
@@ -5833,7 +6329,7 @@ index eb8a12d..95574e7 100644
                                              coefficient: 1e-9
                                                 constant: 0.0]);
  }
-@@ -1095,7 +1095,7 @@
+@@ -1095,7 +1175,7 @@
  + (NSUnitMass *) stones
  {
    return AUTORELEASE([[NSUnitMass alloc] initWithSymbol: @"st"
@@ -5842,7 +6338,7 @@ index eb8a12d..95574e7 100644
                                                 constant: 0.0]);
  }
  
-@@ -1189,7 +1189,7 @@
+@@ -1189,7 +1269,7 @@
  
  + (NSUnitPower *) microwatts
  {
@@ -5851,7 +6347,7 @@ index eb8a12d..95574e7 100644
                                               coefficient: 0.000001
                                                  constant: 0.0]);
  }
-@@ -1235,7 +1235,7 @@
+@@ -1235,7 +1315,7 @@
  
  + (NSUnitPressure *) newtonsPerMetersSquared
  {
@@ -5860,7 +6356,7 @@ index eb8a12d..95574e7 100644
                                                  coefficient: 1.0
                                                     constant: 0.0]);
  }
-@@ -1271,20 +1271,20 @@
+@@ -1271,20 +1351,20 @@
  + (NSUnitPressure *) inchesOfMercury
  {
    return AUTORELEASE([[NSUnitPressure alloc] initWithSymbol: @"inHg"
@@ -5884,7 +6380,7 @@ index eb8a12d..95574e7 100644
                                                  coefficient: 100.0
                                                     constant: 0.0]);
  }
-@@ -1337,7 +1337,7 @@
+@@ -1337,7 +1417,7 @@
  + (NSUnitSpeed *) knots
  {
    return AUTORELEASE([[NSUnitSpeed alloc] initWithSymbol: @"kn"
@@ -5893,7 +6389,7 @@ index eb8a12d..95574e7 100644
                                                  constant: 0.0]);
  }
  
-@@ -1359,14 +1359,14 @@
+@@ -1359,14 +1439,14 @@
  
  + (NSUnitTemperature *) celsius
  {
@@ -5910,7 +6406,7 @@ index eb8a12d..95574e7 100644
                                                     coefficient: 0.55555555555556
                                                        constant: 255.37222222222427]);
  }
-@@ -1423,63 +1423,63 @@
+@@ -1423,63 +1503,63 @@
  
  + (NSUnitVolume *) cubicKilometers
  {
@@ -5984,7 +6480,7 @@ index eb8a12d..95574e7 100644
                                                coefficient: 4.168e+12
                                                   constant: 0.0]);
  }
-@@ -1494,7 +1494,7 @@
+@@ -1494,7 +1574,7 @@
  + (NSUnitVolume *) bushels
  {
    return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"bsh"
@@ -5993,7 +6489,7 @@ index eb8a12d..95574e7 100644
                                                   constant: 0.0]);
  }
  
-@@ -1515,13 +1515,13 @@
+@@ -1515,13 +1595,13 @@
  + (NSUnitVolume *) fluidOunces
  {
    return AUTORELEASE([[NSUnitVolume alloc] initWithSymbol: @"fl oz"
@@ -6009,7 +6505,7 @@ index eb8a12d..95574e7 100644
                                                coefficient: 0.24
                                                   constant: 0.0]);
  }
-@@ -1549,49 +1549,49 @@
+@@ -1549,49 +1629,49 @@
  
  + (NSUnitVolume *) imperialTeaspoons
  {

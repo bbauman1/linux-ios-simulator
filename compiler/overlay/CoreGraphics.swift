@@ -317,3 +317,24 @@ extension CGColorSpace { public var baseColorSpace: CGColorSpace? { CGColorSpace
 extension CGContext: CustomStringConvertible {
   public var description: String { "<CGContext 0x\(String(UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque()), radix: 16))> (\(width > 0 ? "kCGContextTypeBitmap" : "kCGContextTypeUnknown"))" }
 }
+
+extension CGImage {
+  public var renderingIntent: CGColorRenderingIntent { .defaultIntent }
+  public var shouldInterpolate: Bool { true }
+}
+
+// Lists of numbers, as Apple writes them
+extension CGVector: @retroactive Codable {
+  public init(from decoder: any Decoder) throws {
+    var list = try decoder.unkeyedContainer()
+    self.init(dx: try list.decode(CGFloat.self), dy: try list.decode(CGFloat.self))
+  }
+  public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(dx); try list.encode(dy) }
+}
+extension CGAffineTransform: @retroactive Codable {
+  public init(from decoder: any Decoder) throws {
+    var list = try decoder.unkeyedContainer()
+    self.init(a: try list.decode(CGFloat.self), b: try list.decode(CGFloat.self), c: try list.decode(CGFloat.self), d: try list.decode(CGFloat.self), tx: try list.decode(CGFloat.self), ty: try list.decode(CGFloat.self))
+  }
+  public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(a); try list.encode(b); try list.encode(c); try list.encode(d); try list.encode(tx); try list.encode(ty) }
+}

@@ -111,3 +111,26 @@ extension NSValue {
     public var cgPointValue: CGPoint { pointValue }
     public var cgSizeValue: CGSize { sizeValue }
 }
+
+// Lists of numbers, as Apple writes them
+extension UIEdgeInsets: Codable {
+    public init(from decoder: any Decoder) throws {
+        var list = try decoder.unkeyedContainer()
+        self.init(top: try list.decode(CGFloat.self), left: try list.decode(CGFloat.self), bottom: try list.decode(CGFloat.self), right: try list.decode(CGFloat.self))
+    }
+    public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(top); try list.encode(left); try list.encode(bottom); try list.encode(right) }
+}
+extension NSDirectionalEdgeInsets: Codable {
+    public init(from decoder: any Decoder) throws {
+        var list = try decoder.unkeyedContainer()
+        self.init(top: try list.decode(CGFloat.self), leading: try list.decode(CGFloat.self), bottom: try list.decode(CGFloat.self), trailing: try list.decode(CGFloat.self))
+    }
+    public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(top); try list.encode(leading); try list.encode(bottom); try list.encode(trailing) }
+}
+extension UIOffset: Codable {
+    public init(from decoder: any Decoder) throws {
+        var list = try decoder.unkeyedContainer()
+        self.init(horizontal: try list.decode(CGFloat.self), vertical: try list.decode(CGFloat.self))
+    }
+    public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(horizontal); try list.encode(vertical) }
+}
