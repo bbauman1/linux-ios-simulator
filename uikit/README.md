@@ -152,6 +152,8 @@ Each of these has a test in `tests/main.m`:
   Holding one or pulling it down opens its picture and its actions; those looks are from memory of iOS, and typing an answer uses an alert.
   The rest is compared with Apple's iOS 18. The first request for permission shows iOS's question; `SIM_NOTIFICATIONS=allow` or `deny` answers it unseen
 - `prompt` above a page's title, compared with Apple's iOS 18, and popover bubbles that apps draw with `UIPopoverBackgroundView`
+- Titles with subtitles in navigation bars, small and large. Their sizes are not measured against Apple's yet.
+- Long presses after taps and with several fingers, `shouldReceive(_:)`, window notifications, the main action of table rows, and what lists hear about their menus.
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.
   The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored
