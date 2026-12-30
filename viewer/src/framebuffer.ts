@@ -75,6 +75,18 @@ export class Framebuffer {
     }
   }
 
+  /** Lets `read` fill whole rows, from `y` on. */
+  readRows(width: number, height: number, y: number, h: number, read: (to: Buffer) => void): void {
+    if (![width, height, y, h].every(Number.isInteger) || width <= 0 || y < 0 || h <= 0 || y + h > height) throw new Error("the frame does not fit the screen");
+    if (width !== this.width || height !== this.height) {
+      if (y !== 0 || h !== height) throw new Error("the first frame after a size change must cover the screen");
+      this.width = width;
+      this.height = height;
+      this.pixels = Buffer.alloc(width * height * 4);
+    }
+    read(this.pixels.subarray(y * width * 4, (y + h) * width * 4));
+  }
+
   crop([x, y, w, h]: Rect): Buffer {
     const out = Buffer.allocUnsafe(w * h * 4);
     for (let row = 0; row < h; row++) {

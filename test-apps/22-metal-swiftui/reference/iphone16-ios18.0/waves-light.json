@@ -1,0 +1,273 @@
+{
+ "role": "application",
+ "label": "MetalSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Metal",
+               "value": null,
+               "frame": [
+                0,
+                53.667,
+                393,
+                96
+               ],
+               "children": [
+                {
+                 "role": "heading",
+                 "label": "Metal",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  16.0,
+                  101.333,
+                  89,
+                  40.667
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  393,
+                  852
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    393,
+                    852
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      393,
+                      852
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        16,
+                        165.667,
+                        361,
+                        320
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "Waves",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        32,
+                        181.667,
+                        86.667,
+                        33.667
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "slider",
+                       "label": null,
+                       "identifier": "height",
+                       "value": 0.5,
+                       "frame": [
+                        16,
+                        505.667,
+                        361,
+                        31
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "checkBox",
+                       "label": "Warm colors",
+                       "identifier": "warm",
+                       "value": "0",
+                       "frame": [
+                        16,
+                        556.667,
+                        361,
+                        31
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": "Warm colors",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          16,
+                          562,
+                          95.667,
+                          20.333
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "checkBox",
+                         "label": null,
+                         "identifier": null,
+                         "value": "0",
+                         "frame": [
+                          328,
+                          556.667,
+                          51,
+                          31
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "Shaded by the same file",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        74.5,
+                        607.667,
+                        244,
+                        26.333
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

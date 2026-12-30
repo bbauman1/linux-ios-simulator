@@ -33,7 +33,7 @@ final class Device: NSObject, MTLDevice, @unchecked Sendable {
   func heapBufferSizeAndAlign(length: Int, options: MTLResourceOptions) -> MTLSizeAndAlign { MTLSizeAndAlign(size: length, align: 256) }
   func heapTextureSizeAndAlign(descriptor d: MTLTextureDescriptor) -> MTLSizeAndAlign {
     var n = 0
-    for l in 0..<max(1, d.mipmapLevelCount) { n += ((max(1, d.width >> l) * max(1, d.pixelFormat.bytes) + 15) & ~15) * max(1, d.height >> l) * max(1, d.depth >> l) }
+    for l in 0..<max(1, d.mipmapLevelCount) { n += ((max(1, d.width >> l) * max(1, d.pixelFormat.stored.bytes) + 15) & ~15) * max(1, d.height >> l) * max(1, d.depth >> l) }
     return MTLSizeAndAlign(size: (n * max(1, d.arrayLength) * max(1, d.sampleCount) * (d.textureType == .typeCube || d.textureType == .typeCubeArray ? 6 : 1) + 255) & ~255, align: 256)
   }
   func makeBuffer(length: Int, options: MTLResourceOptions) -> (any MTLBuffer)? { Buffer.make(length, options) }

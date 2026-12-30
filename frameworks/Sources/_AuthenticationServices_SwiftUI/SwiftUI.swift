@@ -34,8 +34,29 @@ extension View { public func signInWithAppleButtonStyle(_ style: SignInWithApple
 /// `@Environment(\.webAuthenticationSession)`
 public struct WebAuthenticationSession: Sendable {
   public enum BrowserSession: Hashable, Sendable { case ephemeral, shared }
-  @MainActor public func authenticate(using url: URL, callbackURLScheme: String, preferredBrowserSession: BrowserSession? = nil) async throws -> URL { throw ASWebAuthenticationSessionError(.canceledLogin) }
-  @MainActor public func authenticate(using url: URL, callback: ASWebAuthenticationSession.Callback, preferredBrowserSession: BrowserSession? = nil, additionalHeaderFields: [String: String]) async throws -> URL { throw ASWebAuthenticationSessionError(.canceledLogin) }
+  @MainActor public func authenticate(using url: URL, callbackURLScheme: String, preferredBrowserSession: BrowserSession? = nil) async throws -> URL {
+    try await authenticate(using: url, callback: .customScheme(callbackURLScheme), preferredBrowserSession: preferredBrowserSession, additionalHeaderFields: [:])
+  }
+  @MainActor public func authenticate(using url: URL, callback: ASWebAuthenticationSession.Callback, preferredBrowserSession: BrowserSession? = nil, additionalHeaderFields: [String: String]) async throws -> URL {
+    let window = KeyWindow()
+    nonisolated(unsafe) var session: ASWebAuthenticationSession?
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { done in
+        let s = ASWebAuthenticationSession(url: url, callback: callback) { [window] url, error in _ = window; if let url { done.resume(returning: url) } else { done.resume(throwing: error ?? ASWebAuthenticationSessionError(.canceledLogin)) } }
+        s.prefersEphemeralWebBrowserSession = preferredBrowserSession == .ephemeral
+        s.additionalHeaderFields = additionalHeaderFields.isEmpty ? nil : additionalHeaderFields
+        s.presentationContextProvider = window
+        session = s
+        if !s.start() { done.resume(throwing: ASWebAuthenticationSessionError(.presentationContextInvalid)) }
+      }
+    } onCancel: { DispatchQueue.main.async { session?.cancel() } }
+  }
+}
+private final class KeyWindow: NSObject, ASWebAuthenticationPresentationContextProviding {
+  func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+    let all = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+    return all.first(where: \.isKeyWindow) ?? all.first ?? UIWindow()
+  }
 }
 public enum ASAuthorizationResult: @unchecked Sendable { case appleID(ASAuthorizationAppleIDCredential), password(ASPasswordCredential), passkeyAssertion(ASAuthorizationPlatformPublicKeyCredentialAssertion), passkeyRegistration(ASAuthorizationPlatformPublicKeyCredentialRegistration) }
 /// `@Environment(\.authorizationController)`

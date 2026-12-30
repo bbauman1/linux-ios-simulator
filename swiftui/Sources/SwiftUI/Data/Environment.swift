@@ -154,6 +154,7 @@ private enum Keys {
     struct StackAxis: EnvironmentKey { static var defaultValue: Axis? { nil } }
     struct Foreground: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
     struct Tint: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
+    enum Accent: EnvironmentKey { static var defaultValue: Color? { nil } }
 }
 
 extension EnvironmentValues {
@@ -190,6 +191,8 @@ extension EnvironmentValues {
     /// What the app itself set around a control.
     var appForeground: AnyShapeStyle? { foregroundStyle.flatMap { $0.isContainers ? nil : $0 } }
     var tint: AnyShapeStyle? { get { self[Keys.Tint.self] } set { self[Keys.Tint.self] = newValue } }
+    /// The color of `accentColor`, which `tint` does not change.
+    var accent: Color? { get { self[Keys.Accent.self] } set { self[Keys.Accent.self] = newValue } }
 }
 
 // MARK: - Modifiers that change the environment
@@ -260,7 +263,7 @@ extension View {
     nonisolated public func tint<S: ShapeStyle>(_ tint: S) -> some View { environment(\.tint, AnyShapeStyle(tint)) }
     nonisolated public func tint(_ tint: Color?) -> some View { environment(\.tint, tint.map { AnyShapeStyle($0) }) }
     nonisolated public func colorScheme(_ colorScheme: ColorScheme) -> some View { environment(\.colorScheme, colorScheme) }
-    nonisolated public func accentColor(_ color: Color?) -> some View { environment(\.tint, color.map { var style = AnyShapeStyle($0); style.isAccent = true; return style }) }
+    nonisolated public func accentColor(_ color: Color?) -> some View { environment(\.tint, color.map { var style = AnyShapeStyle($0); style.isAccent = true; return style }).environment(\.accent, color) }
     nonisolated public func dynamicTypeSize(_ size: DynamicTypeSize) -> some View { environment(\.dynamicTypeSize, size) }
     /// Keeps the text size within a range.
     nonisolated public func dynamicTypeSize<T: RangeExpression>(_ range: T) -> some View where T.Bound == DynamicTypeSize {

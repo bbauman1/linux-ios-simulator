@@ -66,7 +66,6 @@ struct RenderContext {
     /// The safe area as it was before the keyboard took part of it.
     var withoutKeyboard: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
-    /// The sizes of the same spaces.
     var spaceSizes: [AnyHashable: CGSize] = [:]
     /// For `ContainerRelativeShape`.
     var containerShape: ContainerArea?

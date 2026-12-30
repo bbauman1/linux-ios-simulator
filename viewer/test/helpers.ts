@@ -5,8 +5,8 @@ import { Simulator } from "../src/simulator.ts";
 
 export const fakeApp = fileURLToPath(new URL("../build/fake-app", import.meta.url));
 
-export async function startFake(device = "iphone-17"): Promise<Simulator> {
-  const sim = new Simulator([fakeApp], devices[device]!);
+export async function startFake(device = "iphone-17", environment: Record<string, string> = {}): Promise<Simulator> {
+  const sim = new Simulator([fakeApp], devices[device]!, false, environment);
   await sim.start();
   await sim.waitUntilRunning();
   return sim;

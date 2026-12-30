@@ -86,6 +86,8 @@ import FoundationNetworking
     guard g.state == .ended, abs(g.translation(in: self).x) > 60 else { return }
     if g.edges == .left { goBack() } else { goForward() }
   }
+  /// Whether there is a browser to show pages with. For the frameworks that are built on this one.
+  public static var _canShowPages: Bool { Browser.shared.isRunning }
   private static var unavailable: NSError { NSError(domain: NSURLErrorDomain, code: NSURLErrorResourceUnavailable, userInfo: [NSLocalizedDescriptionKey: "There is no Chromium to show web pages with."]) }
   private func connect() {
     configuration.websiteDataStore.send("Target.createTarget", ["url": "about:blank"]) { [weak self] r, _ in
@@ -222,8 +224,9 @@ import FoundationNetworking
   private func navigate(_ u: URL) {
     let n = current
     send("Page.navigate", ["url": inside(u)]) { [weak self] r, error in
-      guard let self, let text = r["errorText"] as? String ?? error else { return }
-      if isLeaving, text.contains("ABORTED"), current === n { isLeaving = false; navigate(u) } else { fail(Self.error(text, u)) }
+      // A late answer about a page that another one has replaced says nothing about that one
+      guard let self, let text = r["errorText"] as? String ?? error, current === n else { return }
+      if isLeaving, text.contains("ABORTED") { isLeaving = false; navigate(u) } else { fail(Self.error(text, u)) }
     }
   }
   /// Asks the app, tells it that a navigation starts, and starts it.
@@ -355,6 +358,20 @@ import FoundationNetworking
 
     if let status = p["responseStatusCode"] as? NSNumber {  // the answer is there
       let headers = Dictionary((p["responseHeaders"] as? [[String: Any]] ?? []).map { ($0["name"] as? String ?? "", $0["value"] as? String ?? "") }) { a, b in a + ", " + b }
+      // A server that sends the page on to an app, as at the end of signing in. Chromium would drop that without a word.
+      if isMain, isPage, (300..<400).contains(status.intValue), let l = headers.first(where: { $0.key.lowercased() == "location" })?.value, let to = URL(string: l), let scheme = to.scheme?.lowercased(),
+         !["http", "https", "file", "about", "data", "blob", "javascript"].contains(scheme) {
+        let r = URLRequest(url: to), frame = WKFrameInfo(isMainFrame: true, request: r, webView: self)
+        send("Fetch.failRequest", ["requestId": id, "errorReason": "Aborted"])
+        let n = current; current = nil  // Chromium's own word about the end comes too early
+        ask(WKNavigationAction(source: here(), target: frame, type: .other, request: r)) { [self] allowed in
+          guard current == nil else { return }  // the app went on to another page
+          current = n
+          if allowed, configuration.schemes[scheme] != nil { isAllowed = true; navigate(to) }
+          else { fail(allowed ? Self.error("UNKNOWN_URL", to) : NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted", NSURLErrorFailingURLErrorKey: to])) }
+        }
+        return
+      }
       guard isMain, isPage, !(300..<400).contains(status.intValue), let r = HTTPURLResponse(url: u, statusCode: status.intValue, httpVersion: "HTTP/1.1", headerFields: headers), let d = navigationDelegate else { send("Fetch.continueRequest", ["requestId": id]); return }
       let mime = r.mimeType ?? "text/html", canShow = mime.hasPrefix("text/") || mime.hasPrefix("image/") || mime.hasPrefix("video/") || mime.hasPrefix("audio/") || ["application/json", "application/pdf", "application/xhtml+xml", "application/xml", "application/javascript"].contains(mime)
       let response = WKNavigationResponse(isForMainFrame: true, response: r, canShow: canShow)
