@@ -53,6 +53,12 @@ typedef unsigned int CFStringEncoding;
 #endif
 @class CIImage, CIFilter, CIColor, CIContext;
 #endif
+@interface NSArray (AppleNames)
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
+@end
+@interface NSDictionary (AppleNames)
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
+@end
 @interface NSOutputStream (AppleNames)
 - (nullable instancetype)initWithURL:(NSURL *)url append:(BOOL)shouldAppend;
 @end

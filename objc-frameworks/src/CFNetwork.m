@@ -254,6 +254,7 @@ int SecRandomCopyBytes(SecRandomRef rnd, size_t count, void *bytes) {
 NAME(kSecClass) NAME(kSecClassKey) NAME(kSecClassGenericPassword) NAME(kSecClassInternetPassword) NAME(kSecClassCertificate) NAME(kSecClassIdentity)
 NAME(kSecUseDataProtectionKeychain) NAME(kSecAttrAccount) NAME(kSecAttrSynchronizable) NAME(kSecAttrService) NAME(kSecAttrServer) NAME(kSecAttrAccessGroup) NAME(kSecAttrLabel) NAME(kSecAttrApplicationTag) NAME(kSecAttrAccessible)
 NAME(kSecAttrKeyType) NAME(kSecAttrKeyTypeRSA) NAME(kSecAttrKeyClass) NAME(kSecAttrKeyClassPublic) NAME(kSecAttrKeyClassPrivate) NAME(kSecAttrKeySizeInBits)
+NAME(kSecAttrGeneric) NAME(kSecAttrDescription) NAME(kSecAttrComment) NAME(kSecAttrCreator) NAME(kSecAttrType) NAME(kSecAttrIsInvisible) NAME(kSecAttrCreationDate) NAME(kSecAttrModificationDate) NAME(kSecAttrProtocol) NAME(kSecAttrPort) NAME(kSecAttrPath) NAME(kSecAttrSecurityDomain) NAME(kSecAttrAuthenticationType)
 NAME(kSecAttrAccessibleWhenUnlocked) NAME(kSecAttrAccessibleAfterFirstUnlock) NAME(kSecAttrAccessibleWhenUnlockedThisDeviceOnly) NAME(kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
 NAME(kSecValueData) NAME(kSecValueRef) NAME(kSecReturnData) NAME(kSecReturnAttributes) NAME(kSecReturnRef) NAME(kSecReturnPersistentRef) NAME(kSecMatchLimit) NAME(kSecMatchLimitOne) NAME(kSecMatchLimitAll)
 OSStatus SecItemAdd(CFDictionaryRef a, CFTypeRef *r) { return errSecUnimplemented; }

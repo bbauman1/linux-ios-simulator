@@ -8,8 +8,8 @@
 set -euo pipefail
 only=; [ "${1:-}" != --only-compiler ] || { only=1; shift; }
 root=$(cd "$(dirname "$0")/.." && pwd); sim=$(realpath "${1:-$root/.sim}"); to=$sim/objc; logs=$sim/logs
-# Each tapsim uses the compiler that it was tested with, so the version is fixed here. Empty until the first one is published.
-version='' sha256=''
+# Each tapsim uses the compiler that it was tested with, so the version is fixed here.
+version='compiler-1' sha256='e7bee05f997f0ce9838d73d746f7384a40b7b21b685b6768e2ccde3b495a3c76'
 file=sim-swift-x86_64.tar.xz
 say() { echo "$*" >&2; }
 
@@ -21,7 +21,6 @@ exec 9> "$to/lock"; flock 9  # two builds at once
 
 local=${TAPSIM_OBJC_COMPILER:-} releases=https://github.com/${TAPSIM_REPO:-bbauman1/tapsim}/releases/download
 work=; trap '[ -z "$work" ] || rm -rf "$work"' EXIT
-no_download() { say "The compiler for Objective-C can't be downloaded yet. Apps that are all Swift work without it."; exit 1; }
 fetch() { # url, file
   say "Downloading the compiler for Objective-C, 100 to 200 MB. This happens once"
   curl -fsSL --retry 3 "$1" -o "$2" || { say "Could not download $1"; return 1; }
@@ -55,7 +54,6 @@ if [ ! -e "$root/compiler/overlay/build-uikit.sh" ]; then
 else
   want=$sha256; [ -z "$local" ] || want=$(sha256sum < "$local" | cut -d' ' -f1)
   have=$(cat "$to/sim-swift/.archive" 2> /dev/null || true)
-  [ -n "$want$have" ] || no_download
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
     work=$(mktemp -d "$to/new.XXXXXX"); package=${local:-$work/$file}
     [ -n "$local" ] || { fetch "$releases/$version/$file" "$package" || exit 1; check "$package" "$want"; }
