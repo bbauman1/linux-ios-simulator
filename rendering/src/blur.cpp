@@ -240,6 +240,26 @@ struct Mapped {
         return soft;
     }
 };
+// The first pixel between `a` and `b` where `test` isn't 0, or `b`. Many at once, as these are most of the pixels around a turned card.
+template <class Test> int skip(const uint32_t *p, int a, int b, const Test &test) {
+    for (; a + 32 <= b; a += 32) {
+        uint32_t any = 0;
+        for (int i = 0; i < 32; i++) any |= test(p[a + i]);
+        if (any) break;
+    }
+    while (a < b && !test(p[a])) a++;
+    return a;
+}
+// After the last one
+template <class Test> int skip_end(const uint32_t *p, int a, int b, const Test &test) {
+    for (; a + 32 <= b; b -= 32) {
+        uint32_t any = 0;
+        for (int i = 1; i <= 32; i++) any |= test(p[b - i]);
+        if (any) break;
+    }
+    while (b > a && !test(p[b - 1])) b--;
+    return b;
+}
 // A picture over its shadow, or a picture blurred, row by row.
 class Together {
 public:
@@ -265,11 +285,11 @@ public:
         if (shade_ && line >= source_.top() && line < source_.bottom() && left_ < right_) {
             over = in_.getAddr32(left_ - source_.left(), line - source_.top());
             n = right_ - left_;
-            while (n > 0 && over[n - 1] == 0) n--;
-            while (n > 0 && *over == 0) over++, left++, n--;
-            b = n;
-            while (a < b && over[a] >> 24 != 255) a++;
-            while (b > a && over[b - 1] >> 24 != 255) b--;
+            n = skip_end(over, 0, n, [](uint32_t p) { return p; });
+            const int clear = skip(over, 0, n, [](uint32_t p) { return p; });
+            over += clear, left += clear, n -= clear;
+            auto solid = [](uint32_t p) { return ((p >> 24) + 1) >> 8; };
+            a = skip(over, 0, n, solid), b = skip_end(over, a, n, solid);
             uint32_t all = ~0u;
             for (int x = a; x < b; x++) all &= over[x];
             if (all >> 24 != 255) a = b = 0;
@@ -623,8 +643,8 @@ private:
                 }
             });
         }
-        // The same along each row, as under a bar: one blur is enough.
-        if (matrix.getScaleY() && std::all_of(range.begin(), range.end(), [](auto &p) { return p.first == p.second; })) {
+        // The same along each row, as under a bar: one blur is enough. Stretching a mask can round a few of its pixels differently.
+        if (matrix.getScaleY() && std::all_of(range.begin(), range.end(), [](auto &p) { return p.second - p.first <= 1; })) {
             auto look = [&](float y) {
                 const float at = std::clamp(y - 0.5f - r.top(), 0.f, h - 1.f);
                 const int i = (int)at, next = std::min(i + 1, h - 1);

@@ -41,6 +41,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGPoint _dragStart;
   int _lock;  // 1: horizontal only, 2: vertical only
   CALayer *_bars[2];
+  UIView *_barViews[2];  // not in subviews; some apps ask for them by the names below
   double _barsUntil;
   BOOL _seenWindow;
   CGFloat _pinchFrom;
@@ -66,7 +67,9 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
     _panGestureRecognizer = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(simPan:)];
     [self addGestureRecognizer:_panGestureRecognizer];
     for (int i = 0; i < 2; i++) {
-      CALayer *l = [CALayer layer];
+      _barViews[i] = [[UIView alloc] initWithFrame:CGRectZero];
+      _barViews[i].userInteractionEnabled = NO;
+      CALayer *l = _barViews[i].layer;
       l.simFollowsViews = l.simInternal = YES;
       l.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35].CGColor;
       l.cornerRadius = 1.5;
@@ -487,6 +490,9 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 
 #pragma mark Indicators
+
+- (UIView *)_horizontalScrollIndicator { return _barViews[0]; }
+- (UIView *)_verticalScrollIndicator { return _barViews[1]; }
 - (void)adjustedContentInsetDidChange {}
 - (UIEdgeInsets)scrollIndicatorInsets { return _verticalScrollIndicatorInsets; }
 - (void)setScrollIndicatorInsets:(UIEdgeInsets)i { _verticalScrollIndicatorInsets = _horizontalScrollIndicatorInsets = i; [self simPlaceBars]; }

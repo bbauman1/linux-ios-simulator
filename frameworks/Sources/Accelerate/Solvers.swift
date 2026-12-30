@@ -23,7 +23,7 @@ func whole<T: BinaryFloatingPoint>(_ order: CBLAS_ORDER, _ uplo: CBLAS_UPLO, _ n
   let N = Int(n), (down, right) = steps(order, lda, false); var out = [T](repeating: 0, count: N * N)
   for i in 0..<N { for j in i..<N { let one = uplo == CblasUpper ? a[i * down + j * right] : a[j * down + i * right]; out[i * N + j] = one; out[j * N + i] = one } }; return out
 }
-@_specialize(where T == Float) @_specialize(where T == Double)
+// No @_specialize here: with a closure among the arguments, the compiler built for Objective-C (../../../compiler) stops at an assertion. The callers in this module get their own copies anyway.
 func triangle<T: BinaryFloatingPoint>(_ order: CBLAS_ORDER, _ uplo: CBLAS_UPLO, _ trans: CBLAS_TRANSPOSE, _ diag: CBLAS_DIAG, _ a: UnsafePointer<T>, _ lda: Int32, _ n: Int, solve: Bool, _ x: (Int) -> UnsafeMutablePointer<T>) {
   let flip = trans != CblasNoTrans, (down, right) = steps(order, lda, flip), upper = (uplo == CblasUpper) != flip, unit = diag == CblasUnit
   // Upwards when each element depends on those after it

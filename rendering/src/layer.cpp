@@ -557,6 +557,7 @@ struct Renderer {
             SkPaint paint;
             c.a *= alpha;
             paint.setColor4f(sk(c));
+            paint.setBlendMode(one_drawing);
             fill_shape(p, paint);
         }
         bool clips = p.num(SR_MASKS_TO_BOUNDS) != 0;
@@ -633,6 +634,7 @@ struct Renderer {
         *smooth = false;
         return Mask::paint;
     }
+    static bool blends_edges(int blend) { return blend == SR_BLEND_MULTIPLY || blend == SR_BLEND_SCREEN || (blend >= SR_BLEND_OVERLAY && blend <= SR_BLEND_EXCLUSION); }
     SkBlendMode one_drawing = SkBlendMode::kSrcOver;  // how draw_gradient and draw_contents draw
 
     // Draws in the layer's own coordinates; the canvas is already placed.
@@ -654,6 +656,11 @@ struct Renderer {
         const Mask mask = kind_of_mask(l, parts <= 1, &outline, &smooth);
         const bool masked = mask == Mask::paint || mask == Mask::any;
         if (mask == Mask::shape || mask == Mask::paint) canvas->save(), canvas->clipPath(outline, smooth);
+        // And its blend mode, where a pixel that is covered in part can be drawn as a fainter one.
+        const bool blends = parts == 1 && l->kind != SR_LAYER_SHAPE && !l->picture && p.get(SR_CONTENTS_CENTER) == kUnit && !masked && blur <= 0 && !matrix && !shadow && blends_edges(blend) &&
+                            p.num(SR_BORDER_WIDTH) <= 0 && !p.num(SR_GLASS) && !p.num(SR_MATERIAL) && p.num(SR_BACKDROP_BLUR_RADIUS) <= 0 && p.num(SR_BACKDROP_SATURATION) == 1 &&
+                            p.get(SR_BACKDROP_COLOR_MATRIX) == defaults()[SR_BACKDROP_COLOR_MATRIX].value;
+        if (blends) { SkPaint paint; set_blend(paint, blend); one_drawing = *paint.asBlendMode(); blend = SR_BLEND_NORMAL; }
         bool group = (opacity < 1 && parts > 1) || blend != SR_BLEND_NORMAL || blur > 0 || matrix || masked;
         // Inside a group there is no backdrop to see, so a fade draws it first.
         bool early = group && !masked && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL;
@@ -669,7 +676,8 @@ struct Renderer {
             SkPaint paint;
             paint.setAlphaf(opacity);
             set_blend(paint, blend);
-            if (see) paint.setAlphaf(1), paint.setBlender(SkBlenders::Arithmetic(0, opacity, 1 - opacity, 0, false));
+            // A layer has no color, so a frame finds the opacity there (see begin_fade).
+            if (see) paint.setColor4f({opacity, 0, 0, 1}), paint.setBlender(SkBlenders::Arithmetic(0, opacity, 1 - opacity, 0, false));
             sk_sp<SkImageFilter> f;
             if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
             if (blur > 0) f = l->blur_mask ? variable_blur((float)blur, l->blur_mask->image, p.bounds(), false, f) : soft_blur((float)blur, turns(), f);
@@ -716,6 +724,7 @@ struct Renderer {
             }
         }
         draw_body(l, p, opacity);
+        one_drawing = SkBlendMode::kSrcOver;
         if (shadow) canvas->restore();
         if (mask == Mask::paint) {
             const Presentation q(l->mask.get(), time);

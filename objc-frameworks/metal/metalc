@@ -23,6 +23,10 @@ SPACES = ("device", "constant", "threadgroup")
 KEEP_STAGE = {"vertex": 1, "fragment": 2, "kernel": 3, "stitchable": 4}
 
 
+# A function that another file defines has no version for eight pixels. This makes that an error here, not when linking.
+NO_BODY = '#pragma clang diagnostic error "-Wundefined-internal"\n'
+
+
 class Problem(Exception):
     pass
 
@@ -471,7 +475,7 @@ def commas(ts):
         end = i
         if ts[i] in ("(", "[", "{"):
             end = closing(ts, i)
-        elif ts[i] in ("vec", "matrix", "array", "as_type", "static_cast", "reinterpret_cast") and i + 1 < len(ts) and ts[i + 1] == "<":
+        elif ts[i] in ("vec", "tm_vec", "matrix", "array", "as_type", "static_cast", "reinterpret_cast") and i + 1 < len(ts) and ts[i + 1] == "<":
             end, level = i + 1, 1
             while level and end + 1 < len(ts):
                 end += 1
@@ -672,6 +676,8 @@ class Library:
             elif t == "vec" and self.vector(ts, i):  # vec<float, 3>(...)
                 end, called = self.vector(ts, i)
                 kind = "".join(ts[i:end])
+                if called or not self.parameter(ts, i, end):
+                    kind = "tm_" + kind  # allows T = half, but C++ can't work T out from it
                 if not called and depth and self.declares(ts, end - 1):  # vec<float, 2> size(w, h);
                     end = solid(ts, end)
                     self.others(ts, end, kind, others)
@@ -718,6 +724,22 @@ class Library:
             level += {"<": 1, ">": -1}.get(ts[end], 0)
             end += 1
         return end, ts[min(solid(ts, end), len(ts) - 1)] == "("
+
+    def parameter(self, ts, i, end):
+        """Is this the type of a function's parameter, or a pointer's?"""
+        if ts[min(solid(ts, end), len(ts) - 1)] in "*&":
+            return True
+        level = 0
+        for k in range(i - 1, -1, -1):
+            if ts[k] in (")", "]", "}"):
+                level += 1
+            elif ts[k] in ("(", "[", "{"):
+                if not level:
+                    return ts[k] == "("
+                level -= 1
+            elif ts[k] == ";" and not level:
+                return False
+        return False
 
     def others(self, ts, name, kind, found):
         """Notes the b of `float2 a(1, 2), b(3, 4);`"""
@@ -1455,8 +1477,8 @@ class Library:
             call.append(f"{{a{len(call)}}}" if m else f"a{len(call)}")
         # All in one function, so that what is the same for the whole row is worked out once.
         return ('#include "tapsim_metal_wide.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
-                "namespace tm_file {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
-                + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n"
+                + NO_BODY + "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
+                + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n}\n"
                 f'extern "C" void TM_FILE(tm_eight_{name})(const TMEffectSpan *given, volatile int *done, float *out) {{\n'
                 f"  const TMEffectSpan s = *given;\n  const f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  const F y(s.originY + (s.y + .5f) / s.scale);\n{before}"
                 "  for (int i = *done; i + 8 <= s.count; i += 8) {\n    *done = i;\n"
@@ -1558,7 +1580,7 @@ class Library:
                       + ("      for (int k = 0; k < n; k++) if (tm_gone[upper * 4 + at + k]) live[i + k] = 0;\n" if gone else "")
                       + "      *done = i += n;\n    }\n    return;\n  }\n")
         return ('#include "tapsim_metal_wide_draw.h"\n#include "tapsim_metal_describe.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
-                "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
+                + NO_BODY + "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
                 + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)
                 + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const TMSpan *given, volatile int *done, float *colors, uint8_t *live, bool quads) {{\n'
                 f"  const TMSpan s = *given;\n  const f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  constexpr int targets = {targets};\n{before}" + square +
@@ -1605,7 +1627,7 @@ class Library:
             else:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
         return (("#define TM_TOGETHER 1\n" if writes else "") + '#include "tapsim_metal_wide_draw.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
-                "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
+                + NO_BODY + "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
                 + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)
                 + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *done) {{\n{before}'
                 "  for (int i = *done; i + 8 <= count; i += 8) {\n    *done = i;\n    const U x((u8){0, 1, 2, 3, 4, 5, 6, 7} + (at[0] + i));\n"
@@ -1697,7 +1719,7 @@ def eight(text):
             out.append(f"Array<{kind}>" if m[1] else kind)
         elif t == "tm_make":
             out.append("make")
-        elif t == "vec":
+        elif t in ("vec", "tm_vec"):
             out.append("V")
         elif t == "metal":
             out.append("wide")

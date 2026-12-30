@@ -19,6 +19,13 @@ SR_CLONES static void mix_rows(uint8_t *__restrict to, const uint8_t *__restrict
     const uint32_t wa = (uint32_t)((256 - w) * cover), wb = (uint32_t)(w * cover);
     for (int i = 0; i < bytes; i++) to[i] = (uint8_t)((a[i] * wa + b[i] * wb + 32768) >> 16);
 }
+SR_CLONES static void mix_bytes(uint8_t *__restrict now, const uint8_t *__restrict before, int bytes, uint32_t share) {
+    const uint32_t rest = 65536 - share;
+    for (int i = 0; i < bytes; i++) now[i] = (uint8_t)((now[i] * share + before[i] * rest + 32768) >> 16);
+}
+void mix_into(uint32_t *now, const uint32_t *before, int count, float share) {
+    mix_bytes((uint8_t *)now, (const uint8_t *)before, count * 4, (uint32_t)std::lround(std::clamp(share, 0.f, 1.f) * 65536));
+}
 static bool one_color_rows(const SkPixmap &b) {
     if (b.width() == 1) return true;
     if ((int64_t)b.width() * b.height() > 4096) return false;
