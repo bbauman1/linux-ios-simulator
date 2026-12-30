@@ -43,9 +43,10 @@ private struct Halved: ViewModifier { var isSmall: Bool; func body(content: Cont
         #expect(h.labels == ["A", "first", "B", "none", "C", "D"] || h.labels == ["A", "first", "B", "none", "x", "C", "D"])
         #expect(abs(h.element(label: "D")!.frame[1] - h.element(label: "C")!.frame[1] - 50) < 0.5)
     }
-    @Test func ownGesturesKeepState() {
+    @Test(arguments: [false, true]) func ownGesturesKeepState(isWrapped: Bool) {
         var log: [String] = []
-        let h = host(200, 200, Color.red.gesture(Slide { log.append("\($0) \(Int($1))") }))
+        let slide = Slide { log.append("\($0) \(Int($1))") }
+        let h = isWrapped ? host(200, 200, Color.red.gesture(slide.simultaneously(with: TapGesture()).onEnded { _ in })) : host(200, 200, Color.red.gesture(slide))
         for start in [1.0, 5.0] {
             h.touchBegan(at: CGPoint(x: 20, y: 100), time: start)
             for i in 1...4 { h.touchMoved(at: CGPoint(x: 20 + 20 * i, y: 100), time: start + Double(i) * 0.05) }

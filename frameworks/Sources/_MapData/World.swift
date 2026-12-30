@@ -65,6 +65,12 @@ public enum World {
                   population: Int(f[7]) ?? 0, timeZone: zones[zone], rank: UInt8(f[9]) ?? 10, capital: String(f[10]))
     }
   }()
+  /// Famous places and airports, with their names and where they roughly are.
+  static let landmarks: [(names: [String], category: String, latitude: Double, longitude: Double)] = text.dropFirst(2).compactMap { line in
+    let f = line.split(separator: "\t", omittingEmptySubsequences: false)
+    guard f.count == 5, let latitude = Double(f[3]), let longitude = Double(f[4]) else { return nil }
+    return ([String(f[0])] + f[1].split(separator: ";").map(String.init), String(f[2]), latitude, longitude)
+  }
   /// By tile of level 5.
   private static let grid: [TileID: [Int]] = Dictionary(grouping: cities.indices) { TileID(z: fine, at: cities[$0].place) }
   static func cities(in id: TileID) -> [City] { grid[id]?.map { cities[$0] } ?? [] }
@@ -96,5 +102,21 @@ public enum World {
       }
     }
     return best?.0
+  }
+  /// Whether a place counts as being in or near a city.
+  static func reaches(_ city: City, _ p: SIMD2<Double>) -> Bool { distance(city.place, p) < 30_000 + 20 * Double(max(city.population, 0)).squareRoot() }
+  /// The country of an island or a coast that the map of the world is too rough for.
+  static func countryOfCoast(at p: SIMD2<Double>) -> String? {
+    let center = TileID(z: fine, at: p)
+    var best: (code: String, away: Double) = ("", 60_000)
+    for dx in -1...1 {
+      for dy in -1...1 {
+        for i in grid[.init(z: fine, x: center.x + dx, y: center.y + dy)] ?? [] {
+          let away = distance(cities[i].place, p)
+          if away < best.away { best = (cities[i].countryCode, away) }
+        }
+      }
+    }
+    return best.code.isEmpty ? nil : best.code
   }
 }

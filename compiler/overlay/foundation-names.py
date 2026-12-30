@@ -17,7 +17,7 @@ NSLengthFormatter NSMassFormatter NSMeasurementFormatter NSMessagePort NSNetServ
 NSNotificationQueue NSNumberFormatter NSOperation NSOperationQueue NSOutputStream
 NSPersonNameComponentsFormatter NSPipe NSPort NSProgress NSPropertyListSerialization NSRunLoop NSScanner
 NSSocketPort NSStream NSThread NSTimer NSUndoManager NSUnit NSUnitAcceleration NSUnitAngle NSUnitArea
-NSUnitConcentrationMass NSUnitConverter NSUnitConverterLinear NSUnitDispersion NSUnitDuration NSUnitElectricCharge
+NSUnitConcentrationMass NSUnitConverter NSUnitConverterLinear NSUnitDispersion NSUnitElectricCharge
 NSUnitElectricCurrent NSUnitElectricPotentialDifference NSUnitElectricResistance NSUnitEnergy NSUnitFrequency
 NSUnitFuelEfficiency NSUnitIlluminance NSUnitLength NSUnitMass NSUnitPower NSUnitPressure NSUnitSpeed
 NSUnitTemperature NSUnitVolume NSURLAuthenticationChallenge NSURLCache NSURLCredential NSURLCredentialStorage
@@ -49,17 +49,20 @@ NSDateComponentsFormatterZeroFormattingBehavior DateComponentsFormatter.ZeroForm
 NSPredicateOperatorType NSComparisonPredicate.Operator|NSComparisonPredicateModifier NSComparisonPredicate.Modifier
 NSComparisonPredicateOptions NSComparisonPredicate.Options|NSCompoundPredicateType NSCompoundPredicate.LogicalType
 NSExpressionType NSExpression.ExpressionType|NSPointerFunctionsOptions NSPointerFunctions.Options|NSRoundingMode NSDecimalNumber.RoundingMode|NSXMLParserError XMLParser.ErrorCode
-NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options'''
+NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options
+NSTextCheckingType NSTextCheckingResult.CheckingType'''
 TYPEDEFS = {'NSKeyValueChangeKey': 'NSKeyValueChangeKey', 'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSAttributedStringKey': 'NSAttributedString.Key',
-  'NSLinguisticTag': 'NSLinguisticTag', 'NSLinguisticTagScheme': 'NSLinguisticTagScheme'}
+  'NSTextCheckingKey': 'NSTextCheckingKey', 'NSHTTPCookiePropertyKey': 'HTTPCookiePropertyKey', 'NSProgressKind': 'ProgressKind', 'NSProgressUserInfoKey': 'ProgressUserInfoKey', 'NSProgressFileOperationKind': 'Progress.FileOperationKind', 'NSLinguisticTag': 'NSLinguisticTag', 'NSLinguisticTagScheme': 'NSLinguisticTagScheme'}
 # (The constants NSLinguisticTagWord and NSLinguisticTagSchemeLemma become .word and .lemma by themselves.)
 # Constants of a type above become its members, so these need no type name.
 GLOBALS = {'NSUserDefaultsDidChangeNotification': 'UserDefaults.didChangeNotification', 'NSBundleDidLoadNotification': 'Bundle.didLoadNotification',
   'NSPortDidBecomeInvalidNotification': 'Port.didBecomeInvalidNotification', 'NSFileHandleReadCompletionNotification': 'FileHandle.readCompletionNotification',
   'NSCurrentLocaleDidChangeNotification': 'NSLocale.currentLocaleDidChangeNotification',
   'NSUbiquitousKeyValueStoreDidChangeExternallyNotification': 'NSUbiquitousKeyValueStore.didChangeExternallyNotification',
+  'NSHTTPCookieComment': 'comment', 'NSHTTPCookieCommentURL': 'commentURL', 'NSHTTPCookieDiscard': 'discard', 'NSHTTPCookieDomain': 'domain', 'NSHTTPCookieExpires': 'expires', 'NSHTTPCookieMaximumAge': 'maximumAge', 'NSHTTPCookieName': 'name', 'NSHTTPCookieOriginURL': 'originURL', 'NSHTTPCookiePath': 'path', 'NSHTTPCookiePort': 'port', 'NSHTTPCookieSecure': 'secure', 'NSHTTPCookieValue': 'value', 'NSHTTPCookieVersion': 'version',
   'NSKeyValueChangeIndexesKey': 'indexesKey', 'NSKeyValueChangeKindKey': 'kindKey', 'NSKeyValueChangeNewKey': 'newKey', 'NSKeyValueChangeOldKey': 'oldKey', 'NSKeyValueChangeNotificationIsPriorKey': 'notificationIsPriorKey', 'NSRunLoopCommonModes': 'common', 'NSDefaultRunLoopMode': 'default'}
-ENUMERATORS = '''NSDirectPredicateModifier direct|NSAllPredicateModifier all|NSAnyPredicateModifier any|NSCaseInsensitivePredicateOption caseInsensitive
+ENUMERATORS = '''NSNumberFormatterOrdinalStyle ordinal|NSNumberFormatterCurrencyISOCodeStyle currencyISOCode|NSNumberFormatterCurrencyPluralStyle currencyPlural|NSNumberFormatterCurrencyAccountingStyle currencyAccounting|NSNumberFormatterRoundCeiling ceiling|NSNumberFormatterRoundFloor floor|NSNumberFormatterRoundDown down|NSNumberFormatterRoundUp up|NSNumberFormatterRoundHalfEven halfEven|NSNumberFormatterRoundHalfDown halfDown|NSNumberFormatterRoundHalfUp halfUp
+NSDirectPredicateModifier direct|NSAllPredicateModifier all|NSAnyPredicateModifier any|NSCaseInsensitivePredicateOption caseInsensitive
 NSDiacriticInsensitivePredicateOption diacriticInsensitive|NSNotPredicateType not|NSAndPredicateType and|NSOrPredicateType or
 NSLessThanPredicateOperatorType lessThan|NSLessThanOrEqualToPredicateOperatorType lessThanOrEqualTo|NSGreaterThanPredicateOperatorType greaterThan|NSGreaterThanOrEqualToPredicateOperatorType greaterThanOrEqualTo
 NSEqualToPredicateOperatorType equalTo|NSNotEqualToPredicateOperatorType notEqualTo|NSMatchesPredicateOperatorType matches|NSLikePredicateOperatorType like
@@ -120,6 +123,7 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     for c in sorted((set(DROP) | set(SPECIAL)) & declared):
         f.write(f'- Name: {c}\n  SwiftName: {SPECIAL.get(c, c[2:])}\n')
         if c in METHODS: write_methods(f, c)
+        if c == 'NSUndoManager': f.write("  Methods:\n  - Selector: 'removeAllActionsWithTarget:'\n    MethodKind: Instance\n    SwiftPrivate: true\n")
         if c == 'NSDirectoryEnumerator': f.write('  Properties:\n  - Name: directoryAttributes\n    PropertyKind: Instance\n    SwiftPrivate: true\n')
         if c == 'NSFileHandle':
             f.write('  Properties:\n')
@@ -146,6 +150,7 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
             + '  - Name: notANumber\n    PropertyKind: Class\n    SwiftName: notANumber\n')
     f.write('- Name: NSKeyedUnarchiver\n  Methods:\n')
     for m in 'Class:', 'Classes:': f.write(f"  - Selector: 'unarchivedObjectOf{m}fromData:error:'\n" + hidden.format('Class'))
+    f.write("- Name: NSKeyedArchiver\n  Methods:\n  - Selector: 'archivedDataWithRootObject:requiringSecureCoding:error:'\n" + hidden.format('Class'))
     f.write('- Name: NSUserDefaults\n  SwiftName: UserDefaults\n  Methods:\n')
     for t in SET: f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
     f.write('- Name: NSUbiquitousKeyValueStore\n  Methods:\n')

@@ -2,7 +2,7 @@ import Foundation
 
 // Gestures with two fingers. The host reports a pinch as one movement, with its size and turn since it began.
 
-struct PinchPoint { var center: CGPoint, scale: CGFloat, turn: Angle, scaleSpeed: CGFloat, turnSpeed: Angle, time: Date }
+struct PinchPoint { var center: CGPoint, scale: CGFloat, turn: Angle, scaleSpeed: CGFloat, turnSpeed: Angle, time: Date, moved = CGSize.zero }
 struct PinchHandler {
     /// Whether the pinch has gone far enough for the gesture to begin.
     var begins: (PinchPoint) -> Bool
@@ -57,6 +57,16 @@ public struct RotationGesture: Gesture {
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Angle>) { RotateGesture(minimumAngleDelta: minimumAngleDelta).map(\.rotation)._install(target, actions) }
 }
 
+/// Everything two fingers do, from when both are down. Maps use it to tell pinching, turning and tilting apart.
+@_spi(Builders) public struct _TwoFingerGesture: Gesture {
+    public struct Value: Equatable, Sendable { public var start: CGPoint, moved: CGSize, scale: CGFloat, rotation: Angle }
+    nonisolated public init() {}
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        func value(_ p: PinchPoint, _ frame: CGRect) -> Value { Value(start: p.center - frame.origin, moved: p.moved, scale: p.scale, rotation: p.turn) }
+        target.interaction.pinches.append(PinchHandler(begins: { _ in true }, changed: { actions.changed(value($0, $1)) }, ended: { actions.ended(value($0, $1)); actions.finished() }, cancelled: actions.finished))
+    }
+}
+
 /// A pinch while it lasts.
 @MainActor final class PinchTracker {
     let handlers: [(handler: PinchHandler, frame: CGRect)]
@@ -77,12 +87,12 @@ extension ViewHost {
         }
         pinch = PinchTracker(found, PinchPoint(center: center, scale: 1, turn: .zero, scaleSpeed: 0, turnSpeed: .zero, time: Date()), time)
     }
-    /// How far the fingers are apart, as a factor of the distance at the start, and how far they have turned.
-    public func pinchChanged(scale: Double, rotation: Angle = .zero, time: Double) {
+    /// How far the fingers are apart, as a factor of the distance at the start, how far they have turned, and how far the middle between them has moved.
+    public func pinchChanged(scale: Double, rotation: Angle = .zero, moved: CGSize = .zero, time: Double) {
         guard let pinch else { return }
         advance(to: time)
         let step = max(time - pinch.time, 0.001), last = pinch.point
-        pinch.point = PinchPoint(center: last.center, scale: scale, turn: rotation, scaleSpeed: (scale - last.scale) / step, turnSpeed: .radians((rotation.radians - last.turn.radians) / step), time: Date())
+        pinch.point = PinchPoint(center: last.center, scale: scale, turn: rotation, scaleSpeed: (scale - last.scale) / step, turnSpeed: .radians((rotation.radians - last.turn.radians) / step), time: Date(), moved: moved)
         pinch.time = time
         for (index, entry) in pinch.handlers.enumerated() {
             if !pinch.begun.contains(index) { guard entry.handler.begins(pinch.point) else { continue }; pinch.begun.insert(index) }
