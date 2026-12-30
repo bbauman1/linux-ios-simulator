@@ -15,12 +15,19 @@ extension String {
       format = stringInterpolation.arguments.isEmpty ? stringInterpolation.literal : stringInterpolation.format
     }
 
+    public enum Placeholder: Hashable, Sendable {
+      case int, uint, float, double, object
+      var specifier: String { switch self { case .int: "%lld"; case .uint: "%llu"; case .float: "%f"; case .double: "%lf"; case .object: "%@" } }
+    }
     public struct StringInterpolation: StringInterpolationProtocol, Sendable {
       var format = "", literal = "", arguments: [Argument] = []
       public init(literalCapacity: Int, interpolationCount: Int) {}
       public mutating func appendLiteral(_ text: String) { literal += text; format += text.replacingOccurrences(of: "%", with: "%%") }
       private mutating func add(_ specifier: String, _ argument: Argument) { format += specifier; arguments.append(argument) }
 
+      /// A value that is filled in later, such as the number in "3 recipes"
+      public mutating func appendInterpolation(placeholder: Placeholder) { format += placeholder.specifier; literal += placeholder.specifier }
+      public mutating func appendInterpolation(placeholder: Placeholder, specifier: String) { format += specifier; literal += specifier }
       public mutating func appendInterpolation(_ value: String) { add("%@", .text(value)) }
       public mutating func appendInterpolation(_ value: Substring) { add("%@", .text(String(value))) }
       public mutating func appendInterpolation(_ value: Int) { add("%lld", .int(Int64(value))) }
