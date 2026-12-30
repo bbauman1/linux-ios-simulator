@@ -69,3 +69,5 @@ public var XATTR_REPLACE: Int32 { 4 }
 // Apple's headers don't say whether these can give nothing. FoundationShadow.swift has them too, for code that also imports Foundation.
 public func localtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Glibc.localtime(time) }
 public func gmtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Glibc.gmtime(time) }
+@discardableResult public func strftime(_ text: UnsafeMutablePointer<CChar>!, _ size: Int, _ format: UnsafePointer<CChar>!, _ time: UnsafePointer<tm>!) -> Int { Glibc.strftime(text, size, format, time) }
+@discardableResult public func mktime(_ time: UnsafeMutablePointer<tm>!) -> time_t { Glibc.mktime(time) }

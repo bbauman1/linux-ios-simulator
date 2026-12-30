@@ -35,6 +35,8 @@ typealias fpos_t = Int64
 // Apple's headers don't say whether these can give nothing, so code uses what they give without unwrapping it.
 @usableFromInline nonisolated func localtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Foundation.localtime(time) }
 @usableFromInline nonisolated func gmtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Foundation.gmtime(time) }
+@usableFromInline @discardableResult nonisolated func strftime(_ text: UnsafeMutablePointer<CChar>!, _ size: Int, _ format: UnsafePointer<CChar>!, _ time: UnsafePointer<tm>!) -> Int { Foundation.strftime(text, size, format, time) }
+@usableFromInline @discardableResult nonisolated func mktime(_ time: UnsafeMutablePointer<tm>!) -> time_t { Foundation.mktime(time) }
 
 // Linux Foundation marks these as unavailable. Its URLSession never asks for them, so code that handles them compiles and does not run.
 @usableFromInline nonisolated let NSURLAuthenticationMethodServerTrust = "NSURLAuthenticationMethodServerTrust"
