@@ -1306,11 +1306,11 @@ void sr_context_draw_image(SrContext *c, const SrImage *i, SrRect r) {
     NEED_CANVAS();
     if (!i) return;
     SkPaint p = c->image_paint();
-    // Large pictures in a Display P3 bitmap: with tables, not pixel by pixel while drawing
+    // Pictures in a Display P3 bitmap: with tables, not pixel by pixel while drawing
     const SkImageInfo to = c->canvas->imageInfo();
-    if (!c->recorder && to.colorSpace() && !to.colorSpace()->isSRGB() && (int64_t)i->image->width() * i->image->height() >= 40000 && SkColorSpace::Equals(to.colorSpace(), display_p3().get())) {
+    if (!c->recorder && to.colorSpace() && !to.colorSpace()->isSRGB() && SkColorSpace::Equals(to.colorSpace(), display_p3().get())) {
         const SkRect on = c->canvas->getLocalToDeviceAs3x3().mapRect(sk(r));
-        if ((float)i->image->width() * (float)i->image->height() <= 1.5f * on.width() * on.height())
+        if (on.width() * on.height() >= 1000 && (float)i->image->width() * (float)i->image->height() <= 4 * on.width() * on.height())
             if (auto made = convert(i->image.get(), true)) return draw_image(c->canvas, made.get(), sk(r), sampling(c->s().filter), p, false);
     }
     draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, c->knows_pixels());
