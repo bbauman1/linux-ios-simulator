@@ -580,6 +580,15 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   }
   sr_layer_set(layer.srLayer, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
 }
+// A view without a size gets one that suits it, or else what is inside it by its constraints, such as a stack of views.
+static void FitCustomView(UIView *v) {
+  CGRect b = v.bounds;
+  if (!CGSizeEqualToSize(b.size, CGSizeZero)) return;
+  [v sizeToFit];
+  if (!CGSizeEqualToSize(v.bounds.size, CGSizeZero)) return;
+  b.size = [v systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+  v.bounds = b;
+}
 @implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; }
 // For bars that an app places by itself. A navigation controller sets the frame of its own.
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44 + self.simPrompt); }
@@ -746,7 +755,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   if (b.hidden || (b.simSpace == 1 && !Glass())) return nil;
   if (b.simSpace && Glass()) return [[_UIBarButtonSpace alloc] initWithFrame:CGRectMake(0, 0, b.simSpace == 2 ? b.width : 0, 1)];
   if (b.simSpace == 2) return [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.width, 1)];
-  if (b.customView) { if (CGSizeEqualToSize(b.customView.bounds.size, CGSizeZero)) [b.customView sizeToFit]; return b.customView; }
+  if (b.customView) { FitCustomView(b.customView); return b.customView; }
   _UIButtonBarButton *v = [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:Low() && b.landscapeImagePhone ? b.landscapeImagePhone : b.image back:NO];
   if (b.hidesSharedBackground) v.hidesGlass = NO;  // looks at the item
   return v;
@@ -1527,7 +1536,7 @@ static const CGFloat kToolbar = 44;
     if (b.hidden) continue;
     UIView *v = b.simSpace ? [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.simSpace == 2 ? b.width : -1, 1)]
               : b.customView ?: [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:b.image back:NO];
-    if (b.customView && CGSizeEqualToSize(v.bounds.size, CGSizeZero)) [v sizeToFit];
+    if (b.customView) FitCustomView(v);
     v.tag = b.simSpace == 1 ? -4711 : v.tag;
     [all addObject:v];
     if (!b.simSpace) [self addSubview:v];

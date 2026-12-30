@@ -31,7 +31,6 @@
 - (UIView *)inputView { return nil; }
 - (UIView *)inputAccessoryView { return nil; }
 - (void)reloadInputViews { if (self.isFirstResponder) SIMReloadKeyboard(); }
-- (void)validateCommand:(UICommand *)c {}
 - (BOOL)canPerformAction:(SEL)a withSender:(id)s { return [self respondsToSelector:a]; }
 - (id)targetForAction:(SEL)a withSender:(id)s {
   for (UIResponder *r = self; r; r = r.nextResponder) if ([r canPerformAction:a withSender:s]) return r;
