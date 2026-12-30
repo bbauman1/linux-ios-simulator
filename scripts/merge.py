@@ -141,7 +141,13 @@ def test(changed_parts):
         # The package also builds without frameworks/, with types of its own, which setup doesn't show.
         error = run("env", f"PATH={TREE}/.sim/swift/usr/bin:{os.environ['PATH']}", f"SIMRENDER_DIR={TREE}/.sim/render", f"SIMSYMBOLS_DIR={TREE}/.sim/symbols",
                     "swift", "build", "--package-path", "swiftui", "--scratch-path", ".sim/build/swiftui-package")
-    return error or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui")
+    # The small programs that test UIKit and the frameworks from Swift. Left out are the ones that need a web browser or play video.
+    slow = {"web", "video", "movies", "system-pages", "signin"}
+    names = sorted(f.stem for f in (TREE / "uikit-bridge/Tests").glob("*.swift") if f.stem not in slow)
+    sim = TREE / ".sim"
+    return (error or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui")
+            or run("env", "RETRY=1", f"SWIFT_USR={sim}/swift/usr", f"GNUSTEP={sim}/gnustep", f"RENDERING={sim}/render", f"SYMBOLS={sim}/symbols",
+                   "uikit-bridge/scripts/test.sh", ".sim/build/uikit", *names))
 
 
 # Merging

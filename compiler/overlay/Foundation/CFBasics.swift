@@ -4,6 +4,7 @@ import CoreFoundation
 // stock Swift's Foundation, which isn't here. The type numbers are the ones that Core Foundation has.
 
 public typealias CFUUID = NSUUID
+public typealias CFErrorPointer = UnsafeMutablePointer<Unmanaged<CFError>?>
 /// The base class of Core Foundation's own objects on stock Swift. Here they are all Foundation's, so nothing derives from it.
 class _CFObject { var ownType: CFTypeID { 1 } }
 public func CFLocaleGetTypeID() -> CFTypeID { 26 }

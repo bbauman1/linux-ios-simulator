@@ -2,6 +2,8 @@ import Photos
 import PhotosUI
 import UIKit
 
+@_silgen_name("tapsim_answer_question") func answer(_ question: UnsafePointer<CChar>, _ allowed: Int32)
+
 // The photo library and its pickers
 @main struct Test {
     @MainActor static func main() { UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(App.self)) }
@@ -28,6 +30,8 @@ class Page: UIViewController, PHPickerViewControllerDelegate, UIImagePickerContr
 
     func run() async {
         check("not asked", PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined && PHAsset.fetchAssets(with: nil).count == 0)
+        let tapping = Task { while !Task.isCancelled { answer("photos", 1); try? await Task.sleep(nanoseconds: 50_000_000) } }  // Taps Allow
+        defer { tapping.cancel() }
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite); check("asked", status == .authorized && PHPhotoLibrary.authorizationStatus() == .authorized, status)
 
         // Fetching
