@@ -27,7 +27,7 @@ import Foundation
     func run() {
         let bundle = Bundle.main
         let name = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ProcessInfo.processInfo.processName
-        simlink_hello(link, name, bundle.bundleIdentifier ?? name)
+        simlink_hello(link, name, bundle.bundleIdentifier ?? name, Int32((isLandscapeOnly("iphone") ? SIMLINK_LANDSCAPE_PHONE : 0) | (isLandscapeOnly("ipad") ? SIMLINK_LANDSCAPE_PAD : 0)))
         // Input wakes the run loop, which also serves timers and main actor tasks.
         let input = DispatchSource.makeReadSource(fileDescriptor: simlink_fd(link), queue: .main)
         input.setEventHandler {}
@@ -37,6 +37,12 @@ import Foundation
             let wait = isBusy ? max(0, lastFrame + 1 / 60 - now()) : waitingForIdle.isEmpty ? 1 : 0
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: wait))
         }
+    }
+    /// Whether Info.plist lists orientations for such a device, and only sideways ones.
+    private func isLandscapeOnly(_ device: String) -> Bool {
+        let info = Bundle.main.infoDictionary ?? [:], key = "UISupportedInterfaceOrientations"
+        guard let all = (info["\(key)~\(device)"] ?? info[key]) as? [String], !all.isEmpty else { return false }
+        return all.allSatisfy { $0.contains("Landscape") }
     }
     private func now() -> Double { ProcessInfo.processInfo.systemUptime }
     /// Whether another frame is due without any new input. Endless animations count too.
@@ -124,8 +130,14 @@ import Foundation
         let text = RenderTextEngine(scale: scale)
         loadAssets(text)
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
-        let insets = EdgeInsets(top: event.safe_top, leading: 0, bottom: event.safe_bottom, trailing: 0)
-        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: launchValues(isDark: isDark), imageSize: { [weak self] in self?.assets.size($0) },
+        let insets = EdgeInsets(top: event.safe_top, leading: event.safe_left, bottom: event.safe_bottom, trailing: event.safe_right)
+        var values = launchValues(isDark: isDark)
+        if min(size.width, size.height) >= 700 { values.horizontalSizeClass = .regular }  // an iPad
+        else if size.width > size.height {
+            values.verticalSizeClass = .compact
+            if size.width > 900 { values.horizontalSizeClass = .regular }  // the largest iPhones
+        }
+        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
         host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_KEYBOARD"] == "1"

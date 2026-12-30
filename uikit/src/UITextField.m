@@ -145,6 +145,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   NSMutableAttributedString *_shown;
   NSMutableDictionary *_attributes;
   NSRange _selection, _marked;
+  SIMTextUndo *_undo;
   UIFieldEditor *_editor;
   UIView *_caret;
   UIButton *_clear;
@@ -180,14 +181,14 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 
 #pragma mark Text
 - (NSString *)text { return _shown.string; }
-- (void)setText:(NSString *)t { _leftward = NO; [self simSetString:t ?: @"" selection:NSMakeRange(t.length, 0)]; }
+- (void)setText:(NSString *)t { [_undo forget]; _leftward = NO; [self simSetString:t ?: @"" selection:NSMakeRange(t.length, 0)]; }
 - (void)simSetString:(NSString *)t selection:(NSRange)s {
   _shown = [[NSMutableAttributedString alloc] initWithString:t attributes:_attributes];
   _selection = s;
   [self simChanged];
 }
 - (NSAttributedString *)attributedText { return [_shown copy]; }
-- (void)setAttributedText:(NSAttributedString *)a { _shown = [a mutableCopy] ?: [NSMutableAttributedString new]; _selection = NSMakeRange(_shown.length, 0); [self simChanged]; }
+- (void)setAttributedText:(NSAttributedString *)a { [_undo forget]; _shown = [a mutableCopy] ?: [NSMutableAttributedString new]; _selection = NSMakeRange(_shown.length, 0); [self simChanged]; }
 - (void)simAttribute:(NSString *)k value:(id)v {
   _attributes[k] = v;
   if (_shown.length) { if (v) [_shown addAttribute:k value:v range:NSMakeRange(0, _shown.length)]; else [_shown removeAttribute:k range:NSMakeRange(0, _shown.length)]; }
@@ -405,6 +406,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   BOOL whole = _editing && r.length == _shown.length && s.length;
   id<UITextFieldDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(textField:shouldChangeCharactersInRange:replacementString:)] && ![d textField:self shouldChangeCharactersInRange:r replacementString:s]) return NO;
+  if (!_undo) _undo = [[SIMTextUndo alloc] initWithText:(id)self];
+  [_undo willReplace:r with:s];
   [_shown replaceCharactersInRange:r withAttributedString:[[NSAttributedString alloc] initWithString:s attributes:_attributes]];
   _selection = NSMakeRange(r.location + s.length, 0);
   if (whole) _leftward = self.simTypesLeftward;
@@ -412,6 +415,9 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   [self simEdited];
   return YES;
 }
+- (NSAttributedString *)simUndoText { return _shown; }
+- (NSRange)simUndoSelection { return _selection; }
+- (void)simSetUndoText:(NSAttributedString *)t selection:(NSRange)s { _shown = [t mutableCopy]; _marked = NSMakeRange(0, 0); _selection = s; [self simChanged]; [self simEdited]; }
 - (void)simEdited {
   if ([self.delegate respondsToSelector:@selector(textFieldDidChangeSelection:)]) [self.delegate textFieldDidChangeSelection:self];
   [self sendActionsForControlEvents:UIControlEventEditingChanged];

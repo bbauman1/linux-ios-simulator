@@ -343,7 +343,10 @@ UIColor *SIMSelectionColor(UIView *v) {
 - (void)dealloc { UIView *a = _start, *b = _end; [a removeFromSuperview]; [b removeFromSuperview]; }
 - (NSRange)simRange { return _view.selectedTextRange.simRange; }
 - (NSUInteger)simLength { return (NSUInteger)_view.endOfDocument->_at; }
-- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return _view.canBecomeFirstResponder && ![_drags selectionAt:[g locationInView:_view]]; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+  if ([_view isKindOfClass:[UITextView class]] && [(UITextView *)_view simHoldsItemAt:[g locationInView:_view]]) return NO;  // it has a menu of its own
+  return _view.canBecomeFirstResponder && ![_drags selectionAt:[g locationInView:_view]];
+}
 - (void)simHeld:(UIGestureRecognizer *)g {
   UIView<UITextInput> *v = _view;
   if (g.state == UIGestureRecognizerStateBegan && ![v becomeFirstResponder]) return;

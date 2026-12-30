@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Compiles the test apps with our compiler and plays their flows, four at a time. Pictures land in OUT/<app>.
+# usage: SWIFTC=path SWIFT_LIB=dir-with-libswiftCore UIKIT_LIB=dir RENDERING=dir SYMBOLS=dir [SIMBUILD=path] tests/apps.sh OVERLAY_DIR OUT [pattern]
+# OVERLAY_DIR needs build-uikit.sh and build-swiftui.sh. Without SIMBUILD, apps have no asset catalogs.
+set -euo pipefail
+export OV=$(realpath "$1"); mkdir -p "$2"; export OUT=$(realpath "$2"); pattern=${3:-*}; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
+export APPS=$(realpath "$(dirname "$0")/../../test-apps") SWIFTC UIKIT_LIB SIMBUILD=${SIMBUILD:-}
+export LIBS=$SWIFT_LIB:$OV/lib:$UIKIT_LIB:$RENDERING/lib:$SYMBOLS/lib:$G/lib
+one() {
+  local a=$1 app=$OUT/$1.app shots=$OUT/$1 F; rm -rf "$app" "$shots"; mkdir -p "$app/Resources" "$shots"
+  mapfile -t F < "$OV/flags"
+  find "$APPS/$a/Sources" -name '*.swift' -print0 | xargs -0 "$SWIFTC" "${F[@]}" -L "$UIKIT_LIB" -Xlinker -rpath-link -Xlinker "$LIBS" -lUIKit -module-name App -parse-as-library -o "$app/$a" > "$shots/build.log" 2>&1 ||
+    { echo "FAIL $a doesn't build"; grep -m5 'error:' "$shots/build.log"; return 0; }
+  find "$APPS/$a/Sources" -type f ! -name '*.swift' ! -path '*.xcassets/*' -exec cp {} "$app/Resources/" \;
+  local catalog; catalog=$(find "$APPS/$a/Sources" -name '*.xcassets' | head -1)
+  if [ "$catalog" ] && [ "$SIMBUILD" ]; then
+    echo "{\"catalogs\":[\"$catalog\"]}" > "$shots/assets.json"; "$SIMBUILD" tool assets --spec "$shots/assets.json" --output "$app/Assets.simassets" > /dev/null
+  fi
+  python3 -I - "$APPS/$a/flow.json" "$app/$a" "$shots" "$a" <<'P'
+import json, os, subprocess, sys, tempfile
+flow, program, out, name = sys.argv[1:]
+bad, scenarios = [], json.load(open(flow))["scenarios"]
+for i, s in enumerate(scenarios):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
+        for d in "Documents", "Library/Caches", "tmp": os.makedirs(f"{home}/{d}")
+        env = dict(os.environ, LD_LIBRARY_PATH=os.environ["LIBS"], HOME=home, SIM_FLOW=flow, SIM_SCENARIO=str(i), SIM_OUT=out, SIM_SCHEME="light", SIM_DEVICE="iphone16", SIM_LABEL=name, **s.get("env", {}))
+        with open(f"{out}/{i}.log", "wb") as log:
+            try: code = subprocess.run([program, *s.get("args", [])], env=env, stdout=log, stderr=subprocess.STDOUT, timeout=100).returncode
+            except subprocess.TimeoutExpired: code = "timeout"
+        if code: bad.append(f"scenario {i}: exit {code}, see {out}/{i}.log")
+print(("FAIL" if bad else "ok  "), name, f"{len(scenarios) - len(bad)}/{len(scenarios)}", *bad)
+P
+}
+export -f one
+(cd "$APPS"; ls -d $pattern-uikit $pattern-swiftui) | xargs -P4 -I{} bash -c 'one {}' | tee "$OUT/results"
+! grep -q FAIL "$OUT/results"
