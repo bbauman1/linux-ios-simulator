@@ -34,6 +34,13 @@
    "sha": "b224d99a06d671afc9ccce8c3df6c01bc6b7c229",
    "title": "On-screen keyboard in live SwiftUI apps, and alert and toolbar details",
    "since": 1798641089.0612671
+  },
+  {
+   "pr": 421,
+   "branch": "metal/names",
+   "sha": "5f5362003b63f037f0304047fe0eeb6e04219647",
+   "title": "Metal tensors, typed Core Video buffers, and numbers measured on Apple's simulator",
+   "since": 1798641222.1126683
   }
  ],
  "refused": {},
