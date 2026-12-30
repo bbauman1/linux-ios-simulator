@@ -47,6 +47,11 @@ sk_sp<SkSurface> make_surface(int w, int h) {
     SkSurfaceProps props(0, kUnknown_SkPixelGeometry, 0.0f, 1.0f);
     return SkSurfaces::Raster(rgba_info(w, h), &props);
 }
+sk_sp<SkSurface> surface_on(void *pixels, int w, int h, int64_t stride) {
+    if (!pixels || w <= 0 || h <= 0 || w > 32767 || h > 32767 || stride < (int64_t)w * 4 || stride % 4) return nullptr;
+    SkSurfaceProps props(0, kUnknown_SkPixelGeometry, 0.0f, 1.0f);
+    return SkSurfaces::WrapPixels(rgba_info(w, h), pixels, (size_t)stride, &props);
+}
 SrImage *wrap_image(sk_sp<SkImage> i, double scale) {
     if (!i) return nullptr;
     auto *r = new SrImage;
@@ -986,6 +991,12 @@ SrContext *sr_context_create_bitmap_on(void *pixels, int32_t w, int32_t h, int64
     SkSurfaceProps props(0, kUnknown_SkPixelGeometry, 0.0f, 1.0f);
     return context_on(SkSurfaces::WrapPixels(info, pixels, (size_t)stride, &props), scale, false);
 }
+SrContext *sr_context_create_frame_on(void *pixels, int32_t w, int32_t h, int64_t stride, double scale) {
+    auto *c = context_on(surface_on(pixels, w, h, stride), scale, true);
+    if (c) c->canvas->clear(SK_ColorTRANSPARENT);
+    return c;
+}
+void sr_context_flush(SrContext *c) { if (c && c->frame) c->frame->flush(); }
 SrImage *sr_context_copy_image(SrContext *c) {
     if (c && c->frame) c->frame->flush();
     return c && c->surface ? wrap_image(in_srgb(c->surface->makeImageSnapshot()), c->scale) : nullptr;

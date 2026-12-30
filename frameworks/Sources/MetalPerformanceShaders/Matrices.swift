@@ -2,12 +2,14 @@ import Foundation
 import Metal
 
 public enum MPSDataType: UInt32, Sendable {
-  case invalid = 0, float32 = 0x1000_0020, float16 = 0x1000_0010, int8 = 0x2000_0008, int16 = 0x2000_0010, int32 = 0x2000_0020, int64 = 0x2000_0040
-  case uInt8 = 8, uInt16 = 16, uInt32 = 32, uInt64 = 64, unorm1 = 0x4000_0001, unorm8 = 0x4000_0008
-  public static let signedInt = MPSDataType.int32
+  case invalid = 0, floatBit = 0x1000_0000, signedBit = 0x2000_0000, normalizedBit = 0x4000_0000, alternateEncodingBit = 0x8000_0000, complexBit = 0x0100_0000
+  case float32 = 0x1000_0020, float16 = 0x1000_0010, bFloat16 = 0x9000_0010, complexFloat32 = 0x1100_0040, complexFloat16 = 0x1100_0020
+  case int2 = 0x2000_0002, int4 = 0x2000_0004, int8 = 0x2000_0008, int16 = 0x2000_0010, int32 = 0x2000_0020, int64 = 0x2000_0040
+  case uInt2 = 2, uInt4 = 4, uInt8 = 8, uInt16 = 16, uInt32 = 32, uInt64 = 64, bool = 0x8000_0008, unorm1 = 0x4000_0001, unorm8 = 0x4000_0008
+  public static let intBit = MPSDataType.signedBit, signedInt = MPSDataType.int32
   var bytes: Int { Int(rawValue & 0xff) / 8 }
 }
-private func loaded(_ p: UnsafeRawPointer, _ t: MPSDataType) -> Float {
+func loaded(_ p: UnsafeRawPointer, _ t: MPSDataType) -> Float {
   switch t {
   case .float32: return p.loadUnaligned(as: Float.self)
   case .float16: let h = p.loadUnaligned(as: UInt16.self), e = Int(h >> 10 & 31), m = Float(h & 1023), v = e == 0 ? m * 0x1p-24 : e == 31 ? (m == 0 ? .infinity : .nan) : (1 + m / 1024) * Float(sign: .plus, exponent: e - 15, significand: 1); return h >> 15 == 1 ? -v : v
@@ -17,6 +19,11 @@ private func loaded(_ p: UnsafeRawPointer, _ t: MPSDataType) -> Float {
   case .uInt16: return Float(p.loadUnaligned(as: UInt16.self))
   case .int32: return Float(p.loadUnaligned(as: Int32.self))
   case .uInt32: return Float(p.loadUnaligned(as: UInt32.self))
+  case .int64: return Float(p.loadUnaligned(as: Int64.self))
+  case .uInt64: return Float(p.loadUnaligned(as: UInt64.self))
+  case .unorm8: return Float(p.loadUnaligned(as: UInt8.self)) / 255
+  case .bool: return p.loadUnaligned(as: UInt8.self) == 0 ? 0 : 1
+  case .bFloat16: return Float(bitPattern: UInt32(p.loadUnaligned(as: UInt16.self)) << 16)
   default: return 0
   }
 }
@@ -26,7 +33,25 @@ private func half(_ v: Float) -> UInt16 {
   if a < 0x1p-14 { return sign | UInt16((a * 0x1p24).rounded(.toNearestOrEven)) }
   let e = Int(a.exponent); return sign | (UInt16(e + 14) << 10 &+ UInt16((a / Float(sign: .plus, exponent: e, significand: 1) * 1024).rounded(.toNearestOrEven)))
 }
-private func store(_ p: UnsafeMutableRawPointer, _ t: MPSDataType, _ v: Float) { if t == .float16 { p.storeBytes(of: half(v), as: UInt16.self) } else if t == .float32 { p.storeBytes(of: v, as: Float.self) } }
+func store(_ p: UnsafeMutableRawPointer, _ t: MPSDataType, _ v: Float) {
+  func whole<T: FixedWidthInteger>(_: T.Type) { p.storeBytes(of: v.isNaN ? 0 : v >= Float(T.max) ? .max : v <= Float(T.min) ? .min : T(v), as: T.self) }
+  switch t {
+  case .float32: p.storeBytes(of: v, as: Float.self)
+  case .float16: p.storeBytes(of: half(v), as: UInt16.self)
+  case .bFloat16: p.storeBytes(of: UInt16(v.bitPattern >> 16), as: UInt16.self)
+  case .int8: whole(Int8.self)
+  case .uInt8: whole(UInt8.self)
+  case .int16: whole(Int16.self)
+  case .uInt16: whole(UInt16.self)
+  case .int32: whole(Int32.self)
+  case .uInt32: whole(UInt32.self)
+  case .int64: whole(Int64.self)
+  case .uInt64: whole(UInt64.self)
+  case .unorm8: p.storeBytes(of: UInt8((max(0, min(1, v.isNaN ? 0 : v)) * 255).rounded()), as: UInt8.self)
+  case .bool: p.storeBytes(of: v == 0 ? 0 : 1, as: UInt8.self)
+  default: break
+  }
+}
 
 open class MPSMatrixDescriptor: NSObject {
   open var rows: Int, columns: Int, matrices: Int, rowBytes: Int, dataType: MPSDataType

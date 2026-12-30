@@ -84,6 +84,8 @@ struct RenderContext {
     var zoom: ZoomBox?
     /// Receives the frames of the next layout container's children, in window coordinates.
     var reportChild: ((CGRect) -> Void)?
+    /// Where a section of the lazy container around this ends, in window coordinates. Also known when its rows are far away.
+    var sectionEnd: ((_ id: Int) -> CGFloat?)?
     func moved(by offset: CGPoint) -> RenderContext {
         var copy = self
         copy.origin = origin + offset
