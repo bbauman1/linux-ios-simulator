@@ -13,6 +13,13 @@
    "sha": "ea6ef6317550e859d1b27aaf6de5759d3967a6da",
    "title": "SceneKit scenes and physics, web pages made for desktops, comparing pictures, System",
    "since": 1798610986.6961675
+  },
+  {
+   "pr": 281,
+   "branch": "rendering/engine",
+   "sha": "b31a8311e6ad5836201841a93f5cfbcb871cc483",
+   "title": "Keep copies of pictures and gradients in recorded pages too",
+   "since": 1798611388.1387243
   }
  ],
  "refused": {},
