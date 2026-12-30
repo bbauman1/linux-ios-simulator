@@ -42,10 +42,11 @@ Measured on test apps 06 and 14 against iOS 27.2 in light and dark. In a tab bar
 into a lens that follows the finger, and so do the handles of sliders, switches and segmented controls. Pieces of glass in a
 `GlassEffectContainer` flow out of their neighbours and back into them (`GlassContainerItem`; `RenderNode.collectingGlass` joins
 the panes after each step of an animation). `ToolbarSpacer` splits bar buttons, and `tabBarMinimizeBehavior`,
-`tabViewBottomAccessory` and `Tab(role: .search)` give the tab bar that shrinks. Not done yet: the search field that a search tab opens, the one that floats at the bottom of a screen without tabs, and the effects of `glassEffectID` beyond a view's own identity.
+`tabViewBottomAccessory` and `Tab(role: .search)` give the tab bar that shrinks. Not done yet: `searchable` around a whole `TabView`, which turns the tab bar into a field, the glass keyboard, and the effects of `glassEffectID` beyond a view's own identity.
 
 Menus, context menus, sheets, detents, confirmation dialogs, popovers and alert text fields are measured on test apps 09 and 11:
 at most 2% of a screen's pixels differ visibly from iOS 27.2. Lists and forms have the roomier rows and sentence-case headers of iOS 26, and `searchable` a glass field:
+at the bottom of the screen or above the keyboard, or under the title in a tab, where it is gray until someone searches and folds away on scrolling;
 in test apps 03, 04 and 05 at most 4% of a screen's pixels differ. Presentations take the look from the host's environment, not from
 `.environment` on a view inside. Their animation frames, with layout and drawing at iPhone 17 size on a 4-core cloud machine
 without a GPU, take 7 to 11 ms for menus, 17 for submenus, 21 to 24 for context menus, 15 for sheets, 25 to 31 for sheets that
@@ -115,13 +116,16 @@ portable tests pass here; the other one checks how a key path is printed.
 
 ## Known gaps
 
-- These compile and change nothing: `matchedGeometryEffect`, zoom transitions, pointer and hover effects, keyboard shortcuts, `onKeyPress`,
-  `textSelection`, `menuOrder`, `fontWidth`, and more windows than one (`Modifiers/Hints.swift`). So do
+- These compile and change nothing: zoom transitions, pointer and hover effects, keyboard shortcuts, `onKeyPress`,
+  `textSelection`, `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints and representations (`Modifiers/Accessibility.swift`).
+- `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
+  (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
+- An app with several windows opens the first one.
+- `Canvas` mixes colors as sRGB in every mode. Shadows are always below the drawing, tiled images use the whole image, `backdrop` draws nothing, `alphaThreshold` has no upper limit, and a `palette` draws with its first shading.
 - `ShareLink` and `ColorPicker` show, and tapping them does nothing: there is no share sheet or color panel (`Views/Sharing.swift`).
 - `searchable(isPresented:)` reports when a search begins and ends, but cannot start one. `onScrollPhaseChange` reports only `idle` and `interacting`.
-- Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. They color shapes but not text, and
-  `Canvas` has no shader filters. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
+- Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
 - `foregroundStyle` with two or three styles uses the first one.
 - Symbol effects move the whole symbol, not its layers, with timing that is an estimate. So are the sizes in `ContentUnavailableView`.
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.

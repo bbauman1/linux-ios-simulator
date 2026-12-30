@@ -360,6 +360,7 @@ import Foundation
                 node.transforms.append(.scale(x: max(1 + (scale - 1) * away, 0.01), y: max(1 + (scale - 1) * away, 0.01), anchor: .center))
                 Self.fadeContent(&node, away)
             case .grow(let start, let isCentred): Self.grow(&node, from: start, isCentred: isCentred, away)
+            case .zoom(let start, let full, let radius): Self.zoom(&node, from: start, full: full, cornerRadius: radius, away)
             case .dim(let opacity):
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())
@@ -374,7 +375,7 @@ import Foundation
 
 extension Animator {
     /// Adds a part of what makes `active` different from `identity`, two versions of the same view.
-    private static func blend(_ node: inout RenderNode, from identity: RenderNode, to active: RenderNode, _ part: Double) {
+    static func blend(_ node: inout RenderNode, from identity: RenderNode, to active: RenderNode, _ part: Double) {
         var (numbers, shape) = NodeNumbers.read(node)
         let (a, aShape) = NodeNumbers.read(identity), (b, bShape) = NodeNumbers.read(active)
         if shape == aShape, shape == bShape, numbers.count == a.count, a.count == b.count {

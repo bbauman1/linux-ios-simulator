@@ -19,16 +19,17 @@ for another compiler.
 | CommonCrypto | MD5, SHA-1, SHA-2, HMAC, PBKDF2, random; AES, DES, 3DES (ECB, CBC, CTR, OFB) and RC4 | CAST, RC2, Blowfish, CFB, and XTS return `kCCUnimplemented`. No MD2 or MD4 |
 | CryptoKit | Everything in swift-crypto 5.4.0 | `SecureEnclave.isAvailable` is false and its keys are not declared |
 | Security | Keychain items, certificates, trust, RSA and EC keys, PKCS #12, random | Identities in the keychain, Secure Enclave keys, revocation, encryption with EC keys |
-| Network | `NWPathMonitor`, `NWPath`, endpoints and addresses | `NWConnection`, `NWListener` |
+| Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets | TLS (such a connection fails, it never sends in the clear), Bonjour, WebSocket and custom framers, choosing an interface, TCP fast open |
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
 | CoreTransferable | `Transferable`, the Codable, Data, File and Proxy representations, `NSItemProvider` loading | Encoders other than JSON, history between apps. `AttributedString` travels as plain text |
-| Compression | The C API, `InputFilter` and `OutputFilter`, all with zlib | Other algorithms return an error |
+| Compression | The C API, `InputFilter` and `OutputFilter`, with zlib, and with Brotli and LZMA if the system has their libraries | LZFSE and LZ4 return an error |
 | CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB, patterns, image masks, `CGLayer`, `CGFont` and glyphs | PDF (its contexts are nil), 16-bit and float pixels |
 | ImageIO | Reading PNG, JPEG, animated GIF and WebP, Windows bitmaps and icons, also while they load; thumbnails, orientation; writing PNG, JPEG and animated GIF | HEIC, animated PNG, metadata other than size, orientation and animation |
 | Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
 | FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, nested lists and tables in Markdown, iCloud |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
+| PhotosUI | `PhotosPicker` for SwiftUI (in `_PhotosUI_SwiftUI`), `PHPickerFilter`. The pictures are in `SIM_PHOTOS`, see below | Albums, search, Live Photos. Screenshots, panoramas and other special kinds are never found |
 | StoreKit | Products from a `.storekit` file, purchases, entitlements, subscriptions, refunds; the older `SKPaymentQueue` too; StoreKit's shop views with a plain look | Receipts. Offers are accepted without checking who may have them. Purchases are kept in the app's home folder and nothing is signed by Apple |
 | UserNotifications | Permission, triggers by time and date, delivered and pending lists, answers, badges | Push, location triggers, showing a banner (a host can, see below) |
 | BackgroundTasks | Registering, submitting, launching and expiring a task on request | Launching by itself |
@@ -51,6 +52,9 @@ for another compiler.
 | CoreHaptics | Says that the device has no haptics, as the iOS simulator does; making an engine throws | Playing anything |
 | CoreImage | About 65 filters: blurs, color, blending, compositing, gradients, scaling, QR codes; the typed names of `CIFilterBuiltins`, `CIContext`. Drawn on the processor | The other filters, kernels, detectors, raw photos. The photo effects (`CIPhotoEffect…`) only resemble Apple's |
 | AuthenticationServices | Sign in with Apple, web sign-in, passwords and passkeys end as if the person had closed the sheet. `SIM_APPLE_ID=<user identifier>` makes Sign in with Apple succeed with an unsigned token. The button, without Apple's logo; `SignInWithAppleButton` | Showing a sheet or a web page; security keys |
+| SafariServices | `SFSafariViewController` with its bars, colors, delegate and Done; the page shows its address | Web pages. Reading List forgets, content blockers are off |
+| QuickLook | `QLPreviewController` and `.quickLookPreview` for images and plain text; other files show name and size | PDF and Office files, editing |
+| MessageUI | `canSendMail()` and `canSendText()` are false, as on a new simulator. Shown anyway, the pages list the draft and can be cancelled | Sending |
 | MediaPlayer | An empty music library, players that keep queue, state and time without sound (they need `SIM_MUSIC=authorized`), now playing info, remote commands, `MPVolumeView` | Sound, sending remote commands |
 | CoreText | Fonts, descriptors, the font manager, lines, runs, truncation, justification, typesetters and frames, on the renderer | Vertical text, font features and variations, cascade lists. Tables, glyph counts and units per em are only known for fonts that the app brings along. Run delegates are never freed, because Linux Foundation leaks the attributes of attributed strings |
 | NaturalLanguage | `NLLanguageRecognizer` for 58 languages, `NLTokenizer`, token types, language and script from `NLTagger` | Word classes, names, lemmas, sentiment, embeddings. The language is guessed from scripts, letters and common words, not by a trained model: short texts go wrong more often than Apple's, and the probabilities are different |
@@ -86,6 +90,10 @@ for another compiler.
   `simbuild` writes them, or from the `.stringsdict`.
 - **Compared with Apple.** `Tests/compare-foundation.py out` runs `test-apps/scripts/foundation-probe.swift` here and compares the text
   with what Apple's Foundation gave on a Mac. All but a handful of about 4,600 cases are the same; the rest are listed in the script.
+- **Photos.** `_PhotosCore` has what Photos and PhotosUI share: one folder that stands for the device's library. It is the folder in
+  `SIM_PHOTOS`, with folders inside it, and `add` saves into it. Without it, eight drawn pictures go into the app's caches.
+- **FileWrapper and counted words.** `FileWrapper` holds files, folders and links. `startAccessingSecurityScopedResource` always allows.
+  `_Inflection` gives the English form in `^[3 song](inflect: true)`; SwiftUI's `Text` uses it, and other languages keep the word as it is.
 - **Settings for FoundationAdditions.** `SIM_THERMAL_STATE=fair|serious|critical`, `SIM_LOW_POWER_MODE=1`, and
   `SIMULATOR_SHARED_CONTAINERS`, a folder for app groups that several apps share. Posting `SimulatorMemoryPressure` to the default
   notification center, with 1, 2 or 4 under "event", sets off memory pressure sources.
@@ -103,7 +111,7 @@ for another compiler.
 - **SwiftData** needs two more flags: `-plugin-path out/plugins` for its macros, and `-Xfrontend -enable-cross-import-overlays`, so that
   a file that imports SwiftUI too gets `@Query` and `.modelContainer`. The second flag also gives AppIntents `Button(intent:)`. Those are in modules of their own, made by
   `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.
-- Modules that need UIKit (MediaPlayer, AuthenticationServices) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
+- Modules that need UIKit (MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
   which `uikit-bridge/scripts/build.sh` runs at its end. `scripts/test-on-uikit.sh` with the same folder tests them.
 - **SwiftData's store** is an SQLite file with a table for each model and a column for each property, not Apple's format. A fetch
   reads the whole table and applies the predicate in memory. A model's identifier is final when it is inserted, not when it is saved.

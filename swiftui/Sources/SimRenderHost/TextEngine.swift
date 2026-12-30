@@ -128,13 +128,39 @@ final class RenderTextEngine: TextEngine {
         defer { sr_release(UnsafeMutableRawPointer(layout)) }
         return Int(sr_text_layout_index_at(layout, SrPoint(x: Double(point.x), y: Double(point.y))))
     }
-    /// `drawImage` gets the images inside the text, with their places.
-    func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, drawImage: (ResolvedText.InlineImage, CGRect) -> Void) {
+    /// `drawImage` gets the images inside the text, with their places. `cover` calls its last argument for the shape to draw,
+    /// and puts the paint on that.
+    func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, cover: (Paint, () -> Void) -> Void, drawImage: @escaping (ResolvedText.InlineImage, CGRect) -> Void) {
+        var paints: [Paint] = []
+        for run in text.runs { if let paint = run.shownPaint, !paint.isSolid, !paints.contains(paint) { paints.append(paint) } }
+        guard !paints.isEmpty else { return draw(text, size: size, in: context, drawImage: drawImage) }
+        // Emoji keep their own colors.
+        let runs = text.runs.flatMap(\.withoutEmoji)
+        // The same text for each paint, with everything else invisible, so that all letters keep their places.
+        func only(_ shows: (Paint?) -> Bool) -> ResolvedText? {
+            guard runs.contains(where: { shows($0.shownPaint) }) else { return nil }
+            var part = text
+            part.runs = runs.map { run in
+                var run = run
+                let paint = run.shownPaint, isShown = shows(paint)
+                if !isShown { run.paint = .color(.init(red: 0, green: 0, blue: 0, opacity: 0)) }
+                else if paint?.isSolid == false { run.paint = .color(.init(red: 0, green: 0, blue: 0)) }
+                if run.image != nil {
+                    if !isShown { run.image!.isInvisible = true } else if paint?.isSolid == false { run.image!.drawing.tint = run.paint }
+                }
+                return run
+            }
+            return part
+        }
+        if let rest = only({ $0?.isSolid ?? true }) { draw(rest, size: size, in: context, drawImage: drawImage) }
+        for paint in paints { if let part = only({ $0 == paint }) { cover(paint) { draw(part, size: size, in: context, drawImage: drawImage) } } }
+    }
+    private func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, drawImage: (ResolvedText.InlineImage, CGRect) -> Void) {
         let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, height: size.height))
         var place = 0
         for run in text.runs {
             var rect = SrRect()
-            if let image = run.image, sr_text_layout_rects(layout, SrRange(location: Int64(place), length: 1), &rect, 1) > 0 { drawImage(image, CGRect(rect)) }
+            if let image = run.image, !image.isInvisible, sr_text_layout_rects(layout, SrRange(location: Int64(place), length: 1), &rect, 1) > 0 { drawImage(image, CGRect(rect)) }
             place += run.string.utf16.count
         }
         sr_context_draw_text(context, layout, SrPoint(x: 0, y: 0))
@@ -146,14 +172,32 @@ extension CGRect { init(_ r: SrRect) { self.init(x: r.origin.x, y: r.origin.y, w
 extension SrColor {
     init(_ c: SwiftUI.Color.Resolved) { self.init(r: Double(c.red), g: Double(c.green), b: Double(c.blue), a: Double(c.opacity)) }
 }
+private extension ResolvedText.Run {
+    /// Nil for a picture in its own colors.
+    var shownPaint: Paint? { image == nil ? paint : image!.drawing.tint }
+    var withoutEmoji: [ResolvedText.Run] {
+        func isEmoji(_ c: Character) -> Bool { c.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value == 0xFE0F } }
+        guard image == nil, !paint.isSolid, string.contains(where: isEmoji) else { return [self] }
+        var parts: [(String, Bool)] = []
+        for c in string { if parts.last?.1 == isEmoji(c) { parts[parts.count - 1].0.append(c) } else { parts.append((String(c), isEmoji(c))) } }
+        return parts.map { part, isEmoji in
+            var run = self
+            run.string = part
+            if isEmoji { run.paint = .color(.init(red: 0, green: 0, blue: 0)) }
+            return run
+        }
+    }
+}
 extension Paint {
-    /// Text and symbols take one color. A gradient uses its first stop.
+    /// Whether text can take it as its color.
+    var isSolid: Bool { switch self { case .color, .material: true; default: false } }
+    /// One color for all of it. A gradient uses its first stop.
     var averageColor: SrColor {
         switch self {
         case .color(let c), .material(_, let c): return SrColor(c)
         case .linear(let s, _, _), .radial(let s, _, _, _), .angular(let s, _, _, _): return s.first.map { SrColor($0.color) } ?? SrColor()
         case .mesh(let mesh): return SrColor(mesh.firstColor)
-        case .shader(_, let opacity): return SrColor(r: 0, g: 0, b: 0, a: opacity)  // drawn only in shapes
+        case .shader(_, let opacity): return SrColor(r: 0, g: 0, b: 0, a: opacity)
         }
     }
 }

@@ -37,7 +37,8 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
 @end
 
 typedef NS_ENUM(NSInteger, UITabBarMinimizeBehavior) { UITabBarMinimizeBehaviorAutomatic, UITabBarMinimizeBehaviorNever, UITabBarMinimizeBehaviorOnScrollDown, UITabBarMinimizeBehaviorOnScrollUp };
-@class UITab;
+@class UITab, UITabGroup;
+typedef NS_ENUM(NSInteger, UITabPlacement) { UITabPlacementAutomatic, UITabPlacementDefault, UITabPlacementOptional, UITabPlacementMovable, UITabPlacementPinned, UITabPlacementFixed, UITabPlacementSidebarOnly };
 typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 /// One tab of a tab bar controller. Its page is made when the tab is added.
 @interface UITab : NSObject
@@ -49,10 +50,31 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 @property(nullable, nonatomic, readonly) UIViewController *viewController;
 @property(nullable, nonatomic, readonly, weak) UITabBarController *tabBarController;
 @property(nonatomic, getter=isEnabled) BOOL enabled;
+/// A hidden tab is left out of the bar.
+@property(nonatomic, getter=isHidden) BOOL hidden;
+@property(nullable, nonatomic, readonly, weak) UITabGroup *parent;
+@property(nullable, nonatomic, strong) id userInfo;
+/// For the sidebar of an iPad, which doesn't exist here.
+@property(nullable, nonatomic, copy) NSString *subtitle;
+@property(nonatomic) UITabPlacement preferredPlacement;
+@property(nonatomic) BOOL allowsHiding;
+@end
+/// Tabs that belong together. In a bar the group is one tab, which shows its own page, or else the selected child's.
+@interface UITabGroup : UITab
+- (instancetype)initWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(NSString *)identifier children:(NSArray<UITab *> *)children viewControllerProvider:(nullable UITabViewControllerProvider)provider;
+@property(nonatomic, copy) NSArray<UITab *> *children;
+@property(nullable, nonatomic, weak) UITab *selectedChild;
+@property(nullable, nonatomic, copy) NSString *defaultChildIdentifier;
+/// Shows the pages of the group and its selected child, one on the other.
+@property(nullable, nonatomic, strong) UINavigationController *managingNavigationController;
+@property(nonatomic) BOOL allowsReordering;
+- (nullable UITab *)tabForIdentifier:(NSString *)identifier;
 @end
 /// Keeps its own button when the bar shrinks. Has a title and an image by itself.
 @interface UISearchTab : UITab
 - (instancetype)initWithViewControllerProvider:(nullable UITabViewControllerProvider)provider;
+/// Choosing the tab also starts a search. The tab bar stays; it does not turn into the field yet.
+@property(nonatomic) BOOL automaticallyActivatesSearch;
 @end
 /// A view above the tab bar, or inside it while the bar is small. Shown on iOS 26 and later.
 @interface UITabAccessory : NSObject
@@ -67,7 +89,12 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 - (BOOL)tabBarController:(UITabBarController *)tabBarController shouldSelectTab:(UITab *)tab;
 - (void)tabBarController:(UITabBarController *)tabBarController didSelectTab:(UITab *)tab previousTab:(nullable UITab *)previousTab;
 @end
-/// Shows every tab in the bar; there is no "More" tab yet.
+typedef NS_ENUM(NSInteger, UITabBarControllerMode) { UITabBarControllerModeAutomatic, UITabBarControllerModeTabBar, UITabBarControllerModeTabSidebar };
+/// Kept: a phone never shows it.
+@interface UITabBarControllerSidebar : NSObject
+@property(nonatomic, getter=isHidden) BOOL hidden;
+@end
+/// On a phone the fifth place opens a list of the others if there are more than five.
 @interface UITabBarController : UIViewController <UITabBarDelegate>
 @property(nullable, nonatomic, copy) NSArray<__kindof UIViewController *> *viewControllers;
 - (void)setViewControllers:(nullable NSArray<__kindof UIViewController *> *)viewControllers animated:(BOOL)animated;
@@ -81,6 +108,15 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 @property(nonatomic, copy) NSArray<UITab *> *tabs;
 - (void)setTabs:(NSArray<UITab *> *)tabs animated:(BOOL)animated;
 @property(nullable, nonatomic, strong) UITab *selectedTab;
+- (nullable UITab *)tabForIdentifier:(NSString *)identifier;
+@property(nonatomic) UITabBarControllerMode mode;
+@property(nonatomic, readonly) UITabBarControllerSidebar *sidebar;
+/// Which tabs a phone shows, in this order. Nil shows all.
+@property(nullable, nonatomic, copy) NSArray<NSString *> *compactTabIdentifiers;
+/// Pages that don't fit in the bar are shown in here.
+@property(nonatomic, readonly) UINavigationController *moreNavigationController;
+/// Kept: tabs can't be rearranged.
+@property(nullable, nonatomic, copy) NSArray<__kindof UIViewController *> *customizableViewControllers;
 /// Has an effect on iOS 26 and later.
 @property(nonatomic) UITabBarMinimizeBehavior tabBarMinimizeBehavior;
 @property(nullable, nonatomic, strong) UITabAccessory *bottomAccessory;

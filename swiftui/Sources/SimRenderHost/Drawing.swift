@@ -73,11 +73,16 @@ import Foundation
             layers += 1
         }
         if let blend = node.glassBlend {
-            sr_context_set_blend_mode(context, blend.isPanelShadow ? SR_BLEND_MENU_SHADOW : blend.isGlow ? SR_BLEND_COLOR_DODGE : blend.isFill ? (blend.isDark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : (blend.isDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT))
+            sr_context_set_blend_mode(context, blend.isPanelShadow ? SR_BLEND_MENU_SHADOW : blend.isGlow ? SR_BLEND_COLOR_DODGE : blend.isLabel ? (blend.isDark ? SR_BLEND_GLASS_LABEL_DARK : SR_BLEND_GLASS_LABEL_LIGHT) : blend.isFill ? (blend.isDark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : (blend.isDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT))
             sr_context_begin_layer(context)
             layers += 1
         }
         if let mode = node.blendMode, mode != .normal {
+            sr_context_set_blend_mode(context, Self.blend(mode))
+            sr_context_begin_layer(context)
+            layers += 1
+        }
+        if let mode = node.compositing {
             sr_context_set_blend_mode(context, Self.blend(mode))
             sr_context_begin_layer(context)
             layers += 1
@@ -103,7 +108,7 @@ import Foundation
         case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)
         case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string):
-            text.draw(string, size: node.frame.size, in: context) { image, rect in
+            text.draw(string, size: node.frame.size, in: context) { cover($0, node.frame.size, context, $1) } drawImage: { [self] image, rect in
                 sr_context_save(context)
                 sr_context_translate(context, Double(rect.minX), Double(rect.minY))
                 draw(image.source, image.drawing, CGRect(origin: .zero, size: rect.size), context)
@@ -153,6 +158,18 @@ import Foundation
         case .destinationOut: SR_BLEND_DESTINATION_OUT
         case .plusDarker: SR_BLEND_PLUS_DARKER
         case .plusLighter: SR_BLEND_PLUS_LIGHTER
+        }
+    }
+    private static func blend(_ mode: Compositing) -> SrBlendMode {
+        switch mode {
+        case .group: SR_BLEND_NORMAL
+        case .clear: SR_BLEND_CLEAR
+        case .copy: SR_BLEND_COPY
+        case .sourceIn: SR_BLEND_SOURCE_IN
+        case .sourceOut: SR_BLEND_SOURCE_OUT
+        case .destinationIn: SR_BLEND_DESTINATION_IN
+        case .destinationAtop: SR_BLEND_DESTINATION_ATOP
+        case .xor: SR_BLEND_XOR
         }
     }
     private func hasMaterial(_ node: RenderNode) -> Bool {
@@ -314,6 +331,18 @@ import Foundation
         body(made)
         sr_release(made.map { UnsafeMutableRawPointer($0) })
     }
+    /// Draws something in black and then puts a gradient or shader on it, as large as `size`.
+    private func cover(_ paint: Paint, _ size: CGSize, _ context: OpaquePointer, _ content: () -> Void) {
+        sr_context_begin_layer(context)
+        content()
+        sr_context_save(context)
+        sr_context_set_blend_mode(context, SR_BLEND_SOURCE_ATOP)
+        sr_context_begin_layer(context)
+        gradient(paint, size, context)
+        sr_context_end_layer(context)
+        sr_context_restore(context)
+        sr_context_end_layer(context)
+    }
     private func gradient(_ paint: Paint, _ size: CGSize, _ context: OpaquePointer) {
         func point(_ p: UnitPoint) -> SrPoint { SrPoint(x: Double(p.x * size.width), y: Double(p.y * size.height)) }
         func draw(_ type: SrGradientType, _ stops: [Paint.Stop], _ p0: SrPoint, _ r0: Double, _ p1: SrPoint, _ r1: Double) {
@@ -345,6 +374,15 @@ import Foundation
     }
 
     private func draw(_ source: ImageSource, _ drawing: ImageDrawing, _ rect: CGRect, _ context: OpaquePointer) {
+        if let tint = drawing.tint, !tint.isSolid {
+            var black = drawing
+            black.tint = .color(.init(red: 0, green: 0, blue: 0))
+            return cover(tint, rect.size, context) {
+                sr_context_save(context)
+                draw(source, black, rect, context)
+                sr_context_restore(context)
+            }
+        }
         func show(_ image: OpaquePointer) {
             if let tint = drawing.tint {
                 sr_context_draw_image_tinted(context, image, SrRect(rect), tint.averageColor)

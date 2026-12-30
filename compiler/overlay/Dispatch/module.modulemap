@@ -1,0 +1,11 @@
+module Dispatch [system] {
+  umbrella header "dispatch.h"
+  export *
+  requires blocks
+  link "dispatch"
+  link "BlocksRuntime"
+}
+module DispatchIntrospection [system] {
+  header "introspection.h"
+  export *
+}

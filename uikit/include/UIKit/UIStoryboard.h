@@ -26,5 +26,9 @@ typedef __kindof UIViewController *_Nullable (^UIStoryboardViewControllerCreator
 - (void)performSegueWithIdentifier:(NSString *)identifier sender:(nullable id)sender;
 - (BOOL)shouldPerformSegueWithIdentifier:(NSString *)identifier sender:(nullable id)sender;
 - (void)prepareForSegue:(UIStoryboardSegue *)segue sender:(nullable id)sender;
+/// Whether an unwind segue may stop here: YES if the action exists.
+- (BOOL)canPerformUnwindSegueAction:(SEL)action fromViewController:(UIViewController *)fromViewController sender:(nullable id)sender;
+/// Called on each controller that holds the one an unwind segue goes back to.
+- (void)unwindForSegue:(UIStoryboardSegue *)unwindSegue towardsViewController:(UIViewController *)subsequentVC;
 @end
 NS_ASSUME_NONNULL_END

@@ -58,9 +58,13 @@ import Foundation
     public var isFill: Bool, isDark: Bool
     /// Brightens what is below instead, as if lit from behind.
     public var isGlow = false
+    /// Darkens what is below in light mode and brightens it in dark mode, for a placeholder.
+    public var isLabel = false
     /// The shadow of a floating panel, which changes the colours behind it more than black does.
     public var isPanelShadow = false
 }
+/// How a node mixes with the layer below it. `group` draws it as one piece first.
+@_spi(Host) public enum Compositing: Hashable, Sendable { case group, clear, copy, sourceIn, sourceOut, destinationIn, destinationAtop, xor }
 @_spi(Host) public struct RenderNode {
     /// Stable while the view keeps its identity, so a renderer can match nodes between frames.
     public internal(set) var id: Int
@@ -82,6 +86,8 @@ import Foundation
     public var shaders: [ShaderEffect] = []
     /// How it mixes with what is behind it.
     public var blendMode: BlendMode?
+    /// The ways that only drawings in a canvas can ask for.
+    public var compositing: Compositing?
     /// How it mixes with the glass it sits on.
     public var glassBlend: GlassBlend?
     /// Draws the glass of everything inside as one piece below the rest. Pieces closer than about half of this flow together.
@@ -208,7 +214,7 @@ extension RenderNode {
             AccessibilityElement(role: role, label: label, identifier: nil, value: value, frame: [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) })
         }
         let properties = accessibility
-        if properties?.isHidden == true { return [] }
+        if properties?.isHidden == true || opacity <= 0 { return [] }
         var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)

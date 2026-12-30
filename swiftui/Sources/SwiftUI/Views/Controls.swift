@@ -248,10 +248,11 @@ public struct SubmitTriggers: OptionSet, Sendable {
     public init(rawValue: Int) { self.rawValue = rawValue }
     public static let text = Self(rawValue: 1), search = Self(rawValue: 2)
 }
-private struct PlaceholderKey: EnvironmentKey { static var defaultValue: Color { .placeholder } }
+/// Without a color the placeholder blends with the glass below it.
+private struct PlaceholderKey: EnvironmentKey { static var defaultValue: Color? { .placeholder } }
 private struct AutocapitalizationKey: EnvironmentKey { static var defaultValue: TextInputAutocapitalization { .sentences } }
 extension EnvironmentValues {
-    var placeholderStyle: Color { get { self[PlaceholderKey.self] } set { self[PlaceholderKey.self] = newValue } }
+    var placeholderStyle: Color? { get { self[PlaceholderKey.self] } set { self[PlaceholderKey.self] = newValue } }
     var autocapitalization: TextInputAutocapitalization { get { self[AutocapitalizationKey.self] } set { self[AutocapitalizationKey.self] = newValue } }
 }
 private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)? { nil } }
@@ -316,7 +317,8 @@ final class TextInputNode: EvaluatingNode {
         super.update(view, env)
         if input == nil {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
-                          submit: { [unowned self] in self.env.submit?() }, focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0 },
+                          submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
+                          focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
                           traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             // The first field of an alert is ready for typing.
@@ -339,7 +341,7 @@ final class TextInputNode: EvaluatingNode {
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
-        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle)) : AnyView(Text(verbatim: shown))
+        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView(Text(verbatim: shown))
         child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, alignment: .leading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
@@ -353,6 +355,8 @@ final class TextInputNode: EvaluatingNode {
         interaction.isEnabled = env.isEnabled
         interaction.text = input
         let isEmpty = field.text.wrappedValue.isEmpty, selection = selection, tint = env.tintColor, host = host, env = env
+        // iOS 27 has a color of its own for the cursor, unless the app chose a tint.
+        let isTinted = env.tintColor != Color.blue.resolve(in: env), caret = env.usesGlass && !isTinted ? Color.Resolved(red: 66 / 255, green: 107 / 255, blue: 242 / 255) : tint
         input.geometry.isPrompt = isEmpty
         interaction.onLongPress = { [input] in if let input { host.editing.longPress(input) } }
         let field = field, prompt = field.prompt.resolve(in: env).string, value = field.text.wrappedValue
@@ -361,7 +365,7 @@ final class TextInputNode: EvaluatingNode {
                 $0.interaction = interaction
                 $0.contentShape = Path($0.bounds)
                 input.geometry.record($0)
-                if selection != nil { $0.addSelection(host.editing.range, input.geometry, host.textEngine, tint) }
+                if selection != nil { $0.addSelection(host.editing.range, input.geometry, host.textEngine, tint, caret) }
                 let shown = value.isEmpty ? prompt : field.isSecure ? String(repeating: "•", count: value.count) : value
                 $0.accessibility = AccessibilityProperties(element: .ignoreChildren, role: field.isSecure ? "secureTextField" : "textField", value: shown, fieldMargins: env.fieldMargins)
             }, id: base.id, env: env, geometry: input.geometry)
@@ -374,10 +378,14 @@ final class TextInputNode: EvaluatingNode {
 }
 public struct TextField<Label: View>: View {
     let prompt: Text, text: Binding<String>
-    var isMultiline = false
+    var isMultiline = false, value: FieldValue?, events = FieldEvents()
     @Environment(\.textFieldStyle) private var style
     public var body: some View {
-        if let make = style.make { make(TextField<StyleContent>(prompt: prompt, text: text, isMultiline: isMultiline)) } else { TextFieldBody(prompt: prompt, isSecure: false, isMultiline: isMultiline, text: text) }
+        if let value {
+            ValueFieldBody(prompt: prompt, value: value, isMultiline: isMultiline).environment(\.fieldEvents, events)
+        } else if events.editingChanged != nil || events.commit != nil {
+            TextField(prompt: prompt, text: text, isMultiline: isMultiline).environment(\.fieldEvents, events)
+        } else if let make = style.make { make(TextField<StyleContent>(prompt: prompt, text: text, isMultiline: isMultiline)) } else { TextFieldBody(prompt: prompt, isSecure: false, isMultiline: isMultiline, text: text) }
     }
     init(prompt: Text, text: Binding<String>, isMultiline: Bool = false) { (self.prompt, self.text, self.isMultiline) = (prompt, text, isMultiline) }
 }
@@ -413,7 +421,7 @@ extension TextGeometry {
 }
 extension RenderNode {
     /// The cursor, or the marked text with a handle at each end. Sizes measured on iOS 18.
-    @MainActor fileprivate mutating func addSelection(_ range: Range<Int>, _ geometry: TextGeometry, _ engine: any TextEngine, _ tint: Color.Resolved) {
+    @MainActor fileprivate mutating func addSelection(_ range: Range<Int>, _ geometry: TextGeometry, _ engine: any TextEngine, _ tint: Color.Resolved, _ caret: Color.Resolved) {
         func part(_ number: Int, _ path: Path, _ color: Color.Resolved) -> RenderNode {
             var node = RenderNode(id: -id - (number << 41), frame: bounds)
             node.content = .shape(path, .color(color), ShapeDrawing())
@@ -422,7 +430,7 @@ extension RenderNode {
         }
         guard let first = geometry.caret(range.lowerBound, engine), let last = geometry.caret(range.upperBound, engine) else { return }
         func line(_ caret: CGRect) -> CGRect { CGRect(x: caret.minX, y: caret.minY, width: 2, height: caret.height) }
-        if range.isEmpty { children.append(part(1, Path(roundedRect: line(first), cornerRadius: 1), tint)); return }
+        if range.isEmpty { children.append(part(1, Path(roundedRect: line(first), cornerRadius: 1), caret)); return }
         var marked = Path(), faded = tint
         for rect in geometry.rects(range, engine) { marked.addRect(rect) }
         faded.opacity *= 0.2
@@ -437,7 +445,11 @@ extension RenderNode {
 }
 public struct SecureField<Label: View>: View {
     let prompt: Text, text: Binding<String>
-    public var body: some View { TextFieldBody(prompt: prompt, isSecure: true, text: text) }
+    var onReturn: (() -> Void)?
+    public var body: some View {
+        let field = TextFieldBody(prompt: prompt, isSecure: true, text: text)
+        if let onReturn { field.environment(\.fieldEvents, FieldEvents(commit: onReturn)) } else { field }
+    }
 }
 extension SecureField {
     public init(text: Binding<String>, prompt: Text? = nil, @ViewBuilder label: () -> Label) { (self.prompt, self.text) = (prompt ?? label() as? Text ?? Text(verbatim: ""), text) }

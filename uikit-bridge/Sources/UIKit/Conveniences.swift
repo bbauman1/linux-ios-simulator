@@ -71,3 +71,7 @@ extension UIAppearance where Self: _SIMObject {
         return view
     }
 }
+
+extension UIViewController.Transition {
+    public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
+}

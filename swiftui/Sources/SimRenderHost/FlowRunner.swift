@@ -16,7 +16,7 @@ public func installHost() {
 }
 
 private struct Flow: Decodable {
-    struct Scenario: Decodable { var args: [String]?; var steps: [Step] }
+    struct Scenario: Decodable { var args: [String]?, keyboard: Bool?; var steps: [Step] }
     struct Step: Decodable {
         var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
@@ -33,6 +33,14 @@ private struct Flow: Decodable {
     let arguments = CommandLine.arguments
     for (key, value) in zip(arguments, arguments.dropFirst()) where key.hasPrefix("-") {
         UserDefaults.standard.register(defaults: [String(key.dropFirst()): value])
+    }
+}
+/// An app can ask for one look in its Info.plist, whatever the system uses.
+func appLook(isDark: Bool) -> Bool {
+    switch Bundle.main.object(forInfoDictionaryKey: "UIUserInterfaceStyle") as? String {
+    case "Dark": true
+    case "Light": false
+    default: isDark
     }
 }
 @MainActor func launchValues(isDark: Bool) -> EnvironmentValues {
@@ -59,7 +67,7 @@ private struct Flow: Decodable {
 
     init(makeRootView: @escaping () -> AnyView) {
         self.makeRootView = makeRootView
-        isDark = environment["SIM_SCHEME"] == "dark"
+        isDark = appLook(isDark: environment["SIM_SCHEME"] == "dark")
         if environment["SIM_DEVICE"] == "iphone16" {
             (size, insets) = (CGSize(width: 393, height: 852), EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0))
         } else {
@@ -78,16 +86,18 @@ private struct Flow: Decodable {
         launch()
         if let count = environment["SIM_FRAME_TIMES"].flatMap({ Int($0) }) { timeFrames(count) }
         let steps: [Flow.Step]
+        var hasKeyboard = false
         if let path = environment["SIM_FLOW"], let data = FileManager.default.contents(atPath: path) {
             do {
                 let scenarios = try JSONDecoder().decode(Flow.self, from: data).scenarios
-                steps = scenarios[Int(environment["SIM_SCENARIO"] ?? "0") ?? 0].steps
+                let scenario = scenarios[Int(environment["SIM_SCENARIO"] ?? "0") ?? 0]
+                (steps, hasKeyboard) = (scenario.steps, scenario.keyboard ?? false)
             } catch { print("Cannot read \(path): \(error)"); exit(2) }
         } else {
             steps = [Flow.Step(shot: "initial")]
         }
         // A script that uses the keyboard on the screen has it from the start.
-        host.showsKeyboard = steps.contains { $0.keys != nil }
+        host.showsKeyboard = hasKeyboard || steps.contains { $0.keys != nil }
         for step in steps { perform(step) }
         exit(failures == 0 ? 0 : 1)
     }
@@ -211,7 +221,7 @@ private struct Flow: Decodable {
     private func save(_ name: String) {
         let folder = URL(fileURLWithPath: environment["SIM_OUT"] ?? ".")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let base = folder.appendingPathComponent("\(name)-\(isDark ? "dark" : "light")")
+        let base = folder.appendingPathComponent("\(name)-\(ProcessInfo.processInfo.environment["SIM_SCHEME"] == "dark" ? "dark" : "light")")
         write(host.render(), to: base.lastPathComponent)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]

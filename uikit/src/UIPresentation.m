@@ -1,6 +1,7 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
 #import "SIMTransition.h"
+#import "UIZoomTransition.h"
 
 static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? d : l; }]; }
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
@@ -618,6 +619,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationController *c, UITraitCollection *t) {
   if (Is(vc, [UIAlertController class])) return ((UIAlertController *)vc).simInPopover ? UIModalPresentationPopover : UIModalPresentationOverFullScreen;
   UIModalPresentationStyle s = vc.modalPresentationStyle, a = UIModalPresentationNone;
+  if (s == UIModalPresentationAutomatic && [SIMZoom zoomFor:vc]) return UIModalPresentationFullScreen;
   id<UIAdaptivePresentationControllerDelegate> d = c.delegate;
   if (s == UIModalPresentationPopover) a = UIModalPresentationPageSheet;
   if (s != UIModalPresentationCustom || d) {
@@ -719,6 +721,8 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   id<UIViewControllerAnimatedTransitioning> animator = nil;
   if (a && !alert && !sheet && !p.popover && [t respondsToSelector:@selector(animationControllerForPresentedController:presentingController:sourceController:)])
     animator = [t animationControllerForPresentedController:vc presentingController:root sourceController:self];
+  SIMZoom *zoom = animator || !a || alert || sheet || p.popover ? nil : [SIMZoom zoomFor:vc];
+  animator = animator ?: zoom;
   NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.25 : 0.4;
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:root to:vc animated:a duration:time];
   k.presentationStyle = p.style;
@@ -788,6 +792,12 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
 - (void)dismissViewControllerAnimated:(BOOL)a completion:(void (^)(void))done {
   // Whoever presents something dismisses that; otherwise ask to be dismissed.
   UIViewController *root = self.simRoot;
+  // Inside SwiftUI, a sheet that SwiftUI presented is what goes away
+  if (!root.simPresentation)
+    for (UIViewController *c = self; c; c = c.parentViewController) {
+      BOOL (^outside)(void) = objc_getAssociatedObject(c, sel_registerName("simDismissOutside"));
+      if (outside && outside()) { if (done) dispatch_async(dispatch_get_main_queue(), done); return; }
+    }
   if (!root.simPresentation) root = root.simPresenter;
   SIMPresentation *p = root.simPresentation;
   if (!p) return;
@@ -806,6 +816,8 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   id<UIViewControllerTransitioningDelegate> t = vc.transitioningDelegate;
   id<UIViewControllerAnimatedTransitioning> animator = nil;
   if (a && !alert && p.style != UIModalPresentationPageSheet && !p.popover && [t respondsToSelector:@selector(animationControllerForDismissedController:)]) animator = [t animationControllerForDismissedController:vc];
+  SIMZoom *zoom = animator || !a || alert || p.style == UIModalPresentationPageSheet || p.popover ? nil : [SIMZoom zoomFor:vc];
+  animator = animator ?: zoom;
   NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.2 : 0.35;
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:vc to:root animated:a duration:time];
   k.presentationStyle = p.style;
@@ -852,7 +864,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
     [p simReset];
     p.complete = end;
     p.simAnimator = animator; p.simCoordinator = k;
-    p.simInteractor = [t respondsToSelector:@selector(interactionControllerForDismissal:)] ? [t interactionControllerForDismissal:animator] : nil;
+    p.simInteractor = [t respondsToSelector:@selector(interactionControllerForDismissal:)] ? [t interactionControllerForDismissal:animator] : zoom.interactor;
     [p rememberHomes];
     [p simStart:time alongside:hide];
   } else if (a) [UIView animateWithDuration:time animations:hide completion:end];

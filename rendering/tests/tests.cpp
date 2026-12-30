@@ -120,6 +120,20 @@ static void corners() {
         for (int k = 0; k < 5; k++) NEAR(inset(px, rows[k]), w.at[k], 0.35);
         sr_release(i); sr_release(p); sr_release(c);
     }
+    // UIBezierPath(roundedRect:cornerRadius:) as iOS 18.0 gave it (test-apps/path-probe): with space for the easing, and without.
+    for (double r : {20.0, 40.0}) {
+        SrPath *p = sr_path_create();
+        sr_path_add_corner_rect(p, sr_rect(10, 20, 200, 100), r, SR_CORNER_ALL, SR_CORNER_BEZIER_PATH);
+        std::vector<double> at;
+        sr_path_visit(p, [](void *user, SrPathElement e, const SrPoint *q) {
+            const int count[] = {1, 1, 2, 3, 0};
+            for (int i = 0; i < count[e]; i++) for (double v : {q[i].x, q[i].y}) static_cast<std::vector<double> *>(user)->push_back(v);
+        }, &at);
+        const std::vector<double> want = r == 20 ? std::vector<double>{40.5733, 20, 179.4267, 20, 188.2301, 20, 192.6319, 20, 197.3701, 21.4982}
+                                                 : std::vector<double>{71.1466, 20, 148.8534, 20, 156.5129, 20, 167.5172, 20, 179.3628, 23.7456};
+        for (size_t i = 0; i < want.size(); i++) NEAR(i < at.size() ? at[i] : 1e9, want[i], 0.001);
+        sr_release(p);
+    }
     // A pill stays a pill with any curve, and the bounds always hold.
     for (int curve = 0; curve < 3; curve++) for (double r : {5.0, 18.0, 25.0, 80.0}) {
         SrPath *p = sr_path_create();
@@ -700,6 +714,8 @@ static void glass_layers() {
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
     CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
     CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));
+    CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_LABEL_LIGHT), 151, 151, 151));
+    CHECK(near4(on_grey(43 / 255.0, {1, 1, 1, 1}, SR_BLEND_GLASS_LABEL_DARK), 127, 127, 127));
 
     // A mark behind shows through regular glass, not through frosted glass. (Light glass hides detail over white.)
     sr_layer_set_number(g, SR_GLASS_DARK, 1);
