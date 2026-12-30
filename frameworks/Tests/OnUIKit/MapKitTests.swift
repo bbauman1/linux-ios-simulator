@@ -1,0 +1,91 @@
+import CoreLocation
+import MapKit
+import UIKit
+
+@MainActor func soon(_ what: String, seconds: Double = 8, line: Int = #line, _ test: () -> Bool) {
+  let end = Date().addingTimeInterval(seconds)
+  while Date() < end { if test() { return check(true, what) }; RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+  check(false, what, line: line)
+}
+@MainActor final class Watcher: NSObject, @preconcurrency MKMapViewDelegate {
+  var heard: [String] = [], identifier: String?
+  func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
+    guard annotation is MKPointAnnotation else { return nil }
+    let view = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: "pin"); view.clusteringIdentifier = identifier; view.canShowCallout = true; return view
+  }
+  func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer { heard.append("renderer"); let r = MKPolygonRenderer(overlay: overlay); r.fillColor = .red; return r }
+  func mapView(_ mapView: MKMapView, didSelect annotation: any MKAnnotation) { heard.append("select \(annotation.title.flatMap { $0 } ?? "")") }
+  func mapView(_ mapView: MKMapView, didDeselect annotation: any MKAnnotation) { heard.append("deselect") }
+  func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) { heard.append("region") }
+  func mapViewDidFinishLoadingMap(_ mapView: MKMapView) { heard.append("loaded") }
+  func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) { heard.append("mode \(mode.rawValue)") }
+}
+@MainActor func pixel(_ image: UIImage?, _ x: Int, _ y: Int) -> [Int] {
+  guard let cg = image?.cgImage else { return [] }
+  var bytes = [UInt8](repeating: 0, count: 4)
+  let c = CGContext(data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  c.draw(cg, in: CGRect(x: -x, y: y - cg.height + 1, width: cg.width, height: cg.height))
+  return bytes.prefix(3).map(Int.init)
+}
+func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, _ limit: Double = 1e-4) -> Bool { abs(a.latitude - latitude) < limit && abs(a.longitude - longitude) < limit }
+
+@main struct MapKitTests {
+  @MainActor static func main() throws {
+    setenv("SIM_MAPS", "none", 1)
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800)), map = MKMapView(frame: window.bounds), watcher = Watcher()
+    map.delegate = watcher; window.addSubview(map)
+    let rome = CLLocationCoordinate2D(latitude: 41.9, longitude: 12.5)
+    map.setRegion(.init(center: rome, span: .init(latitudeDelta: 4, longitudeDelta: 4)), animated: false); map.layoutIfNeeded()
+    check(near(map.centerCoordinate, 41.9, 12.5), "the center"); check(map.region.span.longitudeDelta >= 3.999 && map.region.span.latitudeDelta >= 3.999, "all of the region")
+    let p = map.convert(rome, toPointTo: map); check(abs(p.x - 200) < 0.1 && abs(p.y - 400) < 0.1, "in the middle: \(p)")
+    let there = map.convert(CGPoint(x: 50, y: 60), toCoordinateFrom: map), back = map.convert(there, toPointTo: map); check(abs(back.x - 50) < 1e-6 && abs(back.y - 60) < 1e-6, "there and back")
+    soon("drawn without a network") { watcher.heard.contains("loaded") }
+
+    // The camera
+    map.camera = MKMapCamera(lookingAtCenter: rome, fromDistance: 5000, pitch: 45, heading: 90)
+    check(abs(map.camera.centerCoordinateDistance - 5000) < 1 && map.camera.pitch == 45 && map.camera.heading == 90 && near(map.camera.centerCoordinate, 41.9, 12.5), "the camera")
+    let east = map.convert(CLLocationCoordinate2D(latitude: 41.9, longitude: 12.505), toPointTo: map); check(abs(east.x - 200) < 1 && east.y < 400, "east is up: \(east)")
+    let tilted = map.convert(CGPoint(x: 90, y: 250), toCoordinateFrom: map), again = map.convert(tilted, toPointTo: map); check(abs(again.x - 90) < 1e-6 && abs(again.y - 250) < 1e-6, "tilted, there and back")
+    map.setCameraZoomRange(.init(minCenterCoordinateDistance: 2000, maxCenterCoordinateDistance: 9000), animated: false)
+    map.camera = MKMapCamera(lookingAtCenter: rome, fromDistance: 100, pitch: 0, heading: 0); check(abs(map.camera.centerCoordinateDistance - 2000) < 1, "not too near"); map.cameraZoomRange = MKMapCameraZoomRange()
+    map.cameraBoundary = .init(coordinateRegion: .init(center: rome, span: .init(latitudeDelta: 1, longitudeDelta: 1))); map.centerCoordinate = .init(latitude: 50, longitude: 12.5); check(near(map.centerCoordinate, 42.4, 12.5, 0.01), "inside the boundary"); map.cameraBoundary = nil
+    watcher.heard = []; map.setCenter(.init(latitude: 41.95, longitude: 12.55), animated: true); soon("flown") { watcher.heard == ["region"] && near(map.centerCoordinate, 41.95, 12.55) }
+
+    // Annotations
+    func pin(_ title: String, _ a: Double, _ b: Double) -> MKPointAnnotation { MKPointAnnotation(coordinate: .init(latitude: a, longitude: b), title: title, subtitle: nil) }
+    let pins = [pin("a", 41.9, 12.5), pin("b", 41.9001, 12.5001), pin("c", 42.2, 12.8)]; watcher.identifier = "pins"
+    map.setRegion(.init(center: rome, span: .init(latitudeDelta: 1, longitudeDelta: 1)), animated: false); map.addAnnotations(pins); map.layoutIfNeeded()
+    let cluster = map.annotations(in: .world).compactMap { $0 as? MKClusterAnnotation }.first
+    same(cluster?.memberAnnotations.compactMap { $0.title.flatMap { $0 } }, ["a", "b"], "a cluster"); same(pins.map { map.view(for: $0)?.isHidden }, [true, true, false], "its members hide"); check(map.view(for: pins[0])?.cluster === cluster.flatMap { map.view(for: $0) }, "their view")
+    map.setRegion(.init(center: rome, latitudinalMeters: 60, longitudinalMeters: 60), animated: false); map.layoutIfNeeded(); same(pins.map { map.view(for: $0)?.isHidden }, [false, false, false], "from near, no cluster")
+    watcher.heard = []; map.selectAnnotation(pins[0], animated: false); map.selectAnnotation(pins[1], animated: false); same(watcher.heard, ["select a", "deselect", "select b"], "selection"); map.removeAnnotations(pins); same(map.annotations.count, 0, "none")
+    map.showAnnotations([pins[0], pins[2]], animated: false); check(map.visibleMapRect.contains(MKMapPoint(pins[0].coordinate)) && map.visibleMapRect.contains(MKMapPoint(pins[2].coordinate)), "all shown")
+
+    // Shapes
+    let square = MKPolygon(coordinates: [.init(latitude: 41, longitude: 12), .init(latitude: 41, longitude: 13), .init(latitude: 42, longitude: 13), .init(latitude: 42, longitude: 12)])
+    map.addOverlay(square, level: .aboveRoads); map.layoutIfNeeded(); check(map.renderer(for: square) is MKPolygonRenderer, "a renderer"); same(map.overlays(in: .aboveRoads).count, 1, "its level"); map.removeOverlay(square); same(map.overlays.count, 0, "removed")
+    let line = MKGeodesicPolyline(coordinates: [.init(latitude: 40.6, longitude: -73.8), .init(latitude: 51.5, longitude: -0.5)], count: 2); check(MKMapPoint(x: line.boundingMapRect.midX, y: line.boundingMapRect.minY).coordinate.latitude > 52.5, "a flight goes north")
+    let tiles = MKTileOverlay(urlTemplate: "https://example.com/{z}/{x}/{y}@{scale}x.png"); same(tiles.url(forTilePath: .init(x: 1, y: 2, z: 3, contentScaleFactor: 2)).absoluteString, "https://example.com/3/1/2@2x.png", "a tile's address")
+
+    // GeoJSON
+    let json = #"{"type":"FeatureCollection","features":[{"type":"Feature","id":7,"properties":{"name":"x"},"geometry":{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,0]],[[1,1],[2,1],[2,2],[1,1]]]}},{"type":"Feature","geometry":{"type":"Point","coordinates":[12.5,41.9]},"properties":null}]}"#
+    let found = try MKGeoJSONDecoder().decode(Data(json.utf8)).compactMap { $0 as? MKGeoJSONFeature }
+    same(found.first?.identifier, "7", "identifier"); same((found.first?.geometry.first as? MKPolygon)?.interiorPolygons?.count, 1, "a hole"); check(found.last.flatMap { $0.geometry.first as? MKPointAnnotation }.map { near($0.coordinate, 41.9, 12.5) } == true, "a point"); check(found.last?.properties == nil, "no properties")
+    check((try? MKGeoJSONDecoder().decode(Data("{}".utf8))) == nil, "no GeoJSON")
+
+    // Pictures
+    let options = MKMapSnapshotter.Options(); options.region = .init(center: .init(latitude: 42.5, longitude: 12.5), span: .init(latitudeDelta: 6, longitudeDelta: 6)); options.size = CGSize(width: 200, height: 200); options.scale = 1; options.showsPointsOfInterest = false
+    let snapshotter = MKMapSnapshotter(options: options); var snapshot: MKMapSnapshotter.Snapshot?; snapshotter.start { s, _ in snapshot = s }
+    soon("a snapshot") { snapshot != nil }; same(snapshot?.image.size, CGSize(width: 200, height: 200), "its size")
+    if let snapshot {
+      func color(_ a: Double, _ b: Double) -> [Int] { let p = snapshot.point(for: .init(latitude: a, longitude: b)); return pixel(snapshot.image, Int(p.x), Int(p.y)) }
+      let sea = color(41.2, 11.2), land = color(43.0, 12.2); check(sea.count == 3 && sea[2] > sea[0] + 40, "the sea is blue: \(sea)"); check(land.count == 3 && land.allSatisfy { $0 > 215 }, "land is light: \(land)")
+    }
+
+    // The device
+    setenv("SIM_LOCATION", "41.9,12.5", 1); watcher.heard = []
+    let manager = CLLocationManager(); manager.requestWhenInUseAuthorization(); map.setUserTrackingMode(.follow, animated: false)
+    soon("follows the device") { map.userLocation.location != nil && near(map.centerCoordinate, 41.9, 12.5) }; check(watcher.heard.contains("mode 1"), "tracking"); check(map.view(for: map.userLocation) != nil, "the blue dot")
+    finish("MapKitTests")
+  }
+}
