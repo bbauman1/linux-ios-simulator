@@ -1059,7 +1059,7 @@ square.on.square.intersection.dashed soft:squares_dashed_overlap
 selection.pin.in.out soft:selection_pins
 face.smiling.inverse smiley!
 flowchart soft:flowchart f
-smiley smiley f=smiley! size=face.smiling
+smiley smiley f=smiley!
 forward.end.alt soft:skip_to_end f
 backward.end.alt soft:skip_to_end|flipx f
 checklist.unchecked soft:checklist_open
