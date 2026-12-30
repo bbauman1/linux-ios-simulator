@@ -2,25 +2,34 @@ import Foundation
 
 // QR codes as ISO/IEC 18004 describes them. The text goes in as bytes.
 
+// For each level and version: check bytes in a block, and how many blocks
+let qrCheckBytes: [[Int]] = [
+  [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+  [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
+  [13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+  [17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]]
+let qrBlockCounts: [[Int]] = [
+  [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
+  [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
+  [1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68],
+  [1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81]]
+func qrModules(_ version: Int) -> Int {
+  var n = (16 * version + 128) * version + 64
+  if version >= 2 { let k = version / 7 + 2; n -= (25 * k - 10) * k - 55; if version >= 7 { n -= 36 } }
+  return n
+}
+func qrTimes(_ a: UInt8, _ b: UInt8) -> UInt8 { var z = 0; for i in (0..<8).reversed() { z = z << 1 ^ (z >> 7) * 0x11D; z ^= Int(b >> UInt8(i) & 1) * Int(a) }; return UInt8(z) }
+nonisolated(unsafe) let qrMasks: [(Int, Int) -> Bool] = [{ ($0 + $1) % 2 == 0 }, { _, y in y % 2 == 0 }, { x, _ in x % 3 == 0 }, { ($0 + $1) % 3 == 0 }, { ($0 / 3 + $1 / 2) % 2 == 0 }, { $0 * $1 % 2 + $0 * $1 % 3 == 0 }, { ($0 * $1 % 2 + $0 * $1 % 3) % 2 == 0 }, { (($0 + $1) % 2 + $0 * $1 % 3) % 2 == 0 }]
+/// The middles of the small squares, in both directions
+func qrPlaces(_ version: Int) -> [Int] {
+  guard version > 1 else { return [] }
+  let count = version / 7 + 2, step = (version * 8 + count * 3 + 5) / (count * 4 - 4) * 2
+  return [6] + (0..<(count - 1)).map { version * 4 + 10 - $0 * step }.reversed()
+}
+
 func qrCode(_ message: [UInt8], level: String) -> [[Bool]]? {
   let row = ["L": 0, "M": 1, "Q": 2, "H": 3][level] ?? 1
-  // For each level and version: check bytes in a block, and how many blocks
-  let checkBytes: [[Int]] = [
-    [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
-    [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28],
-    [13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30, 30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
-    [17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]]
-  let blockCounts: [[Int]] = [
-    [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
-    [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49],
-    [1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34, 35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68],
-    [1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37, 40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81]]
-  func modules(_ version: Int) -> Int {
-    var n = (16 * version + 128) * version + 64
-    if version >= 2 { let k = version / 7 + 2; n -= (25 * k - 10) * k - 55; if version >= 7 { n -= 36 } }
-    return n
-  }
-  func capacity(_ version: Int) -> Int { modules(version) / 8 - checkBytes[row][version - 1] * blockCounts[row][version - 1] }
+  func capacity(_ version: Int) -> Int { qrModules(version) / 8 - qrCheckBytes[row][version - 1] * qrBlockCounts[row][version - 1] }
   guard let version = (1...40).first(where: { 4 + ($0 < 10 ? 8 : 16) + 8 * message.count <= 8 * capacity($0) }) else { return nil }
 
   // The text, its end and what fills the rest
@@ -33,14 +42,13 @@ func qrCode(_ message: [UInt8], level: String) -> [[Bool]]? {
   let data = stride(from: 0, to: bits.count, by: 8).map { start in (0..<8).reduce(UInt8(0)) { $0 << 1 | (bits[start + $1] ? 1 : 0) } }
 
   // Check bytes after Reed and Solomon
-  func times(_ a: UInt8, _ b: UInt8) -> UInt8 { var z = 0; for i in (0..<8).reversed() { z = z << 1 ^ (z >> 7) * 0x11D; z ^= Int(b >> UInt8(i) & 1) * Int(a) }; return UInt8(z) }
-  let degree = checkBytes[row][version - 1], blocks = blockCounts[row][version - 1], total = modules(version) / 8
+  let degree = qrCheckBytes[row][version - 1], blocks = qrBlockCounts[row][version - 1], total = qrModules(version) / 8
   var divisor = [UInt8](repeating: 0, count: degree); divisor[degree - 1] = 1
   var root: UInt8 = 1
-  for _ in 0..<degree { for j in 0..<degree { divisor[j] = times(divisor[j], root); if j + 1 < degree { divisor[j] ^= divisor[j + 1] } }; root = times(root, 2) }
+  for _ in 0..<degree { for j in 0..<degree { divisor[j] = qrTimes(divisor[j], root); if j + 1 < degree { divisor[j] ^= divisor[j + 1] } }; root = qrTimes(root, 2) }
   func check(_ block: ArraySlice<UInt8>) -> [UInt8] {
     var rest = [UInt8](repeating: 0, count: degree)
-    for byte in block { let factor = byte ^ rest.removeFirst(); rest.append(0); for i in 0..<degree { rest[i] ^= times(divisor[i], factor) } }
+    for byte in block { let factor = byte ^ rest.removeFirst(); rest.append(0); for i in 0..<degree { rest[i] ^= qrTimes(divisor[i], factor) } }
     return rest
   }
   let short = blocks - total % blocks, length = total / blocks - degree
@@ -57,8 +65,7 @@ func qrCode(_ message: [UInt8], level: String) -> [[Bool]]? {
   for i in 0..<size { set(6, i, i % 2 == 0); set(i, 6, i % 2 == 0) }
   for (cx, cy) in [(3, 3), (size - 4, 3), (3, size - 4)] { for dy in -4...4 { for dx in -4...4 { let far = max(abs(dx), abs(dy)); set(cx + dx, cy + dy, far != 2 && far != 4) } } }
   if version > 1 {
-    let count = version / 7 + 2, step = (version * 8 + count * 3 + 5) / (count * 4 - 4) * 2
-    let places = [6] + (0..<(count - 1)).map { size - 7 - $0 * step }.reversed()
+    let places = qrPlaces(version), count = places.count
     for (i, x) in places.enumerated() { for (j, y) in places.enumerated() where !(i == 0 && j == 0 || i == 0 && j == count - 1 || i == count - 1 && j == 0) {
       for dy in -2...2 { for dx in -2...2 { set(x + dx, y + dy, max(abs(dx), abs(dy)) != 1) } }
     } }
@@ -89,8 +96,7 @@ func qrCode(_ message: [UInt8], level: String) -> [[Bool]]? {
       if !fixed[y][x], next < words.count * 8 { dark[y][x] = words[next >> 3] >> UInt8(7 - next & 7) & 1 == 1; next += 1 }
     } }
   }
-  let masks: [(Int, Int) -> Bool] = [{ ($0 + $1) % 2 == 0 }, { _, y in y % 2 == 0 }, { x, _ in x % 3 == 0 }, { ($0 + $1) % 3 == 0 }, { ($0 / 3 + $1 / 2) % 2 == 0 }, { $0 * $1 % 2 + $0 * $1 % 3 == 0 }, { ($0 * $1 % 2 + $0 * $1 % 3) % 2 == 0 }, { (($0 + $1) % 2 + $0 * $1 % 3) % 2 == 0 }]
-  func masked(_ mask: Int) { for y in 0..<size { for x in 0..<size where !fixed[y][x] && masks[mask](x, y) { dark[y][x].toggle() } } }
+  func masked(_ mask: Int) { for y in 0..<size { for x in 0..<size where !fixed[y][x] && qrMasks[mask](x, y) { dark[y][x].toggle() } } }
   /// How hard it is to read: long runs, squares, things that look like corners, and much more of one color
   func penalty() -> Int {
     var sum = 0
