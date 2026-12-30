@@ -115,7 +115,8 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
 }
 open class AVCaptureInput: NSObject, @unchecked Sendable {
   open class Port: NSObject, @unchecked Sendable {
-    public unowned let input: AVCaptureInput, mediaType: AVMediaType
+    public unowned let input: AVCaptureInput
+    public let mediaType: AVMediaType
     open var isEnabled = true
     init(_ i: AVCaptureInput, _ t: AVMediaType) { input = i; mediaType = t }
   }
