@@ -1,6 +1,8 @@
 // Samples shown and played on time: AVSampleBufferDisplayLayer, the renderers and their synchronizer.
 #import <AVFoundation/AVFoundation.h>
 #import <VideoToolbox/VideoToolbox.h>
+#include <SimSound/simsound.h>
+#include <time.h>
 NSNotificationName const AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification = @"AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification",
   AVSampleBufferDisplayLayerFailedToDecodeNotification = @"AVSampleBufferDisplayLayerFailedToDecodeNotification", AVSampleBufferDisplayLayerRequiresFlushToResumeDecodingDidChangeNotification = @"AVSampleBufferDisplayLayerRequiresFlushToResumeDecodingDidChangeNotification",
   AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification = @"AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification";
@@ -161,23 +163,106 @@ static CMTimebaseRef NewTimebase(void) { CMTimebaseRef t = NULL; CMTimebaseCreat
 - (void)requestMediaDataWhenReadyOnQueue:(dispatch_queue_t)q usingBlock:(void (^)(void))b { [self.sampleBufferRenderer requestMediaDataWhenReadyOnQueue:q usingBlock:b]; }
 - (void)stopRequestingMediaData { [self.sampleBufferRenderer stopRequestingMediaData]; }
 @end
+/// Decoded sound of one sample buffer, as left and right in turn
+@interface SIMSoundPiece : NSObject {
+@public
+  double start, rate; NSUInteger count; NSMutableData *samples;
+}
+@end
+@implementation SIMSoundPiece
+/// Nothing for compressed sound, which stays silent.
++ (instancetype)pieceOf:(CMSampleBufferRef)b {
+  const AudioStreamBasicDescription *d = CMAudioFormatDescriptionGetStreamBasicDescription(CMSampleBufferGetFormatDescription(b));
+  CMBlockBufferRef block = CMSampleBufferGetDataBuffer(b); const CMTime at = CMSampleBufferGetPresentationTimeStamp(b);
+  if (!d || !block || d->mFormatID != kAudioFormatLinearPCM || d->mSampleRate <= 0 || !CMTIME_IS_NUMERIC(at)) return nil;
+  const BOOL isFloat = d->mFormatFlags & kAudioFormatFlagIsFloat, apart = d->mFormatFlags & kAudioFormatFlagIsNonInterleaved;
+  const NSUInteger channels = MAX(d->mChannelsPerFrame, 1), bytes = d->mBitsPerChannel / 8;
+  if (!(isFloat ? bytes == 4 : bytes == 2 || bytes == 4)) return nil;
+  NSMutableData *raw = [NSMutableData dataWithLength:CMBlockBufferGetDataLength(block)];
+  if (CMBlockBufferCopyDataBytes(block, 0, raw.length, raw.mutableBytes)) return nil;
+  SIMSoundPiece *p = [SIMSoundPiece new];
+  p->start = CMTimeGetSeconds(at), p->rate = d->mSampleRate, p->count = MIN((NSUInteger)CMSampleBufferGetNumSamples(b), raw.length / (bytes * channels));
+  if (!p->count) return nil;
+  p->samples = [NSMutableData dataWithLength:p->count * 2 * sizeof(float)];
+  float *out = p->samples.mutableBytes; const void *in = raw.bytes; const NSUInteger plane = raw.length / bytes / channels;
+  for (NSUInteger i = 0; i < p->count; i++)
+    for (NSUInteger side = 0; side < 2; side++) {
+      const NSUInteger c = MIN(side, channels - 1), k = apart ? c * plane + i : i * channels + c;
+      out[i * 2 + side] = isFloat ? ((const float *)in)[k] : bytes == 2 ? ((const int16_t *)in)[k] / 32768.f : ((const int32_t *)in)[k] / 2147483648.f;
+    }
+  return p;
+}
+- (double)end { return start + count / rate; }
+@end
+
+/// What the mixer hears of one renderer. Apart from the renderer, so that the mixer's thread never holds one that is going away
+@interface SIMSoundTrack : NSObject
+@property(strong) id clock;  // a CMTimebase
+@property float volume;
+@property BOOL muted;
+@end
+static void Fill(void *track, float *out, uint32_t n, int64_t heard);
+@implementation SIMSoundTrack { NSMutableArray<SIMSoundPiece *> *_pieces; simsound_voice *_voice; double _cursor; }
+- (instancetype)init { if (self = [super init]) _pieces = [NSMutableArray new], _cursor = NAN, _volume = 1; return self; }
+- (void)add:(SIMSoundPiece *)p {
+  @synchronized(_pieces) { [_pieces addObject:p]; }
+  @synchronized(self) { if (!_voice) _voice = simsound_voice_start(Fill, (__bridge void *)self); }
+}
+- (void)clear { @synchronized(_pieces) { [_pieces removeAllObjects]; } }
+- (void)stop { @synchronized(self) { if (_voice) simsound_voice_stop(_voice); _voice = NULL; } }
+// The mixer asks for what is heard a moment from now. The place in the sound moves on evenly, and jumps only when the clock did.
+- (void)fill:(float *)out frames:(uint32_t)n at:(int64_t)heard {
+  id clock = self.clock; CMTimebaseRef t = (__bridge CMTimebaseRef)clock;
+  const double speed = CMTimebaseGetEffectiveRate(t);
+  if (speed <= 0) { _cursor = NAN; return; }
+  struct timespec now; clock_gettime(CLOCK_MONOTONIC, &now);
+  const double wanted = CMTimeGetSeconds(CMTimebaseGetTime(t)) + (heard / 1e9 - now.tv_sec - now.tv_nsec / 1e9) * speed, loud = self.muted ? 0 : self.volume;
+  if (!(fabs(wanted - _cursor) < 0.05)) _cursor = wanted;
+  @synchronized(_pieces) {
+    while (_pieces.count && _pieces[0].end <= _cursor) [_pieces removeObjectAtIndex:0];
+    NSUInteger k = 0;
+    for (uint32_t i = 0; i < n; i++, _cursor += speed / SIMSOUND_RATE) {
+      while (k < _pieces.count && _pieces[k].end <= _cursor) k++;
+      if (k == _pieces.count) { _cursor += (n - i) * speed / SIMSOUND_RATE; break; }
+      SIMSoundPiece *p = _pieces[k]; const double at = (_cursor - p->start) * p->rate;
+      if (at < 0) continue;
+      const NSUInteger j = MIN((NSUInteger)at, p->count - 1); const float part = at - j, *a = (const float *)p->samples.bytes + j * 2, *b = a;
+      if (j + 1 < p->count) b = a + 2;
+      else if (k + 1 < _pieces.count) b = _pieces[k + 1]->samples.bytes;
+      for (int side = 0; side < 2; side++) out[i * 2 + side] = (a[side] + (b[side] - a[side]) * part) * loud;
+    }
+  }
+}
+@end
+static void Fill(void *track, float *out, uint32_t n, int64_t heard) { @autoreleasepool { [(__bridge SIMSoundTrack *)track fill:out frames:n at:heard]; } }
+
 @interface AVSampleBufferAudioRenderer ()
 @property(nonatomic, readonly) SIMSampleQueue *samples;
 @property(nonatomic, strong) id own;
 @end
-@implementation AVSampleBufferAudioRenderer
+@implementation AVSampleBufferAudioRenderer { SIMSoundTrack *_track; }
 - (instancetype)init {
   if (!(self = [super init])) return nil;
-  _volume = 1; _samples = [SIMSampleQueue new]; _samples.ahead = 1; _samples.show = ^(CMSampleBufferRef b) {};
-  _own = (__bridge_transfer id)NewTimebase(); _samples.timebase = (__bridge CMTimebaseRef)_own;
+  _track = [SIMSoundTrack new]; _samples = [SIMSampleQueue new]; _samples.ahead = 1; _samples.show = ^(CMSampleBufferRef b) {};
+  _own = (__bridge_transfer id)NewTimebase(); [self follow:(__bridge CMTimebaseRef)_own];
   return self;
 }
+- (void)dealloc { [_track stop]; }
+- (void)follow:(CMTimebaseRef)t { _samples.timebase = t; _track.clock = (__bridge id)t; }
+- (float)volume { return _track.volume; }
+- (void)setVolume:(float)v { _track.volume = v; }
+- (BOOL)isMuted { return _track.muted; }
+- (void)setMuted:(BOOL)m { _track.muted = m; }
 - (CMTimebaseRef)timebase { return _samples.timebase; }
 - (AVQueuedSampleBufferRenderingStatus)status { return AVQueuedSampleBufferRenderingStatusRendering; }
 - (NSError *)error { return nil; }
 - (BOOL)isReadyForMoreMediaData { return _samples.ready; }
-- (void)enqueueSampleBuffer:(CMSampleBufferRef)b { [_samples add:b]; }
-- (void)flush { [_samples clear]; }
+- (void)enqueueSampleBuffer:(CMSampleBufferRef)b {
+  SIMSoundPiece *p = [SIMSoundPiece pieceOf:b];
+  if (p) [_track add:p];
+  [_samples add:b];
+}
+- (void)flush { [_samples clear]; [_track clear]; }
 - (void)requestMediaDataWhenReadyOnQueue:(dispatch_queue_t)q usingBlock:(void (^)(void))b { [_samples want:b on:q]; }
 - (void)stopRequestingMediaData { [_samples stop]; }
 @end
@@ -190,10 +275,11 @@ static CMTimebaseRef NewTimebase(void) { CMTimebaseRef t = NULL; CMTimebaseCreat
 - (void)setRate:(float)r time:(CMTime)t { if (CMTIME_IS_NUMERIC(t)) CMTimebaseSetRateAndAnchorTime(self.timebase, r, t, kCMTimeInvalid); else self.rate = r; }
 - (NSArray *)renderers { @synchronized(self) { return [_all copy]; } }
 static SIMSampleQueue *Queue(id r) { return [r isKindOfClass:AVSampleBufferDisplayLayer.class] ? [r sampleBufferRenderer].samples : [r samples]; }
-- (void)addRenderer:(id<AVQueuedSampleBufferRendering>)r { @synchronized(self) { [_all addObject:r]; } Queue(r).timebase = self.timebase; }
+static void Follow(id r, CMTimebaseRef t) { if ([r isKindOfClass:AVSampleBufferAudioRenderer.class]) [r follow:t ?: (__bridge CMTimebaseRef)[r own]]; else Queue(r).timebase = t; }
+- (void)addRenderer:(id<AVQueuedSampleBufferRendering>)r { @synchronized(self) { [_all addObject:r]; } Follow(r, self.timebase); }
 - (void)removeRenderer:(id<AVQueuedSampleBufferRendering>)r atTime:(CMTime)t completionHandler:(void (^)(BOOL))done {
   BOOL had; @synchronized(self) { had = [_all containsObject:r]; [_all removeObject:r]; }
-  if (had) { Queue(r).timebase = [r isKindOfClass:AVSampleBufferAudioRenderer.class] ? (__bridge CMTimebaseRef)[(AVSampleBufferAudioRenderer *)r own] : NULL; [Queue(r) clear]; }
+  if (had) { Follow(r, NULL); [Queue(r) clear]; if ([r isKindOfClass:AVSampleBufferAudioRenderer.class]) [(AVSampleBufferAudioRenderer *)r flush]; }
   if (done) dispatch_async(dispatch_get_main_queue(), ^{ done(had); });
 }
 - (id)addPeriodicTimeObserverForInterval:(CMTime)i queue:(dispatch_queue_t)q usingBlock:(void (^)(CMTime))b {

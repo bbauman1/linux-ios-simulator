@@ -14,7 +14,8 @@ public macro Preview(_ name: String? = nil, traits: PreviewTrait<Preview.ViewTra
 /// Lets a preview have `@State` of its own.
 @attached(peer) public macro Previewable() = #externalMacro(module: "SwiftUIMacros", type: "PreviewableMacro")
 
-public struct PreviewTrait<T>: Sendable {
+@MainActor @preconcurrency public struct PreviewTrait<T>: Sendable {
+    nonisolated init() {}
     public static func fixedLayout(width: CGFloat, height: CGFloat) -> Self { .init() }
 }
 extension PreviewTrait where T == Preview.ViewTraits {
@@ -26,12 +27,12 @@ extension PreviewTrait where T == Preview.ViewTraits {
     public static var landscapeRight: Self { .init() }
     public static func modifier<M: PreviewModifier>(_ modifier: M) -> Self { .init() }
 }
-public protocol PreviewModifier {
+@MainActor @preconcurrency public protocol PreviewModifier {
     associatedtype Context = Void
     associatedtype Body: View
     typealias Content = AnyView
-    @MainActor @preconcurrency static func makeSharedContext() async throws -> Context
-    @ViewBuilder @MainActor @preconcurrency func body(content: Content, context: Context) -> Body
+    static func makeSharedContext() async throws -> Context
+    @ViewBuilder func body(content: Content, context: Context) -> Body
 }
 extension PreviewModifier where Context == Void { public static func makeSharedContext() async throws {} }
 

@@ -8,6 +8,8 @@ import Foundation
     /// The word on the return key, such as "next".
     public let returnKey: String
     public let isSecure: Bool, capitalization: TextInputAutocapitalization
+    /// iOS 27's keyboard is lower while a menu is open, without suggestions and with small letters.
+    public let isUnderMenu: Bool
 }
 struct KeyboardTraits: Hashable {
     var kind = KeyboardKind.text, returnKey = SubmitLabel.return, capitalization = TextInputAutocapitalization.sentences
