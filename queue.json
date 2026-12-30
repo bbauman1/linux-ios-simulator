@@ -9,15 +9,6 @@
    "ok": "af60ab293410b20fccc00e6f7659a3ed03375e32"
   },
   {
-   "pr": 462,
-   "branch": "ipad/ios27",
-   "sha": "1f502f8fb228ce54a2d22eed8c97702725043dcf",
-   "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
-   "since": 1798653609.6047068,
-   "ok": "1f502f8fb228ce54a2d22eed8c97702725043dcf",
-   "on": "073ca7d35adc0253189ab1433bd876a85746c623"
-  },
-  {
    "pr": 460,
    "branch": "xcode-build/libraries",
    "sha": "d71cf6d7d64e23b125314df31100aeb126861f8a",
@@ -68,14 +59,13 @@
   "466": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
   "453": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
   "474": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
-  "446": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
+  "446": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "462": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "several machines",
   "prs": [
    426,
-   460,
-   462,
    465,
    475,
    476,
@@ -83,7 +73,7 @@
    479
   ],
   "since": 1798654113.5699778,
-  "beat": 1798654424.9748514
+  "beat": 1798654427.536015
  },
  "limit": 8,
  "runs": [
@@ -158,20 +148,6 @@
    ],
    "since": 1798654412.0496087,
    "beat": 1798654412.049609
-  },
-  {
-   "by": "59c3efae",
-   "kind": "train",
-   "prs": [
-    462,
-    460
-   ],
-   "shas": [
-    "1f502f8fb228ce54a2d22eed8c97702725043dcf",
-    "d71cf6d7d64e23b125314df31100aeb126861f8a"
-   ],
-   "since": 1798654421.3414822,
-   "beat": 1798654421.3414822
   }
  ],
  "failed": [],
