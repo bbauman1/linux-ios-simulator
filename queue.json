@@ -121,6 +121,14 @@
    "title": "Red rows in glass menus and dialogs change with what is behind",
    "body": "On iOS 27.2, the red of destructive rows in glass menus and confirmation dialogs changes with what is behind the glass, as it already did in alerts. Ours was the plain system red there.\n\n- SwiftUI and UIKit: menus, context menus and confirmation dialogs or action sheets, light and dark. Compared with Apple's pictures of test apps 09 and 11, the red is now within 4 levels, was up to 51 off (action sheets in dark: 255, 117, 121 on iOS).\n- UIKit: an alert in a popover is clipped by its rounded bounds instead of a mask. The mask put its content in a layer of its own, where a label can't see the glass it blends with.\n- The iOS 18 look doesn't change.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798668286.988967
+  },
+  {
+   "pr": 1000039,
+   "branch": "compiler/interop",
+   "sha": "196fc2735b82dfb8b7af9558e018437eff5bd6c1",
+   "title": "Repair Core Graphics, UIKit and framework modules for the Objective-C compiler, and check them in the queue",
+   "body": "The change that completed names in about 40 frameworks (PR 426) didn't build with the compiler for Objective-C, which apps with Objective-C code use. The merge queue didn't notice, because its check stopped at Foundation. This joins the remaining repairs with those of PR 524.\n\n- Core Graphics: named, custom, CMYK, Lab and ICC color spaces with true conversion, tiling patterns, and video frames as pictures. `compiler/overlay/coregraphics-shared.py` takes the parts of `frameworks/Sources/CoreGraphics` that fit both compilers. PDF writing is still missing there.\n- Accelerate, AVFoundation, CarPlay, ClockKit, Core Data, FileProvider, GameplayKit, HealthKit, MetricKit and Social build again.\n- Foundation: units of the mass, length and energy formatters, and progress keys.\n- `scripts/check-objc-compiler.sh`, which the queue runs, now also builds Core Graphics and UIKit's Swift half, names the file that broke, and fails when the script that fetches the compiler does.\n- Patch 0017 for the next compiler release: `SomeProtocol.self` reaches Objective-C code as libobjc2's own protocol, which Firebase needs. The release is built without assertions, which stopped on code that Apple's compiler accepts.\n\nTested with the local build: all 248 framework modules build, the language checks pass, and 38 test apps play their flows. That was before main as of PR 527 came in. The new protocol test needs the next release: it fails with compiler-1.",
+   "since": 1798668327.7315469
   }
  ],
  "refused": {
@@ -132,8 +140,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798668309.535654,
-  "beat": 1798668309.535654
+  "since": 1798668330.3324456,
+  "beat": 1798668330.3324459
  },
  "limit": 8,
  "runs": [
@@ -447,7 +455,7 @@
   1000026,
   1000029
  ],
- "last": 1000038,
+ "last": 1000039,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
