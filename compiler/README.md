@@ -23,12 +23,13 @@ Works, each covered by a test that passes:
 - `URLSession` and `URLRequest`, attributed strings with typed keys, regular expressions, measurements, index sets and localized strings
 - Core Data from `../frameworks`, with the compiler's own `@NSManaged` for properties and relationship functions
 - `NSMapTable`, `weak` in Objective-C and associated objects with Swift classes that aren't `NSObject`s
-- All 14 UIKit and all 15 SwiftUI test apps, unmodified, each playing every step of its flow. SwiftUI is the source in `../swiftui`, on `uikit/`.
+- All 36 test apps, UIKit and SwiftUI, unmodified, each playing every step of its flow. SwiftUI is the source in `../swiftui`, on `uikit/`.
 
 Frameworks built separately with library evolution work, from their `.swiftinterface` alone and after an upgrade of the binary.
 
-- The modules of `../frameworks`, 185 of them, from the same sources that stock Swift builds (`overlay/build-frameworks.py`). 49 of their 59 test programs
-  pass (`tests/frameworks.sh`). The others need `CGPattern`, web sockets, `MachO`, arithmetic in predicates, or the network.
+- The modules of `../frameworks`, 195 of them, from the same sources that stock Swift builds (`overlay/build-frameworks.py`). 79 of their 83 test programs
+  pass (`tests/frameworks.sh`). Of the others, one needs Core Foundation functions that aren't there, one needs Apple's music service, one doesn't finish
+  where example.com can't be reached, and Core Data's has a script of its own.
 
 The runtime finds methods by name alone, as Apple's does. `tests/tools/clash.m` lists methods that hide another one of the same name but other types.
 
