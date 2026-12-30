@@ -22,6 +22,14 @@ static inline SrPath *sim_symbol_create_path(const SimSymbol *symbol, int32_t la
     return path;
 }
 
+static inline void sim_symbol_fill_(SrContext *context, const SimSymbol *symbol, SrPath *path, SrColor color) {
+    sr_context_save(context);
+    sr_context_set_fill_color(context, color);
+    sr_context_draw_path(context, path, symbol->nonzero ? SR_DRAW_FILL : SR_DRAW_FILL | SR_DRAW_EVEN_ODD);
+    sr_context_restore(context);
+    sr_release(path);
+}
+
 // Draws the icon with its top-left at the context's origin. One colour: monochrome.
 // More colours: palette, front layer first; the last colour is used for any further layers.
 // For hierarchical rendering pass the tint, then the tint at half opacity.
@@ -29,13 +37,13 @@ static inline void sim_symbol_draw(SrContext *context, const SimSymbol *symbol, 
     if (color_count < 1) return;
     bool whole = color_count == 1 || symbol->layer_count == 1;
     for (int32_t layer = whole ? -1 : symbol->layer_count - 1; layer >= (whole ? -1 : 0); layer--) {
-        SrPath *path = sim_symbol_create_path(symbol, layer);
-        int32_t color = whole ? 0 : layer < color_count ? layer : color_count - 1;
-        sr_context_save(context);
-        sr_context_set_fill_color(context, colors[color]);
-        sr_context_draw_path(context, path, symbol->nonzero ? SR_DRAW_FILL : SR_DRAW_FILL | SR_DRAW_EVEN_ODD);
-        sr_context_restore(context);
-        sr_release(path);
+        SrColor color = colors[whole ? 0 : layer < color_count ? layer : color_count - 1];
+        sim_symbol_fill_(context, symbol, sim_symbol_create_path(symbol, layer), color);
+        if (!symbol->variable_steps) continue;
+        SrPath *off = sr_path_create();  // what a variable value turned off; empty without one
+        sim_symbol_visit_off(symbol, layer, sim_symbol_add_element_, off);
+        color.a *= SIM_SYMBOL_OFF_OPACITY;
+        sim_symbol_fill_(context, symbol, off, color);
     }
 }
 

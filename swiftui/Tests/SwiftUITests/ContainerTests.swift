@@ -26,8 +26,14 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         store.set(7, forKey: "level")
         let h = host(400, 400, Level().defaultAppStorage(store))
         #expect(h.labels == ["Level 7"])
+        // Without frameworks/, Foundation doesn't tell when a setting changes.
+        #if canImport(FoundationAdditions)
         store.set(8, forKey: "level"); h.render()
         #expect(h.labels == ["Level 8"])
+        #else
+        h.tap(h.element(label: "Level 7"))
+        #expect(h.labels == ["Level 8"] && store.integer(forKey: "level") == 8)
+        #endif
     }
     @Test func containersReadTheirSections() {
         let h = host(400, 400, VStack(spacing: 0) {
