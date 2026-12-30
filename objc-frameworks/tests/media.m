@@ -19,10 +19,11 @@ static BOOL wait(dispatch_semaphore_t s) {
 static BOOL near(int a, int b) { return abs(a - b) <= 2; }
 static BOOL is(const uint8_t *p, int a, int b, int c, int d) { return near(p[0], a) && near(p[1], b) && near(p[2], c) && near(p[3], d); }
 
-int RunRuntimeTests(void);
+int RunRuntimeTests(void), RunWebKitTests(void);
 int main(void) {
   @autoreleasepool {
     CHECK(!RunRuntimeTests());
+    CHECK(!RunWebKitTests());
 
     // Pixel buffers and pools
     CVPixelBufferRef b = NULL;
