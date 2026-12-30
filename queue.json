@@ -1,6 +1,13 @@
 {
  "waiting": [
   {
+   "pr": 467,
+   "branch": "xcode-build/compiled-libraries",
+   "sha": "08a8cbae2c8d9f1c17309ded78f9025fb95d0ac5",
+   "title": "Convert compiled C and Rust libraries of packages for Linux",
+   "since": 1798650168.5945547
+  },
+  {
    "pr": 461,
    "branch": "telegram/lost-shadows",
    "sha": "bc4de60cd0f86d58ebfade7f18ee660a07e607fc",
@@ -64,13 +71,6 @@
    "sha": "cf7d6518da49b57d6b271d531c9096f437260e62",
    "title": "Open NetNewsWire: storyboards, web pages, settings and names for large Swift and Objective-C apps",
    "since": 1798650087.7874675
-  },
-  {
-   "pr": 467,
-   "branch": "xcode-build/compiled-libraries",
-   "sha": "08a8cbae2c8d9f1c17309ded78f9025fb95d0ac5",
-   "title": "Convert compiled C and Rust libraries of packages for Linux",
-   "since": 1798650168.5945547
   },
   {
    "pr": 449,
