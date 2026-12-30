@@ -144,3 +144,7 @@ extension UIViewInvalidating where Self == UIView.Invalidations.Layout { public 
 extension UIViewInvalidating where Self == UIView.Invalidations.Constraints { public static var constraints: Self { .init() } }
 extension UIViewInvalidating where Self == UIView.Invalidations.IntrinsicContentSize { public static var intrinsicContentSize: Self { .init() } }
 extension UIViewInvalidating where Self == UIView.Invalidations.Configuration { public static var configuration: Self { .init() } }
+extension UIContentSizeCategory {
+    /// The new category's place in the user info of `didChangeNotification`
+    public static var newValueUserInfoKey: String { "UIContentSizeCategoryNewValueKey" }
+}
