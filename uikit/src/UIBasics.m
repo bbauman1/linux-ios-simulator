@@ -100,12 +100,14 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   }
   if (weight) d->_weight = RendererWeight(weight.doubleValue);
   if (slant) d->_italic = slant.doubleValue > 0;
-  [more removeObjectsForKeys:@[ UIFontDescriptorSizeAttribute, UIFontDescriptorNameAttribute, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute ]];
+  [more removeObjectsForKeys:@[ UIFontDescriptorSizeAttribute, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute ]];
+  // The name goes when another family, weight or slant is asked for.
+  if ((name && !named) || (!name && (family || traits))) [more removeObjectForKey:UIFontDescriptorNameAttribute];
   d->_more = more.count ? more : nil;
   return d;
 }
 - (UIFont *)simFont { return [UIFont family:_family.UTF8String size:_pointSize weight:PublicWeight(_weight) italic:_italic]; }
-- (NSString *)postscriptName { return self.simFont.fontName; }
+- (NSString *)postscriptName { return [UIFont fontWithDescriptor:self size:MAX(_pointSize, 1)].fontName; }
 - (NSDictionary *)fontAttributes {
   NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:_more ?: @{}];
   [a addEntriesFromDictionary:@{
@@ -152,6 +154,10 @@ const UIFontWidth UIFontWidthCompressed = -0.3, UIFontWidthCondensed = -0.2, UIF
 }
 + (UIFont *)fontWithDescriptor:(UIFontDescriptor *)d size:(CGFloat)s {
   UIFont *f = [[self alloc] initWithRenderer:sr_font_create(d->_family.UTF8String, s > 0 ? s : d.pointSize, d->_weight, d->_italic)];
+  NSString *name = d->_more[UIFontDescriptorNameAttribute];
+  SrFont *named = name ? sr_font_create_postscript(name.UTF8String, s > 0 ? s : d.pointSize) : NULL;
+  if (named && sr_font_weight(named) == sr_font_weight(f.srFont) && sr_font_is_italic(named) == sr_font_is_italic(f.srFont)) f = [[self alloc] initWithRenderer:named];
+  else if (named) sr_release(named);
   if (d.simEvenDigits) f = [[self alloc] initWithRenderer:sr_font_copy_monospaced_digits(f.srFont)];
   f->_family = d->_family;
   f->_more = d->_more;
@@ -166,7 +172,11 @@ const UIFontWidth UIFontWidthCompressed = -0.3, UIFontWidthCondensed = -0.2, UIF
 + (UIFont *)fontWithName:(NSString *)name size:(CGFloat)s {
   SrFont *f = sr_font_create_postscript(name.UTF8String, s);
   if (!f && sr_font_family_exists(name.UTF8String)) f = sr_font_create(name.UTF8String, s, 400, false);
-  return f ? [[self alloc] initWithRenderer:f] : nil;
+  if (!f) return nil;
+  UIFont *made = [[self alloc] initWithRenderer:f];
+  // A stand-in for a font that isn't here keeps the name it was asked by, also in descriptors and archives.
+  made->_more = @{UIFontDescriptorNameAttribute : made.fontName};
+  return made;
 }
 + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s { return SIMPreferredFont(s, nil); }
 + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s compatibleWithTraitCollection:(UITraitCollection *)t { return SIMPreferredFont(s, t); }

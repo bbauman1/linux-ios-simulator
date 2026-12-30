@@ -20,6 +20,28 @@ typedef NSString *NSURLResourceKey;
 
 /// The times of one request. Nothing measures them yet: a task's metrics are empty.
 __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
+#if defined(__swift__) && !__has_include(<CoreFoundation/CFBase.h>)
+// Headers of an app's Objective-C packages mention Core Foundation's types. Swift sees the Foundation classes that they are.
+typedef NSString *CFStringRef;
+typedef NSMutableString *CFMutableStringRef;
+typedef NSData *CFDataRef;
+typedef NSArray *CFArrayRef;
+typedef NSDictionary *CFDictionaryRef;
+typedef NSURL *CFURLRef;
+typedef NSError *CFErrorRef;
+typedef NSNumber *CFNumberRef, *CFBooleanRef;
+typedef NSDate *CFDateRef;
+typedef id CFTypeRef;
+typedef long CFIndex;
+typedef double CFTimeInterval, CFAbsoluteTime;
+typedef unsigned long CFTypeID, CFOptionFlags;
+typedef unsigned int CFStringEncoding;
+#ifndef CF_RETURNS_RETAINED
+#define CF_RETURNS_RETAINED __attribute__((cf_returns_retained))
+#define CF_RETURNS_NOT_RETAINED __attribute__((cf_returns_not_retained))
+#endif
+@class CIImage, CIFilter, CIColor, CIContext;
+#endif
 @interface NSURLSessionDownloadTask (AppleNames)
 /// There is never anything to resume from.
 - (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));

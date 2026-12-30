@@ -22,6 +22,8 @@ extension Error {
 
 extension NSError: @retroactive @unchecked Sendable {}
 extension NSRegularExpression: @retroactive @unchecked Sendable {}
+extension DateFormatter: @retroactive @unchecked Sendable {}
+extension NumberFormatter: @retroactive @unchecked Sendable {}
 extension NSError: @retroactive Error {
   public var _domain: String { domain }
   public var _code: Int { Int(code) }

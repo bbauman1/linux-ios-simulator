@@ -2,6 +2,9 @@
 @_exported import UIKit
 @_exported import Foundation
 @_exported import CoreGraphics
+#if canImport(CoreText)
+@_exported import CoreText
+#endif
 import Glibc
 
 extension UIApplicationDelegate {
