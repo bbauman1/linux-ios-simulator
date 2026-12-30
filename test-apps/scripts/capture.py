@@ -93,7 +93,7 @@ class Runner:
             print(f"  WARNING: {path.name} never settled")
         tmp.rename(path)
         roots = [tree(n) for n in json.loads(self.axe("describe-ui"))]
-        path.with_suffix(".json").write_text(json.dumps(roots[0], indent=1, ensure_ascii=False) + "\n")
+        path.with_suffix(".json").write_text(json.dumps(roots[0], ensure_ascii=False, separators=(",", ":")) + "\n")
 
     def find(self, key, text):
         """The visible match for an identifier or label, preferring controls over plain text."""
