@@ -58,6 +58,19 @@ private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyTyp
     guard let v = _live(o) as? any _SIMTypedText else { return nil }
     return MainActor.assumeIsolated { v._keyboardWanted }
 }
+/// A view whose height depends on its width, as that of a label does. Auto Layout tells it the width that it found.
+public protocol _SIMFitsWidth: UIView {
+    /// Whether that changes the height
+    func _setLayoutWidth(_ width: Double) -> Bool
+    var _layoutSize: CGSize { get }
+}
+nonisolated(unsafe) private var _fitting: Set<_P> = []
+@MainActor public func _simUseWidth(_ v: any _SIMFitsWidth) {
+    let c = _classes.objc(for: type(of: v))
+    guard _fitting.insert(c).inserted else { return }
+    so_fits_width(c, { o, w in MainActor.assumeIsolated { (_live(o) as? any _SIMFitsWidth)?._setLayoutWidth(w) ?? false } },
+                  { o, out in MainActor.assumeIsolated { if let s = (_live(o) as? any _SIMFitsWidth)?._layoutSize { out[0] = s.width; out[1] = s.height } } })
+}
 @MainActor public func _simUseRole(_ v: any _SIMAccessibilityRole) {
     let c = _classes.objc(for: type(of: v))
     guard _withRole.insert(c).inserted else { return }

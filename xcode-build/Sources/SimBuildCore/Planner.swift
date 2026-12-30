@@ -639,8 +639,10 @@ public final class Planner {
         ]
         let simulated = !host && !isLinuxPackage(target)
         // Generated files are left out: on a first build they don't exist yet, and the answer must not change on the next one.
+        // The compiler that knows Objective-C leaves it only the casts to and from CTFont.
+        let onlyCasts = toolchain.sourceRewriter.contains("--only-casts")
         let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
-            !$0.hasPrefix(layout.derived + "/") && notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter)
+            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("names CTFont", about: $0) { $0.contains("CTFont") } : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
         }
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.

@@ -46,6 +46,18 @@ protocol _SIMTypedText: UIView { var _textBeforeCaret: String { get } }
   let text: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMTypedText)?._textBeforeCaret).map { $0 as NSString } } }
   add("simBeforeCaret", "@@:", to: v, text)
 }
+/// A view whose height depends on its width, as that of a label does. Auto Layout tells it the width that it found.
+protocol _SIMFitsWidth: UIView {
+  /// Whether that changes the height
+  func _setLayoutWidth(_ width: Double) -> Bool
+  var _layoutSize: CGSize { get }
+}
+@MainActor func _simUseWidth(_ v: any _SIMFitsWidth) {
+  let set: @convention(block) (AnyObject, Double) -> Bool = { o, w in MainActor.assumeIsolated { (o as? any _SIMFitsWidth)?._setLayoutWidth(w) ?? false } }
+  add("simSetLayoutWidth:", "C@:d", to: v, set)
+  let size: @convention(block) (AnyObject) -> CGSize = { o in MainActor.assumeIsolated { (o as? any _SIMFitsWidth)?._layoutSize ?? CGSize(width: -1, height: -1) } }
+  add("simLayoutIntrinsicSize", "{CGSize=dd}@:", to: v, size)
+}
 /// A view that is told when one of its gesture recognizers acts, through the selector `simActed`.
 protocol _SIMActing: UIView { func _acted() }
 @MainActor func _simUseAction(_ v: any _SIMActing) {
