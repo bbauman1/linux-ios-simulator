@@ -45,6 +45,22 @@ extension Scanner {
     result?.pointee = NSString(string: text)
     return true
   }
+  @available(*, deprecated, renamed: "scanCharacters(from:)")
+  @_disfavoredOverload  // for `into: nil`, which fits both
+  @discardableResult
+  public func scanCharacters(from set: CharacterSet, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanCharacters(from: set) else { return false }
+    result?.pointee = NSString(string: text)
+    return true
+  }
+  @available(*, deprecated, renamed: "scanUpToCharacters(from:)")
+  @_disfavoredOverload  // for `into: nil`, which fits both
+  @discardableResult
+  public func scanUpToCharacters(from set: CharacterSet, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanUpToCharacters(from: set) else { return false }
+    result?.pointee = NSString(string: text)
+    return true
+  }
   @available(*, deprecated, renamed: "scanString(_:)")
   @_disfavoredOverload  // for `into: nil`, which fits both
   @discardableResult
