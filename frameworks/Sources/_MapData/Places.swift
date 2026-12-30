@@ -135,6 +135,36 @@ public enum Places {
     return zip(have, wanted).allSatisfy { $0.hasPrefix($1) } && have.count >= wanted.count ? 1 : 2
   }
 
+  // MARK: Famous places
+
+  private static let landmarkWords: [[[String]]] = World.landmarks.map { $0.names.map { plain(words($0)) } }
+  private static func plain(_ words: [String]) -> [String] { words.first == "the" && words.count > 1 ? Array(words.dropFirst()) : words }
+  /// Famous places with this name, wherever they are: "Eiffel Tower", "SFO".
+  static func landmarks(_ text: String, unfinished: Bool = false) -> [Place] {
+    let wanted = plain(words(text))
+    guard let last = wanted.last, !unfinished || text.count > 2 else { return [] }
+    return World.landmarks.indices.compactMap { i in
+      let fits = landmarkWords[i].contains { have in have == wanted || unfinished && have.count >= wanted.count && have[wanted.count - 1].hasPrefix(last) && have.prefix(wanted.count - 1).elementsEqual(wanted.dropLast()) }
+      guard fits else { return nil }
+      let l = World.landmarks[i]
+      var place = Place(); place.name = l.names[0]; place.category = l.category; place.latitude = l.latitude; place.longitude = l.longitude
+      return place
+    }
+  }
+  /// With its address, if the map has the place. A map may have several of that name, such as offices, so only one that is really there counts. Airports are large.
+  private static func onMap(_ landmark: Place) throws -> Place {
+    guard let i = World.landmarks.firstIndex(where: { $0.names[0] == landmark.name && $0.latitude == landmark.latitude }) else { return landmark }
+    let isAirport = landmark.category == "Airport"
+    var near = isAirport ? 2500.0 : 250, found = landmark
+    for tile in try Maps.shared.around(.places, landmark.at, radius: near / World.meters(at: landmark.at), count: isAirport ? 9 : 4) {
+      for f in tile[.place] where f.extra != "Store" && f.extra != "Restaurant" && landmarkWords[i].contains(plain(words(f.name))) {
+        let place = Place(f, in: tile), away = World.distance(place.at, landmark.at)
+        if away < near { near = away; found = place; found.name = landmark.name; found.category = landmark.category; if !isAirport { found.at = landmark.at } }
+      }
+    }
+    return found
+  }
+
   // MARK: Cities
 
   private static let cityNames: [(name: String, other: String)] = World.cities.map { (fold($0.name), fold($0.otherName)) }
@@ -184,32 +214,43 @@ public enum Places {
       if let range = q.text.range(of: word, options: [.caseInsensitive, .backwards]), let city = cities(String(q.text[range.upperBound...])).first { q.text = String(q.text[..<range.lowerBound]); q.center = city.place; q.radius = 0.0002 }
     }
     var found: [(place: Place, score: Double)] = []
-    let kinds = q.text.isEmpty ? q.categories : Category.search(q.text)
-    if kinds == nil, q.wantsAddresses { for (i, city) in cities(q.text).enumerated() { found.append((Place(city), i == 0 ? 0 : 3 + Double(i))) } }
+    // "British Museum" is one museum, not all of them.
+    let known = landmarks(String(q.text.prefix { $0 != "," })), kinds = q.text.isEmpty ? q.categories : known.isEmpty ? Category.search(q.text) : nil
+    if kinds == nil, q.wantsAddresses { for (i, city) in cities(q.text).enumerated() { found.append((Place(city), i == 0 ? city.population > 300_000 ? 0 : 0.5 : 3 + Double(i))) } }
     let parts = q.text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
     let (number, street) = Place.split(parts.first ?? "")
+    let wantsLandmarks = q.wantsPlaces
     if parts.count > 1, !found.isEmpty { q.wantsPlaces = false }
     if parts.count > 1 { for n in 1..<parts.count { if let city = cities(parts[n...].joined(separator: ", ")).first ?? cities(parts[n]).first { q.center = city.place; q.radius = 0.0002; break } } }
-    let isAddress = !number.isEmpty && !street.isEmpty, name = words(isAddress ? street : parts.first ?? "")
+    let isAddress = !number.isEmpty && !street.isEmpty && known.isEmpty, name = words(isAddress ? street : parts.first ?? "")
     var failed = false
     func features(_ theme: Theme, _ count: Int) -> [Tile] {
       do { return try Maps.shared.around(theme, q.center, radius: q.radius, count: count) } catch { failed = true; return [] }
     }
     func meters(_ p: SIMD2<Double>) -> Double { World.distance(p, q.center) }
+    var famous: [Place] = []
+    if wantsLandmarks, !isAddress, kinds == nil {
+      for landmark in known where q.allows(landmark.category) && (parts.count == 1 || World.distance(landmark.at, q.center) < 60_000) {
+        famous.append((try? onMap(landmark)) ?? landmark)
+      }
+    }
     if q.wantsPlaces, !isAddress {
       for count in [9, 36] where found.filter({ $0.score < 9 }).count < 5 && !failed {
         found.removeAll { $0.place.sort == .point }
         for tile in features(.places, count) {
           for f in tile[.place] where !f.name.isEmpty && q.allows(f.extra) {
             let score: Double
-            if let kinds { guard kinds.contains(f.extra) else { continue }; score = 1 + Double(f.rank) / 100 } else { guard let fit = fit(name, f.name) else { continue }; score = 1 + Double(fit) * 2 + Double(f.rank) / 100 }
+            if let kinds {
+              // The one with this name comes before others of its kind.
+              guard kinds.contains(f.extra) else { continue }; score = (name.count > 1 && fit(name, f.name).map { $0 < 2 } == true ? -20 : 1) + Double(f.rank) / 100
+            } else { guard let fit = fit(name, f.name) else { continue }; score = 1 + Double(fit) * 2 + Double(f.rank) / 100 }
             let place = Place(f, in: tile)
             found.append((place, score + meters(place.at) / 2000))
           }
         }
       }
     }
-    if q.wantsAddresses, isAddress || kinds == nil && found.isEmpty {
+    if q.wantsAddresses, isAddress || kinds == nil && found.isEmpty && famous.isEmpty {
       if isAddress {
         for tile in features(.addresses, 36) {
           for f in tile[.houseNumber] {
@@ -238,6 +279,9 @@ public enum Places {
         found += streets.values.map { ($0.0, $0.1) }
       }
     }
+    // The same place again, as the map has it
+    if !famous.isEmpty { found.removeAll { f in famous.contains { World.distance($0.at, f.place.at) < 300 && fit(words($0.name), f.place.name).map { $0 < 2 } == true } } }
+    found += famous.map { ($0, 0.2) }
     if found.isEmpty, failed { throw MapFailure.offline }
     var seen: Set<String> = [], result: [Place] = []
     for (place, _) in found.sorted(by: { ($0.score, $0.place.name) < ($1.score, $1.place.name) }) where seen.insert("\(fold(place.name)) \(Int(place.latitude * 1000)) \(Int(place.longitude * 1000))").inserted {
@@ -261,8 +305,12 @@ public enum Places {
   }
   /// Adds the city and the country.
   private static func complete(_ place: inout Place) {
-    let country = place.country.isEmpty ? World.country(at: place.at) : place.country
-    if let city = World.city(near: place.at, country: country) ?? World.city(near: place.at, country: nil) { place.fill(city) } else if let country { place.country = country }
+    let country = place.country.isEmpty ? World.country(at: place.at) ?? World.countryOfCoast(at: place.at) : place.country
+    if let country { place.country = country }
+    if let city = World.city(near: place.at, country: country) ?? World.city(near: place.at, country: nil) {
+      // Far from any city, such as on a mountain, only the time is the same.
+      if World.reaches(city, place.at) { place.fill(city) } else { place.timeZone = city.timeZone }
+    }
     // The order of number and street is the country's.
     if place.sort == .address, !place.number.isEmpty { place.name = place.address }
   }
@@ -272,10 +320,14 @@ public enum Places {
     if isCutOff { throw MapFailure.offline }
     var list: [(title: String, subtitle: String, place: Place?)] = [], places: [Place] = []
     if wantsQueries, Category.search(q.text) != nil { list.append((q.text.prefix(1).uppercased() + q.text.dropFirst(), "Search Nearby", nil)) }
-    if q.wantsAddresses, q.text.count > 1 { 
+    if q.wantsAddresses, q.text.count > 1 {
       // Large ones and near ones first.
       func weight(_ c: City) -> Double { log10(Double(max(c.population, 1000))) - 1.2 * log10(World.distance(c.place, q.center) / 1000 + 50) }
       places = cities(q.text, unfinished: true, limit: 500).map { ($0, weight($0)) }.sorted { $0.1 > $1.1 }.prefix(4).map { Place($0.0) }
+    }
+    if q.wantsPlaces, q.text.count > 1 {
+      let famous = landmarks(q.text, unfinished: true).filter { q.allows($0.category) }.sorted { World.distance($0.at, q.center) < World.distance($1.at, q.center) }.prefix(3)
+      places += famous.map { var p = $0; complete(&p); return p }
     }
     do { places += try search(q).filter { p in !places.contains { $0.name == p.name && $0.city == p.city } } } catch { if places.isEmpty, list.isEmpty { throw error } }
     for p in places.prefix(15) {

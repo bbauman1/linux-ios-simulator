@@ -18,6 +18,8 @@ public struct _MapMark {
   var fill: AnyShapeStyle?, stroke: AnyShapeStyle?, strokeStyle = StrokeStyle(lineWidth: 2)
   var tint: Color?, hidesTitle = false
   /// `words` are the title's, to find out how much room it takes.
+  /// The place that a card tells more about, and how.
+  var item: MKMapItem?, accessory: MapItemDetailSelectionAccessoryStyle?
   var title: Text?, words = "", level = MKOverlayLevel.aboveRoads
   var bounds: MKMapRect {
     switch kind {
@@ -98,12 +100,24 @@ extension MapContent {
   public func strokeStyle(style: StrokeStyle) -> some MapContent { changing { $0.stroke = $0.stroke ?? $0.fill ?? AnyShapeStyle(TintShapeStyle()); $0.strokeStyle = style } }
   public func annotationTitles(_ visibility: Visibility) -> some MapContent { changing { $0.hidesTitle = visibility == .hidden } }
   public func annotationSubtitles(_ visibility: Visibility) -> some MapContent { changing { _ in } }
+  /// For markers made from a map item.
+  public func mapItemDetailSelectionAccessory(_ style: MapItemDetailSelectionAccessoryStyle? = .automatic) -> some MapContent { changing { $0.accessory = style } }
   public func mapOverlayLevel(level: MKOverlayLevel) -> some MapContent { changing { $0.level = level } }
 }
 
 // MARK: Pins and views
 
-/// Apple's balloon. The tip is at the place.
+/// On balloons without a sign of their own: a round head on a stick that gets thinner.
+struct PinGlyph: View {
+  var body: some View {
+    Path { path in
+      path.addEllipse(in: CGRect(x: 1, y: 0, width: 8, height: 8))
+      path.move(to: CGPoint(x: 3.7, y: 7.5)); path.addLine(to: CGPoint(x: 6.3, y: 7.5)); path.addLine(to: CGPoint(x: 5.7, y: 18)); path.addLine(to: CGPoint(x: 4.3, y: 18)); path.closeSubpath()
+    }
+    .fill(Color.white).frame(width: 10, height: 18)
+  }
+}
+/// A balloon like Apple's. The tip is at the place.
 struct Balloon<Glyph: View>: View {
   let glyph: Glyph
   @Environment(\.markColor) private var color
@@ -112,12 +126,12 @@ struct Balloon<Glyph: View>: View {
     ZStack(alignment: .top) {
       Path { path in
         path.addEllipse(in: CGRect(x: 1, y: 0, width: 28, height: 28))
-        path.move(to: CGPoint(x: 20, y: 25)); path.addLine(to: CGPoint(x: 15, y: 34)); path.addLine(to: CGPoint(x: 10, y: 25)); path.closeSubpath()
+        path.move(to: CGPoint(x: 22, y: 24)); path.addLine(to: CGPoint(x: 15, y: 33)); path.addLine(to: CGPoint(x: 8, y: 24)); path.closeSubpath()
       }
       .fill(color)
       glyph.labelStyle(.iconOnly).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).lineLimit(1).frame(width: 24, height: 28)
     }
-    .frame(width: 30, height: 34)
+    .frame(width: 30, height: 33)
     .scaleEffect(isSelected ? 1.4 : 1, anchor: .bottom)
   }
 }
@@ -147,14 +161,14 @@ extension Marker {
   }
 }
 extension Marker where Label == SwiftUI.Label<Text, Image> {
-  private init(_ title: Text, _ words: String, _ image: Image, _ place: CLLocationCoordinate2D) { _marks = mark(place, .bottom, title: title, words: words, Balloon(glyph: image)) }
-  public init(_ title: LocalizedStringKey, coordinate: CLLocationCoordinate2D) { self.init(Text(title), words(title), Image(systemName: "mappin"), coordinate) }
-  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, coordinate: CLLocationCoordinate2D) { self.init(Text(title), String(title), Image(systemName: "mappin"), coordinate) }
+  private init(_ title: Text, _ words: String, _ image: some View, _ place: CLLocationCoordinate2D, _ item: MKMapItem? = nil) { _marks = mark(place, .bottom, title: title, words: words, Balloon(glyph: image)).map { var mark = $0; mark.item = item; return mark } }
+  public init(_ title: LocalizedStringKey, coordinate: CLLocationCoordinate2D) { self.init(Text(title), words(title), PinGlyph(), coordinate) }
+  @_disfavoredOverload public init<S: StringProtocol>(_ title: S, coordinate: CLLocationCoordinate2D) { self.init(Text(title), String(title), PinGlyph(), coordinate) }
   public init(_ title: LocalizedStringKey, systemImage: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), words(title), Image(systemName: systemImage), coordinate) }
   @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), String(title), Image(systemName: systemImage), coordinate) }
   public init(_ title: LocalizedStringKey, image: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), words(title), Image(image), coordinate) }
   @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: String, coordinate: CLLocationCoordinate2D) { self.init(Text(title), String(title), Image(image), coordinate) }
-  public init(item: MKMapItem) { self.init(Text(verbatim: item.name ?? ""), item.name ?? "", Image(systemName: "mappin"), item.placemark.coordinate) }
+  public init(item: MKMapItem) { self.init(Text(verbatim: item.name ?? ""), item.name ?? "", PinGlyph(), item.placemark.coordinate, item) }
 }
 extension Marker where Label == Text {
   public init(_ title: LocalizedStringKey, monogram: Text, coordinate: CLLocationCoordinate2D) { _marks = mark(coordinate, .bottom, title: Text(title), words: "\(title)", Balloon(glyph: monogram)) }
