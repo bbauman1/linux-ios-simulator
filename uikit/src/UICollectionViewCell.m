@@ -3,34 +3,6 @@
 
 static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 
-@implementation UICellConfigurationState
-@synthesize traitCollection = _traitCollection;
-- (id)copyWithZone:(NSZone *)z {
-  UICellConfigurationState *s = [UICellConfigurationState new];
-  s->_traitCollection = _traitCollection; s.disabled = _disabled; s.highlighted = _highlighted; s.selected = _selected; s.focused = _focused; s.editing = _editing; s.swiped = _swiped;
-  return s;
-}
-- (UITraitCollection *)traitCollection { return _traitCollection ?: UITraitCollection.currentTraitCollection; }
-@end
-@implementation UIBackgroundConfiguration {
-  UIImageView *_picture;
-}
-- (UIView *)simContent {
-  if (_customView || !_image) return _customView;
-  if (!_picture) { _picture = [UIImageView new]; _picture.clipsToBounds = YES; }
-  _picture.image = _image; _picture.contentMode = _imageContentMode;
-  return _picture;
-}
-+ (instancetype)clearConfiguration { return [self new]; }
-+ (instancetype)listPlainCellConfiguration { UIBackgroundConfiguration *c = [self new]; c.backgroundColor = UIColor.systemBackgroundColor; return c; }
-+ (instancetype)listGroupedCellConfiguration { UIBackgroundConfiguration *c = [self new]; c.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor; return c; }
-- (id)copyWithZone:(NSZone *)z {
-  UIBackgroundConfiguration *c = [UIBackgroundConfiguration new];
-  c.image = _image; c.imageContentMode = _imageContentMode;
-  c.customView = _customView; c.cornerRadius = _cornerRadius; c.backgroundInsets = _backgroundInsets; c.backgroundColor = _backgroundColor; c.strokeColor = _strokeColor; c.strokeWidth = _strokeWidth;
-  return c;
-}
-@end
 
 @implementation UICollectionReusableView
 - (instancetype)initWithCoder:(NSCoder *)c { if ((self = [super initWithCoder:c])) _simReuse = [[c decodeObjectForKey:@"reuseIdentifier"] copy]; return self; }
@@ -60,15 +32,17 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
  @protected
   UIView<UIContentView> *_content;
   UIView *_plate;  // what backgroundConfiguration draws
+  BOOL _stale;
 }
 - (void)simSetUp {
+  _stale = _automaticallyUpdatesContentConfiguration = _automaticallyUpdatesBackgroundConfiguration = YES;
   _contentView = [[UIView alloc] initWithFrame:self.bounds];
   _contentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   [self addSubview:_contentView];
 }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) [self simSetUp]; return self; }
-- (void)prepareForReuse { [super prepareForReuse]; self.highlighted = NO; self.selected = NO; }
-- (UIView *)simFitted { return _content ?: _contentView; }
+- (void)prepareForReuse { [super prepareForReuse]; self.highlighted = NO; self.selected = NO; _stale = YES; }
+- (UIView *)simFitted { [self simUpdateConfiguration]; return _content ?: _contentView; }
 - (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
 - (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; if (v) [self insertSubview:v belowSubview:_contentView]; [self simShowState]; [self setNeedsLayout]; }
 - (void)simShowState { _selectedBackgroundView.hidden = !(_selected || _highlighted); }
@@ -76,38 +50,42 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (void)setHighlighted:(BOOL)h { if (h == _highlighted) return; _highlighted = h; [self simShowState]; [self setNeedsUpdateConfiguration]; }
 - (id<UIContentConfiguration>)contentConfiguration { return _content.configuration; }
 - (void)setContentConfiguration:(id<UIContentConfiguration>)c {
+  if (_automaticallyUpdatesContentConfiguration) c = SIMUpdatedContent(c, self.configurationState);
   _content = SIMInstallContent(_content, c, _contentView);
   [self setNeedsLayout];
 }
+- (UIBackgroundConfiguration *)defaultBackgroundConfiguration { return [UIBackgroundConfiguration listPlainCellConfiguration]; }
 - (void)setBackgroundConfiguration:(UIBackgroundConfiguration *)c {
+  if (c && _automaticallyUpdatesBackgroundConfiguration) c = [c updatedConfigurationForState:self.configurationState];
   _backgroundConfiguration = c = [c copy];
-  if (!c) { [_plate removeFromSuperview]; _plate = nil; return; }
-  if (!_plate) { _plate = [UIView new]; _plate.userInteractionEnabled = NO; [self insertSubview:_plate atIndex:0]; }
-  for (UIView *v in _plate.subviews) if (v != c.simContent) [v removeFromSuperview];
-  if (c.simContent && c.simContent.superview != _plate) [_plate addSubview:c.simContent];
-  _plate.backgroundColor = c.backgroundColor;
-  _plate.layer.cornerRadius = c.cornerRadius;
-  _plate.layer.borderWidth = c.strokeWidth;
-  _plate.layer.borderColor = [c.strokeColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+  _plate = SIMInstallBackground(_plate, c, self);
   [self setNeedsLayout];
 }
 - (UICellConfigurationState *)configurationState {
-  UICellConfigurationState *s = [UICellConfigurationState new];
-  s.selected = _selected; s.highlighted = _highlighted; s.editing = self.simCollection.editing;
+  UICellConfigurationState *s = [[UICellConfigurationState alloc] initWithTraitCollection:self.traitCollection];
+  s.selected = _selected; s.highlighted = _highlighted; s.editing = self.simCollection.editing; s.disabled = !self.userInteractionEnabled;
   return s;
 }
 - (void)setConfigurationUpdateHandler:(void (^)(__kindof UICollectionViewCell *, UICellConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
-- (void)setNeedsUpdateConfiguration { [self updateConfigurationUsingState:self.configurationState]; }
-- (void)updateConfigurationUsingState:(UICellConfigurationState *)s { if (_configurationUpdateHandler) _configurationUpdateHandler(self, s); }
+- (void)setNeedsUpdateConfiguration { _stale = YES; [self setNeedsLayout]; }
+- (void)simUpdateConfiguration {
+  if (!_stale) return;
+  _stale = NO;
+  [self updateConfigurationUsingState:self.configurationState];
+}
+- (void)updateConfigurationUsingState:(UICellConfigurationState *)s {
+  if (_content && _automaticallyUpdatesContentConfiguration) { id was = _content.configuration, now = SIMUpdatedContent(was, s); if (now != was) self.contentConfiguration = now; }
+  if (_backgroundConfiguration && _automaticallyUpdatesBackgroundConfiguration) self.backgroundConfiguration = _backgroundConfiguration;
+  if (_configurationUpdateHandler) _configurationUpdateHandler(self, s);
+}
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUICollectionViewCell]; }]; }
 - (void)simPlaceUICollectionViewCell {
+  [self simUpdateConfiguration];
   [super layoutSubviews];
   // A storyboard's content view has no autoresizing, and fills the cell all the same.
   if (![self isKindOfClass:UICollectionViewListCell.class]) _contentView.frame = self.bounds;
   _backgroundView.frame = _selectedBackgroundView.frame = self.bounds;
-  NSDirectionalEdgeInsets i = _backgroundConfiguration.backgroundInsets;
-  _plate.frame = UIEdgeInsetsInsetRect(self.bounds, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
-  _backgroundConfiguration.simContent.frame = _plate.bounds;
+  SIMPlaceBackground(_plate, _backgroundConfiguration, self.bounds);
 }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self.simCollection simCell:self touch:UITouchPhaseBegan]; }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {}

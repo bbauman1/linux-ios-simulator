@@ -912,7 +912,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @end
 
 static const CGFloat kToolbar = 44;
-@implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results;  // of a search, over the page
+@implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
   NSMutableArray<UIViewController *> *_stack;
   UINavigationTransitionView *_container;
@@ -1203,8 +1203,12 @@ static const CGFloat kToolbar = 44;
   UIViewController *results = search.searchResultsController;
   BOOL on = search.active && search == _shown.navigationItem.searchController, some = search.searchBar.text.length > 0;
   BOOL show = on && results && (search.showsSearchResultsController || (some && search.automaticallyShowsSearchResultsController));
-  BOOL dim = on && !show && !some && search.obscuresBackgroundDuringPresentation;
-  if (!show && results.viewIfLoaded.superview && results.view.superview == _results) { [results.view removeFromSuperview]; }
+  UIViewController *list = on ? search.simSuggestions : nil;
+  if (_results && _shownResults != (list ?: show ? results : nil)) [_shownResults.viewIfLoaded removeFromSuperview];
+  _shownResults = nil;
+  if (list) { results = list; show = YES; }
+  if (show) _shownResults = results;
+  BOOL dim = on && !show && search.obscuresBackgroundDuringPresentation;
   if (!show && !dim) {
     UIView *old = _results;
     _results = nil;
@@ -1219,12 +1223,10 @@ static const CGFloat kToolbar = 44;
     [self.view insertSubview:c aboveSubview:_container];
     [UIView animateWithDuration:0.25 animations:^{ c.alpha = 1; }];
   }
-  // How dark is from memory.
-  _results.backgroundColor = dim ? [UIColor colorWithWhite:0 alpha:0.2] : nil;
-  // Dimming starts below the bar; results go under it.
+  // The dimming covers the whole screen, under the search field, and stays while someone types. Measured on iOS 18.
+  _results.backgroundColor = dim ? [UIColor colorWithWhite:0 alpha:0.15] : nil;
   CGRect all = self.view.bounds;
-  CGFloat below = dim ? CGRectGetMaxY(_navigationBar.frame) : 0;
-  _results.frame = CGRectMake(0, below, all.size.width, all.size.height - below);
+  _results.frame = all;
   _results.simBarInsets = _wrapper.simBarInsets;
   if (!show) return;
   if (results.view.superview != _results) { results.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; [_results addSubview:results.view]; }

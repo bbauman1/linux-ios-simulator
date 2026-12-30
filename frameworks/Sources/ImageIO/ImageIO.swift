@@ -75,6 +75,9 @@ nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeHDRGainMap = text("kCGIm
 nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeISOGainMap = text("kCGImageAuxiliaryDataTypeISOGainMap")
 nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeDepth = text("kCGImageAuxiliaryDataTypeDepth")
 nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeDisparity = text("kCGImageAuxiliaryDataTypeDisparity")
+nonisolated(unsafe) public let kCGImageAuxiliaryDataInfoData = text("kCGImageAuxiliaryDataInfoData")
+nonisolated(unsafe) public let kCGImageAuxiliaryDataInfoDataDescription = text("kCGImageAuxiliaryDataInfoDataDescription")
+nonisolated(unsafe) public let kCGImageAuxiliaryDataInfoMetadata = text("kCGImageAuxiliaryDataInfoMetadata")
 public func CGImageSourceCopyAuxiliaryDataInfoAtIndex(_ source: CGImageSource, _ index: Int, _ type: CFString) -> CFDictionary? { nil }
 nonisolated(unsafe) public let kCGImageDestinationImageMaxPixelSize = text("kCGImageDestinationImageMaxPixelSize")
 

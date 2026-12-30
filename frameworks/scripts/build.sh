@@ -41,6 +41,7 @@ swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -s
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCryptoSupport.a" "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Compression/compression.c -o "$objects/compression.o"
 swift_module Compression Sources/Compression -swift-version 6 -import-underlying-module "$objects/compression.o" -lz -ldl &
+compression=$!
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CoreFoundation/breaks.c -o "$objects/breaks.o"
 swift_module CoreFoundation Sources/CoreFoundation -swift-version 5 "$objects/breaks.o" -l_FoundationICU
 swift_module IOSurface Sources/IOSurface -swift-version 5
@@ -101,6 +102,7 @@ swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
 # Metal draws with the engine that Objective-C apps use too.
 clang++ -std=c++17 -O2 -fPIC -fblocks -ffast-math -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c ../objc-frameworks/src/MetalDraw.cpp -o "$objects/metal.o"
 clang++ -std=c++17 -O2 -fPIC -fsigned-char -fvisibility=hidden -Wno-unused-function -c ../objc-frameworks/src/MetalBlocks.cpp -o "$objects/blocks.o"
+wait "$compression"  # Metal unpacks files with it
 swift_module Metal Sources/Metal -swift-version 5 -import-underlying-module -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" "$objects/blocks.o" -lstdc++ -ldl -lm
 swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 -suppress-warnings &
 # Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
