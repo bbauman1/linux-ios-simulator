@@ -76,6 +76,8 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 @property(nonatomic, readonly) CGFloat scale;
 @property(nullable, nonatomic, readonly) CGImageRef CGImage;
 @property(nonatomic, readonly) UIImageRenderingMode renderingMode;
+/// Always NO: pictures are shown in the standard range.
+@property(nonatomic, readonly) BOOL isHighDynamicRange;
 @property(nonatomic, readonly) UIEdgeInsets capInsets;
 @property(nonatomic, readonly) UIImageResizingMode resizingMode;
 - (UIImage *)imageWithRenderingMode:(UIImageRenderingMode)mode;

@@ -64,6 +64,8 @@ UIKIT_EXTERN const CGFloat UITableViewAutomaticDimension;
 @interface UITableViewHeaderFooterView : UIView
 - (instancetype)initWithReuseIdentifier:(nullable NSString *)identifier;
 @property(nonatomic, readonly, strong) UIView *contentView;
+/// Behind everything else, as large as the view.
+@property(nullable, nonatomic, strong) UIView *backgroundView;
 @property(nullable, nonatomic, readonly, strong) UILabel *textLabel;
 @property(nullable, nonatomic, copy) id<UIContentConfiguration> contentConfiguration;
 - (UIListContentConfiguration *)defaultContentConfiguration;
@@ -209,8 +211,8 @@ UIKIT_EXTERN NSNotificationName const UITableViewSelectionDidChangeNotification;
 - (nullable NSIndexPath *)indexPathForRowAtPoint:(CGPoint)point;
 - (nullable NSIndexPath *)indexPathForCell:(UITableViewCell *)cell;
 - (nullable __kindof UITableViewCell *)cellForRowAtIndexPath:(NSIndexPath *)indexPath;
-- (nullable UIView *)headerViewForSection:(NSInteger)section;
-- (nullable UIView *)footerViewForSection:(NSInteger)section;
+- (nullable UITableViewHeaderFooterView *)headerViewForSection:(NSInteger)section;
+- (nullable UITableViewHeaderFooterView *)footerViewForSection:(NSInteger)section;
 - (void)scrollToNearestSelectedRowAtScrollPosition:(UITableViewScrollPosition)position animated:(BOOL)animated;
 @property(nonatomic, readonly) NSArray<__kindof UITableViewCell *> *visibleCells;
 @property(nullable, nonatomic, readonly) NSArray<NSIndexPath *> *indexPathsForVisibleRows;

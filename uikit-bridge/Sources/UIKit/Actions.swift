@@ -125,6 +125,15 @@ extension NSObjectProtocol where Self: NSObject {
         let s = Selector("valueForKey:"), p = _object(self)
         return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key)))
     }
+    public func setValue(_ value: Any?, forKeyPath path: String) {
+        guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(path)\" by its name here") }
+        _perform(self, Selector("setValue:forKeyPath:"), [value, path])
+    }
+    public func value(forKeyPath path: String) -> Any? {
+        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(path)\" by its name here") }
+        let s = Selector("valueForKeyPath:"), p = _object(self)
+        return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path)))
+    }
 }
 extension NSObject {
     /// The app's own classes have no table of their class methods, so only UIKit's can be called like this.

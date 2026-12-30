@@ -571,7 +571,10 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   }
   return a;
 }
-- (UIView *)footerViewForSection:(NSInteger)s { return s < (NSInteger)_sections.count && _sections[s]->footerView.superview ? _sections[s]->footerView : nil; }
+- (UITableViewHeaderFooterView *)footerViewForSection:(NSInteger)s {
+  UIView *v = s < (NSInteger)_sections.count ? _sections[s]->footerView : nil;
+  return v.superview && [v isKindOfClass:[UITableViewHeaderFooterView class]] ? (UITableViewHeaderFooterView *)v : nil;  // others have it from their delegate
+}
 - (void)scrollToNearestSelectedRowAtScrollPosition:(UITableViewScrollPosition)at animated:(BOOL)a {
   CGFloat middle = CGRectGetMidY(self.bounds), best = CGFLOAT_MAX;
   NSIndexPath *to = nil;
@@ -588,7 +591,10 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (NSIndexPath *)indexPathForCell:(UITableViewCell *)c { return [_cells allKeysForObject:c].firstObject; }
 - (UITableViewCell *)cellForRowAtIndexPath:(NSIndexPath *)p { return _cells[p]; }
-- (UIView *)headerViewForSection:(NSInteger)s { return s < (NSInteger)_sections.count && _sections[s]->headerView.superview ? _sections[s]->headerView : nil; }
+- (UITableViewHeaderFooterView *)headerViewForSection:(NSInteger)s {
+  UIView *v = s < (NSInteger)_sections.count ? _sections[s]->headerView : nil;
+  return v.superview && [v isKindOfClass:[UITableViewHeaderFooterView class]] ? (UITableViewHeaderFooterView *)v : nil;  // others have it from their delegate
+}
 - (NSArray *)indexPathsForVisibleRows { return [_cells.allKeys sortedArrayUsingSelector:@selector(compare:)]; }
 - (NSArray *)visibleCells { NSMutableArray *a = [NSMutableArray new]; for (NSIndexPath *p in self.indexPathsForVisibleRows) [a addObject:_cells[p]]; return a; }
 - (void)scrollToRowAtIndexPath:(NSIndexPath *)p atScrollPosition:(UITableViewScrollPosition)at animated:(BOOL)a {

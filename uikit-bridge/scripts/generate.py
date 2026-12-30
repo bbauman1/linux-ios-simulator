@@ -59,7 +59,8 @@ DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"ide
 MAIN_METHODS = {"makeContentView()"}
 NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction"}
 # Initializers inherited from the superclass that only forward to the class's own one.
-FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView"}
+NEVER_NIL = {"UIStackView"}  # the ones whose init(coder:) can't fail for Swift
+FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView", "UITextView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
 # Methods that take a narrower type than the superclass's: for Swift another method of the same name, not an override.
 OVERLOADS = {("UITargetedDragPreview", "retargetedPreviewWithTarget:")}
@@ -756,10 +757,10 @@ class Generator:
             else:
                 for d in passed: self.designated_init(name, d, d, override=True)
                 self.designated[name] = designated + passed
-        if coder and (designated or name in CODER):
+        if coder and (designated or name in CODER or name in NEVER_NIL):
             s = self.sel("initWithCoder:")
-            start = "super.init(coder: coder)" if name not in CODER else "super.init()"
-            self.line(f"  public required init?(coder: NSCoder) {{ _begin(); {start}; if _end(), !_construct(self, {s}, {{ o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P, _P?) -> _P?).self)(o, _S[{s}]!, _ns(coder)) }}) {{ return nil }} }}")
+            start = "super.init(coder: coder)" + ("!" if name in NEVER_NIL else "") if name not in CODER else "super.init()"
+            self.line(f"  public required init{'' if name in NEVER_NIL else '?'}(coder: NSCoder) {{ _begin(); {start}; if _end(), !_construct(self, {s}, {{ o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P, _P?) -> _P?).self)(o, _S[{s}]!, _ns(coder)) }}) {{ {'fatalError()' if name in NEVER_NIL else 'return nil'} }} }}")
         if designated and chain and coder and name not in CODER and "init()" not in taken and not any(signature(p) == "init()" for p in parent):
             a = ", ".join((f"{p.label}: " if p.label != '_' else '') + self.default(p) for p in primary.params)
             self.line(f"  public convenience init() {{ self.init({a}) }}")
@@ -784,7 +785,7 @@ class Generator:
                 cases.append(f"case {i}: self.init({a})")
                 entries.append(self.init_entry(name, d, i, iso))
             if name in CODER:
-                cases.append("case 99: self.init(coder: _argument(0))!")
+                cases.append("case 99: self.init(coder: _argument(0))" + ("" if name in NEVER_NIL else "!"))
                 c = Decl(); c.name, c.selector = "init(coder:)", "initWithCoder:"
                 c.params = [Param(self.w, "coder: NSCoder")]
                 entries.append(self.init_entry(name, c, 99, iso))

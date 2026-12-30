@@ -450,6 +450,14 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   return self;
 }
 - (void)prepareForReuse {}
+- (void)setBackgroundView:(UIView *)v {
+  [_backgroundView removeFromSuperview];
+  _backgroundView = v;
+  if (!v) return;
+  v.frame = self.bounds;
+  v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [self insertSubview:v atIndex:0];
+}
 - (void)setSimReuse:(NSString *)i { _reuseIdentifier = [i copy]; }
 - (NSString *)simReuse { return _reuseIdentifier; }
 - (NSString *)simAccessibilityRole { return self.isAccessibilityElement ? @"heading" : @"group"; }

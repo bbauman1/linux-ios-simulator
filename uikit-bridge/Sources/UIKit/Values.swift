@@ -156,6 +156,8 @@ func _any(_ v: Any?) -> _P? {
     case let v as CGPath: return _ns(v)
     case let v as CGImage: return _ns(v)
     case is NSNull: return so_null()
+    case let v as CATransform3D: return withUnsafeBytes(of: v) { so_transform_value($0.baseAddress!.assumingMemoryBound(to: Double.self)) }
+    case let v as NSValue where _transform(v) != nil: return _any(_transform(v)!)
     case let v as [Any]: return _list(v) { _any($0) ?? so_null() }
     case let v as [AnyHashable: Any]: return _dict(v, { _any($0.base)! }, { _any($0) ?? so_null() })
     default: break
@@ -205,7 +207,10 @@ func _fromAny(_ p: _P?) -> Any? {
         case 4: return NSValue(rect: CGRect(x: n[0], y: n[1], width: n[2], height: n[3]))
         case 3: return NSValue(size: CGSize(width: n[0], height: n[1]))
         case 2: return NSValue(point: CGPoint(x: n[0], y: n[1]))
-        default: return _values[so_object_class(p)]?(p) ?? _wrap(p)
+        default:
+            var t = CATransform3D()
+            let isTransform = withUnsafeMutableBytes(of: &t) { so_value_transform(p, $0.baseAddress!.assumingMemoryBound(to: Double.self)) }
+            return isTransform ? t : _values[so_object_class(p)]?(p) ?? _wrap(p)
         }
     case SO_NSERROR: return _error(p)
     case SO_TIME_ZONE: return _timeZone(p)

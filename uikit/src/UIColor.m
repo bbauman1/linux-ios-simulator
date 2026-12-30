@@ -228,6 +228,7 @@ BACKGROUND(systemBackground, 255, 0, 28)
 BACKGROUND(secondarySystemBackground, 242, 28, 44)
 BACKGROUND(tertiarySystemBackground, 255, 44, 58)
 BACKGROUND(systemGroupedBackground, 242, 0, 28)
++ (UIColor *)groupTableViewBackgroundColor { return self.systemGroupedBackgroundColor; }
 BACKGROUND(secondarySystemGroupedBackground, 255, 28, 44)
 BACKGROUND(tertiarySystemGroupedBackground, 242, 44, 58)
 #undef BACKGROUND

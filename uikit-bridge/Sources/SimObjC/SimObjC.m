@@ -427,6 +427,12 @@ int so_value_geometry(void *value, double *out) {
   if (strstr(t, "Point")) { CGPoint q; [v getValue:&q]; out[0] = q.x; out[1] = q.y; return 2; }
   return 0;
 }
+void *so_transform_value(const double *t) { return [NSValue valueWithCATransform3D:*(const CATransform3D *)t]; }
+bool so_value_transform(void *value, double *out) {
+  if (strcmp(((id)value).objCType, @encode(CATransform3D))) return false;
+  [(NSValue *)value getValue:out];
+  return true;
+}
 
 #pragma mark Notifications
 
