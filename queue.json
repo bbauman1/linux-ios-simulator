@@ -13,6 +13,13 @@
    "sha": "00f3064df20dd9bef0f13b56547d9dae1f9f440b",
    "title": "Fade content under bottom bars, keep last words company, dim disabled plain buttons",
    "since": 1798609847.3617253
+  },
+  {
+   "pr": 275,
+   "branch": "rendering/engine",
+   "sha": "196f1cce9b86c358b96d547b94e170fc55610716",
+   "title": "Give the rounded system font its own letters and widths",
+   "since": 1798610040.4434493
   }
  ],
  "refused": {},
