@@ -296,6 +296,8 @@ open class AVAssetResourceLoadingDataRequest: NSObject, @unchecked Sendable {
 }
 
 /// Pictures from a video
+public typealias AVAssetImageGeneratorCompletionHandler = AVAssetImageGenerator.CompletionHandler
+
 open class AVAssetImageGenerator: NSObject, @unchecked Sendable {
   public struct ApertureMode: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
     public static let cleanAperture = Self(rawValue: "CleanAperture"), productionAperture = Self(rawValue: "ProductionAperture"), encodedPixels = Self(rawValue: "EncodedPixels") }
