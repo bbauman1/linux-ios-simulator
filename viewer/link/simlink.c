@@ -5,6 +5,7 @@
 
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
 #ifdef __SSE2__
@@ -14,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -36,7 +38,11 @@ struct simlink {
     pthread_mutex_t lock;
     pthread_cond_t moved;
     int has_thread, ending, waiting, sending; /* guarded by lock */
-    struct { uint32_t *pixels; int width, height; } next, current;
+    struct { uint32_t *pixels; int width, height; size_t at; } next, current; /* `at` is the place in `shared`, or 0 */
+    /* Memory that the server reads too: two words, then a page further on room for two pictures. */
+    uint8_t *shared;
+    size_t shared_size, picture_size;
+    uint32_t number; /* of the last picture that went through it */
     /* Only for the thread: what it sent last, as one hash for each row of each block of columns. */
     uint64_t *hashes, *old_hashes;
     uint32_t *packed;
@@ -263,8 +269,9 @@ void simlink_close(simlink *l) {
     close(l->fd);
     free(l->in);
     free(l->text);
-    free(l->next.pixels);
-    free(l->current.pixels);
+    if (!l->next.at) free(l->next.pixels);
+    if (!l->current.at) free(l->current.pixels);
+    if (l->shared) munmap(l->shared, l->shared_size);
     free(l->hashes);
     free(l->old_hashes);
     free(l->packed);
@@ -553,8 +560,9 @@ static inline uint32_t *put_plain(uint32_t *to, const uint32_t *from, int n) {
  * Screens are mostly plain, so this leaves far less to copy and compress on the way. A photo has hardly any repeats,
  * so whole groups of pixels are compared at once, and the search goes straight to the next eight that repeat.
  * Shorter repeats would make the picture a little smaller, but cost more time on both sides than they save.
+ * Returns NULL once it gets past `limit`, which may be NULL.
  * `bits` has room for three sets of one bit for each pixel of a row, and one more word in each. */
-static uint32_t *pack_rows(const uint32_t *pixels, int stride, const area *a, uint32_t *to, uint64_t *bits) {
+static uint32_t *pack_rows(const uint32_t *pixels, int stride, const area *a, uint32_t *to, const uint32_t *limit, uint64_t *bits) {
     const int w = a->w, words = (w + 63) / 64;
     uint64_t *same = bits, *next = bits + words + 1, *start = next + words + 1;
     for (int y = a->y; y < a->y + a->h; y++) {
@@ -582,8 +590,55 @@ static uint32_t *pack_rows(const uint32_t *pixels, int stride, const area *a, ui
             plain = end;
         }
         to = put_plain(to, row + plain, w - plain);
+        if (limit && to > limit) return NULL;
     }
     return to;
+}
+
+/* ---- Pictures that have no short form, such as photos and shader effects, reach the server through shared memory.
+ * It names the file in SIMLINK_FRAMES. The first word there is the number of the last picture it has read. The second
+ * is 1 while whole pictures suit it, which is when no viewer is connected: those get the short form over the network. ---- */
+
+enum { PICTURES = 4096, OWN_WAIT = 2000 /* ms */ };
+
+/* Before the first frame. Without shared memory, all goes through the socket. */
+static void share_memory(simlink *l, size_t picture) {
+    const char *path = getenv("SIMLINK_FRAMES");
+    int fd = path && *path ? open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW) : -1;
+    if (fd < 0) return;
+    picture = (picture + 4095) & ~(size_t)4095;
+    size_t size = PICTURES + picture * 2;
+    /* Room is taken now, because running out of it later would end the app. */
+    uint8_t *at = posix_fallocate(fd, 0, (off_t)size) ? MAP_FAILED : mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    close(fd);
+    if (at == MAP_FAILED) return;
+    unlink(path); /* both sides have it open now, and nothing stays behind if one is killed */
+    l->shared = at;
+    l->shared_size = size;
+    l->picture_size = picture;
+    l->next.at = PICTURES;
+    l->next.pixels = (uint32_t *)(void *)(at + PICTURES);
+    l->current.at = PICTURES + picture;
+    l->current.pixels = (uint32_t *)(void *)(at + PICTURES + picture);
+}
+
+static int takes_pictures(simlink *l) {
+    return l->current.at && atomic_load((_Atomic uint32_t *)(void *)l->shared + 1) == 1;
+}
+
+/* Sends rows `y0` to `y1` as they are, and waits until the server has read them. */
+static void send_picture(simlink *l, int y0, int y1) {
+    int w = l->current.width;
+    uint32_t number = ++l->number;
+    snprintf(l->frame_json, sizeof l->frame_json,
+             "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[0,%d,%d,%d],\"shared\":%zu,\"number\":%u}",
+             w, l->current.height, y0, w, y1 - y0, l->current.at + (size_t)y0 * (size_t)w * 4, number);
+    if (write_message(l, l->frame_json, NULL, 0)) return;
+    for (int waited = 0; !l->closed && atomic_load((_Atomic uint32_t *)(void *)l->shared) != number; waited++) {
+        /* A server that is stuck may still read this later, when it has changed. So start over with a whole frame. */
+        if (waited == OWN_WAIT * 10) { l->width = 0; return; }
+        usleep(100);
+    }
 }
 
 static void compare_and_send(simlink *l) {
@@ -625,16 +680,19 @@ static void compare_and_send(simlink *l) {
         shift = 0;
     }
     int x0 = w, y0 = h, x1 = 0, y1 = 0;
-    uint32_t *to = l->packed;
     for (int i = 0; i < n; i++) {
         const area *a = &areas[i];
         if (a->x < x0) x0 = a->x;
         if (a->y < y0) y0 = a->y;
         if (a->x + a->w > x1) x1 = a->x + a->w;
         if (a->y + a->h > y1) y1 = a->y + a->h;
-        if (a->kind != NEW) continue;
-        to = pack_rows(pixels, w, a, to, l->bits);
     }
+    /* The server reads whole rows from memory about eight times as fast as it takes the short form. */
+    uint32_t *to = l->packed;
+    const uint32_t *limit = takes_pictures(l) ? l->packed + (size_t)w * (size_t)(y1 - y0) / 8 : NULL;
+    for (int i = 0; i < n && to; i++)
+        if (areas[i].kind == NEW) to = pack_rows(pixels, w, &areas[i], to, limit, l->bits);
+    if (!to) { send_picture(l, y0, y1); return; }
     int at = snprintf(json, cap, "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[%d,%d,%d,%d],\"shift\":%d",
                       w, h, x0, y0, x1 - x0, y1 - y0, shift);
     at += put_areas(json + at, cap - (size_t)at, "moved", areas, n, MOVED);
@@ -677,6 +735,7 @@ int simlink_send_frame(simlink *l, const void *pixels, int w, int h, size_t stri
     if (w <= 0 || h <= 0 || stride < (size_t)w * 4) return -1;
     if (l->closed) return -1;
     if (!l->has_thread) {
+        share_memory(l, (size_t)w * (size_t)h * 4);
         if (pthread_create(&l->thread, NULL, send_frames, l)) return -1;
         l->has_thread = 1;
     }
@@ -686,8 +745,12 @@ int simlink_send_frame(simlink *l, const void *pixels, int w, int h, size_t stri
     pthread_mutex_unlock(&l->lock);
     /* The thread only takes `next` while `waiting` is set. */
     if (!l->next.pixels || l->next.width != w || l->next.height != h) {
-        free(l->next.pixels);
-        l->next.pixels = malloc((size_t)w * (size_t)h * 4);
+        size_t size = (size_t)w * (size_t)h * 4;
+        if (!l->next.at || size > l->picture_size) {
+            if (!l->next.at) free(l->next.pixels);
+            l->next.at = 0;
+            l->next.pixels = malloc(size);
+        }
         l->next.width = w;
         l->next.height = h;
         if (!l->next.pixels) return -1;
