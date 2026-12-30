@@ -84,7 +84,7 @@ def mangled(name, module="UIKit"):
         text += letter; at, substituted = b, True
     if not substituted: return f"{len(name)}{name}"
     return "0" + text + (f"{len(name) - at}{name[at:]}" if at < len(name) else "0")
-NEVER_NIL = {"UIStackView"}  # the ones whose init(coder:) can't fail for Swift
+NEVER_NIL = {"UIStackView", "UIActivityIndicatorView"}  # the ones whose init(coder:) can't fail for Swift
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView", "UITextView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
 # Methods that take a narrower type than the superclass's: for Swift another method of the same name, not an override.
@@ -663,7 +663,7 @@ class Generator:
 
     def emit_class(self, name):
         sup = self.supers.get(name)
-        base = sup if sup and sup.split("<")[0] in self.w.classes else "_SIMObject"
+        base = sup if sup and sup.split("<")[0] in self.w.classes else "_SIMObject" if self.is_main(name) else "_SIMPlain"
         chain = self.ancestors(name)
         inherited = {member_key(d) for a in chain for d in self.class_decls[a]}
         above = {p for a in chain for p in self.protocol_closure(self.conforms[a])}

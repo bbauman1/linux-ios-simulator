@@ -20,6 +20,7 @@
 #import <UIKit/UIControl.h>
 #import <UIKit/UILabel.h>
 #import <UIKit/UIImageView.h>
+#import <UIKit/NSSymbolEffect.h>
 #import <UIKit/UIButton.h>
 #import <UIKit/UIContextMenuInteraction.h>
 #import <UIKit/UIScrollView.h>

@@ -142,4 +142,17 @@ import Testing
         #expect(shapes(box.background(.red).containerShape(.rect(cornerRadius: 10))) == shapes(box.background(.red, in: .rect(cornerRadius: 10))))
         #expect(shapes(box.background(.red)) == shapes(box.background(.red, in: .rect)))
     }
+    @Test func aTallPageLeavesTheTitleBarInPlace() {
+        struct Page: View { let height: CGFloat; var body: some View { NavigationStack { Color.blue.frame(height: height).navigationTitle("Tall").navigationBarTitleDisplayMode(.inline) } } }
+        #expect(phone(Page(height: 900)).frame(label: "Tall") == phone(Page(height: 100)).frame(label: "Tall"))
+    }
+    @Test func containerFramesInRowsSettle() {
+        let host = phone(NavigationStack { List { Button("Wide") {}.containerRelativeFrame(.horizontal) } })
+        for i in 1...4 { host.advance(to: Double(i)) }
+        #expect(host.unsettledUpdates == 0 && !host.isAdvancing)
+    }
+    @Test func controlsStackedInARowDoNotOverlap() {
+        let host = phone(List { VStack(spacing: 0) { Toggle("First", isOn: .constant(true)); Toggle("Second", isOn: .constant(true)) } })
+        #expect(host.control(label: "Second")!.frame[1] >= host.control(label: "First")!.frame[1] + 31)
+    }
 }

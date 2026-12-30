@@ -48,6 +48,16 @@ int main(int argc, char **argv) {
                 printf("%s weight %d: outline outside its image\n", name, weight);
                 failures++;
             }
+            Box pieces = {0};
+            pieces.l = pieces.t = 1e9; pieces.r = pieces.b = -1e9;
+            int n = sim_symbol_piece_count(&s, false);
+            CHECK(n >= 1 && n <= SIM_SYMBOL_MOST_PIECES);
+            for (int i = 0; i < n; i++) {
+                int before = pieces.elements;
+                sim_symbol_visit_piece(&s, false, i, grow, &pieces);
+                CHECK(pieces.elements > before);
+            }
+            CHECK(pieces.elements == box.elements);  // together the whole icon
         }
     }
     CHECK(count > 1000);
@@ -211,6 +221,67 @@ int main(int argc, char **argv) {
     look("plus.square", &s);
     CHECK(s.variable_steps == 0);
 
+    // Effects: every icon starts and ends at rest, and comes out whole.
+    for (int i = 0; i < count; i++) {
+        SimSymbolMotion m[SIM_SYMBOL_MOST_PIECES], n[SIM_SYMBOL_MOST_PIECES];
+        sim_symbol_lookup(sim_symbol_name_at(i), 100, 4, SIM_SYMBOL_MEDIUM, &s);
+        const int pieces = sim_symbol_piece_count(&s, true);
+        for (int kind = SIM_EFFECT_BOUNCE; kind <= SIM_EFFECT_WIGGLE; kind++) {
+            if (kind == SIM_EFFECT_SCALE) continue;  // it stays scaled
+            SimSymbolEffect e = {.kind = kind, .count = 1, .delay = -1};
+            sim_symbol_rest(m, pieces);
+            CHECK(!sim_symbol_effect_at(&s, true, &e, 60, -1, m));
+            for (int k = 0; k < pieces; k++)
+                CHECK(fabs(m[k].a - 1) + fabs(m[k].d - 1) + fabs(m[k].b) + fabs(m[k].x) + fabs(m[k].y) < 1e-6 && m[k].opacity == 1 && m[k].drawn == 1);
+        }
+        SimSymbolEffect on = {.kind = SIM_EFFECT_DRAW_ON, .delay = -1};
+        sim_symbol_rest(m, pieces);
+        sim_symbol_effect_at(&s, true, &on, 5, -1, m);
+        for (int k = 0; k < pieces; k++) CHECK(m[k].drawn <= 0 || m[k].opacity <= 0);
+        sim_symbol_rest(m, pieces);
+        CHECK(!sim_symbol_effect_at(&s, true, &on, 60, 5, m));
+        for (int k = 0; k < pieces; k++) CHECK(m[k].drawn == 1 && m[k].opacity == 1);
+        // Slashes and badges that come or go leave the new icon whole.
+        char base[128];
+        snprintf(base, sizeof base, "%s", sim_symbol_name_at(i));
+        char *part = strstr(base, ".slash");
+        SimSymbol plain;
+        if (!part) continue;
+        memmove(part, part + 6, strlen(part + 6) + 1);
+        if (sim_symbol_lookup(base, 100, 4, SIM_SYMBOL_MEDIUM, &plain) == SIM_SYMBOL_MISSING) continue;
+        const char *off[2] = {sim_symbol_name_at(i), base}, *onto[2] = {base, sim_symbol_name_at(i)};
+        CHECK(!sim_symbol_replace_at(&s, &plain, false, off, SIM_REPLACE_DOWN_UP, 1, 60, m, n));
+        for (int k = 0; k < sim_symbol_piece_count(&plain, false); k++) CHECK(n[k].opacity == 1 && n[k].drawn == 1);
+        for (int k = 0; k < sim_symbol_piece_count(&s, false); k++) CHECK(m[k].opacity == 0);
+        CHECK(!sim_symbol_replace_at(&plain, &s, false, onto, SIM_REPLACE_DOWN_UP, 1, 60, m, n));
+        for (int k = 0; k < sim_symbol_piece_count(&s, false); k++) CHECK(n[k].opacity == 1 && n[k].drawn == 1);
+    }
+
+    {   // A bent arrow is drawn along its shaft, which is longer than the arrow is wide.
+        SimSymbol turn, straight;
+        sim_symbol_lookup("arrow.uturn.left", 100, 4, 2, &turn);
+        sim_symbol_lookup("arrow.right", 100, 4, 2, &straight);
+        CHECK(sim_symbol_line_length(&turn, false, 0) > 1.3 * sim_symbol_line_length(&straight, false, 0));
+    }
+    {   // A bounce leaves off what a variable value left off. Variable color doesn't.
+        SimSymbol s;
+        SimSymbolMotion m[SIM_SYMBOL_MOST_PIECES];
+        for (int k = 0; k < 2; k++) {
+            SimSymbolEffect e = {.kind = k ? SIM_EFFECT_VARIABLE_COLOR : SIM_EFFECT_BOUNCE, .count = 1, .delay = -1};
+            sim_symbol_lookup("wifi", 100, 4, 2, &s);
+            sim_symbol_set_value(&s, 0.4);
+            sim_symbol_rest(m, SIM_SYMBOL_MOST_PIECES);
+            sim_symbol_effect_at(&s, false, &e, 0.1, -1, m);
+            int on = 0, off = 0;
+            for (int i = 0; i < sim_symbol_piece_count(&s, false); i++) {
+                Box a = {0}, b = {0};
+                sim_symbol_visit_moving(&s, false, i, &m[i], grow, &a);
+                sim_symbol_visit_moving_off(&s, false, i, &m[i], grow, &b);
+                on += a.elements > 0; off += b.elements > 0;
+            }
+            CHECK(k ? on == 3 && off == 0 : on == 2 && off == 1);
+        }
+    }
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }

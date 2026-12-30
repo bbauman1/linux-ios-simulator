@@ -74,7 +74,7 @@ echo "ready: $root/bin/swiftc"
 W
 chmod +x "$P"/bin/* "$P/setup.sh"
 # The compiler's own build leaves RegexBuilder out.
-"$here/build-regexbuilder.sh" "$SOURCES/swift-projects/swift-experimental-string-processing" "$P/bin/swiftc" "$L/linux"
+"$here/build-regexbuilder.sh" "$SOURCES/swift-projects/swift-experimental-string-processing" "$P/bin/swiftc" "$L/linux" "$P/gnustep/lib"
 rp '$ORIGIN:$ORIGIN/../../../../gnustep/lib' "$L/linux/libswiftRegexBuilder.so"
 mkdir -p "$P/overlay/lib"; cp -r "$ESSENTIALS/essentials" "$P/overlay/"
 for l in FoundationEssentials FoundationInternationalization; do cp "$ESSENTIALS/lib/libswift$l.so" "$P/overlay/lib/"; done

@@ -118,7 +118,9 @@ public func CVYCbCrMatrixGetStringForIntegerCodePoint(_ yCbCrMatrixCodePoint: In
 public func CVImageBufferCreateColorSpaceFromAttachments(_ attachments: CFDictionary) -> Unmanaged<CGColorSpace>? {
   func text(_ k: CFString) -> String? { (attachments.object(forKey: k) as? NSString).map { $0 as String } }
   #if SIM_OBJC_RUNTIME   // `as?` would take any object.
-  if let own = attachments.object(forKey: kCVImageBufferCGColorSpaceKey), CFGetTypeID(own as AnyObject) == CGColorSpace.typeID { return .passRetained(unsafeDowncast(own as AnyObject, to: CGColorSpace.self)) }
+  if let own = attachments.object(forKey: kCVImageBufferCGColorSpaceKey), CFGetTypeID(own as AnyObject) == CGColorSpace.typeID {
+    return .passRetained(unsafeDowncast(own as AnyObject, to: CGColorSpace.self))
+  }
   #else
   if let own = attachments.object(forKey: kCVImageBufferCGColorSpaceKey) as? CGColorSpace { return .passRetained(own) }
   #endif
