@@ -137,7 +137,7 @@ async function handle(
 }
 
 type FromViewer =
-  | { type: "ack" }
+  | { type: "ack"; took?: number } // in milliseconds, how long the page itself needed
   /** Sent once by a browser that can decode VP8. */
   | { type: "canPlayVideo" }
   | ({ type: "touch" } & Omit<Touch, "time">)
@@ -157,8 +157,10 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
 
   let canPlayVideo = false;
   let slow = false;
-  /** Average time from sending a frame to its being drawn. */
+  /** Average time that a frame is on its way. What a busy browser needs to unpack it doesn't count, as video would only add to that. */
   let delay = 0;
+  /** The first frame doesn't count for that: the page is still starting, which says nothing about the connection. */
+  let first = true;
   /** Bytes per second, from the last large frame. */
   let speed = 0;
   let video: LiveVideo | null = null;
@@ -239,12 +241,13 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
     return done;
   };
 
-  const drawn = () => {
+  const drawn = (took: number) => {
     const frame = sent.shift();
     if (!frame) return;
-    const time = performance.now() - frame.at;
+    const time = Math.max(performance.now() - frame.at - took, 1);
     if (frame.bytes > 50_000) speed = frame.bytes / (time / 1000);
-    if (!slow) {
+    if (first) first = false;
+    else if (!slow) {
       delay = delay * 0.7 + time * 0.3;
       if (delay > SLOW) slow = true;
     } else if (frame.bytes > 50_000 && time < SLOW / 3) {
@@ -298,7 +301,7 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
       return;
     }
     if (message?.type === "ack") {
-      drawn();
+      drawn(Number.isFinite(message.took) ? Math.max(Number(message.took), 0) : 0);
       void pump();
       return;
     }

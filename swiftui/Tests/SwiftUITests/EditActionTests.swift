@@ -1,3 +1,4 @@
+#if canImport(FoundationAdditions)
 import Foundation
 import FoundationAdditions
 import Testing
@@ -24,3 +25,4 @@ import Testing
         #expect(Text("\(0.5, formatter: formatter) done")._resolveText(in: SwiftUICore.EnvironmentValues()) == "50% done")
     }
 }
+#endif

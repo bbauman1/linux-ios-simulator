@@ -58,9 +58,17 @@ function connect(delay = 500) {
   current.onmessage = ({ data }) => {
     if (typeof data !== "string") {
       if (isSound(data)) return playSound(data);
-      drawing = drawing.then(() => drawFrame(data)).catch(console.error).then(() => {
-        if (current === socket) send({ type: "ack" });
-      });
+      behind++;
+      const came = performance.now();
+      drawing = drawing.then(async () => {
+        behind--;
+        const draw = await readFrame(data).finally(() => {
+          if (current === socket) send({ type: "ack", took: performance.now() - came });
+        });
+        await ownRefresh();
+        draw();
+        refreshTreeSoon();
+      }).catch(console.error);
       return;
     }
     const message = JSON.parse(data);
@@ -95,20 +103,42 @@ function decodeVideo(data, key) {
   });
 }
 
+/** Frames that have arrived and that nothing has looked at yet. */
+let behind = 0;
+/** Whether the browser has shown the last frame. */
+let shown = true;
+
+/**
+ * Frames come a little unevenly, and of two between two refreshes of the browser's window only one would be seen.
+ * So the second waits for the next refresh, unless others wait behind it already.
+ */
+async function ownRefresh() {
+  if (!shown && !behind) await nextRefresh();
+  shown = false;
+  void nextRefresh().then(() => { shown = true; });
+}
+
+/** Browsers stop refreshing a window that nobody sees, so this doesn't wait for long. */
+const nextRefresh = () => new Promise((resolve) => {
+  const late = setTimeout(resolve, 50);
+  requestAnimationFrame(() => { clearTimeout(late); resolve(); });
+});
+
 /** What a binary message says about itself, and where the rest of it begins. */
 function readHead(buffer) {
   const length = new DataView(buffer).getUint32(0, true);
   return [JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length))), 4 + length];
 }
 
-async function drawFrame(buffer) {
+/** Unpacks a frame, and gives what draws it. */
+async function readFrame(buffer) {
   let [{ kind, key, width, height, steps }, offset] = readHead(buffer);
   if (kind === "video") {
     const frame = await decodeVideo(new Uint8Array(buffer, offset), key);
-    context.drawImage(frame, 0, 0, canvas.width, canvas.height);
-    frame.close();
-    refreshTreeSoon();
-    return;
+    return () => {
+      context.drawImage(frame, 0, 0, canvas.width, canvas.height);
+      frame.close();
+    };
   }
   const unpack = (bytes) => {
     const packed = new Blob([new Uint8Array(buffer, offset, bytes)]);
@@ -119,30 +149,31 @@ async function drawFrame(buffer) {
     const raw = await Promise.all(parts.map(unpack));
     return raw.length === 1 ? raw[0] : new Blob(raw).arrayBuffer();
   }));
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-    context.imageSmoothingEnabled = false; // a new size resets it
-  }
-  steps.forEach(({ shift, moved, rects, packed }, i) => {
-    // Scrolled parts are on the canvas already, some rows away.
-    for (const [x, y, w, h] of moved) context.drawImage(canvas, x, y + shift, w, h, x, y, w, h);
-    let at = 0;
-    if (packed) {
-      const words = new Uint32Array(pixels[i]);
-      for (const [x, y, w, h] of rects) {
-        const image = new ImageData(w, h);
-        at = unpackRows(words, at, new Uint32Array(image.data.buffer), 0, w, w, h);
-        context.putImageData(image, x, y);
+  return () => {
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      context.imageSmoothingEnabled = false; // a new size resets it
+    }
+    steps.forEach(({ shift, moved, rects, packed }, i) => {
+      // Scrolled parts are on the canvas already, some rows away.
+      for (const [x, y, w, h] of moved) context.drawImage(canvas, x, y + shift, w, h, x, y, w, h);
+      let at = 0;
+      if (packed) {
+        const words = new Uint32Array(pixels[i]);
+        for (const [x, y, w, h] of rects) {
+          const image = new ImageData(w, h);
+          at = unpackRows(words, at, new Uint32Array(image.data.buffer), 0, w, w, h);
+          context.putImageData(image, x, y);
+        }
+        return;
       }
-      return;
-    }
-    for (const [x, y, w, h] of rects) {
-      context.putImageData(new ImageData(new Uint8ClampedArray(pixels[i], at, w * h * 4), w, h), x, y);
-      at += w * h * 4;
-    }
-  });
-  refreshTreeSoon();
+      for (const [x, y, w, h] of rects) {
+        context.putImageData(new ImageData(new Uint8ClampedArray(pixels[i], at, w * h * 4), w, h), x, y);
+        at += w * h * 4;
+      }
+    });
+  };
 }
 
 // ---- Sound ----
