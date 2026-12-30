@@ -27,7 +27,8 @@ extension CGAffineTransform: Equatable, Hashable {
 extension CGPoint { public func applying(_ t: CGAffineTransform) -> CGPoint { CGPointApplyAffineTransform(self, t) } }
 extension CGSize { public func applying(_ t: CGAffineTransform) -> CGSize { CGSizeApplyAffineTransform(self, t) } }
 extension CGRect { public func applying(_ t: CGAffineTransform) -> CGRect { CGRectApplyAffineTransform(self, t) } }
-extension CGVector {
+extension CGVector: @retroactive Equatable {
+  public static func == (a: CGVector, b: CGVector) -> Bool { a.dx == b.dx && a.dy == b.dy }
   public static var zero: CGVector { CGVector() }
   public init(dx: Double, dy: Double) { self.init(dx: CGFloat(dx), dy: CGFloat(dy)) }
   public init(dx: Int, dy: Int) { self.init(dx: CGFloat(dx), dy: CGFloat(dy)) }
@@ -56,6 +57,7 @@ extension CGColor: Equatable, Hashable {
 extension CGColorSpace {
   public static var sRGB: String { kCGColorSpaceSRGB }
   public static var extendedSRGB: String { kCGColorSpaceExtendedSRGB }
+  public static var extendedLinearSRGB: String { kCGColorSpaceExtendedLinearSRGB }
   public static var displayP3: String { kCGColorSpaceDisplayP3 }
   public static var genericGrayGamma2_2: String { kCGColorSpaceGenericGrayGamma2_2 }
   public var numberOfComponents: Int { CGColorSpaceGetNumberOfComponents(self) }
@@ -70,6 +72,7 @@ extension CGPath {
   public var boundingBox: CGRect { CGPathGetBoundingBox(self) }
   public var boundingBoxOfPath: CGRect { CGPathGetPathBoundingBox(self) }
   public func copy() -> CGPath? { CGPathCreateCopy(self) }
+  public func apply(info: UnsafeMutableRawPointer?, function: CGPathApplierFunction) { CGPathApply(self, info, function) }
   public func applyWithBlock(_ block: (UnsafePointer<CGPathElement>) -> Void) { withoutActuallyEscaping(block) { CGPathApplyWithBlock(self, $0) } }
   public func mutableCopy() -> CGMutablePath? { CGPathCreateMutableCopy(self) }
   public func copy(using transform: UnsafePointer<CGAffineTransform>?) -> CGPath? { CGPathCreateCopyByTransformingPath(self, transform) }
@@ -134,6 +137,8 @@ extension CGImage {
   public var bitmapInfo: CGBitmapInfo { CGImageGetBitmapInfo(self) }
   public var colorSpace: CGColorSpace? { CGImageGetColorSpace(self) }
   public var dataProvider: CGDataProvider? { CGImageGetDataProvider(self) }
+  public func copy() -> CGImage? { CGImageCreateCopy(self) }
+  public func copy(colorSpace: CGColorSpace) -> CGImage? { CGImageCreateCopyWithColorSpace(self, colorSpace) }
   public func cropping(to rect: CGRect) -> CGImage? { CGImageCreateWithImageInRect(self, rect) }
 }
 extension CGDataProvider: _CGDataProviderMaking { public var data: CFData? { CGDataProviderCopyNSData(self).map { $0 as NSData } } }

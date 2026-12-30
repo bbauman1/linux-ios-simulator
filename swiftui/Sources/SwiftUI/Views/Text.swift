@@ -101,7 +101,14 @@ public struct Text: View, Equatable, Sendable {
             case .italic(let value): font.isItalic = value
             case .design(let value): design = value
             case .monospacedDigit: font.monospacedDigits = true
-            case .color(let value): if let style = value.style { paint = style.paint(in: env) }
+            case .color(let value):
+                guard let style = value.style else { break }
+                // A text's own `.secondary` is half of the first style, also where there is a second one. Measured on iOS 27.2.
+                if style.style is HierarchicalShapeStyle, let leveled = env.foregroundStyle?.style as? LeveledStyles {
+                    var env = env
+                    env.foregroundStyle = leveled.styles[0]
+                    paint = style.paint(in: env)
+                } else { paint = style.paint(in: env) }
             case .underline(let value): run.underline = value
             case .strikethrough(let value): run.strikethrough = value
             case .kerning(let value): run.kerning = value

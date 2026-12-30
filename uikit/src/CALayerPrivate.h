@@ -15,6 +15,8 @@ extern NSInteger SIMFiniteAnimations;
 @interface CALayer ()
 /// Set on layers that belong to views: they animate only as part of a UIView animation, never by themselves.
 @property(nonatomic) BOOL simFollowsViews;
+/// A layer that UIKit adds to a view's for itself, and that apps' indexes don't count.
+@property(nonatomic) BOOL simInternal;
 /// Animations added with addAnimation:forKey:, by key.
 @property(nonatomic, strong) NSMutableDictionary *simRecords;
 /// Adds to the renderer's layer. `begin` is on the layer's clock.

@@ -9,6 +9,8 @@ struct ItemTraits {
     var layoutPriority = 0.0
     var zIndex = 0.0
     var isSpacer = false
+    /// The ends of a stack that a spacer takes up. Like the spacer itself, they need no gap to their neighbours.
+    var spacerEdges: Edge.Set = []
     var isImage = false
     /// Set for the page of a tab: hides and shows it.
     var visibility: VisibilityScope?

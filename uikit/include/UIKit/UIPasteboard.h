@@ -3,7 +3,13 @@
 #import <UIKit/UIApplication.h>
 NS_ASSUME_NONNULL_BEGIN
 /// Lasts as long as the app runs; other apps don't see it.
+typedef NSString *UIPasteboardOption NS_TYPED_ENUM NS_SWIFT_NAME(UIPasteboard.OptionsKey);
+/// When the items go away (a date), and whether they stay on this device (a number).
+UIKIT_EXTERN UIPasteboardOption const UIPasteboardOptionExpirationDate, UIPasteboardOptionLocalOnly;
 @interface UIPasteboard : NSObject
+/// The options change nothing: items stay until others replace them, and never leave the device.
+- (void)setItems:(NSArray<NSDictionary<NSString *, id> *> *)items options:(NSDictionary<UIPasteboardOption, id> *)options;
+- (BOOL)containsPasteboardTypes:(NSArray<NSString *> *)pasteboardTypes NS_SWIFT_NAME(contains(pasteboardTypes:));
 @property(class, nonatomic, readonly) UIPasteboard *generalPasteboard;
 + (nullable UIPasteboard *)pasteboardWithName:(NSString *)pasteboardName create:(BOOL)create;
 + (UIPasteboard *)pasteboardWithUniqueName;
@@ -25,6 +31,8 @@ NS_ASSUME_NONNULL_BEGIN
 UIKIT_EXTERN NSNotificationName const UIPasteboardChangedNotification;
 
 typedef NSString *UIApplicationOpenExternalURLOptionsKey NS_TYPED_ENUM;
+/// Opens the link only if an app claims it.
+UIKIT_EXTERN UIApplicationOpenExternalURLOptionsKey const UIApplicationOpenURLOptionUniversalLinksOnly NS_SWIFT_NAME(UIApplicationOpenExternalURLOptionsKey.universalLinksOnly);
 UIKIT_EXTERN NSString *const UIApplicationOpenSettingsURLString;
 @interface UIApplication (UIOpenURL)
 /// There is no other app to open it, so it is written to the log and kept for the host: SIMHostOpenedURLs().
