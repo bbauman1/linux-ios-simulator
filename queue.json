@@ -22,9 +22,7 @@
    "since": 1798634794.1651711
   }
  ],
- "refused": {
-  "390": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
- },
+ "refused": {},
  "test": {
   "by": "98806866",
   "prs": [
