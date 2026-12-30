@@ -195,6 +195,36 @@ private struct Resizing: View {
         #expect(low.first - low.second == 42 && abs(low.first - 548.33) < 1, "\(low)")
         #expect(fixed.second - fixed.first == 42 && abs(fixed.second - 548.33) < 1, "\(fixed)")
     }
+    @Test func aLowPickerKeepsItsOrder() {
+        struct Page: View {
+            @State private var choice = 1
+            var body: some View {
+                Picker("Size", selection: $choice) { Text("Small").tag(1); Text("Large").tag(2) }.pickerStyle(.menu).position(x: 200, y: 590).ignoresSafeArea()
+            }
+        }
+        let host = glassPhone(Page())
+        host.render()
+        host.tap(CGPoint(x: 200, y: 590))
+        host.render()
+        let small = host.control(label: "Small")?.frame[1] ?? 0, large = host.control(label: "Large")?.frame[1] ?? 0
+        #expect(large - small == 42, "\(small) \(large)")
+    }
+    @Test func menusLeaveBarsWithoutGlassAlone() {
+        struct Page: View {
+            var body: some View {
+                HStack { Menu("More") { Button("First") {} }; Text("Beside") }.frame(height: 50).glassEffect(.identity)
+            }
+        }
+        let host = glassPhone(Page())
+        host.render()
+        host.tap(host.control(label: "More"))
+        func shows(_ node: RenderNode) -> Bool {
+            if node.opacity == 0 { return false }
+            if case .text(let text) = node.content, text.string == "Beside" { return true }
+            return node.children.contains(where: shows)
+        }
+        #expect(shows(host.render()))
+    }
     @Test func glassCanBeTurnedOff() {
         #expect(panes(host(300, 200, Box("a", 50, 50).glassEffect(.identity)).render()).isEmpty)
         #expect(panes(host(300, 200, Box("a", 50, 50).glassEffect(isEnabled: false)).render()).isEmpty)
