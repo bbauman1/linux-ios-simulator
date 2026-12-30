@@ -55,7 +55,8 @@ typedef NS_ENUM(NSInteger, UIGlassEffectStyle) { UIGlassEffectStyleRegular, UIGl
 @end
 
 @interface UIVisualEffectView : UIView
-- (instancetype)initWithEffect:(nullable UIVisualEffect *)effect;
+- (instancetype)initWithEffect:(nullable UIVisualEffect *)effect NS_DESIGNATED_INITIALIZER;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 @property(nonatomic, readonly) UIView *contentView;
 @property(nonatomic, copy, nullable) UIVisualEffect *effect;
 @end
