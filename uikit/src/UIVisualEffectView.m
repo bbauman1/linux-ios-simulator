@@ -159,25 +159,66 @@ void SIMMovedCorners(UIView *v) {
 @implementation UIVisualEffectBackdropView
 + (Class)layerClass { return CABackdropLayer.class; }
 @end
-// Interactive glass grows a little while a finger is on it. This watches touches without taking part.
-@interface SIMGlassPress : UIGestureRecognizer @end
+// What interactive glass does under a finger, as measured on test-apps/14-glass-uikit, `-page press`, on iOS 27.2: it grows and
+// lights up, with everything on it. The stretch towards a finger that moves away, a point or two, is left out.
+static char kLight;
+void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, BOOL tinted) {
+  CALayer *l = v.layer;
+  NSArray<CALayer *> *lights = objc_getAssociatedObject(v, &kLight);
+  CGSize z = l.bounds.size;
+  CGFloat longer = MAX(z.width, z.height), shorter = MIN(z.width, z.height);
+  if (longer <= 0 || (!down && !lights)) return;
+  // The longer side gains 16 points, a little less where it is long (14 on a tab bar), and 4 where the glass is large.
+  CGFloat most = 16 - 0.0055 * longer, gain = (most + (4 - most) * MIN(MAX((shorter - 62) / (160 - 62), 0), 1)) / longer;
+  // On top of the scale that the app gave it.
+  CGFloat own = [[l valueForKeyPath:@"transform.scale"] doubleValue], now = [l animationForKey:@"simPress"] ? [[l.presentationLayer valueForKeyPath:@"transform.scale"] doubleValue] - own : 0;
+  // Released, small pieces swing further.
+  CGFloat speed = down ? 25 : 21, damping = down ? 0.62 : 0.62 - 0.25 * MIN(MAX((gain - 0.095) / 0.175, 0), 1);
+  CASpringAnimation *a = [CASpringAnimation animationWithKeyPath:@"transform.scale"];
+  a.mass = 1; a.stiffness = speed * speed; a.damping = 2 * damping * speed;
+  a.additive = YES;
+  a.fromValue = @(now); a.toValue = @(down ? own * gain : 0);
+  a.duration = a.settlingDuration;
+  a.removedOnCompletion = !down;
+  a.fillMode = down ? kCAFillModeForwards : kCAFillModeRemoved;
+  [l addAnimation:a forKey:@"simPress"];
+  // A white veil, which turns dark labels gray, most on small pieces, and light added on top. Tinted glass gets only the light.
+  CGFloat small = MIN(MAX((160 - longer) / 60, 0), 1), large = MIN(MAX((longer - 160) / 160, 0), 1);
+  CGFloat veil = tinted ? 0 : 0.093 + 0.294 * small - 0.033 * large, added = tinted ? 0.106 : 0.052 - 0.027 * small - 0.044 * large;
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  if (!lights) {
+    lights = @[ [CALayer layer], [CALayer layer] ];
+    lights[1].compositingFilter = @"plusL";
+    for (CALayer *light in lights) { light.backgroundColor = UIColor.whiteColor.CGColor; light.zPosition = 1000; light.opacity = 0; }
+    objc_setAssociatedObject(v, &kLight, lights, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
+  [CATransaction setCompletionBlock:^{ for (CALayer *light in lights) if (light.opacity == 0) [light removeFromSuperlayer]; }];
+  for (CALayer *light in lights) {
+    if (down) {
+      light.frame = l.bounds;
+      light.cornerRadius = radius;
+      light.cornerCurve = kCACornerCurveContinuous;
+      if (light.superlayer != l) [l addSublayer:light];
+    }
+    float from = [light animationForKey:@"simPress"] ? light.presentationLayer.opacity : light.opacity;
+    light.opacity = !down ? 0 : light == lights[0] ? veil : added;
+    CABasicAnimation *o = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    o.fromValue = @(from); o.toValue = @(light.opacity);
+    o.duration = down ? 0.08 : 0.45;
+    o.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+    [light addAnimation:o forKey:@"simPress"];
+  }
+  [CATransaction commit];
+}
+// Watches the touches on interactive glass without taking part.
+@interface SIMGlassPress : UIGestureRecognizer @property(nonatomic, weak) UIView *back; @end
 @implementation SIMGlassPress { NSUInteger _fingers; }
 - (instancetype)init { if ((self = [super initWithTarget:nil action:NULL])) { self.cancelsTouchesInView = self.delaysTouchesBegan = self.delaysTouchesEnded = NO; } return self; }
 - (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)o { return NO; }
 - (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)o { return NO; }
-// Measured on Telegram's tab bar on iOS 27.2: 359 points wide, and 373 under a finger. Smaller pieces are a guess.
-- (void)grow:(BOOL)up {
-  CALayer *l = self.view.layer;
-  CGFloat w = l.bounds.size.width, most = w > 0 ? 1 + MIN(14 / w, 0.1) : 1;
-  CGFloat now = [l animationForKey:@"simPress"] ? ((CALayer *)l.presentationLayer).affineTransform.a : 1;
-  CASpringAnimation *a = [CASpringAnimation animationWithKeyPath:@"transform.scale"];
-  a.stiffness = 32 * 32; a.damping = 64; a.mass = 1;
-  a.fromValue = @(now); a.toValue = @(up ? most : 1);
-  a.duration = a.settlingDuration;
-  a.removedOnCompletion = !up;
-  a.fillMode = up ? kCAFillModeForwards : kCAFillModeRemoved;
-  [l addAnimation:a forKey:@"simPress"];
-}
+- (void)grow:(BOOL)up { UIVisualEffect *e = [self.view isKindOfClass:UIVisualEffectView.class] ? ((UIVisualEffectView *)self.view).effect : nil;
+  SIMReactToTouch(self.view, up, self.back.layer.cornerRadius, [e isKindOfClass:UIGlassEffect.class] && ((UIGlassEffect *)e).tintColor);  }
 - (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { if (!_fingers) [self grow:YES]; _fingers += t.count; }
 - (void)simGone:(NSUInteger)n { if (!_fingers) return; _fingers -= MIN(n, _fingers); if (!_fingers) { [self grow:NO]; self.state = UIGestureRecognizerStateFailed; } }
 - (void)touchesEnded:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { [self simGone:t.count]; }
@@ -217,8 +258,8 @@ void SIMMovedCorners(UIView *v) {
   UIGlassEffect *g = glass ? (UIGlassEffect *)_effect : nil;
   SIMSetGlass(_back, !glass ? SR_GLASS_NONE : g->_style == UIGlassEffectStyleClear ? SR_GLASS_CLEAR : SR_GLASS_REGULAR, g.tintColor);
   BOOL presses = g.interactive && SIMSystemVersion() >= 26;
-  if (presses && !_press) { _press = [SIMGlassPress new]; [self addGestureRecognizer:_press]; }
-  else if (!presses && _press) { [self removeGestureRecognizer:_press]; [self.layer removeAnimationForKey:@"simPress"]; _press = nil; }
+  if (presses && !_press) { _press = [SIMGlassPress new]; _press.back = _back; [self addGestureRecognizer:_press]; }
+  else if (!presses && _press) { [self removeGestureRecognizer:_press]; SIMReactToTouch(self, NO, 0, NO); _press = nil; }
   UITraitCollection *t = self.traitCollection;
   SrMaterialKind kind = SR_MATERIAL_REGULAR;
   if (blur) {
