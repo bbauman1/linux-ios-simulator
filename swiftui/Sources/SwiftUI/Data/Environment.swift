@@ -183,6 +183,8 @@ extension EnvironmentValues {
         // `.secondary` means a level of the style that was there.
         set { self[Keys.Foreground.self] = (newValue?.style as? HierarchicalShapeStyle).flatMap { self[Keys.Foreground.self]?.level($0.level) } ?? newValue }
     }
+    /// What the app itself set around a control.
+    var appForeground: AnyShapeStyle? { foregroundStyle.flatMap { $0.isContainers ? nil : $0 } }
     var tint: AnyShapeStyle? { get { self[Keys.Tint.self] } set { self[Keys.Tint.self] = newValue } }
 }
 
@@ -249,6 +251,7 @@ extension View {
     nonisolated public func truncationMode(_ mode: Text.TruncationMode) -> some View { environment(\.truncationMode, mode) }
     nonisolated public func disabled(_ disabled: Bool) -> some View { transformEnvironment(\.isEnabled) { $0 = $0 && !disabled } }
     nonisolated public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some View { environment(\.foregroundStyle, AnyShapeStyle(style)) }
+    nonisolated func containerForeground<S: ShapeStyle>(_ style: S) -> some View { var style = AnyShapeStyle(style); style.isContainers = true; return environment(\.foregroundStyle, style) }
     nonisolated public func foregroundColor(_ color: Color?) -> some View { environment(\.foregroundStyle, color.map { AnyShapeStyle($0) }) }
     nonisolated public func tint<S: ShapeStyle>(_ tint: S) -> some View { environment(\.tint, AnyShapeStyle(tint)) }
     nonisolated public func tint(_ tint: Color?) -> some View { environment(\.tint, tint.map { AnyShapeStyle($0) }) }

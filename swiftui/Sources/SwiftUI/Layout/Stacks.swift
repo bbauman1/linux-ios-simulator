@@ -390,9 +390,11 @@ final class ContentItem: LayoutItem {
     /// Distance from the bottom edge up to the text baseline.
     private let baseline: CGFloat?
     private let morph: ShapeMorph?
+    /// How far the drawing goes over the top and bottom edges.
+    private let reach: CGFloat
     var opacity = 1.0
-    init(id: Int, size: @escaping (ProposedViewSize) -> CGSize, content: @escaping (CGRect) -> RenderContent, baseline: CGFloat? = nil, morph: ShapeMorph? = nil) {
-        (sizing, self.content, self.baseline, self.morph) = (size, content, baseline, morph)
+    init(id: Int, size: @escaping (ProposedViewSize) -> CGSize, content: @escaping (CGRect) -> RenderContent, baseline: CGFloat? = nil, morph: ShapeMorph? = nil, reach: CGFloat = 0) {
+        (sizing, self.content, self.baseline, self.morph, self.reach) = (size, content, baseline, morph, reach)
         super.init(id: id)
     }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { sizing(proposal) }
@@ -401,6 +403,7 @@ final class ContentItem: LayoutItem {
         return size(proposal).height - baseline
     }
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let rect = reach == 0 ? rect : rect.insetBy(dx: 0, dy: -reach)
         let drawn = ContainerArea.drawing(context.containerShape, at: context.origin + rect.origin) { content(CGRect(origin: .zero, size: rect.size)) }
         var node = RenderNode(id: id, frame: rect, content: drawn, morph: morph)
         node.opacity = opacity

@@ -10,7 +10,7 @@ public struct ContentUnavailableView<Label: View, Description: View, Actions: Vi
         VStack(spacing: 20) {
             VStack(spacing: 6) {
                 label.labelStyle(UnavailableLabelStyle())
-                description.font(.subheadline).foregroundStyle(.secondary)
+                description.font(.subheadline).containerForeground(.secondary)
             }
             actions.font(.subheadline)
         }

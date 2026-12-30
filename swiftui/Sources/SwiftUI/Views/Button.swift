@@ -90,9 +90,11 @@ public struct BorderlessButtonStyle: PrimitiveButtonStyle {
 }
 private struct BorderlessLook: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.appForeground) private var own
+    /// A color that the app sets around the button wins over the tint.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(Color.tertiary))
+            .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
             .opacity(configuration.isPressed ? 0.2 : 1)
     }
 }
@@ -123,8 +125,10 @@ private struct BorderShapeKey: EnvironmentKey { static var defaultValue: ButtonB
 extension EnvironmentValues { public var buttonBorderShape: ButtonBorderShape { get { self[BorderShapeKey.self] } set { self[BorderShapeKey.self] = newValue } } }
 extension View { nonisolated public func buttonBorderShape(_ shape: ButtonBorderShape) -> some View { environment(\.buttonBorderShape, shape) } }
 
+/// Disabled ones are measured on iOS 18.0 and 27.2 with test app 18.
 struct FilledButtonBody: View {
     let configuration: ButtonStyleConfiguration, isProminent: Bool
+    @Environment(\.appForeground) private var own
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var size
     @Environment(\.colorScheme) private var scheme
@@ -136,11 +140,11 @@ struct FilledButtonBody: View {
         // Next to glass, buttons are capsules.
         let shape = border.kind == .automatic || border.kind == .rounded(nil) ? (usesGlass && border.kind == .automatic ? .capsule : .roundedRectangle(radius: padding.radius)) : border
         let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())
-        let label = isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(Color.tertiary)
-        let fill = !isEnabled ? AnyShapeStyle(Color.fill) : isProminent ? tint : ownTint != nil || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
+        let label = own ?? (isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(DisabledLabelStyle()))
+        let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? tint : ownTint != nil || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
         configuration.label
             .foregroundStyle(label)
-            .opacity(!configuration.isPressed ? 1 : isProminent ? 0.72 : scheme == .dark ? 0.8 : 0.55)
+            .opacity(!isEnabled ? 0.75 : !configuration.isPressed ? 1 : isProminent ? 0.72 : scheme == .dark ? 0.8 : 0.55)
             .padding(EdgeInsets(top: padding.v, leading: padding.h, bottom: padding.v, trailing: padding.h))
             .background(Color.white.opacity(!configuration.isPressed ? 0 : isProminent ? 0.24 : scheme == .dark ? 0.06 : 0), in: shape)
             .background(fill, in: shape)
