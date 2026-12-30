@@ -58,6 +58,9 @@ typedef NS_ENUM(NSInteger, UITabBarItemAppearanceStyle) { UITabBarItemAppearance
 @end
 /// Tabs always use the stacked appearance.
 @interface UITabBarAppearance : UIBarAppearance
+/// Kept: tabs share the width of a phone evenly.
+@property(nonatomic) UITabBarItemPositioning stackedItemPositioning;
+@property(nonatomic) CGFloat stackedItemWidth, stackedItemSpacing;
 @property(nonatomic, copy) UITabBarItemAppearance *stackedLayoutAppearance, *inlineLayoutAppearance, *compactInlineLayoutAppearance;
 @property(nullable, nonatomic, copy) UIColor *selectionIndicatorTintColor;
 @property(nullable, nonatomic, strong) UIImage *selectionIndicatorImage;

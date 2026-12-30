@@ -202,6 +202,7 @@ static NSArray<UIBarButtonItem *> *Flat(NSArray<UIBarButtonItemGroup *> *groups)
 @implementation UINavigationItem
 @synthesize leadingItemGroups = _leadingItemGroups, trailingItemGroups = _trailingItemGroups, centerItemGroups = _centerItemGroups;
 - (void)setHidesBackButton:(BOOL)h animated:(BOOL)a { self.hidesBackButton = h; }
+- (UINavigationItemSearchBarPlacement)searchBarPlacement { return UINavigationItemSearchBarPlacementStacked; }
 - (NSArray *)simGroupsOf:(NSArray *)items { return items.count ? @[ [[UIBarButtonItemGroup alloc] initWithBarButtonItems:items representativeItem:nil] ] : @[]; }
 - (NSArray *)leadingItemGroups { return _leadingItemGroups ?: [self simGroupsOf:_leftBarButtonItems]; }
 - (NSArray *)trailingItemGroups { return _trailingItemGroups ?: [self simGroupsOf:_rightBarButtonItems.reverseObjectEnumerator.allObjects]; }

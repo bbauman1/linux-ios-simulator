@@ -69,6 +69,10 @@ typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearc
 - (nullable NSDictionary<NSAttributedStringKey, id> *)scopeBarButtonTitleTextAttributesForState:(UIControlState)state;
 - (void)setScopeBarButtonBackgroundImage:(nullable UIImage *)backgroundImage forState:(UIControlState)state;
 - (nullable UIImage *)scopeBarButtonBackgroundImageForState:(UIControlState)state;
+- (void)setScopeBarButtonDividerImage:(nullable UIImage *)dividerImage forLeftSegmentState:(UIControlState)leftState rightSegmentState:(UIControlState)rightState;
+- (nullable UIImage *)scopeBarButtonDividerImageForLeftSegmentState:(UIControlState)leftState rightSegmentState:(UIControlState)rightState;
+/// Kept: there is no dictation.
+@property(nonatomic, getter=isLookToDictateEnabled) BOOL lookToDictateEnabled;
 /// A picture in place of the field's own shape.
 - (void)setSearchFieldBackgroundImage:(nullable UIImage *)backgroundImage forState:(UIControlState)state;
 - (nullable UIImage *)searchFieldBackgroundImageForState:(UIControlState)state;

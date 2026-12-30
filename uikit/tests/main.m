@@ -2427,6 +2427,26 @@ static void TestKnobMenus(void) {
   CHECK(top[1] - top[0] > 100, "a menu where the control wants it: %g %g", top[0], top[1]);
   w.hidden = YES; [before makeKeyAndVisible];
 }
+static void TestSmallMembers(void) {
+  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"A", @"B", @"C" ]];
+  s.frame = CGRectMake(0, 0, 300, 32); [s layoutIfNeeded];
+  UILabel *(^label)(int) = ^UILabel *(int n) { NSMutableArray *all = [NSMutableArray arrayWithObject:s]; for (NSUInteger i = 0; i < all.count; i++) { UIView *v = all[i]; if ([v isKindOfClass:[UILabel class]] && [((UILabel *)v).text isEqual:@[ @"A", @"B", @"C" ][n]]) return (UILabel *)v; [all addObjectsFromArray:v.subviews]; } return nil; };
+  CGFloat a = label(0).frame.origin.x, b = label(1).frame.origin.x;
+  [s setContentPositionAdjustment:UIOffsetMake(7, 0) forSegmentType:UISegmentedControlSegmentLeft barMetrics:UIBarMetricsDefault];
+  [s layoutIfNeeded]; for (UIView *v in s.subviews) [v layoutIfNeeded];
+  CHECK(label(0).frame.origin.x == a + 7 && label(1).frame.origin.x == b, "moved segments: %g %g", label(0).frame.origin.x - a, label(1).frame.origin.x - b);
+  UIImage *line = [UIImage new];
+  [s setDividerImage:line forLeftSegmentState:UIControlStateSelected rightSegmentState:UIControlStateNormal barMetrics:UIBarMetricsDefault];
+  CHECK([s dividerImageForLeftSegmentState:UIControlStateSelected rightSegmentState:UIControlStateNormal barMetrics:UIBarMetricsDefault] == line, "divider kept");
+  UISearchBar *bar = [UISearchBar new];
+  [bar setScopeBarButtonDividerImage:line forLeftSegmentState:UIControlStateNormal rightSegmentState:UIControlStateSelected];
+  bar.scopeButtonTitles = @[ @"X", @"Y" ]; bar.showsScopeBar = YES; [bar layoutIfNeeded];
+  CHECK([bar scopeBarButtonDividerImageForLeftSegmentState:UIControlStateNormal rightSegmentState:UIControlStateSelected] == line && ![bar scopeBarButtonBackgroundImageForState:UIControlStateNormal], "scope divider kept");
+  UITabBarAppearance *look = [UITabBarAppearance new]; look.stackedItemWidth = 70; look.stackedItemPositioning = UITabBarItemPositioningCentered;
+  UITabBarAppearance *copy = [look copy];
+  CHECK(copy.stackedItemWidth == 70 && copy.stackedItemPositioning == UITabBarItemPositioningCentered, "tab bar appearance copies");
+  CHECK([UISwitch new].style == UISwitchStyleSliding && [[UINavigationItem alloc] initWithTitle:@""].searchBarPlacement == UINavigationItemSearchBarPlacementStacked, "styles");
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -9102,7 +9122,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -9193,7 +9213,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus();
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

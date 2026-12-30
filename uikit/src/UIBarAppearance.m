@@ -165,6 +165,7 @@ KEEP(UIColor *, setBadgeBackgroundColor, _badgeBackgroundColor, v)
   [super simTake:b];
   if (![b isKindOfClass:[UITabBarAppearance class]]) return;
   UITabBarAppearance *a = (id)b;
+  _stackedItemPositioning = a->_stackedItemPositioning; _stackedItemWidth = a->_stackedItemWidth; _stackedItemSpacing = a->_stackedItemSpacing;
   self.stackedLayoutAppearance = a->_stackedLayoutAppearance; self.inlineLayoutAppearance = a->_inlineLayoutAppearance; self.compactInlineLayoutAppearance = a->_compactInlineLayoutAppearance;
   _selectionIndicatorTintColor = a->_selectionIndicatorTintColor; _selectionIndicatorImage = a->_selectionIndicatorImage;
 }

@@ -8,6 +8,11 @@ import pathlib, sys
 
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
+UINavigationItemSearchBarPlacement UINavigationItem.SearchBarPlacement
+UINavigationItemTitleAlignment UINavigationItem.TitleAlignment
+UISwitchStyle UISwitch.Style
+UISegmentedControlSegment UISegmentedControl.Segment
+UISheetPresentationControllerPlacement UISheetPresentationController.Placement
 UIVibrancyEffectStyle UIVibrancyEffectStyle
 UIMenuElementSize UIMenu.ElementSize
 UIMenuDisplayPreferences UIMenuDisplayPreferences

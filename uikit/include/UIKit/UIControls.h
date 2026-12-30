@@ -3,7 +3,11 @@
 #import <UIKit/UIControl.h>
 #import <UIKit/UIImage.h>
 NS_ASSUME_NONNULL_BEGIN
+typedef NS_ENUM(NSInteger, UISwitchStyle) { UISwitchStyleAutomatic, UISwitchStyleCheckbox, UISwitchStyleSliding };
 @interface UISwitch : UIControl
+/// A switch always slides on a phone.
+@property(nonatomic, readonly) UISwitchStyle style;
+@property(nonatomic) UISwitchStyle preferredStyle;
 @property(nonatomic, getter=isOn) BOOL on;
 - (void)setOn:(BOOL)on animated:(BOOL)animated;
 @property(nullable, nonatomic, strong) UIColor *onTintColor, *thumbTintColor;
@@ -59,6 +63,7 @@ typedef NS_ENUM(NSInteger, UISliderStyle) { UISliderStyleDefault, UISliderStyleT
 - (nullable UIImage *)decrementImageForState:(UIControlState)state;
 @end
 enum { UISegmentedControlNoSegment = -1 };
+typedef NS_ENUM(NSInteger, UISegmentedControlSegment) { UISegmentedControlSegmentAny, UISegmentedControlSegmentLeft, UISegmentedControlSegmentCenter, UISegmentedControlSegmentRight, UISegmentedControlSegmentAlone };
 @interface UISegmentedControl : UIControl
 - (instancetype)initWithItems:(nullable NSArray *)items;
 /// Moves what a segment shows.
@@ -94,6 +99,10 @@ enum { UISegmentedControlNoSegment = -1 };
 - (void)setBackgroundImage:(nullable UIImage *)image forState:(UIControlState)state barMetrics:(UIBarMetrics)metrics;
 - (nullable UIImage *)backgroundImageForState:(UIControlState)state barMetrics:(UIBarMetrics)metrics;
 /// Kept, but the lines between segments stay as they are, unless the image is empty.
+/// Moves what is in the segments of this kind.
+- (void)setContentPositionAdjustment:(UIOffset)adjustment forSegmentType:(UISegmentedControlSegment)leftCenterRightOrAlone barMetrics:(UIBarMetrics)barMetrics;
+- (UIOffset)contentPositionAdjustmentForSegmentType:(UISegmentedControlSegment)leftCenterRightOrAlone barMetrics:(UIBarMetrics)barMetrics;
+- (nullable UIImage *)dividerImageForLeftSegmentState:(UIControlState)leftState rightSegmentState:(UIControlState)rightState barMetrics:(UIBarMetrics)barMetrics;
 - (void)setDividerImage:(nullable UIImage *)image forLeftSegmentState:(UIControlState)left rightSegmentState:(UIControlState)right barMetrics:(UIBarMetrics)metrics;
 @end
 typedef NS_ENUM(NSInteger, UIProgressViewStyle) { UIProgressViewStyleDefault, UIProgressViewStyleBar };

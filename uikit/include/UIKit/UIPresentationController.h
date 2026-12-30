@@ -140,7 +140,11 @@ extern CGFloat const UISheetPresentationControllerDetentInactive;
 @optional
 - (void)sheetPresentationControllerDidChangeSelectedDetentIdentifier:(UISheetPresentationController *)sheetPresentationController;
 @end
+typedef NS_ENUM(NSInteger, UISheetPresentationControllerPlacement) { UISheetPresentationControllerPlacementAutomatic, UISheetPresentationControllerPlacementBottom, UISheetPresentationControllerPlacementLeading, UISheetPresentationControllerPlacementTrailing };
 @interface UISheetPresentationController : UIPresentationController
+/// Kept.
+@property(nonatomic) UISheetPresentationControllerPlacement preferredPlacement;
+@property(nonatomic) BOOL prefersPageSizing;
 @property(nullable, nonatomic, weak) id<UISheetPresentationControllerDelegate> delegate;
 @property(nullable, nonatomic, strong) UIView *sourceView;
 @property(nonatomic) BOOL prefersEdgeAttachedInCompactHeight;

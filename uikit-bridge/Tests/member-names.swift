@@ -1,6 +1,16 @@
 import UIKit
 // Members of common classes, as apps override and call them.
 struct ThemeTrait: UITraitDefinition { static let defaultValue = "plain" }
+class ManyDelegate: NSObject, UITableViewDelegate, UICollectionViewDelegate {
+  func tableView(_ tableView: UITableView, shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath) -> Bool { true }
+  func tableView(_ tableView: UITableView, didBeginMultipleSelectionInteractionAt indexPath: IndexPath) {}
+  func tableViewDidEndMultipleSelectionInteraction(_ tableView: UITableView) {}
+  func collectionView(_ collectionView: UICollectionView, shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath) -> Bool { true }
+}
+class Knob: UIControl {
+  override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint { CGPoint(x: 3, y: 0) }
+  override func contextMenuInteraction(_ interaction: UIContextMenuInteraction, previewForHighlightingMenuWithConfiguration configuration: UIContextMenuConfiguration) -> UITargetedPreview? { nil }
+}
 class AdaptDelegate: NSObject, UIAdaptivePresentationControllerDelegate {
   func presentationController(_ presentationController: UIPresentationController, prepare adaptivePresentationController: UIPresentationController) {}
   func presentationController(_ presentationController: UIPresentationController, willPresentWithAdaptiveStyle style: UIModalPresentationStyle, transitionCoordinator: (any UIViewControllerTransitionCoordinator)?) {}
@@ -176,6 +186,11 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     let named = UIAccessibilityCustomAction(attributedName: NSAttributedString(string: "Edit"), image: nil) { _ in true }; named.category = UIAccessibilityCustomAction.editCategory
     let rotor = UIAccessibilityCustomRotor(attributedName: NSAttributedString(string: "Links")) { _ in nil }
     check(named.name == "Edit" && named.category != nil && rotor.name == "Links" && rotor.attributedName.string == "Links", "named accessibility")
+    let many = ManyDelegate(); for name in ["tableView:shouldBeginMultipleSelectionInteractionAtIndexPath:", "tableView:didBeginMultipleSelectionInteractionAtIndexPath:", "tableViewDidEndMultipleSelectionInteraction:", "collectionView:shouldBeginMultipleSelectionInteractionAtIndexPath:"] { check(many.responds(to: Selector((name))), name) }
+    let knob = Knob(); knob.isContextMenuInteractionEnabled = true; check(knob.menuAttachmentPoint(for: UIContextMenuConfiguration(identifier: nil, previewProvider: nil, actionProvider: nil)).x == 3 && UIControl.Event.menuActionTriggered.rawValue == 1 << 14, "menus of controls")
+    let parts = UISegmentedControl(items: ["A", "B"]); parts.setContentPositionAdjustment(UIOffset(horizontal: 2, vertical: 0), forSegmentType: .left, barMetrics: .default); check(parts.contentPositionAdjustment(forSegmentType: .left, barMetrics: .default).horizontal == 2, "segments")
+    check(UISwitch().style == .sliding && UINavigationItem(title: "").searchBarPlacement == .stacked, "styles"); let placed = UINavigationItem(title: ""); placed.preferredSearchBarPlacement = .inline; placed.titleAlignment = .leading
+    let tabLook = UITabBarAppearance(); tabLook.stackedItemPositioning = .centered; tabLook.stackedItemSpacing = 4; check(tabLook.stackedItemSpacing == 4, "tab bar looks")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

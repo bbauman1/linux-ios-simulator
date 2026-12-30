@@ -5,6 +5,7 @@
 #import <UIKit/UIBarItem.h>
 #import <UIKit/UIOrientation.h>
 NS_ASSUME_NONNULL_BEGIN
+@class UIDeferredMenuElement;
 @class UIBarButtonItemGroup;
 typedef NS_ENUM(NSInteger, UIBarButtonItemStyle) { UIBarButtonItemStylePlain = 0, UIBarButtonItemStyleDone = 2, UIBarButtonItemStyleProminent = 2 };
 typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
@@ -113,7 +114,20 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @property(nullable, nonatomic, copy) NSArray *(^dragItemsProvider)(id<UIDragSession> session);
 @property(nonatomic) BOOL wantsIconRepresentation;
 @end
+typedef NS_ENUM(NSInteger, UINavigationItemSearchBarPlacement) {
+  UINavigationItemSearchBarPlacementAutomatic, UINavigationItemSearchBarPlacementInline, UINavigationItemSearchBarPlacementStacked,
+  UINavigationItemSearchBarPlacementIntegrated, UINavigationItemSearchBarPlacementIntegratedCentered, UINavigationItemSearchBarPlacementIntegratedButton,
+};
+typedef NS_ENUM(NSInteger, UINavigationItemTitleAlignment) { UINavigationItemTitleAlignmentAutomatic, UINavigationItemTitleAlignmentLeading, UINavigationItemTitleAlignmentCenter };
 @interface UINavigationItem : NSObject
+/// Kept. The search bar is always stacked under the title on a phone.
+@property(nonatomic) UINavigationItemSearchBarPlacement preferredSearchBarPlacement;
+/// Stacked.
+@property(nonatomic, readonly) UINavigationItemSearchBarPlacement searchBarPlacement;
+/// Kept.
+@property(nonatomic) BOOL searchBarPlacementAllowsToolbarIntegration, searchBarPlacementAllowsExternalIntegration;
+@property(nonatomic) UINavigationItemTitleAlignment titleAlignment;
+@property(nullable, nonatomic, strong) UIDeferredMenuElement *additionalOverflowItems;
 - (instancetype)initWithTitle:(NSString *)title;
 @property(nullable, nonatomic, copy) NSString *title, *backButtonTitle;
 @property(nullable, nonatomic, strong) UIView *titleView;
