@@ -2,8 +2,15 @@ import Foundation
 
 /// Pixels made while the app runs, in premultiplied RGBA with 8 bits per component.
 @_spi(Host) public final class PixelImage: Hashable, Sendable {
-    public let width: Int, height: Int, rgba: Data
-    public init(width: Int, height: Int, rgba: Data) { (self.width, self.height, self.rgba) = (width, height, rgba) }
+    public let width: Int, height: Int
+    private let bytes: Data?, read: (@Sendable () -> Data)?
+    /// Gives the engine's image, retained, if there is one already. Then its pixels are only copied for those who read them.
+    public let engineImage: (@Sendable () -> UnsafeMutableRawPointer)?
+    public var rgba: Data { bytes ?? read?() ?? Data() }
+    public init(width: Int, height: Int, rgba: Data) { (self.width, self.height, bytes, read, engineImage) = (width, height, rgba, nil, nil) }
+    init(width: Int, height: Int, engineImage: @escaping @Sendable () -> UnsafeMutableRawPointer, read: @escaping @Sendable () -> Data) {
+        (self.width, self.height, bytes, self.read, self.engineImage) = (width, height, nil, read, engineImage)
+    }
     public static func == (a: PixelImage, b: PixelImage) -> Bool { a === b }
     public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 
@@ -104,6 +111,14 @@ extension Shape {
 }
 extension PixelImage {
     convenience init?(_ image: CGImage) {
+        if !image.isMask {
+            self.init(width: image.width, height: image.height, engineImage: { image._simRetained }) {
+                var data = Data(count: image.width * image.height * 4)
+                _ = data.withUnsafeMutableBytes { image._simRead(into: $0.baseAddress!, bytesPerRow: image.width * 4) }
+                return data
+            }
+            return
+        }
         let format = CGImageAlphaInfo.premultipliedLast.rawValue
         guard let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: format) else { return nil }
         context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
