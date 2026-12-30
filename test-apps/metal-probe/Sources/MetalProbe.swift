@@ -662,7 +662,7 @@ func graphSparse() -> Section {
 func graphBoxes() -> Section {
     let c = Graphs()
     c.add("kept boxes") { g in
-        [g.nonMaximumSuppression(withBoxesTensor: g.list([0, 0, 10, 10, 1, 1, 11, 11, 20, 20, 30, 30], [1, 3, 4]), scoresTensor: g.list([0.9, 0.2, 0.8, 0.3, 0.1, 0.7], [1, 3, 2]), iouThreshold: 0.5, scoreThreshold: 0.15, perClassSuppression: true, coordinateMode: .cornersHeightFirst, name: nil)]
+        [g.nonMaximumSuppression(withBoxesTensor: g.list([0, 0, 10, 10, 1, 1, 11, 11, 20, 20, 30, 30], [1, 3, 4]), scoresTensor: g.list([0.9, 0.2, 0.8, 0.3, 0.1, 0.7], [1, 3, 2]), iouThreshold: 0.5, scoreThreshold: 0.15, perClassSuppression: true, coordinateMode: .explicit, name: nil)]
     }
     return c.out
 }

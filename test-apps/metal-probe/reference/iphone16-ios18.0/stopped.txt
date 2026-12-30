@@ -4,3 +4,7 @@ shapes
 resizing
 array-math
 array-sums
+graph-math
+graph-windows
+graph-random
+graph-boxes
