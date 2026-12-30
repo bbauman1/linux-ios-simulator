@@ -102,6 +102,7 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         let reader = Reader(), activities = ActivityDelegate(), activity = NSUserActivity(activityType: "reading"); activities.screen = reader; reader.userActivity = activity
         activities.restore(activity) { $0?.forEach { $0.restoreUserActivityState(activity) } }
         check(reader.restored + (reader.userActivity?.activityType ?? ""), "readingreading")
+        check(NSNumber(value: 1) < NSNumber(value: 2), true)
         print("objc: passed")
     }
 }
@@ -124,3 +125,5 @@ class ActivityDelegate: UIResponder, UIApplicationDelegate {
     }
     func restore(_ activity: NSUserActivity, _ handler: ([UIUserActivityRestoring]?) -> Void) { handler(screen.map { [$0] }) }
 }
+// SwiftyJSON's comparison of numbers, next to Foundation's own
+func < (lhs: NSNumber, rhs: NSNumber) -> Bool { lhs.compare(rhs) == .orderedAscending }
