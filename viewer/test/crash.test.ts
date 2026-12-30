@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { explain } from "../src/crash.ts";
+import { devices } from "../src/devices.ts";
+import { Simulator } from "../src/simulator.ts";
 
 const crash = `loading
 App/Main.swift:3: Fatal error: Index out of range
@@ -41,4 +43,17 @@ test("a crash is explained by its reason and the thread that crashed", () => {
 test("output that was cut off, or has no crash, still says something", () => {
   assert.equal(explain(crash.slice(0, 6)).at(-1), crash[5]);
   assert.deepEqual(explain(["a", "b", "c"], 2), ["b", "c"]);
+});
+
+test("an old crash doesn't explain why the next start failed", async () => {
+  const run = (script: string) => ["sh", "-c", script];
+  const sim = new Simulator(run('echo "*** Program crashed: old ***" >&2; exit 1'), devices["iphone-17"]!);
+  try {
+    await sim.start();
+    await assert.rejects(sim.waitUntilRunning(), /Program crashed: old/);
+    await assert.rejects(sim.launch(run("echo no settings >&2; exit 1"), { PATH: process.env.PATH! }), (error: Error) =>
+      error.message.includes("no settings") && !error.message.includes("old"));
+  } finally {
+    await sim.close();
+  }
 });
