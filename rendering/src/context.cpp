@@ -62,10 +62,48 @@ static const sk_sp<SkColorSpace> &display_p3() {
     static const sk_sp<SkColorSpace> *p3 = new sk_sp<SkColorSpace>(SkColorSpace::MakeRGB(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3));
     return *p3;
 }
+// Display P3 to sRGB for premultiplied pixels, with tables. Grays are the same in both, and neighbours are often alike.
+static void row_from_p3(const uint32_t *from, uint32_t *to, int n) {
+    struct Tables {
+        enum { kIn = 255 * 16, kOut = 16383 };
+        float linear[kIn + 1];
+        float coded[kOut + 1];  // 0 to 1
+        Tables() {
+            for (int i = 0; i <= kIn; i++) { const double v = (double)i / kIn; linear[i] = (float)(v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4)); }
+            for (int i = 0; i <= kOut; i++) { const double v = (double)i / kOut; coded[i] = (float)(v <= 0.0031308 ? v * 12.92 : 1.055 * std::pow(v, 1 / 2.4) - 0.055); }
+        }
+    };
+    static const Tables &t = *new Tables;
+    uint32_t last = 0, made = 0;
+    for (int x = 0; x < n; x++) {
+        const uint32_t v = from[x];
+        if (v != last) {
+            const uint32_t r = v & 255, g = v >> 8 & 255, b = v >> 16 & 255, a = v >> 24;
+            last = made = v;
+            if (a && (r != g || g != b)) {
+                const float up = (float)Tables::kIn / (float)a;
+                const auto in = [&](uint32_t c) { return t.linear[std::min((int)((float)c * up + 0.5f), (int)Tables::kIn)]; };
+                const float R = in(r), G = in(g), B = in(b);
+                const auto out = [&](float c) { return (uint32_t)(t.coded[(int)(std::clamp(c, 0.0f, 1.0f) * Tables::kOut + 0.5f)] * (float)a + 0.5f); };
+                made = out(1.2249401f * R - 0.2249404f * G) | out(-0.0420569f * R + 1.0420571f * G) << 8 | out(-0.0196376f * R - 0.0786361f * G + 1.0982735f * B) << 16 | a << 24;
+            }
+        }
+        to[x] = made;
+    }
+}
 // Images are kept in sRGB, so that drawing one again and again costs nothing extra.
 static sk_sp<SkImage> in_srgb(sk_sp<SkImage> i) {
     if (!i || !i->colorSpace() || i->colorSpace()->isSRGB()) return i;
     SkBitmap b;
+    SkPixmap from;
+    if (i->peekPixels(&from) && from.colorType() == kRGBA_8888_SkColorType && from.alphaType() != kUnpremul_SkAlphaType && SkColorSpace::Equals(i->colorSpace(), display_p3().get()) && b.tryAllocPixels(from.info().makeColorSpace(SkColorSpace::MakeSRGB()))) {
+        const int rows = 64, parts = (from.height() + rows - 1) / rows;
+        const auto part = [&](int k) { for (int y = k * rows; y < std::min((k + 1) * rows, from.height()); y++) row_from_p3(from.addr32(0, y), b.getAddr32(0, y), from.width()); };
+        if ((int64_t)from.width() * from.height() < 40000) { for (int k = 0; k < parts; k++) part(k); }
+        else in_parallel(parts, part);
+        b.setImmutable();
+        return b.asImage();
+    }
     if (!b.tryAllocPixels(rgba_info(i->width(), i->height()).makeAlphaType(i->isOpaque() ? kOpaque_SkAlphaType : kPremul_SkAlphaType)) || !i->readPixels(nullptr, b.pixmap(), 0, 0)) return i;
     b.setImmutable();
     return b.asImage();
