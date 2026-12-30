@@ -80,11 +80,14 @@ for name in AppTrackingTransparency AdSupport CoreTelephony MetricKit WatchConne
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
-for name in WidgetKit Symbols Accelerate _Testing_UIKit _Testing_CoreImage CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in WidgetKit Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 (for name in Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
 for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
+swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
+swift_module Metal Sources/Metal -swift-version 5
+swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 &
 # Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
 if [ "${SIMRENDER_DIR:-}" ]; then
   (swift_module CoreGraphics Sources/CoreGraphics -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file=Sources/CPDF/module.modulemap -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
