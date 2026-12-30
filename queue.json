@@ -55,6 +55,13 @@
    "sha": "966df6d84318fd6d64d629ed19f57014dbcbd3e1",
    "title": "symbols: colour layers for 260 more icons",
    "since": 1798638497.060964
+  },
+  {
+   "pr": 421,
+   "branch": "metal/names",
+   "sha": "a6490a2009b96a9026d5b4421be2c62cf95a9200",
+   "title": "Metal tensors, typed Core Video buffers, and numbers measured on Apple's simulator",
+   "since": 1798639343.8954308
   }
  ],
  "refused": {},
