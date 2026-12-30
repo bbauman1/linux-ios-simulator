@@ -88,6 +88,7 @@ extension ViewHost {
             return settleTree()
         }
         if !targets.contains(where: { $0.interaction.onScroll != nil }) { showPress() }
+        targets.first { $0.interaction.onScroll != nil }?.interaction.onScrollPhase?(.tracking)
         moveSides(time)
         // A drag without a minimum distance starts as the finger comes down, unless a button inside the view takes the touch.
         for (interaction, _) in targets where interaction.isEnabled {
@@ -150,6 +151,7 @@ extension ViewHost {
         guard let touch else { return }
         if point != touch.location { touchMoved(at: point, time: time) } else { advance(to: time) }
         self.touch = nil
+        stopTracking(touch)
         let velocity = touch.velocity(at: time), sides = touch.sides
         defer { if !sides.isEmpty { end(sides, touch, time) } }
         switch touch.phase {
@@ -168,7 +170,10 @@ extension ViewHost {
             let isFast = hypot(velocity.width, velocity.height) > 50 && touch.stretch == .zero
             if target.settlesOnTargets || !isFast {
                 settle(id, isFast ? CGSize(width: Deceleration.distance(velocity.width), height: Deceleration.distance(velocity.height)) : .zero)
-            } else { coasting = Coasting(node: id, velocity: velocity, start: time) }
+            } else {
+                target.onScrollPhase?(.decelerating)
+                coasting = Coasting(node: id, velocity: velocity, start: time)
+            }
         case .sliding: release(touch, at: time)
         case .carrying: drop()
         case .spent: break
@@ -178,6 +183,7 @@ extension ViewHost {
     public func touchCancelled() {
         guard let touch else { return }
         self.touch = nil
+        stopTracking(touch)
         for side in touch.sides { side.cancelled() }
         touch.pressed?.onPress?(false)
         if case .pending = touch.phase { touch.held?.endOfPress?() }
@@ -319,6 +325,12 @@ extension ViewHost {
         node.interaction?.onSlide?(min(max((point.x - origin.x) / node.frame.width, 0), 1))
     }
     /// Lets a scroll view travel the rest of its way and stop on a target, a page or a full title.
+    /// A touch that didn't scroll after all.
+    private func stopTracking(_ touch: TouchTracker) {
+        guard let first = touch.targets.first(where: { $0.interaction.onScroll != nil }) else { return }
+        if case .scrolling(let id) = touch.phase, id == first.node { return }
+        interaction(first.node)?.onScrollPhase?(.idle)
+    }
     private func settle(_ id: Int, _ rest: CGSize) {
         withAnimation(.smooth) {
             interaction(id)?.onScroll?(rest, true)

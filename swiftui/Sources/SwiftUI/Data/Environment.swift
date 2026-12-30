@@ -178,7 +178,11 @@ extension EnvironmentValues {
     public var defaultMinListRowHeight: CGFloat { get { self[Keys.RowHeight.self] } set { self[Keys.RowHeight.self] = newValue } }
     /// The axis of the nearest stack, which Spacer and Divider follow.
     var stackAxis: Axis? { get { self[Keys.StackAxis.self] } set { self[Keys.StackAxis.self] = newValue } }
-    var foregroundStyle: AnyShapeStyle? { get { self[Keys.Foreground.self] } set { self[Keys.Foreground.self] = newValue } }
+    var foregroundStyle: AnyShapeStyle? {
+        get { self[Keys.Foreground.self] }
+        // `.secondary` means a level of the style that was there.
+        set { self[Keys.Foreground.self] = (newValue?.style as? HierarchicalShapeStyle).flatMap { self[Keys.Foreground.self]?.level($0.level) } ?? newValue }
+    }
     var tint: AnyShapeStyle? { get { self[Keys.Tint.self] } set { self[Keys.Tint.self] = newValue } }
 }
 
@@ -258,9 +262,9 @@ extension View {
             size = DynamicTypeSize.allCases.filter { range.contains($0) }.min { abs($0.rawValue - size.rawValue) < abs($1.rawValue - size.rawValue) } ?? size
         }
     }
-    /// The first style is for everything. The others are for the layers of symbols, which are drawn in one color for now.
-    nonisolated public func foregroundStyle<A: ShapeStyle, B: ShapeStyle>(_ primary: A, _ secondary: B) -> some View { foregroundStyle(primary) }
-    nonisolated public func foregroundStyle<A: ShapeStyle, B: ShapeStyle, C: ShapeStyle>(_ primary: A, _ secondary: B, _ tertiary: C) -> some View { foregroundStyle(primary) }
+    /// The first style is for everything. The others are what `.secondary` and `.tertiary` mean inside, and color the layers of symbols.
+    nonisolated public func foregroundStyle<A: ShapeStyle, B: ShapeStyle>(_ primary: A, _ secondary: B) -> some View { foregroundStyle(LeveledStyles(styles: [AnyShapeStyle(primary), AnyShapeStyle(secondary)])) }
+    nonisolated public func foregroundStyle<A: ShapeStyle, B: ShapeStyle, C: ShapeStyle>(_ primary: A, _ secondary: B, _ tertiary: C) -> some View { foregroundStyle(LeveledStyles(styles: [AnyShapeStyle(primary), AnyShapeStyle(secondary), AnyShapeStyle(tertiary)])) }
 }
 
 // Lets `@Environment(\.self)` detect changes.
