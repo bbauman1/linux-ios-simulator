@@ -73,7 +73,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
 mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"
 (swift_module simd Sources/simd:"$objects/simd" -swift-version 6; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
-for name in AppTrackingTransparency AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in AppTrackingTransparency AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
 for name in WidgetKit Symbols Accelerate _Testing_UIKit _Testing_CoreImage CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
@@ -91,6 +91,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
+   swift_module EventKit Sources/EventKit -swift-version 5
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
    swift_module CoreML Sources/CoreML -swift-version 6
    swift_module Vision Sources/Vision -swift-version 6) &
