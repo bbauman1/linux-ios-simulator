@@ -54,10 +54,10 @@ struct AnyEquatable: Equatable {
     static func == (a: Self, b: Self) -> Bool { a.isEqual(b.value) }
 }
 extension View {
-    public func phaseAnimator<Phase: Equatable>(_ phases: some Sequence<Phase>, trigger: some Equatable, @ViewBuilder content: @escaping (PlaceholderContentView<Self>, Phase) -> some View, animation: @escaping (Phase) -> Animation? = { _ in .default }) -> some View {
+    nonisolated public func phaseAnimator<Phase: Equatable>(_ phases: some Sequence<Phase>, trigger: some Equatable, @ViewBuilder content: @escaping (PlaceholderContentView<Self>, Phase) -> some View, animation: @escaping (Phase) -> Animation? = { _ in .default }) -> some View {
         PhaseAnimator(phases, trigger: trigger, content: { content(PlaceholderContentView(view: AnyView(self)), $0) }, animation: animation)
     }
-    public func phaseAnimator<Phase: Equatable>(_ phases: some Sequence<Phase>, @ViewBuilder content: @escaping (PlaceholderContentView<Self>, Phase) -> some View, animation: @escaping (Phase) -> Animation? = { _ in .default }) -> some View {
+    nonisolated public func phaseAnimator<Phase: Equatable>(_ phases: some Sequence<Phase>, @ViewBuilder content: @escaping (PlaceholderContentView<Self>, Phase) -> some View, animation: @escaping (Phase) -> Animation? = { _ in .default }) -> some View {
         PhaseAnimator(phases, content: { content(PlaceholderContentView(view: AnyView(self)), $0) }, animation: animation)
     }
 }
@@ -201,10 +201,10 @@ public struct KeyframeAnimator<Value, Path: Keyframes, Content: View>: View wher
     }
 }
 extension View {
-    public func keyframeAnimator<Value>(initialValue: Value, repeating: Bool = true, @ViewBuilder content: @escaping (PlaceholderContentView<Self>, Value) -> some View, @KeyframesBuilder<Value> keyframes: @escaping (Value) -> some Keyframes<Value>) -> some View {
+    nonisolated public func keyframeAnimator<Value>(initialValue: Value, repeating: Bool = true, @ViewBuilder content: @escaping (PlaceholderContentView<Self>, Value) -> some View, @KeyframesBuilder<Value> keyframes: @escaping (Value) -> some Keyframes<Value>) -> some View {
         KeyframeAnimator(initialValue: initialValue, repeating: repeating, content: { content(PlaceholderContentView(view: AnyView(self)), $0) }, keyframes: keyframes)
     }
-    public func keyframeAnimator<Value>(initialValue: Value, trigger: some Equatable, @ViewBuilder content: @escaping (PlaceholderContentView<Self>, Value) -> some View, @KeyframesBuilder<Value> keyframes: @escaping (Value) -> some Keyframes<Value>) -> some View {
+    nonisolated public func keyframeAnimator<Value>(initialValue: Value, trigger: some Equatable, @ViewBuilder content: @escaping (PlaceholderContentView<Self>, Value) -> some View, @KeyframesBuilder<Value> keyframes: @escaping (Value) -> some Keyframes<Value>) -> some View {
         KeyframeAnimator(initialValue: initialValue, trigger: trigger, content: { content(PlaceholderContentView(view: AnyView(self)), $0) }, keyframes: keyframes)
     }
 }

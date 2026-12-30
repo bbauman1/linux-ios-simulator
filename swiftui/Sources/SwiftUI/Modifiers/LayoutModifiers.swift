@@ -54,10 +54,10 @@ final class FlexibleFrameItem: UnaryItem {
     override func childOrigin(_ p: ProposedViewSize) -> CGPoint { alignedOrigin(p, alignment) }
 }
 extension View {
-    public func frame(width: CGFloat? = nil, height: CGFloat? = nil, alignment: Alignment = .center) -> some View {
+    nonisolated public func frame(width: CGFloat? = nil, height: CGFloat? = nil, alignment: Alignment = .center) -> some View {
         modifyItems { FrameItem($0, id: $1, env: $2, width: width, height: height, alignment: alignment) }
     }
-    public func frame(minWidth: CGFloat? = nil, idealWidth: CGFloat? = nil, maxWidth: CGFloat? = nil,
+    nonisolated public func frame(minWidth: CGFloat? = nil, idealWidth: CGFloat? = nil, maxWidth: CGFloat? = nil,
                       minHeight: CGFloat? = nil, idealHeight: CGFloat? = nil, maxHeight: CGFloat? = nil, alignment: Alignment = .center) -> some View {
         modifyItems {
             FlexibleFrameItem($0, id: $1, env: $2, width: .init(minimum: minWidth, ideal: idealWidth, maximum: maxWidth),
@@ -156,25 +156,25 @@ final class TraitItem: UnaryItem {
 extension View {
     func trait(_ change: @escaping (inout ItemTraits) -> Void) -> ItemModifierView<Self> { modifyItems { TraitItem($0, id: $1, env: $2, change: change) } }
 
-    public func padding(_ insets: EdgeInsets) -> some View { modifyItems { PaddingItem($0, id: $1, env: $2, insets: insets) } }
-    public func padding(_ edges: Edge.Set = .all, _ length: CGFloat? = nil) -> some View { padding(EdgeInsets(edges, length ?? 16)) }
-    public func padding(_ length: CGFloat) -> some View { padding(EdgeInsets(.all, length)) }
-    public func offset(_ offset: CGSize) -> some View { modifyItems { OffsetItem($0, id: $1, env: $2, offset: offset) } }
-    public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some View { offset(CGSize(width: x, height: y)) }
-    public func position(_ position: CGPoint) -> some View { modifyItems { PositionItem($0, id: $1, env: $2, position: position) } }
-    public func position(x: CGFloat = 0, y: CGFloat = 0) -> some View { position(CGPoint(x: x, y: y)) }
-    public func fixedSize(horizontal: Bool, vertical: Bool) -> some View { modifyItems { FixedSizeItem($0, id: $1, env: $2, horizontal: horizontal, vertical: vertical) } }
-    public func fixedSize() -> some View { fixedSize(horizontal: true, vertical: true) }
-    public func aspectRatio(_ aspectRatio: CGFloat? = nil, contentMode: ContentMode) -> some View { modifyItems { AspectRatioItem($0, id: $1, env: $2, ratio: aspectRatio, mode: contentMode) } }
-    public func aspectRatio(_ size: CGSize, contentMode: ContentMode) -> some View { aspectRatio(size.width / size.height, contentMode: contentMode) }
-    public func scaledToFit() -> some View { aspectRatio(contentMode: .fit) }
-    public func scaledToFill() -> some View { aspectRatio(contentMode: .fill) }
-    public func alignmentGuide(_ guide: HorizontalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { modifyItems { GuideItem($0, id: $1, env: $2, key: guide.key, value: computeValue) } }
-    public func alignmentGuide(_ guide: VerticalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { modifyItems { GuideItem($0, id: $1, env: $2, key: guide.key, value: computeValue) } }
-    public func layoutPriority(_ value: Double) -> some View { trait { $0.layoutPriority = value } }
-    public func zIndex(_ value: Double) -> some View { trait { $0.zIndex = value } }
-    public func tag<V: Hashable>(_ tag: V) -> some View { trait { $0.tag = AnyHashable(tag) } }
-    public func layoutValue<K: LayoutValueKey>(key: K.Type, value: K.Value) -> some View { trait { $0.layoutValues[ObjectIdentifier(key)] = value } }
+    nonisolated public func padding(_ insets: EdgeInsets) -> some View { modifyItems { PaddingItem($0, id: $1, env: $2, insets: insets) } }
+    nonisolated public func padding(_ edges: Edge.Set = .all, _ length: CGFloat? = nil) -> some View { padding(EdgeInsets(edges, length ?? 16)) }
+    nonisolated public func padding(_ length: CGFloat) -> some View { padding(EdgeInsets(.all, length)) }
+    nonisolated public func offset(_ offset: CGSize) -> some View { modifyItems { OffsetItem($0, id: $1, env: $2, offset: offset) } }
+    nonisolated public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some View { offset(CGSize(width: x, height: y)) }
+    nonisolated public func position(_ position: CGPoint) -> some View { modifyItems { PositionItem($0, id: $1, env: $2, position: position) } }
+    nonisolated public func position(x: CGFloat = 0, y: CGFloat = 0) -> some View { position(CGPoint(x: x, y: y)) }
+    nonisolated public func fixedSize(horizontal: Bool, vertical: Bool) -> some View { modifyItems { FixedSizeItem($0, id: $1, env: $2, horizontal: horizontal, vertical: vertical) } }
+    nonisolated public func fixedSize() -> some View { fixedSize(horizontal: true, vertical: true) }
+    nonisolated public func aspectRatio(_ aspectRatio: CGFloat? = nil, contentMode: ContentMode) -> some View { modifyItems { AspectRatioItem($0, id: $1, env: $2, ratio: aspectRatio, mode: contentMode) } }
+    nonisolated public func aspectRatio(_ size: CGSize, contentMode: ContentMode) -> some View { aspectRatio(size.width / size.height, contentMode: contentMode) }
+    nonisolated public func scaledToFit() -> some View { aspectRatio(contentMode: .fit) }
+    nonisolated public func scaledToFill() -> some View { aspectRatio(contentMode: .fill) }
+    nonisolated public func alignmentGuide(_ guide: HorizontalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { modifyItems { GuideItem($0, id: $1, env: $2, key: guide.key, value: computeValue) } }
+    nonisolated public func alignmentGuide(_ guide: VerticalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { modifyItems { GuideItem($0, id: $1, env: $2, key: guide.key, value: computeValue) } }
+    nonisolated public func layoutPriority(_ value: Double) -> some View { trait { $0.layoutPriority = value } }
+    nonisolated public func zIndex(_ value: Double) -> some View { trait { $0.zIndex = value } }
+    nonisolated public func tag<V: Hashable>(_ tag: V) -> some View { trait { $0.tag = AnyHashable(tag) } }
+    nonisolated public func layoutValue<K: LayoutValueKey>(key: K.Type, value: K.Value) -> some View { trait { $0.layoutValues[ObjectIdentifier(key)] = value } }
 }
 
 // MARK: - Background and overlay
@@ -243,26 +243,26 @@ struct StyledShape<S: Shape, Style: ShapeStyle>: View {
     var body: some View { shape.fill(style, style: fill) }
 }
 extension View {
-    public func background<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { DecorationView(content: self, decoration: content(), alignment: alignment, isBehind: true) }
+    nonisolated public func background<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { DecorationView(content: self, decoration: content(), alignment: alignment, isBehind: true) }
     @_disfavoredOverload
-    public func background<V: View>(_ background: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: background, alignment: alignment, isBehind: true) }
-    public func background<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
+    nonisolated public func background<V: View>(_ background: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: background, alignment: alignment, isBehind: true) }
+    nonisolated public func background<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
         DecorationView(content: self, decoration: StyledShape(shape: Rectangle(), style: style, fill: FillStyle()), alignment: .center, isBehind: true, ignoredEdges: edges)
     }
-    public func background<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
+    nonisolated public func background<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
         DecorationView(content: self, decoration: StyledShape(shape: shape, style: style, fill: fillStyle), alignment: .center, isBehind: true)
     }
-    public func background<T: Shape>(in shape: T, fillStyle: FillStyle = FillStyle()) -> some View { background(BackgroundStyle(), in: shape, fillStyle: fillStyle) }
-    public func overlay<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { DecorationView(content: self, decoration: content(), alignment: alignment, isBehind: false) }
+    nonisolated public func background<T: Shape>(in shape: T, fillStyle: FillStyle = FillStyle()) -> some View { background(BackgroundStyle(), in: shape, fillStyle: fillStyle) }
+    nonisolated public func overlay<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { DecorationView(content: self, decoration: content(), alignment: alignment, isBehind: false) }
     @_disfavoredOverload
-    public func overlay<V: View>(_ overlay: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: overlay, alignment: alignment, isBehind: false) }
-    public func overlay<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
+    nonisolated public func overlay<V: View>(_ overlay: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: overlay, alignment: alignment, isBehind: false) }
+    nonisolated public func overlay<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
         DecorationView(content: self, decoration: StyledShape(shape: Rectangle(), style: style, fill: FillStyle()), alignment: .center, isBehind: false, ignoredEdges: edges)
     }
-    public func overlay<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
+    nonisolated public func overlay<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
         DecorationView(content: self, decoration: StyledShape(shape: shape, style: style, fill: fillStyle), alignment: .center, isBehind: false)
     }
-    public func border<S: ShapeStyle>(_ content: S, width: CGFloat = 1) -> some View { overlay { Rectangle().strokeBorder(content, lineWidth: width) } }
+    nonisolated public func border<S: ShapeStyle>(_ content: S, width: CGFloat = 1) -> some View { overlay { Rectangle().strokeBorder(content, lineWidth: width) } }
 }
 
 // MARK: - Safe area
@@ -317,10 +317,10 @@ struct SafeAreaInsetLayout: Layout {
     }
 }
 extension View {
-    public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all) -> some View { modifyItems { IgnoresSafeAreaItem($0, id: $1, env: $2, edges: edges, regions: regions) } }
-    public func edgesIgnoringSafeArea(_ edges: Edge.Set) -> some View { ignoresSafeArea(edges: edges) }
+    nonisolated public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all) -> some View { modifyItems { IgnoresSafeAreaItem($0, id: $1, env: $2, edges: edges, regions: regions) } }
+    nonisolated public func edgesIgnoringSafeArea(_ edges: Edge.Set) -> some View { ignoresSafeArea(edges: edges) }
     /// The content is laid out beside the bar rather than scrolling under it.
-    public func safeAreaInset<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
+    nonisolated public func safeAreaInset<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
         SafeAreaInsetLayout(edge: edge, alignment: alignment, spacing: spacing ?? 8)() { Single(content: self); Single(content: content()) }
     }
 }

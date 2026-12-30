@@ -247,7 +247,7 @@ int SecRandomCopyBytes(SecRandomRef rnd, size_t count, void *bytes) {
   return errSecSuccess;
 }
 NAME(kSecClass) NAME(kSecClassKey) NAME(kSecClassGenericPassword) NAME(kSecClassInternetPassword) NAME(kSecClassCertificate) NAME(kSecClassIdentity)
-NAME(kSecAttrAccount) NAME(kSecAttrService) NAME(kSecAttrServer) NAME(kSecAttrAccessGroup) NAME(kSecAttrLabel) NAME(kSecAttrApplicationTag) NAME(kSecAttrAccessible)
+NAME(kSecAttrAccount) NAME(kSecAttrSynchronizable) NAME(kSecAttrService) NAME(kSecAttrServer) NAME(kSecAttrAccessGroup) NAME(kSecAttrLabel) NAME(kSecAttrApplicationTag) NAME(kSecAttrAccessible)
 NAME(kSecAttrKeyType) NAME(kSecAttrKeyTypeRSA) NAME(kSecAttrKeyClass) NAME(kSecAttrKeyClassPublic) NAME(kSecAttrKeyClassPrivate) NAME(kSecAttrKeySizeInBits)
 NAME(kSecAttrAccessibleWhenUnlocked) NAME(kSecAttrAccessibleAfterFirstUnlock) NAME(kSecAttrAccessibleWhenUnlockedThisDeviceOnly) NAME(kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
 NAME(kSecValueData) NAME(kSecValueRef) NAME(kSecReturnData) NAME(kSecReturnAttributes) NAME(kSecReturnRef) NAME(kSecReturnPersistentRef) NAME(kSecMatchLimit) NAME(kSecMatchLimitOne) NAME(kSecMatchLimitAll)

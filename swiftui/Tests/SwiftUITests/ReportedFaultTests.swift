@@ -16,6 +16,7 @@ import Testing
         #expect(shown("^[\(3) piece of cake](inflect: true)") == "3 pieces of cake")
         #expect(shown("^[\(2) Category](inflect: true), ^[\(2) box](inflect: true), ^[\(2) person](inflect: true)") == "2 Categories, 2 boxes, 2 people")
         #expect(shown("^[\(2) new song](inflect: true)") == "2 new songs")
+        #expect(shown("^[\(2) \("City")](inflect: true), ^[\(3) \(Text("Song"))](inflect: true)") == "2 Cities, 3 Songs")
         #expect(shown("a ^[plain mark](other: 1) b") == "a plain mark b")
     }
     #endif

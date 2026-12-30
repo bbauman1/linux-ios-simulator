@@ -115,7 +115,7 @@ typedef NSUInteger PHContentEditingInputRequestID;
 @end
 @interface PHChange : NSObject
 - (nullable PHObjectChangeDetails *)changeDetailsForObject:(PHObject *)object;
-- (nullable PHFetchResultChangeDetails *)changeDetailsForFetchResult:(PHFetchResult *)object;
+- (nullable PHFetchResultChangeDetails *)changeDetailsForFetchResult:(PHFetchResult *)object NS_REFINED_FOR_SWIFT;
 @end
 @protocol PHPhotoLibraryChangeObserver <NSObject>
 - (void)photoLibraryDidChange:(PHChange *)changeInstance;

@@ -75,27 +75,27 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     }
 }
 extension View {
-    public func onAppear(perform action: (() -> Void)? = nil) -> some View { LifecycleView(content: self, value: 0, appear: action) }
-    public func onDisappear(perform action: (() -> Void)? = nil) -> some View { LifecycleView(content: self, value: 0, disappear: action) }
-    public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (_ oldValue: V, _ newValue: V) -> Void) -> some View {
+    nonisolated public func onAppear(perform action: (() -> Void)? = nil) -> some View { LifecycleView(content: self, value: 0, appear: action) }
+    nonisolated public func onDisappear(perform action: (() -> Void)? = nil) -> some View { LifecycleView(content: self, value: 0, disappear: action) }
+    nonisolated public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (_ oldValue: V, _ newValue: V) -> Void) -> some View {
         LifecycleView(content: self, value: value, change: action, isInitial: initial)
     }
-    public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some View {
+    nonisolated public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some View {
         LifecycleView(content: self, value: value, change: { _, _ in action() }, isInitial: initial)
     }
-    public func onChange<V: Equatable>(of value: V, perform action: @escaping (_ newValue: V) -> Void) -> some View {
+    nonisolated public func onChange<V: Equatable>(of value: V, perform action: @escaping (_ newValue: V) -> Void) -> some View {
         LifecycleView(content: self, value: value, change: { _, new in action(new) })
     }
-    public func task(priority: TaskPriority = .userInitiated, @_inheritActorContext _ action: @escaping @Sendable () async -> Void) -> some View {
+    nonisolated public func task(priority: TaskPriority = .userInitiated, @_inheritActorContext _ action: @escaping @Sendable () async -> Void) -> some View {
         LifecycleView(content: self, value: 0, task: action, priority: priority)
     }
-    public func task<T: Equatable>(id value: T, priority: TaskPriority = .userInitiated, @_inheritActorContext _ action: @escaping @Sendable () async -> Void) -> some View {
+    nonisolated public func task<T: Equatable>(id value: T, priority: TaskPriority = .userInitiated, @_inheritActorContext _ action: @escaping @Sendable () async -> Void) -> some View {
         LifecycleView(content: self, value: value, task: action, priority: priority)
     }
-    public func onReceive<P: Publisher>(_ publisher: P, perform action: @escaping (P.Output) -> Void) -> some View where P.Failure == Never {
+    nonisolated public func onReceive<P: Publisher>(_ publisher: P, perform action: @escaping (P.Output) -> Void) -> some View where P.Failure == Never {
         ReceiveView(content: self, publisher: publisher, action: action)
     }
-    public func id<ID: Hashable>(_ id: ID) -> some View { IdentifiedView(content: self, id: id) }
+    nonisolated public func id<ID: Hashable>(_ id: ID) -> some View { IdentifiedView(content: self, id: id) }
 }
 struct ReceiveView<Content: View, P: Publisher>: View, PrimitiveView where P.Failure == Never {
     typealias Body = Never
@@ -194,11 +194,11 @@ final class PreferenceNode<Content: View, K: PreferenceKey>: Node {
     override func willUnmount() { host.stopObservingPreferences(self) }
 }
 extension View {
-    public func preference<K: PreferenceKey>(key: K.Type = K.self, value: K.Value) -> some View { PreferenceView<Self, K>(content: self, transform: { _, _ in value }) }
-    public func transformPreference<K: PreferenceKey>(_ key: K.Type = K.self, _ callback: @escaping (inout K.Value) -> Void) -> some View {
+    nonisolated public func preference<K: PreferenceKey>(key: K.Type = K.self, value: K.Value) -> some View { PreferenceView<Self, K>(content: self, transform: { _, _ in value }) }
+    nonisolated public func transformPreference<K: PreferenceKey>(_ key: K.Type = K.self, _ callback: @escaping (inout K.Value) -> Void) -> some View {
         PreferenceView<Self, K>(content: self, transform: { old, _ in var value = old ?? K.defaultValue; callback(&value); return value })
     }
-    public func onPreferenceChange<K: PreferenceKey>(_ key: K.Type = K.self, perform action: @escaping (K.Value) -> Void) -> some View where K.Value: Equatable {
+    nonisolated public func onPreferenceChange<K: PreferenceKey>(_ key: K.Type = K.self, perform action: @escaping (K.Value) -> Void) -> some View where K.Value: Equatable {
         PreferenceView<Self, K>(content: self, transform: { value, _ in value }, observe: action, isSame: ==)
     }
 }
