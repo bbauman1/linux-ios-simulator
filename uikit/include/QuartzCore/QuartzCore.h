@@ -55,9 +55,13 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 
 typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U << 0, kCALayerRightEdge = 1U << 1, kCALayerBottomEdge = 1U << 2, kCALayerTopEdge = 1U << 3 };
 typedef NSString *CALayerContentsFilter NS_TYPED_ENUM;
-CG_EXTERN CALayerContentsFilter const kCAFilterNearest, kCAFilterLinear, kCAFilterTrilinear;
+CG_EXTERN CALayerContentsFilter const kCAFilterNearest NS_SWIFT_NAME(CALayerContentsFilter.nearest);
+CG_EXTERN CALayerContentsFilter const kCAFilterLinear NS_SWIFT_NAME(CALayerContentsFilter.linear);
+CG_EXTERN CALayerContentsFilter const kCAFilterTrilinear NS_SWIFT_NAME(CALayerContentsFilter.trilinear);
 typedef NSString *CALayerContentsFormat NS_TYPED_ENUM;
-CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint, kCAContentsFormatRGBA16Float, kCAContentsFormatGray8Uint;
+CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint NS_SWIFT_NAME(CALayerContentsFormat.RGBA8Uint);
+CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA16Float NS_SWIFT_NAME(CALayerContentsFormat.RGBA16Float);
+CG_EXTERN CALayerContentsFormat const kCAContentsFormatGray8Uint NS_SWIFT_NAME(CALayerContentsFormat.Gray8Uint);
 @interface CALayer : NSObject <CAMediaTiming>
 + (instancetype)layer;
 - (instancetype)init;

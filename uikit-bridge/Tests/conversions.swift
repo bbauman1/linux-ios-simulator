@@ -19,6 +19,8 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         func drawn(_ f: (CGRect) -> UIColor) -> UIImage { UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { c in f(c.format.bounds).setFill(); c.fill(c.format.bounds) } }
         var asked = 0
         check("borrowed closure", drawn { asked += Int($0.width); return .red }.size.width == 2 && asked == 2)
+        let shrunk = CALayer(); shrunk.minificationFilter = .trilinear; shrunk.contentsFormat = .RGBA16Float
+        check("layer filters", shrunk.minificationFilter == .trilinear && shrunk.magnificationFilter == .linear && shrunk.contentsFormat == .RGBA16Float)
         check("plain color", rgb(Color(UIColor(red: 1, green: 0, blue: 0.2, alpha: 0.6)), .light) == [255, 0, 51, 153])
         check("dynamic color, light", rgb(Color(.systemGray6), .light) == [242, 242, 247, 255])
         check("dynamic color, dark", rgb(Color(uiColor: .systemGray6), .dark) == [28, 28, 30, 255])
