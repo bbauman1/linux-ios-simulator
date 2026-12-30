@@ -419,7 +419,7 @@ struct Renderer {
             Presentation q(c.get(), time);
             if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) <= 0 || q.num(SR_GLASS_SPACING) > 0) continue;
             SkMatrix n = m * to_parent(q, &p).asM33();
-            if (q.num(SR_GLASS) && n.isScaleTranslate()) add_glass(groups, q, n, spacing, alpha * opacity_of(q));
+            if (q.num(SR_GLASS) && (int)q.num(SR_GLASS) != SR_GLASS_LENS && n.isScaleTranslate()) add_glass(groups, q, n, spacing, alpha * opacity_of(q));
             collect_glass(groups, c.get(), q, n, spacing, alpha * opacity_of(q));
         }
     }
@@ -471,7 +471,7 @@ struct Renderer {
             draw_glass_groups(l, groups);
         } else if (p.num(SR_GLASS)) {
             if (m.isScaleTranslate()) {
-                if (in_glass_container) return;  // drawn with its container
+                if (in_glass_container && (int)p.num(SR_GLASS) != SR_GLASS_LENS) return;  // drawn with its container; a lens bends what is drawn before it
                 std::vector<Glass> one;
                 add_glass(one, p, m, 0, alpha);
                 draw_glass_groups(l, one);

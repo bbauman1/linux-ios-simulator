@@ -1058,6 +1058,7 @@ static void TestLiquidLens(NSString *root) {
   bar.frame = CGRectMake(21, 740, 360, 62);
   bar.layer.cornerRadius = 31;
   [page.view addSubview:bar];
+  ((UIGlassEffect *)bar.effect).interactive = YES; bar.effect = bar.effect;
   UIView *holder = [[UIView alloc] initWithFrame:bar.bounds], *chosen = [[UIView alloc] initWithFrame:bar.bounds], *items = [[UIView alloc] initWithFrame:bar.bounds];
   [bar.contentView addSubview:holder];
   UIView *pill = [[UIView alloc] initWithFrame:bar.bounds];
@@ -1118,10 +1119,25 @@ static void TestLiquidLens(NSString *root) {
   SIMHostAdvance(1);
   CHECK(done == 3 && !lifted() && fabs(still()) < 0.01);
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-landed.png"]);
+  // A stretched lens shows the same content in the same place and size.
+  lift(YES, NO);
+  lens.transform = CGAffineTransformMakeScale(1.3, 0.8);
+  SIMHostAdvance(0.05);
+  CGRect whole = [chosen convertRect:chosen.bounds toView:holder];
+  CHECK(fabs(whole.size.width - 360 * 1.15) < 0.1 && fabs(whole.size.height - 62 * 1.15) < 0.1);
+  lens.transform = CGAffineTransformIdentity;
+  lift(NO, NO);
+  int before = done;
+  // The bar grows under a finger, which its frame doesn't say.
+  CGFloat (^wide)(void) = ^{ return bar.layer.presentationLayer.frame.size.width; };
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, 771)); SIMHostAdvance(0.4);
+  CHECK(fabs(wide() - 374) < 0.5 && bar.frame.size.width == 360, "%g", wide());
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 771)); SIMHostAdvance(0.5);
+  CHECK(fabs(wide() - 360) < 0.1);
   // Taken away while it moves, it still reports back.
   lift(YES, YES);
   [lens removeFromSuperview];
-  CHECK(done == 4);
+  CHECK(done == before + 1);
 }
 static void TestStore(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"store"];

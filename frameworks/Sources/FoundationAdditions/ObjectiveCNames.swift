@@ -1,17 +1,10 @@
+@_exported import struct CoreFoundation.AutoreleasingUnsafeMutablePointer
 import Foundation
 
 // Names that Apple's Foundation takes from C and Objective-C.
 public typealias NSInteger = Int
 public typealias NSUInteger = UInt
 public let HUGE_VAL = Double.infinity
-
-/// Where an Objective-C method leaves an object for its caller.
-public struct AutoreleasingUnsafeMutablePointer<Pointee> {
-  private let address: UnsafeMutablePointer<Pointee>
-  public init(_ address: UnsafeMutablePointer<Pointee>) { self.address = address }
-  public init?(_ address: UnsafeMutablePointer<Pointee>?) { guard let address else { return nil }; self.address = address }
-  public var pointee: Pointee { get { address.pointee } nonmutating set { address.pointee = newValue } }
-}
 
 /// Something whose memory can be given back while nobody uses it. Our NSCache keeps it like any other object.
 public protocol NSDiscardableContent: AnyObject {

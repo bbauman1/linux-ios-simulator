@@ -62,12 +62,21 @@ private final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Senda
     if let error { answer(.failure(error)) } else if let response = task.response { answer(.success(response)) } else { answer(.failure(URLError(.badServerResponse))) }
     input.finish(throwing: error)
   }
+  #if SIM_OBJC_RUNTIME  // where these methods are optional
+  func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+    if other?.urlSession?(self.session, task: task, willPerformHTTPRedirection: response, newRequest: request, completionHandler: completionHandler) == nil { completionHandler(request) }
+  }
+  func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    if other?.urlSession?(self.session, task: task, didReceive: challenge, completionHandler: completionHandler) == nil { completionHandler(.performDefaultHandling, nil) }
+  }
+  #else
   func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
     if let other { other.urlSession(self.session, task: task, willPerformHTTPRedirection: response, newRequest: request, completionHandler: completionHandler) } else { completionHandler(request) }
   }
   func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
     if let other { other.urlSession(self.session, task: task, didReceive: challenge, completionHandler: completionHandler) } else { completionHandler(.performDefaultHandling, nil) }
   }
+  #endif
 }
 
 /// The lines of a text in UTF-8, without empty ones and without what ends them, as on iOS.
@@ -136,12 +145,14 @@ extension FileHandle {
   public var bytes: AsyncBytes { AsyncBytes(handle: self) }
 }
 
+#if !SIM_OBJC_RUNTIME
 extension URLRequest {
   /// Kept nowhere: a Linux machine's network is neither expensive nor in Low Data Mode, so these change nothing.
   @_disfavoredOverload public var allowsConstrainedNetworkAccess: Bool { get { true } set {} }
   @_disfavoredOverload public var allowsExpensiveNetworkAccess: Bool { get { true } set {} }
   @_disfavoredOverload public var assumesHTTP3Capable: Bool { get { false } set {} }
 }
+#endif
 
 extension URLCache {
   public convenience init(memoryCapacity: Int, diskCapacity: Int, directory: URL? = nil) {
