@@ -43,6 +43,13 @@
    "sha": "3277725a3bfaaa9cbce3ab74a686f6fe6f4bcb51",
    "title": "Settings that survive, apps that leave and come back, picking many rows, terminals, and what libraries' example apps needed",
    "since": 1798661517.5788283
+  },
+  {
+   "pr": 505,
+   "branch": "viewer/lazy-pictures",
+   "sha": "5e2ff927f1853e23fd402c31ce1034091207eac9",
+   "title": "Leave an app's pictures in shared memory until somebody looks at them",
+   "since": 1798661557.7302413
   }
  ],
  "refused": {
