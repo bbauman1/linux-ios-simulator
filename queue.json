@@ -83,6 +83,13 @@
    "sha": "a7dcf628aebd3e2bf7fa4d42b421701874c33922",
    "title": "Build the UIKit part of setup on all cores",
    "since": 1798626220.203699
+  },
+  {
+   "pr": 359,
+   "branch": "mapkit/room",
+   "sha": "14ad95439dca15551c9d2d14c12727d59ac404a4",
+   "title": "Room for an app's markers on the map, and faster close-up streets",
+   "since": 1798626473.2773006
   }
  ],
  "refused": {},
