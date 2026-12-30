@@ -11,13 +11,15 @@ typedef float half;
 typedef unsigned char uchar;
 typedef unsigned short ushort;
 typedef unsigned int uint;
+typedef unsigned long ulong;
 #define TM_VECTORS(T, N) \
   typedef T N##2 __attribute__((ext_vector_type(2))); \
   typedef T N##3 __attribute__((ext_vector_type(3))); \
   typedef T N##4 __attribute__((ext_vector_type(4)));
-TM_VECTORS(float, float) TM_VECTORS(int, int) TM_VECTORS(unsigned, uint) TM_VECTORS(short, short) TM_VECTORS(unsigned short, ushort) TM_VECTORS(signed char, char) TM_VECTORS(unsigned char, uchar)
+TM_VECTORS(float, float) TM_VECTORS(int, int) TM_VECTORS(unsigned, uint) TM_VECTORS(short, short) TM_VECTORS(unsigned short, ushort) TM_VECTORS(signed char, char) TM_VECTORS(unsigned char, uchar) TM_VECTORS(long, long) TM_VECTORS(unsigned long, ulong)
 typedef float2 half2; typedef float3 half3; typedef float4 half4;
 typedef int2 bool2; typedef int3 bool3; typedef int4 bool4;  // what comparing vectors gives
+template <class T, int N> using vec = T __attribute__((ext_vector_type(N)));
 #define TM_SIMD(N) typedef N##2 vector_##N##2; typedef N##3 vector_##N##3; typedef N##4 vector_##N##4; typedef N##2 simd_##N##2; typedef N##3 simd_##N##3; typedef N##4 simd_##N##4; typedef N simd_##N##1;
 TM_SIMD(float) TM_SIMD(int) TM_SIMD(uint) TM_SIMD(short) TM_SIMD(ushort) TM_SIMD(char) TM_SIMD(uchar)
 #define METAL_FUNC inline __attribute__((always_inline))
@@ -72,7 +74,7 @@ TM_SIMD(float) TM_SIMD(int) TM_SIMD(uint) TM_SIMD(short) TM_SIMD(ushort) TM_SIMD
   template <class T> packed_##V &operator-=(packed_##V &a, const T &b) { return a = (V)a - b; } \
   template <class T> packed_##V &operator*=(packed_##V &a, const T &b) { return a = (V)a * b; } \
   template <class T> packed_##V &operator/=(packed_##V &a, const T &b) { return a = (V)a / b; }
-TM_PACKED(float, float) TM_PACKED(int, int) TM_PACKED(unsigned, uint) TM_PACKED(short, short) TM_PACKED(unsigned short, ushort) TM_PACKED(signed char, char) TM_PACKED(unsigned char, uchar)
+TM_PACKED(float, float) TM_PACKED(int, int) TM_PACKED(unsigned, uint) TM_PACKED(short, short) TM_PACKED(unsigned short, ushort) TM_PACKED(signed char, char) TM_PACKED(unsigned char, uchar) TM_PACKED(long, long) TM_PACKED(unsigned long, ulong)
 TM_PACKED_OPS(float2) TM_PACKED_OPS(float3) TM_PACKED_OPS(float4) TM_PACKED_OPS(int2) TM_PACKED_OPS(int3) TM_PACKED_OPS(int4) TM_PACKED_OPS(uint2) TM_PACKED_OPS(uint3) TM_PACKED_OPS(uint4)
 
 // float4(v.xyz, 1): metalc turns constructors into tm_make<float4>(…).
@@ -80,7 +82,7 @@ template <class V> struct tm_traits { typedef V T; enum { N = 1 }; };
 #define TM_TRAITS(E, V) \
   template <> struct tm_traits<V##2> { typedef E T; enum { N = 2 }; }; template <> struct tm_traits<V##3> { typedef E T; enum { N = 3 }; }; template <> struct tm_traits<V##4> { typedef E T; enum { N = 4 }; }; \
   template <> struct tm_traits<packed_##V##2> { typedef E T; enum { N = 2 }; }; template <> struct tm_traits<packed_##V##3> { typedef E T; enum { N = 3 }; }; template <> struct tm_traits<packed_##V##4> { typedef E T; enum { N = 4 }; };
-TM_TRAITS(float, float) TM_TRAITS(int, int) TM_TRAITS(unsigned, uint) TM_TRAITS(short, short) TM_TRAITS(unsigned short, ushort) TM_TRAITS(signed char, char) TM_TRAITS(unsigned char, uchar)
+TM_TRAITS(float, float) TM_TRAITS(int, int) TM_TRAITS(unsigned, uint) TM_TRAITS(short, short) TM_TRAITS(unsigned short, ushort) TM_TRAITS(signed char, char) TM_TRAITS(unsigned char, uchar) TM_TRAITS(long, long) TM_TRAITS(unsigned long, ulong)
 template <class T, class A> __attribute__((always_inline)) constexpr void tm_put(T *out, int &n, const A &a) {
   if constexpr (tm_traits<A>::N == 1) out[n++] = (T)a;
   else for (int i = 0; i < tm_traits<A>::N; i++) out[n++] = (T)a[i];
@@ -102,6 +104,8 @@ template <class V, class... A> __attribute__((always_inline)) constexpr V tm_mak
 }
 template <class T> T tm_make() { return T{}; }
 
+template <bool, class T = void> struct tm_only {};
+template <class T> struct tm_only<true, T> { typedef T type; };
 template <int C, int R> struct tm_matrix {
   typedef float V __attribute__((ext_vector_type(R)));
   typedef float H __attribute__((ext_vector_type(C)));
@@ -115,6 +119,11 @@ template <int C, int R> struct tm_matrix {
     tm_put(t, n, a), tm_put(t, n, b), (tm_put(t, n, d), ...);
     for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c][r] = t[c * R + r];
   }
+  // Columns in braces: {{1, 0}, {0, 1}}
+  typedef float Column[R];
+  template <int K = C, class = typename tm_only<K == 2>::type> tm_matrix(const Column &a, const Column &b) { const Column *all[] = {&a, &b}; for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c][r] = (*all[c])[r]; }
+  template <int K = C, class = typename tm_only<K == 3>::type> tm_matrix(const Column &a, const Column &b, const Column &c) { const Column *all[] = {&a, &b, &c}; for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c][r] = (*all[c])[r]; }
+  template <int K = C, class = typename tm_only<K == 4>::type> tm_matrix(const Column &a, const Column &b, const Column &c, const Column &d) { const Column *all[] = {&a, &b, &c, &d}; for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c][r] = (*all[c])[r]; }
   template <int C2, int R2> explicit tm_matrix(const tm_matrix<C2, R2> &m) : tm_matrix(1.f) { for (int c = 0; c < C && c < C2; c++) for (int r = 0; r < R && r < R2; r++) columns[c][r] = m.columns[c][r]; }
   V &operator[](int c) { return columns[c]; }
   const V &operator[](int c) const { return columns[c]; }
@@ -126,6 +135,7 @@ template <int C, int R> struct tm_matrix {
   friend tm_matrix operator-(const tm_matrix &a, const tm_matrix &b) { tm_matrix o; for (int c = 0; c < C; c++) o.columns[c] = a.columns[c] - b.columns[c]; return o; }
 };
 template <int C, int R, int K> tm_matrix<K, R> operator*(const tm_matrix<C, R> &a, const tm_matrix<K, C> &b) { tm_matrix<K, R> o; for (int k = 0; k < K; k++) o.columns[k] = a * b.columns[k]; return o; }
+template <class T, int C, int R> using matrix = tm_matrix<C, R>;
 #define TM_MATRIX(C, R) typedef tm_matrix<C, R> float##C##x##R, half##C##x##R, matrix_float##C##x##R, simd_float##C##x##R;
 TM_MATRIX(2, 2) TM_MATRIX(2, 3) TM_MATRIX(2, 4) TM_MATRIX(3, 2) TM_MATRIX(3, 3) TM_MATRIX(3, 4) TM_MATRIX(4, 2) TM_MATRIX(4, 3) TM_MATRIX(4, 4)
 
@@ -183,7 +193,7 @@ TM_PER(TM_F, float)
   inline V max(V a, V b) { V o; for (int i = 0; i < TM_N(V); i++) { auto x = ((const tm_traits<V>::T *)&a)[i], y = ((const tm_traits<V>::T *)&b)[i]; ((tm_traits<V>::T *)&o)[i] = x > y ? x : y; } return o; } \
   inline V clamp(V a, V lo, V hi) { return min(max(a, lo), hi); }
 #define TM_S(V) inline V abs(V a) { V o; for (int i = 0; i < TM_N(V); i++) { auto x = ((const tm_traits<V>::T *)&a)[i]; ((tm_traits<V>::T *)&o)[i] = x < 0 ? -x : x; } return o; }
-TM_PER(TM_I, int) TM_PER(TM_I, uint) TM_PER(TM_I, short) TM_PER(TM_I, ushort) TM_PER(TM_S, int) TM_PER(TM_S, short)
+TM_PER(TM_I, int) TM_PER(TM_I, uint) TM_PER(TM_I, short) TM_PER(TM_I, ushort) TM_PER(TM_S, int) TM_PER(TM_S, short) TM_I(long) TM_I(ulong) TM_S(long)
 inline float min3(float a, float b, float c) { return min(min(a, b), c); }
 inline float max3(float a, float b, float c) { return max(max(a, b), c); }
 inline uint popcount(uint a) { return (uint)__builtin_popcount(a); }
@@ -479,6 +489,7 @@ static float4 tm_sample(const TMTexture *t, const TMSampler &s, float2 at, float
 
 #include "tapsim_metal_textures.h"
 #include "tapsim_metal_more.h"
+template <class A, class B> inline auto divide(const A &a, const B &b) { return a / b; }
 namespace fast { using namespace metal; }
 namespace precise { using namespace metal; }
 }  // namespace metal
