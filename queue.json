@@ -1,14 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000052,
-   "branch": "viewer/merge-flows",
-   "sha": "28eed9fa37bdddf762421cce3ec608e7663646d2",
-   "title": "Added test pages merge by themselves, and the first in line gets its own test",
-   "body": "Two things that kept a finished change from landing, sometimes for hours:\n\n- Nearly every thread adds test pages at the end of a test app's `flow.json`, and git calls that a conflict, because the last line has no comma. Such additions are now merged by `scripts/merge-lists.py`, as tables and lists in documents are. The result has to be valid and hold exactly the scenes of both sides. Two different scenes that start the same way stay a conflict.\n- A change that clashed with another one in the groups under test wasn't tested until those had landed, and then it conflicted with main. The first in line now gets a test of its own.\n\nTried with the two branches that clashed today, and with new cases in `scripts/test-merge.py`.",
-   "since": 1798670983.7536163
-  },
-  {
    "pr": 475,
    "branch": "apps/untried-swiftui",
    "sha": "4435376336462c724c777a120959061f69578c2e",
@@ -17,6 +9,14 @@
    "since": 1798663997.0548246,
    "ok": "f2838de80515edf6d92663bb8a72991d1eea6031",
    "on": "41c2026de2368be8af88c9f447f5e5147988553c"
+  },
+  {
+   "pr": 1000052,
+   "branch": "viewer/merge-flows",
+   "sha": "28eed9fa37bdddf762421cce3ec608e7663646d2",
+   "title": "Added test pages merge by themselves, and the first in line gets its own test",
+   "body": "Two things that kept a finished change from landing, sometimes for hours:\n\n- Nearly every thread adds test pages at the end of a test app's `flow.json`, and git calls that a conflict, because the last line has no comma. Such additions are now merged by `scripts/merge-lists.py`, as tables and lists in documents are. The result has to be valid and hold exactly the scenes of both sides. Two different scenes that start the same way stay a conflict.\n- A change that clashed with another one in the groups under test wasn't tested until those had landed, and then it conflicted with main. The first in line now gets a test of its own.\n\nTried with the two branches that clashed today, and with new cases in `scripts/test-merge.py`.",
+   "since": 1798670983.7536163
   },
   {
    "pr": 1000046,
