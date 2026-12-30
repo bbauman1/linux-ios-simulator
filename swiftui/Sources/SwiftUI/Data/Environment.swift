@@ -234,6 +234,16 @@ extension View {
     public func colorScheme(_ colorScheme: ColorScheme) -> some View { environment(\.colorScheme, colorScheme) }
     public func accentColor(_ color: Color?) -> some View { tint(color) }
     public func dynamicTypeSize(_ size: DynamicTypeSize) -> some View { environment(\.dynamicTypeSize, size) }
+    /// Keeps the text size within a range.
+    public func dynamicTypeSize<T: RangeExpression>(_ range: T) -> some View where T.Bound == DynamicTypeSize {
+        transformEnvironment(\.dynamicTypeSize) { size in
+            guard !range.contains(size) else { return }
+            size = DynamicTypeSize.allCases.filter { range.contains($0) }.min { abs($0.rawValue - size.rawValue) < abs($1.rawValue - size.rawValue) } ?? size
+        }
+    }
+    /// The first style is for everything. The others are for the layers of symbols, which are drawn in one color for now.
+    public func foregroundStyle<A: ShapeStyle, B: ShapeStyle>(_ primary: A, _ secondary: B) -> some View { foregroundStyle(primary) }
+    public func foregroundStyle<A: ShapeStyle, B: ShapeStyle, C: ShapeStyle>(_ primary: A, _ secondary: B, _ tertiary: C) -> some View { foregroundStyle(primary) }
 }
 
 // Lets `@Environment(\.self)` detect changes.

@@ -77,4 +77,9 @@ extension View {
     }
     public func symbolEffectsRemoved(_ isEnabled: Bool = true) -> some View { environment(\.symbolEffectsRemoved, isEnabled) }
 }
+extension ContentTransition {
+    /// The new symbol replaces the old one at once.
+    public static var symbolEffect: ContentTransition { .identity }
+    public static func symbolEffect<T: ContentTransitionSymbolEffect & SymbolEffect>(_ effect: T, options: SymbolEffectOptions = .default) -> ContentTransition { .identity }
+}
 #endif
