@@ -1,0 +1,80 @@
+// Frameworks that are written in Swift, used from Objective-C: their classes, structures, constants and functions, and a subclass.
+#import <CoreLocation/CoreLocation.h>
+#import <UserNotifications/UserNotifications.h>
+#import <ImageIO/ImageIO.h>
+#import <WebKit/WebKit.h>
+@import CoreSpotlight;
+@import MobileCoreServices;
+@import CoreText;
+
+static int failed;
+static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL %s\n", what.UTF8String); } }
+
+@interface CLLocation (Test)
+- (BOOL)isNorthOf:(CLLocation *)other;
+@end
+@implementation CLLocation (Test)
+- (BOOL)isNorthOf:(CLLocation *)other { return self.coordinate.latitude > other.coordinate.latitude; }
+@end
+
+@interface QuietWebView : WKWebView
+@property(nonatomic, copy) NSString *note;
+@end
+@implementation QuietWebView
+- (BOOL)canPerformAction:(SEL)action withSender:(id)sender { return action == @selector(share:) ? NO : [super canPerformAction:action withSender:sender]; }
+- (void)share:(id)sender {}
+- (BOOL)canGoBack { return YES; }
+@end
+@interface Pages : NSObject <WKNavigationDelegate, WKScriptMessageHandler>
+@end
+@implementation Pages
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)action decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+  decisionHandler(action.navigationType == WKNavigationTypeLinkActivated ? WKNavigationActionPolicyCancel : WKNavigationActionPolicyAllow);
+}
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {}
+@end
+
+int main(void) {
+  @autoreleasepool {
+    CLLocation *paris = [[CLLocation alloc] initWithLatitude:48.86611 longitude:2.31444], *rome = [[CLLocation alloc] initWithLatitude:41.9 longitude:12.5];
+    CLLocationDistance far = [paris distanceFromLocation:rome];
+    check(far > 1100000 && far < 1110000, @"distance"); check([paris isNorthOf:rome], @"category");
+    CLCircularRegion *region = [[CLCircularRegion alloc] initWithCenter:CLLocationCoordinate2DMake(48.9, 2.3) radius:10000 identifier:@"city"];
+    check([region containsCoordinate:paris.coordinate] && ![region containsCoordinate:rome.coordinate] && [region.identifier isEqual:@"city"], @"region");
+    check(kCLLocationAccuracyBest == -1 && CLLocationCoordinate2DIsValid(paris.coordinate) && !CLLocationCoordinate2DIsValid(kCLLocationCoordinate2DInvalid), @"numbers");
+    CLLocation *copy = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:paris]];
+    check([copy distanceFromLocation:paris] == 0 && copy, @"archive");
+
+    UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init]; content.title = @"Hello";
+    UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:@"one" content:content trigger:nil];
+    check([request.content.title isEqual:@"Hello"] && [request.identifier isEqual:@"one"], @"notification");
+    check((UNAuthorizationOptionBadge | UNAuthorizationOptionAlert) == 5 && UNAuthorizationStatusEphemeral == 4, @"options");
+    check([UNUserNotificationCenter currentNotificationCenter] == [UNUserNotificationCenter currentNotificationCenter], @"center");
+    check([CSSearchableItemActivityIdentifier isEqual:@"kCSSearchableItemActivityIdentifier"], @"string");
+
+    CGColorSpaceRef colors = CGColorSpaceCreateDeviceRGB();
+    CGContextRef drawing = CGBitmapContextCreate(NULL, 4, 3, 8, 0, colors, kCGImageAlphaPremultipliedLast);
+    CGContextSetRGBFillColor(drawing, 1, 0, 0, 1); CGContextFillRect(drawing, CGRectMake(0, 0, 4, 3));
+    CGImageRef red = CGBitmapContextCreateImage(drawing);
+    NSMutableData *file = [NSMutableData data];
+    CGImageDestinationRef out = CGImageDestinationCreateWithData((__bridge CFMutableDataRef)file, CFSTR("public.png"), 1, NULL);
+    CGImageDestinationAddImage(out, red, NULL); check(CGImageDestinationFinalize(out), @"write a picture"); CFRelease(out);
+    CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)file, (__bridge CFDictionaryRef)@{(id)kCGImageSourceShouldCache: @NO});
+    check(source && CGImageSourceGetCount(source) == 1 && [(__bridge NSString *)CGImageSourceGetType(source) isEqual:@"public.png"], @"read a picture");
+    NSDictionary *properties = CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(source, 0, NULL));
+    check([properties[(id)kCGImagePropertyPixelWidth] intValue] == 4, @"properties");
+    CGImageRef again = CGImageSourceCreateImageAtIndex(source, 0, NULL);
+    check(again && CGImageGetHeight(again) == 3, @"picture"); CGImageRelease(again); CFRelease(source); CGImageRelease(red); CGContextRelease(drawing); CGColorSpaceRelease(colors);
+
+    WKWebViewConfiguration *settings = [[WKWebViewConfiguration alloc] init]; settings.suppressesIncrementalRendering = YES;
+    Pages *pages = [Pages new]; [settings.userContentController addScriptMessageHandler:pages name:@"app"];
+    QuietWebView *web = [[QuietWebView alloc] initWithFrame:CGRectMake(0, 0, 100, 50) configuration:settings];
+    web.navigationDelegate = pages; web.note = @"mine";
+    check(web.navigationDelegate == pages && [web.note isEqual:@"mine"] && web.scrollView != nil && web.configuration.suppressesIncrementalRendering, @"web view");
+    check(web.canGoBack && ![[[WKWebView alloc] initWithFrame:CGRectZero configuration:settings] canGoBack], @"override");
+    check(![web canPerformAction:@selector(share:) withSender:nil], @"action");
+    check([WKWebsiteDataTypeDiskCache isEqual:@"WKWebsiteDataTypeDiskCache"] && [WKWebsiteDataStore defaultDataStore].isPersistent, @"web data");
+    if (!failed) puts("ok Swift frameworks from Objective-C");
+  }
+  return failed;
+}
