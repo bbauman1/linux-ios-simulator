@@ -88,6 +88,8 @@ import Foundation
         defer { self.ground = ground }
         if let dark = node.glassBelow { self.ground = dark }
         if node.blurRadius < 0.03 { node.blurRadius = 0 }
+        // One that is animated from or to nothing would still cost a layer.
+        if let shadow = node.shadow, shadow.color.opacity < 0.001 { node.shadow = nil }
         // Interactive glass has one for growing under a finger.
         node.transforms.removeAll { if case .scale(let x, let y, _) = $0 { x == 1 && y == 1 } else { false } }
         if node.spreadsEffects { spread.take(from: &node) }
