@@ -407,7 +407,7 @@ def main(src, dst):
     t = t.replace('__has_include(<CoreFoundation/CoreFoundation.h>)', '0 // The Swift module CoreFoundation brings it')
     # Apple's Foundation brings these. Swift has its own names for them, so there they are only for headers that Swift imports.
     # AppleNames.h has what GNUstep's headers lack. It takes over __nonnull, so it comes last.
-    open(p, 'w').write('#include <MacTypes.h>\n#include <TargetConditionals.h>\n' + t + '\n#import <Foundation/AppleNames.h>\n')
+    open(p, 'w').write('#include <MacTypes.h>\n#include <TargetConditionals.h>\n#include <SIMDarwinNames.h>\n' + t + '\n#import <Foundation/AppleNames.h>\n')
     shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'Foundation', 'AppleNames.h'), os.path.join(dst, 'Foundation'))
     p = os.path.join(dst, 'Foundation', 'NSObjCRuntime.h'); t = open(p).read()
     t, k = re.subn(r'\bSEL(\s+)NSSelectorFromString', r'SEL _Nonnull\1NSSelectorFromString', t)

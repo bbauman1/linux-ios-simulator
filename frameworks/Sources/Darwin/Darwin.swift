@@ -37,6 +37,13 @@ public func flistxattr(_ fd: Int32, _ names: UnsafeMutablePointer<CChar>!, _ siz
 /// Names the calling thread. Linux keeps the first 15 bytes.
 @discardableResult
 public func pthread_setname_np(_ name: UnsafePointer<CChar>) -> Int32 { sim_setthreadname(name) }
+/// What `dladdr` finds out about an address. Glibc's module leaves it out.
+public struct Dl_info {
+  public var dli_fname: UnsafePointer<CChar>?, dli_fbase: UnsafeMutableRawPointer?, dli_sname: UnsafePointer<CChar>?, dli_saddr: UnsafeMutableRawPointer?
+  public init() {}
+}
+public func dladdr(_ address: UnsafeRawPointer!, _ info: UnsafeMutablePointer<Dl_info>!) -> Int32 { _dladdr(address, info) }
+@_silgen_name("dladdr") private func _dladdr(_ address: UnsafeRawPointer?, _ info: UnsafeMutableRawPointer?) -> Int32
 @discardableResult
 public func pthread_threadid_np(_ thread: pthread_t, _ identifier: UnsafeMutablePointer<UInt64>!) -> Int32 {
   pthread_threadid_np(UnsafeRawPointer(bitPattern: thread), identifier)
