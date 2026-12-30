@@ -206,6 +206,10 @@ private struct OwnBarScreen: View {
     }
 }
 extension ContainerTests {
+    @Test func namedToolbarItemsShow() {
+        let h = phone(NavigationStack { Text("Page").toolbar(id: "bar") { ToolbarItem(id: "one", placement: .topBarTrailing) { Text("First") } } })
+        #expect(h.labels.contains("First"))
+    }
     @Test func appsWriteTheirOwnToolbarContent() {
         let h = phone(OwnBarScreen())
         #expect(h.labels.contains("First") && h.labels.contains("Add 0"))
