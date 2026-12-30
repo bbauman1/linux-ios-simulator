@@ -3,23 +3,33 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { TMBuffers = 31, TMTextures = 128, TMSamplers = 16, TMConstants = 64, TMLevels = 15, TMVersion = 2 };
+enum { TMBuffers = 31, TMTextures = 128, TMSamplers = 16, TMConstants = 64, TMLevels = 15, TMVersion = 3 };
 typedef struct {
   uint8_t *bytes[TMLevels];
   uint32_t width[TMLevels], height[TMLevels];
   size_t stride[TMLevels];
   uint32_t levels, format;  // an MTLPixelFormat
+  // Slices are layers, faces of cubes, and samples. `bytes` is the first one, and the others follow `slice` bytes apart. A level holds its depth planes one after the other.
+  uint32_t slices, samples, depth;  // depth is that of level 0. Zero means one.
+  size_t slice;
+  uint8_t swizzle[4], swizzled;     // values of MTLTextureSwizzle, used where `swizzled`
+  uint8_t volume;                   // 3D: samples between depth planes
 } TMTexture;
-// Address modes, filters and border colours have the values of Metal's enums.
-typedef struct { uint8_t s, t, mag, min, mip, pixels, border; } TMSampler;
+// Address modes, filters, border colours and comparisons have the values of Metal's enums. All zeros and s, t and so on is what
+// `sampler()` gives. Eight bytes, as argument buffers hold samplers by value.
+typedef struct {
+  uint64_t s : 3, t : 3, r : 3, mag : 1, min : 1, mip : 2, pixels : 1, border : 2, compare : 4;
+  uint64_t lodMin : 12, lodMax : 13;  // in 1/128. lodMax is one more, and 0 stands for no limit
+} TMSampler;
 typedef struct {
   void *buffers[TMBuffers];
   const TMTexture *textures[TMTextures];
   const TMSampler *samplers[TMSamplers];
   const void *constants[TMConstants];     // function constants that are set, by index
-  void *vertices[TMBuffers];              // for [[stage_in]] of a vertex function: attributes as four floats each
+  void *vertices[TMBuffers];              // for [[stage_in]] of a vertex function: attributes as four floats each, or four 32-bit integers
   size_t threadgroup[TMBuffers];          // bytes of threadgroup memory
   uint32_t vertexBase, instanceBase;
+  const float *patch;                     // [[position_in_patch]]
   void (*fibers)(void (*body)(void *context, uint32_t i), void *context, uint32_t count);  // runs `count` bodies that may call yield
   void (*yield)(void);                                                                      // until all have come here
 } TMArguments;
@@ -32,6 +42,8 @@ typedef struct {
   uint8_t front;
   float pointX, pointY, pointSize;  // the top left corner
   uint32_t primitive;
+  uint32_t sample, layer;           // for [[sample_id]] and [[render_target_array_index]]
+  const float *before;              // what the targets hold, as `colors`, for functions that read them
 } TMSpan;
 
 // SwiftUI's shader effects: one row of pixels. A parameter after the position takes the next value.
@@ -49,6 +61,29 @@ typedef struct {
   int32_t x, y, count;
 } TMEffectSpan;
 
+// What a function takes, for reflection and argument buffers. `type` and the texture's values are Metal's enums.
+typedef struct TMField {
+  const char *name;
+  uint32_t type, offset, size, align;
+  uint32_t count, stride;                   // of an array, whose element has `type`. A count of 0 is no array.
+  uint32_t textureType, textureData, access, isDepth, isPointer;
+  const struct TMField *fields;             // of a struct, or of the struct that a pointer points to
+  uint32_t fieldCount;
+  int32_t id;                               // [[id(n)]], or -1
+} TMField;
+enum { TMTakesBuffer = 0, TMTakesThreadgroup = 1, TMTakesTexture = 2, TMTakesSampler = 3 };
+typedef struct { uint32_t kind, index; TMField what; } TMParameter;
+typedef struct { const char *name; uint32_t type, index; } TMNamed;  // a function constant, or an attribute of [[stage_in]]
+typedef struct {
+  const TMParameter *parameters;
+  const TMNamed *constants, *attributes;
+  uint32_t parameterCount, constantCount, attributeCount;
+  int32_t layer, viewport;                  // where [[render_target_array_index]] and [[viewport_array_index]] are in a vertex function's result, or -1
+  uint8_t readsTargets, perSample, early, writesMask;
+  uint32_t mostThreads;                     // [[max_total_threads_per_threadgroup(n)]], or 0
+  uint32_t patch, points;                   // 1 for a triangle, 2 for a quad, and its control points
+} TMReflection;
+
 enum { TMVertex = 1, TMFragment = 2, TMKernel = 3, TMEffect = 4 };
 typedef struct {
   const char *name;
@@ -65,5 +100,6 @@ typedef struct {
   // Effect: writes four floats per pixel, a premultiplied color, or a position in the first two where `moves`.
   uint32_t values, takesLayer, takesColor, moves;  // `values` counts the parameters after the position that take one. takesColor: the first is a half4
   void (*effect)(const TMEffectSpan *span, float *out);
+  const TMReflection *more;  // vertex, fragment and kernel functions have one
 } TMFunction;
 typedef const TMFunction *(*TMFunctions)(uint32_t version, uint32_t *count);  // named tapsim_metal_functions

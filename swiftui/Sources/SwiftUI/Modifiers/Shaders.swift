@@ -53,6 +53,13 @@ public struct Shader: Equatable, Sendable {
     public var function: ShaderFunction, arguments: [Argument], dithersColor = false
     public init(function: ShaderFunction, arguments: [Argument]) { (self.function, self.arguments) = (function, arguments) }
 
+    public struct UsageType: Hashable, Sendable {
+        private let value: Int
+        public static let shapeStyle = Self(value: 0), colorEffect = Self(value: 1), distortionEffect = Self(value: 2), layerEffect = Self(value: 3)
+    }
+    /// Shaders are compiled together with the app here, so there is nothing to wait for.
+    public func compile(as type: UsageType) async throws {}
+
     func resolve(in env: EnvironmentValues) -> ResolvedShader {
         ResolvedShader(library: function.library.path, name: function.name, values: arguments.map {
             switch $0.value {

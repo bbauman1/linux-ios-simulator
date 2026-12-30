@@ -19,6 +19,9 @@ import Testing
         func fills(_ view: some View) -> Set<Color.Resolved> { Set(all(view).compactMap { if case .shape(_, .color(let color), _) = $0.content { color } else { nil } }) }
         let button = Button("a") {}.buttonStyle(.bordered)
         #expect(fills(button.accentColor(.red)) == fills(button) && fills(button.tint(.red)) != fills(button))
+        // `Color.accentColor` follows `accentColor`, not `tint`, so a title in it can be read on a button with a white tint.
+        let dot = Circle().fill(Color.accentColor)
+        #expect(fills(dot.tint(.red)) == fills(dot) && fills(dot.accentColor(.red).tint(.green)) == fills(dot.accentColor(.red)) && fills(dot.accentColor(.red)) != fills(dot))
     }
     @Test func innerShadowsStayInside() {
         let nodes = all(Circle().fill(.blue.shadow(.inner(radius: 3))))

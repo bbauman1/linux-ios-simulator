@@ -137,6 +137,8 @@ static void hit(double x, double y, double w, double h, int action, int index) {
 static double list_top(void) { return top + 116; }
 static double max_scroll(void) { return fmax(0, item_count * ROW + bottom + 16 - (H - list_top())); }
 
+static int frames;
+
 static void draw_list(void) {
     double y0 = list_top();
     int remaining = 0;
@@ -284,6 +286,14 @@ static void draw(cairo_surface_t *surface) {
     round_rect(W / 2 - 68, H - 12, 136, 5, 2.5, TEXT);
     cairo_restore(cr);
     cairo_surface_flush(surface);
+    if (getenv("FAKE_NOISE")) { /* like a photo that scrolls: no two pixels in a row are the same */
+        unsigned char *data = cairo_image_surface_get_data(surface);
+        int stride = cairo_image_surface_get_stride(surface), width = cairo_image_surface_get_width(surface), height = cairo_image_surface_get_height(surface);
+        for (int y = height / 4; y < height / 4 * 3; y++)
+            for (int x = 0; x < width; x++) ((uint32_t *)(void *)(data + (size_t)y * (size_t)stride))[x] = 0xFF000000u | ((uint32_t)(y * 9176 + x * 40503 + frames * 7919) * 2654435761u >> 8);
+        frames++;
+        cairo_surface_mark_dirty(surface);
+    }
     simlink_send_frame(sim, cairo_image_surface_get_data(surface),
                        cairo_image_surface_get_width(surface),
                        cairo_image_surface_get_height(surface),

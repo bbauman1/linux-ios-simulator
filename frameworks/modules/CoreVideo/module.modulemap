@@ -1,0 +1,13 @@
+// Only so that "import CoreVideo.CVPixelBuffer" compiles. Any part brings the whole Swift module.
+module CoreVideo [system] {
+  module CVPixelBuffer {}
+  module CVImageBuffer {}
+  module CVBuffer {}
+  module CVBase {}
+  module CVReturn {}
+  module CVPixelBufferPool {}
+  module CVPixelFormatDescription {}
+  module CVMetalTexture {}
+  module CVMetalTextureCache {}
+  module CVHostTime {}
+}

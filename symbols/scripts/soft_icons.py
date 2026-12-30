@@ -452,7 +452,7 @@ def speaker(w, solid):
 
 
 def _speaker_waves(w, solid, n, x):
-    return union(_cone(w, solid, x, 0.95), *(curve(w, x - 4, 0, r, r, -a, a) for r, a in ((98, 27), (134, 33), (170, 36))[:n]))
+    return union(_cone(w, solid, x, 0.95), *(curve(fine(w, 23), x - 4, 0, r, r, -a, a) for r, a in ((98, 27), (134, 33), (170, 36))[:n]))
 
 
 def speaker_1(w, solid):
@@ -667,3 +667,103 @@ def people_in_line(w, solid):
             drawing = union(drawing, subtract(shape, cover) if x > -88 else shape)
         cover = union(cover, *(grown(p) for p in _figure(x, y, k)))
     return drawing
+
+
+def _head(x, y, degrees, w, size=34):
+    """An arrow head with its tip at (x, y), pointing to `degrees` (0 is right, 90 is down)."""
+    ends = [math.radians(degrees + 180 + turn) for turn in (-45, 45)]
+    a, b = ((x + size * math.cos(e), y + size * math.sin(e)) for e in ends)
+    return line(w, a, (x, y), b)
+
+
+def _ring_arrow(w, r, start, end, size=34):
+    """Part of a circle with an arrow head at its end, clockwise for end > start."""
+    e = math.radians(end)
+    way = 1 if end > start else -1
+    # The head leans inwards a little, so that it looks straight on the curve.
+    return union(curve(w, 0, 0, r, r, start, end), _head(r * math.cos(e), r * math.sin(e), end + way * 78, w, size))
+
+
+def circle_arrow(w, solid):
+    return _ring_arrow(w, 100, -20, 290, 40)
+
+
+def leaf_in_circle_arrow(w, solid):
+    t = fine(w)
+    blade = polygon((-46, 40, 34), (-46, -30, 58), (48, -46, 10), (40, 40, 58))
+    vein = line(t * 0.8, (-58, 54), (6, -8))
+    leaf = union(subtract(blade, grown(vein, 7)), vein) if solid else union(shell(blade, t, False), vein)
+    return union(_ring_arrow(w, 112, -20, 290, 38), leaf)
+
+
+def memories(w, solid):
+    dots = [disc(100 * math.cos(math.radians(a)), 100 * math.sin(math.radians(a)), w * 0.55) for a in (112, 135, 158, 181, 204, 227, 250)]
+    return union(curve(w, 0, 0, 100, 100, -90, 90), *dots, polygon((-28, -46, 10), (50, 0, 10), (-28, 46, 10)))
+
+
+def fireworks(w, solid):
+    """A large burst with a small one beside it, and the trail of the large one."""
+    t = fine(w, 24)
+    marks = []
+    for x, y, a, b, n, turn in ((-22, -30, 34, 82, 10, 18), (84, 66, 17, 42, 8, 0)):
+        for i in range(n):
+            angle = math.radians(turn + 360 / n * i)
+            if x < 0 and i == 2:
+                continue  # room for the trail
+            c, s = math.cos(angle), math.sin(angle)
+            marks.append(line(t if x < 0 else t * 0.8, (x + a * c, y + a * s), (x + b * c, y + b * s)))
+    return union(*marks, line(t, (-22, 6), (-22, 116)))
+
+
+def rain(w, solid):
+    return union(*(line(w, (x + 10, -17), (x - 10, 17)) for x in (-62, 0, 62)))
+
+
+def crop_rotate(w, solid):
+    frame = union(line(w, (-48, -78), (-48, 48), (78, 48)), line(w, (-78, -48), (48, -48), (48, 78)))
+    return union(frame, _ring_arrow(w, 122, -72, -14, 30), _ring_arrow(w, 122, 108, 166, 30))
+
+
+def fax(w, solid):
+    t = fine(w)
+    handset = rect(-134, -52, 58, 158, 26)
+    body = rect(-62, -52, 196, 158, 30)
+    paper = subtract(shell(rect(-34, -118, 140, 110, 18), w, False), rect(-60, -52 + (0 if solid else w * 0.5), 200, 100, 0.01))
+    if solid:
+        paper = subtract(paper, grown(body, 0.5))
+    keys = [disc(x, y, 5 + t * 0.4) for y in (22, 62) for x in (24, 60, 96)]
+    return union(paper, detail(shell(body, w, solid), union(*keys, line(t, (-28, 22), (-28, 62))), solid), shell(handset, w, solid))
+
+
+def square_in_text(w, solid):
+    """A page with a small picture and lines of text."""
+    t = fine(w)
+    marks = union(rect(-68, -66, 56, 56, 14), line(t, (16, -56), (62, -56)), line(t, (16, -20), (62, -20)),
+                  line(t, (-62, 20), (62, 20)), line(t, (-62, 56), (30, 56)))
+    k = 1 if solid else min(1, 1 - (w - 18.5) / 80)  # heavy frames leave less room
+    return detail(square(w, solid), marks.transform(k, 0, 0, k, 128 - 128 * k, 128 - 128 * k), solid)
+
+
+def small_widget(w, solid):
+    """A home screen with one small widget in its corner."""
+    frame = rect(-108, -108, 216, 216, 58)
+    tile = rect(-66, -66, 74, 74, 22)
+    return detail(shell(frame, w, solid), tile, solid)
+
+
+def squares_dashed_overlap(w, solid):
+    a, b = rect(-112, -112, 156, 156, 38), rect(-44, -44, 156, 156, 38)
+    shared = clip(a, b)
+    outline = shell(union(a, b), w, False)
+    # Three dashes along each inner side of the shared part, clear of the outline.
+    t = fine(w, 22)
+    dashes = [line(t, *ends) for ends in (((-34, -8), (-34, 6)), ((-6, -34), (8, -34)), ((34, -6), (34, 8)), ((-8, 34), (6, 34)))]
+    return union(outline, *dashes)
+
+
+def selection_pins(w, solid):
+    """The two handles of a text selection, with arrows that move them apart."""
+    r = 9 + w * 0.6
+    pins = [line(w, (-44, -70), (-44, 96)), disc(-44, -84, r), line(w, (44, -96), (44, 70)), disc(44, 84, r)]
+    arrows = [line(w, (-122, 0), (-78, 0)), _head(-126, 0, 180, w, 32), line(w, (122, 0), (78, 0)), _head(126, 0, 0, w, 32)]
+    return union(*pins, *arrows)
