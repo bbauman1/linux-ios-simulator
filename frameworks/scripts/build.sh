@@ -92,7 +92,7 @@ for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth Ad
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &
-(swift_module AudioToolbox Sources/AudioToolbox -swift-version 6; swift_module AudioUnit Sources/AudioUnit -swift-version 6) &
+(swift_module CoreMIDI Sources/CoreMIDI -swift-version 5; swift_module AudioToolbox Sources/AudioToolbox -swift-version 6; swift_module AudioUnit Sources/AudioUnit -swift-version 6) &
 for name in Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 # The world map, the cities and the reader of map servers, for CoreLocation and MapKit
 clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"

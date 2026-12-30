@@ -138,28 +138,6 @@ public protocol AUAudioUnitFactory {
 extension AUAudioUnitFactory {
   public func createAudioUnit(with: AudioComponentDescription) throws -> AUAudioUnit { throw _unavailable() }
 }
-open class AUParameter: NSObject, @unchecked Sendable {
-  open var unit: AudioUnitParameterUnit = .absoluteCents
-  open var unitName: String? = nil
-  open var flags: AudioUnitParameterOptions = []
-  open var valueStrings: [String]? = nil
-  open var dependentParameters: [NSNumber]? = nil
-}
-open class AUParameterGroup: NSObject, @unchecked Sendable {
-  open var allParameters: [AUParameter] = []
-  open var children: [AUParameterNode] = []
-}
-open class AUParameterNode: NSObject, @unchecked Sendable {
-  open var identifier: String = ""
-  open var keyPath: String = ""
-  open var displayName: String = ""
-  open func displayName(withLength: Int) -> String { _idle(); return "" }
-}
-open class AUParameterTree: NSObject, @unchecked Sendable {
-  public static func createGroup(withIdentifier: String, name: String, children: [AUParameterNode]) -> AUParameterGroup { _idle(); return AUParameterGroup() }
-  public static func createGroupTemplate(_ a: [AUParameterNode]) -> AUParameterGroup { _idle(); return AUParameterGroup() }
-  public static func createTree(withChildren: [AUParameterNode]) -> AUParameterTree { _idle(); return AUParameterTree() }
-}
 public struct AudioComponentPlugInInterface: @unchecked Sendable {
   private var _Close: ((UnsafeMutableRawPointer) -> OSStatus)?; public var Close: (UnsafeMutableRawPointer) -> OSStatus { get { _Close ?? _missing() } set { _Close = newValue } }
   public var reserved: UnsafeMutableRawPointer? = nil
@@ -559,8 +537,8 @@ public struct AUNumVersion: @unchecked Sendable {
   public init(nonRelRev: UInt8, stage: UInt8, minorAndBugRev: UInt8, majorRev: UInt8) { self.nonRelRev = nonRelRev; self.stage = stage; self.minorAndBugRev = minorAndBugRev; self.majorRev = majorRev }
 }
 public struct AUParameterAutomationEvent: @unchecked Sendable {
+  public var hostTime: UInt64 = 0, address: AUParameterAddress = 0, value: AUValue = 0
   public var eventType: AUParameterAutomationEventType = .release
-  public var hostTime: UInt64 = 0
   public var reserved: UInt64 = 0
   public init() {  }
 }
@@ -585,12 +563,8 @@ public struct AUPreset: @unchecked Sendable {
   public init() {  }
   public init(presetNumber: Int32, presetName: Unmanaged<CFString>? = nil) { self.presetNumber = presetNumber; self.presetName = presetName }
 }
-public struct AUPresetEvent: @unchecked Sendable {
-  private var _preset: Unmanaged<CFPropertyList>?; public var preset: Unmanaged<CFPropertyList> { get { _preset ?? _missing() } set { _preset = newValue } }
-  init() {}
-}
 public struct AURecordedParameterEvent: @unchecked Sendable {
-  public var hostTime: UInt64 = 0
+  public var hostTime: UInt64 = 0, address: AUParameterAddress = 0, value: AUValue = 0
   public init() {  }
 }
 public struct AURenderEvent: @unchecked Sendable {
@@ -628,42 +602,12 @@ public struct AUSamplerInstrumentData: @unchecked Sendable {
   public init(fileURL: Unmanaged<CFURL>, instrumentType: UInt8, bankMSB: UInt8, bankLSB: UInt8, presetID: UInt8) { self.fileURL = fileURL; self.instrumentType = instrumentType; self.bankMSB = bankMSB; self.bankLSB = bankLSB; self.presetID = presetID }
   init() {}
 }
-public struct ExtendedNoteOnEvent: @unchecked Sendable {
-  private var _duration: Float32?; public var duration: Float32 { get { _duration ?? _missing() } set { _duration = newValue } }
-  private var _extendedParams: MusicDeviceNoteParams?; public var extendedParams: MusicDeviceNoteParams { get { _extendedParams ?? MusicDeviceNoteParams() } set { _extendedParams = newValue } }
-  public init() {  }
-}
-public struct ExtendedTempoEvent: @unchecked Sendable {
-  private var _bpm: Float64?; public var bpm: Float64 { get { _bpm ?? _missing() } set { _bpm = newValue } }
-  public init() {  }
-  public init(bpm: Float64) { self.bpm = bpm }
-}
-public struct MusicEventUserData: @unchecked Sendable {
-  public var data: UInt8 = 0
-  public var length: UInt32 = 0
-  public init() {  }
-  public init(length: UInt32, data: UInt8) { self.length = length; self.data = data }
-}
-public struct ParameterEvent: @unchecked Sendable {
-  public init() {  }
-}
-public struct MusicDeviceNoteParams: @unchecked Sendable {
-  public var argCount: UInt32 = 0
-  private var _mControls: NoteParamsControlValue?; public var mControls: NoteParamsControlValue { get { _mControls ?? NoteParamsControlValue() } set { _mControls = newValue } }
-  private var _mPitch: Float32?; public var mPitch: Float32 { get { _mPitch ?? _missing() } set { _mPitch = newValue } }
-  private var _mVelocity: Float32?; public var mVelocity: Float32 { get { _mVelocity ?? _missing() } set { _mVelocity = newValue } }
-  public init() {  }
-  public init(argCount: UInt32, mPitch: Float32, mVelocity: Float32, mControls: NoteParamsControlValue) { self.argCount = argCount; self.mPitch = mPitch; self.mVelocity = mVelocity; self.mControls = mControls }
-}
 public struct MusicDeviceStdNoteParams: @unchecked Sendable {
   public var argCount: UInt32 = 0
   private var _mPitch: Float32?; public var mPitch: Float32 { get { _mPitch ?? _missing() } set { _mPitch = newValue } }
   private var _mVelocity: Float32?; public var mVelocity: Float32 { get { _mVelocity ?? _missing() } set { _mVelocity = newValue } }
   public init() {  }
   public init(argCount: UInt32, mPitch: Float32, mVelocity: Float32) { self.argCount = argCount; self.mPitch = mPitch; self.mVelocity = mVelocity }
-}
-public struct NoteParamsControlValue: @unchecked Sendable {
-  public init() {  }
 }
 public struct MusicSequenceFileFlags: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32
@@ -675,43 +619,6 @@ public struct MusicSequenceLoadFlags: OptionSet, @unchecked Sendable {
   public init(rawValue: UInt32) { self.rawValue = rawValue }
   public static let smf_ChannelsToTracks = MusicSequenceLoadFlags(rawValue: 1 << 0)
   public static let smf_PreserveTracks = MusicSequenceLoadFlags(rawValue: 0)
-}
-public struct MusicTrackLoopInfo: @unchecked Sendable {
-  public var numberOfLoops: Int32 = 0
-  public init() {  }
-}
-public struct MIDIChannelMessage: @unchecked Sendable {
-  public var data1: UInt8 = 0
-  public var data2: UInt8 = 0
-  public var reserved: UInt8 = 0
-  public var status: UInt8 = 0
-  public init() {  }
-  public init(status: UInt8, data1: UInt8, data2: UInt8, reserved: UInt8) { self.status = status; self.data1 = data1; self.data2 = data2; self.reserved = reserved }
-}
-public struct MIDIMetaEvent: @unchecked Sendable {
-  public var data: UInt8 = 0
-  public var dataLength: UInt32 = 0
-  public var metaEventType: UInt8 = 0
-  public var unused1: UInt8 = 0
-  public var unused2: UInt8 = 0
-  public var unused3: UInt8 = 0
-  public init() {  }
-  public init(metaEventType: UInt8, unused1: UInt8, unused2: UInt8, unused3: UInt8, dataLength: UInt32, data: UInt8) { self.metaEventType = metaEventType; self.unused1 = unused1; self.unused2 = unused2; self.unused3 = unused3; self.dataLength = dataLength; self.data = data }
-}
-public struct MIDINoteMessage: @unchecked Sendable {
-  public var channel: UInt8 = 0
-  private var _duration: Float32?; public var duration: Float32 { get { _duration ?? _missing() } set { _duration = newValue } }
-  public var note: UInt8 = 0
-  public var releaseVelocity: UInt8 = 0
-  public var velocity: UInt8 = 0
-  public init() {  }
-  public init(channel: UInt8, note: UInt8, velocity: UInt8, releaseVelocity: UInt8, duration: Float32) { self.channel = channel; self.note = note; self.velocity = velocity; self.releaseVelocity = releaseVelocity; self.duration = duration }
-}
-public struct MIDIRawData: @unchecked Sendable {
-  public var data: UInt8 = 0
-  public var length: UInt32 = 0
-  public init() {  }
-  public init(length: UInt32, data: UInt8) { self.length = length; self.data = data }
 }
 public enum MusicSequenceFileTypeID: UInt32, Sendable {
   case midiType = 1835623529
@@ -1095,15 +1002,6 @@ public enum CAClockTimebase: UInt32, Sendable {
   case audioOutputUnit
   case hostTime
 }
-public struct CABarBeatTime: @unchecked Sendable {
-  public var bar: Int32 = 0
-  public var beat: UInt16 = 0
-  public var reserved: UInt16 = 0
-  public var subbeat: UInt16 = 0
-  public var subbeatDivisor: UInt16 = 0
-  public init() {  }
-  public init(bar: Int32, beat: UInt16, subbeat: UInt16, subbeatDivisor: UInt16, reserved: UInt16) { self.bar = bar; self.beat = beat; self.subbeat = subbeat; self.subbeatDivisor = subbeatDivisor; self.reserved = reserved }
-}
 public struct CAMeterTrackEntry: @unchecked Sendable {
   public var meterDenom: UInt16 = 0
   public var meterNumer: UInt16 = 0
@@ -1239,28 +1137,28 @@ public let kAudioUnitClumpID_System: Int = 0
 // let kAudioUnitOfflineProperty_PreflightName: AudioUnitPropertyID
 // let kAudioUnitOfflineProperty_PreflightRequirements: AudioUnitPropertyID
 // let kAudioUnitOfflineProperty_StartOffset: AudioUnitPropertyID
-// let kAUGroupParameterID_AllNotesOff: AudioUnitParameterID
-// let kAUGroupParameterID_AllSoundOff: AudioUnitParameterID
-// let kAUGroupParameterID_ChannelPressure: AudioUnitParameterID
-// let kAUGroupParameterID_DataEntry: AudioUnitParameterID
-// let kAUGroupParameterID_DataEntry_LSB: AudioUnitParameterID
-// let kAUGroupParameterID_Expression: AudioUnitParameterID
-// let kAUGroupParameterID_Expression_LSB: AudioUnitParameterID
-// let kAUGroupParameterID_Foot: AudioUnitParameterID
-// let kAUGroupParameterID_Foot_LSB: AudioUnitParameterID
-// let kAUGroupParameterID_KeyPressure: AudioUnitParameterID
-// let kAUGroupParameterID_KeyPressure_FirstKey: AudioUnitParameterID
-// let kAUGroupParameterID_KeyPressure_LastKey: AudioUnitParameterID
-// let kAUGroupParameterID_ModWheel: AudioUnitParameterID
-// let kAUGroupParameterID_ModWheel_LSB: AudioUnitParameterID
-// let kAUGroupParameterID_Pan: AudioUnitParameterID
-// let kAUGroupParameterID_Pan_LSB: AudioUnitParameterID
-// let kAUGroupParameterID_PitchBend: AudioUnitParameterID
-// let kAUGroupParameterID_ResetAllControllers: AudioUnitParameterID
-// let kAUGroupParameterID_Sostenuto: AudioUnitParameterID
-// let kAUGroupParameterID_Sustain: AudioUnitParameterID
-// let kAUGroupParameterID_Volume: AudioUnitParameterID
-// let kAUGroupParameterID_Volume_LSB: AudioUnitParameterID
+public let kAUGroupParameterID_AllNotesOff: AudioUnitParameterID = 123
+public let kAUGroupParameterID_AllSoundOff: AudioUnitParameterID = 120
+public let kAUGroupParameterID_ChannelPressure: AudioUnitParameterID = 208
+public let kAUGroupParameterID_DataEntry: AudioUnitParameterID = 6
+public let kAUGroupParameterID_DataEntry_LSB: AudioUnitParameterID = 38
+public let kAUGroupParameterID_Expression: AudioUnitParameterID = 11
+public let kAUGroupParameterID_Expression_LSB: AudioUnitParameterID = 43
+public let kAUGroupParameterID_Foot: AudioUnitParameterID = 4
+public let kAUGroupParameterID_Foot_LSB: AudioUnitParameterID = 36
+public let kAUGroupParameterID_KeyPressure: AudioUnitParameterID = 160
+public let kAUGroupParameterID_KeyPressure_FirstKey: AudioUnitParameterID = 256
+public let kAUGroupParameterID_KeyPressure_LastKey: AudioUnitParameterID = 383
+public let kAUGroupParameterID_ModWheel: AudioUnitParameterID = 1
+public let kAUGroupParameterID_ModWheel_LSB: AudioUnitParameterID = 33
+public let kAUGroupParameterID_Pan: AudioUnitParameterID = 10
+public let kAUGroupParameterID_Pan_LSB: AudioUnitParameterID = 42
+public let kAUGroupParameterID_PitchBend: AudioUnitParameterID = 224
+public let kAUGroupParameterID_ResetAllControllers: AudioUnitParameterID = 121
+public let kAUGroupParameterID_Sostenuto: AudioUnitParameterID = 66
+public let kAUGroupParameterID_Sustain: AudioUnitParameterID = 64
+public let kAUGroupParameterID_Volume: AudioUnitParameterID = 7
+public let kAUGroupParameterID_Volume_LSB: AudioUnitParameterID = 39
 public let kAudioUnitAddPropertyListenerSelect: Int = 10
 public let kAudioUnitAddRenderNotifySelect: Int = 15
 public let kAudioUnitComplexRenderSelect: Int = 19
@@ -1304,21 +1202,21 @@ public let kAudioUnitParameterFlag_Global: Int = 0
 public let kAudioUnitParameterFlag_Group: Int = 0
 public let kAudioUnitParameterFlag_Input: Int = 0
 public let kAudioUnitParameterFlag_Output: Int = 0
-// let kMultibandFilter_Bandwidth1: AudioUnitParameterID
-// let kMultibandFilter_Bandwidth2: AudioUnitParameterID
-// let kMultibandFilter_Bandwidth3: AudioUnitParameterID
-// let kMultibandFilter_CenterFreq1: AudioUnitParameterID
-// let kMultibandFilter_CenterFreq2: AudioUnitParameterID
-// let kMultibandFilter_CenterFreq3: AudioUnitParameterID
-// let kMultibandFilter_CenterGain1: AudioUnitParameterID
-// let kMultibandFilter_CenterGain2: AudioUnitParameterID
-// let kMultibandFilter_CenterGain3: AudioUnitParameterID
-// let kMultibandFilter_HighFilterType: AudioUnitParameterID
-// let kMultibandFilter_HighFrequency: AudioUnitParameterID
-// let kMultibandFilter_HighGain: AudioUnitParameterID
-// let kMultibandFilter_LowFilterType: AudioUnitParameterID
-// let kMultibandFilter_LowFrequency: AudioUnitParameterID
-// let kMultibandFilter_LowGain: AudioUnitParameterID
+public let kMultibandFilter_Bandwidth1: AudioUnitParameterID = 5
+public let kMultibandFilter_Bandwidth2: AudioUnitParameterID = 8
+public let kMultibandFilter_Bandwidth3: AudioUnitParameterID = 11
+public let kMultibandFilter_CenterFreq1: AudioUnitParameterID = 3
+public let kMultibandFilter_CenterFreq2: AudioUnitParameterID = 6
+public let kMultibandFilter_CenterFreq3: AudioUnitParameterID = 9
+public let kMultibandFilter_CenterGain1: AudioUnitParameterID = 4
+public let kMultibandFilter_CenterGain2: AudioUnitParameterID = 7
+public let kMultibandFilter_CenterGain3: AudioUnitParameterID = 10
+public let kMultibandFilter_HighFilterType: AudioUnitParameterID = 12
+public let kMultibandFilter_HighFrequency: AudioUnitParameterID = 13
+public let kMultibandFilter_HighGain: AudioUnitParameterID = 14
+public let kMultibandFilter_LowFilterType: AudioUnitParameterID = 0
+public let kMultibandFilter_LowFrequency: AudioUnitParameterID = 1
+public let kMultibandFilter_LowGain: AudioUnitParameterID = 2
 // let kAudioOfflineUnitProperty_InputSize: AudioUnitPropertyID
 // let kAudioOfflineUnitProperty_OutputSize: AudioUnitPropertyID
 // let kAudioUnitProperty_BusCount: AudioUnitPropertyID
@@ -1340,7 +1238,7 @@ public let kOfflinePreflight_Required: Int = 0
 // let kAudioUnitProperty_ScheduledFileNumberBuffers: AudioUnitPropertyID
 // let kAudioUnitProperty_ScheduledFilePrime: AudioUnitPropertyID
 // let kAudioUnitProperty_ScheduledFileRegion: AudioUnitPropertyID
-// let kAUParameterListener_AnyParameter: AudioUnitParameterID
+public let kAUParameterListener_AnyParameter: AudioUnitParameterID = 4294967295
 public let kAudioComponentErr_InstanceInvalidated: OSStatus = -66749
 public let kAudioComponentErr_InstanceTimedOut: OSStatus = -66754
 public let kOtherPluginFormat_AU: UInt32 = 0
@@ -1409,37 +1307,37 @@ public let kRenderQuality_Min: Int = 0
 // let kAudioUnitProperty_TailTime: AudioUnitPropertyID
 public let kAudioUnitSubType_3DMixer: UInt32 = 0
 public let kAudioUnitSubType_StereoMixer: UInt32 = 0
-// let kSpatialMixerParam_Azimuth: AudioUnitParameterID
-// let kSpatialMixerParam_Distance: AudioUnitParameterID
-// let kSpatialMixerParam_Elevation: AudioUnitParameterID
-// let kSpatialMixerParam_Enable: AudioUnitParameterID
-// let kSpatialMixerParam_Gain: AudioUnitParameterID
-// let kSpatialMixerParam_GlobalReverbGain: AudioUnitParameterID
-// let kSpatialMixerParam_MaxGain: AudioUnitParameterID
-// let kSpatialMixerParam_MinGain: AudioUnitParameterID
-// let kSpatialMixerParam_ObstructionAttenuation: AudioUnitParameterID
-// let kSpatialMixerParam_OcclusionAttenuation: AudioUnitParameterID
-// let kSpatialMixerParam_PlaybackRate: AudioUnitParameterID
-// let kSpatialMixerParam_ReverbBlend: AudioUnitParameterID
-// let kSpatialMixerParam_HeadPitch: AudioUnitParameterID
-// let kSpatialMixerParam_HeadRoll: AudioUnitParameterID
-// let kSpatialMixerParam_HeadYaw: AudioUnitParameterID
-// let kPannerParam_Azimuth: AudioUnitParameterID
-// let kPannerParam_CoordScale: AudioUnitParameterID
-// let kPannerParam_Distance: AudioUnitParameterID
-// let kPannerParam_Elevation: AudioUnitParameterID
-// let kPannerParam_Gain: AudioUnitParameterID
-// let kPannerParam_RefDistance: AudioUnitParameterID
-// let kMatrixMixerParam_Enable: AudioUnitParameterID
-// let kMatrixMixerParam_PostAveragePower: AudioUnitParameterID
-// let kMatrixMixerParam_PostAveragePowerLinear: AudioUnitParameterID
-// let kMatrixMixerParam_PostPeakHoldLevel: AudioUnitParameterID
-// let kMatrixMixerParam_PostPeakHoldLevelLinear: AudioUnitParameterID
-// let kMatrixMixerParam_PreAveragePower: AudioUnitParameterID
-// let kMatrixMixerParam_PreAveragePowerLinear: AudioUnitParameterID
-// let kMatrixMixerParam_PrePeakHoldLevel: AudioUnitParameterID
-// let kMatrixMixerParam_PrePeakHoldLevelLinear: AudioUnitParameterID
-// let kMatrixMixerParam_Volume: AudioUnitParameterID
+public let kSpatialMixerParam_Azimuth: AudioUnitParameterID = 0
+public let kSpatialMixerParam_Distance: AudioUnitParameterID = 2
+public let kSpatialMixerParam_Elevation: AudioUnitParameterID = 1
+public let kSpatialMixerParam_Enable: AudioUnitParameterID = 5
+public let kSpatialMixerParam_Gain: AudioUnitParameterID = 3
+public let kSpatialMixerParam_GlobalReverbGain: AudioUnitParameterID = 9
+public let kSpatialMixerParam_MaxGain: AudioUnitParameterID = 7
+public let kSpatialMixerParam_MinGain: AudioUnitParameterID = 6
+public let kSpatialMixerParam_ObstructionAttenuation: AudioUnitParameterID = 11
+public let kSpatialMixerParam_OcclusionAttenuation: AudioUnitParameterID = 10
+public let kSpatialMixerParam_PlaybackRate: AudioUnitParameterID = 4
+public let kSpatialMixerParam_ReverbBlend: AudioUnitParameterID = 8
+public let kSpatialMixerParam_HeadPitch: AudioUnitParameterID = 20
+public let kSpatialMixerParam_HeadRoll: AudioUnitParameterID = 21
+public let kSpatialMixerParam_HeadYaw: AudioUnitParameterID = 19
+public let kPannerParam_Azimuth: AudioUnitParameterID = 1
+public let kPannerParam_CoordScale: AudioUnitParameterID = 4
+public let kPannerParam_Distance: AudioUnitParameterID = 3
+public let kPannerParam_Elevation: AudioUnitParameterID = 2
+public let kPannerParam_Gain: AudioUnitParameterID = 0
+public let kPannerParam_RefDistance: AudioUnitParameterID = 5
+public let kMatrixMixerParam_Enable: AudioUnitParameterID = 1
+public let kMatrixMixerParam_PostAveragePower: AudioUnitParameterID = 3000
+public let kMatrixMixerParam_PostAveragePowerLinear: AudioUnitParameterID = 7000
+public let kMatrixMixerParam_PostPeakHoldLevel: AudioUnitParameterID = 4000
+public let kMatrixMixerParam_PostPeakHoldLevelLinear: AudioUnitParameterID = 8000
+public let kMatrixMixerParam_PreAveragePower: AudioUnitParameterID = 1000
+public let kMatrixMixerParam_PreAveragePowerLinear: AudioUnitParameterID = 5000
+public let kMatrixMixerParam_PrePeakHoldLevel: AudioUnitParameterID = 2000
+public let kMatrixMixerParam_PrePeakHoldLevelLinear: AudioUnitParameterID = 6000
+public let kMatrixMixerParam_Volume: AudioUnitParameterID = 0
 // let kMultiChannelMixerParam_Enable: AudioUnitParameterID
 // let kMultiChannelMixerParam_Pan: AudioUnitParameterID
 // let kMultiChannelMixerParam_PostAveragePower: AudioUnitParameterID
@@ -1459,58 +1357,58 @@ public let kAudioUnitSubType_StereoMixer: UInt32 = 0
 // let kAudioUnitProperty_SpatialMixerAnyInputIsUsingPersonalizedHRTF: AudioUnitPropertyID
 // let kAudioUnitProperty_SpatialMixerEnableHeadTracking: AudioUnitPropertyID
 // let kAudioUnitProperty_SpatialMixerPersonalizedHRTFMode: AudioUnitPropertyID
-// let kStereoMixerParam_Pan: AudioUnitParameterID
-// let kStereoMixerParam_PostAveragePower: AudioUnitParameterID
-// let kStereoMixerParam_PostPeakHoldLevel: AudioUnitParameterID
-// let kStereoMixerParam_PreAveragePower: AudioUnitParameterID
-// let kStereoMixerParam_PrePeakHoldLevel: AudioUnitParameterID
-// let kStereoMixerParam_Volume: AudioUnitParameterID
+public let kStereoMixerParam_Pan: AudioUnitParameterID = 1
+public let kStereoMixerParam_PostAveragePower: AudioUnitParameterID = 3000
+public let kStereoMixerParam_PostPeakHoldLevel: AudioUnitParameterID = 4000
+public let kStereoMixerParam_PreAveragePower: AudioUnitParameterID = 1000
+public let kStereoMixerParam_PrePeakHoldLevel: AudioUnitParameterID = 2000
+public let kStereoMixerParam_Volume: AudioUnitParameterID = 0
 // let kAudioUnitProperty_InputAnchorTimeStamp: AudioUnitPropertyID
 // let kAudioUnitProperty_MatrixDimensions: AudioUnitPropertyID
 // let kAudioUnitProperty_MatrixLevels: AudioUnitPropertyID
 // let kAudioUnitProperty_MeterClipping: AudioUnitPropertyID
 // let kAudioUnitProperty_MeteringMode: AudioUnitPropertyID
-// let k3DMixerParam_Azimuth: AudioUnitParameterID
-// let k3DMixerParam_Distance: AudioUnitParameterID
-// let k3DMixerParam_Elevation: AudioUnitParameterID
-// let k3DMixerParam_Enable: AudioUnitParameterID
-// let k3DMixerParam_Gain: AudioUnitParameterID
-// let k3DMixerParam_GlobalReverbGain: AudioUnitParameterID
-// let k3DMixerParam_MaxGain: AudioUnitParameterID
-// let k3DMixerParam_MinGain: AudioUnitParameterID
-// let k3DMixerParam_ObstructionAttenuation: AudioUnitParameterID
-// let k3DMixerParam_OcclusionAttenuation: AudioUnitParameterID
-// let k3DMixerParam_PlaybackRate: AudioUnitParameterID
-// let k3DMixerParam_PostAveragePower: AudioUnitParameterID
-// let k3DMixerParam_PostPeakHoldLevel: AudioUnitParameterID
-// let k3DMixerParam_PreAveragePower: AudioUnitParameterID
-// let k3DMixerParam_PrePeakHoldLevel: AudioUnitParameterID
-// let k3DMixerParam_ReverbBlend: AudioUnitParameterID
-// let k3DMixerParam_BusEnable: AudioUnitParameterID
-// let k3DMixerParam_DryWetReverbBlend: AudioUnitParameterID
-// let k3DMixerParam_GlobalReverbGainInDecibels: AudioUnitParameterID
-// let k3DMixerParam_MaxGainInDecibels: AudioUnitParameterID
-// let k3DMixerParam_MinGainInDecibels: AudioUnitParameterID
-// let k3DMixerParam_ObstructionAttenuationInDecibels: AudioUnitParameterID
-// let k3DMixerParam_OcclusionAttenuationInDecibels: AudioUnitParameterID
+public let k3DMixerParam_Azimuth: AudioUnitParameterID = 0
+public let k3DMixerParam_Distance: AudioUnitParameterID = 2
+public let k3DMixerParam_Elevation: AudioUnitParameterID = 1
+public let k3DMixerParam_Enable: AudioUnitParameterID = 5
+public let k3DMixerParam_Gain: AudioUnitParameterID = 3
+public let k3DMixerParam_GlobalReverbGain: AudioUnitParameterID = 9
+public let k3DMixerParam_MaxGain: AudioUnitParameterID = 7
+public let k3DMixerParam_MinGain: AudioUnitParameterID = 6
+public let k3DMixerParam_ObstructionAttenuation: AudioUnitParameterID = 11
+public let k3DMixerParam_OcclusionAttenuation: AudioUnitParameterID = 10
+public let k3DMixerParam_PlaybackRate: AudioUnitParameterID = 4
+public let k3DMixerParam_PostAveragePower: AudioUnitParameterID = 3000
+public let k3DMixerParam_PostPeakHoldLevel: AudioUnitParameterID = 4000
+public let k3DMixerParam_PreAveragePower: AudioUnitParameterID = 1000
+public let k3DMixerParam_PrePeakHoldLevel: AudioUnitParameterID = 2000
+public let k3DMixerParam_ReverbBlend: AudioUnitParameterID = 8
+public let k3DMixerParam_BusEnable: AudioUnitParameterID = 20
+public let k3DMixerParam_DryWetReverbBlend: AudioUnitParameterID = 23
+public let k3DMixerParam_GlobalReverbGainInDecibels: AudioUnitParameterID = 24
+public let k3DMixerParam_MaxGainInDecibels: AudioUnitParameterID = 22
+public let k3DMixerParam_MinGainInDecibels: AudioUnitParameterID = 21
+public let k3DMixerParam_ObstructionAttenuationInDecibels: AudioUnitParameterID = 26
+public let k3DMixerParam_OcclusionAttenuationInDecibels: AudioUnitParameterID = 25
 // let kParametricEQParam_CenterFreq: AudioUnitParameterID
 // let kParametricEQParam_Gain: AudioUnitParameterID
 // let kParametricEQParam_Q: AudioUnitParameterID
-// let kGraphicEQParam_NumberOfBands: AudioUnitParameterID
-// let kLimiterParam_AttackTime: AudioUnitParameterID
-// let kLimiterParam_DecayTime: AudioUnitParameterID
-// let kLimiterParam_PreGain: AudioUnitParameterID
-// let kDynamicsProcessorParam_AttackTime: AudioUnitParameterID
-// let kDynamicsProcessorParam_CompressionAmount: AudioUnitParameterID
-// let kDynamicsProcessorParam_ExpansionRatio: AudioUnitParameterID
-// let kDynamicsProcessorParam_ExpansionThreshold: AudioUnitParameterID
-// let kDynamicsProcessorParam_HeadRoom: AudioUnitParameterID
-// let kDynamicsProcessorParam_InputAmplitude: AudioUnitParameterID
-// let kDynamicsProcessorParam_MasterGain: AudioUnitParameterID
-// let kDynamicsProcessorParam_OutputAmplitude: AudioUnitParameterID
-// let kDynamicsProcessorParam_ReleaseTime: AudioUnitParameterID
-// let kDynamicsProcessorParam_Threshold: AudioUnitParameterID
-// let kDynamicsProcessorParam_OverallGain: AudioUnitParameterID
+public let kGraphicEQParam_NumberOfBands: AudioUnitParameterID = 10000
+public let kLimiterParam_AttackTime: AudioUnitParameterID = 0
+public let kLimiterParam_DecayTime: AudioUnitParameterID = 1
+public let kLimiterParam_PreGain: AudioUnitParameterID = 2
+public let kDynamicsProcessorParam_AttackTime: AudioUnitParameterID = 4
+public let kDynamicsProcessorParam_CompressionAmount: AudioUnitParameterID = 1000
+public let kDynamicsProcessorParam_ExpansionRatio: AudioUnitParameterID = 2
+public let kDynamicsProcessorParam_ExpansionThreshold: AudioUnitParameterID = 3
+public let kDynamicsProcessorParam_HeadRoom: AudioUnitParameterID = 1
+public let kDynamicsProcessorParam_InputAmplitude: AudioUnitParameterID = 2000
+public let kDynamicsProcessorParam_MasterGain: AudioUnitParameterID = 6
+public let kDynamicsProcessorParam_OutputAmplitude: AudioUnitParameterID = 3000
+public let kDynamicsProcessorParam_ReleaseTime: AudioUnitParameterID = 5
+public let kDynamicsProcessorParam_Threshold: AudioUnitParameterID = 0
+public let kDynamicsProcessorParam_OverallGain: AudioUnitParameterID = 6
 public let kNumberOfResponseFrequencies: Int = 1024
 public let kAudioUnitSubType_AUFilter: UInt32 = 0
 public let kAudioUnitSubType_GraphicEQ: UInt32 = 0
@@ -1525,10 +1423,10 @@ public let kAudioUnitSubType_RogerBeep: UInt32 = 0
 // let kHipassParam_Resonance: AudioUnitParameterID
 // let kLowPassParam_CutoffFrequency: AudioUnitParameterID
 // let kLowPassParam_Resonance: AudioUnitParameterID
-// let kAULowShelfParam_CutoffFrequency: AudioUnitParameterID
-// let kAULowShelfParam_Gain: AudioUnitParameterID
-// let kHighShelfParam_CutOffFrequency: AudioUnitParameterID
-// let kHighShelfParam_Gain: AudioUnitParameterID
+public let kAULowShelfParam_CutoffFrequency: AudioUnitParameterID = 0
+public let kAULowShelfParam_Gain: AudioUnitParameterID = 1
+public let kHighShelfParam_CutOffFrequency: AudioUnitParameterID = 0
+public let kHighShelfParam_Gain: AudioUnitParameterID = 1
 public let kAUNBandEQFilterType_2ndOrderButterworthHighPass: Int = 2
 public let kAUNBandEQFilterType_2ndOrderButterworthLowPass: Int = 1
 public let kAUNBandEQFilterType_BandPass: Int = 5
@@ -1551,41 +1449,41 @@ public let kNumAUNBandEQFilterTypes: Int = 11
 // let kAUNBandEQParam_Gain: AudioUnitParameterID
 // let kAUNBandEQParam_GlobalGain: AudioUnitParameterID
 public let kAudioUnitSubType_AUSoundIsolation: UInt32 = 1987012979
-// let kReverbParam_DryWetMix: AudioUnitParameterID
-// let kReverbParam_LargeBrightness: AudioUnitParameterID
-// let kReverbParam_LargeDelay: AudioUnitParameterID
-// let kReverbParam_LargeDelayRange: AudioUnitParameterID
-// let kReverbParam_LargeDensity: AudioUnitParameterID
-// let kReverbParam_LargeSize: AudioUnitParameterID
-// let kReverbParam_ModulationDepth: AudioUnitParameterID
-// let kReverbParam_ModulationRate: AudioUnitParameterID
-// let kReverbParam_PreDelay: AudioUnitParameterID
-// let kReverbParam_SmallBrightness: AudioUnitParameterID
-// let kReverbParam_SmallDelayRange: AudioUnitParameterID
-// let kReverbParam_SmallDensity: AudioUnitParameterID
-// let kReverbParam_SmallLargeMix: AudioUnitParameterID
-// let kReverbParam_SmallSize: AudioUnitParameterID
-// let kDistortionParam_CubicTerm: AudioUnitParameterID
-// let kDistortionParam_Decay: AudioUnitParameterID
-// let kDistortionParam_Decimation: AudioUnitParameterID
-// let kDistortionParam_DecimationMix: AudioUnitParameterID
-// let kDistortionParam_Delay: AudioUnitParameterID
-// let kDistortionParam_DelayMix: AudioUnitParameterID
-// let kDistortionParam_FinalMix: AudioUnitParameterID
-// let kDistortionParam_LinearTerm: AudioUnitParameterID
-// let kDistortionParam_PolynomialMix: AudioUnitParameterID
-// let kDistortionParam_RingModBalance: AudioUnitParameterID
-// let kDistortionParam_RingModFreq1: AudioUnitParameterID
-// let kDistortionParam_RingModFreq2: AudioUnitParameterID
-// let kDistortionParam_RingModMix: AudioUnitParameterID
-// let kDistortionParam_Rounding: AudioUnitParameterID
-// let kDistortionParam_SoftClipGain: AudioUnitParameterID
-// let kDistortionParam_SquaredTerm: AudioUnitParameterID
-// let kReverbParam_FilterBandwidth: AudioUnitParameterID
-// let kReverbParam_FilterEnable: AudioUnitParameterID
-// let kReverbParam_FilterFrequency: AudioUnitParameterID
-// let kReverbParam_FilterGain: AudioUnitParameterID
-// let kReverbParam_FilterType: AudioUnitParameterID
+public let kReverbParam_DryWetMix: AudioUnitParameterID = 0
+public let kReverbParam_LargeBrightness: AudioUnitParameterID = 10
+public let kReverbParam_LargeDelay: AudioUnitParameterID = 5
+public let kReverbParam_LargeDelayRange: AudioUnitParameterID = 8
+public let kReverbParam_LargeDensity: AudioUnitParameterID = 7
+public let kReverbParam_LargeSize: AudioUnitParameterID = 3
+public let kReverbParam_ModulationDepth: AudioUnitParameterID = 13
+public let kReverbParam_ModulationRate: AudioUnitParameterID = 12
+public let kReverbParam_PreDelay: AudioUnitParameterID = 4
+public let kReverbParam_SmallBrightness: AudioUnitParameterID = 9
+public let kReverbParam_SmallDelayRange: AudioUnitParameterID = 11
+public let kReverbParam_SmallDensity: AudioUnitParameterID = 6
+public let kReverbParam_SmallLargeMix: AudioUnitParameterID = 1
+public let kReverbParam_SmallSize: AudioUnitParameterID = 2
+public let kDistortionParam_CubicTerm: AudioUnitParameterID = 8
+public let kDistortionParam_Decay: AudioUnitParameterID = 1
+public let kDistortionParam_Decimation: AudioUnitParameterID = 3
+public let kDistortionParam_DecimationMix: AudioUnitParameterID = 5
+public let kDistortionParam_Delay: AudioUnitParameterID = 0
+public let kDistortionParam_DelayMix: AudioUnitParameterID = 2
+public let kDistortionParam_FinalMix: AudioUnitParameterID = 15
+public let kDistortionParam_LinearTerm: AudioUnitParameterID = 6
+public let kDistortionParam_PolynomialMix: AudioUnitParameterID = 9
+public let kDistortionParam_RingModBalance: AudioUnitParameterID = 12
+public let kDistortionParam_RingModFreq1: AudioUnitParameterID = 10
+public let kDistortionParam_RingModFreq2: AudioUnitParameterID = 11
+public let kDistortionParam_RingModMix: AudioUnitParameterID = 13
+public let kDistortionParam_Rounding: AudioUnitParameterID = 4
+public let kDistortionParam_SoftClipGain: AudioUnitParameterID = 14
+public let kDistortionParam_SquaredTerm: AudioUnitParameterID = 7
+public let kReverbParam_FilterBandwidth: AudioUnitParameterID = 15
+public let kReverbParam_FilterEnable: AudioUnitParameterID = 18
+public let kReverbParam_FilterFrequency: AudioUnitParameterID = 14
+public let kReverbParam_FilterGain: AudioUnitParameterID = 16
+public let kReverbParam_FilterType: AudioUnitParameterID = 17
 // let kReverb2Param_DecayTimeAt0Hz: AudioUnitParameterID
 // let kReverb2Param_DecayTimeAtNyquist: AudioUnitParameterID
 // let kReverb2Param_DryWetMix: AudioUnitParameterID
@@ -1599,48 +1497,48 @@ public let kAudioUnitSubType_AUSoundIsolation: UInt32 = 1987012979
 // let kDelayParam_Feedback: AudioUnitParameterID
 // let kDelayParam_LopassCutoff: AudioUnitParameterID
 // let kDelayParam_WetDryMix: AudioUnitParameterID
-// let kMultibandCompressorParam_AttackTime: AudioUnitParameterID
-// let kMultibandCompressorParam_CompressionAmount1: AudioUnitParameterID
-// let kMultibandCompressorParam_CompressionAmount2: AudioUnitParameterID
-// let kMultibandCompressorParam_CompressionAmount3: AudioUnitParameterID
-// let kMultibandCompressorParam_CompressionAmount4: AudioUnitParameterID
-// let kMultibandCompressorParam_Crossover1: AudioUnitParameterID
-// let kMultibandCompressorParam_Crossover2: AudioUnitParameterID
-// let kMultibandCompressorParam_Crossover3: AudioUnitParameterID
-// let kMultibandCompressorParam_EQ1: AudioUnitParameterID
-// let kMultibandCompressorParam_EQ2: AudioUnitParameterID
-// let kMultibandCompressorParam_EQ3: AudioUnitParameterID
-// let kMultibandCompressorParam_EQ4: AudioUnitParameterID
-// let kMultibandCompressorParam_Headroom1: AudioUnitParameterID
-// let kMultibandCompressorParam_Headroom2: AudioUnitParameterID
-// let kMultibandCompressorParam_Headroom3: AudioUnitParameterID
-// let kMultibandCompressorParam_Headroom4: AudioUnitParameterID
-// let kMultibandCompressorParam_InputAmplitude1: AudioUnitParameterID
-// let kMultibandCompressorParam_InputAmplitude2: AudioUnitParameterID
-// let kMultibandCompressorParam_InputAmplitude3: AudioUnitParameterID
-// let kMultibandCompressorParam_InputAmplitude4: AudioUnitParameterID
-// let kMultibandCompressorParam_OutputAmplitude1: AudioUnitParameterID
-// let kMultibandCompressorParam_OutputAmplitude2: AudioUnitParameterID
-// let kMultibandCompressorParam_OutputAmplitude3: AudioUnitParameterID
-// let kMultibandCompressorParam_OutputAmplitude4: AudioUnitParameterID
-// let kMultibandCompressorParam_Postgain: AudioUnitParameterID
-// let kMultibandCompressorParam_Pregain: AudioUnitParameterID
-// let kMultibandCompressorParam_ReleaseTime: AudioUnitParameterID
-// let kMultibandCompressorParam_Threshold1: AudioUnitParameterID
-// let kMultibandCompressorParam_Threshold2: AudioUnitParameterID
-// let kMultibandCompressorParam_Threshold3: AudioUnitParameterID
-// let kMultibandCompressorParam_Threshold4: AudioUnitParameterID
+public let kMultibandCompressorParam_AttackTime: AudioUnitParameterID = 13
+public let kMultibandCompressorParam_CompressionAmount1: AudioUnitParameterID = 1000
+public let kMultibandCompressorParam_CompressionAmount2: AudioUnitParameterID = 2000
+public let kMultibandCompressorParam_CompressionAmount3: AudioUnitParameterID = 3000
+public let kMultibandCompressorParam_CompressionAmount4: AudioUnitParameterID = 4000
+public let kMultibandCompressorParam_Crossover1: AudioUnitParameterID = 2
+public let kMultibandCompressorParam_Crossover2: AudioUnitParameterID = 3
+public let kMultibandCompressorParam_Crossover3: AudioUnitParameterID = 4
+public let kMultibandCompressorParam_EQ1: AudioUnitParameterID = 15
+public let kMultibandCompressorParam_EQ2: AudioUnitParameterID = 16
+public let kMultibandCompressorParam_EQ3: AudioUnitParameterID = 17
+public let kMultibandCompressorParam_EQ4: AudioUnitParameterID = 18
+public let kMultibandCompressorParam_Headroom1: AudioUnitParameterID = 9
+public let kMultibandCompressorParam_Headroom2: AudioUnitParameterID = 10
+public let kMultibandCompressorParam_Headroom3: AudioUnitParameterID = 11
+public let kMultibandCompressorParam_Headroom4: AudioUnitParameterID = 12
+public let kMultibandCompressorParam_InputAmplitude1: AudioUnitParameterID = 5000
+public let kMultibandCompressorParam_InputAmplitude2: AudioUnitParameterID = 6000
+public let kMultibandCompressorParam_InputAmplitude3: AudioUnitParameterID = 7000
+public let kMultibandCompressorParam_InputAmplitude4: AudioUnitParameterID = 8000
+public let kMultibandCompressorParam_OutputAmplitude1: AudioUnitParameterID = 9000
+public let kMultibandCompressorParam_OutputAmplitude2: AudioUnitParameterID = 10000
+public let kMultibandCompressorParam_OutputAmplitude3: AudioUnitParameterID = 11000
+public let kMultibandCompressorParam_OutputAmplitude4: AudioUnitParameterID = 12000
+public let kMultibandCompressorParam_Postgain: AudioUnitParameterID = 1
+public let kMultibandCompressorParam_Pregain: AudioUnitParameterID = 0
+public let kMultibandCompressorParam_ReleaseTime: AudioUnitParameterID = 14
+public let kMultibandCompressorParam_Threshold1: AudioUnitParameterID = 5
+public let kMultibandCompressorParam_Threshold2: AudioUnitParameterID = 6
+public let kMultibandCompressorParam_Threshold3: AudioUnitParameterID = 7
+public let kMultibandCompressorParam_Threshold4: AudioUnitParameterID = 8
 // let kAudioUnitProperty_DeferredRendererExtraLatency: AudioUnitPropertyID
 // let kAudioUnitProperty_DeferredRendererPullSize: AudioUnitPropertyID
 // let kAudioUnitProperty_DeferredRendererWaitFrames: AudioUnitPropertyID
-// let kSampleDelayParam_DelayFrames: AudioUnitParameterID
+public let kSampleDelayParam_DelayFrames: AudioUnitParameterID = 0
 // let kNewTimePitchParam_EnablePeakLocking: AudioUnitParameterID
 // let kNewTimePitchParam_Overlap: AudioUnitParameterID
 // let kNewTimePitchParam_Pitch: AudioUnitParameterID
 // let kNewTimePitchParam_Rate: AudioUnitParameterID
-// let kNewTimePitchParam_EnableSpectralCoherence: AudioUnitParameterID
-// let kNewTimePitchParam_EnableTransientPreservation: AudioUnitParameterID
-// let kNewTimePitchParam_Smoothness: AudioUnitParameterID
+public let kNewTimePitchParam_EnableSpectralCoherence: AudioUnitParameterID = 6
+public let kNewTimePitchParam_EnableTransientPreservation: AudioUnitParameterID = 7
+public let kNewTimePitchParam_Smoothness: AudioUnitParameterID = 4
 // let kTimePitchParam_EffectBlend: AudioUnitParameterID
 // let kTimePitchParam_Pitch: AudioUnitParameterID
 // let kTimePitchParam_Rate: AudioUnitParameterID
@@ -1669,10 +1567,10 @@ public let kAudioUnitSubType_AUSoundIsolation: UInt32 = 1987012979
 // let kAUNetSendProperty_ServiceName: AudioUnitPropertyID
 // let kAUNetSendProperty_TransmissionFormat: AudioUnitPropertyID
 // let kAUNetSendProperty_TransmissionFormatIndex: AudioUnitPropertyID
-// let kAUNetSendParam_NumParameters: AudioUnitParameterID
-// let kAUNetSendParam_Status: AudioUnitParameterID
-// let kAUNetReceiveParam_NumParameters: AudioUnitParameterID
-// let kAUNetReceiveParam_Status: AudioUnitParameterID
+public let kAUNetSendParam_NumParameters: AudioUnitParameterID = 1
+public let kAUNetSendParam_Status: AudioUnitParameterID = 0
+public let kAUNetReceiveParam_NumParameters: AudioUnitParameterID = 1
+public let kAUNetReceiveParam_Status: AudioUnitParameterID = 0
 // let kAUNetSendNumPresetFormats: AudioUnitPropertyID
 // let kAUNetSendPresetFormat_AAC_128kbpspc: AudioUnitPropertyID
 // let kAUNetSendPresetFormat_AAC_32kbpspc: AudioUnitPropertyID
@@ -1701,25 +1599,25 @@ public let kAUNetStatus_Underflow: Int = 0
 public let kAudioOutputUnitRange: Int = 512
 public let kAudioOutputUnitStartSelect: Int = 513
 public let kAudioOutputUnitStopSelect: Int = 514
-// let kRandomParam_BoundA: AudioUnitParameterID
-// let kRandomParam_BoundB: AudioUnitParameterID
-// let kRandomParam_Curve: AudioUnitParameterID
-// let kAUSamplerParam_CoarseTuning: AudioUnitParameterID
-// let kAUSamplerParam_FineTuning: AudioUnitParameterID
-// let kAUSamplerParam_Gain: AudioUnitParameterID
-// let kAUSamplerParam_Pan: AudioUnitParameterID
+public let kRandomParam_BoundA: AudioUnitParameterID = 0
+public let kRandomParam_BoundB: AudioUnitParameterID = 1
+public let kRandomParam_Curve: AudioUnitParameterID = 2
+public let kAUSamplerParam_CoarseTuning: AudioUnitParameterID = 901
+public let kAUSamplerParam_FineTuning: AudioUnitParameterID = 902
+public let kAUSamplerParam_Gain: AudioUnitParameterID = 900
+public let kAUSamplerParam_Pan: AudioUnitParameterID = 903
 public let kAUSampler_DefaultBankLSB: Int = 0
 public let kAUSampler_DefaultMelodicBankMSB: Int = 121
 public let kAUSampler_DefaultPercussionBankMSB: Int = 120
 // let kAUSamplerProperty_LoadAudioFiles: AudioUnitPropertyID
 // let kAUSamplerProperty_LoadInstrument: AudioUnitPropertyID
-// let kRogerBeepParam_InGateThreshold: AudioUnitParameterID
-// let kRogerBeepParam_InGateThresholdTime: AudioUnitParameterID
-// let kRogerBeepParam_OutGateThreshold: AudioUnitParameterID
-// let kRogerBeepParam_OutGateThresholdTime: AudioUnitParameterID
-// let kRogerBeepParam_RogerGain: AudioUnitParameterID
-// let kRogerBeepParam_RogerType: AudioUnitParameterID
-// let kRogerBeepParam_Sensitivity: AudioUnitParameterID
+public let kRogerBeepParam_InGateThreshold: AudioUnitParameterID = 0
+public let kRogerBeepParam_InGateThresholdTime: AudioUnitParameterID = 1
+public let kRogerBeepParam_OutGateThreshold: AudioUnitParameterID = 2
+public let kRogerBeepParam_OutGateThresholdTime: AudioUnitParameterID = 3
+public let kRogerBeepParam_RogerGain: AudioUnitParameterID = 6
+public let kRogerBeepParam_RogerType: AudioUnitParameterID = 5
+public let kRogerBeepParam_Sensitivity: AudioUnitParameterID = 4
 // let kAUMIDISynthProperty_EnablePreload: AudioUnitPropertyID
 // let kRoundTripAACParam_BitRate: AudioUnitParameterID
 // let kRoundTripAACParam_CompressedFormatSampleRate: AudioUnitParameterID
@@ -1781,8 +1679,6 @@ public let kMusicEventType_MIDIChannelMessage: UInt32 = 7
 public let kMusicEventType_MIDIRawData: UInt32 = 8
 public let kMusicEventType_Parameter: UInt32 = 9
 public let kMusicEventType_AUPreset: UInt32 = 10
-public func MusicSequenceGetSMPTEResolution(_ a: Int16, _ b: UnsafeMutablePointer<Int8>, _ c: UnsafeMutablePointer<UInt8>) { _idle() }
-public func MusicSequenceSetSMPTEResolution(_ a: Int8, _ b: UInt8) -> Int16 { _idle(); return 0 }
 public let kAudioUnitSubType_DLSSynth: UInt32 = 0
 public let kSequenceTrackProperty_LoopInfo: UInt32 = 0
 public let kSequenceTrackProperty_OffsetTime: UInt32 = 1
@@ -1837,9 +1733,9 @@ public let kInstrumentType_SF2Preset: Int = 1
 // let kMusicDeviceProperty_SoundBankFSRef: AudioUnitPropertyID
 // let kMusicDeviceProperty_StreamFromDisk: AudioUnitPropertyID
 // let kMusicDeviceProperty_UsesInternalReverb: AudioUnitPropertyID
-// let kMusicDeviceParam_ReverbVolume: AudioUnitParameterID
-// let kMusicDeviceParam_Tuning: AudioUnitParameterID
-// let kMusicDeviceParam_Volume: AudioUnitParameterID
+public let kMusicDeviceParam_ReverbVolume: AudioUnitParameterID = 2
+public let kMusicDeviceParam_Tuning: AudioUnitParameterID = 0
+public let kMusicDeviceParam_Volume: AudioUnitParameterID = 1
 // let kAudioFormatProperty_FormatInfo: AudioFormatPropertyID
 // let kAudioFormatProperty_FormatName: AudioFormatPropertyID
 // let kAudioFormatProperty_EncodeFormatIDs: AudioFormatPropertyID
