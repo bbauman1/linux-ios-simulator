@@ -236,6 +236,8 @@ static SrParagraphFormat Format(NSParagraphStyle *p, NSTextAlignment align, CGFl
   return f;
 }
 SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger lines, NSTextAlignment align, NSLineBreakMode lineBreak) {
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ NSString *l = [NSLocale preferredLanguages].firstObject; if (l.length) sr_fonts_set_language(l.UTF8String); });  // for hyphens, and for characters that differ by language
   SrText *t = sr_text_create();
   NSParagraphStyle *para = nil;
   CGFloat gap = 0;
@@ -288,7 +290,10 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
       if (!r.length) break;
       SrTabStop tabs[32];
       SrParagraphFormat f = Format([s attribute:NSParagraphStyleAttributeName atIndex:i effectiveRange:NULL], align, gap, tabs, 32);
-      sr_text_set_paragraph_format(t, (SrRange){(int64_t)i, (int64_t)(NSMaxRange(r) - i)}, &f);
+      SrRange at = {(int64_t)i, (int64_t)(NSMaxRange(r) - i)};
+      sr_text_set_paragraph_format(t, at, &f);
+      float hyphens = ((NSParagraphStyle *)[s attribute:NSParagraphStyleAttributeName atIndex:i effectiveRange:NULL]).hyphenationFactor;
+      if (hyphens > 0) sr_text_set_hyphenation(t, at, hyphens);
       i = NSMaxRange(r);
     }
   }

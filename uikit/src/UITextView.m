@@ -368,6 +368,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (UITextRange *)textRangeFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return SIMTextRange(NSMakeRange((NSUInteger)MIN(a->_at, b->_at), (NSUInteger)labs(a->_at - b->_at))); }
 - (NSInteger)offsetFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return b->_at - a->_at; }
 - (NSComparisonResult)comparePosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return a->_at < b->_at ? NSOrderedAscending : a->_at > b->_at ? NSOrderedDescending : NSOrderedSame; }
+#include "SIMTextPositions.inc"
 - (NSString *)textInRange:(UITextRange *)r { return NSMaxRange(r.simRange) <= _storage.length ? [_storage.string substringWithRange:r.simRange] : nil; }
 - (void)replaceRange:(UITextRange *)r withText:(NSString *)t { [self simReplace:r.simRange with:t]; }
 - (CGRect)caretRectForPosition:(UITextPosition *)p {
@@ -385,6 +386,11 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   __block CGRect first = CGRectNull;
   [_layoutManager enumerateEnclosingRectsForGlyphRange:r.simRange withinSelectedGlyphRange:r.simRange inTextContainer:_container usingBlock:^(CGRect b, BOOL *stop) { first = b; *stop = YES; }];
   return CGRectIsNull(first) ? [self caretRectForPosition:r.start] : CGRectOffset(first, _textContainerInset.left, _textContainerInset.top);
+}
+- (NSArray *)selectionRectsForRange:(UITextRange *)r {
+  NSMutableArray *a = [NSMutableArray new];
+  if (!r.empty) [_layoutManager enumerateEnclosingRectsForGlyphRange:r.simRange withinSelectedGlyphRange:r.simRange inTextContainer:_container usingBlock:^(CGRect b, BOOL *stop) { [a addObject:[NSValue valueWithCGRect:CGRectOffset(b, self->_textContainerInset.left, self->_textContainerInset.top)]]; }];
+  return SIMSelectionRects(a);
 }
 - (UITextPosition *)closestPositionToPoint:(CGPoint)p {
   if (!_storage.length) return SIMPosition(0);

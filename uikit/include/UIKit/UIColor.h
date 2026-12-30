@@ -1,11 +1,16 @@
 #pragma once
 #import <UIKit/UITraitCollection.h>
 NS_ASSUME_NONNULL_BEGIN
+@class UIImage;
 @interface UIColor : NSObject <NSCopying>
 + (UIColor *)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a;
 + (UIColor *)colorWithWhite:(CGFloat)w alpha:(CGFloat)a;
 + (UIColor *)colorWithHue:(CGFloat)h saturation:(CGFloat)s brightness:(CGFloat)b alpha:(CGFloat)a;
 + (UIColor *)colorWithCGColor:(CGColorRef)c;
+- (instancetype)initWithCGColor:(CGColorRef)c;
+/// Tiles the image as a view's background. Elsewhere it is the image's average colour.
++ (UIColor *)colorWithPatternImage:(UIImage *)image;
+- (instancetype)initWithPatternImage:(UIImage *)image;
 - (instancetype)initWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a;
 - (instancetype)initWithWhite:(CGFloat)w alpha:(CGFloat)a;
 /// A colour that depends on where it is used, for example on dark mode.
