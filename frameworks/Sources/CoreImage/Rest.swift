@@ -36,8 +36,6 @@ extension CIContext {
   public func heif10Representation(of: CIImage, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) throws -> Data { throw _unavailable() }
   public func openEXRRepresentation(of: CIImage, options: [CIImageRepresentationOption : Any] = [:]) throws -> Data { throw _unavailable() }
   public func writeTIFFRepresentation(of: CIImage, to: URL, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) throws { throw _unavailable() }
-  public func writeJPEGRepresentation(of: CIImage, to: URL, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) throws { throw _unavailable() }
-  public func writePNGRepresentation(of: CIImage, to: URL, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) throws { throw _unavailable() }
   public func writeHEIFRepresentation(of: CIImage, to: URL, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) throws { throw _unavailable() }
   public func writeHEIF10Representation(of: CIImage, to: URL, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) throws { throw _unavailable() }
   public func writeOpenEXRRepresentation(of: CIImage, to: URL, options: [CIImageRepresentationOption : Any] = [:]) throws { throw _unavailable() }

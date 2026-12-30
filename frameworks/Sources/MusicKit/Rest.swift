@@ -407,7 +407,7 @@ extension MusicPersonalRecommendationsRequest {
 extension MusicRecentlyPlayedRequest {
 }
 public struct TitledSection: @unchecked Sendable {
-  private var _id: MusicItemID?; public var id: MusicItemID { get { _id ?? MusicItemID() } set { _id = newValue } }
+  private var _id: MusicItemID?; public var id: MusicItemID { get { _id ?? MusicItemID("") } set { _id = newValue } }
   public var title: String = ""
   init() {}
 }

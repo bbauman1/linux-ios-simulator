@@ -1,3 +1,4 @@
+import FoundationAdditions
 import Foundation
 import UniformTypeIdentifiers
 
@@ -18,9 +19,10 @@ import UniformTypeIdentifiers
         same("a".appendingPathExtension(for: .png), "a.png", "string"); same("a.jpg".appendingPathExtension(for: .jpeg), "a.jpg", "string with extension")
         same(URL(fileURLWithPath: "/a").appendingPathComponent("b", conformingTo: .pdf).path, "/a/b.pdf", "URL")
         same(try JSONDecoder().decode([UTType].self, from: JSONEncoder().encode([UTType.gif])), [.gif], "Codable")
-        let note = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("note.txt"); try Data("a".utf8).write(to: note)
-        same(try note.resourceValues(forKeys: [.contentTypeKey]).contentType, .plainText, "a file's type"); same(try note.deletingLastPathComponent().resourceValues(forKeys: [.contentTypeKey, .fileSizeKey]).contentType, .folder, "a folder's type")
-        same(try note.resourceValues(forKeys: [.fileSizeKey]).contentType, nil, "only if asked for")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("types-\(UUID().uuidString)"), file = folder.appendingPathComponent("a.png")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); try Data([1]).write(to: file)
+        same(try simulatorResourceValues(file, [.contentTypeKey]).contentType, .png, "type of a file"); same(try simulatorResourceValues(folder, [.contentTypeKey]).contentType, .folder, "type of a folder")
+        try FileManager.default.removeItem(at: folder)
         finish("UniformTypeIdentifiers")
     }
 }

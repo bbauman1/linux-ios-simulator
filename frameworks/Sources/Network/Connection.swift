@@ -23,6 +23,7 @@ final class Addresses {
         case .service(let name, let type, let domain, _):
             guard let found = Services.resolve(name, type, domain) else { throw NWError.dns(-65554) }
             try look(found.host, found.port, socketType, passive)
+        case .opaque: throw NWError.posix(.EINVAL)
         }
     }
     private func look(_ host: String, _ port: UInt16, _ type: Int32, _ passive: Bool) throws {
