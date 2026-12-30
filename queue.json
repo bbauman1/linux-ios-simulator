@@ -28,7 +28,8 @@
    "body": "Two changes to the live view in the browser:\n\n- Pictures come 60 a second, but a little unevenly, and of two between two refreshes of the browser only one was seen. The second now waits for the next refresh, unless more wait behind it. While scrolling, 0 to 1.5% of the pictures are lost on an idle machine, before 1.6 to 11%.\n- The server sends video when a connection is slow, and judged that by the time until a picture was drawn. On a busy computer that is mostly the browser's own work, so it fell back to a few blurred pictures a second over a fast connection. The page now says how long it needed itself, and that doesn't count. With six processes keeping all cores busy: no video in 16 runs, before in 3 of 12.\n\nThe browser tests pass, including the one for slow connections.",
    "since": 1798663347.3299148,
    "ok": "4837cab47c4659ef92844873bd223ae1dcca1858",
-   "on": "302b2471d9de44a5145f738318e788670c41b5ff"
+   "on": "302b2471d9de44a5145f738318e788670c41b5ff",
+   "pull": 519
   },
   {
    "pr": 1000011,
@@ -68,7 +69,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nPages that slide with a wallpaper are drawn faster. A small picture stretched over the screen is scaled once and kept, and while it moves the copy goes to whole pixels. But when the wallpaper shows in more than one place of the page, as behind message bubbles or under a soft edge, the second place in the same frame counted as \"it stands still\". Then a new full-screen copy was scaled for that exact place, in every frame.\n\nFor large images, only earlier frames count now. That also makes all strips of a frame decide alike.\n\nMeasured with a large chat app, four cores, iPhone 17: each of those copies took 4 to 9 ms of a frame. The first 15 frames of the page sliding in took 33 to 37 ms on average, now 23 to 31 (a few runs each, they vary).\n\nTest: `sliding_wallpaper` in the renderer's tests, which fails without the change.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798664069.9554956,
    "ok": "6d4052495983670d1294a400885557d13be5dc1e",
-   "on": "0a6d0a4827d6b183cee00f94725f288e3b90c8c4"
+   "on": "0a6d0a4827d6b183cee00f94725f288e3b90c8c4",
+   "pull": 520
   },
   {
    "pr": 1000014,
@@ -88,7 +90,8 @@
    "body": "A group that fades and has a blur, material or glass in it was drawn in three rounds, each waiting for the last: everything before the group, then the group with a picture of its own, then the rest of the page. Now it is part of the same graph of steps as everything else.\n\n- Keeping the pixels from before the fade and mixing them back are two steps.\n- A layer whose contents read its pixels and that isn't kept gets its picture in a step, beside the rest of the page. What is in that picture is shared between the cores too.\n- Copying glass or a material through a rounded clip worked out the whole shape again for each band of rows, since the band became the last clip. The band is now a restriction of the canvas, which also lasts when a clip resets the others.\n\niPhone 17, four cores, three runs in turns: a page with a fading, masked header with a material in it and 900 shapes 6.8 ms, now 5.6; a nearly empty page with a fading material 2.35 ms, now 1.93.\n\nTested with 300 random layer trees (three frames each): the same on one core and on four, and like main within 8 levels. The thread checker reports nothing. `reading_together` now also has such groups.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798664435.3867953,
    "ok": "52e98277485be9e26da915022cd6875e39189e9f",
-   "on": "01eb9663e1d17d5070900dc00d88cb0b7dd54bd7"
+   "on": "01eb9663e1d17d5070900dc00d88cb0b7dd54bd7",
+   "pull": 521
   },
   {
    "pr": 504,
@@ -473,7 +476,10 @@
   "1000005": 513,
   "1000007": 514,
   "1000010": 515,
-  "1000008": 516
+  "1000008": 516,
+  "1000006": 519,
+  "1000013": 520,
+  "1000015": 521
  },
  "clashed": []
 }
