@@ -88,7 +88,7 @@ for another compiler.
 | CoreLocationUI | `CLLocationButton` and SwiftUI's `LocationButton`; a tap asks as CoreLocation does | Access that ends when the app is left |
 | QuickLookThumbnailing | Pictures of images, PDFs and text, and a sheet of paper with the extension for all others | Films, and thumbnail extensions |
 | Spatial | Points, sizes, boxes, rays, rotations, affine and projective transforms and poses, for `Double` and `Float` | `CoordinateSpace3D` and conversions between views |
-| HealthKit | Units, samples, workouts and their builder, permissions, every kind of query with updates, statistics by interval, the async queries, in a file of the app | Characteristics (nothing is set), activity summaries, routes, clinical records, live workouts, waking the app |
+| HealthKit | Units, samples, workouts and their builder, permissions, every kind of query with updates, statistics by interval, the async queries, activity rings added up from the samples, workout routes, heartbeats, in a file of the app | Clinical records, electrocardiograms, live workouts, a switch for each type when it asks, waking the app |
 | JavaScriptCore | Contexts, values, Swift functions as JavaScript functions, promises, exceptions, on [QuickJS](https://github.com/quickjs-ng/quickjs) | `JSExport` members, the C API, `Intl`, Safari's exact error texts, blocks cast to `AnyObject` |
 | GameController | Controllers made by the app, and their events; no hardware is connected | Real controllers, keyboards and mice |
 | CFNetwork, Accounts | The system's proxy settings; an account store that is empty, as since iOS 11 | |
@@ -197,7 +197,7 @@ for another compiler.
 - **Speech.** `SIM_SPEECH="open the door"` is what a listener hears, one word each fifth of a second once the app sends sound.
   `SIM_SPEECH=deny` refuses permission.
 - **Calendars.** `SIM_CALENDAR=allow|deny|write-only` answers the question for access.
-- **Health.** `SIM_HEALTH=deny` refuses what an app asks to write. As on a phone, the app isn't told what it may not read.
+- **Health.** An app's question for access is shown once; `SIM_HEALTH=allow` or `deny` answers it. `SIM_HEALTH_PROFILE="born=1990-05-04,sex=female,blood=O+,skin=2,wheelchair=no"` says who the person is, and what it leaves out isn't set. `deny` refuses what an app asks to write. As on a phone, the app isn't told what it may not read.
 - **iCloud.** `SIM_ICLOUD=1` signs in to a stand-in that keeps its records in the app's `Library/Caches/CloudKit`, and
   `SIM_ICLOUD=<folder>` keeps them there, so that they outlive the app. Without it there is no account, as in a new simulator.
 - **Devices nearby.** All apps of one user on a machine are near each other. `SIM_NEARBY=<folder>` makes a group of its own, and

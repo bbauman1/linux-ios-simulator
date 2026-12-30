@@ -93,7 +93,7 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
     same(run.duration, 2700, "without the pause"); near(run.totalDistance?.doubleValue(for: .mile()), 3, "distance"); near(run.statistics(for: energy)?.sumQuantity()?.doubleValue(for: .kilocalorie()), 200, "energy")
     let runs = try await HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForWorkouts(with: .running))], sortDescriptors: []).result(for: store); same(runs, [run], "the run")
     same(try await HKSampleQueryDescriptor(predicates: [.quantitySample(type: energy, predicate: HKQuery.predicateForObjects(from: run))], sortDescriptors: []).result(for: store).count, 1, "its samples")
-    check((try? store.dateOfBirthComponents()) == nil, "no birthday"); same(try store.biologicalSex().biologicalSex, .notSet, "not set")
+    check((try? store.dateOfBirthComponents()) == nil, "no birthday"); check((try? store.biologicalSex()) == nil, "not allowed yet")
     // What a later start of the app reads
     if true { let again = Process(); again.executableURL = URL(filePath: CommandLine.arguments[0]); var more = ProcessInfo.processInfo.environment; more["LATER"] = "1"; again.environment = more; try again.run(); again.waitUntilExit(); same(again.terminationStatus, 0, "a later run") }
     let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: URL.libraryDirectory.appending(path: "Health/store.json"))) as? [String: Any]; same((saved?["samples"] as? [Any])?.count, 12, "kept")
