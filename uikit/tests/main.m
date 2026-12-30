@@ -4096,6 +4096,7 @@ static void TestDocuments(void) {
   UIWindow *w = FreshRoot().window;
   KeyPage *p = [KeyPage new];
   p->log = [NSMutableArray new];
+  [w.undoManager removeAllActions];  // of texts in the tests before
   w.rootViewController = p;
   UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 300, 100)];
   [p.view addSubview:t];
@@ -4121,6 +4122,40 @@ static void TestDocuments(void) {
   SIMHostKey(@"cmd+z");
   CHECK([t.text isEqualToString:@"New"]);
   [t resignFirstResponder];
+}
+static void TestTicksAndBadges(NSString *dir) {
+  UIView *root = FreshRoot();
+  UISlider *s = [[UISlider alloc] initWithFrame:CGRectMake(40, 200, 300, 33)];
+  UISliderTrackConfiguration *c = [UISliderTrackConfiguration configurationWithNumberOfTicks:5];
+  c.allowsTickValuesOnly = YES; c.neutralValue = 0.5; c.maximumEnabledValue = 0.8;
+  s.trackConfiguration = c;
+  s.value = 0.5;
+  [root addSubview:s];
+  UISlider *named = [[UISlider alloc] initWithFrame:CGRectMake(40, 280, 300, 33)];
+  named.trackConfiguration = [UISliderTrackConfiguration configurationWithTicks:@[ [UISliderTick tickWithPosition:0 title:@"Slow" image:nil], [UISliderTick tickWithPosition:1 title:@"Fast" image:nil] ]];
+  named.sliderStyle = UISliderStyleThumbless;
+  named.value = 0.3;
+  [root addSubview:named];
+  UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 60, 393, 44)];
+  UINavigationItem *item = [[UINavigationItem alloc] initWithTitle:@"Badges"];
+  UIBarButtonItem *a = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"bell"] style:UIBarButtonItemStylePlain target:nil action:nil];
+  UIBarButtonItem *b = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"tray"] style:UIBarButtonItemStylePlain target:nil action:nil];
+  item.rightBarButtonItems = @[ a, b ];
+  bar.items = @[ item ];
+  [root addSubview:bar];
+  SIMHostAdvance(0.1);
+  a.badge = [UIBarButtonItemBadge badgeWithCount:12];
+  b.badge = [UIBarButtonItemBadge indicatorBadge];
+  SIMHostAdvance(0.1);
+  WriteOutput(dir, @"ticks-badges");
+  SIMHostSwipe(CGPointMake(190, 216), CGPointMake(255, 216), 0.3);
+  NEAR(s.value, 0.75, 0.001);
+  SIMHostSwipe(CGPointMake(259, 216), CGPointMake(380, 216), 0.3);
+  NEAR(s.value, 0.75, 0.001);
+  SIMHostSwipe(CGPointMake(259, 216), CGPointMake(200, 216), 0.3);
+  NEAR(s.value, 0.5, 0.001);
+  SIMHostSwipe(CGPointMake(100, 296), CGPointMake(160, 296), 0.3);
+  CHECK(named.value > 0.45 && named.value < 0.6);
 }
 // The smaller classes around the app: files, status bar, frame link, keyboards of the app's own.
 @interface PlainPage : UIViewController
@@ -5204,6 +5239,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "links")) TestTextItems(dir);
         if (!strcmp(argv[3], "lines")) TestSeparators(dir);
         if (!strcmp(argv[3], "documents")) TestDocuments();
+        if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -5233,6 +5269,7 @@ int main(int argc, char **argv) {
     TestTextItems(dir);
     TestSeparators(dir);
     TestDocuments();
+    TestTicksAndBadges(dir);
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);

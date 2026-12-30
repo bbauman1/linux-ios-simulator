@@ -92,6 +92,10 @@ UIZoomTransitionAlignmentRectContext UIZoomTransitionOptions.AlignmentRectContex
 UIZoomTransitionSourceViewProviderContext UIViewControllerTransition.ZoomSourceViewProviderContext
 UISheetPresentationControllerDetentIdentifier UISheetPresentationControllerDetent.Identifier
 UIBarButtonItemStyle UIBarButtonItem.Style
+UIBarButtonItemBadge UIBarButtonItem.Badge
+UISliderStyle UISlider.Style
+UISliderTrackConfiguration UISlider.TrackConfiguration
+UISliderTick UISliderTrackConfiguration.Tick
 UIImpactFeedbackStyle UIImpactFeedbackGenerator.FeedbackStyle
 UINotificationFeedbackType UINotificationFeedbackGenerator.FeedbackType
 UIListContentTextProperties UIListContentConfiguration.TextProperties
@@ -168,6 +172,9 @@ UIImage +systemImageNamed:compatibleWithTraitCollection: init(systemName:compati
 UIImage +systemImageNamed:variableValue:withConfiguration: init(systemName:variableValue:configuration:)
 UIImage +imageNamed:inBundle:withConfiguration: init(named:in:with:)
 UIFont +systemFontOfSize: systemFont(ofSize:)
+UIBarButtonItemBadge +badgeWithCount: count(_:)
+UIBarButtonItemBadge +badgeWithString: string(_:)
+UIBarButtonItemBadge +indicatorBadge indicator()
 UIBarButtonItem +fixedSpaceItem fixedSpace()
 UIBarButtonItem +fixedSpaceItemOfWidth: fixedSpace(_:)
 UIBarButtonItem +flexibleSpaceItem flexibleSpace()

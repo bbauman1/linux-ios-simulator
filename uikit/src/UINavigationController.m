@@ -76,6 +76,12 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 - (void)setEnabled:(BOOL)e { _enabled = e; [self simChanged]; }
 @end
 
+@implementation UIBarButtonItemBadge
++ (instancetype)badgeWithString:(NSString *)s { UIBarButtonItemBadge *b = [self new]; b->_stringValue = [s copy]; return b; }
++ (instancetype)badgeWithCount:(NSUInteger)n { return [self badgeWithString:[NSString stringWithFormat:@"%lu", (unsigned long)n]]; }
++ (instancetype)indicatorBadge { return [self new]; }
+- (id)copyWithZone:(NSZone *)z { UIBarButtonItemBadge *b = [UIBarButtonItemBadge badgeWithString:_stringValue]; b.foregroundColor = _foregroundColor; b.backgroundColor = _backgroundColor; b.font = _font; return b; }
+@end
 @implementation UIBarButtonItem
 - (instancetype)initWithTitle:(NSString *)t style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {
   if ((self = [self init])) { self.title = t; _style = s; _target = g; _action = a; }
@@ -134,6 +140,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 - (void)simChanged { [_simItem.simBar simReload]; [_simToolbar simReload]; }
 + (instancetype)fixedSpaceItem { return [self fixedSpaceItemOfWidth:0]; }
 #define SETTER(type, set, ivar, value) - (void)set:(type)v { ivar = value; [self simChanged]; }
+SETTER(UIBarButtonItemBadge *, setBadge, _badge, [v copy])
 SETTER(UIBarButtonItemStyle, setStyle, _style, v)
 SETTER(UIView *, setCustomView, _customView, v)
 SETTER(UIMenu *, setMenu, _menu, [v copy])
@@ -219,7 +226,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   for (UIView *v in root.subviews) { UIView *f = SIMViewOfBarItem(v, item); if (f) return f; }
   return nil;
 }
-@implementation _UIButtonBarButton { _UIContextMenuContainerView *_shownMenu; UILabel *_label; UIImageView *_image; SIMGlassView *_glass; BOOL _back; }
+@implementation _UIButtonBarButton { UIView *_dot; UILabel *_count; _UIContextMenuContainerView *_shownMenu; UILabel *_label; UIImageView *_image; SIMGlassView *_glass; BOOL _back; }
 - (instancetype)initWithItem:(UIBarButtonItem *)item title:(NSString *)title image:(UIImage *)image back:(BOOL)back {
   if ((self = [super initWithFrame:CGRectZero])) {
     _item = item; _back = back;
@@ -242,6 +249,19 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
       _label.font = [UIFont systemFontOfSize:17 weight:done ? UIFontWeightSemibold : Glass() ? UIFontWeightMedium : UIFontWeightRegular];
       _label.isAccessibilityElement = NO;
       [self addSubview:_label];
+    }
+    if (item.badge) {
+      _dot = [UIView new];
+      _dot.backgroundColor = item.badge.backgroundColor ?: UIColor.systemRedColor;
+      _dot.userInteractionEnabled = NO;
+      _count = [UILabel new];
+      _count.text = item.badge.stringValue;
+      _count.font = item.badge.font ?: [UIFont systemFontOfSize:13];
+      _count.textColor = item.badge.foregroundColor ?: UIColor.whiteColor;
+      _count.isAccessibilityElement = NO;
+      [_dot addSubview:_count];
+      [self addSubview:_dot];
+      if (item.badge.stringValue) self.accessibilityValue = item.badge.stringValue;
     }
     self.enabled = item ? item.enabled : YES;
     self.accessibilityIdentifier = item.accessibilityIdentifier ?: (back && Glass() ? @"BackButton" : nil);
@@ -310,6 +330,17 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButtonBarButton]; }]; }
 - (void)simPlaceUIButtonBarButton {
   [super layoutSubviews];
+  [self simPlaceContent];
+  if (!_dot) return;
+  // At the top right of the picture or title. Size and place are from memory.
+  UIView *on = _image ?: _label;
+  CGSize i = on.intrinsicContentSize, t = _count.intrinsicContentSize;
+  CGFloat tall = _count.text.length ? MAX(18, SIMCeilToPixel(t.height + 2)) : 10, wide = _count.text.length ? MAX(tall, SIMCeilToPixel(t.width + 10)) : 10;
+  _dot.frame = CGRectMake(CGRectGetMidX(on.frame) + i.width / 2 - wide / 2 + 2, MAX(1, 22 - i.height / 2 - tall / 2), wide, tall);
+  _dot.layer.cornerRadius = tall / 2;
+  _count.frame = CGRectMake((wide - t.width) / 2, (tall - t.height) / 2, t.width, t.height);
+}
+- (void)simPlaceContent {
   CGRect b = self.bounds;
   _glass.frame = b;
   CGSize i = _image ? _image.intrinsicContentSize : CGSizeZero, t = _label.intrinsicContentSize;

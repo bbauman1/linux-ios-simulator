@@ -82,6 +82,13 @@ final class Page: UIViewController {
         page.keys = []
         key("shift+a"); key("escape"); key("cmd+s")
         check(page.keys == ["4 a true", "41 \(UIKeyCommand.inputEscape) false"] && page.commands == 1, "keys \(page.keys) \(page.commands)")
+        let slider = UISlider()
+        slider.trackConfiguration = .init(allowsTickValuesOnly: true, neutralValue: 0.5, enabledRange: 0...0.6, ticks: [.init(position: 0, title: "Low", image: nil), .init(position: 0.5), .init(position: 1)])
+        slider.value = 1
+        check(slider.trackConfiguration!.enabledRange == 0...0.6 && slider.trackConfiguration!.ticks.count == 3, "ticks")
+        let item = UIBarButtonItem(title: "Mail", style: .plain, target: nil, action: nil)
+        item.badge = .count(3); check(item.badge?.stringValue == "3", "badge")
+        item.badge = .indicator(); check(item.badge != nil && item.badge?.stringValue == nil, "indicator")
         print(bad.isEmpty ? "documents: all passed" : "documents: FAILED \(bad)")
         exit(bad.isEmpty ? 0 : 1)
     }
