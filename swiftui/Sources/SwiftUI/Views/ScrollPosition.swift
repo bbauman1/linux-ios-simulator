@@ -224,7 +224,7 @@ extension View {
 @MainActor final class ScrollMemory {
     var request: ScrollPosition.Request?, limit: CGPoint?, geometry: ScrollGeometry?, seen: CGPoint?
     private var phase = ScrollPhase.idle
-    var observer: ScrollObserver?
+    var observer: ScrollObserver?, showsBars = true
     func enter(_ new: ScrollPhase) {
         guard new != phase, let geometry else { return }
         let old = phase

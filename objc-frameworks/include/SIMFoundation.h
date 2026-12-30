@@ -58,7 +58,7 @@ _Null_unspecified id SIMObjectDispose(_Null_unspecified id object);
 #define class_replaceMethod SIMClassReplaceMethod
 #define class_addMethod SIMClassAddMethod
 enum { kNilOptions = 0 };
-enum { noErr = 0 };
+static const int32_t noErr __attribute__((unused)) = 0;  // not an enum: Swift would make it an Int
 #define NSMachErrorDomain NSMACHErrorDomain
 @interface NSData (SIMFoundation)
 - (nullable instancetype)initWithBase64Encoding:(nonnull NSString *)string;
