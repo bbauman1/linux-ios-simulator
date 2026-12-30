@@ -10,6 +10,9 @@ public struct NSFastEnumerationIterator: IteratorProtocol {
 extension NSArray: @retroactive Sequence {
   public func makeIterator() -> NSFastEnumerationIterator { .init(source: objectEnumerator()) }
 }
+extension NSOrderedSet: @retroactive Sequence {
+  public func makeIterator() -> NSFastEnumerationIterator { .init(source: objectEnumerator()) }
+}
 extension NSSet: @retroactive Sequence {
   public func makeIterator() -> NSFastEnumerationIterator { .init(source: objectEnumerator()) }
 }
