@@ -860,7 +860,7 @@ class Generator:
         for name in self.w.classes:
             self.class_decls[name] = [d for d in self.decls(name) if name not in BY_HAND or d.kind != "func"]
         for name in [n for n in ACCESSIBILITY if n in self.class_decls and not set(self.ancestors(n)) & set(ACCESSIBILITY)]:
-            self.class_decls[name] += [d for d in self.decls("NSObject") if d.kind == "var" or d.kind == "func" and d.name.startswith("accessibility")]
+            self.class_decls[name] += [d for d in self.decls("NSObject") if d.kind == "var" or d.kind == "func" and (d.name.startswith("accessibility") or d.name == "index(ofAccessibilityElement:)")]
         for name in self.w.protocols: self.emit_protocol(name)
         order = sorted(self.w.classes, key=lambda n: len(self.ancestors(n)))
         for name in order: self.emit_class(name)

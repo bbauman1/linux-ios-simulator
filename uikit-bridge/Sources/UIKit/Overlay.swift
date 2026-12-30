@@ -72,14 +72,6 @@ extension IndexPath {
     public var item: Int { get { self[1] } set { self[1] = newValue } }
 }
 
-extension NSIndexPath {
-    public convenience init(row: Int, section: Int) { self.init(indexes: [section, row], length: 2) }
-    public convenience init(item: Int, section: Int) { self.init(indexes: [section, item], length: 2) }
-    public var section: Int { index(atPosition: 0) }
-    public var row: Int { index(atPosition: 1) }
-    public var item: Int { index(atPosition: 1) }
-}
-
 // MARK: Starting an app
 
 @preconcurrency @MainActor

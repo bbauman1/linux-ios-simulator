@@ -25,6 +25,13 @@
 - (UITraitOverrides *)traitOverrides { return SIMOverridesOf(self, YES); }
 - (void)setTraitOverrides:(UITraitOverrides *)o {}
 - (UIContentSizeCategory)minimumContentSizeCategory { return objc_getAssociatedObject(self, @selector(minimumContentSizeCategory)); }
+- (NSString *)appliedContentSizeCategoryLimitsDescription {
+  NSMutableArray *lines = [NSMutableArray array];
+  for (UIView *v = self; v; v = v.superview)
+    if (v.minimumContentSizeCategory || v.maximumContentSizeCategory)
+      [lines addObject:[NSString stringWithFormat:@"%@: from %@ to %@", v.class, v.minimumContentSizeCategory ?: @"any", v.maximumContentSizeCategory ?: @"any"]];
+  return lines.count ? [lines componentsJoinedByString:@"\n"] : @"no limits";
+}
 - (UIContentSizeCategory)maximumContentSizeCategory { return objc_getAssociatedObject(self, @selector(maximumContentSizeCategory)); }
 - (void)setMinimumContentSizeCategory:(UIContentSizeCategory)c { objc_setAssociatedObject(self, @selector(minimumContentSizeCategory), c, OBJC_ASSOCIATION_COPY_NONATOMIC); SIMAnyOverrides = YES; [self simUpdateTraits]; }
 - (void)setMaximumContentSizeCategory:(UIContentSizeCategory)c { objc_setAssociatedObject(self, @selector(maximumContentSizeCategory), c, OBJC_ASSOCIATION_COPY_NONATOMIC); SIMAnyOverrides = YES; [self simUpdateTraits]; }

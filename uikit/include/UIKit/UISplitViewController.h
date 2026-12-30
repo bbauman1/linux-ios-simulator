@@ -13,6 +13,14 @@ typedef NS_ENUM(NSInteger, UISplitViewControllerDisplayMode) {
 typedef NS_ENUM(NSInteger, UISplitViewControllerSplitBehavior) {
   UISplitViewControllerSplitBehaviorAutomatic, UISplitViewControllerSplitBehaviorTile, UISplitViewControllerSplitBehaviorOverlay, UISplitViewControllerSplitBehaviorDisplace,
 };
+typedef NS_ENUM(NSInteger, UISplitViewControllerPrimaryEdge) { UISplitViewControllerPrimaryEdgeLeading, UISplitViewControllerPrimaryEdgeTrailing };
+typedef NS_ENUM(NSInteger, UISplitViewControllerBackgroundStyle) { UISplitViewControllerBackgroundStyleNone, UISplitViewControllerBackgroundStyleSidebar };
+typedef NS_ENUM(NSInteger, UISplitViewControllerDisplayModeButtonVisibility) {
+  UISplitViewControllerDisplayModeButtonVisibilityAutomatic, UISplitViewControllerDisplayModeButtonVisibilityNever, UISplitViewControllerDisplayModeButtonVisibilityAlways,
+};
+typedef NS_ENUM(NSInteger, UISplitViewControllerLayoutEnvironment) {
+  UISplitViewControllerLayoutEnvironmentNone, UISplitViewControllerLayoutEnvironmentExpanded, UISplitViewControllerLayoutEnvironmentCollapsed,
+};
 UIKIT_EXTERN const CGFloat UISplitViewControllerAutomaticDimension;
 @class UISplitViewController;
 @protocol UISplitViewControllerDelegate <NSObject>
@@ -37,6 +45,9 @@ UIKIT_EXTERN const CGFloat UISplitViewControllerAutomaticDimension;
 @property(nonatomic, readonly) UIBarButtonItem *displayModeButtonItem;
 @property(nonatomic) UISplitViewControllerSplitBehavior preferredSplitBehavior;
 @property(nonatomic, readonly) UISplitViewControllerSplitBehavior splitBehavior;
+@property(nonatomic) UISplitViewControllerPrimaryEdge primaryEdge;
+@property(nonatomic) UISplitViewControllerBackgroundStyle primaryBackgroundStyle;
+@property(nonatomic) UISplitViewControllerDisplayModeButtonVisibility displayModeButtonVisibility;
 @property(nonatomic) BOOL presentsWithGesture, showsSecondaryOnlyButton;
 @property(nonatomic) CGFloat preferredPrimaryColumnWidthFraction, preferredPrimaryColumnWidth, minimumPrimaryColumnWidth, maximumPrimaryColumnWidth;
 @property(nonatomic) CGFloat preferredSupplementaryColumnWidth, minimumSupplementaryColumnWidth, maximumSupplementaryColumnWidth;

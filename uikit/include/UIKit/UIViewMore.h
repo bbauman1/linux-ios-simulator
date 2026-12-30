@@ -37,6 +37,8 @@ typedef NS_ENUM(NSUInteger, UISystemAnimation) { UISystemAnimationDelete };
 @property(nonatomic, strong) UITraitOverrides *traitOverrides;  // setting it does nothing; Swift needs a setter for mutating extensions
 /// Keeps the text in this view between two sizes.
 @property(nullable, nonatomic, copy) UIContentSizeCategory minimumContentSizeCategory, maximumContentSizeCategory;
+/// The limits of the view and of what it is in, for debugging.
+@property(nonatomic, readonly, copy) NSString *appliedContentSizeCategoryLimitsDescription;
 /// Nothing moves the focus on a phone without a keyboard.
 @property(nonatomic, readonly) BOOL canBecomeFocused;
 @property(nonatomic, readonly, getter=isFocused) BOOL focused;

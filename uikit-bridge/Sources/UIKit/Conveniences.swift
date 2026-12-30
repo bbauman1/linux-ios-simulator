@@ -143,3 +143,11 @@ extension UIColor {
     public convenience init(ciColor: CIColor) { self.init(red: ciColor.red, green: ciColor.green, blue: ciColor.blue, alpha: ciColor.alpha) }
     public var ciColor: CIColor { CIColor(color: self) }
 }
+
+extension Bundle {
+    /// The objects at the top of a nib. Nil when the bundle has no such nib.
+    @MainActor public func loadNibNamed(_ name: String, owner: Any?, options: [UINib.OptionsKey: Any]? = nil) -> [Any]? {
+        guard path(forResource: name, ofType: "nib") != nil else { return nil }
+        return UINib(nibName: name, bundle: self).instantiate(withOwner: owner, options: options)
+    }
+}
