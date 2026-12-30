@@ -2,12 +2,14 @@
 #import "SIMSelectionPan.h"
 
 // Two fingers over a list, or one over the circles while it is edited, pick everything from the first row to the one under the
-// finger. Rows that the finger leaves again go back to what they were. The list doesn't scroll by itself at its edges yet.
+// finger. Rows that the finger leaves again go back to what they were. Held near the top or bottom,
+// they scroll the list.
 @implementation SIMSelectionPan {
   __weak UIScrollView<SIMSelectsMany> *_list;
   NSIndexPath *_first;
   NSMutableSet<NSIndexPath *> *_turned;
   CGPoint _start;  // where the fingers came down: the pan only begins some way further on
+  NSTimeInterval _last;
   BOOL _picks, _asked, _may, _running;
 }
 - (instancetype)initWithList:(UIScrollView<SIMSelectsMany> *)list {
@@ -43,6 +45,22 @@
     _running = NO; _first = nil; _turned = nil;
     [list simEnded];
   }
+}
+// As fast as a row that is dragged to the edge scrolls its list.
+- (void)simTick:(NSTimeInterval)now {
+  [super simTick:now];
+  UIScrollView<SIMSelectsMany> *list = _list;
+  if (!_running || !list.simPicksMany) { _last = 0; return; }
+  CGFloat dt = _last > 0 ? MIN(0.05, now - _last) : 0, h = list.bounds.size.height, y = [self locationInView:list].y - list.bounds.origin.y;
+  _last = now;
+  UIEdgeInsets i = list.adjustedContentInset;
+  CGFloat over = MIN(0, y - i.top - 50) + MAX(0, y - (h - i.bottom - 50));
+  CGFloat most = MAX(-i.top, list.contentSize.height + i.bottom - h), was = list.contentOffset.y;
+  CGFloat at = MAX(-i.top, MIN(most, was + MAX(-50, MIN(50, over)) * 10 * dt));
+  if (at == was) return;
+  list.contentOffset = CGPointMake(list.contentOffset.x, at);
+  NSIndexPath *p = [list simPathAt:[self locationInView:list]];
+  if (p) [self simReach:p];
 }
 - (void)simReach:(NSIndexPath *)now {
   UIScrollView<SIMSelectsMany> *list = _list;

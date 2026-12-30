@@ -2422,6 +2422,17 @@ static void TestManyPicks(void) {
   // Elsewhere one finger scrolls.
   SIMHostSwipe(CGPointMake(200, at(9)), CGPointMake(200, at(4)), 0.3); SIMHostAdvance(1);
   CHECK(t.contentOffset.y > top + 50 && t.indexPathsForSelectedRows.count == 1, "one finger scrolls: %g", t.contentOffset.y);
+  // Held at the bottom, two fingers scroll the list and pick what comes.
+  [t setContentOffset:CGPointMake(0, top) animated:NO]; SIMHostAdvance(0.1);
+  NSUInteger picked = t.indexPathsForSelectedRows.count;
+  CGFloat low = UIScreen.mainScreen.bounds.size.height - 40;
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(150, low - 120)); SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(200, low - 120)); SIMHostAdvance(0.02);
+  for (int i = 1; i <= 6; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(150, low - 120 + 20 * i)); SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, low - 120 + 20 * i)); SIMHostAdvance(0.02); }
+  SIMHostAdvance(0.6);
+  CHECK(t.contentOffset.y > top + 80 && t.indexPathsForSelectedRows.count > picked + 3, "at the edge: %g, %d rows", t.contentOffset.y - top, (int)(t.indexPathsForSelectedRows.count - picked));
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(150, low)); SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, low));
+  CGFloat rests = t.contentOffset.y; SIMHostAdvance(0.3);
+  CHECK(t.contentOffset.y == rests, "stops with the fingers: %g", t.contentOffset.y - rests);
   w.hidden = YES; [before makeKeyAndVisible];
 }
 // A control of the app's own with a menu.

@@ -229,7 +229,7 @@ Leaving and coming back: when `tapsim stop` or a relaunch ends an app, the app f
 and notifications told as on iOS, and gets up to a second to finish background tasks. The host keys `background` and `foreground` do
 the same without ending it. Nothing on the screen changes meanwhile.
 
-Lists pick many rows with two fingers, or with one over the circles while editing. Near an edge the list doesn't scroll by itself.
+Lists pick many rows with two fingers, or with one over the circles while editing. Held near the top or bottom, they scroll the list.
 Controls that an app makes itself open their menu on touch down with `showsMenuAsPrimaryAction`, at `menuAttachmentPoint(for:)`.
 
 ## Not yet
