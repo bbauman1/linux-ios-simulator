@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+"""Compiles Metal shaders for the processor.
+
+usage: metalc [-o default.metallib] [-I folder] [-D name] [--keep file.cpp] file.metal...
+
+Give it all of a target's files at once, as they may call each other's functions.
+
+The result is a shared object that Metal.m loads where an app asks for its default library. The shaders become C++:
+clang does the work, include/tapsim_metal_stdlib.h stands for <metal_stdlib>, and this script finds the shader functions,
+writes a wrapper for each, and rewrites what C++ has no equal for (address spaces, vector constructors, literals).
+"""
+import argparse, os, re, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+INCLUDE = os.path.join(HERE, "include")
+SCALARS = "float half int uint short ushort char uchar bool".split()
+VECTORS = {f"{p}{s}{n}" for p in ("", "packed_", "vector_", "simd_") for s in SCALARS for n in (2, 3, 4)}
+TOKEN = re.compile(r"""\s+|//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\#[^\n]*|\[\[|\]\]
+  |0[xX][0-9a-fA-F]+[uUlL]*|(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?[fFhHuUlL]*|[A-Za-z_]\w*|::|->|[-+*/%&|^<>=!]=|<<|>>|&&|\|\||\+\+|--|.""", re.X | re.S)
+KEEP_STAGE = {"vertex": 1, "fragment": 2, "kernel": 3}
+
+
+class Problem(Exception):
+    pass
+
+
+def tokens(text):
+    return TOKEN.findall(text)
+
+
+def blank(t):
+    return t.isspace() or t.startswith("//") or t.startswith("/*") or t.startswith("#")
+
+
+def solid(ts, i, step=1):
+    """The next token from i on that isn't space."""
+    while 0 <= i < len(ts) and blank(ts[i]):
+        i += step
+    return i
+
+
+def closing(ts, i):
+    """The index of the bracket that closes the one at i."""
+    pairs = {"(": ")", "{": "}", "[": "]", "[[": "]]"}
+    depth, want = 0, []
+    for k in range(i, len(ts)):
+        if ts[k] in pairs:
+            want.append(pairs[ts[k]])
+        elif want and ts[k] == want[-1]:
+            want.pop()
+            if not want:
+                return k
+        elif want and ts[k] == "]]" and want[-2:] == ["]", "]"]:  # a[b[0]]
+            want = want[:-2]
+            if not want:
+                return k
+    raise Problem("a bracket is never closed")
+
+
+def split(ts, separator=","):
+    """Parts of a token list between separators that are outside all brackets."""
+    parts, depth, now = [], 0, []
+    for t in ts:
+        if t in ("(", "[", "{", "<", "[["):
+            depth += 1
+        elif t in (")", "]", "}", ">", "]]"):
+            depth -= 1
+        if t == separator and depth == 0:
+            parts.append(now)
+            now = []
+        else:
+            now.append(t)
+    if any(not blank(t) for t in now):
+        parts.append(now)
+    return parts
+
+
+def attributes(ts):
+    """Takes [[...]] out of a declaration: ({'buffer': '0'}, the rest)."""
+    found, rest, i = {}, [], 0
+    while i < len(ts):
+        if ts[i] == "[[":
+            end = closing(ts, i)
+            for part in split(ts[i + 1:end]):
+                m = re.fullmatch(r"\s*(\w+)\s*(?:\((.*)\))?\s*", "".join(part), re.S)
+                if m:
+                    found[m[1]] = (m[2] or "").strip()
+            i = end + 1
+        else:
+            rest.append(ts[i])
+            i += 1
+    return found, [t for t in rest if not blank(t)]
+
+
+def join(ts):
+    return " ".join(ts)
+
+
+class Library:
+    def __init__(self):
+        self.structs, self.functions, self.constants = {}, [], []
+
+    def rewrite(self, text, name):
+        ts = tokens(text)
+        out, i, depth, where = [], 0, 0, []
+        while i < len(ts):
+            t = ts[i]
+            if blank(t):
+                out.append(t)
+            elif t in KEEP_STAGE and depth == 0:
+                i = self.function(ts, i, KEEP_STAGE[t])
+                continue
+            elif t == "[[" and re.fullmatch(r"\s*(vertex|fragment|kernel|host_name.*)\s*", "".join(ts[i + 1:closing(ts, i)])):
+                stage = "".join(ts[i + 1:closing(ts, i)]).strip()
+                i = closing(ts, i) + 1
+                if stage in KEEP_STAGE:
+                    self.function(ts, i - 1, KEEP_STAGE[stage])
+                continue
+            elif t == "[[":
+                end = closing(ts, i)
+                out.append("".join(ts[i:end + 1]))
+                i = end + 1
+                continue
+            elif t == "struct" and depth == 0:
+                self.struct(ts, i)
+                out.append(t)
+            elif t == "constant":
+                i = self.constant(ts, i, depth, out)
+                continue
+            elif t in ("device", "thread"):
+                pass
+            elif t == "threadgroup":
+                # In a function's body this declares memory that the group's threads share.
+                before = solid(ts, i - 1, -1)
+                if depth and ts[before] in ("{", ";", "}"):
+                    out.append("static thread_local")
+            elif t in VECTORS and ts[min(solid(ts, i + 1), len(ts) - 1)] == "(":
+                out.append(f"tm_make<{t}>")
+            elif t in VECTORS and depth and self.declares(ts, i):  # float2 size(w, h);
+                name = solid(ts, i + 1)
+                out.append(f"{t} {ts[name]} = tm_make<{t}>")
+                i = name
+            elif t == "constexpr" and ts[solid(ts, i + 1)] in VECTORS:
+                out.append("const")
+            elif re.fullmatch(r"(\d+\.\d*|\.\d+|\d+)([eE][+-]?\d+)?[fFhH]?", t) and not t.isdigit():
+                out.append((t[:-1] if t[-1] in "fFhH" else t) + "f")
+            else:
+                if t in "{(":
+                    depth += 1
+                elif t in "})":
+                    depth -= 1
+                out.append(t)
+            i += 1
+        return "".join(out)
+
+    def declares(self, ts, i):
+        name = solid(ts, i + 1)
+        after = solid(ts, name + 1)
+        if not re.fullmatch(r"[A-Za-z_]\w*", ts[name]) or after >= len(ts) or ts[after] != "(":
+            return False
+        end = closing(ts, after)
+        return solid(ts, after + 1) != end and ts[solid(ts, end + 1)] in ";,"
+
+    def constant(self, ts, i, depth, out):
+        """`constant float x = 1` at file scope, a function constant, or a pointer or reference."""
+        end = i
+        while ts[end] not in (";", ")", "{", "=", ",") and end < len(ts) - 1:
+            end = closing(ts, end) + 1 if ts[end] == "[[" else end + 1
+        found, rest = attributes(ts[i + 1:end])
+        if depth == 0 and "function_constant" in found:
+            index, kind, name = int(found["function_constant"]), join(rest[:-1]), rest[-1]
+            self.constants.append((index, kind, name))
+            out.append(f"static thread_local {kind} {name}; static thread_local bool tm_has_{name}")
+            return end
+        after = ts[solid(ts, i + 1)]
+        out.append("" if after == "const" else "const")
+        return i + 1
+
+    def struct(self, ts, i):
+        name = solid(ts, i + 1)
+        body = solid(ts, name + 1) if ts[name] != "{" else name
+        if body >= len(ts) or ts[body] != "{":
+            return
+        fields = []
+        for part in split(ts[body + 1:closing(ts, body)], ";"):
+            found, rest = attributes(part)
+            if len(rest) < 2 or "(" in rest:
+                continue
+            first, *more = split(rest)
+            kind = first[:-1]
+            size = None
+            if first[-1] == "]":
+                at = first.index("[")
+                kind, size, first = first[:at - 1], join(first[at + 1:-1]), first[:at]
+            for field in [first[-1]] + [m[0] for m in more]:
+                fields.append((join(kind), field, size, found))
+        if name == body:  # typedef struct { ... } Name;
+            name = solid(ts, closing(ts, body) + 1)
+        self.structs[ts[name]] = fields
+
+    def function(self, ts, i, stage):
+        """Notes a shader function whose stage is at i. Returns where its text goes on, without the stage."""
+        opening = i + 1
+        while ts[opening] != "(":
+            opening = closing(ts, opening) + 1 if ts[opening] == "[[" else opening + 1
+            if opening >= len(ts) or ts[opening] in ";{":
+                return i + 1
+        name = solid(ts, opening - 1, -1)
+        end = closing(ts, opening)
+        body = solid(ts, end + 1)
+        while body < len(ts) and ts[body] not in "{;":
+            body += 1
+        if ts[body] == ";":
+            return i + 1
+        result = join(t for t in attributes(ts[i + 1:name])[1])
+        code = "".join(ts[body:closing(ts, body) + 1])
+        parameters = [attributes(p) for p in split(ts[opening + 1:end])]
+        parameters = [p for p in parameters if p[1] and p[1] != ["void"]]
+        # Arguments without an index take the first free one, in order.
+        taken = {k: {int(f[k]) for f, _ in parameters if f.get(k, "").isdigit()} for k in ("buffer", "texture", "sampler")}
+        for found, rest in parameters:
+            if not found:
+                k = "texture" if any(t.startswith(("texture", "depth")) for t in rest[:2]) else "sampler" if "sampler" in rest[:2] else "buffer"
+                index = min(set(range(128)) - taken[k])
+                taken[k].add(index)
+                found[k] = str(index)
+        self.functions.append((stage, ts[name], result, parameters, code))
+        return i + 1
+
+    # Wrappers
+
+    def wrappers(self):
+        derived = self.uses(("dfdx", "dfdy", "fwidth"))
+        out, table = ["\n#pragma clang diagnostic pop\n"], []
+        for stage, name, result, parameters, code in self.functions:
+            try:
+                text, row = {1: self.vertex, 2: self.fragment, 3: self.kernel}[stage](name, result, parameters, name in derived)
+            except Problem as p:
+                raise Problem(f"{name}: {p}")
+            out.append(text)
+            table.append(row)
+        out.append('extern "C" __attribute__((visibility("default"))) const TMFunction *tapsim_metal_functions(uint32_t version, uint32_t *count) {\n'
+                   f"  static const TMFunction all[] = {{\n    {', '.join(table)}\n  }};\n"
+                   f"  *count = version == TMVersion ? {len(table)} : 0;\n  return all;\n}}\n")
+        return "".join(out)
+
+    def uses(self, words):
+        """The functions that call one of these, also through others."""
+        bodies = dict(self.bodies)
+        found = {n for n, c in bodies.items() if any(re.search(rf"\b{w}\b", c) for w in words)}
+        while True:
+            more = {n for n, c in bodies.items() if n not in found and any(re.search(rf"\b{re.escape(f)}\s*\(", c) for f in found)}
+            if not more:
+                return found
+            found |= more
+
+    def buffer(self, rest, found):
+        k = int(found["buffer"])
+        used = set(rest) & set(self.structs)
+        if any(re.search(r"\bhalf", f[0]) for s in used for f in self.structs[s]) or any(re.match(r"half", t) for t in rest):
+            raise Problem(f"buffer {k} holds half values, which don't work on the processor yet")
+        return (f"tm_pointer{{a->buffers[{k}]}}" if "*" in rest or "]" in rest else f"tm_reference{{a->buffers[{k}] ? a->buffers[{k}] : tm_nothing}}")
+
+    def common(self, found, rest):
+        """An argument that any stage can have, or None."""
+        if "buffer" in found:
+            return self.buffer(rest, found)
+        if "texture" in found:
+            return f"tm_texture_argument{{a->textures[{int(found['texture'])}]}}"
+        if "sampler" in found:
+            return f"sampler(a->samplers[{int(found['sampler'])}] ? *a->samplers[{int(found['sampler'])}] : TMSampler{{}})"
+        return None
+
+    def prepare(self):
+        return "".join(f"  tm_has_{n} = a->constants[{i}]; if (tm_has_{n}) {n} = *(const {k} *)a->constants[{i}];\n" for i, k, n in self.constants)
+
+    def vertex(self, name, result, parameters, _):
+        args = []
+        for found, rest in parameters:
+            arg = self.common(found, rest)
+            if arg is None and "vertex_id" in found:
+                arg = "vertex"
+            elif arg is None and "instance_id" in found:
+                arg = "instance"
+            elif arg is None and ("base_vertex" in found or "base_instance" in found):
+                arg = "a->vertexBase" if "base_vertex" in found else "a->instanceBase"
+            elif arg is None and "stage_in" in found:
+                kind = rest[0]
+                sets = "".join(f" v.{f} = tm_attribute<{k}>((const float *)a->vertices[{int(at['attribute'])}]);" for k, f, _, at in self.structs.get(kind, []) if "attribute" in at)
+                arg = f"[&] {{ {kind} v{{}};{sets} return v; }}()"
+            if arg is None:
+                raise Problem(f"the parameter '{join(rest)}' is not supported")
+            args.append(arg)
+        position, size = "-1", "-1"
+        if result in self.structs:
+            for _, field, _, at in self.structs[result]:
+                if "position" in at:
+                    position = f"(int32_t)offsetof({result}, {field})"
+                if "point_size" in at:
+                    size = f"(int32_t)offsetof({result}, {field})"
+        elif result != "void":
+            position = "0"
+        call = f"{name}({', '.join(args)})"
+        text = (f"static void tm_v_{name}(const TMArguments *a, uint32_t vertex, uint32_t instance, void *result) {{\n{self.prepare()}"
+                + (f"  {call};\n}}\n" if result == "void" else f"  new (result) {result}({call});\n}}\n"))
+        return text, f'{{"{name}", TMVertex, {0 if result == "void" else f"sizeof({result})"}, {position}, {size}, tm_v_{name}}}'
+
+    def fragment(self, name, result, parameters, derived):
+        args, setup, stage = [], "", None
+        for found, rest in parameters:
+            arg = self.common(found, rest)
+            if arg is None and "stage_in" in found:
+                stage = rest[0]
+                if stage not in self.structs:
+                    raise Problem(f"'{stage}' is not a struct of this file")
+                lines = []
+                for kind, field, size, at in self.structs[stage]:
+                    index = ""
+                    if size:
+                        lines.append(f"for (int i = 0; i < ({size}); i++) ")
+                        index = "[i]"
+                    if "position" in at:
+                        lines.append(f"in.{field} = {{X + .5f, Y + .5f, s->z + s->zX * (X - s->x) + s->zY * (Y - s->y), iw}};")
+                    elif "point_size" in at:
+                        lines.append(f"in.{field} = s->pointSize;")
+                    elif "flat" in at or re.match(r"(u?int|u?short|u?char|bool)", kind):
+                        lines.append(f"in.{field}{index} = v0->{field}{index};")
+                    else:
+                        lines.append(f"in.{field}{index} = tm_blend(v0->{field}{index}, v1->{field}{index}, v2->{field}{index}, w);")
+                setup = f"    {stage} in{{}};\n    " + "\n    ".join(lines) + "\n"
+                arg = "in"
+            elif arg is None and "position" in found:
+                arg = "float4{X + .5f, Y + .5f, s->z + s->zX * (X - s->x) + s->zY * (Y - s->y), iw}"
+            elif arg is None and "point_coord" in found:
+                arg = "float2{(X + .5f - s->pointX) / s->pointSize, (Y + .5f - s->pointY) / s->pointSize}"
+            elif arg is None and "front_facing" in found:
+                arg = "(bool)s->front"
+            elif arg is None and "primitive_id" in found:
+                arg = "s->primitive"
+            if arg is None:
+                raise Problem(f"the parameter '{join(rest)}' is not supported")
+            args.append(arg)
+        outputs, depth = [], None
+        if result in self.structs:
+            for kind, field, _, at in self.structs[result]:
+                if "color" in at:
+                    outputs.append((int(at["color"]), f"r.{field}"))
+                elif "depth" in at:
+                    depth = f"r.{field}"
+            if not outputs:
+                raise Problem("its result has no [[color(n)]]")
+        elif result != "void":
+            outputs.append((0, "r"))
+        targets = max((n for n, _ in outputs), default=-1) + 1
+        vertices = f"  const {stage} *v0 = (const {stage} *)s->vertices[0], *v1 = (const {stage} *)s->vertices[1], *v2 = (const {stage} *)s->vertices[2];\n" if stage else ""
+        stores = "".join(f" {{ float4 c = tm_color({v}); memcpy(colors + (i * {targets} + {n}) * 4, &c, 16); }}" for n, v in outputs)
+        if depth:
+            stores += f" depths[i] = {depth};"
+        text = f"static void tm_f_{name}(const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live) {{\n{self.prepare()}{vertices}"
+        text += ("  auto run = [&](int X, int Y) __attribute__((always_inline)) {\n"
+                 "    float w[3], dx = X - s->x, dy = Y - s->y, iw = s->w + s->wX * dx + s->wY * dy, u = 1 / iw;\n"
+                 "    for (int k = 0; k < 3; k++) w[k] = (s->weight[k] + s->weightX[k] * dx + s->weightY[k] * dy) * u;\n    (void)w;\n"
+                 f"{setup}    return {name}({', '.join(args)});\n  }};\n")
+        result_is = "" if result == "void" else "auto r = "
+        if derived:
+            text += ("  for (int i = 0, quad = -1; i < s->count; i++) {\n    int X = s->x + i, Y = s->y, left = X & ~1, top = Y & ~1;\n"
+                     "    if (quad != left) {\n      quad = left;\n      tm_now.recording = true;\n"
+                     "      for (int k = 0; k < 4; k++) { tm_now.me = k, tm_now.calls = 0; run(left + (k & 1), top + (k >> 1)); }\n      tm_now.recording = false;\n    }\n"
+                     "    if (!live[i]) continue;\n    tm_now.me = (X & 1) | (Y & 1) << 1, tm_now.calls = 0, tm_now.discarded = false;\n"
+                     f"    {result_is}run(X, Y);\n    if (tm_now.discarded) live[i] = 0;\n   {stores}\n  }}\n}}\n")
+        else:
+            text += ("  tm_now.discarded = false;\n  for (int i = 0; i < s->count; i++) {\n    if (!live[i]) continue;\n"
+                     f"    {result_is}run(s->x + i, s->y);\n    if (tm_now.discarded) live[i] = 0, tm_now.discarded = false;\n   {stores}\n  }}\n}}\n")
+        return text, f'{{"{name}", TMFragment, 0, -1, -1, nullptr, {targets}, {int(bool(depth))}, tm_f_{name}}}'
+
+    def kernel(self, name, result, parameters, _):
+        values = {"thread_position_in_grid": "tm_index{at[0], at[1], at[2]}", "thread_position_in_threadgroup": "tm_index{p[0], p[1], p[2]}",
+                  "threadgroup_position_in_grid": "tm_index{group[0], group[1], group[2]}", "threads_per_threadgroup": "tm_index{size[0], size[1], size[2]}",
+                  "dispatch_threads_per_threadgroup": "tm_index{size[0], size[1], size[2]}", "threadgroups_per_grid": "tm_index{groups[0], groups[1], groups[2]}",
+                  "threads_per_grid": "tm_index{threads[0], threads[1], threads[2]}", "thread_index_in_threadgroup": "tm_index{p[0] + size[0] * (p[1] + size[1] * p[2])}"}
+        args, locals_ = [], ""
+        for found, rest in parameters:
+            arg = self.common(found, rest)
+            if arg is None and "threadgroup" in found:
+                k = int(found["threadgroup"])
+                locals_ += f"  static thread_local tm_memory shared{k}; shared{k}.fit(a->threadgroup[{k}]);\n  void *g{k} = shared{k}.p;\n"
+                arg = f"tm_pointer{{g{k}}}"
+            for key, value in values.items():
+                if arg is None and key in found:
+                    arg = value
+            if arg is None:
+                raise Problem(f"the parameter '{join(rest)}' is not supported")
+            args.append(arg)
+        waits = name in self.uses(("threadgroup_barrier",))
+        text = (f"static void tm_k_{name}(const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads) {{\n{self.prepare()}{locals_}"
+                "  auto run = [&](uint32_t i) __attribute__((always_inline)) {\n"
+                "    uint32_t p[3] = {i % size[0], i / size[0] % size[1], i / size[0] / size[1]}, at[3];\n"
+                "    for (int k = 0; k < 3; k++) if ((at[k] = group[k] * size[k] + p[k]) >= threads[k]) return;\n"
+                f"    {name}({', '.join(args)});\n  }};\n  uint32_t count = size[0] * size[1] * size[2];\n")
+        if waits:
+            text += ("  metal::tm_running = a;\n  a->fibers([](void *c, uint32_t i) { (*(decltype(run) *)c)(i); }, &run, count);\n  metal::tm_running = nullptr;\n}\n")
+        else:
+            text += "  for (uint32_t i = 0; i < count; i++) run(i);\n}\n"
+        return text, f'{{"{name}", TMKernel, 0, -1, -1, nullptr, 0, 0, nullptr, tm_k_{name}}}'
+
+    def find_bodies(self, text):
+        """Every function with a body, by name."""
+        self.bodies, ts, i = [], tokens(text), 0
+        while i < len(ts):
+            if ts[i] == "(" and re.fullmatch(r"[A-Za-z_]\w*", ts[solid(ts, i - 1, -1)] if i else ""):
+                name = ts[solid(ts, i - 1, -1)]
+                end = closing(ts, i)
+                body = solid(ts, end + 1)
+                if body < len(ts) and ts[body] == "{":
+                    close = closing(ts, body)
+                    self.bodies.append((name, "".join(ts[body:close])))
+                    i = close
+                else:
+                    i = end
+            elif ts[i] in ("{",):
+                i = closing(ts, i)
+            i += 1
+
+
+def machine():
+    try:
+        flags = open("/proc/cpuinfo").read()
+        if all(f" {f} " in flags for f in ("avx2", "fma", "f16c", "bmi2")):
+            return ["-march=x86-64-v3"]
+    except OSError:
+        pass
+    return []
+
+
+def compile_file(path, args, folder, index):
+    clang = os.environ.get("CLANG", "clang")
+    pre = subprocess.run([clang, "-E", "-x", "c++", "-std=c++17", "-nostdinc", "-undef", "-D__METAL__", "-D__METAL_VERSION__=320", "-D__METAL_IOS__", "-Wno-everything",
+                          "-I", os.path.join(INCLUDE, "msl"), "-I", os.path.dirname(os.path.abspath(path))]
+                         + [f"-I{i}" for i in args.I] + [f"-D{d}" for d in args.D] + [path], capture_output=True, text=True)
+    if pre.returncode:
+        raise Problem(pre.stderr)
+    library = Library()
+    library.find_bodies(pre.stdout)
+    text = library.rewrite(pre.stdout, path)
+    body = ('#include "tapsim_metal_runtime.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
+            "namespace tm_file {\nusing namespace metal;\n" + text + "\nusing namespace metal;\n" + (library.wrappers() if library.functions else "") + "}\n")
+    return library, body
+
+
+def main():
+    p = argparse.ArgumentParser(description="Compiles Metal shaders for the processor.")
+    p.add_argument("files", nargs="+")
+    p.add_argument("-o", default="default.metallib")
+    p.add_argument("-I", action="append", default=[])
+    p.add_argument("-D", action="append", default=[])
+    p.add_argument("--keep", help="also write the C++ here, for debugging")
+    args = p.parse_args()
+    with tempfile.TemporaryDirectory() as folder:
+        objects = []
+        for n, path in enumerate(args.files):
+            library, body = compile_file(path, args, folder, n)
+            # Each file keeps its own names. The last file asks all of them.
+            body = body.replace("tapsim_metal_functions(uint32_t version", f"tapsim_metal_functions_{n}(uint32_t version").replace('__attribute__((visibility("default"))) const TMFunction', "const TMFunction")
+            source = os.path.join(folder, f"{n}.cpp")
+            for target in [source] + ([args.keep] if args.keep else []):
+                with open(target, "a" if target == args.keep and n else "w") as f:
+                    f.write(body)
+            objects.append((n, source, path, bool(library.functions)))
+        with open(os.path.join(folder, "all.cpp"), "w") as f:
+            f.write('#include "tapsim_shader.h"\n' + "".join(f'extern "C" const TMFunction *tapsim_metal_functions_{n}(uint32_t, uint32_t *);\n' for n, _, _, some in objects if some)
+                    + 'extern "C" __attribute__((visibility("default"))) const TMFunction *tapsim_metal_functions(uint32_t version, uint32_t *count) {\n  static TMFunction all[4096];\n  uint32_t n = 0, c;\n  const TMFunction *f;\n'
+                    + "".join(f"  f = tapsim_metal_functions_{n}(version, &c); for (uint32_t i = 0; i < c && n < 4096; i++) all[n++] = f[i];\n" for n, _, _, some in objects if some)
+                    + "  *count = n;\n  return all;\n}\n")
+        clang = os.environ.get("CLANGXX", "clang++")
+        flags = ["-std=c++17", "-O2", "-ffast-math", "-fno-exceptions", "-fno-rtti", "-fno-lax-vector-conversions", "-fPIC", "-fvisibility=hidden", "-Wno-everything", f"-I{INCLUDE}"] + machine()
+        jobs = [(path, source + ".o", subprocess.Popen([clang, *flags, "-c", source, "-o", source + ".o"], stderr=subprocess.PIPE, text=True))
+                for path, source in [(p, s) for _, s, p, _ in objects] + [("", os.path.join(folder, "all.cpp"))]]
+        failed = False
+        for path, _, job in jobs:
+            _, err = job.communicate()
+            if job.returncode:
+                failed = True
+                sys.stderr.write(f"{path}: could not be compiled\n{err}")
+        if failed:
+            return 1
+        link = subprocess.run([clang, "-shared", "-Wl,-Bsymbolic,--no-undefined", "-o", args.o] + [o for _, o, _ in jobs] + ["-lm"], stderr=subprocess.PIPE, text=True)
+        sys.stderr.write(link.stderr)
+        return link.returncode
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Problem as problem:
+        sys.exit(f"metalc: {problem}")

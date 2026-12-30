@@ -154,7 +154,7 @@ public struct PinnedScrollableViews: OptionSet, Sendable {
     public init(rawValue: UInt32) { self.rawValue = rawValue }
     public static let sectionHeaders = Self(rawValue: 1), sectionFooters = Self(rawValue: 2)
 }
-/// Lazy stacks currently build every child. They take the full cross-axis width, as on iOS.
+/// They take the full cross-axis width, as on iOS.
 public struct LazyVStack<Content: View>: View {
     let layout: VStackLayout, content: Content, pinsHeaders: Bool
     /// Footers do not stay at the bottom yet.
@@ -164,10 +164,10 @@ public struct LazyVStack<Content: View>: View {
     @ViewBuilder public var body: some View {
         let alignment = Alignment(horizontal: layout.alignment, vertical: .center)
         if pinsHeaders {
-            ChildrenReader(content) { children in
+            ChildrenReader(content.environment(\.appearsWhenDrawn, true)) { children in
                 LayoutView(layout: layout, content: PinnedSections(children: children)).frame(maxWidth: .infinity, alignment: alignment)
             }
-        } else { LayoutView(layout: layout, content: content).frame(maxWidth: .infinity, alignment: alignment) }
+        } else { LayoutView(layout: layout, content: content.lazyCells()).frame(maxWidth: .infinity, alignment: alignment) }
     }
 }
 /// Keeps each header at the top of the scroll view until its section has gone by. Headers lie over
@@ -179,10 +179,13 @@ private struct PinnedSections: View {
         ForEach(children) { child in
             if let section = child.traits.section, let extent = extents[section.id] {
                 let isHeader = section.role == .header
-                child.modifyItems { isHeader ? PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: false) : SectionExtentItem($0, id: $1, env: $2, extent: extent) }.zIndex(isHeader ? 1 : 0)
-            } else { child }
+                child.lazyCells(if: !isHeader).modifyItems { isHeader ? PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: false) : SectionExtentItem($0, id: $1, env: $2, extent: extent) }.zIndex(isHeader ? 1 : 0)
+            } else { child.lazyCells(if: true) }
         }
     }
+}
+extension ChildView {
+    @ViewBuilder fileprivate func lazyCells(if isLazy: Bool) -> some View { if isLazy { modifyItems { [item] in LazyCellItem($0, id: $1, env: $2, source: item) } } else { self } }
 }
 public struct LazyHStack<Content: View>: View {
     let layout: HStackLayout, content: Content
@@ -190,7 +193,7 @@ public struct LazyHStack<Content: View>: View {
         (layout, self.content) = (HStackLayout(alignment: alignment, spacing: spacing), content())
     }
     public var body: some View {
-        LayoutView(layout: layout, content: content).frame(maxHeight: .infinity, alignment: Alignment(horizontal: .center, vertical: layout.alignment))
+        LayoutView(layout: layout, content: content.lazyCells()).frame(maxHeight: .infinity, alignment: Alignment(horizontal: .center, vertical: layout.alignment))
     }
 }
 
@@ -287,7 +290,7 @@ public struct LazyVGrid<Content: View>: View {
         layout = GridLayout(axis: .vertical, tracks: columns, alignment: Alignment(horizontal: alignment, vertical: .center), spacing: spacing)
         self.content = content()
     }
-    public var body: some View { LayoutView(layout: layout, content: content) }
+    public var body: some View { LayoutView(layout: layout, content: content.lazyCells()) }
 }
 public struct LazyHGrid<Content: View>: View {
     let layout: GridLayout, content: Content
@@ -295,7 +298,7 @@ public struct LazyHGrid<Content: View>: View {
         layout = GridLayout(axis: .horizontal, tracks: rows, alignment: Alignment(horizontal: .center, vertical: alignment), spacing: spacing)
         self.content = content()
     }
-    public var body: some View { LayoutView(layout: layout, content: content) }
+    public var body: some View { LayoutView(layout: layout, content: content.lazyCells()) }
 }
 
 public struct ViewThatFits<Content: View>: View {

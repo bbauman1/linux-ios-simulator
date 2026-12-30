@@ -1,6 +1,7 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
 #import "SIMNib.h"
+#import "UIBarAppearancePrivate.h"
 
 // Measured on iOS 18.0 and 27.2 with test-apps/06-store-uikit.
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
@@ -42,6 +43,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 - (void)simChanged { [_simBar simReload]; }
 - (void)setSelectedImage:(UIImage *)i { _selectedImage = i; [self simChanged]; }
 - (void)setBadgeValue:(NSString *)v { _badgeValue = [v copy]; [self simChanged]; }
+- (void)simAppearanceChanged { if ([_simBar respondsToSelector:@selector(simAppearanceChanged)]) [(id<SIMAppearanceOwner>)_simBar simAppearanceChanged]; }
 - (void)setBadgeColor:(UIColor *)c { _badgeColor = c; [self simChanged]; }
 - (void)setAccessibilityIdentifier:(NSString *)i { [super setAccessibilityIdentifier:i]; [self simChanged]; }
 - (void)setAccessibilityLabel:(NSString *)l { [super setAccessibilityLabel:l]; [self simChanged]; }
@@ -79,7 +81,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
   return self;
 }
 // `lit`: drawn as the selected tab, which on glass only the part under the lens is while a finger is down.
-- (void)simShow:(BOOL)on lit:(BOOL)lit tint:(UIColor *)tint other:(UIColor *)other {
+- (void)simShow:(BOOL)on lit:(BOOL)lit tint:(UIColor *)tint other:(UIColor *)other look:(UITabBarItemAppearance *)look {
   self.selected = on;
   on = lit;
   if (Glass()) { _label.font = [UIFont systemFontOfSize:10 weight:on ? UIFontWeightSemibold : UIFontWeightMedium]; [self setNeedsLayout]; }
@@ -87,7 +89,13 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
   SIMBlendOnGlass(_label, Glass() && on && self.enabled, NO);
   _icon.image = on && _item.selectedImage ? _item.selectedImage : Glass() ? _item.image.simFilled : _item.image;
   _icon.tintColor = _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : on ? tint : other;
-  NSDictionary *a = [_item simTitleAttributesFor:!self.enabled ? UIControlStateDisabled : on ? UIControlStateSelected : UIControlStateNormal in:self.superview];
+  UIControlState state = !self.enabled ? UIControlStateDisabled : on ? UIControlStateSelected : UIControlStateNormal;
+  UITabBarItemStateAppearance *part = [look simState:state];
+  if (part.iconColor) _icon.tintColor = part.iconColor;
+  _dot.backgroundColor = _item.badgeColor ?: part.badgeBackgroundColor ?: UIColor.systemRedColor;
+  _badge.textColor = part.badgeTextAttributes[NSForegroundColorAttributeName] ?: UIColor.whiteColor;
+  NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:[look simAttributesFor:state] ?: @{}];
+  [a addEntriesFromDictionary:[_item simTitleAttributesFor:state in:self.superview] ?: @{}];
   if (a[NSFontAttributeName]) { _label.font = a[NSFontAttributeName]; [self setNeedsLayout]; }
   if (a[NSForegroundColorAttributeName]) _label.textColor = a[NSForegroundColorAttributeName];
 }
@@ -183,20 +191,35 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   if (![_items containsObject:_selectedItem]) _selectedItem = nil;
   [self simReload];
 }
-- (void)setSelectedItem:(UITabBarItem *)i { _selectedItem = i; [self simColors]; [self setNeedsLayout]; }
+- (void)setSelectedItem:(UITabBarItem *)i { _selectedItem = i; if (!Glass()) [self simBackground]; [self simColors]; [self setNeedsLayout]; }
 - (void)setBarTintColor:(UIColor *)c { _barTintColor = c; [self simBackground]; }
 - (void)setUnselectedItemTintColor:(UIColor *)c { _unselectedItemTintColor = c; [self simColors]; }
-- (void)setSimShowsBackground:(BOOL)s { if (s != _simShowsBackground) { _simShowsBackground = s; [self simBackground]; } }
+- (void)setSimShowsBackground:(BOOL)s { if (s != _simShowsBackground) { _simShowsBackground = s; [self simBackground]; if (SIMBarLook(self, _selectedItem, YES)) [self simColors]; } }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBackground]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self simColors]; }
+- (void)setBackgroundImage:(UIImage *)i { _backgroundImage = i; [self simBackground]; }
+- (void)setShadowImage:(UIImage *)i { _shadowImage = i; [self simBackground]; }
+- (UITabBarAppearance *)simLookFor:(UITabBarItem *)i { return (UITabBarAppearance *)SIMBarLook(self, i, _simShowsBackground || Glass()); }
+- (void)simAppearanceChanged { [self simBackground]; [self simColors]; }
 - (void)simBackground {
+  UIBarAppearance *look = [self simLookFor:_selectedItem];
   if (Glass()) {
-    ((SIMGlassView *)_back).glassTint = _barTintColor;
+    ((SIMGlassView *)_back).glassTint = look.backgroundColor ?: _barTintColor;
     SIMBlendOnGlass(_pill, YES, YES);
     [self simColors];
     return;
   }
+  if (!look && (_backgroundImage || _shadowImage)) {
+    look = [UIBarAppearance new];
+    if (_backgroundImage) { [look configureWithTransparentBackground]; look.backgroundImage = _backgroundImage.size.width > 0 ? _backgroundImage : nil; look.shadowColor = UIColor.separatorColor; }
+    else if (!_simShowsBackground) [look configureWithTransparentBackground];
+    if (_shadowImage) { look.shadowColor = nil; look.shadowImage = _shadowImage.size.width > 0 ? _shadowImage : nil; }
+    look.backgroundColor = _barTintColor;
+  }
+  SIMApplyBarLook(_back, _line, look, SR_MATERIAL_BAR, self.traitCollection);
+  if (look) return;
   _back.backgroundColor = _barTintColor;
+  _line.backgroundColor = UIColor.separatorColor;
   SIMSetMaterial(_back.layer, SR_MATERIAL_BAR, self.traitCollection, _simShowsBackground && !_barTintColor);
   _line.alpha = _simShowsBackground ? 1 : 0;
 }
@@ -222,8 +245,8 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (void)simColors {
   UIColor *other = _unselectedItemTintColor ?: (Glass() ? UIColor.labelColor : UIColor.systemGrayColor);
-  for (_UITabBarButton *b in _buttons) [b simShow:b->_item == _selectedItem lit:b->_item == _selectedItem && !_link tint:self.tintColor other:other];
-  for (_UITabBarButton *b in _overs) [b simShow:b->_item == _selectedItem lit:YES tint:self.tintColor other:other];
+  for (_UITabBarButton *b in _buttons) [b simShow:b->_item == _selectedItem lit:b->_item == _selectedItem && !_link tint:self.tintColor other:other look:[self simLookFor:b->_item].stackedLayoutAppearance];
+  for (_UITabBarButton *b in _overs) [b simShow:b->_item == _selectedItem lit:YES tint:self.tintColor other:other look:[self simLookFor:b->_item].stackedLayoutAppearance];
 }
 - (void)simTap:(_UITabBarButton *)b {
   UITabBarItem *i = b->_item;
@@ -489,6 +512,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (CGFloat)simBarHeight { return _tabBarHidden ? 0 : 49 + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
 - (CGFloat)simLargeHeight { return 0; }
+- (CGFloat)simSearchFold { return 0; }
 - (UINavigationController *)simNav { UIViewController *c = self.selectedViewController; return [c isKindOfClass:[UINavigationController class]] ? (UINavigationController *)c : nil; }
 - (BOOL)simBarAway { return _tabBar.hidden; }
 

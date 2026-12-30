@@ -23,7 +23,6 @@ c_module() {  # name, extra flags
 # Symbols of static archives stay hidden, so an app with its own copy of BoringSSL does not clash with ours.
 hidden="-Wl,-Bsymbolic -Wl,--exclude-libs,ALL"
 c_module CommonCrypto -I "$crypto/include" $hidden "$crypto/libCCryptoBoringSSL.a" -lstdc++ -lpthread &
-c_module Compression -lz &
 
 swift_module() {  # name, source folders separated by colons, extra flags
   [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]] || return 0
@@ -34,6 +33,8 @@ swift_module() {  # name, source folders separated by colons, extra flags
 }
 swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -suppress-warnings @"$crypto/swift-flags" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCryptoSupport.a" "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
+clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Compression/compression.c -o "$objects/compression.o"
+swift_module Compression Sources/Compression -swift-version 6 -import-underlying-module "$objects/compression.o" -lz &
 swift_module CoreFoundation Sources/CoreFoundation -swift-version 6
 # Darwin has a folder of its own, because packages that also support Linux ask whether Darwin exists. It is two levels down,
 # since clang also looks for modules one level below each search path.
@@ -64,9 +65,12 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  done
  swift_module CoreData Sources/CoreData:Sources/SQLiteFile -swift-version 5 -suppress-warnings
  swift_module SwiftData Sources/SwiftData:Sources/SQLiteFile -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
+# simd's Float half is its Double half with another word.
+mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"
+swift_module simd Sources/simd:"$objects/simd" -swift-version 6 &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
-for name in GameplayKit WidgetKit Symbols Accelerate _Testing_UIKit CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in GameplayKit WidgetKit Symbols Accelerate _Testing_UIKit CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 (for name in Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
 for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
@@ -79,9 +83,10 @@ if [ "${SIMRENDER_DIR:-}" ]; then
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
-     -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender) &
+     -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
+   swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module) &
 else
-  echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText and ImageIO" >&2
+  echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText, ImageIO and CoreImage" >&2
 fi
 (swift_module Network Sources/Network -swift-version 6 -Xcc -fmodule-map-file=Sources/CNetwork/module.modulemap "$objects/network.o"; swift_module SystemConfiguration Sources/SystemConfiguration -swift-version 6) &
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$crypto/include" -c Sources/CSecurity/security.c -o "$objects/security.o"

@@ -116,7 +116,7 @@ static void AnimationDone(void *user, bool finished) {
   for (SIMAnimationState *s in r->_states) [s releasePendingFinished:finished];
 }
 
-@implementation CALayer {
+@implementation CALayer { SIM_SWIFT_HALF
   SrLayer *_sr;
   NSMutableArray<CALayer *> *_subs;
   CGColorRef _background, _border, _shadow;

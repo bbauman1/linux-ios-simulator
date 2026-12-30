@@ -99,10 +99,12 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 - (nullable NSDictionary<NSString *, id> *)resourceValuesForKeys:(nonnull NSArray<NSString *> *)keys error:(NSError *_Nullable *_Nullable)error;
 @end
 #define sel_isMapped(selector) ((selector) != NULL)  // every selector that exists is registered
+#ifndef __swift__  // Swift's Foundation has its own
 @interface NSThread (SIMFoundation)
 /// Kept for source compatibility: every thread runs at the same priority.
 @property double threadPriority;
 @end
+#endif
 // Dispatch takes these numbers, but only Apple's headers name them.
 #ifndef QOS_CLASS_DEFAULT
 #define QOS_CLASS_USER_INTERACTIVE 0x21

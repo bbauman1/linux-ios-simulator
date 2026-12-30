@@ -179,6 +179,25 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     progress.completedUnitCount = 10; try await Task.sleep(nanoseconds: 300_000_000)
     same(seen.all, [0, 0.5], "invalidated")
     let settings = URLSessionConfiguration.default; settings.waitsForConnectivity = true; same(settings.waitsForConnectivity, false, "waitsForConnectivity can be set")
+    final class Four { var a = 1, b = 2 }; same(class_getInstanceSize(Four.self), 32, "size of an instance")
+    let key: NSError.UserInfoKey = NSLocalizedDescriptionKey; same(NSError(domain: "a", code: 1, userInfo: [key: "x"]).localizedDescription, "x", "UserInfoKey")
+    // A small server that sends its answer in two halves
+    let server = try Slow(); let (bytes, response) = try await URLSession.shared.bytes(for: URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/")!))
+    same((response as? HTTPURLResponse)?.statusCode, 200, "headers first"); same(server.sentAll, false, "before the end")
+    var lines: [String] = []; for try await line in bytes.lines { lines.append(line); if lines.count == 1 { same(server.sentAll, false, "first line before the end"); server.finish() } }
+    same(lines, ["one", "två", "three"], "lines")
+    do { _ = try await URLSession.shared.bytes(from: URL(string: "http://127.0.0.1:1/")!); check(false, "no server") } catch { check(error is URLError, "no server: \(error)") }
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString); try Data("a\r\nb\n\nc".utf8).write(to: file)
+    var read: [String] = []; for try await line in file.lines { read.append(line) }; same(read, ["a", "b", "c"], "lines of a file")
+    let defaults = UserDefaults(suiteName: "sim.changes")!, changes = Changes()
+    let token = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: nil) { _ in changes.count += 1 }
+    func told(_ what: String, _ work: () -> Void) { let before = changes.count; work(); same(changes.count - before, 1, "defaults tell about \(what)") }
+    told("text") { defaults.set("a", forKey: "k") }; told("the same text") { defaults.set("a", forKey: "k") }; told("a number") { defaults.set(1, forKey: "n") }; told("yes") { defaults.set(true, forKey: "b") }
+    told("a link") { defaults.set(URL(string: "https://example.com"), forKey: "u") }; told("removing") { defaults.removeObject(forKey: "k") }; told("setting a domain") { defaults.setPersistentDomain(["x": 1, "y": 2], forName: "sim.changes") }; told("removing a domain") { defaults.removePersistentDomain(forName: "sim.changes") }
+    check(defaults.object(forKey: "n") == nil && defaults.object(forKey: "k") == nil, "removed"); NotificationCenter.default.removeObserver(token)
+    let search = "CAFE", equal = ComparisonResult.orderedSame
+    let finds = #Predicate<String> { $0.localizedStandardContains(search) }, equals = #Predicate<String> { $0.caseInsensitiveCompare(search) == equal }
+    same(["Café au lait", "cafe", "tea"].map { (try? finds.evaluate($0)) ?? false }, [true, true, false], "text search in a predicate"); same(["Café", "cafe"].map { (try? equals.evaluate($0)) ?? false }, [false, true], "comparing in a predicate")
     finish("FoundationAdditions")
   }
 }
@@ -189,3 +208,25 @@ final class Seen: @unchecked Sendable {
   func add(_ value: Double) { lock.withLock { values.append(value) } }
   var all: [Double] { lock.withLock { values } }
 }
+
+final class Slow: @unchecked Sendable {
+  let port: UInt16
+  private let gate = DispatchSemaphore(value: 0), lock = NSLock()
+  private var done = false
+  var sentAll: Bool { lock.withLock { done } }
+  func finish() { lock.withLock { done = true }; gate.signal() }
+  init() throws {
+    let listener = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+    var address = sockaddr_in(); address.sin_family = sa_family_t(AF_INET); address.sin_addr.s_addr = inet_addr("127.0.0.1")
+    var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+    withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { _ = bind(listener, $0, size); _ = listen(listener, 1); _ = getsockname(listener, $0, &size) } }
+    port = UInt16(bigEndian: address.sin_port)
+    Thread.detachNewThread { [gate] in
+      let client = accept(listener, nil, nil); var request = [UInt8](repeating: 0, count: 4096); _ = read(client, &request, 4096)
+      func say(_ text: String) { let bytes = Array(text.utf8); _ = write(client, bytes, bytes.count) }
+      say("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\none\ntv"); gate.wait(); say("å\nthree"); close(client); close(listener)
+    }
+  }
+}
+
+private final class Changes: @unchecked Sendable { var count = 0 }

@@ -24,8 +24,13 @@ import Foundation
 /// Where the views with an id were last drawn.
 @MainActor final class ScrollPlaces {
     var places: [AnyHashable: (rect: CGRect, viewport: ScrollViewport?)] = [:]
-    weak var host: ViewHost?
+    weak var host: ViewHost?, outer: ScrollPlaces?
     nonisolated init() {}
+    func record(_ key: AnyHashable, _ rect: CGRect, _ context: RenderContext) {
+        host = context.host
+        places[key] = (rect, context.viewport)
+        outer?.record(key, rect, context)
+    }
     func scroll(to id: AnyHashable, _ anchor: UnitPoint?) {
         let transaction = Transaction.current
         // Rows that were added just before the call have to be laid out first.
@@ -39,8 +44,7 @@ final class ScrollPlaceItem: UnaryItem {
     let places: ScrollPlaces, key: AnyHashable
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, places: ScrollPlaces, key: AnyHashable) { (self.places, self.key) = (places, key); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        places.host = context.host
-        places.places[key] = (rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context.viewport)
+        places.record(key, rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context)
         return super.render(in: rect, p, context)
     }
 }

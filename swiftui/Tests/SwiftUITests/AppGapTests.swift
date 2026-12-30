@@ -1,0 +1,209 @@
+import Combine
+@testable @_spi(Host) import SwiftUI
+import Testing
+
+@MainActor @Suite struct AppGapTests {
+    private struct Metric: View {
+        @ScaledMetric var side = 20
+        @ScaledMetric(relativeTo: .largeTitle) var title: CGFloat = 34
+        var body: some View { VStack { Box("a", side, 10); Box("b", title, 10) } }
+    }
+    @Test func scaledMetricFollowsTextSize() {
+        let normal = phone(Metric()), large = phone(Metric().dynamicTypeSize(.accessibility5)), limited = phone(Metric().dynamicTypeSize(...DynamicTypeSize.large).dynamicTypeSize(.accessibility5))
+        #expect(normal.frame("a")![2] == 20)
+        #expect(abs(large.frame("a")![2] - 20 * 53 / 17) < 0.4 && abs(large.frame("b")![2] - 60) < 0.4)
+        #expect(limited.frame("a")![2] == 20)
+    }
+
+    private struct Positioned: View {
+        @State var position = ScrollPosition(edge: .bottom)
+        @State var count = 30
+        @State var seen = ""
+        var body: some View {
+            VStack(spacing: 0) {
+                Text(seen)
+                Text(position.isPositionedByUser ? "by user" : "by app")
+                HStack {
+                    Button("Top") { position.scrollTo(edge: .top) }
+                    Button("More") { count += 10 }
+                    Button("Ten") { position.scrollTo(id: 10, anchor: .top) }
+                    Button("Point") { position.scrollTo(y: 55) }
+                }
+                ScrollView { VStack(spacing: 0) { ForEach(0..<count, id: \.self) { Text("Row \($0)").frame(height: 40).id($0) } } }
+                    .scrollPosition($position)
+                    .onScrollGeometryChange(for: String.self) { "\(Int($0.contentOffset.y)) of \(Int($0.contentSize.height))" } action: { seen = $1 }
+                    .accessibilityIdentifier("scroll")
+            }
+        }
+    }
+    @Test func scrollPositionGoesWhereAsked() {
+        let host = host(300, 400, Positioned())
+        func y(_ row: Int) -> Double { host.element(label: "Row \(row)")!.frame[1] }
+        #expect(abs(y(29) + 40 - 400) < 12)
+        host.tap(host.control(label: "More"))
+        // Still at the end after the content grew.
+        #expect(abs(y(39) + 40 - 400) < 12)
+        host.tap(host.control(label: "Ten"))
+        let top = y(10)
+        host.tap(host.control(label: "Top"))
+        #expect(abs(y(0) - top) < 11)
+        #expect(host.labels.contains { $0 == "0 of 1600" })
+        host.tap(host.control(label: "Point"))
+        #expect(host.labels.contains { $0 == "55 of 1600" })
+        #expect(host.labels.contains("by app"))
+        host.touchBegan(at: CGPoint(x: 150, y: 300), time: 0)
+        host.touchMoved(at: CGPoint(x: 150, y: 250), time: 0.1)
+        host.touchMoved(at: CGPoint(x: 150, y: 200), time: 0.2)
+        host.touchEnded(at: CGPoint(x: 150, y: 200), time: 0.6)
+        #expect(host.labels.contains("by user"))
+    }
+    private struct ByID: View {
+        @State var id: Int? = 5
+        var body: some View {
+            VStack(spacing: 0) {
+                Text("id \(id ?? -1)")
+                ScrollView { LazyVStack(spacing: 0) { ForEach(0..<30, id: \.self) { Text("Row \($0)").frame(height: 40).id($0) } }.scrollTargetLayout() }.scrollPosition(id: $id)
+            }
+        }
+    }
+    @Test func scrollPositionReportsTheFirstRow() {
+        let host = host(300, 420, ByID())
+        #expect(host.labels.contains("id 5"))
+        #expect(abs(host.element(label: "Row 5")!.frame[1] - 30) < 12)
+        host.touchBegan(at: CGPoint(x: 150, y: 300), time: 0)
+        for step in 1...8 { host.touchMoved(at: CGPoint(x: 150, y: 300 - 20 * Double(step)), time: Double(step) / 10) }
+        host.touchEnded(at: CGPoint(x: 150, y: 140), time: 2)
+        #expect(host.labels.contains { $0 == "id 8" || $0 == "id 9" })
+    }
+    @Test func defaultAnchorAndStillness() {
+        let rows = VStack(spacing: 0) { ForEach(0..<30) { Text("Row \($0)").frame(height: 40) } }
+        let end = host(300, 400, ScrollView { rows }.defaultScrollAnchor(.bottom))
+        #expect(end.element(label: "Row 29")!.frame[1] > 350)
+        let short = host(300, 400, ScrollView { Text("Only") }.defaultScrollAnchor(.bottom))
+        #expect(short.element(label: "Only")!.frame[1] == 380)
+        let still = host(300, 400, ScrollView { rows }.scrollDisabled(true))
+        still.touchBegan(at: CGPoint(x: 150, y: 300), time: 0)
+        still.touchMoved(at: CGPoint(x: 150, y: 200), time: 0.2)
+        still.touchEnded(at: CGPoint(x: 150, y: 200), time: 0.6)
+        #expect(still.element(label: "Row 0")!.frame[1] < 20 && still.element(label: "Row 0")!.frame[1] >= 0)
+    }
+
+    @Test func gridLinesUpColumns() {
+        let host = host(300, 200, Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
+            GridRow { Box("a", 30, 20); Box("b", 50, 10) }
+            GridRow(alignment: .bottom) { Box("c", 60, 20).gridColumnAlignment(.trailing); Box("d", 20, 10) }
+            Box("line", nil, 2)
+            GridRow { Box("wide", nil, 10).gridCellColumns(2) }
+        }.fixedSize().frame(width: 300, height: 200, alignment: .topLeading))
+        #expect(host.frame("a") == [30, 0, 30, 20])
+        #expect(host.frame("b") == [70, 5, 50, 10])
+        #expect(host.frame("c") == [0, 25, 60, 20])
+        #expect(host.frame("d") == [70, 35, 20, 10])
+        #expect(host.frame("line") == [0, 50, 120, 2])
+        #expect(host.frame("wide") == [0, 57, 120, 10])
+    }
+    @Test func gridSharesTheWidth() {
+        let host = host(300, 100, Grid(horizontalSpacing: 10, verticalSpacing: 0) { GridRow { Box("fixed", 40, 20); Box("rest", nil, 20) } })
+        #expect(host.frame("fixed")![2] == 40 && host.frame("rest")![2] == 250)
+    }
+
+    private struct Pushes: View {
+        struct Item: Identifiable, Hashable { let id: Int }
+        @State var isOpen = false
+        @State var item: Item?
+        @State var cover: Item?
+        var body: some View {
+            NavigationStack {
+                VStack { Button("Open") { isOpen = true }; Button("Item") { item = Item(id: 7) }; Button("Cover") { cover = Item(id: 3) }; Text(isOpen ? "open" : "closed") }
+                    .navigationTitle("Root")
+                    .navigationDestination(isPresented: $isOpen) { Button("Close it") { isOpen = false }.navigationTitle("One").navigationBarBackButtonHidden() }
+                    .navigationDestination(item: $item) { Text("Item \($0.id)").navigationTitle("Two") }
+                    .fullScreenCover(item: $cover) { Text("Cover \($0.id)") }
+            }
+        }
+    }
+    @Test func screensFollowState() {
+        let host = phone(Pushes())
+        host.tap(host.control(label: "Open"))
+        #expect(host.element(label: "Close it") != nil && host.element(label: "Root") == nil)
+        host.tap(host.control(label: "Close it"))
+        #expect(host.element(label: "Close it") == nil && host.element(label: "closed") != nil)
+        host.tap(host.control(label: "Item"))
+        #expect(host.element(label: "Item 7") != nil)
+        host.tap(host.control(label: "Root"))
+        #expect(host.element(label: "Item 7") == nil)
+        host.tap(host.control(label: "Cover"))
+        #expect(host.element(label: "Cover 3") != nil)
+    }
+
+    @Test func paddingOfTheSafeArea() {
+        let host = phone(ScrollView { Box("content", nil, 20) }.safeAreaPadding(.horizontal, 20).safeAreaPadding(.top, 30))
+        #expect(host.frame("content") == [20, 92, 362, 20])
+    }
+    @Test func visualEffectSeesItsFrame() {
+        func find(_ node: RenderNode) -> RenderNode? { node.colors == nil ? node.children.lazy.compactMap(find).first : node }
+        let host = host(300, 200, Color.red.frame(width: 100, height: 50).visualEffect { $0.offset(x: $1.size.width / 2).opacity(0.5).brightness(0.1).saturation(0) })
+        let node = find(host.render())
+        #expect(node?.transforms == [.matrix([1, 0, 0, 0, 1, 0, 50, 0, 1])] && node?.opacity == 0.5)
+        // White stays white without its color, 0.1 brighter.
+        let row = node!.colors!.values[0..<5]
+        #expect(abs(row.reduce(0, +) - 1.1) < 0.001)
+    }
+    @Test func textModifiersReachEveryText() {
+        func runs(_ node: RenderNode) -> [ResolvedText.Run] {
+            var own: [ResolvedText.Run] = []
+            if case .text(let text) = node.content { own = text.runs }
+            return own + node.children.flatMap(runs)
+        }
+        let found = runs(host(300, 200, VStack { Text("a"); Text("b").strikethrough(false) }.strikethrough().tracking(2).italic()).render())
+        #expect(found.map(\.strikethrough) == [true, false] && found.allSatisfy { $0.kerning == 2 && $0.font.isItalic })
+    }
+
+    @Test func combineLatest() {
+        let a = PassthroughSubject<Int, Never>(), b = PassthroughSubject<String, Never>(), c = CurrentValueSubject<Bool, Never>(true)
+        var pairs: [String] = [], triples: [String] = [], isDone = false
+        let bag = [a.combineLatest(b).sink(receiveCompletion: { _ in isDone = true }) { pairs.append("\($0)\($1)") }, Publishers.CombineLatest3(a, b, c).map { "\($0)\($1)\($2)" }.sink { triples.append($0) }]
+        a.send(1); a.send(2); b.send("x"); a.send(3); b.send("y"); c.send(false)
+        #expect(pairs == ["2x", "3x", "3y"] && triples == ["2xtrue", "3xtrue", "3ytrue", "3yfalse"])
+        a.send(completion: .finished)
+        #expect(!isDone)
+        b.send(completion: .finished)
+        #expect(isDone)
+        _ = bag
+        var first: [String] = []
+        let one = CurrentValueSubject<Int, Never>(1).combineLatest(CurrentValueSubject<Int, Never>(2)) { "\($0 + $1)" }.first().sink { first.append($0) }
+        #expect(first == ["3"])
+        _ = one
+    }
+    @Test func timelineAndLinks() async throws {
+        final class Log { var dates: [Date] = [], urls: [URL] = [] }
+        let log = Log(), start = Date()
+        let host = host(300, 200, TimelineView(.periodic(from: start, by: 0.05)) { context in let _ = log.dates.append(context.date); Text("now") }.onOpenURL { log.urls.append($0) })
+        for _ in 0..<20 { try await Task.sleep(nanoseconds: 20_000_000); _ = host.render() }
+        #expect(log.dates.count > 3)
+        #expect(ViewHost.open(URL(string: "app://page")!) && log.urls.count == 1)
+    }
+    @Test func asyncImageReportsFailure() async throws {
+        let host = host(300, 200, AsyncImage(url: URL(fileURLWithPath: "/nothing/here.png")) { phase in Text(phase.error != nil ? "failed" : "loading") })
+        #expect(host.labels == ["loading"])
+        for _ in 0..<50 where host.labels != ["failed"] { try await Task.sleep(nanoseconds: 20_000_000) }
+        #expect(host.labels == ["failed"])
+    }
+    /// Only has to build.
+    private struct Names: View {
+        @AccessibilityFocusState var isFocused: Bool
+        @State var color = Color.red
+        var body: some View {
+            VStack {
+                ShareLink(item: URL(string: "https://example.com")!, preview: SharePreview("Page", image: Image("a"))) { Image(systemName: "square.and.arrow.up") }
+                ShareLink("Send", item: "text")
+                ColorPicker("Color", selection: $color)
+                TextField(text: .constant(""), prompt: Text("Prompt"), axis: .vertical) { Text("Label") }.lineLimit(1...4)
+                Rectangle().fill(.fill.tertiary).background(.background.secondary, in: AnyShape(Circle())).blendMode(.multiply)
+                Text("x").colorEffect(ShaderLibrary.wave(.float(1), .boundingRect)).fontWidth(.condensed).foregroundStyle(.red, .blue)
+            }
+            .accessibilityAction(.escape) {}.accessibilityFocused($isFocused).accessibilityLabel("Names", isEnabled: false).menuOrder(.fixed)
+        }
+    }
+    @Test func namesBuild() { #expect(host(300, 500, Names()).labels.contains("Send")) }
+}

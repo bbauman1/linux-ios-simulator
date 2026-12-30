@@ -22,13 +22,13 @@ for another compiler.
 | Network | `NWPathMonitor`, `NWPath`, endpoints and addresses | `NWConnection`, `NWListener` |
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
-| Compression | The C API with `COMPRESSION_ZLIB` | Other algorithms return an error; `InputFilter` and `OutputFilter` |
+| Compression | The C API, `InputFilter` and `OutputFilter`, all with zlib | Other algorithms return an error |
 | CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB, `CGFont` and glyphs | PDF, patterns, clipping to a mask, 16-bit and float pixels |
 | ImageIO | Reading PNG, JPEG, animated GIF and WebP, and icon files with PNG frames, also while they load; thumbnails, orientation; writing PNG, JPEG and animated GIF | HEIC, animated PNG, metadata other than size, orientation and animation |
 | Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
 | FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, nested lists and tables in Markdown, iCloud |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
-| StoreKit | Products from a `.storekit` file, purchases, entitlements, subscriptions, refunds; the older `SKPaymentQueue` too | Receipts, offers for returning customers, StoreKit's own views. Purchases are kept in the app's home folder and nothing is signed by Apple |
+| StoreKit | Products from a `.storekit` file, purchases, entitlements, subscriptions, refunds; the older `SKPaymentQueue` too; StoreKit's shop views with a plain look | Receipts. Offers are accepted without checking who may have them. Purchases are kept in the app's home folder and nothing is signed by Apple |
 | UserNotifications | Permission, triggers by time and date, delivered and pending lists, answers, badges | Push, location triggers, showing a banner (a host can, see below) |
 | BackgroundTasks | Registering, submitting, launching and expiring a task on request | Launching by itself |
 | LocalAuthentication | `LAContext` with an answer that you choose | `LARight` and keys behind biometrics |
@@ -44,7 +44,12 @@ for another compiler.
 | WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
 | Accelerate | The common vector arithmetic of vDSP, box and tent blur and channel order of vImage. Plain loops, not tuned for speed | Everything else: FFT, BLAS, vForce, image scaling and conversion |
 | MusicKit | Songs, albums, artists, playlists and the rest from the JSON of Apple Music's API, `with(_:)`, search and lookups with the app's own developer token, `ArtworkImage`. Access is denied and there is no subscription; `SIM_MUSIC=authorized` turns both on | Sound: a player keeps its queue, state and time, silently. The library is empty, filters are ignored |
+| CoreLocation | The device stays at `SIM_LOCATION=<latitude>,<longitude>`; without it, access is denied when the app asks. Distances follow the shape of the Earth | Finding addresses and places, headings, beacons, movement |
+| simd | Vectors, matrices and quaternions of `Float` and `Double` | Half precision, noise and packed types |
 | CoreHaptics | Says that the device has no haptics, as the iOS simulator does; making an engine throws | Playing anything |
+| CoreImage | About 65 filters: blurs, color, blending, compositing, gradients, scaling, QR codes; the typed names of `CIFilterBuiltins`, `CIContext`. Drawn on the processor | The other filters, kernels, detectors, raw photos. The photo effects (`CIPhotoEffect…`) only resemble Apple's |
+| AuthenticationServices | Sign in with Apple, web sign-in, passwords and passkeys end as if the person had closed the sheet. `SIM_APPLE_ID=<user identifier>` makes Sign in with Apple succeed with an unsigned token. The button, without Apple's logo; `SignInWithAppleButton` | Showing a sheet or a web page; security keys |
+| MediaPlayer | An empty music library, players that keep queue, state and time without sound (they need `SIM_MUSIC=authorized`), now playing info, remote commands, `MPVolumeView` | Sound, sending remote commands |
 | CoreText | Fonts, descriptors, the font manager, lines, runs, truncation, justification, typesetters and frames, on the renderer | Vertical text, font features and variations, cascade lists. Tables, glyph counts and units per em are only known for fonts that the app brings along. Run delegates are never freed, because Linux Foundation leaks the attributes of attributed strings |
 | NaturalLanguage | `NLLanguageRecognizer` for 58 languages, `NLTokenizer`, token types, language and script from `NLTagger` | Word classes, names, lemmas, sentiment, embeddings. The language is guessed from scripts, letters and common words, not by a trained model: short texts go wrong more often than Apple's, and the probabilities are different |
 | Symbols | Every SF Symbols effect and its options, as values | Playing them, which is up to SwiftUI and UIKit: read `configuration` |
@@ -96,6 +101,8 @@ for another compiler.
 - **SwiftData** needs two more flags: `-plugin-path out/plugins` for its macros, and `-Xfrontend -enable-cross-import-overlays`, so that
   a file that imports SwiftUI too gets `@Query` and `.modelContainer`. The second flag also gives AppIntents `Button(intent:)`. Those are in modules of their own, made by
   `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.
+- Modules that need UIKit (MediaPlayer, AuthenticationServices) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
+  which `uikit-bridge/scripts/build.sh` runs at its end. `scripts/test-on-uikit.sh` with the same folder tests them.
 - **SwiftData's store** is an SQLite file with a table for each model and a column for each property, not Apple's format. A fetch
   reads the whole table and applies the predicate in memory. A model's identifier is final when it is inserted, not when it is saved.
 - **CoreData** reads the models that `simbuild` compiles (`contracts/compiled-data-models.md`). Its store is an SQLite file in a format

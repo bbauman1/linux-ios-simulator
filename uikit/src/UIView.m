@@ -238,7 +238,9 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 - (void)simWillMoveToWindow:(UIWindow *)w {
   UIViewController *vc = self.simViewController;
-  if (vc.simInTransition) {} else if (w) [vc simBeginAppear:NO]; else [vc simBeginDisappear:NO];  // a transition says so itself
+  UIViewController *parent = vc.parentViewController;
+  BOOL own = parent && !parent.shouldAutomaticallyForwardAppearanceMethods;
+  if (vc.simInTransition || own) {} else if (w) [vc simBeginAppear:NO]; else [vc simBeginDisappear:NO];  // a transition says so itself
   [self willMoveToWindow:w];
   for (UIView *v in [_subviews copy]) [v simWillMoveToWindow:w];
 }
@@ -251,7 +253,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   UIViewController *vc = self.simViewController;
   if (!vc) return;
   SIMAfterLayout(^{
-    if (vc.simInTransition) return;
+    if (vc.simInTransition || (vc.parentViewController && !vc.parentViewController.shouldAutomaticallyForwardAppearanceMethods)) return;
     if (w) [vc simEndAppear]; else [vc simEndDisappear];
   });
 }
@@ -305,10 +307,13 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if (l != _layer) return;
   UIViewController *vc = self.simViewController;
   [self.traitCollection performAsCurrentTraitCollection:^{
+    [vc simWillLayout];
     [vc viewWillLayoutSubviews];
     [self simSolveIfNeeded];
     [self layoutSubviews];
+    [vc simPlaceUnavailable];
     [vc viewDidLayoutSubviews];
+    if (self->_backgroundColor.simPattern) [self simTile];
   }];
 }
 - (BOOL)simDraws { return [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
@@ -332,7 +337,34 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 + (NSTimeInterval)inheritedAnimationDuration { return SIMAnimationState.current.duration; }
 - (BOOL)clipsToBounds { return _layer.masksToBounds; }
 - (void)setClipsToBounds:(BOOL)c { _layer.masksToBounds = c; }
-- (void)setBackgroundColor:(UIColor *)c { _backgroundColor = c; _layer.backgroundColor = [c resolvedColorWithTraitCollection:self.traitCollection].CGColor; }
+// The tiles are drawn into a layer below everything else in the view.
+- (void)simTile {
+  CALayer *l = objc_getAssociatedObject(self, @selector(simTile));
+  UIImage *i = _backgroundColor.simPattern;
+  if (!i && !l) return;
+  if (!i) { [l removeFromSuperlayer]; objc_setAssociatedObject(self, @selector(simTile), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); return; }
+  CGSize s = self.bounds.size;
+  if (l && l.contents && CGSizeEqualToSize(l.bounds.size, s) && [l valueForKey:@"simPattern"] == i) return;
+  if (!l) { l = [CALayer new]; objc_setAssociatedObject(self, @selector(simTile), l, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+  if (l.superlayer != _layer) [_layer insertSublayer:l atIndex:0];
+  [l setValue:i forKey:@"simPattern"];
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  l.frame = (CGRect){CGPointZero, s};
+  if (s.width >= 1 && s.height >= 1 && i.size.width > 0 && i.size.height > 0) {
+    UIGraphicsBeginImageContextWithOptions(s, NO, 0);
+    for (CGFloat y = 0; y < s.height; y += i.size.height) for (CGFloat x = 0; x < s.width; x += i.size.width) [i drawAtPoint:CGPointMake(x, y)];
+    l.contents = (__bridge id)UIGraphicsGetImageFromCurrentImageContext().CGImage;
+    UIGraphicsEndImageContext();
+  }
+  [CATransaction commit];
+}
+- (void)setBackgroundColor:(UIColor *)c {
+  BOOL tiles = c.simPattern || _backgroundColor.simPattern;
+  _backgroundColor = c;
+  if (tiles) { [self simTile]; [self setNeedsLayout]; }
+  if (c.simPattern) { _layer.backgroundColor = NULL; return; }
+  _layer.backgroundColor = [c resolvedColorWithTraitCollection:self.traitCollection].CGColor; }
 - (CGFloat)alpha { return _layer.opacity; }
 - (void)setAlpha:(CGFloat)a { _layer.opacity = MAX(0, MIN(1, a)); }
 - (BOOL)isHidden { return _layer.hidden; }
@@ -346,6 +378,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 - (void)setTintAdjustmentMode:(UIViewTintAdjustmentMode)m { if (m == _tintAdjustmentMode) return; _tintAdjustmentMode = m; [self simTintChangedAll]; }
 - (void)simTintChangedAll { [self tintColorDidChange]; for (UIView *v in _subviews) [v simTintChangedAll]; }
+- (UIColor *)simSetTint { return _tint; }
 - (UIColor *)simOwnTint { return _tint ?: _superview.simOwnTint; }
 - (UIColor *)tintColor {
   if (self.tintAdjustmentMode == UIViewTintAdjustmentModeDimmed) return [UIColor colorWithWhite:0.59 alpha:1];
@@ -385,6 +418,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
     if (resized) [self simTextSizeChanged];
     [self.simViewController traitCollectionDidChange:old];
     [self traitCollectionDidChange:old];
+    if (old) { if (self.simViewController) SIMTraitsChanged(self.simViewController, old, now); SIMTraitsChanged(self, old, now); }
     for (UIView *v in [self->_subviews copy]) [v simUpdateTraits];
   }];
 }
@@ -495,4 +529,10 @@ ASSOCIATED(NSString *, accessibilityHint, setAccessibilityHint)
 ASSOCIATED(NSString *, accessibilityIdentifier, setAccessibilityIdentifier)
 - (BOOL)isAccessibilityElement { return [objc_getAssociatedObject(self, @selector(isAccessibilityElement)) boolValue]; }
 - (void)setIsAccessibilityElement:(BOOL)v { objc_setAssociatedObject(self, @selector(isAccessibilityElement), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+@end
+
+@implementation UIViewReservedRegion
+@end
+@implementation UIView (UIReservedRegions)
+- (NSArray *)reservedRegionsWithKind:(UIViewReservedRegionKind)k { return @[]; }
 @end

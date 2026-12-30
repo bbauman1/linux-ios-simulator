@@ -204,10 +204,21 @@ final class GeometryNode<Content: View>: EvaluatingNode {
         if isStale || proxy != self.proxy {
             self.proxy = proxy
             reevaluate()
+            // What is above may show something that this content decides, such as a title.
+            invalidateLayout()
         }
         return child?.items ?? []
     }
     override func makeItems() -> [LayoutItem] { [GeometryItem(id: host.itemID(id, 0), env: env) { [unowned self] in content(for: $0) }] }
+}
+extension RenderContext {
+    func proxy(for rect: CGRect) -> GeometryProxy {
+        let origin = origin + rect.origin, safe = safeArea
+        let insets = EdgeInsets(top: origin.y <= safe.minY ? safe.minY - container.minY : 0, leading: origin.x <= safe.minX ? safe.minX - container.minX : 0,
+                                bottom: origin.y + rect.height >= safe.maxY ? container.maxY - safe.maxY : 0,
+                                trailing: origin.x + rect.width >= safe.maxX ? container.maxX - safe.maxX : 0)
+        return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)))
+    }
 }
 final class GeometryItem: LayoutItem {
     let env: EnvironmentValues, content: (GeometryProxy) -> [LayoutItem]
@@ -217,12 +228,7 @@ final class GeometryItem: LayoutItem {
     }
     override func computeSize(_ p: ProposedViewSize) -> CGSize { p.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let origin = context.origin + rect.origin, safe = context.safeArea
-        let insets = EdgeInsets(top: origin.y <= safe.minY ? safe.minY - context.container.minY : 0, leading: origin.x <= safe.minX ? safe.minX - context.container.minX : 0,
-                                bottom: origin.y + rect.height >= safe.maxY ? context.container.maxY - safe.maxY : 0,
-                                trailing: origin.x + rect.width >= safe.maxX ? context.container.maxX - safe.maxX : 0)
-        let items = content(GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: context.spaces,
-                                          windowBottomInset: max(0, origin.y + rect.height - (context.container.maxY - context.host.safeAreaInsets.bottom))))
+        let items = content(context.proxy(for: rect))
         // Children go to the top leading corner, one over the other.
         return items.flatMap { item -> [RenderNode] in
             let offer = ProposedViewSize(rect.size), size = item.size(offer)

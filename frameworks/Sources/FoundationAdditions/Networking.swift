@@ -1,7 +1,131 @@
 import Foundation
 import FoundationNetworking
 
+// Settings that Linux Foundation lacks or only lets apps read. They change nothing here.
 extension URLSessionConfiguration {
-  /// Linux Foundation has only the getter. It never waits, so a request without a network fails at once.
+  /// It never waits, so a request without a network fails at once.
   @_disfavoredOverload public var waitsForConnectivity: Bool { get { false } set {} }
+}
+extension URLSessionTask {
+  @_disfavoredOverload public var prefersIncrementalDelivery: Bool { get { true } set {} }
+}
+/// Nobody calls these; they are here for code that passes the calls on.
+extension URLSessionTaskDelegate {
+  public func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {}
+  public func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask) {}
+}
+
+// MARK: Responses that arrive piece by piece
+
+extension URLSession {
+  public struct AsyncBytes: AsyncSequence, Sendable {
+    public typealias Element = UInt8
+    public let task: URLSessionDataTask
+    let chunks: AsyncThrowingStream<Data, any Error>
+    public struct AsyncIterator: AsyncIteratorProtocol {
+      var chunks: AsyncThrowingStream<Data, any Error>.AsyncIterator, chunk = Data(), at = 0
+      public mutating func next() async throws -> UInt8? {
+        while at >= chunk.endIndex { guard let more = try await chunks.next() else { return nil }; chunk = more; at = more.startIndex }
+        defer { at += 1 }
+        return chunk[at]
+      }
+    }
+    public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(chunks: chunks.makeAsyncIterator()) }
+  }
+  public func bytes(from url: URL, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (AsyncBytes, URLResponse) { try await bytes(for: URLRequest(url: url), delegate: delegate) }
+  /// Returns as soon as the headers are here. Runs in a session of its own with the same configuration, since only a session's delegate hears about pieces.
+  public func bytes(for request: URLRequest, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (AsyncBytes, URLResponse) {
+    let (chunks, input) = AsyncThrowingStream<Data, any Error>.makeStream(), receiver = Receiver(input, delegate ?? self.delegate as? any URLSessionTaskDelegate, self)
+    let session = URLSession(configuration: configuration, delegate: receiver, delegateQueue: nil), task = session.dataTask(with: request)
+    input.onTermination = { _ in task.cancel(); session.finishTasksAndInvalidate() }
+    let response = try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { receiver.start($0); task.resume() }
+    } onCancel: { task.cancel() }
+    return (AsyncBytes(task: task, chunks: chunks), response)
+  }
+}
+private final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+  private let lock = NSLock(), input: AsyncThrowingStream<Data, any Error>.Continuation, other: (any URLSessionTaskDelegate)?, session: URLSession
+  private var waiting: CheckedContinuation<URLResponse, any Error>?
+  init(_ input: AsyncThrowingStream<Data, any Error>.Continuation, _ other: (any URLSessionTaskDelegate)?, _ session: URLSession) { self.input = input; self.other = other; self.session = session }
+  func start(_ continuation: CheckedContinuation<URLResponse, any Error>) { lock.withLock { waiting = continuation } }
+  private func answer(_ result: Result<URLResponse, any Error>) { lock.withLock { let one = waiting; waiting = nil; return one }?.resume(with: result) }
+  func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) { answer(.success(response)); completionHandler(.allow) }
+  func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) { input.yield(data) }
+  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+    if let error { answer(.failure(error)) } else if let response = task.response { answer(.success(response)) } else { answer(.failure(URLError(.badServerResponse))) }
+    input.finish(throwing: error)
+  }
+  func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+    if let other { other.urlSession(self.session, task: task, willPerformHTTPRedirection: response, newRequest: request, completionHandler: completionHandler) } else { completionHandler(request) }
+  }
+  func urlSession(_ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    if let other { other.urlSession(self.session, task: task, didReceive: challenge, completionHandler: completionHandler) } else { completionHandler(.performDefaultHandling, nil) }
+  }
+}
+
+/// The lines of a text in UTF-8, without empty ones and without what ends them, as on iOS.
+public struct AsyncLineSequence<Base: AsyncSequence>: AsyncSequence where Base.Element == UInt8 {
+  public typealias Element = String
+  let base: Base
+  public struct AsyncIterator: AsyncIteratorProtocol {
+    var base: Base.AsyncIterator, line: [UInt8] = []
+    public mutating func next() async rethrows -> String? {
+      while let byte = try await base.next() {
+        line.append(byte)
+        // \n, \u{b}, \f and \r, then the two and three byte ones: U+0085, U+2028 and U+2029
+        let end = (10...13).contains(byte) ? 1 : line.suffix(2) == [0xC2, 0x85] ? 2 : line.suffix(3) == [0xE2, 0x80, 0xA8] || line.suffix(3) == [0xE2, 0x80, 0xA9] ? 3 : 0
+        guard end > 0 else { continue }
+        defer { line.removeAll(keepingCapacity: true) }
+        if line.count > end { return String(decoding: line.dropLast(end), as: UTF8.self) }
+      }
+      defer { line = [] }
+      return line.isEmpty ? nil : String(decoding: line, as: UTF8.self)
+    }
+  }
+  public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(base: base.makeAsyncIterator()) }
+}
+extension AsyncLineSequence: Sendable where Base: Sendable {}
+extension AsyncSequence where Element == UInt8 { public var lines: AsyncLineSequence<Self> { AsyncLineSequence(base: self) } }
+extension URL {
+  public var resourceBytes: URLSession.AsyncBytes.Resource { .init(url: self) }
+  public var lines: AsyncLineSequence<URLSession.AsyncBytes.Resource> { resourceBytes.lines }
+}
+extension URLSession.AsyncBytes {
+  /// The bytes of a file or an address, loaded when somebody asks for the first one.
+  public struct Resource: AsyncSequence, Sendable {
+    public typealias Element = UInt8
+    let url: URL
+    public struct AsyncIterator: AsyncIteratorProtocol {
+      let url: URL
+      var base: URLSession.AsyncBytes.AsyncIterator?
+      public mutating func next() async throws -> UInt8? {
+        if base == nil {
+          if url.isFileURL { let data = try Data(contentsOf: url); base = .init(chunks: AsyncThrowingStream { $0.yield(data); $0.finish() }.makeAsyncIterator()) }
+          else { base = try await URLSession.shared.bytes(from: url).0.makeAsyncIterator() }
+        }
+        return try await base!.next()
+      }
+    }
+    public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(url: url) }
+  }
+}
+
+extension FileHandle {
+  /// The bytes from the current place on, read a piece at a time.
+  public struct AsyncBytes: AsyncSequence, Sendable {
+    public typealias Element = UInt8
+    let handle: FileHandle
+    public struct AsyncIterator: AsyncIteratorProtocol {
+      let handle: FileHandle
+      var chunk = Data(), at = 0
+      public mutating func next() async throws -> UInt8? {
+        if at >= chunk.endIndex { guard let more = try handle.read(upToCount: 16384), !more.isEmpty else { return nil }; chunk = more; at = more.startIndex }
+        defer { at += 1 }
+        return chunk[at]
+      }
+    }
+    public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(handle: handle) }
+  }
+  public var bytes: AsyncBytes { AsyncBytes(handle: self) }
 }

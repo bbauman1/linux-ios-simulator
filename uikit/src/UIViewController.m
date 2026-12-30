@@ -2,7 +2,7 @@
 #import "SIMNib.h"
 
 typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
-@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated; UIBarButtonItem *_editItem; }
+@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated, _tellAppearing; UIBarButtonItem *_editItem; }
 - (void)setEditing:(BOOL)e { [self setEditing:e animated:NO]; }
 - (void)setEditing:(BOOL)e animated:(BOOL)a {
   _editing = e;
@@ -19,16 +19,68 @@ typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
 - (void)simToggleEditing { [self setEditing:!self.editing animated:YES]; }
 - (void)simBeginAppear:(BOOL)a {
   if (_appearance == Appearing || _appearance == Shown) return;
-  _appearance = Appearing; _animated = a;
+  _appearance = Appearing; _animated = a; _tellAppearing = YES;
   [self viewWillAppear:a];
+  for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simBeginAppear:a];
+  SIMAfterLayout(^{ [self simIsAppearing]; });  // when nothing in it needs a new layout
 }
-- (void)simEndAppear { if (_appearance == Appearing) { _appearance = Shown; [self viewDidAppear:_animated]; } }
+// Children that hear of appearing and disappearing through this controller.
+- (NSArray<UIViewController *> *)simForwarded {
+  if (!_children.count || !self.shouldAutomaticallyForwardAppearanceMethods) return nil;
+  NSMutableArray *all = [NSMutableArray new];
+  for (UIViewController *c in _children) if (!c.simInTransition) [all addObject:c];
+  return all;
+}
+- (void)simIsAppearing {
+  if (!_tellAppearing || _appearance != Appearing || !_view.window) return;
+  _tellAppearing = NO;
+  [self viewIsAppearing:_animated];
+}
+- (void)simWillLayout { [self simIsAppearing]; }
+- (void)simClearMoves { _beingPresented = _beingDismissed = _movingToParentViewController = _movingFromParentViewController = NO; }
+- (void)simEndAppear {
+  if (_appearance == Appearing) {
+    [self simIsAppearing]; _appearance = Shown; [self viewDidAppear:_animated];
+    for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simEndAppear];
+  }
+  [self simClearMoves];
+}
 - (void)simBeginDisappear:(BOOL)a {
   if (_appearance == Disappearing || _appearance == Gone) return;
   _appearance = Disappearing; _animated = a;
   [self viewWillDisappear:a];
+  for (UIViewController *c in [self simForwarded]) [c simBeginDisappear:a];
 }
-- (void)simEndDisappear { if (_appearance == Disappearing) { _appearance = Gone; [self viewDidDisappear:_animated]; } }
+- (void)simEndDisappear { if (_appearance == Disappearing) { _appearance = Gone; [self viewDidDisappear:_animated]; for (UIViewController *c in [self simForwarded]) [c simEndDisappear]; } [self simClearMoves]; }
+- (BOOL)shouldAutomaticallyForwardAppearanceMethods { return YES; }
+- (void)beginAppearanceTransition:(BOOL)in animated:(BOOL)a { if (in) [self simBeginAppear:a]; else [self simBeginDisappear:a]; }
+- (void)endAppearanceTransition { if (_appearance == Appearing) [self simEndAppear]; else [self simEndDisappear]; }
+- (BOOL)disablesAutomaticKeyboardDismissal { return _modalPresentationStyle == UIModalPresentationFormSheet; }
+- (UIViewController *)childViewControllerForStatusBarStyle { return nil; }
+- (UIViewController *)childViewControllerForStatusBarHidden { return nil; }
+- (UIViewController *)childViewControllerForHomeIndicatorAutoHidden { return nil; }
+- (UIViewController *)childViewControllerForScreenEdgesDeferringSystemGestures { return nil; }
+- (void)transitionFromViewController:(UIViewController *)from toViewController:(UIViewController *)to duration:(NSTimeInterval)d options:(UIViewAnimationOptions)o animations:(void (^)(void))animations completion:(void (^)(BOOL))done {
+  if (from.parentViewController != self || to.parentViewController != self)
+    [NSException raise:NSInvalidArgumentException format:@"%@ and %@ must both be children of %@", from, to, self];
+  UIView *box = from.view.superview ?: self.view;
+  BOOL seen = box.window && self.shouldAutomaticallyForwardAppearanceMethods;
+  from.simInTransition = to.simInTransition = YES;
+  if (seen) { [from simBeginDisappear:d > 0]; [to simBeginAppear:d > 0]; }
+  void (^end)(BOOL) = ^(BOOL f) {
+    [from.view removeFromSuperview];
+    from.simInTransition = to.simInTransition = NO;
+    if (seen) { [from simEndDisappear]; [to simEndAppear]; }
+    if (done) done(f);
+  };
+  if ((o >> 20) & 7) {
+    [UIView transitionWithView:box duration:d options:o animations:^{ [box addSubview:to.view]; from.view.hidden = YES; if (animations) animations(); }
+                    completion:^(BOOL f) { from.view.hidden = NO; end(f); }];
+    return;
+  }
+  [box addSubview:to.view];
+  [UIView animateWithDuration:d delay:0 options:o animations:animations ?: ^{} completion:end];
+}
 - (instancetype)init { return [self initWithNibName:nil bundle:nil]; }
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
   if ((self = [super init])) { _children = [NSMutableArray new]; _modalPresentationStyle = UIModalPresentationAutomatic; _nibName = [n copy]; _nibBundle = b; }
@@ -67,6 +119,7 @@ typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
 - (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; self.simTabItem.title = t; }
 - (void)viewDidLoad {}
 - (void)viewWillAppear:(BOOL)a {}
+- (void)viewIsAppearing:(BOOL)a {}
 - (void)viewDidAppear:(BOOL)a {}
 - (void)viewWillDisappear:(BOOL)a {}
 - (void)viewDidDisappear:(BOOL)a {}
@@ -94,12 +147,16 @@ typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
   [c.parentViewController removeFromParentViewController];
   [c willMoveToParentViewController:self];
   [_children addObject:c];
+  c.movingToParentViewController = YES;
+  c.movingFromParentViewController = NO;
   c->_parentViewController = self;
 }
 - (void)removeFromParentViewController {
   UIViewController *p = _parentViewController, *me = self;
   if (!p) return;
   me->_parentViewController = nil;
+  me->_movingToParentViewController = NO;
+  me->_movingFromParentViewController = _appearance != Gone;
   [p->_children removeObjectIdenticalTo:me];
   [me didMoveToParentViewController:nil];
 }

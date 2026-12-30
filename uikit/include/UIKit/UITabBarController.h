@@ -28,6 +28,10 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
 @property(nullable, nonatomic, weak) UITabBarItem *selectedItem;
 @property(nullable, nonatomic, strong) UIColor *barTintColor;
 @property(nullable, nonatomic, copy) UIColor *unselectedItemTintColor;
+/// Kept. A bar is see-through or not by its colours.
+@property(nonatomic, getter=isTranslucent) BOOL translucent;
+/// An empty image takes the background or the line away.
+@property(nullable, nonatomic, strong) UIImage *backgroundImage, *shadowImage;
 @end
 
 typedef NS_ENUM(NSInteger, UITabBarMinimizeBehavior) { UITabBarMinimizeBehaviorAutomatic, UITabBarMinimizeBehaviorNever, UITabBarMinimizeBehaviorOnScrollDown, UITabBarMinimizeBehaviorOnScrollUp };

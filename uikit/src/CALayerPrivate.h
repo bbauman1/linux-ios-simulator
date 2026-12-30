@@ -8,6 +8,10 @@ extern NSUInteger SIMLayoutStamp;
 /// Running animations that will end by themselves.
 extern NSInteger SIMFiniteAnimations;
 
+/// First in the root classes whose objects live as long as someone holds their Swift half: see so_share in uikit-bridge/.
+/// Always NULL for apps that don't use that module.
+#define SIM_SWIFT_HALF @package void *_simSwift; @private
+
 @interface CALayer ()
 /// Set on layers that belong to views: they animate only as part of a UIView animation, never by themselves.
 @property(nonatomic) BOOL simFollowsViews;

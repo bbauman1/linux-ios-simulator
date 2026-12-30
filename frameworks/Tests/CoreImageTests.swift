@@ -1,0 +1,89 @@
+import CoreImage
+import CoreImage.CIFilterBuiltins
+import Foundation
+
+/// Four pixels in a row, or any small picture, from 8-bit colors with row 0 on top
+func picture(_ width: Int, _ height: Int, _ color: (Int, Int) -> [UInt8]) -> CGImage {
+  var bytes: [UInt8] = []; for y in 0..<height { for x in 0..<width { bytes += color(x, y) } }
+  return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: CGDataProvider(data: Data(bytes) as NSData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+}
+func bytes(_ image: CIImage, _ rect: CGRect) -> [[UInt8]] {
+  let w = Int(rect.width), h = Int(rect.height); var all = [UInt8](repeating: 0, count: w * h * 4)
+  CIContext().render(image, toBitmap: &all, rowBytes: w * 4, bounds: rect, format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+  return stride(from: 0, to: all.count, by: 4).map { Array(all[$0..<($0 + 4)]) }
+}
+func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSatisfy { abs(Int($0) - Int($1)) <= by } }
+
+@main struct CoreImageTests {
+  static func main() {
+    let red: [UInt8] = [255, 0, 0, 255], blue: [UInt8] = [0, 0, 255, 255], grey: [UInt8] = [128, 128, 128, 255]
+    // Top row red, bottom row blue, one half clear pixel at the top right
+    let small = picture(3, 2) { x, y in x == 2 && y == 0 ? [64, 32, 0, 128] : y == 0 ? red : blue }
+    let image = CIImage(cgImage: small), context = CIContext(options: [.priorityRequestLow: true]), all = CGRect(x: 0, y: 0, width: 3, height: 2)
+    check(image.extent == all, "extent")
+    check(bytes(image, all)[0] == red && bytes(image, all)[3] == blue, "the top row stays on top")
+    check(near(bytes(image, all)[2], [64, 32, 0, 128]), "half clear \(bytes(image, all)[2])")
+    check(bytes(image, CGRect(x: 0, y: 0, width: 1, height: 1)) == [blue], "y grows upwards")
+    let made = context.createCGImage(image, from: image.extent)
+    check(made?.width == 3 && made?.height == 2 && bytes(CIImage(cgImage: made!), all) == bytes(image, all), "there and back")
+    check(context.createCGImage(image, from: .zero) == nil, "nothing to draw")
+
+    // Orientation, against what ImageIO's numbers mean: .right is turned a quarter clockwise to be upright.
+    let turned = image.oriented(.right)
+    check(turned.extent == CGRect(x: 0, y: 0, width: 2, height: 3), "turned extent \(turned.extent)")
+    check(bytes(turned, turned.extent)[0] == blue && bytes(turned, turned.extent)[1] == red, "clockwise: the left column goes on top, its bottom end first")
+    let flipped = bytes(image.oriented(.down), all); check(flipped[5] == red && flipped[2] == blue, "upside down")
+    for value in 1...8 { let o = CGImagePropertyOrientation(rawValue: UInt32(value))!; check(image.oriented(o).extent.origin == .zero, "orientation \(value) stays at the corner") }
+
+    // Blur keeps the sum, spreads it by the radius and grows the picture.
+    let dot = CIImage(cgImage: picture(41, 41) { x, y in x == 20 && y == 20 ? [255, 255, 255, 255] : [0, 0, 0, 255] })
+    let blur = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: 2.0])!; blur.setValue(dot, forKey: kCIInputImageKey)
+    var floats = [SIMD4<Float>](repeating: .zero, count: 41 * 41)
+    floats.withUnsafeMutableBytes { context.render(blur.outputImage!, toBitmap: $0.baseAddress!, rowBytes: 41 * 16, bounds: dot.extent, format: .RGBAf, colorSpace: nil) }
+    check(abs(floats.reduce(0) { $0 + $1.x } - 1) < 0.001, "a blur keeps the light")
+    check(abs(floats[20 * 41 + 20].x - 1 / (2 * .pi * 4)) < 0.001, "the middle of a Gauss curve \(floats[20 * 41 + 20].x)")
+    var spread: Float = 0; for y in 0..<41 { for x in 0..<41 { spread += Float((x - 20) * (x - 20)) * floats[y * 41 + x].x } }
+    check(abs(spread.squareRoot() - 2) < 0.05, "spread \(spread.squareRoot())")
+    check(blur.outputImage!.extent.contains(dot.extent.insetBy(dx: -5, dy: -5)), "grows")
+    let copy = blur.copy() as! CIFilter; copy.setValue(nil, forKey: kCIInputImageKey); check(copy.outputImage == nil && blur.outputImage != nil && copy.name == "CIGaussianBlur", "copies are apart")
+    check(CIFilter(name: "CINoSuchFilter") == nil, "wrong name")
+    let flat = CIImage(cgImage: picture(8, 8) { _, _ in grey })
+    check(near(bytes(flat.clampedToExtent().applyingGaussianBlur(sigma: 3).cropped(to: flat.extent), flat.extent)[0], grey), "clamped edges don't fade")
+
+    // Color
+    func one(_ image: CIImage?) -> [UInt8] { image.map { bytes($0, CGRect(x: 0, y: 0, width: 1, height: 1))[0] } ?? [] }
+    let tone = CIImage(cgImage: picture(1, 1) { _, _ in [200, 100, 50, 255] })
+    check(near(one(tone.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1])), [200, 100, 50, 255]), "nothing changed")
+    let mono = one(tone.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])); check(mono[0] == mono[1] && mono[1] == mono[2], "no saturation \(mono)")
+    check(near(one(tone.applyingFilter("CIColorInvert")), [55, 155, 205, 255]), "inverted")
+    check(near(one(tone.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: 0])), [200, 100, 50, 255]), "no exposure")
+    check(near(one(tone.applyingFilter("CIHueAdjust", parameters: [kCIInputAngleKey: 2 * Double.pi])), [200, 100, 50, 255]), "all the way round")
+    let sepia = CIFilter.sepiaTone(); sepia.inputImage = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1)); sepia.intensity = 1
+    check(one(sepia.outputImage)[2] < 250 && one(sepia.outputImage)[0] == 255, "sepia \(one(sepia.outputImage))")
+
+    // Two pictures
+    let over = CIImage(color: CIColor(red: 1, green: 0, blue: 0, alpha: 0.5)).cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1)).composited(over: flat)
+    check(over.extent == flat.extent && one(over)[0] > 180 && one(over)[1] < 128 && one(over)[3] == 255, "over \(one(over))")
+    let multiply = CIFilter.multiplyBlendMode(); multiply.inputImage = tone; multiply.backgroundImage = CIImage(color: .white).cropped(to: tone.extent)
+    check(near(one(multiply.outputImage), [200, 100, 50, 255]), "times white")
+
+    // Shape
+    let half = CIFilter.lanczosScaleTransform(); half.inputImage = flat; half.scale = 0.5
+    check(half.outputImage?.extent == CGRect(x: 0, y: 0, width: 4, height: 4) && near(bytes(half.outputImage!, CGRect(x: 1, y: 1, width: 1, height: 1))[0], grey), "half the size")
+    let gradient = CIFilter.linearGradient(); gradient.point0 = .zero; gradient.point1 = CGPoint(x: 100, y: 0); gradient.color0 = .black; gradient.color1 = .white
+    let line = bytes(gradient.outputImage!, CGRect(x: 0, y: 0, width: 100, height: 1)); check(line[0][0] < 30 && line[99][0] > 250 && zip(line, line.dropFirst()).allSatisfy { $0[0] <= $1[0] }, "gradient")
+
+    // QR codes. QR_FOLDER keeps them, for a reader that isn't ours.
+    for (index, (text, level)) in [("https://example.com", "M"), ("A", "L"), (String(repeating: "Quite a long text, 1234. ", count: 12), "Q"), ("Grüße 👋", "H"), (String(repeating: "x", count: 2000), "L")].enumerated() {
+      let qr = CIFilter.qrCodeGenerator(); qr.message = Data(text.utf8); qr.correctionLevel = level
+      let code = qr.outputImage
+      check(code != nil && Int(code!.extent.width - 2 - 17) % 4 == 0, "code \(index)")
+      if let folder = ProcessInfo.processInfo.environment["QR_FOLDER"], let code, let png = context.pngRepresentation(of: code.transformed(by: .init(scaleX: 8, y: 8)), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) { try? png.write(to: URL(fileURLWithPath: "\(folder)/\(index).png")); try? text.write(toFile: "\(folder)/\(index).txt", atomically: true, encoding: .utf8) }
+    }
+    let first = CIFilter(name: "CIQRCodeGenerator")!; first.setValue("https://example.com".data(using: .ascii), forKey: "inputMessage"); check(first.outputImage?.extent.width == 27, "version 2 and a white edge \(first.outputImage?.extent.width ?? 0)")
+    let long = CIFilter.qrCodeGenerator(); long.message = Data(count: 3000); check(long.outputImage == nil, "too long")
+    let start = Date(); let big = CIImage(cgImage: picture(1000, 1000) { x, y in [UInt8(x & 255), UInt8(y & 255), 0, 255] }).applyingGaussianBlur(sigma: 8); _ = context.createCGImage(big, from: CGRect(x: 0, y: 0, width: 1000, height: 1000))
+    print("1000 x 1000 blurred by 8 in \(Int(Date().timeIntervalSince(start) * 1000)) ms with the picture's own making")
+    finish("CoreImage")
+  }
+}

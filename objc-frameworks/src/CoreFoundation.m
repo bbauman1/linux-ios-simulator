@@ -290,6 +290,20 @@ void CFRunLoopPerformBlock(CFRunLoopRef r, CFTypeRef mode, void (^block)(void)) 
   CFRelease(o);
 }
 
+#pragma mark Bundles
+const CFStringRef kCFBundleVersionKey = (CFStringRef) @"CFBundleVersion", kCFBundleNameKey = (CFStringRef) @"CFBundleName", kCFBundleIdentifierKey = (CFStringRef) @"CFBundleIdentifier",
+    kCFBundleExecutableKey = (CFStringRef) @"CFBundleExecutable";
+CFBundleRef CFBundleGetMainBundle(void) { return (CFBundleRef)[NSBundle mainBundle]; }
+CFBundleRef CFBundleGetBundleWithIdentifier(CFStringRef i) { return i ? (CFBundleRef)[NSBundle bundleWithIdentifier:(NSString *)i] : NULL; }
+CFStringRef CFBundleGetIdentifier(CFBundleRef b) { return (CFStringRef)[(NSBundle *)b bundleIdentifier]; }
+CFTypeRef CFBundleGetValueForInfoDictionaryKey(CFBundleRef b, CFStringRef key) { return (CFTypeRef)[(NSBundle *)b objectForInfoDictionaryKey:(NSString *)key]; }
+CFDictionaryRef CFBundleGetInfoDictionary(CFBundleRef b) { return (CFDictionaryRef)[(NSBundle *)b infoDictionary]; }
+CFURLRef CFBundleCopyResourceURL(CFBundleRef b, CFStringRef name, CFStringRef type, CFStringRef folder) {
+  NSString *path = [(NSBundle *)b pathForResource:(NSString *)name ofType:(NSString *)type inDirectory:(NSString *)folder];
+  return path ? (CFURLRef)[[NSURL alloc] initFileURLWithPath:path] : NULL;
+}
+const char *CFStringGetCStringPtr(CFStringRef s, CFStringEncoding e) { return e == kCFStringEncodingUTF8 || (e == kCFStringEncodingASCII && [(NSString *)s canBeConvertedToEncoding:NSASCIIStringEncoding]) ? [(NSString *)s UTF8String] : NULL; }
+
 #pragma mark Transforms
 // Each name is the ICU transform it stands for.
 const CFStringRef kCFStringTransformStripCombiningMarks = (CFStringRef) @"NFD; [:Mn:] Remove; NFC";

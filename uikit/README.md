@@ -52,17 +52,22 @@ Each of these has a test in `tests/main.m`:
 - `UITextField` with delegate, caret, selection, clear button and secure entry, typed into from the viewer
 - `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact with
   its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
-  `UIActivityIndicatorView` (does not turn, no test)
+  `UIActivityIndicatorView`
+- Table editing (delete, insert and reorder controls, picking several rows, swipe actions on both sides) and navigation controller
+  toolbars. Their look is from memory of iOS, not measured against Apple's simulator
+- `UITextInput` with tokenizer, selection rectangles and directions, and `NSParagraphStyle.hyphenationFactor`. Smart quotes, dashes and
+  spacing settings are kept but do nothing
+- `UIImagePickerController`, `UIDocumentPickerViewController` and similar exist, but have no photos or files to offer
 - Presenting, measured against test app 11 on iOS 18.0: full screen, sheets with detents, a grabber and an undimmed height, popovers
   with an arrow, `UIAlertController` as alert and action sheet, and the delegate calls when someone drags a sheet away. Apps can bring
   their own `UIPresentationController` and `UIViewControllerAnimatedTransitioning`, and `transitionCoordinator` works for these and
-  for pushes. How long sheets and alerts take is an estimate, since the recordings drop frames. Interactive transitions, custom push
-  animations and iOS 27's inset sheets and popover action sheets are not done
+  for pushes. How long sheets and alerts take is an estimate, since the recordings drop frames. Interactive transitions and custom push
+  animations work too. Sheets rise with the keyboard. iOS 27's inset sheets and popover action sheets are not done
 - Menus, measured against test app 09 on iOS 18.0: `UIMenu` on buttons and bar buttons with sections, inline groups, states,
   destructive and disabled rows, submenus that open over their parent, deferred elements and pop-up buttons that keep the choice;
   `UIContextMenuInteraction` with previews on any view, and the table and collection view delegate methods for it.
   Palettes show as plain rows, subtitles and the order of a menu above its button are guesses, and iOS 27 glass menus are not done.
-- `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
+- `UICollectionView`: flow and compositional layouts (scrolling either way), lists with swipe actions, accessories and self-sizing cells, batch
   updates and moves; `UICollectionViewDiffableDataSource` its snapshots and section snapshots with outline disclosure. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
@@ -126,10 +131,14 @@ setting, before launch (`-UIPreferredContentSizeCategoryName UICTContentSizeCate
 (`SIMHostSetContentSizeCategory`). Lists stack side-by-side text at the accessibility sizes. Only the second accessibility size is
 compared with Apple; spacing at the other four is scaled from it, and iOS 27 is unmeasured.
 
+Also covered: search results pages, scope buttons and a search field that folds away, pull to refresh, `UIPageViewController` (its page curl slides), "nothing here" pages (`UIContentUnavailableConfiguration`),
+bar appearances, `viewIsAppearing`, appearance flags and forwarding, and `registerForTraitChanges`. The sizes of the search, refresh,
+page control and "nothing here" parts are from memory of iOS, not measured.
+
 ## Not yet
 
-the text caret's blinking, hyphenation, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
-layout, pinch and rotation, PDF and SVG images. The custom Swift compiler runs
+the text caret's blinking, right-to-left
+layout, PDF and SVG images. The custom Swift compiler runs
 only `01-hello-uikit` against it so far.
 
 ## Licences of what it links
