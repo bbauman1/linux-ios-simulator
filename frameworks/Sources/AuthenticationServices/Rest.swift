@@ -312,7 +312,7 @@ open class ASPasskeyCredentialIdentity: NSObject, @unchecked Sendable {
 extension ASCredentialIdentityStore { public struct IdentityTypes: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let passkey = IdentityTypes(rawValue: 0)
+  public static let passkey = IdentityTypes(rawValue: 2)
   public static let password = IdentityTypes(rawValue: 1)
   public static let oneTimeCode = IdentityTypes(rawValue: 2)
 } }
@@ -1037,9 +1037,9 @@ open class ASGeneratedPassword: NSObject, @unchecked Sendable {
 extension ASGeneratedPassword { public struct Kind: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let alphanumeric = Kind(rawValue: "alphanumeric")
-  public static let passphrase = Kind(rawValue: "passphrase")
-  public static let strong = Kind(rawValue: "strong")
+  public static let alphanumeric = Kind(rawValue: "ALPHANUMERIC")
+  public static let passphrase = Kind(rawValue: "PASSPHRASE")
+  public static let strong = Kind(rawValue: "STRONG")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 } }
 open class ASOneTimeCodeCredentialIdentity: NSObject, @unchecked Sendable {

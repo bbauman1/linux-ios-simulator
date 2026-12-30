@@ -165,40 +165,6 @@ open class SCNTimingFunction: NSObject, @unchecked Sendable {
   public convenience init(caMediaTimingFunction: CAMediaTimingFunction) { self.init() }
   public convenience init(timingMode: SCNActionTimingMode) { self.init() }
 }
-open class SCNAvoidOccluderConstraint: NSObject, @unchecked Sendable {
-  open var bias: CGFloat = 0
-  open var occluderCategoryBitMask: Int = 0
-  open var target: SCNNode? = nil
-  private var _delegate: (any SCNAvoidOccluderConstraintDelegate)?; open var delegate: any SCNAvoidOccluderConstraintDelegate { get { _delegate ?? _missing() } set { _delegate = newValue } }
-  public convenience init(target: SCNNode? = nil) { self.init(); self.target = target }
-}
-public protocol SCNAvoidOccluderConstraintDelegate: NSObjectProtocol {
-  func avoidOccluderConstraint(_ a: SCNAvoidOccluderConstraint, didAvoidOccluder: SCNNode, for c: SCNNode)
-  func avoidOccluderConstraint(_ a: SCNAvoidOccluderConstraint, shouldAvoidOccluder: SCNNode, for c: SCNNode) -> Bool
-}
-extension SCNAvoidOccluderConstraintDelegate {
-  public func avoidOccluderConstraint(_ a: SCNAvoidOccluderConstraint, didAvoidOccluder: SCNNode, for c: SCNNode) {  }
-  public func avoidOccluderConstraint(_ a: SCNAvoidOccluderConstraint, shouldAvoidOccluder: SCNNode, for c: SCNNode) -> Bool { false }
-}
-open class SCNAccelerationConstraint: NSObject, @unchecked Sendable {
-  open var damping: CGFloat = 0
-  open var decelerationDistance: CGFloat = 0
-  open var maximumLinearAcceleration: CGFloat = 0
-  open var maximumLinearVelocity: CGFloat = 0
-}
-open class SCNSliderConstraint: NSObject, @unchecked Sendable {
-  open var collisionCategoryBitMask: Int = 0
-  private var _offset: SCNVector3?; open var offset: SCNVector3 { get { if let it = _offset { return it }; let it: SCNVector3 = SCNVector3(); _offset = it; return it } set { _offset = newValue } }
-  open var radius: CGFloat = 0
-}
-open class SCNIKConstraint: NSObject, @unchecked Sendable {
-  private var _chainRootNode: SCNNode?; open var chainRootNode: SCNNode { get { if let it = _chainRootNode { return it }; let it: SCNNode = SCNNode(); _chainRootNode = it; return it } set { _chainRootNode = newValue } }
-  private var _targetPosition: SCNVector3?; open var targetPosition: SCNVector3 { get { if let it = _targetPosition { return it }; let it: SCNVector3 = SCNVector3(); _targetPosition = it; return it } set { _targetPosition = newValue } }
-  public convenience init(chainRootNode: SCNNode) { self.init(); self.chainRootNode = chainRootNode }
-  public static func inverseKinematicsConstraint(chainRootNode: SCNNode) -> Self { _missing("inverseKinematicsConstraint") }
-  open func maxAllowedRotationAngle(forJoint: SCNNode) -> CGFloat { _idle(); return 0 }
-  open func setMaxAllowedRotationAngle(_ a: CGFloat, forJoint: SCNNode) { _idle() }
-}
 public protocol SCNShadable {
   var program: SCNProgram? { get }
   var shaderModifiers: [SCNShaderModifierEntryPoint : String]? { get }

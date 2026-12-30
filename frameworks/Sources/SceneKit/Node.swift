@@ -66,7 +66,10 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   private func held() { simulated = nil; physicsBody?.nodeMoved() }
   var pose: Pose { Pose(position: place, orientation: facing, scale: size, opacity: clear) }
   /// With what is animated right now.
-  func seen(at time: Double) -> Pose {
+  func seen(at time: Double) -> Pose { var p = unbent(at: time); if let bent { p.orientation = bent }; return p }
+  /// Set by a constraint of a node below, which wants its joints bent
+  var bent: simd_quatf?
+  private func unbent(at time: Double) -> Pose {
     guard !tweens.isEmpty || !playing.isEmpty else { return simulated.map { Pose(position: $0.position, orientation: $0.turn, scale: size, opacity: clear) } ?? pose }
     var p = Pose(position: tweens.seen("p", SIMD4(place, 0), at: time).xyz, orientation: simd_quatf(vector: tweens.seen("o", facing.vector, at: time)), scale: tweens.seen("s", SIMD4(size, 0), at: time).xyz, opacity: tweens.seen("a", SIMD4(repeating: clear), at: time).x)
     for a in playing { a.apply(to: &p, at: time) }
@@ -243,7 +246,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
         p.animation.delegate?.animationDidStop?(p.animation, finished: true)
       }
     }
-    if tweens.active(at: time) || morpher?.active(at: time) == true || light?.moving == true || camera?.moving == true || geometry?.materials.contains(where: { $0.moving }) == true { moving = true }
+    if tweens.active(at: time) || morpher?.active(at: time) == true || light?.moving == true || camera?.moving == true || (constraints ?? []).contains(where: { $0.isEnabled && $0.moving(self, at: time) }) || geometry?.materials.contains(where: { $0.moving }) == true { moving = true }
     if !clouds.isEmpty { let m = drawnWorld(at: time), scene = scene; for c in clouds where c.step(seconds, c.frame ?? m, scene, time) { moving = true } }
     for c in children where c.step(seconds, at: time) { moving = true }
     return moving
@@ -251,6 +254,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
 
   open func addAnimation(_ animation: SCNAnimationProtocol, forKey key: String?) {
     guard let a = animation as? CAAnimation ?? (animation as? SCNAnimation)?.source else { return }
+    if let path = (a as? CAPropertyAnimation)?.keyPath, let (thing, rest) = owner(of: path) { let inner = a.copy() as! CAPropertyAnimation; inner.keyPath = rest; inner.delegate = a.delegate; return thing.addAnimation(inner, forKey: key) }
     let key = key ?? UUID().uuidString; playing.removeAll { $0.key == key }
     playing.append(Playing(animation: a, start: CACurrentMediaTime(), key: key)); Changes.note()
     a.delegate?.animationDidStart?(a)
@@ -272,9 +276,11 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
     a.speed = 0; a.timeOffset = reached; playing[i] = Playing(animation: a, start: CACurrentMediaTime(), key: key); Changes.note()
   }
   open var animationKeys: [String] { playing.map(\.key) }
+  func animations(_ key: String) -> [CAAnimation] { playing.filter { $0.key == key }.map(\.animation) }
   /// This node as it is seen now.
   open var presentation: SCNNode {
-    let c = SCNNode(), p = seen(at: CACurrentMediaTime()); take(c); c.playing = []; c.physicsBody = nil
+    if SCNIKConstraint.exist, let root = scene?.rootNode { SCNIKConstraint.solve(root, CACurrentMediaTime()) }
+    let c = SCNNode(), p = seen(at: CACurrentMediaTime()); take(c); c.bent = nil; c.playing = []; c.physicsBody = nil
     (c.place, c.facing, c.size, c.clear, c.given) = (p.position, p.orientation, p.scale, p.opacity, nil); c.parent = parent
     let time = CACurrentMediaTime(), up = parent?.drawnWorld(at: time) ?? .same; c.shownIn = up
     if constraints?.isEmpty == false {
@@ -368,14 +374,23 @@ open class SCNHitTestResult: NSObject {
 
 open class SCNConstraint: NSObject, NSCopying {
   open var isEnabled = true { didSet { Changes.note() } }
-  open var influenceFactor: CGFloat = 1, isIncremental = true
+  open var isIncremental = true
+  private var power: Float = 1; var tweens = Tweens()
+  /// How much of the constraint is seen. A transaction moves it.
+  open var influenceFactor: CGFloat {
+    get { CGFloat(power) }
+    set { let old = tweens.seen("power", SIMD4(repeating: power)); power = Float(newValue); tweens.change("power", from: old) }
+  }
+  func influence(at time: Double) -> Float { max(0, min(1, tweens.seen("power", SIMD4(repeating: power), at: time).x)) }
+  /// Whether it changes something without the app
+  func moving(_ node: SCNNode, at time: Double) -> Bool { tweens.active(at: time) }
   public override init() { super.init() }
   public required init?(coder: NSCoder) { nil }
   func apply(_ world: simd_float4x4, _ node: SCNNode, _ time: Double) -> simd_float4x4 { world }
   open func copy(with zone: NSZone? = nil) -> Any { self }
-  final func turned(_ world: simd_float4x4, _ q: simd_quatf?) -> simd_float4x4 {
+  final func turned(_ world: simd_float4x4, _ q: simd_quatf?, _ time: Double) -> simd_float4x4 {
     guard let q else { return world }
-    let p = world.parts; return simd_float4x4(position: p.position, influenceFactor < 1 ? simd_slerp(p.turn, q, Float(influenceFactor)) : q, scale: p.scale)
+    let p = world.parts; return simd_float4x4(position: p.position, influence(at: time) < 1 ? simd_slerp(p.turn, q, influence(at: time)) : q, scale: p.scale)
   }
 }
 open class SCNLookAtConstraint: SCNConstraint {
@@ -386,9 +401,9 @@ open class SCNLookAtConstraint: SCNConstraint {
   override func apply(_ world: simd_float4x4, _ node: SCNNode, _ time: Double) -> simd_float4x4 {
     guard let target else { return world }
     let to = target.drawnWorld(at: time).point(SIMD3(targetOffset)) - world.columns.3.xyz
-    if isGimbalLockEnabled { return turned(world, facingTurn(to, up: SIMD3(worldUp), front: SIMD3(localFront))) }
+    if isGimbalLockEnabled { return turned(world, facingTurn(to, up: SIMD3(worldUp), front: SIMD3(localFront)), time) }
     guard simd_length(to) > 1e-6 else { return world }
-    let now = world.parts.turn; return turned(world, turn(from: now.act(SIMD3(localFront)), to: to) * now)
+    let now = world.parts.turn; return turned(world, turn(from: now.act(SIMD3(localFront)), to: to) * now, time)
   }
 }
 public struct SCNBillboardAxis: OptionSet, Sendable {
@@ -401,11 +416,11 @@ open class SCNBillboardConstraint: SCNConstraint {
   nonisolated(unsafe) static var camera = simd_float4x4.same
   override func apply(_ world: simd_float4x4, _ node: SCNNode, _ time: Double) -> simd_float4x4 {
     let camera = SCNBillboardConstraint.camera.parts.turn
-    if freeAxes == .all { return turned(world, camera) }
+    if freeAxes == .all { return turned(world, camera, time) }
     let up = simd_normalize(world.columns.1.xyz)
-    if freeAxes == .Y { let back = camera.act(SIMD3(0, 0, 1)), flat = back - up * simd_dot(back, up); return turned(world, facingTurn(flat, up: up, front: SIMD3(0, 0, 1))) }
-    if freeAxes == .X { let x = simd_normalize(world.columns.0.xyz), back = camera.act(SIMD3(0, 0, 1)), z = back - x * simd_dot(back, x); return turned(world, facingTurn(z, up: simd_cross(z, x), front: SIMD3(0, 0, 1))) }
-    return turned(world, camera)
+    if freeAxes == .Y { let back = camera.act(SIMD3(0, 0, 1)), flat = back - up * simd_dot(back, up); return turned(world, facingTurn(flat, up: up, front: SIMD3(0, 0, 1)), time) }
+    if freeAxes == .X { let x = simd_normalize(world.columns.0.xyz), back = camera.act(SIMD3(0, 0, 1)), z = back - x * simd_dot(back, x); return turned(world, facingTurn(z, up: simd_cross(z, x), front: SIMD3(0, 0, 1)), time) }
+    return turned(world, camera, time)
   }
 }
 open class SCNDistanceConstraint: SCNConstraint {

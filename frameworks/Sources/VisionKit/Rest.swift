@@ -32,7 +32,7 @@ extension ImageAnalyzer { public struct Configuration: @unchecked Sendable {
 extension ImageAnalyzer { public struct AnalysisTypes: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let machineReadableCode = AnalysisTypes(rawValue: 0)
+  public static let machineReadableCode = AnalysisTypes(rawValue: 2)
   public static let text = AnalysisTypes(rawValue: 1)
   public static let visualLookUp = AnalysisTypes(rawValue: 2)
 } }

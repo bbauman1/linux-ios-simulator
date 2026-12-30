@@ -196,10 +196,10 @@ extension AVAssetExportSession { public enum ResumptionState: Sendable {
 extension AVAssetExportSession { public struct ResumptionFailureReason: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let incompatibleSessionSettings = ResumptionFailureReason(rawValue: "incompatibleSessionSettings")
-  public static let incompatibleTemporaryDirectoryContents = ResumptionFailureReason(rawValue: "incompatibleTemporaryDirectoryContents")
-  public static let temporaryDirectoryDoesNotExist = ResumptionFailureReason(rawValue: "temporaryDirectoryDoesNotExist")
-  public static let unsupportedForPresetOnPlatform = ResumptionFailureReason(rawValue: "unsupportedForPresetOnPlatform")
+  public static let incompatibleSessionSettings = ResumptionFailureReason(rawValue: "Incompatible session settings")
+  public static let incompatibleTemporaryDirectoryContents = ResumptionFailureReason(rawValue: "Incompatible/corrupt directoryForTemporaryFiles contents")
+  public static let temporaryDirectoryDoesNotExist = ResumptionFailureReason(rawValue: "Temporary directory does not exist")
+  public static let unsupportedForPresetOnPlatform = ResumptionFailureReason(rawValue: "Unsupported for this preset on this platform")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 } }
 open class AVAssetWritingPlanner: NSObject, @unchecked Sendable {
@@ -259,8 +259,8 @@ extension AVAssetImageGenerator {
 extension AVAssetImageGenerator { public struct DynamicRangePolicy: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let forceSDR = DynamicRangePolicy(rawValue: "forceSDR")
-  public static let matchSource = DynamicRangePolicy(rawValue: "matchSource")
+  public static let forceSDR = DynamicRangePolicy(rawValue: "ForceSDR")
+  public static let matchSource = DynamicRangePolicy(rawValue: "MatchSource")
 } }
 extension AVAssetImageGenerator.ApertureMode {
 }
@@ -386,9 +386,9 @@ extension AVAssetWriterInput {
 extension AVAssetWriterInput { public struct MediaDataLocation: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let interleavedWithMainMediaData = MediaDataLocation(rawValue: "interleavedWithMainMediaData")
-  public static let beforeMainMediaDataNotInterleaved = MediaDataLocation(rawValue: "beforeMainMediaDataNotInterleaved")
-  public static let sparselyInterleavedWithMainMediaData = MediaDataLocation(rawValue: "sparselyInterleavedWithMainMediaData")
+  public static let interleavedWithMainMediaData = MediaDataLocation(rawValue: "AVAssetWriterInputMediaDataLocationInterleavedWithMainMediaData")
+  public static let beforeMainMediaDataNotInterleaved = MediaDataLocation(rawValue: "AVAssetWriterInputMediaDataLocationBeforeMainMediaDataNotInterleaved")
+  public static let sparselyInterleavedWithMainMediaData = MediaDataLocation(rawValue: "AVAssetWriterInputMediaDataLocationSparselyInterleavedWithMainMediaData")
 } }
 extension AVAssetWriterInput { open class SampleBufferReceiver: NSObject, @unchecked Sendable {
   open func finish() { _idle() }
@@ -657,7 +657,7 @@ open class AVCaptionConversionAdjustment: NSObject, @unchecked Sendable {
 extension AVCaptionConversionAdjustment { public struct AdjustmentType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let timeRange = AdjustmentType(rawValue: "timeRange")
+  public static let timeRange = AdjustmentType(rawValue: "AVCaptionConversionAdjustmentTypeTimeRange")
 } }
 open class AVCaptionConversionTimeRangeAdjustment: NSObject, @unchecked Sendable {
   open var startTimeOffset: CMTime = .invalid
@@ -666,7 +666,7 @@ open class AVCaptionConversionTimeRangeAdjustment: NSObject, @unchecked Sendable
 extension AVCaptionConversionWarning { public struct WarningType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let excessMediaData = WarningType(rawValue: "excessMediaData")
+  public static let excessMediaData = WarningType(rawValue: "AVCaptionConversionWarningTypeExcessMediaData")
 } }
 extension AVCaptionConversionValidator { public enum Status: Int, Sendable {
   case unknown = 0
@@ -699,12 +699,12 @@ extension AVPlayer {
 extension AVPlayer { public struct RateDidChangeReason: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let appBackgrounded = RateDidChangeReason(rawValue: "appBackgrounded")
-  public static let audioSessionInterrupted = RateDidChangeReason(rawValue: "audioSessionInterrupted")
-  public static let setRateCalled = RateDidChangeReason(rawValue: "setRateCalled")
-  public static let setRateFailed = RateDidChangeReason(rawValue: "setRateFailed")
-  public static let playheadReachedLiveEdge = RateDidChangeReason(rawValue: "playheadReachedLiveEdge")
-  public static let reversePlaybackReachedStartOfSeekableRange = RateDidChangeReason(rawValue: "reversePlaybackReachedStartOfSeekableRange")
+  public static let appBackgrounded = RateDidChangeReason(rawValue: "AVPlayerRateDidChangeReasonAppBackgrounded")
+  public static let audioSessionInterrupted = RateDidChangeReason(rawValue: "AVPlayerRateDidChangeReasonAudioSessionInterrupted")
+  public static let setRateCalled = RateDidChangeReason(rawValue: "AVPlayerRateDidChangeReasonSetRateCalled")
+  public static let setRateFailed = RateDidChangeReason(rawValue: "AVPlayerRateDidChangeReasonSetRateFailed")
+  public static let playheadReachedLiveEdge = RateDidChangeReason(rawValue: "AVPlayerRateDidChangeReasonPlayheadReachedLiveEdge")
+  public static let reversePlaybackReachedStartOfSeekableRange = RateDidChangeReason(rawValue: "AVPlayerRateDidChangeReasonReversePlaybackReachedStartOfSeekableRange")
 } }
 extension AVPlayer.WaitingReason {
 }
@@ -859,12 +859,12 @@ open class AVCoordinatedPlaybackSuspension: NSObject, @unchecked Sendable {
 extension AVCoordinatedPlaybackSuspension { public struct Reason: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let audioSessionInterrupted = Reason(rawValue: "audioSessionInterrupted")
-  public static let coordinatedPlaybackNotPossible = Reason(rawValue: "coordinatedPlaybackNotPossible")
-  public static let playingInterstitial = Reason(rawValue: "playingInterstitial")
-  public static let stallRecovery = Reason(rawValue: "stallRecovery")
-  public static let userActionRequired = Reason(rawValue: "userActionRequired")
-  public static let userIsChangingCurrentTime = Reason(rawValue: "userIsChangingCurrentTime")
+  public static let audioSessionInterrupted = Reason(rawValue: "AVCoordinatedPlaybackSuspensionReasonAudioSessionInterrupted")
+  public static let coordinatedPlaybackNotPossible = Reason(rawValue: "AVCoordinatedPlaybackSuspensionReasonCoordinatedPlaybackNotPossible")
+  public static let playingInterstitial = Reason(rawValue: "AVCoordinatedPlaybackSuspensionReasonPlayingInterstitial")
+  public static let stallRecovery = Reason(rawValue: "AVCoordinatedPlaybackSuspensionReasonStallRecovery")
+  public static let userActionRequired = Reason(rawValue: "AVCoordinatedPlaybackSuspensionReasonUserActionRequired")
+  public static let userIsChangingCurrentTime = Reason(rawValue: "AVCoordinatedPlaybackSuspensionReasonUserIsChangingCurrentTime")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 } }
 open class AVCoordinatedPlaybackParticipant: NSObject, @unchecked Sendable {
@@ -1042,9 +1042,9 @@ open class AVPlayerInterstitialEvent: NSObject, @unchecked Sendable {
 extension AVPlayerInterstitialEvent { public struct Cue: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let noCue = Cue(rawValue: "noCue")
-  public static let joinCue = Cue(rawValue: "joinCue")
-  public static let leaveCue = Cue(rawValue: "leaveCue")
+  public static let noCue = Cue(rawValue: "EventNoCue")
+  public static let joinCue = Cue(rawValue: "EventJoinCue")
+  public static let leaveCue = Cue(rawValue: "EventLeaveCue")
 } }
 extension AVPlayerInterstitialEvent { public struct Restrictions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -1389,7 +1389,7 @@ extension AVPlayerItemLegibleOutput { public struct TextStylingResolution: RawRe
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
   public static let `default` = TextStylingResolution(rawValue: "default")
-  public static let sourceAndRulesOnly = TextStylingResolution(rawValue: "sourceAndRulesOnly")
+  public static let sourceAndRulesOnly = TextStylingResolution(rawValue: "AVPlayerItemLegibleOutputTextStylingResolutionSourceAndRulesOnly")
 } }
 public protocol AVPlayerItemLegibleOutputPushDelegate: NSObjectProtocol {
   func legibleOutput(_ a: AVPlayerItemLegibleOutput, didOutputAttributedStrings: [NSAttributedString], nativeSampleBuffers: [Any], forItemTime: CMTime)
@@ -1681,9 +1681,9 @@ extension AVContentKeySessionDelegate {
 extension AVContentKeyRequest { public struct RetryReason: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let receivedObsoleteContentKey = RetryReason(rawValue: "receivedObsoleteContentKey")
-  public static let receivedResponseWithExpiredLease = RetryReason(rawValue: "receivedResponseWithExpiredLease")
-  public static let timedOut = RetryReason(rawValue: "timedOut")
+  public static let receivedObsoleteContentKey = RetryReason(rawValue: "ReceivedObsoleteKeyResponse")
+  public static let receivedResponseWithExpiredLease = RetryReason(rawValue: "ReceivedKeyResponseWithExpiredLease")
+  public static let timedOut = RetryReason(rawValue: "ReceivedKeyResponseAfterSPCTimedOut")
 } }
 open class AVContentKey: NSObject, @unchecked Sendable {
   private var _contentKeySpecifier: AVContentKeySpecifier?; open var contentKeySpecifier: AVContentKeySpecifier { get { if let it = _contentKeySpecifier { return it }; let it: AVContentKeySpecifier = AVContentKeySpecifier(); _contentKeySpecifier = it; return it } set { _contentKeySpecifier = newValue } }
@@ -2085,11 +2085,11 @@ open class AVCaptureFraming: NSObject, @unchecked Sendable {
 extension AVCaptureDevice { public struct AspectRatio: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let ratio16x9 = AspectRatio(rawValue: "ratio16x9")
-  public static let ratio1x1 = AspectRatio(rawValue: "ratio1x1")
-  public static let ratio3x4 = AspectRatio(rawValue: "ratio3x4")
-  public static let ratio4x3 = AspectRatio(rawValue: "ratio4x3")
-  public static let ratio9x16 = AspectRatio(rawValue: "ratio9x16")
+  public static let ratio16x9 = AspectRatio(rawValue: "AVCaptureAspectRatio16x9")
+  public static let ratio1x1 = AspectRatio(rawValue: "AVCaptureAspectRatio1x1")
+  public static let ratio3x4 = AspectRatio(rawValue: "AVCaptureAspectRatio3x4")
+  public static let ratio4x3 = AspectRatio(rawValue: "AVCaptureAspectRatio4x3")
+  public static let ratio9x16 = AspectRatio(rawValue: "AVCaptureAspectRatio9x16")
 } }
 public struct AVSpatialCaptureDiscomfortReason: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -2136,11 +2136,11 @@ extension AVCaptureDevice { open class SystemPressureState: NSObject, @unchecked
 extension AVCaptureDevice.SystemPressureState { public struct Level: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let nominal = Level(rawValue: "nominal")
-  public static let fair = Level(rawValue: "fair")
-  public static let serious = Level(rawValue: "serious")
-  public static let critical = Level(rawValue: "critical")
-  public static let shutdown = Level(rawValue: "shutdown")
+  public static let nominal = Level(rawValue: "AVCaptureSystemPressureLevelNominal")
+  public static let fair = Level(rawValue: "AVCaptureSystemPressureLevelFair")
+  public static let serious = Level(rawValue: "AVCaptureSystemPressureLevelSerious")
+  public static let critical = Level(rawValue: "AVCaptureSystemPressureLevelCritical")
+  public static let shutdown = Level(rawValue: "AVCaptureSystemPressureLevelShutdown")
 } }
 extension AVCaptureDevice.SystemPressureState { public struct Factors: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -2216,10 +2216,10 @@ open class AVExternalStorageDevice: NSObject, @unchecked Sendable {
 extension AVExternalStorageDevice { public struct ReasonNotRecommendedForCaptureUse: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let encrypted = ReasonNotRecommendedForCaptureUse(rawValue: "encrypted")
-  public static let slowWritingSpeed = ReasonNotRecommendedForCaptureUse(rawValue: "slowWritingSpeed")
-  public static let unknownWritingSpeed = ReasonNotRecommendedForCaptureUse(rawValue: "unknownWritingSpeed")
-  public static let unsupportedFileSystem = ReasonNotRecommendedForCaptureUse(rawValue: "unsupportedFileSystem")
+  public static let encrypted = ReasonNotRecommendedForCaptureUse(rawValue: "AVExternalStorageDeviceReasonNotRecommendedForCaptureUseEncrypted")
+  public static let slowWritingSpeed = ReasonNotRecommendedForCaptureUse(rawValue: "AVExternalStorageDeviceReasonNotRecommendedForCaptureUseSlowWritingSpeed")
+  public static let unknownWritingSpeed = ReasonNotRecommendedForCaptureUse(rawValue: "AVExternalStorageDeviceReasonNotRecommendedForCaptureUseUnknownWritingSpeed")
+  public static let unsupportedFileSystem = ReasonNotRecommendedForCaptureUse(rawValue: "AVExternalStorageDeviceReasonNotRecommendedForCaptureUseUnsupportedFileSystem")
 } }
 open class AVExternalStorageDeviceDiscoverySession: NSObject, @unchecked Sendable {
   public static var isSupported: Bool { false }
@@ -2391,9 +2391,9 @@ open class AVProVideoStorage: NSObject, @unchecked Sendable {
 extension AVProVideoStorage { public struct BusyReason: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let adjustingCapacity = BusyReason(rawValue: "adjustingCapacity")
-  public static let capturing = BusyReason(rawValue: "capturing")
-  public static let replenishing = BusyReason(rawValue: "replenishing")
+  public static let adjustingCapacity = BusyReason(rawValue: "AVProVideoStorageBusyReasonAdjustingCapacity")
+  public static let capturing = BusyReason(rawValue: "AVProVideoStorageBusyReasonCapturing")
+  public static let replenishing = BusyReason(rawValue: "AVProVideoStorageBusyReasonReplenishing")
 } }
 extension AVCapturePhoto {
   public func fileDataRepresentation(with: any AVCapturePhotoFileDataRepresentationCustomizer) -> Data? { _idle(); return nil }
@@ -2522,10 +2522,10 @@ open class AVSemanticSegmentationMatte: NSObject, @unchecked Sendable {
 extension AVSemanticSegmentationMatte { public struct MatteType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let hair = MatteType(rawValue: "hair")
-  public static let skin = MatteType(rawValue: "skin")
-  public static let teeth = MatteType(rawValue: "teeth")
-  public static let glasses = MatteType(rawValue: "glasses")
+  public static let hair = MatteType(rawValue: "AVSemanticSegmentationMatteTypeHair")
+  public static let skin = MatteType(rawValue: "AVSemanticSegmentationMatteTypeSkin")
+  public static let teeth = MatteType(rawValue: "AVSemanticSegmentationMatteTypeTeeth")
+  public static let glasses = MatteType(rawValue: "AVSemanticSegmentationMatteTypeGlasses")
 } }
 extension AVCaptureMovieFileOutput {
   public func supportedOutputSettingsKeys(for a: AVCaptureConnection) -> [String] { _idle(); return [] }
@@ -3141,8 +3141,8 @@ extension AVVideoCompositionInstructionProtocol {
 extension AVVideoComposition { public struct PerFrameHDRDisplayMetadataPolicy: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let propagate = PerFrameHDRDisplayMetadataPolicy(rawValue: "propagate")
-  public static let generate = PerFrameHDRDisplayMetadataPolicy(rawValue: "generate")
+  public static let propagate = PerFrameHDRDisplayMetadataPolicy(rawValue: "PerFrameHDRDisplayMetadataPolicy_Propagate")
+  public static let generate = PerFrameHDRDisplayMetadataPolicy(rawValue: "PerFrameHDRDisplayMetadataPolicy_Generate")
 } }
 open class AVVideoCompositionInstruction: NSObject, @unchecked Sendable {
   open var backgroundColor: CGColor? = nil

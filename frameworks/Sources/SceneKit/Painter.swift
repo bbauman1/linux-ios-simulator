@@ -198,6 +198,7 @@ final class Painter {
   }
 
   private func prepare() {
+    SCNIKConstraint.solve(scene.rootNode, shot.time)
     let (world, lens) = Painter.eye(scene, shot.pointOfView, shot.time)
     let p = world.parts; eye = simd_float4x4(position: p.position, p.turn, scale: .one); camera = lens; view = eye.inverse; SCNBillboardConstraint.camera = eye
     var lights: [(SCNLight, simd_float4x4)] = [], reach: (Float, Float) = (.infinity, 0), casters: (min: SIMD3<Float>, max: SIMD3<Float>)?

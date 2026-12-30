@@ -140,7 +140,7 @@ public struct MusicSubscriptionOffer: @unchecked Sendable {
 extension MusicSubscriptionOffer { public struct Action: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let subscribe = Action(rawValue: "subscribe")
+  public static let subscribe = Action(rawValue: "sdkSubscribe")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 } }
 extension MusicSubscriptionOffer { public struct MessageIdentifier: RawRepresentable, Hashable, @unchecked Sendable {

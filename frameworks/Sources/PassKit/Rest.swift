@@ -738,8 +738,8 @@ open class PKStoredValuePassBalance: NSObject, @unchecked Sendable {
 extension PKStoredValuePassBalance { public struct BalanceType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let cash = BalanceType(rawValue: "cash")
-  public static let loyaltyPoints = BalanceType(rawValue: "loyaltyPoints")
+  public static let cash = BalanceType(rawValue: "com.apple.wallet.storedvaluepassbalancetype.cash")
+  public static let loyaltyPoints = BalanceType(rawValue: "com.apple.wallet.storedvaluepassbalancetype.loyaltypoints")
 } }
 open class PKAddShareablePassConfiguration: NSObject, @unchecked Sendable {
   open var primaryAction: PKAddShareablePassConfigurationPrimaryAction = .add
