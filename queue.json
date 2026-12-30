@@ -62,6 +62,13 @@
    "sha": "99c1c7f5ae8689d1d4cd0c6e53b01e6f113c0e88",
    "title": "Build SwiftUI on all cores",
    "since": 1798626745.1898103
+  },
+  {
+   "pr": 362,
+   "branch": "uikit-bridge/objc-compiler",
+   "sha": "a1f507ded1f60de7abe1b000ea5e959d186e005f",
+   "title": "Build apps that contain Objective-C with our own compiler",
+   "since": 1798626948.793099
   }
  ],
  "refused": {},
