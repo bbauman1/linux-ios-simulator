@@ -507,13 +507,13 @@ final class PackageLoader {
             guard let path = resource["path"] as? String else { continue }
             let rule = (resource["rule"] as? [String: Any])?.keys.first ?? "process"
             if rule == "embedInCode" {
-                graph.diagnostics.warn("resource '\(path)' is embedded in code, which is not supported yet", path: root)
-                continue
+                let full = absolute(path, relativeTo: root)
+                target.embedded += Files.isDirectory(full) ? Files.walk(full).map { full.appending(path: $0) } : [full]
             }
             if rule == "copy" {
                 target.resources.append(ResourceFile(path: absolute(path, relativeTo: root), verbatim: true))
             }
-            rules.append((standardize(path), rule == "copy"))
+            rules.append((standardize(path), rule != "process"))
         }
 
         var publicFiles: [String] = []

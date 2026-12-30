@@ -25,9 +25,10 @@ import Testing
             let package = Package(name: "Greeter", products: [.library(name: "Greeter", targets: ["Greeter"])], targets: [
                 .executableTarget(name: "maker"),
                 .plugin(name: "Words", capability: .buildTool(), dependencies: ["maker"]),
-                .target(name: "Greeter", plugins: ["Words"]),
+                .target(name: "Greeter", resources: [.embedInCode("mark.txt")], plugins: ["Words"]),
             ])
             """,
+            "Sources/Greeter/mark.txt": "!",
             "Plugins/Words/Words.swift": """
             import PackagePlugin
             @main struct Words: BuildToolPlugin {
@@ -48,7 +49,7 @@ import Testing
             let greeting = ProcessInfo.processInfo.environment["GREETING"] ?? ""
             try "let made = \\"\\(greeting) \\(words)\\"".write(toFile: CommandLine.arguments[2], atomically: true, encoding: .utf8)
             """,
-            "Sources/Greeter/Greeter.swift": "public let greeting: String = made",
+            "Sources/Greeter/Greeter.swift": "public let greeting: String = made + String(decoding: PackageResources.mark_txt, as: UTF8.self)",
             "Sources/Greeter/some.words": "fine",
         ])
         defer { try? FileManager.default.removeItem(atPath: folder) }

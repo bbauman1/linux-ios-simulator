@@ -132,6 +132,8 @@ public final class BuildTarget {
     var plugins: [String] = []
     /// Files in a package target's folder that are not part of the build. Plugins may read them.
     var otherFiles: [String] = []
+    /// Files whose bytes become constants in the code.
+    var embedded: [String] = []
 
     init(id: String, name: String, kind: ProductKind, container: String, settings: SettingsScope) {
         self.id = id

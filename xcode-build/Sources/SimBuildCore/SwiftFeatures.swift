@@ -66,6 +66,13 @@ enum Templates {
         return text
     }
 
+    /// The bytes of `.embedInCode` resources, as SwiftPM offers them.
+    static func embedded(_ files: [String]) -> String {
+        "struct PackageResources {\n" + files.map { path in
+            "    static let \(c99Identifier(path.lastPathComponent)): [UInt8] = [\((FileManager.default.contents(atPath: path) ?? Data()).map(String.init).joined(separator: ","))]\n"
+        }.joined() + "}\n"
+    }
+
     /// `Bundle.module`, which SwiftPM would otherwise generate.
     static func bundleAccessor(_ name: String, objcInterop: Bool) -> String {
         """

@@ -265,6 +265,10 @@ public final class Planner {
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
 
+        if !target.embedded.isEmpty, !swift.isEmpty {
+            swift.append(try write(Templates.embedded(target.embedded), layout.derived.appending(path: "embedded_resources.swift")))
+        }
+
         let catalogs = key.host ? [] : target.resources.map { settings.expand($0.path) }.filter { $0.pathExtension == "xcassets" && Files.exists($0) }
         if !catalogs.isEmpty, !swift.isEmpty, settings.bool("ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS", default: true) {
             let output = layout.derived.appending(path: "GeneratedAssetSymbols.swift")

@@ -4,6 +4,8 @@ import UIKit
 final class Highlighter: NSTextStorage {
     let backing = NSMutableAttributedString()
     var edits: [String] = []
+    override init() { super.init() }
+    required init?(coder: NSCoder) { super.init(coder: coder) }
     override var string: String { backing.string }
     override func attributes(at location: Int, effectiveRange range: NSRangePointer?) -> [NSAttributedString.Key: Any] { backing.attributes(at: location, effectiveRange: range) }
     override func replaceCharacters(in range: NSRange, with str: String) {
