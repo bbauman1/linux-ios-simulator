@@ -57,7 +57,9 @@
    "branch": "swiftui/merge",
    "sha": "8c3a7c8fe1e563a84484b3b0c420ab6c4b3c2cb2",
    "title": "SwiftUI animations that start on appearing, and quick screenshots of endless ones",
-   "since": 1798654666.4830139
+   "since": 1798654666.4830139,
+   "ok": "8c3a7c8fe1e563a84484b3b0c420ab6c4b3c2cb2",
+   "on": "9e79e01b33d2f216d62f42cb079b478fcbc5d7c9"
   },
   {
    "pr": 481,
@@ -125,14 +127,13 @@
    462,
    465,
    478,
-   480,
    481,
    482,
    483,
    484
   ],
   "since": 1798654563.8756614,
-  "beat": 1798655195.2863498
+  "beat": 1798655199.1476054
  },
  "limit": 8,
  "runs": [
@@ -147,18 +148,6 @@
    ],
    "since": 1798654563.8756614,
    "beat": 1798655156.5262296
-  },
-  {
-   "by": "be5368f4",
-   "kind": "check",
-   "prs": [
-    480
-   ],
-   "shas": [
-    "8c3a7c8fe1e563a84484b3b0c420ab6c4b3c2cb2"
-   ],
-   "since": 1798654672.3400042,
-   "beat": 1798655114.0408003
   },
   {
    "by": "ff4b1611",
