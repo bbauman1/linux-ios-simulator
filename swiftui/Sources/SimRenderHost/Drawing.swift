@@ -1009,7 +1009,10 @@ private extension SrMaterial {
 /// The engine's image of some pixels, which lives as long as they do.
 private final class EngineImage {
     let image: OpaquePointer?
-    private init(_ p: PixelImage) { image = p.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(p.width), Int32(p.height), Int64(p.width * 4), true, 1) } }
+    private init(_ p: PixelImage) {
+        if let ready = p.engineImage?() { image = sr_image_copy_with_scale(OpaquePointer(ready), 1); sr_release(ready); return }
+        image = p.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(p.width), Int32(p.height), Int64(p.width * 4), true, 1) }
+    }
     deinit { sr_release(image.map { UnsafeMutableRawPointer($0) }) }
     static func of(_ pixels: PixelImage) -> OpaquePointer? { pixels.made.value { EngineImage(pixels) }.image }
 }

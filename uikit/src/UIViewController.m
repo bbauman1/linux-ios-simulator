@@ -2,7 +2,7 @@
 #import "SIMNib.h"
 
 typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
-@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated, _tellAppearing; UIBarButtonItem *_editItem; }
+@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated, _tellAppearing, _byHand; UIBarButtonItem *_editItem; }
 SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)setEditing:(BOOL)e { [self setEditing:e animated:NO]; }
 - (void)setEditing:(BOOL)e animated:(BOOL)a {
@@ -19,9 +19,12 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 }
 - (void)simToggleEditing { [self setEditing:!self.editing animated:YES]; }
 - (void)simBeginAppear:(BOOL)a {
-  if (_appearance == Appearing || _appearance == Shown) return;
-  _appearance = Appearing; _animated = a; _tellAppearing = YES;
-  [self viewWillAppear:a];
+  BOOL told = _appearance == Appearing || _appearance == Shown;
+  if (told && !_byHand) return;
+  if (!told) {
+    _appearance = Appearing; _animated = a; _tellAppearing = YES; _byHand = NO;
+    [self viewWillAppear:a];
+  }
   for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simBeginAppear:a];
   SIMAfterLayout(^{ [self simIsAppearing]; });  // when nothing in it needs a new layout
 }
@@ -40,8 +43,9 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)simWillLayout { [self simIsAppearing]; }
 - (void)simClearMoves { _beingPresented = _beingDismissed = _movingToParentViewController = _movingFromParentViewController = NO; }
 - (void)simEndAppear {
-  if (_appearance == Appearing) {
-    [self simIsAppearing]; _appearance = Shown; [self viewDidAppear:_animated];
+  if (_appearance == Appearing || (_appearance == Shown && _byHand)) {
+    if (_appearance == Appearing) { [self simIsAppearing]; _appearance = Shown; [self viewDidAppear:_animated]; }
+    _byHand = NO;
     for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simEndAppear];
   }
   [self simClearMoves];
@@ -121,11 +125,13 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; self.simTabItem.title = t; }
 - (void)viewDidLoad {}
 - (void)didReceiveMemoryWarning {}
-- (void)viewWillAppear:(BOOL)a {}
+// A container that says these itself is the one who tells: measured on iOS 27.2, UIKit then doesn't say them again when the view
+// comes to the screen. (Measured for appearing; disappearing is taken to be the same.)
+- (void)viewWillAppear:(BOOL)a { if (_appearance == Gone || _appearance == Disappearing) { _appearance = Appearing; _animated = a; _tellAppearing = _byHand = YES; } }
 - (void)viewIsAppearing:(BOOL)a {}
-- (void)viewDidAppear:(BOOL)a {}
-- (void)viewWillDisappear:(BOOL)a {}
-- (void)viewDidDisappear:(BOOL)a {}
+- (void)viewDidAppear:(BOOL)a { if (_appearance != Shown) { _appearance = Shown; _byHand = YES; } }
+- (void)viewWillDisappear:(BOOL)a { if (_appearance == Appearing || _appearance == Shown) { _appearance = Disappearing; _animated = a; } }
+- (void)viewDidDisappear:(BOOL)a { _appearance = Gone; }
 - (void)viewWillLayoutSubviews {}
 - (void)viewDidLayoutSubviews {}
 - (void)updateViewConstraints { [self.view updateConstraints]; }

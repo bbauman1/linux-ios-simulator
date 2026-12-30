@@ -37,6 +37,14 @@ extension Page0 { @objc func words(_ a: String) -> String { "base " + a } }
 class Page1: Page0 { override func words(_ a: String) -> String { "1 " + super.words(a) } }
 final class Page2: Page1 { override func words(_ a: String) -> String { "2 " + super.words(a) } }
 
+/// Private names that other private names use
+final class Choices: UIViewController {
+    private enum Section { case main }
+    private typealias Source = UITableViewDiffableDataSource<Section, Item>
+    private lazy var source = Source(tableView: UITableView()) { _, _, _ in nil }
+    private class Item: Hashable { static func == (a: Item, b: Item) -> Bool { a === b }; func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) } }
+}
+
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?, observation: NSKeyValueObservation?, changes = 0
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -49,7 +57,23 @@ final class Page2: Page1 { override func words(_ a: String) -> String { "2 " + s
         observation = image.observe(\.image, options: [.new]) { [unowned self] _, change in if change.newValue is UIImage { changes += 1 } }
         let row = NSIndexPath(row: 3, section: 1), item = NSIndexPath(item: 2, section: 0)
         a.beginIgnoringInteractionEvents()
-        let ignored = a.isIgnoringInteractionEvents
+        let _: (NSCoder) -> UIStackView = { UIStackView(coder: $0) }, _: (NSCoder) -> UIActivityIndicatorView = { UIActivityIndicatorView(coder: $0) }  // These never give nil
+        let windows = UIApplication.shared.delegate?.window??.bounds == window!.bounds && UIApplication.shared.delegate!.window!!.isKeyWindow && !a.openURL(URL(string: "nothing-opens-this:x")!)
+        // Text that shrinks to fit has all its letters: three dots would leave the top right empty.
+        let whole = ["245", "196", "30", "12:34"].allSatisfy { text in
+            let label = UILabel(); (label.text, label.font, label.adjustsFontSizeToFitWidth, label.minimumScaleFactor) = (text, .boldSystemFont(ofSize: 13), true, 0.5)
+            label.sizeToFit(); label.frame.size.width -= 4
+            let size = label.bounds.size, format = UIGraphicsImageRendererFormat(); format.scale = 1
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in label.drawText(in: label.bounds) }.cgImage!, bytes = image.dataProvider!.data! as Data
+            return (0..<image.height * 45 / 100).contains { y in (image.width * 7 / 10..<image.width).contains { x in bytes[bytes.startIndex + y * image.bytesPerRow + x * 4 + 3] > 60 } }
+        }
+        let small = UIButton(frame: CGRect(x: 0, y: 0, width: 32, height: 32)), round = UIButton(frame: CGRect(x: 0, y: 0, width: 96, height: 96))
+        small.setImage(UIGraphicsImageRenderer(size: CGSize(width: 60, height: 60)).image { _ in }, for: .normal); small.layoutIfNeeded()
+        round.setTitle("Start Tracking", for: .normal); round.titleLabel?.font = .boldSystemFont(ofSize: 16); round.titleLabel?.numberOfLines = 2; round.layoutIfNeeded()
+        let buttons = small.imageView?.frame.size == CGSize(width: 32, height: 32) && (round.titleLabel?.frame.height ?? 0) > 30
+        if !buttons { print("buttons: \(String(describing: small.imageView?.frame)) \(String(describing: round.titleLabel?.frame))") }
+        if !whole { print("a label that shrinks lost letters") }
+        let ignored = a.isIgnoringInteractionEvents && whole && buttons && NSClassFromString("UIStackView") is UIStackView.Type && NSClassFromString("NoSuchView") == nil && windows
         a.endIgnoringInteractionEvents()
         let hosting = UIHostingController(rootView: Text("A"))
         hosting.safeAreaRegions = []

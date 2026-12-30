@@ -2735,6 +2735,42 @@ static void TestCalendar(NSString *root) {
 #undef OPEN
 }
 
+@interface FadeListener : NSObject <CAAnimationDelegate> @property NSMutableArray *log; @property NSString *name; @end
+@implementation FadeListener
+- (void)animationDidStart:(CAAnimation *)a { [_log addObject:[_name stringByAppendingString:@" start"]]; }
+- (void)animationDidStop:(CAAnimation *)a finished:(BOOL)f { [_log addObject:[_name stringByAppendingString:f ? @" end" : @" cut"]]; }
+@end
+// As measured on iOS 27.2: what is replaced says so with the next frame, and a layer that moves to another parent goes on.
+static void TestReplacedAnimations(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  w.hidden = NO;
+  CALayer *l = [CALayer layer], *other = [CALayer layer];
+  [w.layer addSublayer:l]; [w.layer addSublayer:other];
+  SIMHostAdvance(0.1);
+  NSMutableArray *log = [NSMutableArray new];
+  CABasicAnimation *(^fade)(NSString *) = ^(NSString *name) {
+    FadeListener *f = [FadeListener new]; f.log = log; f.name = name;
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    a.fromValue = @1; a.toValue = @0; a.duration = 0.3; a.delegate = f;
+    return a;
+  };
+  [l addAnimation:fade(@"first") forKey:@"k"];
+  [l addAnimation:fade(@"second") forKey:@"k"];
+  CHECK(!log.count, "%@", log);
+  SIMHostAdvance(0.1);
+  CHECK([[NSSet setWithArray:log] isEqual:([NSSet setWithArray:@[ @"first start", @"first cut", @"second start" ]])], "%@", log);
+  SIMHostAdvance(0.3);
+  CHECK([log.lastObject isEqual:@"second end"], "%@", log);
+  [log removeAllObjects];
+  [l addAnimation:fade(@"moved") forKey:@"k"];
+  [other addSublayer:l];
+  SIMHostAdvance(0.1);
+  CHECK([l.animationKeys isEqual:@[ @"k" ]] && [log isEqual:@[ @"moved start" ]], "%@", log);
+  [l removeFromSuperlayer];
+  SIMHostAdvance(0.1);
+  CHECK(!l.animationKeys.count && [log.lastObject isEqual:@"moved cut"], "%@", log);
+  w.hidden = YES;
+}
 static void TestMotion(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"motion"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -2954,6 +2990,14 @@ static void TestAnimator(void) {
   CHECK(!v.superview && w.superview == root && !done);
   SIMHostAdvance(0.6); CHECK(done == 1);
   CHECK([w snapshotViewAfterScreenUpdates:YES].bounds.size.width == 50);
+  // A snapshot made lower keeps its size with a content mode that says so: here only the red upper half is left.
+  UIView *two = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)], *low = [[UIView alloc] initWithFrame:CGRectMake(0, 20, 40, 20)];
+  two.backgroundColor = UIColor.redColor; low.backgroundColor = UIColor.blueColor; [two addSubview:low];
+  UIView *cut = [two snapshotViewAfterScreenUpdates:YES];
+  cut.clipsToBounds = YES; cut.contentMode = UIViewContentModeTop; cut.frame = CGRectMake(0, 0, 40, 20);
+  UIImage *seen = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 20)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [cut drawViewHierarchyInRect:cut.bounds afterScreenUpdates:YES]; }];
+  int bottom = (int)CGImageGetHeight(seen.CGImage) - 4;
+  CHECK(PixelAt(seen, 20, 4, 0) > 0.8 && PixelAt(seen, 20, bottom, 0) > 0.8 && PixelAt(seen, 20, bottom, 2) < 0.4, "%f %f", PixelAt(seen, 20, bottom, 0), PixelAt(seen, 20, bottom, 2));
 }
 
 @interface Tag : UIView
@@ -3955,6 +3999,19 @@ static void TestAppearing(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(done && !x.view.superview && y.view.superview == box.view);
   LIFE(@"x leaves -", @"y will in", @"y is in", @"x left -", @"y did in");
+  // Measured on iOS 27.2: a container without child controllers that says it itself is the only one who does. If nobody does, UIKit does.
+  LifePage *h = Life(@"h"), *k = Life(@"k"), *kid = Life(@"kid");
+  [k addChildViewController:kid]; [k.view addSubview:kid.view];
+  [h viewWillAppear:NO]; [box.view addSubview:h.view]; [h viewDidAppear:NO]; SIMHostAdvance(0.1);
+  LIFE(@"h will -", @"h did -");
+  [h.view removeFromSuperview]; SIMHostAdvance(0.1);
+  LIFE(@"h leaves -", @"h left -");
+  [k viewWillAppear:NO]; [box.view addSubview:k.view]; [k viewDidAppear:NO]; SIMHostAdvance(0.1);
+  LIFE(@"k will -", @"kid will in", @"k did -", @"kid is in", @"kid did in");
+  [k.view removeFromSuperview]; SIMHostAdvance(0.1); [gLife removeAllObjects];
+  [box.view addSubview:h.view]; SIMHostAdvance(0.1);
+  LIFE(@"h will -", @"h is -", @"h did -");
+  [h.view removeFromSuperview]; SIMHostAdvance(0.1); [gLife removeAllObjects];
   // Trait changes.
   __block int told = 0;
   id r = [box registerForTraitChanges:@[ [UITraitUserInterfaceStyle class] ] withHandler:^(LifePage *me, UITraitCollection *old) { told++; CHECK(me == box && old.userInterfaceStyle != me.traitCollection.userInterfaceStyle); }];
@@ -3993,6 +4050,12 @@ static void TestAppearing(NSString *dir) {
 }
 
 #pragma mark Search, sliders, segments and bars
+@interface CancelHeard : NSObject <UISearchBarDelegate>
+@property(nonatomic) int count;
+@end
+@implementation CancelHeard
+- (void)searchBarCancelButtonClicked:(UISearchBar *)b { _count++; }
+@end
 @interface ScopeHeard : NSObject <UISearchBarDelegate, UISearchResultsUpdating>
 @property(nonatomic) NSInteger scope, updates, books;
 @property(nonatomic) id<UISearchSuggestion> chosen;
@@ -7299,11 +7362,62 @@ static void TestSearch(NSString *dir) {
   bar.keyboardType = UIKeyboardTypeEmailAddress; bar.barTintColor = UIColor.systemYellowColor;
   bar.frame = CGRectMake(0, 100, r.bounds.size.width, [bar sizeThatFits:r.bounds.size].height);
   [r addSubview:bar]; SIMHostAdvance(0.2);
-  NEAR(bar.bounds.size.height, 118, 0.1);
+  const BOOL now = SIMSystemVersion() >= 26;
+  NEAR(bar.bounds.size.height, now ? 129 : 118, 0.1);
   CHECK(bar.searchTextField.keyboardType == UIKeyboardTypeEmailAddress);
   SIMHostTap(Center(@"Bookmarks")); SIMHostTap(Center(@"C")); SIMHostAdvance(0.3);
   CHECK(heard.books == 1 && heard.scope == 2);
+  bar.text = @"Oslo"; SIMHostAdvance(0.1);
+  CHECK(SIMHostFindElement(@"Bookmarks"));
   WriteOutput(dir, @"search-bar");
+}
+// Search bars outside of a navigation bar on iOS 27.
+static void TestLoneSearchBars(NSString *dir) {
+  UIView *r;
+  // The same as page search-bars of test app 14, to compare with Apple's pictures.
+  r = FreshRoot();
+  r.backgroundColor = UIColor.systemBackgroundColor;
+  UIView *band = [[UIView alloc] initWithFrame:CGRectMake(0, 420, 402, 400)];
+  band.backgroundColor = UIColor.systemTealColor;
+  [r addSubview:band];
+  UISearchBar *(^add)(CGFloat, NSString *, BOOL, NSString *) = ^(CGFloat y, NSString *name, BOOL minimal, NSString *typed) {
+    UISearchBar *b = [UISearchBar new];
+    b.placeholder = name; b.searchBarStyle = minimal ? UISearchBarStyleMinimal : UISearchBarStyleDefault;
+    if (typed) { b.text = typed; b.showsCancelButton = YES; }
+    b.accessibilityIdentifier = name;
+    b.frame = CGRectMake(0, y, 402, [b sizeThatFits:CGSizeMake(402, 0)].height);
+    [r addSubview:b];
+    return b;
+  };
+  UISearchBar *plain = add(80, @"Default", NO, nil);
+  add(150, @"Minimal", YES, nil);
+  UISearchBar *cancel = add(220, @"Cancel", NO, @"typed");
+  UISearchBar *scopes = add(290, @"Scopes", NO, nil);
+  scopes.scopeButtonTitles = @[ @"All", @"Some" ]; scopes.showsScopeBar = YES;
+  scopes.frame = CGRectMake(0, 290, 402, [scopes sizeThatFits:CGSizeMake(402, 0)].height);
+  add(440, @"Default on teal", NO, nil); add(510, @"Minimal on teal", YES, nil); add(580, @"Cancel on teal", YES, @"typed");
+  SIMHostAdvance(0.3);
+  Both(dir, @"search-bars");
+  NEAR(plain.bounds.size.height, 64, 0.1); NEAR(scopes.bounds.size.height, 111, 0.1);
+  CGRect f = [plain.searchTextField convertRect:plain.searchTextField.bounds toView:r];
+  NEAR(CGRectGetMidY(f), 112, 0.1); NEAR(f.origin.x, 8, 0.1); NEAR(f.size.width, 386, 0.1);
+  NEAR(cancel.searchTextField.bounds.size.width, 331, 0.1);
+  CancelHeard *ch = [CancelHeard new];
+  cancel.delegate = ch;
+  SIMHostTap(CGPointMake(372, 252)); SIMHostAdvance(0.2);
+  CHECK(ch.count == 0);  // only while someone types
+  SIMHostTap(CGPointMake(150, 252)); SIMHostAdvance(0.5);
+  CHECK(cancel.searchTextField.editing);
+  SIMHostTap(CGPointMake(372, 252)); SIMHostAdvance(0.2);
+  CHECK(ch.count == 1);
+  [cancel resignFirstResponder];
+  SIMHostTap(CGPointMake(300, 377)); SIMHostAdvance(0.4);
+  CHECK(scopes.selectedScopeButtonIndex == 1);
+  // The clear button stays after typing, in the bookmark's place.
+  plain.showsBookmarkButton = YES; SIMHostAdvance(0.1);
+  CHECK(SIMHostFindElement(@"Bookmarks"));
+  plain.text = @"Oslo"; SIMHostAdvance(0.1);
+  CHECK(!SIMHostFindElement(@"Bookmarks"));
 }
 static UIImage *Dot(CGFloat w, CGFloat h, UIColor *c) {
   return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(w, h)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [c setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, w, h)] fill]; }];
@@ -8173,6 +8287,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
+      TestReplacedAnimations();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
@@ -8264,7 +8379,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

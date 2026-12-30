@@ -443,7 +443,6 @@ int main(void) {
         "Flour", "Garlic", "Honey", "Lemons", "Milk", "Mushrooms", "Oats", "Olive oil",
         "Onions", "Oranges", "Pasta", "Peanut butter", "Pepper", "Potatoes", "Rice", "Salmon",
         "Salt", "Spinach", "Sugar", "Tea", "Tomatoes", "Yogurt" };
-    setvbuf(stdout, NULL, _IOLBF, 0);
     item_count = sizeof names / sizeof *names;
     for (int i = 0; i < item_count; i++) strcpy(items[i], names[i]);
 
