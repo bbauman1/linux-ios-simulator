@@ -34,6 +34,13 @@
    "sha": "a0816abb10f8d42ccf6d3cb918bbc8206ce1824b",
    "title": "Draw glass, blur and the rest of a page side by side",
    "since": 1798661295.2057242
+  },
+  {
+   "pr": 482,
+   "branch": "uikit/core",
+   "sha": "3277725a3bfaaa9cbce3ab74a686f6fe6f4bcb51",
+   "title": "Settings that survive, apps that leave and come back, picking many rows, terminals, and what libraries' example apps needed",
+   "since": 1798661517.5788283
   }
  ],
  "refused": {
