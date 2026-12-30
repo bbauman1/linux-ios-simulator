@@ -1,0 +1,383 @@
+{
+ "role": "application",
+ "label": "PadSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  834,
+  1210
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    834,
+    1210
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      834,
+      1210
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        834,
+        1210
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          834,
+          1210
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            834,
+            1210
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              834,
+              1210
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                834,
+                1210
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Bars",
+                 "value": null,
+                 "frame": [
+                  0,
+                  24,
+                  834,
+                  50
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Bars, Actions Menu",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    39,
+                    36,
+                    20.5
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Bold",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    350.5,
+                    27,
+                    39.5,
+                    44
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Italic",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    398,
+                    27,
+                    38,
+                    44
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Underline",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    444,
+                    27,
+                    39.5,
+                    44
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Reply",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    776,
+                    27,
+                    46,
+                    44
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  834,
+                  1210
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    834,
+                    1210
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      834,
+                      1210
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        0,
+                        834,
+                        1210
+                       ],
+                       "children": [
+                        {
+                         "role": "image",
+                         "label": "Get Mail",
+                         "identifier": "envelope",
+                         "value": null,
+                         "frame": [
+                          397,
+                          574,
+                          40.5,
+                          29
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "staticText",
+                         "label": "Content of Bars",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          357.25,
+                          617.25,
+                          119.5,
+                          20.5
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "staticText",
+                         "label": "detail: 834 x 1061 at 0, 74, safe 74 0 75 0, regular x regular",
+                         "identifier": "metrics-detail",
+                         "value": null,
+                         "frame": [
+                          262.75,
+                          1121.5,
+                          308.5,
+                          13.5
+                         ],
+                         "children": []
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": "Toolbar",
+                 "identifier": "Toolbar",
+                 "value": null,
+                 "frame": [
+                  0,
+                  1140,
+                  834,
+                  50
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    1140,
+                    834,
+                    50
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      1140,
+                      794,
+                      50
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        1151,
+                        794,
+                        28.5
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": "Export",
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          20,
+                          1151,
+                          794,
+                          28.5
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            1151,
+                            794,
+                            28.5
+                           ],
+                           "children": [
+                            {
+                             "role": "button",
+                             "label": "Export",
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              384,
+                              1151,
+                              66,
+                              28.5
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,301 @@
+{
+ "role": "application",
+ "label": "PadUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  834,
+  1210
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    834,
+    1210
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      834,
+      1210
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        834,
+        1210
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          834,
+          1210
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            834,
+            1210
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              834,
+              1210
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                834,
+                1210
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Inbox",
+                 "value": null,
+                 "frame": [
+                  0,
+                  24,
+                  834,
+                  50
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Show Sidebar",
+                   "identifier": "ToggleSidebar",
+                   "value": null,
+                   "frame": [
+                    9,
+                    27,
+                    52.5,
+                    44
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "heading",
+                   "label": "Inbox",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    395,
+                    39,
+                    44,
+                    20.5
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "reply",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    776,
+                    27,
+                    46,
+                    44
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  834,
+                  1210
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    834,
+                    1210
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      834,
+                      1210
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "Content of Inbox",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        354,
+                        594.5,
+                        126.5,
+                        20.5
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "detail: 834 x 1210 at 0, 0, safe 74 0 75 0, margins 20 20, readable 85 664, regular x regular",
+                       "identifier": "metrics-detail",
+                       "value": null,
+                       "frame": [
+                        0,
+                        1121.5,
+                        834,
+                        13.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": "Toolbar",
+                 "identifier": "Toolbar",
+                 "value": null,
+                 "frame": [
+                  0,
+                  1140,
+                  834,
+                  50
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    1140,
+                    834,
+                    50
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      1140,
+                      834,
+                      50
+                     ],
+                     "children": [
+                      {
+                       "role": "button",
+                       "label": "All columns",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        1143,
+                        118.5,
+                        44
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "button",
+                       "label": "Only detail",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        118.5,
+                        1143,
+                        109,
+                        44
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
