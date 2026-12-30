@@ -4776,6 +4776,35 @@ static void TestBarMembers(NSString *dir) {
   CHECK(!n.navigationBarHidden);
   FreshRoot();
 }
+// The bar at the bottom of a page. The places are Apple's, from test app 14.
+static void TestNewToolbar(NSString *dir) {
+  UIViewController *page = [UIViewController new];
+  page.view.backgroundColor = UIColor.systemOrangeColor;
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  UIBarButtonItem *(^symbol)(NSString *, NSString *) = ^(NSString *s, NSString *name) {
+    UIBarButtonItem *b = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:s] style:UIBarButtonItemStylePlain target:nil action:nil];
+    b.accessibilityLabel = name;
+    return b;
+  };
+  UIBarButtonItem *(^text)(NSString *, UIBarButtonItemStyle) = ^(NSString *s, UIBarButtonItemStyle style) { return [[UIBarButtonItem alloc] initWithTitle:s style:style target:nil action:nil]; };
+  NSArray *plain = @[ symbol(@"heart", @"Like"), symbol(@"square.and.arrow.up", @"Share"), UIBarButtonItem.flexibleSpaceItem, text(@"Select", UIBarButtonItemStylePlain), [UIBarButtonItem fixedSpaceItemOfWidth:0], symbol(@"square.and.pencil", @"New") ];
+  page.toolbarItems = plain;
+  n.toolbarHidden = NO;
+  gWindow.rootViewController = n; SIMHostAdvance(0.5);
+  CGRect (^place)(NSString *) = ^CGRect(NSString *l) { NSArray *f = SIMHostFindElement(l)[@"frame"]; return f ? CGRectMake([f[0] doubleValue], [f[1] doubleValue], [f[2] doubleValue], [f[3] doubleValue]) : CGRectNull; };
+  CHECK(place(@"Like").origin.x == 28 && place(@"Like").origin.y == 798 && fabs(CGRectGetMaxX(place(@"Share")) - 135.7) < 1.5, "%@ %@", NSStringFromCGRect(place(@"Like")), NSStringFromCGRect(place(@"Share")));
+  CHECK(CGRectEqualToRect(place(@"New"), CGRectMake(326, 798, 48, 48)) && fabs(CGRectGetMaxX(place(@"Select")) - 314) < 0.01 && fabs(place(@"Select").size.width - 81.3) < 1, "%@ %@", NSStringFromCGRect(place(@"New")), NSStringFromCGRect(place(@"Select")));
+  WriteOutput(dir, @"toolbar-glass");
+  UILabel *status = [UILabel new];
+  status.text = @"2 selected";
+  [page setToolbarItems:@[ symbol(@"trash", @"Delete"), UIBarButtonItem.flexibleSpaceItem, [[UIBarButtonItem alloc] initWithCustomView:status], UIBarButtonItem.flexibleSpaceItem, text(@"Done", UIBarButtonItemStyleDone) ] animated:YES];
+  for (int i = 0; i < 4; i++) { SIMHostAdvance(0.05); WriteOutput(dir, [NSString stringWithFormat:@"toolbar-glass-%d", i]); }
+  SIMHostAdvance(1);
+  CHECK(CGRectEqualToRect(place(@"Delete"), CGRectMake(28, 798, 48, 48)) && fabs(CGRectGetMaxX(place(@"Done")) - 374) < 0.01 && fabs(CGRectGetMidX(place(@"2 selected")) - 201) < 0.5, "%@ %@ %@", NSStringFromCGRect(place(@"Delete")), NSStringFromCGRect(place(@"Done")), NSStringFromCGRect(place(@"2 selected")));
+  CHECK(CGRectIsNull(place(@"Like")) && CGRectIsNull(place(@"Select")));
+  WriteOutput(dir, @"toolbar-glass-done");
+  FreshRoot();
+}
 // The glass edit menu. The places are Apple's, from test app 12.
 static void TestNewEditMenu(NSString *dir) {
   UIView *root = FreshRoot();
@@ -4979,7 +5008,7 @@ int main(int argc, char **argv) {
     TestButtons();
     TestEffects();
     TestGlass(dir);
-    TestNewSearch(dir); TestNewEditMenu(dir);
+    TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

@@ -54,7 +54,7 @@ Each of these has a test in `tests/main.m`:
   its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
   `UIActivityIndicatorView`
 - Table editing (delete, insert and reorder controls, picking several rows, swipe actions on both sides) and navigation controller
-  toolbars. Their look is from memory of iOS, not measured against Apple's simulator
+  toolbars. Their iOS 18 look is from memory of iOS, not measured against Apple's simulator
 - `UITextInput` with tokenizer, selection rectangles and directions, and `NSParagraphStyle.hyphenationFactor`. Smart quotes, dashes and
   spacing settings are kept but do nothing
 - `UIImagePickerController`, `UIDocumentPickerViewController` and similar exist, but have no photos or files to offer
@@ -93,6 +93,7 @@ Each of these has a test in `tests/main.m`:
     that open as a popover from their button, popovers and alert text fields, measured against test apps 09 and 11. Menus open a
     little faster than Apple's, and large glass does not pick up colour from as far around it
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
+  - Toolbars at the bottom of a page, whose pieces of glass flow into the next ones in `setToolbarItems:animated:`. Without the blur Apple adds on the way
   - A search tab with `automaticallyActivatesSearch` gets its own round button, and the tab bar turns into the search field
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
 - `preferredTransition`, with the zoom of iOS 18 for pushed and presented pages, which can be pulled back into the view they came

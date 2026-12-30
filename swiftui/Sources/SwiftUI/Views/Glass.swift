@@ -93,6 +93,7 @@ private struct GlassButtonBody: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.self) private var environment
     @Environment(\.isInBar) private var isInBar
+    @Environment(\.barButtonSize) private var barSize
     @Environment(\.controlSize) private var size
     @Environment(\.buttonBorderShape) private var border
     var body: some View {
@@ -105,7 +106,7 @@ private struct GlassButtonBody: View {
         let tint = isProminent ? Color(environment.prominentTint ?? environment.tintColor) : glass.tint
         configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil)
             .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
-            .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? 44 : nil, minHeight: isInBar ? 44 : nil)
+            .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
             .glassEffect(glass.tint(isEnabled ? tint : nil), in: shape)
             .opacity(configuration.isPressed ? 0.8 : 1)

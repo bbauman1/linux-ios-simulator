@@ -18,6 +18,8 @@ struct ItemTraits {
     var drawsOwnGlass = false
     /// In a bar, the buttons before and after it are on separate pieces of glass.
     var splitsBarGlass = false
+    /// Something to press, unlike plain text, which gets tighter glass in a bar.
+    var isButton = false
     /// In a bar, its glass is hidden while its menu lies there.
     var isUnderMenu = false
     var section: SectionTrait?

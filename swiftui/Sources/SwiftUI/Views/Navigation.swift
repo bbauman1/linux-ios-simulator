@@ -499,9 +499,15 @@ struct NavigationBar: View {
 /// Bar buttons next to each other on one piece of glass.
 private struct SharedBarGlass: View {
     let children: [ChildView]
+    @Environment(\.barButtonSize) private var size
+    private var padding: CGFloat {
+        if children.contains(where: { $0.traits.textLeading != nil && $0.traits.isButton }) { return size > 44 ? 16 : 16.5 }
+        if children.contains(where: { $0.traits.textLeading != nil }) { return 5 }
+        return children.count > 1 ? 12 + 1 / 3 : 10
+    }
     var body: some View {
         HStack(spacing: 32) { ForEach(children, id: \.id) { $0 } }
-            .padding(.horizontal, children.contains { $0.traits.textLeading != nil } ? 16.5 : children.count > 1 ? 12 + 1 / 3 : 10)
+            .padding(.horizontal, padding).frame(minWidth: size, minHeight: size)
             .barButtonGlass()
             .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
     }
@@ -525,6 +531,7 @@ private struct BottomBar: View {
                 if usesGlass { glass(children) } else { plain(children) }
             }
             .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
+            .environment(\.barButtonSize, 48)
             .imageScale(.large)
             .transformEnvironment(\.tint) { if usesGlass { $0 = AnyShapeStyle(Color.primary) } }
             .environment(\.prominentTint, tintColor)
@@ -540,7 +547,19 @@ private struct BottomBar: View {
             else { run.append(child) }
         }
         close()
-        return HStack(spacing: 12) {
+        // What is between two flexible spaces is in the middle of the bar when there is room for that.
+        let parts = pieces.split(omittingEmptySubsequences: false) { if case .space = $0 { true } else { false } }.map(Array.init)
+        return Group {
+            if parts.count == 3 { GlassBarLayout { row(parts[0]); row(parts[2]); row(parts[1]) } } else { row(pieces) }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 48)
+        .padding(.horizontal, tabBarEdge == nil ? 28 : 16)
+        // It reaches into the safe area at the bottom, but stays clear of a tab bar.
+        .frame(height: tabBarEdge == nil ? 42 : 56, alignment: .top)
+    }
+    private func row(_ pieces: [Piece]) -> some View {
+        HStack(spacing: 12) {
             ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
                 switch piece {
                 case .shared(let children): SharedBarGlass(children: children)
@@ -549,10 +568,6 @@ private struct BottomBar: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, tabBarEdge == nil ? 28 : 16)
-        // It reaches into the safe area at the bottom, but stays clear of a tab bar.
-        .frame(height: tabBarEdge == nil ? 42 : 52, alignment: .top)
     }
     private func plain(_ children: [ChildView]) -> some View {
         // Without spaces of its own, the bar spreads its items out and centres a single one.

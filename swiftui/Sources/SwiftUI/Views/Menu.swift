@@ -178,7 +178,7 @@ private struct FloatingSource<Content: View, Presented: View>: View {
         let binding = $isPresented, anchor = given ?? own, isLifted = isPresented && (style == .preview || usesGlass && style == .menu), previewShape = previewShape
         let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : gap, style, isInBar ? 44 : 0)
         let _ = anchor.barMargin = usesGlass && isInBar ? 10 : 0
-        PresentationSource(content: content.modifyItems { FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor, isLifted: isLifted) }.trait { if isLifted { $0.isUnderMenu = true } }, isPresented: isPresented, kind: .floating, anchor: anchor,
+        PresentationSource(content: content.modifyItems { FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor, isLifted: isLifted) }.trait { $0.isButton = true; if isLifted { $0.isUnderMenu = true } }, isPresented: isPresented, kind: .floating, anchor: anchor,
                            dismiss: { binding.wrappedValue = false }, presented: { [presented] in
             anchor.previewShape = previewShape?(CGRect(origin: .zero, size: anchor.frame.size))
             return presented()
@@ -459,7 +459,12 @@ extension View {
 private struct NoShadowKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var lacksPanelShadow: Bool { get { self[NoShadowKey.self] } set { self[NoShadowKey.self] = newValue } } }
 private struct InBarKey: EnvironmentKey { static var defaultValue: Bool { false } }
-extension EnvironmentValues { var isInBar: Bool { get { self[InBarKey.self] } set { self[InBarKey.self] = newValue } } }
+private struct BarButtonSizeKey: EnvironmentKey { static var defaultValue: CGFloat { 44 } }
+extension EnvironmentValues {
+    var isInBar: Bool { get { self[InBarKey.self] } set { self[InBarKey.self] = newValue } }
+    /// How high the glass of a button in a bar is.
+    var barButtonSize: CGFloat { get { self[BarButtonSizeKey.self] } set { self[BarButtonSizeKey.self] = newValue } }
+}
 private struct ShowsMenuKey: EnvironmentKey { static var defaultValue: Bool { false } }
 /// Whether a button's own menu is open, which keeps it looking pressed.
 extension EnvironmentValues { var showsMenu: Bool { get { self[ShowsMenuKey.self] } set { self[ShowsMenuKey.self] = newValue } } }
