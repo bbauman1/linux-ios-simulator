@@ -59,7 +59,7 @@
   {
    "pr": 444,
    "branch": "sound/players",
-   "sha": "5db7096acf0bc774ed8b9d83a52fc90a15e63165",
+   "sha": "544b453b2b498321a57757e89199924fbbe178a2",
    "title": "Music players: keep added songs, follow a chosen entry, stop at one that can't play",
    "since": 1798644903.548075
   },
