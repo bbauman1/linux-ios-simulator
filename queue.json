@@ -28,15 +28,6 @@
    "on": "afea60d8c084df38004cc030f9d7e82d0642974f"
   },
   {
-   "pr": 502,
-   "branch": "rendering/engine",
-   "sha": "03b33bb2903306d14b756079a99beafee72c730a",
-   "title": "Draw glass on rounded pages on all cores",
-   "since": 1798661936.0280771,
-   "ok": "03b33bb2903306d14b756079a99beafee72c730a",
-   "on": "afea60d8c084df38004cc030f9d7e82d0642974f"
-  },
-  {
    "pr": 508,
    "branch": "metal/findings",
    "sha": "81aae3f493ad2f6bcb5e39de5588b5165722d1b3",
@@ -270,7 +261,10 @@
   1000002,
   507,
   1000002,
-  426
+  426,
+  1000002,
+  426,
+  502
  ],
  "last": 1000004,
  "pulls": {
