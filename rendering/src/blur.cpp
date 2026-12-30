@@ -907,6 +907,10 @@ sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk
     if (!seen.intersect(mapped.spread(SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height()), soft->color_.has_value()))) seen.setEmpty();
     return sk_make_sp<PreparedFilter>(std::move(image), in, at, mapped, soft->color_, seen);
 }
+SkIRect soft_reach(const SkImageFilter *f, const SkMatrix &m, SkIRect content) {
+    auto *soft = static_cast<const SoftFilter *>(f);
+    return Mapped(m, soft->sigma_, soft->offset_).spread(content, soft->color_.has_value());
+}
 bool draw_prepared(SkCanvas *c, const SkImageFilter *f, SkIRect r, const SkPaint &paint) { return static_cast<const PreparedFilter *>(f)->draw(c, r, paint); }
 bool is_soft(const SkImageFilter *f) { return f && f->getTypeName() && !std::strcmp(f->getTypeName(), "SrSoftFilter") && !f->getInput(0); }
 std::array<float, 9> soft_numbers(const SkImageFilter *f) {

@@ -3360,6 +3360,38 @@ static void filled_with_gradient() {
         CHECK(near(40, 50, .495 * fade, .505 * fade, 1 - fade) && near(20, 50, .2475 * fade, .2525 * fade, 1 - fade / 2));
     }
 }
+// Small things with shadows are worked out together, each on a core of its own. One by one, the cores share each. The pixels are the same.
+static void shadows_together() {
+    const int w = 1200, h = 1300;
+    std::vector<uint8_t> pixels[2] = {std::vector<uint8_t>(w * h * 4), std::vector<uint8_t>(w * h * 4)};
+    for (int way = 0; way < 2; way++) {
+        SrContext *c = sr_context_create_bitmap(w, h, 2);
+        sr_context_set_fill_color(c, {.9, .95, 1, 1});
+        sr_context_fill_rect(c, {{0, 0}, {600, 500}});
+        for (int i = 0; i < 14; i++) {
+            sr_context_save(c);
+            sr_context_translate(c, 90 + 135 * (i % 4), 80 + 150 * (i / 4));
+            sr_context_rotate(c, .1 * i);
+            sr_context_set_alpha(c, i % 5 ? 1 : .6);
+            if (i % 3) sr_context_set_shadow(c, {4, 6}, 6 + 3 * i, {0, 0, .3, .6});
+            if (i % 3) sr_context_begin_layer(c); else sr_context_begin_filter_layer(c, 3 + i, nullptr);
+            sr_context_set_fill_color(c, {.1 * i, 1 - .05 * i, .4, i % 4 ? 1 : .7});
+            sr_context_fill_rect(c, {{-50, -60}, {i == 7 ? 420. : 100., 120}});
+            sr_context_set_fill_color(c, {1, 1, 1, .5});
+            sr_context_fill_rect(c, {{-20, -20}, {30, 90}});
+            sr_context_end_layer(c);
+            sr_context_restore(c);
+            if (way) sr_release(sr_context_copy_image(c));
+        }
+        SrImage *image = sr_context_copy_image(c);
+        sr_image_read_rgba(image, pixels[way].data(), w * 4, true);
+        sr_release(image), sr_release(c);
+    }
+    int most = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i]));
+    CHECK(most <= 2);
+    if (most > 2) std::printf("%d\n", most);
+}
 // Mesh gradients, as in SwiftUI
 static void mesh() {
     // Straight lines between the crossings, which `bend` moves
@@ -3537,6 +3569,7 @@ int main() {
     mesh();
     blended_blurs();
     filled_with_gradient();
+    shadows_together();
     plus_darker();
     smaller_pictures();
     faint_groups();
