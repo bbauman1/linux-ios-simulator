@@ -171,6 +171,41 @@ open class AVAudioIONode: AVAudioNode, @unchecked Sendable {
   open var presentationLatency: TimeInterval { 0 }
   open func setVoiceProcessingEnabled(_ enabled: Bool) throws { isVoiceProcessingEnabled = enabled }
 }
+public typealias AVAudioSourceNodeRenderBlock = (UnsafeMutablePointer<ObjCBool>, UnsafePointer<AudioTimeStamp>, AVAudioFrameCount, UnsafeMutablePointer<AudioBufferList>) -> OSStatus
+public typealias AVAudioSinkNodeReceiverBlock = (UnsafePointer<AudioTimeStamp>, AVAudioFrameCount, UnsafePointer<AudioBufferList>) -> OSStatus
+/// Sound that the app computes. It is asked for on the engine's thread, as fast as it would be heard.
+open class AVAudioSourceNode: AVAudioNode, @unchecked Sendable {
+  private let block: AVAudioSourceNodeRenderBlock, own: AVAudioFormat?
+  private var frame = 0.0
+  open var volume: Float = 1, pan: Float = 0
+  public init(renderBlock block: @escaping AVAudioSourceNodeRenderBlock) { self.block = block; own = nil }
+  public init(format: AVAudioFormat, renderBlock block: @escaping AVAudioSourceNodeRenderBlock) { self.block = block; own = format }
+  open override var numberOfInputs: Int { 0 }
+  fileprivate func render(_ seconds: Double) {
+    let format = own ?? outputFormat(forBus: 0); var left = Int(format.sampleRate * seconds)
+    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 512) else { return }
+    while left > 0 {
+      let count = min(left, 512); buffer.frameLength = UInt32(count)
+      var silent = ObjCBool(false), time = AudioTimeStamp(); time.mSampleTime = frame; time.mFlags = .sampleTimeValid
+      guard block(&silent, &time, UInt32(count), buffer.mutableAudioBufferList) == 0 else { return }
+      frame += Double(count); left -= count
+    }
+  }
+}
+/// Hands the app what reaches it, which is silence.
+open class AVAudioSinkNode: AVAudioNode, @unchecked Sendable {
+  private let block: AVAudioSinkNodeReceiverBlock
+  private var frame = 0.0
+  public init(receiverBlock block: @escaping AVAudioSinkNodeReceiverBlock) { self.block = block }
+  open override var numberOfOutputs: Int { 0 }
+  fileprivate func receive(_ seconds: Double) {
+    let format = inputFormat(forBus: 0), count = UInt32(format.sampleRate * seconds)
+    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count) else { return }
+    buffer.frameLength = count
+    var time = AudioTimeStamp(); time.mSampleTime = frame; time.mFlags = .sampleTimeValid
+    _ = block(&time, count, buffer.audioBufferList); frame += Double(count)
+  }
+}
 open class AVAudioInputNode: AVAudioIONode, @unchecked Sendable {
   private static let microphone = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!
   open var isVoiceProcessingBypassed = false, isVoiceProcessingAGCEnabled = true, isVoiceProcessingInputMuted = false
@@ -246,6 +281,10 @@ open class AVAudioEngine: NSObject, @unchecked Sendable {
   open func detach(_ node: AVAudioNode) { sync { nodes.removeAll { $0 === node } }; node.engine = nil }
   open func connect(_ node1: AVAudioNode, to node2: AVAudioNode, format: AVAudioFormat?) { if let format { node1.formats[0] = format } }
   open func connect(_ node1: AVAudioNode, to node2: AVAudioNode, fromBus bus1: AVAudioNodeBus, toBus bus2: AVAudioNodeBus, format: AVAudioFormat?) { if let format { node1.formats[bus1] = format } }
+  /// Unlike `connect`, these say what is wrong instead of ending the app.
+  open func connectNode(_ node1: AVAudioNode, to node2: AVAudioNode, format: AVAudioFormat?) throws { try check(node1, node2); connect(node1, to: node2, format: format) }
+  open func connectNode(_ node1: AVAudioNode, to node2: AVAudioNode, fromBus bus1: AVAudioNodeBus, toBus bus2: AVAudioNodeBus, format: AVAudioFormat?) throws { try check(node1, node2); connect(node1, to: node2, fromBus: bus1, toBus: bus2, format: format) }
+  private func check(_ nodes: AVAudioNode...) throws { for node in nodes where node.engine !== self { throw NSError(domain: "com.apple.coreaudio.avfaudio", code: -10875, userInfo: [NSLocalizedDescriptionKey: "The node isn't attached to this engine"]) } }
   open func disconnectNodeInput(_ node: AVAudioNode) {}
   open func disconnectNodeOutput(_ node: AVAudioNode) {}
   open func prepare() {}
@@ -263,6 +302,7 @@ open class AVAudioEngine: NSObject, @unchecked Sendable {
         buffer.frameLength = frames; tap.block(buffer, AVAudioTime(hostTime: DispatchTime.now().uptimeNanoseconds, sampleTime: AVAudioFramePosition(heard) * AVAudioFramePosition(frames), atRate: tap.format.sampleRate))
       }
     }
+    for node in nodes { (node as? AVAudioSourceNode)?.render(0.1); (node as? AVAudioSinkNode)?.receive(0.1) }
     heard += 1
   }
   open func pause() { stop() }
