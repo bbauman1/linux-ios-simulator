@@ -42,15 +42,6 @@ extension NWParameters { public enum Attribution: Sendable {
   case developer
   case user
 } }
-extension NWConnection {
-  public func requestEstablishmentReport(queue: DispatchQueue, completion: @escaping (NWConnection.EstablishmentReport?) -> Void) { _idle(); return completion(nil) }
-  public func startDataTransferReport() -> NWConnection.PendingDataTransferReport { _idle(); return NWConnection.PendingDataTransferReport() }
-  public func receiveDiscontiguous(minimumIncompleteLength: Int, maximumLength: Int, completion: @escaping (DispatchData?, NWConnection.ContentContext?, Bool, NWError?) -> Void) { _idle(); return completion(nil, nil, false, nil) }
-  public func receiveMessageDiscontiguous(completion: @escaping (DispatchData?, NWConnection.ContentContext?, Bool, NWError?) -> Void) { _idle(); return completion(nil, nil, false, nil) }
-}
-extension NWConnection.ContentContext {
-  public func protocolMetadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? { _idle(); return nil }
-}
 extension NWConnection { public struct EstablishmentReport: @unchecked Sendable {
   public var duration: TimeInterval = 0
   public var previousAttemptCount: Int = 0
@@ -86,10 +77,8 @@ extension NWConnection.EstablishmentReport.Resolution { public enum DNSProtocol:
 extension NWConnection.EstablishmentReport { public struct Handshake: @unchecked Sendable {
   public var handshakeDuration: TimeInterval = 0
   public var handshakeRTT: TimeInterval = 0
+  public internal(set) var definition = NWProtocolTCP.definition
   init() {}
-} }
-extension NWConnection { open class PendingDataTransferReport: NSObject, @unchecked Sendable {
-  open func collect(queue: DispatchQueue, completion: @escaping (NWConnection.DataTransferReport) -> Void) { _idle() }
 } }
 extension NWConnection { public struct DataTransferReport: @unchecked Sendable {
   private var _aggregatePathReport: NWConnection.DataTransferReport.PathReport?; public var aggregatePathReport: NWConnection.DataTransferReport.PathReport { get { _aggregatePathReport ?? NWConnection.DataTransferReport.PathReport() } set { _aggregatePathReport = newValue } }
@@ -112,124 +101,6 @@ extension NWConnection.DataTransferReport { public struct PathReport: @unchecked
   public var sentIPPacketCount: UInt64 = 0
   public var radioType: NWInterface.RadioType? = nil
   init() {}
-} }
-extension NWListener { public enum ServiceRegistrationChange: Sendable {
-  case add(NWEndpoint)
-  case remove(NWEndpoint)
-} }
-open class NWBrowser: NSObject, @unchecked Sendable {
-  open var browseResults: Set<NWBrowser.Result> = []
-  open var stateUpdateHandler: ((NWBrowser.State) -> Void)? = nil
-  open var state: NWBrowser.State = .setup
-  private var _descriptor: NWBrowser.Descriptor?; open var descriptor: NWBrowser.Descriptor { get { _descriptor ?? _missing() } set { _descriptor = newValue } }
-  private var _parameters: NWParameters?; open var parameters: NWParameters { get { if let it = _parameters { return it }; let it: NWParameters = NWParameters(); _parameters = it; return it } set { _parameters = newValue } }
-  open var queue: DispatchQueue? = nil
-  public convenience init(for a: NWBrowser.Descriptor, using: NWParameters) { self.init() }
-  open func start(queue: DispatchQueue) { _idle() }
-  open func cancel() { _idle() }
-}
-extension NWBrowser { public enum Descriptor: Sendable {
-  case bonjour(type: String, domain: String?)
-  case bonjourWithTXTRecord(type: String, domain: String?)
-  case applicationService(name: String)
-} }
-extension NWBrowser { public struct Result: Hashable, @unchecked Sendable {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }; public func hash(into h: inout Hasher) { _idle(); return h.combine(String(describing: self)) }
-  private var _endpoint: NWEndpoint?; public var endpoint: NWEndpoint { get { _endpoint ?? _missing() } set { _endpoint = newValue } }
-  public var interfaces: [NWInterface] = []
-  public var metadata: NWBrowser.Result.Metadata = .none
-  init() {}
-} }
-extension NWBrowser.Result { public enum Metadata: Sendable {
-  case bonjour(NWTXTRecord)
-  case none
-} }
-public struct NWTXTRecord: @unchecked Sendable {
-  public var dictionary: [String : String] = [:]
-  public var data: Data = Data()
-  public var dataDictionary: [String : Data] = [:]
-  public var entries: [String : NWTXTRecord.Entry] = [:]
-  public init(_ a: [String : String]) {  }
-  public init(_ a: Data) {  }
-  public init(_ a: [String : Data]) {  }
-  public init(_ a: [String : NWTXTRecord.Entry]) {  }
-  init() {}
-  public func removeEntry(key: String) -> Bool { _idle(); return false }
-  public func setEntry(_ a: NWTXTRecord.Entry, for b: String) -> Bool { _idle(); return false }
-  public func getEntry(for a: String) -> NWTXTRecord.Entry? { _idle(); return nil }
-}
-extension NWTXTRecord { public enum Entry: Sendable {
-  case none
-  case empty
-  case string(String)
-  case data(Data)
-  public var data: Data? { nil }
-} }
-extension NWBrowser.Result { public enum Change: Sendable {
-  case identical
-  case added(NWBrowser.Result)
-  case removed(NWBrowser.Result)
-  case changed(old: NWBrowser.Result, new: NWBrowser.Result, flags: NWBrowser.Result.Change.Flags)
-} }
-extension NWBrowser.Result.Change { public struct Flags: @unchecked Sendable {
-  private var _which = ""
-  public static var identical: NWBrowser.Result.Change.Flags { var it = Flags(); it._which = "identical"; return it }
-  public static var interfaceAdded: NWBrowser.Result.Change.Flags { var it = Flags(); it._which = "interfaceAdded"; return it }
-  public static var interfaceRemoved: NWBrowser.Result.Change.Flags { var it = Flags(); it._which = "interfaceRemoved"; return it }
-  public static var metadataChanged: NWBrowser.Result.Change.Flags { var it = Flags(); it._which = "metadataChanged"; return it }
-  init() {}
-} }
-extension NWBrowser { public enum State: Sendable {
-  case setup
-  case ready
-  case failed(NWError)
-  case cancelled
-  case waiting(NWError)
-} }
-open class NWConnectionGroup: NSObject, @unchecked Sendable {
-  open var stateUpdateHandler: ((NWConnectionGroup.State) -> Void)? = nil
-  open var state: NWConnectionGroup.State = .setup
-  private var _descriptor: (any NWGroupDescriptor)?; open var descriptor: any NWGroupDescriptor { get { _descriptor ?? _missing() } set { _descriptor = newValue } }
-  private var _parameters: NWParameters?; open var parameters: NWParameters { get { if let it = _parameters { return it }; let it: NWParameters = NWParameters(); _parameters = it; return it } set { _parameters = newValue } }
-  open var queue: DispatchQueue? = nil
-  open var newConnectionHandler: ((NWConnection) -> Void)? = nil
-  public convenience init(with: any NWGroupDescriptor, using: NWParameters) { self.init() }
-  open func start(queue: DispatchQueue) { _idle() }
-  open func setReceiveHandler(maximumMessageSize: Int, rejectOversizedMessages: Bool, handler: ((NWConnectionGroup.Message, Data?, Bool) -> Void)? = nil) { _idle() }
-  open func send(content: Data? = nil, to: NWEndpoint? = nil, message: NWConnectionGroup.Message, completion: @escaping (NWError?) -> Void) { _idle(); return completion(nil) }
-  open func cancel() { _idle() }
-  open func extract(connectionTo: NWEndpoint? = nil, using: NWProtocolOptions? = nil) -> NWConnection? { _idle(); return nil }
-  open func metadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? { _idle(); return nil }
-  open func reinsert(connection: NWConnection) -> Bool { _idle(); return false }
-}
-open class NWMulticastGroup: NSObject, @unchecked Sendable {
-  open var members: [NWEndpoint] = []
-  open var sourceFilter: NWEndpoint? = nil
-  open var isUnicastDisabled: Bool = false
-  public convenience init(for a: [NWEndpoint], from: NWEndpoint? = nil, disableUnicast: Bool) throws { self.init() }
-}
-public protocol NWGroupDescriptor {
-  var members: [NWEndpoint] { get }
-}
-extension NWGroupDescriptor {
-  public var members: [NWEndpoint] { [] }
-}
-extension NWConnectionGroup { open class Message: NSObject, @unchecked Sendable {
-  open var remoteEndpoint: NWEndpoint? = nil
-  open var localEndpoint: NWEndpoint? = nil
-  open var path: NWPath? = nil
-  public static let `default`: NWConnectionGroup.Message = Message()
-  public convenience init(identifier: String, expiration: UInt64, priority: Double, isFinal: Bool, antecedent: NWConnection.ContentContext? = nil, metadata: [NWProtocolMetadata]? = nil) { self.init() }
-  open func reply(content: Data? = nil, message: NWConnectionGroup.Message) { _idle() }
-  open func extractConnection() -> NWConnection? { _idle(); return nil }
-  open func metadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? { _idle(); return nil }
-} }
-extension NWConnectionGroup { public enum State: Sendable {
-  case setup
-  case waiting(NWError)
-  case ready
-  case failed(NWError)
-  case cancelled
 } }
 open class NWEthernetChannel: NSObject, @unchecked Sendable {
   open var state: NWEthernetChannel.State = .setup
@@ -258,14 +129,14 @@ extension NWEthernetChannel { public struct EthernetAddress: @unchecked Sendable
   public init?(_ a: String) {  }
   init() {}
 } }
-extension NWProtocolTCP { open class Metadata: NSObject, @unchecked Sendable {
+extension NWProtocolTCP { open class Metadata: NWProtocolMetadata, @unchecked Sendable {
   open var availableSendBuffer: UInt32 = 0
   open var availableReceiveBuffer: UInt32 = 0
   open func setMaximumPacingRateBytesPerSecond(_ a: UInt64?) { _idle() }
 } }
-open class NWProtocolQUIC: NSObject, @unchecked Sendable {
+open class NWProtocolQUIC: NWProtocol, @unchecked Sendable {
 }
-extension NWProtocolQUIC { open class Options: NSObject, @unchecked Sendable {
+extension NWProtocolQUIC { open class Options: NWProtocolOptions, @unchecked Sendable {
   open var alpn: [String] = []
   open var idleTimeout: Int = 0
   open var initialMaxData: Int = 0
@@ -284,7 +155,7 @@ extension NWProtocolQUIC.Options { public enum Direction: Sendable {
   case bidirectional
   case unidirectional
 } }
-extension NWProtocolQUIC { open class Metadata: NSObject, @unchecked Sendable {
+extension NWProtocolQUIC { open class Metadata: NWProtocolMetadata, @unchecked Sendable {
   open var negotiatedALPN: String? = nil
   open var localMaxStreamsBidirectional: Int = 0
   open var localMaxStreamsUnidirectional: Int = 0
@@ -308,9 +179,9 @@ extension NWProtocolQUIC.Metadata { public enum KeepAliveBehavior: Sendable {
   case off
   case seconds(Int)
 } }
-extension NWProtocolUDP { open class Metadata: NSObject, @unchecked Sendable {
+extension NWProtocolUDP { open class Metadata: NWProtocolMetadata, @unchecked Sendable {
 } }
-extension NWProtocolIP { open class Metadata: NSObject, @unchecked Sendable {
+extension NWProtocolIP { open class Metadata: NWProtocolMetadata, @unchecked Sendable {
   open var ecn: NWProtocolIP.ECN = .nonECT
   open var serviceClass: NWParameters.ServiceClass = .bestEffort
   open var receiveTime: UInt64 = 0
@@ -327,125 +198,6 @@ extension NWProtocolIP.Options { public enum AddressPreference: Sendable {
   case `default`
   case stable
   case temporary
-} }
-open class NWProtocolWebSocket: NSObject, @unchecked Sendable {
-}
-extension NWProtocolWebSocket { open class Options: NSObject, @unchecked Sendable {
-  open var autoReplyPing: Bool = false
-  open var maximumMessageSize: Int = 0
-  open var skipHandshake: Bool = false
-  public convenience init(_ a: NWProtocolWebSocket.Version) { self.init() }
-  open func setAdditionalHeaders(_ a: [(name: String, value: String)]) { _idle() }
-  open func setSubprotocols(_ a: [String]) { _idle() }
-  open func setClientRequestHandler(_ a: DispatchQueue, handler: @escaping ([String], [(name: String, value: String)]) -> NWProtocolWebSocket.Response) { _idle() }
-} }
-extension NWProtocolWebSocket { public enum Version: Sendable {
-  case version13
-} }
-extension NWProtocolWebSocket { public struct Response: @unchecked Sendable {
-  public var status: NWProtocolWebSocket.Response.Status = .accept
-  public var subprotocol: String? = nil
-  public var additionalHeaders: [(name: String, value: String)]? = nil
-  public init(status: NWProtocolWebSocket.Response.Status, subprotocol: String? = nil, additionalHeaders: [(name: String, value: String)]? = nil) { self.status = status; self.subprotocol = subprotocol; self.additionalHeaders = additionalHeaders }
-  init() {}
-} }
-extension NWProtocolWebSocket.Response { public enum Status: Sendable {
-  case accept
-  case reject
-} }
-extension NWProtocolWebSocket { open class Metadata: NSObject, @unchecked Sendable {
-  private var _closeCode: NWProtocolWebSocket.CloseCode?; open var closeCode: NWProtocolWebSocket.CloseCode { get { _closeCode ?? _missing() } set { _closeCode = newValue } }
-  open var opcode: NWProtocolWebSocket.Opcode = .binary
-  open var selectedSubprotocol: String? = nil
-  open var additionalServerHeaders: [(String, String)]? = nil
-  public convenience init(opcode: NWProtocolWebSocket.Opcode) { self.init(); self.opcode = opcode }
-  open func setPongHandler(_ a: DispatchQueue, handler: @escaping (NWError?) -> Void) { _idle(); return handler(nil) }
-} }
-extension NWProtocolWebSocket { public enum Opcode: Sendable {
-  case binary
-  case text
-  case cont
-  case ping
-  case pong
-  case close
-} }
-extension NWProtocolWebSocket { public enum CloseCode: Sendable {
-  case protocolCode(NWProtocolWebSocket.CloseCode.Defined)
-  case applicationCode(UInt16)
-  case privateCode(UInt16)
-} }
-extension NWProtocolWebSocket.CloseCode { public enum Defined: Sendable {
-  case normalClosure
-  case goingAway
-  case protocolError
-  case unsupportedData
-  case noStatusReceived
-  case abnormalClosure
-  case invalidFramePayloadData
-  case policyViolation
-  case messageTooBig
-  case mandatoryExtension
-  case internalServerError
-  case tlsHandshake
-} }
-open class NWProtocolFramer: NSObject, @unchecked Sendable {
-}
-public protocol NWProtocolFramerImplementation {
-  func start(framer: NWProtocolFramer.Instance) -> NWProtocolFramer.StartResult
-  func wakeup(framer: NWProtocolFramer.Instance)
-  func stop(framer: NWProtocolFramer.Instance) -> Bool
-  func cleanup(framer: NWProtocolFramer.Instance)
-  static var label: String { get }
-  func handleOutput(framer: NWProtocolFramer.Instance, message: NWProtocolFramer.Message, messageLength: Int, isComplete: Bool)
-  func handleInput(framer: NWProtocolFramer.Instance) -> Int
-}
-extension NWProtocolFramerImplementation {
-  public func start(framer: NWProtocolFramer.Instance) -> NWProtocolFramer.StartResult { .ready }
-  public func wakeup(framer: NWProtocolFramer.Instance) {  }
-  public func stop(framer: NWProtocolFramer.Instance) -> Bool { false }
-  public func cleanup(framer: NWProtocolFramer.Instance) {  }
-  public static var label: String { "" }
-  public func handleOutput(framer: NWProtocolFramer.Instance, message: NWProtocolFramer.Message, messageLength: Int, isComplete: Bool) {  }
-  public func handleInput(framer: NWProtocolFramer.Instance) -> Int { 0 }
-}
-extension NWProtocolFramer { public enum StartResult: Sendable {
-  case ready
-  case willMarkReady
-} }
-extension NWProtocolFramer { open class Instance: NSObject, @unchecked Sendable {
-  open var remote: NWEndpoint? = nil
-  open var local: NWEndpoint? = nil
-  open var parameters: NWParameters? = nil
-  private var _options: NWProtocolFramer.Options?; open var options: NWProtocolFramer.Options { get { if let it = _options { return it }; let it: NWProtocolFramer.Options = NWProtocolFramer.Options(); _options = it; return it } set { _options = newValue } }
-  @discardableResult open func parseOutput(minimumIncompleteLength: Int, maximumLength: Int, parse: @escaping (UnsafeMutableRawBufferPointer?, Bool) -> Int) -> Bool { _idle(); return false }
-  open func writeOutput(data: Data) { _idle() }
-  open func writeOutputNoCopy(length: Int) throws { throw _unavailable() }
-  open func passThroughOutput() { _idle() }
-  @discardableResult open func parseInput(minimumIncompleteLength: Int, maximumLength: Int, parse: @escaping (UnsafeMutableRawBufferPointer?, Bool) -> Int) -> Bool { _idle(); return false }
-  open func deliverInput(data: Data, message: NWProtocolFramer.Message, isComplete: Bool) { _idle() }
-  open func deliverInputNoCopy(length: Int, message: NWProtocolFramer.Message, isComplete: Bool) -> Bool { _idle(); return false }
-  open func passThroughInput() { _idle() }
-  open func markReady() { _idle() }
-  open func markFailed(error: NWError? = nil) { _idle() }
-  open func prependApplicationProtocol(options: NWProtocolOptions) throws { throw _unavailable() }
-  open func async(execute: @escaping () -> Void) { _idle() }
-  open func scheduleWakeup(wakeupTime: NWProtocolFramer.Instance.WakeupTime) { _idle() }
-  open func prependApplicationProtocolIgnoringReady(options: NWProtocolOptions) throws { throw _unavailable() }
-  open func writeOutput<Output>(data: Output) { _idle() }
-} }
-extension NWProtocolFramer.Instance { public enum WakeupTime: Sendable {
-  case milliseconds(UInt64)
-  case forever
-} }
-extension NWProtocolFramer { open class Definition: NSObject, @unchecked Sendable {
-  public convenience init(implementation: any NWProtocolFramerImplementation.Type) { self.init() }
-} }
-extension NWProtocolFramer { open class Options: NSObject, @unchecked Sendable {
-  public convenience init(definition: NWProtocolFramer.Definition) { self.init() }
-} }
-extension NWProtocolFramer { open class Message: NSObject, @unchecked Sendable {
-  public convenience init(definition: NWProtocolFramer.Definition) { self.init() }
-  public convenience init(instance: NWProtocolFramer.Instance) { self.init() }
 } }
 public enum nw_parameters_attribution_t: UInt8, Sendable {
   case developer
@@ -698,8 +450,8 @@ extension Bonjour { public struct Endpoint: Equatable, Identifiable, @unchecked 
   public var id: String = ""
   public var name: String = ""
   private var _nwEndpoint: NWEndpoint?; public var nwEndpoint: NWEndpoint { get { _nwEndpoint ?? _missing() } set { _nwEndpoint = newValue } }
-  private var _result: NWBrowser.Result?; public var result: NWBrowser.Result { get { _result ?? NWBrowser.Result() } set { _result = newValue } }
-  private var _txtRecord: NWTXTRecord?; public var txtRecord: NWTXTRecord { get { _txtRecord ?? NWTXTRecord() } set { _txtRecord = newValue } }
+  private var _result: NWBrowser.Result?; public var result: NWBrowser.Result { get { _result ?? _missing() } set { _result = newValue } }
+  private var _txtRecord: NWTXTRecord?; public var txtRecord: NWTXTRecord { get { _txtRecord ?? NWTXTRecord([:] as [String: String]) } set { _txtRecord = newValue } }
   public var type: String = ""
   init() {}
 } }
@@ -727,7 +479,7 @@ public struct DefaultProtocolStorage: @unchecked Sendable {
   init() {}
 }
 public struct Framer: @unchecked Sendable {
-  private var _options: NWProtocolFramer.Options?; public var options: NWProtocolFramer.Options { get { _options ?? NWProtocolFramer.Options() } set { _options = newValue } }
+  private var _options: NWProtocolFramer.Options?; public var options: NWProtocolFramer.Options { get { _options ?? _missing() } set { _options = newValue } }
   public init<BelowProtocol>(_ a: @escaping () -> BelowProtocol) {  }
   init() {}
 }
