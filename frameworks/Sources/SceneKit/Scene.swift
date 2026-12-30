@@ -10,9 +10,11 @@ open class SCNScene: NSObject {
   open var fogColor: Any = UIColor.white { didSet { Changes.note() } }
   open private(set) lazy var physicsWorld = SCNPhysicsWorld(self)
   private var attributes: [String: Any] = [:]
+  /// What a file's own identifiers stand for
+  var identified: [String: NSObject] = [:]
   public override init() { super.init(); rootNode.owner = self }
   public required init?(coder: NSCoder) { nil }
-  /// Reads .scn and .obj files. COLLADA's .dae files aren't read, which ends in nil or an error.
+  /// Reads .scn, .dae and .obj files.
   public convenience init?(named name: String) { self.init(named: name, inDirectory: nil, options: nil) }
   public convenience init?(named name: String, inDirectory directory: String?, options: [LoadingOption: Any]? = nil) {
     let full = (name as NSString).pathExtension.isEmpty ? name + ".scn" : name
@@ -20,9 +22,11 @@ open class SCNScene: NSObject {
     try? self.init(url: URL(fileURLWithPath: path))
   }
   public convenience init(url: URL, options: [LoadingOption: Any]? = nil) throws {
-    if url.pathExtension.lowercased() == "scn" { let file = try SceneFile(url); self.init(); file.fill(self); return }
     guard url.pathExtension.lowercased() == "obj" else {
-      throw NSError(domain: "SCNKitErrorDomain", code: 1, userInfo: [NSLocalizedDescriptionKey: "tapsim's SceneKit can't read .\(url.pathExtension) files."])
+      // Apple's own format also hides behind .dae: Xcode turns models into it and keeps their names.
+      let data = try Data(contentsOf: url)
+      if Collada.fits(data) { let file = try Collada(data, folder: url.deletingLastPathComponent()); self.init(); file.fill(self, options: options); identified = file.entries; return }
+      let file = try SceneFile(url); self.init(); file.fill(self); return
     }
     let geometry = try Model(url).geometry
     self.init(); let node = SCNNode(geometry: geometry); node.name = url.deletingPathExtension().lastPathComponent; rootNode.addChildNode(node)

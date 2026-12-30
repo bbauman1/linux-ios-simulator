@@ -280,20 +280,7 @@ final class SceneFile {
     if let m = file.matrix("contentsTransform") { p.contentsTransform = m }
   }
 
-  /// A file that the scene names: next to it, by a path from there, or anywhere in its folders if the path is one of the author's machine.
-  private func find(_ name: String) -> URL? {
-    let plain = name.hasPrefix("file://") ? URL(string: name)?.path ?? name : name.removingPercentEncoding ?? name, files = FileManager.default
-    let direct = plain.hasPrefix("/") ? URL(fileURLWithPath: plain) : folder.appendingPathComponent(plain)
-    if files.fileExists(atPath: direct.path) { return direct }
-    let last = (plain as NSString).lastPathComponent; if last.isEmpty { return nil }
-    var place = folder
-    while place.path.count > 1 {
-      if place.pathExtension == "scnassets" || place == folder, let all = files.enumerator(at: place, includingPropertiesForKeys: nil) { for case let url as URL in all where url.lastPathComponent == last { return url } }
-      if place.pathExtension == "scnassets" || place.pathExtension == "app" { break }
-      place.deleteLastPathComponent()
-    }
-    return Bundle.main.url(forResource: last, withExtension: nil)
-  }
+  private func find(_ name: String) -> URL? { nearby(name, folder) }
 
   // MARK: Actions
 
@@ -335,4 +322,19 @@ open class SCNReferenceNode: SCNNode {
     isLoaded = true; loaded = scene.rootNode.childNodes; for node in loaded { addChildNode(node) }
   }
   open func unload() { for node in loaded { node.removeFromParentNode() }; loaded = []; isLoaded = false }
+}
+
+/// A file that the scene names: next to it, by a path from there, or anywhere in its folders if the path is one of the author's machine.
+func nearby(_ name: String, _ folder: URL) -> URL? {
+  let plain = name.hasPrefix("file://") ? URL(string: name)?.path ?? name : name.removingPercentEncoding ?? name, files = FileManager.default
+  let direct = plain.hasPrefix("/") ? URL(fileURLWithPath: plain) : folder.appendingPathComponent(plain)
+  if files.fileExists(atPath: direct.path) { return direct }
+  let last = (plain as NSString).lastPathComponent; if last.isEmpty { return nil }
+  var place = folder
+  while place.path.count > 1 {
+    if place.pathExtension == "scnassets" || place == folder, let all = files.enumerator(at: place, includingPropertiesForKeys: nil) { for case let url as URL in all where url.lastPathComponent == last { return url } }
+    if place.pathExtension == "scnassets" || place.pathExtension == "app" { break }
+    place.deleteLastPathComponent()
+  }
+  return Bundle.main.url(forResource: last, withExtension: nil)
 }

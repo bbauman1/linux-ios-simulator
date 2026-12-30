@@ -173,7 +173,7 @@ open class SCNAnimationPlayer: NSObject, SCNAnimatable {
 public enum SCNSceneSourceStatus: Int, Sendable { case error = -1, parsing = 4, validating = 8, processing = 12, complete = 16 }
 public typealias SCNSceneSourceStatusHandler = (Float, SCNSceneSourceStatus, (any Error)?, UnsafeMutablePointer<ObjCBool>) -> Void
 
-/// A scene file. Reads what SCNScene reads: Apple's .scn and .obj files.
+/// A scene file. Reads what SCNScene reads: .scn, .dae and .obj files.
 open class SCNSceneSource: NSObject {
   public typealias LoadingOption = SCNScene.LoadingOption
   public struct AnimationImportPolicy: RawRepresentable, Hashable, Sendable {
@@ -186,7 +186,7 @@ open class SCNSceneSource: NSObject {
   public override init() { super.init() }
   public init?(url: URL, options: [LoadingOption: Any]? = nil) { self.url = url; super.init() }
   public init?(data: Data, options: [LoadingOption: Any]? = nil) { self.data = data; super.init() }
-  open func scene(options: [LoadingOption: Any]? = nil) throws -> SCNScene { let it = try url.map { try SCNScene(url: $0, options: options) } ?? SCNScene(_data: data ?? Data()); read = it; return it }
+  open func scene(options: [LoadingOption: Any]? = nil) throws -> SCNScene { let it = try url.map { try SCNScene(url: $0, options: options) } ?? SCNScene(_data: data ?? Data(), options); read = it; return it }
   open func scene(options: [LoadingOption: Any]? = nil, statusHandler: SCNSceneSourceStatusHandler?) -> SCNScene? {
     var stop = ObjCBool(false); statusHandler?(0, .parsing, nil, &stop); if stop.boolValue { return nil }
     do { let it = try scene(options: options); statusHandler?(1, .complete, nil, &stop); return it } catch { statusHandler?(0, .error, error, &stop); return nil }
@@ -200,6 +200,7 @@ open class SCNSceneSource: NSObject {
       add(n.name, n); add(n.geometry?.name, n.geometry); add(n.light?.name, n.light); add(n.camera?.name, n.camera); for m in n.geometry?.materials ?? [] { add(m.name, m) }
       if let s = n.skinner { add(n.name, s) }; if let m = n.morpher { add(n.name, m) }
     }
+    for (id, one) in scene.identified.sorted(by: { $0.key < $1.key }) where !out.contains(where: { $0.0 == id && $0.1 === one }) { out.append((id, one)) }
     return out
   }
   open func identifiersOfEntries(withClass entryClass: AnyClass) -> [String] { entries.filter { type(of: $0.entry) == entryClass || _simIsA($0.entry, entryClass) }.map(\.name) }
@@ -211,7 +212,10 @@ open class SCNSceneSource: NSObject {
 }
 private func _simIsA(_ object: NSObject, _ type: AnyClass) -> Bool { var c: AnyClass? = Swift.type(of: object); while let now = c { if now == type { return true }; c = _getSuperclass(now) }; return false }
 extension SCNScene {
-  convenience init(_data data: Data) throws { let file = try SceneFile(data); self.init(); file.fill(self) }
+  convenience init(_data data: Data, _ options: [LoadingOption: Any]?) throws {
+    if Collada.fits(data) { let file = try Collada(data, folder: URL(fileURLWithPath: "/")); self.init(); file.fill(self, options: options); identified = file.entries; return }
+    let file = try SceneFile(data); self.init(); file.fill(self)
+  }
 }
 
 public typealias SCNAnimationDidStartBlock = (SCNAnimation, any SCNAnimatable) -> Void

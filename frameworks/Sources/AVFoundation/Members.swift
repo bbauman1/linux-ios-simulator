@@ -30,7 +30,6 @@ extension AVAsset {
   public var canContainFragments: Bool { get { _simKept(self, "canContainFragments") ?? false } set { _simKeep(self, "canContainFragments", newValue) } }
   public var containsFragments: Bool { get { _simKept(self, "containsFragments") ?? false } set { _simKeep(self, "containsFragments", newValue) } }
   public var overallDurationHint: CMTime { get { _simKept(self, "overallDurationHint") ?? .invalid } set { _simKeep(self, "overallDurationHint", newValue) } }
-  public var naturalSize: CGSize { get { _simKept(self, "naturalSize") ?? .zero } set { _simKeep(self, "naturalSize", newValue) } }
 }
 extension AVURLAsset {
   public var mayRequireContentKeysForMediaDataProcessing: Bool { get { _simKept(self, "mayRequireContentKeysForMediaDataProcessing") ?? false } set { _simKeep(self, "mayRequireContentKeysForMediaDataProcessing", newValue) } }
@@ -44,14 +43,11 @@ extension AVAssetTrack {
   public var isDecodable: Bool { get { _simKept(self, "isDecodable") ?? false } set { _simKeep(self, "isDecodable", newValue) } }
   public var isSelfContained: Bool { get { _simKept(self, "isSelfContained") ?? false } set { _simKeep(self, "isSelfContained", newValue) } }
   public var totalSampleDataLength: Int64 { get { _simKept(self, "totalSampleDataLength") ?? 0 } set { _simKeep(self, "totalSampleDataLength", newValue) } }
-  public var naturalTimeScale: CMTimeScale { get { _simKept(self, "naturalTimeScale") ?? _missing() } set { _simKeep(self, "naturalTimeScale", newValue) } }
   public var extendedLanguageTag: String? { get { _simKept(self, "extendedLanguageTag") ?? nil } set { _simKeep(self, "extendedLanguageTag", newValue) } }
-  public var preferredVolume: Float { get { _simKept(self, "preferredVolume") ?? 0 } set { _simKeep(self, "preferredVolume", newValue) } }
   public var hasAudioSampleDependencies: Bool { get { _simKept(self, "hasAudioSampleDependencies") ?? false } set { _simKeep(self, "hasAudioSampleDependencies", newValue) } }
   public var requiresFrameReordering: Bool { get { _simKept(self, "requiresFrameReordering") ?? false } set { _simKeep(self, "requiresFrameReordering", newValue) } }
   public var commonMetadata: [AVMetadataItem] { get { _simKept(self, "commonMetadata") ?? [] } set { _simKeep(self, "commonMetadata", newValue) } }
   public var availableMetadataFormats: [AVMetadataFormat] { get { _simKept(self, "availableMetadataFormats") ?? [] } set { _simKeep(self, "availableMetadataFormats", newValue) } }
-  public var segments: [AVAssetTrackSegment] { get { _simKept(self, "segments") ?? [] } set { _simKeep(self, "segments", newValue) } }
   public var canProvideSampleCursors: Bool { get { _simKept(self, "canProvideSampleCursors") ?? false } set { _simKeep(self, "canProvideSampleCursors", newValue) } }
 }
 extension AVMetadataItem {
@@ -633,18 +629,12 @@ extension AVAssetExportSession {
   public var canPerformMultiplePassesOverSourceMediaData: Bool { get { _simKept(self, "canPerformMultiplePassesOverSourceMediaData") ?? false } set { _simKeep(self, "canPerformMultiplePassesOverSourceMediaData", newValue) } }
   public var directoryForTemporaryFiles: URL? { get { _simKept(self, "directoryForTemporaryFiles") ?? nil } set { _simKeep(self, "directoryForTemporaryFiles", newValue) } }
   public var metadataItemFilter: AVMetadataItemFilter? { get { _simKept(self, "metadataItemFilter") ?? nil } set { _simKeep(self, "metadataItemFilter", newValue) } }
-  public var videoComposition: AVVideoComposition? { get { _simKept(self, "videoComposition") ?? nil } set { _simKeep(self, "videoComposition", newValue) } }
-  public var customVideoCompositor: (any AVVideoCompositing)? { get { _simKept(self, "customVideoCompositor") ?? nil } set { _simKeep(self, "customVideoCompositor", newValue) } }
   public var audioTrackGroupHandling: AVAssetTrackGroupOutputHandling { get { _simKept(self, "audioTrackGroupHandling") ?? [] } set { _simKeep(self, "audioTrackGroupHandling", newValue) } }
-  public var audioMix: AVAudioMix? { get { _simKept(self, "audioMix") ?? nil } set { _simKeep(self, "audioMix", newValue) } }
-  public var audioTimePitchAlgorithm: AVAudioTimePitchAlgorithm { get { _simKept(self, "audioTimePitchAlgorithm") ?? _missing() } set { _simKeep(self, "audioTimePitchAlgorithm", newValue) } }
   public var estimatedOutputFileLength: Int64 { get { _simKept(self, "estimatedOutputFileLength") ?? 0 } set { _simKeep(self, "estimatedOutputFileLength", newValue) } }
   public var maxDuration: CMTime { get { _simKept(self, "maxDuration") ?? .invalid } set { _simKeep(self, "maxDuration", newValue) } }
 }
 extension AVAssetImageGenerator {
   public var dynamicRangePolicy: AVAssetImageGenerator.DynamicRangePolicy { get { _simKept(self, "dynamicRangePolicy") ?? _missing() } set { _simKeep(self, "dynamicRangePolicy", newValue) } }
-  public var videoComposition: AVVideoComposition? { get { _simKept(self, "videoComposition") ?? nil } set { _simKeep(self, "videoComposition", newValue) } }
-  public var customVideoCompositor: (any AVVideoCompositing)? { get { _simKept(self, "customVideoCompositor") ?? nil } set { _simKeep(self, "customVideoCompositor", newValue) } }
 }
 extension AVVideoCodecType {
   public static let JPEGXL = AVVideoCodecType(rawValue: "jxlc")
@@ -772,11 +762,7 @@ extension AVPlayerItem {
   public var videoApertureMode: AVVideoApertureMode { get { _simKept(self, "videoApertureMode") ?? _missing() } set { _simKeep(self, "videoApertureMode", newValue) } }
   public var nowPlayingInfo: [String : Any]? { get { _simKept(self, "nowPlayingInfo") ?? nil } set { _simKeep(self, "nowPlayingInfo", newValue) } }
   public var appliesPerFrameHDRDisplayMetadata: Bool { get { _simKept(self, "appliesPerFrameHDRDisplayMetadata") ?? false } set { _simKeep(self, "appliesPerFrameHDRDisplayMetadata", newValue) } }
-  public var videoComposition: AVVideoComposition? { get { _simKept(self, "videoComposition") ?? nil } set { _simKeep(self, "videoComposition", newValue) } }
-  public var customVideoCompositor: (any AVVideoCompositing)? { get { _simKept(self, "customVideoCompositor") ?? nil } set { _simKeep(self, "customVideoCompositor", newValue) } }
   public var seekingWaitsForVideoCompositionRendering: Bool { get { _simKept(self, "seekingWaitsForVideoCompositionRendering") ?? false } set { _simKeep(self, "seekingWaitsForVideoCompositionRendering", newValue) } }
-  public var audioMix: AVAudioMix? { get { _simKept(self, "audioMix") ?? nil } set { _simKeep(self, "audioMix", newValue) } }
-  public var outputs: [AVPlayerItemOutput] { get { _simKept(self, "outputs") ?? [] } set { _simKeep(self, "outputs", newValue) } }
   public var mediaDataCollectors: [AVPlayerItemMediaDataCollector] { get { _simKept(self, "mediaDataCollectors") ?? [] } set { _simKeep(self, "mediaDataCollectors", newValue) } }
   public var isContentAuthorizedForPlayback: Bool { get { _simKept(self, "isContentAuthorizedForPlayback") ?? false } set { _simKeep(self, "isContentAuthorizedForPlayback", newValue) } }
   public var isAuthorizationRequiredForPlayback: Bool { get { _simKept(self, "isAuthorizationRequiredForPlayback") ?? false } set { _simKeep(self, "isAuthorizationRequiredForPlayback", newValue) } }
@@ -905,10 +891,6 @@ extension AVCaptureDevice {
   public var isFaceDrivenAutoExposureEnabled: Bool { get { _simKept(self, "isFaceDrivenAutoExposureEnabled") ?? false } set { _simKeep(self, "isFaceDrivenAutoExposureEnabled", newValue) } }
   public var automaticallyAdjustsFaceDrivenAutoExposureEnabled: Bool { get { _simKept(self, "automaticallyAdjustsFaceDrivenAutoExposureEnabled") ?? false } set { _simKeep(self, "automaticallyAdjustsFaceDrivenAutoExposureEnabled", newValue) } }
   public var isAdjustingExposure: Bool { get { _simKept(self, "isAdjustingExposure") ?? false } set { _simKeep(self, "isAdjustingExposure", newValue) } }
-  public var exposureTargetOffset: Float { get { _simKept(self, "exposureTargetOffset") ?? 0 } set { _simKeep(self, "exposureTargetOffset", newValue) } }
-  public var exposureTargetBias: Float { get { _simKept(self, "exposureTargetBias") ?? 0 } set { _simKeep(self, "exposureTargetBias", newValue) } }
-  public var minExposureTargetBias: Float { get { _simKept(self, "minExposureTargetBias") ?? 0 } set { _simKeep(self, "minExposureTargetBias", newValue) } }
-  public var maxExposureTargetBias: Float { get { _simKept(self, "maxExposureTargetBias") ?? 0 } set { _simKeep(self, "maxExposureTargetBias", newValue) } }
   public var exposureDuration: CMTime { get { _simKept(self, "exposureDuration") ?? .invalid } set { _simKeep(self, "exposureDuration", newValue) } }
   public var iso: Float { get { _simKept(self, "iso") ?? 0 } set { _simKeep(self, "iso", newValue) } }
   public var lensAperture: Float { get { _simKept(self, "lensAperture") ?? 0 } set { _simKeep(self, "lensAperture", newValue) } }
@@ -1275,7 +1257,6 @@ extension AVMetadataMachineReadableCodeObject {
   public var descriptor: CIBarcodeDescriptor? { get { _simKept(self, "descriptor") ?? nil } set { _simKeep(self, "descriptor", newValue) } }
 }
 extension AVAudioMix {
-  public var inputParameters: [AVAudioMixInputParameters] { get { _simKept(self, "inputParameters") ?? [] } set { _simKeep(self, "inputParameters", newValue) } }
 }
 extension AVError {
 }

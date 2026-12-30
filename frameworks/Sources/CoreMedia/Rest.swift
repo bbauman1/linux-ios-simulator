@@ -315,6 +315,7 @@ extension CMFormatDescription { public struct Extensions: @unchecked Sendable {
 } }
 extension CMFormatDescription.Extensions { public struct Key: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: CFString
+  public static let formatName = Self(rawValue: "FormatName" as! CFString)
   public init(rawValue: CFString) { self.rawValue = rawValue }
 } }
 extension CMFormatDescription.Extensions { public struct Value: @unchecked Sendable {

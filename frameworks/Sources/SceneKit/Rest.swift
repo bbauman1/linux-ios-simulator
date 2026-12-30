@@ -20,7 +20,7 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension SCNScene {
-  public convenience init(URL: URL, options: [SCNSceneSource.LoadingOption : Any]? = nil) throws { self.init(); try SceneFile(URL).fill(self) }
+  public convenience init(URL: URL, options: [SCNSceneSource.LoadingOption : Any]? = nil) throws { try self.init(url: URL, options: options) }
 }
 public protocol SCNSceneExportDelegate: NSObjectProtocol {
   func write(_ a: UIImage, withSceneDocumentURL: URL, originalImageURL: URL?) -> URL?

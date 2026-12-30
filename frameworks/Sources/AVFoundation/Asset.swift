@@ -106,6 +106,8 @@ open class AVMetadataItem: NSObject, AVAsynchronousKeyValueLoading, @unchecked S
   open var key: (any NSCopying & NSObjectProtocol)? { commonKey.map { $0.rawValue as NSString } }
   open var value: (any NSCopying & NSObjectProtocol)? { item.value }
   open var extendedLanguageTag: String? { item.language }
+  open var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { extra }
+  fileprivate var extra: [AVMetadataExtraAttributeKey: Any]?
   open var stringValue: String? { (value as? NSString).map { $0 as String } }
   open var numberValue: NSNumber? { value as? NSNumber }
   open var dataValue: Data? { (value as? NSData).map { $0 as Data } }
@@ -118,6 +120,7 @@ open class AVMutableMetadataItem: AVMetadataItem, @unchecked Sendable {
   open override var identifier: AVMetadataIdentifier? { get { item.id } set { item.id = newValue } }
   open override var value: (any NSCopying & NSObjectProtocol)? { get { item.value } set { item.value = newValue } }
   open override var extendedLanguageTag: String? { get { item.language } set { item.language = newValue } }
+  open override var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { get { extra } set { extra = newValue } }
 }
 
 public struct AVMediaCharacteristic: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
@@ -133,6 +136,8 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   var stream: Int { Int(track.id) - 1 }
   open var mediaType: AVMediaType { track.kind }
   open var naturalSize: CGSize { track.size }
+  open var preferredVolume: Float { 1 }
+  open var naturalTimeScale: CMTimeScale { timeRange.duration.timescale }
   open var nominalFrameRate: Float { Float(track.rate) }
   open var minFrameDuration: CMTime { track.rate > 0 ? CMTime(seconds: 1 / track.rate, preferredTimescale: 60000) : .invalid }
   open var estimatedDataRate: Float { Float(track.bits) }
@@ -192,6 +197,9 @@ open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable
   open var providesPreciseDurationAndTiming: Bool { true }
   open var preferredRate: Float { 1 }
   open var preferredVolume: Float { 1 }
+  open var naturalSize: CGSize { tracks(withMediaType: .video).first?.naturalSize ?? .zero }
+  /// A number that no track has yet
+  open func unusedTrackID() -> CMPersistentTrackID { (tracks.map(\.trackID).max() ?? 0) + 1 }
   open var preferredTransform: CGAffineTransform { tracks.first { $0.mediaType == .video }?.preferredTransform ?? .identity }
   open var commonMetadata: [AVMetadataItem] {
     let names = ["title": "title", "artist": "artist", "album": "albumName", "comment": "description", "creation_time": "creationDate"]
