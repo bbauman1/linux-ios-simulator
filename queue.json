@@ -66,7 +66,7 @@
   {
    "pr": 486,
    "branch": "telegram/key-paths",
-   "sha": "d97c7f9d92420c8c44cb27df7d27ed320782be6c",
+   "sha": "1349e4e47a094f1cb81b70df435bcea6524c2518",
    "title": "Animate and read every part of a transform by key path, sublayerTransform included",
    "since": 1798656035.0179744
   },
