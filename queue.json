@@ -163,6 +163,14 @@
    "title": "Run an app's shortcuts from the command line",
    "body": "`tapsim shortcuts` lists what an app offers to Shortcuts and Siri, with the phrases and what each needs. `tapsim shortcut name=\"Add a note\" values='{\"text\":\"milk\"}'` runs one, by its name, title or a phrase, says what it answers and returns, and shows the new screen. Agents get both as tools too. A missing value or a wrong name is explained, with what there is to choose from.\n\nThe work is done in AppIntents (PR 426). This adds the two requests to the link between app and server. Tried with a small SwiftUI app whose intent waits a second and changes the screen, and with the tests' stand-in app.",
    "since": 1798666262.9973636
+  },
+  {
+   "pr": 1000024,
+   "branch": "viewer/background",
+   "sha": "3219df12b7b9aa82da45f94b3f951c6046317027",
+   "title": "Leave an app and come back",
+   "body": "`tapsim background` leaves the app as the home gesture does, and `tapsim foreground` comes back. The viewer has a Home button for it, and shows that the app is in the background, with a button to return. Meanwhile touches are refused with a hint, and opening a link brings the app back first.\n\nTried with real apps: scenePhase in SwiftUI goes through inactive to background and back in that order, for views and for the App, and a UIKit app comes back with its screen. UIKit's part is in PR 482.",
+   "since": 1798666274.6616764
   }
  ],
  "refused": {
@@ -172,8 +180,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798666273.1094382,
-  "beat": 1798666273.1094382
+  "since": 1798666276.3204992,
+  "beat": 1798666276.3204992
  },
  "limit": 8,
  "runs": [
@@ -433,7 +441,7 @@
   508,
   1000008
  ],
- "last": 1000023,
+ "last": 1000024,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
