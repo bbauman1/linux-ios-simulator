@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000063,
+   "branch": "viewer/line-order",
+   "sha": "6ceda553703076a1e55133308ba42167e0dce374",
+   "title": "Later changes let an earlier one go first if they conflict",
+   "body": "A change that touches much and takes long to check found a new conflict with main each time, because smaller ones that arrived later landed while it was in its check. It had to be merged and checked again, four times in one case.\n\nNow a change doesn't join a group while an earlier one in line, which isn't in that group, conflicts with it. It waits until that one has landed, was refused or changed, and then goes on. One that conflicts with main holds nobody up, and while a fault is being searched everything goes as before.\n\nTried on the queue as it is: of eight changes, the four that conflict with the first one would wait. New cases are in `scripts/test-merge.py`.",
+   "since": 1798673200.8911827
+  },
+  {
    "pr": 475,
    "branch": "apps/untried-swiftui",
    "sha": "639127805c3377952c060ad44df30b8b53c51138",
@@ -83,14 +91,6 @@
    "title": "Libraries built from source, pictures in shared memory, and a glass crash",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFound by using two large messaging apps that mix Swift and Objective-C.\n\n- **Libraries built from source** (`xcode-build`): some Swift packages offer a part only as a compiled `.xcframework` to download. If the download is blocked, or can't be converted, but the source is public, it can be built for Linux instead: `SIM_LIBRARIES` names a folder with `<target>/`, holding a static library and, where needed, `include/` with headers and a module map.\n- **Pictures in shared memory**: a layer shows an `IOSurface` as its contents and follows what Metal draws into it. Such layers stayed empty.\n- **Glass that goes away under a finger** no longer crashes: a touch that outlives its glass view is ignored.\n- **Microphone permission for Objective-C apps** follows `SIM_MICROPHONE`, as it does for Swift apps.\n\nTested with new unit tests for the library folder and the pictures in shared memory, beside the existing ones of `uikit` and `objc-frameworks`. In the app, a voice message can be recorded and sent.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798673155.1759317
-  },
-  {
-   "pr": 1000063,
-   "branch": "viewer/line-order",
-   "sha": "6ceda553703076a1e55133308ba42167e0dce374",
-   "title": "Later changes let an earlier one go first if they conflict",
-   "body": "A change that touches much and takes long to check found a new conflict with main each time, because smaller ones that arrived later landed while it was in its check. It had to be merged and checked again, four times in one case.\n\nNow a change doesn't join a group while an earlier one in line, which isn't in that group, conflicts with it. It waits until that one has landed, was refused or changed, and then goes on. One that conflicts with main holds nobody up, and while a fault is being searched everything goes as before.\n\nTried on the queue as it is: of eight changes, the four that conflict with the first one would wait. New cases are in `scripts/test-merge.py`.",
-   "since": 1798673200.8911827
   }
  ],
  "refused": {
