@@ -101,7 +101,7 @@ Each of these has a test in `tests/main.m`:
 - `preferredTransition`, with the zoom of iOS 18 for pushed and presented pages, which can be pulled back into the view they came
   from. Its motion is from memory of iOS, not measured, and `dimmingVisualEffect` is not shown
 - The "More" tab for a sixth page, tab groups, hidden tabs and `compactTabIdentifiers`. Tabs can't be rearranged. On an iPad the tabs are a row at the top
-  that can become a sidebar, whose look is a guess
+  that can become a sidebar, over an upright page and beside one on its side. Its Edit button does nothing
 - On an iPad: split views with two or three columns, beside or over the page, in the classic and the column styles, sidebar lists, sheets,
   popovers, toolbars and the search field in the bar. Fitted to Apple's iOS 18.0 pictures of `24-pad-uikit`, upright and light: usually less than
   1% of a page's pixels differ visibly. Landscape and the iOS 27 look are not compared yet
@@ -198,8 +198,8 @@ accessory and input views, `UIToolbar`, the keyboard notifications and `keyboard
 handles that drag, and holding to place the caret; the menu leaves out Apple's AutoFill, Look Up and Translate, and there is no
 magnifier. The emoji and dictation keys do nothing, the suggestion
 bar suggests nothing, letters don't pop up under the finger. On iOS 27 it is a piece of glass; how a held key looks there is a guess. Typing on a hardware keyboard
-hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches. An iPad has keys of its own, whose sizes
-are estimates, and shows a small bar while a hardware keyboard is used.
+hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches. An iPad has keys of its own, measured
+except for the pages of numbers and signs, and shows a small bar while a hardware keyboard is used.
 
 `06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ
 visibly, mostly in text and in the tab icons, which are not Apple's drawings.
