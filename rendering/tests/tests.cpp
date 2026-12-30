@@ -1852,6 +1852,36 @@ static void moving_photos() {
         CHECK(sr_moved_picture_count() > before);
         sr_release(c); sr_release(i);
     }
+    // Pictures in a recorded page use the copies too, also inside a group, for small and for very large ones.
+    for (const double size : {90., 1100.}) for (const bool group : {false, true}) {
+        Pixels got[2];
+        for (int fresh = 0; fresh < 2; fresh++) {
+            SrImage *i = photo();
+            SrContext *c = sr_context_create_recording({120, 120});
+            if (group) { sr_context_set_shadow(c, {0, 2}, 6, {0, 0, 0, .5}); sr_context_begin_layer(c); sr_context_set_shadow(c, {0, 0}, 0, none); }
+            sr_context_clip_rect(c, {{10, 10}, {100, 100}});
+            sr_context_draw_image(c, i, {{(120 - size) / 2, (120 - size) / 2}, {size, size}});
+            if (group) sr_context_end_layer(c);
+            SrPicture *page = sr_context_finish_recording(c);
+            SrLayer *root = box({{0, 0}, {120, 120}}, {1, 1, 1, 1}), *l = box({{0, 0}, {120, 120}}, none, root);
+            sr_layer_set_picture(l, page);
+            SrSurface *s = sr_surface_create(120, 120, 2);
+            const uint64_t before = sr_moved_picture_count();
+            for (int k = fresh ? 19 : 0; k < 20; k++) {
+                const double at[2] = {60.3, 80.05 - k * 1.15};
+                sr_layer_set(l, SR_POSITION, at, 2);
+                sr_surface_render(s, root, k, {1, 1, 1, 1});
+            }
+            if (!fresh) CHECK(sr_moved_picture_count() > before);
+            for (int k = 0; k < 3; k++) sr_surface_render(s, root, 20 + k, {1, 1, 1, 1});
+            SrImage *copy = sr_surface_copy_image(s);
+            got[fresh] = read(copy);
+            sr_release(copy); sr_release(s); sr_release(root); sr_release(page); sr_release(c); sr_release(i);
+        }
+        int worst = 0;
+        for (size_t i = 0; i < got[0].v.size(); i++) worst = std::max(worst, std::abs(got[0].v[i] - got[1].v[i]));
+        CHECK(worst <= 1);
+    }
     // The same when nothing else is drawn afterwards: the surface draws the last frame once more, and then stops.
     {
         SrImage *a = photo(), *b = photo();
@@ -1908,6 +1938,39 @@ static void moving_photos() {
         std::printf("large photo, step %g: at most %d apart\n", step, worst);
         CHECK(worst <= (step ? 6 : 1));
         sr_release(big[0]); sr_release(big[1]);
+    }
+}
+static void still_gradients() {
+    // Large gradients that stay as they are get kept from the third frame on, and must look the same.
+    const SrColor from = {1, .4, .2, .35}, to = {.1, .5, 1, 0};
+    const SrColor colors[2] = {from, to};
+    for (const auto type : {SR_GRADIENT_RADIAL, SR_GRADIENT_LINEAR, SR_GRADIENT_CONIC}) for (const bool group : {false, true}) {
+        SrLayer *root = box({{0, 0}, {400, 420}}, {.1, .1, .1, 1}), *l = box({{0, 0}, {400, 400}}, none, root), *dot = box({{0, 0}, {10, 10}}, {1, 1, 1, 1}, root);
+        SrContext *c = sr_context_create_recording({400, 400});
+        if (group) { sr_context_set_shadow(c, {0, 2}, 6, {0, 0, 0, .5}); sr_context_begin_layer(c); sr_context_set_shadow(c, {0, 0}, 0, none); }
+        sr_context_clip_rect(c, {{3.4, 5.2}, {390, 380}});
+        sr_context_draw_gradient(c, type, colors, nullptr, 2, {30.3, 20}, type == SR_GRADIENT_CONIC ? 20 : 0, type == SR_GRADIENT_RADIAL ? SrPoint{30.3, 20} : SrPoint{300, 350}, 380, SR_GRADIENT_DRAW_BEFORE | SR_GRADIENT_DRAW_AFTER);
+        if (group) sr_context_end_layer(c);
+        SrPicture *page = sr_context_finish_recording(c);
+        sr_layer_set_picture(l, page);
+        SrSurface *s = sr_surface_create(400, 420, 2);
+        Pixels first, last;
+        for (int k = 0; k < 6; k++) {
+            // From the fourth frame on, everything has moved by three whole pixels.
+            const double at[2] = {200, k < 4 ? 200 : 201.5};
+            sr_layer_set(l, SR_POSITION, at, 2);
+            sr_layer_set_number(dot, SR_OPACITY, k % 2 ? .5 : .6);  // so that each frame is drawn
+            sr_surface_render(s, root, k, {0, 0, 0, 1});
+            SrImage *copy = sr_surface_copy_image(s);
+            (k ? last : first) = read(copy);
+            sr_release(copy);
+            const int down = k < 4 ? 0 : 3;
+            int worst = 0;
+            if (k) for (int y = 24; y < 800; y++) for (int x = 0; x < 800 * 4; x++)
+                worst = std::max(worst, std::abs(first.v[(size_t)y * 3200 + x] - last.v[(size_t)(y + down) * 3200 + x]));
+            CHECK(worst <= 1);
+        }
+        sr_release(s); sr_release(page); sr_release(c); sr_release(root);
     }
 }
 static void rounded_font() {
@@ -1978,7 +2041,7 @@ static void copies_of_layers() {
     sr_release(root);
 }
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); copies_of_layers();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

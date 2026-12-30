@@ -652,6 +652,8 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
 @implementation UITabBarController { UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; }
+- (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
+- (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
 @synthesize viewControllers = _viewControllers;
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
   if ((self = [super initWithNibName:n bundle:b])) {

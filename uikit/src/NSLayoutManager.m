@@ -94,6 +94,7 @@ static void BandVisit(void *user, SrPathElement e, const SrPoint *q) {
 #pragma mark Layout manager
 @implementation NSLayoutManager {
   NSMutableArray<NSTextContainer *> *_containers;
+  NSDictionary<NSNumber *, NSAttributedString *> *_markers;  // of lists, by where their paragraph starts
   NSMutableArray<SIMTextPiece *> *_pieces;  // nil: to be made
   NSMutableData *_lines;
   CGGlyph *_glyphs;
@@ -224,13 +225,74 @@ static double Limit(double v) { return v > 0 && v < 1e6 ? v : 0; }
 static BOOL Cuts(NSLineBreakMode m) { return m == NSLineBreakByTruncatingHead || m == NSLineBreakByTruncatingMiddle || m == NSLineBreakByTruncatingTail; }
 - (void)addLine:(SIMTextLine)l { [_lines appendBytes:&l length:sizeof l]; }
 - (const SIMTextLine *)lineTable:(NSUInteger *)n { [self lay]; *n = _lines.length / sizeof(SIMTextLine); return _lines.bytes; }
+// Room for the markers of lists, and what they say. 36 points a level, with the marker 25 before the text: from memory, as AppKit does.
+static const CGFloat kListStep = 36, kListGap = 25;
+- (NSAttributedString *)simListed:(NSAttributedString *)s {
+  _markers = nil;
+  if (!_simDrawsLists) return s;
+  __block BOOL any = NO;
+  [s enumerateAttribute:NSParagraphStyleAttributeName inRange:NSMakeRange(0, s.length) options:0 usingBlock:^(NSParagraphStyle *p, NSRange r, BOOL *stop) { if (p.textLists.count) any = *stop = YES; }];
+  if (!any) return s;
+  NSMutableAttributedString *m = [s mutableCopy];
+  NSMutableDictionary<NSNumber *, id> *found = [NSMutableDictionary new];
+  NSMutableArray<NSNumber *> *counts = [NSMutableArray new];
+  NSArray<NSTextList *> *before = @[];
+  for (NSUInteger at = 0; at < s.length;) {
+    NSRange para = [s.string paragraphRangeForRange:NSMakeRange(at, 0)];
+    NSDictionary *a = [s attributesAtIndex:para.location effectiveRange:NULL];
+    NSParagraphStyle *style = a[NSParagraphStyleAttributeName];
+    NSArray<NSTextList *> *lists = style.textLists ?: @[];
+    // An item counts on from the one before if that is in the same list, however deep.
+    NSUInteger same = 0;
+    while (same < lists.count && same < before.count && [lists[same] isEqual:before[same]]) same++;
+    if (counts.count > same) [counts removeObjectsInRange:NSMakeRange(same, counts.count - same)];
+    if (lists.count && same == lists.count) counts[same - 1] = @(counts[same - 1].integerValue + 1);
+    for (NSUInteger i = same; i < lists.count; i++) [counts addObject:@(lists[i].startingItemNumber)];
+    before = lists;
+    at = NSMaxRange(para);
+    // Text imported from elsewhere can have its markers already, between tabs.
+    if (!lists.count || [s.string characterAtIndex:para.location] == '\t') continue;
+    NSMutableParagraphStyle *p = [style mutableCopy];
+    CGFloat room = kListStep * lists.count;
+    p.firstLineHeadIndent = MAX(p.firstLineHeadIndent, room);
+    p.headIndent = MAX(p.headIndent, room);
+    [m addAttribute:NSParagraphStyleAttributeName value:p range:para];
+    NSMutableDictionary *look = [NSMutableDictionary new];
+    for (NSString *k in @[ NSFontAttributeName, NSForegroundColorAttributeName ]) look[k] = a[k];
+    found[@(para.location)] = [[NSAttributedString alloc] initWithString:[lists.lastObject markerForItemNumber:counts.lastObject.integerValue] attributes:look];
+  }
+  _markers = found;
+  return m;
+}
+- (void)simDrawMarkers:(NSRange)r at:(CGPoint)o {
+  for (NSNumber *k in _markers) {
+    NSUInteger i = k.unsignedIntegerValue;
+    if (!NSLocationInRange(i, r)) continue;
+    for (SIMTextPiece *p in _pieces) {
+      if (!NSLocationInRange(i, p->_chars)) continue;
+      int64_t in = (int64_t)(i - p->_chars.location);
+      SrTextLine line;
+      int32_t n = 0;
+      while (sr_text_layout_line(p->_layout, n, &line) && in >= line.range.location + line.range.length) n++;
+      CGFloat x = sr_text_layout_caret(p->_layout, in).origin.x;
+      NSAttributedString *mark = _markers[k];
+      UIFont *f = [mark attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL] ?: [UIFont systemFontOfSize:12];
+      CGFloat wide = mark.size.width;
+      // Right-to-left text starts at its right end. A long number grows away from the text.
+      BOOL flip = x > line.rect.origin.x + line.rect.size.width / 2 && line.rect.size.width > 0;
+      CGFloat gap = MAX(kListGap, wide + 5);
+      [mark drawAtPoint:CGPointMake(o.x + p->_at.x + (flip ? x + gap - wide : x - gap), o.y + p->_at.y + line.baseline - f.ascender)];
+      break;
+    }
+  }
+}
 - (void)lay {
   if (_pieces || _busy) return;
   _busy = YES;
   _pieces = [NSMutableArray new];
   _lines.length = 0;
   id<NSLayoutManagerDelegate> d = _delegate;
-  NSAttributedString *s = [self shownText];
+  NSAttributedString *s = [self simListed:[self shownText]];
   NSTextContainer *c = _containers.firstObject;
   BOOL simple = _containers.count < 2 && !c.exclusionPaths.count && ![c simShapesLines]
       && ![d respondsToSelector:@selector(layoutManager:shouldSetLineFragmentRect:lineFragmentUsedRect:baselineOffset:inTextContainer:forGlyphRange:)]
@@ -582,6 +644,7 @@ static void ClipTo(CGContextRef c, CGPathRef p) { CGContextAddPath(c, p); CGPath
     sr_context_draw_text(SIMContext(c), p->_layout, at);
     if (part) CGContextRestoreGState(c);
   }
+  if (_markers.count) [self simDrawMarkers:r at:o];
 }
 // Hands the glyphs to a subclass that draws them itself. Underlines and backgrounds are left out.
 - (void)showPiece:(SIMTextPiece *)p range:(NSRange)in at:(CGPoint)at in:(CGContextRef)c {

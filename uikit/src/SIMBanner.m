@@ -1,10 +1,10 @@
 // Notification banners. The system draws them, not the app, so they have their own window above everything.
-// Measures and times are from memory of iOS 18, not from a capture.
+// Measured on iOS 18.0; the iOS 27 look is a guess.
 #import <dlfcn.h>
 #import "UIKitPrivate.h"
 
-static const CGFloat kIcon = 38, kPad = 14, kSide = 8;
-static const NSTimeInterval kStay = 5;
+static const CGFloat kIcon = 38, kPad = 14, kAbove = 37.0 / 3, kGap = 12.5, kEnd = 16, kSide = 8;
+static const NSTimeInterval kStay = 6;
 
 @interface _UIBannerWindow : UIWindow
 @end
@@ -66,6 +66,7 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
   _title = Line(title.length ? title : app, bold, UIColor.labelColor, 1);
   _subtitle = Line(subtitle, bold, UIColor.labelColor, 1);
   _body = Line(body, text, UIColor.labelColor, 4);
+  for (UILabel *l in @[ _title, _subtitle, _body ]) l.alpha = 0.9;
   _when = Line(@"now", [UIFont systemFontOfSize:13], UIColor.secondaryLabelColor, 1);
   for (UIView *v in @[ _back, _icon, _title, _subtitle, _body, _when ]) [self addSubview:v];
   [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped)]];
@@ -78,11 +79,11 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
   self.accessibilityLabel = [said componentsJoinedByString:@", "];
   return self;
 }
-- (CGFloat)textWidth { return self.bounds.size.width - kPad * 2 - kIcon - 10; }
+- (CGFloat)textWidth { return self.bounds.size.width - kPad - kIcon - kGap - kEnd; }
 - (CGFloat)heightFor:(CGFloat)width {
-  CGFloat w = width - kPad * 2 - kIcon - 10, h = 0;
+  CGFloat w = width - kPad - kIcon - kGap - kEnd, h = 0;
   for (UILabel *l in @[ _title, _subtitle, _body ]) if (l.text.length) h += ceil([l sizeThatFits:CGSizeMake(w, CGFLOAT_MAX)].height);
-  return MAX(kIcon, h) + kPad * 2;
+  return MAX(kIcon, h) + kAbove * 2;
 }
 - (void)layoutSubviews {
   [super layoutSubviews];
@@ -99,22 +100,22 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
     _hole.path = around.CGPath;
   }
   _icon.frame = put(kPad, (s.height - kIcon) / 2, kIcon, kIcon);
-  CGFloat x = kPad + kIcon + 10, w = self.textWidth, total = [self heightFor:s.width] - kPad * 2, used = 0;
+  CGFloat x = kPad + kIcon + kGap, w = self.textWidth, total = [self heightFor:s.width] - kAbove * 2, used = 0;
   for (UILabel *l in @[ _title, _subtitle, _body ]) if (l.text.length) used += ceil([l sizeThatFits:CGSizeMake(w, CGFLOAT_MAX)].height);
-  CGFloat y = kPad + (total - used) / 2;
+  CGFloat y = kAbove - 1 + (total - used) / 2;
   CGSize when = [_when sizeThatFits:CGSizeMake(w, 40)];
   for (UILabel *l in @[ _title, _subtitle, _body ]) {
     l.hidden = !l.text.length;
     if (l.hidden) continue;
     CGFloat h = ceil([l sizeThatFits:CGSizeMake(w, CGFLOAT_MAX)].height);
     l.frame = put(x, y, l == _title ? w - ceil(when.width) - 8 : w, h);
-    if (l == _title) _when.frame = put(s.width - kPad - ceil(when.width), y + (h - ceil(when.height)) / 2, ceil(when.width), ceil(when.height));
+    if (l == _title) _when.frame = put(s.width - kEnd - ceil(when.width), y + 1 + (h - ceil(when.height)) / 2, ceil(when.width), ceil(when.height));
     y += h;
   }
 }
 - (void)arrive {
   CGFloat width = MIN(UIScreen.mainScreen.bounds.size.width - kSide * 2, 382 + kSide * 2);
-  CGFloat top = MAX(SIMScreenSafeArea().top, 8);
+  CGFloat top = MAX(SIMScreenSafeArea().top - 3, 8);
   self.frame = CGRectMake((UIScreen.mainScreen.bounds.size.width - width) / 2, top, width, [self heightFor:width]);
   self.transform = CGAffineTransformMakeTranslation(0, -CGRectGetMaxY(self.frame) - 20);
   _until = SIMNow() + kStay;
@@ -126,7 +127,7 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
   if (_leaving) return;
   _leaving = YES;
   self.userInteractionEnabled = NO;
-  [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+  [UIView animateWithDuration:0.12 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
     self.transform = CGAffineTransformMakeTranslation(0, -CGRectGetMaxY(self.bounds) - self.center.y);
   } completion:^(BOOL done) {
     [self removeFromSuperview];

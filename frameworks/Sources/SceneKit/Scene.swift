@@ -8,10 +8,11 @@ open class SCNScene: NSObject {
   open var fogEndDistance: CGFloat = 0 { didSet { Changes.note() } }
   open var fogDensityExponent: CGFloat = 1 { didSet { Changes.note() } }
   open var fogColor: Any = UIColor.white { didSet { Changes.note() } }
+  open private(set) lazy var physicsWorld = SCNPhysicsWorld(self)
   private var attributes: [String: Any] = [:]
   public override init() { super.init(); rootNode.owner = self }
   public required init?(coder: NSCoder) { nil }
-  /// Reads .obj files. Apple's .scn files and COLLADA's .dae files aren't read, which ends in nil or an error.
+  /// Reads .scn and .obj files. COLLADA's .dae files aren't read, which ends in nil or an error.
   public convenience init?(named name: String) { self.init(named: name, inDirectory: nil, options: nil) }
   public convenience init?(named name: String, inDirectory directory: String?, options: [LoadingOption: Any]? = nil) {
     let full = (name as NSString).pathExtension.isEmpty ? name + ".scn" : name
@@ -19,6 +20,7 @@ open class SCNScene: NSObject {
     try? self.init(url: URL(fileURLWithPath: path))
   }
   public convenience init(url: URL, options: [LoadingOption: Any]? = nil) throws {
+    if url.pathExtension.lowercased() == "scn" { let file = try SceneFile(url); self.init(); file.fill(self); return }
     guard url.pathExtension.lowercased() == "obj" else {
       throw NSError(domain: "SCNKitErrorDomain", code: 1, userInfo: [NSLocalizedDescriptionKey: "tapsim's SceneKit can't read .\(url.pathExtension) files."])
     }

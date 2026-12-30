@@ -39,6 +39,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
     _container = c;
     if (!c.layoutManager) {
       NSLayoutManager *m = [NSLayoutManager new];
+      m.simDrawsLists = YES;
       if (!c) _container = [[NSTextContainer alloc] initWithSize:CGSizeMake(f.size.width, CGFLOAT_MAX)];
       _container.widthTracksTextView = YES;
       [m addTextContainer:_container];
