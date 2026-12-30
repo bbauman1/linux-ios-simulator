@@ -42,4 +42,10 @@ let n = UILocalNotification(); n.alertBody = "b"; n.fireDate = Date(); n.soundNa
 let slider = UISlider(); let c: UISlider.TrackConfiguration? = slider.trackConfiguration; check(c == nil, "track")
 let glyph = NSAdaptiveImageGlyph(imageContent: Data([1, 2])); check(glyph.contentIdentifier.count > 4, "glyph")
 let attrs: [NSAttributedString.Key: Any] = [.adaptiveImageGlyph: glyph]; check(attrs.count == 1, "key")
+let corners = UICornerConfiguration.corners(topLeftRadius: .fixed(8), topRightRadius: nil, bottomLeftRadius: nil, bottomRightRadius: nil)
+check(corners.simCorners == .layerMinXMinYCorner, "corners")
+v.layer.isGeometryFlipped = true; check(v.layer.contentsAreFlipped(), "flipped"); v.layer.anchorPointZ = 2
+let png = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { $0.cgContext.fill(CGRect(x: 0, y: 0, width: 2, height: 2)) }.pngData()!
+let picture = CGImage(pngDataProviderSource: CGDataProvider(data: png as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+check(picture != nil && picture?.masking(picture!) != nil && picture?.isMask == false, "images")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
