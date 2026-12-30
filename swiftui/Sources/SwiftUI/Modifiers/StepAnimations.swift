@@ -33,7 +33,7 @@ public struct PhaseAnimator<Phase: Equatable, Content: View>: View {
             content(phases[min(index, phases.count - 1)])
                 .onChange(of: trigger) { round += 1 }
                 .task(id: round) { @MainActor in
-                    guard phases.count > 1, trigger == nil || round > 0 else { return }
+                    guard phases.count > 1, trigger == nil || round > 0, !Task.isCancelled else { return }
                     if trigger != nil { index = 0 }
                     repeat {
                         for next in 1...phases.count {

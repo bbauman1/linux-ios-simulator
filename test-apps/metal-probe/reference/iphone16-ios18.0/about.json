@@ -1,0 +1,135 @@
+{
+  "1 samples" : [
+    1
+  ],
+  "2 samples" : [
+    0
+  ],
+  "4 samples" : [
+    1
+  ],
+  "8 samples" : [
+    0
+  ],
+  "32-bit filtering" : [
+    0
+  ],
+  "32-bit samples" : [
+    0
+  ],
+  "alignment r8" : [
+    16,
+    16
+  ],
+  "alignment rgba8" : [
+    16,
+    16
+  ],
+  "alignment rgba32" : [
+    16,
+    16
+  ],
+  "argument buffers" : [
+    0
+  ],
+  "barycentric" : [
+    0
+  ],
+  "bc textures" : [
+    0
+  ],
+  "dynamic libraries" : [
+    0
+  ],
+  "family apple1" : [
+    1
+  ],
+  "family apple2" : [
+    1
+  ],
+  "family apple3" : [
+    0
+  ],
+  "family apple4" : [
+    0
+  ],
+  "family apple5" : [
+    0
+  ],
+  "family apple6" : [
+    0
+  ],
+  "family apple7" : [
+    0
+  ],
+  "family apple8" : [
+    0
+  ],
+  "family common1" : [
+    1
+  ],
+  "family common2" : [
+    0
+  ],
+  "family common3" : [
+    0
+  ],
+  "family metal3" : [
+    0
+  ],
+  "function pointers" : [
+    0
+  ],
+  "longest buffer" : [
+    268435456
+  ],
+  "performance shaders" : [
+    1
+  ],
+  "places of 1 samples" : [
+    0.5,
+    0.5
+  ],
+  "places of 4 samples" : [
+    0.375,
+    0.125,
+    0.875,
+    0.375,
+    0.125,
+    0.625,
+    0.625,
+    0.875
+  ],
+  "query lod" : [
+    0
+  ],
+  "raster order groups" : [
+    0
+  ],
+  "rate maps" : [
+    0
+  ],
+  "raytracing" : [
+    0
+  ],
+  "read write textures" : [
+    0
+  ],
+  "sample places settable" : [
+    0
+  ],
+  "sparse tile" : [
+    16384
+  ],
+  "threadgroup memory" : [
+    16384
+  ],
+  "threads per threadgroup" : [
+    512,
+    512,
+    512
+  ],
+  "unified memory" : [
+    0
+  ]
+}

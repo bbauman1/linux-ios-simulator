@@ -1,99 +1,117 @@
 import Foundation
 
-// Meshes in simple shapes. Spheres, cylinders, cones and capsules take their radii, boxes and planes their whole sizes.
+// Meshes in simple shapes. Spheres, cylinders and capsules take their radii, boxes, cones and planes their whole sizes. The order of points and triangles, the normals and the places in a picture are those of Apple's simulator, oddities included: apps index into these.
 
 private typealias V = SIMD3<Float>
 private struct Shape {
   var p: [SIMD4<Float>] = [], n: [SIMD4<Float>] = [], uv: [SIMD4<Float>] = [], quads: [UInt32] = [], triangles: [UInt32] = []
+  var next: UInt32 { UInt32(p.count) }
   mutating func add(_ at: V, _ normal: V, _ u: Float, _ v: Float) { p.append(SIMD4(at, 1)); n.append(SIMD4(normal, 1)); uv.append(SIMD4(u, v, 0, 1)) }
-  /// A grid of points, with its sides going around counterclockwise as seen from outside
-  mutating func grid(_ w: Int, _ h: Int, _ point: (Float, Float) -> (V, V)) {
-    let first = UInt32(p.count), row = UInt32(w + 1)
-    for y in 0...h { for x in 0...w { let u = Float(x) / Float(w), v = Float(y) / Float(h), (a, b) = point(u, v); add(a, b, u, v) } }
-    for y in 0..<UInt32(h) { for x in 0..<UInt32(w) { let i = first + y * row + x; quads += [i, i + 1, i + row + 1, i + row] } }
+  mutating func grid(_ w: Int, _ rows: Int, _ point: (Float, Float) -> (V, V, Float, Float)) { for y in 0...rows { for x in 0...w { let a = point(Float(x) / Float(w), Float(y)); add(a.0, a.1, a.2, a.3) } } }
+  /// Quads between rows of w + 1 points: the corners are the point itself, the next one, the one below it, and the one below. `cut` picks the corners of the two triangles, `quad` those of the whole.
+  mutating func sheet(_ first: UInt32, _ w: Int, _ rows: Int, _ cut: [Int], _ quad: [Int] = []) {
+    let row = UInt32(w + 1)
+    for y in 0..<UInt32(rows) { for x in 0..<UInt32(w) { let i = first + y * row + x, q = [i, i + 1, i + row + 1, i + row]; triangles += cut.map { q[$0] }; quads += quad.map { q[$0] } } }
   }
-  mutating func disc(_ w: Int, _ y: Float, _ r: SIMD2<Float>, up: Bool) {
-    let c = UInt32(p.count), n = V(0, up ? 1 : -1, 0); add(V(0, y, 0), n, 0.5, 0.5)
-    for x in 0...w { let a = Float(x) / Float(w) * 2 * .pi; add(V(r.x * sin(a), y, r.y * cos(a)), n, 0.5 + sin(a) / 2, 0.5 + (up ? -1 : 1) * cos(a) / 2) }
-    for x in 0..<UInt32(w) { triangles += up ? [c, c + x + 1, c + x + 2] : [c, c + x + 2, c + x + 1] }
+  /// Rings that are closed twice: the last point lies on the first, and there is one more quad between the two.
+  mutating func tube(_ first: UInt32, _ w: Int, _ rows: Int) {
+    let row = UInt32(w + 1)
+    for y in 0..<UInt32(rows) { for x in 0...UInt32(w) { let i = first + y * row, a = i + x, b = i + (x + 1) % row; triangles += [a, a + row, b + row]; triangles += [b, a, b + row] } }
+  }
+  mutating func fan(_ center: UInt32, _ first: UInt32, _ w: Int, up: Bool, closed: Bool = true) {
+    let row = UInt32(w + 1); for x in 0..<(closed ? row : row - 1) { let a = first + x, b = first + (x + 1) % row; triangles += up ? [center, b, a] : [center, a, b] }
   }
 }
 extension MDLMesh {
   private convenience init(_ s: Shape, _ inward: Bool, _ g: MDLGeometryType, _ a: (any MDLMeshBufferAllocator)?) {
-    var s = s; s.face()
-    var list: [UInt32], kind = MDLGeometryType.triangles
-    if g == .quads, s.triangles.isEmpty { list = s.quads; kind = .quads } else {
-      list = []
-      for i in stride(from: 0, to: s.quads.count, by: 4) { let q = s.quads; list += [q[i], q[i + 1], q[i + 2]]; list += [q[i], q[i + 2], q[i + 3]] }
-      list += s.triangles
-      // Not the flat ones, at poles
-      var full: [UInt32] = []
-      for i in stride(from: 0, to: list.count, by: 3) { let (a, b, c) = (list[i], list[i + 1], list[i + 2]), (x, y, z) = (s.p[Int(a)], s.p[Int(b)], s.p[Int(c)]); if x != y, y != z, x != z { full += [a, b, c] } }
-      list = full
-    }
-    if inward { list.reverse() }
-    if g == .lines { let n = kind == .quads ? 4 : 3; var out: [UInt32] = []; for f in stride(from: 0, to: list.count, by: n) { for k in 0..<n { out.append(list[f + k]); out.append(list[f + (k + 1) % n]) } }; list = out; kind = .lines }
-    if g == .points { kind = .points; list = (0..<UInt32(s.p.count)).map { $0 } }
+    var list = s.triangles, kind = MDLGeometryType.triangles; if g == .quads, !s.quads.isEmpty { list = s.quads; kind = .quads }
+    if g == .lines { let n = kind == .quads ? 4 : 3; var edges: [UInt32] = []; for i in list.indices { edges.append(list[i]); edges.append(list[i % n == n - 1 ? i - n + 1 : i + 1]) }; list = edges; kind = .lines }
+    if g == .points { kind = .points; list = (0..<s.next).map { $0 } }
     self.init("", [(MDLVertexAttributePosition, .float3, s.p), (MDLVertexAttributeNormal, .float3, inward ? s.n.map { SIMD4(-$0.x, -$0.y, -$0.z, 1) } : s.n), (MDLVertexAttributeTextureCoordinate, .float2, s.uv)], [("", list, nil)], kind, a)
   }
-  private static func round(_ r: V, _ w: Int, _ h: Int, half: Bool) -> Shape {
+  private static func unit(_ v: V, or other: V = V(0, 1, 0)) -> V { let l = (v * v).sum(); return l > 0 ? v / l.squareRoot() : other }
+  /// From the top to the bottom, starting at x
+  private static func ball(_ r: V, _ w: Int, _ h: Int, rows: Int) -> Shape {
     var s = Shape(); let least = r.x == 0 || r.y == 0 || r.z == 0
-    s.grid(max(3, w), max(2, h)) { u, v in
-      let a = u * 2 * .pi, b = (half ? 1 - v : 1 - 2 * v) * .pi / 2, d = V(cos(b) * sin(a), sin(b), cos(b) * cos(a)), n = least ? d : simd_normalize(d / r)
-      return (d * r, n)
+    s.grid(w, rows) { u, y in
+      let v = y / Float(h), a = u * 2 * .pi, b = v * .pi, across = y == 0 || Int(y) == h ? 0 : sin(b), d = V(across * cos(a), cos(b), across * sin(a))
+      return (d * r, least ? d : unit(d / r), u, v)
     }
     return s
   }
   public convenience init(boxWithExtent e: SIMD3<Float>, segments: SIMD3<UInt32>, inwardNormals: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
-    var s = Shape()
-    for axis in 0..<3 { for side: Float in [1, -1] {
-      let i = axis == 0 ? 2 : 0, j = axis == 1 ? 2 : 1, turned = (axis == 2) == (side > 0)
-      s.grid(max(1, Int(segments[i])), max(1, Int(segments[j]))) { u, v in
-        var p = V(), n = V(); p[axis] = side * e[axis] / 2; n[axis] = side; p[i] = (turned ? u - 0.5 : 0.5 - u) * e[i]; p[j] = (axis == 1 ? (side > 0) == turned ? 0.5 - v : v - 0.5 : v - 0.5) * e[j]
-        return (p, n)
-      }
-    } }
+    var s = Shape(); let n = (0..<3).map { max(1, Int(segments[$0])) }
+    // Which way a side looks, and which ways its picture goes, right and down
+    let sides: [(V, V, V)] = [([1, 0, 0], [0, 0, -1], [0, -1, 0]), ([-1, 0, 0], [0, 0, 1], [0, -1, 0]), ([0, 1, 0], [1, 0, 0], [0, 0, 1]), ([0, -1, 0], [1, 0, 0], [0, 0, -1]), ([0, 0, 1], [1, 0, 0], [0, -1, 0]), ([0, 0, -1], [-1, 0, 0], [0, -1, 0])]
+    for (out, right, down) in sides {
+      let w = n[(0..<3).first { right[$0] != 0 }!], h = n[(0..<3).first { down[$0] != 0 }!], first = s.next
+      s.grid(w, h) { u, y in let v = y / Float(h); return ((out / 2 + right * (u - 0.5) + down * (v - 0.5)) * e, out, u, v) }
+      s.sheet(first, w, h, inwardNormals ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2], inwardNormals ? [0, 1, 2, 3] : [0, 3, 2, 1])
+    }
     self.init(s, inwardNormals, geometryType, allocator)
   }
-  public convenience init(sphereWithExtent r: SIMD3<Float>, segments: SIMD2<UInt32>, inwardNormals: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) { self.init(Self.round(r, Int(segments.x), Int(segments.y), half: false), inwardNormals, geometryType, allocator) }
+  public convenience init(sphereWithExtent r: SIMD3<Float>, segments: SIMD2<UInt32>, inwardNormals: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
+    let w = max(3, Int(segments.x)), h = max(2, Int(segments.y)); var s = Self.ball(r, w, h, rows: h); s.sheet(0, w, h, [0, 2, 3, 0, 1, 2])
+    for _ in 0...w { s.add(V(), V(), 0, 0) }  // a row that no triangle uses
+    self.init(s, inwardNormals, geometryType, allocator)
+  }
+  /// Half of a sphere's rows are drawn, and never a cap.
   public convenience init(hemisphereWithExtent r: SIMD3<Float>, segments: SIMD2<UInt32>, inwardNormals: Bool, cap: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
-    var s = Self.round(r, Int(segments.x), Int(segments.y), half: true); if cap { s.disc(max(3, Int(segments.x)), 0, [r.x, r.z], up: false) }; self.init(s, inwardNormals, geometryType, allocator)
+    let w = max(3, Int(segments.x)), h = max(2, Int(segments.y)); var s = Self.ball(r, w, h, rows: h + h % 2); s.sheet(0, w, h / 2, [0, 2, 3, 0, 1, 2])
+    self.init(s, inwardNormals, geometryType, allocator)
   }
   public convenience init(cylinderWithExtent e: SIMD3<Float>, segments: SIMD2<UInt32>, inwardNormals: Bool, topCap: Bool, bottomCap: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
-    var s = Shape(); let w = max(3, Int(segments.x))
-    s.grid(w, max(1, Int(segments.y))) { u, v in let a = u * 2 * .pi; return (V(e.x * sin(a), (v - 0.5) * e.y, e.z * cos(a)), simd_normalize(V(sin(a) * e.z, 0, cos(a) * e.x))) }
-    if topCap { s.disc(w, e.y / 2, [e.x, e.z], up: true) }; if bottomCap { s.disc(w, -e.y / 2, [e.x, e.z], up: false) }
+    var s = Shape(); let w = max(3, Int(segments.x)), h = max(1, Int(segments.y)), y = e.y / 2
+    func ring(_ u: Float) -> V { let a = u * 2 * .pi; return V(-sin(a), 0, cos(a)) }
+    func cap(_ side: Float) { s.grid(w, 0) { u, _ in let d = ring(u); return (d * e + V(0, side * y, 0), V(0, side, 0), 0.5 - d.x / 2, (side > 0 ? 1 : 5) / 6 - side * d.z / 6) } }
+    if bottomCap { cap(-1) }; let sides = s.next
+    s.grid(w, h) { u, row in let d = ring(u) * e, t = row / Float(h); return (d + V(0, (t - 0.5) * e.y, 0), Self.unit(d), u, (2 - t) / 3) }
+    let top = s.next; if topCap { cap(1) }
+    if bottomCap { let c = s.next; s.add(V(0, -y, 0), V(0, -1, 0), 0.5, 5 / 6); s.fan(c, 0, w, up: false) }
+    s.tube(sides, w, h)
+    if topCap { let c = s.next; s.add(V(0, y, 0), V(0, 1, 0), 0.5, 1 / 6); s.fan(c, top, w, up: true) }
     self.init(s, inwardNormals, geometryType, allocator)
   }
+  /// The extent is the whole width here, not the radius. The cap is always there.
   public convenience init(coneWithExtent e: SIMD3<Float>, segments: SIMD2<UInt32>, inwardNormals: Bool, cap: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
-    var s = Shape(); let w = max(3, Int(segments.x)), slope = (e.x + e.z) / 2
-    s.grid(w, max(1, Int(segments.y))) { u, v in let a = u * 2 * .pi, k = 1 - v; return (V(e.x * k * sin(a), (v - 0.5) * e.y, e.z * k * cos(a)), simd_normalize(V(sin(a) * e.y, slope, cos(a) * e.y))) }
-    if cap { s.disc(w, -e.y / 2, [e.x, e.z], up: false) }
+    var s = Shape(); let w = max(3, Int(segments.x)), h = max(1, Int(segments.y)), sides = UInt32(w + 1), n = Float(h)
+    func ring(_ u: Float) -> V { let a = u * 2 * .pi; return V(-sin(a), 0, cos(a)) }
+    s.grid(w, 0) { u, _ in let d = ring(u); return (d * e / 2 - V(0, e.y / 2, 0), V(0, -1, 0), 0.5 + d.x / 2, 5 / 6 - d.z / 6) }
+    s.grid(w, h) { u, row in let d = ring(u), t = row / n, at = d * e / 2 * (1 - t); return (at + V(0, (t - 0.5) * e.y, 0), Self.unit(at - V(0, e.x / e.y / 4, 0)), (1 + d.z) / 4, 2 / 3 - row * 3 / Float(w)) }
+    let c = s.next; s.add(V(0, -e.y / 2, 0), V(0, -1, 0), 0.5, 5 / 6); s.fan(c, 0, w, up: false, closed: false); s.sheet(sides, w, h, [0, 3, 2, 0, 2, 1]);
     self.init(s, inwardNormals, geometryType, allocator)
   }
   public convenience init(capsuleWithExtent e: SIMD3<Float>, cylinderSegments c: SIMD2<UInt32>, hemisphereSegments h: Int32, inwardNormals: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
-    // The height is the whole one, ends included.
-    var s = Shape(); let r = min((e.x + e.z) / 2, e.y / 2), body = e.y - 2 * r, half = max(1, Int(h)), rows = max(1, Int(c.y)), all = 2 * half + rows
-    s.grid(max(3, Int(c.x)), all) { u, v in
-      let i = Int((v * Float(all)).rounded()), a = u * 2 * .pi
+    // The height is the whole one, ends included. What isn't higher than wide becomes a ball.
+    if e.y <= e.x + e.z { self.init(sphereWithExtent: V(e.x, e.y / 2, e.z), segments: [c.x, UInt32(max(2, h))], inwardNormals: inwardNormals, geometryType: geometryType, allocator: allocator); return }
+    var s = Shape(); let r = (e.x + e.z) / 2, body = e.y - 2 * r, half = max(1, Int(h)), rows = max(1, Int(c.y)), all = 2 * (half - 1) + rows, w = max(3, Int(c.x))
+    s.grid(w, all) { u, row in
+      let i = Int(row) + 1, a = u * 2 * .pi
       let b = i <= half ? (Float(i) / Float(half) - 1) * .pi / 2 : i < half + rows ? 0 : Float(i - half - rows) / Float(half) * .pi / 2, y = i <= half ? -body / 2 : i < half + rows ? (Float(i - half) / Float(rows) - 0.5) * body : body / 2
-      let n = V(cos(b) * sin(a), sin(b), cos(b) * cos(a)); return (V(n.x * e.x, n.y * r + y, n.z * e.z), n)
+      let n = V(-cos(b) * sin(a), sin(b), cos(b) * cos(a)), at = V(n.x * e.x, n.y * r + y, n.z * e.z); return (at, n, u, 0.5 - at.y / e.y)
     }
+    let ends = s.next; s.add(V(0, -e.y / 2, 0), V(0, -1, 0), 0.5, 1); s.add(V(0, e.y / 2, 0), V(0, 1, 0), 0.5, 0)
+    s.fan(ends, 0, w, up: false); s.tube(0, w, all); s.fan(ends + 1, ends - UInt32(w + 1), w, up: true)
     self.init(s, inwardNormals, geometryType, allocator)
   }
   /// It lies across the axis with no size. With three sizes it faces x.
   public convenience init(planeWithExtent e: SIMD3<Float>, segments: SIMD2<UInt32>, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
-    var s = Shape(); let w = max(1, Int(segments.x)), h = max(1, Int(segments.y))
-    if e.z == 0 { s.grid(w, h) { u, v in (V((u - 0.5) * e.x, (v - 0.5) * e.y, 0), V(0, 0, 1)) } }
-    else if e.y == 0 { s.grid(w, h) { u, v in (V((u - 0.5) * e.x, 0, (0.5 - v) * e.z), V(0, 1, 0)) } }
-    else { s.grid(w, h) { u, v in (V(0, (v - 0.5) * e.y, (0.5 - u) * e.z), V(1, 0, 0)) } }
-    self.init(s, false, geometryType, allocator)
+    var s = Shape(); let w = max(1, Int(segments.x)), h = max(1, Int(segments.y)), rows = Float(h)
+    if e.z == 0 { s.grid(w, h) { u, y in (V((u - 0.5) * e.x, (y / rows - 0.5) * e.y, 0), V(0, 0, -1), u, y / rows) } }
+    else if e.y == 0 { s.grid(w, h) { u, y in (V((u - 0.5) * e.x, 0, (y / rows - 0.5) * e.z), V(0, 1, 0), u, y / rows) } }
+    else { s.grid(w, h) { u, y in (V(0, (u - 0.5) * e.y, (y / rows - 0.5) * e.z), V(-1, 0, 0), u, y / rows) } }
+    s.sheet(0, w, h, [1, 0, 3, 1, 3, 2], [1, 0, 3, 2]); self.init(s, false, geometryType, allocator)
   }
   public convenience init(icosahedronWithExtent r: SIMD3<Float>, inwardNormals: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
-    var s = Shape(); let t: Float = 1.618034
-    let c: [V] = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]
-    for v in c { let n = simd_normalize(v); s.add(n * r, n, atan2(n.x, n.z) / (2 * .pi) + 0.5, asin(n.y) / .pi + 0.5) }
-    s.triangles = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
+    var s = Shape(); let y = Float(0.2).squareRoot(), out = 2 * y
+    for i in 0..<10 {
+      let upper = i < 5, turn = (upper ? 36 : 0) + 72 * i, a = Float((turn % 360 > 180 ? turn % 360 - 360 : turn % 360)) * .pi / 180, n = V(out * cos(a), upper ? y : -y, out * sin(a))
+      s.add(n * r, n, 0.5 + (a < 0 ? -0.5 : 0.5) * cos(a / 2), (n.y + 1) / 2)
+    }
+    s.add(V(0, r.y, 0), V(0, 1, 0), 0.5, 1); s.add(V(0, -r.y, 0), V(0, -1, 0), 0.5, 0)
+    for i in 0..<UInt32(5) { s.triangles += [10, (i + 1) % 5, i] }
+    for i in 0..<UInt32(5) { let k = (i + 1) % 5; s.triangles += [i, 5 + k, 5 + i, k, 5 + k, i] }
+    for i in 0..<UInt32(5) { s.triangles += [11, 5 + i, 5 + (i + 1) % 5] }
     self.init(s, inwardNormals, geometryType, allocator)
   }
   // Older names. They return MDLMesh, as a class method can't make a subclass here.
@@ -121,15 +139,5 @@ extension MDLMesh {
       list = next
     }
     return MDLMesh(mesh.name, all, [(mesh.parts[submeshIndex].name, list, mesh.parts[submeshIndex].material)], .triangles, mesh.allocator)
-  }
-}
-private extension Shape {
-  /// Turns quads that look away from their normal
-  mutating func face() {
-    for q in stride(from: 0, to: quads.count, by: 4) {
-      func at(_ k: Int) -> V { let v = p[Int(quads[q + k])]; return V(v.x, v.y, v.z) }
-      let m = (0..<4).reduce(V()) { let v = n[Int(quads[q + $1])]; return $0 + V(v.x, v.y, v.z) }
-      if simd_dot(simd_cross(at(2) - at(0), at(3) - at(1)), m) < 0 { quads.swapAt(q + 1, q + 3) }
-    }
   }
 }
