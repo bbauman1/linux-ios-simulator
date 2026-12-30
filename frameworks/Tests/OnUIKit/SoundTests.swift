@@ -2,6 +2,7 @@ import AVFoundation
 import AudioToolbox
 import SceneKit
 import SpriteKit
+import WebKit
 
 /// Moves the simulator's clock.
 let clock = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Double) -> Void).self)
@@ -14,10 +15,12 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
 @main struct SoundTests {
   @MainActor static func main() {
     let ear = Ear(), a = Ear.file("a.wav", 500, 0.5), b = Ear.file("b.wav", 800, 3), c = Ear.file("c.wav", 1300, 0.4)
+    let first = Ear.now; var frames = 0.0
     /// Does something, lets time pass, and gives back what was heard meanwhile.
     func hear(_ seconds: Double, _ what: () -> Void = {}) -> Ear.Heard {
       let start = Ear.now; what()
-      while Ear.now < start + Int64(seconds * 1e9) { clock(1.0 / 60); RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.0 / 60)) }
+      // One frame of the simulator's clock for each sixtieth of a second that went by, or films would jump to keep up with it.
+      while Ear.now < start + Int64(seconds * 1e9) { while frames / 60 < Double(Ear.now - first) / 1e9 { clock(1.0 / 60); frames += 1 }; RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.0 / 120)) }
       let end = Ear.now; usleep(80_000); return ear.heard(start, end)
     }
     func near(_ a: Double, _ b: Double, _ by: Double, _ what: String, line: Int = #line) { check(abs(a - b) <= by, "\(what): \(a), not \(b)", line: line) }
@@ -37,6 +40,17 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     var id = SystemSoundID(0), done = 0; same(AudioServicesCreateSystemSoundID(c as CFURL, &id), 0, "made")
     heard = hear(0.8) { AudioServicesPlaySystemSoundWithCompletion(id) { DispatchQueue.main.async { done += 1 } } }; near(heard.seconds, 0.4, 0.06, "sound"); check(heard.tone(1300) > 0.15, "tone"); same(done, 1, "told")
     heard = hear(0.5) { AudioServicesPlaySystemSound(1104) }; check(heard.seconds > 0.01, "a key's tick")
+
+    // Speech
+    final class Talk: NSObject, AVSpeechSynthesizerDelegate { var words: [NSRange] = [], ends = 0
+      func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { ends += 1 }
+      func speechSynthesizer(_ s: AVSpeechSynthesizer, willSpeakRangeOfSpeechString r: NSRange, utterance: AVSpeechUtterance) { words.append(r) }
+    }
+    let talk = Talk(), person = AVSpeechSynthesizer(); person.delegate = talk
+    heard = hear(2.2) { person.speak(AVSpeechUtterance(string: "Hello from the app")) }; check(heard.seconds > 0.7 && heard.seconds < 2, "speaks: \(heard.seconds)"); same(talk.words.count, 4, "words"); same(talk.ends, 1, "said it")
+    heard = hear(1.5) { person.speak(AVSpeechUtterance(string: "你好")) }; same(heard.seconds, 0, "no voice for it"); same(talk.ends, 2, "but goes on")
+    heard = hear(1) { let fast = AVSpeechUtterance(string: "One two three four five six seven"); fast.rate = 0.6; fast.pitchMultiplier = 1.3; person.speak(fast) }; check(heard.seconds > 0.3, "faster and higher")
+    heard = hear(0.4) { person.pauseSpeaking(at: .immediate) }; check(heard.seconds < 0.05 && person.isPaused, "holds its breath"); heard = hear(0.4) { person.continueSpeaking() }; check(heard.seconds > 0.1, "goes on"); heard = hear(0.3) { person.stopSpeaking(at: .immediate) }; check(heard.seconds < 0.05 && !person.isSpeaking, "stops")
 
     // AVPlayer
     let item = AVPlayerItem(url: b), film = AVPlayer(playerItem: item)
@@ -63,6 +77,10 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     near(heard.tone(1300, to: 0.4), 0.25, 0.06, "SceneKit"); same(over, 1, "over"); same(node.audioPlayers.count, 0, "gone")
     source.loops = true; heard = hear(1) { node.addAudioPlayer(SCNAudioPlayer(source: source)) }; check(heard.tone(1300, from: 0.5) > 0.2, "repeats")
     heard = hear(0.3) { node.removeAllAudioPlayers() }; check(heard.tone(1300, from: 0.1) < 0.01, "removed")
+    // A web page
+    let page = WKWebView(frame: window.bounds); window.addSubview(page); page.loadHTMLString("<p>Tone</p>", baseURL: nil); _ = hear(1.5)
+    heard = hear(3) { page.evaluateJavaScript("const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); g.gain.value = 0.5; o.frequency.value = 600; o.connect(g); g.connect(c.destination); o.start(); 1") { _, _ in } }
+    let sounding = heard.left.firstIndex { abs($0) > 0.01 }.map { Double($0) / 48000 } ?? 3; check(sounding < 2, "a page is heard, after \(sounding) s"); near(heard.tone(600, from: sounding + 0.2, to: sounding + 0.7), 0.5, 0.03, "without gaps")
     finish("Sound")
   }
 }
