@@ -34,6 +34,13 @@
    "sha": "c21b755026cc9f9dd6b50272b9de05dcbfcf19e8",
    "title": "Undo, documents, keyboard keys, link menus and badges",
    "since": 1798603034.1673305
+  },
+  {
+   "pr": 238,
+   "branch": "compiler/interop",
+   "sha": "a3c6fa216234267589017f56ecdfb807b74d79af",
+   "title": "Run SwiftUI apps on our own compiler, with Core Data and separately built frameworks",
+   "since": 1798603046.341583
   }
  ],
  "refused": {},
