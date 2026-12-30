@@ -103,6 +103,14 @@
    "title": "Layouts that refill themselves, moving masks, links in running apps, and what library examples need",
    "body": "Found by building and running the example apps of open source UIKit libraries, unedited: NVActivityIndicatorView, Charts, Lottie, Tabman, SwipeCellKit, InputBarAccessoryView and others.\n\n**Fixes**\n- A view that takes its subviews out and puts new ones in during its own layout no longer starts the next layout pass with that. NVActivityIndicatorView's example needed 5.2 GB and over a minute to come up, and now needs 211 MB.\n- Animations on a layer's mask run. They never started, so shimmering placeholders stood still.\n- Library views in storyboards and XIBs are found when only their base class's file imports UIKit. Charts' pages stopped with an error before.\n- `mutableCopy()` of a paragraph style gives an `NSMutableParagraphStyle` in Swift.\n- Objects made from a class held in a variable get that class.\n- A back button whose title doesn't fit beside the page's title reads \"Back\", or shows only its arrow.\n- Bars are as high as the constraints inside them ask, second texts of rows wrap when they may, and reused cells have their size before they are filled.\n- Keyframe animations along a path keep their key times and curves, translations move by keyframes and along paths, and a presentation layer knows its layer's animations.\n\n**New**\n- Links open in the running app: app and scene delegates, web activities, `onOpenURL` and `onContinueUserActivity`. An app that isn't running yet is not started by a link, and with the Objective-C compiler web links don't reach delegates yet.\n\nThe toolbar test now expects 49 points, the height measured on iOS 18.0; it failed on main since the bars were corrected.\n\nChecked: 3,623 Objective-C checks pass. Ten UIKit test apps compared with Apple's iOS 18 pictures look as they did before.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798668812.6885788
+  },
+  {
+   "pr": 1000041,
+   "branch": "frameworks/system-modules",
+   "sha": "fd2c242ad99ed378ce7d2b8024ded20547902caa",
+   "title": "Vision, Apple Pay and Wallet, health records, 3D files and particles, and true constants",
+   "body": "**New behaviour**\n- **Vision**: rectangles, documents, contours, text areas, horizon, saliency, foreground and person masks, registration, optical flow, tracking, trajectories and feature prints, in the `VN` classes and in the newer Swift API. It is classic image processing of our own. Requests that need Apple's trained models give no results and say so.\n- **PassKit**: a payment sheet with a made-up card, passes from `.pkpass` files, their view and library, and the buttons.\n- **HealthKit**: electrocardiograms, hearing tests, prescriptions, moods, questionnaires, documents, workout sessions and their live builder.\n- **SceneKit**: Collada files, particles, constraints, bones and morphing, animations of materials, lights and cameras.\n- **UserNotifications**: triggers by place.\n- **Intents**: the classes of an app's `.intentdefinition` files, which simbuild now generates.\n- **Sound**: the sequencer, audio units of an app's own, and what AudioKit needs.\n- **Natural Language**: an app's own word lists and vectors, and a simple mood score.\n- **CloudKit** zones by operation, **Photos** history since a change token, loading more properties of films, network connections with TLS as a server, reading and writing geometry with `NSCoder`.\n- True values for about 1,600 constants, and Apple's parents for about 170 classes and 180 protocols.\n\n**Fixes**\n- `scripts/get-objc-compiler.sh` had lost the line that reads `--only-compiler` in a merge, and stopped with \"unbound variable\".\n- Generated names that do nothing had hidden working ones, for example the identifiers of MusicKit's items.\n- A SceneKit constraint that looks for obstacles no longer runs into itself.\n\n**Limits**: `frameworks/README.md` lists what is missing in each module.\n\n**Tests**: 52 test programs on UIKit and the tests of the changed modules without UIKit pass, as do simbuild's 104.\n\n**Also**\n- Vision reads printed text with Tesseract, if it is installed.\n- simd: `abs`, `min` and `max` of vectors are second choice for the compiler, so that comparisons of plain numbers type-check quickly.\n- Names for ClassKitUI and SecureElementCredential; `CKQueryNotification.recordFields`.",
+   "since": 1798668883.5366619
   }
  ],
  "refused": {
@@ -113,8 +121,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798668869.5744724,
-  "beat": 1798668869.5744724
+  "since": 1798668885.597599,
+  "beat": 1798668885.597599
  },
  "limit": 8,
  "runs": [
@@ -411,7 +419,7 @@
   1000030,
   482
  ],
- "last": 1000040,
+ "last": 1000041,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
