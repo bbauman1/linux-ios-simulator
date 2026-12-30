@@ -7,6 +7,7 @@ NSString *const UIKeyInputHome = @"UIKeyInputHome", *const UIKeyInputEnd = @"UIK
 
 @implementation UICommand { @protected SEL _action; id _propertyList; }
 @synthesize title = _title, image = _image;
+- (void)performWithSender:(id)s target:(id)t { [UIApplication.sharedApplication sendAction:_action to:t from:s ?: self forEvent:nil]; }
 + (instancetype)commandWithTitle:(NSString *)t image:(UIImage *)i action:(SEL)a propertyList:(id)p {
   UICommand *c = [self new];
   c.title = t; c.image = i; c->_action = a; c->_propertyList = p;

@@ -148,6 +148,7 @@ enum EdgeFade {
         var sharp = RenderNode(id: -id - (30 << 41), frame: CGRect(origin: .zero, size: area.size))
         sharp.children = children
         sharp.clip = Path(CGRect(x: 0, y: start, width: area.width, height: end - start))
+        sharp.clipLetsTouchesIn = true
         sharp.contentShape = Path(CGRect(origin: .zero, size: area.size))
         return [sharp] + (start > 0.5 ? [strip(31, 0, start, towardsEnd: false)] : []) + (end < area.height - 0.5 ? [strip(35, end, area.height, towardsEnd: true)] : [])
     }

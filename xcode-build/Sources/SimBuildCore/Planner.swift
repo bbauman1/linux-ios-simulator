@@ -526,7 +526,7 @@ public final class Planner {
         flags.append("-I" + layout.derived)
         if !host {
             if target.package == nil { flags.append("-F" + layout.products) }
-            if !isLinuxPackage(target) { flags += toolchain.headerSearchPaths.map { "-I" + $0 } }
+            if !isLinuxPackage(target) || toolchain.objcInterop { flags += toolchain.headerSearchPaths.map { "-I" + $0 } }
             flags += toolchain.frameworkSearchPaths.map { "-F" + $0 }
         }
         return flags
@@ -609,7 +609,8 @@ public final class Planner {
         var prepared: [String] = []
         if !host {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
-            if simulated { arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] } }
+            // With interop, Linux's code gets its Dispatch and Foundation from there too.
+            if simulated || toolchain.objcInterop { arguments += toolchain.moduleSearchPaths.flatMap { ["-I", $0] } }
             for name in extraModules.sorted() { arguments += (toolchain.modulePathsWhenImported[name] ?? []).flatMap { ["-I", $0] } }
             arguments += toolchain.frameworkSearchPaths.flatMap { ["-F", $0] }
             if target.package == nil { arguments += ["-F", layout.products] }
@@ -650,7 +651,9 @@ public final class Planner {
                 arguments += ["-vfsoverlay", overlay]
                 prepared.append(overlay)
             }
-            arguments += toolchain.swiftFlags
+            var flags = toolchain.swiftFlags
+            if !simulated, let index = flags.firstIndex(of: "-simulate-ios"), index > 0 { flags.removeSubrange(index - 1...index) }
+            arguments += flags
         }
         let bridging = settings.string("SWIFT_OBJC_BRIDGING_HEADER")
         var bridgingInputs: [String] = []

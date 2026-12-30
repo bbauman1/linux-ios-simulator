@@ -4,10 +4,11 @@
 # Runs after build-hosting.sh. ONLY="MediaPlayer" builds some of them again.
 set -euo pipefail
 build=$(realpath "$1"); lib=$build/lib; cd "$(dirname "$0")/.."
+source scripts/side-by-side.sh
 work=$(mktemp -d); trap 'rm -r "$work"' EXIT
-module() {  # name, extra flags
+module() { [ -n "${ONLY:-}" ] && [[ " $ONLY " != *" $1 "* ]] || start "$1" build "$@"; }
+build() {  # name, extra flags
   local name=$1 dir=$PWD/Sources/$1 files=() f; shift
-  [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $name "* ]] || return 0
   # Classes that inherit from UIKit's need simrewrite, as an app's do. It writes only the files that it changes.
   mkdir -p "$work/$name"
   "$build/simrewrite" --selectors "$build/selectors.json" --module "$name" --output "$work/$name" "$dir"/*.swift
@@ -17,7 +18,7 @@ module() {  # name, extra flags
     -Xlinker -rpath-link -Xlinker "${GNUSTEP:-/opt/openswift/gnustep}/lib" -enable-experimental-feature SymbolLinkageMarkers \
     -Xfrontend -disable-cross-import-overlays "$@" "${files[@]}"
 }
-# In order: a module comes after the ones that it imports. A file that needs SwiftUI and UIKit together imports _SwiftUI_UIKit itself.
+# In order: a module comes after the ones that it imports, and waits for those only. A file that needs SwiftUI and UIKit together imports _SwiftUI_UIKit itself.
 module XCTestAdditions
 module WebKit
 module SafariServices
@@ -55,4 +56,5 @@ if [ -f "$lib/libSwiftUI.so" ]; then
   module _SceneKit_SwiftUI
   module _WebKit_SwiftUI
 fi
+finish_all
 "$PWD/scripts/build-services.sh" "$build"

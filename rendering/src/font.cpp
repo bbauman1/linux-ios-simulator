@@ -571,7 +571,9 @@ SrFont *sr_font_create_postscript(const char *ps, double size) {
         auto &f = r.faces[i];
         if (f.postscript == ps) return make(i, f.family, size > 0 ? size : 17, f.weight, f.italic);
     }
-    return ps ? ios_font(ps, size) : nullptr;
+    SrFont *f = ps ? ios_font(ps, size) : nullptr;
+    if (f) f->asked = ps;
+    return f;
 }
 SrFont *sr_font_copy_monospaced_digits(const SrFont *f) {
     if (!f) return nullptr;
@@ -607,7 +609,7 @@ size_t sr_font_family_name(const SrFont *f, char *buf, size_t cap) {
 }
 size_t sr_font_postscript_name(const SrFont *f, char *buf, size_t cap) {
     Lock l(text_mutex());
-    return copy_name(f && f->face >= 0 ? registry().faces[f->face].postscript : "", buf, cap);
+    return copy_name(f && !f->asked.empty() ? f->asked : f && f->face >= 0 ? registry().faces[f->face].postscript : "", buf, cap);
 }
 bool sr_font_glyphs(const SrFont *f, const uint16_t *u, uint16_t *g, int32_t n) {
     if (!f || !u || !g) return false;
