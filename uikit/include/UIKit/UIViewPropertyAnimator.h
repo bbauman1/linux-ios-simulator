@@ -15,6 +15,12 @@ typedef NS_ENUM(NSInteger, UIViewAnimatingPosition) { UIViewAnimatingPositionEnd
 - (void)stopAnimation:(BOOL)withoutFinishing;
 - (void)finishAnimationAtPosition:(UIViewAnimatingPosition)finalPosition;
 @end
+@protocol UIViewImplicitlyAnimating <UIViewAnimating>
+@optional
+- (void)addAnimations:(void (^)(void))animations delayFactor:(CGFloat)delayFactor;
+- (void)addAnimations:(void (^)(void))animations;
+- (void)addCompletion:(void (^)(UIViewAnimatingPosition finalPosition))completion;
+@end
 
 typedef NS_ENUM(NSInteger, UITimingCurveType) { UITimingCurveTypeBuiltin, UITimingCurveTypeCubic, UITimingCurveTypeSpring, UITimingCurveTypeComposed };
 @class UICubicTimingParameters, UISpringTimingParameters;
@@ -38,7 +44,7 @@ typedef NS_ENUM(NSInteger, UITimingCurveType) { UITimingCurveTypeBuiltin, UITimi
 @property(nonatomic, readonly) CGVector initialVelocity;
 @end
 
-@interface UIViewPropertyAnimator : NSObject <UIViewAnimating, NSCopying>
+@interface UIViewPropertyAnimator : NSObject <UIViewImplicitlyAnimating, NSCopying>
 - (instancetype)initWithDuration:(NSTimeInterval)duration timingParameters:(id<UITimingCurveProvider>)parameters NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithDuration:(NSTimeInterval)duration curve:(UIViewAnimationCurve)curve animations:(void (^_Nullable)(void))animations;
 - (instancetype)initWithDuration:(NSTimeInterval)duration controlPoint1:(CGPoint)point1 controlPoint2:(CGPoint)point2 animations:(void (^_Nullable)(void))animations;

@@ -1,0 +1,131 @@
+#import <AVFoundation/AVFoundation.h>
+#import <Accelerate/Accelerate.h>
+#import <CoreImage/CoreImage.h>
+#import <CoreMotion/CoreMotion.h>
+#import <Photos/Photos.h>
+#import <UIKit/UIKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <Vision/Vision.h>
+static int passed, failed;
+#define CHECK(x) ((x) ? (void)passed++ : (void)(failed++, printf("FAILED line %d: %s\n", __LINE__, #x)))
+static BOOL wait(dispatch_semaphore_t s) {
+  for (int i = 0; i < 200; i++) {
+    if (!dispatch_semaphore_wait(s, DISPATCH_TIME_NOW)) return YES;
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+  }
+  return NO;
+}
+static BOOL near(int a, int b) { return abs(a - b) <= 2; }
+static BOOL is(const uint8_t *p, int a, int b, int c, int d) { return near(p[0], a) && near(p[1], b) && near(p[2], c) && near(p[3], d); }
+
+int main(void) {
+  @autoreleasepool {
+    // Pixel buffers and pools
+    CVPixelBufferRef b = NULL;
+    CHECK(CVPixelBufferCreate(NULL, 5, 4, kCVPixelFormatType_32BGRA, NULL, &b) == kCVReturnSuccess && CVPixelBufferGetBytesPerRow(b) >= 20 && !CVPixelBufferGetPlaneCount(b));
+    CVPixelBufferRef yuv = NULL;
+    CHECK(CVPixelBufferCreate(NULL, 5, 3, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, NULL, &yuv) == 0 && CVPixelBufferGetPlaneCount(yuv) == 2 && CVPixelBufferGetHeightOfPlane(yuv, 1) == 2);
+    CVPixelBufferRelease(yuv);
+    CHECK(CVPixelBufferCreate(NULL, 5, 3, 'nope', NULL, &yuv) == kCVReturnInvalidPixelFormat);
+    CVPixelBufferPoolRef pool = NULL;
+    NSDictionary *kind = @{(id)kCVPixelBufferWidthKey: @8, (id)kCVPixelBufferHeightKey: @8, (id)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA)}, *one = @{(id)kCVPixelBufferPoolAllocationThresholdKey: @1};
+    CHECK(CVPixelBufferPoolCreate(NULL, NULL, (__bridge CFDictionaryRef)kind, &pool) == 0);
+    CVPixelBufferRef p1 = NULL, p2 = NULL;
+    @autoreleasepool {
+      CHECK(CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(NULL, pool, (__bridge CFDictionaryRef)one, &p1) == 0 && CVPixelBufferGetWidth(p1) == 8);
+      CHECK(CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(NULL, pool, (__bridge CFDictionaryRef)one, &p2) == kCVReturnWouldExceedAllocationThreshold);
+    }
+    CVPixelBufferRelease(p1);
+    CHECK(CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(NULL, pool, (__bridge CFDictionaryRef)one, &p2) == 0);
+    CVPixelBufferRelease(p2);
+    CVPixelBufferPoolRelease(pool);
+
+    // Samples
+    CMFormatDescriptionRef d = NULL;
+    CMSampleBufferRef s = NULL, s2 = NULL;
+    CMSampleTimingInfo at = {CMTimeMake(1, 30), CMTimeMake(5, 30), kCMTimeInvalid}, then = {CMTimeMake(1, 30), CMTimeMake(9, 30), kCMTimeInvalid};
+    CHECK(CMVideoFormatDescriptionCreateForImageBuffer(NULL, b, &d) == 0 && CMVideoFormatDescriptionGetDimensions(d).width == 5);
+    CHECK(CMSampleBufferCreateForImageBuffer(NULL, b, true, NULL, NULL, d, &at, &s) == 0 && CMSampleBufferGetImageBuffer(s) == b);
+    CHECK(CMSampleBufferCreateCopyWithNewTiming(NULL, s, 1, &then, &s2) == 0 && CMSampleBufferGetPresentationTimeStamp(s2).value == 9 && CMSampleBufferGetPresentationTimeStamp(s).value == 5);
+    CFRelease(s), CFRelease(s2), CFRelease(d);
+    CHECK([NSValue valueWithCMTime:CMTimeMake(3, 4)].CMTimeValue.value == 3);
+
+    // Core Image: a red picture with a blue square in its lower left corner, turned and drawn into a buffer
+    CIImage *red = [[CIImage imageWithColor:[CIColor colorWithRed:1 green:0 blue:0]] imageByCroppingToRect:CGRectMake(0, 0, 5, 4)];
+    CIImage *blue = [[CIImage imageWithColor:[CIColor colorWithRed:0 green:0 blue:1]] imageByCroppingToRect:CGRectMake(0, 0, 2, 2)];
+    CIImage *both = [blue imageByCompositingOverImage:red];
+    CHECK(CGRectEqualToRect(both.extent, CGRectMake(0, 0, 5, 4)));
+    CIContext *context = [CIContext contextWithOptions:nil];
+    [context render:both toCVPixelBuffer:b];
+    uint8_t *base = CVPixelBufferGetBaseAddress(b);
+    size_t row = CVPixelBufferGetBytesPerRow(b);
+    CHECK(is(base, 0, 0, 255, 255) && is(base + 3 * row, 255, 0, 0, 255) && is(base + 3 * row + 16, 0, 0, 255, 255));  // BGRA, first row on top
+    // Where the lower left corner of the stored picture (last row, column 0) is seen, counted from the top left. EXIF's numbers say
+    // on which sides row 0 and column 0 are seen: 5 is left and top, 6 right and top, 7 right and bottom, 8 left and bottom.
+    CGPoint corner[9] = {[1] = {0, 3}, [2] = {4, 3}, [3] = {4, 0}, [4] = {0, 0}, [5] = {3, 0}, [6] = {0, 0}, [7] = {0, 4}, [8] = {3, 4}};
+    for (int o = 1; o <= 8; o++) {
+      CIImage *turned = [both imageByApplyingOrientation:o];
+      CGSize size = o > 4 ? CGSizeMake(4, 5) : CGSizeMake(5, 4);
+      CHECK(CGRectEqualToRect(turned.extent, (CGRect){{0, 0}, size}));
+      CGImageRef image = [context createCGImage:turned fromRect:turned.extent];
+      uint8_t px[5 * 5 * 4] = {0};
+      CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+      CGContextRef c = CGBitmapContextCreate(px, size.width, size.height, 8, size.width * 4, rgb, kCGImageAlphaPremultipliedLast);
+      CGContextDrawImage(c, (CGRect){{0, 0}, size}, image);
+      CGContextRelease(c), CGColorSpaceRelease(rgb), CGImageRelease(image);
+      CGPoint seen = corner[o];
+      if (!is(px + (int)(seen.y * size.width + seen.x) * 4, 0, 0, 255, 255)) printf("orientation %d\n", o), failed++;
+      else passed++;
+    }
+    CHECK([[CIDetector detectorOfType:CIDetectorTypeFace context:nil options:nil] featuresInImage:both].count == 0);
+    CVPixelBufferRelease(b);
+
+    // Accelerate
+    uint8_t in[4 * 4 * 4], out[4 * 4 * 4];
+    for (int i = 0; i < 16; i++) in[i * 4] = i % 4 < 2 ? 0 : 200, in[i * 4 + 1] = 100, in[i * 4 + 2] = i * 10, in[i * 4 + 3] = 255;
+    vImage_Buffer from = {in, 4, 4, 16}, to = {out, 4, 4, 16}, small = {out, 1, 2, 8};
+    CHECK(!vImageScale_ARGB8888(&from, &small, NULL, 0) && is(out, 0, 100, 65, 255) && is(out + 4, 200, 100, 85, 255));
+    CHECK(!vImageBoxConvolve_ARGB8888(&from, &to, NULL, 0, 0, 1, 3, NULL, kvImageEdgeExtend) && is(out, 0, 100, 3, 255) && is(out + 4, 67, 100, 10, 255));
+    CHECK(vImageBoxConvolve_ARGB8888(&from, &to, NULL, 0, 0, 2, 2, NULL, kvImageEdgeExtend) == kvImageInvalidKernelSize);
+    int16_t swap[16] = {0, 256, 0, 0, 256, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 256};
+    CHECK(!vImageMatrixMultiply_ARGB8888(&from, &to, swap, 256, NULL, NULL, 0) && is(out + 8, 100, 200, 10, 255));
+
+    // No camera, no photos, no motion
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    __block BOOL said = YES;
+    [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted) { said = granted, dispatch_semaphore_signal(done); }];
+    CHECK(wait(done) && !said && ![AVCaptureDevice defaultDeviceWithMediaType:AVMediaTypeVideo]);
+    AVAssetExportSession *e = [AVAssetExportSession exportSessionWithAsset:[AVURLAsset URLAssetWithURL:[NSURL fileURLWithPath:@"/none.mp4"] options:nil] presetName:AVAssetExportPresetPassthrough];
+    [e exportAsynchronouslyWithCompletionHandler:^{ dispatch_semaphore_signal(done); }];
+    CHECK(wait(done) && e.status == AVAssetExportSessionStatusFailed && e.error.code == AVErrorUnknown);
+    AVMutableComposition *movie = [AVMutableComposition composition];
+    AVMutableCompositionTrack *track = [movie addMutableTrackWithMediaType:AVMediaTypeVideo preferredTrackID:kCMPersistentTrackID_Invalid];
+    CHECK([track insertTimeRange:CMTimeRangeMake(kCMTimeZero, CMTimeMake(2, 1)) ofTrack:track atTime:CMTimeMake(1, 1) error:nil] && CMTimeGetSeconds(movie.duration) == 3 && track.segments.count == 1);
+    AVMutableVideoComposition *v = [AVMutableVideoComposition videoComposition];
+    v.renderSize = CGSizeMake(3, 2);
+    CHECK([(AVVideoComposition *)[v copy] renderSize].width == 3);
+    CHECK(CGRectEqualToRect(AVMakeRectWithAspectRatioInsideRect(CGSizeMake(2, 1), CGRectMake(0, 0, 10, 10)), CGRectMake(0, 2.5, 10, 5)));
+    PHFetchResult *none = [PHAsset fetchAssetsWithOptions:nil];
+    int seen = 0;
+    for (id x in none) (void)x, seen++;
+    CHECK(!none.count && !none.firstObject && !seen);
+    [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{} completionHandler:^(BOOL ok, NSError *error) { said = ok || !error, dispatch_semaphore_signal(done); }];
+    CHECK(wait(done) && !said);
+    CHECK(![CMMotionManager new].deviceMotionAvailable);
+
+    // Types, and what SIMFoundation adds
+    CHECK([[UTType typeWithFilenameExtension:@"JPG"] isEqual:UTTypeJPEG] && [UTTypeHEIC conformsToType:UTTypeImage] && ![UTTypeMP3 conformsToType:UTTypeImage]);
+    NSString *text = @"See https://example.com/a?b=1. Or www.example.org, or call +1 (555) 010-9999 before 10:30.";
+    NSArray<NSTextCheckingResult *> *found = [[NSDataDetector dataDetectorWithTypes:NSTextCheckingTypeLink | NSTextCheckingTypePhoneNumber error:nil] matchesInString:text options:0 range:NSMakeRange(0, text.length)];
+    CHECK(found.count == 3 && [found[0].URL.absoluteString isEqual:@"https://example.com/a?b=1"] && [[text substringWithRange:found[1].range] isEqual:@"www.example.org"] && [found.lastObject.phoneNumber isEqual:@"+1 (555) 010-9999"]);
+    NSString *escaped = CFBridgingRelease(CFURLCreateStringByAddingPercentEscapes(NULL, CFSTR("a b&é/"), NULL, CFSTR("&"), kCFStringEncodingUTF8));
+    CHECK([escaped isEqual:@"a%20b%26%C3%A9/"]);
+    CHECK([CFBridgingRelease(CFURLCreateStringByReplacingPercentEscapesUsingEncoding(NULL, (__bridge CFStringRef)escaped, CFSTR(""), kCFStringEncodingUTF8)) isEqual:@"a b&é/"]);
+    NSURL *self_ = [NSURL fileURLWithPath:@"/proc/self/exe"];
+    CHECK([[NSURL URLByResolvingBookmarkData:[self_ bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil] options:0 relativeToURL:nil bookmarkDataIsStale:NULL error:nil].path isEqual:@"/proc/self/exe"]);
+    NSError *error = nil;
+    CHECK(![NSData dataWithContentsOfFile:@"/none" options:NSDataReadingMappedIfSafe error:&error] && error);
+  }
+  printf("%d passed, %d failed\n", passed, failed);
+  return failed != 0;
+}

@@ -3,7 +3,8 @@
 #   name  recipe  [flags]
 #
 # recipe  An icon from Phosphor ("star"), its solid version ("star!"), or one of our own
-#         drawings in scripts/own_icons.py ("own:capsule", "own:capsule!").
+#         drawings in scripts/own_icons.py ("own:capsule", "own:capsule!") or
+#         scripts/soft_icons.py ("soft:lock", "soft:lock!").
 #         Changes follow after "|", applied in order:
 #           rot=<degrees clockwise>  flipx  flipy  scale=<n>
 #           with=<icon or number>@<centre x>,<centre y>,<size>   add a second icon (cut it out of a solid one)
@@ -33,7 +34,7 @@ equal equals
 plusminus own:plus_minus
 plus.forwardslash.minus plus-minus
 xmark x
-checkmark check
+checkmark soft:checkmark
 questionmark question-mark
 exclamationmark exclamation-mark
 exclamationmark.2 own:exclamation2
@@ -51,7 +52,7 @@ greaterthan greater-than
 nosign prohibit
 curlybraces brackets-curly
 chevron.left.forwardslash.chevron.right code
-ellipsis own:ellipsis
+ellipsis soft:ellipsis
 ellipsis.vertical own:ellipsis|rot=90
 textformat text-aa
 textformat.size own:two_sizes
@@ -68,17 +69,17 @@ character.cursor.ibeam own:letter_cursor
 abc own:letters_abc
 
 # --- chevrons
-chevron.up caret-up
-chevron.down caret-down
-chevron.left caret-left
-chevron.right caret-right
-chevron.backward caret-left
-chevron.forward caret-right
+chevron.up soft:chevron_wide|rot=180
+chevron.down soft:chevron_wide
+chevron.left soft:chevron|flipx
+chevron.right soft:chevron
+chevron.backward soft:chevron|flipx
+chevron.forward soft:chevron
 chevron.compact.up own:compact|rot=-90
 chevron.compact.down own:compact|rot=90
 chevron.compact.left own:compact|rot=180
 chevron.compact.right own:compact
-chevron.up.chevron.down caret-up-down
+chevron.up.chevron.down soft:chevrons_up_down
 chevron.left.2 caret-double-left
 chevron.right.2 caret-double-right
 chevron.up.2 caret-double-up
@@ -106,8 +107,8 @@ arrow.left.arrow.right arrows-left-right
 arrow.up.and.down arrows-vertical
 arrow.left.and.right arrows-horizontal
 arrow.up.and.down.and.arrow.left.and.right arrows-out-cardinal
-arrow.clockwise arrow-clockwise
-arrow.counterclockwise arrow-counter-clockwise
+arrow.clockwise own:skip|flipx
+arrow.counterclockwise own:skip
 arrow.triangle.2.circlepath arrows-clockwise
 arrow.2.circlepath arrows-clockwise
 arrow.2.squarepath repeat
@@ -153,8 +154,8 @@ arrowtriangle.left own:play|rot=180 f
 arrowtriangle.right own:play f
 arrow.up.bin trash-simple|with=arrow-up@128,144,76 f
 arrow.down.app own:app|with=arrow-down@128,128,96 f
-arrow.up.doc file-arrow-up f
-arrow.down.doc file-arrow-down f
+arrow.up.doc soft:doc|with=arrow-up@128,150,84 f
+arrow.down.doc soft:doc|with=arrow-down@128,150,84 f
 arrow.clockwise.icloud cloud|with=arrow-clockwise@148,136,80 f
 goforward arrow-clockwise
 gobackward arrow-counter-clockwise
@@ -164,24 +165,24 @@ goforward.15 own:skip|flipx|with=15@128,140,88
 gobackward.15 own:skip|with=15@128,140,88
 goforward.30 own:skip|flipx|with=30@128,140,88
 gobackward.30 own:skip|with=30@128,140,88
-rotate.left square|at=104,164,144|over=-arrow-arc-left@148,56,144 f
-rotate.right square|at=152,164,144|over=-arrow-arc-right@108,56,144 f
+rotate.left soft:square|at=104,164,144|over=-arrow-arc-left@148,56,144 f
+rotate.right soft:square|at=152,164,144|over=-arrow-arc-right@108,56,144 f
 clock.arrow.circlepath clock-counter-clockwise
 clock.arrow.2.circlepath arrows-clockwise|with=own:clock_hands@132,128,64
 
 # --- sharing, editing, documents
-square.and.arrow.up export f
-square.and.arrow.down download-simple f=download-simple!
-square.and.arrow.up.on.square square|at=92,164,144|over=-export@164,108,168 f=square!|at=92,164,144|over=export@164,108,168
-square.and.arrow.down.on.square square|at=92,164,144|over=-download-simple@164,108,168
-square.and.pencil note-pencil
-rectangle.and.pencil.and.ellipsis own:rectangle|with=own:ellipsis@104,140,104|over=pencil-simple@192,72,112
-rectangle.portrait.and.arrow.right sign-out f=sign-out!
-rectangle.portrait.and.arrow.forward sign-out f=sign-out!
-arrow.up.right.square arrow-square-up-right f
+square.and.arrow.up soft:box_arrow_up f
+square.and.arrow.down soft:box_arrow_down f
+square.and.arrow.up.on.square soft:box_arrow_up_2 f
+square.and.arrow.down.on.square soft:box_arrow_down_2
+square.and.pencil soft:square_pencil
+rectangle.and.pencil.and.ellipsis soft:rectangle|with=own:ellipsis@104,140,104|over=pencil-simple@192,72,112
+rectangle.portrait.and.arrow.right soft:door_arrow f
+rectangle.portrait.and.arrow.forward soft:door_arrow f
+arrow.up.right.square soft:square|with=arrow-up-right@128,128,88 f
 arrow.up.forward.app arrow-square-out f
-arrow.up.forward.square arrow-square-up-right f
-pencil pencil-simple s
+arrow.up.forward.square soft:square|with=arrow-up-right@128,128,88 f
+pencil soft:pencil s
 pencil.line pencil-simple-line
 pencil.and.outline pencil-simple-line ~
 pencil.and.ruler pencil-ruler f
@@ -202,58 +203,58 @@ ruler ruler f
 scissors scissors
 paperclip paperclip
 link link b=plus
-doc file f b=plus,ellipsis,gearshape
-document file f b=plus
-doc.text file-text f
-document.text file-text f
-doc.richtext own:page_rich f
-doc.plaintext own:page_text f
-doc.on.doc copy f
-document.on.document copy f
-doc.on.clipboard clipboard|at=108,116,200|over=file@172,168,144 f
-document.on.clipboard clipboard|at=108,116,200|over=file@172,168,144 f
-doc.append own:page_text|at=100,108,176|over=own:page_text@164,148,176 f
+doc soft:doc f b=plus,ellipsis,gearshape
+document soft:doc f b=plus
+doc.text soft:doc_text f
+document.text soft:doc_text f
+doc.richtext soft:page_rich f
+doc.plaintext soft:page_text f
+doc.on.doc soft:two_docs f
+document.on.document soft:two_docs f
+doc.on.clipboard soft:clipboard|at=108,116,200|over=soft:doc@172,168,144 f
+document.on.clipboard soft:clipboard|at=108,116,200|over=soft:doc@172,168,144 f
+doc.append soft:page_text|at=100,108,176|over=soft:page_text@164,148,176 f
 doc.zipper file-zip
-doc.text.magnifyingglass file-magnifying-glass
-doc.viewfinder own:corners|with=file@128,128,112 f=own:corners|with=file!@128,128,112
-clipboard clipboard f
-list.clipboard clipboard-text f
-list.bullet.clipboard clipboard-text f
-note note-blank
+doc.text.magnifyingglass soft:doc|with=magnifying-glass@126,150,88
+doc.viewfinder own:corners|with=soft:doc@128,128,112 f=own:corners|with=soft:doc!@128,128,112
+clipboard soft:clipboard f
+list.clipboard soft:clipboard_text f
+list.bullet.clipboard soft:clipboard_text f
+note soft:note
 note.text note b=plus
-newspaper newspaper f
+newspaper soft:newspaper f
 book book-open f
 books.vertical books f
 book.closed book f
 text.book.closed book|with=text-align-left@136,96,80 f
 character.book.closed book|with=own:letter_a@136,96,72 f
-menucard own:page|with=fork-knife@128,128,104 f
+menucard soft:page|with=fork-knife@128,128,104 f
 magazine book-open f ~
-bookmark bookmark-simple f s
-folder folder-simple f b=plus,minus,person.crop,gearshape,questionmark
-tray tray f
-tray.2 tray|at=128,76,128|with=tray@128,196,112 f=tray!|at=128,76,120|over=tray@128,196,120
-tray.full tray|with=own:two_lines@128,92,104 f
-tray.and.arrow.down tray-arrow-down f
-tray.and.arrow.up tray-arrow-up f
-archivebox archive f
-externaldrive hard-drive f b=plus,checkmark
-internaldrive hard-drive f
+bookmark soft:bookmark f s
+folder soft:folder f b=plus,minus,person.crop,gearshape,questionmark
+tray soft:tray f
+tray.2 soft:two_trays f
+tray.full soft:tray_full f
+tray.and.arrow.down soft:tray_arrow_down f
+tray.and.arrow.up soft:tray_arrow_up f
+archivebox soft:archive_box f
+externaldrive soft:drive f b=plus,checkmark
+internaldrive soft:drive f
 opticaldiscdrive own:disc_drive f
-trash trash f s
+trash soft:trash f s
 paperplane paper-plane-tilt f
-envelope envelope-simple f b=.,plus,person.crop
+envelope soft:envelope f b=.,plus,person.crop
 envelope.open envelope-simple-open f
 
 # --- lists, text layout
-line.3.horizontal list
-line.horizontal.3 list
+line.3.horizontal soft:three_lines
+line.horizontal.3 soft:three_lines
 line.3.horizontal.decrease funnel-simple
 line.horizontal.3.decrease funnel-simple
 line.2.horizontal.decrease own:lines_decrease2
 line.diagonal own:slash
 line.3.crossed.swirl.circle spiral ~
-list.bullet list-bullets
+list.bullet soft:bullets
 list.dash list-dashes
 list.number list-numbers
 list.star list-star
@@ -280,7 +281,7 @@ decrease.indent text-outdent
 increase.quotelevel own:quote_level
 quote.opening own:quote_open
 quote.closing own:quote_close
-quote.bubble chat|with=own:quote_open@128,120,92 f
+quote.bubble soft:bubble|with=own:quote_open@128,109,92 f
 slider.horizontal.3 sliders-horizontal
 slider.vertical.3 sliders
 slider.horizontal.below.rectangle own:slider_below
@@ -289,35 +290,35 @@ tablecells table f
 rectangle.grid.1x2 rows f
 rectangle.grid.2x2 grid-four f
 rectangle.grid.3x2 own:cells_3x2 f
-square.grid.2x2 squares-four f
+square.grid.2x2 soft:grid_2x2 f
 square.grid.3x3 grid-nine f
 square.grid.3x2 own:cells_3x2 f
 square.grid.3x1.below.line.grid.1x2 own:squares_below_lines f
 circle.grid.2x2 circles-four f
 circle.grid.3x3 dots-nine f=dots-nine
-rectangle.split.2x1 columns f
-rectangle.split.3x1 own:split_3x1 f
-rectangle.split.1x2 rows f
-rectangle.split.2x2 grid-four f
-square.split.2x1 square-split-horizontal f
-square.split.1x2 square-split-vertical f
-square.split.2x2 grid-four f
-sidebar.left sidebar-simple
-sidebar.right sidebar-simple|flipx
-sidebar.leading sidebar-simple
-sidebar.trailing sidebar-simple|flipx
-rectangle.stack own:rect_stack f b=plus,minus,person.crop
-square.stack own:square_stack f b=plus
+rectangle.split.2x1 soft:rectangle_split_x f
+rectangle.split.3x1 soft:rectangle_split_3 f
+rectangle.split.1x2 soft:rectangle_split_y f
+rectangle.split.2x2 soft:rectangle_split_xy f
+square.split.2x1 soft:square_split_x f
+square.split.1x2 soft:square_split_y f
+square.split.2x2 soft:square_split_xy f
+sidebar.left soft:sidebar
+sidebar.right soft:sidebar|flipx
+sidebar.leading soft:sidebar
+sidebar.trailing soft:sidebar|flipx
+rectangle.stack soft:rect_stack f b=plus,minus,person.crop
+square.stack soft:square_stack f b=plus
 square.stack.3d.up stack f s
 square.stack.3d.down.right stack|rot=-90 f
 square.3.layers.3d stack f=stack!
 square.2.layers.3d stack-simple f=stack-simple!
-square.on.square copy f=copy!
+square.on.square soft:two_squares f
 rectangle.on.rectangle cards f s
-square.on.circle circle|at=96,96,152|over=square@164,164,144 f
-plus.square.on.square copy|with=plus@100,156,64 f
+square.on.circle circle|at=96,96,152|over=soft:square@164,164,144 f
+plus.square.on.square soft:two_squares|with=plus@91,157,76 f
 rectangle.3.group own:rects3 f
-rectangle.3.group.bubble chat|with=own:rects3!@128,120,120 f
+rectangle.3.group.bubble soft:bubble|with=own:rects3!@128,109,120 f
 rectangle.portrait.on.rectangle.portrait cards f
 
 # --- shapes
@@ -334,13 +335,13 @@ circle.circle radio-button f=radio-button!
 circle.inset.filled own:circle_inset
 smallcircle.filled.circle own:small_filled_circle f=own:small_filled_circle!
 largecircle.fill.circle own:circle_inset
-square square f s
+square soft:square f s
 square.dashed selection
-square.lefthalf.filled square|half=left
-square.righthalf.filled square|half=right
-rectangle own:rectangle f s
+square.lefthalf.filled soft:square|half=left
+square.righthalf.filled soft:square|half=right
+rectangle soft:rectangle f s
 rectangle.dashed rectangle-dashed
-rectangle.portrait own:rectangle|rot=90 f
+rectangle.portrait soft:portrait f
 rectangle.inset.filled own:rectangle_inset
 rectangle.expand.vertical arrows-out-line-vertical
 rectangle.compress.vertical arrows-in-line-vertical
@@ -357,12 +358,12 @@ seal seal f
 rhombus diamond f
 app own:app f b=.
 app.dashed own:app_dashed
-square.fill.on.square.fill square!|at=156,100,152|over=square!@100,156,152
+square.fill.on.square.fill soft:square!|at=156,100,152|over=soft:square!@100,156,152
 star star f s
 star.leadinghalf.filled star|half=left
-star.square.on.square copy|with=star!@100,156,72 f
+star.square.on.square soft:two_squares|with=star!@91,156,84 f
 heart heart f s
-heart.text.square square|with=heart!@128,100,72|with=own:two_lines@128,172,100 f
+heart.text.square soft:square|with=heart!@128,100,72|with=own:two_lines@128,172,100 f
 suit.heart heart f
 suit.club club f
 suit.spade spade f
@@ -380,7 +381,7 @@ exclamationmark.octagon warning-octagon f
 exclamationmark.shield shield-warning f
 checkmark.shield shield-check f
 xmark.shield shield|with=x@128,116,72 f
-lock.shield shield|with=lock-simple!@128,118,88 f
+lock.shield shield|with=soft:lock!@128,118,88 f
 shield shield f s
 shield.lefthalf.filled shield|half=left
 shield.checkered shield-checkered
@@ -389,8 +390,8 @@ xmark.seal seal|with=x@128,128,76 f
 questionmark.folder folder-simple|with=question-mark@128,142,76 f
 xmark.octagon octagon|with=x@128,128,84 f
 xmark.bin trash-simple|with=x@128,140,60 f
-checkmark.rectangle own:rectangle|with=check@128,128,96 f
-checkmark.message chat-circle|with=check@128,128,88 f
+checkmark.rectangle soft:rectangle|with=check@128,128,96 f
+checkmark.message soft:message|with=check@128,117,88 f
 bell bell f s b=.
 bell.and.waves.left.and.right bell-ringing f
 flag flag f s
@@ -441,9 +442,9 @@ faceid scan-smiley
 touchid fingerprint
 key key f s
 key.horizontal key|rot=45 f
-lock lock-simple f s
-lock.open lock-simple-open f
-lock.rotation own:skip|flipx|with=lock-simple!@128,136,88
+lock soft:lock f s
+lock.open soft:lock_open f
+lock.rotation own:skip|flipx|with=soft:lock!@128,136,88
 lock.doc file-lock f
 entry.lever.keypad numpad ~
 lifepreserver lifebuoy f
@@ -465,20 +466,20 @@ birthday.cake cake f
 bubbles.and.sparkles own:bubbles|over=star-four@72,200,88 f
 
 # --- people
-person user f s b=plus,minus,checkmark,clock,key,shield.checkmark
-person.2 users f s b=gearshape,plus,minus
-person.3 users-three f
-person.crop.circle user-circle f b=.,plus,minus,checkmark,xmark,questionmark,exclamationmark,moon,clock
-person.crop.square user-square f
-person.crop.rectangle user-rectangle f b=plus
-person.crop.rectangle.stack own:rect_stack|with=user!@128,162,84 f
-person.crop.artframe own:art_frame|with=user!@128,132,92
-person.text.rectangle identification-card f
+person soft:person f s b=plus,minus,checkmark,clock,key,shield.checkmark
+person.2 soft:two_people f s b=gearshape,plus,minus
+person.3 soft:three_people f
+person.crop.circle soft:person_circle f b=.,plus,minus,checkmark,xmark,questionmark,exclamationmark,moon,clock
+person.crop.square soft:person_square f
+person.crop.rectangle soft:person_rectangle f b=plus
+person.crop.rectangle.stack soft:rect_stack|with=soft:person!@128,162,84 f
+person.crop.artframe own:art_frame|with=soft:person!@128,132,92
+person.text.rectangle soft:person_card f
 person.wave.2 user-sound f
-person.line.dotted.person own:ellipsis|at=128,140,56|over=user@48,128,96|over=user@208,128,96 f
-person.and.background.dotted own:circle_dotted|over=-user!@128,136,120
-person.and.arrow.left.and.arrow.right user|at=128,96,160|with=arrows-horizontal@128,212,176
-person.icloud cloud|with=user!@150,140,76 f
+person.line.dotted.person own:ellipsis|at=128,140,56|over=soft:person@48,128,96|over=soft:person@208,128,96 f
+person.and.background.dotted own:circle_dotted|over=-soft:person!@128,136,120
+person.and.arrow.left.and.arrow.right soft:person|at=128,96,160|with=arrows-horizontal@128,212,176
+person.icloud cloud|with=soft:person!@150,140,76 f
 figure.walk person-simple-walk
 figure.run person-simple-run
 figure.stand person
@@ -505,22 +506,22 @@ phone.down phone-disconnect f
 phone.arrow.up.right phone-outgoing f
 phone.arrow.down.left phone-incoming f
 phone.connection phone-call f
-message chat-circle f b=.
-bubble.left chat f
-bubble.right chat|flipx f
-bubble.middle.bottom chat-centered f
-bubble.left.and.bubble.right chats f
-bubble.left.and.text.bubble.right chat|at=92,92,152|over=chat^flipx@164,148,160|with=own:two_lines@164,144,84 f
-text.bubble chat-text f
-ellipsis.message chat-circle-dots f
-ellipsis.bubble chat-dots f
-plus.bubble chat|with=plus@128,120,84 f
-plus.message chat-circle|with=plus@128,128,88 f
-exclamationmark.bubble chat|with=exclamation-mark@128,120,92 f
-questionmark.bubble chat|with=question-mark@128,120,92 f
-captions.bubble chat|with=own:caption_lines@128,120,128 f
-video video-camera f s b=plus,checkmark
-arrow.up.message chat-circle|with=arrow-up@128,128,88 f
+message soft:message f b=.
+bubble.left soft:bubble f
+bubble.right soft:bubble|flipx f
+bubble.middle.bottom soft:bubble_middle f
+bubble.left.and.bubble.right soft:two_bubbles f
+bubble.left.and.text.bubble.right soft:bubble|at=92,92,152|over=soft:bubble^flipx@164,148,160|with=own:two_lines@164,144,84 f
+text.bubble soft:bubble|with=own:two_lines@128,109,120 f
+ellipsis.message soft:message|with=own:ellipsis@128,117,116 f
+ellipsis.bubble soft:bubble|with=own:ellipsis@128,109,116 f
+plus.bubble soft:bubble|with=plus@128,109,84 f
+plus.message soft:message|with=plus@128,117,88 f
+exclamationmark.bubble soft:bubble|with=exclamation-mark@128,109,92 f
+questionmark.bubble soft:bubble|with=question-mark@128,109,92 f
+captions.bubble soft:bubble|with=own:caption_lines@128,109,128 f
+video soft:video f s b=plus,checkmark
+arrow.up.message soft:message|with=arrow-up@128,117,88 f
 megaphone megaphone-simple f
 antenna.radiowaves.left.and.right broadcast s
 dot.radiowaves.left.and.right broadcast
@@ -541,7 +542,7 @@ cellularbars cell-signal-full
 chart.bar.xaxis chart-bar
 airplayaudio own:airplay_audio
 airplayvideo airplay
-shareplay own:share_waves|over=user!@128,152,136
+shareplay own:share_waves|over=soft:person!@128,152,136
 icloud cloud f s
 icloud.and.arrow.up cloud-arrow-up f
 icloud.and.arrow.down cloud-arrow-down f
@@ -554,7 +555,7 @@ qrcode.viewfinder own:corners|with=qr-code@128,128,112
 barcode own:bars
 barcode.viewfinder barcode
 viewfinder own:corners
-camera.viewfinder own:corners|with=camera!@128,128,112
+camera.viewfinder own:corners|with=soft:camera!@128,128,112
 text.viewfinder own:corners|with=text-align-left@128,128,104
 location navigation-arrow|flipx f s
 location.north navigation-arrow|rot=45 f
@@ -574,7 +575,7 @@ translate translate
 # --- media
 play own:play f s
 pause own:pause f
-stop stop f
+stop soft:square|scale=0.87 f
 playpause play-pause f
 forward fast-forward f
 backward rewind f
@@ -587,19 +588,19 @@ shuffle shuffle
 repeat repeat
 repeat.1 repeat-once
 eject eject-simple f
-speaker speaker-simple-none f s
-speaker.wave.1 speaker-simple-low f
-speaker.wave.2 speaker-simple-high f
-speaker.wave.3 own:speaker_wave_3 f
-speaker.minus speaker-simple-none|at=92,128,160|with=minus@212,128,64 f=speaker-simple-none!|at=92,128,160|over=-minus@212,128,64
-speaker.plus speaker-simple-none|at=92,128,160|with=plus@212,128,64 f=speaker-simple-none!|at=92,128,160|over=-plus@212,128,64
-speaker.zzz speaker-simple-none|at=92,128,160|with=own:zzz@212,104,72 f=speaker-simple-none!|at=92,128,160|over=-own:zzz@212,104,72
+speaker soft:speaker f s
+speaker.wave.1 soft:speaker_1 f
+speaker.wave.2 soft:speaker_2 f
+speaker.wave.3 soft:speaker_3 f
+speaker.minus soft:speaker|at=92,128,160|with=minus@212,128,64 f=soft:speaker!|at=92,128,160|over=-minus@212,128,64
+speaker.plus soft:speaker|at=92,128,160|with=plus@212,128,64 f=soft:speaker!|at=92,128,160|over=-plus@212,128,64
+speaker.zzz soft:speaker|at=92,128,160|with=own:zzz@212,104,72 f=soft:speaker!|at=92,128,160|over=-own:zzz@212,104,72
 mic microphone f s b=plus
 music.mic microphone-stage
 music.note music-note
 music.note.list playlist
 music.quarternote.3 music-notes
-music.note.house house-simple|with=music-note!@128,144,76 f
+music.note.house soft:house|with=music-note!@128,144,76 f
 headphones headphones
 airpods own:earbuds
 hifispeaker speaker-hifi f
@@ -611,25 +612,25 @@ dial.min own:dial_min f
 dial.low own:dial_low f
 dial.medium own:dial_medium f
 tv television-simple f
-film film-strip f
+film soft:film f
 movieclapper film-slate f
-photo image f b=plus,checkmark
-photo.on.rectangle images f
-photo.on.rectangle.angled own:rectangle|at=116,96,184|rot=10|over=image^rot=-6@148,156,192 f
+photo soft:photo f b=plus,checkmark
+photo.on.rectangle soft:two_photos f
+photo.on.rectangle.angled soft:rectangle|at=116,96,184|rot=10|over=soft:photo^rot=-6@148,156,192 f
 photo.stack images-square f
-photo.artframe own:art_frame|with=image!@128,128,104
-camera camera f
+photo.artframe own:art_frame|with=soft:photo!@128,128,104
+camera soft:camera f
 camera.rotate camera-rotate f
 arrow.triangle.2.circlepath.camera camera-rotate f
 camera.metering.center.weighted own:metering
 camera.filters intersect-three
 camera.aperture aperture
-video.badge.waveform video-camera|over=-waveform@204,192,96 f
+video.badge.waveform soft:video|over=-waveform@204,192,96 f
 play.rectangle own:play_rectangle f
-play.rectangle.on.rectangle own:rectangle|at=108,96,184|over=own:play_rectangle@148,160,192 f
+play.rectangle.on.rectangle soft:rectangle|at=108,96,184|over=own:play_rectangle@148,160,192 f
 play.tv monitor-play f
-rectangle.stack.person.crop own:rect_stack|with=user!@128,162,84 f
-rectangle.on.rectangle.angled own:rectangle|at=112,96,184|rot=10|over=own:rectangle^rot=-6@148,156,184 f
+rectangle.stack.person.crop soft:rect_stack|with=soft:person!@128,162,84 f
+rectangle.on.rectangle.angled soft:rectangle|at=112,96,184|rot=10|over=soft:rectangle^rot=-6@148,156,184 f
 pip picture-in-picture f
 pip.enter picture-in-picture|with=arrow-down-right@84,104,56
 pip.exit picture-in-picture|with=arrow-up-left@84,104,56
@@ -652,21 +653,21 @@ stopwatch timer f
 hourglass hourglass
 hourglass.bottomhalf.filled hourglass-low
 hourglass.tophalf.filled hourglass-high
-calendar calendar-blank b=plus,minus,clock,exclamationmark,checkmark
+calendar soft:calendar b=plus,minus,clock,exclamationmark,checkmark
 calendar.day.timeline.left own:day_timeline
 deskclock clock|at=128,116,200|with=own:clock_feet f=clock!|at=128,116,200|over=-own:clock_feet!
 applewatch watch s
 
 # --- commerce
 cart shopping-cart-simple f b=plus,minus
-bag tote-simple f b=plus,minus
+bag soft:bag f b=plus,minus
 basket basket f
 handbag handbag f
-creditcard credit-card f
-giftcard own:rectangle|with=gift@128,128,104 f
+creditcard soft:credit_card f
+giftcard soft:rectangle|with=gift@128,128,104 f
 banknote money f
 wallet.pass wallet f
-wallet.bifold wallet f
+wallet.bifold soft:wallet f
 dollarsign currency-dollar-simple
 eurosign currency-eur
 sterlingsign currency-gbp
@@ -674,13 +675,13 @@ yensign currency-jpy
 indianrupeesign currency-inr
 wonsign currency-krw
 bitcoinsign currency-btc
-chart.bar chart-bar f
+chart.bar soft:chart_bars f
 chart.pie chart-pie-slice f
 chart.line.uptrend.xyaxis chart-line-up
 chart.line.downtrend.xyaxis chart-line-down
 chart.xyaxis.line chart-line
 chart.dots.scatter chart-scatter
-chart.bar.doc.horizontal own:page|with=chart-bar-horizontal@128,128,104 f
+chart.bar.doc.horizontal soft:page|with=chart-bar-horizontal@128,128,104 f
 gauge gauge
 gauge.with.needle gauge f
 gauge.with.dots.needle.50percent own:needle_50
@@ -702,9 +703,9 @@ screwdriver screwdriver f
 magnifyingglass magnifying-glass
 plus.magnifyingglass magnifying-glass-plus
 minus.magnifyingglass magnifying-glass-minus
-text.page.badge.magnifyingglass own:page_text|over=-magnifying-glass@184,188,104
-briefcase briefcase f
-suitcase suitcase-simple f
+text.page.badge.magnifyingglass soft:page_text|over=-magnifying-glass@184,188,104
+briefcase soft:briefcase f
+suitcase soft:suitcase f
 suitcase.rolling suitcase-rolling f
 backpack backpack f
 latch.2.case briefcase f
@@ -736,7 +737,7 @@ paintbrush.pointed.fill paint-brush!
 level own:level f
 ladybug bug-beetle f
 ant own:ant f
-terminal terminal-window f
+terminal soft:rectangle|with=terminal@116,128,116 f
 apple.terminal terminal-window f
 command command
 option option
@@ -750,7 +751,7 @@ delete.right backspace|flipx f
 delete.backward backspace f
 escape own:escape
 space own:space
-keyboard keyboard f
+keyboard soft:keyboard f
 keyboard.chevron.compact.down keyboard|at=128,96,216|with=own:compact^rot=90@128,220,72 f=keyboard!|at=128,96,216|over=-own:compact^rot=90@128,220,72
 cursorarrow cursor
 cursorarrow.rays cursor-click
@@ -770,15 +771,15 @@ iphone.radiowaves.left.and.right vibrate
 ipad device-tablet
 ipad.landscape device-tablet|rot=-90
 ipad.and.iphone devices
-laptopcomputer laptop
+laptopcomputer soft:laptop
 laptopcomputer.and.iphone devices
-macbook laptop
+macbook soft:laptop
 macbook.and.iphone devices
-desktopcomputer desktop
-display monitor
+desktopcomputer soft:desktop
+display soft:display
 macwindow app-window
 macwindow.on.rectangle browsers
-server.rack hard-drives
+server.rack soft:server
 cpu cpu f
 memorychip memory f
 simcard sim-card f
@@ -795,12 +796,12 @@ battery.75percent battery-high
 battery.100percent battery-full
 battery.100.bolt battery-charging
 battery.100percent.bolt battery-charging
-homekit house-simple|with=house-simple@128,148,80
+homekit soft:house|with=soft:house@128,148,80
 apps.iphone device-mobile|with=squares-four!@128,128,72
 visionpro virtual-reality f
 
 # --- home and places
-house house-simple f
+house soft:house f
 house.lodge own:lodge f
 building building f
 building.2 buildings f
@@ -915,7 +916,7 @@ water.waves waves
 fossil.shell spiral f
 
 # --- health and sport
-heart.rectangle own:rectangle|with=heart!@128,128,96 f
+heart.rectangle soft:rectangle|with=heart!@128,128,96 f
 stethoscope stethoscope
 pills pill f
 pill pill f
@@ -928,7 +929,7 @@ allergens virus f ~
 microbe virus f
 medical.thermometer thermometer f
 dumbbell barbell f
-sportscourt court-basketball f
+sportscourt soft:court f
 soccerball soccer-ball
 basketball basketball f
 baseball baseball f
@@ -941,34 +942,34 @@ hockey.puck own:puck f
 skateboard own:skateboard f
 
 # --- more combinations
-square.tophalf.filled square|half=top
-square.bottomhalf.filled square|half=bottom
-rectangle.lefthalf.filled own:rectangle|half=left
-rectangle.righthalf.filled own:rectangle|half=right
+square.tophalf.filled soft:square|half=top
+square.bottomhalf.filled soft:square|half=bottom
+rectangle.lefthalf.filled soft:rectangle|half=left
+rectangle.righthalf.filled soft:rectangle|half=right
 shield.righthalf.filled shield|half=right
-checkmark.bubble chat|with=check@128,120,84 f
-star.bubble chat|with=star!@128,120,88 f
+checkmark.bubble soft:bubble|with=check@128,109,84 f
+star.bubble soft:bubble|with=star!@128,109,88 f
 key.icloud cloud|with=key!@150,140,76 f
-lock.icloud cloud|with=lock-simple!@150,136,76 f
+lock.icloud cloud|with=soft:lock!@150,136,76 f
 play.square own:app|with=own:play!@132,128,72 f
-speaker.badge.exclamationmark speaker-simple-none|badge=exclamationmark f
+speaker.badge.exclamationmark soft:speaker|badge=exclamationmark f
 plus.app own:app|with=plus@128,128,96 f
 xmark.app own:app|with=x@128,128,84 f
 questionmark.app own:app|with=question-mark@128,128,108 f
-person.fill.checkmark user!|badge=checkmark
-person.fill.xmark user!|badge=xmark
-person.fill.questionmark user!|badge=questionmark
+person.fill.checkmark soft:person!|badge=checkmark
+person.fill.xmark soft:person!|badge=xmark
+person.fill.questionmark soft:person!|badge=questionmark
 exclamationmark.arrow.triangle.2.circlepath arrows-clockwise|with=exclamation-mark@128,128,76
 checkmark.arrow.trianglehead.counterclockwise arrow-counter-clockwise|with=check@128,128,76
 arrow.trianglehead.2.clockwise.rotate.90 arrows-clockwise
 arrow.trianglehead.clockwise arrow-clockwise
 arrow.trianglehead.counterclockwise arrow-counter-clockwise
-play.square.stack own:square_stack|with=own:play!@132,160,68 f
+play.square.stack soft:square_stack|with=own:play!@132,160,68 f
 music.note.tv television-simple|with=music-note!@128,140,68 f
-sparkles.rectangle.stack own:rect_stack|with=star-four!@128,162,96 f
+sparkles.rectangle.stack soft:rect_stack|with=star-four!@128,162,96 f
 sparkles.tv television-simple|with=star-four!@128,140,72 f
-house.and.flag house-simple|at=104,152,184|over=flag@208,72,104 f
-ellipsis.rectangle own:rectangle|with=dots-three@128,128,128 f
+house.and.flag soft:house|at=104,152,184|over=flag@208,72,104 f
+ellipsis.rectangle soft:rectangle|with=dots-three@128,128,128 f
 book.pages book-open-text f
 gobackward.5 own:skip|with=5@128,140,60
 goforward.5 own:skip|flipx|with=5@128,140,60
@@ -982,7 +983,7 @@ gobackward.90 own:skip|with=90@128,140,88
 goforward.90 own:skip|flipx|with=90@128,140,88
 
 dot.viewfinder own:corners|with=own:dot@128,128,40
-bubble.left.and.exclamationmark.bubble.right chat|at=92,92,152|over=chat^flipx@164,148,160|with=exclamation-mark@164,144,80 f
+bubble.left.and.exclamationmark.bubble.right soft:bubble|at=92,92,152|over=soft:bubble^flipx@164,148,160|with=exclamation-mark@164,144,80 f
 clock.arrow.trianglehead.2.counterclockwise.rotate.90 arrows-counter-clockwise|with=own:clock_hands@132,128,64
 clock.arrow.trianglehead.counterclockwise.rotate.90 clock-counter-clockwise
 dial.high own:dial_high f
@@ -992,24 +993,24 @@ gauge.high own:dial_high
 gauge.with.dots.needle.0percent own:needle_0
 gauge.with.dots.needle.33percent own:needle_33
 gauge.with.dots.needle.100percent own:needle_100
-text.page own:page_text f s
-houses house-simple|at=88,96,144|over=house-simple@160,160,160 f
+text.page soft:page_text f s
+houses soft:house|at=88,96,144|over=soft:house@160,160,160 f
 line.diagonal.arrow arrow-up-right
 lock.rotation.open own:skip|flipx|with=lock-simple-open!@128,136,88
-person.2.crop.square.stack own:square_stack|with=users!@128,162,108 f
-rectangle.fill.on.rectangle.angled.fill own:rectangle!|at=112,96,184|rot=10|over=own:rectangle^rot=-6@148,156,184
-rectangle.portrait.on.rectangle.portrait.angled own:rectangle|rot=90|at=92,112,184|rot=-10|over=own:rectangle^rot=96@164,144,184 f
+person.2.crop.square.stack soft:square_stack|with=soft:two_people!@128,162,108 f
+rectangle.fill.on.rectangle.angled.fill soft:rectangle!|at=112,96,184|rot=10|over=soft:rectangle^rot=-6@148,156,184
+rectangle.portrait.on.rectangle.portrait.angled soft:rectangle|rot=90|at=92,112,184|rot=-10|over=soft:rectangle^rot=96@164,144,184 f
 text.badge.xmark list|badge=xmark
 text.badge.star list|over=-star!@196,192,104
 badge.plus.radiowaves.right own:plus_waves
 badge.plus.radiowaves.forward own:plus_waves
 bolt.shield shield|with=lightning!@128,124,100 f
-bookmark.page own:page|with=bookmark-simple!@128,112,104 f
-bubble chat f
+bookmark.page soft:page|with=bookmark-simple!@128,112,104 f
+bubble soft:bubble f
 circlebadge own:small_circle f
 app.gift own:app|with=gift@128,128,112 f
 flag.pattern.checkered flag-checkered
-laptopcomputer.trianglebadge.exclamationmark laptop|over=-own:warning_badge!@200,184,96
+laptopcomputer.trianglebadge.exclamationmark soft:laptop|over=-own:warning_badge!@200,184,96
 medal.star medal|with=star!@128,96,64 f
 pencil.and.scribble pencil-simple|at=152,104,176|over=-scribble-loop@88,200,120
 pencil.and.list.clipboard clipboard-text|at=108,128,208|over=pencil-simple@180,164,136
@@ -1018,11 +1019,11 @@ platter.filled.top.iphone own:phone_platter_top
 poweroutlet.type.b own:outlet_b f
 slash own:slash
 sparkles.2 sparkle
-square.text.square square|with=text-t@128,128,100 f ~
+square.text.square soft:square|with=text-t@128,128,100 f ~
 triangle.inset.filled own:triangle_inset
 widget.small own:app|with=squares-four!@128,128,104 b=plus ~
 
 laurel.trailing own:laurel|flipx
-square.and.arrow.up.trianglebadge.exclamationmark export|over=-own:warning_badge!@200,200,104
+square.and.arrow.up.trianglebadge.exclamationmark soft:box_arrow_up|over=-own:warning_badge!@200,200,104
 
 # Letters and numbers for enclosures are drawn in own_icons.py: a.circle ... z.circle, 0.circle ... 50.circle

@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMTransition.h"
 #import "SIMNib.h"
 #import <objc/runtime.h>
 
@@ -60,6 +61,10 @@ static BOOL gAnimationsEnabled = YES;
 - (CGPoint)center { return _layer.position; }
 - (void)setCenter:(CGPoint)c { _layer.position = c; }
 - (CGAffineTransform)transform { return _layer.affineTransform; }
+- (CATransform3D)transform3D { return _layer.transform; }
+- (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
+- (CGFloat)contentScaleFactor { return _layer.contentsScale; }
+- (void)setContentScaleFactor:(CGFloat)s { _layer.contentsScale = s; }
 - (void)setTransform:(CGAffineTransform)t { _layer.affineTransform = t; }
 - (void)simResize:(void (NS_NOESCAPE ^)(void))change {
   CGSize old = _layer.bounds.size;
@@ -233,7 +238,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 - (void)simWillMoveToWindow:(UIWindow *)w {
   UIViewController *vc = self.simViewController;
-  if (w) [vc simBeginAppear:NO]; else [vc simBeginDisappear:NO];
+  if (vc.simInTransition) {} else if (w) [vc simBeginAppear:NO]; else [vc simBeginDisappear:NO];  // a transition says so itself
   [self willMoveToWindow:w];
   for (UIView *v in [_subviews copy]) [v simWillMoveToWindow:w];
 }
@@ -455,6 +460,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self simAnimate:s duration:d delay:delay options:o animations:a completion:c];
 }
 + (void)simAnimate:(SIMAnimationState *)s duration:(NSTimeInterval)d delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)o animations:(void (^)(void))a completion:(void (^)(BOOL))c {
+  if (SIMCapture.current && gAnimationsEnabled && d > 0) { [SIMCapture.current addAnimations:a state:s duration:d delay:delay completion:c]; return; }
   s.duration = gAnimationsEnabled ? MAX(0, d) : 0;
   s.delay = gAnimationsEnabled ? MAX(0, delay) : 0;
   s.repeats = (o & UIViewAnimationOptionRepeat) != 0;

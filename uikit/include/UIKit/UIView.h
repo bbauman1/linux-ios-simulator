@@ -71,6 +71,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 @property(nonatomic) CGRect bounds;
 @property(nonatomic) CGPoint center;
 @property(nonatomic) CGAffineTransform transform;
+@property(nonatomic) CATransform3D transform3D;
+@property(nonatomic) CGFloat contentScaleFactor;
 @property(nonatomic) BOOL autoresizesSubviews;
 @property(nonatomic) UIViewAutoresizing autoresizingMask;
 @property(nonatomic) UIEdgeInsets layoutMargins;
@@ -166,6 +168,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 + (void)addKeyframeWithRelativeStartTime:(double)frameStartTime relativeDuration:(double)frameDuration animations:(void (^)(void))animations;
 
 - (nullable UIView *)snapshotViewAfterScreenUpdates:(BOOL)afterUpdates;
+/// The insets are not applied when the snapshot is resized.
+- (nullable UIView *)resizableSnapshotViewFromRect:(CGRect)rect afterScreenUpdates:(BOOL)afterUpdates withCapInsets:(UIEdgeInsets)capInsets;
 - (BOOL)drawViewHierarchyInRect:(CGRect)rect afterScreenUpdates:(BOOL)afterUpdates;
 @end
 

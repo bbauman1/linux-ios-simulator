@@ -240,7 +240,9 @@ bool CGImageDestinationFinalize(CGImageDestinationRef ref) {
     SrImage **images = calloc(n, sizeof *images);
     double *waits = calloc(n, sizeof *waits);
     for (int i = 0; i < n; i++) {
-      images[i] = Prepared((__bridge CGImageRef)d->_images[i], d->_each[i], false);
+      NSMutableDictionary *own = [p mutableCopy];
+      [own addEntriesFromDictionary:d->_each[i]];
+      images[i] = Prepared((__bridge CGImageRef)d->_images[i], own, false);
       NSDictionary *g = d->_each[i][KEY(kCGImagePropertyGIFDictionary)] ?: d->_each[i][KEY(kCGImagePropertyWebPDictionary)];
       waits[i] = Number(g[KEY(kCGImagePropertyGIFUnclampedDelayTime)], Number(g[KEY(kCGImagePropertyGIFDelayTime)], 0));
     }

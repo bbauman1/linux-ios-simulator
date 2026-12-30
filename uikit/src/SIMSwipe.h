@@ -21,6 +21,8 @@
 @property(nonatomic, readonly) UIPanGestureRecognizer *pan;
 @property(nonatomic, readonly) UIView<SIMSwipeCell> *open;
 - (BOOL)shouldBegin;
+/// Opens as if swiped, for the delete button of editing mode.
+- (void)openCell:(UIView<SIMSwipeCell> *)cell with:(UISwipeActionsConfiguration *)actions;
 - (void)close;
 - (void)forget:(UIView *)cell;
 - (void)perform:(UIContextualAction *)action from:(UIView *)source;

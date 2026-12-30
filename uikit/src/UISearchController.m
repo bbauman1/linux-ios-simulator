@@ -35,7 +35,7 @@
   self.font = [UIFont systemFontOfSize:17 weight:f ? UIFontWeightMedium : UIFontWeightRegular];
   [self setNeedsLayout];
 }
-- (UIColor *)simClearColor { return _simFloats ? UIColor.labelColor : super.simClearColor; }
+- (UIColor *)simClearColor { return _simFloats ? UIColor.labelColor : UIColor.secondaryLabelColor; }
 - (UIColor *)simPlaceholderColor { return UIColor.secondaryLabelColor; }
 - (CGRect)leftViewRectForBounds:(CGRect)b { CGSize s = self.leftView.bounds.size; return CGRectMake(b.origin.x + (_simFloats ? 12 : 6), b.origin.y + (_simFloats ? 4 : 25.0 / 3), s.width, s.height); }
 - (CGRect)clearButtonRectForBounds:(CGRect)b {

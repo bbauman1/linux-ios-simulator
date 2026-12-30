@@ -1,5 +1,5 @@
 #pragma once
-// Media times work. Samples and formats are types only: nothing makes any yet.
+// Times, and samples that hold a picture. Samples with sound or encoded data are missing.
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreVideo/CoreVideo.h>
@@ -32,8 +32,49 @@ static inline CMTime CMTimeSubtract(CMTime a, CMTime b) { return SIMTimeSum(a, b
 static inline int32_t CMTimeCompare(CMTime a, CMTime b) { double x = CMTimeGetSeconds(a), y = CMTimeGetSeconds(b); return x < y ? -1 : x > y; }
 static inline CMTimeRange CMTimeRangeMake(CMTime start, CMTime duration) { return (CMTimeRange){start, duration}; }
 static inline CMTime CMTimeRangeGetEnd(CMTimeRange r) { return CMTimeAdd(r.start, r.duration); }
-typedef struct opaqueCMSampleBuffer *CMSampleBufferRef;
-typedef const struct opaqueCMFormatDescription *CMFormatDescriptionRef;
+static inline CMTime CMTimeMultiplyByFloat64(CMTime t, double by) { return CMTIME_IS_NUMERIC(t) ? CMTimeMakeWithSeconds(CMTimeGetSeconds(t) * by, t.timescale) : t; }
+static inline bool CMTimeRangeContainsTime(CMTimeRange r, CMTime t) { return CMTimeCompare(t, r.start) >= 0 && CMTimeCompare(t, CMTimeRangeGetEnd(r)) < 0; }
+static inline bool CMTimeRangeEqual(CMTimeRange a, CMTimeRange b) { return !CMTimeCompare(a.start, b.start) && !CMTimeCompare(a.duration, b.duration); }
+#define CMTIME_COMPARE_INLINE(a, op, b) (CMTimeCompare(a, b) op 0)
+static const CMTimeRange kCMTimeRangeZero = {{0, 1, kCMTimeFlags_Valid, 0}, {0, 1, kCMTimeFlags_Valid, 0}}, kCMTimeRangeInvalid = {{0, 0, 0, 0}, {0, 0, 0, 0}};
+#define CMTIMERANGE_IS_VALID(r) (CMTIME_IS_VALID((r).start) && CMTIME_IS_VALID((r).duration))
+#define CMTIMERANGE_IS_INVALID(r) (!CMTIMERANGE_IS_VALID(r))
+typedef struct { CMTimeRange source, target; } CMTimeMapping;
+typedef CFIndex CMItemCount;
+typedef int32_t CMPersistentTrackID;
+enum { kCMPersistentTrackID_Invalid = 0 };
+typedef FourCharCode CMMediaType, CMVideoCodecType;
+enum { kCMMediaType_Video = 'vide', kCMMediaType_Audio = 'soun', kCMVideoCodecType_H264 = 'avc1', kCMVideoCodecType_HEVC = 'hvc1' };
+enum { kCMSampleBufferError_AllocationFailed = -12730, kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment = 1 };
+typedef struct SIM_CF(id) opaqueCMSampleBuffer *CMSampleBufferRef;
+typedef const struct SIM_CF(id) opaqueCMFormatDescription *CMFormatDescriptionRef;
 typedef CMFormatDescriptionRef CMVideoFormatDescriptionRef, CMAudioFormatDescriptionRef;
-typedef struct OpaqueCMBlockBuffer *CMBlockBufferRef;
+typedef struct SIM_CF(id) OpaqueCMBlockBuffer *CMBlockBufferRef;
 typedef struct { int32_t width, height; } CMVideoDimensions;
+typedef struct { CMTime duration, presentationTimeStamp, decodeTimeStamp; } CMSampleTimingInfo;
+typedef struct AudioBuffer { UInt32 mNumberChannels, mDataByteSize; void *mData; } AudioBuffer;
+typedef struct AudioBufferList { UInt32 mNumberBuffers; AudioBuffer mBuffers[1]; } AudioBufferList;
+typedef struct AudioStreamBasicDescription { double mSampleRate; UInt32 mFormatID, mFormatFlags, mBytesPerPacket, mFramesPerPacket, mBytesPerFrame, mChannelsPerFrame, mBitsPerChannel, mReserved; } AudioStreamBasicDescription;
+typedef struct AudioChannelDescription { UInt32 mChannelLabel, mChannelFlags; float mCoordinates[3]; } AudioChannelDescription;
+typedef UInt32 AudioChannelLayoutTag;
+typedef struct AudioChannelLayout { AudioChannelLayoutTag mChannelLayoutTag; UInt32 mChannelBitmap, mNumberChannelDescriptions; AudioChannelDescription mChannelDescriptions[1]; } AudioChannelLayout;
+enum { kAudioChannelLayoutTag_Mono = (100 << 16) | 1, kAudioChannelLayoutTag_Stereo = (101 << 16) | 2 };
+enum { kAudioFormatLinearPCM = 'lpcm', kAudioFormatMPEG4AAC = 'aac ' };
+CF_EXPORT CMMediaType CMFormatDescriptionGetMediaType(CMFormatDescriptionRef d);
+CF_EXPORT FourCharCode CMFormatDescriptionGetMediaSubType(CMFormatDescriptionRef d);
+CF_EXPORT CMVideoDimensions CMVideoFormatDescriptionGetDimensions(CMVideoFormatDescriptionRef d);
+CF_EXPORT const AudioStreamBasicDescription *CMAudioFormatDescriptionGetStreamBasicDescription(CMAudioFormatDescriptionRef d);
+CF_EXPORT OSStatus CMVideoFormatDescriptionCreateForImageBuffer(CFAllocatorRef a, CVImageBufferRef b, CMVideoFormatDescriptionRef *out);
+CF_EXPORT OSStatus CMSampleBufferCreateCopyWithNewTiming(CFAllocatorRef a, CMSampleBufferRef b, CMItemCount n, const CMSampleTimingInfo *timing, CMSampleBufferRef *out);
+CF_EXPORT OSStatus CMSampleBufferCreateForImageBuffer(CFAllocatorRef a, CVImageBufferRef b, Boolean ready, void *makeReady, void *info, CMVideoFormatDescriptionRef d, const CMSampleTimingInfo *timing, CMSampleBufferRef *out);
+CF_EXPORT CVImageBufferRef CMSampleBufferGetImageBuffer(CMSampleBufferRef b);
+CF_EXPORT CMBlockBufferRef CMSampleBufferGetDataBuffer(CMSampleBufferRef b);
+CF_EXPORT CMFormatDescriptionRef CMSampleBufferGetFormatDescription(CMSampleBufferRef b);
+CF_EXPORT CMTime CMSampleBufferGetPresentationTimeStamp(CMSampleBufferRef b);
+CF_EXPORT CMTime CMSampleBufferGetOutputPresentationTimeStamp(CMSampleBufferRef b);
+CF_EXPORT CMTime CMSampleBufferGetDuration(CMSampleBufferRef b);
+CF_EXPORT CMItemCount CMSampleBufferGetNumSamples(CMSampleBufferRef b);
+CF_EXPORT Boolean CMSampleBufferDataIsReady(CMSampleBufferRef b);
+CF_EXPORT OSStatus CMSampleBufferGetSampleTimingInfoArray(CMSampleBufferRef b, CMItemCount n, CMSampleTimingInfo *out, CMItemCount *needed);
+CF_EXPORT OSStatus CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(CMSampleBufferRef b, size_t *needed, AudioBufferList *out, size_t size, CFAllocatorRef x, CFAllocatorRef y, uint32_t flags, CMBlockBufferRef *block);
+CF_EXPORT CFTypeRef CMGetAttachment(CFTypeRef target, CFStringRef key, uint32_t *mode);

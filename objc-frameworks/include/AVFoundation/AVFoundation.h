@@ -1,49 +1,653 @@
 #pragma once
-// Names only, so that code which mentions sound and video compiles. Code that uses these classes doesn't link yet.
+// Sound and video on a device without a camera, microphone or codecs: files load no tracks, players don't play,
+// and reading, writing and exporting fail with AVErrorUnknown. Clean room, from public documentation.
 #import <Foundation/Foundation.h>
+#import <CoreFoundation/CoreFoundation.h>
+#import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
 #import <CoreMedia/CoreMedia.h>
+#import <CoreVideo/CoreVideo.h>
+#import <dispatch/dispatch.h>
 NS_ASSUME_NONNULL_BEGIN
+@class CIImage, AVAssetTrack, AVMetadataItem, AVVideoComposition, AVAudioMix, AVCaptureConnection, AVCaptureOutput, AVCaptureInputPort;
+
+// MARK: Names
+typedef NSString *AVMediaType NS_TYPED_EXTENSIBLE_ENUM;
+typedef NSString *AVFileType NS_TYPED_EXTENSIBLE_ENUM;
+typedef NSString *AVLayerVideoGravity NS_TYPED_ENUM;
+typedef NSString *AVVideoCodecType NS_TYPED_ENUM;
+typedef NSString *AVCaptureSessionPreset NS_TYPED_ENUM;
+typedef NSString *AVCaptureDeviceType NS_TYPED_ENUM;
+typedef NSString *AVMetadataObjectType NS_TYPED_ENUM;
+typedef NSString *AVAudioTimePitchAlgorithm NS_TYPED_ENUM;
+FOUNDATION_EXPORT AVMediaType const AVMediaTypeVideo, AVMediaTypeAudio, AVMediaTypeText, AVMediaTypeMetadata;
+FOUNDATION_EXPORT AVFileType const AVFileTypeMPEG4, AVFileTypeQuickTimeMovie, AVFileTypeAppleM4A, AVFileTypeAppleM4V, AVFileTypeWAVE, AVFileTypeMPEGLayer3, AVFileTypeJPEG, AVFileTypeHEIC;
+FOUNDATION_EXPORT AVLayerVideoGravity const AVLayerVideoGravityResize, AVLayerVideoGravityResizeAspect, AVLayerVideoGravityResizeAspectFill;
+FOUNDATION_EXPORT AVVideoCodecType const AVVideoCodecTypeH264, AVVideoCodecTypeHEVC, AVVideoCodecTypeJPEG, AVVideoCodecTypeHEVCWithAlpha;
+FOUNDATION_EXPORT NSString *const AVVideoCodecKey, *const AVVideoWidthKey, *const AVVideoHeightKey, *const AVVideoCompressionPropertiesKey, *const AVVideoAverageBitRateKey, *const AVVideoProfileLevelKey, *const AVVideoScalingModeKey,
+    *const AVVideoMaxKeyFrameIntervalKey, *const AVVideoExpectedSourceFrameRateKey, *const AVVideoAllowFrameReorderingKey, *const AVVideoProfileLevelH264HighAutoLevel, *const AVVideoProfileLevelH264MainAutoLevel,
+    *const AVVideoProfileLevelH264BaselineAutoLevel, *const AVVideoH264EntropyModeKey, *const AVVideoH264EntropyModeCABAC, *const AVVideoH264EntropyModeCAVLC, *const AVVideoPixelAspectRatioKey,
+    *const AVVideoPixelAspectRatioHorizontalSpacingKey, *const AVVideoPixelAspectRatioVerticalSpacingKey, *const AVVideoCleanApertureKey, *const AVVideoCleanApertureWidthKey, *const AVVideoCleanApertureHeightKey,
+    *const AVVideoCleanApertureHorizontalOffsetKey, *const AVVideoCleanApertureVerticalOffsetKey, *const AVVideoColorPropertiesKey, *const AVVideoColorPrimariesKey, *const AVVideoColorPrimaries_ITU_R_709_2,
+    *const AVVideoTransferFunctionKey, *const AVVideoTransferFunction_ITU_R_709_2, *const AVVideoYCbCrMatrixKey, *const AVVideoYCbCrMatrix_ITU_R_709_2, *const AVVideoYCbCrMatrix_ITU_R_601_4;
+FOUNDATION_EXPORT NSString *const AVFormatIDKey, *const AVSampleRateKey, *const AVNumberOfChannelsKey, *const AVEncoderBitRateKey, *const AVEncoderAudioQualityKey, *const AVChannelLayoutKey, *const AVLinearPCMBitDepthKey,
+    *const AVLinearPCMIsBigEndianKey, *const AVLinearPCMIsFloatKey, *const AVLinearPCMIsNonInterleaved;
+FOUNDATION_EXPORT AVAudioTimePitchAlgorithm const AVAudioTimePitchAlgorithmSpectral, AVAudioTimePitchAlgorithmTimeDomain, AVAudioTimePitchAlgorithmVarispeed;
+FOUNDATION_EXPORT NSString *const AVFoundationErrorDomain, *const AVURLAssetPreferPreciseDurationAndTimingKey, *const AVURLAssetReferenceRestrictionsKey;
+typedef NS_ENUM(NSInteger, AVError) { AVErrorUnknown = -11800, AVErrorOutOfMemory = -11801, AVErrorSessionNotRunning = -11803, AVErrorDeviceNotConnected = -11814, AVErrorMediaServicesWereReset = -11819,
+  AVErrorDecodeFailed = -11821, AVErrorFileFormatNotRecognized = -11828, AVErrorNoImageAtTime = -11832, AVErrorOperationNotAllowed = -11837, AVErrorOperationCancelled = -11878 };
+FOUNDATION_EXPORT CGRect AVMakeRectWithAspectRatioInsideRect(CGSize aspectRatio, CGRect bounds);
+
+@interface NSValue (NSValueAVFoundationExtensions)
++ (NSValue *)valueWithCMTime:(CMTime)time;
++ (NSValue *)valueWithCMTimeRange:(CMTimeRange)range;
+@property(readonly) CMTime CMTimeValue;
+@property(readonly) CMTimeRange CMTimeRangeValue;
+@end
+
+// MARK: Assets
+typedef NS_ENUM(NSInteger, AVKeyValueStatus) { AVKeyValueStatusUnknown, AVKeyValueStatusLoading, AVKeyValueStatusLoaded, AVKeyValueStatusFailed, AVKeyValueStatusCancelled };
+@protocol AVAsynchronousKeyValueLoading
+- (AVKeyValueStatus)statusOfValueForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)outError;
+- (void)loadValuesAsynchronouslyForKeys:(NSArray<NSString *> *)keys completionHandler:(nullable void (^)(void))handler;
+@end
+@interface AVAsset : NSObject <NSCopying, AVAsynchronousKeyValueLoading>
++ (instancetype)assetWithURL:(NSURL *)URL;
+@property(nonatomic, readonly) CMTime duration;
+@property(nonatomic, readonly) float preferredRate, preferredVolume;
+@property(nonatomic, readonly) CGAffineTransform preferredTransform;
+@property(nonatomic, readonly) NSArray<AVAssetTrack *> *tracks;
+@property(nonatomic, readonly) NSArray<AVMetadataItem *> *commonMetadata, *metadata;
+@property(nonatomic, readonly, getter=isPlayable) BOOL playable;
+@property(nonatomic, readonly, getter=isExportable) BOOL exportable;
+@property(nonatomic, readonly, getter=isReadable) BOOL readable;
+@property(nonatomic, readonly, getter=isComposable) BOOL composable;
+- (NSArray<AVAssetTrack *> *)tracksWithMediaType:(AVMediaType)mediaType;
+- (nullable AVAssetTrack *)trackWithTrackID:(CMPersistentTrackID)trackID;
+- (void)cancelLoading;
+@end
+@interface AVURLAsset : AVAsset
++ (instancetype)URLAssetWithURL:(NSURL *)URL options:(nullable NSDictionary<NSString *, id> *)options;
+- (instancetype)initWithURL:(NSURL *)URL options:(nullable NSDictionary<NSString *, id> *)options;
+@property(nonatomic, readonly, copy) NSURL *URL;
+@end
+@interface AVAssetTrackSegment : NSObject
+@property(nonatomic, readonly) CMTimeMapping timeMapping;
+@property(nonatomic, readonly, getter=isEmpty) BOOL empty;
+@end
+@interface AVAssetTrack : NSObject <NSCopying, AVAsynchronousKeyValueLoading>
+@property(nonatomic, readonly, weak, nullable) AVAsset *asset;
+@property(nonatomic, readonly) CMPersistentTrackID trackID;
+@property(nonatomic, readonly) AVMediaType mediaType;
+@property(nonatomic, readonly) NSArray *formatDescriptions;
+@property(nonatomic, readonly, getter=isEnabled) BOOL enabled;
+@property(nonatomic, readonly) long long totalSampleDataLength;
+@property(nonatomic, readonly) CMTimeRange timeRange;
+@property(nonatomic, readonly) CMTimeScale naturalTimeScale;
+@property(nonatomic, readonly) float estimatedDataRate, nominalFrameRate, preferredVolume;
+@property(nonatomic, readonly) CMTime minFrameDuration;
+@property(nonatomic, readonly) CGSize naturalSize;
+@property(nonatomic, readonly) CGAffineTransform preferredTransform;
+@property(nonatomic, readonly, copy) NSArray<__kindof AVAssetTrackSegment *> *segments;
+- (BOOL)hasMediaCharacteristic:(NSString *)characteristic;
+@end
+@interface AVMetadataItem : NSObject <NSCopying>
+@property(nonatomic, readonly, copy, nullable) NSString *identifier, *commonKey, *stringValue;
+@property(nonatomic, readonly, copy, nullable) id<NSObject, NSCopying> key, value;
+@property(nonatomic, readonly, copy, nullable) NSString *keySpace;
+@end
+
+typedef NS_ENUM(NSInteger, AVAssetImageGeneratorResult) { AVAssetImageGeneratorSucceeded, AVAssetImageGeneratorFailed, AVAssetImageGeneratorCancelled };
+typedef void (^AVAssetImageGeneratorCompletionHandler)(CMTime requestedTime, CGImageRef _Nullable image, CMTime actualTime, AVAssetImageGeneratorResult result, NSError *_Nullable error);
+@interface AVAssetImageGenerator : NSObject
++ (instancetype)assetImageGeneratorWithAsset:(AVAsset *)asset;
+- (instancetype)initWithAsset:(AVAsset *)asset;
+@property(nonatomic, readonly) AVAsset *asset;
+@property(nonatomic) BOOL appliesPreferredTrackTransform;
+@property(nonatomic) CGSize maximumSize;
+@property(nonatomic, copy, nullable) AVVideoComposition *videoComposition;
+@property(nonatomic) CMTime requestedTimeToleranceBefore, requestedTimeToleranceAfter;
+- (nullable CGImageRef)copyCGImageAtTime:(CMTime)requestedTime actualTime:(nullable CMTime *)actualTime error:(NSError *_Nullable *_Nullable)outError CF_RETURNS_RETAINED;
+/// Answers AVAssetImageGeneratorFailed for each time, on another queue.
+- (void)generateCGImagesAsynchronouslyForTimes:(NSArray<NSValue *> *)requestedTimes completionHandler:(AVAssetImageGeneratorCompletionHandler)handler;
+- (void)cancelAllCGImageGeneration;
+@end
+
+// MARK: Compositions. They hold their tracks and settings, but nothing renders them.
+@interface AVCompositionTrackSegment : AVAssetTrackSegment
+@property(nonatomic, readonly, nullable) NSURL *sourceURL;
+@property(nonatomic, readonly) CMPersistentTrackID sourceTrackID;
+@end
+@interface AVCompositionTrack : AVAssetTrack
+@property(nonatomic, readonly, copy) NSArray<AVCompositionTrackSegment *> *segments;
+@end
+@interface AVMutableCompositionTrack : AVCompositionTrack
+@property(nonatomic) CGAffineTransform preferredTransform;
+@property(nonatomic) float preferredVolume;
+- (BOOL)insertTimeRange:(CMTimeRange)timeRange ofTrack:(AVAssetTrack *)track atTime:(CMTime)startTime error:(NSError *_Nullable *_Nullable)outError;
+- (void)scaleTimeRange:(CMTimeRange)timeRange toDuration:(CMTime)duration;
+- (void)removeTimeRange:(CMTimeRange)timeRange;
+@end
+@interface AVComposition : AVAsset <NSMutableCopying>
+@property(nonatomic, readonly) CGSize naturalSize;
+@end
+@interface AVMutableComposition : AVComposition
++ (instancetype)composition;
+@property(nonatomic) CGSize naturalSize;
+- (nullable AVMutableCompositionTrack *)addMutableTrackWithMediaType:(AVMediaType)mediaType preferredTrackID:(CMPersistentTrackID)preferredTrackID;
+- (void)removeTrack:(AVCompositionTrack *)track;
+- (BOOL)insertTimeRange:(CMTimeRange)timeRange ofAsset:(AVAsset *)asset atTime:(CMTime)startTime error:(NSError *_Nullable *_Nullable)outError;
+@end
+@protocol AVVideoCompositionInstruction <NSObject>
+@property(nonatomic, readonly) CMTimeRange timeRange;
+@end
+@interface AVVideoCompositionLayerInstruction : NSObject <NSCopying>
+@property(nonatomic, readonly) CMPersistentTrackID trackID;
+@end
+@interface AVMutableVideoCompositionLayerInstruction : AVVideoCompositionLayerInstruction
++ (instancetype)videoCompositionLayerInstruction;
++ (instancetype)videoCompositionLayerInstructionWithAssetTrack:(AVAssetTrack *)track;
+@property(nonatomic) CMPersistentTrackID trackID;
+- (void)setTransform:(CGAffineTransform)transform atTime:(CMTime)time;
+- (void)setOpacity:(float)opacity atTime:(CMTime)time;
+- (void)setCropRectangle:(CGRect)cropRectangle atTime:(CMTime)time;
+@end
+@interface AVVideoCompositionInstruction : NSObject <NSCopying, AVVideoCompositionInstruction>
+@property(nonatomic, readonly) CMTimeRange timeRange;
+@property(nonatomic, readonly, copy) NSArray<AVVideoCompositionLayerInstruction *> *layerInstructions;
+@end
+@interface AVMutableVideoCompositionInstruction : AVVideoCompositionInstruction
++ (instancetype)videoCompositionInstruction;
+@property(nonatomic) CMTimeRange timeRange;
+@property(nonatomic, copy) NSArray<AVVideoCompositionLayerInstruction *> *layerInstructions;
+@end
+@interface AVVideoCompositionCoreAnimationTool : NSObject
++ (instancetype)videoCompositionCoreAnimationToolWithPostProcessingAsVideoLayer:(CALayer *)videoLayer inLayer:(CALayer *)animationLayer;
+@end
+@interface AVAsynchronousCIImageFilteringRequest : NSObject
+@property(nonatomic, readonly) CGSize renderSize;
+@property(nonatomic, readonly) CMTime compositionTime;
+@property(nonatomic, readonly) CIImage *sourceImage;
+- (void)finishWithImage:(CIImage *)filteredImage context:(nullable id)context;
+- (void)finishWithError:(NSError *)error;
+@end
+@interface AVVideoComposition : NSObject <NSCopying, NSMutableCopying>
+@property(nonatomic, readonly) CMTime frameDuration;
+@property(nonatomic, readonly) CGSize renderSize;
+@property(nonatomic, readonly) float renderScale;
+@property(nonatomic, readonly, copy) NSArray<id<AVVideoCompositionInstruction>> *instructions;
+@property(nonatomic, readonly, nullable) AVVideoCompositionCoreAnimationTool *animationTool;
+@property(nonatomic, readonly, nullable) NSString *colorPrimaries, *colorTransferFunction, *colorYCbCrMatrix;
++ (instancetype)videoCompositionWithAsset:(AVAsset *)asset applyingCIFiltersWithHandler:(void (^)(AVAsynchronousCIImageFilteringRequest *request))applier;
+@end
+@interface AVMutableVideoComposition : AVVideoComposition
++ (instancetype)videoComposition;
+@property(nonatomic) CMTime frameDuration;
+@property(nonatomic) CGSize renderSize;
+@property(nonatomic) float renderScale;
+@property(nonatomic, copy) NSArray<id<AVVideoCompositionInstruction>> *instructions;
+@property(nonatomic, nullable) AVVideoCompositionCoreAnimationTool *animationTool;
+@property(nonatomic, nullable) NSString *colorPrimaries, *colorTransferFunction, *colorYCbCrMatrix;
+@end
+@interface AVAudioMix : NSObject <NSCopying>
+@end
+
+// MARK: Reading, writing, exporting. They fail as soon as they start.
+typedef NS_ENUM(NSInteger, AVAssetReaderStatus) { AVAssetReaderStatusUnknown, AVAssetReaderStatusReading, AVAssetReaderStatusCompleted, AVAssetReaderStatusFailed, AVAssetReaderStatusCancelled };
+@interface AVAssetReaderOutput : NSObject
+@property(nonatomic, readonly) AVMediaType mediaType;
+@property(nonatomic) BOOL alwaysCopiesSampleData, supportsRandomAccess;
+- (nullable CMSampleBufferRef)copyNextSampleBuffer CF_RETURNS_RETAINED;
+- (void)resetForReadingTimeRanges:(NSArray<NSValue *> *)timeRanges;
+@end
+@interface AVAssetReaderTrackOutput : AVAssetReaderOutput
++ (instancetype)assetReaderTrackOutputWithTrack:(AVAssetTrack *)track outputSettings:(nullable NSDictionary<NSString *, id> *)outputSettings;
+- (instancetype)initWithTrack:(AVAssetTrack *)track outputSettings:(nullable NSDictionary<NSString *, id> *)outputSettings;
+@property(nonatomic, readonly) AVAssetTrack *track;
+@end
+@interface AVAssetReaderAudioMixOutput : AVAssetReaderOutput
++ (instancetype)assetReaderAudioMixOutputWithAudioTracks:(NSArray<AVAssetTrack *> *)audioTracks audioSettings:(nullable NSDictionary<NSString *, id> *)audioSettings;
+- (instancetype)initWithAudioTracks:(NSArray<AVAssetTrack *> *)audioTracks audioSettings:(nullable NSDictionary<NSString *, id> *)audioSettings;
+@property(nonatomic, readonly) NSArray<AVAssetTrack *> *audioTracks;
+@property(nonatomic, copy, nullable) AVAudioMix *audioMix;
+@end
+@interface AVAssetReaderVideoCompositionOutput : AVAssetReaderOutput
++ (instancetype)assetReaderVideoCompositionOutputWithVideoTracks:(NSArray<AVAssetTrack *> *)videoTracks videoSettings:(nullable NSDictionary<NSString *, id> *)videoSettings;
+- (instancetype)initWithVideoTracks:(NSArray<AVAssetTrack *> *)videoTracks videoSettings:(nullable NSDictionary<NSString *, id> *)videoSettings;
+@property(nonatomic, readonly) NSArray<AVAssetTrack *> *videoTracks;
+@property(nonatomic, copy, nullable) AVVideoComposition *videoComposition;
+@end
+@interface AVAssetReader : NSObject
++ (nullable instancetype)assetReaderWithAsset:(AVAsset *)asset error:(NSError *_Nullable *_Nullable)outError;
+- (nullable instancetype)initWithAsset:(AVAsset *)asset error:(NSError *_Nullable *_Nullable)outError;
+@property(nonatomic, readonly) AVAsset *asset;
+@property(readonly) AVAssetReaderStatus status;
+@property(readonly, nullable) NSError *error;
+@property(nonatomic) CMTimeRange timeRange;
+@property(nonatomic, readonly) NSArray<AVAssetReaderOutput *> *outputs;
+- (BOOL)canAddOutput:(AVAssetReaderOutput *)output;
+- (void)addOutput:(AVAssetReaderOutput *)output;
+- (BOOL)startReading;
+- (void)cancelReading;
+@end
+typedef NS_ENUM(NSInteger, AVAssetWriterStatus) { AVAssetWriterStatusUnknown, AVAssetWriterStatusWriting, AVAssetWriterStatusCompleted, AVAssetWriterStatusFailed, AVAssetWriterStatusCancelled };
+@interface AVAssetWriterInput : NSObject
++ (instancetype)assetWriterInputWithMediaType:(AVMediaType)mediaType outputSettings:(nullable NSDictionary<NSString *, id> *)outputSettings;
+- (instancetype)initWithMediaType:(AVMediaType)mediaType outputSettings:(nullable NSDictionary<NSString *, id> *)outputSettings;
+- (instancetype)initWithMediaType:(AVMediaType)mediaType outputSettings:(nullable NSDictionary<NSString *, id> *)outputSettings sourceFormatHint:(nullable CMFormatDescriptionRef)hint;
+@property(nonatomic, readonly) AVMediaType mediaType;
+@property(nonatomic, readonly, nullable) NSDictionary<NSString *, id> *outputSettings;
+@property(nonatomic) CGAffineTransform transform;
+@property(nonatomic) BOOL expectsMediaDataInRealTime;
+@property(nonatomic) CMTimeScale mediaTimeScale;
+@property(nonatomic, readonly, getter=isReadyForMoreMediaData) BOOL readyForMoreMediaData;
+- (void)requestMediaDataWhenReadyOnQueue:(dispatch_queue_t)queue usingBlock:(void (^)(void))block;
+- (BOOL)appendSampleBuffer:(CMSampleBufferRef)sampleBuffer;
+- (void)markAsFinished;
+@end
+@interface AVAssetWriterInputPixelBufferAdaptor : NSObject
++ (instancetype)assetWriterInputPixelBufferAdaptorWithAssetWriterInput:(AVAssetWriterInput *)input sourcePixelBufferAttributes:(nullable NSDictionary<NSString *, id> *)attributes;
+- (instancetype)initWithAssetWriterInput:(AVAssetWriterInput *)input sourcePixelBufferAttributes:(nullable NSDictionary<NSString *, id> *)attributes;
+@property(nonatomic, readonly) AVAssetWriterInput *assetWriterInput;
+@property(nonatomic, readonly, nullable) CVPixelBufferPoolRef pixelBufferPool;
+@property(nonatomic, readonly, nullable) NSDictionary<NSString *, id> *sourcePixelBufferAttributes;
+- (BOOL)appendPixelBuffer:(CVPixelBufferRef)pixelBuffer withPresentationTime:(CMTime)presentationTime;
+@end
+@interface AVAssetWriter : NSObject
++ (nullable instancetype)assetWriterWithURL:(NSURL *)outputURL fileType:(AVFileType)fileType error:(NSError *_Nullable *_Nullable)outError;
+- (nullable instancetype)initWithURL:(NSURL *)outputURL fileType:(AVFileType)fileType error:(NSError *_Nullable *_Nullable)outError;
+@property(nonatomic, readonly, copy) NSURL *outputURL;
+@property(nonatomic, readonly, copy) AVFileType outputFileType;
+@property(readonly) AVAssetWriterStatus status;
+@property(readonly, nullable) NSError *error;
+@property(nonatomic) BOOL shouldOptimizeForNetworkUse;
+@property(nonatomic) CMTime movieFragmentInterval;
+@property(nonatomic, copy) NSArray<AVMetadataItem *> *metadata;
+@property(nonatomic, readonly) NSArray<AVAssetWriterInput *> *inputs;
+- (BOOL)canApplyOutputSettings:(nullable NSDictionary<NSString *, id> *)outputSettings forMediaType:(AVMediaType)mediaType;
+- (BOOL)canAddInput:(AVAssetWriterInput *)input;
+- (void)addInput:(AVAssetWriterInput *)input;
+- (BOOL)startWriting;
+- (void)startSessionAtSourceTime:(CMTime)startTime;
+- (void)endSessionAtSourceTime:(CMTime)endTime;
+- (void)cancelWriting;
+- (void)finishWritingWithCompletionHandler:(void (^)(void))handler;
+@end
+FOUNDATION_EXPORT NSString *const AVAssetExportPresetPassthrough, *const AVAssetExportPresetHighestQuality, *const AVAssetExportPresetMediumQuality, *const AVAssetExportPresetLowQuality, *const AVAssetExportPresetAppleM4A;
+typedef NS_ENUM(NSInteger, AVAssetExportSessionStatus) { AVAssetExportSessionStatusUnknown, AVAssetExportSessionStatusWaiting, AVAssetExportSessionStatusExporting, AVAssetExportSessionStatusCompleted, AVAssetExportSessionStatusFailed, AVAssetExportSessionStatusCancelled };
+@interface AVAssetExportSession : NSObject
++ (nullable instancetype)exportSessionWithAsset:(AVAsset *)asset presetName:(NSString *)presetName;
+- (nullable instancetype)initWithAsset:(AVAsset *)asset presetName:(NSString *)presetName;
+@property(nonatomic, readonly) NSString *presetName;
+@property(nonatomic, readonly) AVAsset *asset;
+@property(nonatomic, copy, nullable) AVFileType outputFileType;
+@property(nonatomic, copy, nullable) NSURL *outputURL;
+@property(nonatomic) BOOL shouldOptimizeForNetworkUse;
+@property(nonatomic) CMTimeRange timeRange;
+@property(nonatomic, copy, nullable) AVVideoComposition *videoComposition;
+@property(nonatomic, copy, nullable) AVAudioMix *audioMix;
+@property(nonatomic, readonly) AVAssetExportSessionStatus status;
+@property(nonatomic, readonly, nullable) NSError *error;
+@property(nonatomic, readonly) float progress;
+- (void)exportAsynchronouslyWithCompletionHandler:(void (^)(void))handler;
+- (void)cancelExport;
+@end
+
+// MARK: Playing. A player keeps its rate and item; items never become ready.
+typedef NSString *AVPlayerItemNotificationName;
+FOUNDATION_EXPORT NSString *const AVPlayerItemDidPlayToEndTimeNotification, *const AVPlayerItemFailedToPlayToEndTimeNotification, *const AVPlayerItemPlaybackStalledNotification, *const AVPlayerItemNewErrorLogEntryNotification;
+typedef NS_ENUM(NSInteger, AVPlayerItemStatus) { AVPlayerItemStatusUnknown, AVPlayerItemStatusReadyToPlay, AVPlayerItemStatusFailed };
+typedef NS_ENUM(NSInteger, AVPlayerStatus) { AVPlayerStatusUnknown, AVPlayerStatusReadyToPlay, AVPlayerStatusFailed };
+typedef NS_ENUM(NSInteger, AVPlayerActionAtItemEnd) { AVPlayerActionAtItemEndAdvance, AVPlayerActionAtItemEndPause, AVPlayerActionAtItemEndNone };
+typedef NS_ENUM(NSInteger, AVPlayerTimeControlStatus) { AVPlayerTimeControlStatusPaused, AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate, AVPlayerTimeControlStatusPlaying };
+@class AVPlayerItemOutput, AVPlayerItemVideoOutput;
+@protocol AVPlayerItemOutputPullDelegate <NSObject>
+@optional
+- (void)outputMediaDataWillChange:(AVPlayerItemOutput *)sender;
+- (void)outputSequenceWasFlushed:(AVPlayerItemOutput *)output;
+@end
+@interface AVPlayerItemOutput : NSObject
+@property(nonatomic) BOOL suppressesPlayerRendering;
+- (CMTime)itemTimeForHostTime:(CFTimeInterval)hostTime;
+@end
+@interface AVPlayerItemVideoOutput : AVPlayerItemOutput
+- (instancetype)initWithPixelBufferAttributes:(nullable NSDictionary<NSString *, id> *)attributes;
+@property(nonatomic, readonly, weak, nullable) id<AVPlayerItemOutputPullDelegate> delegate;
+- (instancetype)initWithOutputSettings:(nullable NSDictionary<NSString *, id> *)settings;
+- (BOOL)hasNewPixelBufferForItemTime:(CMTime)itemTime;
+- (nullable CVPixelBufferRef)copyPixelBufferForItemTime:(CMTime)itemTime itemTimeForDisplay:(nullable CMTime *)outTime CF_RETURNS_RETAINED;
+- (void)setDelegate:(nullable id<AVPlayerItemOutputPullDelegate>)delegate queue:(nullable dispatch_queue_t)queue;
+- (void)requestNotificationOfMediaDataChangeWithAdvanceInterval:(NSTimeInterval)interval;
+@end
+@interface AVPlayerItem : NSObject
++ (instancetype)playerItemWithURL:(NSURL *)URL;
++ (instancetype)playerItemWithAsset:(AVAsset *)asset;
+- (instancetype)initWithURL:(NSURL *)URL;
+- (instancetype)initWithAsset:(AVAsset *)asset;
+@property(nonatomic, readonly) AVAsset *asset;
+@property(nonatomic, readonly) AVPlayerItemStatus status;
+@property(nonatomic, readonly, nullable) NSError *error;
+@property(nonatomic, readonly) CMTime duration;
+@property(nonatomic, readonly) CGSize presentationSize;
+@property(nonatomic, readonly) BOOL canPlayReverse, canPlayFastForward, canPlaySlowForward;
+@property(nonatomic, readonly) NSArray<NSValue *> *loadedTimeRanges, *seekableTimeRanges;
+@property(nonatomic, readonly, getter=isPlaybackLikelyToKeepUp) BOOL playbackLikelyToKeepUp;
+@property(nonatomic, readonly, getter=isPlaybackBufferEmpty) BOOL playbackBufferEmpty;
+@property(nonatomic, readonly, getter=isPlaybackBufferFull) BOOL playbackBufferFull;
+@property(nonatomic) CMTime forwardPlaybackEndTime, reversePlaybackEndTime;
+@property(nonatomic, copy, nullable) AVVideoComposition *videoComposition;
+@property(nonatomic, copy, nullable) AVAudioMix *audioMix;
+@property(nonatomic, copy) AVAudioTimePitchAlgorithm audioTimePitchAlgorithm;
+@property(nonatomic, readonly) NSArray<AVPlayerItemOutput *> *outputs;
+- (CMTime)currentTime;
+- (void)addOutput:(AVPlayerItemOutput *)output;
+- (void)removeOutput:(AVPlayerItemOutput *)output;
+- (void)seekToTime:(CMTime)time completionHandler:(nullable void (^)(BOOL finished))completionHandler;
+- (void)seekToTime:(CMTime)time toleranceBefore:(CMTime)before toleranceAfter:(CMTime)after completionHandler:(nullable void (^)(BOOL finished))completionHandler;
+- (void)seekToTime:(CMTime)time toleranceBefore:(CMTime)before toleranceAfter:(CMTime)after;
+- (void)cancelPendingSeeks;
+@end
+@interface AVPlayer : NSObject
++ (instancetype)playerWithURL:(NSURL *)URL;
++ (instancetype)playerWithPlayerItem:(nullable AVPlayerItem *)item;
+- (instancetype)initWithURL:(NSURL *)URL;
+- (instancetype)initWithPlayerItem:(nullable AVPlayerItem *)item;
+@property(nonatomic, readonly) AVPlayerStatus status;
+@property(nonatomic, readonly, nullable) NSError *error;
+@property(nonatomic, readonly, nullable) AVPlayerItem *currentItem;
+@property(nonatomic) float rate, volume;
+@property(nonatomic, getter=isMuted) BOOL muted;
+@property(nonatomic) AVPlayerActionAtItemEnd actionAtItemEnd;
+@property(nonatomic, readonly) AVPlayerTimeControlStatus timeControlStatus;
+@property(nonatomic) BOOL automaticallyWaitsToMinimizeStalling, allowsExternalPlayback, preventsDisplaySleepDuringVideoPlayback;
+- (void)play;
+- (void)pause;
+- (void)playImmediatelyAtRate:(float)rate;
+- (void)replaceCurrentItemWithPlayerItem:(nullable AVPlayerItem *)item;
+- (CMTime)currentTime;
+- (void)seekToTime:(CMTime)time;
+- (void)seekToTime:(CMTime)time completionHandler:(void (^)(BOOL finished))completionHandler;
+- (void)seekToTime:(CMTime)time toleranceBefore:(CMTime)before toleranceAfter:(CMTime)after;
+- (void)seekToTime:(CMTime)time toleranceBefore:(CMTime)before toleranceAfter:(CMTime)after completionHandler:(void (^)(BOOL finished))completionHandler;
+/// The observers are kept but never called.
+- (id)addPeriodicTimeObserverForInterval:(CMTime)interval queue:(nullable dispatch_queue_t)queue usingBlock:(void (^)(CMTime time))block;
+- (id)addBoundaryTimeObserverForTimes:(NSArray<NSValue *> *)times queue:(nullable dispatch_queue_t)queue usingBlock:(void (^)(void))block;
+- (void)removeTimeObserver:(id)observer;
+@end
+@interface AVPlayerLayer : CALayer
++ (instancetype)playerLayerWithPlayer:(nullable AVPlayer *)player;
+@property(nullable, nonatomic, strong) AVPlayer *player;
+@property(copy) AVLayerVideoGravity videoGravity;
+@property(nonatomic, readonly, getter=isReadyForDisplay) BOOL readyForDisplay;
+@property(nonatomic, readonly) CGRect videoRect;
+@end
+typedef NS_ENUM(NSInteger, AVQueuedSampleBufferRenderingStatus) { AVQueuedSampleBufferRenderingStatusUnknown, AVQueuedSampleBufferRenderingStatusRendering, AVQueuedSampleBufferRenderingStatusFailed };
+@interface AVSampleBufferDisplayLayer : CALayer
+@property(copy) AVLayerVideoGravity videoGravity;
+@property(nonatomic, readonly) AVQueuedSampleBufferRenderingStatus status;
+@property(nonatomic, readonly, nullable) NSError *error;
+@property(readonly, getter=isReadyForMoreMediaData) BOOL readyForMoreMediaData;
+- (void)enqueueSampleBuffer:(CMSampleBufferRef)sampleBuffer;
+- (void)flush;
+- (void)flushAndRemoveImage;
+- (void)requestMediaDataWhenReadyOnQueue:(dispatch_queue_t)queue usingBlock:(void (^)(void))block;
+- (void)stopRequestingMediaData;
+@end
+
+// MARK: Sound
+typedef NSString *AVAudioSessionCategory NS_TYPED_ENUM;
+typedef NSString *AVAudioSessionMode NS_TYPED_ENUM;
+FOUNDATION_EXPORT AVAudioSessionCategory const AVAudioSessionCategoryAmbient, AVAudioSessionCategorySoloAmbient, AVAudioSessionCategoryPlayback, AVAudioSessionCategoryRecord, AVAudioSessionCategoryPlayAndRecord;
+FOUNDATION_EXPORT AVAudioSessionMode const AVAudioSessionModeDefault, AVAudioSessionModeVoiceChat, AVAudioSessionModeVideoRecording, AVAudioSessionModeMoviePlayback;
+FOUNDATION_EXPORT NSString *const AVAudioSessionInterruptionNotification, *const AVAudioSessionRouteChangeNotification, *const AVAudioSessionInterruptionTypeKey, *const AVAudioSessionRouteChangeReasonKey;
+typedef NS_OPTIONS(NSUInteger, AVAudioSessionCategoryOptions) { AVAudioSessionCategoryOptionMixWithOthers = 1, AVAudioSessionCategoryOptionDuckOthers = 2, AVAudioSessionCategoryOptionAllowBluetooth = 4,
+  AVAudioSessionCategoryOptionDefaultToSpeaker = 8, AVAudioSessionCategoryOptionInterruptSpokenAudioAndMixWithOthers = 17, AVAudioSessionCategoryOptionAllowBluetoothA2DP = 32, AVAudioSessionCategoryOptionAllowAirPlay = 64 };
+typedef NS_OPTIONS(NSUInteger, AVAudioSessionSetActiveOptions) { AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation = 1 };
+typedef NS_ENUM(NSUInteger, AVAudioSessionRecordPermission) { AVAudioSessionRecordPermissionUndetermined = 'undt', AVAudioSessionRecordPermissionDenied = 'deny', AVAudioSessionRecordPermissionGranted = 'grnt' };
+@interface AVAudioSession : NSObject
++ (AVAudioSession *)sharedInstance;
+@property(readonly) AVAudioSessionCategory category;
+@property(readonly) AVAudioSessionMode mode;
+@property(readonly) AVAudioSessionCategoryOptions categoryOptions;
+@property(readonly) float outputVolume;
+@property(readonly) double sampleRate;
+@property(readonly, getter=isOtherAudioPlaying) BOOL otherAudioPlaying;
+@property(readonly, getter=isInputAvailable) BOOL inputAvailable;
+- (BOOL)setCategory:(AVAudioSessionCategory)category error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setCategory:(AVAudioSessionCategory)category withOptions:(AVAudioSessionCategoryOptions)options error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setCategory:(AVAudioSessionCategory)category mode:(AVAudioSessionMode)mode options:(AVAudioSessionCategoryOptions)options error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setMode:(AVAudioSessionMode)mode error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setActive:(BOOL)active error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setActive:(BOOL)active withOptions:(AVAudioSessionSetActiveOptions)options error:(NSError *_Nullable *_Nullable)outError;
+@property(readonly) AVAudioSessionRecordPermission recordPermission;
+/// There is no microphone: the answer is NO.
+- (void)requestRecordPermission:(void (^)(BOOL granted))response;
+@end
+
+// MARK: Camera. There is none: no devices are found, and access is denied.
+typedef NS_ENUM(NSInteger, AVAuthorizationStatus) { AVAuthorizationStatusNotDetermined, AVAuthorizationStatusRestricted, AVAuthorizationStatusDenied, AVAuthorizationStatusAuthorized };
 typedef NS_ENUM(NSInteger, AVCaptureVideoOrientation) { AVCaptureVideoOrientationPortrait = 1, AVCaptureVideoOrientationPortraitUpsideDown, AVCaptureVideoOrientationLandscapeRight, AVCaptureVideoOrientationLandscapeLeft };
 typedef NS_ENUM(NSInteger, AVCaptureDevicePosition) { AVCaptureDevicePositionUnspecified, AVCaptureDevicePositionBack, AVCaptureDevicePositionFront };
 typedef NS_ENUM(NSInteger, AVCaptureFocusMode) { AVCaptureFocusModeLocked, AVCaptureFocusModeAutoFocus, AVCaptureFocusModeContinuousAutoFocus };
 typedef NS_ENUM(NSInteger, AVCaptureExposureMode) { AVCaptureExposureModeLocked, AVCaptureExposureModeAutoExpose, AVCaptureExposureModeContinuousAutoExposure, AVCaptureExposureModeCustom };
+typedef NS_ENUM(NSInteger, AVCaptureWhiteBalanceMode) { AVCaptureWhiteBalanceModeLocked, AVCaptureWhiteBalanceModeAutoWhiteBalance, AVCaptureWhiteBalanceModeContinuousAutoWhiteBalance };
 typedef NS_ENUM(NSInteger, AVCaptureFlashMode) { AVCaptureFlashModeOff, AVCaptureFlashModeOn, AVCaptureFlashModeAuto };
-typedef NS_ENUM(NSInteger, AVCaptureSessionInterruptionReason) { AVCaptureSessionInterruptionReasonVideoDeviceNotAvailableInBackground = 1, AVCaptureSessionInterruptionReasonAudioDeviceInUseByAnotherClient, AVCaptureSessionInterruptionReasonVideoDeviceInUseByAnotherClient };
-@interface AVAsset : NSObject
-@property(nonatomic, readonly) CMTime duration;
+typedef NS_ENUM(NSInteger, AVCaptureTorchMode) { AVCaptureTorchModeOff, AVCaptureTorchModeOn, AVCaptureTorchModeAuto };
+typedef NS_ENUM(NSInteger, AVCaptureVideoStabilizationMode) { AVCaptureVideoStabilizationModeOff, AVCaptureVideoStabilizationModeStandard, AVCaptureVideoStabilizationModeCinematic, AVCaptureVideoStabilizationModeCinematicExtended, AVCaptureVideoStabilizationModeAuto = -1 };
+typedef NS_ENUM(NSInteger, AVCapturePhotoQualityPrioritization) { AVCapturePhotoQualityPrioritizationSpeed = 1, AVCapturePhotoQualityPrioritizationBalanced, AVCapturePhotoQualityPrioritizationQuality };
+typedef NS_ENUM(NSInteger, AVCaptureSessionInterruptionReason) { AVCaptureSessionInterruptionReasonVideoDeviceNotAvailableInBackground = 1, AVCaptureSessionInterruptionReasonAudioDeviceInUseByAnotherClient,
+  AVCaptureSessionInterruptionReasonVideoDeviceInUseByAnotherClient, AVCaptureSessionInterruptionReasonVideoDeviceNotAvailableWithMultipleForegroundApps, AVCaptureSessionInterruptionReasonVideoDeviceNotAvailableDueToSystemPressure };
+FOUNDATION_EXPORT AVCaptureSessionPreset const AVCaptureSessionPresetPhoto, AVCaptureSessionPresetHigh, AVCaptureSessionPresetMedium, AVCaptureSessionPresetLow, AVCaptureSessionPreset640x480,
+    AVCaptureSessionPreset1280x720, AVCaptureSessionPreset1920x1080, AVCaptureSessionPresetInputPriority;
+FOUNDATION_EXPORT AVCaptureDeviceType const AVCaptureDeviceTypeBuiltInWideAngleCamera, AVCaptureDeviceTypeBuiltInUltraWideCamera, AVCaptureDeviceTypeBuiltInTelephotoCamera, AVCaptureDeviceTypeBuiltInDualCamera,
+    AVCaptureDeviceTypeBuiltInDualWideCamera, AVCaptureDeviceTypeBuiltInTripleCamera, AVCaptureDeviceTypeBuiltInTrueDepthCamera;
+FOUNDATION_EXPORT AVMetadataObjectType const AVMetadataObjectTypeQRCode, AVMetadataObjectTypeEAN13Code, AVMetadataObjectTypeFace;
+FOUNDATION_EXPORT NSString *const AVCaptureSessionRuntimeErrorNotification, *const AVCaptureSessionDidStartRunningNotification, *const AVCaptureSessionDidStopRunningNotification, *const AVCaptureSessionWasInterruptedNotification,
+    *const AVCaptureSessionInterruptionEndedNotification, *const AVCaptureSessionInterruptionReasonKey, *const AVCaptureSessionErrorKey, *const AVCaptureDeviceSubjectAreaDidChangeNotification;
+@interface AVFrameRateRange : NSObject
+@property(nonatomic, readonly) Float64 minFrameRate, maxFrameRate;
+@property(nonatomic, readonly) CMTime minFrameDuration, maxFrameDuration;
 @end
-@interface AVURLAsset : AVAsset
-- (instancetype)initWithURL:(NSURL *)URL options:(nullable NSDictionary<NSString *, id> *)options;
-@property(nonatomic, readonly, copy) NSURL *URL;
-@end
-@interface AVPlayerItem : NSObject
-@end
-@interface AVPlayer : NSObject
-@end
-@interface AVPlayerLayer : CALayer
-@property(nullable, nonatomic, strong) AVPlayer *player;
+@interface AVCaptureDeviceFormat : NSObject
+@property(nonatomic, readonly) AVMediaType mediaType;
+@property(nonatomic, readonly) CMFormatDescriptionRef formatDescription;
+@property(nonatomic, readonly) NSArray<AVFrameRateRange *> *videoSupportedFrameRateRanges;
+@property(nonatomic, readonly) CGFloat videoMaxZoomFactor;
+@property(nonatomic, readonly) NSArray<NSNumber *> *secondaryNativeResolutionZoomFactors;
+@property(nonatomic, readonly) float videoFieldOfView;
+@property(nonatomic, readonly, getter=isVideoHDRSupported) BOOL videoHDRSupported;
+- (BOOL)isVideoStabilizationModeSupported:(AVCaptureVideoStabilizationMode)mode;
 @end
 @interface AVCaptureDevice : NSObject
++ (NSArray<AVCaptureDevice *> *)devices;
++ (NSArray<AVCaptureDevice *> *)devicesWithMediaType:(AVMediaType)mediaType;
++ (nullable AVCaptureDevice *)defaultDeviceWithMediaType:(AVMediaType)mediaType;
++ (nullable AVCaptureDevice *)defaultDeviceWithDeviceType:(AVCaptureDeviceType)deviceType mediaType:(nullable AVMediaType)mediaType position:(AVCaptureDevicePosition)position;
++ (AVAuthorizationStatus)authorizationStatusForMediaType:(AVMediaType)mediaType;
++ (void)requestAccessForMediaType:(AVMediaType)mediaType completionHandler:(void (^)(BOOL granted))handler;
+@property(nonatomic, readonly) NSString *uniqueID, *localizedName;
+@property(nonatomic, readonly) AVCaptureDevicePosition position;
+@property(nonatomic, readonly) AVCaptureDeviceType deviceType;
+@property(nonatomic, readonly, getter=isVirtualDevice) BOOL virtualDevice;
+@property(nonatomic, readonly) NSArray<AVCaptureDevice *> *constituentDevices;
+@property(nonatomic, readonly) NSArray<NSNumber *> *virtualDeviceSwitchOverVideoZoomFactors;
+@property(nonatomic, readonly) NSArray<AVCaptureDeviceFormat *> *formats;
+@property(nonatomic) AVCaptureDeviceFormat *activeFormat;
+@property(nonatomic) CMTime activeVideoMinFrameDuration, activeVideoMaxFrameDuration;
+@property(nonatomic, readonly) BOOL hasFlash, hasTorch;
+@property(nonatomic, readonly, getter=isFlashAvailable) BOOL flashAvailable;
+@property(nonatomic, readonly, getter=isTorchAvailable) BOOL torchAvailable;
+@property(nonatomic, readonly, getter=isTorchActive) BOOL torchActive;
+@property(nonatomic) AVCaptureFlashMode flashMode;
+@property(nonatomic) AVCaptureTorchMode torchMode;
+@property(nonatomic) AVCaptureFocusMode focusMode;
+@property(nonatomic) AVCaptureExposureMode exposureMode;
+@property(nonatomic) AVCaptureWhiteBalanceMode whiteBalanceMode;
+@property(nonatomic) CGPoint focusPointOfInterest, exposurePointOfInterest;
+@property(nonatomic, readonly, getter=isFocusPointOfInterestSupported) BOOL focusPointOfInterestSupported;
+@property(nonatomic, readonly, getter=isExposurePointOfInterestSupported) BOOL exposurePointOfInterestSupported;
+@property(nonatomic, readonly, getter=isAdjustingFocus) BOOL adjustingFocus;
+@property(nonatomic, readonly, getter=isAdjustingExposure) BOOL adjustingExposure;
+@property(nonatomic, readonly) float exposureTargetBias, minExposureTargetBias, maxExposureTargetBias;
+@property(nonatomic) CGFloat videoZoomFactor;
+@property(nonatomic, readonly) CGFloat minAvailableVideoZoomFactor, maxAvailableVideoZoomFactor, dualCameraSwitchOverVideoZoomFactor;
+@property(nonatomic, getter=isSubjectAreaChangeMonitoringEnabled) BOOL subjectAreaChangeMonitoringEnabled;
+@property(nonatomic) BOOL automaticallyAdjustsVideoHDREnabled;
+@property(nonatomic, getter=isVideoHDREnabled) BOOL videoHDREnabled;
+@property(nonatomic, readonly, getter=isLowLightBoostSupported) BOOL lowLightBoostSupported;
+@property(nonatomic) BOOL automaticallyEnablesLowLightBoostWhenAvailable;
+@property(nonatomic, readonly, getter=isSmoothAutoFocusSupported) BOOL smoothAutoFocusSupported;
+@property(nonatomic, getter=isSmoothAutoFocusEnabled) BOOL smoothAutoFocusEnabled;
+- (BOOL)supportsAVCaptureSessionPreset:(AVCaptureSessionPreset)preset;
+- (BOOL)lockForConfiguration:(NSError *_Nullable *_Nullable)outError;
+- (void)unlockForConfiguration;
+- (BOOL)isFlashModeSupported:(AVCaptureFlashMode)mode;
+- (BOOL)isTorchModeSupported:(AVCaptureTorchMode)mode;
+- (BOOL)setTorchModeOnWithLevel:(float)level error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)isFocusModeSupported:(AVCaptureFocusMode)mode;
+- (BOOL)isExposureModeSupported:(AVCaptureExposureMode)mode;
+- (BOOL)isWhiteBalanceModeSupported:(AVCaptureWhiteBalanceMode)mode;
+- (void)setExposureTargetBias:(float)bias completionHandler:(nullable void (^)(CMTime syncTime))handler;
+- (void)rampToVideoZoomFactor:(CGFloat)factor withRate:(float)rate;
+- (void)cancelVideoZoomRamp;
+@end
+@interface AVCaptureDeviceDiscoverySession : NSObject
++ (instancetype)discoverySessionWithDeviceTypes:(NSArray<AVCaptureDeviceType> *)deviceTypes mediaType:(nullable AVMediaType)mediaType position:(AVCaptureDevicePosition)position;
+@property(nonatomic, readonly) NSArray<AVCaptureDevice *> *devices;
+@end
+@interface AVCaptureInputPort : NSObject
+@property(nonatomic, readonly) AVMediaType mediaType;
+@end
+@interface AVCaptureInput : NSObject
+@property(nonatomic, readonly) NSArray<AVCaptureInputPort *> *ports;
+@end
+@interface AVCaptureDeviceInput : AVCaptureInput
++ (nullable instancetype)deviceInputWithDevice:(AVCaptureDevice *)device error:(NSError *_Nullable *_Nullable)outError;
+- (nullable instancetype)initWithDevice:(AVCaptureDevice *)device error:(NSError *_Nullable *_Nullable)outError;
+@property(nonatomic, readonly) AVCaptureDevice *device;
 @end
 @interface AVCaptureConnection : NSObject
-@end
-@interface AVCaptureSession : NSObject
+@property(nonatomic, getter=isEnabled) BOOL enabled;
+@property(nonatomic, readonly, getter=isActive) BOOL active;
+@property(nonatomic, readonly, getter=isVideoOrientationSupported) BOOL supportsVideoOrientation;
+@property(nonatomic) AVCaptureVideoOrientation videoOrientation;
+@property(nonatomic, readonly, getter=isVideoMirroringSupported) BOOL supportsVideoMirroring;
+@property(nonatomic, getter=isVideoMirrored) BOOL videoMirrored;
+@property(nonatomic) BOOL automaticallyAdjustsVideoMirroring;
+@property(nonatomic, readonly, getter=isVideoStabilizationSupported) BOOL supportsVideoStabilization;
+@property(nonatomic) AVCaptureVideoStabilizationMode preferredVideoStabilizationMode;
 @end
 @interface AVCaptureOutput : NSObject
+@property(nonatomic, readonly) NSArray<AVCaptureConnection *> *connections;
+- (nullable AVCaptureConnection *)connectionWithMediaType:(AVMediaType)mediaType;
+@end
+@class AVCaptureVideoPreviewLayer;
+@interface AVCaptureSession : NSObject
+- (BOOL)canSetSessionPreset:(AVCaptureSessionPreset)preset;
+@property(nonatomic, copy) AVCaptureSessionPreset sessionPreset;
+@property(nonatomic, readonly) NSArray<__kindof AVCaptureInput *> *inputs;
+@property(nonatomic, readonly) NSArray<__kindof AVCaptureOutput *> *outputs;
+@property(nonatomic, readonly, getter=isRunning) BOOL running;
+@property(nonatomic, readonly, getter=isInterrupted) BOOL interrupted;
+@property(nonatomic) BOOL usesApplicationAudioSession, automaticallyConfiguresApplicationAudioSession, automaticallyConfiguresCaptureDeviceForWideColor;
+- (BOOL)canAddInput:(AVCaptureInput *)input;
+- (void)addInput:(AVCaptureInput *)input;
+- (void)removeInput:(AVCaptureInput *)input;
+- (BOOL)canAddOutput:(AVCaptureOutput *)output;
+- (void)addOutput:(AVCaptureOutput *)output;
+- (void)removeOutput:(AVCaptureOutput *)output;
+- (void)beginConfiguration;
+- (void)commitConfiguration;
+- (void)startRunning;
+- (void)stopRunning;
+@end
+@protocol AVCaptureVideoDataOutputSampleBufferDelegate <NSObject>
+@optional
+- (void)captureOutput:(AVCaptureOutput *)output didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer fromConnection:(AVCaptureConnection *)connection;
+- (void)captureOutput:(AVCaptureOutput *)output didDropSampleBuffer:(CMSampleBufferRef)sampleBuffer fromConnection:(AVCaptureConnection *)connection;
+@end
+@protocol AVCaptureAudioDataOutputSampleBufferDelegate <NSObject>
+@optional
+- (void)captureOutput:(AVCaptureOutput *)output didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer fromConnection:(AVCaptureConnection *)connection;
 @end
 @interface AVCaptureVideoDataOutput : AVCaptureOutput
+@property(nonatomic, copy, null_resettable) NSDictionary<NSString *, id> *videoSettings;
+@property(nonatomic) BOOL alwaysDiscardsLateVideoFrames;
+@property(nonatomic, readonly) NSArray<NSNumber *> *availableVideoCVPixelFormatTypes;
+@property(nonatomic, readonly, nullable) id<AVCaptureVideoDataOutputSampleBufferDelegate> sampleBufferDelegate;
+- (void)setSampleBufferDelegate:(nullable id<AVCaptureVideoDataOutputSampleBufferDelegate>)delegate queue:(nullable dispatch_queue_t)queue;
+- (nullable NSDictionary<NSString *, id> *)recommendedVideoSettingsForAssetWriterWithOutputFileType:(AVFileType)outputFileType;
 @end
 @interface AVCaptureAudioDataOutput : AVCaptureOutput
-@end
-@interface AVCaptureMetadataOutput : AVCaptureOutput
-@end
-@interface AVCapturePhotoOutput : AVCaptureOutput
-@end
-@protocol AVCapturePhotoCaptureDelegate <NSObject>
+@property(nonatomic, readonly, nullable) id<AVCaptureAudioDataOutputSampleBufferDelegate> sampleBufferDelegate;
+- (void)setSampleBufferDelegate:(nullable id<AVCaptureAudioDataOutputSampleBufferDelegate>)delegate queue:(nullable dispatch_queue_t)queue;
+- (nullable NSDictionary<NSString *, id> *)recommendedAudioSettingsForAssetWriterWithOutputFileType:(AVFileType)outputFileType;
 @end
 @interface AVMetadataObject : NSObject
+@property(readonly) CMTime time;
+@property(readonly) CGRect bounds;
+@property(readonly) AVMetadataObjectType type;
 @end
 @interface AVMetadataMachineReadableCodeObject : AVMetadataObject
+@property(readonly) NSArray<NSDictionary *> *corners;
+@property(readonly, nullable) NSString *stringValue;
+@end
+@protocol AVCaptureMetadataOutputObjectsDelegate <NSObject>
+@optional
+- (void)captureOutput:(AVCaptureOutput *)output didOutputMetadataObjects:(NSArray<__kindof AVMetadataObject *> *)metadataObjects fromConnection:(AVCaptureConnection *)connection;
+@end
+@interface AVCaptureMetadataOutput : AVCaptureOutput
+@property(nonatomic, readonly, nullable) id<AVCaptureMetadataOutputObjectsDelegate> metadataObjectsDelegate;
+@property(nonatomic, readonly) NSArray<AVMetadataObjectType> *availableMetadataObjectTypes;
+@property(nonatomic, copy, null_resettable) NSArray<AVMetadataObjectType> *metadataObjectTypes;
+@property(nonatomic) CGRect rectOfInterest;
+- (void)setMetadataObjectsDelegate:(nullable id<AVCaptureMetadataOutputObjectsDelegate>)delegate queue:(nullable dispatch_queue_t)queue;
+@end
+@interface AVCapturePhotoSettings : NSObject <NSCopying>
++ (instancetype)photoSettings;
++ (instancetype)photoSettingsWithFormat:(nullable NSDictionary<NSString *, id> *)format;
+@property(readonly) int64_t uniqueID;
+@property(readonly, copy, nullable) NSDictionary<NSString *, id> *format;
+@property(nonatomic) AVCaptureFlashMode flashMode;
+@property(nonatomic) AVCapturePhotoQualityPrioritization photoQualityPrioritization;
+@property(nonatomic, getter=isHighResolutionPhotoEnabled) BOOL highResolutionPhotoEnabled;
+@property(nonatomic, copy, nullable) NSDictionary<NSString *, id> *previewPhotoFormat;
+@property(nonatomic, readonly) NSArray<NSNumber *> *availablePreviewPhotoPixelFormatTypes;
+@end
+@interface AVCaptureResolvedPhotoSettings : NSObject
+@property(readonly) int64_t uniqueID;
+@end
+@interface AVCapturePhoto : NSObject
+@property(readonly) CMTime timestamp;
+@property(readonly) NSDictionary<NSString *, id> *metadata;
+@property(readonly, nullable) CVPixelBufferRef pixelBuffer, previewPixelBuffer;
+- (nullable NSData *)fileDataRepresentation;
+- (nullable CGImageRef)CGImageRepresentation;
+@end
+@class AVCapturePhotoOutput;
+@protocol AVCapturePhotoCaptureDelegate <NSObject>
+@optional
+- (void)captureOutput:(AVCapturePhotoOutput *)output willBeginCaptureForResolvedSettings:(AVCaptureResolvedPhotoSettings *)resolvedSettings;
+- (void)captureOutput:(AVCapturePhotoOutput *)output willCapturePhotoForResolvedSettings:(AVCaptureResolvedPhotoSettings *)resolvedSettings;
+- (void)captureOutput:(AVCapturePhotoOutput *)output didFinishProcessingPhoto:(AVCapturePhoto *)photo error:(nullable NSError *)error;
+- (void)captureOutput:(AVCapturePhotoOutput *)output didFinishCaptureForResolvedSettings:(AVCaptureResolvedPhotoSettings *)resolvedSettings error:(nullable NSError *)error;
+@end
+@interface AVCapturePhotoOutput : AVCaptureOutput
+@property(nonatomic, readonly) NSArray<AVVideoCodecType> *availablePhotoCodecTypes;
+@property(nonatomic, readonly) NSArray<NSNumber *> *supportedFlashModes;
+@property(nonatomic, readonly) BOOL isFlashScene;
+@property(nonatomic) AVCapturePhotoQualityPrioritization maxPhotoQualityPrioritization;
+@property(nonatomic, getter=isHighResolutionCaptureEnabled) BOOL highResolutionCaptureEnabled;
+- (void)capturePhotoWithSettings:(AVCapturePhotoSettings *)settings delegate:(id<AVCapturePhotoCaptureDelegate>)delegate;
+@end
+@interface AVCaptureVideoPreviewLayer : CALayer
++ (instancetype)layerWithSession:(AVCaptureSession *)session;
+- (instancetype)initWithSession:(AVCaptureSession *)session;
+@property(nonatomic, strong, nullable) AVCaptureSession *session;
+@property(nonatomic, readonly, nullable) AVCaptureConnection *connection;
+@property(copy) AVLayerVideoGravity videoGravity;
+- (void)setSessionWithNoConnection:(AVCaptureSession *)session;
+- (CGPoint)captureDevicePointOfInterestForPoint:(CGPoint)pointInLayer;
+- (CGPoint)pointForCaptureDevicePointOfInterest:(CGPoint)point;
 @end
 NS_ASSUME_NONNULL_END
