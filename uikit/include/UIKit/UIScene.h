@@ -1,6 +1,7 @@
 #pragma once
 #import <UIKit/UIResponder.h>
 #import <UIKit/UIOrientation.h>
+@protocol UICoordinateSpace;
 NS_ASSUME_NONNULL_BEGIN
 @class NSUserActivity, UIApplicationShortcutItem, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
