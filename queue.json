@@ -34,6 +34,13 @@
    "sha": "ba9c93db49e8729ae04006beaf953cbeea7decd3",
    "title": "Draw the symbols that apps bring again",
    "since": 1798632360.0174787
+  },
+  {
+   "pr": 385,
+   "branch": "glass/speed",
+   "sha": "b7fc8b1240ceb9d87d40bc8ed9e45edcbb9bc615",
+   "title": "Menus above the keyboard, and soft edges in part of a screen",
+   "since": 1798632480.8318303
   }
  ],
  "refused": {},
