@@ -292,6 +292,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simMarkLayoutDirty;
 - (void)simLayoutJoined:(UIView *)v;  // `v` is a new subview
 - (void)simLayoutMaskChanged;
+- (void)simInsetsMayMove;  // a view with solutions that depend on insets lies elsewhere now
 - (void)simSolveIfNeeded;
 - (void)simLookAtPlace;  // before a layout
 - (void)simApplySolvedFrames;

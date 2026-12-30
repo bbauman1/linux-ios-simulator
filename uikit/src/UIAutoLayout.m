@@ -49,8 +49,10 @@ static BOOL Grows(UIView *v) {
 }
 // A view with a frame of its own is solved alone with all that is in it, up to the next such views, unless constraints reach into it
 // from outside. So a new cell doesn't have the whole window solved again.
+BOOL SIMSolveWhole;  // for a test: always the whole window
 static BOOL IsRoot(UIView *v) {
   if (!v.superview) return YES;
+  if (SIMSolveWhole) return NO;
   SIMLayoutState *s = v.simLayoutIfLoaded;
   return (!s || (s->_translates && !s->_crossed)) && !Grows(v);
 }
@@ -444,6 +446,7 @@ static CGPoint OffPixel(UIView *root) {
   at.x -= Pixel(at.x); at.y -= Pixel(at.y);
   return CGPointMake(fabs(at.x) < 1e-6 ? 0 : at.x, fabs(at.y) < 1e-6 ? 0 : at.y);
 }
+- (void)simInsetsMayMove { TopOf(self).simInsetsMoved = YES; }
 - (void)simLookAtPlace {
   SIMLayoutState *s = self.simLayoutIfLoaded;
   if (!s || !s->_alone || s->_dirty || !self.superview) return;

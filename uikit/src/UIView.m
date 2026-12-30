@@ -84,7 +84,15 @@ SIM_FOCUS(@[])
   _layer.contentsGravity = m >= 0 && m < 13 ? names[m] : kCAGravityResize;
 }
 - (CGPoint)center { return _layer.position; }
-- (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; SIMMovedCorners(self); }
+- (void)setCenter:(CGPoint)c {
+  if (gMirror) MirrorTouched(self);
+  SIMLayoutState *s = _simLayoutIfLoaded;
+  BOOL moves = !CGPointEqualToPoint(c, _layer.position), counts = moves && s && _superview && s->_translates && (s->_used || s->_crossed);
+  _layer.position = c;
+  SIMMovedCorners(self);
+  if (counts) [self simMarkLayoutDirty];
+  if (moves && _simReads) [self simInsetsMayMove];
+}
 - (CGAffineTransform)transform { return _layer.affineTransform; }
 - (CATransform3D)transform3D { return _layer.transform; }
 - (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
@@ -99,7 +107,8 @@ SIM_FOCUS(@[])
   SIMLayoutState *s = _simLayoutIfLoaded;
   // Cells place their content view in every layout. If that asked for another one, it would never end.
   BOOL same = CGSizeEqualToSize(old, now), stays = !_superview || CGPointEqualToPoint(place, _layer.position);
-  if (s && !(same && stays) && (!_superview || (s->_translates && s->_used))) [self simMarkLayoutDirty];
+  if (s && !(same && stays) && (!_superview || (s->_translates && (s->_used || s->_crossed)))) [self simMarkLayoutDirty];
+  if (_simReads && !(same && stays)) [self simInsetsMayMove];
   if (same) return;
   if (_autoresizesSubviews) for (UIView *v in [_subviews copy]) [v simAutoresizeFrom:old to:now];
   if (_contentMode == UIViewContentModeRedraw || self.simRedrawsOnResize) [self setNeedsDisplay];
