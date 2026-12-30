@@ -46,5 +46,9 @@ import Testing
         try "int d(int c) { NSString * key = [NSString new]; return [key length]; }".write(toFile: folder + "/c.m", atomically: true, encoding: .utf8)
         target.sources.append(SourceFile(path: folder + "/c.m"))
         #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/c.m")
+        // A file with only functions, which send messages
+        try "#import <Foundation/Foundation.h>\nint d(NSString *s) { return [s intValue]; }".write(toFile: folder + "/d.m", atomically: true, encoding: .utf8)
+        target.sources.append(SourceFile(path: folder + "/d.m"))
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/d.m")
     }
 }

@@ -51,7 +51,7 @@ public struct ASWebAuthenticationSessionError: CustomNSError, Hashable, Sendable
   @MainActor private func show() {
     guard done != nil else { return }
     guard let provider = presentationContextProvider else { end(nil, .presentationContextNotProvided); return }
-    guard var top = provider.presentationAnchor(for: self).rootViewController else { end(nil, .presentationContextInvalid); return }
+    guard var top = provider.presentationAnchor(for: self).rootViewController, top.view.window != nil else { end(nil, .presentationContextInvalid); return }
     guard WKWebView._canShowPages else { end(nil, .canceledLogin); return }
     while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
     if prefersEphemeralWebBrowserSession { showPage(on: top); return }
@@ -79,7 +79,7 @@ public struct ASWebAuthenticationSessionError: CustomNSError, Hashable, Sendable
     guard let handler = done else { return }
     done = nil
     let finish = { handler(url, url == nil ? ASWebAuthenticationSessionError(code) : nil) }
-    if let s = shown, s.presentingViewController != nil { shown = nil; s.dismiss(animated: true); finish() } else { shown = nil; finish() }
+    if let s = shown, s.presentingViewController != nil { shown = nil; s.dismiss(animated: true, completion: finish) } else { shown = nil; finish() }  // later, so that the app can show something itself
   }
 }
 /// The page between the bars. Its answer is the address that the app waits for, or nil for Cancel and for a sheet that was pulled down.

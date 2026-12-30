@@ -107,6 +107,33 @@ int main(void) {
     drawer->_queue = queue; view.delegate = drawer; view.clearColor = MTLClearColorMake(0, 1, 0, 1);
     [view layoutIfNeeded]; [view draw];
     CHECK(drawer->_draws == 1 && drawer->_size.width == 20 * view.layer.contentsScale && CGImageGetWidth((__bridge CGImageRef)view.layer.contents) == (size_t)drawer->_size.width);
+    // Metal Performance Shaders
+    MTLTextureDescriptor *gray = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR8Unorm width:8 height:4 mipmapped:NO];
+    gray.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
+    id<MTLTexture> steps = [device newTextureWithDescriptor:gray], smooth = [device newTextureWithDescriptor:gray];
+    uint8_t dots[32], got[32];
+    for (int i = 0; i < 32; i++) dots[i] = i % 8 < 4 ? 0 : 255;
+    [steps replaceRegion:MTLRegionMake2D(0, 0, 8, 4) mipmapLevel:0 withBytes:dots bytesPerRow:8];
+    MPSImageHistogramInfo info = {.numberOfHistogramEntries = 16, .maxPixelValue = {1, 1, 1, 1}};
+    MPSImageHistogram *histogram = [[MPSImageHistogram alloc] initWithDevice:device histogramInfo:&info];
+    CHECK([histogram histogramSizeForSourceFormat:MTLPixelFormatR8Unorm] == 64 && [histogram histogramSizeForSourceFormat:MTLPixelFormatRGBA8Unorm] == 192);
+    id<MTLBuffer> bins = [device newBufferWithLength:128 options:0];
+    memset(bins.contents, 7, 128);
+    MPSImageGaussianBlur *blur = [[MPSImageGaussianBlur alloc] initWithDevice:device sigma:1];
+    blur.edgeMode = MPSImageEdgeModeClamp;
+    gray.width = 4, gray.height = 2;
+    id<MTLTexture> little = [device newTextureWithDescriptor:gray];
+    c = [queue commandBuffer];
+    [histogram encodeToCommandBuffer:c sourceTexture:steps histogram:bins histogramOffset:64];
+    [blur encodeToCommandBuffer:c sourceTexture:steps destinationTexture:smooth];
+    [[[MPSImageBilinearScale alloc] initWithDevice:device] encodeToCommandBuffer:c sourceTexture:steps destinationTexture:little];
+    [c commit]; [c waitUntilCompleted];
+    uint32_t *count = (uint32_t *)((uint8_t *)bins.contents + 64);
+    CHECK(count[0] == 16 && count[15] == 16 && count[7] == 0 && ((uint8_t *)bins.contents)[63] == 7);
+    [smooth getBytes:got bytesPerRow:8 fromRegion:MTLRegionMake2D(0, 0, 8, 4) mipmapLevel:0];
+    CHECK(got[0] == 0 && got[7] == 255 && got[3] > 60 && got[3] < 90 && got[3] + got[4] == 255 && got[27] == got[3]);
+    [little getBytes:got bytesPerRow:4 fromRegion:MTLRegionMake2D(0, 0, 4, 2) mipmapLevel:0];
+    CHECK(got[0] == 0 && got[3] == 255 && got[1] < 60 && got[2] > 195);
   }
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;

@@ -38,6 +38,8 @@ extension Toolchain {
     /// Some packages have a `.m` file that is empty or only has C in it. Those build with any compiler.
     private static func isObjectiveC(_ path: String) -> Bool {
         guard ["m", "mm"].contains(path.pathExtension), let text = readText(path) else { return false }
-        return text.contains(#/@(implementation|interface|protocol|autoreleasepool|class|selector|import)\b|\bNS[A-Z]\w+ *\*/#)
+        return text.contains(#/@(implementation|interface|protocol|autoreleasepool|class|selector|import)\b/#)
+            || text.contains(#/#import\s*<(Foundation|UIKit)\//#)  // functions that send messages
+            || text.contains(#/\bNS[A-Z]\w+ *\*/#)
     }
 }

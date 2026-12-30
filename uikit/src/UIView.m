@@ -137,7 +137,10 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if (p) {
     if ([p isKindOfClass:[UIScrollView class]]) {  // what a scroll view already keeps clear by insetting its content
       UIEdgeInsets all = ((UIScrollView *)p).adjustedContentInset, own = ((UIScrollView *)p).contentInset;
-      s.top -= all.top - own.top; s.left -= all.left - own.left; s.bottom -= all.bottom - own.bottom; s.right -= all.right - own.right;
+      s.left -= all.left - own.left; s.right -= all.right - own.right;
+      // Before the first layout its content has no height yet, so the inset for the bars is still to come.
+      if (((UIScrollView *)p).contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) { s.top -= all.top - own.top; s.bottom -= all.bottom - own.bottom; }
+      else s.top = s.bottom = 0;
     }
     if (s.top > 0) s.top = MAX(0, s.top - (CGRectGetMinY(f) - CGRectGetMinY(b)));
     if (s.left > 0) s.left = MAX(0, s.left - (CGRectGetMinX(f) - CGRectGetMinX(b)));

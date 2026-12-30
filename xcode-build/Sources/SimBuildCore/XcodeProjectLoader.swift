@@ -62,6 +62,9 @@ final class XcodeProjectFile {
 
     func object(_ id: String?) -> Object? { id.flatMap { objects[$0] } }
 
+    lazy var headers = objects.filter { $0.value.isa == "PBXFileReference" && ["h", "hh", "hpp", "pch"].contains(($0.value.string("path") ?? "").pathExtension) }
+        .compactMap { path(of: $0.key) }.sorted()
+
     func path(of id: String) -> String? {
         guard let path = paths[id], !path.isEmpty else { return nil }
         return Files.onDisk(path)
@@ -267,6 +270,7 @@ final class XcodeProjectLoader {
             target.buildRulePatterns.append(rule.string("filePatterns") ?? rule.string("fileType") ?? "?")
         }
         loadSynchronizedGroups(targetID: id, object, into: target, in: file)
+        target.projectHeaders = file.headers
     }
 
     private func addPackageProduct(_ id: String, to target: BuildTarget, in file: XcodeProjectFile) {
