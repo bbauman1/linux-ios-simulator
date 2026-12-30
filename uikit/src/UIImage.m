@@ -435,6 +435,7 @@ NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(
 
 @implementation UIGraphicsImageRenderer { CGRect _bounds; UIGraphicsImageRendererFormat *_format; }
 - (instancetype)initWithSize:(CGSize)s { return [self initWithSize:s format:[UIGraphicsImageRendererFormat new]]; }
+- (instancetype)initWithBounds:(CGRect)b { return [self initWithBounds:b format:[UIGraphicsImageRendererFormat new]]; }
 - (instancetype)initWithSize:(CGSize)s format:(UIGraphicsImageRendererFormat *)f { return [self initWithBounds:(CGRect){CGPointZero, s} format:f]; }
 - (instancetype)initWithBounds:(CGRect)b format:(UIGraphicsImageRendererFormat *)f { if ((self = [super init])) { _bounds = b; _format = f; } return self; }
 - (UIGraphicsImageRendererFormat *)format { return _format; }

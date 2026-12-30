@@ -52,7 +52,8 @@ for another compiler.
 | CoreHaptics | Says that the device has no haptics, as the iOS simulator does; making an engine throws | Playing anything |
 | CoreImage | About 65 filters: blurs, color, blending, compositing, gradients, scaling, QR codes; the typed names of `CIFilterBuiltins`, `CIContext`. Drawn on the processor | The other filters, kernels, detectors, raw photos. The photo effects (`CIPhotoEffect…`) only resemble Apple's |
 | AuthenticationServices | Sign in with Apple, web sign-in, passwords and passkeys end as if the person had closed the sheet. `SIM_APPLE_ID=<user identifier>` makes Sign in with Apple succeed with an unsigned token. The button, without Apple's logo; `SignInWithAppleButton` | Showing a sheet or a web page; security keys |
-| SafariServices | `SFSafariViewController` with its bars, colors, delegate and Done; the page shows its address | Web pages. Reading List forgets, content blockers are off |
+| SafariServices | `SFSafariViewController` with its bars, colors, delegate and Done, showing the page through WebKit; back, forward, reload, share | Reader, and bars that fold while scrolling. Reading List forgets, content blockers are off |
+| WebKit | `WKWebView` on headless Chromium: loading pages, HTML, data and files, both delegates, scripts and messages both ways, scheme handlers, cookies, history, observing, snapshots, PDF, find, touches, scrolling and typing | Downloads, content rules, menus of `<select>`, link previews, content worlds of their own, SwiftUI's `WebView`. Pages look as Chromium draws them, not as Safari does |
 | QuickLook | `QLPreviewController` and `.quickLookPreview` for images and plain text; other files show name and size | PDF and Office files, editing |
 | MessageUI | `canSendMail()` and `canSendText()` are false, as on a new simulator. Shown anyway, the pages list the draft and can be cancelled | Sending |
 | CoreMedia | `CMTime`, `CMTimeRange` and their functions, names of formats | Sample buffers |
@@ -114,7 +115,9 @@ for another compiler.
 - **SwiftData** needs two more flags: `-plugin-path out/plugins` for its macros, and `-Xfrontend -enable-cross-import-overlays`, so that
   a file that imports SwiftUI too gets `@Query` and `.modelContainer`. The second flag also gives AppIntents `Button(intent:)`. Those are in modules of their own, made by
   `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.
-- Modules that need UIKit (MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI, AVFoundation, AVKit) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
+- WebKit starts the Chromium that `$SIM_BROWSER` names, or Playwright's in `/opt/pw-browsers/chromium`, or `chromium`, `chromium-browser` or `google-chrome` on the `PATH`. Without one, a web view says so and loads fail
+  with `NSURLErrorResourceUnavailable`. `SIM_WEB_LOG=1` prints what the two say to each other. Its data stays in the app's own `Library/WebKit`.
+- Modules that need UIKit (WebKit, MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI, AVFoundation, AVKit) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
   which `uikit-bridge/scripts/build.sh` runs at its end. `scripts/test-on-uikit.sh` with the same folder tests them.
 - **SwiftData's store** is an SQLite file with a table for each model and a column for each property, not Apple's format. A fetch
   reads the whole table and applies the predicate in memory. A model's identifier is final when it is inserted, not when it is saved.
