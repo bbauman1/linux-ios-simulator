@@ -237,6 +237,8 @@ public func _new(_ type: AnyClass) -> AnyObject {
     }
     return Unmanaged<AnyObject>.fromOpaque(so_make(_symbol("$s10Foundation8NSObjectC5UIKitE1yACyt_tcfC")!, unsafeBitCast(type, to: _P.self))).takeRetainedValue()
 }
+/// The same for a view, as `[[cls alloc] initWithFrame:frame]`.
+@MainActor public func _new(_ type: UIView.Type, frame: CGRect) -> UIView { let v = _new(type) as! UIView; v.frame = frame; return v }
 func _symbol(_ name: String) -> _P? { dlsym(nil, name) }
 
 // MARK: Classes

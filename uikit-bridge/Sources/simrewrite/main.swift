@@ -636,10 +636,24 @@ final class Rewriter: SyntaxVisitor {
         }
         return nil
     }
+    /// Variables that hold a class of UIKit's or one derived from it, and lists of such.
+    var viewTypes: [String: String] = [:]
+    private func viewType(_ text: String, list: Bool = false) -> String? {
+        var t = Substring(text)
+        while t.hasSuffix("?") || t.hasSuffix("!") || t.hasSuffix(")") { t = t.dropLast() }
+        if list { guard t.hasPrefix("["), t.hasSuffix("]") else { return nil }; t = t.dropFirst().dropLast() }
+        guard t.hasSuffix(".Type") else { return nil }
+        t = t.dropLast(5)
+        if let space = t.lastIndex(of: " ") { t = t[t.index(after: space)...] }
+        guard t.hasPrefix("UI") || t == "CALayer", !t.contains(".") else { return nil }
+        return String(t)
+    }
     private func note(_ p: PatternSyntax, _ type: TypeAnnotationSyntax?, _ value: InitializerClauseSyntax?) {
         let name = p.trimmedDescription, t = type?.type.trimmedDescription ?? ""
         if ["AnyClass", "AnyClass!", "AnyObject.Type"].contains(t) { classes.insert(name) }
         if value?.value.trimmedDescription.hasSuffix(" NSObject.Type") == true { metatypes.insert(name) }
+        if let v = viewType(t) ?? value.flatMap({ $0.value.is(FunctionCallExprSyntax.self) || $0.value.is(ClosureExprSyntax.self) ? nil : viewType($0.value.trimmedDescription) }) { viewTypes[name] = v }
+        if let v = viewType(t, list: true) { viewTypes[name + "["] = v }
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
@@ -669,6 +683,19 @@ final class Rewriter: SyntaxVisitor {
         if name == "init", metatypes.contains(text), n.parent?.as(FunctionCallExprSyntax.self)?.arguments.isEmpty == true {
             edits.append((range(n), "_simMake")); let call = n.parent!.cast(FunctionCallExprSyntax.self)
             if let open = call.leftParen { edits.append((range(open), "(" + text)) }
+        }
+        // Swift would make an object of the variable's type here, not of the class that is in it. Objective-C asks the class.
+        if name == "init", let call = n.parent?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
+           let type = viewTypes[text] ?? text.firstIndex(of: "[").flatMap({ text.hasSuffix("]") ? viewTypes[text[...$0].description] : nil }) ?? parameter(text, of: n).flatMap({ viewType($0) }) ?? (text.hasPrefix("(") ? viewType(text) : nil) {
+            if call.arguments.isEmpty {
+                edits.append((range(n.declName).upperBound..<range(call).upperBound, ") as! \(type))"))
+                edits.append((range(base).upperBound..<range(n.declName).upperBound, ""))
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "(_new("))
+            } else if call.arguments.count == 1, call.arguments.first?.label?.text == "frame", type != "CALayer" {
+                edits.append((range(base).upperBound..<range(call.arguments.first!.expression).lowerBound, ", frame: "))
+                edits.append((range(base).lowerBound..<range(base).lowerBound, "_new("))
+                edits.append((range(call).upperBound..<range(call).upperBound, " as! \(type)"))
+            }
         }
         if ["doubleValue", "floatValue", "intValue", "boolValue"].contains(name) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text

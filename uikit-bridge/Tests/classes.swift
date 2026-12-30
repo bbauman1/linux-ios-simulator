@@ -1,0 +1,36 @@
+import UIKit
+// Objects made from classes that are held in variables, lists and parameters.
+class Base: UIViewController { var n = 5; override func viewDidLoad() { super.viewDidLoad(); title = "\(type(of: self)) \(n)" } }
+class Page: Base { var m = "x"; override func viewDidLoad() { super.viewDidLoad(); title! += m } }
+class Named: UIView {
+    var k = 7
+    override init(frame: CGRect) { super.init(frame: frame); k += 1 }
+    required init?(coder: NSCoder) { fatalError() }
+}
+struct Item { let `class`: AnyClass }
+func generic<T: UIView>(_ t: T.Type) -> T { t.init() }
+@MainActor func plain(_ t: UIView.Type) -> UIView { t.init() }
+@main struct Test {
+    @MainActor static func main() {
+        var bad = 0
+        func check(_ ok: Bool, _ what: String) { if !ok { print("FAILED: \(what)"); bad += 1 } }
+        let item = Item(class: Page.self)
+        let c = item.class as! UIViewController.Type
+        let v = c.init()
+        v.loadViewIfNeeded()
+        check(v is Page && v.title == "Page 5x", "a cast class: \(type(of: v)) \(v.title ?? "")")
+        if let o = item.class as? UIViewController.Type { check(o.init() is Page, "a class cast in a condition") }
+        check((item.class as! UIViewController.Type).init() is Page, "a cast in place")
+        let u: UIView.Type = Named.self
+        check((u.init() as? Named)?.k == 8, "a typed variable")
+        let f = u.init(frame: CGRect(x: 1, y: 2, width: 3, height: 4))
+        check((f as? Named)?.k == 8 && f.frame == CGRect(x: 1, y: 2, width: 3, height: 4), "with a frame: \(f.frame)")
+        let all: [UIView.Type] = [UILabel.self, Named.self]
+        check(all[1].init() is Named && all[0].init() is UILabel, "a list")
+        check(plain(Named.self) is Named && plain(UILabel.self) is UILabel, "a parameter")
+        check(generic(Named.self).k == 8, "a generic parameter")
+        check(UIView().subviews.isEmpty, "a plain view")
+        print(bad == 0 ? "all fine" : "\(bad) failed")
+        exit(bad == 0 ? 0 : 1)
+    }
+}
