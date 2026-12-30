@@ -621,9 +621,9 @@ void draw_clipped(SkCanvas *canvas, const SkImage *image, SkIPoint at, const SkP
     }
     in_parallel(count, [&](int i) {
         SkCanvas c(now->pixels, canvas->getBaseProps());
+        // First, so that shapes are only worked out here, and in a way that lasts when one of the clips resets the others.
+        c.androidFramework_setDeviceClipRestriction(SkIRect::MakeLTRB(r.left(), (first + i) * kRows, r.right(), (first + i + 1) * kRows));
         for (const Clip &clip : *now->clips) c.setMatrix(clip.matrix), clip.apply(&c);
-        c.resetMatrix();
-        c.clipIRect(SkIRect::MakeLTRB(r.left(), (first + i) * kRows, r.right(), (first + i + 1) * kRows));  // last, as one of them can reset the clip
         draw(&c);
     });
 }
