@@ -164,7 +164,7 @@ open class MPSStateResourceList: NSObject {
 }
 open class MPSState: NSObject {
   open var readCount = 1, label: String?
-  open private(set) var isTemporary = false
+  open internal(set) var isTemporary = false
   var all: [any MTLResource]
   public init(resources: [any MTLResource]?) { all = resources ?? [] }
   public convenience init(resource: (any MTLResource)?) { self.init(resources: resource.map { [$0] }) }

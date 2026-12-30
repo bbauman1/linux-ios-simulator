@@ -147,7 +147,7 @@ extension MPSGraph {
   }
   open func divisionNoNaN(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor { two("divisionNoNaN", a, b, name, d: { g, _, b, y, dy in let d = g.divisionNoNaN(dy, b, name: nil); return (d, g.negative(with: g.multiplication(d, y, name: nil), name: nil)) }, { $1 == 0 ? 0 : $0 / $1 }, { quotient($0, $1) }) }
   open func modulo(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor { two("modulo", a, b, name, d: { _, _, _, _, dy in (dy, nil) }, { fmodf($0, $1) }, { $1 == 0 ? 0 : $0.remainderReportingOverflow(dividingBy: $1).partialValue }) }
-  open func floorModulo(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor { two("floorModulo", a, b, name, d: { _, _, _, _, dy in (dy, nil) }, { below($0, $1) }, { below($0, $1) }) }
+  open func floorModulo(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor { two("floorModulo", a, b, name, d: { _, _, _, _, dy in (dy, nil) }, { below($0, $1) }, { $1 == 0 ? 0 : $0 % $1 }) }
   open func power(_ a: MPSGraphTensor, _ b: MPSGraphTensor, name: String?) -> MPSGraphTensor {
     two("power", a, b, name, d: { g, a, b, y, dy in (g.multiplication(dy, g.multiplication(b, g.power(a, g.plus(b, -1), name: nil), name: nil), name: nil), g.multiplication(dy, g.multiplication(y, g.logarithm(with: a, name: nil), name: nil), name: nil)) }, { powf($0, $1) }, { raised($0, $1) })
   }
