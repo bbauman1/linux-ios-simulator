@@ -645,6 +645,10 @@ final class Rewriter: SyntaxVisitor {
             edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, to))
         } }
         for i in e.indices.dropFirst().dropLast() {
+            // Objective-C can print an error, or anything else, with %@
+            if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["CVarArg", "any CVarArg"].contains(e[i + 1].trimmedDescription) {
+                let r = range(e[i - 1]); edits.append((r.lowerBound..<r.lowerBound, "_simArgument(")); edits.append((r.upperBound..<r.upperBound, ")")); continue
+            }
             // UIFont and CTFont are one class at Apple
             if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "CTFont" {
                 edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._ctFont")); continue

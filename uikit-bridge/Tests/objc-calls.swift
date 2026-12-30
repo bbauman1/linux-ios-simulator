@@ -65,6 +65,8 @@ func made(_ type: AnyClass) -> NSObject? { guard let type = type as? NSObject.Ty
         check(opacity(of: layer) == 0.5, "a value of an unknown object")
         check(made(NSObject.self) != nil, "an object of an unknown class")
         UIView().watchAll(screen)
+        let error: any Error = CocoaError(.fileNoSuchFile)
+        check(String(format: "%@ %d", error as CVarArg, 3 as CVarArg).hasSuffix(" 3"), "an error in a text")
 
         var seen: [String] = []
         for (name, n) in [("visible", UIWindow.didBecomeVisibleNotification), ("hidden", UIWindow.didBecomeHiddenNotification), ("key", UIWindow.didBecomeKeyNotification), ("no key", UIWindow.didResignKeyNotification)] {
