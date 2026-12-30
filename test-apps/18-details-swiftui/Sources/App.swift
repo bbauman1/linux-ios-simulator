@@ -28,6 +28,7 @@ import SwiftUI
             case "wrap-short": WrapShortPage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
+            case "spacing": SpacingPage()
             default: WrapPage()
             }
         }
@@ -479,6 +480,49 @@ struct GridsPage: View {
                 Text("Fill").frame(width: 90, height: 50).background(Color.yellow).containerShape(.rect(cornerRadius: 20))
                 Text("Bar").frame(width: 90, height: 50).background(.regularMaterial).containerShape(.capsule)
             }
+        }
+    }
+}
+
+// MARK: The usual distance between texts and other things
+
+struct SpacingPage: View {
+    private let fonts: [(String, Font)] = [
+        ("largeTitle", .largeTitle), ("title", .title), ("title2", .title2), ("title3", .title3), ("headline", .headline), ("body", .body),
+        ("callout", .callout), ("subheadline", .subheadline), ("footnote", .footnote), ("caption", .caption), ("caption2", .caption2), ("system 40", .system(size: 40)),
+    ]
+    private func box(_ name: String) -> some View { Color.red.frame(width: 16, height: 6).accessibilityElement().accessibilityLabel(name) }
+    private func column(_ name: String, _ font: Font) -> some View {
+        VStack {
+            box("\(name) top")
+            Text("Ag").border(.blue)
+            box("\(name) middle")
+            Image(systemName: "star").border(.green)
+            Text("Hy").border(.blue)
+            Text("Xx").border(.blue)
+            box("\(name) bottom")
+        }
+        .font(font).frame(maxWidth: .infinity)
+    }
+    private func row(_ name: String, _ font: Font) -> some View {
+        HStack {
+            box("\(name) start")
+            Text("Ag").border(.blue)
+            Text("Hy").border(.blue)
+            Image(systemName: "star").border(.green)
+            Image(systemName: "star").border(.green)
+            Text("Xx").border(.blue)
+            box("\(name) end")
+        }
+        .font(font)
+    }
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(alignment: .top, spacing: 0) { ForEach(0..<6, id: \.self) { column(fonts[$0].0, fonts[$0].1) } }
+            HStack(alignment: .top, spacing: 0) { ForEach(6..<12, id: \.self) { column(fonts[$0].0, fonts[$0].1) } }
+            row("row title", .title)
+            row("row body", .body)
+            row("row caption2", .caption2)
         }
     }
 }
