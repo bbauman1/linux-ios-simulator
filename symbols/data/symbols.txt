@@ -14,6 +14,7 @@
 #                                                                solid if the first one is; "-" before its name prevents that
 #                                                                (inside with= and over=, write changes with "^", not "|")
 #           front=<icon>@<centre x>,<centre y>,<size>            the same, and it becomes the front layer, like a badge
+#           round=<r>                                            give frames and solid shapes corners of this radius
 #           half=<left|right|top|bottom>                         fill that half
 #           badge=<x>                                            as flag b
 # flags   f         also make <name>.fill from the solid version
@@ -231,7 +232,7 @@ book.closed book f
 text.book.closed book|with=text-align-left@136,96,80 f
 character.book.closed book|with=own:letter_a@136,96,72 f
 menucard soft:page|with=fork-knife@128,128,104 f
-magazine book-open f ~
+magazine soft:magazine f
 bookmark soft:bookmark f s
 folder soft:folder f b=plus,minus,person.crop,gearshape,questionmark
 tray soft:tray f
@@ -255,7 +256,7 @@ line.3.horizontal.decrease funnel-simple
 line.horizontal.3.decrease funnel-simple
 line.2.horizontal.decrease own:lines_decrease2
 line.diagonal own:slash
-line.3.crossed.swirl.circle spiral ~
+line.3.crossed.swirl.circle soft:swirl_crossed
 list.bullet soft:bullets
 list.dash list-dashes
 list.number list-numbers
@@ -288,8 +289,8 @@ slider.horizontal.3 sliders-horizontal
 slider.vertical.3 sliders
 slider.horizontal.below.rectangle own:slider_below
 switch.2 own:switches
-tablecells table f
-rectangle.grid.1x2 rows f
+tablecells table|round=34 f
+rectangle.grid.1x2 rows|round=22 f
 rectangle.grid.2x2 grid-four f
 rectangle.grid.3x2 own:cells_3x2 f
 square.grid.2x2 soft:grid_2x2 f
@@ -316,12 +317,12 @@ square.stack.3d.down.right stack|rot=-90 f
 square.3.layers.3d stack f=stack!
 square.2.layers.3d stack-simple f=stack-simple!
 square.on.square soft:two_squares f
-rectangle.on.rectangle cards f s
+rectangle.on.rectangle cards|round=32 f s
 square.on.circle circle|at=96,96,152|over=soft:square@164,164,144 f
 plus.square.on.square soft:two_squares|with=plus@91,157,76 f
 rectangle.3.group own:rects3 f
 rectangle.3.group.bubble soft:bubble|with=own:rects3!@128,109,120 f
-rectangle.portrait.on.rectangle.portrait cards f
+rectangle.portrait.on.rectangle.portrait cards|round=32 f
 
 # --- shapes
 circle circle f s
@@ -448,7 +449,7 @@ lock soft:lock f s
 lock.open soft:lock_open f
 lock.rotation own:skip|flipx|with=soft:lock!@128,136,88
 lock.doc file-lock f
-entry.lever.keypad numpad ~
+entry.lever.keypad soft:lever_keypad
 lifepreserver lifebuoy f
 cross own:cross f
 cross.case first-aid-kit f
@@ -457,7 +458,7 @@ trophy trophy f
 medal medal f
 rosette medal
 gift gift f
-ticket ticket f
+ticket ticket|round=24 f
 graduationcap graduation-cap f
 puzzlepiece puzzle-piece f
 puzzlepiece.extension puzzle-piece f
@@ -540,7 +541,7 @@ wifi.router own:router f
 network globe-simple s
 personalhotspot link-simple-horizontal
 bonjour broadcast ~
-cellularbars cell-signal-full
+cellularbars soft:cellular
 chart.bar.xaxis chart-bar
 airplayaudio own:airplay_audio
 airplayvideo airplay
@@ -570,7 +571,7 @@ safari compass f
 globe globe
 globe.americas globe-hemisphere-west f
 globe.europe.africa globe-hemisphere-east f
-globe.asia.australia globe-hemisphere-east f ~
+globe.asia.australia soft:globe_asia f
 globe.desk globe-stand f
 translate translate
 
@@ -605,17 +606,17 @@ music.quarternote.3 music-notes
 music.note.house soft:house|with=music-note!@128,144,76 f
 headphones headphones
 airpods own:earbuds
-hifispeaker speaker-hifi f
-radio radio f
+hifispeaker speaker-hifi|round=34 f
+radio radio|round=28 f
 guitars guitar f
 pianokeys piano-keys
 metronome metronome f
 dial.min own:dial_min f
 dial.low own:dial_low f
 dial.medium own:dial_medium f
-tv television-simple f
+tv soft:television f
 film soft:film f
-movieclapper film-slate f
+movieclapper film-slate|round=28 f
 photo soft:photo f b=plus,checkmark,exclamationmark
 photo.on.rectangle soft:two_photos f
 photo.on.rectangle.angled soft:rectangle|at=116,96,184|rot=10|over=soft:photo^rot=-6@148,156,192 f
@@ -630,12 +631,12 @@ camera.aperture aperture
 video.badge.waveform soft:video|front=-waveform@204,192,96 f
 play.rectangle own:play_rectangle f
 play.rectangle.on.rectangle soft:rectangle|at=108,96,184|over=own:play_rectangle@148,160,192 f
-play.tv monitor-play f
+play.tv monitor-play|round=34 f
 rectangle.stack.person.crop soft:rect_stack|with=soft:person!@128,162,84 f
 rectangle.on.rectangle.angled soft:rectangle|at=112,96,184|rot=10|over=soft:rectangle^rot=-6@148,156,184 f
-pip picture-in-picture f
-pip.enter picture-in-picture|with=arrow-down-right@84,104,56
-pip.exit picture-in-picture|with=arrow-up-left@84,104,56
+pip picture-in-picture|round=34 f
+pip.enter picture-in-picture|round=34|with=arrow-down-right@84,104,56
+pip.exit picture-in-picture|round=34|with=arrow-up-left@84,104,56
 timer timer
 livephoto own:live_photo
 wand.and.stars magic-wand
@@ -667,8 +668,8 @@ basket basket f
 handbag handbag f
 creditcard soft:credit_card f
 giftcard soft:rectangle|with=gift@128,128,104 f
-banknote money f
-wallet.pass wallet f
+banknote money|round=26 f
+wallet.pass wallet|round=30 f
 wallet.bifold soft:wallet f
 dollarsign currency-dollar-simple
 eurosign currency-eur
@@ -690,7 +691,7 @@ gauge.with.dots.needle.50percent own:needle_50
 gauge.with.dots.needle.67percent own:needle_67
 storefront storefront f
 shippingbox package f
-truck.box truck f
+truck.box truck|round=22 f
 percent.badge seal-percent
 
 # --- tools and settings
@@ -708,10 +709,10 @@ minus.magnifyingglass magnifying-glass-minus
 text.page.badge.magnifyingglass soft:page_text|front=-magnifying-glass@184,188,104
 briefcase soft:briefcase f
 suitcase soft:suitcase f
-suitcase.rolling suitcase-rolling f
+suitcase.rolling suitcase-rolling|round=28 f
 backpack backpack f
-latch.2.case briefcase f
-case briefcase f
+latch.2.case briefcase|round=34 f
+case briefcase|round=34 f
 cube cube f
 cube.transparent cube-transparent f=cube-transparent!
 arkit cube-focus
@@ -728,19 +729,19 @@ flashlight.on.fill flashlight!
 flashlight.off.fill flashlight!
 theatermasks mask-sad|at=164,96,152|over=mask-happy@92,152,168 f
 gamecontroller game-controller f
-dice dice-five f
-die.face.1 dice-one f
-die.face.2 dice-two f
-die.face.3 dice-three f
-die.face.4 dice-four f
-die.face.5 dice-five f
-die.face.6 dice-six f
+dice dice-five|round=40 f
+die.face.1 dice-one|round=40 f
+die.face.2 dice-two|round=40 f
+die.face.3 dice-three|round=40 f
+die.face.4 dice-four|round=40 f
+die.face.5 dice-five|round=40 f
+die.face.6 dice-six|round=40 f
 paintbrush.pointed.fill paint-brush!
 level own:level f
 ladybug bug-beetle f
 ant own:ant f
 terminal soft:rectangle|with=terminal@116,128,116 f
-apple.terminal terminal-window f
+apple.terminal terminal-window|round=38 f
 command command
 option option
 control control
@@ -748,9 +749,9 @@ shift arrow-fat-up f
 capslock arrow-fat-line-up f
 return arrow-elbow-down-left
 return.left arrow-elbow-down-left
-delete.left backspace f
-delete.right backspace|flipx f
-delete.backward backspace f
+delete.left backspace|round=26 f
+delete.right backspace|round=26|flipx f
+delete.backward backspace|round=26 f
 escape own:escape
 space own:space
 keyboard soft:keyboard f
@@ -760,46 +761,46 @@ cursorarrow.rays cursor-click
 cursorarrow.click cursor-click
 cursorarrow.click.2 cursor-click
 computermouse mouse f
-printer printer f
+printer printer|round=22 f
 scanner own:flat_scanner f
 faxmachine soft:fax f
 
 # --- devices
-iphone device-mobile-camera s
-iphone.gen1 device-mobile
-iphone.gen2 device-mobile-speaker
-iphone.gen3 device-mobile-camera
-iphone.radiowaves.left.and.right vibrate
-ipad device-tablet
-ipad.landscape device-tablet|rot=-90
-ipad.and.iphone devices
+iphone device-mobile-camera|round=38 s
+iphone.gen1 soft:phone_button
+iphone.gen2 device-mobile-speaker|round=38
+iphone.gen3 device-mobile-camera|round=38
+iphone.radiowaves.left.and.right vibrate|round=34
+ipad soft:tablet
+ipad.landscape soft:tablet|rot=-90
+ipad.and.iphone devices|round=26
 laptopcomputer soft:laptop
-laptopcomputer.and.iphone devices
+laptopcomputer.and.iphone devices|round=26
 macbook soft:laptop
-macbook.and.iphone devices
+macbook.and.iphone devices|round=26
 desktopcomputer soft:desktop
 display soft:display
-macwindow app-window
-macwindow.on.rectangle browsers
+macwindow app-window|round=38
+macwindow.on.rectangle browsers|round=32
 server.rack soft:server
-cpu cpu f
-memorychip memory f
-simcard sim-card f
+cpu cpu|round=28 f
+memorychip memory|round=22 f
+simcard sim-card|round=28 f
 sdcard own:sd_card f
-battery.0 battery-empty
-battery.25 battery-low
-battery.50 battery-medium
-battery.75 battery-high
-battery.100 battery-full
-battery.0percent battery-empty
-battery.25percent battery-low
-battery.50percent battery-medium
-battery.75percent battery-high
-battery.100percent battery-full
-battery.100.bolt battery-charging
-battery.100percent.bolt battery-charging
+battery.0 battery-empty|round=38
+battery.25 battery-low|round=38
+battery.50 battery-medium|round=38
+battery.75 battery-high|round=38
+battery.100 battery-full|round=38
+battery.0percent battery-empty|round=38
+battery.25percent battery-low|round=38
+battery.50percent battery-medium|round=38
+battery.75percent battery-high|round=38
+battery.100percent battery-full|round=38
+battery.100.bolt battery-charging|round=38
+battery.100percent.bolt battery-charging|round=38
 homekit soft:house|with=soft:house@128,148,80
-apps.iphone device-mobile|with=squares-four!@128,128,72 b=plus
+apps.iphone soft:phone|with=squares-four!@128,128,72 b=plus
 visionpro virtual-reality f
 
 # --- home and places
@@ -821,11 +822,11 @@ shower shower f
 bathtub bathtub f
 toilet toilet f
 sink own:sink f
-washer washing-machine f
+washer washing-machine|round=36 f
 refrigerator own:fridge f
-oven oven f
+oven oven|round=36 f
 frying.pan own:pan f
-stove oven f
+stove oven|round=36 f
 cooktop own:burners f
 door.left.hand.closed door
 door.left.hand.open door-open
@@ -853,12 +854,12 @@ popcorn popcorn f
 car car f
 car.side car-profile f
 car.2 car|at=164,92,160|over=car@92,164,168 f
-bus bus f
+bus bus|round=30 f
 bus.doubledecker own:bus_2 f
-tram tram f
+tram tram|round=34 f
 cablecar cable-car f
 train.side.front.car own:train_side f
-lightrail train f
+lightrail train|round=38 f
 ferry boat f
 sailboat sailboat f
 bicycle bicycle
@@ -927,7 +928,7 @@ bandage bandaids f
 cross.vial own:vial f
 lungs own:lungs f
 facemask face-mask f
-allergens virus f ~
+allergens soft:pollen f
 microbe virus f
 medical.thermometer thermometer f
 dumbbell barbell f
@@ -967,9 +968,9 @@ arrow.trianglehead.2.clockwise.rotate.90 arrows-clockwise
 arrow.trianglehead.clockwise arrow-clockwise
 arrow.trianglehead.counterclockwise arrow-counter-clockwise
 play.square.stack soft:square_stack|with=own:play!@132,160,68 f
-music.note.tv television-simple|with=music-note!@128,140,68 f
+music.note.tv soft:television|with=music-note!@128,148,76 f
 sparkles.rectangle.stack soft:rect_stack|with=star-four!@128,162,96 f
-sparkles.tv television-simple|with=star-four!@128,140,72 f
+sparkles.tv soft:television|with=star-four!@128,148,80 f
 house.and.flag soft:house|at=104,152,184|over=flag@208,72,104 f
 ellipsis.rectangle soft:rectangle|with=dots-three@128,128,128 f
 book.pages book-open-text f
@@ -1029,7 +1030,7 @@ laurel.trailing own:laurel|flipx
 square.and.arrow.up.trianglebadge.exclamationmark soft:box_arrow_up|front=-own:warning_badge!@200,200,104
 
 # Letters and numbers for enclosures are drawn in own_icons.py: a.circle ... z.circle, 0.circle ... 50.circle
-box.truck truck f
+box.truck truck|round=22 f
 arrowtriangle.right.and.line.vertical.and.arrowtriangle.left soft:triangles_to_line f
 drop.triangle triangle|with=drop!@128,146,84 f
 list.bullet.below.rectangle soft:bullets_below_rectangle
@@ -1040,7 +1041,7 @@ leaf.arrow.circlepath soft:leaf_in_circle_arrow
 rectangle.and.hand.point.up.left soft:rectangle|over=hand-pointing^rot=-45@164,172,150 f
 memories soft:memories b=plus
 eyedropper.full eyedropper!
-tv.music.note television-simple|with=music-note!@128,140,68 f
+tv.music.note soft:television|with=music-note!@128,148,76 f
 text.document soft:doc_text f
 star.leadinghalf.fill star|half=left
 speaker.3 soft:speaker_3 f
@@ -1079,7 +1080,7 @@ centsign soft:cent
 coloncurrencysign soft:colon_currency
 character.text.justify soft:letter_and_text
 character.bubble soft:bubble|with=own:letter_a@128,109,84 f
-checkerboard.rectangle checkerboard
+checkerboard.rectangle checkerboard|round=36
 circle.and.line.horizontal soft:circle_on_line f
 circle.grid.cross soft:circles_cross f
 circle.grid.cross.left.filled soft:circles_cross_left
@@ -1097,7 +1098,7 @@ hand.point.up.braille hand-pointing|at=100,128,220|with=soft:braille@214,72,84 f
 hand.raised.fingers.spread hand f s
 hand.rays hand-palm|at=128,164,170|with=soft:rays_above@128,60,220 f=hand-palm!|at=128,164,170|over=-soft:rays_above@128,60,220
 info.bubble soft:bubble|with=own:info@128,109,88 f
-iphone.landscape device-mobile-camera|rot=-90
+iphone.landscape device-mobile-camera|round=38|rot=-90
 laptopcomputer.and.arrow.down soft:laptop_download
 light.beacon.max siren f
 lock.square.stack soft:square_stack|with=soft:lock!@128,158,84 f

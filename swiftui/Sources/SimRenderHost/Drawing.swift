@@ -45,13 +45,19 @@ import Foundation
     }
     /// On memory of the caller, red, green, blue and alpha in each row without gaps.
     func draw(_ root: RenderNode, into pixels: UnsafeMutableRawPointer, width: Int, height: Int, size: CGSize, scale: CGFloat, background: SrColor, over: (OpaquePointer) -> Void) {
-        guard let context = sr_context_create_frame_on(pixels, Int32(width), Int32(height), Int64(width) * 4, Double(scale)) else { return }
+        start(root, into: pixels, width: width, height: height, size: size, scale: scale, background: background, over: over, done: nil, user: nil)
+        sr_drawing_wait()
+    }
+    /// The same, but it only notes down what to draw. The engine draws that on a thread of its own, and calls `done` there.
+    /// `sr_drawing_wait` waits for it.
+    func start(_ root: RenderNode, into pixels: UnsafeMutableRawPointer, width: Int, height: Int, size: CGSize, scale: CGFloat, background: SrColor, over: (OpaquePointer) -> Void, done: SrDone?, user: UnsafeMutableRawPointer?) {
+        guard let context = sr_context_create_later_on(pixels, Int32(width), Int32(height), Int64(width) * 4, Double(scale)) else { return }
         defer { sr_release(UnsafeMutableRawPointer(context)) }
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
         draw(root.withoutHidden(in: CGRect(origin: .zero, size: size)), in: context)
         over(context)
-        sr_context_flush(context)
+        sr_context_draw_start(context, done, user)
     }
     /// Draws one whole frame.
     func draw(_ root: RenderNode, in context: OpaquePointer) {
@@ -541,6 +547,15 @@ import Foundation
         switch paint {
         case .linear(let stops, let start, let end): draw(SR_GRADIENT_LINEAR, stops, point(start), 0, point(end), 0)
         case .radial(let stops, let center, let start, let end): draw(SR_GRADIENT_RADIAL, stops, point(center), Double(start), point(center), Double(end))
+        case .elliptical(let stops, let center, let start, let end):
+            // A circle in a space where the outer radius is one.
+            let width = end.width * size.width, height = end.height * size.height
+            guard width > 0, height > 0 else { if let last = stops.last { draw(SR_GRADIENT_LINEAR, [last, last], point(.zero), 0, point(.bottomTrailing), 0) }; break }
+            sr_context_save(context)
+            sr_context_translate(context, Double(center.x * size.width), Double(center.y * size.height))
+            sr_context_scale(context, Double(width), Double(height))
+            draw(SR_GRADIENT_RADIAL, stops, SrPoint(x: 0, y: 0), Double(start.width / end.width), SrPoint(x: 0, y: 0), 1)
+            sr_context_restore(context)
         case .angular(let stops, let center, let start, let end):
             // The engine sweeps a full turn, so a shorter one squeezes the stops together.
             let turn = min(max((end - start) / (2 * .pi), 0), 1)

@@ -233,8 +233,8 @@ static SIMBody *Wall(id name, V a, V b) {
 }
 @end
 
-typedef NS_ENUM(NSInteger, SIMLink) { SIMLinkRod, SIMLinkRope, SIMLinkPin, SIMLinkFixed };
-@interface UIAttachmentBehavior () { @package SIMLink _kind; UIOffset _offA, _offB; double _turn; }
+typedef NS_ENUM(NSInteger, SIMLink) { SIMLinkRod, SIMLinkRope, SIMLinkPin, SIMLinkFixed, SIMLinkSlide };
+@interface UIAttachmentBehavior () { @package SIMLink _kind; UIOffset _offA, _offB; double _turn; V _axis; }  // the axis as the second item sees it
 @end
 @implementation UIAttachmentBehavior
 @dynamic items;
@@ -257,7 +257,7 @@ static V Where(id<UIDynamicItem> i, UIOffset o) { CGAffineTransform t = i.transf
 static UIOffset OffsetTo(CGPoint p, id<UIDynamicItem> i) { CGAffineTransform t = i.transform; V d = Turn(Sub(FromPoint(p), FromPoint(i.center)), -atan2(t.b, t.a)); return UIOffsetMake(d.x, d.y); }
 + (instancetype)pinAttachmentWithItem:(id<UIDynamicItem>)a attachedToItem:(id<UIDynamicItem>)b attachmentAnchor:(CGPoint)p {
   UIAttachmentBehavior *x = [[self alloc] initWithItem:a offsetFromCenter:OffsetTo(p, a) attachedToItem:b offsetFromCenter:OffsetTo(p, b)];
-  x->_kind = SIMLinkPin; x->_anchorPoint = p;
+  x->_kind = SIMLinkPin; x->_anchorPoint = p; x->_attachmentRange = UIFloatRangeInfinite; x->_turn = TurnOf(b) - TurnOf(a);
   return x;
 }
 + (instancetype)fixedAttachmentWithItem:(id<UIDynamicItem>)a attachedToItem:(id<UIDynamicItem>)b attachmentAnchor:(CGPoint)p {
@@ -266,6 +266,22 @@ static UIOffset OffsetTo(CGPoint p, id<UIDynamicItem> i) { CGAffineTransform t =
   x->_kind = SIMLinkFixed; x->_turn = atan2(t.b, t.a) - atan2(s.b, s.a);
   return x;
 }
+static double TurnOf(id<UIDynamicItem> i) { CGAffineTransform t = i.transform; return atan2(t.b, t.a); }
+- (instancetype)initSliding:(NSArray<id<UIDynamicItem>> *)a at:(CGPoint)p along:(CGVector)d {
+  if (!(self = [super initWithItems:a])) return nil;
+  double l = hypot(d.dx, d.dy), other = a.count > 1 ? TurnOf(a[1]) : 0;
+  _kind = SIMLinkSlide; _anchorPoint = p; _attachmentRange = UIFloatRangeInfinite;
+  _attachedBehaviorType = a.count > 1 ? UIAttachmentBehaviorTypeItems : UIAttachmentBehaviorTypeAnchor;
+  _axis = Turn(l > 0 ? Mk(d.dx / l, d.dy / l) : Mk(1, 0), -other);
+  _turn = other - TurnOf(a[0]);
+  _offA = OffsetTo(p, a[0]);
+  if (a.count > 1) _offB = OffsetTo(p, a[1]);
+  return self;
+}
++ (instancetype)slidingAttachmentWithItem:(id<UIDynamicItem>)a attachedToItem:(id<UIDynamicItem>)b attachmentAnchor:(CGPoint)p axisOfTranslation:(CGVector)d { return [[self alloc] initSliding:@[ a, b ] at:p along:d]; }
++ (instancetype)slidingAttachmentWithItem:(id<UIDynamicItem>)a attachmentAnchor:(CGPoint)p axisOfTranslation:(CGVector)d { return [[self alloc] initSliding:@[ a ] at:p along:d]; }
+- (void)setAttachmentRange:(UIFloatRange)r { _attachmentRange = r; [self simChanged]; }
+- (void)setFrictionTorque:(CGFloat)t { _frictionTorque = t; [self simChanged]; }
 - (void)setAnchorPoint:(CGPoint)p { _anchorPoint = p; [self simChanged]; }
 - (void)setLength:(CGFloat)l { _length = l; [self simChanged]; }
 - (void)setDamping:(CGFloat)d { _damping = d; [self simChanged]; }
@@ -542,15 +558,29 @@ static void Hold(SIMBody *a, V ra, SIMBody *b, V rb, V n, double error, double h
   V j = Mul(n, -(rel + bias) / (k + soft));
   Impulse(b, rb, j); Impulse(a, ra, Mul(j, -1));
 }
+- (void)turn:(SIMBody *)a with:(SIMBody *)b by:(double)j { b->w += b->ii * j; a->w -= a->ii * j; }
 - (void)link:(UIAttachmentBehavior *)x step:(double)h {
   static SIMBody *ground;
   if (!ground) ground = [SIMBody new];
   SIMBody *a = [self bodyOf:x->_list[0]], *b = x->_list.count > 1 ? [self bodyOf:x->_list[1]] : ground;
   V ra = Turn(Mk(x->_offA.horizontal, x->_offA.vertical), a->angle), rb = Turn(Mk(x->_offB.horizontal, x->_offB.vertical), b->angle);
+  UIFloatRange range = x.attachmentRange;
+  double both = a->ii + b->ii, turned = remainder(b->angle - a->angle - x->_turn, 2 * M_PI);  // of the second item
   V d = Sub(b == ground ? FromPoint(x.anchorPoint) : Add(b->at, rb), Add(a->at, ra));
   if (x->_kind == SIMLinkPin || x->_kind == SIMLinkFixed) {
     Hold(a, ra, b, rb, Mk(1, 0), d.x, h, x.frequency, x.damping); Hold(a, ra, b, rb, Mk(0, 1), d.y, h, x.frequency, x.damping);
-    if (x->_kind == SIMLinkFixed && a->ii + b->ii > 0) { double j = -(b->w - a->w + 0.2 / h * remainder(b->angle - a->angle - x->_turn, 2 * M_PI)) / (a->ii + b->ii); b->w += b->ii * j; a->w -= a->ii * j; }
+    if (both <= 0) return;
+    double off = x->_kind == SIMLinkFixed ? turned : -turned < range.minimum ? turned + range.minimum : -turned > range.maximum ? turned + range.maximum : 0;
+    if (x->_kind == SIMLinkFixed || off) [self turn:a with:b by:-(b->w - a->w + 0.2 / h * off) / both];
+    else if (x.frictionTorque > 0) { double most = x.frictionTorque * 10000 * h; [self turn:a with:b by:MAX(-most, MIN(most, -(b->w - a->w) / both))]; }
+    return;
+  }
+  if (x->_kind == SIMLinkSlide) {
+    V u = Turn(x->_axis, b->angle), n = Mk(-u.y, u.x);
+    double at = -Dot(d, u);
+    Hold(a, ra, b, rb, n, Dot(d, n), h, 0, 0);
+    if (at < range.minimum || at > range.maximum) Hold(a, ra, b, rb, u, (at < range.minimum ? range.minimum : range.maximum) - at, h, 0, 0);
+    if (both > 0) [self turn:a with:b by:-(b->w - a->w + 0.2 / h * turned) / both];
     return;
   }
   double l = Len(d);

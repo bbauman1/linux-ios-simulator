@@ -41,18 +41,25 @@ def subtract(a, b):
 
 
 class Layered(Path):
-    """A drawing that starts with a front layer, `front` verbs long. The layers must not overlap.
+    """A drawing made of parts that must not overlap. parts: (path, layer, step), see layered() and generate.py's VARIABLE.
     `sign`: the holes in the front layer are a sign, such as a plus on a disc."""
-    front, sign = 0, False
+    parts, sign = (), False
+
+    def transform(self, *matrix):
+        return assembled([(path.transform(*matrix), layer, step) for path, layer, step in self.parts], self.sign)
+
+
+def assembled(parts, sign=False):
+    path = Layered()
+    path.parts, path.sign = parts, sign
+    for part, _, _ in parts:
+        path.addPath(part)
+    return path
 
 
 def layered(front, rest, sign=False):
-    path = Layered()
-    path.sign = sign
-    path.addPath(front)
-    path.front = sum(1 for _ in front)
-    path.addPath(rest)
-    return path
+    """Two colour layers: a badge or slash, and the rest."""
+    return assembled([(front, 0, 0), (rest, 1, 0)], sign)
 
 
 def polyline(*points, closed=False):
@@ -1065,3 +1072,31 @@ def number(value, w):
     text = str(value)
     first = -62 * (len(text) - 1)
     return union(*(stroke(DIGITS[int(c)](), w).transform(1, 0, 0, 1, first + 124 * i, 0) for i, c in enumerate(text)))
+
+
+def rounded(path, radius, w):
+    """The icon with softer corners: frames, solid shapes and the holes in them lose their sharp corners, lines stay."""
+    shapes = []
+    for contour in path.contours:
+        shape = Path()
+        shape.addPath(contour)
+        shapes.append((abs(shape.area), shape))
+    shapes.sort(key=lambda pair: -pair[0])
+    out, outer = Path(), []
+    for area, shape in shapes:
+        l, t, r, b = shape.bounds
+        middle = ((l + r) / 2, (t + b) / 2)
+        hole = sum(big[0] <= middle[0] <= big[2] and big[1] <= middle[1] <= big[3] and
+                   combine(shape, solid, PathOp.DIFFERENCE).area ** 2 < 1 for big, solid in outer) % 2
+        # A hole is a line's width inside the frame, so its corners are that much tighter.
+        for size in (radius - w * hole, (radius - w * hole) / 2):
+            if size < 2 or min(r - l, b - t) < 2.2 * size:
+                continue
+            core = subtract(shape, stroke(shape, 2 * size))
+            soft = union(core, stroke(core, 2 * size)) if abs(core.area) > 1 else core
+            if abs(soft.area) > 0.93 * area:
+                shape = soft
+                break
+        outer.append(((l, t, r, b), shape))
+        out = combine(out, shape, PathOp.XOR)
+    return out

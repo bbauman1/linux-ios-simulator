@@ -549,6 +549,11 @@ extension Animator {
             let s = code(s, &self)
             self.code(&c.x); self.code(&c.y); self.code(&a); self.code(&b)
             paint = .radial(s, center: c, startRadius: a, endRadius: b)
+        case .elliptical(let s, var c, var a, var b):
+            mark(12)
+            let s = code(s, &self)
+            self.code(&c.x); self.code(&c.y); self.code(&a.width); self.code(&a.height); self.code(&b.width); self.code(&b.height)
+            paint = .elliptical(s, center: c, start: a, end: b)
         case .angular(let s, var c, var a, var b):
             mark(4)
             let s = code(s, &self)
