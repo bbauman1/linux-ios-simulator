@@ -792,13 +792,71 @@ static BOOL Before(CGRect a, CGRect b) {
   CGFloat dy = a.origin.y - b.origin.y;
   return fabs(dy) > 10 ? dy < 0 : a.origin.x < b.origin.x;
 }
+// What UI tests see beyond the shared format: see PROTOCOL.md in viewer/. Only apps that a UI test started write it.
+static BOOL gFull;
+__attribute__((constructor)) static void AskFull(void) { const char *e = getenv("SIM_TEST_TREE"); gFull = e && *e == '1'; }
+static NSString *TypeOf(UIView *v) {
+  static NSArray<NSArray *> *types;  // the first that fits
+  if (!types) types = @[
+    @[ @"UITextEffectsWindow", @"window" ], @[ @"UIWindow", @"window" ], @[ @"_UIAlertControllerView", @"alert" ], @[ @"_UIKBKeyboard", @"keyboard" ],
+    @[ @"UINavigationBar", @"navigationBar" ], @[ @"UITabBar", @"tabBar" ], @[ @"UIToolbar", @"toolbar" ],
+    @[ @"UITableViewCell", @"cell" ], @[ @"UICollectionViewCell", @"cell" ], @[ @"UITableView", @"table" ], @[ @"UICollectionView", @"collectionView" ],
+    @[ @"UISearchTextField", @"searchField" ], @[ @"UITextField", @"textField" ], @[ @"UITextView", @"textView" ], @[ @"UISwitch", @"switch" ],
+    @[ @"UISegmentedControl", @"segmentedControl" ], @[ @"UIStepper", @"stepper" ], @[ @"UISlider", @"slider" ], @[ @"UIPageControl", @"pageIndicator" ],
+    @[ @"UIActivityIndicatorView", @"activityIndicator" ], @[ @"UIProgressView", @"progressIndicator" ], @[ @"_UIPickerColumn", @"pickerWheel" ], @[ @"UIDatePicker", @"datePicker" ],
+    @[ @"UIPickerView", @"picker" ], @[ @"_UIPopoverView", @"popover" ], @[ @"WKWebView", @"webView" ], @[ @"MKMapView", @"map" ], @[ @"UIColorWell", @"colorWell" ],
+    @[ @"UIScrollView", @"scrollView" ],
+  ];
+  for (NSArray *t in types) {
+    Class c = NSClassFromString(t[0]);
+    if (c && [v isKindOfClass:c]) return t[1];
+  }
+  return nil;
+}
+// Whether a finger on the element would reach it, or something that it is a part of.
+static BOOL Reaches(UIView *v, UIWindow *w, CGRect f) {
+  for (UIView *p = v.superview; p && p != w; p = p.superview) if (p.clipsToBounds) f = CGRectIntersection(f, [p convertRect:p.bounds toView:w]);
+  f = CGRectIntersection(f, w.bounds);
+  if (CGRectIsNull(f) || CGRectIsEmpty(f)) return NO;
+  CGPoint p = CGPointMake(CGRectGetMidX(f), CGRectGetMidY(f));
+  UIView *hit = nil;
+  for (UIWindow *one in [gApp.simWindows sortedArrayWithOptions:NSSortStable usingComparator:^(UIWindow *a, UIWindow *b) { return a.windowLevel < b.windowLevel ? NSOrderedAscending : a.windowLevel > b.windowLevel ? NSOrderedDescending : NSOrderedSame; }].reverseObjectEnumerator)
+    if ((hit = [one hitTest:[one convertPoint:p fromWindow:w] withEvent:nil])) break;
+  return hit && ([hit isDescendantOfView:v] || [v isDescendantOfView:hit]);
+}
+static void AddDetails(NSMutableDictionary *d, UIView *v, UIWindow *w, CGRect f) {
+  NSString *type = TypeOf(v), *said = v.simTestDetails;
+  if (type) d[@"type"] = type;
+  BOOL field = [v isKindOfClass:[UITextField class]];
+  if (field && ((UITextField *)v).secureTextEntry) d[@"type"] = @"secureTextField";
+  if ([v isKindOfClass:NSClassFromString(@"_UIAlertControllerView")]) {
+    UIResponder *owner = v.nextResponder;
+    if ([owner isKindOfClass:[UIAlertController class]] && ((UIAlertController *)owner).preferredStyle == UIAlertControllerStyleActionSheet) d[@"type"] = @"sheet";
+  }
+  if ([w isKindOfClass:NSClassFromString(@"_UIQuestionWindow")]) d[@"system"] = @YES;  // asked by the system, not by the app
+  if (field && ((UITextField *)v).placeholder) d[@"placeholder"] = ((UITextField *)v).placeholder;
+  if (v == (id)gApp.simFirstResponder) d[@"focused"] = @YES;
+  BOOL selected = (v.accessibilityTraits & UIAccessibilityTraitSelected) != 0;
+  if ([v isKindOfClass:[UITableViewCell class]]) selected |= ((UITableViewCell *)v).selected;
+  else if ([v isKindOfClass:[UICollectionViewCell class]]) selected |= ((UICollectionViewCell *)v).selected;
+  else if ([v isKindOfClass:[UIControl class]]) selected |= ((UIControl *)v).selected;
+  if (selected) d[@"selected"] = @YES;
+  if (v.accessibilityTraits & UIAccessibilityTraitNotEnabled) d[@"enabled"] = @NO;
+  if (!Reaches(v, w, f)) d[@"hittable"] = @NO;
+  if (said) {
+    NSDictionary *more = [NSJSONSerialization JSONObjectWithData:[said dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
+    if ([more isKindOfClass:[NSDictionary class]]) [d addEntriesFromDictionary:more];
+  }
+}
 static NSDictionary *Element(UIView *v, UIWindow *w) {
   NSMutableArray *kids = [NSMutableArray new];
   // An element speaks for what is inside it, except that a control's parts stay visible.
   NSMutableArray<UIView *> *shown = [NSMutableArray new];
   NSArray<UIView *> *fixed = v.simAccessibilityChildren;  // views that give their own order
   for (UIView *s in fixed) if (!s.hidden && s.alpha >= 0.01) [shown addObject:s];
-  if (!fixed && (!v.isAccessibilityElement || [v isKindOfClass:[UIControl class]]))
+  // A test looks for the texts in a row, though a screen reader reads the row as one.
+  BOOL row = gFull && ([v isKindOfClass:[UITableViewCell class]] || [v isKindOfClass:[UICollectionViewCell class]]);
+  if (!fixed && (row || !v.isAccessibilityElement || [v isKindOfClass:[UIControl class]]))
     for (UIView *s in v.subviews) if (!s.hidden && s.alpha >= 0.01) {
       CGRect r = [s convertRect:s.bounds toView:w];
       NSUInteger i = shown.count;
@@ -823,6 +881,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
     CGPoint p = [v convertPoint:CGPointMake(x, y) toView:w];
     d[@"activationPoint"] = @[ Rounded(p.x), Rounded(p.y) ];
   }
+  if (gFull) AddDetails(d, v, w, f);
   return d;
 }
 NSDictionary *SIMHostAccessibilityTree(void) {
