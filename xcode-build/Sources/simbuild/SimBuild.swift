@@ -131,10 +131,18 @@ struct PlanningOptions: ParsableArguments {
     @Flag(help: "Also build the widgets and other extensions inside an app. The simulator can't start them.")
     var extensions = false
 
+    @Flag(help: "Stay with the toolchain that was given, even if there is Objective-C to build.")
+    var keepToolchain = false
+
     /// Writes plan.json and build.ninja, and returns the folder they are in.
-    func makePlan(tests: Bool = false) throws -> (plan: BuildPlan, folder: String) {
-        let options = try project.loadOptions()
-        let graph = try Workspace.load(project.path, options: options)
+    func makePlan(tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
+        var options = try project.loadOptions()
+        var graph = try Workspace.load(project.path, options: options)
+        if !keepToolchain, let other = try options.toolchain.forObjectiveC(graph: graph, roots: tests ? testTargets(graph) : roots(graph), extensions: extensions) {
+            // The packages are read again, because some of them are different for the other compiler.
+            options.toolchain = other
+            graph = try Workspace.load(project.path, options: options)
+        }
         let planner = Planner(graph: graph, load: options, options: PlanOptions(tool: toolPath(), scripts: scripts, runsTests: tests, extensions: extensions))
         let plan: BuildPlan
         do { plan = try planner.plan(targets: try tests ? testTargets(graph) : roots(graph)) } catch {
@@ -146,7 +154,7 @@ struct PlanningOptions: ParsableArguments {
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         try (jsonText(plan) + "\n").write(toFile: folder + "/plan.json", atomically: true, encoding: .utf8)
         try plan.ninjaFile().write(toFile: folder + "/build.ninja", atomically: true, encoding: .utf8)
-        return (plan, folder)
+        return (plan, folder, options.toolchain)
     }
 
     private func testTargets(_ graph: BuildGraph) throws -> [String] {
@@ -191,7 +199,7 @@ struct Plan: ParsableCommand {
     @OptionGroup var options: PlanningOptions
 
     func run() throws {
-        let (plan, folder) = try options.makePlan()
+        let (plan, folder, _) = try options.makePlan()
         print("\(plan.tasks.count) steps written to \(folder)/plan.json and build.ninja")
         if plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
     }
@@ -204,8 +212,8 @@ struct BuildingOptions: ParsableArguments {
     @Flag(name: .shortAndLong, help: "Print each command.") var verbose = false
 
     /// `quiet` prints the build's output only if it fails.
-    func build(quiet: Bool = false, tests: Bool = false) throws -> (plan: BuildPlan, folder: String) {
-        let (plan, folder) = try planning.makePlan(tests: tests)
+    func build(quiet: Bool = false, tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
+        let (plan, folder, toolchain) = try planning.makePlan(tests: tests)
         if !keepGoing, plan.diagnostics.contains(where: { $0.severity == .error }) { throw ExitCode.failure }
         var arguments = ["ninja", "-f", folder + "/build.ninja", "-C", folder]
         if let jobs { arguments += ["-j", String(jobs)] }
@@ -217,7 +225,7 @@ struct BuildingOptions: ParsableArguments {
                 FileHandle.standardError.write(Data((result.output + result.errors).utf8))
                 throw ExitCode(result.status)
             }
-            return (plan, folder)
+            return (plan, folder, toolchain)
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -225,7 +233,7 @@ struct BuildingOptions: ParsableArguments {
         try process.run()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else { throw ExitCode(process.terminationStatus) }
-        return (plan, folder)
+        return (plan, folder, toolchain)
     }
 }
 
@@ -234,7 +242,7 @@ struct Build: ParsableCommand {
     @OptionGroup var options: BuildingOptions
 
     func run() throws {
-        let (plan, _) = try options.build()
+        let plan = try options.build().plan
         for product in plan.products { print("\(product.kind.rawValue) \(product.path)") }
     }
 }
@@ -249,8 +257,7 @@ struct Run: ParsableCommand {
     @Argument(parsing: .postTerminator, help: "Arguments for the app.") var arguments: [String] = []
 
     func run() throws {
-        let load = try options.planning.project.loadOptions()
-        let (plan, folder) = try options.build(quiet: true)
+        let (plan, folder, toolchain) = try options.build(quiet: true)
         let apps = plan.products.filter { $0.kind == .application }
         guard apps.count == 1, let app = apps.first else {
             throw ValidationError(apps.isEmpty ? "there is no app to run" : "choose one app with --target")
@@ -258,7 +265,7 @@ struct Run: ParsableCommand {
         let name = app.bundleIdentifier.isEmpty ? app.moduleName : app.bundleIdentifier
         let current = FileManager.default.currentDirectoryPath
         let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(folder)/Data/\(name)"
-        let launcher = try AppLauncher(product: app, dataFolder: home, toolchain: load.toolchain)
+        let launcher = try AppLauncher(product: app, dataFolder: home, toolchain: toolchain)
         try launcher.prepareContainer(reset: reset)
         try launcher.start(arguments: arguments)
     }
@@ -272,8 +279,7 @@ struct Test: ParsableCommand {
     @Option(help: "Only run tests whose name, such as CartTests/testTotal, contains this.") var filter: String?
 
     func run() throws {
-        let load = try options.planning.project.loadOptions()
-        let (plan, folder) = try options.build(quiet: true, tests: true)
+        let (plan, folder, toolchain) = try options.build(quiet: true, tests: true)
         var failed: [String] = []
         var ran = false
         for product in plan.products where product.kind == .unitTestBundle && product.executable != nil {
@@ -283,7 +289,7 @@ struct Test: ParsableCommand {
             run.kind = .application
             run.executable = try launcher.prepare()
             // Every run starts without saved data, so that results can be repeated.
-            let app = try AppLauncher(product: run, dataFolder: "\(folder)/TestRuns/\(product.moduleName)-data", toolchain: load.toolchain)
+            let app = try AppLauncher(product: run, dataFolder: "\(folder)/TestRuns/\(product.moduleName)-data", toolchain: toolchain)
             try app.prepareContainer(reset: true)
             let nothingToRun: Int32 = 69
             let first = try app.wait(arguments: ["--simbuild-xctest"], extra: filter.map { ["SIMBUILD_TEST_FILTER": $0] } ?? [:])

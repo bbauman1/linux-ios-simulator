@@ -4765,6 +4765,9 @@ static void TestDocuments(void) {
 @implementation MenuControl
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
   UIContextMenuConfiguration *c = [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *s) {
+    __block id from = nil; UIAction *asked = [UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(UIAction *a) { from = a.sender; }];
+    [asked performWithSender:@"me" target:nil]; CHECK([from isEqual:@"me"]);
+    NSMutableArray *heard = NSMutableArray.new; [[UICommand commandWithTitle:@"" image:nil action:@selector(addObject:) propertyList:nil] performWithSender:@"you" target:heard]; CHECK([heard isEqual:@[ @"you" ]]);
     UIAction *one = [UIAction actionWithTitle:@"One" image:nil identifier:nil handler:^(UIAction *a) {}], *two = [UIAction actionWithTitle:@"Two" image:nil identifier:nil handler:^(UIAction *a) {}];
     one.accessibilityIdentifier = @"first-row";
     return [UIMenu menuWithTitle:@"" children:@[ one, two ]];
@@ -6667,6 +6670,30 @@ static void TestNewSearch(NSString *dir) {
   SIMHostSetHardwareKeyboard(YES);
   FreshRoot();
 }
+static void TestOwnSymbols(void) {
+  NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"own-symbols-%d.bundle", getpid()]], *assets = [d stringByAppendingPathComponent:@"Assets.simassets"];
+  [NSFileManager.defaultManager createDirectoryAtPath:assets withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@"{\"version\": 1, \"symbols\": {\"flavors/box\": {\"renditions\": [{\"file\": \"box.svg\"}]}}}" writeToFile:[assets stringByAppendingPathComponent:@"index.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  // A square of 100 with a smaller one of the second colour in it, 10 from the margins and 20 below the baseline
+  [@"<svg><g\n id=\"Guides\"><line id=\"Baseline-M\" x1=\"0\" x2=\"900\" y1=\"500\" y2=\"500\"/><line id=\"left-margin-Regular-M\" x1=\"190\" x2=\"190\" y1=\"0\" y2=\"9\"/>"
+   "<line id=\"right-margin-Regular-M\" x1=\"310\" x2=\"310\" y1=\"0\" y2=\"9\"/></g><g id=\"Symbols\"><g id=\"Regular-M\" transform=\"matrix(1 0 0 1 190 500)\">"
+   "<path class=\"hierarchical-0:primary\" d=\"M10-80h100v100H10Z\"/><path class=\"hierarchical-1:secondary\" d=\"M40-50l40 0 0 40-40 0z\"/></g></g></svg>"
+      writeToFile:[assets stringByAppendingPathComponent:@"box.svg"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  NSBundle *b = [NSBundle bundleWithPath:d];
+  UIImage *i = [UIImage imageNamed:@"flavors/box" inBundle:b withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:50]];
+  CHECK(i.isSymbolImage); CHECK(fabs(i.size.width - 60) < 0.01 && fabs(i.size.height - 56) < 0.4); CHECK(fabs(i.baselineOffsetFromBottom - 13) < 0.4);
+  CHECK(fabs([UIImage imageNamed:@"flavors/box" inBundle:b compatibleWithTraitCollection:nil].size.width - 20.4) < 0.4);
+  UIImage *two = [i imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPaletteColors:@[ UIColor.redColor, UIColor.blueColor ]]];
+  CHECK(two.size.width == i.size.width && two.renderingMode == UIImageRenderingModeAlwaysOriginal);
+  UIImageView *v = [[UIImageView alloc] initWithImage:two];
+  UIImage *shot = [[[UIGraphicsImageRenderer alloc] initWithSize:v.bounds.size] imageWithActions:^(UIGraphicsImageRendererContext *c) { [v.layer renderInContext:c.CGContext]; }];
+  NSData *data = CGDataProviderCopyNSData(CGImageGetDataProvider(shot.CGImage));
+  const uint8_t *p = data.bytes; size_t row = CGImageGetBytesPerRow(shot.CGImage); double k = shot.scale;
+#define PIXEL(x, y) (p + (size_t)((y) * k) * row + (size_t)((x) * k) * 4)
+  CHECK(PIXEL(2, 28)[3] == 0); CHECK(PIXEL(10, 28)[3] == 255 && PIXEL(10, 28)[0] != PIXEL(30, 28)[0] && PIXEL(30, 28)[3] == 255);
+  CHECK(![UIImage imageNamed:@"flavors/other" inBundle:b withConfiguration:nil]);
+  [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
+}
 static void TestLayerContents(void) {
   UIView *root = FreshRoot(), *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
   [root addSubview:v];
@@ -7050,7 +7077,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents();
+    TestLayerContents(); TestOwnSymbols();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
