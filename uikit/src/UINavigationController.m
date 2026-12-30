@@ -139,6 +139,7 @@ SETTER(UIColor *, setTintColor, _tintColor, v)
 - (void)setAccessibilityIdentifier:(NSString *)i { [super setAccessibilityIdentifier:i]; [self simChanged]; }
 @end
 
+const CGFloat UINavigationControllerHideShowBarDuration = 0.2;
 @implementation UIBarButtonItemGroup
 - (instancetype)initWithBarButtonItems:(NSArray *)b representativeItem:(UIBarButtonItem *)r { if ((self = [super init])) { _barButtonItems = [b copy]; _representativeItem = r; } return self; }
 + (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(UIBarButtonItem *)r items:(NSArray *)b { return [[self alloc] initWithBarButtonItems:b representativeItem:r]; }

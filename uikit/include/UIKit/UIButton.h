@@ -77,6 +77,11 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 - (void)setNeedsUpdateConfiguration;
 - (void)updateConfiguration;
 @property(nonatomic) UIEdgeInsets contentEdgeInsets, titleEdgeInsets, imageEdgeInsets;
+/// For subclasses to override. Buttons with a configuration don't ask.
+- (CGRect)backgroundRectForBounds:(CGRect)bounds;
+- (CGRect)contentRectForBounds:(CGRect)bounds;
+- (CGRect)titleRectForContentRect:(CGRect)contentRect;
+- (CGRect)imageRectForContentRect:(CGRect)contentRect;
 - (void)setTitle:(nullable NSString *)title forState:(UIControlState)state;
 - (void)setAttributedTitle:(nullable NSAttributedString *)title forState:(UIControlState)state;
 - (void)setTitleColor:(nullable UIColor *)color forState:(UIControlState)state;

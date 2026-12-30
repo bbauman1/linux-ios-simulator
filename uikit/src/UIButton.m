@@ -84,6 +84,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   SIMGlassView *_glass;
   UIActivityIndicatorView *_spinner;
   BOOL _updating;
+  CGRect _titleAt, _iconAt;  // where the last layout would put them by itself
 }
 + (instancetype)buttonWithType:(UIButtonType)t {
   UIButton *b = [[self alloc] initWithFrame:CGRectZero];
@@ -463,7 +464,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGRect b = self.bounds;
-  _backImage.frame = b;
+  _backImage.frame = [self backgroundRectForBounds:b];
   if (_configuration) {
     NSDirectionalEdgeInsets i = _configuration.background.backgroundInsets, e = _configuration.contentInsets;
     _plate.frame = UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
@@ -476,8 +477,19 @@ static const CGFloat kMarkRoom = 49.0 / 3;
       e.trailing += kMarkRoom;
     }
     [self simArrange:UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(e.top, e.leading, e.bottom, e.trailing)) apply:YES];
-  } else [self simArrange:UIEdgeInsetsInsetRect(b, _contentEdgeInsets) apply:YES];
+  } else {
+    CGRect in = [self contentRectForBounds:b];
+    [self simArrange:in apply:YES];
+    _titleAt = _label.frame; _iconAt = _icon.frame;
+    CGRect t = [self titleRectForContentRect:in], i = [self imageRectForContentRect:in];
+    if (_label && !CGRectEqualToRect(t, _titleAt)) _label.frame = t;
+    if (_icon && !CGRectEqualToRect(i, _iconAt)) _icon.frame = i;
+  }
 }
+- (CGRect)backgroundRectForBounds:(CGRect)b { return b; }
+- (CGRect)contentRectForBounds:(CGRect)b { return UIEdgeInsetsInsetRect(b, _contentEdgeInsets); }
+- (CGRect)titleRectForContentRect:(CGRect)r { return _titleAt; }
+- (CGRect)imageRectForContentRect:(CGRect)r { return _iconAt; }
 - (BOOL)simPrimaryOnTap { return YES; }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (BOOL)isAccessibilityElement { return YES; }

@@ -3258,6 +3258,12 @@ static void TestSearch(NSString *dir) {
 static UIImage *Dot(CGFloat w, CGFloat h, UIColor *c) {
   return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(w, h)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [c setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, w, h)] fill]; }];
 }
+@interface IconOnTop : UIButton
+@end
+@implementation IconOnTop
+- (CGRect)imageRectForContentRect:(CGRect)r { return CGRectMake(20, 0, 40, 40); }
+- (CGRect)titleRectForContentRect:(CGRect)r { return CGRectMake(0, 50, r.size.width, 20); }
+@end
 static void TestBarMembers(NSString *dir) {
   UIView *r = FreshRoot();
   UISlider *s = [[UISlider alloc] initWithFrame:CGRectMake(20, 100, 300, 34)];
@@ -3289,6 +3295,10 @@ static void TestBarMembers(NSString *dir) {
   NEAR([LabelWith(h, @"One") superview].frame.size.width, 80, 1);
   CHECK([h imageForSegmentAtIndex:1] && ![h titleForSegmentAtIndex:1]);
   WriteOutput(dir, @"sliders-segments");
+  IconOnTop *top = [IconOnTop buttonWithType:UIButtonTypeCustom];
+  [top setTitle:@"Under" forState:UIControlStateNormal]; [top setImage:[UIImage systemImageNamed:@"star"] forState:UIControlStateNormal];
+  top.frame = CGRectMake(20, 260, 80, 80); [r addSubview:top]; SIMHostAdvance(0.1);
+  CHECK(top.imageView.frame.origin.y == 0 && top.titleLabel.frame.origin.y == 50 && top.titleLabel.frame.size.width == 80);
   // Back buttons and groups.
   RowsSource *rows = [RowsSource new];
   UIViewController *a = [UIViewController new], *b = RowsPage(@"Second", rows);
