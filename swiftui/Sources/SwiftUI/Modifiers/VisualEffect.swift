@@ -125,7 +125,7 @@ extension View {
 /// Which room `scenePadding` adds. All kinds are the same here.
 public struct ScenePadding: Equatable, Sendable {
     let name: String
-    public static let minimum = Self(name: "minimum"), navigationBar = Self(name: "navigationBar")
+    public static let minimum = Self(name: "minimum")
 }
 struct ScenePaddingModifier: ViewModifier {
     let edges: Edge.Set

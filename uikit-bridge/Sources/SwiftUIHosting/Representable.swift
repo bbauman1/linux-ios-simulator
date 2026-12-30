@@ -119,6 +119,7 @@ struct Maker {
         HostView.current = env
         let m = made ?? maker.make(env)
         m.environment = env
+        env._writeTraits(to: m.view)
         maker.update(m, env)
         HostView.current = before
         host?.environments[m.id] = env

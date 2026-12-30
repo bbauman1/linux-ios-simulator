@@ -2,9 +2,9 @@ import Foundation
 
 /// The visible part of a scroll view, as it was last laid out, in window coordinates.
 @MainActor final class ScrollViewport {
-    let visible: CGRect, position: CGPoint, limit: CGPoint, axes: Axis.Set, move: (CGPoint) -> Void
-    init(visible: CGRect, position: CGPoint, limit: CGPoint, axes: Axis.Set, move: @escaping (CGPoint) -> Void) {
-        (self.visible, self.position, self.limit, self.axes, self.move) = (visible, position, limit, axes, move)
+    let visible: CGRect, position: CGPoint, limit: CGPoint, axes: Axis.Set, isRightToLeft: Bool, move: (CGPoint) -> Void
+    init(visible: CGRect, position: CGPoint, limit: CGPoint, axes: Axis.Set, isRightToLeft: Bool = false, move: @escaping (CGPoint) -> Void) {
+        (self.visible, self.position, self.limit, self.axes, self.isRightToLeft, self.move) = (visible, position, limit, axes, isRightToLeft, move)
     }
     /// Scrolls until a place is where the anchor asks for, or without one, only as far as it takes to see it.
     func show(_ rect: CGRect, at anchor: UnitPoint?) {
@@ -17,7 +17,11 @@ import Foundation
         }
         var new = position
         if axes.contains(.vertical) { new.y = offset(rect.minY, rect.height, visible.minY, visible.height, position.y, limit.y, anchor?.y) }
-        if axes.contains(.horizontal) { new.x = offset(rect.minX, rect.width, visible.minX, visible.width, position.x, limit.x, anchor?.x) }
+        if axes.contains(.horizontal) {
+            // The position counts from the right edge there.
+            new.x = isRightToLeft ? offset(-rect.maxX, rect.width, -visible.maxX, visible.width, position.x, limit.x, anchor.map { 1 - $0.x })
+                : offset(rect.minX, rect.width, visible.minX, visible.width, position.x, limit.x, anchor?.x)
+        }
         move(new)
     }
 }
