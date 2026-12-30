@@ -26,16 +26,16 @@ private struct LegacyButtons: View {
     }
 }
 extension View {
-    public func alert(isPresented: Binding<Bool>, content: @escaping () -> Alert) -> some View {
+    nonisolated public func alert(isPresented: Binding<Bool>, content: @escaping () -> Alert) -> some View {
         presentation(isPresented, .alert) { let alert = content(); AlertBody(title: alert.title, message: alert.message, actions: LegacyButtons(buttons: alert.buttons), isDialog: false) }
     }
-    public func alert<Item: Identifiable>(item: Binding<Item?>, content: @escaping (Item) -> Alert) -> some View {
+    nonisolated public func alert<Item: Identifiable>(item: Binding<Item?>, content: @escaping (Item) -> Alert) -> some View {
         presentation(item, .alert) { let alert = content($0); AlertBody(title: alert.title, message: alert.message, actions: LegacyButtons(buttons: alert.buttons), isDialog: false) }
     }
-    public func actionSheet(isPresented: Binding<Bool>, content: @escaping () -> ActionSheet) -> some View {
+    nonisolated public func actionSheet(isPresented: Binding<Bool>, content: @escaping () -> ActionSheet) -> some View {
         presentation(isPresented, .dialog) { let sheet = content(); AlertBody(title: sheet.title, message: sheet.message, actions: LegacyButtons(buttons: sheet.buttons), isDialog: true) }
     }
-    public func actionSheet<Item: Identifiable>(item: Binding<Item?>, content: @escaping (Item) -> ActionSheet) -> some View {
+    nonisolated public func actionSheet<Item: Identifiable>(item: Binding<Item?>, content: @escaping (Item) -> ActionSheet) -> some View {
         presentation(item, .dialog) { let sheet = content($0); AlertBody(title: sheet.title, message: sheet.message, actions: LegacyButtons(buttons: sheet.buttons), isDialog: true) }
     }
 }

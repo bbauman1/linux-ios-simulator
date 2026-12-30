@@ -24,7 +24,7 @@ public struct Image: View, Equatable, Sendable {
 }
 private struct ImageScaleKey: EnvironmentKey { static var defaultValue: Image.Scale { .medium } }
 extension EnvironmentValues { public var imageScale: Image.Scale { get { self[ImageScaleKey.self] } set { self[ImageScaleKey.self] = newValue } } }
-extension View { public func imageScale(_ scale: Image.Scale) -> some View { environment(\.imageScale, scale) } }
+extension View { nonisolated public func imageScale(_ scale: Image.Scale) -> some View { environment(\.imageScale, scale) } }
 
 public struct SymbolRenderingMode: Hashable, Sendable { let name: String; public static let monochrome = Self(name: "monochrome"), multicolor = Self(name: "multicolor"), hierarchical = Self(name: "hierarchical"), palette = Self(name: "palette") }
 public struct SymbolVariants: Hashable, Sendable {
@@ -45,8 +45,8 @@ extension EnvironmentValues {
 }
 extension View {
     /// Kept for the app to read. Symbols are drawn in one color for now.
-    public func symbolRenderingMode(_ mode: SymbolRenderingMode?) -> some View { environment(\.symbolRenderingMode, mode) }
-    public func symbolVariant(_ variant: SymbolVariants) -> some View { environment(\.symbolVariants, variant) }
+    nonisolated public func symbolRenderingMode(_ mode: SymbolRenderingMode?) -> some View { environment(\.symbolRenderingMode, mode) }
+    nonisolated public func symbolVariant(_ variant: SymbolVariants) -> some View { environment(\.symbolVariants, variant) }
 }
 extension Image {
     /// Symbols are drawn in one color for now.

@@ -16,9 +16,9 @@ extension EnvironmentValues {
     }
 }
 extension View {
-    public func redacted(reason: RedactionReasons) -> some View { transformEnvironment(\.redactionReasons) { $0.formUnion(reason) } }
-    public func unredacted() -> some View { environment(\.redactionReasons, []) }
-    public func privacySensitive(_ sensitive: Bool = true) -> some View { environment(\.isPrivate, sensitive) }
+    nonisolated public func redacted(reason: RedactionReasons) -> some View { transformEnvironment(\.redactionReasons) { $0.formUnion(reason) } }
+    nonisolated public func unredacted() -> some View { environment(\.redactionReasons, []) }
+    nonisolated public func privacySensitive(_ sensitive: Bool = true) -> some View { environment(\.isPrivate, sensitive) }
 }
 /// How strong the blocks are. A guess, not measured on iOS yet.
 let placeholderOpacity = 0.16

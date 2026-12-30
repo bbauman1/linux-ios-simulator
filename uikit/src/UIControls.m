@@ -84,7 +84,7 @@ static NSString *FirstText(UIView *v) {
   CGSize s = [self simSize];
   _track.frame = CGRectMake(0, 0, s.width, s.height);
   CGFloat w = Now() ? 37 : 27;
-  _knob.frame = CGRectMake(_on ? s.width - 2 - w : 2, 2, w, s.height - 4);
+  _knob.frame = CGRectMake(_on != self.simRTL ? s.width - 2 - w : 2, 2, w, s.height - 4);
 }
 - (void)setOn:(BOOL)on { [self setOn:on animated:NO]; }
 - (void)setOn:(BOOL)on animated:(BOOL)a { _on = on; if (a && self.window) [UIView animateWithDuration:0.25 animations:^{ [self simUpdate]; }]; else [self simUpdate]; }
@@ -201,7 +201,8 @@ static NSString *FirstText(UIView *v) {
   return CGRectMake(t.origin.x - in + (t.size.width + 2 * in - k.width) * f, CGRectGetMidY(b) - k.height / 2, k.width, k.height);
 }
 - (CGSize)simThumb { if (self.currentThumbImage) return self.currentThumbImage.size; return Now() ? CGSizeMake(37, 24) : CGSizeMake(27, 27); }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUISlider]; }]; }
+- (void)simPlaceUISlider {
   [super layoutSubviews];
   CGRect b = self.bounds, t = [self trackRectForBounds:b], k = [self thumbRectForBounds:b trackRect:t value:_value];
   _thumb.frame = _picture.frame = k;
@@ -227,7 +228,7 @@ static NSString *FirstText(UIView *v) {
 - (BOOL)continueTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
   CGRect track = [self trackRectForBounds:self.bounds];
   CGFloat from = CGRectGetMidX([self thumbRectForBounds:self.bounds trackRect:track value:_minimumValue]), to = CGRectGetMidX([self thumbRectForBounds:self.bounds trackRect:track value:_maximumValue]);
-  CGFloat f = to > from ? ([t locationInView:self].x - _grab - from) / (to - from) : 0;
+  CGFloat f = to > from ? ([self simAcross:[t locationInView:self].x - _grab] - from) / (to - from) : 0;
   float was = _value;
   self.value = _minimumValue + (float)MAX(0, MIN(1, f)) * (_maximumValue - _minimumValue);
   if (_continuous && was != _value) [self sendActionsForControlEvents:UIControlEventValueChanged];
@@ -510,7 +511,8 @@ static NSString *FirstText(UIView *v) {
   CGFloat a = Now() ? each * i : floor(each * i) + gap * i, b = i == n - 1 ? w : Now() ? each * (i + 1) : floor(each * (i + 1)) + gap * i;
   return CGRectMake(a, 0, b - a, h);
 }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUISegmentedControl]; }]; }
+- (void)simPlaceUISegmentedControl {
   [super layoutSubviews];
   if (!_segments.count) { _pill.hidden = YES; return; }
   for (NSInteger i = 0; i < (NSInteger)_segments.count; i++) {
@@ -546,6 +548,7 @@ static NSString *FirstText(UIView *v) {
 }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(self.intrinsicContentSize.width, 32); }
 - (UIEdgeInsets)alignmentRectInsets { return Now() ? UIEdgeInsetsZero : UIEdgeInsetsMake(0, 0, 1, 0); }
+- (CGPoint)simTouch:(NSSet *)ts { CGPoint p = [[ts anyObject] locationInView:self]; p.x = [self simAcross:p.x]; return p; }
 - (NSInteger)simAt:(CGPoint)p {
   for (NSInteger i = 0; i < (NSInteger)_segments.count; i++) if (p.x < CGRectGetMaxX([self simRect:i])) return i;
   return (NSInteger)_segments.count - 1;
@@ -555,17 +558,17 @@ static NSString *FirstText(UIView *v) {
 - (void)touchesBegan:(NSSet *)ts withEvent:(UIEvent *)e {
   [super touchesBegan:ts withEvent:e];
   if (!Now() || _momentary) return;
-  NSInteger i = [self simAt:[[ts anyObject] locationInView:self]];
+  NSInteger i = [self simAt:[self simTouch:ts]];
   if (i < 0 || _segments[i].off) return;
   _pressed = i;
-  _dragFrom = [[ts anyObject] locationInView:self].x;
+  _dragFrom = [self simTouch:ts].x;
   _pill.lifted = YES;
   [self simSlide];
 }
 - (void)touchesMoved:(NSSet *)ts withEvent:(UIEvent *)e {
   [super touchesMoved:ts withEvent:e];
   if (_pressed < 0) return;
-  CGFloat x = [[ts anyObject] locationInView:self].x;
+  CGFloat x = [self simTouch:ts].x;
   if (!_dragging && fabs(x - _dragFrom) < 3) return;
   if (!_dragging) { _dragging = YES; _grabbed = x; _dragFrom = [self simRect:_pressed].origin.x + 2; }
   _dragged = x - _grabbed;
@@ -575,7 +578,7 @@ static NSString *FirstText(UIView *v) {
 - (void)simDrop { _pressed = UISegmentedControlNoSegment; _dragging = NO; _pill.lifted = NO; [self simSlide]; }
 - (void)touchesEnded:(NSSet *)ts withEvent:(UIEvent *)e {
   if (_pressed >= 0) {
-    NSInteger to = _dragging ? [self simAt:CGPointMake(CGRectGetMidX(_pill.frame), 0)] : self.touchInside ? _pressed : _selectedSegmentIndex;
+    NSInteger to = _dragging ? [self simAt:CGPointMake([self simAcross:CGRectGetMidX(_pill.frame)], 0)] : self.touchInside ? _pressed : _selectedSegmentIndex;
     [super touchesEnded:ts withEvent:e];
     BOOL changed = to != _selectedSegmentIndex && to >= 0 && !_segments[to].off;
     if (changed) _selectedSegmentIndex = to;
@@ -584,7 +587,7 @@ static NSString *FirstText(UIView *v) {
     return;
   }
   BOOL inside = self.touchInside;
-  NSInteger i = [self simAt:[[ts anyObject] locationInView:self]];
+  NSInteger i = [self simAt:[self simTouch:ts]];
   [super touchesEnded:ts withEvent:e];
   if (!inside || i < 0 || _segments[i].off || (i == _selectedSegmentIndex && !_momentary)) return;
   if (_momentary) { _selectedSegmentIndex = i; [self simChosen:i]; _selectedSegmentIndex = UISegmentedControlNoSegment; return; }
@@ -623,7 +626,8 @@ static NSString *FirstText(UIView *v) {
 }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 4); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 4); }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIProgressView]; }]; }
+- (void)simPlaceUIProgressView {
   [super layoutSubviews];
   CGRect b = self.bounds;
   _track.frame = b;

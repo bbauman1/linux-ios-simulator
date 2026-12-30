@@ -38,5 +38,5 @@ public struct EmptyModifier: ViewModifier {
 }
 extension ModifierBody: AnimatableContainer { var animatable: Any { get { box.modifier } set { box.modifier = newValue as! Modifier } } }
 extension View {
-    public func modifier<T: ViewModifier>(_ modifier: T) -> ModifiedContent<Self, T> { ModifiedContent(content: self, modifier: modifier) }
+    nonisolated public func modifier<T: ViewModifier>(_ modifier: T) -> ModifiedContent<Self, T> { ModifiedContent(content: self, modifier: modifier) }
 }

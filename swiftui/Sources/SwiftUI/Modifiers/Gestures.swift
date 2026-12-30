@@ -184,12 +184,12 @@ public struct GestureMask: OptionSet, Sendable {
 }
 extension View {
     /// Gestures on views inside win over those outside.
-    public func gesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { interactive { if isEnabled { gesture._install(_GestureTarget($0), .init()) } } }
+    nonisolated public func gesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { interactive { if isEnabled { gesture._install(_GestureTarget($0), .init()) } } }
     /// Turning off only the gestures of the views inside is not supported yet.
-    public func gesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, isEnabled: mask.contains(.gesture)) }
-    public func simultaneousGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, including: mask) }
-    public func highPriorityGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, including: mask) }
-    public func gesture<G: Gesture>(_ gesture: G?) -> some View { interactive { gesture?._install(_GestureTarget($0), .init()) } }
-    public func simultaneousGesture<G: Gesture>(_ gesture: G) -> some View { self.gesture(gesture) }
-    public func highPriorityGesture<G: Gesture>(_ gesture: G) -> some View { self.gesture(gesture) }
+    nonisolated public func gesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, isEnabled: mask.contains(.gesture)) }
+    nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, including: mask) }
+    nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, including: mask) }
+    nonisolated public func gesture<G: Gesture>(_ gesture: G?) -> some View { interactive { gesture?._install(_GestureTarget($0), .init()) } }
+    nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G) -> some View { self.gesture(gesture) }
+    nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G) -> some View { self.gesture(gesture) }
 }
