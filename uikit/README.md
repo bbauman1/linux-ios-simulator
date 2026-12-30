@@ -134,6 +134,9 @@ Each of these has a test in `tests/main.m`:
 - `registerForPreviewing` opens on a hold, since there is no pressure
 - One window: asking for another reports an error. Nothing prints, and no program reads the tables of
   `UIAccessibilityContainerDataTable`
+- Notification banners over the app, for `UserNotifications`: tap to answer, swipe up to dismiss, gone after five seconds.
+  Their look is from memory. No pictures or actions in them
+- `prompt` above a page's title, its height from memory, and popover bubbles that apps draw with `UIPopoverBackgroundView`
 - `NSTextList` gives markers, but text views don't draw them. The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout

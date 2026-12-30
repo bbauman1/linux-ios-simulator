@@ -1822,6 +1822,39 @@ static void moving_photos() {
         sr_release(copy); sr_release(s); sr_release(root);
         return p;
     };
+    // A stretchable picture without fixed edges is a plain one, and also uses the copies.
+    {
+        SrImage *i = photo();
+        SrContext *c = sr_context_create_bitmap(200, 200, 2);
+        const uint64_t before = sr_moved_picture_count();
+        for (int k = 0; k < 8; k++) sr_context_draw_image_nine(c, i, 0, 0, 0, 0, {{5, 5.3 + k * 1.15}, {90, 90}});
+        CHECK(sr_moved_picture_count() > before);
+        sr_release(c); sr_release(i);
+    }
+    // The same when nothing else is drawn afterwards: the surface draws the last frame once more, and then stops.
+    {
+        SrImage *a = photo(), *b = photo();
+        Pixels got[2];
+        for (int fresh = 0; fresh < 2; fresh++) {
+            SrLayer *root = box({{0, 0}, {120, 120}}, {1, 1, 1, 1}), *l = box({{10, 10}, {90, 90}}, none, root);
+            sr_layer_set_image(l, fresh ? b : a);
+            SrSurface *s = sr_surface_create(120, 120, 2);
+            for (int k = fresh ? 19 : 0; k < 20; k++) {
+                const double at[2] = {55, 60.05 - k * 1.15};
+                sr_layer_set(l, SR_POSITION, at, 2);
+                CHECK(sr_surface_render(s, root, k, {1, 1, 1, 1}));
+            }
+            CHECK(sr_surface_render(s, root, 20, {1, 1, 1, 1}) == !fresh);
+            CHECK(!sr_surface_render(s, root, 21, {1, 1, 1, 1}));
+            SrImage *copy = sr_surface_copy_image(s);
+            got[fresh] = read(copy);
+            sr_release(copy); sr_release(s); sr_release(root);
+        }
+        int worst = 0;
+        for (size_t i = 0; i < got[0].v.size(); i++) worst = std::max(worst, std::abs(got[0].v[i] - got[1].v[i]));
+        CHECK(worst <= 1);
+        sr_release(a); sr_release(b);
+    }
     SrImage *a = photo(), *b = photo();
     Pixels moved = shot(a, true), still = shot(b, false);
     int worst = 0;

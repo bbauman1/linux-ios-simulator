@@ -191,6 +191,7 @@ static NSArray<UIBarButtonItem *> *Flat(NSArray<UIBarButtonItemGroup *> *groups)
 - (void)simChanged { [_simBar simReload]; }
 SETTER(NSString *, setTitle, _title, [v copy])
 SETTER(NSString *, setBackButtonTitle, _backButtonTitle, [v copy])
+SETTER(NSString *, setPrompt, _prompt, [v copy])
 SETTER(UIView *, setTitleView, _titleView, v)
 SETTER(id<UINavigationItemRenameDelegate>, setRenameDelegate, _renameDelegate, v)
 SETTER(UIDocumentProperties *, setDocumentProperties, _documentProperties, v)
@@ -524,7 +525,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   if (on) m = sr_material_system(kind, t.userInterfaceStyle == UIUserInterfaceStyleDark);
   sr_layer_set(layer.srLayer, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
 }
-@implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UISearchBar *_search; BOOL _searching; }
+@implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; }
 // For bars that an app places by itself. A navigation controller sets the frame of its own.
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44); }
@@ -552,6 +553,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   for (UIView *v in _content->_rights) [a addObject:v];
   if (_simLarge >= 10 && _content->_large) [a addObject:_content->_large];
   if (_search.superview == self) [a addObjectsFromArray:_search.simAccessibilityChildren];
+  if (_prompt && !_prompt.hidden) [a insertObject:_prompt atIndex:0];
   return a;
 }
 - (UISearchController *)simSearch { return self.topItem.searchController; }
@@ -560,10 +562,26 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 - (BOOL)simSearchFloats { return Glass() && _simOwner && self.simSearch && (!_simOwner.tabBarController || self.simSearchInTabs); }
 // The tab bar turns into the field.
 - (BOOL)simSearchInTabs { return [_simOwner.tabBarController simFieldIn:_simOwner]; }
+// A line of small text above the titles. Its height is from memory of iOS 18; a phone on its side has no room for it.
+- (CGFloat)simPrompt { return self.topItem.prompt.length && !Low() ? 30 : 0; }
+- (void)simPlacePrompt {
+  CGFloat tall = self.simPrompt;
+  if (tall > 0 && !_prompt) {
+    _prompt = [UILabel new];
+    _prompt.font = [UIFont systemFontOfSize:13]; _prompt.textAlignment = NSTextAlignmentCenter;
+    [self addSubview:_prompt];
+  }
+  _prompt.hidden = tall == 0 || self.simSearching;
+  if (_prompt.hidden) return;
+  _prompt.text = self.topItem.prompt;
+  _prompt.textColor = _barStyle != UIBarStyleDefault ? UIColor.whiteColor : UIColor.labelColor;
+  UIEdgeInsets e = self.safeAreaInsets;
+  _prompt.frame = CGRectMake(e.left + 16, _simPad + 9, MAX(0, self.bounds.size.width - e.left - e.right - 32), 16);
+}
 - (CGFloat)simFixedHeight {
   UISearchController *sc = self.simSearch;
   CGFloat search = sc && !self.simSearchFloats && !_simSearchFolds ? SearchHeight() + sc.searchBar.simScopeHeight : 0;
-  return self.simSearching ? search : BarHeight() + 2 * _simPad + search;
+  return self.simSearching ? search : self.simPrompt + BarHeight() + 2 * _simPad + search;
 }
 - (void)simHomeSearch {
   if (!_search || _search.simLeaving) return;
@@ -800,7 +818,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   CGFloat dx = [self simTrailing:d * self.bounds.size.width / 3];
   [UIView performWithoutAnimation:^{
     UIEdgeInsets e = self.safeAreaInsets;
-    self->_content.frame = CGRectMake(e.left, self->_simPad, self.bounds.size.width - e.left - e.right, BarHeight() + self->_simLarge);
+    self->_content.frame = CGRectMake(e.left, self->_simPad + self.simPrompt, self.bounds.size.width - e.left - e.right, BarHeight() + self->_simLarge);
     [self->_content layoutIfNeeded];
     self->_content.alpha = 0;
     self->_content->_title.transform = self->_content->_large.transform = CGAffineTransformMakeTranslation(dx, 0);
@@ -822,7 +840,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   UIEdgeInsets e = self.safeAreaInsets;  // the sides, on a phone on its side
   CGFloat x = e.left;
   w = MAX(0, w - e.left - e.right);
-  _content.frame = CGRectMake(x, _simPad, w, BarHeight() + _simLarge);
+  _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, BarHeight() + _simLarge);
+  [self simPlacePrompt];
   BOOL searching = _search && self.simSearching;
   if (searching != _searching) { _searching = searching; _content.alpha = searching ? 0 : 1; }
   _content.userInteractionEnabled = !searching;
@@ -830,7 +849,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   // From memory: a field that folds away gets lower from below, and its text fades first.
   if (_simSearchFolds) {
     CGFloat tall = MAX(0, _simSearchShown - (SearchHeight() - FieldHeight()));
-    _search.frame = CGRectMake(x, _simPad + BarHeight() + _simLarge + (Glass() ? 0 : 1), w, tall);
+    _search.frame = CGRectMake(x, _simPad + self.simPrompt + BarHeight() + _simLarge + (Glass() ? 0 : 1), w, tall);
     _search.alpha = Glass() ? tall > 0 : MAX(0, MIN(1, tall / 18 - 1));
   } else if (!self.simSearchFloats) {
     CGFloat tall = FieldHeight() + _search.simScopeHeight;

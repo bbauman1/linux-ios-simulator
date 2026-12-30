@@ -28,6 +28,7 @@ NSString *const UITextAttributeFont = @"NSFont", *const UITextAttributeTextColor
   p.passthroughViews = _passthroughViews;
   p.backgroundColor = _backgroundColor;
   p.popoverLayoutMargins = _popoverLayoutMargins;
+  p.popoverBackgroundViewClass = _popoverBackgroundViewClass;
   place(p);
   [root presentViewController:c animated:a completion:nil];
 }
