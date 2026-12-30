@@ -442,15 +442,6 @@ public struct AudioUnitParameterHistoryInfo: @unchecked Sendable {
   public init() {  }
   public init(updatesPerSecond: Float32, historyDurationInSeconds: Float32) { self.updatesPerSecond = updatesPerSecond; self.historyDurationInSeconds = historyDurationInSeconds }
 }
-public struct AudioUnitParameterInfo: @unchecked Sendable {
-  public var cfNameString: Unmanaged<CFString>? = nil
-  public var clumpID: UInt32 = 0
-  public var flags: AudioUnitParameterOptions = []
-  private var _name: (CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar)?; public var name: (CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar, CChar) { get { _name ?? _missing() } set { _name = newValue } }
-  public var unit: AudioUnitParameterUnit = .absoluteCents
-  public var unitName: Unmanaged<CFString>? = nil
-  public init() {  }
-}
 public struct AudioUnitParameterStringFromValue: @unchecked Sendable {
   public var outString: Unmanaged<CFString>? = nil
   init() {}
