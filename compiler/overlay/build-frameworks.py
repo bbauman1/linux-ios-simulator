@@ -58,13 +58,14 @@ def system():   # Apple's own package, with a script that builds it. It puts eve
         if n.endswith('.so'): shutil.copy(f'{d}/{n}', out + '/lib/')
         elif os.path.isdir(f'{d}/{n}'): shutil.copytree(f'{d}/{n}', f'{inc}/{n}', dirs_exist_ok=True)
         else: shutil.copy(f'{d}/{n}', inc)
+def mapdata(): return [*cmap('_MapData'), cobject('mapdata', '_MapData/data.S', '-Wno-unused-command-line-argument', '-I', fw + '/Sources/_MapData'), '-lz']
 def sameas(n):
     def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]
     return f
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
 SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'simd': simd,
-           'SpriteKit': box2d, 'SceneKit': bullet, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'), 'Accelerate': sameas('Accelerate'),
+           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'), 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
 
@@ -90,12 +91,13 @@ def build(n):
     files = swift_files(d)
     for f in files:   # Our Foundation has all that stock Swift takes from these.
         s = open(f).read(); t = re.sub(r'^(\s*)(@_exported )?import (FoundationAdditions|FoundationNetworking)$', r'\1', s, flags=re.M)
-        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override')
+        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override').replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
         if t != s: open(f, 'w').write(t)
     r = subprocess.run([E['SWIFTC'], *flags, E.get('OPT', '-O'), '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-library', '-emit-module',
         '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-o', f'{out}/lib/libswift{n}.so', '-L', E['UIKIT_LIB'],
-        '-Xfrontend', '-disable-cross-import-overlays', '-enable-experimental-feature', 'SymbolLinkageMarkers', *(['-plugin-path', E['MACROS']] if 'MACROS' in E else []),
+        '-Xfrontend', '-disable-cross-import-overlays', '-Xfrontend', '-validate-tbd-against-ir=none',   # As in release compilers: it trips over private helpers.
+        '-enable-experimental-feature', 'SymbolLinkageMarkers', *(['-plugin-path', E['MACROS']] if 'MACROS' in E else []),
         *linked(extra), *files], stdout=log, stderr=log)
     cross = f'{fw}/modules/{n}.swiftcrossimport'
     if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)

@@ -91,3 +91,7 @@ extension UserDefaults {
     }
   }
 }
+
+/// Something that says how far along it is.
+@objc public protocol ProgressReporting: NSObjectProtocol { var progress: Progress { get } }
+extension JSONSerialization.ReadingOptions { public static var fragmentsAllowed: Self { .allowFragments } }

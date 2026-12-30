@@ -8,7 +8,7 @@ quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; 
 for t in interop_basic interop_foundation interop_apps interop_files interop_subclasses; do
   echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O "$t.swift" -o "$O/$t"; "$O/$t"
 done
-for t in interop_async interop_dispatch interop_memory interop_values; do
+for t in interop_first_use interop_async interop_dispatch interop_memory interop_values; do
   echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O -parse-as-library "$t.swift" -o "$O/$t"; "$O/$t"
 done
 echo "== mixed Swift and Objective-C"

@@ -11,7 +11,7 @@ one() {
   # As for the modules: our Foundation has what stock Swift takes from these.
   sed -E 's/^(@testable )?import (FoundationAdditions|FoundationNetworking|Glibc)$/import Foundation/; s/\b(FoundationAdditions|FoundationNetworking|Glibc)\.([A-Za-z_])/Foundation.\2/g' "$f" > "$d/$n.swift"
   "$SWIFTC" "${F[@]}" "${more[@]}" -D SIM_OBJC_RUNTIME -swift-version 5 -enable-bare-slash-regex -suppress-warnings -parse-as-library -module-name Tests ${MACROS:+-plugin-path "$MACROS"} -L "$UIKIT_LIB" -lUIKit \
-    -Xlinker -rpath-link -Xlinker "$LIBS" Support/Check.swift "$d/$n.swift" -o "$d/test" > "$d/build.log" 2>&1 || { echo "FAIL $n doesn't build: $(grep -c 'error:' "$d/build.log") errors, see $d/build.log"; return; }
+    -Xlinker -rpath-link -Xlinker "$LIBS" Support/*.swift "$d/$n.swift" -o "$d/test" > "$d/build.log" 2>&1 || { echo "FAIL $n doesn't build: $(grep -c 'error:' "$d/build.log") errors, see $d/build.log"; return; }
   [ "$n" != SpriteKitTests ] || python3 -I OnUIKit/make-scene.py "$d/Small.sks"
   [ "$n" != SceneKitTests ] || python3 -I OnUIKit/make-3d-scene.py "$d/Small.scn"
   LD_LIBRARY_PATH=$LIBS HOME=$d/home CFFIXED_USER_HOME=$d/home timeout 90 "$d/test" > "$d/log" 2>&1; local status=$?

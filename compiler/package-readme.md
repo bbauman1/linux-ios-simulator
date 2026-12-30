@@ -23,8 +23,8 @@ Any folder works in place of `/opt`. Run `setup.sh` again if you move it.
 - To add SwiftUI after that, run `compiler/overlay/build-swiftui.sh $S/overlay` the same way, with `RENDERING` and `SYMBOLS` set to folders
   with `include/` and `lib/` of the renderer and the icons. `import SwiftUI` brings UIKit too, as on iOS, and `@Entry` and `#Preview` work.
   `compiler/tests/apps.sh` shows how to build and run apps.
-- To add Apple's other frameworks after that (AVFoundation, CloudKit, CryptoKit, MapKit, SceneKit, StoreKit, SwiftData, WebKit and about 90 more), run
-  `compiler/overlay/build-frameworks.py $S/overlay` with the same variables. It takes about two minutes, plus the first download of the libraries inside.
+- To add Apple's other frameworks after that (AVFoundation, CloudKit, CryptoKit, MapKit, SceneKit, StoreKit, SwiftData, WebKit and about 170 more), run
+  `compiler/overlay/build-frameworks.py $S/overlay` with the same variables. It takes about four minutes, plus the first download of the libraries inside.
   Each is linked by its import. `compiler/tests/frameworks.sh` runs their tests.
 - Load `$S/gnustep/lib/libobjc.so`, never another build of libobjc2: Swift classes need the changes in ours.
 

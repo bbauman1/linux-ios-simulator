@@ -264,10 +264,6 @@ extension CGContext {
 extension CGColor {
   public static let black = CGColor(gray: 0, alpha: 1), white = CGColor(gray: 1, alpha: 1), clear = CGColor(gray: 0, alpha: 0)
 }
-extension CGPath {
-  public func apply(info: UnsafeMutableRawPointer?, function: CGPathApplierFunction) { CGPathApply(self, info, function) }
-}
-extension CGImageAlphaInfo { public static var alphaOnly: Self { .only } }
 extension _CGDataProviderMaking where Self: CGDataProvider {
   /// nil if the file can't be read
   public init?(url: CFURL) {

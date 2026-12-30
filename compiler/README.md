@@ -27,7 +27,7 @@ Works, each covered by a test that passes:
 
 Frameworks built separately with library evolution work, from their `.swiftinterface` alone and after an upgrade of the binary.
 
-- The modules of `../frameworks`, 97 of them, from the same sources that stock Swift builds (`overlay/build-frameworks.py`). 41 of their 49 test programs
+- The modules of `../frameworks`, 183 of them, from the same sources that stock Swift builds (`overlay/build-frameworks.py`). 45 of their 55 test programs
   pass (`tests/frameworks.sh`). The others need `CGPattern`, web sockets, `MachO`, arithmetic in predicates, or the network.
 
 The runtime finds methods by name alone, as Apple's does. `tests/tools/clash.m` lists methods that hide another one of the same name but other types.
