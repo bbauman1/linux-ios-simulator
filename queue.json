@@ -103,6 +103,14 @@
    "title": "Charts: many plain dots are drawn as one shape",
    "body": "Charts with many dots take less than half the layout time.\n\n- 100 or more plain dots of one opaque color are drawn as one shape instead of a view for each. 600 moving dots went from 45 to 18 ms a frame in an unoptimized build. Dots with a symbol, opacity, shadow, label or the like of their own stay as they were.\n- They still move one by one: a dot that leaves a sliding chart doesn't send the others to their neighbors' places.\n- Checked: ChartsTests (37 checks), the six chart pages against Apple's pictures (unchanged), and a chart drawn both ways (only edge smoothing where dots overlap differs).",
    "since": 1798675055.8827164
+  },
+  {
+   "pr": 1000079,
+   "branch": "mapkit/kiedybus",
+   "sha": "ccc365ca9d01b2281c4fbbcd01f9212c7d5686fd",
+   "title": "Run KiedyBus, a transit app, and show one tip at a time",
+   "body": "KiedyBus (OneBusAway for Warsaw, without Firebase) builds from its unedited project. This adds what it was missing, and shows tip popovers one at a time.\n\n- An app's own `@objc init()` is found by Objective-C also when its parent class has no `init()` to override. An app delegate made that way stopped the app at start.\n- TipKit: a page with several popover tips shows one, and the next after it closes. They used to lie on top of each other.\n- App Intents: `SnippetIntent`, `IntentValueQuery`, `NSUserActivity.appEntityIdentifier`.\n- MetricKit: histograms and averages with their unit types, launch and hang metrics.\n- Accessibility attributes of `AttributedString`, `WKPreferences` that can be archived, `UISceneSession.stateRestorationActivity` (kept, not yet restored).\n- `#bundle` in apps and packages, and `static let` constants on the main actor that are read elsewhere.\n- An `MKAnnotationView` can be made from a frame alone.\n\nChecked on my build: MapKit 123, TipKit 29 and 9, map app names 27, location 33, App Intents 20 checks; the UIKit bridge's tests own-init (new), swift6, answers, weak, objc, names, member-names, services, recognizers, scenedelegate and generic; 23 of simbuild's tests. KiedyBus opens and goes through its first pages; its data server isn't reachable from the test machine. Four popover tips on one page came one after the other in a small app; there is no automatic test for that, because popovers need a screen.",
+   "since": 1798675090.2111924
   }
  ],
  "refused": {
@@ -116,8 +124,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798675078.2296722,
-  "beat": 1798675078.2296724
+  "since": 1798675092.5748951,
+  "beat": 1798675092.5748954
  },
  "limit": 8,
  "runs": [
@@ -473,7 +481,7 @@
   1000061,
   1000065
  ],
- "last": 1000078,
+ "last": 1000079,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
