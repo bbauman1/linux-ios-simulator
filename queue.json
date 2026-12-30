@@ -17,7 +17,7 @@
   {
    "pr": 394,
    "branch": "telegram/rows",
-   "sha": "48b35954b2480364662ac48c7e32f0604d8b03f2",
+   "sha": "f2abf2921207afe728c9ac3087df39c62996e169",
    "title": "Draw chat bubbles, in-between pictures and faded groups faster, and scroll by whole pixels",
    "since": 1798637644.5570366
   },
