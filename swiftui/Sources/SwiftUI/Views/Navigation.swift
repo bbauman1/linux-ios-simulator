@@ -515,13 +515,15 @@ struct NavigationBar: View {
 private struct SharedBarGlass: View {
     let children: [ChildView]
     @Environment(\.barButtonSize) private var size
+    private var isAtBottom: Bool { size > 44 }
     private var padding: CGFloat {
+        if isAtBottom, children.count > 1 { return 13 }
         if children.contains(where: { $0.traits.textLeading != nil && $0.traits.isButton }) { return size > 44 ? 16 : 16.5 }
         if children.contains(where: { $0.traits.textLeading != nil }) { return 5 }
         return children.count > 1 ? 12 + 1 / 3 : 10
     }
     var body: some View {
-        HStack(spacing: 32) { ForEach(children, id: \.id) { $0 } }
+        HStack(spacing: isAtBottom ? 30 : 32) { ForEach(children, id: \.id) { $0 } }
             .padding(.horizontal, padding).frame(minWidth: size, minHeight: size)
             .barButtonGlass()
             .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
@@ -539,7 +541,7 @@ private struct BottomBar: View {
         let content = bar.get(), entries = Array(content.items.filter { $0.placement.side == .bottom }.enumerated())
         if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
             ChildrenReader(ForEach(entries, id: \.offset) { _, entry in
-                if !entry.isSpacer { entry.content.environment(\.fontWeight, usesGlass ? .medium : nil) }
+                if !entry.isSpacer { entry.content.environment(\.font, usesGlass ? .body.weight(.medium) : nil) }
                 else if entry.isFlexible { Spacer(minLength: 0) }
                 else { Color.clear.frame(width: 0, height: 0).trait { $0.splitsBarGlass = true } }
             }.environment(\.stackAxis, .horizontal)) { children in
@@ -570,8 +572,9 @@ private struct BottomBar: View {
         .frame(maxWidth: .infinity)
         .frame(height: 48)
         .padding(.horizontal, tabBarEdge == nil ? 28 : 16)
-        // It reaches into the safe area at the bottom, but stays clear of a tab bar.
-        .frame(height: tabBarEdge == nil ? 42 : 56, alignment: .top)
+        // It reaches into the safe area at the bottom, but stays clear of a tab bar. A list ends 10 points above it.
+        .padding(.top, tabBarEdge == nil ? 10 : 0)
+        .frame(height: tabBarEdge == nil ? 52 : 56, alignment: .top)
     }
     private func row(_ pieces: [Piece]) -> some View {
         HStack(spacing: 12) {
