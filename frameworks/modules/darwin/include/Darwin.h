@@ -212,9 +212,6 @@ static inline void OSMemoryBarrier(void) { __atomic_thread_fence(__ATOMIC_SEQ_CS
 // ---- <mach-o/dyld.h>. The images are the ones that were loaded when it was first asked.
 uint32_t _dyld_image_count(void);
 const char *_dyld_get_image_name(uint32_t index);
-/// Only the address means something here: it is where the image was loaded, and an ELF header lies there.
-struct mach_header { uint32_t magic; int32_t cputype, cpusubtype; uint32_t filetype, ncmds, sizeofcmds, flags; };
-const struct mach_header *_dyld_get_image_header(uint32_t index);
 intptr_t _dyld_get_image_vmaddr_slide(uint32_t index);
 
 enum { OSUnknownByteOrder, OSLittleEndian, OSBigEndian };

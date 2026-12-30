@@ -66,15 +66,6 @@ open class CMPedometer: NSObject, @unchecked Sendable {
   open func queryPedometerData(from start: Date, to end: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
   open func startUpdates(from start: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
   open func stopUpdates() {}
-  open func startEventUpdates(handler: @escaping @Sendable (CMPedometerEvent?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
-  open func stopEventUpdates() {}
-}
-public enum CMPedometerEventType: Int, Sendable { case pause, resume }
-open class CMPedometerEvent: NSObject, @unchecked Sendable { open var date: Date { .distantPast }; open var type: CMPedometerEventType { .pause } }
-/// Only for watches, but packages name it in extensions that are unavailable elsewhere.
-open class CMFallDetectionEvent: NSObject, @unchecked Sendable {
-  public enum UserResolution: Int, Sendable { case confirmed, dismissed, rejected, unresponsive }
-  open var date: Date { .distantPast }; open var resolution: UserResolution { .unresponsive }
 }
 public enum CMMotionActivityConfidence: Int, Sendable { case low, medium, high }
 open class CMMotionActivity: CMLogItem {

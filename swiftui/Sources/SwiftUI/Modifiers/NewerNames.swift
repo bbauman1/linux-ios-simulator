@@ -58,7 +58,6 @@ extension EnvironmentValues {
     public var accessibilityQuickActionsEnabled: Bool { false }
     public var accessibilityReduceHighlightingEffects: Bool { false }
     public var accessibilityShowBorders: Bool { false }
-    public var appearsActive: Bool { true }
     public var isActivityUpdateReduced: Bool { false }
     public var isTabViewSidebarAvailable: Bool { false }
     public var isUserAuthenticationEnabled: Bool { true }
