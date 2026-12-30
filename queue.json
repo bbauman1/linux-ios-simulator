@@ -27,6 +27,13 @@
    "sha": "0dcb7c48ed238c66a55b86ff44acd6504be039c8",
    "title": "Core Foundation functions, NSCalendar, units and async main on our own compiler",
    "since": 1798635755.2187083
+  },
+  {
+   "pr": 400,
+   "branch": "metal/training-nodes",
+   "sha": "aca82f0860d1af1bd3908b93938bce3aaea1fccf",
+   "title": "Train networks with Metal Performance Shaders",
+   "since": 1798635869.6131048
   }
  ],
  "refused": {},
