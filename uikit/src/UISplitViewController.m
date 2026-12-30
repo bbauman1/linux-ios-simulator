@@ -10,7 +10,7 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 }
 @end
 
-@implementation UISplitViewController { NSMutableDictionary<NSNumber *, UIViewController *> *_columns; UIViewController *_shown; UINavigationController *_nav; }
+@implementation UISplitViewController { NSMutableDictionary<NSNumber *, UIViewController *> *_columns; UIViewController *_shown; UINavigationController *_nav; UIBarButtonItem *_modeButton; }
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b { return self = [super initWithNibName:n bundle:b] ? [self simSetUp:UISplitViewControllerStyleUnspecified] : nil; }
 - (instancetype)initWithStyle:(UISplitViewControllerStyle)s { return self = [super initWithNibName:nil bundle:nil] ? [self simSetUp:s] : nil; }
 - (instancetype)simSetUp:(UISplitViewControllerStyle)s {
@@ -23,6 +23,10 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 }
 - (BOOL)isCollapsed { return YES; }
 - (UISplitViewControllerDisplayMode)displayMode { return _preferredDisplayMode ?: UISplitViewControllerDisplayModeSecondaryOnly; }
+- (UIBarButtonItem *)displayModeButtonItem {
+  if (!_modeButton) _modeButton = [[UIBarButtonItem alloc] initWithCustomView:[UIView new]];
+  return _modeButton;
+}
 - (UISplitViewControllerSplitBehavior)splitBehavior { return _preferredSplitBehavior ?: UISplitViewControllerSplitBehaviorTile; }
 
 #pragma mark Columns

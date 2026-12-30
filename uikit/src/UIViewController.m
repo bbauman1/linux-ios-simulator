@@ -119,13 +119,13 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 }
 - (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; self.simTabItem.title = t; }
 - (void)viewDidLoad {}
+- (void)didReceiveMemoryWarning {}
 - (void)viewWillAppear:(BOOL)a {}
 - (void)viewIsAppearing:(BOOL)a {}
 - (void)viewDidAppear:(BOOL)a {}
 - (void)viewWillDisappear:(BOOL)a {}
 - (void)viewDidDisappear:(BOOL)a {}
 - (void)viewWillLayoutSubviews {}
-- (void)didReceiveMemoryWarning {}
 - (void)viewDidLayoutSubviews {}
 - (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { for (UIViewController *v in self.childViewControllers) [v viewWillTransitionToSize:s withTransitionCoordinator:c]; }

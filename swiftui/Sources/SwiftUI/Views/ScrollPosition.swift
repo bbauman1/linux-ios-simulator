@@ -78,7 +78,10 @@ public struct ScrollPhaseChangeContext {
 /// What an app wants to know about the next scroll view inside a view. The same object stays while the closures change.
 @MainActor final class ScrollObserver {
     var geometry: ((ScrollGeometry) -> Void)?, phase: ((ScrollPhase, ScrollPhase, ScrollGeometry) -> Void)?, outer: ScrollObserver?
+    var targets: (([(id: AnyHashable, part: Double)]) -> Void)?
+    var wantsTargets: Bool { targets != nil || outer?.wantsTargets == true }
     nonisolated init() {}
+    func report(_ new: [(id: AnyHashable, part: Double)]) { targets?(new); outer?.report(new) }
     func report(_ new: ScrollGeometry) { geometry?(new); outer?.report(new) }
     func report(_ old: ScrollPhase, _ new: ScrollPhase, _ now: ScrollGeometry) { phase?(old, new, now); outer?.report(old, new, now) }
 }
@@ -138,6 +141,23 @@ private struct PhaseChange: ViewModifier {
         content.environment(\.scrollObserver, observer)
     }
 }
+private struct TargetVisibilityChange<ID: Hashable>: ViewModifier {
+    let threshold: Double, action: ([ID]) -> Void
+    @State private var observer = ScrollObserver()
+    @State private var last = Last()
+    @Environment(\.scrollObserver) private var outer
+    @MainActor final class Last { var ids: [ID]?; nonisolated init() {} }
+    func body(content: Content) -> some View {
+        let _ = observer.outer = outer
+        let _ = observer.targets = { [last] in
+            let new = $0.compactMap { $0.part >= threshold ? $0.id.base as? ID : nil }
+            guard new != last.ids else { return }
+            last.ids = new
+            action(new)
+        }
+        content.environment(\.scrollObserver, observer)
+    }
+}
 private struct PositionModifier: ViewModifier {
     @Binding var position: ScrollPosition
     let anchor: UnitPoint?
@@ -180,6 +200,8 @@ extension View {
     nonisolated public func onScrollGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (ScrollGeometry) -> T, action: @escaping (_ oldValue: T, _ newValue: T) -> Void) -> some View { modifier(GeometryChange(transform: transform, action: action)) }
     nonisolated public func onScrollPhaseChange(_ action: @escaping (_ oldPhase: ScrollPhase, _ newPhase: ScrollPhase) -> Void) -> some View { modifier(PhaseChange { old, new, _ in action(old, new) }) }
     nonisolated public func onScrollPhaseChange(_ action: @escaping (_ oldPhase: ScrollPhase, _ newPhase: ScrollPhase, _ context: ScrollPhaseChangeContext) -> Void) -> some View { modifier(PhaseChange(action: action)) }
+    /// Says which views with an id show at least this much of themselves, from the top to the end.
+    nonisolated public func onScrollTargetVisibilityChange<ID: Hashable>(idType: ID.Type, threshold: Double = 0.5, _ action: @escaping ([ID]) -> Void) -> some View { modifier(TargetVisibilityChange(threshold: threshold, action: action)) }
     nonisolated public func scrollPosition(_ position: Binding<ScrollPosition>, anchor: UnitPoint? = nil) -> some View { modifier(PositionModifier(position: position, anchor: anchor)) }
     nonisolated public func scrollPosition<ID: Hashable>(id: Binding<ID?>, anchor: UnitPoint? = nil) -> some View { modifier(PositionIDModifier(id: id, anchor: anchor)) }
     nonisolated public func defaultScrollAnchor(_ anchor: UnitPoint?) -> some View { environment(\.scrollAnchors, ScrollAnchors(initial: anchor, sizeChanges: anchor, alignment: anchor)) }

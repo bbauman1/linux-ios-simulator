@@ -4,7 +4,8 @@ import UIKit
 
 // The photo library and its pickers
 @main struct Test {
-    @MainActor static func main() { UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(App.self)) }
+    // Nobody is here to answer the question for access.
+    @MainActor static func main() { setenv("SIM_PHOTOS_ACCESS", "allow", 1); UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(App.self)) }
 }
 class App: UIResponder, UIApplicationDelegate {
     var window: UIWindow?

@@ -19,6 +19,16 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         let h = host(400, 400, Cards { Text("one"); ForEach(2..<4) { Text("item \($0)").containerValue(\.tone, "loud") } })
         #expect(h.labels == ["plain", "one", "loud", "item 2", "loud", "item 3", "3 cards", "item 3"])
     }
+    @Test func aViewCanChooseWhereSettingsAreKept() {
+        struct Level: View { @AppStorage("level") var level = 1; var body: some View { Button("Level \(level)") { level += 1 } } }
+        let name = "chosen-\(UUID())", store = UserDefaults(suiteName: name)!
+        defer { store.removePersistentDomain(forName: name) }
+        store.set(7, forKey: "level")
+        let h = host(400, 400, Level().defaultAppStorage(store))
+        #expect(h.labels == ["Level 7"])
+        store.set(8, forKey: "level"); h.render()
+        #expect(h.labels == ["Level 8"])
+    }
     @Test func containersReadTheirSections() {
         let h = host(400, 400, VStack(spacing: 0) {
             ForEach(sections: Group { Text("loose"); Section("Fruit") { Text("Pear"); Text("Fig") } }) { section in

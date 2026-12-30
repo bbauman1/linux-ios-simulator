@@ -32,6 +32,8 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)loadView;
 - (void)loadViewIfNeeded;
 - (void)viewDidLoad;
+/// Never called: the simulator has no memory warnings.
+- (void)didReceiveMemoryWarning;
 - (void)viewWillAppear:(BOOL)animated;
 /// Once per appearance: the view is in the window with its traits and size, and hasn't laid out yet.
 - (void)viewIsAppearing:(BOOL)animated;
@@ -53,7 +55,6 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)viewWillDisappear:(BOOL)animated;
 - (void)viewDidDisappear:(BOOL)animated;
 - (void)viewWillLayoutSubviews;
-- (void)didReceiveMemoryWarning;
 - (void)viewDidLayoutSubviews;
 - (void)viewSafeAreaInsetsDidChange;
 @property(nonatomic) UIEdgeInsets additionalSafeAreaInsets;

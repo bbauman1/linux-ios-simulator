@@ -191,7 +191,7 @@ struct Graph {
     }
     for tile in try maps.load(theme, ids) { add(tile, without: boxes, isOverture: theme != .all) }
     // Coarse lines are rounded, so roads that meet there may end a little off.
-    let count = Int32(places.count), step = Int32(1 << (Self.bits - 12 - z))
+    let count = Int32(places.count), step = Int32(1 << max(Self.bits - 12 - z, 0))
     joinEnds(reach: z == finest ? step * 3 : step * 5)
     if !fine.isEmpty {
       for tile in try maps.load(theme, fine) { add(tile, without: [], isOverture: theme != .all) }
