@@ -10,12 +10,6 @@
 - (BOOL)get { return [objc_getAssociatedObject(self, @selector(get)) boolValue]; } \
 - (void)set:(BOOL)v { objc_setAssociatedObject(self, @selector(get), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 
-@implementation UITraitOverrides { @public __weak id _owner; }
-- (UIUserInterfaceStyle)userInterfaceStyle { return [(UIView *)_owner overrideUserInterfaceStyle]; }
-- (void)setUserInterfaceStyle:(UIUserInterfaceStyle)s { [(UIView *)_owner setOverrideUserInterfaceStyle:s]; }
-@end
-static UITraitOverrides *Overrides(id owner) { UITraitOverrides *o = [UITraitOverrides new]; o->_owner = owner; return o; }
-
 @implementation UIView (UIViewMore)
 + (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirectionForSemanticContentAttribute:(UISemanticContentAttribute)a { return [self userInterfaceLayoutDirectionForSemanticContentAttribute:a relativeToLayoutDirection:UIApplication.sharedApplication.userInterfaceLayoutDirection]; }
 + (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirectionForSemanticContentAttribute:(UISemanticContentAttribute)a relativeToLayoutDirection:(UIUserInterfaceLayoutDirection)d {
@@ -28,7 +22,12 @@ static UITraitOverrides *Overrides(id owner) { UITraitOverrides *o = [UITraitOve
     if (also) also();
   } completion:^(BOOL f) { for (UIView *v in views) [v removeFromSuperview]; if (done) done(f); }];
 }
-- (UITraitOverrides *)traitOverrides { return Overrides(self); }
+- (UITraitOverrides *)traitOverrides { return SIMOverridesOf(self, YES); }
+- (void)setTraitOverrides:(UITraitOverrides *)o {}
+- (UIContentSizeCategory)minimumContentSizeCategory { return objc_getAssociatedObject(self, @selector(minimumContentSizeCategory)); }
+- (UIContentSizeCategory)maximumContentSizeCategory { return objc_getAssociatedObject(self, @selector(maximumContentSizeCategory)); }
+- (void)setMinimumContentSizeCategory:(UIContentSizeCategory)c { objc_setAssociatedObject(self, @selector(minimumContentSizeCategory), c, OBJC_ASSOCIATION_COPY_NONATOMIC); SIMAnyOverrides = YES; [self simUpdateTraits]; }
+- (void)setMaximumContentSizeCategory:(UIContentSizeCategory)c { objc_setAssociatedObject(self, @selector(maximumContentSizeCategory), c, OBJC_ASSOCIATION_COPY_NONATOMIC); SIMAnyOverrides = YES; [self simUpdateTraits]; }
 - (BOOL)canBecomeFocused { return NO; }
 - (BOOL)isFocused { return NO; }
 KEPT(NSString *, focusGroupIdentifier, setFocusGroupIdentifier, OBJC_ASSOCIATION_COPY_NONATOMIC)
@@ -39,10 +38,12 @@ KEPT_BOOL(showsLargeContentViewer, setShowsLargeContentViewer)
 KEPT_BOOL(scalesLargeContentImage, setScalesLargeContentImage)
 @end
 @implementation UIViewController (UIViewControllerMore)
-- (UITraitOverrides *)traitOverrides { return Overrides(self); }
+- (UITraitOverrides *)traitOverrides { return SIMOverridesOf(self, YES); }
+- (void)setTraitOverrides:(UITraitOverrides *)o {}
 - (void)setOverrideTraitCollection:(UITraitCollection *)t forChildViewController:(UIViewController *)c {
   objc_setAssociatedObject(c, @selector(overrideTraitCollectionForChildViewController:), t, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-  c.overrideUserInterfaceStyle = t.userInterfaceStyle;
+  for (NSString *k in SIMOverridesOf(c, YES).simValues.allKeys) if (!t.simSpecified[k]) [SIMOverridesOf(c, YES) simSetValue:nil forTrait:k];
+  for (NSString *k in t.simSpecified) [SIMOverridesOf(c, YES) simSetValue:t.simSpecified[k] forTrait:k];
 }
 - (UITraitCollection *)overrideTraitCollectionForChildViewController:(UIViewController *)c { return objc_getAssociatedObject(c, @selector(overrideTraitCollectionForChildViewController:)); }
 KEPT(NSString *, restorationIdentifier, setRestorationIdentifier, OBJC_ASSOCIATION_COPY_NONATOMIC)

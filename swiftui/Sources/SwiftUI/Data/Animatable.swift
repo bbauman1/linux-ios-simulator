@@ -111,6 +111,7 @@ extension Animation.Curve {
         if t >= duration { return 1 }
         if t <= 0 { return 0 }
         switch self {
+        case .bezier(let x1, let y1, let x2, let y2, let duration) where x1 == y1 && x2 == y2: return t / duration
         case .bezier(let x1, let y1, let x2, let y2, let duration):
             func at(_ a: Double, _ b: Double, _ s: Double) -> Double { 3 * (1 - s) * (1 - s) * s * a + 3 * (1 - s) * s * s * b + s * s * s }
             var low = 0.0, high = 1.0

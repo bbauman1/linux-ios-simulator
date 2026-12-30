@@ -1,6 +1,11 @@
 // The parts of the shader library that every compiled file needs once. metalc adds them.
 #pragma once
 #include "tapsim_metal_stdlib.h"
+// See tapsim_metal_eight.h.
+typedef void (*TMEight)(const TMEffectSpan *, volatile int *, float *);
+typedef void (*TMOrdinary)(const TMEffectSpan *, float *);
+extern "C" void tm_rows(TMEight, TMOrdinary, const TMEffectSpan *, float *);
+extern "C" __attribute__((noreturn)) void tm_leave();
 namespace metal {
 static float tm_from_half(uint16_t h) {
   uint32_t sign = (uint32_t)(h & 0x8000) << 16, e = h >> 10 & 31, m = h & 1023;
