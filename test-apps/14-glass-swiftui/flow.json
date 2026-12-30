@@ -28,8 +28,14 @@
       { "record": "find" }, { "tapAt": [180, 822] }, { "wait": 1.5 }, { "stopRecord": true }, { "shot": "find-active" },
       { "type": "1" }, { "wait": 1 }, { "shot": "find-typed" }
     ] },
-    { "args": ["-page", "find"], "steps": [
+    { "args": ["-page", "find"], "keyboard": true, "steps": [
       { "record": "find-keyboard" }, { "tapAt": [180, 822] }, { "wait": 1.5 }, { "stopRecord": true }, { "shot": "find-keyboard" }
+    ] },
+    { "args": ["-page", "expand"], "steps": [
+      { "shot": "expand-home" },
+      { "record": "expand" }, { "tapAt": [350, 822] }, { "wait": 1.5 }, { "shot": "expand-tab" },
+      { "tapAt": [200, 822] }, { "wait": 1.5 }, { "shot": "expand-active" }, { "stopRecord": true },
+      { "type": "1" }, { "wait": 1 }, { "shot": "expand-typed" }
     ] }
   ]
 }

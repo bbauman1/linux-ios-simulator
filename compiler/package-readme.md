@@ -32,7 +32,6 @@ Any folder works in place of `/opt`. Run `setup.sh` again if you move it.
 
 ## Not there yet
 - `PersonNameComponents` as a Swift value. The `NS` class is there.
-- A Swift method that takes a `DispatchQueue` can't be handed to an Objective-C one that takes `dispatch_queue_t`.
 - Without a locale set, `Locale.current` is `en_001`.
 - Core Data and prebuilt frameworks are untested. `os(iOS)` is false. The Swift package manager is not included.
 - The compiler uses its older built-in driver, which compiles a whole module after each change.

@@ -24,12 +24,17 @@ extension View {
     @_disfavoredOverload public func searchable<S: StringProtocol>(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
 }
 struct SearchField: View {
+    enum Look: Equatable { case bar, floating, /** Gray until someone searches, and folded by this much. */ folding(CGFloat) }
     let search: SearchContent
+    var look = Look.bar
     @Environment(\.usesGlass) private var usesGlass
     var body: some View { if usesGlass { glass } else { plain } }
-    /// Measured on iOS 27.2 with test app 03.
+    /// Measured on iOS 27.2 with test apps 03 and 14.
     private var glass: some View {
-        HStack(spacing: 7 + 1 / 3) {
+        let floats = look == .floating, height: CGFloat = floats ? 48 : 44, inset = (height - 20 - 1 / 3) / 2
+        var fold: CGFloat?
+        if case .folding(let folded) = look { fold = folded }
+        return HStack(spacing: floats ? 8 + 2 / 3 : 7 + 1 / 3) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).frame(width: 20 + 2 / 3).accessibilityHidden(true)
             TextFieldBody(prompt: search.prompt, isSecure: false, text: search.text)
                 .accessible { $0.role = "searchField"; $0.label = "Search" }
@@ -39,11 +44,14 @@ struct SearchField: View {
             }
         }
         .environment(\.textFieldStyle, AnyTextFieldStyle(kind: .plain))
-        .environment(\.placeholderStyle, .secondary)
-        .environment(\.fieldMargins, EdgeInsets(top: 11 + 5 / 6, leading: 40, bottom: 11 + 5 / 6, trailing: search.text.wrappedValue.isEmpty ? 14 : 42))
+        .environment(\.placeholderStyle, fold == nil ? nil : .secondary)
+        .fontWeight(.medium)
+        .environment(\.fieldMargins, EdgeInsets(top: inset, leading: floats ? 41 + 1 / 3 : 40, bottom: inset, trailing: search.text.wrappedValue.isEmpty ? 14 : 42))
         .padding(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 14 + 1 / 3))
-        .frame(height: 44)
-        .glassEffect()
+        .opacity(1 - min((fold ?? 0) / 9, 1))
+        .frame(height: max(height - (fold ?? 0), 0))
+        .glassEffect(fold == nil ? .regular : .identity)
+        .background { if fold != nil { Capsule().fill(Color.tertiaryFill) } }
     }
     private var plain: some View {
         HStack(spacing: 4) {
