@@ -15,7 +15,7 @@ Main only gets what a train or a lone check has tested: see land().
 The queue is the file queue.json on the branch merge-queue.
 If this command is stopped, the pull request stays in the queue. Run it again to go on waiting.
 """
-import contextlib, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
+import contextlib, fcntl, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
 
 ROOT = pathlib.Path(os.environ.get("MERGE_ROOT") or pathlib.Path(__file__).resolve().parent.parent)
 TREE = ROOT / ".sim/merge"
@@ -137,25 +137,39 @@ def build(entries):
     for entry in entries: (joined if join(entry) else clashing).append(entry)
     return base, joined, clashing
 
-running = None
-def run(*command):
+running = set()
+def run(*command, fine=(0,), log=".sim/merge.log"):
     """Runs a step of the test. Returns the end of its output if it fails."""
-    global running
     # Made for a test and thrown away, so the modules need no optimizing, which takes most of the time.
     environment = {**os.environ, "SIM_QUICK_BUILD": "1"}
-    with open(ROOT / ".sim/merge.log", "a+") as log:
+    with open(ROOT / log, "a+") as log:
         start = log.seek(0, os.SEEK_END)
-        running = subprocess.Popen(command, cwd=TREE, stdout=log, stderr=subprocess.STDOUT, env=environment, start_new_session=True)
-        try: status = running.wait()
-        finally: stop_running()
+        step = subprocess.Popen(command, cwd=TREE, stdout=log, stderr=subprocess.STDOUT, env=environment, start_new_session=True)
+        running.add(step)
+        try: status = step.wait()
+        finally: stop_running(step)
         log.seek(start)
-        return None if status == 0 else log.read()[-3500:].strip() or f"{command[0]} ended with status {status} and no output"
+        return None if status in fine else log.read()[-3500:].strip() or f"{command[0]} ended with status {status} and no output"
 
-def stop_running():
-    global running
-    if running and running.poll() is None:
-        with contextlib.suppress(ProcessLookupError): os.killpg(running.pid, signal.SIGKILL)
-    running = None
+def stop_running(*steps):
+    """Stops these steps, or all."""
+    for step in steps or list(running):
+        if step.poll() is None:
+            with contextlib.suppress(ProcessLookupError): os.killpg(step.pid, signal.SIGKILL)
+        running.discard(step)
+
+@contextlib.contextmanager
+def beside(*command, **more):
+    """Runs a step beside others. Gives a function that waits for its result. When the others are done with an error, it is stopped."""
+    result = []
+    thread = threading.Thread(target=lambda: result.append(run(*command, **more)), daemon=True)
+    before = set(running); thread.start()
+    def wait(): thread.join(); return result[0] if result else f"{command[0]} could not be started"
+    try: yield wait
+    finally:
+        while thread.is_alive():
+            for step in running - before: stop_running(step)
+            thread.join(0.2)
 
 def check_room(gigabytes, output=""):
     free = shutil.disk_usage(TREE).free / 1e9
@@ -167,7 +181,17 @@ def test(changed_parts):
     check_room(3 if (TREE / ".sim/stamps").exists() else 9)
     git("clean", "-fdq", cwd=TREE)
     error = run("./tapsim", "setup")
-    if not error and changed_parts & {"swiftui", "rendering", "symbols"}:
+    if error: return error
+    # Steps that don't need the others' results can go here, beside the apps: another command in this folder with a log of its own.
+    # This one shows shared code that only stock Swift can build. Status 2 means that the compiler couldn't be fetched.
+    objc = TREE / "scripts/check-objc-compiler.sh"
+    needed = objc.exists() and changed_parts & {"frameworks", "compiler", "xcode-build", "setup"}
+    with beside(*([str(objc)] if needed else ["true"]), fine=(0, 2), log=".sim/merge-objc.log") as objc_result:
+        return test_apps(changed_parts) or objc_result()
+
+def test_apps(changed_parts):
+    error = None
+    if changed_parts & {"swiftui", "rendering", "symbols"}:
         # The package also builds without frameworks/, with types of its own, which setup doesn't show.
         error = run("env", f"PATH={TREE}/.sim/swift/usr/bin:{os.environ['PATH']}", f"SIMRENDER_DIR={TREE}/.sim/render", f"SIMSYMBOLS_DIR={TREE}/.sim/symbols",
                     "swift", "build", "--package-path", "swiftui", "--scratch-path", ".sim/build/swiftui-package")
@@ -184,7 +208,7 @@ def test(changed_parts):
 
 
 # What to test next. These functions only look at the queue, and run inside change().
-#   waiting: pr, branch, sha, title, since; ok: the sha that passed its check
+#   waiting: pr, branch, sha, title, since; ok: the sha that passed its check; on: with which main
 #   runs:    what is being tested: by, kind (check or train), prs, shas, since, beat
 #   failed:  trains that failed: prs, shas, onto (what the last one was merged into), error
 
@@ -215,7 +239,11 @@ def failures(queue):
 
 def pointless(queue, run):
     left = still(queue, run)
-    return not left or run["kind"] == "train" and any(set(bad) <= set(left) for bad in failures(queue))
+    if not left: return True
+    if run["kind"] != "train": return False
+    if any(set(bad) <= set(left) for bad in failures(queue)): return True
+    # When a shorter train lands, two longer ones can be left with the same pull requests. The one that started first goes on.
+    return any(other["kind"] == "train" and (other["since"], other["by"]) < (run["since"], run["by"]) and still(queue, other) == left for other in live(queue))
 
 def choose(queue, own):
     """The next thing for this machine to test: its kind and its entries. None if there is nothing."""
@@ -309,7 +337,13 @@ def land(entries, tested):
     return True
 
 def work(own):
-    """Takes the next test and does it. Returns False if there is none."""
+    """Takes the next test and does it. Returns False if there is none, or if another merge.sh here is testing."""
+    with open(ROOT / ".sim/merge.lock", "w") as lock:
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError: return False
+        return take_next(own)
+
+def take_next(own):
     taken = []
     def take(queue):
         taken.clear()
@@ -369,7 +403,9 @@ def do(kind, entries):
         tested = git("rev-parse", "HEAD", cwd=TREE)
         onto = git("rev-parse", "HEAD^1", cwd=TREE) if tested != base else base
         mine, error = parts(changed(base, tested)), None
-        if mine:
+        # Alone with this main it has passed already.
+        known = kind == "train" and len(joined) == 1 and joined[0].get("ok") == joined[0]["sha"] and joined[0].get("on") == base
+        if mine and not known:
             say(f"{'Checking' if kind == 'check' else 'Testing'} {numbers(joined)} with main at {base[:7]} ({', '.join(sorted(mine))}). Output: .sim/merge.log")
             error = test(mine)
         if lost.is_set(): raise Lost
@@ -387,7 +423,7 @@ def do(kind, entries):
                 run = mine_in(queue)
                 if not run: raise Lost
                 for e in queue["waiting"]:
-                    if e["pr"] == joined[0]["pr"] and e["sha"] == joined[0]["sha"]: e["ok"] = e["sha"]
+                    if e["pr"] == joined[0]["pr"] and e["sha"] == joined[0]["sha"]: e.update(ok=e["sha"], on=base)
                 # It lands at once if it is in nobody's way. Otherwise it goes with the next train.
                 if older_version(queue) or any(r["kind"] == "train" for r in live(queue)): queue["runs"].remove(run)
                 else: run["kind"] = "train"; alone.append(1)

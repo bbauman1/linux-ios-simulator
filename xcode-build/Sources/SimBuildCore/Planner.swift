@@ -710,7 +710,7 @@ public final class Planner {
                 let own = try write(Templates.moduleMap(target.moduleName, umbrella: umbrella.path.lastPathComponent,
                                                         isFolder: false, framework: true, swiftHeader: nil),
                                     layout.intermediates.appending(path: "own.modulemap"))
-                let entry = "{\"type\": \"file\", \"name\": \(jsonString(wrapper.appending(path: "Modules/module.modulemap"))), \"external-contents\": \(jsonString(own))}"
+                let entry = "{\"type\": \"file\", \"name\": \(ToolSteps.jsonString(wrapper.appending(path: "Modules/module.modulemap"))), \"external-contents\": \(ToolSteps.jsonString(own))}"
                 let overlay = try write("{\"version\": 0, \"use-external-names\": \"false\", \"roots\": [\(entry)]}\n",
                                         layout.intermediates.appending(path: "own-module.yaml"))
                 // The definition keeps clang's cache of this version apart from the one that others use.

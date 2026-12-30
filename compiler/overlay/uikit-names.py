@@ -44,8 +44,9 @@ HIDDEN = """UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAc
 UIListContentTextProperties UIListContentImageProperties NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot UICellAccessoryOutlineDisclosure
 UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource UIPointerEffect UIPointerHighlightEffect UIPointerLiftEffect UIPointerHoverEffect UIPointerShape
 UIContentConfiguration UIContentView UIConfigurationState
-UITraitDefinition UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UIMutableTraits UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel
-UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast""".split()
+UITraitDefinition UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UIMutableTraits UITraitChangeObservable
+""".split() + ["UITrait" + t for t in """UserInterfaceStyle UserInterfaceLevel PreferredContentSizeCategory HorizontalSizeClass VerticalSizeClass LayoutDirection DisplayScale
+LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouchCapability ActiveAppearance SceneCaptureState VerticalBarEdge""".split()]
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
 # The others that it inherits have to be listed too: Swift gives a subclass without initializers only the designated ones, and a
 # page from a storyboard would start with its stored properties empty.
@@ -60,6 +61,8 @@ NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAct
 UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange
 UICollectionViewDiffableDataSource UITableViewDiffableDataSource""".split())
 FREE = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment"}
+# Traits.swift has these for traits that are Swift types.
+TRAITS = re.compile(r"(^- \([^;\n]*\)(?:(?:un)?registerForTraitChanges:|containsTrait:|removeTrait:)[^;]*);", re.M)
 REFINED = ["menuWithTitle:[^;]* image:", "buttonWithType:[^;]* primaryAction:", "buttonWithConfiguration:", "configurationWithIdentifier:[^;]* previewProvider:"]
 refined, named = set(), set()
 # Methods and functions whose Swift name isn't what the compiler works out.
@@ -136,6 +139,7 @@ for path in (inc / "UIKit").glob("*.h"):
     text = text.replace("@interface UIScrollView : UIView <UIGestureRecognizerDelegate>", "@interface UIScrollView : UIView")
     text = re.sub(r"^(typedef Class<UITraitDefinition> UITrait);", r'\1 __attribute__((swift_name("_UITrait")));', text, flags=re.M)
     path.write_text(text)
+    text = TRAITS.sub(r"\1 __attribute__((swift_private));", text)
     # Defaults.swift declares these again with default arguments.
     for start in REFINED:
         text, k = re.subn(r"(^\+ [^;\n]*\b" + start + r"[^;]*);", r"\1 __attribute__((swift_private));", text, flags=re.M)

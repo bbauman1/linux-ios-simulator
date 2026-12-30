@@ -292,6 +292,8 @@ SOKind so_kind(void *p) {
 #define IS(c, k) if ([o isKindOfClass:[c class]]) return k
   IS(NSString, SO_STRING); IS(NSNumber, SO_NUMBER); IS(NSArray, SO_ARRAY); IS(NSDictionary, SO_DICTIONARY); IS(NSSet, SO_SET);
   IS(NSDate, SO_DATE); IS(NSURL, SO_URL); IS(NSData, SO_DATA); IS(NSIndexPath, SO_INDEX_PATH); IS(NSIndexSet, SO_INDEX_SET);
+  // Keeps its identity: notes and delegates name it
+  if ([o isKindOfClass:NSTextStorage.class]) return SO_OTHER;
   IS(NSAttributedString, SO_ATTRIBUTED); IS(SOBox, SO_BOX); IS(NSNull, SO_NULL); IS(NSValue, SO_VALUE); IS(NSError, SO_NSERROR); IS(NSDateComponents, SO_DATE_COMPONENTS); IS(NSDateInterval, SO_DATE_INTERVAL);
   IS(NSTimeZone, SO_TIME_ZONE); IS(NSLocale, SO_LOCALE); IS(NSCalendar, SO_CALENDAR); IS(NSBundle, SO_BUNDLE);
   static Class color; if (!color) color = objc_getClass("SIMCGColor");
@@ -359,8 +361,12 @@ void *so_attributed_at(void *a, long i, SORange *out) {
   return d ?: @{};
 }
 void *so_box(void *c, void (*f)(void *)) { SOBox *b = [[SOBox new] autorelease]; b->context = c; b->free = f; return b; }
-void *so_value(const double *numbers, int count);
-void so_box_set_geometry(void *b, int kind, const double *n) { ((SOBox *)b)->value = [(NSValue *)so_value(n, kind) retain]; }
+void *so_geometry_value(int kind, const double *n) {
+  if (kind == 5) return [NSValue valueWithRange:NSMakeRange((NSUInteger)n[0], (NSUInteger)n[1])];
+  if (kind == 4) return [NSValue valueWithCGRect:CGRectMake(n[0], n[1], n[2], n[3])];
+  return kind == 3 ? [NSValue valueWithCGSize:CGSizeMake(n[0], n[1])] : [NSValue valueWithCGPoint:CGPointMake(n[0], n[1])];
+}
+void so_box_set_geometry(void *b, int kind, const double *n) { ((SOBox *)b)->value = [(NSValue *)so_geometry_value(kind, n) retain]; }
 void *so_box_context(void *b) { return ((SOBox *)b)->context; }
 void *so_null(void) { return [NSNull null]; }
 void *so_error(void *d, long c, so_ref m) { return [NSError errorWithDomain:(id)d code:c userInfo:m ? @{NSLocalizedDescriptionKey : (id)m} : nil]; }
@@ -433,36 +439,27 @@ int so_application_main(int argc, char **argv, const char *principal, const char
   return UIApplicationMain(argc, argv, principal ? [NSString stringWithUTF8String:principal] : nil, delegate ? [NSString stringWithUTF8String:delegate] : nil);
 }
 
-// What an NSValue holds, as numbers: 16 and 6 for transforms, 4 for a rectangle, 3 for a size, 2 for a point, 0 for anything else.
+// What an NSValue holds, as numbers: 4 for a rectangle, 3 for a size, 2 for a point, 0 for anything else.
 int so_value_geometry(void *value, double *out) {
   NSValue *v = (id)value;
   const char *t = v.objCType;
+  if (strstr(t, "Range")) { NSRange r = v.rangeValue; out[0] = r.location; out[1] = r.length; return 5; }
   if (strstr(t, "Rect")) { CGRect r; [v getValue:&r]; out[0] = r.origin.x; out[1] = r.origin.y; out[2] = r.size.width; out[3] = r.size.height; return 4; }
   if (strstr(t, "Size")) { CGSize z; [v getValue:&z]; out[0] = z.width; out[1] = z.height; return 3; }
-  if (strstr(t, "CATransform3D")) { [v getValue:out]; return 16; }
-  if (strstr(t, "CGAffineTransform")) { [v getValue:out]; return 6; }
   if (strstr(t, "Point")) { CGPoint q; [v getValue:&q]; out[0] = q.x; out[1] = q.y; return 2; }
   return 0;
 }
-/// The other way round
-void *so_value(const double *n, int count) {
-  switch (count) {
-    case 16: return (void *)[NSValue valueWithCATransform3D:*(const CATransform3D *)n];
-    case 6: return (void *)[NSValue valueWithCGAffineTransform:*(const CGAffineTransform *)n];
-    case 4: return (void *)[NSValue valueWithCGRect:CGRectMake(n[0], n[1], n[2], n[3])];
-    case 3: return (void *)[NSValue valueWithCGSize:CGSizeMake(n[0], n[1])];
-    default: return (void *)[NSValue valueWithCGPoint:CGPointMake(n[0], n[1])];
-  }
+void *so_transform_value(const double *t) { return [NSValue valueWithCATransform3D:*(const CATransform3D *)t]; }
+bool so_value_transform(void *value, double *out) {
+  if (strcmp(((NSValue *)value).objCType, @encode(CATransform3D))) return false;
+  [(NSValue *)value getValue:out];
+  return true;
 }
-
-static char gAttached;
-void so_attach(void *owner, void *box) { objc_setAssociatedObject((id)owner, &gAttached, (id)box, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
-void *so_attached(void *owner) { return (void *)objc_getAssociatedObject((id)owner, &gAttached); }
 
 #pragma mark Notifications
 
 void so_forward_notifications(void (*receive)(void *name, void *_Nullable object, void *_Nullable userInfo)) {
   [NSNotificationCenter.defaultCenter addObserverForName:nil object:nil queue:nil usingBlock:^(NSNotification *n) {
-    if ([n.name hasPrefix:@"UI"]) receive((void *)n.name, (void *)n.object, (void *)n.userInfo);
+    if ([n.name hasPrefix:@"UI"] || [n.name hasPrefix:@"NSTextStorage"]) receive((void *)n.name, (void *)n.object, (void *)n.userInfo);
   }];
 }

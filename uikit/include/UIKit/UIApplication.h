@@ -5,6 +5,8 @@ NS_ASSUME_NONNULL_BEGIN
 @class UIUserNotificationSettings;
 @class UILocalNotification;
 @class UISceneSessionActivationRequest, UISceneActivationRequestOptions, UISceneDestructionRequestOptions, UIWindow, UIApplication, UIScene, UISceneSession, UISceneConfiguration, UISceneConnectionOptions;
+/// For `setMinimumBackgroundFetchInterval:`, which changes nothing: apps aren't woken in the background.
+UIKIT_EXTERN const NSTimeInterval UIApplicationBackgroundFetchIntervalMinimum, UIApplicationBackgroundFetchIntervalNever;
 typedef NS_ENUM(NSInteger, UIApplicationState) { UIApplicationStateActive, UIApplicationStateInactive, UIApplicationStateBackground };
 typedef NS_ENUM(NSUInteger, UIBackgroundFetchResult) { UIBackgroundFetchResultNewData, UIBackgroundFetchResultNoData, UIBackgroundFetchResultFailed };
 typedef NSString *UIApplicationLaunchOptionsKey NS_TYPED_ENUM;
@@ -65,9 +67,12 @@ typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) {
 UIKIT_EXTERN NSRunLoopMode const UITrackingRunLoopMode;
 typedef NSUInteger UIBackgroundTaskIdentifier NS_TYPED_ENUM;
 UIKIT_EXTERN const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid;
-typedef NS_ENUM(NSInteger, UIUserInterfaceLayoutDirection) { UIUserInterfaceLayoutDirectionLeftToRight, UIUserInterfaceLayoutDirectionRightToLeft };
 typedef NS_ENUM(NSInteger, UIBackgroundRefreshStatus) { UIBackgroundRefreshStatusRestricted, UIBackgroundRefreshStatusDenied, UIBackgroundRefreshStatusAvailable };
 @interface UIApplication : UIResponder
+/// There are no buttons on headphones, so no events come.
+- (void)beginReceivingRemoteControlEvents;
+- (void)endReceivingRemoteControlEvents;
+- (void)setMinimumBackgroundFetchInterval:(NSTimeInterval)minimumBackgroundFetchInterval;
 @property(class, nonatomic, readonly) UIApplication *sharedApplication;
 @property(nullable, nonatomic, weak) id<UIApplicationDelegate> delegate;
 @property(nonatomic, readonly) NSArray<__kindof UIWindow *> *windows;
@@ -102,7 +107,7 @@ typedef NS_ENUM(NSInteger, UIBackgroundRefreshStatus) { UIBackgroundRefreshStatu
 - (void)requestSceneSessionDestruction:(UISceneSession *)session options:(nullable UISceneDestructionRequestOptions *)options errorHandler:(void (^_Nullable)(NSError *error))handler;
 - (void)requestSceneSessionRefresh:(UISceneSession *)session;
 @property(nonatomic, readonly) NSSet<UISceneSession *> *openSessions;
-- (void)sendEvent:(UIEvent *)event;
+- (void)sendEvent:(UIEvent *)event NS_SWIFT_NAME(sendEvent(_:));
 - (BOOL)sendAction:(SEL)action to:(nullable id)target from:(nullable id)sender forEvent:(nullable UIEvent *)event;
 @end
 @interface UIApplication (UIRemoteNotifications)

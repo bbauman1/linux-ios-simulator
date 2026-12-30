@@ -10,7 +10,9 @@ UIResponder *SIMKeyResponder(void);
 + (instancetype)alternateWithTitle:(NSString *)t action:(SEL)a modifierFlags:(UIKeyModifierFlags)m { UICommandAlternate *c = [self new]; c->_title = [t copy]; c->_action = a; c->_modifierFlags = m; return c; }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
-@implementation UICommand { @protected SEL _action; id _propertyList; }
+@implementation UICommand { @protected SEL _action; id _propertyList; NSArray *_alternates; }
+- (NSArray *)alternates { return _alternates ?: @[]; }
+- (void)simSetAlternates:(NSArray *)a { _alternates = [a copy]; }
 @synthesize title = _title, image = _image, sender = _sender;
 + (instancetype)commandWithTitle:(NSString *)t image:(UIImage *)i action:(SEL)a propertyList:(id)p {
   UICommand *c = [self new];
@@ -27,7 +29,7 @@ UIResponder *SIMKeyResponder(void);
 - (id)propertyList { return _propertyList; }
 - (id)copyWithZone:(NSZone *)z {
   UICommand *c = [[self class] commandWithTitle:self.title image:self.image action:_action propertyList:_propertyList];
-  c.alternates = _alternates; c.subtitle = self.subtitle; c.discoverabilityTitle = _discoverabilityTitle; c.attributes = _attributes; c.state = _state;
+  c.subtitle = self.subtitle; c.discoverabilityTitle = _discoverabilityTitle; c.attributes = _attributes; c.state = _state; c->_alternates = _alternates;
   return c;
 }
 @end
@@ -64,6 +66,13 @@ static UIViewController *Front(UIViewController *c) {
 UIResponder *SIMKeyResponder(void) {
   UIApplication *app = UIApplication.sharedApplication;
   return app.simFirstResponder ?: Front(app.keyWindow.rootViewController) ?: app.keyWindow ?: app;
+}
+UICommand *SIMValidated(UICommand *c) {
+  c = [c copy];
+  id target = [SIMKeyResponder() targetForAction:c.action withSender:c];
+  if (!target) c.attributes |= UIMenuElementAttributesDisabled;
+  else if ([target isKindOfClass:[UIResponder class]]) [target validateCommand:c];
+  return c;
 }
 BOOL SIMSendCommand(UICommand *c, UIResponder *from) {
   id target = [from ?: SIMKeyResponder() targetForAction:c.action withSender:c];

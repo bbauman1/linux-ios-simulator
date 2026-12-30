@@ -24,9 +24,11 @@ typedef NS_ENUM(NSInteger, UIBaselineAdjustment) { UIBaselineAdjustmentAlignBase
 @property(nonatomic) BOOL adjustsFontForContentSizeCategory;
 /// Shrinks one line of text to fit, down to `minimumScaleFactor`.
 @property(nonatomic) BOOL adjustsFontSizeToFitWidth;
-@property(nonatomic) BOOL allowsDefaultTighteningForTruncation;  // kept: letters stay as far apart as they are
 @property(nonatomic) CGFloat minimumScaleFactor;
 @property(nonatomic) UIBaselineAdjustment baselineAdjustment;
+/// Kept: text is never tightened, and breaks between any two words.
+@property(nonatomic) BOOL allowsDefaultTighteningForTruncation;
+@property(nonatomic) NSLineBreakStrategy lineBreakStrategy;
 - (CGRect)textRectForBounds:(CGRect)bounds limitedToNumberOfLines:(NSInteger)lines;
 - (void)drawTextInRect:(CGRect)rect;
 @end

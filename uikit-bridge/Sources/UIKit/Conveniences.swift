@@ -2,10 +2,10 @@ import SimObjC
 // Initializers and methods that Apple adds for Swift, mostly for their default arguments.
 
 extension UIAction {
-    public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
+    public convenience init(title: String = "", image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
                             attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping UIAction.Handler) {
         self.init(title: title, image: image, identifier: identifier, handler: handler)
-        if let subtitle { self.subtitle = subtitle }
+        if let discoverabilityTitle { self.discoverabilityTitle = discoverabilityTitle }
         if !attributes.isEmpty { self.attributes = attributes }
         if state != .off { self.state = state }
     }
@@ -154,5 +154,68 @@ extension Bundle {
         nonisolated(unsafe) var made: [Any] = []
         MainActor.assumeIsolated { made = UINib(nibName: name, bundle: self).instantiate(withOwner: owner, options: options) }
         return made
+    }
+}
+
+/// Views, bar items and the like, which keep these properties themselves.
+@MainActor private protocol _Described: AnyObject {
+    var isAccessibilityElement: Bool { get set }
+    var accessibilityLabel: String? { get set }
+    var accessibilityValue: String? { get set }
+    var accessibilityHint: String? { get set }
+    var accessibilityIdentifier: String? { get set }
+    var accessibilityTraits: UIAccessibilityTraits { get set }
+}
+extension UIResponder: _Described {}
+extension UIBarItem: _Described {}
+extension UINavigationItem: _Described {}
+private struct _Unchecked<T>: @unchecked Sendable { let value: T }
+
+// What an app's own objects say about themselves. Someone may hold a view as a plain NSObject: then the view is asked.
+private final class _Descriptions: @unchecked Sendable {
+    struct Entry { weak var object: AnyObject?; var values: [String: Any] = [:] }
+    var table: [ObjectIdentifier: Entry] = [:]
+    let lock = NSLock()
+    static let all = _Descriptions()
+    func get(_ o: AnyObject, _ key: String) -> Any? {
+        lock.lock(); defer { lock.unlock() }
+        guard let e = table[ObjectIdentifier(o)], e.object === o else { return nil }  // the address may belong to a newer object
+        return e.values[key]
+    }
+    func set(_ o: AnyObject, _ key: String, _ value: Any?) {
+        lock.lock(); defer { lock.unlock() }
+        let id = ObjectIdentifier(o)
+        if table[id]?.object !== o {
+            if table.count > 256 { table = table.filter { $0.value.object != nil } }
+            table[id] = Entry(object: o)
+        }
+        table[id]!.values[key] = value
+    }
+}
+private func _own(_ o: NSObject) -> _Unchecked<any _Described>? { Thread.isMainThread ? (o as? any _Described).map { _Unchecked(value: $0) } : nil }
+extension NSObjectProtocol where Self: NSObject {
+    public var isAccessibilityElement: Bool {
+        get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.isAccessibilityElement) }.value }; return _Descriptions.all.get(self, #function) as? Bool ?? false }
+        set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.isAccessibilityElement = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
+    }
+    public var accessibilityLabel: String? {
+        get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.accessibilityLabel) }.value }; return _Descriptions.all.get(self, #function) as? String }
+        set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityLabel = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
+    }
+    public var accessibilityValue: String? {
+        get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.accessibilityValue) }.value }; return _Descriptions.all.get(self, #function) as? String }
+        set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityValue = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
+    }
+    public var accessibilityHint: String? {
+        get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.accessibilityHint) }.value }; return _Descriptions.all.get(self, #function) as? String }
+        set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityHint = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
+    }
+    public var accessibilityIdentifier: String? {
+        get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.accessibilityIdentifier) }.value }; return _Descriptions.all.get(self, #function) as? String }
+        set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityIdentifier = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
+    }
+    public var accessibilityTraits: UIAccessibilityTraits {
+        get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.accessibilityTraits) }.value }; return _Descriptions.all.get(self, #function) as? UIAccessibilityTraits ?? .none }
+        set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityTraits = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
     }
 }

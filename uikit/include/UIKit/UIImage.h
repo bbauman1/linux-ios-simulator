@@ -120,7 +120,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (UIImage *)imageWithTraitCollection:(UITraitCollection *)traits;
 /// Only the light or dark style is looked at.
 - (void)registerImage:(UIImage *)image withTraitCollection:(UITraitCollection *)traits;
-- (void)unregisterImageWithTraitCollection:(UITraitCollection *)traits NS_SWIFT_NAME(unregister(with:));
+- (void)unregisterImageWithTraitCollection:(UITraitCollection *)traits NS_SWIFT_NAME(unregister(imageWith:));
 @end
 /// There is no photo library: the picture becomes a PNG file in the app's own Photos folder. The selector takes
 /// the image, an NSError and the context, as in image:didFinishSavingWithError:contextInfo:.

@@ -1,10 +1,10 @@
 // Initializers and methods that Apple gives Swift with default arguments, and C's names in Swift's style.
 
 extension UIAction {
-  public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
+  public convenience init(title: String = "", image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
                           attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping UIAction.Handler) {
     self.init(title: title, image: image, identifier: identifier, handler: handler)
-    if let subtitle { self.subtitle = subtitle }
+    if let discoverabilityTitle { self.discoverabilityTitle = discoverabilityTitle }
     if !attributes.isEmpty { self.attributes = attributes }
     if state != .off { self.state = state }
   }
@@ -137,4 +137,7 @@ extension CAFrameRateRange: @retroactive Equatable {
 extension UIDocumentPickerViewController {
   public convenience init(forOpeningContentTypes types: [UTType], asCopy: Bool) { self.init(documentTypes: types.map(\.identifier), in: asCopy ? .import : .open) }
   public convenience init(forOpeningContentTypes types: [UTType]) { self.init(forOpeningContentTypes: types, asCopy: false) }
+}
+extension UIViewControllerTransitionCoordinator {
+    @discardableResult public func animate(alongsideTransition animation: ((any UIViewControllerTransitionCoordinatorContext) -> Void)?) -> Bool { animate(alongsideTransition: animation, completion: nil) }
 }

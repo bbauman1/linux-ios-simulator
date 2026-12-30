@@ -126,3 +126,44 @@ struct PressPage: View {
         Button {} label: { Text(title).frame(width: 120) }.buttonStyle(style).controlSize(.large)
     }
 }
+
+/// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
+struct FilledPage: View {
+    private let shape = RoundedRectangle(cornerRadius: 28)
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color(white: 0.3)
+            row("Glass").glassEffect(in: shape).offset(x: 16, y: 80)
+            row("Thin material").background(.ultraThinMaterial, in: shape).glassEffect(in: shape).offset(x: 16, y: 190)
+            row("Material").background(.regularMaterial, in: shape).glassEffect(in: shape).offset(x: 16, y: 300)
+            row("Red").background(.red, in: shape).glassEffect(in: shape).offset(x: 16, y: 410)
+            row("Light red").background(.red.opacity(0.3), in: shape).glassEffect(in: shape).offset(x: 16, y: 520)
+            row("Red, interactive").background(.red, in: shape).glassEffect(.regular.interactive(), in: shape).offset(x: 16, y: 630)
+            row("Only material").background(.ultraThinMaterial, in: shape).offset(x: 16, y: 740)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func row(_ title: String) -> some View { Text(title).frame(width: 370, height: 91) }
+}
+
+/// Menus whose button is part of a larger piece of glass: a low bar, a card and a panel.
+struct GlassMenusPage: View {
+    @State private var text = ""
+
+    var body: some View {
+        StripedPage {
+            HStack { menu("Bar"); TextField("Message", text: $text); Image(systemName: "arrow.up") }
+                .padding(.horizontal, 12).frame(width: 370, height: 51).glassEffect().offset(x: 16, y: 110)
+            HStack { menu("Card"); Spacer(); Text("Beside it") }
+                .padding(.horizontal, 20).frame(width: 370, height: 91).glassEffect(in: .rect(cornerRadius: 28)).offset(x: 16, y: 330)
+            VStack { menu("Panel"); Spacer(); Text("Below it") }
+                .padding(20).frame(width: 370, height: 240).glassEffect(in: .rect(cornerRadius: 34)).offset(x: 16, y: 560)
+        }
+    }
+
+    private func menu(_ title: String) -> some View {
+        Menu(title) { Button("First") {}; Button("Second") {} }
+    }
+}

@@ -162,20 +162,28 @@ extension AccessibilityNotification { public struct Announcement: @unchecked Sen
   public init(_ a: String) {  }
   public init(_ a: NSAttributedString) {  }
   public init(_ a: AttributedString) {  }
+  /// Nobody listens: no screen reader runs here.
+  public func post() {}
   init() {}
 } }
 extension AccessibilityNotification { public struct LayoutChanged: @unchecked Sendable {
   public init(_ a: Any?) {  }
+  /// Nobody listens: no screen reader runs here.
+  public func post() {}
   init() {}
 } }
 extension AccessibilityNotification { public struct ScreenChanged: @unchecked Sendable {
   public init(_ a: Any?) {  }
+  /// Nobody listens: no screen reader runs here.
+  public func post() {}
   init() {}
 } }
 extension AccessibilityNotification { public struct PageScrolled: @unchecked Sendable {
   public init(_ a: String) {  }
   public init(_ a: AttributedString) {  }
   public init(_ a: NSAttributedString) {  }
+  /// Nobody listens: no screen reader runs here.
+  public func post() {}
   init() {}
 } }
 public struct AccessibilityTechnology: RawRepresentable, Hashable, @unchecked Sendable {

@@ -5,6 +5,7 @@
 #import <UIKit/UIBarItem.h>
 #import <UIKit/UIOrientation.h>
 NS_ASSUME_NONNULL_BEGIN
+@class UIBarButtonItemGroup;
 typedef NS_ENUM(NSInteger, UIBarButtonItemStyle) { UIBarButtonItemStylePlain = 0, UIBarButtonItemStyleDone = 2, UIBarButtonItemStyleProminent = 2 };
 typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
   UIBarButtonSystemItemDone, UIBarButtonSystemItemCancel, UIBarButtonSystemItemEdit, UIBarButtonSystemItemSave, UIBarButtonSystemItemAdd,
@@ -26,6 +27,10 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @interface UIBarButtonItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
 - (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithImage:(nullable UIImage *)image style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
+/// The second image is for a phone on its side.
+- (instancetype)initWithImage:(nullable UIImage *)image landscapeImagePhone:(nullable UIImage *)landscapeImagePhone style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
+/// Shows the image, and the title in menus. With a menu and an action, the menu opens when the button is held.
+- (instancetype)initWithTitle:(nullable NSString *)title image:(nullable UIImage *)image target:(nullable id)target action:(nullable SEL)action menu:(nullable UIMenu *)menu;
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item primaryAction:(nullable UIAction *)action;
 - (instancetype)initWithPrimaryAction:(nullable UIAction *)action;
@@ -47,22 +52,39 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @property(nullable, nonatomic, strong) UIView *customView;
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) CGFloat width;
+@property(nullable, nonatomic, copy) NSString *identifier;
+/// On iOS 26 and later: whether the button may be in one piece of glass with its neighbours, YES unless set, and whether it has no glass at all.
+@property(nonatomic) BOOL sharesBackground, hidesSharedBackground;
 @property(nullable, nonatomic, strong) UIColor *tintColor;
 /// Kept for the app; these change nothing on screen, and the button is as wide as its title.
 @property(nonatomic, getter=isSelected) BOOL selected;
 @property(nonatomic) BOOL changesSelectionAsPrimaryAction;
-@property(nullable, nonatomic, strong) UIMenuElement *menuRepresentation;  // for a menu of buttons without room
 @property(nullable, nonatomic, copy) NSSet<NSString *> *possibleTitles;
 @property(nullable, nonatomic, copy) UIBarButtonItemBadge *badge;
 @property(nonatomic) UIContextMenuConfigurationElementOrder preferredMenuElementOrder;
-/// On glass: NO gives the button a piece of its own, and hiding leaves the button without any.
-@property(nonatomic) BOOL sharesBackground, hidesSharedBackground;
+/// Kept for the app. Since iOS 7 the images are the app's business, and buttons stay where the bar puts them.
+- (void)setBackgroundImage:(nullable UIImage *)backgroundImage forState:(UIControlState)state barMetrics:(UIBarMetrics)barMetrics;
+- (nullable UIImage *)backgroundImageForState:(UIControlState)state barMetrics:(UIBarMetrics)barMetrics;
+- (void)setBackButtonBackgroundImage:(nullable UIImage *)backgroundImage forState:(UIControlState)state barMetrics:(UIBarMetrics)barMetrics;
+- (nullable UIImage *)backButtonBackgroundImageForState:(UIControlState)state barMetrics:(UIBarMetrics)barMetrics;
+- (void)setTitlePositionAdjustment:(UIOffset)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setTitlePositionAdjustment(_:for:));
+- (UIOffset)titlePositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(titlePositionAdjustment(for:));
+- (void)setBackButtonTitlePositionAdjustment:(UIOffset)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setBackButtonTitlePositionAdjustment(_:for:));
+- (UIOffset)backButtonTitlePositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(backButtonTitlePositionAdjustment(for:));
+- (void)setBackgroundVerticalPositionAdjustment:(CGFloat)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setBackgroundVerticalPositionAdjustment(_:for:));
+- (CGFloat)backgroundVerticalPositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(backgroundVerticalPositionAdjustment(for:));
+/// A group with only this button in it.
+- (UIBarButtonItemGroup *)creatingFixedGroup;
+- (UIBarButtonItemGroup *)creatingMovableGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier NS_SWIFT_NAME(creatingMovableGroup(customizationIdentifier:));
+- (UIBarButtonItemGroup *)creatingOptionalGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier inDefaultCustomization:(BOOL)inDefaultCustomization NS_SWIFT_NAME(creatingOptionalGroup(customizationIdentifier:isInDefaultCustomization:));
+/// What stands for the button in a menu.
+@property(nullable, nonatomic, copy) UIMenuElement *menuRepresentation;
 @end
 /// Buttons that belong together.
 @interface UIBarButtonItemGroup : NSObject
 - (instancetype)initWithBarButtonItems:(NSArray<UIBarButtonItem *> *)barButtonItems representativeItem:(nullable UIBarButtonItem *)representativeItem;
-+ (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
-+ (UIBarButtonItemGroup *)movableGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
++ (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items NS_SWIFT_NAME(fixedGroup(representativeItem:items:));
++ (UIBarButtonItemGroup *)movableGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items NS_SWIFT_NAME(movableGroup(customizationIdentifier:representativeItem:items:));
 + (UIBarButtonItemGroup *)optionalGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier inDefaultCustomization:(BOOL)inDefaultCustomization representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
 @property(nonatomic, copy) NSArray<UIBarButtonItem *> *barButtonItems;
 @property(nullable, nonatomic, strong) UIBarButtonItem *representativeItem;
@@ -81,7 +103,7 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 - (void)navigationItem:(UINavigationItem *)navigationItem didEndRenamingWithTitle:(NSString *)title NS_SWIFT_NAME(navigationItem(_:didEndRenamingWith:));
 @optional
 - (BOOL)navigationItemShouldBeginRenaming:(UINavigationItem *)navigationItem;
-- (NSString *)navigationItem:(UINavigationItem *)navigationItem willBeginRenamingWithSuggestedTitle:(NSString *)title selectedRange:(inout NSRange *)selectedRange;
+- (NSString *)navigationItem:(UINavigationItem *)navigationItem willBeginRenamingWithSuggestedTitle:(NSString *)title selectedRange:(inout NSRange *)selectedRange NS_SWIFT_NAME(navigationItem(_:willBeginRenamingWith:selectedRange:));
 - (BOOL)navigationItem:(UINavigationItem *)navigationItem shouldEndRenamingWithTitle:(NSString *)title NS_SWIFT_NAME(navigationItem(_:shouldEndRenamingWith:));
 @end
 @interface UIDocumentProperties : NSObject
@@ -95,10 +117,16 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 - (instancetype)initWithTitle:(NSString *)title;
 @property(nullable, nonatomic, copy) NSString *title, *backButtonTitle;
 @property(nullable, nonatomic, strong) UIView *titleView;
-/// Small text under the title. It isn't shown under a large title.
-@property(nullable, nonatomic, copy) NSString *subtitle;
-@property(nullable, nonatomic, copy) NSAttributedString *attributedSubtitle;
-@property(nullable, nonatomic, strong) UIView *subtitleView;
+/// The words of the large title, if they aren't those of `title`.
+@property(nullable, nonatomic, copy) NSString *largeTitle;
+/// Small text under the title. The large title shows `largeSubtitle`, and `subtitle` if there is none. A view stands in for the text.
+/// The sizes are not measured yet.
+@property(nullable, nonatomic, copy) NSString *subtitle, *largeSubtitle;
+@property(nullable, nonatomic, strong) UIView *subtitleView, *largeSubtitleView;
+/// These win over the plain ones.
+@property(nullable, nonatomic, copy) NSAttributedString *attributedTitle NS_SWIFT_NAME(_attributedTitle);
+@property(nullable, nonatomic, copy) NSAttributedString *attributedSubtitle NS_SWIFT_NAME(_attributedSubtitle);
+@property(nullable, nonatomic, copy) NSAttributedString *largeAttributedSubtitle NS_SWIFT_NAME(_largeAttributedSubtitle);
 /// Where the search field goes in a toolbar. The field takes all the room that the other buttons leave.
 @property(nonatomic, readonly) UIBarButtonItem *searchBarPlacementBarButtonItem;
 @property(nullable, nonatomic, strong) UIBarButtonItem *backBarButtonItem, *leftBarButtonItem, *rightBarButtonItem;
@@ -134,7 +162,7 @@ typedef NS_ENUM(NSInteger, UIBarPosition) { UIBarPositionAny, UIBarPositionBotto
 @end
 @protocol UIBarPositioningDelegate <NSObject>
 @optional
-- (UIBarPosition)positionForBar:(id<UIBarPositioning>)bar;
+- (UIBarPosition)positionForBar:(id<UIBarPositioning>)bar NS_SWIFT_NAME(position(for:));
 @end
 @class UINavigationBar;
 /// Asked only by a bar that belongs to no navigation controller.
@@ -147,8 +175,8 @@ typedef NS_ENUM(NSInteger, UIBarPosition) { UIBarPositionAny, UIBarPositionBotto
 @end
 @interface UINavigationBar : UIView <UIBarPositioning>
 @property(nullable, nonatomic, weak) id<UINavigationBarDelegate> delegate;
-- (void)pushNavigationItem:(UINavigationItem *)item animated:(BOOL)animated;
-- (nullable UINavigationItem *)popNavigationItemAnimated:(BOOL)animated;
+- (void)pushNavigationItem:(UINavigationItem *)item animated:(BOOL)animated NS_SWIFT_NAME(pushItem(_:animated:));
+- (nullable UINavigationItem *)popNavigationItemAnimated:(BOOL)animated NS_SWIFT_NAME(popItem(animated:));
 - (void)setItems:(nullable NSArray<UINavigationItem *> *)items animated:(BOOL)animated;
 @property(nonatomic) BOOL prefersLargeTitles;
 @property(nullable, nonatomic, readonly) UINavigationItem *topItem, *backItem;
@@ -174,6 +202,7 @@ typedef NS_ENUM(NSInteger, UINavigationControllerOperation) { UINavigationContro
 - (nullable id<UIViewControllerAnimatedTransitioning>)navigationController:(UINavigationController *)nav animationControllerForOperation:(UINavigationControllerOperation)operation fromViewController:(UIViewController *)from toViewController:(UIViewController *)to NS_SWIFT_NAME(navigationController(_:animationControllerFor:from:to:));
 - (nullable id<UIViewControllerInteractiveTransitioning>)navigationController:(UINavigationController *)nav interactionControllerForAnimationController:(id<UIViewControllerAnimatedTransitioning>)animator NS_SWIFT_NAME(navigationController(_:interactionControllerFor:));
 - (void)navigationController:(UINavigationController *)nav willShowViewController:(UIViewController *)vc animated:(BOOL)animated;
+- (UIInterfaceOrientationMask)navigationControllerSupportedInterfaceOrientations:(UINavigationController *)nav NS_SWIFT_NAME(navigationControllerSupportedInterfaceOrientations(_:));
 - (void)navigationController:(UINavigationController *)nav didShowViewController:(UIViewController *)vc animated:(BOOL)animated;
 @end
 /// How long the bars take to hide or show.
@@ -192,7 +221,7 @@ UIKIT_EXTERN const CGFloat UINavigationControllerHideShowBarDuration;
 @property(nonatomic, getter=isNavigationBarHidden) BOOL navigationBarHidden;
 - (void)setNavigationBarHidden:(BOOL)hidden animated:(BOOL)animated;
 /// The bar at the bottom, with the shown controller's `toolbarItems`. Hidden until asked for.
-@property(nonatomic, readonly) UIToolbar *toolbar;
+@property(null_unspecified, nonatomic, readonly) UIToolbar *toolbar;
 @property(nonatomic, getter=isToolbarHidden) BOOL toolbarHidden;
 - (void)setToolbarHidden:(BOOL)hidden animated:(BOOL)animated;
 @property(nullable, nonatomic, readonly) UIGestureRecognizer *interactivePopGestureRecognizer;

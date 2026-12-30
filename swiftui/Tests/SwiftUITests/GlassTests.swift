@@ -11,8 +11,11 @@ private func panes(_ node: RenderNode) -> [GlassDrawing] {
     let node = node.collectingGlass()
     guard node.opacity > 0 else { return [] }
     var own: [GlassDrawing] = []
-    if case .glass(let drawing) = node.content { own = [drawing] }
+    if case .glass(let drawing) = node.content, drawing.light != .only { own = [drawing] }
     return own + node.children.flatMap(panes)
+}
+extension RenderNode {
+    fileprivate var collectedEverywhere: RenderNode { var node = collectingGlass(); node.children = node.children.map(\.collectedEverywhere); return node }
 }
 private struct TwoTabs: View {
     @State private var tab = 0
@@ -159,6 +162,68 @@ private struct Resizing: View {
         #expect(glass.first?.tint != nil)
         #expect(glass.first?.shapes.map(\.rect.size) == [CGSize(width: 100, height: 40)])
         #expect(glass.first?.shapes.first?.cornerRadius == 20)
+    }
+    @Test func theLightOfGlassLiesOverWhatFillsIt() {
+        func lights(_ node: RenderNode) -> [GlassDrawing.Light] {
+            var own: [GlassDrawing.Light] = []
+            if case .glass(let drawing) = node.content { own = [drawing.light] }
+            return own + node.children.flatMap(lights)
+        }
+        #expect(lights(host(300, 200, Color.red.frame(width: 100, height: 40).glassEffect()).render()) == [.left, .only])
+        #expect(lights(host(300, 200, Color.red.frame(width: 60, height: 20).padding(10).glassEffect()).render()) == [.included])
+        #expect(lights(host(300, 200, Text("A").frame(width: 100, height: 40).glassEffect()).render()) == [.included])
+        #expect(!lights(glassPhone(TwoTabs()).render()).contains(.only))
+        let joined = host(300, 200, GlassEffectContainer { Color.red.frame(width: 100, height: 40).glassEffect() }).render()
+        #expect(lights(joined.collectedEverywhere) == [.included])
+    }
+    @Test func menusOpenUpwardsFromLowButtons() {
+        struct Page: View {
+            let y: CGFloat, order: MenuOrder
+            var body: some View {
+                Menu("More") { Button("First") {}; Button("Second") {} }.menuOrder(order).position(x: 200, y: y).ignoresSafeArea()
+            }
+        }
+        func rows(_ y: CGFloat, _ order: MenuOrder = .automatic) -> (first: Double, second: Double) {
+            let host = glassPhone(Page(y: y, order: order))
+            host.render()
+            host.tap(host.control(label: "More"))
+            host.render()
+            return (host.control(label: "First")?.frame[1] ?? 0, host.control(label: "Second")?.frame[1] ?? 0)
+        }
+        let high = rows(376), low = rows(590), fixed = rows(590, .fixed)
+        #expect(high.second - high.first == 42 && abs(high.first - 375.33) < 1, "\(high)")
+        #expect(low.first - low.second == 42 && abs(low.first - 548.33) < 1, "\(low)")
+        #expect(fixed.second - fixed.first == 42 && abs(fixed.second - 548.33) < 1, "\(fixed)")
+    }
+    @Test func aLowPickerKeepsItsOrder() {
+        struct Page: View {
+            @State private var choice = 1
+            var body: some View {
+                Picker("Size", selection: $choice) { Text("Small").tag(1); Text("Large").tag(2) }.pickerStyle(.menu).position(x: 200, y: 590).ignoresSafeArea()
+            }
+        }
+        let host = glassPhone(Page())
+        host.render()
+        host.tap(at: CGPoint(x: 200, y: 590))
+        host.render()
+        let small = host.control(label: "Small")?.frame[1] ?? 0, large = host.control(label: "Large")?.frame[1] ?? 0
+        #expect(large - small == 42, "\(small) \(large)")
+    }
+    @Test func menusLeaveBarsWithoutGlassAlone() {
+        struct Page: View {
+            var body: some View {
+                HStack { Menu("More") { Button("First") {} }; Text("Beside") }.frame(height: 50).glassEffect(.identity)
+            }
+        }
+        let host = glassPhone(Page())
+        host.render()
+        host.tap(host.control(label: "More"))
+        func shows(_ node: RenderNode) -> Bool {
+            if node.opacity == 0 { return false }
+            if case .text(let text) = node.content, text.string == "Beside" { return true }
+            return node.children.contains(where: shows)
+        }
+        #expect(shows(host.render()))
     }
     @Test func glassCanBeTurnedOff() {
         #expect(panes(host(300, 200, Box("a", 50, 50).glassEffect(.identity)).render()).isEmpty)
@@ -359,6 +424,25 @@ private struct Resizing: View {
         #expect(host.tap(host.element(label: "One")))
         #expect(host.keyboardFrame.height == 328 && host.control(label: "Q") != nil)
     }
+    /// As in an app on iOS 27.2: the text field's glass, and all in it, is gone while the menu shows, and comes back.
+    @Test func aMenuTakesThePlaceOfTheGlassBarAroundIt() {
+        struct Bar: View {
+            @State private var text = ""
+            var body: some View {
+                VStack {
+                    Spacer()
+                    Text("Card").frame(width: 300, height: 60).glassEffect()
+                    HStack { Menu("More") { Button("One") {} }; TextField("Say", text: $text) }.frame(height: 50).glassEffect()
+                }
+            }
+        }
+        let host = glassPhone(Bar())
+        #expect(panes(host.render()).map(\.kind) == [.regular, .regular])
+        #expect(host.tap(host.element(label: "More")))
+        #expect(panes(host.render()).map(\.kind) == [.regular, .frosted])
+        #expect(host.tap(host.element(label: "One")))
+        #expect(panes(host.render()).map(\.kind) == [.regular, .regular])
+    }
     @Test func keyboardIsGlass() {
         struct Page: View {
             @State private var amount = ""
@@ -410,9 +494,9 @@ private struct Resizing: View {
         host.render()
         let first = host.control(label: "First")?.frame ?? []
         #expect(first.first == 16, "\(first)")
-        // It ends 8 points above the keyboard, as in an app on iOS 27.2.
-        let second = host.control(label: "Second")?.frame ?? []
-        #expect(second.count == 4 && abs(second[1] + second[3] + 10 - (874 - host.keyboardFrame.height - 8)) < 1, "\(second)")
+        // It ends 8 points above the keyboard, as in an app on iOS 27.2, and begins there.
+        #expect(first.count == 4 && abs(first[1] + first[3] + 10 - (874 - host.keyboardFrame.height - 8)) < 1, "\(first)")
+        #expect((host.control(label: "Second")?.frame[1] ?? 999) < (first.count == 4 ? first[1] : 0))
         #expect(keyboards([host.accessibilityTree()]) == 1)
         host.tap(host.control(label: "First"))
         host.render()

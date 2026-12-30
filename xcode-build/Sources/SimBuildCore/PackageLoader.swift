@@ -451,7 +451,17 @@ final class PackageLoader {
         }
         graph.add(target)
         if !(json["pluginUsages"] as? [Any] ?? []).isEmpty {
-            graph.diagnostics.warn("package target '\(name)' uses a build tool plugin, which is not run", path: directory)
+            // The usual one compiles the target's shaders, which SwiftPM's command line leaves alone. simbuild does that by itself.
+            let shaders = target.sources.contains { fileRole($0.path) == .metal } ? [] : Files.walk(root, skip: { _ in false }).filter { fileRole($0) == .metal }
+            if shaders.isEmpty || kind == .binary {
+                graph.diagnostics.warn("package target '\(name)' uses a build tool plugin, which is not run", path: directory)
+            } else {
+                target.sources += shaders.map { SourceFile(path: root.appending(path: $0)) }
+                let known = Set(target.headers.map(\.path))
+                for path in Files.walk(root, skip: { _ in false }) where fileRole(path) == .header && !known.contains(root.appending(path: path)) {
+                    target.headers.append(HeaderFile(path: root.appending(path: path), visibility: .project))
+                }
+            }
         }
         for dependency in json["dependencies"] as? [[String: Any]] ?? [] {
             guard let list = dependency.values.first as? [Any], applies(list.last, to: identity, traits: traits) else { continue }

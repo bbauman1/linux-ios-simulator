@@ -93,12 +93,34 @@ typedef NS_ENUM(NSInteger, UICollectionUpdateAction) { UICollectionUpdateActionI
 - (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)preferred withOriginalAttributes:(UICollectionViewLayoutAttributes *)original;
 - (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)proposed withScrollingVelocity:(CGPoint)velocity;
 - (void)registerClass:(nullable Class)viewClass forDecorationViewOfKind:(NSString *)kind;
+- (nullable UICollectionViewLayoutAttributes *)initialLayoutAttributesForAppearingDecorationElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
+- (nullable UICollectionViewLayoutAttributes *)finalLayoutAttributesForDisappearingDecorationElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
+/// Around a change of the view's size, with the old bounds; the second runs inside the animation if there is one.
+- (void)prepareForAnimatedBoundsChange:(CGRect)oldBounds;
+- (void)finalizeAnimatedBoundsChange;
+/// Around a change from one layout to another.
+- (void)prepareForTransitionToLayout:(UICollectionViewLayout *)newLayout NS_SWIFT_NAME(prepareForTransition(to:));
+- (void)prepareForTransitionFromLayout:(UICollectionViewLayout *)oldLayout NS_SWIFT_NAME(prepareForTransition(from:));
+- (void)finalizeLayoutTransition;
+/// While an item is dragged, and when it is put down.
+- (UICollectionViewLayoutInvalidationContext *)invalidationContextForInteractivelyMovingItems:(NSArray<NSIndexPath *> *)targetIndexPaths withTargetPosition:(CGPoint)targetPosition previousIndexPaths:(NSArray<NSIndexPath *> *)previousIndexPaths previousPosition:(CGPoint)previousPosition;
+- (UICollectionViewLayoutInvalidationContext *)invalidationContextForEndingInteractiveMovementOfItemsToFinalIndexPaths:(NSArray<NSIndexPath *> *)indexPaths previousIndexPaths:(NSArray<NSIndexPath *> *)previousIndexPaths movementCancelled:(BOOL)movementCancelled;
+/// For layouts to override. Nothing asks them: the views follow what `layoutAttributesForElementsInRect:` gives.
+- (NSArray<NSIndexPath *> *)indexPathsToDeleteForSupplementaryViewOfKind:(NSString *)kind;
+- (NSArray<NSIndexPath *> *)indexPathsToDeleteForDecorationViewOfKind:(NSString *)kind;
+- (NSArray<NSIndexPath *> *)indexPathsToInsertForSupplementaryViewOfKind:(NSString *)kind;
+- (NSArray<NSIndexPath *> *)indexPathsToInsertForDecorationViewOfKind:(NSString *)kind;
+/// The direction the layout was written in: the device's.
+@property(nonatomic, readonly) UIUserInterfaceLayoutDirection developmentLayoutDirection;
 @end
+typedef NS_ENUM(NSInteger, UICollectionViewFlowLayoutSectionInsetReference) { UICollectionViewFlowLayoutSectionInsetFromContentInset, UICollectionViewFlowLayoutSectionInsetFromSafeArea, UICollectionViewFlowLayoutSectionInsetFromLayoutMargins };
 
 @interface UICollectionViewFlowLayout : UICollectionViewLayout
 @property(nonatomic) CGFloat minimumLineSpacing, minimumInteritemSpacing;
 @property(nonatomic) CGSize itemSize, estimatedItemSize, headerReferenceSize, footerReferenceSize;
 @property(nonatomic) UIEdgeInsets sectionInset;
+/// What the sides of `sectionInset` are measured from.
+@property(nonatomic) UICollectionViewFlowLayoutSectionInsetReference sectionInsetReference;
 @property(nonatomic) UICollectionViewScrollDirection scrollDirection;
 @property(nonatomic) BOOL sectionHeadersPinToVisibleBounds, sectionFootersPinToVisibleBounds;
 @end
@@ -118,6 +140,9 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 @property(nullable, nonatomic, readonly, copy) NSString *reuseIdentifier;
 - (void)prepareForReuse;
 - (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)attributes;
+/// Around a change of the collection view's layout.
+- (void)willTransitionFromLayout:(UICollectionViewLayout *)oldLayout toLayout:(UICollectionViewLayout *)newLayout NS_SWIFT_NAME(willTransition(from:to:));
+- (void)didTransitionFromLayout:(UICollectionViewLayout *)oldLayout toLayout:(UICollectionViewLayout *)newLayout NS_SWIFT_NAME(didTransition(from:to:));
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes;
 @end
 
@@ -250,6 +275,9 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 /// The menu that opens when an item is held. The second is the older way, for one item.
 - (nullable UIContextMenuConfiguration *)collectionView:(UICollectionView *)collectionView contextMenuConfigurationForItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths point:(CGPoint)point;
 - (nullable UIContextMenuConfiguration *)collectionView:(UICollectionView *)collectionView contextMenuConfigurationForItemAtIndexPath:(NSIndexPath *)indexPath point:(CGPoint)point;
+- (nullable UITargetedPreview *)collectionView:(UICollectionView *)collectionView contextMenuConfiguration:(UIContextMenuConfiguration *)configuration highlightPreviewForItemAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(collectionView(_:contextMenuConfiguration:highlightPreviewForItemAt:));
+- (void)collectionView:(UICollectionView *)collectionView willDisplayContextMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator NS_SWIFT_NAME(collectionView(_:willDisplayContextMenu:animator:));
+- (void)collectionView:(UICollectionView *)collectionView willEndContextMenuInteractionWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator NS_SWIFT_NAME(collectionView(_:willEndContextMenuInteraction:animator:));
 - (void)collectionView:(UICollectionView *)collectionView willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionCommitAnimating>)animator;
 - (void)collectionView:(UICollectionView *)collectionView didDeselectItemAtIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath;
@@ -282,6 +310,9 @@ typedef NS_ENUM(NSInteger, UICollectionViewSelfSizingInvalidation) { UICollectio
 @property(nullable, nonatomic, weak) id<UICollectionViewDataSource> dataSource;
 @property(nullable, nonatomic, weak) id<UICollectionViewDelegate> delegate;
 @property(nullable, nonatomic, strong) UIView *backgroundView;
+- (nullable NSIndexPath *)indexPathForSupplementaryView:(UICollectionReusableView *)supplementaryView;
+/// Nil while the delegate has no menus.
+@property(nullable, nonatomic, readonly, strong) UIContextMenuInteraction *contextMenuInteraction;
 @property(nonatomic) BOOL allowsSelection, allowsMultipleSelection, allowsSelectionDuringEditing, allowsMultipleSelectionDuringEditing;
 @property(nonatomic, getter=isEditing) BOOL editing;
 @property(nullable, nonatomic, weak) id<UICollectionViewDataSourcePrefetching> prefetchDataSource;

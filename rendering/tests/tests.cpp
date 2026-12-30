@@ -793,6 +793,32 @@ static void glass_shade() {
         sr_release(root);
     }
 }
+// The light along the edge on its own, over what lies in the glass.
+static void glass_light() {
+    for (bool dark : {false, true}) for (bool round : {false, true}) {
+        const auto draw = [&](bool apart, bool filled) {
+            SrContext *c = sr_context_create_bitmap(400, 300, 2);
+            const SrRect all = sr_rect(0, 0, 200, 150);
+            sr_context_set_fill_color(c, {0.3, 0.3, 0.3, 1});
+            sr_context_fill_rect(c, all);
+            if (round) { SrPath *p = sr_path_create(); sr_path_add_ellipse(p, sr_rect(-100, -100, 400, 350)); sr_context_clip_path(c, p, false); sr_release(p); }
+            const SrGlassShape shape = {sr_rect(20, 30, 160, 90), 28};
+            SrGlassStyle style = {SR_GLASS_REGULAR, dark, {0, 0, 0, 0}, 0, apart ? SR_GLASS_WITHOUT_LIGHT : SR_GLASS_WITH_LIGHT};
+            sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+            if (filled) { sr_context_set_fill_color(c, {0.5, 0.5, 0.5, 1}); sr_context_fill_rect(c, sr_rect(60, 30, 80, 90)); }
+            style.light = SR_GLASS_ONLY_LIGHT;
+            if (apart) sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+            SrImage *image = sr_context_copy_image(c);
+            Pixels p = read(image);
+            sr_release(image); sr_release(c);
+            return p;
+        };
+        const Pixels one = draw(false, false), two = draw(true, false), under = draw(false, true), over = draw(true, true);
+        for (int y : {59, 60, 61, 62, 64, 68, 150, 236, 238}) CHECK(std::abs(one.at(200, y)[1] - two.at(200, y)[1]) <= 3);
+        CHECK(under.at(200, 61)[1] == 128 && over.at(200, 61)[1] > 140 && over.at(200, 150)[1] == 128);
+        CHECK(std::memcmp(one.at(200, 40), over.at(200, 40), 4) == 0);
+    }
+}
 // Text far from its surroundings in brightness: it keeps its side of them through regular glass, and doesn't turn inside out.
 static void glass_text() {
     for (bool dark : {false, true}) {
@@ -1750,6 +1776,9 @@ static void shaders() {
     SrShader *s = make("swapped", {{SR_SHADER_FLOATS, &one, 1}});
     Pixels p = draw(2, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
     CHECK(is(p.at(30, 20), 0, 51, 255) && is(p.at(10, 20), 0, 0, 0, 0));
+    // What the view draws outside of its frame is changed too, and isn't cut off.
+    p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{10, 5}, {10, 10}}, {0, 0}); fill(c, {{5, 2}, {30, 16}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(7, 3), 0, 51, 255) && is(p.at(33, 16), 0, 51, 255) && is(p.at(15, 10), 0, 51, 255) && is(p.at(2, 10), 0, 0, 0, 0) && is(p.at(37, 10), 0, 0, 0, 0));
     // A shader of another kind changes nothing.
     p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
     CHECK(is(p.at(15, 10), 255, 51, 0));
@@ -2512,6 +2541,53 @@ static void kept_layers() {
         CHECK(worst <= 1);
     }
 }
+static void pinned_layers() {
+    // A page with a shadow scrolls while its header with glass stays in place. The header's picture is kept, and every frame looks
+    // like one drawn from nothing: also when the header changes, and when something comes in from outside, first with its shadow.
+    constexpr int kFrames = 40;
+    std::vector<Pixels> got[2];
+    SrSurface *s = sr_surface_create(300, 400, 2);
+    for (int fresh = 0; fresh < 2; fresh++) for (int k = 0; k < kFrames; k++) {
+        const double up = k * 13;
+        SrLayer *root = box({{0, 0}, {300, 400}}, {.8, .9, 1, 1}), *page = box({{0, -up}, {300, 1200}}, none, root);
+        for (int i = 0; i < 6; i++) box({{0, i * 70.}, {300, 30}}, {i / 6., .3, 1 - i / 6., 1}, root), sr_layer_set_number(page, SR_Z_POSITION, 1);
+        sr_layer_set_number(page, SR_SHADOW_OPACITY, .5);
+        sr_layer_set_number(page, SR_SHADOW_RADIUS, 6);
+        box({{40, 20}, {100, 60}}, {.9, .2, .3, 1}, page);  // leaves at the top
+        box({{0, up + 340}, {300, 60}}, {1, .9, .7, 1}, page);
+        SrLayer *late = box({{60, 760}, {120, 50}}, none, page);
+        box({{0, 0}, {60, 50}}, {.1, .6, .3, 1}, late), box({{70, 0}, {50, 50}}, {.1, .2, .3, 1}, late);
+        sr_layer_set_number(late, SR_SHADOW_OPACITY, .8);
+        sr_layer_set_number(late, SR_SHADOW_RADIUS, 12);
+        const double above[2] = {0, -60};
+        sr_layer_set(late, SR_SHADOW_OFFSET, above, 2);
+        SrLayer *head = box({{0, up}, {300, 90}}, {1, 1, k > 10 && k < 14 ? 0. : 1., .5}, page);
+        box({{30, 30}, {90, 20}}, {.2, .2, .8, 1}, head);
+        glass({{20, 20}, {220, 50}}, 25, SR_GLASS_REGULAR, head);
+        if (fresh) {
+            // After a few other frames, nothing is kept
+            for (int i = 0; i < 10; i++) {
+                SrLayer *plain = box({{0, 0}, {20, 20}}, {i / 10., 0, 0, 1});
+                SrSurface *small = sr_surface_create(20, 20, 1);
+                sr_surface_render(small, plain, i, {1, 1, 1, 1});
+                sr_release(small); sr_release(plain);
+            }
+            sr_release(s);
+            s = sr_surface_create(300, 400, 2);
+        }
+        sr_surface_render(s, root, k, {1, 1, 1, 1});
+        SrImage *copy = sr_surface_copy_image(s);
+        got[fresh].push_back(read(copy));
+        sr_release(copy); sr_release(root);
+    }
+    for (int k = 0; k < kFrames; k++) {
+        int most = 0;
+        for (size_t i = 0; i < got[0][k].v.size(); i++) most = std::max(most, std::abs(got[0][k].v[i] - got[1][k].v[i]));
+        if (most > 3) printf("pinned_layers frame %d: %d\n", k, most);
+        CHECK(most <= 3);  // the small shadow's own kept picture is off by up to 3
+    }
+    sr_release(s);
+}
 static void steady_shadows() {
     // A see-through page with a faint shadow of its own holds a wide shadow and a bar. As it slides, the shadow stays the same next to the bar.
     for (const double scale : {1., 1.5, 3.}) for (const double fade : {.8, 1.}) for (int solid = 0; solid < 2; solid++) for (const double from : {4., 260.}) {
@@ -2986,7 +3062,7 @@ static void pictures_by_rows() {
     uint32_t seed = 11;
     auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
     int most = 0;
-    for (int scene = 0; scene < 60; scene++) {
+    for (int scene = 0; scene < 120; scene++) {
         std::vector<uint8_t> px, pixels[2];
         seed = 104729 * (scene + 1);
         const bool clear = scene % 3 != 0;
@@ -2998,6 +3074,15 @@ static void pictures_by_rows() {
         for (int y = 0; y < 30; y++) for (int x = 10; x < 13; x++) std::memcpy(&px[(size_t)(y * 24 + x) * 4], &px[(size_t)(y * 24 + 10) * 4], 4);  // the part that stretches
         if (scene % 4 == 1) for (int y = 9; y < 12; y++) std::memset(&px[(size_t)(y * 24 + 10) * 4], 0, 12);  // nothing in the middle, as in an outline
         SrImage *i = sr_image_create_rgba(px.data(), 24, 30, 24 * 4, true, 1);
+        std::vector<uint8_t> other(px.size());
+        if (scene % 5 == 2) {  // red and blue the other way round
+            SrContext *c = sr_context_create_bitmap_on(other.data(), 24, 30, 24 * 4, SR_PIXELS_BGRA, 1);
+            sr_context_draw_image(c, i, sr_rect(0, 0, 24, 30));
+            sr_release(i);
+            i = sr_context_copy_image(c);
+            sr_release(c);
+        }
+        const bool anywhere = scene >= 60;  // between columns too, stretched, and tinted
         const uint32_t start = seed;
         for (int direct = 0; direct < 2; direct++) {
             seed = start;
@@ -3014,8 +3099,13 @@ static void pictures_by_rows() {
                     sr_release(round);
                 }
                 if (any(0, 1) < .3) sr_context_set_alpha(c, any(.2, 1));
-                const double x = std::floor(any(-20, 450)), y = any(-20, 450);
-                if (any(0, 1) < .4) sr_context_draw_image(c, i, sr_rect(x, y, 24, 30));
+                const double x = anywhere ? any(-20, 450) : std::floor(any(-20, 450)), y = any(-20, 450);
+                if (anywhere) {
+                    const double kind = any(0, 1), across = any(24, 90), down = any(30, 130);
+                    const SrRect r = kind < .3 ? sr_rect(x, y, 24, 30) : kind < .4 ? sr_rect(std::floor(x), std::floor(y), 24, 30) : sr_rect(x, y, across, down);
+                    if (step % 3) sr_context_draw_image(c, i, r);
+                    else sr_context_draw_image_tinted(c, i, r, sr_rgba(any(0, 1), any(0, 1), any(0, 1), any(.3, 1)));
+                } else if (any(0, 1) < .4) sr_context_draw_image(c, i, sr_rect(x, y, 24, 30));
                 else sr_context_draw_image_nine(c, i, 12, 10, 15, 11, sr_rect(x, y, std::floor(any(30, 200)), any(35, 120)));
                 sr_context_restore(c);
             }
@@ -3326,8 +3416,20 @@ static void empty_masked_layers() {
     CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
     SrLayer *deep = box(sr_rect(5, 5, 10, 10), green, box(sr_rect(0, 0, 20, 20), none, held));  // seen again as soon as anything further in draws
     CHECK(is(render(root, 40, 40, 1).at(10, 10), 0, 255, 0));
-    (void)deep;
-    sr_release(mask); sr_release(root);
+    // A shadow with a path of its own, as menus have it, needs nothing else in the layer.
+    sr_layer_set_number(deep, SR_HIDDEN, 1);
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
+    SrPath *cast = sr_path_create();
+    sr_path_add_rect(cast, sr_rect(0, 0, 40, 40));
+    for (SrLayer *l : {held, inner}) {
+        sr_layer_set_number(l, SR_HIDDEN, 0), sr_layer_set_color(l, SR_BACKGROUND_COLOR, none);
+        sr_layer_set_shadow_path(l, cast), sr_layer_set_color(l, SR_SHADOW_COLOR, blue);
+        sr_layer_set_number(l, SR_SHADOW_RADIUS, 0), sr_layer_set_point(l, SR_SHADOW_OFFSET, 0, 0), sr_layer_set_number(l, SR_SHADOW_OPACITY, 1);
+        CHECK(is(render(root, 40, 40, 1).at(10, 10), 0, 0, 255) && is(render(root, 40, 40, 1).at(30, 10), 255, 255, 255));
+        sr_layer_set_number(l, SR_SHADOW_OPACITY, 0);
+        CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
+    }
+    sr_release(cast); sr_release(mask); sr_release(root);
 }
 static void blending_layers() {
     std::vector<uint8_t> v(40 * 30 * 4);
@@ -3682,6 +3784,7 @@ int main() {
     glass_layers();
     glass_text();
     glass_shade();
+    glass_light();
     animations();
     clocks();
     repeated_images();
@@ -3708,6 +3811,7 @@ int main() {
     faint_parts_anywhere();
     direct_shadows();
     kept_layers();
+    pinned_layers();
     steady_shadows();
     blur_masks();
     recolored_backdrop();
