@@ -13,6 +13,7 @@ public struct CBError: CustomNSError, Hashable, Sendable {
 }
 open class CBUUID: NSObject, NSCopying, @unchecked Sendable {
   public let data: Data
+  public override init() { data = Data() }
   public init(string theString: String) {
     let digits = theString.filter { $0 != "-" }.compactMap(\.hexDigitValue)
     precondition([4, 8, 32].contains(digits.count) && theString.allSatisfy { $0.isHexDigit || $0 == "-" }, "\"\(theString)\" is not a Bluetooth identifier")

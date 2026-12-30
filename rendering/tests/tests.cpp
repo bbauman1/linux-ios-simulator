@@ -2538,6 +2538,53 @@ static void kept_layers() {
         CHECK(worst <= 1);
     }
 }
+static void pinned_layers() {
+    // A page with a shadow scrolls while its header with glass stays in place. The header's picture is kept, and every frame looks
+    // like one drawn from nothing: also when the header changes, and when something comes in from outside, first with its shadow.
+    constexpr int kFrames = 40;
+    std::vector<Pixels> got[2];
+    SrSurface *s = sr_surface_create(300, 400, 2);
+    for (int fresh = 0; fresh < 2; fresh++) for (int k = 0; k < kFrames; k++) {
+        const double up = k * 13;
+        SrLayer *root = box({{0, 0}, {300, 400}}, {.8, .9, 1, 1}), *page = box({{0, -up}, {300, 1200}}, none, root);
+        for (int i = 0; i < 6; i++) box({{0, i * 70.}, {300, 30}}, {i / 6., .3, 1 - i / 6., 1}, root), sr_layer_set_number(page, SR_Z_POSITION, 1);
+        sr_layer_set_number(page, SR_SHADOW_OPACITY, .5);
+        sr_layer_set_number(page, SR_SHADOW_RADIUS, 6);
+        box({{40, 20}, {100, 60}}, {.9, .2, .3, 1}, page);  // leaves at the top
+        box({{0, up + 340}, {300, 60}}, {1, .9, .7, 1}, page);
+        SrLayer *late = box({{60, 760}, {120, 50}}, none, page);
+        box({{0, 0}, {60, 50}}, {.1, .6, .3, 1}, late), box({{70, 0}, {50, 50}}, {.1, .2, .3, 1}, late);
+        sr_layer_set_number(late, SR_SHADOW_OPACITY, .8);
+        sr_layer_set_number(late, SR_SHADOW_RADIUS, 12);
+        const double above[2] = {0, -60};
+        sr_layer_set(late, SR_SHADOW_OFFSET, above, 2);
+        SrLayer *head = box({{0, up}, {300, 90}}, {1, 1, k > 10 && k < 14 ? 0. : 1., .5}, page);
+        box({{30, 30}, {90, 20}}, {.2, .2, .8, 1}, head);
+        glass({{20, 20}, {220, 50}}, 25, SR_GLASS_REGULAR, head);
+        if (fresh) {
+            // After a few other frames, nothing is kept
+            for (int i = 0; i < 10; i++) {
+                SrLayer *plain = box({{0, 0}, {20, 20}}, {i / 10., 0, 0, 1});
+                SrSurface *small = sr_surface_create(20, 20, 1);
+                sr_surface_render(small, plain, i, {1, 1, 1, 1});
+                sr_release(small); sr_release(plain);
+            }
+            sr_release(s);
+            s = sr_surface_create(300, 400, 2);
+        }
+        sr_surface_render(s, root, k, {1, 1, 1, 1});
+        SrImage *copy = sr_surface_copy_image(s);
+        got[fresh].push_back(read(copy));
+        sr_release(copy); sr_release(root);
+    }
+    for (int k = 0; k < kFrames; k++) {
+        int most = 0;
+        for (size_t i = 0; i < got[0][k].v.size(); i++) most = std::max(most, std::abs(got[0][k].v[i] - got[1][k].v[i]));
+        if (most > 3) printf("pinned_layers frame %d: %d\n", k, most);
+        CHECK(most <= 3);  // the small shadow's own kept picture is off by up to 3
+    }
+    sr_release(s);
+}
 static void steady_shadows() {
     // A see-through page with a faint shadow of its own holds a wide shadow and a bar. As it slides, the shadow stays the same next to the bar.
     for (const double scale : {1., 1.5, 3.}) for (const double fade : {.8, 1.}) for (int solid = 0; solid < 2; solid++) for (const double from : {4., 260.}) {
@@ -3366,8 +3413,20 @@ static void empty_masked_layers() {
     CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
     SrLayer *deep = box(sr_rect(5, 5, 10, 10), green, box(sr_rect(0, 0, 20, 20), none, held));  // seen again as soon as anything further in draws
     CHECK(is(render(root, 40, 40, 1).at(10, 10), 0, 255, 0));
-    (void)deep;
-    sr_release(mask); sr_release(root);
+    // A shadow with a path of its own, as menus have it, needs nothing else in the layer.
+    sr_layer_set_number(deep, SR_HIDDEN, 1);
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
+    SrPath *cast = sr_path_create();
+    sr_path_add_rect(cast, sr_rect(0, 0, 40, 40));
+    for (SrLayer *l : {held, inner}) {
+        sr_layer_set_number(l, SR_HIDDEN, 0), sr_layer_set_color(l, SR_BACKGROUND_COLOR, none);
+        sr_layer_set_shadow_path(l, cast), sr_layer_set_color(l, SR_SHADOW_COLOR, blue);
+        sr_layer_set_number(l, SR_SHADOW_RADIUS, 0), sr_layer_set_point(l, SR_SHADOW_OFFSET, 0, 0), sr_layer_set_number(l, SR_SHADOW_OPACITY, 1);
+        CHECK(is(render(root, 40, 40, 1).at(10, 10), 0, 0, 255) && is(render(root, 40, 40, 1).at(30, 10), 255, 255, 255));
+        sr_layer_set_number(l, SR_SHADOW_OPACITY, 0);
+        CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
+    }
+    sr_release(cast); sr_release(mask); sr_release(root);
 }
 static void blending_layers() {
     std::vector<uint8_t> v(40 * 30 * 4);
@@ -3749,6 +3808,7 @@ int main() {
     faint_parts_anywhere();
     direct_shadows();
     kept_layers();
+    pinned_layers();
     steady_shadows();
     blur_masks();
     recolored_backdrop();
