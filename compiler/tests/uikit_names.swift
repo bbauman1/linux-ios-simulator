@@ -162,5 +162,13 @@ let small = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4), format: s
 UIGraphicsImageRendererFormat.preferred().scale = 2
 UIGraphicsPDFRendererFormat.default().documentInfo = [:]
 check(small.image { _ in }.scale == 1 && small.jpegData(withCompressionQuality: 0.8) { _ in }.count > 100, "renderer formats")
+actor Shrinker {
+  func size(_ data: Data) -> CGSize? {
+    guard let image = UIImage(data: data), image.jpegData(compressionQuality: 0.5) != nil else { return nil }
+    return image.size
+  }
+}
+nonisolated func pixels(_ image: UIImage) -> CGFloat { image.size.width * image.scale }
+check(pixels(small.image { _ in }) == 4, "pictures off the main actor")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)

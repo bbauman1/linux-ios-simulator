@@ -36,6 +36,14 @@ final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
   func tableView(_ tableView: UITableView, didUpdateFocusIn context: UITableViewFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) { _ = context.nextFocusedIndexPath }
 }
 @MainActor func paint(_ r: UIGraphicsRenderer) -> CGFloat { r.format.bounds.width }
+// Pictures belong to no actor
+actor Shrinker {
+  func size(_ data: Data) -> CGSize? {
+    guard let image = UIImage(data: data), image.jpegData(compressionQuality: 0.5) != nil else { return nil }
+    return image.size
+  }
+}
+nonisolated func pixels(_ image: UIImage) -> CGFloat { image.size.width * image.scale }
 @main struct Main {
   @MainActor static func main() {
     var bad = 0
@@ -164,7 +172,12 @@ final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
     UIGraphicsImageRendererFormat.preferred().scale = 2
     UIGraphicsPDFRendererFormat.default().documentInfo = [:]
     check(small.image { _ in }.scale == 1 && small.jpegData(withCompressionQuality: 0.8) { _ in }.count > 100)
-    print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
-    exit(bad == 0 ? 0 : 1)
+    let shrunk = Task.detached { await Shrinker().size(small.pngData { _ in }) }
+    Task { @MainActor in
+      check(await shrunk.value == CGSize(width: 4, height: 4) && pixels(small.image { _ in }) == 4 && (small.image { _ in } as Any) is UIAccessibilityIdentification)
+      print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
+      exit(bad == 0 ? 0 : 1)
+    }
+    RunLoop.main.run()
   }
 }

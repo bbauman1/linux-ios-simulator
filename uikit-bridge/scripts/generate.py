@@ -59,6 +59,9 @@ DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"ide
                 {"springDuration": "0.5", "bounce": "0", "initialSpringVelocity": "0", "delay": "0", "options": "[]", "completion": "nil"}}
 MAIN_METHODS = {"makeContentView()"}
 NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction"}
+# A class that names a main actor protocol in its declaration belongs to the main actor as a whole. These are for any thread,
+# as in Apple's UIKit, so they adopt the protocol in an extension.
+ANY_THREAD = {"UIImage": {"UIAccessibilityIdentification"}}
 # Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
@@ -646,7 +649,7 @@ class Generator:
         if outer: self.line(f"extension {outer} {{")
         # `extension` members can't be overridden in Swift, so categories are part of the class here.
         copies = "NSCopying" in self.conforms[name] and not name.startswith("_") and not any("NSCopying" in self.conforms[a] for a in chain)
-        self.line(f"{iso}open class {short}{gen}: {', '.join([base] + protocols + SWIFT_PROTOCOLS.get(name, []) + (['NSCopying'] if copies else []))}, @unchecked Sendable {{")
+        self.line(f"{iso}open class {short}{gen}: {', '.join([base] + [p for p in protocols if p not in ANY_THREAD.get(name, ())] + SWIFT_PROTOCOLS.get(name, []) + (['NSCopying'] if copies else []))}, @unchecked Sendable {{")
         for member in SWIFT_MEMBERS.get(name, []): self.line("  " + member)
         if copies: self.line("  nonisolated open func copy(with zone: NSZone? = nil) -> Any { _frameworkCopy() }")
         own = [d for d in self.class_decls[name]]
@@ -666,6 +669,7 @@ class Generator:
         if name in MEMBERS: self.line("  " + MEMBERS[name])
         if name in LITERALS: self.line("  public required convenience " + LITERALS[name])
         self.line("}")
+        for p in ANY_THREAD.get(name, ()): self.line(f"extension {name}: {p} {{}}")
         if name in NARROWED:
             # Subclasses give this property a narrower type, which Swift only allows for a property that isn't a member of the class.
             d = next(d for d in own if d.name == NARROWED[name]); start = len(self.out)
