@@ -52,7 +52,7 @@ open class AVCaptureFileOutput: AVCaptureOutput, @unchecked Sendable {
       var lying = tape.view; lying.angle = 0; lying.mirrored = false
       var a = ["-v", "error", "-nostdin", "-y"] + (film.isStill ? ["-loop", "1", "-framerate", "30"] : ["-stream_loop", "-1", "-ss", String(Film.place(tape.began))]) + Media.source(film.url)
       if tape.listens { a += ear.map { ["-stream_loop", "-1"] + Media.source($0) } ?? ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono"] }
-      a += ["-map", "0:v:0"] + (tape.listens ? ["-map", "1:a:0", "-c:a", "aac"] : []) + ["-t", String(length), "-vf", "fps=30," + lying.filter + (tape.view.mirrored ? turn % 180 == 0 ? ",hflip" : ",vflip" : ""), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-f", tape.file.pathExtension.lowercased() == "mp4" ? "mp4" : "mov", "file:" + raw.path]
+      a += ["-map", "0:v:0"] + (tape.listens ? ["-map", "1:a:0", "-c:a", "aac"] : []) + ["-t", String(length), "-vf", "fps=30," + lying.filter + (tape.view.mirrored ? turn % 180 == 0 ? ",hflip" : ",vflip" : ""), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"] + VideoColors.hd.arguments + ["-movflags", "+faststart", "-f", tape.file.pathExtension.lowercased() == "mp4" ? "mp4" : "mov", "file:" + raw.path]
       var done = false
       if let (p, out) = Media.start("ffmpeg", a) { _ = out.readDataToEndOfFile(); p.finish(); done = p.terminationStatus == 0 }
       if turn != 0 {
