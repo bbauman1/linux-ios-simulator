@@ -2094,6 +2094,32 @@ static void TestMissedMembers(void) {
   CHECK([told.lastObject isEqual:UIWindowDidBecomeHiddenNotification] && [told containsObject:UIWindowDidResignKeyNotification], "windows tell at the end: %s", told.description.UTF8String);
   for (id x in tokens) [NSNotificationCenter.defaultCenter removeObserver:x];
 }
+static void TestSubtitles(NSString *dir) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  UIViewController *page = [UIViewController new];
+  page.view.backgroundColor = UIColor.systemBackgroundColor;
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:page];
+  w.rootViewController = nav;
+  [w makeKeyAndVisible];
+  page.title = @"Trips";
+  SIMHostAdvance(0.1);
+  CGFloat plain = nav.navigationBar.frame.size.height, first = page.view.safeAreaInsets.top;
+  page.navigationItem.subtitle = @"3 this week";
+  SIMHostAdvance(0.1);
+  nav.navigationBar.accessibilityIdentifier = @"bar";  // it answers to the title otherwise
+  CGRect a = FrameOf(@"Trips"), b = FrameOf(@"3 this week");
+  CHECK(!CGRectIsNull(b) && nav.navigationBar.frame.size.height == plain && fabs(CGRectGetMidX(a) - CGRectGetMidX(b)) < 1 && fabs(CGRectGetMaxY(a) - CGRectGetMinY(b)) < 1, "small title and subtitle: %g %g", CGRectGetMaxY(a), CGRectGetMinY(b));
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"subtitle-small.png"]);
+  nav.navigationBar.prefersLargeTitles = YES;
+  page.navigationItem.largeTitle = @"All trips"; page.navigationItem.largeSubtitle = @"In the whole year";
+  SIMHostAdvance(0.1); SIMHostAdvance(0.1);
+  a = FrameOf(@"All trips"); b = FrameOf(@"In the whole year");
+  CHECK(!CGRectIsNull(b) && a.origin.x == b.origin.x && page.view.safeAreaInsets.top > first + 60 && CGRectGetMaxY(b) <= page.view.safeAreaInsets.top, "large title and subtitle: %g, page from %g", CGRectGetMaxY(b), page.view.safeAreaInsets.top);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"subtitle-large.png"]);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -8487,7 +8513,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -8578,7 +8604,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
+    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

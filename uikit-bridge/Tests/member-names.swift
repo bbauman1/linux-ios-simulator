@@ -128,6 +128,9 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     _ = [UIListContentConfiguration.header(), .footer(), .plainFooter(), .extraProminentInsetGroupedHeader(), .sidebarHeader(), .sidebarCell(), .sidebarSubtitleCell(), .accompaniedSidebarCell(), .accompaniedSidebarSubtitleCell()]
     _ = [UIBackgroundConfiguration.listSidebarCell(), .listAccompaniedSidebarCell()]
     _ = [UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification, UIWindow.didBecomeKeyNotification, UIWindow.didResignKeyNotification]
+    let bars = UINavigationItem(title: "T"); bars.subtitle = "S"; bars.largeTitle = "L"; bars.largeSubtitle = "LS"; bars.subtitleView = nil; bars.largeSubtitleView = UIView()
+    bars.attributedSubtitle = AttributedString("Styled"); bars.attributedTitle = nil; check(bars.attributedSubtitle.map { String($0.characters) } == "Styled" && bars.largeAttributedSubtitle == nil, "subtitles")
+    let looks = UINavigationBarAppearance(); looks.subtitleTextAttributes = [.foregroundColor: UIColor.red]; check(looks.subtitleTextAttributes.count == 1 && looks.largeSubtitleTextAttributes.isEmpty, "looks of subtitles")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

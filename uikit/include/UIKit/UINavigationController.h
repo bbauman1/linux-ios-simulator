@@ -110,6 +110,16 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 - (instancetype)initWithTitle:(NSString *)title;
 @property(nullable, nonatomic, copy) NSString *title, *backButtonTitle;
 @property(nullable, nonatomic, strong) UIView *titleView;
+/// The words of the large title, if they aren't those of `title`.
+@property(nullable, nonatomic, copy) NSString *largeTitle;
+/// Small text under the title. The large title shows `largeSubtitle`, and `subtitle` if there is none. A view stands in for the text.
+/// The sizes are not measured yet.
+@property(nullable, nonatomic, copy) NSString *subtitle, *largeSubtitle;
+@property(nullable, nonatomic, strong) UIView *subtitleView, *largeSubtitleView;
+/// These win over the plain ones.
+@property(nullable, nonatomic, copy) NSAttributedString *attributedTitle NS_SWIFT_NAME(_attributedTitle);
+@property(nullable, nonatomic, copy) NSAttributedString *attributedSubtitle NS_SWIFT_NAME(_attributedSubtitle);
+@property(nullable, nonatomic, copy) NSAttributedString *largeAttributedSubtitle NS_SWIFT_NAME(_largeAttributedSubtitle);
 @property(nullable, nonatomic, strong) UIBarButtonItem *backBarButtonItem, *leftBarButtonItem, *rightBarButtonItem;
 @property(nullable, nonatomic, copy) NSArray<UIBarButtonItem *> *leftBarButtonItems, *rightBarButtonItems;
 @property(nonatomic) BOOL hidesBackButton, leftItemsSupplementBackButton;

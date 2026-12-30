@@ -173,3 +173,8 @@ extension UIMenu {
 extension UIFocusSystem {
     public class func focusSystem(for environment: any UIFocusEnvironment) -> UIFocusSystem? { UIFocusSystem(for: environment) }
 }
+extension UINavigationItem {
+    public var attributedTitle: AttributedString? { get { _attributedTitle.map { AttributedString($0) } } set { _attributedTitle = newValue.map { NSAttributedString($0) } } }
+    public var attributedSubtitle: AttributedString? { get { _attributedSubtitle.map { AttributedString($0) } } set { _attributedSubtitle = newValue.map { NSAttributedString($0) } } }
+    public var largeAttributedSubtitle: AttributedString? { get { _largeAttributedSubtitle.map { AttributedString($0) } } set { _largeAttributedSubtitle = newValue.map { NSAttributedString($0) } } }
+}
