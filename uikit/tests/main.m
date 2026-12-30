@@ -1091,6 +1091,26 @@ static void TestEffects(void) {
   UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:glass];
   glass.tintColor = nil;  // the view has its own copy
   CHECK(((UIGlassEffect *)v.effect).tintColor != nil && v.contentView.superview == v);
+  // An app can keep some of the filters of a blur, and then nothing else of it is drawn.
+  UIVisualEffectView *soft = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleLight]];
+  CALayer *behind = soft.layer.sublayers[0];
+  UIView *behindView = (UIView *)behind.delegate;
+  CHECK([[behind.filters valueForKey:@"description"] isEqual:(@[ @"colorSaturate", @"gaussianBlur" ])] && Read(behindView, SR_MATERIAL) != 0);
+  behind.filters = [behind.filters filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(id f, NSDictionary *d) { return [[f description] isEqual:@"gaussianBlur"]; }]];
+  NEAR(Read(behindView, SR_MATERIAL), 0, 0); NEAR(Read(behindView, SR_BACKDROP_BLUR_RADIUS), 30, 0); NEAR(Read(behindView, SR_BACKDROP_SATURATION), 1, 0);
+  [behind setValue:@12 forKeyPath:@"filters.gaussianBlur.inputRadius"];
+  NEAR(Read(behindView, SR_BACKDROP_BLUR_RADIUS), 12, 0); CHECK([[behind valueForKeyPath:@"filters.gaussianBlur.inputRadius"] isEqual:@12]);
+  CABasicAnimation *sharpen = [CABasicAnimation animationWithKeyPath:@"filters.gaussianBlur.inputRadius"];
+  sharpen.fromValue = @20; sharpen.toValue = @0; sharpen.duration = 1;
+  [behind addAnimation:sharpen forKey:@"sharpen"];
+  double seen = 0;
+  sr_layer_get_presentation(behind.srLayer, SR_BACKDROP_BLUR_RADIUS, sr_layer_convert_time(behind.srLayer, SIMNow()), &seen, 1);
+  CHECK(seen > 15);  // the value itself is 12
+  [behind removeAllAnimations];
+  [soft traitCollectionDidChange:nil];
+  NEAR(Read(behindView, SR_MATERIAL), 0, 0);
+  soft.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
+  CHECK(Read(behindView, SR_MATERIAL) != 0 && Read(behindView, SR_BACKDROP_BLUR_RADIUS) == 0 && behind.filters.count == 2);
   UIGlassContainerEffect *group = [UIGlassContainerEffect new];
   group.spacing = 12;
   UIVisualEffectView *all = [[UIVisualEffectView alloc] initWithEffect:group];
@@ -1545,6 +1565,13 @@ static void TestSmallNames(void) {
   __block NSTimeInterval d = 0;
   [UIView animateWithDuration:0.7 animations:^{ d = UIView.inheritedAnimationDuration; }];
   NEAR(d, 0.7, 0.001); CHECK(UIView.inheritedAnimationDuration == 0 && v.layer.mask == m.layer);
+  // A mask is outside the tree, but its views are laid out all the same.
+  UIView *inner = [UIView new];
+  inner.autoresizingMask = UIViewAutoresizingNone; inner.translatesAutoresizingMaskIntoConstraints = NO;
+  [m addSubview:inner];
+  [NSLayoutConstraint activateConstraints:@[ [inner.widthAnchor constraintEqualToAnchor:m.widthAnchor], [inner.heightAnchor constraintEqualToConstant:20], [inner.topAnchor constraintEqualToAnchor:m.topAnchor], [inner.leftAnchor constraintEqualToAnchor:m.leftAnchor] ]];
+  [c.view layoutIfNeeded];
+  NEAR(inner.frame.size.width, 50, 0.01); NEAR(inner.frame.size.height, 20, 0.01);
   UIPointerInteraction *p = [[UIPointerInteraction alloc] initWithDelegate:nil];
   [v addInteraction:p];
   CHECK(p.view == v && [[UIPointerRegion regionWithRect:v.bounds identifier:@"a"] isEqual:[UIPointerRegion regionWithRect:v.bounds identifier:@"a"]]);
@@ -3656,6 +3683,33 @@ static void TestDrawingState(void) {
   [l setValue:NSNull.null forKey:@"contentsMultiplyColor"];
   CHECK(PixelAt(shown(), 5, 10, 1) == 1);
 
+  // Display P3: pixels an app writes itself are converted for the screen, and colours it draws come out as they were.
+  CGColorSpaceRef p3 = CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3);
+  uint32_t raw[4];
+  CGContextRef own = CGBitmapContextCreate(raw, 2, 2, 8, 8, p3, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+  for (int i = 0; i < 4; i++) raw[i] = 0xffc86432;  // 200, 100, 50
+  CGImageRef written = CGBitmapContextCreateImage(own);
+  UIImage *look = [UIImage imageWithCGImage:written];
+  NEAR(PixelAt(look, 0, 0, 0), 215 / 255.0, 0.01); NEAR(PixelAt(look, 0, 0, 1), 93 / 255.0, 0.01); NEAR(PixelAt(look, 0, 0, 2), 31 / 255.0, 0.01);
+  CGContextSetFillColorWithColor(own, [UIColor colorWithRed:0 green:0.5 blue:1 alpha:1].CGColor);
+  CGContextFillRect(own, CGRectMake(0, 0, 2, 2));
+  CHECK((raw[0] & 0xff) < 255 && (raw[0] >> 16 & 0xff) > 0);  // P3 values in memory
+  CGImageRef painted = CGBitmapContextCreateImage(own);
+  look = [UIImage imageWithCGImage:painted];
+  NEAR(PixelAt(look, 0, 0, 0), 0, 0.02); NEAR(PixelAt(look, 0, 0, 1), 0.5, 0.01); NEAR(PixelAt(look, 0, 0, 2), 1, 0.01);
+  CGFloat ones[] = {1, 1, 1, 1};
+  CGColorRef white = CGColorCreate(p3, ones);
+  NEAR(CGColorGetComponents(white)[0], 1, 0.001); NEAR(CGColorGetComponents(white)[2], 1, 0.001);
+  CGColorRelease(white); CGImageRelease(written); CGImageRelease(painted); CGContextRelease(own); CGColorSpaceRelease(p3);
+  // The tint of a picture is that same value, so setting it again changes nothing.
+  UIImageView *tinted = [[UIImageView alloc] initWithImage:[draw(^(CGContextRef c) { CGContextFillRect(c, CGRectMake(0, 0, 20, 20)); }) imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
+  tinted.tintColor = [UIColor colorWithRed:0 green:0.5 blue:1 alpha:1];
+  UIImage *(^tint)(void) = ^{ return draw(^(CGContextRef c) { [tinted.layer renderInContext:c]; }); };
+  NEAR(PixelAt(tint(), 5, 10, 1), 0.5, 0.01);
+  CHECK(CGColorEqualToColor((__bridge CGColorRef)[tinted.layer valueForKey:@"contentsMultiplyColor"], tinted.tintColor.CGColor));
+  [tinted.layer setValue:(id)tinted.tintColor.CGColor forKey:@"contentsMultiplyColor"];
+  NEAR(PixelAt(tint(), 5, 10, 1), 0.5, 0.01);
+
   // Every thread has its own current context, image context, traits and transactions.
   __block int wrong = 0;
   dispatch_apply(8, dispatch_get_global_queue(0, 0), ^(size_t n) {
@@ -4922,7 +4976,7 @@ static void TestServices(NSString *dir) {
 
   UIStatusBarManager *bar = gWindow.windowScene.statusBarManager;
   UIViewController *was = gWindow.rootViewController;
-  NEAR(bar.statusBarFrame.size.height, 59, 0.1);
+  NEAR(bar.statusBarFrame.size.height, 54, 0.1);  // the safe area is 59
   UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
   gWindow.rootViewController = n;
   CHECK(!bar.statusBarHidden && bar.statusBarStyle == UIStatusBarStyleDefault);
@@ -6065,6 +6119,28 @@ static void TestLayerContents(void) {
   sr_layer_get(v.layer.srLayer, SR_COLOR_MATRIX, m, 20);
   NEAR(m[0], 1, 0); NEAR(m[4], 0, 0);
   v.layer.filters = nil;
+  // A portal shows a view again, even one that is faded out, and its touches go there.
+  UIView *shownView = [[UIView alloc] initWithFrame:CGRectMake(100, 100, 10, 10)], *copy = [NSClassFromString(@"_UIPortalView") new];
+  shownView.backgroundColor = UIColor.redColor; shownView.alpha = 0;
+  copy.frame = CGRectMake(20, 20, 30, 30);
+  [root addSubview:shownView]; [root addSubview:copy];
+  UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(120, 120)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [root.layer renderInContext:c.CGContext]; }]; };
+  [copy setValue:shownView forKey:@"sourceView"];
+  int px = UIScreen.mainScreen.scale;
+  UIImage *shown = shot();
+  NEAR(PixelAt(shown, 25 * px, 25 * px, 0), 1, 0.02); NEAR(PixelAt(shown, 25 * px, 25 * px, 1), 0, 0.02);
+  [copy setValue:@YES forKey:@"matchesPosition"];
+  shown = shot();
+  NEAR(PixelAt(shown, 105 * px, 105 * px, 0), 1, 0.02); NEAR(PixelAt(shown, 105 * px, 105 * px, 1), 0, 0.02);
+  CHECK([copy hitTest:CGPointMake(5, 5) withEvent:nil] == nil);
+  [copy setValue:nil forKey:@"sourceView"];
+  // The radius of a corner grows with the context's scale.
+  CGMutablePathRef corner = CGPathCreateMutable();
+  CGAffineTransform three = CGAffineTransformMakeScale(3, 3);
+  CGPathMoveToPoint(corner, &three, 0, 16);
+  CGPathAddArcToPoint(corner, &three, 0, 0, 16, 0, 16);
+  NEAR(CGPathGetCurrentPoint(corner).x, 48, 0.01); NEAR(CGPathGetCurrentPoint(corner).y, 0, 0.01);
+  CGPathRelease(corner);
   // A sublayer that a backdrop's filter takes as its input isn't drawn.
   CALayer *backdrop = [NSClassFromString(@"CABackdropLayer") layer];
   id variable = [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:@"variableBlur"];
