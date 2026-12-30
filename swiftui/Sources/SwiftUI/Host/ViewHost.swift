@@ -90,11 +90,11 @@ import Foundation
         editing = TextEditing(self)
         self.environment.editing = editing
         root = RootNode(NodeContext(host: self, parent: nil))
-        root.show(PresentationRoot(content: rootView), self.environment)
+        root.show(PresentationRoot(content: RootContent(rootView)), self.environment)
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: view), environment)
+        root.show(PresentationRoot(content: RootContent(view)), environment)
         needsLayout = true
         requestUpdate()
     }
@@ -235,6 +235,12 @@ import Foundation
     @discardableResult public func tap(at point: CGPoint) -> Bool {
         let hits = interactions(at: point)
         for (interaction, unit) in hits {
+            // A drag that starts at once also hears a finger that only touches.
+            if interaction.isEnabled, interaction.onTap == nil, interaction.drag?.minimumDistance == 0 {
+                let now = ProcessInfo.processInfo.systemUptime
+                touchBegan(at: point, time: now); touchEnded(at: point, time: now + 0.05)
+                return true
+            }
             guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }
             guard interaction.isEnabled else { return true }
             if let text = interaction.text, let place = place(of: interaction) { editing.tap(text, at: CGPoint(x: point.x - place.x, y: point.y - place.y), count: 1) }

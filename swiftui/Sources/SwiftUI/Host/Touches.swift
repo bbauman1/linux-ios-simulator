@@ -83,6 +83,13 @@ extension ViewHost {
             return settleTree()
         }
         if !targets.contains(where: { $0.interaction.onScroll != nil }) { showPress() }
+        // A drag without a minimum distance starts as the finger comes down, unless a button inside the view takes the touch.
+        for (interaction, _) in targets where interaction.isEnabled {
+            if interaction.onTap != nil || interaction.onLongPress != nil || interaction.text != nil || interaction.onSlide != nil { break }
+            guard let drag = interaction.drag else { continue }
+            if drag.minimumDistance == 0, interaction.endOfPress == nil { touchMoved(at: point, time: time) }
+            break
+        }
     }
     public func touchMoved(at point: CGPoint, time: Double) {
         guard let touch else { return }

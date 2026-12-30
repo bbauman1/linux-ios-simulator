@@ -189,6 +189,41 @@ import Testing
         for _ in 0..<50 where host.labels != ["failed"] { try await Task.sleep(nanoseconds: 20_000_000) }
         #expect(host.labels == ["failed"])
     }
+    @Test func sharingShowsASheetThatCopies() {
+        let host = phone(ShareLink("Send", item: "Hello there"))
+        #expect(host.element(label: "Send").map { host.tap($0) } == true)
+        #expect(host.labels.contains("Hello there") && host.labels.contains("Plain Text"))
+        #expect(host.element(label: "Copy").map { host.tap($0) } == true)
+        #expect(TextEditing.clipboard.read() == "Hello there")
+    }
+    /// A root view with closures can't be compared, and once ran again whenever its own sheet had something new.
+    @Test func sheetsOverPlainRootViewsSettle() {
+        var runs = 0
+        _ = phone(Color.red.sheet(isPresented: .constant(true)) { let _ = runs += 1; Text("x").presentationDetents([.medium]) }).render()
+        #expect(runs > 0 && runs < 10)
+    }
+    @Test func dragsWithoutADistanceStartAtOnce() {
+        var log: [String] = []
+        let press = DragGesture(minimumDistance: 0).onChanged { _ in log.append("down") }.onEnded { _ in log.append("up") }
+        let h = host(200, 200, VStack(spacing: 0) { Color.red.frame(width: 100, height: 100); Button("Tap") { log.append("tap") } }.gesture(press))
+        _ = h.render()
+        h.touchBegan(at: CGPoint(x: 100, y: 60), time: 1)
+        #expect(log == ["down"])
+        h.touchEnded(at: CGPoint(x: 100, y: 60), time: 1.1)
+        #expect(log == ["down", "up"])
+        h.touchBegan(at: CGPoint(x: 100, y: 150), time: 2); h.touchEnded(at: CGPoint(x: 100, y: 150), time: 2.05)
+        #expect(log == ["down", "up", "tap"])
+    }
+    @Test func colorPanelChangesTheColor() {
+        final class Box { var color = Color.black.opacity(0.5) }
+        let box = Box(), host = phone(ColorPicker("Color", selection: Binding { box.color } set: { box.color = $0 }))
+        #expect(host.tap(at: CGPoint(x: 377, y: 451)))
+        guard let grid = host.element(label: "Color grid")?.frame else { Issue.record("no panel"); return }
+        // The last cell of the top row is black, and the first is white.
+        #expect(host.tap(at: CGPoint(x: grid[0] + 5, y: grid[1] + 5)))
+        let picked = box.color.resolve(in: EnvironmentValues())
+        #expect(picked.red == 1 && picked.blue == 1 && picked.opacity == 0.5)
+    }
     /// Only has to build.
     private struct Names: View {
         @AccessibilityFocusState var isFocused: Bool

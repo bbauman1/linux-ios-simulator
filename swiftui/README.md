@@ -123,7 +123,8 @@ portable tests pass here; the other one checks how a key path is printed.
   (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
 - An app with several windows opens the first one.
 - `Canvas` mixes colors as sRGB in every mode. Shadows are always below the drawing, tiled images use the whole image, `backdrop` draws nothing, `alphaThreshold` has no upper limit, and a `palette` draws with its first shading.
-- `ShareLink` and `ColorPicker` show, and tapping them does nothing: there is no share sheet or color panel (`Views/Sharing.swift`).
+- The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
+  eyedropper, hex field or saved colors.
 - `searchable(isPresented:)` reports when a search begins and ends, but cannot start one. `onScrollPhaseChange` reports only `idle` and `interacting`.
 - Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
 - `foregroundStyle` with two or three styles uses the first one.

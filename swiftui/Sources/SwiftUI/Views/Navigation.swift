@@ -556,6 +556,14 @@ extension NavigationLink where Label == Text, Destination == Never {
 
 // MARK: - Presentations
 
+/// Keeps the view of the window apart from what is shown over it. Otherwise a sheet that opens would run it again, and a
+/// root view with closures would never settle.
+struct RootContent<Content: View>: View {
+    private final class Box { let content: Content; init(_ content: Content) { self.content = content } }
+    private let box: Box
+    init(_ content: Content) { box = Box(content) }
+    var body: Content { box.content }
+}
 struct Presentation: Identifiable {
     enum Kind { case sheet, popover, cover, alert, dialog, floating }
     let id: Int, kind: Kind, anchor: FloatingAnchor?, content: AnyView
