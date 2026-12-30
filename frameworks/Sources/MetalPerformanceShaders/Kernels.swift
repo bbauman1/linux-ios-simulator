@@ -4,7 +4,7 @@ import Foundation
 // Apple's ready-made filters, worked out on the processor in Float, on all cores. A filter runs in its place among a command
 // buffer's other work, with the settings that it had when it was encoded.
 
-/// True: the filters and matrices below work. What Apple has beyond them (networks, ray tracing) is not here.
+/// True: the filters and matrices below work. Training networks and ray tracing are not here.
 public func MPSSupportsMTLDevice(_ device: (any MTLDevice)?) -> Bool { device != nil }
 
 public struct MPSKernelOptions: OptionSet, Sendable {
