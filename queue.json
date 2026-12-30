@@ -10,7 +10,7 @@
   {
    "pr": 445,
    "branch": "viewer/clear-failures",
-   "sha": "dadd423f1794feb715d7d24659cca3b575b4bbfb",
+   "sha": "4a12e8dca7b6f71a70529c551308b8ac005707d6",
    "title": "Say what to do when an app doesn't build",
    "since": 1798645048.7157345
   },
