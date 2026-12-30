@@ -19,7 +19,18 @@ extension UIBarButtonItem {
 // `NSAttributedString()`, which Swift's Foundation for Linux lacks. It can't be added as a plain init().
 extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
 extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
+public func UIGraphicsBeginImageContext(_ size: CGSize) { UIGraphicsBeginImageContextWithOptions(size, true, 1) }
 extension UIImage {
+    /// Drawn right away. `ciImage` is always nil, as for images that have a cgImage on iOS.
+    public convenience init(ciImage: CIImage, scale: CGFloat = 1, orientation: UIImage.Orientation = .up) {
+        let area = ciImage.extent.isInfinite ? CGRect(x: 0, y: 0, width: 1, height: 1) : ciImage.extent
+        let empty = { UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in }.cgImage! }
+        self.init(cgImage: CIContext().createCGImage(ciImage, from: area) ?? empty(), scale: scale, orientation: orientation)
+    }
+    public var ciImage: CIImage? { nil }
+    // UIKit has the forms without async.
+    public func byPreparingForDisplay() async -> UIImage? { self }
+    public func byPreparingThumbnail(ofSize size: CGSize) async -> UIImage? { preparingThumbnail(of: size) }
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
     public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
 }

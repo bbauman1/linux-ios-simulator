@@ -102,9 +102,11 @@ struct SheetView: View {
     @State private var distance: CGFloat = 0
     @Environment(\.self) private var environment
     @Environment(\.isInSheet) private var isInSheet
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         GeometryReader { proxy in
-            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - 10, environment: environment))
+            sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (usesGlass ? 0 : 10), environment: environment), width: proxy.size.width, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom))
         }
     }
     private var resting: PresentationDetent? {
@@ -112,7 +114,7 @@ struct SheetView: View {
         if let wanted = settings.selection?.wrappedValue ?? chosen, detents.contains(wanted) { return wanted }
         return nil
     }
-    private func sheet(_ context: PresentationDetent.Context) -> some View {
+    private func sheet(_ context: PresentationDetent.Context, width: CGFloat, safe: CGFloat) -> some View {
         let large = context.maxDetentValue
         let heights = (settings.detents.flatMap { $0.isEmpty ? nil : $0 } ?? [.large]).map { (detent: $0, height: $0.height(context)) }.sorted { $0.height < $1.height }
         let rest = heights.first { $0.detent == resting }?.height ?? heights[0].height
@@ -122,16 +124,26 @@ struct SheetView: View {
         let height = min(max(wanted, lowest), highest) + (wanted > highest && highest < large ? TouchTracker.rubberBand(wanted - highest, 100) : 0)
         let below = settings.isLocked && wanted < lowest ? TouchTracker.rubberBand(lowest - wanted, 300) : max(lowest - wanted, 0)
         let isLocked = settings.isLocked
+        // On glass, below its full height, all of it is drawn smaller and 8 points from the edges. `float` is 1 there.
+        let before = heights.last { $0.height < large - 1 }?.height
+        let float = !usesGlass ? 0 : before.map { highest < large - 1 ? 1 : 1 - min(max((height - $0) / (large - $0), 0), 1) } ?? 0
+        let scale = 1 - 16 * float / max(width, 17), dimming = usesGlass ? (scheme == .dark ? 0.48 : 0.2) : isInSheet || !isFull ? 0.12 : 0
+        let shape = SheetShape(radius: settings.cornerRadius ?? (usesGlass ? 38 : 10), bottomRadius: usesGlass ? 54 / scale * min(4 * float, 1) : 0, extra: usesGlass ? safe : 200)
         return ZStack(alignment: .bottom) {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
-            Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : isInSheet || !isFull ? 0.12 : 0).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
+            Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
                 .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
-            item.content.frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
-                .background { if let background = settings.background { background.ignoresSafeArea() } else { Color.systemBackground.ignoresSafeArea() } }
+            item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
+                .background { if let background = settings.background { background.ignoresSafeArea() } else { Color.systemBackground.opacity(1 - float).ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) { SheetGrabber() } }
-                .clipShape(SheetShape(radius: settings.cornerRadius ?? 10))
+                .modifyItems { SheetTopItem($0, id: $1, env: $2) }
+                .clipShape(shape)
+                .background { if usesGlass, before != nil, settings.background == nil { Color.clear.glassEffect(.frosted, in: shape) } }
                 .frame(height: height)
-                .offset(y: below)
+                .scaleEffect(scale, anchor: .bottom)
+                .offset(y: usesGlass ? 0 : below)
+                // Moved only after its layout, so that its content still reaches the lower edge.
+                .effect { [move = usesGlass ? below * scale + safe * (1 - scale) - 8 * float : 0] in $0.frame.origin.y += move }
                 .observePreference(PresentationSettingsKey.self) { settings = $0 }
                 .interactive {
                     $0.pullsBothWays = heights.count > 1 && settings.content != .scrolls
@@ -159,17 +171,36 @@ struct SheetView: View {
     }
 }
 private struct SheetGrabber: View {
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
-        Capsule().fill(Color.adaptive(0xC4C4C6, 0x626267)).frame(width: 36, height: 5).frame(width: 76, height: 25)
-            .accessibilityElement().accessibilityLabel("Sheet Grabber").padding(.top, -5)
+        if usesGlass { bar(Color.adaptive(0xC4C4C7, 0xEBEBF5, 1, 0.43), CGSize(width: 60, height: 4.5), -4.5) } else { bar(Color.adaptive(0xC4C4C6, 0x626267), CGSize(width: 36, height: 5), -5) }
+    }
+    private func bar(_ color: Color, _ size: CGSize, _ top: CGFloat) -> some View {
+        Capsule().fill(color).frame(width: size.width, height: size.height).frame(width: 76, height: 25)
+            .accessibilityElement().accessibilityLabel("Sheet Grabber").padding(.top, top)
     }
 }
 /// Rounded at the top, and open at the bottom so that the sheet covers the home indicator area.
-private struct SheetShape: Shape {
-    var radius: CGFloat
-    func path(in rect: CGRect) -> Path {
-        UnevenRoundedRectangle(topLeadingRadius: radius, topTrailingRadius: radius).path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 200))
+/// Nothing in a sheet reaches above it, even where it touches the status bar.
+private final class SheetTopItem: UnaryItem {
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var context = context
+        let top = max(context.origin.y + rect.minY, context.container.minY)
+        context.container = CGRect(x: context.container.minX, y: top, width: context.container.width, height: max(context.container.maxY - top, 0))
+        return super.render(in: rect, p, context)
     }
+}
+struct SheetShape: Shape {
+    /// `extra` is how far it reaches beyond the content.
+    var radius: CGFloat, bottomRadius: CGFloat, extra: CGFloat
+    nonisolated func path(in rect: CGRect) -> Path {
+        UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: bottomRadius, bottomTrailingRadius: bottomRadius, topTrailingRadius: radius).path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + extra))
+    }
+}
+private struct SheetFloatKey: EnvironmentKey { static var defaultValue: CGFloat { 0 } }
+extension EnvironmentValues {
+    /// 1 on a sheet of glass, where the system background gives way to it.
+    var sheetFloat: CGFloat { get { self[SheetFloatKey.self] } set { self[SheetFloatKey.self] = newValue } }
 }
 
 // MARK: - Popover
@@ -191,10 +222,10 @@ struct PopoverView: View {
     }
 }
 /// Places the content above the anchor, or below it when there is no room, on a bubble that points at it.
-private final class BubbleItem: UnaryItem {
-    let anchor: FloatingAnchor, fill: Paint
-    static let arrow = CGSize(width: 26, height: 13), radius: CGFloat = 13
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) { self.anchor = anchor; var raised = env; raised.isInSheet = true; fill = .color(Color.systemBackground.resolve(in: raised)); super.init(base, id: id, env: env) }
+final class BubbleItem: UnaryItem {
+    let anchor: FloatingAnchor, fill: Paint, usesGlass: Bool, isDark: Bool
+    static let arrow = CGSize(width: 26, height: 13)
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) { (self.anchor, usesGlass, isDark) = (anchor, env.usesGlass, env.colorScheme == .dark); var raised = env; raised.isInSheet = true; fill = .color(Color.systemBackground.resolve(in: raised)); super.init(base, id: id, env: env) }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let area = context.safeArea.insetBy(dx: 10, dy: 10), arrow = Self.arrow, from = anchor.frame
@@ -203,9 +234,9 @@ private final class BubbleItem: UnaryItem {
         let x = min(max(((from.midX - size.width / 2) * 3).rounded(.down) / 3, area.minX), max(area.minX, area.maxX - size.width))
         let y = isAbove ? from.minY - arrow.height - size.height : from.maxY + arrow.height
         let frame = CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size)
-        let tip = min(max(from.midX - x, Self.radius + arrow.width / 2), size.width - Self.radius - arrow.width / 2)
+        let radius = usesGlass ? min(34, size.width / 2, size.height / 2) : 13, tip = min(max(from.midX - x, radius + arrow.width / 2), size.width - radius - arrow.width / 2)
         var node = RenderNode(id: id, frame: frame)
-        var shape = RoundedRectangle(cornerRadius: Self.radius).path(in: node.bounds)
+        var shape = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
         let edge = isAbove ? size.height : 0, point = isAbove ? size.height + arrow.height : -arrow.height, inside = isAbove ? edge - 1 : edge + 1
         // Slightly hollow sides and a blunt tip.
         shape.move(to: CGPoint(x: tip - arrow.width / 2, y: inside))
@@ -218,12 +249,16 @@ private final class BubbleItem: UnaryItem {
         var back = RenderNode(id: -id, frame: node.bounds)
         back.content = .shape(shape, fill, ShapeDrawing())
         var content = RenderNode(id: -id - (1 << 41), frame: node.bounds)
-        content.clip = RoundedRectangle(cornerRadius: Self.radius).path(in: node.bounds)
+        content.clip = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
         content.children = base.render(in: node.bounds, ProposedViewSize(width: size.width, height: size.height), context.moved(by: frame.origin))
-        node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: Self.radius, isBubble: true), back, content]
+        if usesGlass {
+            back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: .init(x: tip, height: arrow.height, pointsUp: !isAbove))]))
+            node.children = [back, content]
+        } else { node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: radius, isBubble: true), back, content] }
         // Keeps taps beside the content from closing it.
         node.contentShape = Path(node.bounds)
-        let parts = [TransitionPart.opacity]
+        // On glass it comes out of its arrow.
+        let parts: [TransitionPart] = usesGlass ? [.opacity, .scale(x: 0.1, y: 0.1, anchor: UnitPoint(x: tip / max(size.width, 1), y: point / max(size.height, 1)))] : [.opacity]
         node.transition = NodeTransition(insertion: parts, removal: parts)
         return [node]
     }

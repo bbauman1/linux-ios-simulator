@@ -72,7 +72,8 @@ extension ViewHost {
         let isHandle = touch.targets.contains { $0.interaction.liftsAtOnce }
         guard isHandle || (touch.samples.dropLast().last?.time ?? time) - touch.startTime >= Self.liftDelay || time - touch.startTime >= Self.liftDelay && touch.samples.count <= 2,
               let (interaction, id) = touch.targets.first(where: { $0.interaction.lift != nil }), interaction.isEnabled,
-              let (node, origin) = place(ofNode: id), let payload = interaction.lift?() else { return false }
+              let (node, origin) = place(ofNode: id), var payload = interaction.lift?() else { return false }
+        payload.row = payload.row ?? touch.targets.lazy.compactMap(\.interaction.row).first
         let preview = payload.preview?() ?? [node].map(\.copyWithOwnIDs)
         var frame = CGRect(origin: origin, size: node.frame.size)
         if payload.preview != nil, let size = preview.first?.frame.size { frame = CGRect(x: touch.start.x - size.width / 2, y: touch.start.y - size.height / 2, width: size.width, height: size.height) }

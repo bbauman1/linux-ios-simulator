@@ -80,6 +80,8 @@ struct SrImage : SrObject {
 };
 struct SrPicture : SrObject {
     sk_sp<SkPicture> picture;
+    sk_sp<SkDrawable> live;  // the same, for a recording with glass, which has to see the pixels it ends up on
+    void draw(SkCanvas *canvas) const { if (live) canvas->drawDrawable(live.get()); else canvas->drawPicture(picture); }
 };
 
 struct SrFont : SrObject {
@@ -131,6 +133,12 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *, const double *locatio
 void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
                const SkSamplingOptions &, const SkPaint &, bool tiled = false);
 // What is on the canvas inside `area`, through a material. The caller clips.
+// `turns`: the filter may work on a rotated picture as it is, if that has one scale and the canvas isn't a recording for later.
+sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, bool turns);  // under the picture
+sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> input = nullptr);
+sk_sp<SkImageFilter> shader_filter(SrShader *, SrShaderEffect, const SkRect &bounds, SkSize reach);  // null if the function has other parameters
+void shader_filter_add(SkImageFilter *, const SkRect &content);  // only for one that shader_filter made, before it is used
+sk_sp<SkImageFilter> shader_style(SrShader *, const SkRect &bounds);
 void draw_material(SkCanvas *, const SrMaterial &, const SkRect &area, float opacity);
 void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
 SkCanvas *context_canvas(SrContext *);

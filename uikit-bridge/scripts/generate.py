@@ -22,7 +22,8 @@ UIBackgroundConfiguration UICollectionLayoutListConfiguration UICellConfiguratio
 UIContentUnavailableConfiguration UIContentUnavailableConfiguration.ButtonProperties UIContentUnavailableConfigurationState""".split()
 # Types whose Swift form is written by hand in Sources/UIKit, on top of a generated class or protocol with an underscore
 HAND = """UICellAccessory UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView UICellAccessoryDelete
-UICellAccessoryReorder UICellAccessoryOutlineDisclosure NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot
+UICellAccessoryReorder UICellAccessoryInsert UICellAccessoryMultiselect UICellAccessoryDetail UICellAccessoryOutlineDisclosure NSDiffableDataSourceTransaction NSDiffableDataSourceSectionTransaction
+UICollectionViewDiffableDataSourceReorderingHandlers NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot
 UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource
 UIContentConfiguration CAFrameRateRange""".split()
 INNER = {n: "_" + n.replace(".", "") for n in STRUCT_CLASSES + HAND}
@@ -48,6 +49,9 @@ NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer"
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
 NARROWED = {"UIScrollView": "delegate", "UINavigationController": "delegate", "UIPresentationController": "delegate"}
+# #colorLiteral and #imageLiteral. The initializers are `required`, so an extension can't have them.
+LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) { self.init(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha)) }",
+            "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
 CODER = {"UIView", "UIViewController"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem"]
 
@@ -615,13 +619,13 @@ class Generator:
                 self.class_decls[name].append(d)
         self.emit_constants(name)
         entries = self.emit_inits(name, base, chain)
+        if name in LITERALS: self.line("  public required convenience " + LITERALS[name])
         self.line("}")
         if name in NARROWED:
             # Subclasses give this property a narrower type, which Swift only allows for a property that isn't a member of the class.
             d = next(d for d in own if d.name == NARROWED[name]); start = len(self.out)
             self.emit_member(name, d, access="public")
-            pass
-            self.out[start] = f"{iso or '@MainActor '}public protocol _{name}Base: {name} {{}}\nextension {name}: _{name}Base {{}}\nextension _{name}Base {{\n{self.out[start]}\n}}"
+            self.out[start] = f"@preconcurrency @MainActor public protocol _{name}Base: {name} {{}}\nextension {name}: _{name}Base {{}}\nextension _{name}Base {{\n{self.out[start]}\n}}"
         if outer: self.line("}")
         if generics: return
         pairs = [x for d in members if not (d.cls and d.kind != "var") for x in self.forwarder(name, d, False)] + entries

@@ -7,8 +7,16 @@
 struct GlassShape {
     SkRect rect;       // device pixels
     float radius = 0;  // device pixels
+    float low = 0;     // the same for the bottom corners
+    bool turned = false;  // a square standing on its corner, inside rect
     bool operator==(const GlassShape &) const = default;
 };
+// The shape for a popover's arrow, next to that of the popover itself. `at` is where it points along the side.
+inline GlassShape glass_arrow(const SkRect &r, int side, SkPoint at, float height, float scale) {
+    const float reach = (height + 0.8f) * scale;  // its tip is rounded off
+    const float x = side == 4 ? r.fLeft : side == 8 ? r.fRight : at.x(), y = side == 1 ? r.fTop : side == 2 ? r.fBottom : at.y();
+    return {SkRect::MakeLTRB(x - reach, y - reach, x + reach, y + reach), 3 * scale, 3 * scale, true};
+}
 struct GlassStyle {
     int kind = 0;      // SR_GLASS_*
     bool dark = false;

@@ -86,6 +86,13 @@ import Foundation
             if let colors = node.colors { colors.values.withUnsafeBufferPointer { sr_context_begin_filter_layer(context, Double(node.blurRadius), $0.baseAddress) } } else { sr_context_begin_filter_layer(context, Double(node.blurRadius), nil) }
             layers += 1
         }
+        for effect in node.shaders.reversed() {
+            withShader(effect.shader, node.frame.size) {
+                let kind = switch effect.kind { case .color: SR_SHADER_COLOR; case .distortion: SR_SHADER_DISTORTION; case .layer: SR_SHADER_LAYER }
+                sr_context_begin_shader_layer(context, $0, kind, SrRect(CGRect(origin: .zero, size: node.frame.size)), SrSize(width: Double(effect.reach.width), height: Double(effect.reach.height)))
+            }
+            layers += 1
+        }
         if node.mask != nil {
             sr_context_begin_layer(context)
             layers += 1
@@ -95,7 +102,13 @@ import Foundation
         case .group: break
         case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)
         case .glass(let glass): draw(glass, id: node.id, context)
-        case .text(let string): text.draw(string, size: node.frame.size, in: context)
+        case .text(let string):
+            text.draw(string, size: node.frame.size, in: context) { image, rect in
+                sr_context_save(context)
+                sr_context_translate(context, Double(rect.minX), Double(rect.minY))
+                draw(image.source, image.drawing, CGRect(origin: .zero, size: rect.size), context)
+                sr_context_restore(context)
+            }
         case .image(let source, let drawing): draw(source, drawing, CGRect(origin: .zero, size: node.frame.size), context)
         }
         for child in node.children { draw(child, context) }
@@ -110,7 +123,8 @@ import Foundation
         for _ in 0..<layers { sr_context_end_layer(context) }
     }
     private func draw(_ drawing: GlassDrawing, id: Int, _ context: OpaquePointer) {
-        let shapes = drawing.shapes.map { SrGlassShape(rect: SrRect($0.rect), corner_radius: Double($0.cornerRadius)) }
+        let shapes = drawing.shapes.map { SrGlassShape(rect: SrRect($0.rect), corner_radius: Double($0.cornerRadius), bottom_radius: $0.bottomRadius.map { max(Double($0), 0.01) } ?? 0,
+                                                       arrow_side: $0.arrow.map { $0.pointsUp ? 1 : 2 } ?? 0, arrow_at: Double($0.arrow?.x ?? 0), arrow_height: Double($0.arrow?.height ?? 0)) }
         var style = SrGlassStyle(kind: SrGlass(UInt32(drawing.kind.rawValue)), dark: drawing.isDark, tint: drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0), spacing: Double(drawing.spacing))
         let cache = glass[id]?.cache ?? sr_glass_cache_create()!
         glass[id] = (cache, true)
@@ -261,6 +275,45 @@ import Foundation
             sr_context_restore(context)
         }
     }
+    private static var missing: Set<String> = []
+    /// Passes nil if there is no such shader.
+    private func withShader(_ shader: ResolvedShader, _ size: CGSize, _ body: (OpaquePointer?) -> Void) {
+        var arguments: [SrShaderArgument] = [], images: [OpaquePointer] = []
+        // Numbers of one kind next to each other, as the arguments point into this.
+        var floats: [Float] = [], places: [(Int, Int)] = []
+        func add(_ type: SrShaderArgumentType, _ values: [Float], count: Int) {
+            places.append((arguments.count, floats.count * 4))
+            floats += values
+            arguments.append(SrShaderArgument(type: type, data: nil, count: Int32(count)))
+        }
+        for value in shader.values {
+            switch value {
+            case .floats(let v): add(SR_SHADER_FLOATS, v, count: v.count)
+            case .boundingRect: add(SR_SHADER_FLOATS, [0, 0, Float(size.width), Float(size.height)], count: 4)
+            case .colors(let colors): add(SR_SHADER_COLORS, colors.flatMap { [$0.red * $0.opacity, $0.green * $0.opacity, $0.blue * $0.opacity, $0.opacity] }, count: colors.count)
+            case .data(let data):
+                var room = [Float](repeating: 0, count: (data.count + 3) / 4)
+                room.withUnsafeMutableBytes { _ = data.copyBytes(to: $0) }
+                add(SR_SHADER_DATA, room, count: data.count)
+            case .image(let source):
+                var image: OpaquePointer?
+                if case .named(let name)? = source { image = assets.image(name) }
+                if case .pixels(let pixels, _)? = source {
+                    image = pixels.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(pixels.width), Int32(pixels.height), Int64(pixels.width * 4), true, 1) }
+                    if let image { images.append(image) }
+                }
+                arguments.append(SrShaderArgument(type: SR_SHADER_IMAGE, data: image.map { UnsafeRawPointer($0) }, count: 0))
+            }
+        }
+        let made = floats.withUnsafeBytes { bytes in
+            for (index, offset) in places { arguments[index].data = bytes.baseAddress.map { $0 + offset } }
+            return shader.library.flatMap { sr_shader_create($0, shader.name, arguments, Int32(arguments.count)) }
+        }
+        images.forEach { sr_release(UnsafeMutableRawPointer($0)) }
+        if made == nil, Self.missing.insert(shader.name).inserted { print("No compiled shader \(shader.name), so views that use it stay as they are") }
+        body(made)
+        sr_release(made.map { UnsafeMutableRawPointer($0) })
+    }
     private func gradient(_ paint: Paint, _ size: CGSize, _ context: OpaquePointer) {
         func point(_ p: UnitPoint) -> SrPoint { SrPoint(x: Double(p.x * size.width), y: Double(p.y * size.height)) }
         func draw(_ type: SrGradientType, _ stops: [Paint.Stop], _ p0: SrPoint, _ r0: Double, _ p1: SrPoint, _ r1: Double) {
@@ -274,6 +327,19 @@ import Foundation
             // The engine sweeps a full turn, so a shorter one squeezes the stops together.
             let turn = min(max((end - start) / (2 * .pi), 0), 1)
             draw(SR_GRADIENT_CONIC, stops.map { var s = $0; s.location *= CGFloat(turn); return s }, point(center), start, point(center), 0)
+        case .mesh(let mesh):
+            // Without a rim inside the view there is no sharp detail, so half the points are enough and the engine smooths the rest.
+            let scale = mesh.fillsItsView ? 0.5 : 3, most = mesh.fillsItsView ? 256.0 : 1200
+            let width = Int(min(max(size.width * scale, 2), most)), height = Int(min(max(size.height * scale, 2), most))
+            let image = mesh.pixels(width: width, height: height).withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(width), Int32(height), Int64(width * 4), true, 1) }
+            guard let image else { break }
+            sr_context_draw_image(context, image, SrRect(CGRect(origin: .zero, size: size)))
+            sr_release(UnsafeMutableRawPointer(image))
+        case .shader(let shader, let opacity):
+            withShader(shader, size) {
+                sr_context_set_alpha(context, opacity)
+                sr_context_fill_shader(context, $0)
+            }
         case .color, .material: break
         }
     }

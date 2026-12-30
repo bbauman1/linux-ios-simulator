@@ -112,3 +112,6 @@ extension CGSize: CustomDebugStringConvertible { public var debugDescription: St
 extension CGRect: CustomDebugStringConvertible {
   public var debugDescription: String { "(\(Double(origin.x)), \(Double(origin.y)), \(Double(size.width)), \(Double(size.height)))" }
 }
+extension CGPoint { public func equalTo(_ other: CGPoint) -> Bool { self == other } }
+extension CGSize { public func equalTo(_ other: CGSize) -> Bool { self == other } }
+extension CGRect { public func equalTo(_ other: CGRect) -> Bool { self == other } }

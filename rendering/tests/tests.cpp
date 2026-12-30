@@ -799,6 +799,49 @@ static void glass_layers() {
         sr_release(image);
     }
     CHECK(sr_glass_cache_luminance(cache) > 0.1 && sr_glass_cache_luminance(cache) < 0.9);
+    // Recorded, also in a group and in a recording within a recording, and drawn somewhere else: the same again.
+    for (int way = 0; way < 4; way++) {
+        SrContext *inner = sr_context_create_recording({200, 200});
+        const SrGlassShape moved = {sr_rect(10, 20, 120, 60), 30};
+        if (way == 1) sr_context_begin_layer(inner);
+        sr_context_fill_glass(inner, &moved, 1, &style, 1, nullptr);
+        if (way == 1) sr_context_end_layer(inner);
+        SrPicture *picture = sr_context_finish_recording(inner);
+        if (way == 2) {
+            SrContext *outer = sr_context_create_recording({200, 200});
+            sr_context_draw_picture(outer, picture);
+            sr_release(picture); sr_release(inner);
+            picture = sr_context_finish_recording(outer);
+            inner = outer;
+        }
+        Pixels p;
+        if (way == 3) {
+            SrLayer *tree = box(sr_rect(0, 0, 200, 200), white), *holder;
+            box(sr_rect(0, 100, 200, 100), black, tree);
+            holder = box(sr_rect(30, 50, 170, 150), none, tree);
+            sr_layer_set_picture(holder, picture);
+            p = render(tree, 200, 200, 2);
+            sr_release(tree);
+        } else {
+            sr_context_set_fill_color(context, white);
+            sr_context_fill_rect(context, sr_rect(0, 0, 200, 200));
+            sr_context_set_fill_color(context, black);
+            sr_context_fill_rect(context, sr_rect(0, 100, 200, 100));
+            sr_context_save(context);
+            sr_context_translate(context, 30, 50);
+            sr_context_draw_picture(context, picture);
+            sr_context_restore(context);
+            SrImage *image = sr_context_copy_image(context);
+            p = read(image);
+            sr_release(image);
+        }
+        if (way == 1) {
+            // Glass in a group can't see the screen and is plain, but in its place: x 80 to 320 and y 140 to 260.
+            auto plain = [&](int x, int y) { return p.at(x, y)[0] == (y < 200 ? 255 : 0); };
+            CHECK(plain(76, 210) && !plain(84, 210) && !plain(316, 210) && plain(324, 210) && !plain(200, 256) && plain(200, 264));
+        } else CHECK(p.v == render(root, 200, 200, 2).v);
+        sr_release(picture); sr_release(inner);
+    }
     sr_context_fill_glass(context, nullptr, 1, &style, 1, cache);
     sr_context_fill_glass(context, &shape, 0, &style, 1, cache);
     sr_release(cache);
@@ -1374,8 +1417,87 @@ static void image_files() {
     sr_release(lying); sr_release(up);
 }
 
+static void shaders() {
+    auto draw = [](double scale, auto body) {
+        SrContext *c = sr_context_create_bitmap((int)(40 * scale), (int)(20 * scale), scale);
+        body(c);
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i); sr_release(c);
+        return p;
+    };
+    auto make = [](const char *name, std::vector<SrShaderArgument> a) { return sr_shader_create(EFFECTS, name, a.data(), (int32_t)a.size()); };
+    CHECK(!make("helper", {}) && !make("nothing", {}));
+    const float one = 1, whole[4] = {0, 0, 20, 10}, by[2] = {5, 0}, two = 2, five = 5, colors[8] = {1, 0, 0, 1, 0, 0, .5f, .5f};
+    auto fill = [](SrContext *c, SrRect r) { sr_context_set_fill_color(c, sr_rgba(1, .2, 0, 1)); sr_context_fill_rect(c, r); };
+
+    SrShader *s = make("swapped", {{SR_SHADER_FLOATS, &one, 1}});
+    Pixels p = draw(2, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(30, 20), 0, 51, 255) && is(p.at(10, 20), 0, 0, 0, 0));
+    // A shader of another kind changes nothing.
+    p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(15, 10), 255, 51, 0));
+    sr_release(s);
+
+    // Positions start at the view's corner, wherever it is, also where nothing is drawn. Alpha applies after.
+    s = make("places", {{SR_SHADER_FLOATS, whole, 4}});
+    p = draw(2, [&](SrContext *c) {
+        sr_context_translate(c, 10, 5); sr_context_set_alpha(c, .5);
+        sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {20, 10}}, {0, 0}); sr_context_end_layer(c);
+    });
+    CHECK(is(p.at(20, 10), 2, 3, 0, 128) && is(p.at(59, 29), 126, 124, 0, 128) && is(p.at(19, 10), 0, 0, 0, 0) && is(p.at(60, 20), 0, 0, 0, 0));
+    sr_release(s);
+
+    // Moving what is drawn to the left by 5, beyond the view's edge as far as allowed
+    s = make("shifted", {{SR_SHADER_FLOATS, by, 2}});
+    for (int reach = 0; reach < 6; reach += 5) {
+        p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_DISTORTION, {{10, 5}, {10, 10}}, {(double)reach, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
+        CHECK(is(p.at(6, 10), reach ? 255 : 0, reach ? 51 : 0, 0, reach ? 255 : 0) && is(p.at(14, 10), 255, 51, 0) && is(p.at(16, 10), 0, 0, 0, 0));
+    }
+    sr_release(s);
+
+    s = make("widest", {{SR_SHADER_FLOATS, &two, 1}});
+    p = draw(3, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{10, 5}, {10, 10}}, {2, 2}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(25, 30), 255, 51, 0) && is(p.at(23, 30), 0, 0, 0, 0) && is(p.at(65, 30), 255, 51, 0) && is(p.at(30, 14), 0, 0, 0, 0));
+    sr_release(s);
+
+    // What the clip hides can still be moved into it.
+    s = make("shifted", {{SR_SHADER_FLOATS, by, 2}});
+    p = draw(1, [&](SrContext *c) {
+        sr_context_clip_rect(c, {{0, 0}, {8, 20}});
+        sr_context_begin_shader_layer(c, s, SR_SHADER_DISTORTION, {{10, 5}, {10, 10}}, {5, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c);
+    });
+    CHECK(is(p.at(6, 10), 255, 51, 0) && is(p.at(8, 10), 0, 0, 0, 0));
+    sr_release(s);
+
+    // As a style: inside the clip, with an array of colors
+    s = make("stripes", {{SR_SHADER_FLOATS, &five, 1}, {SR_SHADER_COLORS, colors, 2}});
+    p = draw(1, [&](SrContext *c) { sr_context_clip_rect(c, {{0, 0}, {12, 20}}); sr_context_fill_shader(c, s); });
+    CHECK(is(p.at(4, 10), 255, 0, 0) && is(p.at(5, 10), 0, 0, 128, 128) && is(p.at(11, 10), 255, 0, 0) && is(p.at(12, 10), 0, 0, 0, 0));
+    sr_release(s);
+
+    const uint8_t table[8] = {255, 0, 0, 255, 0, 255, 0, 255};
+    const float shifts[2] = {0, .75f};
+    SrImage *image = sr_image_create_rgba(table, 2, 1, 8, true, 1);
+    s = make("looked_up", {{SR_SHADER_IMAGE, image, 0}, {SR_SHADER_FLOATS, shifts, 2}});
+    sr_release(image);
+    p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {40, 20}}, {0, 0}); sr_context_end_layer(c); });
+    CHECK(is(p.at(20, 10), 0, 255, 0));
+    sr_release(s);
+
+    // Derivatives count pixels, not points. Missing arguments are zero.
+    s = make("steep", {});
+    p = draw(2, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{0, 0}, {40, 20}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(7, 7), 255, 51, 0) && is(p.at(8, 8), 255, 51, 0));
+    sr_release(s);
+    s = make("swapped", {});
+    p = draw(1, [&](SrContext *c) { sr_context_rotate(c, .3); sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {30, 20}}, {0, 0}); fill(c, {{0, 0}, {30, 20}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(15, 12), 255, 51, 0));
+    sr_release(s);
+}
+
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

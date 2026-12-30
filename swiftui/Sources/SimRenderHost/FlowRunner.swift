@@ -8,6 +8,7 @@ import Foundation
 ///   folder, for apps whose bundle has no compiled Assets.simassets),
 ///   SIM_DEVICE (iphone17 or iphone16), SIM_IOS (18 or 27: the look of bars and alerts), SIM_LABEL (app name)
 /// With SIM_FRAME_TIMES set to a number, it times that many frames of scrolling instead.
+/// With SIM_RECORD=60 and SIM_ANIMATION_TIMES=1, it prints how long the frames of each animation take instead of saving them.
 /// Under the viewer, which sets SIMLINK_SOCKET, the app runs live instead. See LiveHost.swift.
 @_cdecl("swiftui_sim_host_install")
 public func installHost() {
@@ -52,7 +53,7 @@ private struct Flow: Decodable {
     let text: RenderTextEngine, assets: AssetCatalog, drawing: Drawing
     var host: ViewHost!
     var failures = 0, held: CGPoint?
-    var animator = Animator(), frames = 0
+    var animator = Animator(), frames = 0, lastStep = ""
     static var recordingClock = 0.0
     var clock: Double { get { Self.recordingClock } set { Self.recordingClock = newValue } }
 
@@ -132,6 +133,7 @@ private struct Flow: Decodable {
     }
     private var touchTime: Double { isRecording ? clock : ProcessInfo.processInfo.systemUptime }
     private func perform(_ step: Flow.Step) {
+        lastStep = step.tap ?? step.tapLabel ?? step.longPress ?? step.shot ?? "gesture"
         if let name = step.shot { save(name) }
         if let id = step.tap { check(host.tap(host.element(identifier: id)), "tap \(id)") }
         if let label = step.tapLabel { check(host.tap(host.control(label: label)), "tapLabel \(label)") }
@@ -186,13 +188,24 @@ private struct Flow: Decodable {
         func update() { animator.update(host.render(at: clock), animation: host.animation, at: clock) }
         update()
         // Endless animations are cut off after one second.
-        let start = clock
+        let start = clock, timing = environment["SIM_ANIMATION_TIMES"] != nil
+        var times: [Double] = []
         while animator.isAnimating || host.isAdvancing, clock < max(animator.end, start + (animator.isAnimating ? 1 : 0), host.isAdvancing ? start + 5 : 0) {
+            let began = ProcessInfo.processInfo.systemUptime
             clock += 1 / rate
             host.advance(to: clock)
             if host.needsUpdate { update() }
             frames += 1
+            if timing {
+                sr_release(UnsafeMutableRawPointer(drawing.image(of: animator.frame(at: clock), size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1))))
+                times.append((ProcessInfo.processInfo.systemUptime - began) * 1000)
+                continue
+            }
             write(animator.frame(at: clock), to: String(format: "frame-%@-%05d", environment["SIM_SCENARIO"] ?? "0", frames))
+        }
+        if times.count > 5 {
+            let sorted = times.sorted()
+            print(lastStep.padding(toLength: 34, withPad: " ", startingAt: 0), String(format: "%3d frames, median %6.2f ms, 95%% within %6.2f ms", times.count, sorted[times.count / 2], sorted[times.count * 95 / 100]))
         }
     }
     private func save(_ name: String) {

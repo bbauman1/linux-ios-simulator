@@ -15,6 +15,8 @@ final class Model: NSObject { @objc dynamic var when = Date(timeIntervalSince197
 
 final class Listener: NSObject { var names: [String] = []; @objc func heard(_ n: Notification) { names.append(n.name.rawValue) } }
 
+struct Plain: Hashable { var n: Int }
+struct Wide: Hashable { var v: SIMD4<Float>, s: String }
 @main struct Main {
   static func main() throws {
     let data = Data([1, 2, 3, 0, 255])
@@ -77,6 +79,18 @@ final class Listener: NSObject { var names: [String] = []; @objc func heard(_ n:
     var mutex = pthread_mutex_t(); check(pthread_mutex_init(&mutex, nil) == 0, "the C library comes with Foundation")
     let mixed = NSDictionary(objects: [1, 2, 3, 4], forKeys: ["s" as NSString, 7 as NSNumber, true as NSNumber, url as NSURL]) as? [AnyHashable: Any]
     check(mixed?["s"] as? Int == 1 && mixed?[7] as? Int == 2 && mixed?[true] as? Int == 3 && mixed?[url] as? Int == 4, "Objective-C keys match Swift values")
+    var last = 0
+    for i in 0..<500 {  // Values with no Objective-C class of their own go in a box, which counts its references like any object.
+      let boxes = ["a": Plain(n: i), "b": Plain(n: 2)] as NSDictionary, list = NSMutableArray()
+      list.add(Plain(n: i)); list.add(Wide(v: .one, s: "longer than fits inside a string value")); list.removeObject(at: 0)
+      if (list[0] as? Wide)?.v == .one, NSSet(array: [Plain(n: 1), Plain(n: 1), Plain(n: 2)]).count == 2 { last = (boxes["a"] as? Plain)?.n ?? -1 }
+    }
+    check(last == 499, "plain Swift structs in Objective-C collections")
+    let bytes = Data([9, 1, 2, 3, 1, 2])[1...]
+    check(bytes.range(of: Data([1, 2])) == 1..<3 && bytes.range(of: Data([1, 2]), options: .backwards) == 4..<6 && bytes.range(of: Data([9])) == nil
+      && bytes.range(of: Data([1, 2]), in: 2..<6) == 4..<6, "Data.range(of:)")
+    check(FileHandle(forUpdatingAtPath: "/no/such/file") == nil, "FileHandle for a missing file is nil")
+    var files = rlimit(); check(getrlimit(RLIMIT_NOFILE, &files) == 0 && files.rlim_cur > 0, "getrlimit")
     check(ProcessInfo.processInfo.processorCount > 0, "ProcessInfo")
     print(failures, "failures"); exit(failures == 0 ? 0 : 1)
   }

@@ -76,6 +76,8 @@ import Foundation
     public var shadow: ShadowEffect?
     public var blurRadius: CGFloat = 0
     public var colors: ColorMatrix?
+    /// The first one gets the content, and the next ones what came out of the one before.
+    public var shaders: [ShaderEffect] = []
     /// How it mixes with what is behind it.
     public var blendMode: BlendMode?
     /// How it mixes with the glass it sits on.
@@ -142,6 +144,8 @@ import Foundation
     public var onDelete: (() -> Void)?
     /// Picks up what the view stands for, once the finger has rested on it. Nil when there is nothing to pick up.
     var lift: (() -> DragPayload?)?
+    /// The movable list row that this is, so that content of the row with a payload of its own can still move the row.
+    var row: (source: Int, index: Int)?
     /// Lifts the view around it without waiting, as the handle of a row does.
     var liftsAtOnce = false
     var drop: DropTarget?
@@ -202,7 +206,7 @@ extension RenderNode {
         if properties?.isHidden == true { return [] }
         var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
         switch content {
-        case .text(let text): result.insert(element("staticText", label: text.string), at: 0)
+        case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
         case .image(.system(let symbol), _): result.insert(element("image", label: symbol.name), at: 0)
         case .image(.named(let name), _): result.insert(element("image", label: name), at: 0)
         case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)

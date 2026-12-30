@@ -96,6 +96,7 @@ import Foundation
     public func updateEnvironment(_ change: (inout EnvironmentValues) -> Void) {
         let old = environment.id
         change(&environment)
+        environment.editing = editing  // also when the environment comes from another host
         guard environment.id != old else { return }
         root.updateEnvironment(environment)
         needsLayout = true

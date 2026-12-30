@@ -243,6 +243,27 @@ SR_API void sr_context_end_layer(SrContext *);
 // (offsets 0...1) applied to the group. End it with sr_context_end_layer.
 SR_API void sr_context_begin_filter_layer(SrContext *, double blur_radius, const double *color_matrix);
 
+// SwiftUI's shader effects. The library is a default.metallib made by
+// objc-frameworks/metal/metalc. NULL if it or the function doesn't exist.
+// The arguments are those after the position, and after the color or layer
+// that the effect passes itself. They are copied, images included.
+typedef enum {
+    SR_SHADER_FLOATS,  // one number, a vector, or an array of numbers; count is how many
+    SR_SHADER_COLORS,  // four floats each, premultiplied sRGB; count is how many colors
+    SR_SHADER_DATA,    // count bytes
+    SR_SHADER_IMAGE,   // data is the SrImage
+} SrShaderArgumentType;
+typedef struct { SrShaderArgumentType type; const void *data; int32_t count; } SrShaderArgument;
+typedef struct SrShader SrShader;
+SR_API SrShader *sr_shader_create(const char *library_path, const char *name, const SrShaderArgument *arguments, int32_t count);
+// Runs the shader on everything until sr_context_end_layer. `bounds` is the
+// view, and positions are in user space. Without a fitting shader this is
+// sr_context_begin_layer.
+typedef enum { SR_SHADER_COLOR, SR_SHADER_DISTORTION, SR_SHADER_LAYER } SrShaderEffect;
+SR_API void sr_context_begin_shader_layer(SrContext *, SrShader *, SrShaderEffect, SrRect bounds, SrSize max_sample_offset);
+// Fills the current clip with a shader used as a style.
+SR_API void sr_context_fill_shader(SrContext *, SrShader *);
+
 // Materials: UIBlurEffect, SwiftUI's Material and the bars. The colours behind
 // are remapped, then blurred, using only what lies inside the material's own
 // bounds. Luminance goes through `curve`; the colour's distance from grey is
@@ -264,12 +285,20 @@ SR_API SrMaterial sr_material_system(SrMaterialKind, bool dark);
 SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd, const SrMaterial *, double opacity);
 
 // Liquid Glass (UIGlassEffect, glassEffect(_:in:)): the shapes, over what is already drawn, with rim light, outline and
-// shadow. Draw contents on top. As with materials, pass `opacity` for fades instead of using a layer. Under rotation or in
-// a recorded context it falls back to a plain translucent fill. The layer tree has the same as SR_GLASS.
+// shadow. Draw contents on top. As with materials, pass `opacity` for fades instead of using a layer. In a recording it waits
+// for the pixels that the picture is drawn on. Under rotation, or when that picture is faded or tinted, it is a plain
+// translucent fill. The layer tree has the same as SR_GLASS.
 typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                SR_GLASS_FROSTED = 3, /* alerts: like regular glass, but nothing behind it stays sharp */
                SR_GLASS_LENS = 4     /* the lifted lens while a tab is dragged: bends its surroundings into the rim, with colour fringes */ } SrGlass;
-typedef struct { SrRect rect; double corner_radius; } SrGlassShape;
+typedef struct {
+    SrRect rect;
+    double corner_radius;
+    // Zeros in the rest give a plain rounded rectangle.
+    double bottom_radius;  // of the bottom corners, when they differ. For square ones use a tiny number.
+    int32_t arrow_side;    // a popover's arrow: 1 above, 2 below, 4 left, 8 right of the rectangle
+    double arrow_at, arrow_height;  // its middle along that side, in the rectangle's coordinates, and how far it sticks out
+} SrGlassShape;
 typedef struct {
     SrGlass kind;
     bool dark;       // dark appearance (regular and frosted glass)
@@ -515,6 +544,11 @@ typedef enum {
     SR_SPEED,               // 1: 1
     SR_TIME_OFFSET,         // 1: 0
     SR_BEGIN_TIME,          // 1: 0
+    // Glass that is not a plain rounded rectangle.
+    SR_GLASS_BOTTOM_RADIUS, // 1: -1 (as the others). Radius of the two bottom corners: sheets of iOS 26 and later
+    // A popover's arrow, outside the layer's bounds: side (as UIPopoverArrowDirection: 1 up, 2 down, 4 left, 8 right; 0 for
+    // none), where along that side its tip is, in the layer's coordinates, and how far it sticks out.
+    SR_GLASS_ARROW,         // 3: 0, 0, 0
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
