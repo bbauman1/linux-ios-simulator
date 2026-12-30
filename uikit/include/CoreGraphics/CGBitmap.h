@@ -40,6 +40,9 @@ CG_EXTERN NSString *const kCGColorSpaceExtendedLinearSRGB;
 CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateExtended(CGColorSpaceRef _Nullable s);
 CG_EXTERN bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef _Nullable s);
 CG_EXTERN NSString *const kCGColorSpaceGenericGrayGamma2_2;
+/// For the Swift half: a space of `count` numbers with a conversion of its own, from numbers with alpha last to four of sRGB. `more` is kept for it.
+CG_EXTERN CGColorSpaceRef SIMColorSpaceCreate(CGColorSpaceModel model, size_t count, NSString *_Nullable name, id _Nullable more, void (^toSRGB)(const CGFloat *numbers, CGFloat *srgb));
+CG_EXTERN id _Nullable SIMColorSpaceGetMore(CGColorSpaceRef _Nullable s);
 CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
 CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceGray(void);
 /// NULL for a name it doesn't know.

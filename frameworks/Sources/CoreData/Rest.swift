@@ -26,7 +26,9 @@ extension NSManagedObjectContext {
   public func detectConflicts(for a: NSManagedObject) { _idle() }
   public func observeValue(forKeyPath: String? = nil, of: Any? = nil, change: [String : Any]? = nil, context: UnsafeMutableRawPointer? = nil) { _idle() }
   public func setQueryGenerationFrom(_ a: NSQueryGenerationToken?) throws { throw _unavailable() }
+#if !SIM_OBJC_RUNTIME // NSObject has it
   public static func new() -> Self { _missing("new") }
+#endif
   public func lock() { _idle() }
   public func tryLock() -> Bool { _idle(); return false }
   public func unlock() { _idle() }
@@ -201,8 +203,8 @@ open class NSAtomicStore: NSPersistentStore, @unchecked Sendable {
 }
 open class NSAtomicStoreCacheNode: NSObject, @unchecked Sendable {
   open var propertyCache: NSMutableDictionary? = nil
-  open func value(forKey: String) -> Any? { _idle(); return nil }
-  open func setValue(_ a: Any?, forKey: String) { _idle() }
+  open /*override*/ func value(forKey: String) -> Any? { _idle(); return nil }
+  open /*override*/ func setValue(_ a: Any?, forKey: String) { _idle() }
 }
 open class NSIncrementalStore: NSPersistentStore, @unchecked Sendable {
   open func execute(_ a: NSPersistentStoreRequest, with: NSManagedObjectContext? = nil) throws -> Any { throw _unavailable() }

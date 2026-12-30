@@ -124,7 +124,7 @@ def header(n, files):
     if has: shutil.copy(own(n), f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files)
     if body:
-        with open(f'{tmp}/{n}/constants.m', 'w') as f: f.write('#import <Foundation/Foundation.h>\n#import <CoreFoundation/CoreFoundation.h>\n' + '\n'.join(body) + '\n')
+        with open(f'{tmp}/{n}/constants.m', 'w') as f: f.write('#import <Foundation/Foundation.h>\ntypedef const struct __CFString *CFStringRef;\n' + '\n'.join(body) + '\n')
         subprocess.run(['clang', *objc_flags(), '-c', f'{tmp}/{n}/constants.m', '-o', f'{tmp}/{n}/constants.o'], check=True); flags += [f'{tmp}/{n}/constants.o']
     if n in SUBCLASSED:
         c = SUBCLASSED[n]
