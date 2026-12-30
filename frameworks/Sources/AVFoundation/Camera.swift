@@ -33,15 +33,17 @@ struct Film: Sendable {
     /// The sensor's size, which is wider than high
     var width: Int, height: Int
     var angle = 90, mirrored = false, zoom = 1.0
+    /// The angle that is upright, as the phone is held now
+    var upright = 90
     var size: (Int, Int) { angle % 180 == 0 ? (width, height) : (height, width) }
     /// What ffmpeg does to the film. It fills the picture if that hides no more than a third of it. Else all of it is seen, on gray.
     var filter: String {
-      let (w, h) = (height, width), film = Film.shared!.size, a = film.width / film.height, b = Double(w) / Double(h)
+      let (w, h) = upright % 180 == 0 ? (width, height) : (height, width), film = Film.shared!.size, a = film.width / film.height, b = Double(w) / Double(h)
       let W = Int(Double(w) * zoom / 2) * 2, H = Int(Double(h) * zoom / 2) * 2
       var steps = max(a / b, b / a) <= 1.5
         ? ["scale=\(W):\(H):force_original_aspect_ratio=increase", "crop=\(w):\(h)"]
         : ["scale=\(W):\(H):force_original_aspect_ratio=decrease", "crop=min(iw\\,\(w)):min(ih\\,\(h))", "pad=\(w):\(h):(ow-iw)/2:(oh-ih)/2:color=0x808080"]
-      switch angle { case 0: steps.append("transpose=cclock"); case 180: steps.append("transpose=clock"); case 270: steps += ["hflip", "vflip"]; default: break }
+      switch (angle - upright + 360) % 360 { case 270: steps.append("transpose=cclock"); case 90: steps.append("transpose=clock"); case 180: steps += ["hflip", "vflip"]; default: break }
       if mirrored { steps.append("hflip") }
       return steps.joined(separator: ",")
     }
@@ -67,7 +69,7 @@ private final class Reel: @unchecked Sendable {
     let film = Film.shared!, bytes = kind.bytes(view.size.0, view.size.1)
     self.view = view; self.kind = kind; still = film.isStill; size = view.size
     // `scale` alone would lose the range of the colors.
-    let a = film.arguments(Film.View(width: view.width, height: view.height, angle: view.angle, mirrored: view.mirrored, zoom: view.zoom), at: t)
+    let a = film.arguments(view, at: t)
     frames = Frames(a.dropLast() + [a.last! + ",scale=out_range=" + (kind.full ? "full" : "limited"), "-pix_fmt", kind.name] + (film.isStill ? ["-frames:v", "1"] : []) + ["-f", "rawvideo", "pipe:1"], bytes: bytes, from: t, rate: 30) { data, _ in data }
   }
   /// The bytes for now, and whether they are others than the last ones
@@ -135,7 +137,7 @@ extension AVCaptureSession {
   }
   func view(_ c: AVCaptureConnection, zoomed: Bool = true) -> Film.View {
     let (w, h) = sensor
-    return Film.View(width: w, height: h, angle: c.angle, mirrored: c.isVideoMirrored, zoom: zoomed ? max(1, camera?.videoZoomFactor ?? 1) : 1)
+    return Film.View(width: w, height: h, angle: c.angle, mirrored: c.isVideoMirrored, zoom: zoomed ? max(1, camera?.videoZoomFactor ?? 1) : 1, upright: Held.upright(camera))
   }
 }
 

@@ -132,7 +132,7 @@ open class AVCaptureDataOutputSynchronizer: NSObject, @unchecked Sendable {
 }
 open class AVCaptureMultiCamSession: AVCaptureSession, @unchecked Sendable {
   open class var isMultiCamSupported: Bool { false }
-  open var hardwareCost: Float { 0 }
+  open override var hardwareCost: Float { 0 }
   open var systemPressureCost: Float { 0 }
 }
 

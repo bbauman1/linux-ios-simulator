@@ -118,6 +118,34 @@ import UIKit
         check(eyes.movie != nil && eyes.movie?.1 == nil && abs(asset.duration.seconds - 1.5) < 0.3 && asset.tracks(withMediaType: .audio).count == 1, "movie: \(asset.duration.seconds)")
         check(asset.tracks(withMediaType: .video).first?.naturalSize == CGSize(width: 720, height: 1280), "its size")
 
+        // What newer apps set
+        try! back.lockForConfiguration()
+        back.setExposureTargetBias(1.5); back.setExposureModeCustom(duration: CMTime(value: 1, timescale: 500), iso: 400); back.setFocusModeLocked(lensPosition: 0.25)
+        check(back.exposureTargetBias == 1.5 && back.iso == 400 && back.exposureDuration.timescale == 500 && back.exposureMode == .custom, "exposure"); check(back.lensPosition == 0.25 && back.focusMode == .locked, "focus")
+        for t in [2800, 4000, 5600, 9000] as [Float] {
+            let gains = back.deviceWhiteBalanceGains(for: .init(temperature: t, tint: 12)), again = back.temperatureAndTintValues(for: gains)
+            check(abs(again.temperature - t) < t / 100 && abs(again.tint - 12) < 1, "white balance: \(t), \(again)")
+        }
+        let warm = back.deviceWhiteBalanceGains(for: .init(temperature: 3000, tint: 0)), cold = back.deviceWhiteBalanceGains(for: .init(temperature: 9000, tint: 0))
+        check(warm.blueGain > cold.blueGain && warm.redGain < cold.redGain, "warm light needs more blue")
+        back.unlockForConfiguration()
+        check(AVCaptureDevice(uniqueID: back.uniqueID) == back && AVCaptureDevice(uniqueID: "none") == nil, "found by its id")
+        let turning = AVCaptureDevice.RotationCoordinator(device: back, previewLayer: layer)
+        check(turning.videoRotationAngleForHorizonLevelCapture == 90 && turning.videoRotationAngleForHorizonLevelPreview == 90, "upright")
+        final class Ready: NSObject, AVCapturePhotoOutputReadinessCoordinatorDelegate { var seen: [AVCapturePhotoOutput.CaptureReadiness] = []
+            func readinessCoordinator(_ c: AVCapturePhotoOutputReadinessCoordinator, captureReadinessDidChange r: AVCapturePhotoOutput.CaptureReadiness) { seen.append(r) } }
+        let ready = Ready(), coordinator = AVCapturePhotoOutputReadinessCoordinator(photoOutput: photos); coordinator.delegate = ready
+        wait(2) { ready.seen == [.ready] }
+        eyes.photo = nil
+        photos.maxPhotoDimensions = back.activeFormat.supportedMaxPhotoDimensions.last!
+        let large = AVCapturePhotoSettings(); large.maxPhotoDimensions = photos.maxPhotoDimensions; large.photoQualityPrioritization = .quality
+        photos.capturePhoto(with: large, delegate: eyes)
+        wait { eyes.photo != nil && ready.seen.count > 2 }
+        check(eyes.photo?.cgImageRepresentation()?.width == 4032, "a photo with all of the sensor"); check(ready.seen == [.ready, .notReadyWaitingForCapture, .ready], "ready: \(ready.seen)")
+        eyes.photo = nil
+        photos.capturePhoto(with: AVCapturePhotoBracketSettings(rawPixelFormatType: 0, processedFormat: nil, bracketedSettings: [-1, 0, 1].map { AVCaptureAutoExposureBracketedStillImageSettings.autoExposureSettings(exposureTargetBias: $0) }), delegate: eyes)
+        wait { eyes.photo?.photoCount == 3 }; check(eyes.photo?.photoCount == 3, "three photos")
+
         // The other camera shows itself mirrored in the preview; then all is quiet
         session.beginConfiguration(); session.removeInput(input); session.addInput(try! AVCaptureDeviceInput(device: front)); session.commitConfiguration()
         check(video.connection(with: .video) != nil, "the outputs go on")
