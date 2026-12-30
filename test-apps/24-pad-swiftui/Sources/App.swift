@@ -270,6 +270,7 @@ struct InspectorPage: View {
                 LabeledContent("Width", value: "120")
                 LabeledContent("Height", value: "80")
                 Toggle("Locked", isOn: .constant(false))
+                Button("Hide") { withAnimation { showsInspector = false } }.accessibilityIdentifier("hide")
             }
             .overlay { Metrics(name: "inspector").allowsHitTesting(false) }
         }
@@ -294,6 +295,7 @@ struct Lists: View {
             } header: { Text("Vegetables") } footer: { Text("A footer under the rows.") }
         }
         .navigationTitle("Lists")
+        .navigationDestination(for: String.self) { Page(title: $0) }
         .searchable(text: $search)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { EditButton() }

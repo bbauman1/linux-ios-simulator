@@ -23,7 +23,7 @@
     {"args": ["-page", "sheets"], "steps": [{"record": "open-menu"}, {"tap": "menu"}, {"wait": 1.5}, {"tapAt": [800, 1150]}, {"wait": 1.5}, {"stopRecord": true}, {"tap": "menu"}, {"wait": 1.2}, {"shot": "open-menu"}]},
     {"args": ["-page", "sheets"], "steps": [{"tap": "info"}, {"wait": 1.2}, {"shot": "open-info"}]},
     {"args": ["-page", "sheets"], "steps": [{"shot": "sheets"}]},
-    {"args": ["-page", "inspector"], "steps": [{"shot": "inspector"}, {"tap": "toggle"}, {"wait": 1.2}, {"shot": "inspector-closed"}]},
+    {"args": ["-page", "inspector"], "steps": [{"shot": "inspector"}, {"tap": "hide"}, {"wait": 1.2}, {"shot": "inspector-closed"}]},
     {"args": ["-page", "lists"], "steps": [{"shot": "lists"}, {"tapLabel": "Banana"}, {"wait": 1.2}, {"shot": "lists-pushed"}]},
     {"args": ["-page", "lists-plain"], "steps": [{"shot": "lists-plain"}]},
     {"args": ["-page", "form"], "steps": [{"shot": "form"}, {"tap": "size"}, {"wait": 1.2}, {"shot": "form-size"}]},
