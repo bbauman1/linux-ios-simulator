@@ -229,6 +229,8 @@ struct DrawingStep {
     var lift: (() -> DragPayload?)?
     /// The movable list row that this is, so that content of the row with a payload of its own can still move the row.
     var row: (source: Int, index: Int)?
+    /// Moves this row within its `ForEach`, and how far it now stands from its place to make room.
+    var moveRow: (@MainActor (IndexSet, Int) -> Void)?, rowShift: CGFloat = 0
     /// Lifts the view around it without waiting, as the handle of a row does.
     var liftsAtOnce = false
     var drop: DropTarget?

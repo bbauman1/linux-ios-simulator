@@ -53,7 +53,7 @@ import Foundation
 
     /// How many drawings `render()` has handed out.
     private(set) var drawingCount = 0
-    private var tree: RenderNode
+    private(set) var tree: RenderNode
     private var root: RootNode!
     private(set) var editing: TextEditing!
     private var drawn = DrawnContent()
