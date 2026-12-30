@@ -1,7 +1,7 @@
 # frameworks
 
 Clean-room versions of the Apple modules that are not about the screen, for building iOS apps on Linux. They are written
-from Apple's public documentation. Nothing here comes from an SDK.
+from Apple's public documentation. Nothing here comes from an SDK. [COVERAGE.md](COVERAGE.md) lists every framework of iOS and where it stands.
 
 ```sh
 export SIMRENDER_DIR=...       # include/ and lib/ of the renderer, needed for CoreGraphics and ImageIO
@@ -113,7 +113,9 @@ for another compiler.
 | `GLKit` | The vectors, matrices, quaternions and matrix stacks. `GLKView` and `GLKViewController` keep time | Drawing: there is no OpenGL ES, so the views stay empty |
 | `TabularData` | Tables: CSV and JSON files, typed columns, filters, sorting, joins, groups, summaries, printing | `SFrame` files |
 | `CoreMIDI` | Clients, ports, virtual sources and destinations, MIDI 1.0 and 2.0 packets with conversion both ways, properties, notifications, thru connections. `SIM_MIDI="60 64 67"` adds a keyboard that plays these notes | Other apps and devices, the network session's traffic, capability inquiry. Bank and parameter controls of MIDI 1.0 are not joined into the single messages of 2.0 |
-| The 75 frameworks in `scripts/services.txt` that this table doesn't name | Their names, so that apps build. See [Frameworks for things that are not here](#frameworks-for-things-that-are-not-here) | What they do on a device |
+| The other frameworks in `scripts/services.txt`, about 125 | Their names, so that apps build. See [Frameworks for things that are not here](#frameworks-for-things-that-are-not-here) | What they do on a device |
+| `IOSurface` | Surfaces in memory with their planes, properties, locks and use counts, found by their ID in the same app | Sharing them with other apps |
+| `notify` | Posting, states, checks and all ways of being told, within the app and together with `CFNotificationCenterGetDarwinNotifyCenter` | Other apps, and the system's own notifications |
 | SQLite3, zlib, libxml2 | The system's libraries under Apple's module names. libxml2 needs `libxml2-dev` when these are built | |
 
 ## Worth knowing
