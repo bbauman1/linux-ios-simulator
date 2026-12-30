@@ -11,6 +11,10 @@ struct Frame {
     // Draws into `surface`, whose own canvas must have no clip or matrix.
     // `fresh` promises that the first thing drawn covers all of it.
     static std::unique_ptr<Frame> make(sk_sp<SkSurface> surface, bool fresh = false);
+    // Only records, to be drawn on a frame later, maybe on another thread.
+    static std::unique_ptr<Frame> make_recording(int width, int height);
+    sk_sp<SkDrawable> finish_recording();
+    bool records() const { return recording_ != nullptr; }
     ~Frame();
     SkCanvas *canvas() const;
     void flush();  // until then the pixels are old
@@ -20,8 +24,15 @@ struct Frame {
 private:
     Frame(sk_sp<SkSurface>, bool fresh);
     std::unique_ptr<FrameCanvas> canvas_;
+    struct Recording;
+    std::unique_ptr<Recording> recording_;
+    Frame();
     int drawn_ = 0;
 };
+
+// Draws a recorded frame on a thread that does only that. sr_drawing_wait waits for it. `moved`: whether pictures were drawn only
+// near their places, known after that.
+void draw_later(sk_sp<SkSurface>, sk_sp<SkDrawable> calls, bool fresh, std::shared_ptr<bool> moved, SrDone, void *user);
 
 // Counts frames, to tell what is drawn again right away from what comes back later.
 uint64_t frames_begun();
