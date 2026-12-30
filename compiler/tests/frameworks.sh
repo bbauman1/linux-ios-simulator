@@ -19,5 +19,6 @@ one() {
   [ $status = 0 ] && echo "ok $n" || echo "FAIL $n: exit $status, see $d/log"
 }
 export -f one
-[ $# -gt 0 ] || set -- $(ls *.swift OnUIKit/*.swift | xargs -n1 basename | sed 's/\.swift$//')
+# swift.sh runs CoreDataTests, which needs a few changes for this compiler
+[ $# -gt 0 ] || set -- $(ls *.swift OnUIKit/*.swift | xargs -n1 basename | sed 's/\.swift$//; /^CoreDataTests$/d')
 printf '%s\n' "$@" | xargs -P 4 -I{} bash -c 'one {}'
