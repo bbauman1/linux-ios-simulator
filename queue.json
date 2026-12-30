@@ -14,7 +14,9 @@
    "sha": "e2cabba80756259e44524d66b6cda2c8e047a029",
    "title": "SwiftUI: update only what changed, so moving pages take half the time",
    "body": "SwiftUI: far less work in pages that move with every frame.\n\n- Everything inside a navigation stack, a sheet, a style such as `buttonStyle`, or `disabled`, `onSubmit`, `refreshable` and the like updated whenever a view around it ran again, even when nothing had changed for it. It no longer does. A new test checks this for containers and common modifiers.\n- What views pass up to their parents (preferences) is looked up only where something sets it.\n- Views find their parents without weak references, which made every later use of them slow.\n- A page with 30 cards in a navigation stack and a tab bar, moved by a timer (iPhone 16, iOS 18, debug app): 25.6 ms a frame, now 11.2.\n- Empty texts take no room, as measured on iOS.\n- Layout items are smaller: what few of them have is in a box of its own. 600 separately moving circles take about 12 ms of layout a frame, a little less than before.\n- The columns of split views keep the object that opens their links, too.\n- The tests build again without the system frameworks.",
-   "since": 1798664240.225874
+   "since": 1798664240.225874,
+   "ok": "e2cabba80756259e44524d66b6cda2c8e047a029",
+   "on": "4a10bff12e1849509af208a8657bd651b45e0377"
   },
   {
    "pr": 508,
@@ -130,8 +132,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798664815.221623,
-  "beat": 1798664815.221623
+  "since": 1798664819.8183851,
+  "beat": 1798664819.8183854
  },
  "limit": 8,
  "runs": [
@@ -180,18 +182,6 @@
    ],
    "since": 1798664242.0490007,
    "beat": 1798664783.9804642
-  },
-  {
-   "by": "6cb7c056",
-   "kind": "check",
-   "prs": [
-    506
-   ],
-   "shas": [
-    "e2cabba80756259e44524d66b6cda2c8e047a029"
-   ],
-   "since": 1798664253.7460878,
-   "beat": 1798664801.2619238
   },
   {
    "by": "41e0398a",
