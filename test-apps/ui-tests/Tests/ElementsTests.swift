@@ -28,6 +28,14 @@ final class ElementsTests: XCTestCase {
         sleep(1)
         show("detail", app)
     }
+    /// Only the SwiftUI app has this screen.
+    func testGroups() {
+        let app = open("Groups")
+        show("groups", app)
+        for name in ["combined", "tapped", "busy", "contained", "ignored", "button", "named"] {
+            print("FOUND \(name): text \(app.staticTexts["\(name)Text"].exists), anything \(app.descendants(matching: .any)["\(name)Text"].exists)")
+        }
+    }
     func testForm() {
         let app = open("Form")
         show("form", app)

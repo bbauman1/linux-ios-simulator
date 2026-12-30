@@ -201,6 +201,7 @@ public struct TestScan {
         import Foundation
         \(usesSwiftTesting ? "import Testing" : "")
         import XCTest
+        \(host != nil ? "import XCTestAdditions" : "")
 
         // As in Apple's XCTest.
         \(ui ? "typealias XCTestCase = XCUITestCase" : "extension XCTestCase: @retroactive @unchecked Sendable {}")

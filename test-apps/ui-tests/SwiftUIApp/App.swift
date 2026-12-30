@@ -6,12 +6,35 @@ import UserNotifications
     @State private var tab = UserDefaults.standard.string(forKey: "tab") ?? "Items"
     var body: some Scene {
         WindowGroup {
+            if tab == "Groups" { GroupsView() } else { tabs }
+        }
+    }
+    private var tabs: some View {
             TabView(selection: $tab) {
                 ItemsView().tabItem { Label("Items", systemImage: "list.bullet") }.tag("Items")
                 FormView().tabItem { Label("Form", systemImage: "square.and.pencil") }.tag("Form")
                 MoreView().tabItem { Label("More", systemImage: "ellipsis") }.tag("More")
             }
             .onAppear { Self.isOnScreen = true }
+    }
+}
+
+/// Not a tab. `-tab Groups` opens it alone, to see what is left of elements that are put together.
+struct GroupsView: View {
+    @State private var flips = 0
+    private func words(_ name: String) -> some View {
+        VStack { Text("Small \(name)"); Text("Large \(name)").accessibilityIdentifier("\(name)Text"); Image(systemName: "star") }
+    }
+    var body: some View {
+        VStack(spacing: 16) {
+            words("combined").accessibilityElement(children: .combine)
+            words("tapped").onTapGesture { flips += 1 }.accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+            HStack { words("busy"); Menu("Options") { Button("One") {} }.accessibilityIdentifier("options") }.accessibilityElement(children: .combine)
+            words("contained").accessibilityElement(children: .contain).accessibilityIdentifier("box")
+            words("ignored").accessibilityElement(children: .ignore).accessibilityLabel("Instead")
+            Button { flips += 1 } label: { words("button") }
+            Button { flips += 1 } label: { words("named") }.accessibilityLabel("Named").accessibilityIdentifier("namedButton")
+            Text("Flips \(flips)")
         }
     }
 }
