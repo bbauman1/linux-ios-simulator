@@ -13,11 +13,14 @@ extension EnvironmentValues {
 final class LazyCellItem: UnaryItem {
     /// What holds the ids for `scrollTo`, when that is not simply around the content.
     let source: LayoutItem?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, source: LayoutItem?) { self.source = source; super.init(base, id: id, env: env) }
+    /// How far away it is still drawn, in lengths of the scroll view.
+    let margin: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, source: LayoutItem?, margin: CGFloat = 0.5) { (self.source, self.margin) = (source, margin); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var node = RenderNode(id: id, frame: rect)
         let place = rect.offsetBy(dx: context.origin.x, dy: context.origin.y)
-        if let visible = context.viewport?.visible, !place.intersects(visible.insetBy(dx: -visible.width / 2, dy: -visible.height / 2)), context.host.mayLeaveOut(id) {
+        // Neighbours that only touch the edge are not in view.
+        if let visible = context.viewport?.visible, !place.intersects(visible.insetBy(dx: 0.01 - visible.width * margin, dy: 0.01 - visible.height * margin)), context.host.mayLeaveOut(id) {
             node.isLeftOut = true
             // Its place still counts as a target.
             var item: LayoutItem? = source ?? base

@@ -1,5 +1,8 @@
 // UIAccessibility as Swift has it. Written with the functions in uikit/include/UIKit/UIAccessibility.h.
 public enum UIAccessibility {
+  public static var focusedElementUserInfoKey: String { "UIAccessibilityFocusedElementKey" }
+  public static var unfocusedElementUserInfoKey: String { "UIAccessibilityUnfocusedElementKey" }
+  public static var assistiveTechnologyUserInfoKey: String { "UIAccessibilityAssistiveTechnologyKey" }
     public typealias Notification = UIAccessibilityNotifications
     public typealias AssistiveTechnologyIdentifier = UIAccessibilityAssistiveTechnologyIdentifier
     public static func post(notification: Notification, argument: Any?) { UIAccessibilityPostNotification(notification, argument) }

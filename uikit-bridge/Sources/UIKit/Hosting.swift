@@ -57,6 +57,15 @@ private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyTyp
     let point: @convention(c) (_P, _P) -> _P? = { o, _ in (_live(o) as? any _SIMAccessibilityRole).flatMap { v in MainActor.assumeIsolated { v._activation.map { _ns("{\($0.x), \($0.y)}") } } } }
     so_add_method(c, so_sel("simActivation"), unsafeBitCast(point, to: _P.self), "@@:", nil)
 }
+/// A view that is told when one of its gesture recognizers acts, through the selector `simActed`.
+public protocol _SIMActing: UIView { func _acted() }
+nonisolated(unsafe) private var _acting: Set<_P> = []
+@MainActor public func _simUseAction(_ v: any _SIMActing) {
+    let c = _classes.objc(for: type(of: v))
+    guard _acting.insert(c).inserted else { return }
+    let acted: @convention(c) (_P, _P) -> Void = { o, _ in if let v = _live(o) as? any _SIMActing { MainActor.assumeIsolated { v._acted() } } }
+    so_add_method(c, so_sel("simActed"), unsafeBitCast(acted, to: _P.self), "v@:", nil)
+}
 @MainActor private var _launched: (() -> Void)?
 /// Starts UIKit with a delegate that exists already. `launched` runs once the app and its scene are ready, before they become active.
 @MainActor public func _simStart(delegate: AnyObject, launched: @escaping () -> Void) -> Int32 {

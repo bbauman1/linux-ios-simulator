@@ -60,10 +60,10 @@ def system():   # Apple's own package, with a script that builds it. It puts eve
         else: shutil.copy(f'{d}/{n}', inc)
 def metal():   # draws with the engine that Objective-C apps use too.
     modules('Metal'); o = f'{fw}/../objc-frameworks/src'
-    ps = [subprocess.Popen(['clang++', '-std=c++17', '-O2', '-fPIC', '-fvisibility=hidden', *w, '-c', f'{o}/{f}.cpp', '-o', f'{tmp}/{f}.o']) for f, w in (
-        ('MetalDraw', ['-fblocks', '-ffast-math', '-I', inc, '-I', E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep') + '/include']), ('MetalBlocks', ['-fsigned-char', '-Wno-unused-function']))]
+    ps = [subprocess.Popen(['clang++', '-std=c++17', '-O2', '-fPIC', '-fvisibility=hidden', *w, '-c', f'{o}/{f}.cpp', '-o', f'{tmp}/{f.split("/")[-1]}.o']) for f, w in (
+        ('MetalDraw', ['-fblocks', '-ffast-math', '-I', inc, '-I', E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep') + '/include']), ('MetalBlocks', ['-fsigned-char', '-Wno-unused-function']), ('../../frameworks/Sources/CMetal/numbers', []))]
     if any([p.wait() for p in ps]): raise RuntimeError('the engine of Metal did not compile')
-    return ['-import-underlying-module', *cmap('CMetal'), f'{tmp}/MetalDraw.o', f'{tmp}/MetalBlocks.o', '-lstdc++', '-ldl', '-lm']
+    return ['-import-underlying-module', *cmap('CMetal'), f'{tmp}/MetalDraw.o', f'{tmp}/MetalBlocks.o', f'{tmp}/numbers.o', '-lstdc++', '-ldl', '-lm']
 def mapdata(): return [*cmap('_MapData'), cobject('mapdata', '_MapData/data.S', '-Wno-unused-command-line-argument', '-I', fw + '/Sources/_MapData'), '-lz']
 def sameas(n):
     def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]

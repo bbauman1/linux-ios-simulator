@@ -51,6 +51,8 @@ SIM_FOCUS(@[])
   }
   return self;
 }
+- (void)setInsetsLayoutMarginsFromSafeArea:(BOOL)i { if (i != _insetsLayoutMarginsFromSafeArea) { _insetsLayoutMarginsFromSafeArea = i; [self simMarkLayoutDirty]; } }
+- (void)setPreservesSuperviewLayoutMargins:(BOOL)p { if (p != _preservesSuperviewLayoutMargins) { _preservesSuperviewLayoutMargins = p; [self simMarkLayoutDirty]; } }
 // From a storyboard or XIB. An app's initWithFrame: doesn't run then.
 - (instancetype)initWithCoder:(NSCoder *)coder {
   SEL s = @selector(initWithFrame:);

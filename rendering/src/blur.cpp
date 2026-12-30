@@ -99,11 +99,11 @@ struct Axis {
     int reach() const { return (int)g.size() - 1; }
 };
 
-// Some channels of a picture, blurred. What lies outside the picture is clear, or its mirror image.
+// Some channels of a picture, blurred. What lies outside the picture is clear.
 class Blurred {
 public:
     // The picture's top left corner is at `at`. Only `area` will be asked for.
-    Blurred(const SkBitmap &in, SkIPoint at, const SkIRect &area, float sx, float sy, int channels, bool mirrored = false) : n_(channels), x_(sx), y_(sy) {
+    Blurred(const SkBitmap &in, SkIPoint at, const SkIRect &area, float sx, float sy, int channels) : n_(channels), x_(sx), y_(sy) {
         SkIRect box = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
         const SkIRect source = box;
         box.outset((x_.reach() + 1) * x_.cell, (y_.reach() + 1) * y_.cell);
@@ -136,23 +136,11 @@ public:
                     if (x0 >= source.right()) break;
                     float sum = 0;
                     for (int x = x0; x < x1; x++) sum += sums[x - source.left()];
-                    to[cx] = sum / (float)(mirrored ? (x1 - x0) * (y1 - y0) : x_.cell * y_.cell);
+                    to[cx] = sum / (float)(x_.cell * y_.cell);
                 }
             }
           }
         });
-        if (mirrored) {
-            // The cells that hold a part of the picture, and for the others the one that shows in the mirror
-            const int l = std::max(0, (source.left() - px) / x_.cell), t = std::max(0, (source.top() - py) / y_.cell);
-            const int r = std::min(pw, (source.right() - px + x_.cell - 1) / x_.cell), b = std::min(ph, (source.bottom() - py + y_.cell - 1) / y_.cell);
-            if (l >= r || t >= b) return;
-            auto fold = [](int i, int first, int n) { i = (i - first) % (2 * n); if (i < 0) i += 2 * n; return first + (i < n ? i : 2 * n - 1 - i); };
-            for (int k = 0; k < n_; k++) {
-                float *all = &rows[(size_t)k * ph * pw];
-                for (int y = t; y < b; y++) for (int x = 0; x < pw; x++) if (x < l || x >= r) all[(size_t)y * pw + x] = all[(size_t)y * pw + fold(x, l, r - l)];
-                for (int y = 0; y < ph; y++) if (y < t || y >= b) std::copy_n(&all[(size_t)fold(y, t, b - t) * pw], pw, &all[(size_t)y * pw]);
-            }
-        }
         // Along the columns, then along the rows.
         small_.assign((size_t)h_ * w_ * n_, 0);
         each((h_ + kRows - 1) / kRows, [&](int part) {
@@ -252,6 +240,26 @@ struct Mapped {
         return soft;
     }
 };
+// The first pixel between `a` and `b` where `test` isn't 0, or `b`. Many at once, as these are most of the pixels around a turned card.
+template <class Test> int skip(const uint32_t *p, int a, int b, const Test &test) {
+    for (; a + 32 <= b; a += 32) {
+        uint32_t any = 0;
+        for (int i = 0; i < 32; i++) any |= test(p[a + i]);
+        if (any) break;
+    }
+    while (a < b && !test(p[a])) a++;
+    return a;
+}
+// After the last one
+template <class Test> int skip_end(const uint32_t *p, int a, int b, const Test &test) {
+    for (; a + 32 <= b; b -= 32) {
+        uint32_t any = 0;
+        for (int i = 1; i <= 32; i++) any |= test(p[b - i]);
+        if (any) break;
+    }
+    while (b > a && !test(p[b - 1])) b--;
+    return b;
+}
 // A picture over its shadow, or a picture blurred, row by row.
 class Together {
 public:
@@ -277,11 +285,11 @@ public:
         if (shade_ && line >= source_.top() && line < source_.bottom() && left_ < right_) {
             over = in_.getAddr32(left_ - source_.left(), line - source_.top());
             n = right_ - left_;
-            while (n > 0 && over[n - 1] == 0) n--;
-            while (n > 0 && *over == 0) over++, left++, n--;
-            b = n;
-            while (a < b && over[a] >> 24 != 255) a++;
-            while (b > a && over[b - 1] >> 24 != 255) b--;
+            n = skip_end(over, 0, n, [](uint32_t p) { return p; });
+            const int clear = skip(over, 0, n, [](uint32_t p) { return p; });
+            over += clear, left += clear, n -= clear;
+            auto solid = [](uint32_t p) { return ((p >> 24) + 1) >> 8; };
+            a = skip(over, 0, n, solid), b = skip_end(over, a, n, solid);
             uint32_t all = ~0u;
             for (int x = a; x < b; x++) all &= over[x];
             if (all >> 24 != 255) a = b = 0;
@@ -577,16 +585,26 @@ private:
         return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(out.dimensions()), out, {}), Box(r).topLeft());
     }
     // `r`: what is wanted, and then what there is.
-    bool work(const SkBitmap &in, SkIPoint at, const SkMatrix &matrix, SkIRect *wanted, SkBitmap *result) const {
+    bool work(SkBitmap in, SkIPoint at, const SkMatrix &matrix, SkIRect *wanted, SkBitmap *result) const {
         const Mapped m(matrix, {sigma_, sigma_}, {0, 0});
         SkIRect &r = *wanted;
-        const SkIRect source = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
-        if (edge_) return r.intersect(matrix.mapRect(bounds_).round()) && blur_rows(in, at, matrix, r, m, result);
+        SkIRect source = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
+        if (edge_) return r.intersect(matrix.mapRect(bounds_).round()) && blur_rows(in, at, matrix, r, m, [&](float y) {  // at a height in pixels
+            const float place = (y - matrix.getTranslateY()) / matrix.getScaleY();
+            return edge_->at(edge_->towards_bottom ? place - bounds_.top() : bounds_.bottom() - place);
+        }, result);
         if (!r.intersect(behind_ ? source : m.spread(source, false))) return false;
+        if (behind_) {
+            // The mirror image, as far as a blur reaches with its cells
+            const int rx = m.rx + 2 * Axis(m.sx).cell, ry = m.ry + 2 * Axis(m.sy).cell;
+            SkBitmap wider;
+            if (!mirrored(in, rx, ry, &wider)) return false;
+            in = wider, at -= {rx, ry}, source.outset(rx, ry);
+        }
         const int w = r.width(), h = r.height();
         if (!mask_) {
             SkBitmap even;
-            const Blurred soft(in, at, r, m.sx, m.sy, 4, behind_);
+            const Blurred soft(in, at, r, m.sx, m.sy, 4);
             if (soft.empty() || !even.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return false;
             in_parallel((h + 31) / 32, [&](int piece) {
                 std::vector<float> values((size_t)w * 4), between, t;
@@ -625,6 +643,15 @@ private:
                 }
             });
         }
+        // The same along each row, as under a bar: one blur is enough.
+        if (matrix.getScaleY() && std::all_of(range.begin(), range.end(), [](auto &p) { return p.first == p.second; })) {
+            auto look = [&](float y) {
+                const float at = std::clamp(y - 0.5f - r.top(), 0.f, h - 1.f);
+                const int i = (int)at, next = std::min(i + 1, h - 1);
+                return SoftEdge::Look{sigma_ / 255 * (range[i].first + (at - i) * (range[next].first - range[i].first)), 1, 0};
+            };
+            return blur_rows(in, at, matrix, r, m, look, result);
+        }
         // Sharp, and then ever wider: each level's part of the full width, and its weight for each value of the mask
         std::vector<float> part = {1};
         while (std::max(m.sx, m.sy) * part.back() > 1.4f) part.push_back(part.back() / 2);
@@ -648,7 +675,7 @@ private:
             int top = 0, bottom = h;
             while (top < bottom && !needs(i, top)) top++;
             while (bottom > top && !needs(i, bottom - 1)) bottom--;
-            if (top < bottom) soft[i] = std::make_unique<Blurred>(in, at, SkIRect::MakeLTRB(r.left(), r.top() + top, r.right(), r.top() + bottom), m.sx * part[i], m.sy * part[i], 4, behind_);
+            if (top < bottom) soft[i] = std::make_unique<Blurred>(in, at, SkIRect::MakeLTRB(r.left(), r.top() + top, r.right(), r.top() + bottom), m.sx * part[i], m.sy * part[i], 4);
         }
         std::vector<std::vector<int>> columns(levels);
         std::vector<std::vector<float>> t(levels);
@@ -680,13 +707,26 @@ private:
         *result = out;
         return true;
     }
+    // A picture with its mirror image around it
+    static bool mirrored(const SkBitmap &in, int rx, int ry, SkBitmap *out) {
+        const int w = in.width(), h = in.height();
+        if (!out->tryAllocPixels(in.info().makeWH(w + 2 * rx, h + 2 * ry))) return false;
+        auto fold = [](int i, int n) { i %= 2 * n; if (i < 0) i += 2 * n; return i < n ? i : 2 * n - 1 - i; };
+        for (int y = 0; y < out->height(); y++) {
+            const uint32_t *from = in.getAddr32(0, fold(y - ry, h));
+            uint32_t *to = out->getAddr32(0, y);
+            std::copy_n(from, w, to + rx);
+            for (int x = 0; x < rx; x++) to[x] = from[fold(x - rx, w)], to[rx + w + x] = from[fold(w + x, w)];
+        }
+        return true;
+    }
     // Light from far around, on cells of about a third of its width. What lies outside the area to its sides and its far end counts
     // as more of the same.
     struct Glow {
         int cell = 0, top = 0, rows = 0, stride = 0;
         std::vector<float> wide;  // rows of cells, with columns as fine as the blur's
         Glow(const VariableFilter &f, const SkBitmap &in, const SkIRect &source, const SkMatrix &m, int x0, int across, int rx) {
-            if (f.edge_->glows.empty() || f.edge_->glow <= 0) return;
+            if (!f.edge_ || f.edge_->glows.empty() || f.edge_->glow <= 0) return;
             const float sigma = f.edge_->glow * std::abs(m.getScaleY());
             cell = std::max(2, (int)(sigma / 3));
             SkIRect all = m.mapRect(f.bounds_).round();
@@ -741,15 +781,11 @@ private:
             add_scaled(to, &wide[(size_t)b * stride], amount * (p - a), n);
         }
     };
-    // Where each row has a width and a strength of its own: one blur, on cells of 2 x 2 pixels with fixed places. Rows that are
+    // Where each row has a width and a strength of its own, which `look` tells: one blur, on cells of 2 x 2 pixels with fixed places. Rows that are
     // hardly blurred are a mix with the picture itself.
-    bool blur_rows(const SkBitmap &in, SkIPoint at, const SkMatrix &matrix, const SkIRect &r, const Mapped &m, SkBitmap *result) const {
+    template <typename Looks> bool blur_rows(const SkBitmap &in, SkIPoint at, const SkMatrix &matrix, const SkIRect &r, const Mapped &m, const Looks &look, SkBitmap *result) const {
         SkBitmap out;
         if (!out.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return false;
-        auto look = [&](float y) {  // at a height in pixels
-            const float place = (y - matrix.getTranslateY()) / matrix.getScaleY();
-            return edge_->at(edge_->towards_bottom ? place - bounds_.top() : bounds_.bottom() - place);
-        };
         const int w = r.width(), h = r.height();
         const SkIRect source = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
         // Averaging over cells and blending between them blurs with a variance of about 0.75 already.

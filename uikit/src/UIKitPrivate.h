@@ -61,6 +61,9 @@ extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
 extern CGFloat SIMCeilToPixel(CGFloat v);
 
 /// +1. nil or infinite limits are written as 0.
+/// The container that text is laid out for, and where in the storage that text begins, for the pictures in it.
+extern __thread __unsafe_unretained NSTextContainer *SIMLaidOutContainer;
+extern __thread NSUInteger SIMLaidOutFrom;
 extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit, NSInteger lines,
                                          NSTextAlignment align, NSLineBreakMode lineBreak);
 
@@ -111,7 +114,8 @@ extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, BOOL tinted
 
 @interface NSTextAttachment ()
 /// The image, coloured as the text around it if it is a template, and its box above the baseline.
-- (UIImage *)simImageWithFont:(UIFont *)font color:(UIColor *)color box:(CGRect *)box;
+/// `width` is that of the line: pictures may size themselves by it.
+- (UIImage *)simImageWithFont:(UIFont *)font color:(UIColor *)color width:(CGFloat)width in:(nullable NSTextContainer *)container at:(NSUInteger)index box:(CGRect *)box;
 @end
 extern BOOL SIMAnyOverrides;  // some view or controller has had trait overrides
 UITraitOverrides *SIMOverridesOf(id owner, BOOL make);
