@@ -65,5 +65,5 @@ jobs:
           tag=$(tar --zstd -xOf dist/tapsim-linux-x86_64.tar.zst tapsim/VERSION)
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest --title "tapsim $tag" \
             --notes "Built from ${GITHUB_SHA::7}. To install, see the README. The GNUstep archive is the source of a library in the package, for its license."
-          # Keep the last five.
-          gh release list --limit 100 --json tagName --jq '.[5:][].tagName' | while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
+          # Keep the last five of these. Releases with other names, such as those of the compiler, stay.
+          gh release list --limit 100 --json tagName --jq '[.[].tagName | select(test("^20[0-9]{2}[.]"))][5:][]' | while read -r old; do gh release delete "$old" --yes --cleanup-tag; done

@@ -81,9 +81,11 @@ open class MKMapCameraBoundary: NSObject, @unchecked Sendable {
   func mapView(_ mapView: MKMapView, didFailToLocateUserWithError error: any Error)
   func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool)
   func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation
+  func mapView(_ mapView: MKMapView, selectionAccessoryFor annotation: any MKAnnotation) -> MKSelectionAccessory?
 }
 extension MKMapViewDelegate {
   public func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? { nil }
+  public func mapView(_ mapView: MKMapView, selectionAccessoryFor annotation: any MKAnnotation) -> MKSelectionAccessory? { nil }
   public func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer { MKOverlayRenderer(overlay: overlay) }
   public func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) {}
   public func mapView(_ mapView: MKMapView, didAdd renderers: [MKOverlayRenderer]) {}
@@ -163,7 +165,7 @@ extension MKMapViewDelegate {
       guard let self, let selected = selectedAnnotations.first, let view = view(for: selected) else { return }
       delegate?.mapView(self, annotationView: view, calloutAccessoryControlTapped: control)
     }
-    compass.mapView = self; ruler.mapView = self; tracker.mapView = self
+    ruler.alpha = 0; compass.mapView = self; ruler.mapView = self; tracker.mapView = self
     for view in [credit, ruler, tracker, compass, callout] as [UIView] { addSubview(view) }
     feed.onChange = { [weak self] in self?.show() }
     fingers = Fingers(self)
@@ -250,8 +252,8 @@ extension MKMapViewDelegate {
     }
     fly(to: limited(planned)) { [weak self] in guard let self else { return }; delegate?.mapView(self, regionDidChangeAnimated: true) }
   }
-  private func fly(to end: Projection, _ done: @escaping () -> Void) {
-    flight = Flight(from: projection, to: end) { [weak self] p, ended in
+  private func fly(to end: Projection, coasting speed: Double? = nil, _ done: @escaping () -> Void) {
+    flight = Flight(from: projection, to: end, coasting: speed) { [weak self] p, ended in
       guard let self else { return }
       projection = p; refresh()
       delegate?.mapViewDidChangeVisibleRegion(self)
@@ -265,14 +267,16 @@ extension MKMapViewDelegate {
   func beginMoving() {
     flight?.stop(); flight = nil; aim = nil
     if userTrackingMode != .none { setUserTrackingMode(.none, animated: false) }
+    isFollowing = true
     delegate?.mapView(self, regionWillChangeAnimated: false)
   }
+  private var isFollowing = false
   func keepMoving(to p: Projection) { projection = limited(p); refresh(); delegate?.mapViewDidChangeVisibleRegion(self) }
-  func endMoving(animated: Bool = false) { delegate?.mapView(self, regionDidChangeAnimated: animated) }
+  func endMoving(animated: Bool = false) { isFollowing = false; delegate?.mapView(self, regionDidChangeAnimated: animated) }
   /// After a finger lifted, or a tap on a control.
-  func glide(to p: Projection) {
+  func glide(to p: Projection, coasting speed: Double? = nil) {
     aim = nil
-    fly(to: limited(p)) { [weak self] in self?.endMoving(animated: true) }
+    fly(to: limited(p), coasting: speed) { [weak self] in self?.endMoving(animated: true) }
   }
   func turnNorth() { flight?.stop(); delegate?.mapView(self, regionWillChangeAnimated: true); var p = projection; p.set(heading: 0, pitch: p.pitch); glide(to: p) }
 
@@ -281,7 +285,10 @@ extension MKMapViewDelegate {
   open func mapRectThatFits(_ rect: MKMapRect, edgePadding: UIEdgeInsets) -> MKMapRect { bounds.isEmpty ? rect : fitted(rect, edgePadding, bounds.size).rect }
   open func showAnnotations(_ annotations: [any MKAnnotation], animated: Bool) {
     addAnnotations(annotations.filter { new in !self.annotations.contains { $0 === new } })
-    if !annotations.isEmpty { setVisibleMapRect(.around(annotations.map(\.coordinate)), animated: animated) }
+    let places = annotations.map(\.coordinate)
+    if places.count == 1 { return setVisibleMapRect(.around(places), animated: animated) }
+    // Balloons stand above their places, so there is more room at the top.
+    if places.count > 1 { setVisibleMapRect(.around(places, room: 0), edgePadding: .init(top: 85, left: 40, bottom: 35, right: 40), animated: animated) }
   }
 
   open func convert(_ coordinate: CLLocationCoordinate2D, toPointTo view: UIView?) -> CGPoint { convert(now.point(coordinate), to: view) }
@@ -353,12 +360,14 @@ extension MKMapViewDelegate {
     if started { show([annotation].filter { new in annotations.contains { $0 === new } }) }
     if let view = view(for: annotation) {
       view.setSelected(true, animated: animated)
-      if view.canShowCallout, annotation.heading != nil { callout.fill(view, annotation); callout.isHidden = false }
+      if view.canShowCallout, annotation.heading != nil { (view as? MKMarkerAnnotationView)?.isDot = true; callout.fill(view, annotation); callout.isHidden = false }
       delegate?.mapView(self, didSelect: view)
     }
     delegate?.mapView(self, didSelect: annotation)
+    if let accessory = delegate?.mapView(self, selectionAccessoryFor: annotation) { present(accessory, for: annotation) }
     setNeedsLayout()
   }
+  func showCallout(_ title: String, _ subtitle: String, _ detail: UIView?) { callout.fill(title, subtitle, detail: detail); callout.isHidden = false; setNeedsLayout() }
   open func deselectAnnotation(_ annotation: (any MKAnnotation)?, animated: Bool) {
     guard let annotation, let index = selectedAnnotations.firstIndex(where: { $0 === annotation }) else { return }
     selectedAnnotations.remove(at: index)
@@ -580,7 +589,7 @@ extension MKMapViewDelegate {
     var taken: [CGRect] = []
     for view in order.reversed().sorted(by: { $0.displayPriority.rawValue > $1.displayPriority.rawValue }) where view.collisionMode != .none {
       view.isHidden = view.displayPriority.rawValue < 1000 && !view.isSelected && taken.contains { $0.intersects(view.frame) }
-      if !view.isHidden { taken.append(view.frame) }
+      if !view.isHidden { taken.append(view.frame.insetBy(dx: 0, dy: view is MKMarkerAnnotationView ? 2 : 0)) }  // titles begin right at the tip
     }
     for case let view as MKMarkerAnnotationView in order.reversed() where !view.isHidden {
       guard let title = view.titleFrame else { continue }
@@ -588,8 +597,9 @@ extension MKMapViewDelegate {
       view.titleHasRoom = !taken.contains { $0.intersects(frame) }
       if view.titleHasRoom { taken.append(frame) }
     }
-    if let selected = selectedAnnotations.first, let view = view(for: selected), !callout.isHidden { callout.point(at: CGPoint(x: view.center.x + view.calloutOffset.x, y: view.frame.minY + view.calloutOffset.y - 2), in: bounds) }
+    if let selected = selectedAnnotations.first, let view = view(for: selected), !callout.isHidden { callout.point(at: CGPoint(x: view.center.x + view.calloutOffset.x, y: (view as? MKMarkerAnnotationView)?.isDot == true ? projection.point(selected.coordinate).y - 6 : view.frame.minY + view.calloutOffset.y - 2), in: bounds) }
   }
+  private var measured = 0.0
   private func layOutControls() {
     let area = bounds.inset(by: safeAreaInsets).inset(by: UIEdgeInsets(top: max(8, layoutMargins.top - safeAreaInsets.top), left: 10, bottom: max(6, layoutMargins.bottom - safeAreaInsets.bottom), right: 10))
     let size = credit.sizeThatFits(CGSize(width: area.width, height: 12))
@@ -599,6 +609,9 @@ extension MKMapViewDelegate {
     if showsUserTrackingButton { tracker.frame = CGRect(x: area.maxX - 44, y: y, width: 44, height: 44); y += 52 }
     compass.isHidden = !showsCompass || projection.heading == 0
     compass.frame = CGRect(x: area.maxX - 40, y: y, width: 40, height: 40)
+    // The scale only shows while the map goes closer or further away.
+    if measured != 0, abs(measured / projection.scale - 1) > 1e-6, isFollowing || flight != nil { ruler.show() }
+    measured = projection.scale
     ruler.isHidden = !showsScale
     ruler.frame = CGRect(x: area.minX + 4, y: area.minY, width: 140, height: 20)
     compass.update(); ruler.update()

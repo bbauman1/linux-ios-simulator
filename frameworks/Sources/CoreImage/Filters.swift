@@ -26,8 +26,8 @@ open class CIFilter: NSObject, NSCopying, @unchecked Sendable {
   public convenience init?(name: String, withInputParameters parameters: [String: Any]?) { self.init(name: name, parameters: parameters) }
   open func copy(with zone: NSZone? = nil) -> Any { CIFilter(self) }
   open func setDefaults() { values = recipe?.defaults ?? [:] }
-  open func setValue(_ value: Any?, forKey key: String) { values[key] = value }
-  open func value(forKey key: String) -> Any? { key == kCIOutputImageKey ? outputImage : values[key] }
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { values[key] = value }
+  /*override*/ open func value(forKey key: String) -> Any? { key == kCIOutputImageKey ? outputImage : values[key] }
   open var inputKeys: [String] { ((recipe?.images ?? []) + (recipe.map { Array($0.defaults.keys) } ?? [])).sorted() }
   open var outputKeys: [String] { [kCIOutputImageKey] }
   open var attributes: [String: Any] { var all: [String: Any] = [kCIAttributeFilterName: name, kCIAttributeFilterDisplayName: name]; for key in inputKeys { all[key] = [String: Any]() }; return all }

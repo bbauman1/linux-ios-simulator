@@ -59,7 +59,9 @@ open class NCWidgetListViewController: UIViewController {
   open var contents: [Any] = []
   open var minimumVisibleRowCount: Int = 0
   open var hasDividerLines: Bool = false
+  #if !SIM_OBJC_RUNTIME   // Otherwise every view controller has it, as isEditing.
   open var editing: Bool = false
+  #endif
   open var showsAddButtonWhenEditing: Bool = false
 }
 public protocol NCWidgetListViewDelegate: NSObjectProtocol {
