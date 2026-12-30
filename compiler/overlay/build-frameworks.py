@@ -119,11 +119,15 @@ def build(n):
         t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
         if t != s: open(f, 'w').write(t)
-    r = subprocess.run([E['SWIFTC'], *flags, E.get('OPT', '-O'), '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-library', '-emit-module',
+    common = [E['SWIFTC'], *flags, '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-module', '-enable-experimental-feature', 'SymbolLinkageMarkers']
+    r = subprocess.run([*common, E.get('OPT', '-O'), '-emit-library',
         '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-o', f'{out}/lib/libswift{n}.so', '-L', E['UIKIT_LIB'],
         '-Xfrontend', '-disable-cross-import-overlays', '-Xfrontend', '-validate-tbd-against-ir=none',   # As in release compilers: it trips over private helpers.
-        '-enable-experimental-feature', 'SymbolLinkageMarkers', *(['-plugin-path', E['MACROS']] if 'MACROS' in E else []),
+        *(['-plugin-path', E['MACROS']] if 'MACROS' in E else []),
         *header(n), *linked(extra), *files], stdout=log, stderr=log)
+    if r.returncode == 0 and n == 'MapKit':   # Apps see it without the word required, which Apple's doesn't ask for.
+        seen = subprocess.run([f'{fw}/scripts/mapkit-interface.sh', d + '-seen', *files], check=True, capture_output=True, text=True).stdout.split('\n')[:-1]
+        r = subprocess.run([*common, '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-Xfrontend', '-disable-cross-import-overlays', *linked(w for w in extra if not w.endswith(('.o', '.a'))), *seen], stdout=log, stderr=log)
     cross = f'{fw}/modules/{n}.swiftcrossimport'
     if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)
     return r.returncode == 0
