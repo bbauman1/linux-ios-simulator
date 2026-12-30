@@ -103,7 +103,7 @@ public final class _SimTrack: @unchecked Sendable {
   /// When an event is heard between two moments, with the loops at the end of the track.
   func times(_ event: MusicEvent, _ from: Double, _ to: Double) -> [Double] {
     let first = event.time + offset, end = length, every = loop.loopDuration
-    var all = first >= from && first < to ? [first] : []
+    var all = first >= from && first < to && event.time < ownLength ?? .infinity ? [first] : []
     if every > 0, event.time >= end - every, event.time < end {
       var k = max(1, ((from - first) / every).rounded(.up))
       while first + k * every < to, loop.numberOfLoops == 0 || k < Double(loop.numberOfLoops) { all.append(first + k * every); k += 1 }
@@ -389,3 +389,7 @@ public func MusicSequenceFileCreate(_ sequence: MusicSequence, _ url: CFURL, _ t
   if !flags.contains(.eraseFile), FileManager.default.fileExists(atPath: url.path) { return -48 }
   return (try? locked(s) { write(s, resolution) }.write(to: url)) == nil ? kAudioFilePermissionsError : noErr
 }
+
+// For AVMusicTrack, which moves events while it goes through them.
+public func _simEvents(_ ref: MusicTrack, from: MusicTimeStamp) -> [AnyObject] { let t = track(ref); return locked(t.sequence) { t.events.filter { $0.time >= from } } }
+public func _simMove(_ ref: MusicTrack, _ event: AnyObject, _ time: MusicTimeStamp) { _ = change(ref) { t in guard let event = event as? MusicEvent, let i = t.events.firstIndex(where: { $0 === event }) else { return }; t.events.remove(at: i); event.time = time; t.add(event) } }

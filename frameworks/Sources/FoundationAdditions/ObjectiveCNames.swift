@@ -1,6 +1,11 @@
 @_exported import struct CoreFoundation.AutoreleasingUnsafeMutablePointer
 import Foundation
 
+#if !SIM_OBJC_RUNTIME
+/// A plain pointer, because stock Swift passes `&error` only to one of those.
+public typealias NSErrorPointer = UnsafeMutablePointer<NSError?>?
+#endif
+
 // Names that Apple's Foundation takes from C and Objective-C.
 public typealias NSInteger = Int
 public typealias NSUInteger = UInt
