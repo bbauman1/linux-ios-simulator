@@ -1,6 +1,7 @@
 // Blurs and soft shadows. Skia's own work on every pixel of the picture, but a soft result needs only a small copy of it:
 // averages over cells, blurred, and blended back to full size.
 #include "internal.h"
+#include "frame.h"
 
 #include "include/core/SkBitmap.h"
 #include "include/core/SkImageFilter.h"
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -89,8 +91,14 @@ public:
         // Averages, with enough around them for the blur.
         const int rx = x_.reach(), ry = y_.reach(), pw = w_ + 2 * rx, ph = h_ + 2 * ry;
         const int px = left_ - rx * x_.cell, py = top_ - ry * y_.cell;
-        std::vector<float> rows((size_t)ph * pw * n_), sums(source.width());
-        for (int cy = 0; cy < ph; cy++) {
+        std::vector<float> rows((size_t)ph * pw * n_);
+        // Large pictures by several cores, a few rows of cells at a time
+        constexpr int kRows = 8;
+        const bool large = (int64_t)source.width() * source.height() > 250000;
+        auto each = [&](int count, const std::function<void(int)> &work) { if (large) in_parallel(count, work); else for (int i = 0; i < count; i++) work(i); };
+        each((ph + kRows - 1) / kRows, [&](int part) {
+          std::vector<float> sums(source.width());
+          for (int cy = part * kRows; cy < std::min(ph, (part + 1) * kRows); cy++) {
             const int y0 = std::max(py + cy * y_.cell, source.top()), y1 = std::min(py + (cy + 1) * y_.cell, source.bottom());
             if (y0 >= y1) continue;
             for (int k = 0; k < n_; k++) {
@@ -105,15 +113,18 @@ public:
                     to[cx] = sum / (float)(x_.cell * y_.cell);
                 }
             }
-        }
+          }
+        });
         // Along the columns, then along the rows.
         small_.assign((size_t)h_ * w_ * n_, 0);
-        std::vector<float> line(pw);
-        for (int k = 0; k < n_; k++) for (int cy = 0; cy < h_; cy++) {
+        each((h_ + kRows - 1) / kRows, [&](int part) {
+          std::vector<float> line(pw);
+          for (int k = 0; k < n_; k++) for (int cy = part * kRows; cy < std::min(h_, (part + 1) * kRows); cy++) {
             std::fill(line.begin(), line.end(), 0.f);
             for (int j = -ry; j <= ry; j++) add_scaled(line.data(), &rows[((size_t)k * ph + cy + ry + j) * pw], y_.g[std::abs(j)], pw);
             for (int j = -rx; j <= rx; j++) add_scaled(&small_[((size_t)k * h_ + cy) * w_], &line[rx + j], x_.g[std::abs(j)], w_);
-        }
+          }
+        });
     }
     bool empty() const { return small_.empty(); }
     // Where columns fall between cells
@@ -146,6 +157,60 @@ private:
     std::vector<float> small_;
 };
 
+// How a filter's numbers come out in pixels
+struct Mapped {
+    float sx, sy; SkIPoint offset; int rx, ry;
+    Mapped(SkMatrix m, SkSize sigma, SkVector move) {
+        if (m.hasPerspective()) {  // a recording can end up in a layer that is tilted later: the scale where it starts
+            SkPoint p[3] = {{0, 0}, {1, 0}, {0, 1}};
+            m.mapPoints(p, p);
+            m = SkMatrix::MakeAll(p[1].x() - p[0].x(), p[2].x() - p[0].x(), 0, p[1].y() - p[0].y(), p[2].y() - p[0].y(), 0, 0, 0, 1);
+        }
+        const SkVector o = m.mapVector(move.x(), move.y());
+        auto sane = [](float v, float most) { return std::isfinite(v) ? std::clamp(v, -most, most) : 0; };
+        sx = sane(sigma.width() * std::hypot(m.getScaleX(), m.getSkewY()), 2000), sy = sane(sigma.height() * std::hypot(m.getSkewX(), m.getScaleY()), 2000);
+        offset = {(int)std::lround(sane(o.x(), 1e6f)), (int)std::lround(sane(o.y(), 1e6f))};
+        rx = (int)std::ceil(3 * sx) + 1, ry = (int)std::ceil(3 * sy) + 1;
+    }
+    SkIRect spread(SkIRect content, bool shadow) const {
+        SkIRect soft = content.makeOffset(offset.x(), offset.y()).makeOutset(rx, ry);
+        if (shadow) soft.join(content);
+        return soft;
+    }
+};
+// Pixels in `r` of a picture at `at` over its shadow, or of the picture blurred.
+bool put_together(const SkBitmap &in, SkIPoint at, const Mapped &m, const Blurred &soft, const std::optional<SkColor4f> &shade, SkIRect r, SkBitmap *result) {
+    SkBitmap out;
+    if (!out.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return false;
+    const SkIRect source = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height()), from = r.makeOffset(-m.offset.x(), -m.offset.y());
+    const int w = r.width();
+    std::vector<float> between, values((size_t)w * 4), t;
+    std::vector<int> columns;
+    std::array<float, 4> color{};
+    if (shade) {
+        const SkPMColor4f c = shade->premul();
+        color = in.colorType() == kRGBA_8888_SkColorType ? std::array{c.fR, c.fG, c.fB, c.fA} : std::array{c.fB, c.fG, c.fR, c.fA};
+        for (float &v : color) v = std::clamp(v, 0.f, 1.f);
+    }
+    if (!soft.empty()) soft.place(from.left(), w, columns, t);
+    const int left = std::max(r.left(), source.left()), right = std::min(r.right(), source.right());
+    for (int y = 0; y < r.height(); y++) {
+        uint32_t *to = out.getAddr32(0, y);
+        if (soft.empty()) std::fill_n(to, w, 0u);
+        else {
+            soft.row(from.top() + y, w, columns, t, between, values.data());
+            if (shade) write_shadow(to, values.data(), color.data(), w);
+            else write_blurred(to, values.data(), w);
+        }
+        const int line = r.top() + y;
+        if (shade && line >= source.top() && line < source.bottom() && left < right)
+            write_over(to + left - r.left(), in.getAddr32(left - source.left(), line - source.top()), right - left);
+    }
+    out.setImmutable();
+    *result = out;
+    return true;
+}
+
 class SoftFilter final : public SkImageFilter_Base {
 public:
     // With a color: the picture over its shadow. Without: the picture, blurred. `turns`: may be drawn rotated without a copy in between.
@@ -164,36 +229,17 @@ private:
     const char *getTypeName() const override { return "SrSoftFilter"; }
     MatrixCapability onGetCTMCapability() const override { return turns_ ? MatrixCapability::kComplex : MatrixCapability::kScaleTranslate; }
 
-    struct Mapped { float sx, sy; SkIPoint offset; int rx, ry; };
-    Mapped mapped(const skif::Mapping &map) const {
-        SkMatrix m = map.layerMatrix().asM33();
-        if (m.hasPerspective()) {  // a recording can end up in a layer that is tilted later: the scale where it starts
-            SkPoint p[3] = {{0, 0}, {1, 0}, {0, 1}};
-            m.mapPoints(p, p);
-            m = SkMatrix::MakeAll(p[1].x() - p[0].x(), p[2].x() - p[0].x(), 0, p[1].y() - p[0].y(), p[2].y() - p[0].y(), 0, 0, 0, 1);
-        }
-        const float sx = sigma_.width() * std::hypot(m.getScaleX(), m.getSkewY()), sy = sigma_.height() * std::hypot(m.getSkewX(), m.getScaleY());
-        const SkVector o = m.mapVector(offset_.x(), offset_.y());
-        auto sane = [](float v, float most) { return std::isfinite(v) ? std::clamp(v, -most, most) : 0; };
-        Mapped r{sane(sx, 2000), sane(sy, 2000), {(int)std::lround(sane(o.x(), 1e6f)), (int)std::lround(sane(o.y(), 1e6f))}, 0, 0};
-        r.rx = (int)std::ceil(3 * r.sx) + 1, r.ry = (int)std::ceil(3 * r.sy) + 1;
-        return r;
-    }
+    Mapped mapped(const skif::Mapping &map) const { return Mapped(map.layerMatrix().asM33(), sigma_, offset_); }
     Box onGetInputLayerBounds(const skif::Mapping &map, const Box &wanted, std::optional<Box> content) const override {
         const Mapped m = mapped(map);
         SkIRect need = SkIRect(wanted).makeOffset(-m.offset.x(), -m.offset.y()).makeOutset(m.rx, m.ry);
         if (color_) need.join(SkIRect(wanted));
         return this->getChildInputLayerBounds(0, map, Box(need), content);
     }
-    SkIRect spread(const Mapped &m, SkIRect content) const {
-        SkIRect soft = content.makeOffset(m.offset.x(), m.offset.y()).makeOutset(m.rx, m.ry);
-        if (color_) soft.join(content);
-        return soft;
-    }
     std::optional<Box> onGetOutputLayerBounds(const skif::Mapping &map, std::optional<Box> content) const override {
         auto child = this->getChildOutputLayerBounds(0, map, content);
         if (!child) return {};
-        return Box(spread(mapped(map), SkIRect(*child)));
+        return Box(mapped(map).spread(SkIRect(*child), color_.has_value()));
     }
     skif::FilterResult onFilterImage(const skif::Context &ctx) const override {
         const Mapped m = mapped(ctx.mapping());
@@ -210,45 +256,68 @@ private:
             in = copy;
         }
         const SkIPoint at(place);
-        const SkIRect source = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
-        if (!r.intersect(spread(m, source))) return {};
-        if (!out.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return {};
-        const SkIRect from = r.makeOffset(-m.offset.x(), -m.offset.y());
-        const Blurred soft(in, at, from, m.sx, m.sy, color_ ? 1 : 4);
-        const int w = r.width();
-        std::vector<float> between, values((size_t)w * 4), t;
-        std::vector<int> columns;
-        std::array<float, 4> color{};
-        if (color_) {
-            const SkPMColor4f c = color_->premul();
-            color = in.colorType() == kRGBA_8888_SkColorType ? std::array{c.fR, c.fG, c.fB, c.fA} : std::array{c.fB, c.fG, c.fR, c.fA};
-            for (float &v : color) v = std::clamp(v, 0.f, 1.f);
-        }
-        if (!soft.empty()) soft.place(from.left(), w, columns, t);
-        const int left = std::max(r.left(), source.left()), right = std::min(r.right(), source.right());
-        for (int y = 0; y < r.height(); y++) {
-            uint32_t *to = out.getAddr32(0, y);
-            if (soft.empty()) std::fill_n(to, w, 0u);
-            else {
-                soft.row(from.top() + y, w, columns, t, between, values.data());
-                if (color_) write_shadow(to, values.data(), color.data(), w);
-                else write_blurred(to, values.data(), w);
-            }
-            const int line = r.top() + y;
-            if (color_ && line >= source.top() && line < source.bottom() && left < right)
-                write_over(to + left - r.left(), in.getAddr32(left - source.left(), line - source.top()), right - left);
-        }
-        out.setImmutable();
+        if (!r.intersect(m.spread(SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height()), color_.has_value()))) return {};
+        const Blurred soft(in, at, r.makeOffset(-m.offset.x(), -m.offset.y()), m.sx, m.sy, color_ ? 1 : 4);
+        if (!put_together(in, at, m, soft, color_, r, &out)) return {};
         return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(out.dimensions()), out, {}), Box(r).topLeft());
     }
 
+public:
     SkSize sigma_;
     SkVector offset_;
     std::optional<SkColor4f> color_;
     bool turns_;
 };
+
+// The result for a picture that is known already, in pixels of the screen. What it is put on doesn't matter.
+class PreparedFilter final : public SkImageFilter_Base {
+public:
+    PreparedFilter(sk_sp<SkImage> image, const SkBitmap &in, SkIPoint at, const Mapped &m, std::optional<SkColor4f> color, SkIRect area)
+        : SkImageFilter_Base(nullptr, 0), image_(std::move(image)), in_(in), at_(at), m_(m), color_(color), area_(area),
+          soft_(in, at, area.makeOffset(-m.offset.x(), -m.offset.y()), m.sx, m.sy, color ? 1 : 4) {}
+    SkRect computeFastBounds(const SkRect &) const override { return SkRect::Make(area_); }
+
+private:
+    using Box = skif::LayerSpace<SkIRect>;
+    Factory getFactory() const override { return nullptr; }  // never serialized
+    const char *getTypeName() const override { return "SrPreparedFilter"; }
+    MatrixCapability onGetCTMCapability() const override { return MatrixCapability::kComplex; }
+    Box onGetInputLayerBounds(const skif::Mapping &, const Box &wanted, std::optional<Box>) const override {
+        return Box(SkIRect::MakeXYWH(SkIRect(wanted).left(), SkIRect(wanted).top(), 1, 1));
+    }
+    // Layers have their own origin. It is drawn without a matrix, so what is left is that.
+    static SkIPoint origin(const skif::Mapping &map) {
+        const SkMatrix m = map.layerMatrix().asM33();
+        return {(int)std::lround(m.getTranslateX()), (int)std::lround(m.getTranslateY())};
+    }
+    std::optional<Box> onGetOutputLayerBounds(const skif::Mapping &map, std::optional<Box>) const override { return Box(area_.makeOffset(origin(map))); }
+    skif::FilterResult onFilterImage(const skif::Context &ctx) const override {
+        const SkIPoint o = origin(ctx.mapping());
+        SkIRect r = SkIRect(ctx.desiredOutput()).makeOffset(-o);
+        SkBitmap out;
+        if (!r.intersect(area_) || !put_together(in_, at_, m_, soft_, color_, r, &out)) return {};
+        return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(out.dimensions()), out, {}), Box(r.makeOffset(o)).topLeft());
+    }
+    sk_sp<SkImage> image_;  // holds the pixels
+    SkBitmap in_;
+    SkIPoint at_;
+    Mapped m_;
+    std::optional<SkColor4f> color_;
+    SkIRect area_;
+    Blurred soft_;
+};
 }  // namespace
 
+sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk_sp<SkImage> image, SkIPoint at, SkIRect seen) {
+    SkPixmap pixels;
+    SkBitmap in;
+    if (!is_soft(f) || !image->peekPixels(&pixels) || pixels.info().bytesPerPixel() != 4 || !in.installPixels(pixels)) return nullptr;
+    auto *soft = static_cast<const SoftFilter *>(f);
+    const Mapped mapped(m, soft->sigma_, soft->offset_);
+    if (!seen.intersect(mapped.spread(SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height()), soft->color_.has_value()))) seen.setEmpty();
+    return sk_make_sp<PreparedFilter>(std::move(image), in, at, mapped, soft->color_, seen);
+}
+bool is_soft(const SkImageFilter *f) { return f && f->getTypeName() && !std::strcmp(f->getTypeName(), "SrSoftFilter") && !f->getInput(0); }
 sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, bool turns) {
     return sk_make_sp<SoftFilter>(SkSize{sigma, sigma}, offset, color, turns, nullptr);
 }

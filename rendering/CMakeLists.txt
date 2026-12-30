@@ -12,16 +12,17 @@ endif()
 set(SKIA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/build/skia" CACHE PATH "Skia checkout")
 set(SKIA_LIBS "${SKIA_DIR}/out/simrender" CACHE PATH "Skia build output")
 
-# build-skia.sh changes a line of Skia. An older checkout still has it.
+# build-skia.sh changes two lines of Skia. An older checkout still has them.
 file(STRINGS "${SKIA_DIR}/modules/skparagraph/src/TextLine.cpp" unpatched REGEX "fShift \\+= cluster->getHalfLetterSpacing")
-if(unpatched)
+file(STRINGS "${SKIA_DIR}/BUILD.gn" blue_first REGEX "SK_R32_SHIFT=16")
+if(unpatched OR blue_first)
   message(FATAL_ERROR "Skia in ${SKIA_DIR} is out of date. Run scripts/build-skia.sh again.")
 endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET harfbuzz freetype2 icu-uc icu-i18n libpng libjpeg libwebp libwebpmux libwebpdemux zlib expat)
 
-add_library(simrender SHARED src/path.cpp src/context.cpp src/image_file.cpp src/heif.cpp src/font.cpp src/text.cpp src/unicode.cpp src/hyphen.cpp src/wheel.cpp src/animation.cpp src/layer.cpp src/material.cpp src/glass.cpp src/shader.cpp src/blur.cpp src/frame.cpp)
+add_library(simrender SHARED src/path.cpp src/context.cpp src/image_file.cpp src/heif.cpp src/font.cpp src/text.cpp src/unicode.cpp src/hyphen.cpp src/wheel.cpp src/animation.cpp src/layer.cpp src/material.cpp src/glass.cpp src/shader.cpp src/blur.cpp src/frame.cpp src/buffers.cpp)
 # Ubuntu has Chinese, Japanese and Korean letters in two weights only. This font (SIL Open Font License 1.1) has the rest.
 # Without it, text looks the same but those two weights stand in for the others.
 set(CJK_FONT "${CMAKE_CURRENT_BINARY_DIR}/fonts/NotoSansCJK-VF.otf.ttc")
@@ -49,13 +50,14 @@ target_include_directories(simrender PUBLIC include PRIVATE "${SKIA_DIR}")
 target_compile_options(simrender PRIVATE -Wall -Wextra -Wno-unused-parameter -fvisibility=hidden -fvisibility-inlines-hidden)
 # These must match how build-skia.sh configures Skia.
 target_compile_definitions(simrender PRIVATE NDEBUG SK_CODEC_DECODES_PNG SK_CODEC_DECODES_JPEG SK_CODEC_DECODES_WEBP
-  SK_UNICODE_AVAILABLE SK_UNICODE_ICU_IMPLEMENTATION SK_R32_SHIFT=16)
+  SK_UNICODE_AVAILABLE SK_UNICODE_ICU_IMPLEMENTATION SK_R32_SHIFT=0)
 target_link_libraries(simrender PRIVATE
   "${SKIA_LIBS}/libskparagraph.a" "${SKIA_LIBS}/libskshaper.a" "${SKIA_LIBS}/libskunicode_icu.a"
   "${SKIA_LIBS}/libskunicode_core.a" "${SKIA_LIBS}/libsrpathops.a" "${SKIA_LIBS}/libskia.a" "${SKIA_LIBS}/libskcms.a"
   PkgConfig::DEPS pthread dl)
 target_link_options(simrender PRIVATE -Wl,--exclude-libs,ALL -Wl,--no-undefined -Wl,--gc-sections
-  -Wl,--wrap=_ZN6SkScan11AAAFillPathERK9SkPathRawP9SkBlitterRK7SkIRectS7_b)  # see frame.cpp
+  -Wl,--wrap=_ZN6SkScan11AAAFillPathERK9SkPathRawP9SkBlitterRK7SkIRectS7_b  # see frame.cpp
+  -Wl,--wrap=_Z15sk_malloc_flagsmj -Wl,--wrap=_Z7sk_freePv -Wl,--wrap=_Z16sk_realloc_throwPvm)  # see buffers.cpp
 
 enable_testing()
 add_subdirectory(tests)
