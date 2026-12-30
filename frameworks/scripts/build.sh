@@ -86,6 +86,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
+   swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
    swift_module Vision Sources/Vision -swift-version 6) &
 else
