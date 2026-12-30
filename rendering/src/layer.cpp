@@ -390,22 +390,30 @@ struct Renderer {
         const auto &colours = p.get(SR_BACKDROP_COLOR_MATRIX);
         const bool recolours = colours != defaults()[SR_BACKDROP_COLOR_MATRIX].value;
         if (blur <= 0 && sat == 1 && !recolours) return;
-        sk_sp<SkImageFilter> f;
-        if (blur > 0) f = variable_blur((float)blur, l->blur_mask ? l->blur_mask->image : nullptr, p.bounds(), true);
+        sk_sp<SkImageFilter> f, blurred;
+        std::vector<float> matrices;
+        auto recolor = [&](const double *m) {
+            f = SkImageFilters::ColorFilter(matrix_filter(m), f);
+            matrices.insert(matrices.end(), m, m + 20);
+        };
+        if (blur > 0) f = blurred = variable_blur((float)blur, l->blur_mask ? l->blur_mask->image : nullptr, p.bounds(), true);
         if (sat != 1) {
             const double r = 0.2126 * (1 - sat), g = 0.7152 * (1 - sat), b = 0.0722 * (1 - sat);
             const double m[20] = {r + sat, g, b, 0, 0, r, g + sat, b, 0, 0, r, g, b + sat, 0, 0, 0, 0, 0, 1, 0};
-            f = SkImageFilters::ColorFilter(matrix_filter(m), f);
+            recolor(m);
         }
-        if (recolours) f = SkImageFilters::ColorFilter(matrix_filter(colours.data()), f);
+        if (recolours) recolor(colours.data());
         canvas->save();
         clip_to_shape(p);
-        SkRect b = p.bounds();
-        // The filter already holds the scene, so replace rather than blend.
-        SkPaint src;
-        if (alpha < 1) src.setAlphaf(alpha); else src.setBlendMode(SkBlendMode::kSrc);
-        canvas->saveLayer(SkCanvas::SaveLayerRec(&b, &src, f.get(), 0));
-        canvas->restore();
+        auto draw = [f, blurred, matrices, b = p.bounds(), alpha](SkCanvas *c) {
+            if (draw_blurred_backdrop(c, blurred.get(), matrices, b, alpha)) return;
+            // The filter already holds the scene, so replace rather than blend.
+            SkPaint src;
+            if (alpha < 1) src.setAlphaf(alpha); else src.setBlendMode(SkBlendMode::kSrc);
+            c->saveLayer(SkCanvas::SaveLayerRec(&b, &src, f.get(), 0));
+            c->restore();
+        };
+        if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), draw); else draw(canvas);
         canvas->restore();
     }
 

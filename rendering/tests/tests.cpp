@@ -2560,6 +2560,42 @@ static void blur_masks() {
     }
     sr_release(full); sr_release(zero); sr_release(half); sr_release(fade);
 }
+// What is behind a layer, through a saturation and a matrix, held between 0 and 1 after each, with and without a blur.
+static void recolored_backdrop() {
+    const double none[20] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0}, m[20] = {.5, .5, 0, 0, .1, 0, 2, 0, 0, 0, 0, 0, -1, 0, .9, 0, 0, 0, 1, 0};
+    const double color[3] = {.8, .4, .2};
+    for (const double opacity : {1., .5}) for (const double blur : {0., 3., 20.}) for (const double sat : {1., 3.}) for (const bool matrix : {false, true}) for (const double radius : {0., 10.}) for (const bool frame : {false, true}) {
+        SrLayer *root = box({{0, 0}, {100, 100}}, {color[0], color[1], color[2], 1}), *l = box({{10.5, 20}, {60, 50}}, {0, 0, 0, 0}, root);
+        sr_layer_set_number(l, SR_OPACITY, opacity);
+        sr_layer_set_number(l, SR_BACKDROP_BLUR_RADIUS, blur);
+        sr_layer_set_number(l, SR_BACKDROP_SATURATION, sat);
+        sr_layer_set_number(l, SR_CORNER_RADIUS, radius);
+        sr_layer_set_number(l, SR_MASKS_TO_BOUNDS, 1);
+        if (matrix) sr_layer_set(l, SR_BACKDROP_COLOR_MATRIX, m, 20);
+        Pixels p;
+        if (frame) p = render(root, 100, 100, 2);
+        else {
+            SrContext *c = sr_context_create_bitmap(200, 200, 2);
+            sr_layer_render(root, c, 0);
+            SrImage *i = sr_context_copy_image(c);
+            p = read(i);
+            sr_release(i); sr_release(c);
+        }
+        auto held = [](double v) { return std::min(std::max(v, 0.), 1.); };
+        const double gray = .2126 * color[0] + .7152 * color[1] + .0722 * color[2], *f = matrix ? m : none;
+        double c[3], to[3];
+        for (int k = 0; k < 3; k++) c[k] = held(gray + sat * (color[k] - gray));
+        for (int k = 0; k < 3; k++) to[k] = held(f[k * 5] * c[0] + f[k * 5 + 1] * c[1] + f[k * 5 + 2] * c[2] + f[k * 5 + 4]);
+        int worst = 0, outside = 0;
+        for (int k = 0; k < 3; k++) {
+            worst = std::max(worst, std::abs(p.at(80, 90)[k] - (int)std::lround(255 * (color[k] + opacity * (to[k] - color[k])))));
+            outside = std::max(outside, std::abs(p.at(10, 90)[k] - (int)std::lround(255 * color[k])));
+        }
+        CHECK(worst <= 3); CHECK(outside == 0); CHECK(p.at(80, 90)[3] == 255);
+        if (radius) CHECK(p.at(22, 41)[0] == (int)std::lround(255 * color[0]));
+        sr_release(root);
+    }
+}
 // Content that gets blurrier and fainter towards one side, next to the same content with the blur and strength of one row everywhere.
 // The surroundings of a solid picture get its shadow once, also in a frame, where they are drawn in pieces around its middle.
 static void faded_blur() {
@@ -3477,6 +3513,7 @@ int main() {
     kept_layers();
     steady_shadows();
     blur_masks();
+    recolored_backdrop();
     faded_blur();
     shadow_around_solid();
     soft_edges();
