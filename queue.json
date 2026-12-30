@@ -27,16 +27,6 @@
    "since": 1798673200.8911827
   },
   {
-   "pr": 1000047,
-   "branch": "ipad/look-27",
-   "sha": "afa5af8c94a1186a675f17a08af7b80bb1b81bb4",
-   "title": "iPad: the iOS 27 look in the test apps and in narrow windows",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nThe iPhone test apps on an iPad with the iOS 27 look, and narrow windows there, compared with Apple's iOS 27.2 simulator.\n\n- **Narrow windows:** the three window buttons with the bar buttons moved beside them, no status bar, 20 point margins, the wider tab bar with Search last, and split views whose sidebar lies over the page when the detail would be under 400 points. In UIKit and SwiftUI.\n- **Under tabs at the top:** the page fades and blurs only behind the status bar, titles that differ from the tab get a row of their own.\n- **Sheets, large text, date pop-ups:** sizes and places as measured. No home bar on iOS 27, since Apple's fades out after the app opens.\n- **Renderer:** a masked layer with a blurred backdrop now mixes with the page behind it. It drew nothing before, also in apps that mask their own blurs.\n- **Flows:** a step can set the window's width (`\"window\": 504`). The comparison leaves out the gray around Apple's narrow windows.\n- One UIKit check expected a 44 point toolbar. It is 49 since the bars were measured, and the check runs only in the `iphone16` mode, which the queue doesn't use.\n\n**Checked:** renderer tests, 486 SwiftUI tests, 2,440 UIKit checks, and iPad windows on both looks. On the iPad the test apps are within 2.3% of Apple's pictures on iOS 27 and 3.2% on iOS 18 (large text is the furthest off). The iPad pages are within 2.7%, apart from one scrolled list that stops at another row. UIKit's iPhone screens are unchanged except for large text, which got closer to Apple's.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)",
-   "since": 1798669951.1461008,
-   "ok": "afa5af8c94a1186a675f17a08af7b80bb1b81bb4",
-   "on": "41c2026de2368be8af88c9f447f5e5147988553c"
-  },
-  {
    "pr": 1000056,
    "branch": "uikit/core",
    "sha": "62d893c817c700543768e22402aabcd8a010a40c",
@@ -86,13 +76,14 @@
   "1000001": "it conflicts with main in frameworks/Sources/Accessibility/Accessibility.swift, frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000022": "setup or the test apps fail on your branch together with main at 2d7da95. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 8 s\nBuilt os in 7 s\nCould not build simbuild. The end of /home/claude/verify/.sim/merge/.sim/logs/simbuild.log:\nBuilding for production...\n[0/3] Write sources\n[1/3] Write swift-version--2FD67BC8594391F8.txt\n[3/4] Compiling SimBuildCore AppLauncher.swift\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/Planner.swift:698:20: error: cannot find 'texts' in scope\n 696 |                 }\n 697 |                 // And the notification center, in apps that forget the import in some files.\n 698 |                 if texts.contains(where: { $0.contains(\"UNUserNotificationCenter\") && !$0.contains(\"import UserNotifications\") && $0.contains(#/import (UIKit|SwiftUI)/#) }),\n     |                    `- error: cannot find 'texts' in scope\n 699 |                    simulatorModules.contains(where: { $0.contains(\"/UserNotifications.swiftmodule\") }) {\n 700 |                     arguments += [\"-Xfrontend\", \"-import-module\", \"-Xfrontend\", \"UserNotifications\"]\n\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/SourceNotes.swift:43:54: warning: result of 'try?' is unused [#no-usage]\n41 |         encoder.outputFormatting = .sortedKeys\n42 |         // Only a help for the next build.\n43 |         if let data = try? encoder.encode(current) { try? Files.writeIfChanged(data, to: file) }\n   |                                                      `- warning: result of 'try?' is unused [#no-usage]\n44 |     }\n45 | \nBuilt frameworks in 237 s",
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
-  "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000047": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/src/UITableViewCell.m, uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798673510.6514862,
-  "beat": 1798673510.6514864
+  "since": 1798673513.6776426,
+  "beat": 1798673513.6776428
  },
  "limit": 8,
  "runs": [
@@ -183,18 +174,6 @@
    ],
    "since": 1798673506.625035,
    "beat": 1798673506.6250353
-  },
-  {
-   "by": "f65f816c",
-   "kind": "train",
-   "prs": [
-    1000047
-   ],
-   "shas": [
-    "afa5af8c94a1186a675f17a08af7b80bb1b81bb4"
-   ],
-   "since": 1798673510.6514845,
-   "beat": 1798673510.6514845
   }
  ],
  "failed": [],
@@ -443,5 +422,7 @@
   "1000055": 551,
   "1000044": 552
  },
- "clashed": []
+ "clashed": [
+  "ipad/look-27"
+ ]
 }
