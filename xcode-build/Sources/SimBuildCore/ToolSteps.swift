@@ -390,7 +390,7 @@ public enum ToolSteps {
     static func rewriteVersionChecks(_ text: String) -> String? {
         guard text.contains("#available") || text.contains("#unavailable") else { return nil }
         let result = text.replacing(#/#(un)?available\s*\(([^()]*)\)/#) { match -> String in
-            guard let version = match.2.firstMatch(of: #/\biOS\s+(\d+)(?:\.(\d+))?/#), let major = Int(version.1) else { return String(match.0) }
+            guard let version = match.2.firstMatch(of: #/\b(?:iOS|anyAppleOS)\s+(\d+)(?:\.(\d+))?/#), let major = Int(version.1) else { return String(match.0) }
             let minor = version.2.flatMap { Int($0) } ?? 0
             guard (major, minor) > (18, 0) else { return String(match.0) }
             let check = "_SimIOS.runs(\(major), \(minor))"

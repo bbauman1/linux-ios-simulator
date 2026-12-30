@@ -132,6 +132,8 @@ typedef NS_ENUM(NSInteger, UIDatePickerStyle) { UIDatePickerStyleAutomatic, UIDa
 @property(nonatomic, strong) NSDate *date;
 @property(nullable, nonatomic, strong) NSDate *minimumDate, *maximumDate;
 @property(nonatomic) NSInteger minuteInterval;
+/// Whether dates between two steps are rounded to one. The wheels here only stop at steps either way.
+@property(nonatomic) BOOL roundsToMinuteInterval;
 @property(nonatomic) NSTimeInterval countDownDuration;
 - (void)setDate:(NSDate *)date animated:(BOOL)animated;
 @end

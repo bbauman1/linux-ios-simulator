@@ -28,9 +28,13 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     }
 
     @Test func compilerSettingsBecomeFlags() {
-        #expect(SwiftFeatures.flags(scope([[("SWIFT_VERSION", "5.0")]])).isEmpty)
-        #expect(SwiftFeatures.flags(scope([[("SWIFT_VERSION", "5.0"), ("SWIFT_OBJC_INTEROP_MODE", "objc")]])).isEmpty)
-        #expect(SwiftFeatures.flags(scope([[("SWIFT_VERSION", "5.0"), ("SWIFT_OBJC_INTEROP_MODE", "objcxx"), ("SWIFT_STRICT_CONCURRENCY", "complete")]]))
+        func flags(_ settings: [(String, String)]) -> [String] { Array(SwiftFeatures.flags(scope([settings])).dropLast(2)) }  // without what every module gets
+        #expect(flags([("SWIFT_VERSION", "6.0")]).isEmpty)
+        #expect(flags([("SWIFT_VERSION", "5.0")]) == ["-enable-bare-slash-regex"], "as in Xcode's own settings")
+        let plain = ("SWIFT_ENABLE_BARE_SLASH_REGEX", "NO")
+        #expect(flags([("SWIFT_VERSION", "5.0"), plain]).isEmpty)
+        #expect(flags([("SWIFT_VERSION", "5.0"), plain, ("SWIFT_OBJC_INTEROP_MODE", "objc")]).isEmpty)
+        #expect(flags([("SWIFT_VERSION", "5.0"), plain, ("SWIFT_OBJC_INTEROP_MODE", "objcxx"), ("SWIFT_STRICT_CONCURRENCY", "complete")])
             == ["-strict-concurrency=complete", "-cxx-interoperability-mode=default"])
     }
 
@@ -117,6 +121,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     @Test func versionChecksFollowTheSimulator() throws {
         let source = """
         if #available(iOS 26.0, macOS 26, *), isOn { }
+        if #available(anyAppleOS 27.0, *) { }
         guard #available(iOS 17, *) else { return }
         guard #available(
             iOS 18.1, *) else { return }
@@ -125,6 +130,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         """
         #expect(ToolSteps.rewriteVersionChecks(source) == """
         if #available(iOS 26.0, macOS 26, *), _SimIOS.runs(26, 0), isOn { }
+        if #available(anyAppleOS 27.0, *), _SimIOS.runs(27, 0) { }
         guard #available(iOS 17, *) else { return }
         guard #available(
             iOS 18.1, *), _SimIOS.runs(18, 1) else { return }

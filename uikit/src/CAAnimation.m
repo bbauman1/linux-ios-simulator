@@ -1,6 +1,7 @@
 // CAAnimation classes, and running them on a layer through the renderer.
 #import "UIKitPrivate.h"
 
+CAAnimationRotationMode const kCAAnimationRotateAuto = @"auto", kCAAnimationRotateAutoReverse = @"auto-reverse";
 CAAnimationCalculationMode const kCAAnimationLinear = @"linear", kCAAnimationDiscrete = @"discrete", kCAAnimationPaced = @"paced",
     kCAAnimationCubic = @"cubic", kCAAnimationCubicPaced = @"cubicPaced";
 CATransitionType const kCATransitionFade = @"fade", kCATransitionMoveIn = @"moveIn", kCATransitionPush = @"push", kCATransitionReveal = @"reveal";
@@ -65,7 +66,7 @@ static NSString *PathOf(CAPropertyAnimation *a) {
 - (void)setPath:(CGPathRef)p { CGPathRef c = p ? CGPathCreateCopy(p) : NULL; CGPathRelease(_path); _path = c; }
 - (id)copyWithZone:(NSZone *)z {
   CAKeyframeAnimation *a = [super copyWithZone:z];
-  a.values = _values; a.path = _path; a.keyTimes = _keyTimes; a.timingFunctions = _timingFunctions; a.calculationMode = _calculationMode;
+  a.values = _values; a.path = _path; a.keyTimes = _keyTimes; a.timingFunctions = _timingFunctions; a.calculationMode = _calculationMode; a.rotationMode = _rotationMode;
   return a;
 }
 @end

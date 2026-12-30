@@ -1,6 +1,11 @@
 import UIKit
 // Spellings that open source libraries use
 final class Swipe: NSObject {}
+final class Bubble: CAShapeLayer {
+    override init(layer: Any) { super.init(layer: layer) }
+    override init() { super.init(); lineWidth = 3 }
+    required init?(coder: NSCoder) { super.init(coder: coder) }
+}
 final class Plain {
     func twice(_ n: Int) -> Int { n * 2 }
     static func other(_ value: Any) -> Bool { let thing = value as AnyObject; return thing is Swipe }
@@ -62,7 +67,9 @@ final class Owner: NSObject { @objc func stopped() {} }
     let b = Batches(); var own = 0; b.now { own += 1 }; check(own == 1 && b.ran == 2 && b.asked == 4, "batches \(own) \(b.ran) \(b.asked)")
     let field: any UITextInput = UITextField(); check(field.textInputView?.isHidden != true, "a text input's view can be treated as optional")
     var source = "a b".mutableCopy() as AnyObject; check(source.range(of: " ").location == 1 && source.components(separatedBy: " ") == ["a", "b"], "text as any object"); source = NSMutableString(string: "c"); check(source as! String == "c", "text as any object")
+    let turn = CAKeyframeAnimation(keyPath: "position"); turn.rotationMode = .rotateAuto; check(turn.rotationMode == .rotateAuto && Bubble().lineWidth == 3 && UIDatePicker().roundsToMinuteInterval, "layers with a coder, rotation")
     check(Plain.other(Swipe()) && Plain.double(1) == 2, "calls without labels stay as they are")
+    let window = UIApplication.shared.delegate?.window; check(window??.isHidden != true, "a delegate's window in a constant")
     let session = UIApplication.shared.openSessions.first; session?.stateRestorationActivity = NSUserActivity(activityType: "a"); check(session == nil || session!.stateRestorationActivity?.activityType == "a", "a session's activity")
     check(List().index(ofAccessibilityElement: 1) == 5, "index")
     print(failed == 0 ? "library names: passed" : "library names: \(failed) failed"); exit(failed == 0 ? 0 : 1)

@@ -38,7 +38,7 @@ public struct RoundedRectangularShapeCorners: Equatable, Sendable {
     }
 }
 /// A shape that says how round its corners are, so that shapes inside can follow them.
-public protocol RoundedRectangularShape: Shape {
+nonisolated public protocol RoundedRectangularShape: Shape {
     typealias Corners = RoundedRectangularShapeCorners
     nonisolated func corners(in size: CGSize?) -> Corners?
 }

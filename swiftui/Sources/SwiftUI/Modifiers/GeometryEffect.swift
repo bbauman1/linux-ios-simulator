@@ -51,7 +51,7 @@ extension CGPoint {
     }
 }
 /// Moves the drawing of a view without changing the layout around it.
-public protocol GeometryEffect: Animatable, ViewModifier {
+nonisolated public protocol GeometryEffect: Animatable, ViewModifier {
     nonisolated func effectValue(size: CGSize) -> ProjectionTransform
 }
 extension GeometryEffect {

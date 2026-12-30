@@ -202,7 +202,8 @@ public struct FillStyle: Hashable, Sendable {
     public init(eoFill: Bool = false, antialiased: Bool = true) { (isEOFilled, isAntialiased) = (eoFill, antialiased) }
 }
 
-public protocol Shape: View, Animatable, Sendable {
+/// `nonisolated`, so that an app's shapes stay off the main actor, also where everything else is on it by default.
+nonisolated public protocol Shape: View, Animatable, Sendable {
     nonisolated func path(in rect: CGRect) -> Path
     nonisolated func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize
 }
@@ -323,7 +324,7 @@ extension _StrokedShape: StrokedShape {
     fileprivate func item<Style: ShapeStyle>(_ node: LeafNode, _ paint: Style) -> LayoutItem { _ShapeView(shape: shape, style: paint, stroke: style).item(node) }
 }
 
-public protocol InsettableShape: Shape {
+nonisolated public protocol InsettableShape: Shape {
     associatedtype InsetShape: InsettableShape
     nonisolated func inset(by amount: CGFloat) -> InsetShape
 }
