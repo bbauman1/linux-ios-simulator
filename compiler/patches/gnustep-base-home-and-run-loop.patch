@@ -4196,10 +4196,18 @@ index d07557d..d4e93e3 100644
                    // concatenate
                    left = [NSExpression expressionForKeyPath:
 diff --git a/Source/NSProcessInfo.m b/Source/NSProcessInfo.m
-index ca33bdb..12d5dd8 100644
+index ca33bdb..f3761ef 100644
 --- a/Source/NSProcessInfo.m
 +++ b/Source/NSProcessInfo.m
-@@ -1087,7 +1087,28 @@ int main(int argc, char *argv[], char *env[])
+@@ -114,6 +114,7 @@
+ #import "Foundation/NSDate.h"
+ #import "Foundation/NSException.h"
+ #import "Foundation/NSFileManager.h"
++#include <dispatch/dispatch.h>
+ #import "Foundation/NSProcessInfo.h"
+ #import "Foundation/NSAutoreleasePool.h"
+ #import "Foundation/NSHost.h"
+@@ -1087,7 +1088,28 @@ int main(int argc, char *argv[], char *env[])
  
  - (NSDictionary *) environment
  {
@@ -4229,6 +4237,18 @@ index ca33bdb..12d5dd8 100644
  }
  
  - (NSString *) globallyUniqueString
+@@ -1564,8 +1586,9 @@ static void determineOperatingSystem()
+ - (void) performExpiringActivityWithReason: (NSString *)reason
+ 		usingBlock: (GSPerformExpiringActivityBlock)block
+ {
+-  // FIXME: unimplemented
+-  return;
++  /* An app is never suspended here, so the time never runs out. */
++  block = AUTORELEASE([block copy]);
++  dispatch_async(dispatch_get_global_queue(0, 0), ^{ block(NO); });
+ }
+ 
+ @end
 diff --git a/Source/NSProgress.m b/Source/NSProgress.m
 index d910b9c..1264414 100644
 --- a/Source/NSProgress.m

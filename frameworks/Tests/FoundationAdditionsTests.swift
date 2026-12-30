@@ -219,7 +219,7 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
       check(whole.allSatisfy { $0 == Data(bytes) }, "the same bytes"); check(took < 0.1, "in one go: \(took)")
       same((NSData() as Data).count, 0, "nothing"); same((NSMutableData(length: 5)! as NSData as Data).count, 5, "mutable")
       func use() -> () -> Bool { let d = NSMutableData(length: 9)!; _ = d as Data; _ = Data(referencing: d); weak let seen = d; return { seen == nil } }
-      check(use()(), "let go of")
+      let gone = autoreleasepool { use() }; check(gone(), "let go of")
     }
 // Measurement.FormatStyle. The units per region are ICU's.
 let english = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE"), warm = Measurement(value: 20, unit: UnitTemperature.celsius)

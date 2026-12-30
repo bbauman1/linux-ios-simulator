@@ -37,8 +37,6 @@ extension NSProcessInfo {
   public var isMacCatalystApp: Bool { false }
   /// Nothing sleeps here, so an activity only has to be an object.
   public func beginActivity(options: ActivityOptions = [], reason: String) -> any NSObjectProtocol { NSObject() }
-  /// An app is never suspended here, so the time never runs out.
-  public func performExpiringActivity(withReason reason: String, using block: @escaping @Sendable (Bool) -> Void) { DispatchQueue.global().async { block(false) } }
   public func performActivity(options: ActivityOptions = [], reason: String, using block: () -> Void) { block() }
 }
 
@@ -193,3 +191,8 @@ extension NSURL: NSItemProviderReading, NSItemProviderWriting {
 }
 
 extension PropertyListSerialization { public typealias ReadOptions = MutabilityOptions; public typealias WriteOptions = Int }
+
+/// See main-loop.c. The program ends itself when its main function returns.
+@_cdecl("sim_run_main_loop") public func _runMainLoop() {
+  while true { autoreleasepool { if !RunLoop.main.run(mode: .default, before: .distantFuture) { usleep(1000) } } }
+}

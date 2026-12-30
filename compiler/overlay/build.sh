@@ -32,6 +32,7 @@ clang -O2 -fPIC -I "$os/include" -c "$os/Sources/lock.c" -o "$out/lock.o"
 # Plurals, lists and relative dates, from the ICU that FoundationInternationalization brings.
 L=$here/../../frameworks/Sources/CLocalized
 clang -O2 -fPIC -fvisibility=hidden -DSIM_GNUSTEP_FOUNDATION -I "${ICU_INCLUDE:-$(dirname "$SWIFTC")/../lib/swift}" -c "$L/localized.c" -o "$out/localized.o"
+clang -O2 -fPIC -c "$here/Foundation/main-loop.c" -o "$out/main-loop.o"
 # Darwin sits in a folder of its own, because packages that also support Linux ask whether it exists. What it contains is in
 # SimDarwin, which Foundation brings along: "import Foundation" is enough for the C library on Apple's systems.
 D=$here/../../frameworks inc=$out/include/SimDarwin
@@ -66,18 +67,19 @@ else
   for f in "$A"/CoreFoundation/{ByteOrder,CoreFoundation,Encodings,Types,Calendars,ObjectiveCPointer}.swift; do
     sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; /as _CFObject/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
   done
-  # Of these two only the types and plain values
+  # Of these only the types, plain values and notifications
   { echo 'import CoreFoundation'; sed -n '/^public typealias CFMutableAttributedString/,$p' "$A/CoreFoundation/Objects.swift"
     sed -n -e '/^public typealias CFComparatorFunction/,/^public typealias CFBagCallBacks/p' -e '/^public func CFErrorCreate/,/^public let kCFErrorDomainPOSIX/p' \
       -e '/^public let kCFAbsoluteTimeIntervalSince1970/,/^public var kCFBundleExecutableArchitectureARM64/p' -e '/^public struct CFGregorianDate/,/^\/\/\/ libFoundation leaves/p' "$A/CoreFoundation/Collections.swift"
+    sed -n '/^\/\/ MARK: Notifications/,/^public func CFNotificationCenterGetTypeID/p' "$A/CoreFoundation/Sources.swift"
   } > "$out/tmp/types/CFOnlyTypes.swift"
 fi
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o"
+  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o" "$out/main-loop.o"
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
   '@_exported import struct Foundation.UTType' '@_exported import struct Foundation.UTTagClass' > "$out/tmp/UniformTypes.swift"
 build UniformTypeIdentifiers -import-underlying-module "$out/tmp/UniformTypes.swift"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
 SWIFTC=$(realpath "$out/swiftc-os") "$os/build.sh" "$out/include"
-mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o}
+mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o,main-loop.o}
