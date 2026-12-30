@@ -45,12 +45,15 @@ final class Shy: NSObject, UIGestureRecognizerDelegate {
         func check(_ what: String, _ ok: Bool) { if !ok { bad.append(what) } }
         check("router", pan.delegate === pan.router && known.responds(to: begin) && !known.responds(to: touch))
         check("shy", !shy.responds(to: begin) && !(shy as any UIGestureRecognizerDelegate).responds(to: begin) && shy.responds(to: NSSelectorFromString("description")))
-        // UIKit itself asks the router, which answers with the second object
-        _ = UIKitAsks.begin(pan)
-        check("passed on: \(pan.second.asked)", pan.second.asked == 1)
-
         let view = UIView(frame: CGRect(x: 0, y: 0, width: 10, height: 10)), window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
         window.addSubview(view); window.isHidden = false
+        // UIKit itself asks the router, which passes the question on to the second object
+        window.addGestureRecognizer(pan)
+        let handle = dlopen(nil, RTLD_NOW), touch = unsafeBitCast(dlsym(handle, "SIMHostTouch"), to: (@convention(c) (Int, Int, Double, Double) -> Void).self)
+        touch(0, 1, 50, 20)
+        for y in stride(from: 30.0, through: 90, by: 10) { touch(1, 1, 50, y); RunLoop.main.run(until: Date() + 0.02) }
+        touch(3, 1, 50, 90)
+        check("passed on: \(pan.second.asked)", pan.second.asked == 1)
         var done = 0
         UIView.animate(.spring(duration: 0.2)) { view.alpha = 0.5 } completion: { done += 1 }
         UIView.animate(.easeInOut(duration: 0.1).delay(0.05).speed(2)) { view.center.x = 50 } completion: { done += 1 }
@@ -62,8 +65,4 @@ final class Shy: NSObject, UIGestureRecognizerDelegate {
         print(bad.isEmpty ? "answers: all passed" : "FAILED answers: \(bad)")
         exit(bad.isEmpty ? 0 : 1)
     }
-}
-@MainActor enum UIKitAsks {
-    /// `delegate` as Objective-C code calls it.
-    static func begin(_ g: UIGestureRecognizer) -> Bool { (g.delegate as? NSObject)?.perform(NSSelectorFromString("gestureRecognizerShouldBegin:"), with: g) != nil }
 }

@@ -95,7 +95,7 @@ public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
 
 extension NSObjectProtocol {
     /// For objects that are known only by a protocol.
-    @_disfavoredOverload public func responds(to s: Selector!) -> Bool { (self as? NSObject)?.responds(to: s) ?? false }
+    @_disfavoredOverload public func responds(to s: Selector!) -> Bool { (self as? any _SIMAnswering)?._simResponds(s) ?? _simOwn(s) }
 }
 extension NSObjectProtocol where Self: NSObject {
     @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }
@@ -126,8 +126,6 @@ public protocol _SIMAnswering: AnyObject {
     func _simTarget(_ s: Selector) -> Any?
 }
 extension NSObjectProtocol {
-    /// For values known only by a protocol, such as a delegate.
-    public func responds(to s: Selector!) -> Bool { (self as? any _SIMAnswering)?._simResponds(s) ?? _simOwn(s) }
     public func _simOwn(_ s: Selector) -> Bool {
         _action(self, s.description) != nil || so_responds(_object(self), s.p) || s.description.hasPrefix("setIs") && so_responds(_object(self), Selector("set" + s.description.dropFirst(5)).p)
     }
