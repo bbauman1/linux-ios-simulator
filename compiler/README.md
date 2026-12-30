@@ -13,6 +13,7 @@ Base (fetched, not vendored):
 ## Status (x86_64 Linux only)
 Works, each covered by a test that passes:
 - Swift classes that subclass `NSObject` or an app's own Objective-C class, with `@objc`, `dynamic`, `#selector`, target-action, `super` and `override`
+- Objective-C classes with a superclass written in Swift, as apps need for system classes that are in Swift here (`tests/heirs`). What they override or reach has to be `dynamic` or `final`, and a Swift class below them isn't possible.
 - `@objc` protocols with optional methods, categories (`extension NSString { @objc ... }`), generic subclasses
 - Bridging of strings, arrays, dictionaries, sets, numbers, closures and errors, both ways
 - Key-value observing and coding on Swift properties
