@@ -48,8 +48,11 @@ struct PressableButton<S: ButtonStyle>: View {
     let style: S, configuration: PrimitiveButtonStyleConfiguration
     @State private var isPressed = false
     @Environment(\.showsMenu) private var showsMenu
+    @Environment(\.isInBar) private var isInBar
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
-        PressStyleBody(box: StyleBox(style: style), configuration: .init(role: configuration.role, label: configuration.label, isPressed: isPressed || showsMenu))
+        // In the bars of iOS 18, destructive buttons aren't red.
+        PressStyleBody(box: StyleBox(style: style), configuration: .init(role: isInBar && !usesGlass && S.self == BorderlessLook.self ? nil : configuration.role, label: configuration.label, isPressed: isPressed || showsMenu))
             .environment(\.isInButton, true)
             .buttonBehavior(configuration.action) { isPressed = $0 }
     }
@@ -96,12 +99,10 @@ public struct BorderlessButtonStyle: PrimitiveButtonStyle {
 private struct BorderlessLook: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.appForeground) private var own
-    @Environment(\.isInBar) private var isInBar
-    @Environment(\.usesGlass) private var usesGlass
-    /// A color that the app sets around the button wins over the tint. In the bars of iOS 18, destructive buttons aren't red.
+    /// A color that the app sets around the button wins over the tint.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive && (usesGlass || !isInBar) ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
+            .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
             .opacity(configuration.isPressed ? 0.2 : 1)
     }
 }
