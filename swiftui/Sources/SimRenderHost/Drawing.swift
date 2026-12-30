@@ -162,7 +162,8 @@ import Foundation
                                 arrow_side: shape.arrow.map { $0.pointsUp ? 1 : 2 } ?? 0, arrow_at: at, arrow_height: height,
                                 corner_curve: shape.isEased ? SR_CORNER_CONTINUOUS : SR_CORNER_CIRCULAR)
         }
-        var style = SrGlassStyle(kind: SrGlass(UInt32(drawing.kind.rawValue)), dark: drawing.isDark, tint: drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0), spacing: Double(drawing.spacing))
+        let kind = SrGlass(UInt32(drawing.kind.rawValue)), tint: SrColor = drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0)
+        var style = SrGlassStyle(kind: kind, dark: drawing.isDark, tint: tint, spacing: Double(drawing.spacing))
         let cache = glass[id]?.cache ?? sr_glass_cache_create()!
         glass[id] = (cache, true)
         sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, drawing.opacity, cache)
