@@ -208,7 +208,10 @@ static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView
   if (size < 0) return;  // UIViewNoIntrinsicMetric
   e.c -= size;
   [self add:e rel:SIM_LE priority:[v contentHuggingPriorityForAxis:axis]];
-  [self add:e rel:SIM_GE priority:[v contentCompressionResistancePriorityForAxis:axis]];
+  UILayoutPriority keep = [v contentCompressionResistancePriorityForAxis:axis];
+  // Text that can wrap gives way to required widths, even when its own is required too.
+  if (axis == UILayoutConstraintAxisHorizontal && v.simWrapsText) keep = MIN(keep, UILayoutPriorityRequired - 1);
+  [self add:e rel:SIM_GE priority:keep];
 }
 // A scroll view's content starts at its own corner; the scroll offset doesn't take part.
 - (Box)content:(UIView *)v {
@@ -333,6 +336,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (CGFloat)simFirstBaseline { UIView *v = self.viewForFirstBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : CGRectGetMinY([self convertRect:v.bounds fromView:v]) + v.simFirstBaseline; }
 - (CGFloat)simLastBaseline { UIView *v = self.viewForLastBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : self.bounds.size.height - CGRectGetMaxY([self convertRect:v.bounds fromView:v]) + v.simLastBaseline; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w { return NO; }
+- (BOOL)simWrapsText { return NO; }
 
 static void UpdateConstraints(UIView *v) {
   for (UIView *c in v.subviews) UpdateConstraints(c);

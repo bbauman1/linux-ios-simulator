@@ -1083,7 +1083,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @end
 @implementation UINavigationTransitionView
 @end
-@interface UIViewControllerWrapperView : UIView { @package UIEdgeInsets _kept; }
+@interface UIViewControllerWrapperView : UIView { @package UIEdgeInsets _kept; CGSize _keptFrom; }
 @end
 @implementation UIViewControllerWrapperView
 @end
@@ -1214,8 +1214,9 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
 - (void)simFit:(UIViewController *)c in:(UIViewControllerWrapperView *)w {
   if (!w || c.viewIfLoaded.superview != w) return;
   UIEdgeInsets kept = [self simKeptFrom:c in:w];
-  if (UIEdgeInsetsEqualToEdgeInsets(kept, w->_kept)) return;
-  w->_kept = kept;
+  // The first time can come before the window, when there is no size to take the bars from.
+  if (UIEdgeInsetsEqualToEdgeInsets(kept, w->_kept) && (UIEdgeInsetsEqualToEdgeInsets(kept, UIEdgeInsetsZero) || CGSizeEqualToSize(w->_keptFrom, w.bounds.size))) return;
+  w->_kept = kept; w->_keptFrom = w.bounds.size;
   c.view.frame = UIEdgeInsetsInsetRect(w.bounds, kept);
 }
 - (void)simShowTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {

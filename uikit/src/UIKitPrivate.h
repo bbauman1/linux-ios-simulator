@@ -291,6 +291,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @property(nonatomic, readonly) CGFloat simLastBaseline;   // from the bottom
 /// Tells a label its width. YES when that changes its height.
 - (BOOL)simSetLayoutWidth:(CGFloat)w;
+- (BOOL)simWrapsText;  // over several lines, where its width allows less than one
 @end
 @interface UIView (SIMSafeArea)
 - (UIEdgeInsets)simSafeAreaAt:(CGRect)frame in:(CGRect)bounds with:(UIEdgeInsets)parentSafeArea;
