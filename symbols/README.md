@@ -57,6 +57,14 @@ Results are not rounded; Apple's are whole pixels, and rounding to the nearest p
 - Overlapping parts are separated by a gap. A slash has its gap on one side.
 - Small details stay thinner than the rest at heavy weights, so that they don't run together.
 
+## Symbol effects
+
+`src/effects.c` says how each part of an icon moves at a point in time: bounce, wiggle, rotate, breathe, pulse, variable colour, scale,
+appear, disappear, draw on and off, and one icon replacing another. Its timing was measured from recordings of
+`test-apps/25-effects-*` on iOS 18.0 and 27.2. Per frame, call `sim_symbol_rest`, then `sim_symbol_effect_at` for each running effect
+(they add up), then `sim_symbol_draw_moving` or `sim_symbol_visit_moving`. `effect_sheet out.png 1 once:0` draws
+an effect as a strip, for checking by eye (`tests/effect_sheet.c`).
+
 ## Build and test (Ubuntu 24.04)
 
 ```sh
@@ -100,6 +108,8 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
   `wand.and.rays` and five others have fewer steps than on iOS.
 - Sizes and colours follow iOS 27.2. For iOS 18 only the general rules are there (see `sim_symbols_set_ios_version`): about 25 icons
   that Apple redrew in between, such as `gear` and `hammer`, keep their newer size.
-- No symbol effects, or mirroring for right-to-left languages.
+- No mirroring for right-to-left languages.
+- In effects that draw a symbol, bent arrows such as `arrow.uturn.left` and crossed shapes such as `plus` are uncovered by a straight cut
+  instead of following the pen, and Apple's parts of a symbol are sometimes other ones than ours.
 - Names were checked against iOS 27.2, including shapes such as `carrot.circle`, which iOS lacks. Those count as missing here too.
   Names that only other iOS versions have are not covered.
