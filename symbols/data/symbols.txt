@@ -186,7 +186,7 @@ arrow.up.forward.app arrow-square-out f
 arrow.up.forward.square soft:square|with=arrow-up-right@128,128,88 f
 pencil soft:pencil s
 pencil.line pencil-simple-line
-pencil.and.outline pencil-simple-line ~
+pencil.and.outline soft:pencil_and_line
 pencil.and.ruler pencil-ruler f
 pencil.tip pen-nib
 pencil.tip.crop.circle marker-circle
@@ -240,7 +240,7 @@ tray.full soft:tray_full f
 tray.and.arrow.down soft:tray_arrow_down f
 tray.and.arrow.up soft:tray_arrow_up f
 archivebox soft:archive_box f
-externaldrive soft:drive f b=plus,checkmark
+externaldrive soft:drive f b=plus,checkmark,exclamationmark
 internaldrive soft:drive f
 opticaldiscdrive own:disc_drive f
 trash soft:trash f s
@@ -263,7 +263,7 @@ list.star list-star
 list.triangle own:list_triangles
 list.bullet.indent own:list_indent
 checklist list-checks
-checklist.checked list-checks ~
+checklist.checked soft:checklist_done
 text.alignleft text-align-left
 text.aligncenter text-align-center
 text.alignright text-align-right
@@ -421,7 +421,7 @@ eyes eyes
 eyeglasses eyeglasses
 sunglasses sunglasses f
 ear ear f
-nose smiley-blank f ~
+nose soft:nose_side f
 mouth own:lips f
 brain brain
 brain.head.profile head-circuit f
@@ -616,7 +616,7 @@ dial.medium own:dial_medium f
 tv television-simple f
 film soft:film f
 movieclapper film-slate f
-photo soft:photo f b=plus,checkmark
+photo soft:photo f b=plus,checkmark,exclamationmark
 photo.on.rectangle soft:two_photos f
 photo.on.rectangle.angled soft:rectangle|at=116,96,184|rot=10|over=soft:photo^rot=-6@148,156,192 f
 photo.stack images-square f
@@ -799,7 +799,7 @@ battery.100percent battery-full
 battery.100.bolt battery-charging
 battery.100percent.bolt battery-charging
 homekit soft:house|with=soft:house@128,148,80
-apps.iphone device-mobile|with=squares-four!@128,128,72
+apps.iphone device-mobile|with=squares-four!@128,128,72 b=plus
 visionpro virtual-reality f
 
 # --- home and places
@@ -900,7 +900,7 @@ thermometer.low own:thermometer_low
 thermometer.high own:thermometer_high
 thermometer.sun thermometer-hot f
 thermometer.snowflake thermometer-cold
-humidity drop-half f ~
+humidity soft:damp f
 rainbow rainbow
 leaf leaf f
 tree tree f
@@ -1059,6 +1059,65 @@ square.on.square.intersection.dashed soft:squares_dashed_overlap
 selection.pin.in.out soft:selection_pins
 face.smiling.inverse smiley!
 flowchart soft:flowchart f
-smiley smiley f=smiley! size=face.smiling
+smiley smiley f=smiley!
 forward.end.alt soft:skip_to_end f
 backward.end.alt soft:skip_to_end|flipx f
+checklist.unchecked soft:checklist_open
+rays soft:rays
+slowmo soft:slow_motion
+123.rectangle soft:rectangle|with=123@128,128,150 f
+alternatingcurrent wave-sine
+applewatch.radiowaves.left.and.right watch|at=128,128,150|with=soft:side_waves
+arrow.3.trianglepath recycle
+arrow.down.to.line.compact arrow-line-down
+arrow.up.and.down.and.sparkles arrows-vertical|at=88,136,200|with=sparkle!@190,84,96
+arrow.triangle.2.circlepath.icloud cloud|with=arrows-clockwise@132,140,80 f
+blinds.horizontal.open soft:blinds
+bubble.and.pencil soft:bubble|over=pencil-simple@184,84,130 f
+calendar.day.timeline.right own:day_timeline|flipx
+centsign soft:cent
+coloncurrencysign soft:colon_currency
+character.text.justify soft:letter_and_text
+character.bubble soft:bubble|with=own:letter_a@128,109,84 f
+checkerboard.rectangle checkerboard
+circle.and.line.horizontal soft:circle_on_line f
+circle.grid.cross soft:circles_cross f
+circle.grid.cross.left.filled soft:circles_cross_left
+circle.lefthalf.filled.inverse soft:half_inverse
+clear soft:clear_key f
+contextualmenu.and.cursorarrow soft:rectangle|with=own:two_lines@112,112,110|over=-cursor!@196,184,120
+cup.and.heat.waves coffee f
+dial.max own:dial_high f
+dollarsign.arrow.circlepath own:skip|flipx|with=currency-dollar-simple@128,136,100
+exclamationmark.message soft:message|with=exclamation-mark@128,112,92 f
+figure.jumprope soft:jump_rope
+flashlight flashlight f s
+fleuron soft:flower_ornament f
+hand.point.up.braille hand-pointing|at=100,128,220|with=soft:braille@214,72,84 f=hand-pointing!|at=100,128,220|over=-soft:braille@214,72,84
+hand.raised.fingers.spread hand f s
+hand.rays hand-palm|at=128,164,170|with=soft:rays_above@128,60,220 f=hand-palm!|at=128,164,170|over=-soft:rays_above@128,60,220
+info.bubble soft:bubble|with=own:info@128,109,88 f
+iphone.landscape device-mobile-camera|rot=-90
+laptopcomputer.and.arrow.down soft:laptop_download
+light.beacon.max siren f
+lock.square.stack soft:square_stack|with=soft:lock!@128,158,84 f
+network.badge.shield.half.filled globe-simple|front=-shield^half=left@200,196,100
+opticaldisc disc f
+plus.slash.minus plus-minus
+rectangle.topthird.inset.filled soft:top_third
+rectangle.inset.topleft.filled soft:top_left_quarter
+rectangle.inset.topleft.fill soft:top_left_quarter
+scalemass soft:kitchen_weight f
+skew soft:skewed f
+square.3.layers.3d.top.filled soft:sheets_top
+square.stack.3d.forward.dottedline soft:sheets_dotted f
+squareshape.controlhandles.on.squareshape.controlhandles soft:handles f
+text.below.photo soft:photo_over_text f
+textformat.size.larger soft:letter_larger
+textformat.size.smaller soft:letter_smaller
+trapezoid.and.line.horizontal soft:trapezoid_across f
+trapezoid.and.line.vertical soft:trapezoid_upright f
+wand.and.stars.inverse magic-wand!
+windshield.rear.and.wiper soft:rear_wiper
+wrongwaysign soft:wrong_way f
+x.squareroot radical|with=x@152,152,60
