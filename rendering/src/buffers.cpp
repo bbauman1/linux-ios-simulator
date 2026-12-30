@@ -1,0 +1,90 @@
+// Layers need the same large buffers in every frame. The system takes longer to hand them out and take them back than most
+// drawing takes, so the last ones are kept. The linker sends Skia's own calls here (--wrap).
+#include <sys/mman.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <map>
+#include <mutex>
+#include <vector>
+
+#define MALLOC _Z15sk_malloc_flagsmj
+#define FREE _Z7sk_freePv
+#define REALLOC _Z16sk_realloc_throwPvm
+#define JOIN(a, b) a##b
+#define NAME(a, b) JOIN(a, b)
+extern "C" void *NAME(__real_, MALLOC)(size_t, unsigned);
+extern "C" void NAME(__real_, FREE)(void *);
+extern "C" void *NAME(__real_, REALLOC)(void *, size_t);
+
+namespace {
+constexpr size_t kLarge = 256 << 10, kPage = 4096, kKept = 160 << 20;
+struct Buffers {
+    std::mutex lock;
+    std::map<void *, size_t> used;
+    std::vector<std::pair<void *, size_t>> idle;  // the oldest first
+    size_t kept = 0;
+    static Buffers &shared() { static Buffers &b = *new Buffers; return b; }
+
+    void *take(size_t size, bool clear) {
+        // A few sizes, so that a slightly larger or smaller layer finds one.
+        const size_t step = std::max(kPage * 16, (size_t)1 << (60 - __builtin_clzl(size)));
+        if (size > SIZE_MAX / 2) return nullptr;
+        const size_t whole = (size + step - 1) / step * step;
+        void *p = nullptr;
+        {
+            std::lock_guard<std::mutex> hold(lock);
+            for (size_t i = idle.size(); i-- > 0;) if (idle[i].second == whole) {
+                p = idle[i].first;
+                idle.erase(idle.begin() + (long)i);
+                kept -= whole;
+                used[p] = whole;
+                break;
+            }
+        }
+        if (p) { if (clear) std::memset(p, 0, size); return p; }
+        p = mmap(nullptr, whole, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (p == MAP_FAILED) return nullptr;
+        std::lock_guard<std::mutex> hold(lock);
+        used[p] = whole;
+        return p;
+    }
+    // 0 if it isn't one of these. They start at a page, which hardly any others do.
+    size_t size_of(void *p) {
+        if ((uintptr_t)p % kPage) return 0;
+        std::lock_guard<std::mutex> hold(lock);
+        auto i = used.find(p);
+        return i == used.end() ? 0 : i->second;
+    }
+    bool give(void *p) {
+        if (!p || (uintptr_t)p % kPage) return false;
+        std::vector<std::pair<void *, size_t>> old;
+        {
+            std::lock_guard<std::mutex> hold(lock);
+            auto i = used.find(p);
+            if (i == used.end()) return false;
+            idle.emplace_back(p, i->second);
+            kept += i->second;
+            used.erase(i);
+            while (kept > kKept) { old.push_back(idle.front()); kept -= idle.front().second; idle.erase(idle.begin()); }
+        }
+        for (auto &[q, size] : old) munmap(q, size);
+        return true;
+    }
+};
+}  // namespace
+
+extern "C" void *NAME(__wrap_, MALLOC)(size_t size, unsigned flags) {
+    if (size >= kLarge) if (void *p = Buffers::shared().take(size, flags & 1)) return p;  // 1: SK_MALLOC_ZERO_INITIALIZE
+    return NAME(__real_, MALLOC)(size, flags);
+}
+extern "C" void NAME(__wrap_, FREE)(void *p) { if (!Buffers::shared().give(p)) NAME(__real_, FREE)(p); }
+extern "C" void *NAME(__wrap_, REALLOC)(void *p, size_t size) {
+    const size_t had = p ? Buffers::shared().size_of(p) : 0;
+    if (!had) return NAME(__real_, REALLOC)(p, size);
+    void *to = size ? NAME(__real_, REALLOC)(nullptr, size) : nullptr;
+    if (to) std::memcpy(to, p, std::min(had, size));
+    Buffers::shared().give(p);
+    return to;
+}

@@ -1596,7 +1596,8 @@ static void shaders() {
     sr_release(s);
 }
 
-// A large picture is drawn in strips on several cores. It has the pixels of one drawn at once.
+// A large picture is drawn in strips on several cores. It has the pixels of one drawn at once, up to rounding: layers are
+// put together in other steps.
 static void strips() {
     constexpr int side = 640;  // the strips are 192 rows high
     std::vector<uint8_t> pixels[2];
@@ -1647,9 +1648,39 @@ static void strips() {
         most = std::max(most, d), other += d > 0, drawn += pixels[0][i] != pixels[0][i % 4];
     }
     std::printf("strips: %d of %zu values differ, by at most %d\n", other, pixels[0].size(), most);
-    CHECK(most <= 1 && drawn > side * side);
+    CHECK(most <= 2 && drawn > side * side);
     sr_release(oval);
     sr_release(root);
+
+    // Glass in a group sees what the group holds, also in a large picture and a masked one with a shadow.
+    std::vector<uint8_t> seen[2];
+    for (int grouped = 0; grouped < 2; grouped++) {
+        SrContext *c = sr_context_create_bitmap(side, side, 2);
+        if (grouped) {
+            sr_context_set_shadow(c, {0, 0}, 40, {0, 0, 0, .3});
+            sr_context_begin_layer(c);
+            sr_context_set_shadow(c, {0, 0}, 0, none);
+            sr_context_begin_layer(c);
+        }
+        for (int i = 0; i < 8; i++) {
+            sr_context_set_fill_color(c, i % 2 ? SrColor{1, 1, 1, 1} : SrColor{.1, .2, .8, 1});
+            sr_context_fill_rect(c, {{0, i * 40.}, {320, 40}});
+        }
+        SrGlassShape shape = {};
+        shape.rect = {{40, 60}, {220, 180}}, shape.corner_radius = 40;
+        SrGlassStyle style = {};
+        style.kind = SR_GLASS_REGULAR;
+        SrGlassCache *cache = sr_glass_cache_create();
+        sr_context_fill_glass(c, &shape, 1, &style, 1, cache);
+        if (grouped) { sr_context_end_layer(c); sr_context_end_layer(c); }
+        SrImage *i = sr_context_copy_image(c);
+        seen[grouped].resize(side * side * 4);
+        CHECK(sr_image_read_rgba(i, seen[grouped].data(), side * 4, true));
+        sr_release(i); sr_release(c); sr_release(cache);
+    }
+    most = 0;
+    for (size_t i = 0; i < seen[0].size(); i++) most = std::max(most, std::abs(seen[0][i] - seen[1][i]));
+    NEAR(most, 0, 2);
 }
 
 int main() {
