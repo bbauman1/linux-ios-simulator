@@ -1,5 +1,14 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 import Metal
+
+#if !canImport(CoreGraphics)
+// Built without the renderer there are no color spaces, and so nothing to convert.
+public final class CGColorConversionInfo { let source = 0, destination = 0 }
+private final class _SimColorMapping: Sendable { init?(_ a: Int, _ b: Int) { return nil }; let isIdentity = true; func map(_ v: SIMD4<Float>) -> SIMD4<Float> { v } }
+#endif
 
 // MARK: Blurs
 
