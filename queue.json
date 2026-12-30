@@ -41,6 +41,13 @@
    "sha": "ee56274eb60c0c3aa5dde7fde2321266ef8a279e",
    "title": "Fades by rows, shared background pictures and masks without layers",
    "since": 1798632834.9704654
+  },
+  {
+   "pr": 388,
+   "branch": "viewer/draw-ahead",
+   "sha": "89374d2db478d139338ba2c2bccf4beafd8e8251",
+   "title": "Lay out the next frame while the last one is drawn",
+   "since": 1798633295.8323557
   }
  ],
  "refused": {},
