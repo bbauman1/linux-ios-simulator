@@ -93,4 +93,14 @@ import Testing
         h.element(label: "Open").map { _ = h.tap($0) }
         #expect(h.labels.contains("Item"))
     }
+    @Test func barsKeepClearOfTheStatusBarInsideIgnoresSafeArea() {
+        struct Page: View { var body: some View { NavigationStack { List { Text("Row") }.navigationTitle("Title") } } }
+        struct Tabs: View { var body: some View { TabView { Page().tabItem { Text("One") } } } }
+        for ios in [18, 27] {
+            for (plain, ignoring) in [(phone(Page(), ios: ios), phone(Page().ignoresSafeArea(), ios: ios)), (phone(Tabs(), ios: ios), phone(Tabs().edgesIgnoringSafeArea(.all), ios: ios))] {
+                for label in ["Title", "Row"] { #expect(plain.frame(label: label) == ignoring.frame(label: label)) }
+                #expect(plain.frame(label: "One") == ignoring.frame(label: "One"))
+            }
+        }
+    }
 }
