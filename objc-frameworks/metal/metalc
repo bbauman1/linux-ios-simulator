@@ -13,7 +13,7 @@ import argparse, os, re, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 INCLUDE = os.path.join(HERE, "include")
-SCALARS = "float half int uint short ushort char uchar bool".split()
+SCALARS = "float half int uint short ushort char uchar long ulong bool".split()
 VECTORS = {f"{p}{s}{n}" for p in ("", "packed_", "vector_", "simd_") for s in SCALARS for n in (2, 3, 4)}
 TOKEN = re.compile(r"""\s+|//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\#[^\n]*|\[\[|\]\]
   |0[xX][0-9a-fA-F]+[uUlL]*|(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?[fFhHuUlL]*|[A-Za-z_]\w*|::|->|[-+*/%&|^<>=!]=|<<|>>|&&|\|\||\+\+|--|.""", re.X | re.S)
@@ -209,7 +209,7 @@ class Library:
         ts = tokens(text)
         self.survey(ts)
         space, inside, generic = False, None, None  # after `device` and so on; the end of a struct that buffers hold; what comes after template <...>
-        out, i, depth, where = [], 0, 0, []
+        out, i, depth, where, others = [], 0, 0, [], {}
         while i < len(ts):
             t = ts[i]
             if inside is not None and i >= inside[1]:
@@ -282,14 +282,18 @@ class Library:
                 kind = "".join(ts[i:end])
                 if not called and depth and self.declares(ts, end - 1):  # vec<float, 2> size(w, h);
                     end = solid(ts, end)
+                    self.others(ts, end, kind, others)
                     kind, end = f"{kind} {ts[end]} = tm_make<{kind}>", end + 1
                 out.append(f"tm_make<{kind}>" if called else kind)
                 i = end
                 continue
             elif t in VECTORS and ts[min(solid(ts, i + 1), len(ts) - 1)] == "(":
                 out.append(f"tm_make<{t}>")
+            elif i in others:  # the b of float2 a(1, 2), b(3, 4);
+                out.append(f"{t} = tm_make<{others[i]}>")
             elif t in VECTORS and depth and self.declares(ts, i):  # float2 size(w, h);
                 name = solid(ts, i + 1)
+                self.others(ts, name, t, others)
                 out.append(f"{t} {ts[name]} = tm_make<{t}>")
                 i = name
             elif t == "constexpr" and ts[solid(ts, i + 1)] in VECTORS:
@@ -322,6 +326,19 @@ class Library:
             level += {"<": 1, ">": -1}.get(ts[end], 0)
             end += 1
         return end, ts[min(solid(ts, end), len(ts) - 1)] == "("
+
+    def others(self, ts, name, kind, found):
+        """Notes the b of `float2 a(1, 2), b(3, 4);`"""
+        after = solid(ts, closing(ts, solid(ts, name + 1)) + 1)
+        while ts[after] == ",":
+            after = solid(ts, after + 1)
+            end = solid(ts, after + 1)
+            if ts[end] == "(":
+                found[after] = kind
+                end = solid(ts, closing(ts, end) + 1)
+            while ts[end] not in (",", ";"):
+                end = closing(ts, end) + 1 if ts[end] in ("(", "[", "{") else end + 1
+            after = end
 
     def declares(self, ts, i):
         name = solid(ts, i + 1)
@@ -1000,7 +1017,7 @@ class Library:
             structs.append(stage)
             before += "".join(f"  const tm_plain::{stage} *v{k} = (const tm_plain::{stage} *)s.vertices[{k}];\n" for k in range(3))
         body = re.sub(r"\bdiscard_fragment\s*\(\s*\)", "discard_fragment()", body)
-        gone = "discard_fragment()" in body
+        gone = "discard_fragment()" in body or "tm_discard" in body
         return ('#include "tapsim_metal_wide_draw.h"\n#include "tapsim_metal_describe.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
                 "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
                 + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)

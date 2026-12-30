@@ -303,6 +303,11 @@ template <class A, class C, class M, TM_WHEN(of<A>::any && of<C>::any && of<M>::
   typedef typename both<A, C>::E E; typename both<A, C>::T o; for (int i = 0; i < both<A, C>::N; i++) put(o, i, pick(at<B>(m, i), at<E>(b, i), at<E>(a, i))); return o; }
 template <class T, class A, TM_WHEN(of<A>::wide)> TM_IN T as_type(const A &a) { static_assert(of<T>::N == of<A>::N); typedef typename of<T>::E E; T o; for (int i = 0; i < of<A>::N; i++) put(o, i, E((decltype(E::v))at<typename of<A>::E>(a, i).v)); return o; }
 
+// By their bits, as fast math takes for granted that no number is infinite
+template <class A, TM_WHEN(of<A>::wide)> TM_IN auto isnan(const A &a) { typename sized<B, of<A>::N>::T o; for (int i = 0; i < of<A>::N; i++) put(o, i, B((i8)(((i8)at<F>(a, i).v & 0x7fffffff) > 0x7f800000))); return o; }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN auto isinf(const A &a) { typename sized<B, of<A>::N>::T o; for (int i = 0; i < of<A>::N; i++) put(o, i, B((i8)(((i8)at<F>(a, i).v & 0x7fffffff) == 0x7f800000))); return o; }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN auto isfinite(const A &a) { typename sized<B, of<A>::N>::T o; for (int i = 0; i < of<A>::N; i++) put(o, i, B((i8)(((i8)at<F>(a, i).v & 0x7f800000) != 0x7f800000))); return o; }
+
 // Textures: one pixel after the other
 using metal::sampler; using metal::coord; using metal::filter; using metal::min_filter; using metal::mag_filter; using metal::mip_filter; using metal::address; using metal::s_address;
 using metal::t_address; using metal::border_color; using metal::access;
@@ -430,6 +435,7 @@ template <class T> struct Array {
   TM_IN T operator[](const U &i) const { return (*this)[I(i)]; }
   TM_IN T operator[](unsigned i) const { return (*this)[(int)i]; }
 };
+template <class A, class C, TM_WHEN(of<A>::any && of<C>::any)> TM_IN auto divide(const A &a, const C &b) { return a / b; }
 namespace fast { using namespace wide; }
 namespace precise { using namespace wide; }
 
