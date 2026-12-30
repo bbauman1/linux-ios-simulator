@@ -42,8 +42,8 @@ open class MCNearbyServiceAdvertiser: NSObject, @unchecked Sendable {
         let key = ObjectIdentifier(wire)
         Nearby.lock.withLock { invitations[key] = wire }
         wire.onEnd = { [weak self] in Nearby.lock.withLock { self?.invitations[key] = nil } }
-        wire.onMessage = { [weak self, unowned wire] message, context in
-            guard case .invite(let peer) = message else { return }
+        wire.onMessage = { [weak self, weak wire] message, context in
+            guard case .invite(let peer) = message, let wire else { return }
             Nearby.delegates.async {
                 guard let self, let delegate = self.delegate else { return wire.send(.answer(address: nil)) }
                 delegate.advertiser(self, didReceiveInvitationFromPeer: MCPeerID(peer), withContext: context.isEmpty ? nil : context) { accepts, session in

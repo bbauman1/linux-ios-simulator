@@ -37,7 +37,11 @@ enum Message: Codable {
 /// Messages over one connection, each with a size in front.
 final class Wire: @unchecked Sendable {
     private let connection: NWConnection
-    var onMessage: ((Message, Data) -> Void)?, onEnd: (() -> Void)?
+    private let lock = NSLock()
+    private var message: ((Message, Data) -> Void)?, over: (() -> Void)?
+    /// Set and called on different threads.
+    var onMessage: ((Message, Data) -> Void)? { get { lock.withLock { message } } set { let old = lock.withLock { let old = message; message = newValue; return old }; _ = old } }
+    var onEnd: (() -> Void)? { get { lock.withLock { over } } set { let old = lock.withLock { let old = over; over = newValue; return old }; _ = old } }
 
     init(_ connection: NWConnection) { self.connection = connection }
     convenience init(to address: String) { self.init(NWConnection(to: .unix(path: address), using: .tcp)) }

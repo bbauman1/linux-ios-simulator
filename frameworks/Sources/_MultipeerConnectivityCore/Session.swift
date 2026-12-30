@@ -112,7 +112,7 @@ open class MCSession: NSObject, @unchecked Sendable {
         let key = ObjectIdentifier(wire)
         waiting[key] = wire
         wire.onEnd = { [weak self] in Nearby.lock.withLock { self?.waiting[key] = nil; if let peer { self?.giveUp(peer) } } }
-        wire.onMessage = { [weak self, unowned wire] message, _ in if case .hello(let place) = message { self?.welcome(place, wire, answers: !first) } }
+        wire.onMessage = { [weak self, weak wire] message, _ in if case .hello(let place) = message, let wire { self?.welcome(place, wire, answers: !first) } }
         if first, let address = open() { wire.send(.hello(Place(peer: myPeerID.record, address: address))) }
     }
     private func welcome(_ place: Place, _ wire: Wire, answers: Bool) {
@@ -121,8 +121,8 @@ open class MCSession: NSObject, @unchecked Sendable {
         guard let address = open(), !links.contains(where: { $0.peer.record == place.peer }) else { wire.onEnd = nil; wire.onMessage = nil; return wire.close() }
         if answers { wire.send(.hello(Place(peer: myPeerID.record, address: address))) }
         let link = Link(MCPeerID(place.peer), wire, place.address)
-        wire.onEnd = { [weak self, unowned link] in self?.lost(link) }
-        wire.onMessage = { [weak self, unowned link] in self?.take($0, $1, link) }
+        wire.onEnd = { [weak self, weak link] in if let link { self?.lost(link) } }
+        wire.onMessage = { [weak self, weak link] message, body in if let link { self?.take(message, body, link) } }
         // Everyone learns of the others, and the peer with the smaller id connects.
         wire.send(.others(links.map { Place(peer: $0.peer.record, address: $0.address) }))
         for other in links { other.wire.send(.others([place])) }
