@@ -98,6 +98,7 @@ import Testing
         #expect(result.status == 0, "\(result.output)\(result.errors)")
         let users = Files.allFiles(folder + "/out/Intermediates").filter { $0.hasSuffix("arguments.rsp") && readText($0)?.contains("only-darwin") == true }
         #expect(users.count == 2 && !users.contains { $0.contains("/Low") }, "\(users)")
+        #expect(!Files.allFiles(folder + "/out/Intermediates").contains { readText($0)?.contains("bare-slash") == true }, "packages ask for /regex/ themselves")
     }
 }
 

@@ -65,7 +65,7 @@ If something is missing, the build lists it, and you can leave that code out for
 - Apps with Objective-C, in their own code or in a package such as RxCocoa. The compiler for them isn't in the download yet
 - Prebuilt binary frameworks
 - A camera, as in Apple's simulator
-- Widgets and other extensions, which are skipped
+- Widgets and other extensions inside an app, which are skipped. `tapsim run --target <name>` opens widgets or a share extension by itself
 
 Web views need Chromium on your machine. Maps have a world map built in and load closer views from open map servers, which see
 the area you look at. Place search, addresses and directions are worked out on your machine from the same map. [How to change that](frameworks/README.md#maps).
@@ -88,6 +88,7 @@ The install gives you the latest release. Releases come out a few times a day, s
 | `tapsim start_recording`, then `tapsim stop_recording out=demo.mp4` | Records a video with the app's sound. Touches show as dots |
 | `tapsim set_location latitude=40.7 longitude=-74.0` | Moves the device |
 | `tapsim rotate orientation=landscape` | Turns the device on its side, or back with `portrait` |
+| `tapsim background`, then `tapsim foreground` | Leaves the app and comes back to it |
 | `tapsim resize_window width=504` | Gives the app a narrower window on an iPad. Without a width it gets the whole screen again |
 | `tapsim send_push payload='{"aps":{"alert":"Hello"}}'` | Sends the app a push |
 | `tapsim tap label=Allow` | Answers iOS's question when the app asks to send notifications |
