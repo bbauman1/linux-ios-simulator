@@ -18,7 +18,7 @@ public struct Color: Hashable, Sendable {
         case named(String)
         /// A background, which is lighter in dark sheets.
         case surface(light: Resolved, dark: Resolved, elevated: Resolved)
-        case mix(Color, Color, Double)
+        case mix(Color, Color, Double, Gradient.ColorSpace)
     }
     let provider: Provider
     init(_ provider: Provider) { self.provider = provider }
@@ -100,8 +100,7 @@ public struct Color: Hashable, Sendable {
     @_disfavoredOverload public init(_ color: SystemColor) { self = color.color }
 
     public func opacity(_ opacity: Double) -> Color { Color(.opacity(self, opacity)) }
-    public func mix(with other: Color, by fraction: Double) -> Color { Color(.mix(self, other, fraction)) }
-    public var gradient: AnyGradient { AnyGradient(Gradient(colors: [mix(with: .white, by: 0.2), self])) }
+    public var gradient: AnyGradient { AnyGradient(Gradient(colors: [mix(with: .white, by: 0.2, in: .device), self])) }
 
     public func resolve(in env: EnvironmentValues) -> Resolved {
         switch provider {
@@ -118,10 +117,7 @@ public struct Color: Hashable, Sendable {
             color.opacity *= Float(opacity)
             return color
         case .named(let name): return Color.lookUp(name, env.colorScheme == .dark) ?? Color.gray.resolve(in: env)
-        case .mix(let a, let b, let t):
-            let a = a.resolve(in: env), b = b.resolve(in: env), t = Float(t)
-            func mix(_ x: Float, _ y: Float) -> Float { x + (y - x) * t }
-            return Resolved(red: mix(a.red, b.red), green: mix(a.green, b.green), blue: mix(a.blue, b.blue), opacity: mix(a.opacity, b.opacity))
+        case .mix(let a, let b, let t, let space): return ColorVector.mix(a.resolve(in: env), b.resolve(in: env), Float(t), space)
         }
     }
 }
@@ -155,6 +151,7 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     /// content under the bars of iOS 26 and later. The color is
     /// what it looks like without a backdrop, dark or light, and its opacity fades the material.
     case material(Int, Color.Resolved)
+    case mesh(Mesh)
 
     public func opacity(_ value: Double) -> Paint {
         func fade(_ c: Color.Resolved) -> Color.Resolved { var c = c; c.opacity *= Float(value); return c }
@@ -165,6 +162,10 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
         case .radial(let s, let c, let a, let b): return .radial(fade(s), center: c, startRadius: a, endRadius: b)
         case .angular(let s, let c, let a, let b): return .angular(fade(s), center: c, start: a, end: b)
         case .material(let level, let c): return .material(level, fade(c))
+        case .mesh(var mesh):
+            mesh.colors = mesh.colors.map(fade)
+            mesh.background = fade(mesh.background)
+            return .mesh(mesh)
         }
     }
 }
@@ -268,11 +269,24 @@ public struct Gradient: Hashable, Sendable {
         public init(color: Color, location: CGFloat) { (self.color, self.location) = (color, location) }
     }
     public var stops: [Stop]
+    var space = ColorSpace.device
     public init(stops: [Stop]) { self.stops = stops }
     public init(colors: [Color]) {
         stops = colors.enumerated().map { Stop(color: $1, location: colors.count < 2 ? 0 : CGFloat($0) / CGFloat(colors.count - 1)) }
     }
-    func resolve(_ env: EnvironmentValues) -> [Paint.Stop] { stops.map { .init(color: $0.color.resolve(in: env), location: $0.location) } }
+    func resolve(_ env: EnvironmentValues) -> [Paint.Stop] {
+        let all = stops.map { Paint.Stop(color: $0.color.resolve(in: env), location: $0.location) }
+        guard space.isPerceptual, let first = all.first else { return all }
+        // The renderer blends in the device's space, so steps in between stand in for the other one.
+        var result = [first]
+        for (a, b) in zip(all, all.dropFirst()) {
+            for step in 1...12 {
+                let t = CGFloat(step) / 12
+                result.append(Paint.Stop(color: ColorVector.mix(a.color, b.color, Float(t), space), location: a.location + (b.location - a.location) * t))
+            }
+        }
+        return result
+    }
 }
 public struct AnyGradient: PaintableStyle, Hashable {
     let gradient: Gradient
@@ -283,6 +297,7 @@ public struct LinearGradient: PaintableStyle, View, PrimitiveView {
     public typealias Body = Never
     let gradient: Gradient, startPoint: UnitPoint, endPoint: UnitPoint
     nonisolated public init(gradient: Gradient, startPoint: UnitPoint, endPoint: UnitPoint) { (self.gradient, self.startPoint, self.endPoint) = (gradient, startPoint, endPoint) }
+    nonisolated public init(gradient: AnyGradient, startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: gradient.gradient, startPoint: startPoint, endPoint: endPoint) }
     nonisolated public init(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: Gradient(colors: colors), startPoint: startPoint, endPoint: endPoint) }
     nonisolated public init(stops: [Gradient.Stop], startPoint: UnitPoint, endPoint: UnitPoint) { self.init(gradient: Gradient(stops: stops), startPoint: startPoint, endPoint: endPoint) }
     nonisolated func paint(in env: EnvironmentValues) -> Paint { .linear(gradient.resolve(env), startPoint, endPoint) }

@@ -331,7 +331,7 @@ final class AppStorageLocations: @unchecked Sendable {
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { [weak self] note in
             guard let self, let store = note.object as? UserDefaults else { return }
             let id = ObjectIdentifier(store)
-            for key in lock.withLock({ entries.keys.filter { $0.store == id } }) { changed(key.key, store) }
+            for key in lock.withLock({ self.entries.keys.filter { $0.store == id } }) { changed(key.key, store) }
         }
     }
     private static func value(_ key: String, _ store: UserDefaults) -> AnyHashable? {

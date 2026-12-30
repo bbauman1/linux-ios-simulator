@@ -142,6 +142,8 @@ import Foundation
     public var onDelete: (() -> Void)?
     /// Picks up what the view stands for, once the finger has rested on it. Nil when there is nothing to pick up.
     var lift: (() -> DragPayload?)?
+    /// The movable list row that this is, so that content of the row with a payload of its own can still move the row.
+    var row: (source: Int, index: Int)?
     /// Lifts the view around it without waiting, as the handle of a row does.
     var liftsAtOnce = false
     var drop: DropTarget?

@@ -492,7 +492,10 @@ private final class RowItem: UnaryItem {
         if !isEditing { interaction.onDelete = delete }
         if let rowDrop {
             interaction.drop = rowDrop.target
-            if rowDrop.move != nil { interaction.lift = { DragPayload(row: (rowDrop.source, rowDrop.index)) } }
+            if rowDrop.move != nil {
+                interaction.row = (rowDrop.source, rowDrop.index)
+                interaction.lift = { DragPayload(row: (rowDrop.source, rowDrop.index)) }
+            }
         }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(givesFrameToContent: true)
