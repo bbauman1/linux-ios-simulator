@@ -68,7 +68,8 @@ class Runner:
         for _ in range(20):  # the first screen is ready once an element with an identifier exists
             if '"AXUniqueId" : "' in self.axe("describe-ui"): break
             time.sleep(0.3)
-        self.width = json.loads(self.axe("describe-ui"))[0]["frame"]["width"]
+        frame = json.loads(self.axe("describe-ui"))[0]["frame"]
+        self.width, self.size = frame["width"], [frame["width"], frame["height"]]
 
     def x(self, x): return self.width - x if self.rtl else x
 
@@ -86,7 +87,6 @@ class Runner:
         tmp.rename(path)
         roots = [tree(n) for n in json.loads(self.axe("describe-ui"))]
         path.with_suffix(".json").write_text(json.dumps(roots[0], indent=1, ensure_ascii=False) + "\n")
-        self.size = roots[0]["frame"][2:]
 
     def find(self, key, text):
         """The visible match for an identifier or label, preferring controls over plain text."""
@@ -215,7 +215,7 @@ def main():
             flow, out = json.loads((app / flow_name).read_text()), app / "reference" / folder
             if key not in flow.get("devices", DEVICES): continue
             out.mkdir(parents=True, exist_ok=True)
-            scenarios = [s for s in flow["scenarios"] if not args.shot or any(x.get("shot") in args.shot for x in s["steps"])]
+            scenarios = [s for s in flow["scenarios"] if not args.shot or any(x.get("shot", x.get("record")) in args.shot for x in s["steps"])]
             if not scenarios: continue
             if not args.shot:
                 for old in out.iterdir(): old.unlink()
