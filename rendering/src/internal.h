@@ -100,6 +100,7 @@ struct SrFont : SrObject {
 
 // Everything that touches the font registry or SkParagraph takes this lock.
 std::recursive_mutex &text_mutex();
+uint64_t font_changes();  // counts new fonts and languages, after which a text can look different. Under text_mutex()
 
 inline SkColor4f sk(SrColor c) { return {(float)c.r, (float)c.g, (float)c.b, (float)c.a}; }
 inline SkPoint sk(SrPoint p) { return {(float)p.x, (float)p.y}; }
