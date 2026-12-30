@@ -76,4 +76,6 @@ void draw_reading(SkCanvas *, const SkRect &area, std::function<void(SkCanvas *)
 // Draws a recording into a layer of a frame's canvas. What is outside the clip stays, since a blur can bring it into sight.
 void draw_whole(SkCanvas *, sk_sp<SkPicture>);
 // Calls `work` with 0 ..< count, on several cores where it can.
+// For one large buffer: 1 asks for it as it is, and 2 is the answer that it still has old contents.
+inline thread_local int g_old_contents = 0;
 void in_parallel(int count, const std::function<void(int)> &work);
