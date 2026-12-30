@@ -1121,7 +1121,7 @@ public final class Planner {
             do {
                 for tool in plugin.tools {
                     guard let program = graph.targets[tool.target] else { continue }
-                    tools[tool.name] = program.kind == .binary ? try BuildToolProgram.path(of: program, named: tool.name, compiler: toolchain.hostSwiftc)
+                    tools[tool.name] = program.kind == .binary ? try BuildToolProgram.path(of: program, named: tool.name, toolchain: toolchain)
                         : self.layout(program, host: true).binary
                 }
                 try FileManager.default.createDirectory(atPath: work, withIntermediateDirectories: true)

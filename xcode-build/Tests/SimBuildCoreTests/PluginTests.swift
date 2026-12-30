@@ -153,6 +153,16 @@ import Testing
         }
     }
 
+    @Test func newCompilersRefuseSomeRetroactive() throws {
+        let folder = try write(["Sources/tool/a.swift": "extension A: @retroactive B {}", "other.swift": "extension A: @retroactive B {}"])
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        func errors(_ file: String) -> String { "\(folder)/\(file):1:15: error: 'retroactive' attribute does not apply; 'A' is declared in the same package" }
+        #expect(!BuildToolProgram.Source.dropRetroactive(errors("other.swift") + "\nerror: something else", in: folder))
+        #expect(BuildToolProgram.Source.dropRetroactive(errors("Sources/tool/a.swift"), in: folder))
+        #expect(try String(contentsOfFile: folder + "/Sources/tool/a.swift", encoding: .utf8) == "extension A: B {}")
+        #expect(try String(contentsOfFile: folder + "/other.swift", encoding: .utf8).contains("@retroactive"))
+    }
+
     @Test func messagesAreSplitByLength() {
         func message(_ text: String) -> Data { withUnsafeBytes(of: UInt64(text.utf8.count).littleEndian) { Data($0) } + Data(text.utf8) }
         #expect(PluginRunner.split(message("one") + message("") + message("three") + Data([1, 2])).map { String(decoding: $0, as: UTF8.self) } == ["one", "", "three"])
