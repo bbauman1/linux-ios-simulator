@@ -139,6 +139,13 @@
    "sha": "8d8c07dc45dbc8743f2482c0db7d5131fca4690c",
    "title": "Tell layers when they come on the screen, and fix odd sound formats and many-colored particles",
    "since": 1798650081.947421
+  },
+  {
+   "pr": 466,
+   "branch": "mixed-apps/netnewswire",
+   "sha": "55e566d626e54cde84626a73e23828bdff025552",
+   "title": "Open NetNewsWire: storyboards, web pages, settings and names for large Swift and Objective-C apps",
+   "since": 1798650087.7874675
   }
  ],
  "refused": {
