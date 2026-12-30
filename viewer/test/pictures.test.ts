@@ -109,10 +109,15 @@ test("an app ends when the server disappears while it waits for a picture to be 
   try {
     const socket = await connected.promise;
     socket.on("error", () => {}).resume();
-    const json = Buffer.from(JSON.stringify({ type: "configure", width: 402, height: 874, scale: 3, safeTop: 62, safeBottom: 34, safeLeft: 0, safeRight: 0, dark: false }));
-    const head = Buffer.alloc(8);
-    head.writeUInt32LE(json.length);
-    socket.write(Buffer.concat([head, json]));
+    const send = (message: object) => {
+      const json = Buffer.from(JSON.stringify(message));
+      const head = Buffer.alloc(8);
+      head.writeUInt32LE(json.length);
+      socket.write(Buffer.concat([head, json]));
+    };
+    send({ type: "configure", width: 402, height: 874, scale: 3, safeTop: 62, safeBottom: 34, safeLeft: 0, safeRight: 0, dark: false });
+    // Two frames can be on their way. With the third one, the app's main thread waits too.
+    for (let i = 0; i < 6; i++) send({ type: "appearance", dark: i % 2 === 0 });
     await setTimeout(1000);
     assert.equal(app.exitCode, null, "the app waits");
     const ended = once(app, "exit");
