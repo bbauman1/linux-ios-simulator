@@ -1,0 +1,6 @@
+{
+  "scenarios": [
+    { "args": ["-page", "waves", "-still", "YES"], "steps": [{ "wait": 5 }, { "shot": "waves" }] },
+    { "args": ["-page", "window", "-still", "YES"], "steps": [{ "wait": 5 }, { "shot": "window" }] }
+  ]
+}

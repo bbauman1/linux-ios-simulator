@@ -207,7 +207,7 @@ final class PreferenceNode<Content: View, K: PreferenceKey>: Node {
         }
         child = reconcile(child, content, env)
         guard observes else { return }
-        host.observePreferences(self) { [unowned self] in
+        host.observePreferences(self, isEarly: false) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
             checkedVersion = version

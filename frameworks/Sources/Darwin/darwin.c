@@ -131,6 +131,17 @@ kern_return_t host_statistics64(host_t host, host_flavor_t flavor, host_info64_t
   memcpy(info, &result, *count * sizeof(integer_t));
   return KERN_SUCCESS;
 }
+kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t info, mach_msg_type_number_t *count) {
+  if (flavor != HOST_VM_INFO || !info || !count) return KERN_INVALID_ARGUMENT;
+  struct vm_statistics64 now;
+  mach_msg_type_number_t all = HOST_VM_INFO64_COUNT;
+  kern_return_t error = host_statistics64(host, HOST_VM_INFO64, (host_info64_t)&now, &all);
+  if (error) return error;
+  struct vm_statistics result = { .free_count = now.free_count, .active_count = now.active_count, .inactive_count = now.inactive_count, .wire_count = now.wire_count };
+  if (*count > HOST_VM_INFO_COUNT) *count = HOST_VM_INFO_COUNT;
+  memcpy(info, &result, *count * sizeof(integer_t));
+  return KERN_SUCCESS;
+}
 
 // MARK: sysctl
 static int give(const void *value, size_t size, void *old, size_t *old_length) {

@@ -34,12 +34,14 @@ SWIFT_MEMBERS = {"UIResponder": [
     "open var userActivity: NSUserActivity?",
     "open func restoreUserActivityState(_ activity: NSUserActivity) {}",
     "open func updateUserActivityState(_ activity: NSUserActivity) {}"]}
-SWIFT_PROTOCOLS = {"UIResponder": ["UIUserActivityRestoring"], "UIFont": ["NSSecureCoding"], "UIColor": ["NSSecureCoding"]}
+SWIFT_PROTOCOLS = {"UIResponder": ["UIUserActivityRestoring"], "UIFont": ["NSSecureCoding"], "UIColor": ["NSSecureCoding"], "UIFontDescriptor": ["NSSecureCoding"]}
 for name in ("UIFont", "UIColor"):  # Coding.swift has the values
     SWIFT_MEMBERS[name] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(self, coder) }",
         "public required convenience init?(coder: NSCoder) { guard let v = _decode%s(coder) else { return nil }; %s }"
         % (("Font", "self.init(descriptor: v.0, size: v.1)") if name == "UIFont" else
            ("Color", "let (l, d) = v; if l == d { self.init(red: l[0], green: l[1], blue: l[2], alpha: l[3]) } else { self.init(dynamicProvider: _dynamic(l, d)) }"))]
+SWIFT_MEMBERS["UIFontDescriptor"] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(UIFont(descriptor: self, size: 0), coder) }",
+    "public required convenience init?(coder: NSCoder) { guard let v = _decodeFont(coder) else { return nil }; self.init(fontAttributes: v.0.fontAttributes) }"]
 HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColorTransformer"}
 BY_HAND = {"_UICollectionViewDiffableDataSource", "_UITableViewDiffableDataSource"}  # only their properties and initializers are generated
 NAMED = {"init": "_sel_init", "initWithCollectionView:cellProvider:": "_sel_initCollection", "initWithTableView:cellProvider:": "_sel_initTable",

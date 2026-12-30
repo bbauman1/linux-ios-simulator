@@ -899,6 +899,26 @@ static void glass_layers() {
     CHECK(near4(on_grey(10 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 6, 151, 255));
     CHECK(near4(on_grey(130 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 78, 223, 255));
     CHECK(near4(on_grey(235 / 255.0, {0, 136 / 255.0, 1, 1}, SR_BLEND_GLASS_TINT_LIGHT), 0, 130, 249));
+    const SrColor system_red = {1, 56 / 255.0, 60 / 255.0, 1}, dark_red = {1, 66 / 255.0, 69 / 255.0, 1}, gray = {142 / 255.0, 142 / 255.0, 147 / 255.0, 1};
+    CHECK(near4(on_grey(158 / 255.0, system_red, SR_BLEND_GLASS_TINT_LIGHT), 215, 27, 31));
+    CHECK(near4(on_grey(158 / 255.0, gray, SR_BLEND_GLASS_TINT_LIGHT), 93, 93, 99));
+    CHECK(near4(on_grey(79 / 255.0, dark_red, SR_BLEND_GLASS_TINT_DARK), 255, 115, 118));
+    CHECK(near4(on_grey(79 / 255.0, gray, SR_BLEND_GLASS_TINT_DARK), 183, 183, 188));
+    // A layer's background can do that alone. What lies on it, and a layer that fades, keep their colours.
+    {
+        const double d = 158 / 255.0;
+        SrLayer *r = box(sr_rect(0, 0, 60, 60), {d, d, d, 1}), *fill = box(sr_rect(10, 10, 40, 40), system_red, r);
+        box(sr_rect(20, 20, 10, 10), dark_red, fill);
+        sr_layer_set_number(fill, SR_BACKGROUND_BLEND_MODE, SR_BLEND_GLASS_TINT_LIGHT);
+        sr_layer_set_number(fill, SR_CORNER_RADIUS, 8);
+        Pixels q = render(r, 60, 60, 1);
+        CHECK(is(q.at(5, 5), 158, 158, 158) && is(q.at(35, 35), 255, 66, 69));
+        CHECK(std::abs(q.at(45, 30)[0] - 215) < 4 && std::abs(q.at(45, 30)[1] - 27) < 3);
+        sr_layer_set_number(fill, SR_OPACITY, 0.5);
+        q = render(r, 60, 60, 1);
+        CHECK(std::abs(q.at(45, 30)[0] - (255 + 158) / 2) < 3 && std::abs(q.at(45, 30)[1] - (56 + 158) / 2) < 3);
+        sr_release(r);
+    }
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
     CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
     CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));
@@ -4003,6 +4023,31 @@ static void backdrop_in_a_fade() {
         sr_release(i); sr_release(c); sr_release(root);
     }
 }
+// A recording of a layer in perspective knows where it draws, on both sides of the screen's middle.
+static void tilted_layers() {
+    const int w = 1200;
+    for (int axis = 0; axis < 2; axis++) for (double degrees : {20.0, -20.0, 60.0, 150.0}) {
+        const double a = degrees * M_PI / 180, c = std::cos(a), s = std::sin(a), d = 60;
+        const double x[16] = {1, 0, 0, 0, 0, c, s, -s / d, 0, -s, c, -c / d, 0, 0, 0, 1}, y[16] = {c, 0, -s, s / d, 0, 1, 0, 0, s, 0, c, -c / d, 0, 0, 0, 1};
+        SrContext *r = sr_context_create_recording_rect(sr_rect(0, 0, 60, 60));
+        sr_context_set_fill_color(r, sr_rgba(1, 0, 0, 1));
+        sr_context_fill_rect(r, sr_rect(10, 10, 40, 40));
+        SrPicture *p = sr_context_finish_recording(r);
+        SrLayer *layer = sr_layer_create(SR_LAYER_PLAIN), *box = sr_layer_create(SR_LAYER_PLAIN);
+        const double bounds[4] = {0, 0, 60, 60}, middle[2] = {30, 30};
+        sr_layer_set(box, SR_BOUNDS, bounds, 4), sr_layer_set(layer, SR_BOUNDS, bounds, 4);
+        sr_layer_set(layer, SR_POSITION, middle, 2), sr_layer_set(layer, SR_TRANSFORM, axis ? y : x, 16);
+        sr_layer_set_picture(layer, p), sr_layer_insert(box, layer, -1);
+        std::vector<uint32_t> pixels(w * w);
+        SrContext *f = sr_context_create_frame_on(pixels.data(), w, w, w * 4, 3);
+        sr_context_translate(f, 200, 200);
+        sr_layer_render(box, f, 0);
+        sr_context_flush(f);
+        CHECK(pixels[690 * w + 690] != 0);
+        for (void *o : {(void *)f, (void *)r, (void *)p, (void *)layer, (void *)box}) sr_release(o);
+    }
+}
+
 int main() {
     sr_fonts_prepare();  // the first tests with text wait for it
     ios_font_names();
@@ -4082,6 +4127,7 @@ int main() {
     blended_rows();
     blending_layers();
     empty_masked_layers();
+    tilted_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

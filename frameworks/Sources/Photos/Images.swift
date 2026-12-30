@@ -1,4 +1,4 @@
-import AVFoundation
+@_exported import AVFoundation  // as Apple's Photos does
 import FoundationAdditions
 import ImageIO
 import UIKit

@@ -89,6 +89,14 @@ static void TestStatusBar(NSString *dir) {
   CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
   page.view.backgroundColor = [UIColor colorWithWhite:0.3 alpha:1];
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  // From iOS 26 on each side goes by what is under it.
+  UIView *left = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 852)];
+  left.backgroundColor = UIColor.blackColor; page.view.backgroundColor = UIColor.whiteColor;
+  [page.view addSubview:left];
+  if (SIMSystemVersion() >= 26) CHECK([BarNow() isEqual:@"split"], "%@", SIMHostStatusBar());
+  [left removeFromSuperview];
+  page.view.backgroundColor = UIColor.blackColor;
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
   // It never makes a frame of its own.
   SIMRender();
   int asked = page.asked;
@@ -1295,7 +1303,30 @@ static void TestEffects(void) {
   NEAR(back.layer.cornerRadius, 8, 0);
   CHECK(Read(back, SR_GLASS) == SR_GLASS_REGULAR && Read(back, SR_GLASS_DARK) == 1 && Read(back, SR_MATERIAL) == 0);
   gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+  // The system's colours change on glass, an app's own don't.
+  UIView *fill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)], *inner = [[UIView alloc] initWithFrame:fill.bounds];
+  UILabel *word = [UILabel new];
+  word.text = @"Red"; word.textColor = UIColor.systemRedColor;
+  fill.backgroundColor = UIColor.systemRedColor; inner.backgroundColor = UIColor.systemBlueColor;
+  [fill addSubview:inner]; [fill addSubview:word];
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL);
+  [v.contentView addSubview:fill];
+  const double on = SIMSystemVersion() >= 26 ? SR_BLEND_GLASS_TINT_LIGHT : SR_BLEND_NORMAL, onDark = SIMSystemVersion() >= 26 ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_NORMAL;
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == on && Read(inner, SR_BACKGROUND_BLEND_MODE) == on && Read(word, SR_BLEND_MODE) == on && Read(fill, SR_BLEND_MODE) == SR_BLEND_NORMAL);
+  gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  SIMHostAdvance(0.05);
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == onDark && Read(word, SR_BLEND_MODE) == onDark);
+  gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+  SIMHostAdvance(0.05);
+  // Also when a view moves out of the glass and back within a window
+  [v.superview addSubview:fill];
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL && Read(inner, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL && Read(word, SR_BLEND_MODE) == SR_BLEND_NORMAL);
+  [v.contentView addSubview:fill];
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == on && Read(inner, SR_BACKGROUND_BLEND_MODE) == on && Read(word, SR_BLEND_MODE) == on);
+  fill.backgroundColor = [UIColor.systemRedColor colorWithAlphaComponent:0.95]; word.textColor = UIColor.redColor;
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL && Read(word, SR_BLEND_MODE) == SR_BLEND_NORMAL);
   v.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial];
+  CHECK(Read(inner, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL);
   CHECK(Read(back, SR_GLASS) == SR_GLASS_NONE && Read(back, SR_MATERIAL) > 0);
   v.effect = nil;
   CHECK(Read(back, SR_MATERIAL) == 0);
@@ -2768,7 +2799,7 @@ static void TestZoom(void) {
   CGPoint finger = CGPointMake(200, 250), was = [in convertPoint:finger fromView:nil];
   Pinch(finger, 40, 90);
   CGPoint is = [in convertPoint:finger fromView:nil];
-  CHECK(spy->_began == 1 && spy->_ended == 2 && v.zoomScale > 1.6 && v.zoomScale < 2.3, "%d %d %g", spy->_began, spy->_ended, v.zoomScale);
+  CHECK(spy->_began == 2 && spy->_ended == 2 && v.zoomScale > 1.6 && v.zoomScale < 2.3, "%d %d %g", spy->_began, spy->_ended, v.zoomScale);
   NEAR(is.x, was.x, 1); NEAR(is.y, was.y, 1);
   SIMHostAdvance(1);
   // Past the limit it gives a little, and goes back.
@@ -3515,6 +3546,52 @@ static void TestCalendar(NSString *root) {
 #undef OPEN
 }
 
+// Key paths that go on into a value, and the parts of sublayerTransform, which animate like those of transform.
+static void TestTransformKeyPaths(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(20, 30, 100, 50)];
+  CALayer *l = v.layer;
+  [w addSubview:v]; w.hidden = NO;
+#define NUMBER(o, p) [[(o) valueForKeyPath:p] doubleValue]
+  CHECK(NUMBER(l, @"sublayerTransform.scale") == 1); CHECK(NUMBER(l, @"transform.scale.z") == 1);
+  l.transform = CATransform3DTranslate(CATransform3DMakeScale(2, 3, 4), 5, 6, 7);
+  CHECK(NUMBER(l, @"transform.scale.z") == 4); CHECK(NUMBER(l, @"transform.translation.z") == 28);
+  CHECK([[l valueForKeyPath:@"transform.translation"] CGSizeValue].height == 18);
+  CHECK(NUMBER([NSValue valueWithCATransform3D:l.transform], @"scale.y") == 3);
+  CHECK(NUMBER(v, @"layer.transform.scale.x") == 2);
+  [l setValue:@8 forKeyPath:@"transform.scale.z"]; CHECK(l.transform.m33 == 8);
+  [l setValue:[NSValue valueWithCGSize:CGSizeMake(9, 10)] forKeyPath:@"transform.translation"]; CHECK(l.transform.m41 == 9 && l.transform.m42 == 10);
+  [l setValue:@3 forKeyPath:@"sublayerTransform.translation.z"]; CHECK(l.sublayerTransform.m43 == 3);
+  [l setValue:@0.5 forKeyPath:@"sublayerTransform.scale"]; CHECK(l.sublayerTransform.m11 == .5 && l.sublayerTransform.m22 == .5);
+  [l setValue:@7 forKeyPath:@"sublayerTransform.translation.x"]; CHECK(l.sublayerTransform.m41 == 7); CHECK(NUMBER(l, @"sublayerTransform.translation.x") == 7);
+  CHECK(l.transform.m11 == 2);
+  l.transform = l.sublayerTransform = CATransform3DIdentity;
+  // Setting a turn replaces the old one, around each axis and past a right angle.
+  for (NSString *whole in @[ @"transform", @"sublayerTransform" ]) for (NSString *axis in @[ @"x", @"y", @"z" ]) {
+    NSString *path = [NSString stringWithFormat:@"%@.rotation.%@", whole, axis];
+    for (NSNumber *turn in @[ @.5, @.5, @2, @-1, @2.5, @0 ]) {
+      [l setValue:turn forKeyPath:path];
+      CHECK(fabs(NUMBER(l, path) - turn.doubleValue) < 1e-9, "%@ %@: %g", path, turn, NUMBER(l, path));
+      CATransform3D is = [[l valueForKey:whole] CATransform3DValue], want = CATransform3DMakeRotation(turn.doubleValue, [axis isEqual:@"x"], [axis isEqual:@"y"], [axis isEqual:@"z"]);
+      for (int i = 0; i < 16; i++) CHECK(fabs((&is.m11)[i] - (&want.m11)[i]) < 1e-9);
+    }
+  }
+  v.center = CGPointMake(33, 44);
+  CHECK(NUMBER(v, @"center.x") == 33); CHECK(NUMBER(v, @"frame.size.width") == 100); CHECK(NUMBER(v, @"bounds.origin.y") == 0);
+  CHECK([[@5 valueForKey:@"intValue"] intValue] == 5);
+  BOOL threw = NO;
+  @try { [v valueForKeyPath:@"center.nothing"]; } @catch (NSException *e) { threw = YES; }
+  CHECK(threw);
+
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"sublayerTransform.scale"];
+  a.fromValue = @3; a.toValue = @3; a.duration = 5;
+  [l addAnimation:a forKey:@"s"];
+  SIMHostAdvance(.1);
+  CHECK(fabs(l.presentationLayer.sublayerTransform.m11 - 3) < 1e-6); CHECK(fabs(l.presentationLayer.sublayerTransform.m22 - 3) < 1e-6);
+  CHECK(l.presentationLayer.transform.m11 == 1); CHECK(l.sublayerTransform.m11 == 1);
+  w.hidden = YES;
+}
+
 @interface FadeListener : NSObject <CAAnimationDelegate> @property NSMutableArray *log; @property NSString *name; @end
 @implementation FadeListener
 - (void)animationDidStart:(CAAnimation *)a { [_log addObject:[_name stringByAppendingString:@" start"]]; }
@@ -3607,6 +3684,46 @@ static void TestOrderActions(void) {
   [holder removeFromSuperlayer]; [l removeFromSuperlayer];
   SIMHostAdvance(0.1);
   CHECK(!l.animationKeys.count && [f.log.lastObject isEqual:@"left cut"], "%@ %@", l.animationKeys, f.log);
+  w.hidden = YES;
+}
+// An animation counts from the frame that shows it first, however long the app was busy after adding it. One with a time of its own doesn't.
+static void TestFreshAnimations(void) {
+  extern void SIMSetClockOverride(double), SIMStartFreshAnimations(void);
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  w.hidden = NO;
+  SIMHostAdvance(0.1);
+  CALayer *l = [CALayer layer], *own = [CALayer layer];
+  [w.layer addSublayer:l]; [w.layer addSublayer:own];
+  SIMHostAdvance(0.1);
+  const double now = CACurrentMediaTime();
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+  a.fromValue = @1; a.toValue = @0; a.duration = 0.4; a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+  [l addAnimation:a forKey:@"a"];
+  a.beginTime = now;
+  [own addAnimation:a forKey:@"a"];
+  SIMSetClockOverride(now + 0.3);  // busy
+  SIMStartFreshAnimations();
+  NEAR(l.presentationLayer.opacity, 1, 0.01);
+  NEAR(own.presentationLayer.opacity, 0.25, 0.01);
+  SIMSetClockOverride(now + 0.5);
+  SIMStartFreshAnimations();  // only once
+  NEAR(l.presentationLayer.opacity, 0.5, 0.01);
+  // An animator counts from there too, or it would jump when it is paused.
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+  SIMSetClockOverride(now);
+  [w addSubview:v]; SIMHostAdvance(0.1);
+  const double then = CACurrentMediaTime();
+  UIViewPropertyAnimator *mover = [[UIViewPropertyAnimator alloc] initWithDuration:1 curve:UIViewAnimationCurveLinear animations:^{ v.alpha = 0; }];
+  [mover startAnimation];
+  SIMSetClockOverride(then + 0.3); SIMStartFreshAnimations();
+  NEAR(mover.fractionComplete, 0, 0.001);
+  SIMSetClockOverride(then + 0.7); SIMStartFreshAnimations();
+  NEAR(mover.fractionComplete, 0.4, 0.001);
+  [mover pauseAnimation];
+  NEAR(v.layer.presentationLayer.opacity, 0.6, 0.01);
+  [mover stopAnimation:YES];
+  SIMSetClockOverride(now);
+  [l removeAllAnimations]; [own removeAllAnimations];
   w.hidden = YES;
 }
 static void TestMotion(NSString *root) {
@@ -9197,7 +9314,9 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
+      TestTransformKeyPaths();
       TestOrderActions();
+      TestFreshAnimations();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();

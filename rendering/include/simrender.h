@@ -629,6 +629,7 @@ typedef enum {
     // With 1, SR_COLOR_MATRIX changes what is behind the layer instead: it shows through the layer and its sublayers, as much as
     // they cover, and their own colours aren't drawn. Nothing is behind the parts of a group that is faded, blurred or masked.
     SR_COLOR_MATRIX_BEHIND, // 1: 0. Not animatable
+    SR_BACKGROUND_BLEND_MODE, // 1: SR_BLEND_NORMAL. How the background colour alone mixes with what is behind it
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
@@ -636,6 +637,10 @@ typedef enum {
     SR_KEY_ROTATION_X, SR_KEY_ROTATION_Y, SR_KEY_ROTATION_Z,   // transform.rotation.*
     SR_KEY_SCALE, SR_KEY_SCALE_X, SR_KEY_SCALE_Y,              // transform.scale.*
     SR_KEY_TRANSLATION_X, SR_KEY_TRANSLATION_Y,                // transform.translation.*
+    // The same parts of sublayerTransform, in the same order
+    SR_KEY_SUBLAYERS_ROTATION_X = 124, SR_KEY_SUBLAYERS_ROTATION_Y, SR_KEY_SUBLAYERS_ROTATION_Z,
+    SR_KEY_SUBLAYERS_SCALE, SR_KEY_SUBLAYERS_SCALE_X, SR_KEY_SUBLAYERS_SCALE_Y,
+    SR_KEY_SUBLAYERS_TRANSLATION_X, SR_KEY_SUBLAYERS_TRANSLATION_Y,
     SR_KEY_PATH = 200                                          // shape path (sr_animation_add_path)
 } SrLayerProperty;
 
@@ -646,6 +651,8 @@ typedef enum {
 } SrGravity;  // top is the top of the screen
 
 SR_API SrLayer *sr_layer_create(SrLayerKind);
+// How far a transform (16 numbers) turns around x, y or z (0, 1, 2), which is what the rotation keys replace.
+SR_API double sr_transform_angle(const double *transform, int axis);
 SR_API void sr_layer_set(SrLayer *, SrLayerProperty, const double *values, int32_t count);
 // Returns the property's component count and copies up to `capacity` of them.
 SR_API int32_t sr_layer_get(const SrLayer *, SrLayerProperty, double *out, int32_t capacity);
@@ -740,6 +747,9 @@ SR_API void sr_animation_set_completion(SrAnimation *, SrAnimationCompletion, vo
 // the layer or one above it has its own SR_SPEED, SR_TIME_OFFSET or SR_BEGIN_TIME. An animation belongs to
 // one layer; adding with a key already in use replaces that one. NULL key: anonymous.
 SR_API void sr_layer_add_animation(SrLayer *, SrAnimation *, const char *key, double begin_time);
+// Lets an animation that was added start later than it was told to. For hosts that, like Core Animation, count from the frame that
+// shows an animation first, not from when it was added. Before that frame is drawn.
+SR_API void sr_animation_delay(SrAnimation *, double seconds);
 SR_API void sr_layer_remove_animation(SrLayer *, const char *key);
 SR_API void sr_layer_remove_all_animations(SrLayer *);
 SR_API bool sr_layer_has_animation(const SrLayer *, const char *key);
