@@ -7,8 +7,8 @@
    "title": "Run more untried SwiftUI apps: button taps, spinner size, older packages, names, icons, Charts",
    "body": "Seventeen open source SwiftUI apps that nobody here had tried were built unedited and opened without a network. Six opened as they were, and eight do now. This fixes what small, general gaps they showed.\n\n- **Buttons:** a tap in the gap between the icon and the text of a default or borderless button did nothing. The whole label now takes it, unless the app gave the label its own shape. Plain and custom styles stay as they were.\n- **Spinner:** `UIActivityIndicatorView` was drawn as large as its view. It now keeps its natural size, in the middle.\n- **Packages:** modules of packages below tools version 5.9 no longer get `-package-name`, as in SwiftPM. swift-syntax 600 needs that. swift-nio, swift-atomics and swift-system build as on Linux, as the Objective-C route already does.\n- **SwiftUI names:** `listRowInsets(_:_:)` for single edges, `textInputFormattingControlVisibility`, and the attributed text rules are no longer tied to the main actor.\n- **Icons:** 27 more names, drawn here or from Phosphor, plus `text.pad.header`. Their sizes are borrowed from similar icons until they are measured.\n- **Stacks and lists:** a background that fills its stack or list row now gets the size Apple's simulator gives it. Three new test pages (`offers`, `offers-lazy`, `offers-list`) have all of Apple's sizes. ForEach rows aren't made again when only the environment or library views around them change.\n- **UIKit in sheets:** a UIKit page inside a SwiftUI sheet is laid out for where it ends up, so web pages in `SFSafariViewController` are no longer white. A view that no constraint places lies in its superview's corner.\n- **Menus and buttons:** a menu row takes a title, an icon and a smaller text below. A button's color no longer reaches the sheet attached to its label.\n- **Charts:** many fixes to axes, legends, scales and marks, from an app with 25 kinds of charts.\n- **Renderer:** shadows and backdrops of clipped groups, and `ImageRenderer` with UIKit views inside.\n- **Debugging:** `View._printChanges()` and `_logChanges()`.\n\nTests: SwiftUI 487, UIKit, renderer, Charts (28 checks), package manifests and symbols pass. Each fix has a check.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798663997.0548246,
-   "ok": "4435376336462c724c777a120959061f69578c2e",
-   "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495"
+   "ok": "639127805c3377952c060ad44df30b8b53c51138",
+   "on": "c85b5a00fe844a22d5289dcfd950ab379eb4822a"
   },
   {
    "pr": 1000063,
@@ -61,8 +61,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798673693.1343703,
-  "beat": 1798673693.1343703
+  "since": 1798673702.2132094,
+  "beat": 1798673702.2132094
  },
  "limit": 8,
  "runs": [
@@ -80,7 +80,7 @@
   },
   {
    "by": "d005b8a4",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     475
    ],
