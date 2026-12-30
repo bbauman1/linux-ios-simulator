@@ -13,9 +13,6 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 // typealias ASPresentationAnchor
 extension ASAuthorizationControllerDelegate {
-  public func authorizationController(_ a: ASAuthorizationController, didCompleteWithCustomMethod: ASAuthorizationCustomMethod) {  }
-  public func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization: ASAuthorization) {  }
-  public func authorizationController(controller: ASAuthorizationController, didCompleteWithError: any Error) {  }
 }
 public struct AuthorizationController: @unchecked Sendable {
   init() {}
@@ -91,10 +88,6 @@ extension ASAuthorizationWebBrowserSecurityKeyPublicKeyCredentialRegistrationReq
 public protocol ASAuthorizationWebBrowserSecurityKeyPublicKeyCredentialProvider {
   func createCredentialAssertionRequest(clientData: ASPublicKeyCredentialClientData) -> ASAuthorizationSecurityKeyPublicKeyCredentialAssertionRequest
   func createCredentialRegistrationRequest(clientData: ASPublicKeyCredentialClientData, displayName: String, name: String, userID: Data) -> ASAuthorizationSecurityKeyPublicKeyCredentialRegistrationRequest
-}
-extension ASAuthorizationWebBrowserSecurityKeyPublicKeyCredentialProvider {
-  public func createCredentialAssertionRequest(clientData: ASPublicKeyCredentialClientData) -> ASAuthorizationSecurityKeyPublicKeyCredentialAssertionRequest { ASAuthorizationSecurityKeyPublicKeyCredentialAssertionRequest() }
-  public func createCredentialRegistrationRequest(clientData: ASPublicKeyCredentialClientData, displayName: String, name: String, userID: Data) -> ASAuthorizationSecurityKeyPublicKeyCredentialRegistrationRequest { ASAuthorizationSecurityKeyPublicKeyCredentialRegistrationRequest() }
 }
 extension ASAuthorizationPublicKeyCredentialRegistration {
   public var rawAttestationObject: Data? { nil }
@@ -183,11 +176,6 @@ public protocol ASAuthorizationWebBrowserPlatformPublicKeyCredentialProvider {
   func createCredentialAssertionRequest(clientData: ASPublicKeyCredentialClientData) -> ASAuthorizationPlatformPublicKeyCredentialAssertionRequest
   func createCredentialRegistrationRequest(clientData: ASPublicKeyCredentialClientData, name: String, userID: Data) -> ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest
   func createCredentialRegistrationRequest(clientData: ASPublicKeyCredentialClientData, name: String, userID: Data, requestStyle: ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest.RequestStyle) -> ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest
-}
-extension ASAuthorizationWebBrowserPlatformPublicKeyCredentialProvider {
-  public func createCredentialAssertionRequest(clientData: ASPublicKeyCredentialClientData) -> ASAuthorizationPlatformPublicKeyCredentialAssertionRequest { ASAuthorizationPlatformPublicKeyCredentialAssertionRequest() }
-  public func createCredentialRegistrationRequest(clientData: ASPublicKeyCredentialClientData, name: String, userID: Data) -> ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest { ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest() }
-  public func createCredentialRegistrationRequest(clientData: ASPublicKeyCredentialClientData, name: String, userID: Data, requestStyle: ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest.RequestStyle) -> ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest { ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest() }
 }
 public struct WebAuthenticationSession: @unchecked Sendable {
   init() {}
@@ -928,13 +916,13 @@ open class ASAccountAuthenticationModificationController: NSObject, @unchecked S
 }
 open class ASAccountAuthenticationModificationReplacePasswordWithSignInWithAppleRequest: NSObject, @unchecked Sendable {
   open var user: String = ""
-  private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = ASCredentialServiceIdentifier(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
+  private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = _missing(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
   open var userInfo: [AnyHashable : Any]? = nil
   public convenience init(user: String, serviceIdentifier: ASCredentialServiceIdentifier, userInfo: [AnyHashable : Any]? = nil) { self.init(); self.user = user; self.serviceIdentifier = serviceIdentifier; self.userInfo = userInfo }
 }
 open class ASAccountAuthenticationModificationUpgradePasswordToStrongPasswordRequest: NSObject, @unchecked Sendable {
   open var user: String = ""
-  private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = ASCredentialServiceIdentifier(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
+  private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = _missing(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
   open var userInfo: [AnyHashable : Any]? = nil
   public convenience init(user: String, serviceIdentifier: ASCredentialServiceIdentifier, userInfo: [AnyHashable : Any]? = nil) { self.init(); self.user = user; self.serviceIdentifier = serviceIdentifier; self.userInfo = userInfo }
 }
@@ -988,21 +976,6 @@ public enum ASPublicKeyCredentialClientDataCrossOriginValue: Int, Sendable {
   case notSet
   case sameOriginWithAncestors
 }
-open class ASAuthorizationAccountCreationPlatformPublicKeyCredential: NSObject, @unchecked Sendable {
-  private var _contactIdentifier: ASContactIdentifier?; open var contactIdentifier: ASContactIdentifier { get { _contactIdentifier ?? _missing() } set { _contactIdentifier = newValue } }
-  private var _credentialRegistration: ASAuthorizationPlatformPublicKeyCredentialRegistration?; open var credentialRegistration: ASAuthorizationPlatformPublicKeyCredentialRegistration { get { if let it = _credentialRegistration { return it }; let it: ASAuthorizationPlatformPublicKeyCredentialRegistration = ASAuthorizationPlatformPublicKeyCredentialRegistration(); _credentialRegistration = it; return it } set { _credentialRegistration = newValue } }
-  open var name: PersonNameComponents? = nil
-}
-open class ASAuthorizationAccountCreationPlatformPublicKeyCredentialRequest: NSObject, @unchecked Sendable {
-  open var acceptedContactIdentifiers: [ASContactIdentifierRequest] = []
-  open var challenge: Data = Data()
-  open var relyingPartyIdentifier: String = ""
-  open var shouldRequestName: Bool = false
-  open var userID: Data = Data()
-}
-open class ASAuthorizationAccountCreationProvider: NSObject, @unchecked Sendable {
-  open func createPlatformPublicKeyCredentialRegistrationRequest(acceptedContactIdentifiers: [ASContactIdentifierRequest], shouldRequestName: Bool, relyingPartyIdentifier: String, challenge: Data, userID: Data) -> ASAuthorizationAccountCreationPlatformPublicKeyCredentialRequest { ASAuthorizationAccountCreationPlatformPublicKeyCredentialRequest() }
-}
 open class ASAuthorizationProviderExtensionUserLoginConfiguration: NSObject, @unchecked Sendable {
   open var loginUserName: String = ""
   public convenience init(loginUserName: String) { self.init(); self.loginUserName = loginUserName }
@@ -1022,7 +995,7 @@ open class ASDeliveredVerificationCodesManager: NSObject, @unchecked Sendable {
 }
 extension ASDeliveredVerificationCodesManager { public struct AccountRecordForSetUp: @unchecked Sendable {
   private var _contactMethod: ASDeliveredVerificationCodesManager.AccountRecordForSetUp.ContactMethod?; public var contactMethod: ASDeliveredVerificationCodesManager.AccountRecordForSetUp.ContactMethod { get { _contactMethod ?? _missing() } set { _contactMethod = newValue } }
-  private var _serviceIdentifier: ASCredentialServiceIdentifier?; public var serviceIdentifier: ASCredentialServiceIdentifier { get { _serviceIdentifier ?? ASCredentialServiceIdentifier() } set { _serviceIdentifier = newValue } }
+  private var _serviceIdentifier: ASCredentialServiceIdentifier?; public var serviceIdentifier: ASCredentialServiceIdentifier { get { _serviceIdentifier ?? _missing() } set { _serviceIdentifier = newValue } }
   public var user: String? = nil
   public init(contactMethod: ASDeliveredVerificationCodesManager.AccountRecordForSetUp.ContactMethod, user: String? = nil, serviceIdentifier: ASCredentialServiceIdentifier) { self.contactMethod = contactMethod; self.user = user; self.serviceIdentifier = serviceIdentifier }
   init() {}
@@ -1052,7 +1025,7 @@ open class ASGeneratePasswordsRequest: NSObject, @unchecked Sendable {
   open var confirmPasswordFieldPasswordRules: String? = nil
   open var passwordFieldPasswordRules: String? = nil
   open var passwordRulesFromQuirks: String? = nil
-  private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = ASCredentialServiceIdentifier(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
+  private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = _missing(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
   public convenience init(serviceIdentifier: ASCredentialServiceIdentifier, passwordFieldPasswordRules: String? = nil, confirmPasswordFieldPasswordRules: String? = nil, passwordRulesFromQuirks: String? = nil) { self.init(); self.serviceIdentifier = serviceIdentifier; self.passwordFieldPasswordRules = passwordFieldPasswordRules; self.confirmPasswordFieldPasswordRules = confirmPasswordFieldPasswordRules; self.passwordRulesFromQuirks = passwordRulesFromQuirks }
 }
 open class ASGeneratedPassword: NSObject, @unchecked Sendable {
@@ -1074,10 +1047,10 @@ open class ASOneTimeCodeCredentialIdentity: NSObject, @unchecked Sendable {
   public convenience init(serviceIdentifier: ASCredentialServiceIdentifier, label: String, recordIdentifier: String? = nil) { self.init(); self.label = label }
 }
 open class ASSavePasswordRequest: NSObject, @unchecked Sendable {
-  private var _credential: ASPasswordCredential?; open var credential: ASPasswordCredential { get { if let it = _credential { return it }; let it: ASPasswordCredential = ASPasswordCredential(); _credential = it; return it } set { _credential = newValue } }
+  private var _credential: ASPasswordCredential?; open var credential: ASPasswordCredential { get { if let it = _credential { return it }; let it: ASPasswordCredential = _missing(); _credential = it; return it } set { _credential = newValue } }
   open var event: ASSavePasswordRequest.Event = .formDidDisappear
   open var passwordKind: ASGeneratedPassword.Kind? = nil
-  private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = ASCredentialServiceIdentifier(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
+  private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = _missing(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
   open var sessionID: String = ""
   open var title: String? = nil
   public convenience init(serviceIdentifier: ASCredentialServiceIdentifier, credential: ASPasswordCredential, sessionID: String, event: ASSavePasswordRequest.Event) { self.init(); self.serviceIdentifier = serviceIdentifier; self.credential = credential; self.sessionID = sessionID; self.event = event }

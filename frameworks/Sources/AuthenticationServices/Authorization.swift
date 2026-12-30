@@ -122,6 +122,7 @@ extension ASAuthorizationControllerDelegate {
         case let request as ASAuthorizationAppleIDRequest: if let simulatedUser { return .success(ASAuthorization(request.provider, ASAuthorizationAppleIDCredential(request, simulatedUser))) }
         case let request as ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest where PasskeyStore.isOn: return .success(ASAuthorization(request.provider, try PasskeyStore.shared.register(request)))
         case let request as ASAuthorizationPlatformPublicKeyCredentialAssertionRequest where PasskeyStore.isOn: return .success(ASAuthorization(request.provider, try PasskeyStore.shared.sign(request)))
+        case let request as ASAuthorizationAccountCreationPlatformPublicKeyCredentialRequest where PasskeyStore.isOn: return .success(ASAuthorization(request.provider, try PasskeyStore.shared.createAccount(request)))
         default: break
         }
       } catch { problem = error }
