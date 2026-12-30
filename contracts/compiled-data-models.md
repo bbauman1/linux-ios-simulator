@@ -27,3 +27,16 @@ The top level has `version` (1), `versionIdentifiers`, `entities`, and if there 
 | Fetched property | `fetchRequest` | |
 | Fetch request | `entity`, `predicate`, `limit`, `batchSize`, `resultType` and the options that Xcode saves | `predicate` is a format string |
 | Index | `elements` | Each has a `property` or an `expression`, a `type` (`binary` or `rtree`) and `ascending`. Older indexes have no `name` |
+
+## Mapping models
+
+`Move.xcmappingmodel` becomes `Move.cdm`, a JSON file that `NSMappingModel` reads. `source` and `destination` are the names of the
+versions it leads from and to, such as `Shop 2`: an app looks for a mapping model with the names of its two `.mom` files. `entities`
+are in the order in which they run.
+
+| In | Key | Meaning |
+| --- | --- | --- |
+| Entity mapping | `source`, `destination`, `name` | Names of entities. Without a `name` it is `<source>To<destination>` |
+| | `policy` | The class of the migration policy, with its module |
+| | `attributes`, `relationships` | |
+| Property mapping | `name`, `expression` | A format string, such as `$source.isPublic`. Without one the value comes from the property of the same name |

@@ -6,12 +6,6 @@
 func _missing<T>(_ what: String = #function) -> T { fatalError("CoreNFC: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class NFCNDEFReaderSession: NFCReaderSession, @unchecked Sendable {
-  public convenience init(delegate: any NFCNDEFReaderSessionDelegate, queue: DispatchQueue? = nil, invalidateAfterFirstRead: Bool) { self.init(); self.delegate = delegate; sessionQueue = queue ?? .main }
-  open func connect(to: any NFCNDEFTag, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func restartPolling() {  }
-  open func connect(to: any NFCNDEFTag) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in connect(to: to, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-}
 public protocol NFCNDEFReaderSessionDelegate: NSObjectProtocol {
   func readerSessionDidBecomeActive(_ a: NFCNDEFReaderSession)
   func readerSession(_ a: NFCNDEFReaderSession, didDetectNDEFs: [NFCNDEFMessage])
@@ -21,17 +15,9 @@ public protocol NFCNDEFReaderSessionDelegate: NSObjectProtocol {
 extension NFCNDEFReaderSessionDelegate {
   public func readerSessionDidBecomeActive(_ a: NFCNDEFReaderSession) {  }
   public func readerSession(_ a: NFCNDEFReaderSession, didDetectNDEFs: [NFCNDEFMessage]) {  }
-  public func readerSession(_ a: NFCNDEFReaderSession, didDetect: [any NFCNDEFTag]) {  }
+  /// A delegate that wants messages gets them read.
+  public func readerSession(_ a: NFCNDEFReaderSession, didDetect: [any NFCNDEFTag]) { a.read(didDetect) }
   public func readerSession(_ a: NFCNDEFReaderSession, didInvalidateWithError: any Error) {  }
-}
-open class NFCTagReaderSession: NFCReaderSession, @unchecked Sendable {
-  open var connectedTag: NFCTag? = nil
-  public convenience init?(pollingOption: NFCTagReaderSession.PollingOption, delegate: any NFCTagReaderSessionDelegate, queue: DispatchQueue? = nil) { self.init(); self.delegate = delegate; sessionQueue = queue ?? .main }
-  public convenience init(configuration: NFCTagReaderSession.Configuration, delegate: any NFCTagReaderSessionDelegate, queue: DispatchQueue? = nil) { self.init() }
-  open func connect(to: NFCTag, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func restartPolling() {  }
-  open func connect(to: NFCTag) async throws { throw _unavailable() }
-  open func restartPolling(configuration: NFCTagReaderSession.Configuration) {  }
 }
 extension NFCTagReaderSession { public struct PollingOption: OptionSet, @unchecked Sendable {
   public let rawValue: Int
@@ -89,24 +75,6 @@ open class NFCVASResponse: NSObject, @unchecked Sendable {
   open var mobileToken: Data = Data()
 }
 // typealias VASErrorCode
-open class NFCReaderSession: NSObject, @unchecked Sendable {
-  /// There is no reader, so a session that begins ends at once with the reason, as on an iPad
-  open func begin() {
-    (sessionQueue).async { [weak self] in
-      guard let self else { return }; let error = NFCReaderError(.readerErrorUnsupportedFeature)
-      if let to = delegate as? any NFCNDEFReaderSessionDelegate, let me = self as? NFCNDEFReaderSession { to.readerSession(me, didInvalidateWithError: error) }
-      else if let to = delegate as? any NFCTagReaderSessionDelegate, let me = self as? NFCTagReaderSession { to.tagReaderSession(me, didInvalidateWithError: error) }
-      else if let to = delegate as? any NFCVASReaderSessionDelegate, let me = self as? NFCVASReaderSession { to.readerSession(me, didInvalidateWithError: error) }
-    }
-  }
-  open func invalidate() {}
-  open func invalidate(errorMessage: String) {}
-  open var isReady: Bool { false }
-  open var alertMessage: String = ""
-  public static var readingAvailable: Bool { false }
-  open weak var delegate: AnyObject? = nil
-  open var sessionQueue: DispatchQueue = .main
-}
 public protocol NFCReaderSessionProtocol: NSObjectProtocol {
   var isReady: Bool { get }
   func begin()
@@ -334,10 +302,7 @@ extension NFCMiFareTag {
   public func sendMiFareISO7816Command(_ a: NFCISO7816APDU, resultHandler: @escaping (Result<NFCISO7816ResponseAPDU, any Error>) -> Void) { resultHandler(.failure(_unavailable())) }
 }
 public enum NFCMiFareFamily: UInt, Sendable {
-  case unknown
-  case ultralight
-  case plus
-  case desfire
+  case unknown = 1, ultralight, plus, desfire
 }
 public protocol NFCNDEFTag: NSObjectProtocol {
   var isAvailable: Bool { get }
@@ -354,50 +319,14 @@ extension NFCNDEFTag {
   public func writeLock(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
 }
 public enum NFCNDEFStatus: UInt, Sendable {
-  case notSupported
-  case readOnly
-  case readWrite
-}
-public enum NFCTag: Sendable {
-  case iso15693(any NFCISO15693Tag)
-  case iso7816(any NFCISO7816Tag)
-  case feliCa(any NFCFeliCaTag)
-  case miFare(any NFCMiFareTag)
-  public var isAvailable: Bool { false }
+  case notSupported = 1, readWrite, readOnly
 }
 open class NFCTagCommandConfiguration: NSObject, @unchecked Sendable {
   open var maximumRetries: Int = 0
   open var retryInterval: TimeInterval = 0
 }
-open class NFCNDEFMessage: NSObject, @unchecked Sendable {
-  open var records: [NFCNDEFPayload] = []
-  open var length: Int = 0
-  public convenience init(records: [NFCNDEFPayload]) { self.init(); self.records = records }
-  public convenience init?(data: Data) { self.init() }
-  public convenience init(NDEFRecords: [NFCNDEFPayload]) { self.init() }
-}
-open class NFCNDEFPayload: NSObject, @unchecked Sendable {
-  open var identifier: Data = Data()
-  open var payload: Data = Data()
-  open var type: Data = Data()
-  open var typeNameFormat: NFCTypeNameFormat = .unknown
-  public convenience init(format: NFCTypeNameFormat, type: Data, identifier: Data, payload: Data) { self.init(); self.type = type; self.identifier = identifier; self.payload = payload }
-  public convenience init(format: NFCTypeNameFormat, type: Data, identifier: Data, payload: Data, chunkSize: Int) { self.init(); self.type = type; self.identifier = identifier; self.payload = payload }
-  public static func wellKnownTypeURIPayload(url: URL) -> Self? { nil }
-  public static func wellKnownTypeURIPayload(string: String) -> Self? { nil }
-  public static func wellKnownTypeTextPayload(string: String, locale: Locale) -> Self? { nil }
-  public static func wellKnowTypeTextPayload(string: String, locale: Locale) -> Self? { nil }
-  open func wellKnownTypeURIPayload() -> URL? { nil }
-  open func wellKnownTypeTextPayload() -> (String?, Locale?) { _missing("wellKnownTypeTextPayload") }
-}
 public enum NFCTypeNameFormat: UInt8, Sendable {
-  case absoluteURI
-  case empty
-  case media
-  case nfcExternal
-  case nfcWellKnown
-  case unchanged
-  case unknown
+  case empty, nfcWellKnown, media, absoluteURI, nfcExternal, unknown, unchanged
 }
 open class CardSession: NSObject, @unchecked Sendable {
   public static var isSupported: Bool { false }
@@ -458,33 +387,33 @@ public enum NFCWindowSceneEvent: Sendable {
   case presentation
 }
 extension NFCReaderError { public enum Code: Int, Sendable {
-  case readerSessionInvalidationErrorFirstNDEFTagRead
-  case readerSessionInvalidationErrorSessionTerminatedUnexpectedly
-  case readerSessionInvalidationErrorSessionTimeout
-  case readerSessionInvalidationErrorSystemIsBusy
-  case readerSessionInvalidationErrorUserCanceled
-  case ndefReaderSessionErrorTagNotWritable
-  case ndefReaderSessionErrorTagSizeTooSmall
-  case ndefReaderSessionErrorTagUpdateFailure
-  case ndefReaderSessionErrorZeroLengthMessage
-  case readerTransceiveErrorRetryExceeded
-  case readerTransceiveErrorTagConnectionLost
-  case readerTransceiveErrorTagNotConnected
-  case readerTransceiveErrorTagResponseError
-  case readerTransceiveErrorSessionInvalidated
-  case readerTransceiveErrorPacketTooLong
-  case tagCommandConfigurationErrorInvalidParameters
-  case readerErrorUnsupportedFeature
-  case readerErrorInvalidParameter
-  case readerErrorInvalidParameterLength
-  case readerErrorParameterOutOfBound
-  case readerErrorRadioDisabled
-  case readerErrorSecurityViolation
-  case paymentTagReaderSessionErrorLocationAuthorizationDenied
-  case paymentTagReaderSessionErrorLocationServiceRestricted
-  case paymentTagReaderSessionErrorOnDeviceLocationUnavailable
-  case readerErrorAccessNotAccepted
-  case readerErrorIneligible
+  case readerSessionInvalidationErrorFirstNDEFTagRead = 204
+  case readerSessionInvalidationErrorSessionTerminatedUnexpectedly = 202
+  case readerSessionInvalidationErrorSessionTimeout = 201
+  case readerSessionInvalidationErrorSystemIsBusy = 203
+  case readerSessionInvalidationErrorUserCanceled = 200
+  case ndefReaderSessionErrorTagNotWritable = 400
+  case ndefReaderSessionErrorTagSizeTooSmall = 402
+  case ndefReaderSessionErrorTagUpdateFailure = 401
+  case ndefReaderSessionErrorZeroLengthMessage = 403
+  case readerTransceiveErrorRetryExceeded = 101
+  case readerTransceiveErrorTagConnectionLost = 100
+  case readerTransceiveErrorTagNotConnected = 104
+  case readerTransceiveErrorTagResponseError = 102
+  case readerTransceiveErrorSessionInvalidated = 103
+  case readerTransceiveErrorPacketTooLong = 105
+  case tagCommandConfigurationErrorInvalidParameters = 300
+  case readerErrorUnsupportedFeature = 1
+  case readerErrorInvalidParameter = 3
+  case readerErrorInvalidParameterLength = 4
+  case readerErrorParameterOutOfBound = 5
+  case readerErrorRadioDisabled = 6
+  case readerErrorSecurityViolation = 2
+  case paymentTagReaderSessionErrorLocationAuthorizationDenied = 500
+  case paymentTagReaderSessionErrorLocationServiceRestricted = 501
+  case paymentTagReaderSessionErrorOnDeviceLocationUnavailable = 502
+  case readerErrorAccessNotAccepted = 7
+  case readerErrorIneligible = 8
 } }
 public struct NFCReaderError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
@@ -521,25 +450,25 @@ public struct NFCReaderError: CustomNSError, Hashable, Sendable {
   public static var readerErrorIneligible: NFCReaderError.Code { .readerErrorIneligible }
 }
 public enum NFCFeliCaEncryptionId: Int, Sendable {
-  case AES
-  case AES_DES
+  case AES = 79
+  case AES_DES = 65
   public static var aes: NFCFeliCaEncryptionId { .AES }
   public static var aes_des: NFCFeliCaEncryptionId { .AES }
 }
 public enum NFCFeliCaPollingRequestCode: Int, Sendable {
-  case communicationPerformance
-  case noRequest
-  case systemCode
+  case communicationPerformance = 2
+  case noRequest = 0
+  case systemCode = 1
   public static var PollingRequestCodeNoRequest: NFCFeliCaPollingRequestCode { .communicationPerformance }
   public static var PollingRequestCodeSystemCode: NFCFeliCaPollingRequestCode { .communicationPerformance }
   public static var PollingRequestCodeCommunicationPerformance: NFCFeliCaPollingRequestCode { .communicationPerformance }
 }
 public enum NFCFeliCaPollingTimeSlot: Int, Sendable {
-  case max1
-  case max16
-  case max2
-  case max4
-  case max8
+  case max1 = 0
+  case max16 = 15
+  case max2 = 1
+  case max4 = 3
+  case max8 = 7
   public static var PollingTimeSlotMax1: NFCFeliCaPollingTimeSlot { .max1 }
   public static var PollingTimeSlotMax2: NFCFeliCaPollingTimeSlot { .max1 }
   public static var PollingTimeSlotMax4: NFCFeliCaPollingTimeSlot { .max1 }
@@ -551,27 +480,27 @@ public struct NFCISO15693RequestFlag: OptionSet, @unchecked Sendable {
   public init(rawValue: UInt8) { self.rawValue = rawValue }
   public static let RequestFlagDualSubCarriers = NFCISO15693RequestFlag(rawValue: 1 << 0)
   public static let RequestFlagHighDataRate = NFCISO15693RequestFlag(rawValue: 1 << 1)
-  public static let RequestFlagProtocolExtension = NFCISO15693RequestFlag(rawValue: 1 << 2)
-  public static let RequestFlagSelect = NFCISO15693RequestFlag(rawValue: 1 << 3)
-  public static let RequestFlagAddress = NFCISO15693RequestFlag(rawValue: 1 << 4)
-  public static let RequestFlagOption = NFCISO15693RequestFlag(rawValue: 1 << 5)
-  public static let address = NFCISO15693RequestFlag(rawValue: 1 << 6)
+  public static let RequestFlagProtocolExtension = NFCISO15693RequestFlag(rawValue: 8)
+  public static let RequestFlagSelect = NFCISO15693RequestFlag(rawValue: 16)
+  public static let RequestFlagAddress = NFCISO15693RequestFlag(rawValue: 32)
+  public static let RequestFlagOption = NFCISO15693RequestFlag(rawValue: 64)
+  public static let address = NFCISO15693RequestFlag(rawValue: 32)
   public static let commandSpecificBit8 = NFCISO15693RequestFlag(rawValue: 1 << 7)
-  public static let dualSubCarriers = NFCISO15693RequestFlag(rawValue: 1 << 8)
-  public static let highDataRate = NFCISO15693RequestFlag(rawValue: 1 << 9)
-  public static let option = NFCISO15693RequestFlag(rawValue: 1 << 10)
-  public static let protocolExtension = NFCISO15693RequestFlag(rawValue: 1 << 11)
-  public static let select = NFCISO15693RequestFlag(rawValue: 1 << 12)
+  public static let dualSubCarriers = NFCISO15693RequestFlag(rawValue: 1)
+  public static let highDataRate = NFCISO15693RequestFlag(rawValue: 2)
+  public static let option = NFCISO15693RequestFlag(rawValue: 64)
+  public static let protocolExtension = NFCISO15693RequestFlag(rawValue: 8)
+  public static let select = NFCISO15693RequestFlag(rawValue: 16)
 }
 public struct NFCISO15693ResponseFlag: OptionSet, @unchecked Sendable {
   public let rawValue: UInt8
   public init(rawValue: UInt8) { self.rawValue = rawValue }
-  public static let blockSecurityStatusBit5 = NFCISO15693ResponseFlag(rawValue: 1 << 0)
-  public static let blockSecurityStatusBit6 = NFCISO15693ResponseFlag(rawValue: 1 << 1)
-  public static let error = NFCISO15693ResponseFlag(rawValue: 1 << 2)
-  public static let finalResponse = NFCISO15693ResponseFlag(rawValue: 1 << 3)
-  public static let protocolExtension = NFCISO15693ResponseFlag(rawValue: 1 << 4)
-  public static let responseBufferValid = NFCISO15693ResponseFlag(rawValue: 1 << 5)
+  public static let blockSecurityStatusBit5 = NFCISO15693ResponseFlag(rawValue: 16)
+  public static let blockSecurityStatusBit6 = NFCISO15693ResponseFlag(rawValue: 32)
+  public static let error = NFCISO15693ResponseFlag(rawValue: 1)
+  public static let finalResponse = NFCISO15693ResponseFlag(rawValue: 4)
+  public static let protocolExtension = NFCISO15693ResponseFlag(rawValue: 8)
+  public static let responseBufferValid = NFCISO15693ResponseFlag(rawValue: 2)
   public static let waitTimeExtension = NFCISO15693ResponseFlag(rawValue: 1 << 6)
 }
 extension NFCVASResponse { public enum ErrorCode: Int, Sendable {
@@ -602,8 +531,8 @@ open class NFCISO15693CustomCommandConfiguration: NFCTagCommandConfiguration, @u
   open var customCommandCode: Int = 0
   open var manufacturerCode: Int = 0
   open var requestParameters: Data = Data()
-  public convenience init(manufacturerCode: Int, customCommandCode: Int, requestParameters: Data? = nil) { self.init(); self.manufacturerCode = manufacturerCode; self.customCommandCode = customCommandCode }
-  public convenience init(manufacturerCode: Int, customCommandCode: Int, requestParameters: Data? = nil, maximumRetries: Int, retryInterval: TimeInterval) { self.init(); self.manufacturerCode = manufacturerCode; self.customCommandCode = customCommandCode }
+  public convenience init(manufacturerCode: Int, customCommandCode: Int, requestParameters: Data? = nil) { self.init(); self.manufacturerCode = manufacturerCode; self.customCommandCode = customCommandCode; if let requestParameters { self.requestParameters = requestParameters } }
+  public convenience init(manufacturerCode: Int, customCommandCode: Int, requestParameters: Data? = nil, maximumRetries: Int, retryInterval: TimeInterval) { self.init(); self.manufacturerCode = manufacturerCode; self.customCommandCode = customCommandCode; if let requestParameters { self.requestParameters = requestParameters } }
 }
 open class NFCISO15693ReadMultipleBlocksConfiguration: NFCTagCommandConfiguration, @unchecked Sendable {
   open var chunkSize: Int = 0
@@ -649,6 +578,6 @@ public struct NFCISO15693SystemInfo: @unchecked Sendable {
   public var uniqueIdentifier: Data = Data()
   init() {}
 }
-public let NFCISO15693TagResponseErrorKey: String = "NFCISO15693TagResponseErrorKey"
-public let NFCErrorDomain: String = "NFCErrorDomain"
-public let NFCTagResponseUnexpectedLengthErrorKey: String = "NFCTagResponseUnexpectedLengthErrorKey"
+public let NFCISO15693TagResponseErrorKey: String = "ISO15693TagResponseErrorCode"
+public let NFCErrorDomain: String = "NFCError"
+public let NFCTagResponseUnexpectedLengthErrorKey: String = "TagResponseInvalidLength"

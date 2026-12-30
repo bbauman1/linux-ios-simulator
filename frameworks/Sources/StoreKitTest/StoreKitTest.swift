@@ -1,5 +1,4 @@
-// The names of Apple's StoreKitTest, as its public documentation lists them. Nothing here does anything by itself:
-// what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
+// The rest of StoreKitTest. Only the names of the ad network's test session exist here.
 @_exported import Foundation
 import FoundationNetworking
 import StoreKit
@@ -7,71 +6,6 @@ import StoreKit
 func _missing<T>(_ what: String = #function) -> T { fatalError("StoreKitTest: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class SKTestSession: NSObject, @unchecked Sendable {
-  open var storefront: String = ""
-  open var locale: Locale = .current
-  open var disableDialogs: Bool = false
-  open var failTransactionsEnabled: Bool = false
-  private var _failureError: SKError.Code?; open var failureError: SKError.Code { get { _failureError ?? _missing() } set { _failureError = newValue } }
-  open var interruptedPurchasesEnabled: Bool = false
-  open var askToBuyEnabled: Bool = false
-  open var timeRate: SKTestSession.TimeRate = .oneRenewalEveryFifteenMinutes
-  open var billingGracePeriodIsEnabled: Bool = false
-  open var shouldEnterBillingRetryOnRenewal: Bool = false
-  public convenience init(configurationFileNamed: String) throws { self.init() }
-  public convenience init(contentsOf: URL) throws { self.init() }
-  public convenience init(contentsOfURL: URL) throws { self.init() }
-  open func resetToDefaultState() {  }
-  open func allTransactions() -> [SKTestTransaction] { [] }
-  open func deleteTransaction(identifier: Int) throws { throw _unavailable() }
-  open func clearTransactions() {  }
-  open func resolveIssueForTransaction(identifier: Int) throws { throw _unavailable() }
-  open func approveAskToBuyTransaction(identifier: Int) throws { throw _unavailable() }
-  open func declineAskToBuyTransaction(identifier: Int) throws { throw _unavailable() }
-  open func enableAutoRenewForTransaction(identifier: Int) throws { throw _unavailable() }
-  open func disableAutoRenewForTransaction(identifier: Int) throws { throw _unavailable() }
-  open func forceRenewalOfSubscription(productIdentifier: String) throws { throw _unavailable() }
-  open func expireSubscription(productIdentifier: String) throws { throw _unavailable() }
-  open func requestPriceIncreaseConsentForTransaction(identifier: Int) throws { throw _unavailable() }
-  open func consentToPriceIncreaseForTransaction(identifier: Int) throws { throw _unavailable() }
-  open func declinePriceIncreaseForTransaction(identifier: Int) throws { throw _unavailable() }
-  open func buyProduct(productIdentifier: String) throws { throw _unavailable() }
-  open func refundTransaction(identifier: Int) throws { throw _unavailable() }
-  open func buyProduct(identifier: Product.ID, options: Set<Product.PurchaseOption> = []) async throws -> Transaction { throw _unavailable() }
-}
-extension SKTestSession { public enum TimeRate: Int, Sendable {
-  case oneRenewalEveryFifteenMinutes
-  case oneRenewalEveryFiveMinutes
-  case oneRenewalEveryMinute
-  case oneRenewalEveryThirtySeconds
-  case oneRenewalEveryTenSeconds
-  case oneRenewalEveryTwoSeconds
-  case realTime
-  case monthlyRenewalEveryHour
-  case monthlyRenewalEveryThirtyMinutes
-  case monthlyRenewalEveryFifteenMinutes
-  case monthlyRenewalEveryFiveMinutes
-  case monthlyRenewalEveryThirtySeconds
-  case oneHourIsOneDay
-  case thirtyMinutesIsOneDay
-  case fiveMinutesIsOneDay
-  case oneMinuteIsOneDay
-  case thirtySecondsIsOneDay
-  case oneSecondIsOneDay
-} }
-open class SKTestTransaction: NSObject, @unchecked Sendable {
-  open var identifier: Int = 0
-  open var originalTransactionIdentifier: Int = 0
-  open var productIdentifier: String = ""
-  private var _state: SKPaymentTransactionState?; open var state: SKPaymentTransactionState { get { _state ?? _missing() } set { _state = newValue } }
-  open var purchaseDate: Date = Date(timeIntervalSince1970: 0)
-  open var cancelDate: Date? = nil
-  open var expirationDate: Date? = nil
-  open var autoRenewingEnabled: Bool = false
-  open var hasPurchaseIssue: Bool = false
-  open var isPendingPriceIncreaseConsent: Bool = false
-  open var pendingAskToBuyConfirmation: Bool = false
-}
 public struct SKTestError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
@@ -215,77 +149,5 @@ extension SKAdTestError { public enum Code: Int, Sendable {
   case signatureMissingCampaignId
   case conflictingSource
 } }
-public struct StoreKitAppStoreSyncAPI: @unchecked Sendable {
-  public init() {  }
-}
-public struct StoreKitAppTransactionAPI: @unchecked Sendable {
-  public init() {  }
-}
-public struct StoreKitLoadProductsAPI: @unchecked Sendable {
-  public init() {  }
-}
-public struct StoreKitManageSubscriptionsAPI: @unchecked Sendable {
-  public init() {  }
-}
-public struct StoreKitOfferCodeRedeemAPI: @unchecked Sendable {
-  public init() {  }
-}
-public struct StoreKitPurchaseAPI: @unchecked Sendable {
-  public init() {  }
-}
-public struct StoreKitRefundRequestAPI: @unchecked Sendable {
-  public init() {  }
-}
-public struct StoreKitSubscriptionStatusAPI: @unchecked Sendable {
-  public init() {  }
-}
-public struct StoreKitVerificationAPI: @unchecked Sendable {
-  public init() {  }
-}
-public enum SKTestFailures: Sendable {
-}
-extension SKTestFailures { public enum AppStoreSync: Sendable {
-  case generic(StoreKitError)
-} }
-extension SKTestFailures { public enum AppTransaction: Sendable {
-  case generic(StoreKitError)
-} }
-extension SKTestFailures { public enum LoadProducts: Sendable {
-  case generic(StoreKitError)
-} }
-extension SKTestFailures { public enum ManageSubscriptions: Sendable {
-  case generic(StoreKitError)
-} }
-extension SKTestFailures { public enum OfferCodeRedeem: Sendable {
-  case generic(StoreKitError)
-} }
-extension SKTestFailures { public enum Purchase: Sendable {
-  case generic(StoreKitError)
-  case purchase(Product.PurchaseError)
-} }
-extension SKTestFailures { public enum RefundRequest: Sendable {
-  case generic(StoreKitError)
-  case refundRequest(Transaction.RefundRequestError)
-} }
-extension SKTestFailures { public enum SubscriptionStatus: Sendable {
-  case generic(StoreKitError)
-} }
-extension SKTestFailures { public enum Verification: Sendable {
-  case verification(VerificationResult<Any>.VerificationError)
-} }
-public protocol FailableStoreKitAPI {
-  associatedtype Failure
-  static var appStoreSync: StoreKitAppStoreSyncAPI { get }
-  static var appTransaction: StoreKitAppTransactionAPI { get }
-  static var loadProducts: StoreKitLoadProductsAPI { get }
-  static var manageSubscriptions: StoreKitManageSubscriptionsAPI { get }
-  static var offerCodeRedeem: StoreKitOfferCodeRedeemAPI { get }
-  static var purchase: StoreKitPurchaseAPI { get }
-  static var refundRequest: StoreKitRefundRequestAPI { get }
-  static var subscriptionStatus: StoreKitSubscriptionStatusAPI { get }
-  static var verification: StoreKitVerificationAPI { get }
-}
-public protocol SKTestFailure {
-}
 public let SKTestErrorDomain: String = "SKTestErrorDomain"
 public let SKAdTestErrorDomain: String = "SKAdTestErrorDomain"

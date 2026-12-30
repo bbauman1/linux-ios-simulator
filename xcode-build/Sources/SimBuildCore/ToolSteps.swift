@@ -353,7 +353,7 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec"].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
@@ -439,8 +439,20 @@ public enum ToolSteps {
     static func rewriteSubmoduleImports(_ text: String) -> String? {
         guard text.contains("import ") else { return nil }
         let pattern = #/^((?:\s*@\w+(?:\([^)]*\))?)*\s*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+(\w+))((?:\.\w+)+)/#
-        let modules: Set = ["Accelerate", "AVFoundation", "Combine", "CoreGraphics", "CoreImage", "CoreLocationUI", "CoreText", "Foundation",
-                            "ImageIO", "ObjectiveC", "QuartzCore", "Security", "SwiftUI", "UIKit", "UniformTypeIdentifiers", "WebKit"]
+        let modules: Set = ["Accelerate", "Accounts", "AddressBook", "ARKit", "AudioToolbox", "AuthenticationServices",
+                            "AVFAudio", "AVFoundation", "AVKit", "BackgroundTasks", "CallKit", "CarPlay", "CloudKit",
+                            "Combine", "CommonCrypto", "Contacts", "ContactsUI", "CoreBluetooth", "CoreData", "CoreFoundation",
+                            "CoreGraphics", "CoreHaptics", "CoreImage", "CoreLocation", "CoreLocationUI", "CoreMedia",
+                            "CoreMIDI", "CoreML", "CoreMotion", "CoreSpotlight", "CoreTelephony", "CoreText", "CoreVideo",
+                            "EventKit", "EventKitUI", "Foundation", "GameController", "GameKit", "GameplayKit", "GLKit",
+                            "HealthKit", "HealthKitUI", "HomeKit", "ImageIO", "Intents", "IntentsUI", "JavaScriptCore",
+                            "LinkPresentation", "LocalAuthentication", "MapKit", "MediaPlayer", "MessageUI", "Metal",
+                            "MetalKit", "MetalPerformanceShaders", "MobileCoreServices", "ModelIO", "MultipeerConnectivity",
+                            "NaturalLanguage", "NetworkExtension", "ObjectiveC", "PassKit", "PDFKit", "PencilKit", "Photos",
+                            "PhotosUI", "PushKit", "QuartzCore", "QuickLook", "QuickLookThumbnailing", "ReplayKit",
+                            "SafariServices", "SceneKit", "Security", "Speech", "SpriteKit", "StoreKit", "SwiftUI",
+                            "SystemConfiguration", "UIKit", "UniformTypeIdentifiers", "UserNotifications",
+                            "UserNotificationsUI", "VideoToolbox", "Vision", "VisionKit", "WatchConnectivity", "WebKit"]
         var changed = false
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
             guard line.contains("import "), line.contains("."), let match = line.firstMatch(of: pattern),

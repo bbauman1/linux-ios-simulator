@@ -77,6 +77,8 @@ static UIView *Panel(UIView *into, CGFloat radius) {
   [into addSubview:v];
   return v;
 }
+// Measured on iOS 27.2: how wide an action sheet is beside its source.
+static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
 @implementation UIAlertController {
   NSMutableArray<UIAlertAction *> *_actions; NSMutableArray<UITextField *> *_fields;
   UIView *_panel, *_bottom; UILabel *_titleLabel, *_messageLabel; NSMutableArray<_UIAlertButton *> *_buttons; NSMutableArray<UIView *> *_lines;
@@ -118,11 +120,11 @@ static UIView *Panel(UIView *into, CGFloat radius) {
 }
 // On iOS 27 an action sheet is a popover beside its source. Without a source it stands in the middle, like an alert; that is a guess.
 - (BOOL)simGlass { return SIMSystemVersion() >= 26; }
-- (BOOL)simInPopover { return self.simGlass && _preferredStyle == UIAlertControllerStyleActionSheet && SIMHasSource(self.popoverPresentationController); }
+- (BOOL)simInPopover { return (self.simGlass || SIMIsPad()) && _preferredStyle == UIAlertControllerStyleActionSheet && SIMHasSource(self.popoverPresentationController); }
 - (CGSize)preferredContentSize {
   if (!self.simInPopover) return [super preferredContentSize];
   [self loadViewIfNeeded];
-  return CGSizeMake(240, [self simLayoutGlass]);
+  return self.simGlass ? CGSizeMake(GlassBubble(), [self simLayoutGlass]) : CGSizeMake(304, [self simLayoutRows]);
 }
 - (UILabel *)simLabel:(NSString *)t size:(CGFloat)z weight:(UIFontWeight)w {
   UILabel *l = [UILabel new];
@@ -168,7 +170,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     b.label.text = a.title;
     b.label.font = [UIFont systemFontOfSize:sheet ? 20 : 17 weight:self.simGlass ? UIFontWeightMedium : a == (_preferredAction ?: cancel) ? UIFontWeightSemibold : UIFontWeightRegular];
     b.simGlass = self.simGlass;
-    b.simBright = bubble;
+    b.simBright = bubble && self.simGlass;
     b.simPreferred = self.simGlass && a == _preferredAction && a.style != UIAlertActionStyleDestructive;
     [b addSubview:b.label];
     a->_button = b;
@@ -198,20 +200,23 @@ static UIView *Panel(UIView *into, CGFloat radius) {
 - (void)viewDidLayoutSubviews {
   if (_fields.count) SIMFollowKeyboard(self.view);
   [super viewDidLayoutSubviews];
-  if (self.simGlass) { [self simLayoutGlass]; return; }
+  if (self.simGlass) [self simLayoutGlass]; else [self simLayoutRows];
+}
+// Returns the height, for a popover.
+- (CGFloat)simLayoutRows {
   BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet;
   CGRect b = self.view.bounds;
   UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : SIMScreenSafeArea();
-  CGFloat px = 1 / UIScreen.mainScreen.scale, w = sheet ? b.size.width - 16 : 270, m = 16, y;
+  CGFloat px = 1 / UIScreen.mainScreen.scale, w = self.simInPopover ? 304 : sheet ? b.size.width - 16 : 270, m = 16, y;
   // Measured on iOS 18.0: 19 2/3 above the title, 3 2/3 between, 20 2/3 below.
   CGSize t = _titleLabel.text.length ? [_titleLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero, s = _messageLabel.text.length ? [_messageLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero;
-  y = sheet ? 44 * px : 59 * px;
+  y = sheet ? 44 / 3.0 : 59 / 3.0;
   _titleLabel.frame = CGRectMake(m, y, w - 2 * m, t.height);
-  y += t.height + (t.height && s.height ? (sheet ? 19 * px : 11 * px) : 0);
+  y += t.height + (t.height && s.height ? (sheet ? 19 / 3.0 : 11 / 3.0) : 0);
   _messageLabel.frame = CGRectMake(m, y, w - 2 * m, s.height);
   y += s.height;
-  for (UITextField *f in _fields) { y += f == _fields.firstObject ? 62 * px : 6; f.frame = CGRectMake(15, y, w - 30, 92 * px); y += 92 * px; }
-  if (t.height || s.height || _fields.count) y = ceil((y + (sheet ? (t.height && s.height ? 74 : 44) : _fields.count ? 36 : 62) * px) / px - 1e-3) * px; else y = 0;
+  for (UITextField *f in _fields) { y += f == _fields.firstObject ? 62 / 3.0 : 6; f.frame = CGRectMake(15, y, w - 30, 92 / 3.0); y += 92 / 3.0; }
+  if (t.height || s.height || _fields.count) y = ceil((y + (sheet ? (t.height && s.height ? 74 : 44) : _fields.count ? 36 : 62) / 3.0) / px - 1e-3) * px; else y = 0;
   CGFloat row = sheet ? 57 : 44;
   BOOL pair = !sheet && _buttons.count == 2 && ({ BOOL fit = YES; for (_UIAlertButton *q in _buttons) fit &= q.label.intrinsicContentSize.width <= w / 2 - 16; fit; });
   for (NSUInteger i = 0; i < _buttons.count; i++) {
@@ -230,6 +235,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     y += row;
   }
   if (pair) y += px + row;
+  if (self.simInPopover) { _panel.frame = CGRectMake(self.view.simBarInsets.left, self.view.simBarInsets.top, w, y); return y; }
   if (sheet) {
     CGFloat end = b.size.height - MAX(8, safe.bottom);
     if (_bottom) { _bottom.frame = CGRectMake(8, end - row, w, row); end -= row + 8; }
@@ -239,18 +245,19 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     CGFloat mid = (safe.top + b.size.height - MAX(safe.bottom, SIMKeyboardOverlap(self.view))) / 2;
     _panel.frame = CGRectMake(ceil((b.size.width - w) / 2 / px) * px, floor((mid - y / 2) / px) * px, w, y);
   }
+  return y;
 }
 // Measured on iOS 27.2 with test-apps/04-settings-uikit and 11-sheets-uikit. Returns the height.
 - (CGFloat)simLayoutGlass {
   BOOL bubble = self.simInPopover;
-  CGFloat px = 1 / UIScreen.mainScreen.scale, w = bubble ? 240 : 320, m = 30, y = 22;
+  CGFloat px = 1 / UIScreen.mainScreen.scale, w = bubble ? GlassBubble() : 320, m = 30, y = 22;
   CGSize t = _titleLabel.text.length ? [_titleLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero, s = _messageLabel.text.length ? [_messageLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero;
   _titleLabel.frame = CGRectMake(m, y, w - 2 * m, t.height);
-  y += t.height + (t.height && s.height ? 22 * px : 0);
+  y += t.height + (t.height && s.height ? round(22 / 3.0 / px) * px : 0);
   _messageLabel.frame = CGRectMake(m, y, w - 2 * m, s.height);
   y += s.height;
   for (UITextField *f in _fields) { y += f == _fields.firstObject ? 16 : 8; f.frame = CGRectMake(15, y, w - 30, 48); y += 48; }
-  y = _fields.count ? y + 20 : t.height || s.height ? round((y + 61 * px) / px) * px : 16;
+  y = _fields.count ? y + 20 : t.height || s.height ? round((y + 61 / 3.0) / px) * px : 16;
   BOOL pair = _buttons.count == 2 && !bubble;
   for (_UIAlertButton *q in _buttons) pair = pair && q.label.intrinsicContentSize.width <= 140 - 24;
   for (UIView *l in _lines) l.hidden = YES;
@@ -262,7 +269,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     if (!pair || i) y += 48 + (i + 1 < _buttons.count ? 8 : 0);
   }
   y += 16;
-  if (bubble) { _panel.frame = CGRectMake(0, self.view.simBarInsets.top, w, y); return y; }
+  if (bubble) { _panel.frame = CGRectMake(self.view.simBarInsets.left, self.view.simBarInsets.top, w, y); return y; }
   CGRect b = self.view.bounds;
   UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : SIMScreenSafeArea();
   CGFloat mid = (safe.top + b.size.height - MAX(safe.bottom, SIMKeyboardOverlap(self.view))) / 2;

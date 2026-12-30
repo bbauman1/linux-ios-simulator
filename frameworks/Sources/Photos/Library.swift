@@ -1,4 +1,4 @@
-@_exported import AVFoundation
+@_exported import AVFoundation  // as on Apple's side: apps that import PhotosUI alone ask for the camera
 import CoreLocation
 import FoundationAdditions
 @_exported import _PhotosCore

@@ -75,17 +75,17 @@ extension DDDevice { public enum WiFiAwareServiceRole: Int, Sendable {
   case subscriber
 } }
 public enum DDDeviceState: Int, Sendable {
-  case invalid
-  case activating
-  case activated
-  case authorized
-  case invalidating
+  case invalid = 0
+  case activating = 10
+  case activated = 20
+  case authorized = 25
+  case invalidating = 30
 }
 public struct DDDeviceProtocolString: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let dial = DDDeviceProtocolString(rawValue: "dial")
-  public static let invalid = DDDeviceProtocolString(rawValue: "invalid")
+  public static let dial = DDDeviceProtocolString(rawValue: "DIAL")
+  public static let invalid = DDDeviceProtocolString(rawValue: "Invalid")
 }
 public struct DDError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
@@ -119,7 +119,7 @@ public typealias DDErrorOutType = UnsafeMutablePointer<NSError?>
 public struct DDDeviceSupports: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let bluetoothHID = DDDeviceSupports(rawValue: 1 << 0)
+  public static let bluetoothHID = DDDeviceSupports(rawValue: 8)
   public static let bluetoothPairingLE = DDDeviceSupports(rawValue: 1 << 1)
   public static let bluetoothTransportBridging = DDDeviceSupports(rawValue: 1 << 2)
 }
