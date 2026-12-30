@@ -110,6 +110,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
 }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)accessibilityIdentifier { return super.accessibilityIdentifier ?: _element.accessibilityIdentifier; }
 - (NSString *)accessibilityLabel { return _sub ? [NSString stringWithFormat:@"%@, %@", _label.text, _sub.text] : _label.text; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 @end
@@ -486,6 +487,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
     else self->_held.transform = CGAffineTransformMakeScale(k, k);
   } completion:nil];
   if (!v) return;
+  if (!down && _nearestFirst) { _reversed = YES; v = [self make:_menu submenu:NO]; v.shaded = NO; }
   CGFloat x = MAX(CGRectGetMinX(a), MIN(cx - kWidth / 2, CGRectGetMaxX(a) - kWidth)), y = down ? cy + ph / 2 + kPreviewGap : cy - ph / 2 - kPreviewGap - mh;
   if (Glass()) { [self grow:v frame:CGRectMake(PX(x), PX(y), kWidth, mh) from:CGRectMake(cx - 22, down ? cy + ph / 2 - 44 : cy - ph / 2, 44, 44)]; return; }
   [self show:v frame:CGRectMake(PX(x), PX(y), kWidth, mh) from:CGPointMake(cx, down ? y : CGRectGetMaxY(self.bounds))];
