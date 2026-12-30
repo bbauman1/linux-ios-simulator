@@ -1,4 +1,4 @@
-@_exported import AVFoundation  // as on Apple's side: apps that import PhotosUI alone ask for the camera
+@_exported import AVFoundation
 import CoreLocation
 import FoundationAdditions
 @_exported import _PhotosCore
@@ -86,10 +86,10 @@ extension PHPhotoLibrary {
     for step in s.steps ?? [] { try step(&notes) }
     try notes.write()
   }
-  public func performChanges(_ changeBlock: @escaping @Sendable () -> Void, completionHandler: (@Sendable (Bool, (any Error)?) -> Void)? = nil) {
+  @preconcurrency public func performChanges(_ changeBlock: @escaping @Sendable () -> Void, completionHandler: (@Sendable (Bool, (any Error)?) -> Void)? = nil) {
     State.shared.queue.async { do { try self.performChangesAndWait(changeBlock); completionHandler?(true, nil) } catch { completionHandler?(false, error) } }
   }
-  public func performChanges(_ changeBlock: @escaping @Sendable () -> Void) async throws {
+  @preconcurrency public func performChanges(_ changeBlock: @escaping @Sendable () -> Void) async throws {
     try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in performChanges(changeBlock) { _, e in if let e { c.resume(throwing: e) } else { c.resume() } } }
   }
 }
@@ -116,6 +116,17 @@ open class PHAssetChangeRequest: PHChangeRequest, @unchecked Sendable {
   /// Accepted, but a folder has no place for them
   open var isHidden = false, location: CLLocation?
   open func revertAssetContentToOriginal() {}
+  /// Puts the picture that the app has written in the place of the old one, which isn't kept.
+  open var contentEditingOutput: PHContentEditingOutput? {
+    didSet {
+      guard let url = contentEditingOutput?.renderedContentURL else { return }
+      let id = id
+      Self.later { _ in
+        guard let d = try? Data(contentsOf: url), !d.isEmpty else { throw PHPhotosError(.invalidResource) }
+        try d.write(to: _PhotoLibrary.shared.folder.appendingPathComponent(id), options: .atomic)
+      }
+    }
+  }
 
   fileprivate static func name(_ type: UTType) -> String { "IMG_\(UUID().uuidString.prefix(8)).\(type.preferredFilenameExtension ?? "png")" }
   fileprivate static func save(_ id: String, _ data: @escaping () throws -> Data?) {

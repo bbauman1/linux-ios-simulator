@@ -51,3 +51,28 @@ func _ownDescription(_ o: _SIMObject) -> String? {
     while let k = c { if let f = descriptions[ObjectIdentifier(k)] { return f(o) as? String }; c = _getSuperclass(k) }
     return nil
 }
+
+/// An app's own animatable property of a layer, which it declares with @NSManaged. The layer keeps the value under the property's name.
+public func _simLayerValue<T>(_ layer: CALayer, _ key: String) -> T {
+    let value = layer.value(forKey: key)
+    if let value = value as? T { return value }
+    let number = (value as? NSNumber)?.doubleValue ?? 0
+    switch T.self {
+    case is CGFloat.Type: return CGFloat(number) as! T
+    case is Double.Type: return number as! T
+    case is Float.Type: return Float(number) as! T
+    case is Int.Type: return Int(number) as! T
+    case is Bool.Type: return (number != 0) as! T
+    case is CGPoint.Type: return CGPoint.zero as! T
+    case is CGSize.Type: return CGSize.zero as! T
+    case is CGRect.Type: return CGRect.zero as! T
+    case let optional as any ExpressibleByNilLiteral.Type: return optional.init(nilLiteral: ()) as! T
+    default: fatalError("\(type(of: layer)).\(key) has no value yet")
+    }
+}
+public func _simSetLayerValue<T>(_ layer: CALayer, _ value: T, _ key: String) {
+    let action = CATransaction.disableActions() ? nil : layer.action(forKey: key)
+    layer.setValue(value, forKey: key)
+    action?.run(forKey: key, object: layer, arguments: nil)
+    if type(of: layer).needsDisplay(forKey: key) { layer.setNeedsDisplay() }
+}

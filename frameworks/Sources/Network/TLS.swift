@@ -15,6 +15,14 @@ public final class SecProtocolMetadata: @unchecked Sendable {
 }
 /// The type that URLSession uses too.
 public typealias tls_protocol_version_t = FoundationNetworking.tls_protocol_version_t
+public typealias tls_ciphersuite_t = FoundationNetworking.tls_ciphersuite_t
+/// The class behind DispatchData on Apple's systems
+public typealias __DispatchData = DispatchData
+public let TLS_PSK_WITH_AES_128_GCM_SHA256: Int = 0x00A8
+/// Keys that both sides know in advance aren't used: a server that asks for one refuses the connection.
+public func sec_protocol_options_add_pre_shared_key(_ options: sec_protocol_options_t, _ psk: __DispatchData, _ psk_identity: __DispatchData) {}
+/// OpenSSL chooses among all it has.
+public func sec_protocol_options_append_tls_ciphersuite(_ options: sec_protocol_options_t, _ ciphersuite: tls_ciphersuite_t) {}
 public func sec_protocol_options_add_tls_application_protocol(_ options: sec_protocol_options_t, _ name: String) { options.protocols.append(name) }
 public func sec_protocol_options_set_tls_server_name(_ options: sec_protocol_options_t, _ name: String) { options.serverName = name }
 public func sec_protocol_options_set_min_tls_protocol_version(_ options: sec_protocol_options_t, _ version: tls_protocol_version_t) { options.least = version }

@@ -81,6 +81,21 @@ class Page: UIViewController, PHPickerViewControllerDelegate, UIImagePickerContr
         check("deleted", PHAsset.fetchAssets(with: nil).count == 8 && favorites.estimatedAssetCount == 0)
         check("cancelled", !late)
 
+        // Editing: the app writes a new picture, which takes the place of the old one
+        let input = await withCheckedContinuation { c in first.requestContentEditingInput(with: nil) { i, _ in nonisolated(unsafe) let i = i; c.resume(returning: i) } }
+        check("to edit", input?.fullSizeImageURL != nil && input?.displaySizeImage != nil && input?.fullSizeImageOrientation == 1)
+        if let input {
+            nonisolated(unsafe) let output = PHContentEditingOutput(contentEditingInput: input)
+            output.adjustmentData = PHAdjustmentData(formatIdentifier: "red", formatVersion: "1", data: Data())
+            do {
+                try red.jpegData(compressionQuality: 1)!.write(to: output.renderedContentURL)
+                nonisolated(unsafe) let asset = first
+                try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: asset).contentEditingOutput = output }
+            } catch { check("editing", false, error) }
+            let now = PHAsset.fetchAssets(withLocalIdentifiers: [first.localIdentifier], options: nil).firstObject
+            check("edited", now?.pixelWidth == Int(30 * red.scale) && PHAsset.fetchAssets(with: nil).count == 8, now?.pixelWidth as Any)
+        }
+
         // Apple's new picker
         var c = PHPickerConfiguration(photoLibrary: .shared()); c.filter = .images; c.selectionLimit = 2
         let p = PHPickerViewController(configuration: c); p.delegate = self

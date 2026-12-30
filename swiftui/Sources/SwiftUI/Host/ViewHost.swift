@@ -76,7 +76,7 @@ import Foundation
     /// What the focused text field asks of such a keyboard, or nil without a focused field.
     public var wantedKeyboard: WantedKeyboard? {
         guard let wanted = editing.input?.traits() else { return nil }
-        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization)
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty)
     }
     /// The window's part under the keyboard and the buttons above it. Empty while there is none.
     public var keyboardFrame: CGRect {
@@ -97,6 +97,7 @@ import Foundation
     /// The focused view, where it isn't a text field.
     var keyFocus: KeyFocus?
     var coasting: Coasting?
+    var scrollBars = ScrollBars()
     var matchedFrames = MatchedFrames()
     /// Where the views are that a screen can grow out of, and their corners.
     var zoomSources: [MatchKey: (place: CGRect, radius: CGFloat)] = [:]
@@ -224,6 +225,13 @@ import Foundation
     func observePreferences(_ node: Node, _ check: @escaping () -> Void) {
         preferenceObservers[ObjectIdentifier(node)] = WeakObserver(node: node, check: check)
     }
+    /// How often what sets a preference has changed, come or gone. Who looks a preference up in a large tree does so again only then.
+    private var preferenceVersions: [ObjectIdentifier: Int] = [:], orderVersion = 0
+    func preferenceChanged<K: PreferenceKey>(_ key: K.Type) { preferenceVersions[ObjectIdentifier(key), default: 0] += 1 }
+    /// Children changed places, which changes how their preferences are combined.
+    func orderChanged() { orderVersion += 1 }
+    /// Nil when it also depends on something else, such as which screen shows.
+    func preferenceVersion<K: PreferenceKey>(_ key: K.Type) -> Int? { key is any ShownScreenKey.Type ? nil : preferenceVersions[ObjectIdentifier(key), default: 0] + orderVersion }
     func stopObservingPreferences(_ node: Node) { preferenceObservers[ObjectIdentifier(node)] = nil }
     private func requestUpdate() {
         guard !isUpdateRequested, !isRendering else { return }
@@ -275,7 +283,8 @@ import Foundation
             (isActing, mergesPlainChanges) = (false, false)
             if dirty.isEmpty, !needsLayout, afterLayout.isEmpty, events.isEmpty { return tree }
         }
-        print("SwiftUI: the view tree did not settle after 32 updates in one frame")
+        let changing = dirty.prefix(4).map { String(describing: Swift.type(of: $0.view ?? EmptyView())).prefix(160) }.joined(separator: "; ")
+        print("SwiftUI: the view tree did not settle after 32 updates in one frame." + (changing.isEmpty ? "" : " Still changing: \(changing)"))
         unsettledUpdates += 1
         // Try again in the next frame rather than leave views stale.
         isUpdateRequested = false
@@ -472,7 +481,11 @@ import Foundation
     public func element(identifier: String) -> AccessibilityElement? { find { $0.identifier == identifier } }
     public func element(label: String) -> AccessibilityElement? { find { $0.label == label } }
     /// The element with this label, preferring controls over plain text.
-    public func control(label: String) -> AccessibilityElement? { find { $0.label == label && $0.role != "staticText" } ?? element(label: label) }
+    /// One part of a joined label is enough when nothing has exactly this one.
+    public func control(label: String) -> AccessibilityElement? {
+        find { $0.label == label && $0.role != "staticText" } ?? element(label: label)
+            ?? find { $0.role != "staticText" && $0.label?.components(separatedBy: ", ").contains(label) == true }
+    }
     private func find(_ matches: (AccessibilityElement) -> Bool) -> AccessibilityElement? {
         func search(_ elements: [AccessibilityElement]) -> AccessibilityElement? {
             for element in elements {

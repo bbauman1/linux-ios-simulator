@@ -82,3 +82,13 @@ open class CMAltimeter: NSObject {
   open class func isRelativeAltitudeAvailable() -> Bool { false }; open class func isAbsoluteAltitudeAvailable() -> Bool { false }; open class func authorizationStatus() -> CMAuthorizationStatus { .notDetermined }
   open func startRelativeAltitudeUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMAltitudeData?, (any Error)?) -> Void) {}; open func stopRelativeAltitudeUpdates() {}
 }
+
+public enum CMPedometerEventType: Int, Sendable { case pause, resume }
+open class CMPedometerEvent: NSObject, @unchecked Sendable {
+  public let date: Date, type: CMPedometerEventType
+  init(date: Date, type: CMPedometerEventType) { self.date = date; self.type = type }
+}
+/// Only on Apple Watch. Packages name it all the same.
+@available(iOS, unavailable) open class CMFallDetectionEvent: NSObject, @unchecked Sendable {
+  public enum UserResolution: Int, Sendable { case confirmed, dismissed, rejected, unresponsive }
+}

@@ -70,6 +70,7 @@ final class Watcher: NSFetchedResultsControllerDelegate {
   static func main() async throws {
     try? FileManager.default.removeItem(at: folder)
     try basics(); try relationships(); try fetching(); try merging(); try await queues(); try controller(); try migration(); try validation()
+    check(NSManagedObject.description().hasSuffix("NSManagedObject"), "a class's name")
     finish("CoreData")
   }
 

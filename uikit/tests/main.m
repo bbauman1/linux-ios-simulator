@@ -7542,6 +7542,132 @@ static void TestOwnSymbols(void) {
   CHECK(![UIImage imageNamed:@"flavors/other" inBundle:b withConfiguration:nil]);
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
 }
+// The first column of a split view can start as an empty navigation controller that gets its page later.
+static void TestGraphicsValuesByName(void) {
+  CAShapeLayer *l = [CAShapeLayer layer];
+  l.fillColor = NULL;
+  CHECK([l valueForKey:@"fillColor"] == nil);
+  CGPathRef box = CGPathCreateWithRect(CGRectMake(0, 0, 5, 6), NULL);
+  [l setValue:(__bridge id)UIColor.redColor.CGColor forKeyPath:@"fillColor"];
+  [l setValue:(__bridge id)box forKey:@"path"];
+  CHECK(CGColorEqualToColor(l.fillColor, UIColor.redColor.CGColor) && [l valueForKey:@"fillColor"] == (__bridge id)l.fillColor);
+  CHECK(CGPathGetBoundingBox(l.path).size.height == 6);
+  [l setValue:nil forKey:@"path"];
+  CHECK(l.path == NULL);
+  [l setValue:@"mine" forKey:@"note"];
+  CHECK([[l valueForKey:@"note"] isEqual:@"mine"]);
+  CGPathRelease(box);
+}
+// A property of the app's own that the layer draws from, animated by hand, by an action and inside a group.
+@interface GaugeLayer : CALayer @property(nonatomic) CGFloat level; @property(nonatomic) CGPoint tip; @end
+@implementation GaugeLayer
+@dynamic level, tip;
++ (BOOL)needsDisplayForKey:(NSString *)k { return [k isEqual:@"level"] || [super needsDisplayForKey:k]; }
+- (id<CAAction>)actionForKey:(NSString *)k {
+  if (![k isEqual:@"level"]) return [super actionForKey:k];
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:k];
+  a.fromValue = @(((GaugeLayer *)self.presentationLayer).level); a.duration = 1; a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+  return a;
+}
+- (void)drawInContext:(CGContextRef)c { CGContextSetRGBFillColor(c, 0, 0, 0, 1); CGContextFillRect(c, CGRectMake(0, 0, self.level, 100)); }
+@end
+static void TestOwnLayerProperties(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  GaugeLayer *l = [GaugeLayer layer]; l.frame = CGRectMake(0, 0, 200, 100); [w.layer addSublayer:l]; [w makeKeyAndVisible];
+  SIMHostAdvance(0.02);
+  UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 200)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [w drawViewHierarchyInRect:w.bounds afterScreenUpdates:NO]; }]; };
+  l.level = 100;
+  CHECK(l.level == 100 && l.animationKeys.count == 1);
+  SIMHostAdvance(0.5);
+  CGFloat half = ((GaugeLayer *)l.presentationLayer).level;
+  CHECK(half > 40 && half < 60, "halfway: %f", half);
+  UIImage *i = shot();
+  int px = i.scale;
+  CHECK(PixelAt(i, 30 * px, 50 * px, 3) > 0.9 && PixelAt(i, 80 * px, 50 * px, 3) < 0.1, "drawn halfway: %f %f", PixelAt(i, 30 * px, 50 * px, 3), PixelAt(i, 80 * px, 50 * px, 3));
+  SIMHostAdvance(0.7); SIMHostAdvance(0.02);
+  CHECK(!l.animationKeys && ((GaugeLayer *)l.presentationLayer).level == 100);
+  i = shot();
+  CHECK(PixelAt(i, 80 * px, 50 * px, 3) > 0.9, "drawn at the end");
+  CABasicAnimation *tip = [CABasicAnimation animationWithKeyPath:@"tip"];
+  tip.fromValue = [NSValue valueWithCGPoint:CGPointMake(0, 10)]; tip.toValue = [NSValue valueWithCGPoint:CGPointMake(100, 30)]; tip.duration = 1;
+  CAAnimationGroup *g = [CAAnimationGroup animation]; g.animations = @[tip]; g.duration = 2; g.timeOffset = 0.5; g.speed = 0;
+  [l addAnimation:g forKey:@"g"];
+  CGPoint at = ((GaugeLayer *)l.presentationLayer).tip;
+  NEAR(at.x, 50, 0.5); NEAR(at.y, 20, 0.5);
+  [l removeAllAnimations];
+  CHECK(CGPointEqualToPoint(((GaugeLayer *)l.presentationLayer).tip, CGPointZero));
+  w.hidden = YES;
+}
+// Groups in groups that start partway, as Lottie makes them, with a shape that changes and names from Swift.
+static void TestNestedAnimationGroups(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  CAShapeLayer *l = [CAShapeLayer layer]; [w.layer addSublayer:l]; [w makeKeyAndVisible];
+  CGPathRef thin = CGPathCreateWithRect(CGRectMake(0, 0, 10, 100), NULL), wide = CGPathCreateWithRect(CGRectMake(0, 0, 110, 100), NULL);
+  CABasicAnimation *path = [CABasicAnimation animationWithKeyPath:@"path"];
+  path.fromValue = (__bridge id)thin; path.toValue = (__bridge id)wide; path.duration = 10; path.timeOffset = 5;
+  CAKeyframeAnimation *up = [CAKeyframeAnimation animationWithKeyPath:@"position.x"], *down = [CAKeyframeAnimation animationWithKeyPath:@"position.x"];
+  up.values = @[@0, @40]; up.duration = 1; down.values = @[@40, @20]; down.duration = 9; down.beginTime = 1;
+  CAAnimationGroup *moves = [CAAnimationGroup animation]; moves.animations = @[up, down]; moves.duration = 10;
+  CAKeyframeAnimation *gone = [CAKeyframeAnimation animationWithKeyPath:@"isHidden"];
+  gone.values = @[@NO, @YES]; gone.keyTimes = @[@0, @0.55]; gone.calculationMode = kCAAnimationDiscrete; gone.duration = 10;
+  CAAnimationGroup *all = [CAAnimationGroup animation];
+  all.animations = @[path, moves, gone]; all.duration = 10; all.fillMode = kCAFillModeBoth; all.removedOnCompletion = NO;
+  [l addAnimation:all forKey:@"all"];
+  SIMHostAdvance(0.02);
+  UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 200)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [w drawViewHierarchyInRect:w.bounds afterScreenUpdates:NO]; }]; };
+  UIImage *i = shot();
+  int px = i.scale;
+  CHECK(PixelAt(i, 50 * px, 50 * px, 3) > 0.9 && PixelAt(i, 75 * px, 50 * px, 3) < 0.1, "a path that starts halfway: %f %f", PixelAt(i, 50 * px, 50 * px, 3), PixelAt(i, 75 * px, 50 * px, 3));
+  SIMHostAdvance(1);
+  NEAR(((CALayer *)l.presentationLayer).position.x, 40, 0.5);
+  SIMHostAdvance(4.0);
+  CHECK(!((CALayer *)l.presentationLayer).hidden);
+  NEAR(((CALayer *)l.presentationLayer).position.x, 31.1, 0.5);
+  SIMHostAdvance(1);
+  CHECK(((CALayer *)l.presentationLayer).hidden);
+  CGPathRelease(thin); CGPathRelease(wide);
+  w.hidden = YES;
+}
+static void TestEmptySplitColumn(void) {
+  UISplitViewController *split = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
+  UINavigationController *nav = [UINavigationController new];
+  [split setViewController:nav forColumn:UISplitViewControllerColumnPrimary];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
+  w.rootViewController = split; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  CHECK(nav.viewControllers.count == 0 && [nav.view isDescendantOfView:split.view]);
+  UIViewController *page = [UIViewController new];
+  nav.viewControllers = @[page]; SIMHostAdvance(0.1);
+  CHECK(nav.topViewController == page && [page.view isDescendantOfView:nav.view]);
+  w.hidden = YES;
+}
+@interface ConstraintsController : UIViewController @end
+@implementation ConstraintsController { @public int _updates; }
+- (void)updateViewConstraints { _updates++; [super updateViewConstraints]; }
+@end
+// The heights that storyboards write into every table: titles in grouped tables get the place they need, and plain sections without a title none.
+@interface TitledTable : NSObject <UITableViewDataSource> { @public NSString *_title; } @end
+@implementation TitledTable
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 2; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 2; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return _title; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { return [UITableViewCell new]; }
+@end
+static void TestStoryboardHeights(void) {
+  UIView *root = FreshRoot();
+  TitledTable *source = [TitledTable new];
+  UITableView *plain = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) style:UITableViewStylePlain];
+  plain.sectionHeaderHeight = plain.sectionFooterHeight = 28; plain.dataSource = source; [root addSubview:plain]; [plain layoutIfNeeded];
+  CHECK([plain rectForHeaderInSection:0].size.height == 0 && [plain rectForFooterInSection:0].size.height == 0);
+  source->_title = @"Data";
+  UITableView *grouped = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) style:UITableViewStyleGrouped];
+  grouped.sectionHeaderHeight = grouped.sectionFooterHeight = 10; grouped.dataSource = source; [root addSubview:grouped]; [grouped layoutIfNeeded];
+  CHECK([grouped rectForHeaderInSection:1].size.height > 25 && [grouped rectForFooterInSection:0].size.height == 10);
+  ConstraintsController *c = [ConstraintsController new];
+  [root addSubview:c.view]; SIMHostAdvance(0.1);
+  CHECK(c->_updates == 1);
+  [c.view setNeedsUpdateConstraints]; SIMHostAdvance(0.1);
+  CHECK(c->_updates == 2);
+}
 static void TestLayerContents(void) {
   UIView *root = FreshRoot(), *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
   [root addSubview:v];
@@ -7658,6 +7784,21 @@ static void TestLayerContents(void) {
   backdrop.filters = @[ filter(@"colorInvert"), grey ];
   sr_layer_get(backdrop.srLayer, SR_BACKDROP_SATURATION, &sat, 1); NEAR(sat, 1, 0);
   sr_layer_get(backdrop.srLayer, SR_BACKDROP_COLOR_MATRIX, m, 20); NEAR(m[0], -0.2126, 1e-6); NEAR(m[4], 1, 1e-6);
+  // A white view with a vibrant matrix only changes what is behind it, by its alpha: here to half as bright, then half of that.
+  id vibrant = filter(@"vibrantColorMatrix");
+  float dim[20] = {0.5f, 0, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0, 0, 0.5f, 0, 0, 0, 0, 0, 1, 0};
+  [vibrant setValue:[NSValue value:dim withObjCType:@encode(float[20])] forKey:@"inputColorMatrix"];
+  UIImage *(^lit)(CGFloat) = ^(CGFloat alpha) {
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 40)] imageWithActions:^(UIGraphicsImageRendererContext *x) {
+      UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)], *white = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 20, 40)];
+      page.backgroundColor = UIColor.redColor; white.backgroundColor = UIColor.whiteColor; white.alpha = alpha; white.layer.filters = @[ vibrant ];
+      [page addSubview:white];
+      [page.layer renderInContext:x.CGContext];
+    }];
+  };
+  const double red = PixelAt(lit(1), 30 * per, 20 * per, 0);
+  NEAR(PixelAt(lit(1), 10 * per, 20 * per, 0), red / 2, 0.02); NEAR(PixelAt(lit(1), 10 * per, 20 * per, 1), 0.115, 0.13);
+  NEAR(PixelAt(lit(0.5), 10 * per, 20 * per, 0), red * 0.75, 0.02);
   // A blend filter that is turned off does nothing.
   id cut = filter(@"destOut");
   other.layer.compositingFilter = cut; NEAR(Read(other, SR_BLEND_MODE), SR_BLEND_CUT_SIBLINGS, 0);
@@ -8029,7 +8170,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents(); TestOwnSymbols();
+    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);

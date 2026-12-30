@@ -123,7 +123,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints, headings, rotors and custom content (`Modifiers/Accessibility.swift`, `AccessibilityRotors.swift`), and `writingDirection`.
 - `focusedValue` has a value only in commands and menus whose shortcut is pressed, and `focusedObject` never. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
-- `ConcentricRectangle` follows shapes that the app names with `containerShape`. The screen's own round corners, sheets and glass don't count. `listSectionMargins` was written from Apple's documentation, not measured.
+- `ConcentricRectangle` follows shapes that the app names with `containerShape` and, with the iOS 27 look, the corners of the screen. Sheets don't count.
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
   (`Views/FilePickers.swift`).
 - An app with several windows opens the first one.
@@ -139,6 +139,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   other if they hold the same kind of content, and otherwise scale and fade across. Phase animations wait on the system clock, so
   each step can start a frame late. Still missing: bar titles that move separately from their screen. How long pushes, sheets and
   menus take is an estimate, not measured on iOS.
+- Symbols without a label have the names that Apple's simulator gives them only where that was measured (`Host/SpokenSymbols.swift`). Others go by their symbol name.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
 - Lists and lazy stacks and grids build only the rows near the screen when a `ForEach` has more than 20 (`Layout/LazyRows.swift`). They build all of them if a row turns out to be several views, or none. `LazyHStack` builds all when it aligns baselines, and sideways ones do from right to left.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
@@ -149,7 +150,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - A `Table` shows its first column on a phone, as on iOS. The look of its columns and headers on wide screens is a guess.
 - Pinned headers and footers only stay in view when scrolling up and down, not sideways. That a pinned footer never covers its header is a guess.
 - The own preview of a `contextMenu` is a still picture, taken when the menu opens.
-- On iOS 18, symbols at body size are up to a point lower than Apple's.
+- The bars of scroll views have the size, color and times of our `UIScrollView`. They show while a finger scrolls, not when the app does, and `scrollIndicatorsFlash` does nothing.
 - The Sign in with Apple button leaves the logo's place empty, because the logo is Apple's.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
 - The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.
@@ -162,7 +163,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   back from the edge has to go is a guess. `badgeProminence` changes nothing.
 - `reorderable` and `reorderContainer` (iOS 27) move items by dragging, also between collections. The item takes the place of the one under the finger when it is let go;
   nothing makes room before that, and an empty collection takes no items yet.
-- `TextEditor` edits an `AttributedString` with an `AttributedTextSelection`. Formatting definitions, and the menu for bold and italic, are missing.
+- `TextEditor` edits an `AttributedString` with an `AttributedTextSelection`. The menu for bold and italic is missing.
 - The start screen of apps for documents (`DocumentGroup`) is a guess, shows only the app's own folder, and has no renaming or undo. `DocumentGroup` for SwiftData is missing.
 - A form with the columns style doesn't line up its titles, a cross fade between screens is drawn as the usual push, and `inlineLarge` titles as large ones. Behaviors of an app's own for the end of a scroll
   get a speed worked out from the distance. Pencils, find in text, background tasks and the order in which symbols draw their values are accepted without effect.
@@ -173,7 +174,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   prints where they lead unless the app sets its own `openURL`. How high the background of a text run is follows the line, which is a guess.
 - The curves and color blending of `MeshGradient` follow Apple's description, but have not been compared with iOS.
 - Lists are not UIKit tables, so packages that look for a `UITableView` behind them, such as Introspect, find nothing.
-- Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
+- Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.
 
