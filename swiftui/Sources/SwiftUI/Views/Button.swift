@@ -43,7 +43,8 @@ private struct PressStyleAdapter<S: ButtonStyle>: PrimitiveButtonStyle {
     let style: S
     func makeBody(configuration: Configuration) -> some View { PressableButton(style: style, configuration: configuration) }
 }
-private struct PressableButton<S: ButtonStyle>: View {
+/// A button that a style draws, with its pressed look.
+struct PressableButton<S: ButtonStyle>: View {
     let style: S, configuration: PrimitiveButtonStyleConfiguration
     @State private var isPressed = false
     @Environment(\.showsMenu) private var showsMenu
@@ -73,18 +74,25 @@ extension View {
     }
 }
 
-public struct PlainButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
+// The system's styles are primitive ones, as Apple's are, so that `some PrimitiveButtonStyle` accepts `.plain`.
+public struct PlainButtonStyle: PrimitiveButtonStyle {
     public init() {}
-    /// Disabled, all of the label is at half strength, also colors that the app chose. Measured on iOS 27.2.
-    public func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.75 : 1) }
+    public func makeBody(configuration: Configuration) -> some View { PressableButton(style: PlainLook(), configuration: configuration) }
 }
-public struct BorderlessButtonStyle: ButtonStyle {
+private struct PlainLook: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    /// Disabled, all of the label is at half strength, also colors that the app chose. Measured on iOS 27.2.
+    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.75 : 1) }
+}
+public struct BorderlessButtonStyle: PrimitiveButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View { PressableButton(style: BorderlessLook(), configuration: configuration) }
+}
+private struct BorderlessLook: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.appForeground) private var own
-    public init() {}
     /// A color that the app sets around the button wins over the tint.
-    public func makeBody(configuration: Configuration) -> some View {
+    func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
             .opacity(configuration.isPressed ? 0.2 : 1)
@@ -142,28 +150,32 @@ struct FilledButtonBody: View {
             .background(fill, in: shape)
     }
 }
-public struct BorderedButtonStyle: ButtonStyle {
-    public init() {}
-    public func makeBody(configuration: Configuration) -> some View { FilledButtonBody(configuration: configuration, isProminent: false) }
+private struct FilledLook: ButtonStyle {
+    let isProminent: Bool
+    func makeBody(configuration: Configuration) -> some View { FilledButtonBody(configuration: configuration, isProminent: isProminent) }
 }
-public struct BorderedProminentButtonStyle: ButtonStyle {
+public struct BorderedButtonStyle: PrimitiveButtonStyle {
     public init() {}
-    public func makeBody(configuration: Configuration) -> some View { FilledButtonBody(configuration: configuration, isProminent: true) }
+    public func makeBody(configuration: Configuration) -> some View { PressableButton(style: FilledLook(isProminent: false), configuration: configuration) }
 }
-extension ButtonStyle where Self == PlainButtonStyle { public static var plain: Self { .init() } }
-extension ButtonStyle where Self == BorderlessButtonStyle {
+public struct BorderedProminentButtonStyle: PrimitiveButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View { PressableButton(style: FilledLook(isProminent: true), configuration: configuration) }
+}
+extension PrimitiveButtonStyle where Self == PlainButtonStyle { public static var plain: Self { .init() } }
+extension PrimitiveButtonStyle where Self == BorderlessButtonStyle {
     public static var automatic: Self { .init() }
     public static var borderless: Self { .init() }
 }
-extension ButtonStyle where Self == BorderedButtonStyle { public static var bordered: Self { .init() } }
-extension ButtonStyle where Self == BorderedProminentButtonStyle { public static var borderedProminent: Self { .init() } }
+extension PrimitiveButtonStyle where Self == BorderedButtonStyle { public static var bordered: Self { .init() } }
+extension PrimitiveButtonStyle where Self == BorderedProminentButtonStyle { public static var borderedProminent: Self { .init() } }
 
 struct AnyButtonStyle {
     let make: @MainActor (PrimitiveButtonStyleConfiguration) -> AnyView
     /// Whether it is the grey `.bordered` style.
     var isBordered = false
-    @MainActor init<S: PrimitiveButtonStyle>(_ style: S) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), configuration: $0)) } }
-    @MainActor init<S: ButtonStyle>(_ style: S) { self.init(PressStyleAdapter(style: style)); isBordered = style is BorderedButtonStyle }
+    @MainActor init<S: PrimitiveButtonStyle>(_ style: S) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), configuration: $0)) }; isBordered = style is BorderedButtonStyle }
+    @MainActor init<S: ButtonStyle>(_ style: S) { self.init(PressStyleAdapter(style: style)) }
 }
 private struct ButtonStyleKey: EnvironmentKey { static var defaultValue: AnyButtonStyle? { nil } }
 extension EnvironmentValues { var buttonStyle: AnyButtonStyle? { get { self[ButtonStyleKey.self] } set { self[ButtonStyleKey.self] = newValue } } }

@@ -126,17 +126,53 @@ bool has_shader(const SkImageFilter *f) {
 bool blurs(const SkCanvas::SaveLayerRec &rec) { return rec.fPaint && is_soft(rec.fPaint->getImageFilter()); }
 bool needs_all(const SkCanvas::SaveLayerRec &rec) { return rec.fBackdrop || (rec.fPaint && has_shader(rec.fPaint->getImageFilter())); }
 
+bool is_whole_image(const SkImage *i, const SkRect &from, const SkSamplingOptions &s) { return s.filter == SkFilterMode::kLinear && !s.useCubic && !s.isAniso() && from == SkRect::Make(i->bounds()); }
+
 // Finds out whether a recording holds something that can't be drawn in strips.
 class Search final : public SkNWayCanvas {
 public:
     Search() : SkNWayCanvas(1 << 20, 1 << 20) { this->translate(1 << 19, 1 << 19); }
-    bool found = false;
+    bool found = false, images = false;  // `images`: or large gradients, which may have a copy
     static bool in(const SkPicture *p) { Search s; p->playback(&s); return s.found; }
 
 private:
     SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { found |= needs_all(rec) || blurs(rec); return SkNWayCanvas::getSaveLayerStrategy(rec); }
     void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { if (is_whole(d)) found |= in(((Whole *)d)->picture.get()); else found = true; }
-    void onDrawPicture(const SkPicture *p, const SkMatrix *, const SkPaint *) override { found |= in(p); }
+    void onDrawPicture(const SkPicture *p, const SkMatrix *, const SkPaint *) override { p->playback(this); }
+    void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &, const SkSamplingOptions &s, const SkPaint *, SrcRectConstraint) override { images |= is_whole_image(i, from, s); }
+    void onDrawRect(const SkRect &r, const SkPaint &p) override { images |= is_large_gradient(p, SkRect::MakeWH(1e4f, 1e4f)) && !r.isEmpty(); }
+};
+
+bool kept_gradient(SkCanvas *c, const SkRect &r, const SkPaint &p, const SkIRect &screen) {
+    if (in_draw_image || !p.getShader()) return false;
+    in_draw_image = true;
+    const bool done = draw_kept_gradient(c, r, p, screen);
+    in_draw_image = false;
+    return done;
+}
+
+// Records a picture again in the pixels of the screen, with the copies of its images and gradients.
+class WithCopies final : public SkNWayCanvas {
+public:
+    static sk_sp<SkPicture> of(const SkPicture *p, const SkMatrix &matrix, const SkIRect &screen) {
+        SkPictureRecorder recorder;
+        WithCopies c(screen);
+        c.addCanvas(recorder.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f)));
+        c.setMatrix(matrix);
+        p->playback(&c);
+        c.removeAll();
+        return recorder.finishRecordingAsPicture();
+    }
+
+private:
+    explicit WithCopies(const SkIRect &screen) : SkNWayCanvas(1, 1), screen_(screen) { this->resetCanvas(SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000)); }
+    void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override { SkCanvas::onDrawPicture(p, m, paint); }
+    void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &r, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override {
+        if (!in_draw_image && is_whole_image(i, from, s)) draw_image(this, i, r, s, p ? *p : SkPaint(), true, &screen_);
+        else SkNWayCanvas::onDrawImageRect2(i, from, r, s, p, c);
+    }
+    void onDrawRect(const SkRect &r, const SkPaint &p) override { if (!kept_gradient(this, r, p, screen_)) SkNWayCanvas::onDrawRect(r, p); }
+    SkIRect screen_;
 };
 }  // namespace
 
@@ -334,11 +370,31 @@ private:
     void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override {
         // Unpacked, so that what reads pixels is found. In a layer the clip here can be tighter than the real one.
         if (!layers_) { SkCanvas::onDrawPicture(p, m, paint); return; }
-        alone_ |= Search::in(p);
+        Search search;
+        p->playback(&search);
+        alone_ |= search.found;
         if (paint) { Base::onDrawPicture(p, m, paint); return; }
         auto d = sk_make_sp<Whole>();
+        const SkMatrix matrix = m ? SkMatrix::Concat(this->getTotalMatrix(), *m) : this->getTotalMatrix();
+        if (search.images && !matrix.hasPerspective()) {
+            d->picture = WithCopies::of(p, matrix, SkIRect::MakeWH(surface_->width(), surface_->height()));
+            this->save();
+            this->setMatrix(SkM44());
+            Base::onDrawDrawable(d.get(), nullptr);
+            this->restore();
+            return;
+        }
         d->picture = sk_ref_sp(p);
         Base::onDrawDrawable(d.get(), m);
+    }
+    void onDrawRect(const SkRect &r, const SkPaint &p) override {
+        if (!kept_gradient(this, r, p, SkIRect::MakeWH(surface_->width(), surface_->height()))) Base::onDrawRect(r, p);
+    }
+    // From a recording, which doesn't know its pixels, so draw_image comes only now.
+    void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &r, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override {
+        const SkIRect screen = SkIRect::MakeWH(surface_->width(), surface_->height());
+        if (!in_draw_image && is_whole_image(i, from, s)) draw_image(this, i, r, s, p ? *p : SkPaint(), true, &screen);
+        else Base::onDrawImageRect2(i, from, r, s, p, c);
     }
     void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override {
         if (is_whole(d)) {

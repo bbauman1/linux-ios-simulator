@@ -274,7 +274,10 @@ import FoundationNetworking
     switch name {
     case "Page.screencastFrame":
       if let id = p["sessionId"] { send("Page.screencastFrameAck", ["sessionId": id]) }
-      if let m = p["metadata"] as? [String: Any] { scroller.follow(CGPoint(x: Self.number(m["scrollOffsetX"]), y: Self.number(m["scrollOffsetY"]))) }
+      if let m = p["metadata"] as? [String: Any] {
+        let now = Self.number(m["pageScaleFactor"]); if now > 0, now != zoom { zoom = now; measure() }
+        scroller.follow(CGPoint(x: Self.number(m["scrollOffsetX"]) * zoom, y: Self.number(m["scrollOffsetY"]) * zoom))
+      }
     case "Page.frameRequestedNavigation":
       guard isMain, let s = p["url"] as? String, let u = outside(s) else { return }
       switch p["reason"] as? String { case "anchorClick": kind = .linkActivated; case "formSubmissionGet", "formSubmissionPost": kind = .formSubmitted; case "reload": kind = .reload; default: kind = .other }
@@ -470,7 +473,7 @@ import FoundationNetworking
       }
     } else if let t = m["title"] as? String { if t != title { title = t } }
     else if let c = m["theme"] as? [NSNumber], c.count >= 3 { themeColor = UIColor(red: c[0].doubleValue / 255, green: c[1].doubleValue / 255, blue: c[2].doubleValue / 255, alpha: c.count > 3 ? c[3].doubleValue : 1) }
-    else if let s = m["size"] as? [NSNumber], s.count == 2 { scroller.contentSize = CGSize(width: max(s[0].doubleValue, viewport.width), height: s[1].doubleValue) }
+    else if let s = m["size"] as? [NSNumber], s.count == 2 { pageSize = CGSize(width: s[0].doubleValue, height: s[1].doubleValue); measure() }
     else if m.keys.contains("focus") {
       field = m["focus"] as? String; isLine = m["line"] as? Bool ?? false
       if field == nil { DispatchQueue.main.async { if self.field == nil, self.isFirstResponder { _ = self.resignFirstResponder() } } }
@@ -539,7 +542,7 @@ import FoundationNetworking
   }
   open func createPDF(configuration: WKPDFConfiguration = .init(), completionHandler: @escaping @MainActor @Sendable (Result<Data, any Error>) -> Void) {
     ready { [self] in
-      send("Page.printToPDF", ["printBackground": true, "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0, "paperWidth": viewport.width / 96, "paperHeight": max(scroller.contentSize.height, viewport.height) / 96]) { r, error in
+      send("Page.printToPDF", ["printBackground": true, "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0, "paperWidth": viewport.width / 96, "paperHeight": max(pageSize.height, viewport.height) / 96]) { r, error in
         completionHandler((r["data"] as? String).flatMap { Data(base64Encoded: $0) }.map { .success($0) } ?? .failure(WKError(.unknown, error ?? "No PDF")))
       }
     }
@@ -558,11 +561,14 @@ import FoundationNetworking
     for t in touches where type == "touchStart" { fingers[t] = (0..<10).first { !fingers.values.contains($0) } ?? 9 }
     let over = type == "touchEnd" ? touches : []
     let down = (event?.allTouches ?? touches).filter { fingers[$0] != nil && !over.contains($0) }
-    let points: [[String: Any]] = type == "touchCancel" ? [] : down.map { let p = $0.location(in: picture); return ["x": p.x, "y": p.y, "id": fingers[$0]!] }
+    let points: [[String: Any]] = type == "touchCancel" ? [] : down.map { let p = $0.location(in: picture); return ["x": p.x / zoom, "y": p.y / zoom, "id": fingers[$0]!] }
     send("Input.dispatchTouchEvent", ["type": type, "touchPoints": points])
     if type == "touchEnd" || type == "touchCancel" { for t in touches { fingers[t] = nil } }
   }
-  fileprivate func scroll(to p: CGPoint) { run("scrollTo(\(p.x), \(p.y))") }
+  fileprivate func scroll(to p: CGPoint) { run("scrollTo(\(p.x / zoom), \(p.y / zoom))") }
+  /// How large the page is shown. One made for desktop screens is 980 wide and shrunk to fit.
+  private var zoom: CGFloat = 1, pageSize = CGSize.zero
+  private func measure() { scroller.contentSize = CGSize(width: max(pageSize.width * zoom, viewport.width), height: pageSize.height * zoom) }
 
   private var field: String?, isLine = false
   open override var canBecomeFirstResponder: Bool { true }
