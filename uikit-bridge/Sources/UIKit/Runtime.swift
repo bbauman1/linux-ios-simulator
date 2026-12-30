@@ -348,7 +348,8 @@ final class _Classes: @unchecked Sendable {
         var names: Set<String> = [], s: AnyClass? = parent
         while let k = s, k != NSObject.self, bySwift[ObjectIdentifier(k)].map({ byClass[$0] == nil }) ?? true {
             guard let m = own(k) else { return p.entries }
-            names.formUnion(m.names); s = _getSuperclass(k)
+            s = _getSuperclass(k)
+            if !(s.map(p.matches) ?? false) { names.formUnion(m.names) }
         }
         if let s, p.matches(s) { return p.entries }  // one of UIKit's own classes conforms, whose methods Objective-C calls
         return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
