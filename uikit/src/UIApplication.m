@@ -322,8 +322,6 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 
 static UIApplication *gApp;
 
-NSNotificationName const UIWindowDidBecomeVisibleNotification = @"UIWindowDidBecomeVisibleNotification", UIWindowDidBecomeHiddenNotification = @"UIWindowDidBecomeHiddenNotification";
-NSNotificationName const UIWindowDidBecomeKeyNotification = @"UIWindowDidBecomeKeyNotification", UIWindowDidResignKeyNotification = @"UIWindowDidResignKeyNotification";
 const UIBackgroundTaskIdentifier UIBackgroundTaskInvalid = 0;
 #define NOTE(n) NSNotificationName const UIApplication##n = @"UIApplication" #n;
 NOTE(DidFinishLaunchingNotification) NOTE(DidBecomeActiveNotification) NOTE(WillResignActiveNotification) NOTE(DidEnterBackgroundNotification)

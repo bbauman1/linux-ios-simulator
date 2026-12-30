@@ -25,6 +25,4 @@ UIKIT_EXTERN NSNotificationName const UIWindowDidBecomeVisibleNotification, UIWi
 - (void)resignKeyWindow;
 - (void)sendEvent:(UIEvent *)event NS_SWIFT_NAME(sendEvent(_:));
 @end
-/// The object is the window.
-UIKIT_EXTERN NSNotificationName const UIWindowDidBecomeVisibleNotification, UIWindowDidBecomeHiddenNotification, UIWindowDidBecomeKeyNotification, UIWindowDidResignKeyNotification;
 NS_ASSUME_NONNULL_END
