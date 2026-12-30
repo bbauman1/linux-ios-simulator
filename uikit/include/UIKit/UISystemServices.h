@@ -101,11 +101,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)textPasteConfigurationSupporting:(id<UITextPasteConfigurationSupporting>)supporting transformPasteItem:(id<UITextPasteItem>)item;
 @end
 
-/// Rules for the passwords a password manager makes up. There is none here.
-@interface UITextInputPasswordRules : NSObject <NSCopying, NSSecureCoding>
-@property(nonatomic, readonly) NSString *passwordRulesDescriptor;
-+ (instancetype)passwordRulesWithDescriptor:(NSString *)passwordRulesDescriptor;
-@end
 /// There is no dictation, so no phrases arrive.
 @interface UIDictationPhrase : NSObject
 @property(nonatomic, readonly) NSString *text;
