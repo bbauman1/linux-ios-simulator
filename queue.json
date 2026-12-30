@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 294,
-   "branch": "mapkit/real-maps",
-   "sha": "0a4828f6261670145105c863b0625f89bb562271",
-   "title": "Draw real maps in MapKit",
-   "since": 1798614780.0729835
-  },
-  {
    "pr": 289,
    "branch": "viewer/turning",
    "sha": "0350e25487730f6067b0f8c2df757bff0605ff82",
@@ -20,13 +13,6 @@
    "sha": "2fe30713a7dd2bcd28c764c5bfafb6451c7ddcb6",
    "title": "Record each new picture at its own time, and space frames evenly",
    "since": 1798614925.930172
-  },
-  {
-   "pr": 283,
-   "branch": "swiftui/merge",
-   "sha": "439a5cfbee68b8482225fec8375de7c018d1d079",
-   "title": "Match symbols, bars, shadows and disabled controls to iOS",
-   "since": 1798614957.3718698
   },
   {
    "pr": 296,
@@ -51,16 +37,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "424d0c24",
-  "prs": [
-   294,
-   289,
-   295,
-   283
-  ],
-  "since": 1798615201.3462315,
-  "beat": 1798615758.140563
- },
+ "test": null,
  "limit": null
 }
