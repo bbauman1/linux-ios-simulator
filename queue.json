@@ -69,6 +69,13 @@
    "since": 1798658304.8134394,
    "ok": "e042fd843810bd51d7638fd099a451758f848e9c",
    "on": "df01bd883753fd230b960462754c38df71db5fbf"
+  },
+  {
+   "pr": 497,
+   "branch": "glass/speed",
+   "sha": "7520b931da2202f60e65bc7a7373a15b1bdd449a",
+   "title": "Draw glass and materials that don't need each other at the same time",
+   "since": 1798658940.6227596
   }
  ],
  "refused": {
