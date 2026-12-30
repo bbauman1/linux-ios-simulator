@@ -83,6 +83,9 @@
 #import <UIKit/UIDynamicAnimator.h>
 #import <UIKit/UIDragInteraction.h>
 #import <UIKit/UIDropPlaceholder.h>
+#import <UIKit/UITextItem.h>
+#import <UIKit/UIDocument.h>
+#import <UIKit/UIKey.h>
 #import <UIKit/UISystemServices.h>
 #import <UIKit/UITextDragging.h>
 #import <UIKit/UISmallServices.h>

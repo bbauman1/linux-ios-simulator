@@ -8,6 +8,7 @@ typedef NS_ENUM(NSInteger, UIEventSubtype) {
   UIEventSubtypeRemoteControlNextTrack, UIEventSubtypeRemoteControlPreviousTrack, UIEventSubtypeRemoteControlBeginSeekingBackward,
   UIEventSubtypeRemoteControlEndSeekingBackward, UIEventSubtypeRemoteControlBeginSeekingForward, UIEventSubtypeRemoteControlEndSeekingForward,
 };
+typedef NS_ENUM(NSInteger, UIEditingInteractionConfiguration) { UIEditingInteractionConfigurationNone, UIEditingInteractionConfigurationDefault };
 @class UIView, UIEvent, UITouch, UIKeyCommand;
 @protocol UIMenuBuilder;
 @interface UIResponder : NSObject <UIResponderStandardEditActions>
@@ -31,5 +32,8 @@ typedef NS_ENUM(NSInteger, UIEventSubtype) {
 - (nullable id)targetForAction:(SEL)action withSender:(nullable id)sender;
 @property(nullable, nonatomic, readonly) NSArray<UIKeyCommand *> *keyCommands;
 - (void)buildMenuWithBuilder:(id<UIMenuBuilder>)builder;
+/// The nearest one up the responder chain. Every window has its own, and what is typed into text fields and text views is undone there.
+@property(nullable, nonatomic, readonly) NSUndoManager *undoManager;
+@property(nonatomic, readonly) UIEditingInteractionConfiguration editingInteractionConfiguration;
 @end
 NS_ASSUME_NONNULL_END

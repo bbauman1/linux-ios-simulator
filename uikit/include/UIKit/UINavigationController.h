@@ -14,6 +14,15 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
   UIBarButtonSystemItemPause, UIBarButtonSystemItemRewind, UIBarButtonSystemItemFastForward, UIBarButtonSystemItemUndo, UIBarButtonSystemItemRedo,
   UIBarButtonSystemItemClose = 24,
 };
+/// A number, a text or a dot at the corner of a bar button. Colors and font that are nil are the system's.
+@interface UIBarButtonItemBadge : NSObject <NSCopying>
++ (instancetype)badgeWithCount:(NSUInteger)count;
++ (instancetype)badgeWithString:(NSString *)string;
++ (instancetype)indicatorBadge;
+@property(nullable, nonatomic, readonly, copy) NSString *stringValue;
+@property(nullable, nonatomic, copy) UIColor *foregroundColor, *backgroundColor;
+@property(nullable, nonatomic, copy) UIFont *font;
+@end
 @interface UIBarButtonItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
 - (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithImage:(nullable UIImage *)image style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
@@ -43,6 +52,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @property(nonatomic, getter=isSelected) BOOL selected;
 @property(nonatomic) BOOL changesSelectionAsPrimaryAction;
 @property(nullable, nonatomic, copy) NSSet<NSString *> *possibleTitles;
+@property(nullable, nonatomic, copy) UIBarButtonItemBadge *badge;
 @property(nonatomic) UIContextMenuConfigurationElementOrder preferredMenuElementOrder;
 @end
 /// Buttons that belong together.
