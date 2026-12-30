@@ -194,6 +194,8 @@ BOOL SIMAppIsRightToLeft(void) {
   }
   return gRightToLeft;
 }
+@implementation UISceneSizeRestrictions
+@end
 @implementation UIWindowSceneWindowingControlStyle
 + (instancetype)automaticStyle { static id s; return s ?: (s = [self new]); }
 + (instancetype)unifiedStyle { static id s; return s ?: (s = [self new]); }

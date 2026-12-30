@@ -29,4 +29,4 @@ clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGN
 # The framework classes that apps watch, such as AVPlayer, tell their watchers themselves. Observing.swift needs Combine.
 [ -e "$inc/Combine.swiftmodule" ] || build Combine -wmo -swift-version 5 -suppress-warnings $(find "$root/swiftui/Sources/Combine" -name "*.swift" | sort)
 sed 's/_SIMObject/NSObject/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
-build UIKit "$here"/UIKit/*.swift "$root/uikit-bridge/Sources/UIKit/DragDrop.swift" "$out/maps/Observing.swift" "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames}.swift "$out/maps/Observing.swift" "$out/maps/Flow.o"

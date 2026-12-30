@@ -90,7 +90,7 @@ open class IOSurface: NSObject, @unchecked Sendable {
   public convenience init?(properties: [IOSurfacePropertyKey: Any]) { self.init(Dictionary(uniqueKeysWithValues: properties.map { ($0.key.rawValue, $0.value) })) }
   init?(_ p: [String: Any]) {
     func number(_ d: [String: Any], _ key: String) -> Int? { (d["IOSurface" + key] as? NSNumber)?.intValue ?? d["IOSurface" + key] as? Int }
-    func aligned(_ n: Int) -> Int { (n + 15) & ~15 }
+    func aligned(_ n: Int) -> Int { (n + 127) & ~127 }
     var w = Plane(); w.width = number(p, "Width") ?? 0; w.height = number(p, "Height") ?? 0; w.bytesPerElement = number(p, "BytesPerElement") ?? 1
     w.elementWidth = max(1, number(p, "ElementWidth") ?? 1); w.elementHeight = max(1, number(p, "ElementHeight") ?? 1); w.offset = number(p, "Offset") ?? 0
     guard w.width >= 0, w.height >= 0, w.bytesPerElement >= 0, w.offset >= 0 else { return nil }
@@ -110,7 +110,7 @@ open class IOSurface: NSObject, @unchecked Sendable {
     }
     if let wanted = number(p, "AllocSize") { guard wanted >= size else { return nil }; size = wanted }
     guard size > 0 else { return nil }
-    size = (size + 4095) & ~4095
+    size = (size + 16383) & ~16383
     whole = w; planes = list; allocationSize = size; created = p; pixelFormat = UInt32(truncatingIfNeeded: number(p, "PixelFormat") ?? 0); allowsPixelSizeCasting = (p["IOSurfacePixelSizeCastingAllowed"] as? Bool) ?? true
     baseAddress = .allocate(byteCount: size, alignment: 4096); memset(baseAddress, 0, size)
     surfaceID = Self.table.withLock { Self.last += 1; return Self.last }
@@ -198,6 +198,6 @@ public func IOSurfaceGetUseCount(_ s: IOSurfaceRef) -> Int32 { s.localUseCount }
 public func IOSurfaceIsInUse(_ s: IOSurfaceRef) -> Bool { s.isInUse }
 public func IOSurfaceAllowsPixelSizeCasting(_ s: IOSurfaceRef) -> Bool { s.allowsPixelSizeCasting }
 @discardableResult public func IOSurfaceSetPurgeable(_ s: IOSurfaceRef, _ newState: IOSurfacePurgeabilityState, _ oldState: UnsafeMutablePointer<IOSurfacePurgeabilityState>?) -> Int32 { s.setPurgeable(newState, oldState: oldState) }
-public func IOSurfaceGetPropertyMaximum(_ property: CFString) -> Int { ["IOSurfaceWidth", "IOSurfaceHeight"].contains(property as String) ? 16384 : Int(Int32.max) }
-public func IOSurfaceGetPropertyAlignment(_ property: CFString) -> Int { (property as String).hasSuffix("BytesPerRow") ? 16 : (property as String).hasSuffix("Offset") ? 16 : 1 }
+public func IOSurfaceGetPropertyMaximum(_ property: CFString) -> Int { ["IOSurfaceWidth", "IOSurfaceHeight"].contains(property as String) ? 16384 : (property as String).hasSuffix("BytesPerRow") ? 32768 : Int(Int32.max) }
+public func IOSurfaceGetPropertyAlignment(_ property: CFString) -> Int { (property as String).hasSuffix("BytesPerRow") ? 128 : (property as String).hasSuffix("Offset") ? 16384 : 1 }
 public func IOSurfaceAlignProperty(_ property: CFString, _ value: Int) -> Int { let a = IOSurfaceGetPropertyAlignment(property); return (value + a - 1) / a * a }

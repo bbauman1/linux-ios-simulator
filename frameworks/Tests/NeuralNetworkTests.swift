@@ -91,6 +91,15 @@ final class Shifted: NSObject, MPSNNPadding {
     let corner: Float = at(0, 0, 0) + at(1, 0, 0) + at(0, 1, 0) + at(1, 1, 0)
     let mean = MPSCNNPoolingAverage(device: device, kernelWidth: 3, kernelHeight: 3); check(abs(read(run(mean, s))[0] - corner / 4) < 1e-5, "the mean of what is inside"); mean.edgeMode = .zero; check(abs(read(run(mean, s))[0] - corner / 9) < 1e-5, "or with zeros around")
 
+    // Back from a convolution, with the rules measured on Apple's simulator: 1 2 / 3 4 with the kernel 1 2 / 3 4, which is turned
+    func grown(_ stride: Int) -> MPSImage {
+      let source = Source({ let d = MPSCNNConvolutionDescriptor(kernelWidth: 2, kernelHeight: 2, inputFeatureChannels: 1, outputFeatureChannels: 1); d.strideInPixelsX = stride; d.strideInPixelsY = stride; return d }()); for i in 0..<4 { source.w[i] = Float(i + 1) }
+      let l = MPSCNNConvolutionTranspose(device: device, weights: source)
+      l.padding = MPSNNDefaultPadding(method: .sizeFull); l.destinationImageAllocator = MPSImage.defaultAllocator()
+      let small = image(2, 2, 1); var v: [Float] = [1, 2, 3, 4]; small.writeBytes(&v, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0); return run { l.encode(commandBuffer: $0, sourceImage: small) }
+    }
+    check(near(read(grown(1)), [4, 11, 6, 14, 30, 14, 6, 11, 4]), "transposed: \(read(grown(1)))"); check(near(read(grown(2)), [4, 3, 8, 6, 2, 1, 4, 2, 12, 9, 16, 12, 6, 3, 8, 4]), "transposed, two apart: \(read(grown(2)))")
+
     // One pixel at a time
     check(near(Array(read(run(MPSCNNSoftMax(device: device), s))[48..<54]), softmax), "softmax"); check(near(Array(read(run(MPSCNNLogSoftMax(device: device), s))[48..<54]), softmax.map { log($0) }), "its logarithm")
     let formulas: [(MPSCNNNeuronType, (Float) -> Float)] = [(.reLU, { max($0, 0) + 0.7 * min($0, 0) }), (.linear, { 0.7 * $0 + 0.3 }), (.sigmoid, { 1 / (1 + exp(-$0)) }), (.hardSigmoid, { min(max(0.7 * $0 + 0.3, 0), 1) }), (.tanH, { 0.7 * tanh(0.3 * $0) }), (.absolute, { abs($0) }), (.softPlus, { (x: Float) -> Float in 0.7 * log(1 + exp(0.3 * x)) }), (.softSign, { $0 / (1 + abs($0)) }), (.ELU, { $0 >= 0 ? $0 : 0.7 * (exp($0) - 1) }), (.reLUN, { min(max($0, 0) + 0.7 * min($0, 0), 0.3) })]
@@ -99,7 +108,7 @@ final class Shifted: NSObject, MPSNNPadding {
     let near5 = MPSCNNCrossChannelNormalization(device: device, kernelSize: 5); near5.alpha = 0.5; near5.beta = 0.75; near5.delta = 1; let sum = [1, 2, 3, 4, 5].reduce(Float(0)) { $0 + at(1, 1, $1) * at(1, 1, $1) }; check(abs(read(run(near5, s))[(6 + 1) * 6 + 3] - at(1, 1, 3) / pow(1 + 0.1 * sum, 0.75)) < 1e-4, "neighbouring channels")
     let local = MPSCNNLocalContrastNormalization(device: device, kernelWidth: 3, kernelHeight: 3); local.alpha = 1; local.delta = 0; var around: [Float] = []; for y in 1...3 { for x in 1...3 { around.append(at(x, y, 2)) } }; let mid: Float = around.reduce(0, +) / 9, spread: Float = around.reduce(Float(0)) { (r: Float, k: Float) -> Float in r + (k - mid) * (k - mid) } / 9; check(abs(read(run(local, s))[(2 * 6 + 2) * 6 + 2] - (at(2, 2, 2) - mid) / spread.squareRoot()) < 1e-3, "local contrast")
     let twice = run(MPSCNNUpsamplingNearest(device: device, integerScaleFactorX: 2, integerScaleFactorY: 3), s); check(twice.width == 12 && twice.height == 15 && read(twice)[(4 * 12 + 3) * 6 + 2] == at(1, 1, 2), "larger, with sharp edges")
-    let ends = read(run(MPSCNNUpsamplingBilinear(device: device, integerScaleFactorX: 2, integerScaleFactorY: 2, alignCorners: true), s)); check(abs(ends[11 * 6] - at(5, 0, 0)) < 1e-5 && abs(ends[9 * 12 * 6] - at(0, 4, 0)) < 1e-5, "larger and smooth, the corners in place")
+    let ends = read(run(MPSCNNUpsamplingBilinear(device: device, integerScaleFactorX: 3, integerScaleFactorY: 3, alignCorners: true), s)); check(abs(ends[17 * 6] - at(5, 0, 0)) < 1e-5 && abs(ends[14 * 18 * 6] - at(0, 4, 0)) < 1e-5, "larger and smooth, the corners in place")
     let sums = run { MPSCNNAdd(device: device).encode(commandBuffer: $0, primaryImage: s, secondaryImage: s) }; check(near(read(sums), all.map { $0 * 2 }), "sums")
 
     // A network
