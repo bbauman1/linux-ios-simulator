@@ -74,7 +74,7 @@ NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberForm
 NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut
 NSDateFormatterNoStyle none|NSDateFormatterShortStyle short|NSDateFormatterMediumStyle medium|NSDateFormatterLongStyle long|NSDateFormatterFullStyle full'''
 # Selectors whose documented Swift name isn't what the compiler would work out. Those with __ are wrapped in Foundation/Files.swift.
-METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
+METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)|sortedArrayUsingDescriptors: sortedArray(using:)', 'NSMutableArray': 'sortUsingDescriptors: sort(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
 postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)
 addObserverForName:object:queue:usingBlock: addObserver(forName:object:queue:using:)''',
 'NSFileManager': '''URLsForDirectory:inDomains: urls(for:in:)|URLForDirectory:inDomain:appropriateForURL:create:error: __url(for:in:appropriateFor:create:)

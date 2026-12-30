@@ -50,3 +50,21 @@ extension DateFormatter {
 extension FileWrapper {
   public func write(to url: URL, options: WritingOptions = []) throws { try write(to: url, options: options, originalContentsURL: nil) }
 }
+
+private nonisolated(unsafe) let sortKeyPath = malloc(1)!
+extension NSSortDescriptor {
+  /// Only properties that Objective-C sees have the name that sorting needs.
+  public convenience init<Root, Value>(keyPath: KeyPath<Root, Value>, ascending: Bool) {
+    self.init(key: Self.key(of: keyPath), ascending: ascending)
+    objc_setAssociatedObject(self, sortKeyPath, keyPath, .OBJC_ASSOCIATION_RETAIN)
+  }
+  public convenience init<Root, Value>(keyPath: KeyPath<Root, Value>, ascending: Bool, comparator: @escaping (Any, Any) -> ComparisonResult) {
+    self.init(key: Self.key(of: keyPath), ascending: ascending, comparator: comparator)
+    objc_setAssociatedObject(self, sortKeyPath, keyPath, .OBJC_ASSOCIATION_RETAIN)
+  }
+  public var keyPath: AnyKeyPath? { objc_getAssociatedObject(self, sortKeyPath) as? AnyKeyPath }
+  private static func key(of path: AnyKeyPath) -> String {
+    guard let key = path._kvcKeyPathString else { fatalError("NSSortDescriptor needs a key path of @objc properties, and \(path) isn't") }
+    return key
+  }
+}
