@@ -37,7 +37,7 @@ import Testing
 
     @Test func offersOnlyTheListedFonts() throws {
         defer { try? FileManager.default.removeItem(atPath: folder) }
-        for (name, text) in [("Listed.ttf", ""), ("Other.ttf", ""), ("Info.plist", "<plist><dict><key>UIAppFonts</key><array><string>Listed.ttf</string><string>Missing.ttf</string></array></dict></plist>")] {
+        for (name, text) in [("Listed.ttf", ""), ("Other.ttf", ""), ("Info.plist", "<plist><dict><key>UIAppFonts</key><array><string>Listed.ttf</string><string>Listed.ttf</string><string></string><string>Missing.ttf</string></array></dict></plist>")] {
             try Files.writeIfChanged(text, to: folder + "/App.app/" + name)
         }
         let product = BuiltProduct(target: "App/App", kind: .application, path: folder + "/App.app", executable: folder + "/App.app/App",
