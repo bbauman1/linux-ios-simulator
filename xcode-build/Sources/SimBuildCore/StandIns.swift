@@ -65,7 +65,7 @@ public struct StandIn {
     /// Classes without methods of their own, and text constants
     private mutating func addObjectiveC(from folder: String, importing: [String]) {
         var classes: [String] = [], constants: [String] = []
-        for file in Files.walk(folder, skip: { _ in false }) where file.hasSuffix(".h") && !file.hasSuffix("-Swift.h") {
+        for file in Files.walk(folder, skip: { _ in false }) where ["h", "hh", "hpp"].contains(file.pathExtension) && !file.hasSuffix("-Swift.h") {
             let text = readText(folder.appending(path: file)) ?? "", found = Self.objectiveC(in: MetalNames.removed(from: text))
             metal += MetalNames.functions(in: text)
             classes += found.classes; constants += found.constants
@@ -255,7 +255,7 @@ enum SwiftInterface {
     }
     struct Writer {
         let module: String, hasHeaders: Bool, superclasses: [String: String]
-        var output: [String] = [], kinds: [String: Kind] = [:]
+        var output: [String] = [], kinds: [String: Kind] = [:], aliases: [String: String] = [:]
         init(module: String, hasHeaders: Bool, superclasses: [String: String]) { self.module = module; self.hasHeaders = hasHeaders; self.superclasses = superclasses }
 
         private static func name(_ rest: String) -> String { String(rest.prefix { !" :<{(".contains($0) }) }
@@ -264,6 +264,10 @@ enum SwiftInterface {
         private static let types: Set<String> = ["class", "struct", "enum", "actor"]
 
         mutating func collect(_ nodes: [Node], in path: String) {
+            for node in nodes where node.keyword == "typealias" && path.isEmpty {
+                let halves = SwiftInterface.pieces(node.rest, at: "=")
+                if halves.count == 2 { aliases[halves[0]] = halves[1] }
+            }
             for node in nodes where node.hasBlock {
                 if node.keyword == "extension" { collect(node.children, in: own(Self.name(node.rest))); continue }
                 guard Self.types.contains(node.keyword) else { continue }
@@ -337,6 +341,8 @@ enum SwiftInterface {
         private mutating func write(_ node: Node, in kind: Kind?, path: String, indent: String, isProtocol: Bool) {
             func put(_ text: String) { output.append(indent + (node.attributes + [text]).joined(separator: " ")) }
             func label(_ name: String) -> String { (path.isEmpty ? module : path) + "." + name.replacingOccurrences(of: "\"", with: "") }
+            // What the class below does is better than nothing.
+            if node.modifiers.contains("override"), ["var", "func", "subscript"].contains(node.keyword) { return }
             switch node.keyword {
             case "#", "typealias", "associatedtype", "case", "operator", "precedencegroup", "macro":
                 if node.keyword == "typealias", let kind, kind.keyword == "enum",
@@ -420,6 +426,7 @@ enum SwiftInterface {
                 else { return stop }
             }
             if kind.keyword == "class", var parent = kind.parents.first {
+                parent = aliases[own(parent)] ?? parent
                 let isObjectiveC = superclasses[own(parent)] != nil
                 if isObjectiveC {
                     // Apple's class at the end of the library's own ones
@@ -462,7 +469,7 @@ enum MetalNames {
         text = replace(text, "\\bMTL\\w+ *\\*", "NSObject *")
         text = replace(text, "\\bMTL\\w*Handler\\b", "id")
         let protocols = Set(matches(text, "(?:id *<|@protocol +)(MTL\\w+|CAMetalDrawable)").map { $0[1] }).sorted()
-        text = replace(text, "(?<!id<)(?<!id <)(?<!@protocol )\\bMTL\\w+\\b", "NSUInteger")
+        text = replace(text, "(?<!id<)(?<!id <)(?<!@protocol )\\bMTL\\w+\\b(?! *\\()", "NSUInteger")
         guard !protocols.isEmpty else { return text }
         let forward = "\n@protocol " + protocols.joined(separator: ", ") + ";\n"
         // After the last import

@@ -1,7 +1,8 @@
 // Objective-C code that imports Foundation as a module, as many apps do.
+#include <sys/mount.h>
 @import Foundation;
 #import <Foundation/Foundation.h>
-#include <sys/mount.h>
+
 #if !TARGET_OS_IPHONE || !TARGET_OS_SIMULATOR
 #error This should look like the iOS simulator
 #endif

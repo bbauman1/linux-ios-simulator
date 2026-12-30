@@ -5,12 +5,15 @@
 #import <Foundation/NSString.h>
 #ifndef __swift__
 #include <dispatch/dispatch.h>
+#include <os/log.h>
 #endif
 #pragma clang assume_nonnull begin
-#ifndef __swift__
 typedef NSString *NSFileAttributeKey, *NSFileAttributeType;
 /// Files aren't encrypted here, so these only go along with a file's other attributes.
 typedef NSString *NSFileProtectionType;
+#ifdef __swift__
+typedef uint8_t os_log_type_t;  // os/log.h has it for Objective-C, which Apple's Foundation brings along
+#else
 FOUNDATION_EXPORT NSString *const NSFileProtectionKey;
 FOUNDATION_EXPORT NSFileProtectionType const NSFileProtectionNone, NSFileProtectionComplete, NSFileProtectionCompleteUnlessOpen,
     NSFileProtectionCompleteUntilFirstUserAuthentication;

@@ -1,4 +1,7 @@
 #pragma once
+#if defined(__OBJC__) && !defined(__swift__)
+#import <Foundation/Foundation.h>
+#endif
 #include_next <sys/mount.h>
 #include <mntent.h>
 #include <stdint.h>
@@ -69,4 +72,9 @@ static inline int sim_statfs(const char *path, struct sim_statfs *to) {
 #ifndef __swift__  // Swift's Darwin module has its own.
 #define statfs sim_statfs
 #define getmntinfo sim_getmntinfo
+#endif
+// This header brings glibc's macro, and Apple's code uses the name for _Nonnull. See Foundation/AppleNames.h.
+#if defined(__OBJC__) && !defined(__swift__)
+#undef __nonnull
+#define __nonnull _Nonnull
 #endif
