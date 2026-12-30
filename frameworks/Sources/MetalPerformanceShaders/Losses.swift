@@ -89,7 +89,7 @@ open class MPSCNNLossLabels: MPSState {
   public convenience init(device: any MTLDevice, lossImageSize: MTLSize, labelsDescriptor: MPSCNNLossDataDescriptor, weightsDescriptor: MPSCNNLossDataDescriptor?) { self.init(device: device, lossImageSize: lossImageSize, labelsImage: labelsDescriptor.image(device), weightsImage: weightsDescriptor?.image(device)) }
   public convenience init(device: any MTLDevice, labelsDescriptor: MPSCNNLossDataDescriptor) { self.init(device: device, lossImageSize: MTLSize(width: 1, height: 1, depth: 1), labelsDescriptor: labelsDescriptor, weightsDescriptor: nil) }
   open func labelsImage() -> MPSImage { labels }
-  open func weightsImage() -> MPSImage? { weights }
+  open func weightsImage() -> MPSImage! { weights }
   open func lossImage() -> MPSImage { loss }
 }
 
@@ -114,7 +114,7 @@ open class MPSCNNLoss: MPSCNNKernel {
     encode(commandBuffer: b, sourceImages: s, labels: labels, destinationImages: d); return d
   }
   open func encode(commandBuffer b: any MTLCommandBuffer, sourceImages s: [MPSImage], labels: [MPSCNNLossLabels], destinationImages d: [MPSImage]) {
-    nonisolated(unsafe) let s = s, l = labels, d = d; let loss = loss, weighted = !l.isEmpty && l.allSatisfy { $0.weightsImage() != nil }
+    nonisolated(unsafe) let s = s, l = labels, d = d; let loss = loss, weighted = !l.isEmpty && l.allSatisfy { ($0.weightsImage() as MPSImage?) != nil }
     _simRun(b) { loss.batch(s, l.map { $0.labelsImage() }, weighted ? l.map { $0.weightsImage()! } : nil, s.map { _ in loss.weight }) { i, all, slope, _ in
       slope.write(d[i], 0, 0, 0, 0); let to = l[i].lossImage(); (all.data.count > 1 && to.width * to.height * to.featureChannels == 1 ? Tensor(1, 1, 1, data: [all.data.reduce(0, +)]) : all).write(to, 0, 0, 0, 0)
     } }
