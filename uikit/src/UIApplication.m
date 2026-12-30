@@ -120,7 +120,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
       if ([v isKindOfClass:[UIScrollView class]]) [(UIScrollView *)v simTouchDown];
       for (UIGestureRecognizer *g in v.gestureRecognizers) {
         id<UIGestureRecognizerDelegate> d = g.delegate;
-        if (!g.enabled) continue;
+        if (!g.enabled || ![g.allowedTouchTypes containsObject:@(t.type)]) continue;
         if ([d respondsToSelector:@selector(gestureRecognizer:shouldReceiveTouch:)] && ![d gestureRecognizer:g shouldReceiveTouch:t]) continue;
         [gs addObject:g];
       }
@@ -194,6 +194,11 @@ BOOL SIMAppIsRightToLeft(void) {
   }
   return gRightToLeft;
 }
+@implementation UIWindowSceneWindowingControlStyle
++ (instancetype)automaticStyle { static id s; return s ?: (s = [self new]); }
++ (instancetype)unifiedStyle { static id s; return s ?: (s = [self new]); }
++ (instancetype)minimalStyle { static id s; return s ?: (s = [self new]); }
+@end
 @implementation UIApplication (UIRemoteNotifications)
 - (BOOL)isRegisteredForRemoteNotifications { return NO; }
 - (void)registerForRemoteNotifications {
@@ -327,6 +332,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   NSMutableArray *a = [_visible mutableCopy];
   if (SIMKeyboardWindow()) [a removeObjectIdenticalTo:SIMKeyboardWindow()];
   if (SIMBannerWindow()) [a removeObjectIdenticalTo:SIMBannerWindow()];
+  if (SIMQuestionWindow()) [a removeObjectIdenticalTo:SIMQuestionWindow()];
   return a;
 }
 - (BOOL)supportsAlternateIcons { return YES; }
@@ -404,16 +410,34 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   // An app that starts with SwiftUI's App always has a scene, also without the key in its Info.plist.
   if (scenes || gLaunched) [self simConnectScene:d];
   if (gLaunched) { gLaunched(); gLaunched = nil; }
-  self.applicationState = UIApplicationStateActive;
-  if (_session) {
-    UIScene *s = _session.scene;
-    s.activationState = UISceneActivationStateForegroundActive;
-    if ([s.delegate respondsToSelector:@selector(sceneDidBecomeActive:)]) [s.delegate sceneDidBecomeActive:s];
-    Tell(UISceneDidActivateNotification, s);
-  } else if ([d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
-    [d applicationDidBecomeActive:self];
+  [self simSetActive:YES];
+}
+- (void)simSetActive:(BOOL)active {
+  UIApplicationState state = active ? UIApplicationStateActive : UIApplicationStateInactive;
+  if (_applicationState == state) return;
+  id<UIApplicationDelegate> d = self.delegate;
+  UIScene *s = _session.scene;
+  if (active) {
+    self.applicationState = state;
+    if (s) {
+      s.activationState = UISceneActivationStateForegroundActive;
+      if ([s.delegate respondsToSelector:@selector(sceneDidBecomeActive:)]) [s.delegate sceneDidBecomeActive:s];
+      Tell(UISceneDidActivateNotification, s);
+    } else if ([d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
+      [d applicationDidBecomeActive:self];
+    }
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:self];
+    return;
   }
-  [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:self];
+  if (s) {
+    if ([s.delegate respondsToSelector:@selector(sceneWillResignActive:)]) [s.delegate sceneWillResignActive:s];
+    Tell(UISceneWillDeactivateNotification, s);
+    s.activationState = UISceneActivationStateForegroundInactive;
+  } else if ([d respondsToSelector:@selector(applicationWillResignActive:)]) {
+    [d applicationWillResignActive:self];
+  }
+  [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:self];
+  self.applicationState = state;
 }
 // A window with the storyboard's first screen, given to the delegate before it hears of the launch.
 - (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate {
@@ -613,8 +637,9 @@ void SIMSendTouch(UITouchPhase phase, NSInteger ident, CGPoint p, NSTimeInterval
       t.simPrevious = p;
       BOOL again = now - lastUp < 0.35 && hypot(p.x - lastPoint.x, p.y - lastPoint.y) < 45;
       t.tapCount = again ? lastCount + 1 : 1;
-      for (UIWindow *w in [gApp.simWindows sortedArrayUsingComparator:^(UIWindow *a, UIWindow *b) {
-             return [@(b.windowLevel) compare:@(a.windowLevel)]; }])
+      // The one in front first: of two on the same level, that is the later one.
+      for (UIWindow *w in [gApp.simWindows sortedArrayWithOptions:NSSortStable usingComparator:^(UIWindow *a, UIWindow *b) {
+             return [@(a.windowLevel) compare:@(b.windowLevel)]; }].reverseObjectEnumerator)
         if ([w hitTest:p withEvent:nil]) { t.window = w; break; }
       gTouches[@(ident)] = t;
       [SIMEditMenu touchBeganAt:p];
@@ -789,4 +814,21 @@ int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *dele
     SIMFrame();
   }
   return 0;
+}
+
+// The C library, Swift's calendar and a viewer that sets a time zone go by TZ. GNUstep looks at /etc/timezone instead, so
+// date formatters would show other hours than the rest of the app.
+__attribute__((constructor)) void SIMReadTimeZone(void) {
+  const char *tz = getenv("TZ");
+  if (!tz || !*tz) return;
+  @autoreleasepool {
+    NSTimeZone *z = [NSTimeZone timeZoneWithName:@(tz + (*tz == ':'))];
+    if (!z) return;
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    NSMutableDictionary *a = [[d volatileDomainForName:NSArgumentDomain] mutableCopy] ?: [NSMutableDictionary new];
+    a[@"Local Time Zone"] = z.name;
+    [d removeVolatileDomainForName:NSArgumentDomain];
+    [d setVolatileDomain:a forName:NSArgumentDomain];
+    [NSTimeZone resetSystemTimeZone];
+  }
 }

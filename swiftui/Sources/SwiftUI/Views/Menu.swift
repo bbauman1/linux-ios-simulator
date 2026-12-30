@@ -99,12 +99,13 @@ final class FloatingItem: UnaryItem {
             from.origin.y = max(min(from.minY, area.maxY - from.height - gap - size.height), area.minY)
         }
         var x: CGFloat
-        // On glass a menu lies over its button, with the top or bottom in the same place, and in the middle or with one side aligned.
+        // On glass a menu lies over its button, with the top or bottom in the same place, and in the middle as far as
+        // 16 points at the sides of the screen allow that.
         let covers = usesGlass && anchor.style == .menu
         if isMenu, !covers {
             x = from.midX - size.width / 2
             if let end = anchor.titleEnd, from.midX > area.midX { x = end + 16 - size.width }
-        } else if covers, from.midX - size.width / 2 >= area.minX, from.midX + size.width / 2 <= area.maxX { x = from.midX - size.width / 2 }
+        } else if covers { x = max(min(from.midX - size.width / 2, area.maxX - 8 - size.width), area.minX + 8) }
         else { x = from.midX > area.midX ? from.maxX - size.width : from.minX }
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
         let fitsBelow = from.maxY + gap + size.height <= area.maxY, fitsAbove = from.minY - gap - size.height >= area.minY
@@ -564,6 +565,8 @@ struct MenuStyleBox { let make: @MainActor (MenuStyleConfiguration) -> AnyView }
 private struct MenuStyleKey: EnvironmentKey { static var defaultValue: MenuStyleBox? { nil } }
 extension EnvironmentValues { var menuStyle: MenuStyleBox? { get { self[MenuStyleKey.self] } set { self[MenuStyleKey.self] = newValue } } }
 extension View {
+    /// A phone's menus show no indicator either way.
+    nonisolated public func menuIndicator(_ visibility: Visibility) -> some View { self }
     nonisolated public func menuStyle<S: MenuStyle>(_ style: S) -> some View {
         environment(\.menuStyle, style is DefaultMenuStyle || style is ButtonMenuStyle ? nil : MenuStyleBox { AnyView(style.makeBody(configuration: $0)) })
     }

@@ -145,7 +145,7 @@ import Foundation
             host.size = size
             host.safeAreaInsets = insets(event)
             host.updateEnvironment { [size] in Self.setSizeClasses(&$0, size) }
-            statusBar = StatusBar(size: size, safeTop: event.safe_top, version: host.environment.systemVersion, isDark: isDark)
+            statusBar = StatusBar(size: size, insets: insets(event), version: host.environment.systemVersion, isDark: isDark)
             needsRender = true
             simlink_reply_ok(link, id)
         case SIMLINK_APPEARANCE:
@@ -167,7 +167,7 @@ import Foundation
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
         Self.setSizeClasses(&values, size)
-        statusBar = StatusBar(size: size, safeTop: event.safe_top, version: values.systemVersion, isDark: isDark)
+        statusBar = StatusBar(size: size, insets: insets(event), version: values.systemVersion, isDark: isDark)
         host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true

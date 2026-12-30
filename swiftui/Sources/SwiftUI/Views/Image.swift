@@ -17,8 +17,8 @@ public struct Image: View, Equatable, Sendable {
     /// Draws all of the symbol, whatever the value.
     nonisolated public init(systemName: String, variableValue: Double?) { source = .system(systemName) }
     nonisolated init(pixels: PixelImage?, scale: CGFloat, label: Text?) { source = .pixels(pixels, scale: scale, label: label) }
-    nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(name) }
-    nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(name) }
+    nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)) }
+    nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)) }
     nonisolated public func resizable(capInsets: EdgeInsets = EdgeInsets(), resizingMode: ResizingMode = .stretch) -> Image { var copy = self; copy.isResizable = true; copy.capInsets = capInsets == EdgeInsets() ? nil : capInsets; copy.isTiled = resizingMode == .tile; return copy }
     nonisolated public func renderingMode(_ mode: TemplateRenderingMode?) -> Image { var copy = self; copy.renderingMode = mode; return copy }
     nonisolated public func interpolation(_ interpolation: Interpolation) -> Image { self }
@@ -66,7 +66,7 @@ extension Image {
     func inline(_ font: ResolvedFont, _ paint: Paint, _ env: EnvironmentValues) -> ResolvedText.InlineImage? {
         guard let host = env.editing?.host else { return nil }
         let tint = renderingMode == .template ? paint : nil
-        switch source {
+        switch found {
         case .system(let name):
             let request = SymbolRequest(name: env.directed(name), font: font, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2), side = (font.size * 1.2).rounded()
             let metrics = host.symbolMetrics(request) ?? SymbolMetrics(size: CGSize(width: side, height: side), baseline: side / 5)
@@ -81,6 +81,9 @@ extension Image {
     }
 }
 extension Image: PrimitiveView {
+    /// An app's own symbols are drawn like the system's.
+    fileprivate var found: Source { if case .named(let name) = source, CustomSymbol.isOwn(name) { .system(CustomSymbol.prefix + name) } else { source } }
+    private var isTinted: Bool { if case .system = found { renderingMode != .original } else { renderingMode == .template } }
     func makeNode(_ context: NodeContext) -> Node {
         LeafNode(context) { node, view in
             let image = view as! Image, env = node.env
@@ -88,7 +91,7 @@ extension Image: PrimitiveView {
             var baseline: CGFloat?, outline: CGRect?
             // How far a symbol reaches into the margins of its list row at the top and bottom, so that the text sets the row's height.
             var reach: CGFloat = 0
-            switch image.source {
+            switch image.found {
             case .system(let plain):
                 // The variants that the environment asks for, where the symbol has them.
                 let name = env.symbolVariants.suffixes.reduce(plain) { let next = $0 + "." + $1; return !$0.hasSuffix("." + $1) && node.host.hasSymbol(next) ? next : $0 }
@@ -122,7 +125,7 @@ extension Image: PrimitiveView {
                                    content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
             if env.placeholder != nil { item.opacity = placeholderOpacity }
             item.traits.isImage = true
-            return item
+            return image.isTinted ? ForegroundStyle().effects(in: env).applied(to: item, node) : item
         }
     }
 }
@@ -158,10 +161,22 @@ public struct Label<Title: View, Icon: View>: View {
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.padding(.vertical, -6).accessibilityHidden(true) }
         case .both:
             HStack(spacing: isInList ? 16 : 8) {
-                Group { if isInList { icon.foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28) } else { icon } }.accessibilityHidden(true)
+                Group { if isInList, usesGlass {
+                    ListIconLayout { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())) }
+                } else if isInList { icon.foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28) } else { icon } }.accessibilityHidden(true)
                 title
             }
         }
+    }
+}
+/// Icons in the lists of iOS 27.2 are centered in 24 points, and reach a little into the margins of a row instead of making it taller.
+private struct ListIconLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        return CGSize(width: 24, height: max(height - 8, min(height, 20)))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews { view.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: .unspecified) }
     }
 }
 extension Label where Title == Text, Icon == Image {

@@ -54,6 +54,7 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
   BOOL started = NO;
   double clockOffset = NAN;  // from the viewer's touch clock to ours
   double frameStart = 0;
+  int quiet = 0;  // frames in a row that had nothing new to show
   for (;;) @autoreleasepool {
     // Frames start 1/60 s apart, not that long after a late one. After a pause the count starts again.
     double now = SIMNow();
@@ -62,6 +63,7 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
     simlink_event e;
     int more;
     while ((more = simlink_next(link, &e)) == 1) {
+      quiet = 0;
       switch (e.type) {
         case SIMLINK_CONFIGURE:
           if (started) break;
@@ -108,7 +110,8 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
       double t0 = SIMNow();
       SIMFrame();
       double t1 = SIMNow();
-      if (SIMRender()) {
+      BOOL drew = SIMRender();
+      if (drew) {
         double t2 = SIMNow();
         SrSurface *s = SIMScreenSurface();
         int64_t stride;
@@ -116,24 +119,18 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
         simlink_send_frame(link, px, sr_surface_pixel_width(s), sr_surface_pixel_height(s), (size_t)stride, SIMLINK_RGBA8);
         FrameTimes(t1 - t0, t2 - t1, SIMNow() - t2);
       }
+      quiet = drew || SIMFiniteAnimations > 0 || !SIMFrameWorkIsIdle() ? 0 : quiet + 1;
+      // The second one also has what the main queue and timers did after the first.
+      if (quiet > 1) {
+        for (NSNumber *n in waiting) simlink_reply_ok(link, n.longLongValue);
+        [waiting removeAllObjects];
+      }
     }
     double left = 1 / 60.0 - (SIMNow() - frameStart);
     // Serve the main queue and timers until the next frame is due.
     [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:MAX(0, left)]];
     left = 1 / 60.0 - (SIMNow() - frameStart);
     if (left > 0) usleep((useconds_t)(left * 1e6));  // the run loop returns at once when it has no sources
-    if (started && SIMFiniteAnimations <= 0 && SIMFrameWorkIsIdle()) {
-      SIMFrame();
-      if (!SIMRender()) {  // the last frame sent is the final one
-        for (NSNumber *n in waiting) simlink_reply_ok(link, n.longLongValue);
-        [waiting removeAllObjects];
-      } else {
-        SrSurface *s = SIMScreenSurface();
-        int64_t stride;
-        const void *px = sr_surface_pixels(s, &stride);
-        simlink_send_frame(link, px, sr_surface_pixel_width(s), sr_surface_pixel_height(s), (size_t)stride, SIMLINK_RGBA8);
-      }
-    }
   }
 }
 #endif

@@ -91,7 +91,7 @@ struct ChartSummary: Identifiable {
   }
   private static func value(_ members: [ChartModel.Placed], _ isLying: Bool) -> Text {
     let data = members.compactMap { placed -> _ChartValue? in
-      let mark = placed.mark, own = isLying ? mark.x : mark.y
+      let mark = placed.mark, own = isLying ? mark.xEnd ?? mark.x : mark.yEnd ?? mark.y  // of a range the far end
       // The color of a rectangle is its value.
       if mark.kind == .rectangle, let number = mark.styleBy?.value.number { return .number(number) }
       return own?.value
