@@ -111,7 +111,8 @@ wait "$compression"  # Metal unpacks files with it
 wait "$simd"         # and brings simd along
 swift_module Spatial Sources/Spatial -swift-version 5 &
 swift_module Metal Sources/Metal -swift-version 5 -import-underlying-module -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" "$objects/blocks.o" "$objects/numbers.o" -lstdc++ -ldl -lm
-(swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 -suppress-warnings
+([ -z "${SIMRENDER_DIR:-}" ] || after CoreGraphics  # for conversions between color spaces
+ swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 -suppress-warnings
  swift_module MetalPerformanceShadersGraph Sources/MetalPerformanceShadersGraph -swift-version 5 -suppress-warnings) &
 # Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
 if [ "${SIMRENDER_DIR:-}" ]; then

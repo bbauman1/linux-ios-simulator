@@ -1,3 +1,4 @@
+@_exported import CoreGraphics  // the C part, modules/CoreGraphics
 import Foundation
 @_implementationOnly import SimRender
 
@@ -6,9 +7,11 @@ public enum CGLineJoin: Int32, Sendable { case miter, round, bevel }
 public enum CGPathFillRule: Int, Sendable { case winding, evenOdd }
 public enum CGPathDrawingMode: Int32, Sendable { case fill, eoFill, stroke, fillStroke, eoFillStroke }
 public enum CGPathElementType: Int32, Sendable { case moveToPoint, addLineToPoint, addQuadCurveToPoint, addCurveToPoint, closeSubpath }
-public struct CGPathElement {
-    public var type: CGPathElementType
-    public var points: UnsafeMutablePointer<CGPoint>
+public typealias CGPathElement = SIMPathElement
+extension CGPathElement {
+    public init(type: CGPathElementType, points: UnsafeMutablePointer<CGPoint>) { self.init(_kind: type.rawValue, _corners: points) }
+    public var type: CGPathElementType { get { .init(rawValue: _kind) ?? .closeSubpath } set { _kind = newValue.rawValue } }
+    public var points: UnsafeMutablePointer<CGPoint> { get { _corners.assumingMemoryBound(to: CGPoint.self) } set { _corners = .init(newValue) } }
 }
 
 func sr(_ p: CGPoint) -> SrPoint { SrPoint(x: Double(p.x), y: Double(p.y)) }
@@ -107,7 +110,7 @@ public class CGPath: Hashable, @unchecked Sendable {
         sr_path_contains(ref, sr(point.applying(transform.inverted())), rule == .evenOdd)
     }
     /// The older way. The function gets info.
-    public func apply(info: UnsafeMutableRawPointer?, function: (UnsafeMutableRawPointer?, UnsafePointer<CGPathElement>) -> Void) { applyWithBlock { function(info, $0) } }
+    public func apply(info: UnsafeMutableRawPointer?, function: CGPathApplierFunction) { applyWithBlock { function(info, $0) } }
     public func applyWithBlock(_ block: (UnsafePointer<CGPathElement>) -> Void) {
         withoutActuallyEscaping(block) { block in
             var box = block
