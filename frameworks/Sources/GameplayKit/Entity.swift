@@ -1,4 +1,4 @@
-import Foundation
+@_exported import Foundation
 
 open class GKComponent: NSObject, NSCopying {
     public fileprivate(set) weak var entity: GKEntity?

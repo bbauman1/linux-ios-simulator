@@ -91,6 +91,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
+   swift_module CoreML Sources/CoreML -swift-version 6
    swift_module Vision Sources/Vision -swift-version 6) &
 else
   echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText, ImageIO and CoreImage" >&2
@@ -104,6 +105,7 @@ for job in $(jobs -p); do wait "$job"; done
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &
+swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swift-version 5 &
 for job in $(jobs -p); do wait "$job"; done
 swift_module AppIntents Sources/AppIntents -swift-version 5
 swift_module _PhotosCore Sources/_PhotosCore -swift-version 6

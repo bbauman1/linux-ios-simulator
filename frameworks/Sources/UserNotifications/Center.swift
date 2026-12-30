@@ -1,5 +1,5 @@
 import Dispatch
-import Foundation
+@_exported import Foundation
 
 open class UNNotificationSettings: NSObject, @unchecked Sendable {
   public let authorizationStatus: UNAuthorizationStatus

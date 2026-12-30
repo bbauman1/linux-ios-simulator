@@ -1,5 +1,5 @@
 @_exported import CoreLocation
-import Foundation
+@_exported import Foundation
 import FoundationAdditions
 
 public let CKCurrentUserDefaultName = "__defaultOwner__"

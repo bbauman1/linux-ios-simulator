@@ -1,4 +1,4 @@
-import Foundation
+@_exported import Foundation
 
 // Core Haptics on a device without a Taptic Engine, as the iOS simulator is one: apps ask capabilitiesForHardware() and hear no.
 
