@@ -1,27 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 289,
-   "branch": "viewer/turning",
-   "sha": "0350e25487730f6067b0f8c2df757bff0605ff82",
-   "title": "Turn a running device, and never miss a quick edit",
-   "since": 1798614859.1194494
-  },
-  {
-   "pr": 295,
-   "branch": "viewer/recording",
-   "sha": "2fe30713a7dd2bcd28c764c5bfafb6451c7ddcb6",
-   "title": "Record each new picture at its own time, and space frames evenly",
-   "since": 1798614925.930172
-  },
-  {
-   "pr": 296,
-   "branch": "glass/bottom-bar",
-   "sha": "040ad7eb09ffb96c205ce3bb14879d1ceadf0c0d",
-   "title": "Faster see-through pages and small blurs",
-   "since": 1798615412.28454
-  },
-  {
    "pr": 297,
    "branch": "rendering/engine",
    "sha": "269775b7042a4023eb351ebb2354451bb0283a5b",
@@ -36,18 +15,11 @@
    "since": 1798615752.9379652
   }
  ],
- "refused": {},
- "test": {
-  "by": "c49124f6",
-  "prs": [
-   289,
-   295,
-   296,
-   297,
-   298
-  ],
-  "since": 1798615849.1514168,
-  "beat": 1798615849.151417
+ "refused": {
+  "289": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "295": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "296": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
- "limit": null
+ "test": null,
+ "limit": 1
 }
