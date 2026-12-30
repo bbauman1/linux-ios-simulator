@@ -2,6 +2,7 @@ import Dispatch
 import Foundation
 
 extension NSError {
+  public typealias UserInfoKey = String
   /// Apple's NSError() is an error too, though one that says nothing. An extension can't add init(), but this answers to the same call.
   public convenience init(_simulator: Void = ()) { self.init(domain: "", code: 0) }
 }

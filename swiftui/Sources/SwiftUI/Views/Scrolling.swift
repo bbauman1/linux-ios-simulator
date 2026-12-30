@@ -79,24 +79,25 @@ final class ScrollNode<Content: View>: EvaluatingNode {
         return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in offset }, setOffset: { [unowned self] in
             guard offset != $0 else { return }
             offset = $0
-            invalidate()
-        }, stretch: stretch, setStretch: { [unowned self] in
+            host.layoutAgain()
+        }, stretch: { [unowned self] in stretch }, setStretch: { [unowned self] in
             guard stretch != $0 else { return }
             stretch = $0
-            invalidate()
+            host.layoutAgain()
         }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [unowned self] in refresh() }, container: container, memory: memory)]
     }
 }
 final class ScrollItem: UnaryItem {
     let axes: Axis.Set, offset: () -> CGPoint, setOffset: (CGPoint) -> Void, env: EnvironmentValues
     let behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets
-    let stretch: CGSize, setStretch: (CGSize) -> Void
+    var stretch: CGSize { currentStretch() }
+    let currentStretch: () -> CGSize, setStretch: (CGSize) -> Void
     let container: ContainerSize, memory: ScrollMemory
     let paging: PageState, page: (index: Int, set: (Int) -> Void)?, refresh: (() -> Void)?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Void)?, container: ContainerSize, memory: ScrollMemory) {
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: @escaping () -> CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Void)?, container: ContainerSize, memory: ScrollMemory) {
         (self.container, self.memory) = (container, memory)
         (self.paging, self.page, self.refresh) = (paging, page, refresh)
-        (self.stretch, self.setStretch) = (stretch, setStretch)
+        (currentStretch, self.setStretch) = (stretch, setStretch)
         (self.axes, self.offset, self.setOffset, self.env) = (axes, offset, setOffset, env)
         (self.behavior, self.targets, self.margins) = (behavior, targets, margins)
         super.init(base, id: id, env: env)
@@ -351,7 +352,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let selection = selection, isEditing = editMode?.wrappedValue.isEditing == true
         let isPlain = style == .plain, isInset = style != .plain && style != .grouped
         let top: CGFloat = isPlain || title?.isLarge.get() == true ? 0 : 20
-        ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true)) { children in
+        ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(groups) { group in
@@ -451,6 +452,7 @@ private struct ListRow: View {
             .background { traits.list.background ?? AnyView(isPlain ? Color.systemBackground : Color.groupedCell) }
             .background { if isChosen { Color.selectedRow } }
             .modifyItems { RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: traits.delete, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil) }
+            .modifyItems { [item = row.item] in LazyCellItem($0, id: $1, env: $2, source: item) }
     }
 }
 /// Makes the whole row respond when it holds a button, carries swipe to delete, and draws the
