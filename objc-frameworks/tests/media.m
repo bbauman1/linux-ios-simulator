@@ -257,6 +257,43 @@ int main(void) {
     CHECK([[NSURL URLByResolvingBookmarkData:[self_ bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil] options:0 relativeToURL:nil bookmarkDataIsStale:NULL error:nil].path isEqual:@"/proc/self/exe"]);
     NSError *error = nil;
     CHECK(![NSData dataWithContentsOfFile:@"/none" options:NSDataReadingMappedIfSafe error:&error] && error);
+    // Audio: a WAVE file written and read back, then converted to 16 kHz mono
+    AVAudioFormat *stereo = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:48000 channels:2], *mono = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatInt16 sampleRate:16000 channels:1 interleaved:YES];
+    CHECK(stereo.standard && !stereo.interleaved && mono.streamDescription->mBytesPerFrame == 2 && ![stereo isEqual:mono] && [[[AVAudioFormat alloc] initWithSettings:mono.settings] isEqual:mono]);
+    AVAudioPCMBuffer *tone = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stereo frameCapacity:4800];
+    tone.frameLength = 4800;
+    for (int i = 0; i < 4800; i++) tone.floatChannelData[0][i] = 0.5 * sin(i * 2 * M_PI * 440 / 48000), tone.floatChannelData[1][i] = 0;
+    CHECK(tone.audioBufferList->mNumberBuffers == 2 && tone.audioBufferList->mBuffers[1].mDataByteSize == 19200 && !tone.int16ChannelData);
+    NSURL *wav = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"tone-%d.wav", getpid()]]];
+    @autoreleasepool {
+      AVAudioFile *out = [[AVAudioFile alloc] initForWriting:wav settings:@{ AVFormatIDKey: @(kAudioFormatLinearPCM), AVSampleRateKey: @48000, AVNumberOfChannelsKey: @2, AVLinearPCMBitDepthKey: @16 } error:NULL];
+      CHECK([out writeFromBuffer:tone error:NULL] && [out writeFromBuffer:tone error:NULL] && out.length == 9600);
+    }
+    AVAudioFile *whole = [[AVAudioFile alloc] initForReading:wav error:NULL];
+    CHECK(whole.length == 9600 && whole.fileFormat.streamDescription->mBitsPerChannel == 16 && [whole.processingFormat isEqual:stereo]);
+    AVAudioConverter *convert = [[AVAudioConverter alloc] initFromFormat:stereo toFormat:mono];
+    convert.downmix = YES;
+    AVAudioPCMBuffer *piece = [[AVAudioPCMBuffer alloc] initWithPCMFormat:stereo frameCapacity:1000], *converted = [[AVAudioPCMBuffer alloc] initWithPCMFormat:mono frameCapacity:700];
+    NSUInteger frames = 0; double worst = 0; AVAudioConverterOutputStatus state;
+    while ((state = [convert convertToBuffer:converted error:NULL withInputFromBlock:^AVAudioBuffer *(AVAudioPacketCount n, AVAudioConverterInputStatus *s) {
+      if (whole.framePosition >= whole.length) { *s = AVAudioConverterInputStatus_EndOfStream; return nil; }
+      [whole readIntoBuffer:piece error:NULL]; *s = AVAudioConverterInputStatus_HaveData; return piece;
+    }]) == AVAudioConverterOutputStatus_HaveData)
+      for (UInt32 i = 0; i < converted.frameLength; i++, frames++) worst = fmax(worst, fabs(converted.int16ChannelData[0][i] / 32768.0 - 0.25 * sin((frames * 3 % 4800) * 2 * M_PI * 440 / 48000)));
+    CHECK(state == AVAudioConverterOutputStatus_EndOfStream && frames == 3200 && worst < 0.001);
+    CHECK(![whole readIntoBuffer:piece error:&error] && error);
+    AVAudioPlayer *player = [[AVAudioPlayer alloc] initWithContentsOfURL:wav error:NULL];
+    CHECK(fabs(player.duration - 0.2) < 1e-6 && [player play] && player.playing);
+    AVAudioEngine *engine = [AVAudioEngine new]; AVAudioPlayerNode *node = [AVAudioPlayerNode new];
+    [engine attachNode:node]; [engine connect:node to:engine.mainMixerNode format:nil];
+    __block _Atomic int played = 0;
+    [node scheduleFile:whole atTime:nil completionHandler:^{ played++; }]; [node scheduleBuffer:tone completionHandler:^{ played++; }];
+    CHECK([engine startAndReturnError:NULL] && engine.running && node.engine == engine);
+    [node play];
+    for (NSDate *end = [NSDate dateWithTimeIntervalSinceNow:2]; (player.playing || played < 2) && end.timeIntervalSinceNow > 0;) [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+    CHECK(!player.playing && played == 2);
+    CHECK(![[AVAudioFile alloc] initForReading:self_ error:&error] && error.code == 1954115647);
+    [NSFileManager.defaultManager removeItemAtURL:wav error:NULL];
   }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;

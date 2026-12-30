@@ -7,6 +7,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+#import <AVFoundation/AVFAudio.h>
 #import <dispatch/dispatch.h>
 NS_ASSUME_NONNULL_BEGIN
 @class CIImage, AVAssetTrack, AVMetadataItem, AVVideoComposition, AVAudioMix, AVCaptureConnection, AVCaptureOutput, AVCaptureInputPort;

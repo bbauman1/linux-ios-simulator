@@ -39,7 +39,11 @@ typedef double Float64;
 
 typedef signed long CFIndex;
 typedef unsigned long CFTypeID, CFHashCode, CFOptionFlags;
+#ifdef __swift__
+typedef bool Boolean;  // Swift sees Apple's Boolean as Bool
+#else
 typedef unsigned char Boolean;
+#endif
 typedef uint8_t UInt8;
 typedef uint16_t UInt16, UniChar;
 typedef uint32_t UInt32;
@@ -205,12 +209,12 @@ CF_INLINE uint16_t CFSwapInt16BigToHost(uint16_t v) { return __builtin_bswap16(v
 // Run loops. Observers are called around each turn of the NSRunLoop.
 typedef struct SIM_CF(NSRunLoop) __CFRunLoop *CFRunLoopRef;
 typedef struct SIM_CF(id) __CFRunLoopObserver *CFRunLoopObserverRef;
-typedef CFStringRef CFRunLoopMode;
+typedef CFStringRef CFRunLoopMode __attribute__((swift_wrapper(struct)));
 typedef CF_OPTIONS(CFOptionFlags, CFRunLoopActivity) {
   kCFRunLoopEntry = 1, kCFRunLoopBeforeTimers = 2, kCFRunLoopBeforeSources = 4, kCFRunLoopBeforeWaiting = 32, kCFRunLoopAfterWaiting = 64,
   kCFRunLoopExit = 128, kCFRunLoopAllActivities = 0x0FFFFFFFU,
 };
-CF_EXPORT const CFRunLoopMode kCFRunLoopDefaultMode, kCFRunLoopCommonModes;
+CF_EXPORT const CFRunLoopMode kCFRunLoopDefaultMode __attribute__((swift_name("CFRunLoopMode.defaultMode"))), kCFRunLoopCommonModes __attribute__((swift_name("CFRunLoopMode.commonModes")));
 CF_EXPORT CFRunLoopRef CFRunLoopGetMain(void);
 CF_EXPORT CFRunLoopRef CFRunLoopGetCurrent(void);
 CF_EXPORT void CFRunLoopWakeUp(CFRunLoopRef r);
