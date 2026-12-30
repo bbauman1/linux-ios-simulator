@@ -276,7 +276,7 @@ private:
         }
         SkPixmap all;
         // Strips have fixed places, so that the number of cores can't change a pixel.
-        constexpr int kStrip = 192;
+        constexpr int kStrip = 96;
         const int first = area.top() / kStrip, last = (area.bottom() - 1) / kStrip;
         if (first == last || !surface_->peekPixels(&all)) { surface_->getCanvas()->drawPicture(p); return; }
         const SkSurfaceProps props = surface_->props();

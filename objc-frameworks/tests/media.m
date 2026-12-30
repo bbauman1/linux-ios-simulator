@@ -8,7 +8,7 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <Vision/Vision.h>
 static int passed, failed;
-#define CHECK(x) ((x) ? (void)passed++ : (void)(failed++, printf("FAILED line %d: %s\n", __LINE__, #x)))
+#define CHECK(...) ((__VA_ARGS__) ? (void)passed++ : (void)(failed++, printf("FAILED line %d: %s\n", __LINE__, #__VA_ARGS__)))
 static BOOL wait(dispatch_semaphore_t s) {
   for (int i = 0; i < 200; i++) {
     if (!dispatch_semaphore_wait(s, DISPATCH_TIME_NOW)) return YES;
@@ -118,6 +118,42 @@ int main(void) {
       else passed++;
     }
     CHECK([[CIDetector detectorOfType:CIDetectorTypeFace context:nil options:nil] featuresInImage:both].count == 0);
+
+    // Filters
+    void (^dot)(CIImage *, int, int, uint8_t *) = ^(CIImage *i, int x, int y, uint8_t *p) { [context render:i toBitmap:p rowBytes:4 bounds:CGRectMake(x, y, 1, 1) format:kCIFormatRGBA8 colorSpace:NULL]; };
+    uint8_t p[4];
+    CIImage *(^plain)(CGFloat, CGFloat, CGFloat, CGRect) = ^(CGFloat r, CGFloat g, CGFloat b, CGRect at) { return [[CIImage imageWithColor:[CIColor colorWithRed:r green:g blue:b]] imageByCroppingToRect:at]; };
+    CIFilter *code = [CIFilter filterWithName:@"CIQRCodeGenerator"];
+    CHECK(!code.outputImage);
+    [code setValue:[@"https://example.com" dataUsingEncoding:NSUTF8StringEncoding] forKey:@"inputMessage"];
+    CHECK(CGRectEqualToRect(code.outputImage.extent, CGRectMake(0, 0, 27, 27)));
+    dot(code.outputImage, 0, 0, p); CHECK(p[0] == 255 && p[3] == 255);
+    dot(code.outputImage, 1, 1, p); CHECK(p[0] == 0 && p[3] == 255);    // two corners below, two above, none at the lower right
+    dot(code.outputImage, 25, 25, p); CHECK(p[0] == 0);
+    dot(code.outputImage, 2, 24, p); CHECK(p[0] == 255);
+    uint32_t bits[27 * 27];
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    CGContextRef pad = CGBitmapContextCreate(bits, 27, 27, 8, 27 * 4, rgb, kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
+    CGColorSpaceRelease(rgb);
+    [[CIContext contextWithCGContext:pad options:nil] drawImage:code.outputImage inRect:CGRectMake(0, 0, 27, 27) fromRect:code.outputImage.extent];
+    CGContextRelease(pad);
+    CHECK((bits[0] & 0xffffff) == 0xffffff && (bits[27 + 1] & 0xffffff) == 0 && (bits[2 * 27 + 2] & 0xffffff) == 0xffffff);
+
+    CGRect left = CGRectMake(0, 0, 20, 40), all = CGRectMake(0, 0, 40, 40);
+    CIImage *edge = [plain(1, 1, 1, left) imageByCompositingOverImage:plain(0, 0, 0, all)];
+    CIImage *soft = [[edge imageByClampingToExtent] imageByApplyingGaussianBlurWithSigma:3];
+    dot([soft imageByCroppingToRect:all], 0, 0, p); CHECK(p[0] == 255 && p[3] == 255);
+    dot(soft, 19, 20, p); int before = p[0]; dot(soft, 20, 20, p); CHECK(before > 188 && p[0] < 188 && before - p[0] < 25);  // half the light is 188
+    CHECK(CGRectEqualToRect([edge imageByApplyingGaussianBlurWithSigma:2].extent, CGRectMake(-6, -6, 52, 52)));
+    CIImage *(^named)(NSString *, CIImage *, NSDictionary *) = ^(NSString *n, CIImage *i, NSDictionary *v) { return [i imageByApplyingFilter:n withInputParameters:v]; };
+    dot(named(@"CIBlendWithMask", plain(1, 0, 0, all), @{@"inputBackgroundImage": plain(0, 0, 1, all), @"inputMaskImage": edge}), 5, 5, p); CHECK(p[0] == 255 && p[2] == 0);
+    dot(named(@"CIBlendWithMask", plain(1, 0, 0, all), @{@"inputBackgroundImage": plain(0, 0, 1, all), @"inputMaskImage": edge}), 30, 5, p); CHECK(p[0] == 0 && p[2] == 255);
+    dot(named(@"CISourceAtopCompositing", plain(1, 0, 0, all), @{@"inputBackgroundImage": plain(0, 0, 1, left)}), 30, 5, p); CHECK(p[3] == 0);
+    dot(named(@"CIColorMatrix", plain(1, 0, 0, all), @{@"inputRVector": [CIVector vectorWithX:0 Y:0 Z:0 W:0], @"inputGVector": [CIVector vectorWithX:1 Y:0 Z:0 W:0]}), 5, 5, p); CHECK(p[0] == 0 && p[1] == 255 && p[3] == 255);
+    dot(named(@"CIColorControls", plain(1, 0, 0, all), @{@"inputSaturation": @0}), 5, 5, p); CHECK(p[0] == p[1] && p[1] == p[2] && p[0] > 120 && p[0] < 132);
+    dot(named(@"CIMorphologyMaximum", edge, @{@"inputRadius": @2}), 21, 20, p); CHECK(p[0] == 255);
+    dot(named(@"CIMorphologyMaximum", edge, @{@"inputRadius": @2}), 22, 20, p); CHECK(p[0] == 0);
+    CHECK(CGRectEqualToRect(named(@"CILanczosScaleTransform", edge, @{@"inputScale": @0.5}).extent, CGRectMake(0, 0, 20, 20)));
     CVPixelBufferRelease(b);
 
     // Accelerate

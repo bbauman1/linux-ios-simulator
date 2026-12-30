@@ -219,6 +219,20 @@ static void bitmap(void) {
   int first = -1, last = -1, top = 0, foot = 0;
   for (int y = 0; y < 60; y++) { int ink = 0; for (int x = 0; x < 40; x++) ink += p[y * 160 + x * 4 + 3] > 100; if (!ink) continue; if (first < 0) { first = y; top = ink; } last = y; foot = ink; }
   CHECK(last == 19); CHECK(first >= 6 && first <= 8); CHECK(foot > 2 * top);  // the foot of the L is at the bottom
+  // Text without a color of its own takes that of the text before it
+  CGContextClearRect(c, CGRectMake(0, 0, 40, 60));
+  CGContextSetFillColorWithColor(c, UIColor.clearColor.CGColor);
+  NSMutableAttributedString *cut = [Str(@"I", nil) mutableCopy];
+  [cut addAttribute:NSForegroundColorAttributeName value:UIColor.redColor range:NSMakeRange(0, 1)];
+  CTLineDraw(LINE(Line(cut)), c);
+  CGContextClearRect(c, CGRectMake(0, 0, 40, 60));
+  CGContextSetTextPosition(c, 10, 40);
+  cut = [Str(@"L", nil) mutableCopy];
+  [cut addAttribute:(__bridge NSString *)kCTForegroundColorFromContextAttributeName value:@YES range:NSMakeRange(0, 1)];
+  CTLineDraw(LINE(Line(cut)), c);
+  int red = 0;
+  for (int i = 0; i < 40 * 60; i++) red += p[i * 4] > 200 && p[i * 4 + 1] < 20 && p[i * 4 + 3] > 200;
+  CHECK(red > 10);
   CGContextRelease(c); CGColorSpaceRelease(rgb);
 }
 int main(int argc, char **argv) {

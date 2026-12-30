@@ -46,6 +46,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGFloat _pinchFrom;
   CGPoint _pinchAt;  // the spot of the zoomed view under the fingers
   BOOL _rebase;      // the pan starts again from where the pinch left off
+  BOOL _fits;        // setContentInset: places the content itself
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
 - (UIScrollEdgeEffect *)topEdgeEffect { return [self simEdge:0]; }
@@ -102,11 +103,22 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (_simBarOwner && self.window) [self.simTabs simUpdateBackground];
 }
 - (UITabBarController *)simTabs { return [_simBarOwner isKindOfClass:[UITabBarController class]] ? (UITabBarController *)_simBarOwner : _simBarOwner.tabBarController; }
+// An app's own inset moves content only as far as it must: an offset that is still possible stays.
 - (void)setContentInset:(UIEdgeInsets)i {
   _contentInset = i;
+  CGSize room = self.bounds.size;
+  if (_contentSize.height <= 0 || room.height <= 0) { [self simInsetsMayHaveChanged]; return; }
+  CGPoint o = self.contentOffset;
+  _fits = YES;
   [self simInsetsMayHaveChanged];
+  _fits = NO;
+  UIEdgeInsets now = _appliedInset;
+  if (self.dragging || self.decelerating || _animating || !CGPointEqualToPoint(o, self.contentOffset)) return;
+  o.y = MAX(-now.top, MIN(o.y, _contentSize.height + now.bottom - room.height));
+  o.x = MAX(-now.left, MIN(o.x, _contentSize.width + now.right - room.width));
+  [self simMoveTo:o];
 }
-// Content resting at its top stays there when the inset changes.
+// Content resting at its top stays there when the safe area changes.
 - (void)simInsetsMayHaveChanged {
   if (_seenWindow && !self.window) return;  // off screen there is no safe area; it is caught up with on return
   UIEdgeInsets old = _appliedInset, now = self.adjustedContentInset;
@@ -114,6 +126,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   _appliedInset = now;
   [self adjustedContentInsetDidChange];
   if ([self.delegate respondsToSelector:@selector(scrollViewDidChangeAdjustedContentInset:)]) [self.delegate scrollViewDidChangeAdjustedContentInset:self];
+  if (_fits) return;
   CGPoint o = self.contentOffset;
   if (o.y == -old.top) o.y = -now.top;
   if (o.x == -old.left) o.x = -now.left;
