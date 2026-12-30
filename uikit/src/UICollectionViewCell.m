@@ -83,7 +83,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 }
 - (UICellConfigurationState *)configurationState {
   UICellConfigurationState *s = [UICellConfigurationState new];
-  s.selected = _selected; s.highlighted = _highlighted;
+  s.selected = _selected; s.highlighted = _highlighted; s.editing = self.simCollection.editing;
   return s;
 }
 - (void)setConfigurationUpdateHandler:(void (^)(__kindof UICollectionViewCell *, UICellConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
