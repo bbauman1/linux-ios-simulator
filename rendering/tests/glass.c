@@ -1,7 +1,7 @@
 // simrender_glass <backdrop.png> <out.png> <scale> <appearance> [shape...]
-//   appearance: regular, regular-dark, clear, tint, tint-dark, frosted, frosted-dark, lens
-//   shape: x,y,width,height,radius in points; "+" starts a container (spacing 30) for the shapes after it.
-// simrender_glass --time: speed of a frame with an iPhone tab bar, with the content behind it moving.
+//   appearance: regular, regular-dark, clear, tint, tint-dark, frosted, frosted-dark, keyboard, keyboard-dark, lens
+//   shape: x,y,width,height,radius[,bottom radius] in points; "+" starts a container (spacing 30) for the shapes after it.
+// simrender_glass --time [part of a name]: speed of a frame with an iPhone tab bar, with the content behind it moving.
 #include "simrender.h"
 #include <math.h>
 #include <stdio.h>
@@ -9,6 +9,8 @@
 #include <string.h>
 #include <time.h>
 
+// Of all cores together. It barely depends on what else the machine is doing.
+static double cpu_ms(void) { struct timespec t; clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6; }
 
 static SrImage *read_image(const char *path, double scale) {
@@ -29,7 +31,7 @@ static SrLayer *glass(SrLayer *parent, SrRect frame, double radius, const char *
     sr_layer_set_frame(l, frame);
     sr_layer_set_number(l, SR_CORNER_RADIUS, radius);
     sr_layer_set_number(l, SR_CORNER_CURVE, SR_CORNER_CONTINUOUS);
-    sr_layer_set_number(l, SR_GLASS, !strcmp(look, "clear") ? SR_GLASS_CLEAR : !strncmp(look, "frosted", 7) ? SR_GLASS_FROSTED : !strcmp(look, "lens") ? SR_GLASS_LENS : SR_GLASS_REGULAR);
+    sr_layer_set_number(l, SR_GLASS, !strcmp(look, "clear") ? SR_GLASS_CLEAR : !strncmp(look, "frosted", 7) ? SR_GLASS_FROSTED : !strncmp(look, "keyboard", 8) ? SR_GLASS_KEYBOARD : !strcmp(look, "lens") ? SR_GLASS_LENS : SR_GLASS_REGULAR);
     sr_layer_set_number(l, SR_GLASS_DARK, strstr(look, "dark") != NULL);
     if (!strcmp(look, "tint")) sr_layer_set_color(l, SR_GLASS_TINT, sr_rgba(0, 136 / 255.0, 1, 1));
     if (!strcmp(look, "tint-dark")) sr_layer_set_color(l, SR_GLASS_TINT, sr_rgba(0, 145 / 255.0, 1, 1));
@@ -61,13 +63,14 @@ static SrLayer *content(SrLayer *root) {
 }
 static int by_value(const void *a, const void *b) { double d = *(const double *)a - *(const double *)b; return (d > 0) - (d < 0); }
 
-enum { NOTHING, OLD_BLUR, GLASS, GLASS_CLEAR, GLASS_ALERT, GLASS_SIX, GLASS_RESIZED, GLASS_STILL, GLASS_LENS, GLASS_CAPSULE, GLASS_SHEET, GLASS_SHEET_RESIZED, CASES };
-static void timing(void) {
+enum { NOTHING, OLD_BLUR, GLASS, GLASS_CLEAR, GLASS_ALERT, GLASS_SIX, GLASS_RESIZED, GLASS_STILL, GLASS_LENS, GLASS_CAPSULE, GLASS_SHEET, GLASS_SHEET_RESIZED, GLASS_KEYBOARD, TITLE_BLUR, CASES };
+static void timing(const char *only) {
     static const char *names[CASES] = {"no bar", "tab bar, plain backdrop blur", "tab bar, regular glass", "tab bar, clear glass",
                                        "alert-sized glass (300 x 170)", "six glass pieces (bars, buttons, search)",
-                                       "tab bar, glass changing size every frame", "tab bar, only content elsewhere moves", "tab bar with the lens being dragged", "tab bar with the selection capsule", "sheet (386 x 420)", "sheet changing height every frame"};
-    double base = 0;
+                                       "tab bar, glass changing size every frame", "tab bar, only content elsewhere moves", "tab bar with the lens being dragged", "tab bar with the selection capsule", "sheet (386 x 420)", "sheet changing height every frame", "on-screen keyboard (402 x 328)", "blur under a title bar (402 x 116)"};
+    double base = 0, base_cpu = 0;
     for (int c = 0; c < CASES; c++) {
+        if (c != NOTHING && only && !strstr(names[c], only)) continue;
         SrLayer *root = sr_layer_create(SR_LAYER_PLAIN);
         sr_layer_set_frame(root, sr_rect(0, 0, 402, 874));
         SrLayer *list = content(root), *bar = NULL, *lens = NULL, *ticker = sr_layer_create(SR_LAYER_PLAIN);
@@ -84,6 +87,16 @@ static void timing(void) {
         } else if (c == GLASS_SHEET || c == GLASS_SHEET_RESIZED) {
             bar = glass(root, sr_rect(8, 446, 386, 420), 38, "frosted");
             sr_layer_set_number(bar, SR_GLASS_BOTTOM_RADIUS, 54);
+        } else if (c == GLASS_KEYBOARD) {
+            bar = glass(root, sr_rect(0, 546, 402, 328), 28, "keyboard");
+            sr_layer_set_number(bar, SR_GLASS_BOTTOM_RADIUS, 54);
+        } else if (c == TITLE_BLUR) {
+            bar = sr_layer_create(SR_LAYER_PLAIN);
+            sr_layer_set_frame(bar, sr_rect(0, 0, 402, 116));
+            SrMaterial m = sr_material_system(SR_MATERIAL_SCROLL_EDGE, false);
+            sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
+            sr_layer_insert(root, bar, -1);
+            sr_release(bar);
         } else if (c != NOTHING) {
             bar = glass(root, tab, 31, c == GLASS_CLEAR ? "clear" : "regular");
             if (c == GLASS_CAPSULE) {
@@ -105,20 +118,21 @@ static void timing(void) {
             }
         }
         SrSurface *s = sr_surface_create(402, 874, 3);
-        double t[120];
+        double t[120], cpu = 0;
         for (int f = 0; f < 120; f++) {
             if (c == GLASS_STILL) sr_layer_set_point(ticker, SR_POSITION, 40 + f, 120);
             else sr_layer_set_rect(list, SR_BOUNDS, sr_rect(0, 5 * f, 402, 874));
             if (c == GLASS_RESIZED) sr_layer_set_frame(bar, sr_rect(106.667 - f * 0.2, 791, 188.667 + f * 0.4, 62));
             if (c == GLASS_SHEET_RESIZED) sr_layer_set_frame(bar, sr_rect(8, 446 - f * 2.3, 386, 420 + f * 2.3));
             if (lens) sr_layer_set_frame(lens, sr_rect(100 + f * 0.7, 783, 119.3, 77));
-            double a = now_ms();
+            double a = now_ms(), b = cpu_ms();
             sr_surface_render(s, root, f / 60.0, sr_rgba(1, 1, 1, 1));
             t[f] = now_ms() - a;
+            cpu += (cpu_ms() - b) / 120;
         }
         qsort(t, 120, sizeof t[0], by_value);
-        if (c == NOTHING) base = t[60];
-        printf("%-46s median %6.2f ms, 95%% %6.2f ms, added %6.2f ms\n", names[c], t[60], t[114], t[60] - base);
+        if (c == NOTHING) base = t[60], base_cpu = cpu;
+        printf("%-46s median %6.2f ms, 95%% %6.2f ms, added %6.2f ms, on all cores together %6.2f ms\n", names[c], t[60], t[114], t[60] - base, cpu - base_cpu);
         sr_release(ticker);
         sr_release(s);
         sr_release(root);
@@ -126,7 +140,7 @@ static void timing(void) {
 }
 
 int main(int argc, char **argv) {
-    if (argc == 2 && !strcmp(argv[1], "--time")) { timing(); return 0; }
+    if (argc >= 2 && !strcmp(argv[1], "--time")) { timing(argc > 2 ? argv[2] : NULL); return 0; }
     if (argc < 6) { fprintf(stderr, "see the top of glass.c\n"); return 2; }
     double scale = atof(argv[3]);
     SrImage *back = read_image(argv[1], scale);
@@ -136,15 +150,16 @@ int main(int argc, char **argv) {
     sr_layer_set_frame(root, sr_rect(0, 0, size.width, size.height));
     sr_layer_set_image(root, back);
     for (int i = 5; i < argc; i++) {
-        double v[5];
+        int n; double v[6];
         if (!strcmp(argv[i], "+")) {
             into = sr_layer_create(SR_LAYER_PLAIN);
             sr_layer_set_frame(into, sr_rect(0, 0, size.width, size.height));
             sr_layer_set_number(into, SR_GLASS_SPACING, 30);
             sr_layer_insert(root, into, -1);
             sr_release(into);
-        } else if (sscanf(argv[i], "%lf,%lf,%lf,%lf,%lf", v, v + 1, v + 2, v + 3, v + 4) == 5) {
-            glass(into, sr_rect(v[0], v[1], v[2], v[3]), v[4], argv[4]);
+        } else if ((n = sscanf(argv[i], "%lf,%lf,%lf,%lf,%lf,%lf", v, v + 1, v + 2, v + 3, v + 4, v + 5)) >= 5) {
+            SrLayer *l = glass(into, sr_rect(v[0], v[1], v[2], v[3]), v[4], argv[4]);
+            if (n == 6) sr_layer_set_number(l, SR_GLASS_BOTTOM_RADIUS, v[5]);
         }
     }
     SrSurface *s = sr_surface_create(size.width, size.height, scale);

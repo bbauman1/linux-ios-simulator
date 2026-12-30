@@ -64,11 +64,12 @@ extension ViewHost {
     public func pinchBegan(at center: CGPoint, time: Double) {
         touchCancelled()
         guard pinch == nil else { return }
-        var found: [(handler: PinchHandler, frame: CGRect)] = []
+        var found: [(handler: PinchHandler, frame: CGRect)] = [], hasMain = false
         for (interaction, _) in interactions(at: center) where interaction.isEnabled && !interaction.pinches.isEmpty {
-            guard let place = place(where: { $0.interaction === interaction }) else { continue }
-            found = interaction.pinches.map { ($0, CGRect(origin: place.origin, size: place.node.frame.size)) }
-            break
+            // The innermost one, and all that work next to others.
+            guard interaction.isSimultaneous || !hasMain, let place = place(where: { $0.interaction === interaction }) else { continue }
+            if !interaction.isSimultaneous { hasMain = true }
+            found += interaction.pinches.map { ($0, CGRect(origin: place.origin, size: place.node.frame.size)) }
         }
         pinch = PinchTracker(found, PinchPoint(center: center, scale: 1, turn: .zero, scaleSpeed: 0, turnSpeed: .zero, time: Date()), time)
     }

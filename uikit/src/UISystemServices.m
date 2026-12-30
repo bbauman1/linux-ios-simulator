@@ -164,7 +164,16 @@ static id<UIKeyInput> Keys(void) { id r = UIApplication.sharedApplication.simFir
 - (BOOL)respondsToSelector:(SEL)s { return [super respondsToSelector:s] || [(id)Keys() respondsToSelector:s]; }
 - (void)forwardInvocation:(NSInvocation *)i { [i invokeWithTarget:Keys()]; }
 @end
+@implementation UILexiconEntry
+- (instancetype)init { if ((self = [super init])) { _documentText = @""; _userInput = @""; } return self; }
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
+@implementation UILexicon
+- (instancetype)init { if ((self = [super init])) _entries = @[]; return self; }
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
 @implementation UIInputViewController { SIMDocumentProxy *_proxy; }
+- (void)requestSupplementaryLexiconWithCompletion:(void (^)(UILexicon *))done { dispatch_async(dispatch_get_main_queue(), ^{ done([UILexicon new]); }); }
 - (void)loadView { self.view = [[UIInputView alloc] initWithFrame:CGRectZero inputViewStyle:UIInputViewStyleKeyboard]; }
 - (UIInputView *)inputView { UIView *v = self.view; return [v isKindOfClass:UIInputView.class] ? (UIInputView *)v : nil; }
 - (void)setInputView:(UIInputView *)v { self.view = v; }
@@ -187,6 +196,10 @@ static id<UIKeyInput> Keys(void) { id r = UIApplication.sharedApplication.simFir
 @end
 @implementation UIPrintFormatter
 - (id)copyWithZone:(NSZone *)z { UIPrintFormatter *f = [self.class new]; f.perPageContentInsets = _perPageContentInsets; f.maximumContentHeight = _maximumContentHeight; f.maximumContentWidth = _maximumContentWidth; f.startPage = _startPage; return f; }
+@end
+@implementation UIMarkupTextPrintFormatter
+- (instancetype)initWithMarkupText:(NSString *)t { if ((self = [super init])) _markupText = [t copy]; return self; }
+- (id)copyWithZone:(NSZone *)z { UIMarkupTextPrintFormatter *f = [super copyWithZone:z]; f.markupText = _markupText; return f; }
 @end
 @implementation UISimpleTextPrintFormatter
 - (instancetype)initWithText:(NSString *)t { if ((self = [super init])) _text = [t copy]; return self; }
@@ -243,8 +256,10 @@ static NSMutableSet *Learned(void) { static NSMutableSet *s; static dispatch_onc
 - (void)willMoveToView:(UIView *)v {}
 - (void)didMoveToView:(UIView *)v { _view = v; }
 @end
+NSNotificationName const UILargeContentViewerInteractionEnabledStatusDidChangeNotification = @"UILargeContentViewerInteractionEnabledStatusDidChangeNotification";
 @implementation UILargeContentViewerInteraction
-@synthesize view = _view;
+@synthesize view = _view, gestureRecognizerForExclusionRelationship = _exclusion;
+- (UIGestureRecognizer *)gestureRecognizerForExclusionRelationship { return _exclusion ?: (_exclusion = [UIGestureRecognizer new]); }
 + (BOOL)isEnabled { return NO; }
 - (void)willMoveToView:(UIView *)v {}
 - (void)didMoveToView:(UIView *)v { _view = v; }

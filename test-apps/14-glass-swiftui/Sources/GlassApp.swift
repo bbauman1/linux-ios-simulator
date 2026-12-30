@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct GlassApp: App {
-    /// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar`.
+    /// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar|toolbar-animated|flip|turned|faded|accent`.
     private let page = UserDefaults.standard.string(forKey: "page") ?? "controls"
 
     var body: some Scene {
@@ -14,6 +14,11 @@ struct GlassApp: App {
             case "find": FindPage()
             case "expand": ExpandPage()
             case "toolbar": ToolbarPage()
+            case "toolbar-animated": ToolbarPage(animation: .default)
+            case "flip": FlipPage()
+            case "turned": TurnedPage()
+            case "faded": FadedPage()
+            case "accent": AccentPage()
             default: ControlsPage()
             }
         }

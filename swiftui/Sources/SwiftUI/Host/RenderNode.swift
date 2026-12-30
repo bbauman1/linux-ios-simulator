@@ -22,6 +22,8 @@ import Foundation
     /// Top, leading, bottom and trailing parts that keep their size, in points.
     public var capInsets: [CGFloat]?
     public var isTiled = false
+    /// The colors of a symbol's layers, front first. Empty for all of it in `tint`.
+    public var layers: [Paint] = []
 }
 /// A symbol by name, in the font and scale around it.
 @_spi(Host) public struct SymbolRequest: Hashable, Sendable {
@@ -142,6 +144,8 @@ import Foundation
     var drag: DragHandler?
     /// Gestures with two fingers.
     var pinches: [PinchHandler] = []
+    /// Works next to other gestures, or before those of the views inside.
+    var isSimultaneous = false, isHighPriority = false
     /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.
     var pull: DragHandler?
     /// The sheet can grow too, so `pull` also takes movements up.
@@ -151,6 +155,7 @@ import Foundation
     /// Moves the content by a finger movement in points. The flag says that the finger let go, so
     /// that scrolling can settle on a target.
     public var onScroll: ((CGSize, _ isEnd: Bool) -> Void)?
+    var onScrollPhase: ((ScrollPhase) -> Void)?
     /// The directions `onScroll` moves in, and whether it stops only at certain places.
     public var scrollAxes = Axis.Set.vertical, settlesOnTargets = false
     /// Moves the content past its end by some points, without changing the scroll position.
@@ -183,6 +188,8 @@ import Foundation
         public var focusChanged: (Bool) -> Void
         var isInAlert = false
         var traits: () -> KeyboardTraits
+        /// The key presses that the app wants to see first.
+        var keyHandlers: () -> [KeyHandler] = { [] }
         let geometry: TextGeometry
     }
 }

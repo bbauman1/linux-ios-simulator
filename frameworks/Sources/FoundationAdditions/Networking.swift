@@ -148,3 +148,25 @@ extension URLCache {
     self.init(memoryCapacity: memoryCapacity, diskCapacity: diskCapacity, diskPath: directory?.path)
   }
 }
+
+extension URLSessionConfiguration {
+  private func version(_ key: String, _ usual: tls_protocol_version_t) -> tls_protocol_version_t { (connectionProxyDictionary?[key] as? UInt16).flatMap(tls_protocol_version_t.init) ?? usual }
+  private func set(_ version: tls_protocol_version_t, _ key: String) { connectionProxyDictionary = (connectionProxyDictionary ?? [:]).merging([key: version.rawValue]) { $1 } }
+  /// Kept in the proxy dictionary, which is copied together with the configuration. The connections choose for themselves: 1.2 or 1.3.
+  public var tlsMinimumSupportedProtocolVersion: tls_protocol_version_t { get { version("_tlsMinimum", .TLSv12) } set { set(newValue, "_tlsMinimum") } }
+  public var tlsMaximumSupportedProtocolVersion: tls_protocol_version_t { get { version("_tlsMaximum", .TLSv13) } set { set(newValue, "_tlsMaximum") } }
+}
+extension URLSessionConfiguration {
+  /// Linux has the name but forbids its use.
+  public enum _MultipathServiceType: Int, Sendable { case none, handover, interactive, aggregate }
+  /// Kept only: there is one network.
+  public var multipathServiceType: _MultipathServiceType { get { connectionProxyDictionary?["_multipath"] as? _MultipathServiceType ?? .none } set { connectionProxyDictionary = (connectionProxyDictionary ?? [:]).merging(["_multipath": newValue]) { $1 } } }
+}
+
+// Apple's responses can be made with nothing, as tests do. An extension can't add init(), but these answer to the same call.
+extension URLResponse {
+  public convenience init(_simulator: Void = ()) { self.init(url: URL(string: "about:blank")!, mimeType: nil, expectedContentLength: -1, textEncodingName: nil) }
+}
+extension HTTPURLResponse {
+  public convenience init(_simulatorHTTP: Void = ()) { self.init(url: URL(string: "about:blank")!, statusCode: 200, httpVersion: nil, headerFields: nil)! }
+}

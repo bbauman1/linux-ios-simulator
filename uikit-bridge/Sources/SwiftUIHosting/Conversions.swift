@@ -30,7 +30,8 @@ extension SwiftUI.Color {
         _ = DynamicColor.install
         self.init(DynamicColor.prefix + (light + dark).map { String(Float($0)) }.joined(separator: ","))
     }
-    public init(_ color: UIColor) { self.init(uiColor: color) }
+    // As with Xcode, `Color(.label)` means the app's own color of that name if there is one.
+    @_disfavoredOverload public init(_ color: UIColor) { self.init(uiColor: color) }
 }
 extension UIColor {
     public convenience init(_ color: SwiftUI.Color) {
@@ -56,6 +57,29 @@ extension Font {
         }
         if d.symbolicTraits.contains(.traitItalic) { self = italic() }
     }
+}
+
+/// `attributed.foregroundColor = .red` sets UIKit's attribute where both are imported, also in a string for `Text`. SwiftUI's own win.
+enum TextAttributes {
+    static let install: Void = {
+        Text.translateAttributes = { given in
+            typealias From = AttributeScopes.UIKitAttributes
+            typealias To = AttributeScopes.SwiftUIAttributes
+            var c = given
+            func fill<A: AttributedStringKey, B: AttributedStringKey>(_ from: A.Type, _ to: B.Type, _ convert: (A.Value) -> B.Value?) {
+                if given[to] == nil, let v = given[from] { c[to] = convert(v) }
+            }
+            func line(_ s: NSUnderlineStyle) -> Text.LineStyle? { s.rawValue == 0 ? nil : .single }
+            fill(From.FontAttribute.self, To.FontAttribute.self) { Font($0) }
+            fill(From.ForegroundColorAttribute.self, To.ForegroundColorAttribute.self) { Color(uiColor: $0) }
+            fill(From.BackgroundColorAttribute.self, To.BackgroundColorAttribute.self) { Color(uiColor: $0) }
+            fill(From.KernAttribute.self, To.KerningAttribute.self) { $0 }
+            fill(From.UnderlineStyleAttribute.self, To.UnderlineStyleAttribute.self, line)
+            fill(From.StrikethroughStyleAttribute.self, To.StrikethroughStyleAttribute.self, line)
+            fill(From.BaselineOffsetAttribute.self, To.BaselineOffsetAttribute.self) { $0 }
+            return c
+        }
+    }()
 }
 
 /// The pixels are copied once for each UIImage, not once for each time a view asks.
@@ -107,7 +131,6 @@ extension UIContentSizeCategory {
 }
 
 extension View {
-    /// Taken for compatibility: there is no on-screen keyboard to change.
     nonisolated public func keyboardType(_ type: UIKeyboardType) -> some View {
         let kinds: [UIKeyboardType: KeyboardKind] = [.emailAddress: .email, .URL: .url, .webSearch: .url, .numberPad: .number, .asciiCapableNumberPad: .number, .decimalPad: .decimal, .phonePad: .phone]
         return keyboardKind(kinds[type] ?? .text)

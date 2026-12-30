@@ -95,6 +95,14 @@ import ExampleApps
         h.tap(h.element(label: "Two"))
         #expect(h.labels.contains("second") && !h.labels.contains("first"))
     }
+    @Test func tallPagesLeaveTheTabBarInPlace() {
+        let h = phone(TabView {
+            Tab("One", systemImage: "star") { Color.red.frame(height: 2000) }
+            Tab("Two", systemImage: "heart") { Text("second") }
+        })
+        let f = h.element(label: "Two")!.frame
+        #expect(f[1] > 780 && f[1] + f[3] <= 874)
+    }
     @Test func tabBarReturnsAfterPop() {
         let h = phone(TabView {
             Tab("One", systemImage: "star") { NavigationStack { NavigationLink("open") { Text("inside").toolbarVisibility(.hidden, for: .tabBar) }.navigationTitle("T") } }
@@ -120,6 +128,9 @@ import ExampleApps
         #expect(h.tap(h.control(label: "Search")))
         #expect(h.type("pe"))
         #expect(h.labels.contains("pear") && !h.labels.contains("apple"))
+        // Without a key press, the Search key follows the text too.
+        #expect(h.editing.hasText.current && h.tap(h.element(label: "Clear text")) && h.labels.contains("apple"))
+        #expect(!h.editing.hasText.current)
     }
     @Test func searchingReplacesTheTitleUntilCancel() {
         struct V: View { @State var q = ""; var body: some View { NavigationStack { List { Text(q.isEmpty ? "all" : q) }.navigationTitle("F").searchable(text: $q) } } }

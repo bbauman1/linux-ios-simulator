@@ -145,6 +145,8 @@ final class ScrollItem: UnaryItem {
         let isStill = !env.isScrollEnabled || (!axes.contains(.vertical) || env.verticalScrollBounceBehavior == .basedOnSize && limit.y == 0) && (!axes.contains(.horizontal) || env.horizontalScrollBounceBehavior == .basedOnSize && limit.x == 0)
         let placement = env.scrollPlacement, observer = env.scrollObserver, memory = memory
         interaction.settlesOnTargets = behavior != nil
+        memory.observer = observer
+        if observer != nil { interaction.onScrollPhase = { memory.enter($0) } }
         if !isStill { interaction.onRefresh = refresh }
         interaction.dismissesKeyboard = env.scrollDismissesKeyboard != .never
         interaction.onScroll = { delta, isEnd in
@@ -174,9 +176,7 @@ final class ScrollItem: UnaryItem {
             if isEnd, isUnderTitle, let stops = title?.stops, y > 0, y < stops.last! { y = stops.min { abs($0 - y) < abs($1 - y) }! }
             bar?.scrolled(by: min(max(y, 0), limit.y) - position.y)
             setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
-            if !memory.isDragged, let geometry = memory.geometry { observer?.report(.idle, .interacting, geometry) }
-            if isEnd, let geometry = memory.geometry { observer?.report(.interacting, .idle, geometry) }
-            memory.isDragged = !isEnd
+            if isEnd { memory.enter(.idle) } else { memory.moved() }
             placement?.link.change { $0.isPositionedByUser = true }
         }
         if isStill { (interaction.onScroll, interaction.onStretch) = (nil, nil) }
@@ -190,7 +190,12 @@ final class ScrollItem: UnaryItem {
             // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
             inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
         }
+        let hidden = env.hiddenEdgeEffects, top = axes.contains(.vertical) && !hidden.contains(.top) ? context.fadeTop : nil, bottom = axes.contains(.vertical) && !hidden.contains(.bottom) ? context.fadeBottom : nil
+        (inner.fadeTop, inner.fadeBottom) = (nil, nil)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
+        if top != nil || bottom != nil {
+            node.children = EdgeFade.apply(node.children, in: area, top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y }, id: id)
+        }
         report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
         return [node]
     }
@@ -360,7 +365,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     public var body: some View {
         let selection = selection, isEditing = editMode?.wrappedValue.isEditing == true
         let isPlain = style == .plain, isInset = style != .plain && style != .grouped
-        let top: CGFloat = isPlain || title?.isLarge.get() == true ? 0 : 20
+        let top: CGFloat = isPlain || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass ? 16 : 20
             VStack(alignment: .leading, spacing: 0) {
@@ -374,7 +379,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20) : EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
                     }
                     VStack(spacing: 0) {
-                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }
+                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, startsList: isPlain && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: isInset ? (usesGlass ? 26 : 10) : 0))
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
@@ -440,42 +445,11 @@ final class PinnedItem: UnaryItem {
     }
 }
 private struct ListRow: View {
-    let row: ChildView, hasSeparator: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool
+    let row: ChildView, hasSeparator: Bool, startsList: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool
     @State private var asksToDelete = false
     @State private var swipe = RowSwipe()
     @Environment(\.layoutDirection) private var direction
-    /// The buttons on one side. A row that can be deleted has a button for it, unless it brings its own.
-    private func actions(_ edge: HorizontalEdge) -> [RowActions] {
-        let own = row.traits.swipeActions.filter { $0.edge == edge }
-        guard own.isEmpty, edge == .trailing, let delete = row.traits.delete else { return own }
-        return [RowActions(edge: edge, allowsFullSwipe: true, buttons: AnyView(Button("Delete", role: .destructive, action: delete)), performFirst: delete)]
-    }
-    /// On iOS 18 a full swipe stops at the buttons in right-to-left layouts.
-    private var takesFullSwipes: Bool { direction == .leftToRight }
-    private func edge(_ side: CGFloat) -> HorizontalEdge { (side > 0) == (direction == .leftToRight) ? .leading : .trailing }
-    private func close() { withAnimation(.smooth(duration: 0.3)) { swipe.shown = 0 } }
-    private func moveAside(_ width: CGFloat, _ id: Int, _ host: ViewHost) -> DragHandler {
-        func side() -> CGFloat { edge(1) == swipe.edge ? 1 : -1 }
-        return DragHandler(minimumDistance: 10, changed: { drag, _ in
-            if host.openRow?.node != id { host.closeRow(); swipe.start = 0; host.openRow = (id, close) }
-            let place = (swipe.start == 0 ? 0 : swipe.start * side()) + drag.location.x - drag.start.x, edge = edge(place), own = actions(edge)
-            if swipe.start == 0 { swipe.edge = own.isEmpty ? swipe.edge : edge }
-            guard swipe.edge == edge, !own.isEmpty else { swipe.shown = 0; return }
-            // Past its buttons, a row that takes no full swipe follows more slowly.
-            let limit = swipe.natural > 0 ? swipe.natural : width, isFree = own[0].allowsFullSwipe && takesFullSwipes
-            swipe.shown = min(isFree || abs(place) <= limit ? abs(place) : limit + (abs(place) - limit) * 0.25, width)
-        }, ended: { drag, _ in
-            let own = actions(swipe.edge), speed = drag.velocity.width * side()
-            if let first = own.first, first.allowsFullSwipe, takesFullSwipes, swipe.shown > max(width * 0.5, swipe.natural + 20) {
-                host.openRow = nil
-                withAnimation { first.performFirst(); swipe.shown = 0 }
-                swipe.start = 0
-            } else if swipe.shown + speed * 0.1 > swipe.natural / 2, swipe.shown > 0 {
-                withAnimation(.smooth(duration: 0.3)) { swipe.shown = swipe.natural }
-                swipe.start = swipe.natural
-            } else { host.closeRow(); swipe.start = 0 }
-        }, cancelled: { host.closeRow(); swipe.start = 0 })
-    }
+    private var aside: RowSwiping { RowSwiping(swipe: $swipe, traits: row.traits, direction: direction) }
     private var choose: (@MainActor () -> Void)? {
         guard let selection, let tag = row.traits.tag, !selection.isMultiple || isEditing else { return nil }
         return { selection.toggle(tag) }
@@ -507,16 +481,11 @@ private struct ListRow: View {
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
             .background { traits.list.background ?? AnyView(isPlain ? Color.systemBackground : Color.groupedCell) }
             .background { if isChosen { Color.selectedRow } }
-            .offset(x: swipe.edge == .leading ? swipe.shown : -swipe.shown)
-            .overlay(alignment: swipe.edge == .leading ? .leading : .trailing) {
-                if swipe.shown > 0 {
-                    RowActionStrip(actions: actions(swipe.edge), width: swipe.shown, measured: { swipe.natural = $0 }) { swipe.start = 0; close() }
-                }
-            }
-            .modifyItems { [shift = swipe.shown == 0 ? 0 : edge(1) == swipe.edge ? swipe.shown : -swipe.shown] in
-                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : 0)
-                item.shift = shift
-                if !isEditing, !actions(.leading).isEmpty || !actions(.trailing).isEmpty { item.swipe = moveAside; item.canMove = { !actions(edge($0)).isEmpty || swipe.shown > 0 } }
+            .movedAside(aside)
+            .modifyItems { [aside] in
+                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : 0, startsList: startsList)
+                item.shift = aside.shift
+                if !isEditing, aside.hasActions { item.swipe = aside.moveAside; item.canMove = aside.canMove }
                 return item
             }
             .modifyItems { [item = row.item] in LazyCellItem($0, id: $1, env: $2, source: item) }
@@ -526,11 +495,14 @@ private struct ListRow: View {
 /// separator, which starts where the row's first text does.
 private final class RowItem: UnaryItem {
     let delete: (@MainActor () -> Void)?, choose: (@MainActor () -> Void)?, isEditing: Bool, rowDrop: RowDrop?
+    /// The first row of a plain list has a line above it too.
+    let startsList: Bool
     let separatorInset: CGFloat?, separatorEnd: CGFloat, separator: Paint, separatorID: Int, pixel: CGFloat
     /// How far the content has moved aside.
     var shift: CGFloat = 0
     var swipe: (@MainActor (CGFloat, Int, ViewHost) -> DragHandler)?, canMove: @MainActor (CGFloat) -> Bool = { _ in false }
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, rowDrop: RowDrop?, separatorInset: CGFloat?, separatorEnd: CGFloat) {
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, rowDrop: RowDrop?, separatorInset: CGFloat?, separatorEnd: CGFloat, startsList: Bool) {
+        self.startsList = startsList
         self.separatorEnd = separatorEnd
         self.rowDrop = rowDrop
         (self.delete, self.choose, self.isEditing) = (delete, choose, isEditing)
@@ -583,6 +555,10 @@ private final class RowItem: UnaryItem {
             let end = explicitGuide(HorizontalAlignment.listRowSeparatorTrailing.key, p) ?? rect.width - separatorEnd, width = max(0, end - start)
             let line = CGRect(x: isRightToLeft ? rect.width - end : start, y: rect.height - pixel, width: width, height: pixel)
             node.children.append(RenderNode(id: separatorID, frame: line, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
+            if startsList {
+                let top = line.offsetBy(dx: 0, dy: (pixel < 1 ? -pixel : 0) - line.minY)
+                node.children.append(RenderNode(id: separatorID - (1 << 41), frame: top, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
+            }
         }
         return [node]
     }

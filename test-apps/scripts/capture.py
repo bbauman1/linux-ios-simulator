@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Build the test apps, run each flow.json in Apple's iOS Simulator, and save reference output.
 
-Usage: scripts/capture.py [--device ios27|ios18] [--app SUBSTRING] [--no-build] [--shot NAME]... [--rtl]
+Usage: scripts/capture.py [--device ios27|ios18] [--app SUBSTRING] [--no-build] [--shot NAME]... [--rtl | --landscape]
 
 With --shot, only the scenarios that take one of the named shots run, and other captures are kept.
 
 With --rtl, the apps run mirrored, as in a right-to-left language but untranslated, in light appearance and without clips.
 The output goes to <app>/reference/<device>-rtl. Fixed positions are mirrored too. After a failed step the next shot is left out.
+
+With --landscape, the apps with a flow-landscape.json run that flow on a simulator that is already turned on its side, in
+light appearance and without clips. They are built apart, with a setting that lets them turn. Output: <device>-landscape.
 
 Each "shot" writes <app>/reference/<device>/<shot>-<light|dark>.png and a matching .json with the
 accessibility tree: role, label, identifier, value, frame [x, y, w, h] in points, children.
@@ -54,7 +57,7 @@ class StepFailed(Exception): pass
 RTL_ARGS = ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
 
 class Runner:
-    def __init__(self, udid, rtl=False): self.udid, self.clip, self.rtl = udid, None, rtl
+    def __init__(self, udid, rtl=False, still=False): self.udid, self.clip, self.rtl, self.still = udid, None, rtl, still
     def sim(self, *a, check=True): return run("xcrun", "simctl", *a, check=check)
     def axe(self, *a): return run("axe", *a, "--udid", self.udid)
 
@@ -65,7 +68,8 @@ class Runner:
         for _ in range(20):  # the first screen is ready once an element with an identifier exists
             if '"AXUniqueId" : "' in self.axe("describe-ui"): break
             time.sleep(0.3)
-        self.width = json.loads(self.axe("describe-ui"))[0]["frame"]["width"]
+        frame = json.loads(self.axe("describe-ui"))[0]["frame"]
+        self.width, self.size = frame["width"], [frame["width"], frame["height"]]
 
     def x(self, x): return self.width - x if self.rtl else x
 
@@ -83,7 +87,6 @@ class Runner:
         tmp.rename(path)
         roots = [tree(n) for n in json.loads(self.axe("describe-ui"))]
         path.with_suffix(".json").write_text(json.dumps(roots[0], indent=1, ensure_ascii=False) + "\n")
-        self.size = roots[0]["frame"][2:]
 
     def find(self, key, text):
         """The visible match for an identifier or label, preferring controls over plain text."""
@@ -134,7 +137,7 @@ class Runner:
             x0, y0, x1, y1 = value
             self.axe("drag", "--start-x", self.x(x0), "--start-y", y0, "--end-x", self.x(x1), "--end-y", y1, "--duration", "1", "--hold", "0.2")
         elif kind == "record":  # a clip of the steps up to "stopRecord"; light appearance only
-            if mode == "light" and not self.rtl:
+            if mode == "light" and not self.still:
                 path = out / f"{value}-light.mp4"
                 self.clip = subprocess.Popen(["xcrun", "simctl", "io", self.udid, "recordVideo", "--codec=h264", "--mask=ignored",
                                               "--force", str(path)], stderr=subprocess.PIPE, text=True)
@@ -168,28 +171,35 @@ def main():
     ap.add_argument("--app", default="")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--shot", action="append", default=[])
-    ap.add_argument("--rtl", action="store_true")
+    turned = ap.add_mutually_exclusive_group()
+    turned.add_argument("--rtl", action="store_true")
+    turned.add_argument("--landscape", action="store_true")
     args = ap.parse_args()
-    apps = [p.parent for p in sorted(ROOT.glob("*/flow.json")) if args.app in p.parent.name]
+    variant = "-rtl" if args.rtl else "-landscape" if args.landscape else ""
+    flow_name = "flow-landscape.json" if args.landscape else "flow.json"
+    builds = ROOT / "build" / "landscape" if args.landscape else ROOT / "build"
+    turns = ["INFOPLIST_KEY_UISupportedInterfaceOrientations=UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft "
+             "UIInterfaceOrientationLandscapeRight"] if args.landscape else []
+    apps = [p.parent for p in sorted(ROOT.glob(f"*/{flow_name}")) if args.app in p.parent.name]
     if not args.no_build:
         def build(app):
             proj = next(app.glob("*.xcodeproj"))
             run("xcodebuild", "-project", proj, "-scheme", proj.stem, "-configuration", "Debug",
-                "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", ROOT / "build" / app.name,
-                "ARCHS=arm64", "build", "-quiet")
+                "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", builds / app.name,
+                "ARCHS=arm64", *turns, "build", "-quiet")
             print("built", app.name, flush=True)
         with ThreadPoolExecutor(3) as pool: list(pool.map(build, apps))
     keys = args.device or list(DEVICES)
     if len(keys) > 1:  # one process per simulator
         procs = [subprocess.Popen([sys.executable, __file__, "--no-build", "--app", args.app, "--device", k,
-                                   *(a for s in args.shot for a in ("--shot", s)), *(["--rtl"] if args.rtl else [])]) for k in keys]
+                                   *(a for s in args.shot for a in ("--shot", s)), *([f"-{variant}"] if variant else [])]) for k in keys]
         sys.exit(max(p.wait() for p in procs))
     failures = []
     for key in keys:
         name, folder = DEVICES[key]
         dev, rt = find_device(name)
-        r = Runner(dev["udid"], args.rtl)
-        if args.rtl: folder += "-rtl"
+        r = Runner(dev["udid"], args.rtl, bool(variant))
+        folder += variant
         if dev["state"] != "Booted": r.sim("boot", r.udid)
         r.sim("bootstatus", r.udid, "-b")
         for line in r.sim("spawn", r.udid, "launchctl", "list").splitlines():
@@ -201,21 +211,22 @@ def main():
         for app in apps:
             proj = next(app.glob("*.xcodeproj")).stem
             bundle = f"dev.simref.{proj}"
-            product = ROOT / "build" / app.name / "Build/Products/Debug-iphonesimulator" / f"{proj}.app"
-            flow, out = json.loads((app / "flow.json").read_text()), app / "reference" / folder
+            product = builds / app.name / "Build/Products/Debug-iphonesimulator" / f"{proj}.app"
+            flow, out = json.loads((app / flow_name).read_text()), app / "reference" / folder
             if key not in flow.get("devices", DEVICES): continue
             out.mkdir(parents=True, exist_ok=True)
-            scenarios = [s for s in flow["scenarios"] if not args.shot or any(x.get("shot") in args.shot for x in s["steps"])]
+            scenarios = [s for s in flow["scenarios"] if not args.shot or any(x.get("shot", x.get("record")) in args.shot for x in s["steps"])]
             if not scenarios: continue
             if not args.shot:
                 for old in out.iterdir(): old.unlink()
             print(key, app.name, flush=True)
-            for mode in ("light",) if args.rtl else ("light", "dark"):
+            for mode in ("light",) if variant else ("light", "dark"):
                 r.sim("ui", r.udid, "appearance", mode)
                 for scenario in scenarios:
                     r.sim("uninstall", r.udid, bundle, check=False)  # fresh state every time
                     r.sim("install", r.udid, product)
                     r.launch(bundle, scenario.get("args", []))
+                    if args.landscape and r.width < 500: sys.exit("The app is upright. Turn the simulator on its side first.")
                     try:
                         skip = False
                         for s in scenario["steps"]:
@@ -226,7 +237,7 @@ def main():
                             except StepFailed as e:
                                 failures.append(f"{key} {app.name} {mode}: {e}")
                                 print("FAILED", failures[-1], flush=True)
-                                if not args.rtl: break
+                                if not variant: break
                                 skip = True
                     finally: r.stop_clip()  # also when a command fails and ends the run
                     r.sim("terminate", r.udid, bundle, check=False)

@@ -141,7 +141,15 @@ extension CGImage {
   public func copy(colorSpace: CGColorSpace) -> CGImage? { CGImageCreateCopyWithColorSpace(self, colorSpace) }
   public func cropping(to rect: CGRect) -> CGImage? { CGImageCreateWithImageInRect(self, rect) }
 }
-extension CGDataProvider { public var data: Data? { CGDataProviderCopyNSData(self) } }
+extension CGDataProvider: _CGDataProviderMaking { public var data: CFData? { CGDataProviderCopyNSData(self).map { $0 as NSData } } }
+/// Only an extension of a protocol can add an initializer to one of Core Graphics' types.
+public protocol _CGDataProviderMaking {}
+extension _CGDataProviderMaking where Self: CGDataProvider {
+  public init?(data: CFData) {
+    guard let made = _CGDataProviderCreate(data as Data) else { return nil }
+    self = unsafeDowncast(made, to: Self.self)
+  }
+}
 
 // MARK: Drawing
 

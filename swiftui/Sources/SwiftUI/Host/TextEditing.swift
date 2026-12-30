@@ -12,6 +12,8 @@ import Foundation
 struct KeyboardTraits: Hashable {
     var kind = KeyboardKind.text, returnKey = SubmitLabel.return, capitalization = TextInputAutocapitalization.sentences
     var isSecure = false, isMultiline = false
+    /// The look of iOS 26 and later.
+    var usesGlass = false
     var hasPad: Bool { [.number, .decimal, .phone].contains(kind) }
 }
 /// Where the text of a field was last drawn. Offsets count characters.
@@ -56,6 +58,7 @@ struct KeyboardTraits: Hashable {
     let shift = StateLocation(Shift.off), showsMenu = StateLocation(false)
     /// What the suggestions are for.
     let word = StateLocation("")
+    let hasText = StateLocation(false)
     /// How much of the window a keyboard outside this host covers.
     let outsideHeight = StateLocation(CGFloat(0))
     /// The buttons above the keyboard, and whether they show anything.
@@ -86,6 +89,7 @@ struct KeyboardTraits: Hashable {
         guard input?.id != new?.id else { return }
         let old = input
         input = new
+        if new != nil { host.focusKeys(nil) }
         old?.focusChanged(false)
         focusedID.set(new?.id, transaction: .current)
         selection.set(nil, transaction: .current)
@@ -113,10 +117,16 @@ struct KeyboardTraits: Hashable {
     }
     var textBeforeCaret: String { input == nil ? "" : String(string.prefix(range.lowerBound)) }
     private func refresh() {
-        guard let input else { return }
+        guard input != nil else { return }
         reveal()
+        textChanged()
+    }
+    /// Updates what the keyboard shows for the text.
+    func textChanged() {
+        guard let input else { return }
         let before = String(string.prefix(range.lowerBound)), traits = input.traits()
         word.set(traits.isSecure ? "" : String(before.reversed().prefix { $0.isLetter || $0.isNumber || "'’-".contains($0) }.reversed()), transaction: .current)
+        hasText.set(!string.isEmpty, transaction: .current)
         if shift.current != .locked { shift.set(startsCapital(after: before, traits) ? .on : .off, transaction: .current) }
     }
     private func startsCapital(after before: String, _ traits: KeyboardTraits) -> Bool {
@@ -228,11 +238,15 @@ struct KeyboardTraits: Hashable {
         guard let first = parts.first else { return nil }
         return parts.dropFirst().reduce(first) { $0.union($1) }.offsetBy(dx: geometry.window.x, dy: geometry.window.y)
     }
+    /// What the focused field asks of a keyboard outside this host.
+    var outsideTraits: KeyboardTraits { input?.traits() ?? KeyboardTraits() }
     /// How much of the window the keyboard and its bar cover, from the bottom.
     var coveredHeight: CGFloat {
-        let bar = hasBar.get() ? KeyboardMetrics.barHeight : 0, outside = outsideHeight.get()
-        guard let traits = keyboard.get() else { return outside > 0 ? outside + bar : 0 }
-        return KeyboardMetrics.height(traits, bottomInset: host.safeAreaInsets.bottom) + bar
+        guard let traits = keyboard.get() else {
+            let outside = outsideHeight.get()
+            return outside > 0 ? outside + (hasBar.get() ? KeyboardMetrics.barHeight(outsideTraits) : 0) : 0
+        }
+        return KeyboardMetrics.height(traits, bottomInset: host.safeAreaInsets.bottom) + (hasBar.get() ? KeyboardMetrics.barHeight(traits) : 0)
     }
 }
 /// Notes where a field is before the menu is placed next to it.

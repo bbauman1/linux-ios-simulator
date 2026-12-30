@@ -2,6 +2,8 @@
 #import "UIKitPrivate.h"
 #import "UIPickerPrivate.h"
 
+static BOOL Now(void) { return SIMSystemVersion() >= 26; }
+
 @interface _UIPickerColumn : UIScrollView <UIScrollViewDelegate>
 @property(nonatomic) CGFloat rowHeight;
 @property(nonatomic) NSInteger rows, chosen;
@@ -78,7 +80,7 @@
       CATransform3D turned;
       memcpy(&turned, &drum.transform, sizeof turned);
       v.layer.transform = turned;
-      v.alpha = chosen ? 0.79 : (self->_faint ? self->_faint(i) : 0.36) * drum.opacity;
+      v.alpha = chosen ? (Now() ? 1 : 0.79) : (self->_faint ? self->_faint(i) : 0.36) * drum.opacity;
     }
   }];
 }
@@ -123,7 +125,7 @@
   _band = [UIView new];
   _band.userInteractionEnabled = NO;
   _band.layer.cornerRadius = 8;
-  _band.layer.cornerCurve = kCACornerCurveContinuous;
+  _band.layer.cornerCurve = Now() ? kCACornerCurveCircular : kCACornerCurveContinuous;
   _band.backgroundColor = UIColor.quaternarySystemFillColor;
   [self addSubview:_band];
 }
@@ -183,6 +185,7 @@
   CGFloat x = ceil((b.size.width - total) / 2), tallest = 32;
   for (NSInteger i = 0; i < n; i++) { _columns[i].frame = CGRectMake(x, 0, width[i], b.size.height); x += width[i] + 5; tallest = MAX(tallest, _columns[i].rowHeight); }
   _band.frame = CGRectMake(self.simBandInset, (b.size.height - tallest - 2) / 2, b.size.width - 2 * self.simBandInset, tallest + 2);
+  if (Now()) { _band.layer.cornerRadius = _band.bounds.size.height / 2; if (self.subviews.lastObject != _band) [self bringSubviewToFront:_band]; }  // a capsule over the text
 }
 - (CGSize)intrinsicContentSize { return CGSizeMake(320, 216); }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }

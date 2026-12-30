@@ -49,6 +49,11 @@ UIKIT_EXTERN UITextContentType const
     UITextContentTypeBirthdateDay, UITextContentTypeBirthdateMonth, UITextContentTypeBirthdateYear, UITextContentTypeCellularEID,
     UITextContentTypeCellularIMEI;
 @class UIResponder;
+/// What a password has to have. Passwords are never suggested here.
+@interface UITextInputPasswordRules : NSObject <NSCopying>
++ (instancetype)passwordRulesWithDescriptor:(NSString *)passwordRulesDescriptor;
+@property(nonatomic, readonly) NSString *passwordRulesDescriptor;
+@end
 @protocol UITextInputTraits <NSObject>
 @optional
 @property(nonatomic) UITextAutocapitalizationType autocapitalizationType;
@@ -68,6 +73,7 @@ UIKIT_EXTERN UITextContentType const
 @property(nonatomic) BOOL enablesReturnKeyAutomatically;
 @property(nonatomic, getter=isSecureTextEntry) BOOL secureTextEntry;
 @property(null_unspecified, nonatomic, copy) UITextContentType textContentType;
+@property(nullable, nonatomic, copy) UITextInputPasswordRules *passwordRules;
 @end
 @protocol UIKeyInput <UITextInputTraits>
 @property(nonatomic, readonly) BOOL hasText;
@@ -141,5 +147,11 @@ UIKIT_EXTERN UITextContentType const
 - (void)delete:(nullable id)sender;
 - (void)select:(nullable id)sender;
 - (void)selectAll:(nullable id)sender;
+/// Offered by the menu of a page's title where something has them.
+- (void)duplicate:(nullable id)sender;
+- (void)move:(nullable id)sender;
+- (void)rename:(nullable id)sender;
+- (void)export:(nullable id)sender;
+- (void)print:(nullable id)sender NS_SWIFT_NAME(printContent(_:));
 @end
 NS_ASSUME_NONNULL_END

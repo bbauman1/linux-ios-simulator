@@ -40,7 +40,7 @@ cd ~/my-app       # the folder with your .xcodeproj
 tapsim run        # prints a link to open in your browser
 ```
 
-The install downloads about 230 MB and usually takes about a minute. Run the same line again to update.
+The install downloads a few hundred MB and usually takes about a minute. Run the same line again to update.
 
 ### Will my app run?
 
@@ -48,12 +48,14 @@ Small apps that use common parts of SwiftUI or UIKit have the best chance. These
 [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit),
 [TrelloClone](https://github.com/alfianlosari/SwiftUI-TrelloClone), [Skailer](https://github.com/sameersyd/Skailer),
 [Wiggles](https://github.com/sameersyd/Wiggles-iOS), [SwiggyClone](https://github.com/dheerajghub/SwiggyClone),
-[swift-2048](https://github.com/austinzheng/swift-2048) and five more. We checked most of them only on their first screen.
+[swift-2048](https://github.com/austinzheng/swift-2048) and five more.
+So do eight SpriteKit games from [Hacking with Swift](https://github.com/twostraws/HackingWithSwift). We checked most of them only on their first screen.
 
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
 - Apps that mix Swift with Objective-C, or that use prebuilt binary frameworks
-- Web views. Maps open, but without map pictures
+- Taps in web pages that aren't made for phones. Other web pages work, and need Chromium on your machine
+- Map pictures. Maps open and show markers on an empty grid
 - Sound. As in Apple's simulator, there is no camera
 - Widgets and other extensions, which are skipped
 
@@ -69,25 +71,28 @@ The install gives you the latest release. Releases come out a few times a day, s
 | `tapsim tap label="Sign in"` | Taps something |
 | `tapsim screenshot out=screen.png` | Saves a screenshot. Add `full_resolution=true` for a sharp one |
 | `tapsim start_recording`, then `tapsim stop_recording out=demo.mp4` | Records a video. Touches show as dots |
+| `tapsim set_location latitude=40.7 longitude=-74.0` | Moves the device |
+| `tapsim send_push payload='{"aps":{"alert":"Hello"}}'` | Sends the app a push |
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs |
 
-Apps look like iOS 18. Add `--ios 27` to `tapsim run` for Liquid Glass. Coding agents can also connect over MCP, with `tapsim mcp`.
+Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim run` for an iPad, or `--ios 27` for Liquid Glass. Coding agents can also connect over MCP, with `tapsim mcp`.
 
 ## What works
 
 | | Status |
 | --- | --- |
-| SwiftUI apps | ✅ All 15 test apps build, and 13 play their whole script: lists, forms, navigation, tabs, menus, sheets, grids, date pickers, charts, animations, saved data |
+| SwiftUI apps | ✅ All 16 test apps build, and 15 play their whole script: lists, forms, navigation, tabs, menus, sheets, grids, date pickers, gauges, charts, animations, saved data |
 | UIKit apps | ✅ All 14 test apps build and play their whole script: tables, collection views, tabs, Auto Layout, navigation, controls, menus, sheets, text editing, calendars |
 | SwiftUI and UIKit in one app | ✅ Works in both directions |
 | Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
-| System frameworks | 🟡 Swift Charts, SwiftData, Core Data, StoreKit, MapKit, AVFoundation, CryptoKit, Core Image and about 40 others, [in part](frameworks) |
+| System frameworks | 🟡 Swift Charts, SwiftData, Core Data, StoreKit, PDFKit, WebKit, MapKit, AVFoundation, CloudKit, HealthKit, EventKit and dozens more, [in part](frameworks). CloudKit, HealthKit and EventKit keep their data on your machine |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
-| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, buttons, controls, alerts, menus, sheets, search and shapes that merge, in SwiftUI and UIKit |
+| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, toolbars, buttons, controls, alerts, menus, sheets, search, the keyboard and date pickers, in SwiftUI and UIKit |
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
-| Third-party apps | 🟡 12 small open source apps open, [listed above](#will-my-app-run). No large app runs yet |
+| Games | 🟡 SpriteKit with physics, particles and scene files, and SceneKit with shapes, text, lights, shadows and animations. No sound, and no `.scn` or `.dae` files or physics in SceneKit |
+| Third-party apps | 🟡 12 small open source apps and 8 games open, [listed above](#will-my-app-run). No large app runs yet |
 
 [STATUS.md](STATUS.md) shows how closely each test app matches Apple's simulator.
 Text uses the open font Inter in place of Apple's San Francisco.
@@ -119,10 +124,9 @@ Widths are within 0.3% of Apple's on average.
 
 - [ ] Larger open source apps
 - [ ] Apps that mix Swift with Objective-C
-- [ ] Web views, map pictures and sound
-- [ ] Pinch and rotate in SwiftUI
+- [ ] Map pictures and sound
+- [ ] SceneKit files and physics
 - [ ] Long SwiftUI lists that open quickly
-- [ ] Liquid Glass: bottom toolbars in SwiftUI
 - [ ] React Native
 
 ## Build from source and contribute

@@ -297,31 +297,16 @@ final class IgnoresSafeAreaItem: UnaryItem {
         return base.render(in: CGRect(x: max(area.midX - size.width / 2, area.minX), y: max(area.midY - size.height / 2, area.minY), width: size.width, height: size.height), offer, inner)
     }
 }
-struct SafeAreaInsetLayout: Layout {
-    let edge: VerticalEdge, alignment: HorizontalAlignment, spacing: CGFloat
-    private func parts(_ p: ProposedViewSize, _ s: Subviews) -> (bar: CGSize, content: ProposedViewSize) {
-        let bar = s.count > 1 ? s[1].sizeThatFits(.init(width: p.width, height: nil)) : .zero
-        return (bar, .init(width: p.width, height: p.height.map { max(0, $0 - bar.height - spacing) }))
-    }
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let (bar, offer) = parts(proposal, subviews), content = subviews.first?.sizeThatFits(offer) ?? .zero
-        return CGSize(width: max(content.width, bar.width), height: content.height + bar.height + spacing)
-    }
-    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let (bar, offer) = parts(proposal, subviews)
-        subviews.first?.place(at: CGPoint(x: b.midX, y: edge == .top ? b.minY + bar.height + spacing : b.minY), anchor: .top, proposal: offer)
-        guard subviews.count > 1 else { return }
-        let d = subviews[1].dimensions(in: .init(width: b.width, height: nil))
-        let x = ViewDimensions(width: b.width, height: b.height) { _ in nil }[alignment] - d[alignment]
-        subviews[1].place(at: CGPoint(x: b.minX + x, y: edge == .top ? b.minY : b.maxY - bar.height), proposal: .init(width: b.width, height: nil))
-    }
-}
 extension View {
     nonisolated public func ignoresSafeArea(_ regions: SafeAreaRegions = .all, edges: Edge.Set = .all) -> some View { modifyItems { IgnoresSafeAreaItem($0, id: $1, env: $2, edges: edges, regions: regions) } }
     nonisolated public func edgesIgnoringSafeArea(_ edges: Edge.Set) -> some View { ignoresSafeArea(edges: edges) }
-    /// The content is laid out beside the bar rather than scrolling under it.
+    /// The content keeps clear of the bar, but what scrolls inside, and backgrounds, still reach under it.
     nonisolated public func safeAreaInset<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
-        SafeAreaInsetLayout(edge: edge, alignment: alignment, spacing: spacing ?? 8)() { Single(content: self); Single(content: content()) }
+        SafeAreaInsetView(content: self, bar: content(), edge: edge, alignment: alignment, spacing: spacing ?? 8, isBar: false)
+    }
+    /// On iOS 26 and later, what scrolls under the bar is blurred and fades out. The space is 0, measured on iOS 27.2.
+    nonisolated public func safeAreaBar<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View {
+        SafeAreaInsetView(content: self, bar: content(), edge: edge, alignment: alignment, spacing: spacing ?? 0, isBar: true)
     }
 }
 /// Makes any content count as one layout child.

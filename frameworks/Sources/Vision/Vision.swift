@@ -1,6 +1,7 @@
+import CoreML
 import CoreGraphics
 import CoreImage
-import Foundation
+@_exported import Foundation
 import ImageIO
 
 // Vision's types, so that apps compile and open. Only QR codes are recognized: any other request ends without an error and without results,
@@ -131,4 +132,19 @@ open class VNSequenceRequestHandler: NSObject, @unchecked Sendable {
   open func perform(_ requests: [VNRequest], on image: CGImage, orientation: CGImagePropertyOrientation) throws { Vision.perform(requests, on: CIImage(cgImage: image).oriented(orientation)) }
   open func perform(_ requests: [VNRequest], on image: CIImage) throws { Vision.perform(requests, on: image) }
   open func perform(_ requests: [VNRequest], onImageData data: Data) throws { Vision.perform(requests, on: CIImage(data: data)) }
+}
+
+// MARK: Models
+open class VNCoreMLModel: NSObject, @unchecked Sendable {
+  open var inputImageFeatureName = "image", featureProvider: (any MLFeatureProvider)?
+  public init(for model: MLModel) throws {}
+}
+public enum VNImageCropAndScaleOption: UInt, Sendable { case centerCrop, scaleFit, scaleFill, scaleFitRotate90CCW = 0x101, scaleFillRotate90CCW }
+open class VNCoreMLFeatureValueObservation: VNObservation, @unchecked Sendable { open var featureName: String { "" }; open var featureValue: MLFeatureValue { MLFeatureValue(undefined: .invalid) } }
+open class VNPixelBufferObservation: VNObservation, @unchecked Sendable { open var featureName: String? { nil } }
+open class VNCoreMLRequest: VNImageBasedRequest, @unchecked Sendable {
+  public let model: VNCoreMLModel
+  open var imageCropAndScaleOption = VNImageCropAndScaleOption.centerCrop
+  public init(model: VNCoreMLModel, completionHandler: VNRequestCompletionHandler? = nil) { self.model = model; super.init(completionHandler: completionHandler) }
+  public required init(completionHandler: VNRequestCompletionHandler?) { preconditionFailure("A VNCoreMLRequest needs a model") }
 }

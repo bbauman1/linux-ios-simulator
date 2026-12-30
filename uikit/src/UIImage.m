@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#include <dlfcn.h>
 #if SIM_HAS_SYMBOLS
 #include "simsymbols_simrender.h"
 #endif
@@ -49,6 +50,19 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
     if (!best || traits.count > bestTraits || (traits.count == bestTraits && cost < bestCost)) { best = v; bestTraits = traits.count; bestCost = cost; }
   }
   return best;
+}
+
+UIImage *SIMAppIcon(void) {
+  NSDictionary *assets = SIMAssets(nil), *best = nil;
+  NSString *name = assets[@"appIcon"];
+  double most = 0;
+  for (NSDictionary *r in name ? assets[@"appIcons"][name][@"renditions"] : nil) {
+    if ([r[@"traits"][@"luminosity"] isEqual:@"dark"] || !r[@"file"]) continue;
+    id size = r[@"size"];
+    double w = [([size isKindOfClass:[NSArray class]] ? [size firstObject] : size) doubleValue] * ([r[@"scale"] doubleValue] ?: 1);
+    if (!best || w > most) { best = r; most = w; }
+  }
+  return best ? [UIImage imageWithContentsOfFile:[assets[@"root"] stringByAppendingPathComponent:best[@"file"]]] : nil;
 }
 
 #pragma mark Symbols
@@ -397,8 +411,22 @@ static NSData *Encode(UIImage *i, double q) {
   NSMutableData *d = [NSMutableData new];
   return i && sr_image_encode(i.simUpright, q, Append, (__bridge void *)d) ? d : nil;
 }
+NSString *SIMPhotosFolder(void) {
+  NSString *f = NSProcessInfo.processInfo.environment[@"SIM_PHOTOS"];
+  if (f.length) return f;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    // Swift's Photos fills a new library with a few pictures. Without that module the library starts empty.
+    void *photos = dlopen("lib_PhotosCore.so", RTLD_LAZY);
+    void (*prepare)(void) = photos ? dlsym(photos, "simPreparePhotos") : NULL;
+    if (prepare) prepare();
+  });
+  // The app's own home folder, as Swift's Foundation sees it. GNUstep's NSHomeDirectory looks up the user's instead.
+  NSString *home = @(getenv("CFFIXED_USER_HOME") ?: getenv("HOME") ?: "");
+  return [home.length ? home : NSHomeDirectory() stringByAppendingPathComponent:@"Photos"];
+}
 void UIImageWriteToSavedPhotosAlbum(UIImage *i, id target, SEL done, void *context) {
-  NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Photos"];
+  NSString *dir = SIMPhotosFolder();
   NSFileManager *fm = NSFileManager.defaultManager;
   NSError *error = nil;
   NSString *path = nil;
@@ -446,6 +474,7 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
 
 @implementation UIGraphicsImageRenderer { CGRect _bounds; UIGraphicsImageRendererFormat *_format; }
 - (instancetype)initWithSize:(CGSize)s { return [self initWithSize:s format:[UIGraphicsImageRendererFormat new]]; }
+- (instancetype)initWithBounds:(CGRect)b { return [self initWithBounds:b format:[UIGraphicsImageRendererFormat new]]; }
 - (instancetype)initWithSize:(CGSize)s format:(UIGraphicsImageRendererFormat *)f { return [self initWithBounds:(CGRect){CGPointZero, s} format:f]; }
 - (instancetype)initWithBounds:(CGRect)b format:(UIGraphicsImageRendererFormat *)f { if ((self = [super init])) { _bounds = b; _format = f; } return self; }
 - (UIGraphicsImageRendererFormat *)format { return _format; }

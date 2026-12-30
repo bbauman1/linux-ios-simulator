@@ -498,6 +498,7 @@ static double Unconvert(CALayer *l, double t) {
 }
 
 #pragma mark Layout and display
+- (CGSize)preferredFrameSize { return self.bounds.size; }
 NSUInteger SIMLayoutStamp;
 - (void)setNeedsLayout { if (!_needsLayout) SIMLayoutStamp++; _needsLayout = YES; }
 - (BOOL)needsLayout { return _needsLayout; }

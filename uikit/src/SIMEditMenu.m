@@ -2,7 +2,12 @@
 #import "UIKitPrivate.h"
 
 // Measured on iOS 18.0.
-static const CGFloat kHeight = 40, kArrow = 8, kPad = 16, kPageButton = 33.67, kBall = 8;
+static const CGFloat kArrow = 8, kPad = 16, kBall = 8;
+// On iOS 27.2 the menu is a glass capsule without an arrow. Measured with test-apps/12-text-uikit.
+static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
+static CGFloat Height(void) { return Glass() ? 44 : 40; }
+static CGFloat PageButton(void) { return Glass() ? 36 : 33.67; }
+static CGFloat Inset(void) { return Glass() ? 4 : 0; }
 
 @interface _UIEditMenuPanel : UIView
 @property(nonatomic) CGFloat tip;    // where the arrow points, in the panel
@@ -11,16 +16,16 @@ static const CGFloat kHeight = 40, kArrow = 8, kPad = 16, kPageButton = 33.67, k
 @implementation _UIEditMenuPanel { UIView *_fill; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
-    _fill = [UIView new];
+    _fill = Glass() ? [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR] : [UIView new];
     _fill.userInteractionEnabled = NO;
     [self addSubview:_fill];
-    self.layer.shadowOpacity = 0.17; self.layer.shadowRadius = 13; self.layer.shadowOffset = CGSizeMake(0, 3);
+    if (!Glass()) self.layer.shadowOpacity = 0.17; self.layer.shadowRadius = 13; self.layer.shadowOffset = CGSizeMake(0, 3);
   }
   return self;
 }
 - (UIBezierPath *)simShape {
-  CGFloat w = self.bounds.size.width, top = _below ? kArrow : 0, s = _below ? -1 : 1, base = _below ? kArrow : kHeight, x = MIN(MAX(_tip, 22), w - 22);
-  UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, top, w, kHeight) cornerRadius:12];
+  CGFloat w = self.bounds.size.width, top = _below ? kArrow : 0, s = _below ? -1 : 1, base = _below ? kArrow : Height(), x = MIN(MAX(_tip, 22), w - 22);
+  UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, top, w, Height()) cornerRadius:12];
   // Around the same way as the rectangle, so that the overlap is filled.
   [p moveToPoint:CGPointMake(x + s * 10.5, base - s)];
   [p addLineToPoint:CGPointMake(x + s * 10.5, base)];
@@ -35,25 +40,29 @@ static const CGFloat kHeight = 40, kArrow = 8, kPad = 16, kPageButton = 33.67, k
 }
 - (void)layoutSubviews {
   [super layoutSubviews];
-  UIBezierPath *p = [self simShape];
   _fill.frame = self.bounds;
+  if (Glass()) return;
+  UIBezierPath *p = [self simShape];
   _fill.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:(t.userInterfaceStyle == UIUserInterfaceStyleDark ? 31 : 246) / 255.0 alpha:1]; }];
   CAShapeLayer *m = [CAShapeLayer new];
   m.path = p.CGPath;
   _fill.layer.mask = m;
   self.layer.shadowPath = p.CGPath;
 }
+// Glass fades by itself: a group with an opacity would hide from it what is behind.
+- (void)simFade:(CGFloat)a { if (Glass()) for (UIView *v in self.subviews) v.alpha = a; else self.alpha = a; }
 @end
 
 @interface _UIEditMenuItem : UIView
 @property(nonatomic) UILabel *label;
 @property(nonatomic) UIImageView *image;
 @property(nonatomic) UIView *line;
+@property(nonatomic) BOOL round;  // on glass, the button to another page
 @property(nonatomic, copy) void (^chosen)(void);
 @end
 @implementation _UIEditMenuItem
 - (BOOL)isAccessibilityElement { return YES; }
-- (void)simLit:(BOOL)on { self.backgroundColor = on ? [UIColor.labelColor colorWithAlphaComponent:0.12] : nil; }
+- (void)simLit:(BOOL)on { self.backgroundColor = on ? [UIColor.labelColor colorWithAlphaComponent:0.12] : _round ? UIColor.quaternarySystemFillColor : nil; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { [self simLit:YES]; }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e { [self simLit:[self pointInside:[[t anyObject] locationInView:self] withEvent:e]]; }
 - (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { [self simLit:NO]; }
@@ -105,8 +114,8 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
   objc_setAssociatedObject(m->_panel, @selector(open), m, OBJC_ASSOCIATION_RETAIN_NONATOMIC);  // lives as long as it shows
   m->_target = target;
   gOpen = m;
-  [UIView performWithoutAnimation:^{ [m simBuild]; [view.window addSubview:m->_panel]; m->_panel.alpha = 0; [m->_panel layoutIfNeeded]; }];
-  [UIView animateWithDuration:0.15 animations:^{ m->_panel.alpha = 1; }];
+  [UIView performWithoutAnimation:^{ [m simBuild]; [view.window addSubview:m->_panel]; [m->_panel simFade:0]; [m->_panel layoutIfNeeded]; }];
+  [UIView animateWithDuration:0.15 animations:^{ [m->_panel simFade:1]; }];
   return m;
 }
 - (UIView *)view { return _view; }
@@ -117,9 +126,9 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
   if (gOpen != self) return;
   gOpen = nil;
   gClosedAt = SIMNow();
-  UIView *p = _panel;
+  _UIEditMenuPanel *p = _panel;
   p.userInteractionEnabled = NO;
-  [UIView animateWithDuration:0.15 animations:^{ p.alpha = 0; } completion:^(BOOL f) { [p removeFromSuperview]; }];
+  [UIView animateWithDuration:0.15 animations:^{ [p simFade:0]; } completion:^(BOOL f) { [p removeFromSuperview]; }];
   if (_closed) _closed();
 }
 - (_UIEditMenuItem *)simItem:(NSString *)title image:(UIImage *)image label:(NSString *)name {
@@ -141,7 +150,7 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
 }
 - (void)simBuild {
   for (UIView *v in _items.subviews.copy) [v removeFromSuperview];
-  CGFloat most = _view.window.bounds.size.width - 32, x = 0;
+  CGFloat most = _view.window.bounds.size.width - 32 - 2 * Inset(), x = Inset();
   NSMutableArray<_UIEditMenuItem *> *shown = [NSMutableArray new];
   NSMutableArray<NSNumber *> *widths = [NSMutableArray new];
   __weak SIMEditMenu *me = self;
@@ -157,61 +166,79 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
   }
   BOOL back = _from > 0;
   NSUInteger count = shown.count;
-  if (all + (back ? kPageButton : 0) > most) {
-    CGFloat room = most - kPageButton - (back ? kPageButton : 0), used = 0;
+  if (all + (back ? PageButton() : 0) > most) {
+    CGFloat room = most - PageButton() - (back ? PageButton() : 0), used = 0;
     for (count = 0; count < shown.count && (used + widths[count].doubleValue <= room || !count); count++) used += widths[count].doubleValue;
   }
   NSUInteger next = _from + count;
-  UIImage *(^chevron)(NSString *) = ^(NSString *n) { return [[UIImage systemImageNamed:n] imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold]]; };
+  UIImage *(^chevron)(NSString *) = ^(NSString *n) { return [[UIImage systemImageNamed:n] imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:Glass() ? 17 : 15 weight:UIImageSymbolWeightSemibold]]; };
   [shown removeObjectsInRange:NSMakeRange(count, shown.count - count)];
   if (back) {
-    _UIEditMenuItem *b = [self simItem:nil image:chevron(@"chevron.backward") label:@"Back"];
+    _UIEditMenuItem *b = [self simItem:nil image:chevron(@"chevron.backward") label:Glass() ? @"Previous Page" : @"Back"];
     b.chosen = ^{ [me simPage:0]; };
-    [shown insertObject:b atIndex:0]; [widths insertObject:@(kPageButton) atIndex:0];
+    [shown insertObject:b atIndex:0]; [widths insertObject:@(PageButton()) atIndex:0];
   }
   if (next < _all.count) {
-    _UIEditMenuItem *f = [self simItem:nil image:chevron(@"chevron.forward") label:@"Forward"];
+    _UIEditMenuItem *f = [self simItem:nil image:chevron(@"chevron.forward") label:Glass() ? @"Next Page" : @"Forward"];
     f.chosen = ^{ [me simPage:next]; };
     [widths removeObjectsInRange:NSMakeRange(shown.count, widths.count - shown.count)];
-    [shown addObject:f]; [widths addObject:@(kPageButton)];
+    [shown addObject:f]; [widths addObject:@(PageButton())];
   }
   CGFloat px = 1 / UIScreen.mainScreen.scale;
   for (NSUInteger n = 0; n < shown.count; n++) {
     _UIEditMenuItem *i = shown[n];
     CGFloat w = widths[n].doubleValue;
-    i.frame = CGRectMake(x, 0, w, kHeight);
+    i.frame = CGRectMake(x, 0, w, Height());
     UIView *in = i.label ?: i.image;
     CGSize s = in.intrinsicContentSize;
-    in.frame = CGRectMake((w - s.width) / 2, i.label ? 11 : (kHeight - s.height) / 2, s.width, s.height);
-    if (n) {
-      i.line = [[UIView alloc] initWithFrame:CGRectMake(0, 0, px, kHeight)];
+    in.frame = CGRectMake((w - s.width) / 2, i.label ? 11 : (Height() - s.height) / 2, s.width, s.height);
+    if (Glass()) {
+      if (i.image && ((back && !n) || (next < _all.count && n + 1 == shown.count))) {
+        // A round button to more items.
+        i.frame = CGRectMake(x - (n ? 2 : 0), 4, w, w);
+        i.layer.cornerRadius = w / 2;
+        i.backgroundColor = UIColor.quaternarySystemFillColor;
+        i.round = YES;
+        in.frame = CGRectMake((w - s.width) / 2, (w - s.height) / 2, s.width, s.height);
+        x -= 2;
+      } else {
+        in.frame = CGRectMake((w - s.width) / 2, (Height() - s.height) / 2, s.width, s.height);
+        if (n && !shown[n - 1].round) {
+          i.line = [[UIView alloc] initWithFrame:CGRectMake(0, 13, 1, 18)];
+          i.line.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithRed:118 / 255.0 green:118 / 255.0 blue:128 / 255.0 alpha:0.3] : [UIColor colorWithRed:60 / 255.0 green:60 / 255.0 blue:67 / 255.0 alpha:0.12]; }];
+          [i addSubview:i.line];
+        }
+      }
+    } else if (n) {
+      i.line = [[UIView alloc] initWithFrame:CGRectMake(0, 0, px, Height())];
       i.line.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:(t.userInterfaceStyle == UIUserInterfaceStyleDark ? 97 : 200) / 255.0 alpha:1]; }];
       [i addSubview:i.line];
     }
     [_items addSubview:i];
     x += w;
   }
+  x += Inset();
   if (SIMAppIsRightToLeft()) for (_UIEditMenuItem *i in shown) {  // the lines are on the side of the item before
-    i.frame = CGRectMake(x - CGRectGetMaxX(i.frame), 0, i.frame.size.width, kHeight);
-    i.line.frame = CGRectMake(i.frame.size.width - px, 0, px, kHeight);
+    i.frame = CGRectMake(x - CGRectGetMaxX(i.frame), 0, i.frame.size.width, Height());
+    i.line.frame = CGRectMake(i.frame.size.width - px, 0, px, Height());
   }
-  _items.layer.cornerRadius = 12;
+  _items.layer.cornerRadius = Glass() ? Height() / 2 : 12;
   _items.clipsToBounds = YES;
-  _items.frame = CGRectMake(0, 0, x, kHeight);
+  _items.frame = CGRectMake(0, 0, x, Height());
   [self simPlace];
 }
 - (void)simPlace {
   UIWindow *w = _view.window;
   CGFloat k = UIScreen.mainScreen.scale, width = _items.frame.size.width, mid = CGRectGetMidX(_target);
-  CGFloat x = MIN(MAX(mid - width / 2, kPad), w.bounds.size.width - kPad - width), y = _target.origin.y - 6 - kArrow - kHeight;
+  CGFloat x = MIN(MAX(mid - width / 2, kPad), w.bounds.size.width - kPad - width), away = Glass() ? 15 : 6 + kArrow, y = _target.origin.y - away - Height();
   CGFloat bottom = w.bounds.size.height - MAX(SIMScreenSafeArea().bottom, SIMKeyboardHeight());
-  BOOL fitsAbove = y >= SIMScreenSafeArea().top, fitsBelow = CGRectGetMaxY(_target) + 6 + kArrow + kHeight <= bottom;
+  BOOL fitsAbove = y >= SIMScreenSafeArea().top, fitsBelow = CGRectGetMaxY(_target) + away + Height() <= bottom;
   _panel.below = _way == UIEditMenuArrowDirectionUp ? fitsBelow || !fitsAbove : !fitsAbove && fitsBelow;
-  if (_panel.below) y = CGRectGetMaxY(_target) + 6;
+  if (_panel.below) y = CGRectGetMaxY(_target) + (Glass() ? away : 6);
   y = MAX(y, SIMScreenSafeArea().top);
-  _panel.frame = CGRectMake(round(x * k) / k, round(y * k) / k, width, kHeight + kArrow);
+  _panel.frame = CGRectMake(round(x * k) / k, round(y * k) / k, width, Height() + (Glass() ? 0 : kArrow));
   _panel.tip = mid - _panel.frame.origin.x;
-  _items.frame = CGRectMake(0, _panel.below ? kArrow : 0, width, kHeight);
+  _items.frame = CGRectMake(0, _panel.below && !Glass() ? kArrow : 0, width, Height());
   [_panel setNeedsLayout];
 }
 - (void)simPage:(NSUInteger)from { _from = from; [UIView performWithoutAnimation:^{ [self simBuild]; }]; }
@@ -247,6 +274,8 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
 
 #pragma mark Selected text
 
+// The system's blue has measured colours of its own; those of other tints are derived.
+static BOOL SystemBlue(UIColor *c, UIView *v) { return [[c resolvedColorWithTraitCollection:v.traitCollection] isEqual:[UIColor.systemBlueColor resolvedColorWithTraitCollection:v.traitCollection]]; }
 @interface _UITextHandle : UIView
 @property(nonatomic) BOOL start;
 @property(nonatomic, copy) void (^moved)(_UITextHandle *handle, UITouch *touch);
@@ -276,11 +305,13 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
   _ball.frame = CGRectMake(x - kBall, (_start ? top - 5.67 : end + 5.67) - kBall, 2 * kBall, 2 * kBall);
   CGFloat r, g, b, a;
   [[c resolvedColorWithTraitCollection:self.traitCollection] getRed:&r green:&g blue:&b alpha:&a];
-  _stem.backgroundColor = _ball.backgroundColor = [UIColor colorWithRed:r * 0.79 + 0.08 green:g * 0.75 + 0.07 blue:b * 0.79 + 0.08 alpha:a];
+  _stem.backgroundColor = _ball.backgroundColor = SystemBlue(c, self) ? [UIColor colorWithRed:20 / 255.0 green:111 / 255.0 blue:225 / 255.0 alpha:1] : [UIColor colorWithRed:r * 0.79 + 0.08 green:g * 0.75 + 0.07 blue:b * 0.79 + 0.08 alpha:a];
 }
 @end
 
 UIColor *SIMSelectionColor(UIView *v) {
+  BOOL dark = v.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+  if (Glass() && SystemBlue(v.tintColor, v)) return dark ? [UIColor colorWithRed:0 green:116 / 255.0 blue:232 / 255.0 alpha:0.25] : [UIColor colorWithRed:0 green:85 / 255.0 blue:165 / 255.0 alpha:0.2];
   if (v.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) return [v.tintColor colorWithAlphaComponent:0.2];
   CGFloat r, g, b, a;
   [[v.tintColor resolvedColorWithTraitCollection:v.traitCollection] getRed:&r green:&g blue:&b alpha:&a];

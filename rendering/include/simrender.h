@@ -275,6 +275,8 @@ typedef struct {
     double blur_radius;  // points, as in SR_BLUR_RADIUS
     double chroma;
     double curve[9];     // output luminance for inputs 0, 1/8 ... 1
+    double wide_radius;  // a second, wider blur mixed in by `wide_amount`; 0 for none. Only the mix is limited to 0 ... 1 then.
+    double wide_amount;
 } SrMaterial;
 typedef enum {
     SR_MATERIAL_ULTRA_THIN = 0, SR_MATERIAL_THIN, SR_MATERIAL_REGULAR, SR_MATERIAL_THICK, SR_MATERIAL_ULTRA_THICK,
@@ -293,7 +295,8 @@ SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd,
 // translucent fill. The layer tree has the same as SR_GLASS.
 typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                SR_GLASS_FROSTED = 3, /* alerts: like regular glass, but nothing behind it stays sharp */
-               SR_GLASS_LENS = 4     /* the lifted lens while a tab is dragged: bends its surroundings into the rim, with colour fringes */ } SrGlass;
+               SR_GLASS_LENS = 4     /* the lifted lens while a tab is dragged: bends its surroundings into the rim, with colour fringes */,
+               SR_GLASS_KEYBOARD = 5 /* behind the keys of the on-screen keyboard: frosted and nearly gray */ } SrGlass;
 typedef struct {
     SrRect rect;
     double corner_radius;
@@ -301,6 +304,9 @@ typedef struct {
     double bottom_radius;  // of the bottom corners, when they differ. For square ones use a tiny number.
     int32_t arrow_side;    // a popover's arrow: 1 above, 2 below, 4 left, 8 right of the rectangle
     double arrow_at, arrow_height;  // its middle along that side, in the rectangle's coordinates, and how far it sticks out
+    // Matters only for capsules that are wider than high: SR_CORNER_CONTINUOUS eases their ends into the long sides, as in the
+    // bars of iOS 27. SwiftUI's glassEffect(in: .capsule) has plain round ends. For a layer, SR_CORNER_CURVE says it.
+    SrCornerCurve corner_curve;
 } SrGlassShape;
 typedef struct {
     SrGlass kind;
@@ -529,7 +535,7 @@ typedef enum {
     SR_LINE_DASH_PATTERN,   // n: none
     SR_EDGE_ANTIALIASING,   // 1: 1. CALayer.allowsEdgeAntialiasing, for square corners. UIKit's default is 0.
     SR_CONTENTS_TILED,      // 1: 0. SR_CONTENTS_CENTER repeats instead of stretching (UIImage.ResizingMode.tile)
-    SR_MATERIAL,            // 11: 0 (off). An SrMaterial, drawn below the background colour in the layer's rounded
+    SR_MATERIAL,            // 13: 0 (off). An SrMaterial, drawn below the background colour in the layer's rounded
                             // bounds. Fades with the layer's opacity, but not with a parent's.
     // Liquid Glass (UIGlassEffect, glassEffect(_:in:)), over whatever is behind this layer's rounded bounds. It draws its own
     // rim light, outline and shadow, and nothing else is needed on the layer. Contents and sublayers go on top.
@@ -553,6 +559,15 @@ typedef enum {
     // none), where along that side its tip is, in the layer's coordinates, and how far it sticks out.
     SR_GLASS_ARROW,         // 3: 0, 0, 0
     SR_CONTENTS_MULTIPLY,   // 4: opaque white (off). The contents' own colours are multiplied by this one
+    // Draws the sublayers several times, the first copy at the bottom (CAReplicatorLayer). Only the first copy is hit tested.
+    // Copy i (0, 1, ...) is moved by the transform i times, around the centre of the bounds, and shows
+    // its sublayers as they were i * delay seconds before, in the time of this layer. Its drawing is multiplied by the
+    // colour plus i times the offsets, each part kept within 0...1. The transform, colour, offsets and count animate.
+    SR_INSTANCE_COUNT,      // 1: 1
+    SR_INSTANCE_DELAY,      // 1: 0. Not animatable
+    SR_INSTANCE_TRANSFORM,  // 16: identity
+    SR_INSTANCE_COLOR,      // 4: opaque white
+    SR_INSTANCE_COLOR_OFFSETS, // 4: 0, for red, green, blue and alpha
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
@@ -666,6 +681,10 @@ SR_API SrSurface *sr_surface_create(double width, double height, double scale);
 // Draws the tree and returns true, or returns false and leaves the pixels when
 // nothing has changed since the last frame. `root` is positioned in points.
 SR_API bool sr_surface_render(SrSurface *, SrLayer *root, double time, SrColor background);
+// Pictures that move are drawn at the nearest quarter of a pixel, or whole pixel if they are enlarged a lot. This counts how
+// often that happened. If it went up while drawing the last frame before things come to rest, draw that frame once more, for
+// the exact places. sr_surface_render does so by itself, so keep calling it.
+SR_API uint64_t sr_moved_picture_count(void);
 SR_API int32_t sr_surface_pixel_width(const SrSurface *);
 SR_API int32_t sr_surface_pixel_height(const SrSurface *);
 // Premultiplied RGBA, valid until the next render. For streaming.

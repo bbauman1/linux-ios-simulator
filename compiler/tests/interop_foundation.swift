@@ -83,4 +83,27 @@ check((Plainish.c as NSError).code == (Plainish.c as NSError).code, "plain error
 check((Custom.y as NSError).code == 1 && (Custom.y as NSError).domain.hasSuffix("Custom"), "default CustomNSError code and domain")
 check(Told().localizedDescription == "told you", "LocalizedError")
 check((Custom.y as NSError) as Error is Custom, "an error survives the trip through NSError")
+// Core Foundation's names
+let bytes = Data([1, 2, 3]) as CFData
+check(CFDataGetLength(bytes) == 3 && CFDataGetBytePtr(bytes)[2] == 3, "CFData is Data")
+check(("a" as CFString) as String == "a", "CFString is String")
+nonisolated(unsafe) var turns: [String] = []
+CFRunLoopPerformBlock(CFRunLoopGetCurrent(), kCFRunLoopDefaultMode.rawValue) { turns.append("block") }
+check(CFRunLoopRunInMode(.defaultMode, 0.05, false) != .stopped && turns == ["block"], "a block on a run loop")
+let runLoop = CFRunLoopGetCurrent()!
+check(runLoop == CFRunLoopGetMain(), "the main run loop")
+let beat = Timer.scheduledTimer(withTimeInterval: 30, repeats: false) { _ in }
+Thread.detachNewThread { usleep(50_000); CFRunLoopStop(runLoop) }
+let asked = Date()
+check(CFRunLoopRunInMode(.defaultMode, 10, false) == .stopped && Date().timeIntervalSince(asked) < 5, "another thread stops a run loop")
+Timer.scheduledTimer(withTimeInterval: 0.02, repeats: false) { _ in CFRunLoopStop(CFRunLoopGetCurrent()) }
+CFRunLoopRun()
+check(CFRunLoopRunInMode(.defaultMode, 0.02, false) == .timedOut, "a run loop times out")
+beat.invalidate()
+// Settings that a group of apps shares
+let group = UserDefaults(suiteName: "group.test.\(getpid())")!
+group.set("in the group", forKey: "where")
+check(UserDefaults(suiteName: "group.test.\(getpid())")?.string(forKey: "where") == "in the group", "a suite's settings")
+check(UserDefaults.standard.string(forKey: "where") == nil, "a suite is apart from the standard settings")
+group.removePersistentDomain(forName: ProcessInfo.processInfo.processName)
 print(failures, "failures")

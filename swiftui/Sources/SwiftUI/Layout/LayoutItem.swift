@@ -17,8 +17,10 @@ struct ItemTraits {
     var container = ContainerValues()
     /// In a bar, it does not share the glass of its neighbours.
     var drawsOwnGlass = false
-    /// In a bar at the bottom: a button, and a fixed space between two pieces of glass.
-    var isButton = false, isBarGap = false
+    /// In a bar, the buttons before and after it are on separate pieces of glass.
+    var splitsBarGlass = false
+    /// Something to press, unlike plain text, which gets tighter glass in a bar.
+    var isButton = false
     /// In a bar, its glass is hidden while its menu lies there.
     var isUnderMenu = false
     var section: SectionTrait?
@@ -55,8 +57,12 @@ struct RenderContext {
     /// The safe area as it was before the keyboard took part of it.
     var withoutKeyboard: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
+    /// For `ContainerRelativeShape`.
+    var containerShape: ContainerArea?
     /// Top of the visible part of the vertical scroll view around this, in window coordinates.
     var scrollTop: CGFloat?
+    /// Where bars start under which scrolled content fades out, in window coordinates.
+    var fadeTop: CGFloat?, fadeBottom: CGFloat?
     /// The scroll view around this.
     var viewport: ScrollViewport?
     /// Belongs to the screen around this.

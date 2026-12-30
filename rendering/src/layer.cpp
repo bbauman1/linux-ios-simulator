@@ -49,6 +49,10 @@ const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
         set(SR_GLASS_TINT, kClear);
         set(SR_GLASS_BOTTOM_RADIUS, {-1});
         set(SR_GLASS_ARROW, {0, 0, 0});
+        set(SR_INSTANCE_COUNT, {1});
+        set(SR_INSTANCE_TRANSFORM, kIdentity);
+        set(SR_INSTANCE_COLOR, {1, 1, 1, 1});
+        set(SR_INSTANCE_COLOR_OFFSETS, {0, 0, 0, 0});
         for (int p : {SR_GRADIENT_COLORS, SR_GRADIENT_LOCATIONS, SR_LINE_DASH_PATTERN}) (*d)[p] = {0, {}};
         return d;
     }();
@@ -136,6 +140,32 @@ struct Renderer {
     }
 
     // Everything this layer draws, sublayers included, in its own coordinates.
+    static int copies(const Presentation &p) { return (int)std::clamp(p.num(SR_INSTANCE_COUNT), 0.0, 10000.0); }
+    // Calls `work` with each copy's number and place, while `time` is what the copy shows.
+    template <class Work> void each_copy(const SrLayer *l, const Presentation &p, const Work &work) {
+        const int n = copies(p);
+        if (n == 1) { work(0, SkM44()); return; }
+        const double now = time, rate = sr_layer_convert_time(l, now + 1) - sr_layer_convert_time(l, now), delay = rate > 0 ? p.num(SR_INSTANCE_DELAY) / rate : 0;
+        const SkPoint c = p.bounds().center();
+        const SkM44 step = m44(p.get(SR_INSTANCE_TRANSFORM));
+        SkM44 sum;
+        for (int i = 0; i < n; i++, sum.postConcat(step)) {
+            time = now - i * delay;
+            SkM44 m = SkM44::Translate(c.x(), c.y()) * sum * SkM44::Translate(-c.x(), -c.y());
+            m.setRow(2, {0, 0, 1, 0});
+            work(i, m);
+        }
+        time = now;
+    }
+    void join_children(SkRect &r, const SrLayer *l, const Presentation &p, const SkM44 &copy) {
+        for (auto &c : l->children) {
+            Presentation q(c.get(), time);
+            if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) <= 0) continue;
+            SkM44 m = copy * to_parent(q, &p);
+            if (m.row(3) != SkV4{0, 0, 0, 1}) r = SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f);
+            else r.join(m.asM33().mapRect(extent(c.get(), q)));
+        }
+    }
     SkRect extent(const SrLayer *l, const Presentation &p) {
         SkRect r = p.bounds();
         if (!p.num(SR_MASKS_TO_BOUNDS)) {
@@ -144,13 +174,7 @@ struct Renderer {
                 r.join(p.path.getBounds().makeOutset(w, w));
             }
             if (l->image) r.join(image_rect(l, p));
-            for (auto &c : l->children) {
-                Presentation q(c.get(), time);
-                if (q.num(SR_HIDDEN) || q.num(SR_OPACITY) <= 0) continue;
-                SkM44 m = to_parent(q, &p);
-                if (m.row(3) != SkV4{0, 0, 0, 1}) return SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f);
-                r.join(m.asM33().mapRect(extent(c.get(), q)));
-            }
+            each_copy(l, p, [&](int, const SkM44 &copy) { join_children(r, l, p, copy); });
             if (p.num(SR_SHADOW_OPACITY) > 0) {
                 auto &o = p.get(SR_SHADOW_OFFSET);
                 float s = (float)p.num(SR_SHADOW_RADIUS) * 3 + 1;
@@ -214,7 +238,7 @@ struct Renderer {
         if (cc != kUnit) {
             double pw = src.width() / l->image->scale, ph = src.height() / l->image->scale;
             double caps[4] = {cc[0] * pw, cc[1] * ph, (1 - cc[0] - cc[2]) * pw, (1 - cc[1] - cc[3]) * ph};
-            draw_nine(canvas, img, src, caps, l->image->scale, dst, smp, paint, p.num(SR_CONTENTS_TILED) != 0);
+            draw_nine(canvas, img, src, caps, l->image->scale, dst, smp, paint, p.num(SR_CONTENTS_TILED) != 0, frame != nullptr);
         } else if (src == SkRect::Make(img->bounds())) {
             draw_image(canvas, img, dst, smp, paint, frame != nullptr);
         } else {
@@ -340,7 +364,7 @@ struct Renderer {
         for (auto &x : groups) if (x.style == s && x.alpha == alpha) g = &x;
         if (!g) { groups.push_back({s, alpha, {}, {}}); g = &groups.back(); }
         const float radius = (float)p.num(SR_CORNER_RADIUS) * scale, low = (float)p.num(SR_GLASS_BOTTOM_RADIUS) * scale;
-        g->shapes.push_back({r, radius, low < 0 ? radius : low});
+        g->shapes.push_back({r, radius, low < 0 ? radius : low, false, p.num(SR_CORNER_CURVE) == SR_CORNER_CONTINUOUS});
         if (auto &a = p.get(SR_GLASS_ARROW); a[0] > 0 && a[2] > 0) {
             g->shapes.push_back(glass_arrow(r, (int)a[0], m.mapPoint({(float)a[1], (float)a[1]}), (float)a[2], scale));
         }
@@ -407,7 +431,7 @@ struct Renderer {
     // directly instead of rendering the layer twice.
     bool simple_shadow(const SrLayer *l, const Presentation &p, SkPath *out) {
         if (l->has_shadow_path) { *out = l->shadow_path; return true; }
-        if (p.color(SR_BACKGROUND_COLOR).a < 1 || l->kind == SR_LAYER_SHAPE) return false;
+        if (p.color(SR_BACKGROUND_COLOR).a < 1 || l->kind == SR_LAYER_SHAPE || copies(p) != 1) return false;
         SkRect b = p.bounds();
         if (l->image && !b.makeOutset(0.01f, 0.01f).contains(image_rect(l, p))) return false;
         for (auto &c : l->children) {
@@ -439,7 +463,25 @@ struct Renderer {
         if (l->kind == SR_LAYER_GRADIENT) draw_gradient(p, alpha);
         if (l->kind == SR_LAYER_SHAPE) draw_shape(p, alpha);
         draw_contents(l, p, alpha);
-        for (SrLayer *c : in_z_order(l, time)) draw(c, &p);
+        if (!l->children.empty()) each_copy(l, p, [&](int i, const SkM44 &place) {
+            if (copies(p) == 1 && p.get(SR_INSTANCE_COLOR) == defaults()[SR_INSTANCE_COLOR].value) { for (SrLayer *c : in_z_order(l, time)) draw(c, &p); return; }
+            auto &color = p.get(SR_INSTANCE_COLOR), &more = p.get(SR_INSTANCE_COLOR_OFFSETS);
+            double m[20] = {};
+            bool white = true;
+            for (int k = 0; k < 4; k++) white &= (m[6 * k] = std::clamp(color[k] + i * more[k], 0.0, 1.0)) == 1;
+            if (m[18] <= 0) return;
+            canvas->save();
+            canvas->concat(place);
+            SkPaint paint;
+            paint.setColorFilter(matrix_filter(m));
+            if (!white) {
+                SkRect held = SkRect::MakeEmpty();
+                join_children(held, l, p, SkM44());
+                canvas->saveLayer(&held, &paint);
+            }
+            for (SrLayer *c : in_z_order(l, time)) draw(c, &p);
+            canvas->restoreToCount(canvas->getSaveCount() - (white ? 1 : 2));
+        });
         if (clips) canvas->restore();
         draw_border(p, alpha);
     }
@@ -728,6 +770,7 @@ struct SrSurface : SrObject {
     const SrLayer *last_root = nullptr;
     uint64_t version = 0;
     bool animating = false;
+    bool settle = false;  // the last frame drew pictures near their places, so it is drawn again even if nothing changes
     double last_time = 0;
     SkColor4f background{};
 };
@@ -744,10 +787,12 @@ bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor backgro
     if (!s) return false;
     uint64_t version = g_tree_version;
     bool animating = root && tree_animating(root, true);
-    if (s->version == version && s->last_root == root && s->background == sk(background) &&
-        ((!animating && !s->animating) || s->last_time == time)) return false;
+    const bool same = s->version == version && s->last_root == root && s->background == sk(background) &&
+        ((!animating && !s->animating) || s->last_time == time);
+    if (same && !s->settle) return false;
+    const uint64_t moved = g_moved_pictures;
     auto trace = trace_frame(s->surface->width(), s->surface->height());
-    auto frame = Frame::make(s->surface);
+    auto frame = Frame::make(s->surface, true);
     SkCanvas *c = frame->canvas();
     c->clear(sk(background));
     c->save();
@@ -755,6 +800,7 @@ bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor backgro
     if (root) Renderer{c, time, frame.get()}.draw(root, nullptr);
     c->restore();
     frame->flush();
+    s->settle = !same && g_moved_pictures != moved;  // once is enough
     s->version = version;
     s->last_root = root;
     s->animating = animating;

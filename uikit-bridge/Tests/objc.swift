@@ -96,6 +96,57 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check((make() as NSError).code, 3)
         check(ProcessInfo().processName.isEmpty, false)
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
+        // Work on a thread of its own, from a class of the main actor
+        let page = Loader(); page.go(); for _ in 0..<100 where page.log.count < 2 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
+        check(page.log, ["background", "main 7"])
+        let reader = Reader(), activities = ActivityDelegate(), activity = NSUserActivity(activityType: "reading"); activities.screen = reader; reader.userActivity = activity
+        activities.restore(activity) { $0?.forEach { $0.restoreUserActivityState(activity) } }
+        check(reader.restored + (reader.userActivity?.activityType ?? ""), "readingreading")
+        check(NSNumber(value: 1) < NSNumber(value: 2), true)
+        // Overrides in extensions of UIKit's own classes
+        let nav = UINavigationController(rootViewController: UIViewController()); extended = []
+        nav.viewWillLayoutSubviews(); nav.viewWillAppear(true)
+        check(extended, ["layout", "appear true"])
+        check(nav.preferredStatusBarStyle == .lightContent, true)
+        final class Own: UINavigationController { override func viewWillLayoutSubviews() { super.viewWillLayoutSubviews(); extended.append("own") } }
+        extended = []; Own().viewWillLayoutSubviews(); check(extended, ["layout", "own"])
+        let rule = UIView().widthAnchor.constraint(equalToConstant: 4); check(rule.description.hasPrefix("rule 4.0 <"), true)
+        check([UIImageView().preloads(2), Animated().preloads(2), (Animated() as UIImageView).preloads(3)], ["all 2", "none, not all 2", "none, not all 3"])
+        check(UIApplication.responds(to: NSSelectorFromString("sharedApplication")), true)
+        check(UIApplication.responds(to: NSSelectorFromString("noSuchThing")), false)
+        check((UIDevice.perform(NSSelectorFromString("currentDevice"))?.takeUnretainedValue() as? UIDevice) == UIDevice.current, true)
+        let any: AnyObject = Animated(); check(type(of: any).description(), "test.Animated")
         print("objc: passed")
     }
 }
+class Loader: UIViewController {
+    nonisolated(unsafe) var log: [String] = []
+    func go() { performSelector(inBackground: #selector(load), with: nil) }
+    @objc func load() { log.append(Thread.isMainThread ? "main" : "background"); performSelector(onMainThread: #selector(show(_:)), with: 7, waitUntilDone: false) }
+    @objc func show(_ n: NSNumber) { log.append((Thread.isMainThread ? "main " : "background ") + "\(n)") }
+}
+
+// Activities: the names an app delegate and a screen use
+final class Reader: UIViewController {
+    var restored = ""
+    override func restoreUserActivityState(_ activity: NSUserActivity) { super.restoreUserActivityState(activity); restored = activity.activityType }
+}
+class ActivityDelegate: UIResponder, UIApplicationDelegate {
+    var screen: Reader?
+    func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+        restore(userActivity, restorationHandler); return true
+    }
+    func restore(_ activity: NSUserActivity, _ handler: ([UIUserActivityRestoring]?) -> Void) { handler(screen.map { [$0] }) }
+}
+// SwiftyJSON's comparison of numbers, next to Foundation's own
+func < (lhs: NSNumber, rhs: NSNumber) -> Bool { lhs.compare(rhs) == .orderedAscending }
+
+@MainActor var extended: [String] = []
+extension UINavigationController {
+    open override func viewWillLayoutSubviews() { super.viewWillLayoutSubviews(); extended.append("layout") }
+    open override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); extended.append("appear \(animated)") }
+    open override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+}
+extension NSLayoutConstraint { override open var description: String { "rule \(constant) " + super.description } }
+extension UIImageView { @objc func preloads(_ n: Int) -> String { "all \(n)" } }
+class Animated: UIImageView { override func preloads(_ n: Int) -> String { "none, not " + super.preloads(n) } }

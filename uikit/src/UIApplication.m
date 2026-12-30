@@ -12,7 +12,7 @@ UIUserInterfaceStyle SIMSystemStyle(void) { return gDark ? UIUserInterfaceStyleD
 int SIMSystemVersion(void) {
   static int chosen; static dispatch_once_t once;
   dispatch_once(&once, ^{ const char *v = getenv("SIM_IOS"); chosen = v ? atoi(v) : 0; });
-  return chosen ?: gDevice.width == 393 && gDevice.height == 852 ? 18 : 27;
+  return chosen ?: MIN(gDevice.width, gDevice.height) == 393 && MAX(gDevice.width, gDevice.height) == 852 ? 18 : 27;
 }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
 BOOL SIMIsPad(void) { return MIN(gDevice.width, gDevice.height) >= 700; }
@@ -320,6 +320,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
 - (NSArray *)windows {
   NSMutableArray *a = [_visible mutableCopy];
   if (SIMKeyboardWindow()) [a removeObjectIdenticalTo:SIMKeyboardWindow()];
+  if (SIMBannerWindow()) [a removeObjectIdenticalTo:SIMBannerWindow()];
   return a;
 }
 - (BOOL)supportsAlternateIcons { return YES; }
@@ -329,6 +330,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if (s && [self.openSessions containsObject:s]) return;  // already in front
   if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(OneScene()); });
 }
+- (void)activateSceneSessionForRequest:(UISceneSessionActivationRequest *)r errorHandler:(void (^)(NSError *))h { [self requestSceneSessionActivation:r.session userActivity:r.userActivity options:r.options errorHandler:h]; }
 - (void)requestSceneSessionDestruction:(UISceneSession *)s options:(UISceneDestructionRequestOptions *)o errorHandler:(void (^)(NSError *))h { if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(OneScene()); }); }
 - (void)requestSceneSessionRefresh:(UISceneSession *)s {}
 - (NSSet *)openSessions { NSMutableSet *a = [NSMutableSet new]; for (UIScene *s in self.connectedScenes) if (s.session) [a addObject:s.session]; return a; }
@@ -381,6 +383,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 }
 
 - (void)simLaunch:(id<UIApplicationDelegate>)d {
+  SIMListenForBanners();
   _delegateOwner = d;
   self.delegate = d;
   NSBundle *b = NSBundle.mainBundle;
@@ -446,6 +449,7 @@ void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before la
 
 void SIMHostSetDarkMode(BOOL dark) {
   gDark = dark;
+  SIMSceneTraitsChanged();
   for (UIWindow *w in gApp.simWindows) [w simUpdateTraits];
 }
 

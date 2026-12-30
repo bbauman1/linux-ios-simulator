@@ -1,0 +1,200 @@
+import AuthenticationServices
+import SwiftUI
+
+/// Small rules of layout and drawing that are easiest to measure one by one. The page comes from the launch argument `-page <name>`.
+@main struct DetailsApp: App {
+    var body: some Scene {
+        WindowGroup {
+            switch UserDefaults.standard.string(forKey: "page") ?? "wrap" {
+            case "wrap-widths": WrapWidthsPage()
+            case "shadows": ShadowsPage()
+            case "symbols": SymbolsPage(font: .body)
+            case "symbols-large": SymbolsPage(font: .system(size: 22, weight: .semibold))
+            case "palette": PalettePage()
+            case "disabled": DisabledPage()
+            case "apple-buttons": AppleButtonsPage()
+            case "inset": EdgePage(kind: "inset")
+            case "edge-bar": EdgePage(kind: "bar")
+            case "edge-hard": EdgePage(kind: "hard")
+            case "edge-top": EdgePage(kind: "top")
+            default: WrapPage()
+            }
+        }
+    }
+}
+
+// MARK: Where the last line gets a second word
+
+struct WrapPage: View {
+    private let texts = ["A quiet song for a long evening", "Tomorrow we leave early", "Green hills and rivers beyond", "One two three four five six seven eight", "Slow trains cross extraordinary landscapes"]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach([110.0, 150.0, 200.0], id: \.self) { width in
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(texts.prefix(width > 180 ? 1 : 2), id: \.self) { Text($0).frame(width: width, alignment: .leading).background(Color.yellow.opacity(0.3)) }
+                }
+            }
+            ForEach(texts, id: \.self) { Text($0).font(.system(size: 32, weight: .heavy)).multilineTextAlignment(.center).frame(width: 346).background(Color.green.opacity(0.2)) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+/// The same text in ever wider frames shows at which width a word moves.
+struct WrapWidthsPage: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ForEach(["Keep the old songs together", "Small islands everywhere"], id: \.self) { text in
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(0..<15) { Text(text).font(.system(size: 14)).frame(width: 90 + 6 * CGFloat($0), alignment: .leading).background(Color.yellow.opacity(0.3)) }
+                }
+                .frame(width: 180, alignment: .leading)
+            }
+        }
+    }
+}
+
+// MARK: What casts a shadow
+
+struct ShadowsPage: View {
+    private func tile<V: View>(_ name: String, @ViewBuilder _ content: () -> V) -> some View { VStack(spacing: 24) { content(); Text(name).font(.caption2) } }
+    private var symbol: some View { Image(systemName: "star.fill").font(.system(size: 44)).foregroundStyle(.white) }
+    var body: some View {
+        Grid(horizontalSpacing: 36, verticalSpacing: 26) {
+            GridRow {
+                tile("solid background") { symbol.frame(width: 90, height: 90).background(Color.green).shadow(color: .black, radius: 8, y: 6) }
+                tile("clear background") { symbol.frame(width: 90, height: 90).background(Color.green.opacity(0.5)).shadow(color: .black, radius: 8, y: 6) }
+                tile("composited") { symbol.frame(width: 90, height: 90).background(Color.green.opacity(0.5)).compositingGroup().shadow(color: .black, radius: 8, y: 6) }
+            }
+            GridRow {
+                tile("stack") { ZStack { Color.green; symbol }.frame(width: 90, height: 90).shadow(color: .black, radius: 8, y: 6) }
+                tile("clipped") { ZStack { Color.green; symbol }.frame(width: 90, height: 90).clipShape(RoundedRectangle(cornerRadius: 20)).shadow(color: .black, radius: 8, y: 6) }
+                tile("faded") { ZStack { Color.green; symbol }.frame(width: 90, height: 90).opacity(0.7).shadow(color: .black, radius: 8, y: 6) }
+            }
+            GridRow {
+                tile("gradient") { symbol.frame(width: 90, height: 90).background(LinearGradient(colors: [.green, .teal], startPoint: .top, endPoint: .bottom)).shadow(color: .black, radius: 8, y: 6) }
+                tile("clear edge") { ZStack { Color.green; symbol }.frame(width: 90, height: 90).padding(6).background(Color.gray.opacity(0.3)).shadow(color: .black, radius: 8, y: 6) }
+                tile("two shapes") { ZStack { Circle().fill(.green).offset(x: -15); Circle().fill(.orange).offset(x: 15) }.frame(width: 60, height: 60).frame(width: 90, height: 90).shadow(color: .black, radius: 8, y: 6) }
+            }
+            GridRow {
+                tile("twice") { symbol.shadow(color: .black, radius: 8, y: 6).frame(width: 90, height: 90).background(Color.green).shadow(color: .red, radius: 8, y: 6) }
+                tile("rotated") { ZStack { Color.green; symbol }.frame(width: 90, height: 90).rotationEffect(.degrees(20)).shadow(color: .black, radius: 8, y: 6) }
+                tile("material") { symbol.frame(width: 90, height: 90).background(.thinMaterial).shadow(color: .black, radius: 8, y: 6) }
+            }
+        }
+    }
+}
+
+// MARK: How much room symbols take
+
+/// Shows its content with the size it was given, which also ends up in the accessibility tree.
+struct Measured<Content: View>: View {
+    let name: String
+    @ViewBuilder let content: Content
+    @State private var size = CGSize.zero
+    var body: some View {
+        HStack(spacing: 8) {
+            content.background(Color.yellow.opacity(0.3)).onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
+            Spacer()
+            Text(verbatim: "\(name) \(String(format: "%.2f x %.2f", size.width, size.height))").font(.system(size: 11, design: .monospaced))
+        }
+    }
+}
+struct SymbolsPage: View {
+    let font: Font
+    var body: some View {
+        VStack(spacing: 6) {
+            ForEach(["circle", "circle.fill", "checkmark.circle.fill", "xmark.circle", "square", "checkmark.square.fill", "star", "star.fill", "heart.fill", "checkmark", "chevron.right", "plus", "gear", "trash", "person.crop.circle", "bell"], id: \.self) { name in
+                Measured(name: name) { Image(systemName: name).font(font) }
+            }
+            Measured(name: "small circle") { Image(systemName: "circle.fill").font(font).imageScale(.small) }
+            Measured(name: "large circle") { Image(systemName: "circle.fill").font(font).imageScale(.large) }
+            Measured(name: "row") { HStack { Image(systemName: "circle").font(font); Text("Text").font(font) } }
+            Measured(name: "label") { Label("Text", systemImage: "checkmark.circle.fill").font(font) }
+            Measured(name: "caption label") { Label("Text", systemImage: "checkmark.circle.fill").font(.caption) }
+        }
+        .padding(.horizontal)
+    }
+}
+struct PalettePage: View {
+    private let names = ["star.circle.fill", "xmark.circle.fill", "checkmark.square.fill", "plus.circle", "bell.badge.fill", "person.crop.circle.badge.plus"]
+    private func row<V: View>(_ name: String, @ViewBuilder _ style: @escaping (Image) -> V) -> some View {
+        VStack(spacing: 6) { HStack(spacing: 14) { ForEach(names, id: \.self) { style(Image(systemName: $0)) } }.font(.system(size: 38)); Text(name).font(.caption2) }
+    }
+    var body: some View {
+        VStack(spacing: 18) {
+            row("plain") { $0.foregroundStyle(.blue) }
+            row("two styles") { $0.foregroundStyle(.white, .green) }
+            row("three styles") { $0.foregroundStyle(.white, .green, .orange) }
+            row("hierarchical") { $0.symbolRenderingMode(.hierarchical).foregroundStyle(.blue) }
+            row("palette, one style") { $0.symbolRenderingMode(.palette).foregroundStyle(.blue) }
+            row("multicolor") { $0.symbolRenderingMode(.multicolor) }
+            VStack { Text("Primary"); Text("Secondary").foregroundStyle(.secondary); Text("Tertiary").foregroundStyle(.tertiary) }.foregroundStyle(.red)
+            VStack { Text("Primary"); Text("Secondary").foregroundStyle(.secondary); Text("Tertiary").foregroundStyle(.tertiary) }.foregroundStyle(.red, .green, .blue)
+            Button {} label: { HStack { Text("Button"); Text("Secondary").foregroundStyle(.secondary) } }
+            HStack { Text("Nested"); HStack { Text("Secondary").foregroundStyle(.secondary) }.foregroundStyle(.secondary) }
+        }
+    }
+}
+
+// MARK: Disabled controls and the system's button
+
+struct DisabledPage: View {
+    private var label: some View { HStack { Image(systemName: "arrow.up").foregroundStyle(.white).frame(width: 34, height: 34).background(Color.red, in: Circle()); Text("Send"); Text("Gray").foregroundStyle(.secondary) } }
+    var body: some View {
+        HStack(spacing: 30) {
+            ForEach([false, true], id: \.self) { isDisabled in
+                VStack(spacing: 22) {
+                    Button {} label: { label }
+                    Button {} label: { label }.buttonStyle(.plain)
+                    Button {} label: { label }.buttonStyle(.borderless)
+                    Button {} label: { label }.buttonStyle(.bordered)
+                    Button {} label: { label }.buttonStyle(.borderedProminent)
+                    label
+                    Toggle("Switch", isOn: .constant(true))
+                    Slider(value: .constant(0.5))
+                    TextField("Name", text: .constant("Text")).textFieldStyle(.roundedBorder)
+                    Stepper("Step", value: .constant(1))
+                }
+                .disabled(isDisabled)
+            }
+        }
+        .padding()
+    }
+}
+struct AppleButtonsPage: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in }.frame(height: 30)
+            SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in }.frame(height: 44)
+            SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in }.frame(height: 56)
+            SignInWithAppleButton(.signIn) { _ in } onCompletion: { _ in }.frame(width: 200, height: 44)
+            SignInWithAppleButton(.signUp) { _ in } onCompletion: { _ in }.signInWithAppleButtonStyle(.white).frame(height: 50)
+            SignInWithAppleButton(.signIn) { _ in } onCompletion: { _ in }.signInWithAppleButtonStyle(.whiteOutline).frame(height: 50)
+            SignInWithAppleButton(.continue) { _ in } onCompletion: { _ in }.frame(width: 140, height: 50)
+        }
+        .padding(24).background(Color.gray.opacity(0.4))
+    }
+}
+
+// MARK: Content under bars
+
+struct EdgePage: View {
+    let kind: String
+    private var rows: some View {
+        ScrollView {
+            VStack(spacing: 0) { ForEach(0..<40) { Text("Row \($0) of text").frame(maxWidth: .infinity, minHeight: 40).background($0 % 2 == 0 ? Color.orange : Color.blue) } }
+        }
+    }
+    private var bar: some View { Text("Bar").frame(maxWidth: .infinity, minHeight: 100).border(Color.red) }
+    var body: some View {
+        if kind == "inset" {
+            rows.safeAreaInset(edge: .bottom) { bar }.safeAreaInset(edge: .top) { bar }
+        } else if #available(iOS 26, *) {
+            switch kind {
+            case "hard": rows.scrollEdgeEffectStyle(.hard, for: .all).safeAreaBar(edge: .bottom) { bar }
+            case "top": rows.safeAreaBar(edge: .top) { bar }
+            default: rows.safeAreaBar(edge: .bottom) { bar }
+            }
+        } else { Text("Needs iOS 26") }
+    }
+}

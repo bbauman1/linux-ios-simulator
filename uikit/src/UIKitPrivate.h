@@ -5,6 +5,14 @@
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #pragma clang diagnostic ignored "-Wobjc-property-implicit-mismatch"
 
+// Nothing has focus, so a view or view controller only says what it would like.
+#define SIM_FOCUS(empty) \
+  - (NSArray *)preferredFocusEnvironments { return empty; } \
+  - (void)setNeedsFocusUpdate {} \
+  - (void)updateFocusIfNeeded {} \
+  - (BOOL)shouldUpdateFocusInContext:(UIFocusUpdateContext *)c { return YES; } \
+  - (void)didUpdateFocusInContext:(UIFocusUpdateContext *)c withAnimationCoordinator:(UIFocusAnimationCoordinator *)a {}
+
 /// Something that needs a call every frame while it is registered.
 @protocol SIMFrameClient <NSObject>
 /// Return NO to be unregistered.
@@ -225,6 +233,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simPlaceUnavailable;
 @end
 /// Runs what was registered for the traits that differ.
+void SIMSceneTraitsChanged(void);
 void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITraitCollection *now);
 /// A navigation or tab bar controller whose bars follow a scroll view.
 @protocol SIMBarOwner <NSObject>
@@ -274,6 +283,9 @@ void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int
 - (void)simCarryBar:(UIView *)page;
 - (void)simSettleBar;
 - (void)simUpdateBackground;
+/// The page has another search controller, or none.
+- (void)simUpdateField;
+- (BOOL)simFieldIn:(UINavigationController *)n;
 - (void)simScrolled:(UIScrollView *)scrollView by:(CGFloat)distance;  // under a finger, or by its own speed after that
 @end
 @interface UIViewController ()
@@ -282,6 +294,11 @@ void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int
 /// Shows `menu` next to `from` and calls back with what was picked. `title` is the control's text, which the rows line up with.
 @class _UIContextMenuContainerView;
 _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect title, BOOL reversible, void (^chosen)(UIAction *action), void (^closing)(void));
+@interface UIContextMenuInteraction ()
+/// A menu that its control opened: tells the delegate, here and when it closes.
+- (void)simOpened:(_UIContextMenuContainerView *)menu;
+- (void)simClosed;
+@end
 @interface UIMenu ()
 @property(nonatomic, readonly) NSArray<UIAction *> *simActions;
 @end
@@ -323,6 +340,7 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 @property(nonatomic, copy) NSString *simReuse;
 /// Room for the index bar.
 @property(nonatomic) CGFloat simEndRoom;
+@property(nonatomic) UIEdgeInsets simEdges;  // of a row that runs under the sides of a phone on its side
 /// Has fire:, for a segue from the cell.
 @property(nonatomic, strong) id simSelectTrigger;
 @property(nonatomic) CGFloat simTextMargin;
@@ -339,6 +357,7 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (void)simRunAt:(NSIndexPath *)path;
 @end
 @interface UITableViewHeaderFooterView ()
+@property(nonatomic) UIEdgeInsets simEdges;
 @property(nonatomic, copy) NSString *simReuse;
 @property(nonatomic) BOOL simGrouped;
 @property(nonatomic) CGFloat simTextMargin;
@@ -391,6 +410,10 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @property(nonatomic, readonly) NSArray<UIView *> *simParts;
 @end
 /// What the host's keyboard sends.
+@interface UIBackgroundConfiguration ()
+/// The custom view, or a view with the image.
+@property(nullable, nonatomic, readonly) UIView *simContent;
+@end
 @protocol SIMKeyboardClient
 - (void)simType:(NSString *)text;
 - (void)simKey:(NSString *)name;
@@ -463,6 +486,15 @@ extern CGFloat SIMKeyboardHeight(void), SIMKeyboardOverlap(UIView *view);
 /// The view is laid out again, animated, when the keyboard comes or goes. An object with simKeyboardChanged gets that instead.
 extern void SIMFollowKeyboard(id view);
 extern UIWindow *SIMKeyboardWindow(void);
+/// The first responder wants another keyboard than before.
+extern void SIMReloadKeyboard(void);
+/// Notification banners: the window above everything, and what shows one. `answer` gets the identifier of a tapped one.
+extern UIWindow *SIMBannerWindow(void);
+extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
+/// Shows the banners that UserNotifications asks for, if the app has that framework.
+extern void SIMListenForBanners(void);
+/// The app's icon, from its asset catalog.
+extern UIImage *SIMAppIcon(void);
 static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t == UIKeyboardTypePhonePad || t == UIKeyboardTypeDecimalPad || t == UIKeyboardTypeASCIICapableNumberPad; }
 @protocol SIMKeyboardFollower
 - (void)simKeyboardChanged;
@@ -474,6 +506,12 @@ static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboa
 @interface UISearchBar ()
 /// Looks like a piece of glass at the bottom of the screen, as on iOS 26 and later.
 @property(nonatomic) BOOL simFloats;
+/// In a tab bar that turns into the field (iOS 27): narrower space before the close button above the keyboard.
+@property(nonatomic) BOOL simTight;
+/// The round search button the field grows out of and shrinks back into, in its coordinates. CGRectNull once it is a field.
+@property(nonatomic) CGRect simButton;
+/// The tab bar controller moves it back into the button; the navigation bar leaves it alone.
+@property(nonatomic) BOOL simLeaving;
 /// Fading in with its page.
 @property(nonatomic) BOOL simComing;
 /// Room for the scope buttons, 0 without.
@@ -516,6 +554,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)simChanged;
 @end
 @interface UISearchController ()
+/// The round close button of a field in the tab bar.
+@property(nonatomic, copy) void (^simClosed)(void);
 @property(nonatomic, weak) UINavigationController *simNav;
 @end
 @interface UINavigationController (SIMSearch)

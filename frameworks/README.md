@@ -24,20 +24,21 @@ for another compiler.
 | CoreSpotlight | The index is kept in the app's folder, `CSSearchQuery` finds an app's own items with simple queries | A search page that shows them |
 | CoreMotion | Every type. As in Apple's simulator, no sensor is available | |
 | Vision | The older `VN` types. Barcode requests read QR codes; the others end without results, and standard error says so | Recognizing anything else, the newer Swift API |
-| Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets, TLS for connections through the system's OpenSSL 3 | TLS for listeners and UDP (such a connection fails, it never sends in the clear), client certificates, Bonjour, WebSocket and custom framers, choosing an interface, TCP fast open |
+| Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets, TLS for connections through the system's OpenSSL 3 | Proxies (`ProxyConfiguration` is kept, not used), TLS for listeners and UDP (such a connection fails, it never sends in the clear), client certificates, Bonjour, WebSocket and custom framers, choosing an interface, TCP fast open |
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
-| CoreTransferable | `Transferable`, the Codable, Data, File and Proxy representations, `NSItemProvider` loading | Encoders other than JSON, history between apps. `AttributedString` travels as plain text |
+| CoreTransferable | `Transferable`, the Codable, Data, File and Proxy representations, direct import and export, `NSItemProvider` loading | Encoders other than JSON and property lists, history between apps. `AttributedString` travels as plain text |
 | Compression | The C API, `InputFilter` and `OutputFilter`, with zlib, and with Brotli and LZMA if the system has their libraries | LZFSE and LZ4 return an error |
 | CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB, patterns, image masks, `CGLayer`, `CGFont` and glyphs, `CGPDFDocument` and drawing its pages, read by PDFium | Writing PDF (its contexts are nil), a PDF's dictionaries and streams, 16-bit and float pixels |
-| ImageIO | Reading PNG, JPEG, animated GIF and WebP, Windows bitmaps and icons, also while they load; thumbnails, orientation; writing PNG, JPEG and animated GIF | HEIC, animated PNG, metadata other than size, orientation and animation |
+| ImageIO | Reading PNG, JPEG, animated GIF and WebP, Windows bitmaps and icons, also while they load; thumbnails, orientation; writing PNG, JPEG and animated GIF | HEIC, HDR (only the names), animated PNG, metadata other than size, orientation and animation |
 | Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
 | FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, nested lists and tables in Markdown, iCloud |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
-| PhotosUI | `PhotosPicker` for SwiftUI (in `_PhotosUI_SwiftUI`), `PHPickerFilter`. The pictures are in `SIM_PHOTOS`, see below | Albums, search, Live Photos. Screenshots, panoramas and other special kinds are never found |
 | Charts | Bar, line, area, point, rectangle, rule and sector marks, stacked or side by side; scales, axes, legends, notes, symbols, selection by touch, scrolling sideways, `ChartProxy`. Measured against Apple's charts on iOS 18 (`test-apps/15-charts-swiftui`), including what VoiceOver reads. Built with SwiftUI (`scripts/build-overlays.sh`) | 3D charts, vectorized plots of functions, scrolling up and down |
+| Photos | `PHAsset`, albums, fetching with predicates and sort descriptors, `PHImageManager` for pictures and films, saving, deleting, favorites, change observers | Live Photos have their types, but the library has none; edits (`PHContentEditingInput`), places. Pictures arrive once, never first as a degraded one |
+| PhotosUI | `PhotosPicker` for SwiftUI (in `_PhotosUI_SwiftUI`), `PHPickerViewController` for UIKit, `PHPickerFilter`. The pictures are in `SIM_PHOTOS`, see below | Albums, search, Live Photos. Screenshots, panoramas and other special kinds are never found |
 | StoreKit | Products from a `.storekit` file, purchases, entitlements, subscriptions, refunds; the older `SKPaymentQueue` too; StoreKit's shop views with a plain look | Receipts. Offers are accepted without checking who may have them. Purchases are kept in the app's home folder and nothing is signed by Apple |
-| UserNotifications | Permission, triggers by time and date, delivered and pending lists, answers, badges | Push, location triggers, showing a banner (a host can, see below) |
+| UserNotifications | Permission, triggers by time and date, pushes from `tapsim send_push`, delivered and pending lists, answers, badges | Silent pushes, location triggers, showing a banner (a host can, see below) |
 | BackgroundTasks | Registering, submitting, launching and expiring a task on request | Launching by itself |
 | LocalAuthentication | `LAContext` with an answer that you choose | `LARight` and keys behind biometrics |
 | CoreServices, MobileCoreServices | The older `UTType…` functions and `kUTType…` names | Everything else |
@@ -46,24 +47,48 @@ for another compiler.
 | AppIntents | Declaring intents, entities, queries, shortcuts and summaries, running an intent with `perform()`, `Button(intent:)` | Siri, Shortcuts and Spotlight. Questions to the person throw `needsValue`; confirmations are always given |
 | DeviceCheck | Reports that it is not supported, as Apple's simulator does | |
 | AudioToolbox | System sounds, which are silent | Everything else |
-| Contacts | The contact store, fetching, saving, vCards, name and address formatters | Groups, change history, `CNContactViewController` and the picker |
-| GameplayKit | Random sources and distributions, state machines | Everything else. A seed gives the same numbers in every run, but not Apple's |
+| Contacts | The contact store, fetching, saving, vCards, name and address formatters | Groups, change history |
+| GameplayKit | Random sources and distributions, state machines, minmax and Monte Carlo opponents, graphs with path finding, entities and components | Agents, obstacle graphs, rule systems, decision trees, noise. A seed gives the same numbers in every run, but not Apple's |
+| CloudKit | Containers, records, assets, zones, queries, changes with tokens, the operations, conflicts and partial errors, on a store in a file. See `SIM_ICLOUD` below | Sharing, `CKSyncEngine`, pushes for subscriptions, syncing between machines, searching a record's text (`self CONTAINS`), distances in queries |
+| MultipeerConnectivity | Apps on one machine find each other, connect in groups, and send messages and files. `MCBrowserViewController` and `MCAdvertiserAssistant` | Streams between peers, encryption, certificates, other machines |
+| CoreML | `MLMultiArray`, feature values and providers | Models: loading one throws. `VNCoreMLRequest` in Vision is there in name |
+| TipKit | Tips with rules, parameters and events, how often and how long they show, what a store on disk remembers, `TipView`, `.popoverTip`, `TipGroup`, `TipUIPopoverViewController`, `TipUIView` | Sharing between devices. `MiniTipViewStyle`'s look is from memory |
+| ActivityKit | Starting, changing and ending Live Activities, their updates | Showing them, pushes |
+| CallKit | Providers, transactions, call observers and the audio session's turns | The system's call screen: nothing rings, the app answers from its own screen |
+| Intents, IntentsUI | Messages and calls as intents, people, images, shortcuts, the sheets that add and edit a voice shortcut | Siri: donations are forgotten |
+| ContactsUI | A contact's card, the form for a new contact, `CNContactPickerViewController` for one person | Choosing several people or one of their numbers, editing a saved contact |
+| FoundationModels | Sessions, prompts, options, errors, `@Generable` and `@Guide`. The model says that this device isn't eligible, and a session throws | A model |
+| VisionKit | Both scanners say that they are not supported, as in Apple's simulator | Live Text |
+| CoreBluetooth | Managers report `.unsupported`, as in Apple's simulator | Everything after that |
+| WatchConnectivity | A session that activates without a paired watch | Messages: they fail with `deviceNotPaired` |
+| AppTrackingTransparency, AdSupport | The answer to the question is yes, or no with `SIM_TRACKING=deny`. The identifier is all zeros, as in Apple's simulator | |
+| CoreTelephony, MetricKit | A device without a SIM card; reports that never come | |
 | PassKit | The types of a payment request | Paying: `canMakePayments()` is false. Reading passes, and the buttons and views |
 | WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
 | Accelerate | The common vector arithmetic of vDSP, box and tent blur and channel order of vImage. Plain loops, not tuned for speed | Everything else: FFT, BLAS, vForce, image scaling and conversion |
 | MusicKit | Songs, albums, artists, playlists and the rest from the JSON of Apple Music's API, `with(_:)`, search, suggestions, charts, recommendations, recently played and lookups with the app's own developer token, `ArtworkImage`. Access is denied and there is no subscription; `SIM_MUSIC=authorized` turns both on | Sound: a player keeps its queue, state and time, silently. The library is empty, filters are ignored |
-| CoreLocation | The device stays at `SIM_LOCATION=<latitude>,<longitude>`; without it, access is denied when the app asks. Distances follow the shape of the Earth | Finding addresses and places, headings, beacons, movement |
+| CoreLocation | The device is at `SIM_LOCATION=<latitude>,<longitude>` until `tapsim set_location` moves it; without a place, access is denied when the app asks. Entering and leaving round regions. Distances follow the shape of the Earth | Finding addresses and places, headings, beacons, speed and course |
 | MapKit | `MKMapView` with annotations, shapes, selection and panning; SwiftUI's `Map`, `Marker`, `Annotation`, shapes and camera positions, and the forms before iOS 17; map points and regions. Built with UIKit, by `scripts/build-overlays.sh` | Map pictures: lines of latitude and longitude show instead. Searches, directions and Look Around answer as without a network. Clusters, pinching, turning, tiles, the compass and the scale |
 | simd | Vectors, matrices and quaternions of `Float` and `Double` | Half precision, noise and packed types |
 | CoreHaptics | Says that the device has no haptics, as the iOS simulator does; making an engine throws | Playing anything |
 | CoreImage | About 65 filters: blurs, color, blending, compositing, gradients, scaling, QR codes; the typed names of `CIFilterBuiltins`, `CIContext`. `CIDetector` reads QR codes. Drawn on the processor | The other filters, kernels, detectors of other things, raw photos. The photo effects (`CIPhotoEffect…`) only resemble Apple's |
 | AuthenticationServices | Sign in with Apple, web sign-in, passwords and passkeys end as if the person had closed the sheet. `SIM_APPLE_ID=<user identifier>` makes Sign in with Apple succeed with an unsigned token. The button, without Apple's logo; `SignInWithAppleButton` | Showing a sheet or a web page; security keys |
-| SafariServices | `SFSafariViewController` with its bars, colors, delegate and Done; the page shows its address | Web pages. Reading List forgets, content blockers are off |
+| SafariServices | `SFSafariViewController` with its bars, colors, delegate and Done, showing the page through WebKit; back, forward, reload, share | Reader, and bars that fold while scrolling. Reading List forgets, content blockers are off |
+| WebKit | `WKWebView` on headless Chromium: loading pages, HTML, data and files, both delegates, scripts and messages both ways, scheme handlers, cookies, history, observing, snapshots, PDF, find, touches, scrolling and typing | Downloads, content rules, menus of `<select>`, link previews, content worlds of their own, SwiftUI's `WebView`. Pages look as Chromium draws them, not as Safari does |
 | QuickLook | `QLPreviewController` and `.quickLookPreview` for images and plain text; other files show name and size | PDF and Office files, editing |
 | MessageUI | `canSendMail()` and `canSendText()` are false, as on a new simulator. Shown anyway, the pages list the draft and can be cancelled | Sending |
 | CoreMedia | `CMTime`, `CMTimeRange` and their functions, names of formats | Sample buffers |
 | AVFoundation | Players, queues and loopers that show real frames in `AVPlayerLayer`, assets with tracks and metadata, resource loaders, thumbnails, export, audio sessions, audio players that keep time, speech that goes through the words. Files are read with `ffmpeg` | Sound, cameras and microphones (as in Apple's simulator, apps find no camera), compositions, `AVAudioEngine`, readers and writers |
+| AVFAudio, CoreAudioTypes | The audio engine: formats, buffers, conversion, WAV files, player nodes that keep time without sound, taps. The microphone hears silence | Sound, effects, other files, offline rendering |
+| Speech | `SFSpeechRecognizer` and iOS 26's `SpeechAnalyzer` hear `SIM_SPEECH`, word by word | Understanding speech: without `SIM_SPEECH` it is not available |
+| EventKit | Calendars, events with repetition, reminders, saving in batches, access levels, in a file of the app | Sharing between apps, attendees, moving single days of a repeating event inside its row, EventKitUI |
+| HealthKit | Units, samples, workouts and their builder, permissions, every kind of query with updates, statistics by interval, the async queries, in a file of the app | Characteristics (nothing is set), activity summaries, routes, clinical records, live workouts, waking the app |
+| JavaScriptCore | Contexts, values, Swift functions as JavaScript functions, promises, exceptions, on [QuickJS](https://github.com/quickjs-ng/quickjs) | `JSExport` members, the C API, `Intl`, Safari's exact error texts, blocks cast to `AnyObject` |
+| GameController | Controllers made by the app, and their events; no hardware is connected | Real controllers, keyboards and mice |
+| CFNetwork, Accounts | The system's proxy settings; an account store that is empty, as since iOS 11 | |
+| PushKit, AdServices | Registries and attribution that never get a token, as in Apple's simulator | |
 | AVKit | `AVPlayerViewController` with simple controls, SwiftUI's `VideoPlayer`, `AVRoutePickerView` | Picture in picture, which apps are told isn't supported |
+| SceneKit | Nodes, geometry (every basic shape, `SCNText`, `SCNShape`, your own vertices), materials with textures and normal maps (Blinn, Phong, Lambert, constant, physically based), lights with shadows, fog, cameras, constraints, actions, transactions, Core Animation's basic and keyframe animations, hit tests, camera control, `SCNRenderer`, `.obj` files, SwiftUI's `SceneView`. Drawn on the CPU | `.scn` and `.dae` files, physics, particles, sound, shader modifiers, skeletons and morphing, reflections, sky boxes, depth of field and the other camera effects. Looks were written from the documentation and not compared with Apple's |
 | SpriteKit | Nodes, sprites, shapes, labels, actions, physics with contacts, joints and fields (Box2D), particles, crop and effect nodes, cameras, textures and `.atlas` folders, transitions, touches, `.sks` scenes and particle files, SwiftUI's `SpriteView`. Drawn on the CPU | Tile maps, lights, shaders and filters of effect nodes, warps, sound; actions stored in scene files |
 | MediaPlayer | An empty music library, players that keep queue, state and time without sound (they need `SIM_MUSIC=authorized`), now playing info, remote commands, `MPVolumeView` | Sound, sending remote commands |
 | CoreText | Fonts, descriptors, the font manager, lines, runs, truncation, justification, typesetters and frames, on the renderer | Vertical text, font features and variations, cascade lists. Tables, glyph counts and units per em are only known for fonts that the app brings along. Run delegates are never freed, because Linux Foundation leaks the attributes of attributed strings |
@@ -111,12 +136,22 @@ for another compiler.
 - **Compared with Apple.** `Tests/compare-foundation.py out` runs `test-apps/scripts/foundation-probe.swift` here and compares the text
   with what Apple's Foundation gave on a Mac. All but a handful of about 4,600 cases are the same; the rest are listed in the script.
 - **Photos.** `_PhotosCore` has what Photos and PhotosUI share: one folder that stands for the device's library. It is the folder in
-  `SIM_PHOTOS`, with folders inside it, and `add` saves into it. Without it, eight drawn pictures go into the app's caches.
+  `SIM_PHOTOS`, with folders inside it, and `add` saves into it. Without it, eight drawn pictures go into `Photos` in the app's home folder.
+  `UIImagePickerController` and `UIImageWriteToSavedPhotosAlbum` use the same folder. Folders in it are albums; favorites and albums that the app makes
+  are noted in `.tapsim-photos.json` there. Asking for access says yes, or what `SIM_PHOTOS_ACCESS=deny|limited` says.
 - **FileWrapper and counted words.** `FileWrapper` holds files, folders and links. `startAccessingSecurityScopedResource` always allows.
   `_Inflection` gives the English form in `^[3 song](inflect: true)`; SwiftUI's `Text` uses it, and other languages keep the word as it is.
 - **Settings for FoundationAdditions.** `SIM_THERMAL_STATE=fair|serious|critical`, `SIM_LOW_POWER_MODE=1`, and
   `SIMULATOR_SHARED_CONTAINERS`, a folder for app groups that several apps share. Posting `SimulatorMemoryPressure` to the default
   notification center, with 1, 2 or 4 under "event", sets off memory pressure sources.
+- **Speech.** `SIM_SPEECH="open the door"` is what a listener hears, one word each fifth of a second once the app sends sound.
+  `SIM_SPEECH=deny` refuses permission.
+- **Calendars.** `SIM_CALENDAR=deny|write-only` changes the answer to the question for access.
+- **Health.** `SIM_HEALTH=deny` refuses what an app asks to write. As on a phone, the app isn't told what it may not read.
+- **iCloud.** `SIM_ICLOUD=1` signs in to a stand-in that keeps its records in the app's `Library/Caches/CloudKit`, and
+  `SIM_ICLOUD=<folder>` keeps them there, so that they outlive the app. Without it there is no account, as in a new simulator.
+- **Devices nearby.** All apps of one user on a machine are near each other. `SIM_NEARBY=<folder>` makes a group of its own, and
+  `SIM_NEARBY=none` finds nobody.
 - **Settings for the services.** `SIMULATOR_STOREKIT_CONFIG` names the `.storekit` file, and `SIM_STOREKIT_PURCHASE=cancel|pending|fail`
   changes how a purchase ends. `SIM_NOTIFICATIONS=deny` refuses permission. `SIM_BIOMETRY=face|touch|none|unenrolled` and
   `SIM_AUTHENTICATION=succeed|fail|cancel|fallback` answer `LAContext`.
@@ -128,10 +163,13 @@ for another compiler.
 - **Services and the host.** These use the default notification center. The modules post `SimulatorNotificationPresented`,
   `SimulatorReviewRequested` and `SimulatorBackgroundTaskCompleted`. A host posts `SimulatorNotificationTapped` with "identifier", and maybe
   "action" and "text", and `SimulatorBackgroundTaskLaunch` or `SimulatorBackgroundTaskExpire`.
+  A host in C looks these up with `dlsym`: `tapsim_set_location`, `tapsim_receive_push`, `tapsim_on_banner` and `tapsim_answer_banner`.
 - **SwiftData** needs two more flags: `-plugin-path out/plugins` for its macros, and `-Xfrontend -enable-cross-import-overlays`, so that
   a file that imports SwiftUI too gets `@Query` and `.modelContainer`. The second flag also gives AppIntents `Button(intent:)`. Those are in modules of their own, made by
   `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.
-- Modules that need UIKit (MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI, AVFoundation, AVKit, SpriteKit) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
+- WebKit starts the Chromium that `$SIM_BROWSER` names, or Playwright's in `/opt/pw-browsers/chromium`, or `chromium`, `chromium-browser` or `google-chrome` on the `PATH`. Without one, a web view says so and loads fail
+  with `NSURLErrorResourceUnavailable`. `SIM_WEB_LOG=1` prints what the two say to each other. Its data stays in the app's own `Library/WebKit`.
+- Modules that need UIKit (WebKit, Photos and the UIKit half of PhotosUI, MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI, AVFoundation, AVKit, SpriteKit, SceneKit) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
   which `uikit-bridge/scripts/build.sh` runs at its end. `scripts/test-on-uikit.sh` with the same folder tests them.
 - **SwiftData's store** is an SQLite file with a table for each model and a column for each property, not Apple's format. A fetch
   reads the whole table and applies the predicate in memory. A model's identifier is final when it is inserted, not when it is saved.

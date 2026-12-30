@@ -201,7 +201,16 @@ extension View {
 /// What a scroll view remembers from its last layout, to tell what changed.
 @MainActor final class ScrollMemory {
     var request: ScrollPosition.Request?, limit: CGPoint?, geometry: ScrollGeometry?, seen: CGPoint?
-    var isDragged = false
+    private var phase = ScrollPhase.idle
+    var observer: ScrollObserver?
+    func enter(_ new: ScrollPhase) {
+        guard new != phase, let geometry else { return }
+        let old = phase
+        phase = new
+        observer?.report(old, new, geometry)
+    }
+    /// The finger moves the content, unless it moves on by itself.
+    func moved() { if phase == .idle || phase == .tracking { enter(.interacting) } }
     let places = ScrollPlaces()
     nonisolated init() {}
 }

@@ -72,7 +72,7 @@ typedef NS_ENUM(int, Look) { Plain, Tinted, Gray, Filled, GlassLook, GlassPromin
 #pragma mark Button
 
 static const CGFloat kMarkRoom = 49.0 / 3;
-@implementation UIButton { UIImageView *_mark; BOOL _marked; _UIContextMenuContainerView *_shownMenu; UILongPressGestureRecognizer *_hold;
+@implementation UIButton { BOOL _menuOff; UIContextMenuInteraction *_stand; UIImageView *_mark; BOOL _marked; _UIContextMenuContainerView *_shownMenu; UILongPressGestureRecognizer *_hold;
   NSMutableDictionary<NSNumber *, NSString *> *_titles;
   NSMutableDictionary<NSNumber *, NSAttributedString *> *_rich;
   NSMutableDictionary<NSNumber *, UIColor *> *_colors;
@@ -198,7 +198,11 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   [self simHoldNeeded];
 }
 - (void)setShowsMenuAsPrimaryAction:(BOOL)s { [super setShowsMenuAsPrimaryAction:s]; if (_configuration) [self simUpdate]; [self simHoldNeeded]; }
-- (void)simHoldNeeded { _hold.enabled = _menu != nil && !self.showsMenuAsPrimaryAction; }
+- (void)simHoldNeeded { _hold.enabled = _menu != nil && !self.showsMenuAsPrimaryAction && !_menuOff; }
+// A button opens its menu itself; the interaction stands for it, and closes it.
+- (UIContextMenuInteraction *)contextMenuInteraction { return !_menu || _menuOff ? nil : _stand ?: (_stand = [[UIContextMenuInteraction alloc] initWithDelegate:self]); }
+- (BOOL)isContextMenuInteractionEnabled { return _menu && !_menuOff; }
+- (void)setContextMenuInteractionEnabled:(BOOL)on { _menuOff = !on; [self simHoldNeeded]; }
 // Holding a button whose tap does something else opens its menu.
 - (void)simHeld:(UIGestureRecognizer *)g {
   CGPoint p = [g locationInView:nil];
@@ -207,15 +211,16 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   else if (g.state == UIGestureRecognizerStateEnded) [_shownMenu trackTo:p ended:YES];
 }
 - (void)simOpenMenu {
-  if (_shownMenu) return;
+  if (_shownMenu || _menuOff) return;
   __weak UIButton *me = self;
   [self layoutIfNeeded];
   CGRect t = _label.superview == self ? _label.frame : CGRectZero;
-  _shownMenu = SIMShowMenu(_menu, self, t, !_changesSelectionAsPrimaryAction, ^(UIAction *a) { [me simPick:a]; [a simPerformFrom:me]; }, ^{ [me simMenuClosed]; });
+  _shownMenu = SIMShowMenu(_menu, self, t, _preferredMenuElementOrder == UIContextMenuConfigurationElementOrderAutomatic ? !_changesSelectionAsPrimaryAction : _preferredMenuElementOrder == UIContextMenuConfigurationElementOrderPriority, ^(UIAction *a) { [me simPick:a]; [a simPerformFrom:me]; }, ^{ [me simMenuClosed]; });
+  [self.contextMenuInteraction simOpened:_shownMenu];
   [UIView animateWithDuration:0.1 animations:^{ [self simUpdate]; }];
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; if (_shownMenu) [self simUpdate]; }
-- (void)simMenuClosed { _shownMenu = nil; [self simUpdate]; }
+- (void)simMenuClosed { _shownMenu = nil; [_stand simClosed]; [self simUpdate]; }
 // Measured on iOS 18.0: while its menu is open, a button's colours are halfway to white, or a quarter of the way to grey in the dark.
 - (UIColor *)simFaded:(UIColor *)c {
   if (!_shownMenu) return c;
@@ -315,7 +320,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     _glass.glassTint = !self.enabled ? nil : c.baseBackgroundColor ?: prominent ? self.simAccent : nil;
   }
   UIBackgroundConfiguration *b = c.background;
-  UIView *custom = b.customView;
+  UIView *custom = b.simContent;
   if (custom != _custom) { [_custom removeFromSuperview]; _custom = custom; if (custom) [_plate addSubview:custom]; }
   _plate.clipsToBounds = custom != nil;
   // Grey plates stay as they are in the dark.

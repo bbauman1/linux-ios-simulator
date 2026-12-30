@@ -70,10 +70,16 @@ import Foundation
     // Input in progress. See Touches.swift.
     var touch: TouchTracker?
     var pinch: PinchTracker?
+    /// Views that appear once the host is in a window.
+    private var outOfWindow: [any DrawnNode] = []
+    /// The taps so far on gestures that need several and work next to others.
+    var sideTaps: [Int: (time: Double, count: Int)] = [:]
     /// What the finger carries. See Dragging.swift.
     var dragSession: DragSession?
     /// The list row that has moved aside to show its buttons.
     var openRow: (node: Int, close: () -> Void)?
+    /// The focused view, where it isn't a text field.
+    var keyFocus: KeyFocus?
     var coasting: Coasting?
     var matchedFrames = MatchedFrames()
     /// Where the views are that a screen can grow out of, and their corners.
@@ -120,6 +126,27 @@ import Foundation
         needsLayout = true
         requestUpdate()
     }
+    /// Whether the views are in a window. When they leave it, `onDisappear` runs and tasks are cancelled, but the state stays.
+    /// Back in a window, `onAppear` runs again and tasks start again.
+    public var isInWindow = true {
+        didSet {
+            guard isInWindow != oldValue else { return }
+            if isInWindow {
+                let nodes = outOfWindow
+                outOfWindow = []
+                for node in nodes { node.appear() }
+            } else {
+                func visit(_ node: Node) {
+                    if let node = node as? any DrawnNode, node.leave() { outOfWindow.append(node) }
+                    node.children.forEach(visit)
+                }
+                visit(root)
+            }
+            requestUpdate()
+        }
+    }
+    func waitForWindow(_ node: any DrawnNode) { if !outOfWindow.contains(where: { $0 === node }) { outOfWindow.append(node) } }
+    func stopWaiting(_ node: any DrawnNode) { outOfWindow.removeAll { $0 === node } }
     /// Ends the views' lifetime: runs `onDisappear` and cancels tasks.
     public func close() {
         root.unmount()
@@ -177,6 +204,7 @@ import Foundation
     @discardableResult
     public func render(at time: Double? = nil) -> RenderNode {
         guard !isRendering else { return tree }
+        if OffscreenDrawing.host == nil { OffscreenDrawing.host = self }  // the one before may be gone
         update()
         if let time { for reference in playing { reference.node?.startAnimation(at: time) } }
         isUpdateRequested = false
@@ -242,11 +270,19 @@ import Foundation
     // MARK: Input
 
     func interactions(at point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)] {
-        update().hitTest(point) ?? []
+        let hits = update().hitTest(point) ?? []
+        return hits.contains { $0.interaction.isHighPriority } ? hits.filter(\.interaction.isHighPriority) + hits.filter { !$0.interaction.isHighPriority } : hits
     }
     /// Sends a tap. Returns false when nothing at the point responds.
     @discardableResult public func tap(at point: CGPoint) -> Bool {
-        let hits = interactions(at: point)
+        let all = interactions(at: point), hits = all.filter { !$0.interaction.isSimultaneous }
+        let sides = all.map(\.interaction).filter { $0.isSimultaneous && $0.isEnabled && ($0.drag?.minimumDistance == 0 || ($0.onTap != nil && $0.tapCount == 1)) }
+        // Gestures that work next to others need the whole touch.
+        if !sides.isEmpty {
+            let now = ProcessInfo.processInfo.systemUptime
+            touchBegan(at: point, time: now); touchEnded(at: point, time: now + 0.05)
+            return true
+        }
         for (interaction, unit) in hits {
             // A drag that starts at once also hears a finger that only touches.
             if interaction.isEnabled, interaction.onTap == nil, interaction.drag?.minimumDistance == 0 {
@@ -292,9 +328,10 @@ import Foundation
     /// Types into the focused text field, as a hardware keyboard does. "\n" is the return key and "\u{8}" deletes.
     /// With `capitalizes`, sentences start with a capital.
     @discardableResult public func type(_ string: String, capitalizes: Bool = true) -> Bool {
-        guard editing.input != nil else { return false }
+        guard editing.input != nil || keyFocus != nil else { return false }
         for character in string {
-            guard let input = editing.input else { return false }
+            if press(character, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); continue }
+            guard let input = editing.input else { continue }
             let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences
             switch character {
             case "\u{8}": editing.deleteBackward()

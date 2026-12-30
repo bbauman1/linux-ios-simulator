@@ -13,9 +13,13 @@ import Foundation
     private let animator = Animator()
     private var pixels: [UInt8] = []
     private var needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
+    private var needsSettling = false
 
     /// The finger that is down, and what to add to its times to get ours.
     private var finger: (id: Int64, clockOffset: Double)?
+    private var place = CGPoint.zero
+    /// The second finger of a pinch, and where both were when it came down.
+    private var second: (id: Int64, place: CGPoint, start: CGSize)?
     private var lastFrame = 0.0
 
     init(makeRootView: @escaping () -> AnyView) {
@@ -46,7 +50,7 @@ import Foundation
     }
     private func now() -> Double { ProcessInfo.processInfo.systemUptime }
     /// Whether another frame is due without any new input. Endless animations count too.
-    private var isBusy: Bool { needsRender || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating }
+    private var isBusy: Bool { needsRender || needsSettling || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating }
 
     private func pass() {
         var event = simlink_event()
@@ -67,11 +71,17 @@ import Foundation
                 let tree = host.render(at: time)
                 animator.update(tree, animation: host.animation, at: time)
             }
+            let moved = sr_moved_picture_count()
+            present(animator.frame(at: time))
+            needsSettling = sr_moved_picture_count() != moved
+        } else if needsSettling {
+            // Pictures that moved were drawn near their places. Now that they rest, they get the exact ones.
+            needsSettling = false
             present(animator.frame(at: time))
         }
         lastFrame = time
         // Work that was queued on the main actor needs a turn of the run loop to show its effect.
-        if !needsRender, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
+        if !needsRender, !needsSettling, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
         if quietPasses > 2 {
             for id in waitingForIdle { simlink_reply_ok(link, id) }
             waitingForIdle = []
@@ -118,7 +128,9 @@ import Foundation
         case SIMLINK_APPEARANCE:
             setAppearance(isDark: appLook(isDark: event.dark != 0))
             simlink_reply_ok(link, id)
-        default: simlink_reply_error(link, id, "not supported by SwiftUI yet")
+        default:
+            var event = event
+            if simlink_serve(link, &event) == 0 { simlink_reply_error(link, id, "not supported by SwiftUI yet") }
         }
     }
     private func launch(_ event: simlink_event) {
@@ -171,13 +183,35 @@ import Foundation
     private func touch(_ event: simlink_event) {
         let point = CGPoint(x: event.x, y: event.y), sent = event.time_ms / 1000
         if event.phase == SIMLINK_BEGAN {
+            if finger != nil, second == nil {
+                second = (event.touch_id, point, CGSize(width: point.x - place.x, height: point.y - place.y))
+                host.pinchBegan(at: CGPoint(x: (point.x + place.x) / 2, y: (point.y + place.y) / 2), time: now())
+                return
+            }
             guard finger == nil else { return }
+            place = point
             finger = (event.touch_id, now() - sent)
             host.touchBegan(at: point, time: now())
             return
         }
-        guard let finger, finger.id == event.touch_id else { return }
+        guard let finger else { return }
         let time = sent + finger.clockOffset
+        if let pinch = second {
+            guard event.touch_id == finger.id || event.touch_id == pinch.id else { return }
+            if event.touch_id == finger.id { place = point } else { second!.place = point }
+            if event.phase == SIMLINK_MOVED {
+                let start = pinch.start, line = CGSize(width: second!.place.x - place.x, height: second!.place.y - place.y)
+                let turn = atan2(start.width * line.height - start.height * line.width, start.width * line.width + start.height * line.height)
+                host.pinchChanged(scale: hypot(line.width, line.height) / max(hypot(start.width, start.height), 1), rotation: .radians(turn), time: time)
+            } else {  // the other finger does nothing more, until it comes down again
+                host.pinchEnded(time: time)
+                self.finger = nil
+                second = nil
+            }
+            return
+        }
+        guard finger.id == event.touch_id else { return }
+        place = point
         switch event.phase {
         case SIMLINK_MOVED: host.touchMoved(at: point, time: time)
         case SIMLINK_ENDED: host.touchEnded(at: point, time: time)

@@ -190,13 +190,14 @@ extension Stepper where Label == Text {
 
 public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
     let value: Double?, label: Label, currentValueLabel: CurrentValueLabel
+    var progress: Progress?
     @Environment(\.progressViewStyle) private var style
     init(value: Double?, total: Double, label: Label, currentValueLabel: CurrentValueLabel) { (self.value, self.label, self.currentValueLabel) = (value.map { min(max($0 / total, 0), 1) }, label, currentValueLabel) }
     public init<V: BinaryFloatingPoint>(value: V?, total: V = 1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) { self.init(value: value.map { Double($0) }, total: Double(total), label: label(), currentValueLabel: currentValueLabel()) }
     public var body: some View {
         let configuration = ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
                                                            currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : StyleContent(view: AnyView(currentValueLabel)))
-        if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
+        if let progress { FollowedProgress(progress: progress) } else if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
     }
 }
 struct ProgressBody: View {
@@ -288,8 +289,8 @@ struct TextFieldBody: View {
     var body: some View {
         // Reading the text here subscribes this view to it.
         let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure, isMultiline: isMultiline)
-        // A text field is a little taller than its line.
-        let padded = field.padding(.vertical, 5 / 6)
+        // A text field is a little taller than its line. On iOS 27.2 it is at least 22 points, and large text gets less room.
+        let grows = usesGlass && !isMultiline, padded = field.padding(.vertical, grows ? 1 / 6 : 5 / 6).frame(minHeight: grows ? 22 : nil)
         if isInAlert, usesGlass {
             padded.padding(.horizontal, 15).frame(minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()).trait { $0.isTextInput = true }
                 .tint(alertTint.map { Color($0) })
@@ -319,17 +320,21 @@ final class TextInputNode: EvaluatingNode {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
                           submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
                           focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
-                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline) }, geometry: TextGeometry())
+                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, usesGlass: self.env.usesGlass) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
+            input.keyHandlers = { [unowned self] in self.env.keyHandlers }
             // The first field of an alert is ready for typing.
             if env.isInAlert { host.scheduleAfterLayout { [weak self] in if let self, isMounted { host.focusFirst(input) } } }
         }
         reevaluate()
     }
     private var field: TextInputField { view as! TextInputField }
+    /// The selection that the app and the field last agreed on.
+    var toldSelection: TextSelection?
     private var lastString = "", isFocused = false, showsHandles = false, selection: Range<Int>?
     override func reevaluate() {
         let (string, wantsFocus) = evaluate {
+            _ = env.fieldSelection?.wrappedValue
             isFocused = host.editing.focusedID.get() == id
             selection = isFocused ? host.editing.selection.get() ?? -1..<(-1) : nil
             showsHandles = isFocused && selection?.isEmpty == false
@@ -337,11 +342,16 @@ final class TextInputNode: EvaluatingNode {
         }
         // Reading them subscribes to changes. Only the focused field depends on the selection.
         if string != lastString, host.editing.focusedID.current == id, host.editing.selection.current != nil, host.editing.range.upperBound > string.count { host.editing.select(nil) }
+        // For changes that don't come from the keyboard, such as the button that clears a search.
+        if string.isEmpty != lastString.isEmpty, host.editing.focusedID.current == id { host.editing.textChanged() }
         lastString = string
+        if let binding = env.fieldSelection, isFocused {
+            host.scheduleAfterLayout { [weak self] in if let self, isMounted { syncSelection(binding, field.text.wrappedValue) } }
+        }
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
-        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView(Text(verbatim: shown))
+        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView(Text(verbatim: shown).environment(\.avoidsOrphans, false))
         child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, alignment: .leading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
@@ -360,12 +370,24 @@ final class TextInputNode: EvaluatingNode {
         input.geometry.isPrompt = isEmpty
         interaction.onLongPress = { [input] in if let input { host.editing.longPress(input) } }
         let field = field, prompt = field.prompt.resolve(in: env).string, value = field.text.wrappedValue
-        return super.makeItems().map { base in
+        // iOS 27.2 draws the handles and the marked text darker than the tint. Measured for the system's blue; scaled for other tints.
+        var colors: (marked: Color.Resolved, handles: Color.Resolved)?
+        if env.usesGlass {
+            let isDark = env.colorScheme == .dark
+            if tint == Color.blue.resolve(in: env) {
+                colors = (isDark ? .init(red: 0, green: 116 / 255, blue: 232 / 255, opacity: 0.25) : .init(red: 0, green: 85 / 255, blue: 165 / 255, opacity: 0.2), .init(red: 20 / 255, green: 111 / 255, blue: 225 / 255))
+            } else {
+                let k: Float = isDark ? 1 : 0.7
+                colors = (.init(red: tint.red * k, green: tint.green * k, blue: tint.blue * k, opacity: tint.opacity * 0.2),
+                          .init(red: tint.red * 0.79 + 0.08, green: tint.green * 0.75 + 0.07, blue: tint.blue * 0.79 + 0.08, opacity: tint.opacity))
+            }
+        }
+        return super.makeItems().map { [colors] base in
             FieldPlaceItem(EffectItem(base, id: host.itemID(id, base.id), env: env) { [input = input!] in
                 $0.interaction = interaction
                 $0.contentShape = Path($0.bounds)
                 input.geometry.record($0)
-                if selection != nil { $0.addSelection(host.editing.range, input.geometry, host.textEngine, tint, caret) }
+                if selection != nil { $0.addSelection(host.editing.range, input.geometry, host.textEngine, tint, caret, colors) }
                 let shown = value.isEmpty ? prompt : field.isSecure ? String(repeating: "•", count: value.count) : value
                 $0.accessibility = AccessibilityProperties(element: .ignoreChildren, role: field.isSecure ? "secureTextField" : "textField", value: shown, fieldMargins: env.fieldMargins)
             }, id: base.id, env: env, geometry: input.geometry)
@@ -379,9 +401,12 @@ final class TextInputNode: EvaluatingNode {
 public struct TextField<Label: View>: View {
     let prompt: Text, text: Binding<String>
     var isMultiline = false, value: FieldValue?, events = FieldEvents()
+    var selection: Binding<TextSelection?>?
     @Environment(\.textFieldStyle) private var style
     public var body: some View {
-        if let value {
+        if let selection {
+            TextField(prompt: prompt, text: text, isMultiline: isMultiline).environment(\.fieldSelection, selection)
+        } else if let value {
             ValueFieldBody(prompt: prompt, value: value, isMultiline: isMultiline).environment(\.fieldEvents, events)
         } else if events.editingChanged != nil || events.commit != nil {
             TextField(prompt: prompt, text: text, isMultiline: isMultiline).environment(\.fieldEvents, events)
@@ -403,10 +428,13 @@ extension TextField {
 public struct TextEditor: View {
     @Binding var text: String
     @Environment(\.hidesScrollBackground) private var isBare
+    var selection: Binding<TextSelection?>?
     public init(text: Binding<String>) { _text = text }
+    public init(text: Binding<String>, selection: Binding<TextSelection?>) { _text = text; self.selection = selection }
     public var body: some View {
         ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: false, isMultiline: true).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) }
             .background(isBare ? Color.clear : Color.systemBackground)
+            .environment(\.fieldSelection, selection)
     }
 }
 extension TextGeometry {
@@ -421,7 +449,7 @@ extension TextGeometry {
 }
 extension RenderNode {
     /// The cursor, or the marked text with a handle at each end. Sizes measured on iOS 18.
-    @MainActor fileprivate mutating func addSelection(_ range: Range<Int>, _ geometry: TextGeometry, _ engine: any TextEngine, _ tint: Color.Resolved, _ caret: Color.Resolved) {
+    @MainActor fileprivate mutating func addSelection(_ range: Range<Int>, _ geometry: TextGeometry, _ engine: any TextEngine, _ tint: Color.Resolved, _ caret: Color.Resolved, _ colors: (marked: Color.Resolved, handles: Color.Resolved)?) {
         func part(_ number: Int, _ path: Path, _ color: Color.Resolved) -> RenderNode {
             var node = RenderNode(id: -id - (number << 41), frame: bounds)
             node.content = .shape(path, .color(color), ShapeDrawing())
@@ -434,13 +462,13 @@ extension RenderNode {
         var marked = Path(), faded = tint
         for rect in geometry.rects(range, engine) { marked.addRect(rect) }
         faded.opacity *= 0.2
-        children.insert(part(2, marked, faded), at: 0)
+        children.insert(part(2, marked, colors?.marked ?? faded), at: 0)
         let start = line(first), end = line(last).offsetBy(dx: -1, dy: 0), radius: CGFloat = 8.2
         var handles = Path(start)
         handles.addRect(end)
         handles.addEllipse(in: CGRect(x: start.midX - radius, y: start.minY - 6 - radius, width: radius * 2, height: radius * 2))
         handles.addEllipse(in: CGRect(x: end.midX - radius, y: end.maxY + 6 - radius, width: radius * 2, height: radius * 2))
-        children.append(part(3, handles, tint))
+        children.append(part(3, handles, colors?.handles ?? tint))
     }
 }
 public struct SecureField<Label: View>: View {
@@ -536,7 +564,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                 }
             case .wheel:
                 WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
-                    .frame(maxWidth: .infinity).background { WheelBand() }.wheelPicker()
+                    .frame(maxWidth: .infinity).wheelBand().wheelPicker()
             case .automatic, .menu:
                     // Outside lists the button stands alone.
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {

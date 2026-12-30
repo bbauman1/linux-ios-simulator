@@ -21,8 +21,11 @@ void *so_object_class(void *o) { return (void *)object_getClass((id)o); }
 so_ref so_superclass(void *c) { return (void *)class_getSuperclass((Class)c); }
 const char *so_class_name(void *c) { return class_getName((Class)c); }
 bool so_is_kind(void *o, void *c) { return [(id)o isKindOfClass:(Class)c]; }
-bool so_responds(void *o, void *s) { return class_respondsToSelector(object_getClass((id)o), (SEL)s); }
-bool so_instances_respond(void *c, void *s) { return class_respondsToSelector((Class)c, (SEL)s); }
+bool so_responds(void *o, void *s) {
+  if (class_isMetaClass(object_getClass((id)o))) [(Class)o class];  // see so_class_lookup
+  return class_respondsToSelector(object_getClass((id)o), (SEL)s);
+}
+bool so_instances_respond(void *c, void *s) { [(Class)c class]; return class_respondsToSelector((Class)c, (SEL)s); }
 void *so_lookup(void *o, so_ref c, void *s) {
   void *f = (void *)class_getMethodImplementation(c ? (Class)c : object_getClass((id)o), (SEL)s);
   return f ?: (void *)objc_msg_lookup((id)o, (SEL)s);  // a proxy, which has to be asked itself
@@ -120,6 +123,25 @@ static const char *Types(Class super, SEL s, const char *protocol, BOOL instance
 }
 void so_add_method(void *c, void *s, void *imp, const char *types, const char *protocol) {
   class_addMethod((Class)c, (SEL)s, (IMP)imp, Types(class_getSuperclass((Class)c), (SEL)s, protocol, YES, types));
+}
+// The app's own version of a method, in place of the framework's. While it runs, the same method of the same object is the framework's,
+// so that it can call `super`. Only the main thread calls these, with arguments and results that fit in general registers.
+typedef struct Running { void *object; const void *key; struct Running *outer; } Running;
+static Running *running;
+void so_extend(void *c, void *s, so_extension f, void *context) {
+  Method m = class_getInstanceMethod((Class)c, (SEL)s);
+  if (!m) return;
+  typedef intptr_t (*Whole)(id, SEL, intptr_t, intptr_t);
+  Whole old = (Whole)method_getImplementation(m);
+  IMP mine = imp_implementationWithBlock([^intptr_t(id o, intptr_t a, intptr_t b) {
+    for (Running *r = running; r; r = r->outer) if (r->object == (void *)o && r->key == context) return old(o, (SEL)s, a, b);
+    Running me = {(void *)o, context, running};
+    running = &me;
+    intptr_t v = f(context, (void *)o, a, b);
+    running = me.outer;
+    return v;
+  } copy]);
+  if (!class_addMethod((Class)c, method_getName(m), mine, method_getTypeEncoding(m))) method_setImplementation(m, mine);
 }
 void so_add_class_method(void *c, void *s, void *imp, const char *types) {
   // Not class_getSuperclass(meta): it links a class that isn't registered yet into the runtime's lists, and a metaclass then gets there twice.

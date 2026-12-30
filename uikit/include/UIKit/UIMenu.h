@@ -10,6 +10,7 @@ typedef NS_OPTIONS(NSUInteger, UIMenuElementAttributes) { UIMenuElementAttribute
 @property(nonatomic, readonly) NSString *title;
 @property(nullable, nonatomic, copy) NSString *subtitle;
 @property(nullable, nonatomic, readonly) UIImage *image;
+@property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
 @end
 typedef NSString *UIActionIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 typedef void (^UIActionHandler)(__kindof UIAction *action);

@@ -41,8 +41,8 @@ in either look. The glass itself is drawn by SimRender, described in `rendering/
 Measured on test apps 06 and 14 against iOS 27.2 in light and dark. In a tab bar, the selection lifts
 into a lens that follows the finger, and so do the handles of sliders, switches and segmented controls. Pieces of glass in a
 `GlassEffectContainer` flow out of their neighbours and back into them (`GlassContainerItem`; `RenderNode.collectingGlass` joins
-the panes after each step of an animation). `ToolbarSpacer` splits bar buttons, and `tabBarMinimizeBehavior`,
-`tabViewBottomAccessory` and `Tab(role: .search)` give the tab bar that shrinks. Not done yet: `searchable` around a whole `TabView`, which turns the tab bar into a field, the glass keyboard, and the effects of `glassEffectID` beyond a view's own identity.
+the panes after each step of an animation). `ToolbarSpacer` splits bar buttons, also in the bar at the bottom of a page (`.bottomBar`), and `tabBarMinimizeBehavior`,
+`tabViewBottomAccessory` and `Tab(role: .search)` give the tab bar that shrinks. With `tabViewSearchActivation(.searchTabSelection)`, the search tab gets its own button and the tab bar turns into the field. Not done yet: the effects of `glassEffectID` beyond a view's own identity.
 
 Menus, context menus, sheets, detents, confirmation dialogs, popovers and alert text fields are measured on test apps 09 and 11:
 at most 2% of a screen's pixels differ visibly from iOS 27.2. Lists and forms have the roomier rows and sentence-case headers of iOS 26, and `searchable` a glass field:
@@ -119,7 +119,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 
 ## Known gaps
 
-- These compile and change nothing: pointer and hover effects, keyboard shortcuts, `onKeyPress`,
+- These compile and change nothing: pointer and hover effects, keyboard shortcuts,
   `textSelection`, `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints and representations (`Modifiers/Accessibility.swift`).
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
@@ -128,9 +128,8 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - `Canvas` mixes colors as sRGB in every mode. Shadows are always below the drawing, tiled images use the whole image, `backdrop` draws nothing, `alphaThreshold` has no upper limit, and a `palette` draws with its first shading.
 - The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
   eyedropper, hex field or saved colors.
-- `searchable(isPresented:)` reports when a search begins and ends, but cannot start one. `onScrollPhaseChange` reports only `idle` and `interacting`.
+- `onScrollPhaseChange` never reports `animating`, for scrolling that an app starts itself.
 - Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
-- `foregroundStyle` with two or three styles uses the first one.
 - Symbol effects move the whole symbol, not its layers, with timing that is an estimate. So are the sizes in `ContentUnavailableView`.
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
 - Animations play through `Animator`, which also handles transitions. Views with the same `matchedGeometryEffect` turn into each
@@ -142,12 +141,14 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
 - In right-to-left layouts, only the arrow symbols turn around, not others such as lists and text symbols. The keyboard stays English.
+- When a lone last word takes another one along, and how strongly content fades under a `safeAreaBar`, are estimates from a few pictures. `scrollEdgeEffectStyle` is ignored: `.hard` looks like `.soft`.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
-- The keyboard is US English, suggests only the word as typed, and has no emoji page or dictation.
+- The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
-- Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
+- A text selection that an app reads or sets is one range. Selections in attributed text are missing.
+- Symbols have at most two layers for palette and hierarchical colors, for shapes such as `.circle`. There are no multicolor ones, and a gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
-- Tap, long press and drag gestures work, and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. Swiping back
+- Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. Swiping back
   from the edge pops the screen but does not follow the finger.
 - Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.

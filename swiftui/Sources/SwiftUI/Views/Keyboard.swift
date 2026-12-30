@@ -1,47 +1,60 @@
 import Foundation
 
-/// Sizes of the keyboard on an iPhone held upright, measured on iOS 18.
+/// Sizes of the keyboard on an iPhone held upright, measured on iOS 18 and, for glass, iOS 27.2.
 enum KeyboardMetrics {
-    static let barHeight: CGFloat = 44, suggestionsHeight: CGFloat = 45, keysHeight: CGFloat = 216
+    static let keysHeight: CGFloat = 216
+    static func barHeight(_ traits: KeyboardTraits) -> CGFloat { traits.usesGlass ? 48 : 44 }
+    /// The suggestions, or the room above the keys that a pad on glass has instead.
+    static func topHeight(_ traits: KeyboardTraits) -> CGFloat { traits.usesGlass ? (traits.hasPad ? 18 : 44) : traits.hasPad ? 0 : 45 }
     /// Phones without a home button have a strip with two more buttons.
-    static func stripHeight(_ bottomInset: CGFloat) -> CGFloat { bottomInset > 0 ? 75 : 0 }
-    static func height(_ traits: KeyboardTraits, bottomInset: CGFloat) -> CGFloat { keysHeight + stripHeight(bottomInset) + (traits.hasPad ? 0 : suggestionsHeight) }
+    static func stripHeight(_ traits: KeyboardTraits, bottomInset: CGFloat) -> CGFloat { bottomInset > 0 ? (traits.usesGlass ? 68 : 75) : 0 }
+    static func height(_ traits: KeyboardTraits, bottomInset: CGFloat) -> CGFloat { topHeight(traits) + keysHeight + stripHeight(traits, bottomInset: bottomInset) }
 }
 
 // MARK: - Keys
 
 private struct Key: Identifiable {
     enum Action { case insert(String), delete, shift, page(Int), submit, none }
-    enum Look { case light, dark, accent, bare }
+    enum Look { case light, dark, accent, off, bare }
     var label: String, action: Action, look = Look.light
     /// The area that takes taps, and the key drawn in it.
     var cell: CGRect, face: CGRect
     var symbol: String?, text = "", fontSize: CGFloat = 25, small = ""
     var identifier: String?
+    /// From the top of the key to the text, on glass.
+    var baseline: CGFloat = 27
     var id: String { "\(label) \(Int(cell.minX)) \(Int(cell.minY))" }
 }
 private struct KeyboardKeys {
-    let traits: KeyboardTraits, page: Int, isCapital: Bool, isLocked: Bool, width: CGFloat
-    private var unit: CGFloat { width / 10 }
+    let traits: KeyboardTraits, page: Int, isCapital: Bool, isLocked: Bool, canSubmit: Bool, width: CGFloat
+    private var isGlass: Bool { traits.usesGlass }
+    private var unit: CGFloat { isGlass ? (width - Self.edge - 2 - 1 / 3) / 10 : width / 10 }
+    /// Left of the rows on glass, where a key is 2 points from the left of its area and 4 from the right.
+    private static let edge: CGFloat = 4 + 2 / 3
     private static let rowTops: [CGFloat] = [7, 61, 115, 169]
     private func key(_ label: String, _ action: Key.Action, x: CGFloat, width: CGFloat, row: Int, face: (CGFloat, CGFloat) = (3, 3)) -> Key {
+        if isGlass {
+            let cell = CGRect(x: x, y: Self.rowTops[row], width: width, height: 54)
+            return Key(label: label, action: action, cell: cell, face: CGRect(x: x + 2, y: cell.minY + 1, width: width - 6, height: 43))
+        }
         let cell = CGRect(x: x, y: Self.rowTops[row], width: width, height: 46)
         return Key(label: label, action: action, cell: cell, face: CGRect(x: x + face.0, y: cell.minY + 1, width: width - face.0 - face.1, height: 42))
     }
     private func row(_ keys: String, _ row: Int, unit: CGFloat? = nil) -> [Key] {
-        let unit = unit ?? self.unit, start = (width - unit * CGFloat(keys.count)) / 2
+        let unit = unit ?? self.unit, start = (isGlass ? Self.edge : 0) + (10 * self.unit - unit * CGFloat(keys.count)) / 2
         return keys.enumerated().map { index, character in
             let string = String(character)
             var new = key(string, .insert(string), x: start + unit * CGFloat(index), width: unit, row: row)
             new.text = string
-            new.fontSize = character.isLetter && character.isUppercase ? 22.5 : character.isLetter ? 25 : 22.5
+            if isGlass { new.baseline = 28 }
+            new.fontSize = isGlass ? (character.isLowercase ? 24 : 22) : character.isLowercase ? 25 : 22.5
             return new
         }
     }
     var all: [Key] { traits.hasPad ? pad : page == 0 ? letters : symbols }
     private var letters: [Key] {
         let rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"].map { isCapital ? $0.uppercased() : $0 }
-        var shift = key("shift", .shift, x: 0, width: 50.33, row: 2, face: (3, 3))
+        var shift = side("shift", .shift)
         shift.look = isCapital ? .light : .dark
         shift.symbol = isLocked ? "capslock.fill" : isCapital ? "shift.fill" : "shift"
         shift.identifier = "shift"
@@ -49,36 +62,48 @@ private struct KeyboardKeys {
     }
     private var symbols: [Key] {
         let rows = page == 1 ? ["1234567890", "-/:;()$&@\"", ".,?!'"] : ["[]{}#%^*+=", "_\\|~<>€£¥•", ".,?!'"]
-        var more = key(page == 1 ? "symbols" : "numbers", .page(3 - page), x: 0, width: 50.33, row: 2)
+        var more = side(page == 1 ? "symbols" : "numbers", .page(3 - page))
         (more.look, more.text, more.fontSize) = (.dark, page == 1 ? "#+=" : "123", 16)
         return row(rows[0], 0) + row(rows[1], 1) + [more] + row(rows[2], 2, unit: unit * 1.4) + [delete] + bottom("ABC", page: 0)
     }
+    /// At the left or right end of the third row.
+    private func side(_ label: String, _ action: Key.Action, isLast: Bool = false) -> Key {
+        if isGlass { return key(label, action, x: isLast ? width - 54 : Self.edge, width: 51 + 1 / 3, row: 2) }
+        return key(label, action, x: isLast ? width - 50.33 : 0, width: 50.33, row: 2)
+    }
     private var delete: Key {
-        var new = key("delete", .delete, x: width - 50.33, width: 50.33, row: 2)
+        var new = side("delete", .delete, isLast: true)
         (new.look, new.symbol, new.identifier) = (.dark, "delete.left", "delete")
         return new
     }
     private func bottom(_ title: String, page: Int) -> [Key] {
-        let left = width * 0.2486, right = width * 0.2494, end = width - right
-        var change = key(page == 0 ? "letters" : "numbers", .page(page), x: 0, width: left, row: 3, face: (3, 1.7))
-        (change.look, change.text, change.fontSize, change.identifier) = (.dark, title, 16, "more")
+        // On glass every key begins where the one before it ends.
+        let start = isGlass ? Self.edge : 0, left = isGlass ? 98 + 2 / 3 : width * 0.2486, right = isGlass ? 99 : width * 0.2494, end = width - right - (isGlass ? 2 + 1 / 3 : 0)
+        var change = key(page == 0 ? "letters" : "numbers", .page(page), x: start, width: left, row: 3, face: (3, 1.7))
+        (change.look, change.text, change.fontSize, change.identifier) = (.dark, title, isGlass ? 18 : 16, "more")
         let isEmail = traits.kind == .email || traits.kind == .url
-        var space = key("space", .insert(" "), x: left, width: isEmail ? width * 0.5 - left : end - left, row: 3, face: (2.67, 3))
-        (space.text, space.fontSize) = ("space", 16)
+        let middle = isGlass ? end - 98 - 2 / 3 : width * 0.5, half = isGlass ? 49 + 1 / 3 : 49.17
+        var space = key("space", .insert(" "), x: start + left, width: isEmail ? middle - start - left : end - start - left, row: 3, face: (2.67, 3))
+        (space.text, space.fontSize) = (isGlass ? "" : "space", 16)
         let extra: [Key] = isEmail ? zip(traits.kind == .url ? [".", "/"] : ["@", "."], [0, 1]).map { string, index in
-            var new = key(string, .insert(string), x: width * 0.5 + CGFloat(index) * 49.17, width: 49.17, row: 3)
-            (new.text, new.fontSize) = (string, 22.5)
+            var new = key(string, .insert(string), x: middle + CGFloat(index) * half, width: half, row: 3)
+            (new.text, new.fontSize) = (string, !isGlass ? 22.5 : string == "@" ? 20 : 18)
             return new
         } : []
         let name = traits.returnKey.title
         var submit = key(name, .submit, x: end, width: right, row: 3)
-        (submit.look, submit.text, submit.fontSize) = ([.done, .go, .send, .join, .route, .search].contains(traits.returnKey) ? .accent : .dark, name, 16)
+        (submit.look, submit.text, submit.fontSize) = (!canSubmit ? .off : [.done, .go, .send, .join, .route, .search].contains(traits.returnKey) ? .accent : .dark, name, 16)
+        if isGlass { submit.symbol = traits.returnKey.symbol }
         return [change, space] + extra + [submit]
     }
     private var pad: [Key] {
         let letters = ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"], side: CGFloat = 6, gap: CGFloat = 6
         let faceWidth = (width - 2 * side - 2 * gap) / 3
         func at(_ column: Int, _ row: Int, _ label: String, _ action: Key.Action) -> Key {
+            if isGlass {
+                let step = (width - Self.edge) / 3, x = Self.edge + CGFloat(column) * step, cell = CGRect(x: x, y: 6 + CGFloat(row) * 54, width: step, height: 54)
+                return Key(label: label, action: action, cell: cell, face: CGRect(x: x, y: cell.minY, width: step - 6, height: 48), text: label, fontSize: 22, baseline: 26 + 2 / 3)
+            }
             let x = side + CGFloat(column) * (faceWidth + gap), y = 6 + CGFloat(row) * 53.67
             return Key(label: label, action: action, cell: CGRect(x: x - gap / 2, y: y - 6, width: faceWidth + gap, height: 54), face: CGRect(x: x, y: y, width: faceWidth, height: 46.33), text: label, fontSize: 25)
         }
@@ -91,6 +116,7 @@ private struct KeyboardKeys {
         if traits.kind == .decimal {
             var point = at(0, 3, ".", .insert("."))
             point.look = .bare
+            point.baseline = 29 + 1 / 3
             keys.append(point)
         }
         var delete = at(2, 3, "Delete", .delete)
@@ -112,6 +138,17 @@ extension SubmitLabel {
         case .continue: "continue"
         }
     }
+    /// On glass.
+    fileprivate var symbol: String {
+        switch self {
+        case .done: "checkmark"
+        case .go, .route, .join: "arrow.right"
+        case .send: "arrow.up"
+        case .search: "magnifyingglass"
+        case .return: "return"
+        case .next, .continue: "chevron.right"
+        }
+    }
 }
 
 // MARK: - Views
@@ -123,7 +160,7 @@ struct KeyboardHost: View {
         if let editing, let traits = editing.keyboard.get() {
             KeyboardView(editing: editing, traits: traits).transition(.parts(insertion: [.window(.bottom, 0.5)], removal: [.window(.bottom, 0.5)]))
         } else if let editing, case let height = editing.outsideHeight.get(), height > 0 {
-            VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing); Color.clear.frame(height: height) }
+            VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: editing.outsideTraits); Color.clear.frame(height: height) }.ignoresSafeArea()
         }
         if let editing, editing.showsMenu.get() { EditMenu(editing: editing).transition(.opacity) }
     }
@@ -134,16 +171,17 @@ private struct KeyboardView: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         let isDark = scheme == .dark, inset = editing.host.safeAreaInsets.bottom, shift = editing.shift.get(), width = editing.host.size.width
-        let keys = KeyboardKeys(traits: traits, page: page, isCapital: shift != .off, isLocked: shift == .locked, width: width)
+        let keys = KeyboardKeys(traits: traits, page: page, isCapital: shift != .off, isLocked: shift == .locked, canSubmit: traits.returnKey != .search || editing.hasText.get(), width: width), usesGlass = traits.usesGlass
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            KeyboardBar(editing: editing)
+            KeyboardBar(editing: editing, traits: traits)
             VStack(spacing: 0) {
-                if !traits.hasPad { Suggestions(editing: editing, offersPasswords: traits.isSecure || traits.kind == .email).frame(height: KeyboardMetrics.suggestionsHeight) }
+                if !traits.hasPad { Suggestions(editing: editing, offersPasswords: traits.isSecure || traits.kind == .email, usesGlass: usesGlass).frame(height: KeyboardMetrics.topHeight(traits)) } else { Color.clear.frame(height: KeyboardMetrics.topHeight(traits)) }
                 ZStack(alignment: .topLeading) {
                     Color.clear
+                    if usesGlass { KeyPlates(faces: keys.all.filter { $0.look == .light || $0.look == .dark }.map(\.face)) }
                     ForEach(keys.all) { key in
-                        KeyView(key: key) { press(key) }.offset(x: key.cell.minX, y: key.cell.minY)
+                        KeyView(key: key, usesGlass: usesGlass) { press(key) }.offset(x: key.cell.minX, y: key.cell.minY)
                     }
                 }
                 .frame(height: KeyboardMetrics.keysHeight)
@@ -151,15 +189,17 @@ private struct KeyboardView: View {
                     HStack {
                         if !traits.hasPad, !traits.isSecure { Image(systemName: isDark ? "face.smiling.fill" : "face.smiling").accessible { $0.label = "Emoji"; $0.role = "button" } }
                         Spacer()
-                        if traits.kind == .text, !traits.isSecure { Image(systemName: isDark ? "mic.fill" : "mic").accessible { $0.label = "Dictate"; $0.identifier = "dictation"; $0.role = "button" } }
+                        if usesGlass ? !traits.hasPad && !traits.isSecure : traits.kind == .text && !traits.isSecure { Image(systemName: isDark ? "mic.fill" : "mic").accessible { $0.label = "Dictate"; $0.identifier = "dictation"; $0.role = "button" } }
                     }
-                    .font(.system(size: 25.5)).foregroundStyle(Color.adaptive(0x50555C, 0xFFFFFF)).padding(EdgeInsets(top: 0, leading: 28, bottom: 5, trailing: 30))
-                    .frame(height: KeyboardMetrics.stripHeight(inset))
+                    .font(.system(size: 25.5)).foregroundStyle(usesGlass ? Color.primary : .adaptive(0x50555C, 0xFFFFFF)).padding(usesGlass ? EdgeInsets(top: 0, leading: 29, bottom: 12, trailing: 33) : EdgeInsets(top: 0, leading: 28, bottom: 5, trailing: 30))
+                    .frame(height: KeyboardMetrics.stripHeight(traits, bottomInset: inset))
                 }
             }
             // The keys of an English keyboard stay in their order.
             .environment(\.layoutDirection, .leftToRight)
-            .background(Color.adaptive(0xD1D4D9, 0x2B2B2B))
+            .background {
+                if usesGlass { Color.clear.glassEffect(.keyboard, in: SheetShape(radius: 28, bottomRadius: inset > 0 ? 62.5 : 0, extra: 0)) } else { Color.adaptive(0xD1D4D9, 0x2B2B2B) }
+            }
             // Taps between the keys do not reach what is behind.
             .contentShape(Rectangle()).interactive { $0.onTap = {} }
         }
@@ -167,6 +207,7 @@ private struct KeyboardView: View {
         .ignoresSafeArea()
     }
     private func press(_ key: Key) {
+        guard key.look != .off else { return }
         switch key.action {
         case .insert(let string):
             editing.insert(string)
@@ -179,25 +220,60 @@ private struct KeyboardView: View {
         }
     }
 }
+/// The keys that are lighter glass, in one piece because each piece needs a drawing layer of its own.
+private struct KeyPlates: View {
+    let faces: [CGRect]
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let path = Path { path in for face in faces { path.addRoundedRect(in: face, cornerSize: CGSize(width: 8, height: 8)) } }
+        if scheme == .dark { path.fill(Color(white: 0.72).opacity(0.245)) } else { path.fill(Color(white: 0.19)).blendMode(.plusLighter) }
+    }
+}
 private struct KeyView: View {
-    let key: Key, action: () -> Void
+    let key: Key, usesGlass: Bool, action: () -> Void
     @State private var isPressed = false
     private var fill: Color {
         switch key.look {
         case .light: isPressed ? .adaptive(0xACB1BA, 0x464646) : .adaptive(0xFFFFFF, 0x6A6A6A)
         case .dark: isPressed ? .adaptive(0xFFFFFF, 0x6A6A6A) : .adaptive(0xACB1BA, 0x464646)
+        case .off: .adaptive(0xACB1BA, 0x464646)
         case .accent: isPressed ? .adaptive(0xFFFFFF, 0x6A6A6A) : .blue
         case .bare: .clear
         }
     }
+    /// Over the plate. How a pressed key looks on glass is a guess, no capture shows one.
+    private var glassFill: Color {
+        switch key.look {
+        case .light, .dark: isPressed ? .adaptive(0x000000, 0xFFFFFF, 0.12, 0.2) : .clear
+        case .accent: .blue.opacity(isPressed ? 0.7 : 1)
+        case .off: .adaptive(0x000000, 0xFFFFFF, 0.153, 0.4)
+        case .bare: .clear
+        }
+    }
     private var foreground: Color {
+        if key.look == .off { return usesGlass ? .adaptive(0x000000, 0xFFFFFF, 0.1, 0.1) : .white.opacity(0.35) }
         if key.look == .accent, !isPressed { return .white }
         // Shift that is on is white in the dark too.
         return .primary
     }
     var body: some View {
+        if usesGlass { glass } else { plain }
+    }
+    private var symbolSize: CGFloat { key.symbol == "checkmark" ? 18 : key.look == .bare || key.symbol == "return" ? 24 : 20 }
+    private var glass: some View {
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 8).fill(glassFill)
+            if let symbol = key.symbol { Image(systemName: symbol).font(.system(size: symbolSize, weight: symbol == "chevron.right" ? .light : .regular)).frame(maxHeight: .infinity) } else {
+                Text(verbatim: key.text).font(.system(size: key.fontSize)).alignmentGuide(.top) { $0[.firstTextBaseline] - key.baseline }
+            }
+            if !key.small.isEmpty { Text(verbatim: key.small).font(.system(size: 9.5, weight: .medium)).kerning(2).alignmentGuide(.top) { $0[.firstTextBaseline] - 42 } }
+        }
+        .foregroundStyle(foreground)
+        .modifier(KeyBehavior(key: key, isPressed: $isPressed, action: action))
+    }
+    private var plain: some View {
         let shape = RoundedRectangle(cornerRadius: 5)
-        ZStack {
+        return ZStack {
             if key.look != .bare { shape.fill(Color.adaptive(0x888A8D, 0x1A1A1A)).offset(y: 1) }
             shape.fill(fill)
             VStack(spacing: -1.5) {
@@ -208,6 +284,15 @@ private struct KeyView: View {
             }
             .foregroundStyle(foreground)
         }
+        .modifier(KeyBehavior(key: key, isPressed: $isPressed, action: action))
+    }
+}
+private struct KeyBehavior: ViewModifier {
+    let key: Key
+    @Binding var isPressed: Bool
+    let action: () -> Void
+    func body(content: Content) -> some View {
+        content
         .frame(width: key.face.width, height: key.face.height)
         .padding(EdgeInsets(top: key.face.minY - key.cell.minY, leading: key.face.minX - key.cell.minX, bottom: key.cell.maxY - key.face.maxY, trailing: key.cell.maxX - key.face.maxX))
         .contentShape(Rectangle())
@@ -217,47 +302,64 @@ private struct KeyView: View {
 }
 /// The word being typed, or an offer to fill in a password. There is no dictionary to suggest others from.
 private struct Suggestions: View {
-    let editing: TextEditing, offersPasswords: Bool
+    let editing: TextEditing, offersPasswords: Bool, usesGlass: Bool
     var body: some View {
-        let word = editing.word.get(), line = Color.adaptive(0xBCBFC4, 0x404040)
+        let word = editing.word.get(), line = usesGlass ? Color.adaptive(0x000000, 0xFFFFFF, 0.066, 0.076) : .adaptive(0xBCBFC4, 0x404040), top: CGFloat = usesGlass ? 0 : 6, high: CGFloat = usesGlass ? 23.67 : 25
         Group {
             if offersPasswords, word.isEmpty {
                 HStack(spacing: 0) {
-                    line.frame(width: 1, height: 25)
-                    HStack(spacing: 6) { Image(systemName: "key.fill").rotationEffect(.degrees(-45)); Text(verbatim: "Passwords") }.frame(maxWidth: .infinity)
-                    line.frame(width: 1, height: 25)
+                    line.frame(width: 1, height: high)
+                    HStack(spacing: 6) { Image(systemName: "key.fill").font(.system(size: usesGlass ? 21 : 17)).rotationEffect(.degrees(-45)); Text(verbatim: "Passwords") }.frame(maxWidth: .infinity)
+                    line.frame(width: 1, height: high)
                 }
                 .padding(.horizontal, 30)
                 .accessible { $0.element = .ignoreChildren; $0.role = "button"; $0.label = "Passwords" }
             } else {
                 HStack(spacing: 0) {
                     Text(verbatim: word.isEmpty ? "" : "“\(word)”").lineLimit(1).frame(maxWidth: .infinity)
-                    line.frame(width: 1, height: 25)
+                    line.frame(width: 1, height: high)
                     Color.clear.frame(maxWidth: .infinity)
-                    line.frame(width: 1, height: 25)
+                    line.frame(width: 1, height: high)
                     Color.clear.frame(maxWidth: .infinity)
                 }
             }
         }
-        .font(.system(size: 17)).frame(maxHeight: .infinity).padding(.top, 6)
+        .font(.system(size: 17)).foregroundStyle(usesGlass ? Color.adaptive(0x4A4A4C, 0xA2A2A2) : .primary).frame(maxHeight: .infinity).padding(.top, top).offset(y: usesGlass ? 3.33 : 0)
     }
 }
 /// What the app puts above the keyboard with a toolbar.
 private struct KeyboardBar: View {
-    let editing: TextEditing
+    let editing: TextEditing, traits: KeyboardTraits
     var body: some View {
         let items = Array(editing.bar.get().enumerated())
         let content = ForEach(items, id: \.offset) { $0.element.content }
-        ChildrenReader(content) { children in
+        // These children are only drawn on glass.
+        ChildrenReader(content.tint(Color.primary).environment(\.fontWeight, .medium)) { children in
             VStack(spacing: 0) {
-                if !children.isEmpty {
-                    HStack(spacing: 8) { content }.frame(maxWidth: .infinity).padding(.horizontal, 24).frame(height: KeyboardMetrics.barHeight)
+                if !children.isEmpty, traits.usesGlass {
+                    // What is between two spacers shares a piece of glass.
+                    HStack(spacing: 0) {
+                        ForEach(Array(Self.groups(children).enumerated()), id: \.offset) { _, group in
+                            if group[0].traits.isSpacer { Spacer(minLength: 0) } else {
+                                HStack(spacing: 20) { ForEach(group) { $0 } }.padding(.horizontal, 16.5).frame(minWidth: 48).frame(height: 48).glassEffect(.bar)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity).padding(.horizontal, 16)
+                } else if !children.isEmpty {
+                    HStack(spacing: 8) { content }.frame(maxWidth: .infinity).padding(.horizontal, 24).frame(height: KeyboardMetrics.barHeight(traits))
                         .background(Color.adaptive(0xF8F8F7, 0x121213))
                         .overlay(alignment: .top) { Color.adaptive(0xB2B2B2, 0x262626).frame(height: 1 / 3).offset(y: -1 / 3) }
                         .contentShape(Rectangle()).interactive { $0.onTap = {} }
                 }
             }
             .onChange(of: children.isEmpty, initial: true) { editing.hasBar.set(!children.isEmpty, transaction: .current) }
+        }
+    }
+    /// Spacers by themselves, and what is between them together.
+    private static func groups(_ children: [ChildView]) -> [[ChildView]] {
+        children.reduce(into: []) { groups, child in
+            if let last = groups.last, !last[0].traits.isSpacer, !child.traits.isSpacer { groups[groups.count - 1].append(child) } else { groups.append([child]) }
         }
     }
 }
@@ -270,8 +372,35 @@ struct KeyboardBarKey: PreferenceKey {
 
 private struct EditMenu: View {
     let editing: TextEditing
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         let _ = editing.selection.get()
+        if usesGlass { glass } else { plain }
+    }
+    /// Measured on iOS 27.2 with test app 12: a capsule without an arrow.
+    private var glass: some View {
+        let commands = editing.commands
+        return Color.clear.allowsHitTesting(false).overlay(alignment: .topLeading) {
+            HStack(spacing: 0) {
+                ForEach(commands, id: \.self) { command in
+                    Text(verbatim: command.rawValue).font(.system(size: 15)).padding(.horizontal, 16).frame(height: 44)
+                        .overlay(alignment: .leading) { if command != commands.first { Color.adaptive(0x3C3C43, 0x767680, 0.12, 0.3).frame(width: 1, height: 18) } }
+                        .contentShape(Rectangle()).interactive { $0.onTap = { editing.perform(command) } }
+                        .accessible { $0.element = .combineChildren; $0.role = "button" }
+                }
+                if commands.first == .cut {
+                    // iOS has more here, such as looking the word up.
+                    Image(systemName: "chevron.right").font(.system(size: 17, weight: .semibold)).frame(width: 36, height: 36).background(Color.adaptive(0x747480, 0x767680, 0.08, 0.18), in: Circle())
+                        .accessible { $0.element = .combineChildren; $0.label = "Next Page"; $0.role = "button" }.padding(.leading, -2)
+                }
+            }
+            .padding(.horizontal, 4)
+            .glassEffect(.bar)
+            .environment(\.dynamicTypeSize, .large)
+            .modifyItems { EditMenuItem($0, id: $1, env: $2, editing: editing, isGlass: true) }
+        }
+    }
+    @ViewBuilder private var plain: some View {
         let commands = editing.commands, isPaged = commands.first == .cut
         Color.clear.allowsHitTesting(false).overlay(alignment: .topLeading) {
             HStack(spacing: 0) {
@@ -294,15 +423,19 @@ private struct EditMenu: View {
 }
 /// Places the menu above the selection, with an arrow to its middle, or below where there is no room.
 private final class EditMenuItem: UnaryItem {
-    let editing: TextEditing, env: EnvironmentValues
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, editing: TextEditing) { (self.editing, self.env) = (editing, env); super.init(base, id: id, env: env) }
+    let editing: TextEditing, env: EnvironmentValues, isGlass: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, editing: TextEditing, isGlass: Bool = false) { (self.editing, self.env, self.isGlass) = (editing, env, isGlass); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let host = context.host, size = base.size(.unspecified), margin: CGFloat = editing.commands.first == .cut ? 21.83 : 16
+        let host = context.host, size = base.size(.unspecified), margin: CGFloat = editing.commands.first == .cut && !isGlass ? 21.83 : 16, gap: CGFloat = isGlass ? 15.83 : 14.8
         guard let text = editing.selectionFrame else { return [] }
         let isBelow = text.minY - 14 - size.height < context.safeArea.minY
-        let x = min(max(text.midX - size.width / 2, margin), max(host.size.width - margin - size.width, margin)), y = isBelow ? text.maxY + 14.8 : text.minY - 14.8 - size.height
+        let x = min(max(text.midX - size.width / 2, margin), max(host.size.width - margin - size.width, margin)), y = isBelow ? text.maxY + gap : text.minY - gap - size.height
         let frame = CGRect(x: x - context.origin.x, y: y - context.origin.y, width: size.width, height: size.height)
         var node = RenderNode(id: id, frame: frame)
+        if isGlass {
+            node.children = base.render(in: node.bounds, .unspecified, context.moved(by: frame.origin))
+            return [node]
+        }
         var shape = Path(roundedRect: node.bounds, cornerRadius: 13)
         let tip = min(max(text.midX - x, 22), size.width - 22), edge = isBelow ? 0 : size.height, out: CGFloat = isBelow ? -7.5 : 7.5
         shape.move(to: CGPoint(x: tip - 9, y: edge))

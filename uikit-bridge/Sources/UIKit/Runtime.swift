@@ -24,12 +24,15 @@ open class _SIMObject: NSObject, @unchecked Sendable {
         if _super != nil { so_set_swift(p, nil) } else if _isShared { so_unshare(p) } else { _wrappers.remove(p) }
         so_release(p)
     }
+    /// See Observing.swift.
+    open func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {}
     open override func isEqual(_ object: Any?) -> Bool {
         guard let other = object as? _SIMObject else { return false }
         return self === other || (_p != nil && other._p != nil && so_equal(_o, other._o))
     }
     open override var hash: Int { _p == nil ? 0 : Int(bitPattern: UInt(so_hash(_o))) }
-    open override var description: String { _p.flatMap { so_description($0) }.map(_string) ?? "" }
+    open override var description: String { _ownDescription(self) ?? _frameworkDescription }
+    var _frameworkDescription: String { _p.flatMap { so_description($0) }.map(_string) ?? "" }
 }
 
 // MARK: Calls
@@ -251,6 +254,12 @@ final class _Classes: @unchecked Sendable {
     func maker(for t: AnyClass) -> _P? { makers[ObjectIdentifier(t)] }
     func swift(for c: _P) -> AnyClass? { lock.lock(); defer { lock.unlock() }; return types[c] }
 
+    func own(_ t: AnyClass) -> _SIMMembers? {
+        if let m = members[ObjectIdentifier(t)] { return m }
+        guard let g = t as? any _SIMGeneric.Type else { return nil }
+        g._simTables()  // a subclass without its own table gets its parent's, for the parent
+        return members[ObjectIdentifier(t)]
+    }
     /// Classes that the app's own code registered while it was loaded.
     func loadMembers() {
         while loaded < so_registration_count() { let f = so_registration(loaded); loaded += 1; f() }
@@ -268,6 +277,12 @@ final class _Classes: @unchecked Sendable {
         so_peer_ready(c)
         return c
     }
+    /// The selector of a method or property of a framework class, by its Swift name.
+    func selector(_ name: String, of t: AnyClass) -> _P? {
+        var c: AnyClass? = t
+        while let k = c { if let e = entries[ObjectIdentifier(k)]?.first(where: { $0.name == name && !$0.isClass }) { return _S[e.selector] }; c = _getSuperclass(k) }
+        return nil
+    }
     /// Storyboards and nib files name the app's classes, and Objective-C can only find those that exist already.
     func makeAll() {
         loadMembers()
@@ -276,7 +291,7 @@ final class _Classes: @unchecked Sendable {
     /// The Objective-C class for any Swift class, also one that isn't UIKit's.
     func anyClass(_ t: AnyClass) -> _P { t is _SIMObject.Type ? objc(for: t) : boxClass(t) }
     private func add(to c: _P, _ t: AnyClass) {
-        let own = members[ObjectIdentifier(t)], lists = t is _UICollectionViewDiffableDataSource.Type
+        let own = own(t), lists = t is _UICollectionViewDiffableDataSource.Type
         var seen: Set<String> = []
         func take(_ list: [_Entry], from proto: String?) {
             for e in list where seen.insert((e.isClass ? "+" : "-") + String(e.selector)).inserted {
@@ -331,6 +346,7 @@ final class _Classes: @unchecked Sendable {
     /// Frees the Objective-C halves of Swift objects that are gone. Runs once a frame.
     func purge() {
         _contexts.forget()
+        _forgetResults()
         lock.lock(); defer { lock.unlock() }
         for (id, p) in live {
             guard let s = so_swift(p), so_swift_is_dead(s) else { continue }

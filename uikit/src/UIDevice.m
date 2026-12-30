@@ -7,6 +7,7 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
     UIDeviceProximityStateDidChangeNotification = @"UIDeviceProximityStateDidChangeNotification";
 
 @implementation UIDevice { NSInteger _asked; }
+- (void)playInputClick {}
 + (UIDevice *)currentDevice {
   static UIDevice *d; static dispatch_once_t once;
   dispatch_once(&once, ^{ d = [UIDevice new]; });
@@ -50,6 +51,7 @@ NSNotificationName const UIScreenCapturedDidChangeNotification = @"UIScreenCaptu
   }
   return all;
 }
+NSNotificationName const UIScreenBrightnessDidChangeNotification = @"UIScreenBrightnessDidChangeNotification";
 static CGFloat gBrightness = 0.5;
 - (UITraitCollection *)traitCollection { return [UITraitCollection simStyle:SIMSystemStyle() elevated:NO]; }
 - (CGRect)nativeBounds { CGSize s = self.bounds.size; return CGRectMake(0, 0, s.width * self.scale, s.height * self.scale); }
@@ -57,5 +59,10 @@ static CGFloat gBrightness = 0.5;
 - (NSInteger)maximumFramesPerSecond { return 60; }
 - (BOOL)isCaptured { return NO; }
 - (CGFloat)brightness { return gBrightness; }
-- (void)setBrightness:(CGFloat)b { gBrightness = MIN(MAX(b, 0), 1); }
+- (void)setBrightness:(CGFloat)b {
+  b = MIN(MAX(b, 0), 1);
+  if (b == gBrightness) return;
+  gBrightness = b;
+  [NSNotificationCenter.defaultCenter postNotificationName:UIScreenBrightnessDidChangeNotification object:self];
+}
 @end
