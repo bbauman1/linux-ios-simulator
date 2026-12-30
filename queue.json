@@ -27,6 +27,13 @@
    "sha": "31567728d762ba8962a3ad1fcba3574c1f8a4d50",
    "title": "Settings that survive, apps that leave and come back, picking many rows, terminals, and what libraries' example apps needed",
    "since": 1798660246.4898574
+  },
+  {
+   "pr": 499,
+   "branch": "compiler/interop",
+   "sha": "6d47d41396072ee7bf6fbd3b4d60ce04d1f5175e",
+   "title": "Objective-C classes with a superclass in Swift, and repair a test on main",
+   "since": 1798660522.8496156
   }
  ],
  "refused": {
