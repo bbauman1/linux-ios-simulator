@@ -25,7 +25,7 @@ function knownSteps(output: string, base: string): string[] {
     "then `gem install cocoapods`), and build again. If cdn.jsdelivr.net is blocked, as in some cloud sessions, allow it in the network settings.");
   const absent = [...new Set([...output.matchAll(/^(\/[^:]+): error: .*source file is missing$/gm)].map((m) => shorten(m[1]!, base)))];
   if (absent.length) steps.push(
-    `The project lists ${absent.length === 1 ? "a file that is" : "files that are"} not there: ${absent.slice(0, 10).join(", ")}${absent.length > 10 ? ` and ${absent.length - 10} more` : ""}.`,
+    `The project lists ${absent.length === 1 ? "a file that is" : "files that are"} not there: ${absent.join(", ")}.`,
     "Such files are often left out of git because they hold keys, or a script writes them. The app's README may say how to make them.",
     "Otherwise write one with made-up values for the names that the app uses.");
   const written = [...new Set([...output.matchAll(/(?:package target '([^']+)'|(\S+)) uses (?:a build tool plugin|the build tool plugin \S+), which is not run/g)].map((m) => m[1] ?? m[2]!))];
@@ -117,7 +117,11 @@ export function text(found: Report, log: string, whole = "", all = false): strin
     }
     if (problems.length > limit) { cut = true; lines.push(`  and ${problems.length - limit} more`); }
   };
-  if (found.steps.length) lines.push("", ...found.steps);
+  if (found.steps.length) lines.push("", ...found.steps.map((line) => {
+    if (all || line.length < 900) return line;
+    cut = true;
+    return `${line.slice(0, line.lastIndexOf(",", 800))} and more.`;
+  }));
   const missing = found.frameworks.length + found.names.length > 0;
   section("Swift packages of the app that could not be read. Fix this first, because the rest may follow from it:", found.packages, 10);
   section("Frameworks that tapsim does not have:", found.frameworks, 20);
@@ -212,7 +216,7 @@ async function main() {
     const again = steps.map(checkAgain).join("\n");
     file.write(`\nChecked again, with empty modules in place of missing frameworks:\n${again}`);
     // What has no place in a source file, such as a package that could not be read, is only in the first output.
-    found = report(output.split("\n").filter((line) => !line.startsWith("/") || /source file is missing|cannot read manifest/.test(line)).join("\n") + "\n" + again, base);
+    found = report(output.split("\n").filter((line) => !line.startsWith("/") || /source file is missing$|build tool plugin.*not run$|cannot read manifest/.test(line)).join("\n") + "\n" + again, base);
   }
   file.end();
   if (found.steps.length + found.packages.length + found.frameworks.length + found.names.length + found.other.length === 0) console.log(lastWords(output));

@@ -80,3 +80,11 @@ test("a build tool plugin is named only when names are missing", () => {
   assert.match(text(report(`${warning}/w/P/A.swift:1:1: error: cannot find type 'Client' in scope`, "/w"), "/log"), /not run here yet, and Service uses one/);
   assert.deepEqual(report(`${warning}/w/P/A.swift:1:1: error: missing return`, "/w").steps, []);
 });
+
+test("many missing files are cut in the short form only", () => {
+  const found = report(Array.from({ length: 60 }, (_, i) => `/w/Generated/Api/File${i}.swift: error: App/App: source file is missing`).join("\n"), "/w");
+  const short = text(found, "/log", "/problems.txt");
+  assert.doesNotMatch(short, /File59/);
+  assert.match(short, / and more\.\n[\s\S]*Every place: \/problems\.txt/);
+  assert.match(text(found, "/log", "", true), /File59\.swift\./);
+});
