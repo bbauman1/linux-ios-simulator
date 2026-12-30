@@ -392,6 +392,13 @@ static NSMutableArray<SIMOldAnimation *> *gOld;
     [t->_layer simRun:a key:key begin:begin finite:run states:@[ all ] done:nil];
     sr_release(a);
   }
+  if (all.pending > 1 && run) {
+    const double started = _started;
+    SIMWhenFreshAnimationsStart(^(double later) {
+      UIViewPropertyAnimator *me = weak;
+      if (me && me->_generation == generation) me->_started = started + later;
+    });
+  }
   if (all.pending > 1 || !run) { SIMAfterLayout(^{ [all releasePendingFinished:YES]; }); return; }
   // Nothing on screen changes, but it still takes its time.
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((delay + (1 - done) * _length) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [all releasePendingFinished:YES]; });

@@ -747,6 +747,9 @@ SR_API void sr_animation_set_completion(SrAnimation *, SrAnimationCompletion, vo
 // the layer or one above it has its own SR_SPEED, SR_TIME_OFFSET or SR_BEGIN_TIME. An animation belongs to
 // one layer; adding with a key already in use replaces that one. NULL key: anonymous.
 SR_API void sr_layer_add_animation(SrLayer *, SrAnimation *, const char *key, double begin_time);
+// Lets an animation that was added start later than it was told to. For hosts that, like Core Animation, count from the frame that
+// shows an animation first, not from when it was added. Before that frame is drawn.
+SR_API void sr_animation_delay(SrAnimation *, double seconds);
 SR_API void sr_layer_remove_animation(SrLayer *, const char *key);
 SR_API void sr_layer_remove_all_animations(SrLayer *);
 SR_API bool sr_layer_has_animation(const SrLayer *, const char *key);
