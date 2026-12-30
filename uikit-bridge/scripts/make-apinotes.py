@@ -108,6 +108,9 @@ UICollectionLayoutSectionOrthogonalScrollingBehavior UICollectionLayoutSectionOr
 UIViewAnimatingState UIViewAnimatingState
 UIViewAnimatingPosition UIViewAnimatingPosition
 UICalendarViewDecoration UICalendarView.Decoration
+UIDocumentChangeKind UIDocument.ChangeKind
+UIDocumentSaveOperation UIDocument.SaveOperation
+UIDocumentState UIDocument.State
 UICalendarViewDecorationSize UICalendarView.DecorationSize
 UITextRange UITextRange
 UITextPosition UITextPosition
@@ -128,6 +131,14 @@ UIControl endTrackingWithTouch:withEvent: endTracking(_:with:)
 UISegmentedControl insertSegmentWithAction:atIndex:animated: insertSegment(action:at:animated:)
 UISegmentedControl actionForSegmentAtIndex: actionForSegment(at:)
 UISegmentedControl segmentIndexForActionIdentifier: segmentIndex(identifiedBy:)
+UIDocument changeCountTokenForSaveOperation: changeCountToken(for:)
+UIDocument updateChangeCountWithToken:forSaveOperation: updateChangeCount(withToken:for:)
+UIDocument saveToURL:forSaveOperation:completionHandler: save(to:for:completionHandler:)
+UIDocument writeContents:andAttributes:safelyToURL:forSaveOperation:error: writeContents(_:andAttributes:safelyTo:for:)
+UIDocument writeContents:toURL:forSaveOperation:originalContentsURL:error: writeContents(_:to:for:originalContentsURL:)
+UIDocument fileAttributesToWriteToURL:forSaveOperation:error: fileAttributesToWrite(to:for:)
+UIDocument performAsynchronousFileAccessUsingBlock: performAsynchronousFileAccess(_:)
+UIDocument userInteractionNoLongerPermittedForError: userInteractionNoLongerPermitted(forError:)
 UIView simRegisterForTraitKeys:handler: simRegister(forTraitKeys:handler:)
 UIView simRegisterForTraitKeys:target:action: simRegister(forTraitKeys:target:action:)
 UIView simUnregisterTraits: simUnregisterTraits(_:)

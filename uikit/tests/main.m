@@ -4049,6 +4049,79 @@ static void TestSeparators(NSString *dir) {
   NEAR(line(3, NO).frame.origin.x, 16, 5);
   NEAR(line(4, NO).frame.origin.x, 100, 0.1); NEAR(CGRectGetMaxX(line(4, NO).frame), w, 0.1);
 }
+@interface Notes : UIDocument { @public NSString *text; int errors; }
+@end
+@implementation Notes
+- (id)contentsForType:(NSString *)t error:(NSError **)e { return [text dataUsingEncoding:NSUTF8StringEncoding]; }
+- (BOOL)loadFromContents:(id)c ofType:(NSString *)t error:(NSError **)e { text = [[NSString alloc] initWithData:c encoding:NSUTF8StringEncoding]; return YES; }
+- (void)handleError:(NSError *)e userInteractionPermitted:(BOOL)p { errors++; }
+- (void)change:(NSString *)t { [self.undoManager registerUndoWithTarget:self selector:@selector(change:) object:text]; text = t; }
+@end
+@interface KeyPage : UIViewController { @public NSMutableArray *log; }
+@end
+@implementation KeyPage
+- (void)pressesBegan:(NSSet *)ps withEvent:(UIPressesEvent *)e { for (UIPress *p in ps) [log addObject:[NSString stringWithFormat:@"%ld%@", (long)p.key.keyCode, p.key.characters]]; [super pressesBegan:ps withEvent:e]; }
+- (void)pressesEnded:(NSSet *)ps withEvent:(UIPressesEvent *)e { [log addObject:@"up"]; [super pressesEnded:ps withEvent:e]; }
+- (NSArray *)keyCommands { return @[ [UIKeyCommand keyCommandWithInput:@"s" modifierFlags:UIKeyModifierCommand action:@selector(save)], [UIKeyCommand keyCommandWithInput:@"j" modifierFlags:0 action:@selector(save)] ]; }
+- (void)save { [log addObject:@"save"]; }
+@end
+static BOOL Finishes(void (^start)(void (^)(BOOL))) {
+  __block int got = -1;
+  start(^(BOOL ok) { got = ok; });
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow:3];
+  while (got < 0 && end.timeIntervalSinceNow > 0) { SIMHostAdvance(0); usleep(2000); }
+  return got == 1;
+}
+static void TestDocuments(void) {
+  NSURL *u = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"simnote.txt"]];
+  [NSFileManager.defaultManager removeItemAtPath:u.path error:NULL];
+  Notes *d = [[Notes alloc] initWithFileURL:u];
+  CHECK(d.documentState == UIDocumentStateClosed && [d.localizedName isEqualToString:@"simnote"] && [d.fileType isEqualToString:@"public.plain-text"]);
+  BOOL opened = Finishes(^(void (^done)(BOOL)) { [d openWithCompletionHandler:done]; });
+  CHECK(!opened && d->errors == 1);
+  d->text = @"one";
+  BOOL made = Finishes(^(void (^done)(BOOL)) { [d saveToURL:u forSaveOperation:UIDocumentSaveForCreating completionHandler:done]; });
+  CHECK(made && d.documentState == UIDocumentStateNormal);
+  [d change:@"two"];
+  SIMHostAdvance(0.05);
+  if (d.undoManager.groupingLevel) [d.undoManager endUndoGrouping];
+  CHECK(d.hasUnsavedChanges);
+  BOOL closed = Finishes(^(void (^done)(BOOL)) { [d closeWithCompletionHandler:done]; });
+  CHECK(closed && !d.hasUnsavedChanges && d.documentState == UIDocumentStateClosed);
+  Notes *n = [[Notes alloc] initWithFileURL:u];
+  opened = Finishes(^(void (^done)(BOOL)) { [n openWithCompletionHandler:done]; });
+  CHECK(opened && [n->text isEqualToString:@"two"] && n.fileModificationDate);
+
+  // Keys, and undo in texts
+  UIWindow *w = FreshRoot().window;
+  KeyPage *p = [KeyPage new];
+  p->log = [NSMutableArray new];
+  w.rootViewController = p;
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 300, 100)];
+  [p.view addSubview:t];
+  SIMHostAdvance(0.1);
+  SIMHostKey(@"shift+a"); SIMHostKey(@"cmd+s"); SIMHostType(@"j"); SIMHostKey(@"up");
+  CHECK([[p->log componentsJoinedByString:@" "] isEqualToString:([NSString stringWithFormat:@"4A up save save 82%@ up", UIKeyInputUpArrow])]);
+  [t becomeFirstResponder];
+  SIMHostType(@"One two");
+  SIMHostAdvance(0.05);
+  SIMHostKey(@"delete"); SIMHostAdvance(0.05); SIMHostKey(@"delete");
+  CHECK([t.text isEqualToString:@"One t"] && t.undoManager == w.undoManager);
+  SIMHostKey(@"cmd+z");
+  CHECK([t.text isEqualToString:@"One tw"]);
+  SIMHostKey(@"cmd+z"); SIMHostKey(@"cmd+z");
+  CHECK(t.text.length == 0 && !w.undoManager.canUndo);
+  SIMHostKey(@"cmd+shift+z");
+  CHECK([t.text isEqualToString:@"One two"]);
+  t.text = @"New";
+  CHECK(!w.undoManager.canUndo && !w.undoManager.canRedo);
+  SIMHostAdvance(0.05);
+  SIMHostKey(@"cmd+a"); SIMHostType(@"x");
+  CHECK([t.text isEqualToString:@"X"]);
+  SIMHostKey(@"cmd+z");
+  CHECK([t.text isEqualToString:@"New"]);
+  [t resignFirstResponder];
+}
 // The smaller classes around the app: files, status bar, frame link, keyboards of the app's own.
 @interface PlainPage : UIViewController
 @end
@@ -5130,6 +5203,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "places")) TestPlaceholders(dir);
         if (!strcmp(argv[3], "links")) TestTextItems(dir);
         if (!strcmp(argv[3], "lines")) TestSeparators(dir);
+        if (!strcmp(argv[3], "documents")) TestDocuments();
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -5158,6 +5232,7 @@ int main(int argc, char **argv) {
     TestPlaceholders(dir);
     TestTextItems(dir);
     TestSeparators(dir);
+    TestDocuments();
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);

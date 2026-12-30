@@ -15,7 +15,7 @@ MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
 SKIP = set("""UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast
 UIEdgeInsets NSDirectionalEdgeInsets UIOffset NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
-UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIApplicationMain NSNotificationCenter NSCoder""".split())
+UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIDocument UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
 STRUCT_CLASSES = """UIButton.Configuration UIListContentConfiguration UIListContentConfiguration.TextProperties UIListContentConfiguration.ImageProperties
 UIBackgroundConfiguration UICollectionLayoutListConfiguration UIListSeparatorConfiguration UICellConfigurationState
@@ -52,6 +52,8 @@ NARROWED = {"UIScrollView": "delegate", "UINavigationController": "delegate", "U
 # #colorLiteral and #imageLiteral. The initializers are `required`, so an extension can't have them.
 LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) { self.init(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha)) }",
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
+# Members written in Swift that apps override, so they must be in the class itself
+MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
 CODER = {"UIView", "UIViewController"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem"]
 
@@ -631,6 +633,7 @@ class Generator:
                 self.class_decls[name].append(d)
         self.emit_constants(name)
         entries = self.emit_inits(name, base, chain)
+        if name in MEMBERS: self.line("  " + MEMBERS[name])
         if name in LITERALS: self.line("  public required convenience " + LITERALS[name])
         self.line("}")
         if name in NARROWED:

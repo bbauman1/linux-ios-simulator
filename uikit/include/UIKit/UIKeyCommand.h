@@ -17,8 +17,7 @@ typedef NS_OPTIONS(NSInteger, UIKeyModifierFlags) {
 @property(nonatomic) UIMenuElementAttributes attributes;
 @property(nonatomic) UIMenuElementState state;
 @end
-/// Runs when its key is pressed and no text input takes the key. Modifier keys don't reach the simulator yet, so
-/// only commands without modifiers run that way.
+/// Runs when its key is pressed. While text is edited, only keys with a modifier run commands.
 @interface UIKeyCommand : UICommand
 + (instancetype)keyCommandWithInput:(NSString *)input modifierFlags:(UIKeyModifierFlags)modifierFlags action:(SEL)action;
 + (instancetype)keyCommandWithInput:(NSString *)input modifierFlags:(UIKeyModifierFlags)modifierFlags action:(SEL)action discoverabilityTitle:(NSString *)discoverabilityTitle;

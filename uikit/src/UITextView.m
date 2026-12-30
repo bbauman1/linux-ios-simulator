@@ -24,6 +24,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   BOOL _editing, _quiet;
   SIMTextSelection *_marks;
   SIMTextItems *_items;
+  SIMTextUndo *_undo;
   NSMapTable<NSTextAttachment *, NSTextAttachmentViewProvider *> *_providers;  // of attachments that a view shows
   NSMutableDictionary<NSNumber *, NSArray *> *_rooms;                          // by index: the provider and the attachment that keeps its place
   CGFloat _upDownX, _layoutWidth;  // where up and down keep to; -1 when nothing is kept
@@ -84,11 +85,13 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 #pragma mark Text
 - (NSString *)text { return [_storage.string copy]; }
 - (void)setText:(NSString *)t {
+  [_undo forget];
   [self simSetStorage:[[NSAttributedString alloc] initWithString:t ?: @"" attributes:_typing]];
 }
 - (NSAttributedString *)attributedText { return [[NSAttributedString alloc] initWithAttributedString:_storage]; }
 - (void)setAttributedText:(NSAttributedString *)a {
   a = a ?: [NSAttributedString new];
+  [_undo forget];
   if (a.length) { _typing = [[a attributesAtIndex:a.length - 1 effectiveRange:NULL] mutableCopy]; [_typing removeObjectForKey:NSAttachmentAttributeName]; [_typing removeObjectForKey:NSLinkAttributeName]; }
   if (!_typing[NSFontAttributeName]) _typing[NSFontAttributeName] = [UIFont systemFontOfSize:12];
   [self simSetStorage:a];
@@ -318,6 +321,8 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
     NSMutableParagraphStyle *p = [_typing[NSParagraphStyleAttributeName] mutableCopy] ?: [NSMutableParagraphStyle new];
     if (p.baseWritingDirection == NSWritingDirectionNatural) { p.baseWritingDirection = NSWritingDirectionLeftToRight; _typing[NSParagraphStyleAttributeName] = p; }
   }
+  if (!_undo) _undo = [[SIMTextUndo alloc] initWithText:(id)self];
+  [_undo willReplace:r with:s];
   NSDictionary *typing = [_typing copy];
   [_storage replaceCharactersInRange:r withAttributedString:[[NSAttributedString alloc] initWithString:s attributes:typing]];
   _selection = NSMakeRange(r.location + s.length, 0);
@@ -328,6 +333,20 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   if ([d respondsToSelector:@selector(textViewDidChange:)]) [d textViewDidChange:self];
   [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
   return YES;
+}
+- (NSAttributedString *)simUndoText { return _storage; }
+- (NSRange)simUndoSelection { return _selection; }
+- (void)simSetUndoText:(NSAttributedString *)t selection:(NSRange)s {
+  [_storage setAttributedString:t];
+  _marked = NSMakeRange(0, 0);
+  _selection = s;
+  _upDownX = -1;
+  [self simTextChanged];
+  [self scrollRangeToVisible:s];
+  id<UITextViewDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(textViewDidChangeSelection:)]) [d textViewDidChangeSelection:self];
+  if ([d respondsToSelector:@selector(textViewDidChange:)]) [d textViewDidChange:self];
+  [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
 }
 - (void)insertText:(NSString *)t { if (_marked.length) { _selection = _marked; _marked = NSMakeRange(0, 0); } [self simReplace:_selection with:t]; }
 - (void)simType:(NSString *)t { if (_editing) [self insertText:SIMCapitalizeTyped(t, [_storage.string substringToIndex:_selection.location], _autocapitalizationType)]; }

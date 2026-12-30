@@ -29,7 +29,25 @@ extern BOOL SIMFrameWorkIsIdle(void);
 /// Sends a command up the responder chain, by default from the view controller in front.
 extern BOOL SIMSendCommand(UICommand *command, UIResponder *from);
 /// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
-extern BOOL SIMPressKey(NSString *key);
+extern UIResponder *SIMKeyResponder(void);  // who gets keys first
+extern BOOL SIMPressKey(NSString *key, UIKeyModifierFlags flags);
+/// Sends a press up the responder chain. NO when the first responder kept the key for itself.
+extern BOOL SIMSendPress(NSString *key, UIKeyModifierFlags flags);
+typedef NS_ENUM(NSInteger, SIMUndoStep) { SIMUndoRegister, SIMUndoForget, SIMUndoBack, SIMUndoAgain };
+extern BOOL SIMUndo(UIResponder *r, SIMUndoStep step, NSString *name, dispatch_block_t run);
+@protocol SIMUndoableText
+- (NSAttributedString *)simUndoText;
+- (NSRange)simUndoSelection;
+- (void)simSetUndoText:(NSAttributedString *)text selection:(NSRange)selection;
+@end
+/// Makes what is typed into a text undoable.
+@interface SIMTextUndo : NSObject
+@property(nonatomic, weak) UIResponder<SIMUndoableText> *text;
+@property(nonatomic) BOOL used;
+- (instancetype)initWithText:(UIResponder<SIMUndoableText> *)text;
+- (void)willReplace:(NSRange)range with:(NSString *)string;
+- (void)forget;  // the app set another text
+@end
 extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
 extern CGFloat SIMCeilToPixel(CGFloat v);
 
