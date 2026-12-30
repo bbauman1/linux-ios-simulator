@@ -70,7 +70,8 @@ private final class Reel: @unchecked Sendable {
     self.view = view; self.kind = kind; still = film.isStill; size = view.size
     // `scale` alone would lose the range of the colors.
     let a = film.arguments(view, at: t)
-    frames = Frames(a.dropLast() + [a.last! + ",scale=out_range=" + (kind.full ? "full" : "limited") + VideoColors.hd.scale(), "-pix_fmt", kind.name] + (film.isStill ? ["-frames:v", "1"] : []) + ["-f", "rawvideo", "pipe:1"], bytes: bytes, from: t, rate: 30) { data, _ in data }
+    let last = a.last! + ",scale=out_range=" + (kind.full ? "full" : "limited") + VideoColors.hd.scale()
+    frames = Frames(a.dropLast() + [last, "-pix_fmt", kind.name] + (film.isStill ? ["-frames:v", "1"] : []) + ["-f", "rawvideo", "pipe:1"], bytes: bytes, from: t, rate: 30) { data, _ in data }
   }
   /// The bytes for now, and whether they are others than the last ones
   func look(_ t: Double) -> (data: Data, isNew: Bool)? {
