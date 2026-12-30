@@ -21,6 +21,13 @@ import simd
     check(near((q * q).act(.init(1, 0, 0)), .init(-1, 0, 0)), "twice"); check(near((q * q.inverse).act(a), a), "there and back")
     for turn in [q, simd_quatd(angle: 3, axis: simd_normalize(a)), simd_quatd(angle: 3, axis: simd_normalize(b)), simd_quatd(angle: 3.1, axis: .init(0, 1, 0))] { check(near(simd_quatd(simd_double3x3(turn)).act(b), turn.act(b)), "from a matrix") }
     check(near(simd_quatd(from: .init(1, 0, 0), to: .init(-1, 0, 0)).act(.init(1, 0, 0)), .init(-1, 0, 0)), "half a turn"); check(near(simd_slerp(simd_quatd(angle: 0, axis: .init(0, 0, 1)), q, 0.5).act(.init(1, 0, 0)), simd_normalize(.init(1, 1, 0))), "half way")
+    // The functions for one type give what the generic ones give.
+    func generic<V: SIMD>(_ x: V, _ y: V) -> [V] where V.Scalar: FloatingPoint {
+      [simd_min(x, y), simd_max(x, y), simd_clamp(x, .zero, y), simd_abs(x), simd_mix(x, y, V(repeating: 1)), simd_sign(x), simd_reflect(x, y), simd_normalize(y), V(repeating: simd_dot(x, y)), V(repeating: simd_distance(x, y))]
+    }
+    let x = simd_float4(-1, 0.5, 3, 2), y = simd_float4(1, 2, 2, 4)
+    check([simd_min(x, y), simd_max(x, y), simd_clamp(x, .zero, y), simd_abs(x), simd_mix(x, y, simd_float4(repeating: 1)), simd_sign(x), simd_reflect(x, y), simd_normalize(y), .init(repeating: simd_dot(x, y)), .init(repeating: simd_distance(x, y))] == generic(x, y), "functions for one type")
+    same(simd_clamp(x, .zero, .one), simd_float4(0, 0.5, 1, 1), "clamp"); same(simd_mix(simd_double2(0, 2), simd_double2(4, 4), 0.5), simd_double2(2, 3), "mix")
     finish("simd")
   }
 }
