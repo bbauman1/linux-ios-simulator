@@ -1063,7 +1063,5 @@ def letter(name, w):
 
 def number(value, w):
     text = str(value)
-    if len(text) == 1:
-        return stroke(DIGITS[value](), w)
-    left, right = (stroke(DIGITS[int(c)](), w) for c in text)
-    return union(left.transform(1, 0, 0, 1, -62, 0), right.transform(1, 0, 0, 1, 62, 0))
+    first = -62 * (len(text) - 1)
+    return union(*(stroke(DIGITS[int(c)](), w).transform(1, 0, 0, 1, first + 124 * i, 0) for i, c in enumerate(text)))

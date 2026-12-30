@@ -134,3 +134,16 @@ extension UIOffset: Codable {
     }
     public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(horizontal); try list.encode(vertical) }
 }
+extension RunLoop.Mode { public static var tracking: RunLoop.Mode { UITrackingRunLoopMode } }
+public let MAXFLOAT: Float = .greatestFiniteMagnitude
+extension UIPointerStyle { public convenience init(effect: UIPointerEffect) { self.init(effect: effect, shape: nil) } }
+extension UIPointerEffect {
+    public typealias TintMode = UIPointerEffectTintMode
+    public static func highlight(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerHighlightEffect(preview: preview) }
+    public static func lift(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerLiftEffect(preview: preview) }
+    public static func hover(_ preview: UITargetedPreview, preferredTintMode: UIPointerEffect.TintMode = .overlay, prefersShadow: Bool = false, prefersScaledContent: Bool = true) -> UIPointerEffect {
+        let effect = UIPointerHoverEffect(preview: preview)
+        (effect.preferredTintMode, effect.prefersShadow, effect.prefersScaledContent) = (preferredTintMode, prefersShadow, prefersScaledContent)
+        return effect
+    }
+}

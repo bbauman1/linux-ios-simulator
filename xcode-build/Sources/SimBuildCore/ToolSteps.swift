@@ -44,7 +44,8 @@ public enum ToolSteps {
         for (name, file) in icons.made {
             compiler.assets.appIcons[name] = .init(preservesVector: false, renditions: [.init(file: file, scale: 1, size: [1024, 1024], traits: .init())])
         }
-        for warning in compiler.warnings + vectors.warnings + icons.warnings { print(warning.description) }
+        let symbols = try SymbolTemplate.write(&compiler.assets.symbols, from: compiler.files, into: output)
+        for warning in compiler.warnings + vectors.warnings + icons.warnings + symbols { print(warning.description) }
         let files = compiler.files.filter { !vectors.unused.contains($0.key) }
         let folder = output.appending(path: "files")
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
@@ -144,9 +145,9 @@ public enum ToolSteps {
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
         ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue("].contains { text.contains($0) }
-            || text.contains(#/\b(UI|CI|UN)[A-Z]|\.(keyboardType|textContentType)\(/#)
+            || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#)
             // Foundation for Linux refuses this in async functions
-            || text.contains("Timer.scheduledTimer(")
+            || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#)
             // An override that an extension declares
@@ -169,7 +170,8 @@ public enum ToolSteps {
         DispatchQueue.concurrentPerform(iterations: keepConditions ? 0 : paths.count) { index in
             let path = paths[index]
             guard let text = readText(path) else { return }
-            let conditions = rewritePlatformConditions(text)
+            let shown = showDarwin(text)
+            let conditions = rewritePlatformConditions(shown ?? text) ?? shown
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let networking = (separateNetworking ? qualifyNetworking(imports ?? text) : nil) ?? imports
             let versions = rewriteVersionChecks(networking ?? text) ?? networking
@@ -266,6 +268,15 @@ public enum ToolSteps {
             return result
         }
         return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has
+    /// os_unfair_lock behind that question would lose the lock: we do have it, so the answer in such a file is yes.
+    static func showDarwin(_ text: String) -> String? {
+        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
+        // As long as before, so that errors point at the right place. The import comes with the first line that is code.
+        let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
+        return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
     }
 
     /// On Linux `#available(iOS 26, *)` is always true. Checks for versions after the oldest one that tapsim shows also ask which
@@ -366,8 +377,11 @@ public enum ToolSteps {
         defer { try? FileManager.default.removeItem(atPath: folder) }
         var entries: [String] = []
         for path in arguments where path.pathExtension == "swift" {
-            guard let text = readText(copies[path] ?? path),
-                  let rewritten = rewritePlatformConditions(text, answers: [("os", "macOS")]) else { continue }
+            guard let text = readText(copies[path] ?? path) else { continue }
+            // Packages offer less where there is no Darwin. Xcode reads manifests on a Mac, which has it.
+            let shown = text.contains("canImport(Darwin)") && !text.contains("import Darwin")
+                ? text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : nil
+            guard let rewritten = rewritePlatformConditions(shown ?? text, answers: [("os", "macOS")]) ?? shown else { continue }
             let copy = folder.appending(path: path.lastPathComponent)
             try Files.writeIfChanged(rewritten, to: copy)
             entries.append("{\"type\": \"file\", \"name\": \(jsonString(path)), \"external-contents\": \(jsonString(copy))}")

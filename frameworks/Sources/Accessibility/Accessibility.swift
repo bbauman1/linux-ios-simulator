@@ -22,8 +22,8 @@ open class AXChartDescriptor: NSObject, @unchecked Sendable {
   open var series: [AXDataSeriesDescriptor] = []
   open var contentFrame: CGRect = .zero
   open var contentDirection: AXChartDescriptor.ContentDirection = .leftToRight
-  public convenience init(title: String? = nil, summary: String? = nil, xAxis: any AXDataAxisDescriptor, yAxis: AXNumericDataAxisDescriptor? = nil, additionalAxes: [any AXDataAxisDescriptor], series: [AXDataSeriesDescriptor]) { self.init(); self.title = title; self.summary = summary; self.xAxis = xAxis; self.yAxis = yAxis; self.additionalAxes = additionalAxes; self.series = series }
-  public convenience init(attributedTitle: NSAttributedString? = nil, summary: String? = nil, xAxis: any AXDataAxisDescriptor, yAxis: AXNumericDataAxisDescriptor? = nil, additionalAxes: [any AXDataAxisDescriptor], series: [AXDataSeriesDescriptor]) { self.init(); self.attributedTitle = attributedTitle; self.summary = summary; self.xAxis = xAxis; self.yAxis = yAxis; self.additionalAxes = additionalAxes; self.series = series }
+  public convenience init(title: String? = nil, summary: String? = nil, xAxis: any AXDataAxisDescriptor, yAxis: AXNumericDataAxisDescriptor? = nil, additionalAxes: [any AXDataAxisDescriptor] = [], series: [AXDataSeriesDescriptor]) { self.init(); self.title = title; self.attributedTitle = title.map { NSAttributedString(string: $0) }; self.summary = summary; self.xAxis = xAxis; self.yAxis = yAxis; self.additionalAxes = additionalAxes; self.series = series }
+  public convenience init(attributedTitle: NSAttributedString? = nil, summary: String? = nil, xAxis: any AXDataAxisDescriptor, yAxis: AXNumericDataAxisDescriptor? = nil, additionalAxes: [any AXDataAxisDescriptor] = [], series: [AXDataSeriesDescriptor]) { self.init(); self.attributedTitle = attributedTitle; self.title = attributedTitle?.string; self.summary = summary; self.xAxis = xAxis; self.yAxis = yAxis; self.additionalAxes = additionalAxes; self.series = series }
 }
 public protocol AXDataAxisDescriptor {
   var title: String { get }
@@ -38,18 +38,24 @@ open class AXDataSeriesDescriptor: NSObject, @unchecked Sendable {
   open var attributedName: NSAttributedString = NSAttributedString(string: "")
   open var isContinuous: Bool = false
   open var dataPoints: [AXDataPoint] = []
-  public convenience init(name: String, isContinuous: Bool, dataPoints: [AXDataPoint]) { self.init(); self.name = name; self.isContinuous = isContinuous; self.dataPoints = dataPoints }
-  public convenience init(attributedName: NSAttributedString, isContinuous: Bool, dataPoints: [AXDataPoint]) { self.init(); self.attributedName = attributedName; self.isContinuous = isContinuous; self.dataPoints = dataPoints }
+  public convenience init(name: String, isContinuous: Bool, dataPoints: [AXDataPoint]) { self.init(); self.name = name; self.attributedName = NSAttributedString(string: name); self.isContinuous = isContinuous; self.dataPoints = dataPoints }
+  public convenience init(attributedName: NSAttributedString, isContinuous: Bool, dataPoints: [AXDataPoint]) { self.init(); self.attributedName = attributedName; self.name = attributedName.string; self.isContinuous = isContinuous; self.dataPoints = dataPoints }
 }
 open class AXDataPoint: NSObject, @unchecked Sendable {
-  private var _xValue: AXDataPointValue?; open var xValue: AXDataPointValue { get { if let it = _xValue { return it }; let it: AXDataPointValue = AXDataPointValue(); _xValue = it; return it } set { _xValue = newValue } }
-  open var yValue: AXDataPointValue? = nil
-  open var label: String? = nil
-  open var attributedLabel: NSAttributedString? = nil
-  public convenience init(x: String, y: Double? = nil, additionalValues: [AXDataPoint.Value], label: String? = nil) { self.init(); self.label = label }
-  public convenience init(x: Double, y: Double? = nil, additionalValues: [AXDataPoint.Value], label: String? = nil) { self.init(); self.label = label }
+  open var xValue: AXDataPointValue, yValue: AXDataPointValue?
+  open var additionalValues: [AXDataPoint.Value]
+  open var label: String?, attributedLabel: NSAttributedString?
+  init(_ x: AXDataPointValue, _ y: Double?, _ additional: [AXDataPoint.Value], _ label: String?) {
+    (xValue, yValue, additionalValues, self.label) = (x, y.map { AXDataPointValue(number: $0) }, additional, label)
+    attributedLabel = label.map { NSAttributedString(string: $0) }
+  }
+  public convenience init(x: String, y: Double? = nil, additionalValues: [AXDataPoint.Value] = [], label: String? = nil) { self.init(AXDataPointValue(category: x), y, additionalValues, label) }
+  public convenience init(x: Double, y: Double? = nil, additionalValues: [AXDataPoint.Value] = [], label: String? = nil) { self.init(AXDataPointValue(number: x), y, additionalValues, label) }
 }
 open class AXDataPointValue: NSObject, @unchecked Sendable {
+  open var number: Double, category: String?
+  public init(number: Double) { self.number = number }
+  public init(category: String) { (number, self.category) = (0, category) }
 }
 extension AXDataPoint { public enum Value: Sendable {
   case category(String)
@@ -63,18 +69,21 @@ extension AXChartDescriptor { public enum ContentDirection: Int, Sendable {
   case radialClockwise
   case radialCounterClockwise
 } }
-open class AXCategoricalDataAxisDescriptor: NSObject, @unchecked Sendable {
-  open var categoryOrder: [String] = []
-  public convenience init(title: String, categoryOrder: [String]) { self.init(); self.categoryOrder = categoryOrder }
-  public convenience init(attributedTitle: NSAttributedString, categoryOrder: [String]) { self.init(); self.categoryOrder = categoryOrder }
+open class AXCategoricalDataAxisDescriptor: NSObject, AXDataAxisDescriptor, @unchecked Sendable {
+  open var title: String, attributedTitle: NSAttributedString, categoryOrder: [String]
+  public init(title: String, categoryOrder: [String]) { (self.title, attributedTitle, self.categoryOrder) = (title, NSAttributedString(string: title), categoryOrder) }
+  public init(attributedTitle: NSAttributedString, categoryOrder: [String]) { (title, self.attributedTitle, self.categoryOrder) = (attributedTitle.string, attributedTitle, categoryOrder) }
 }
-open class AXNumericDataAxisDescriptor: NSObject, @unchecked Sendable {
-  private var _valueDescriptionProvider: ((Double) -> String)?; open var valueDescriptionProvider: (Double) -> String { get { _valueDescriptionProvider ?? _missing() } set { _valueDescriptionProvider = newValue } }
+open class AXNumericDataAxisDescriptor: NSObject, AXDataAxisDescriptor, @unchecked Sendable {
+  open var title: String, attributedTitle: NSAttributedString
+  open var range: ClosedRange<Double>, gridlinePositions: [Double], valueDescriptionProvider: (Double) -> String
   open var scaleType: AXNumericDataAxisDescriptor.ScaleType = .linear
-  private var _range: ClosedRange<Double>?; open var range: ClosedRange<Double> { get { _range ?? _missing() } set { _range = newValue } }
-  open var gridlinePositions: [Double] = []
-  public convenience init(title: String, range: ClosedRange<Double>, gridlinePositions: [Double], valueDescriptionProvider: @escaping (Double) -> String) { self.init(); self.range = range; self.gridlinePositions = gridlinePositions; self.valueDescriptionProvider = valueDescriptionProvider }
-  public convenience init(attributedTitle: NSAttributedString, range: ClosedRange<Double>, gridlinePositions: [Double], valueDescriptionProvider: @escaping (Double) -> String) { self.init(); self.range = range; self.gridlinePositions = gridlinePositions; self.valueDescriptionProvider = valueDescriptionProvider }
+  public init(attributedTitle: NSAttributedString, range: ClosedRange<Double>, gridlinePositions: [Double], valueDescriptionProvider: @escaping (Double) -> String) {
+    (title, self.attributedTitle, self.range, self.gridlinePositions, self.valueDescriptionProvider) = (attributedTitle.string, attributedTitle, range, gridlinePositions, valueDescriptionProvider)
+  }
+  public convenience init(title: String, range: ClosedRange<Double>, gridlinePositions: [Double], valueDescriptionProvider: @escaping (Double) -> String) {
+    self.init(attributedTitle: NSAttributedString(string: title), range: range, gridlinePositions: gridlinePositions, valueDescriptionProvider: valueDescriptionProvider)
+  }
 }
 extension AXNumericDataAxisDescriptor { public enum ScaleType: Int, Sendable {
   case linear

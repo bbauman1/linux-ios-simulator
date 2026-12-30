@@ -91,6 +91,12 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(throws: SimBuildError.self) { try OpenStepPlistParser.parse(Data("{\n a = ;\n}".utf8)) }
     }
 
+    @Test func filesWithAnUnfairLockSeeDarwin() {
+        let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
+        #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
+        #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
+    }
+
     @Test func versionChecksFollowTheSimulator() throws {
         let source = """
         if #available(iOS 26.0, macOS 26, *), isOn { }

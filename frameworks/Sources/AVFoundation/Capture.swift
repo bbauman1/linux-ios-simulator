@@ -119,7 +119,7 @@ open class AVCaptureVideoPreviewLayer: CALayer, @unchecked Sendable {
 }
 open class AVMetadataObject: NSObject, @unchecked Sendable {
   public struct ObjectType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-    public static let qr = Self(rawValue: "org.iso.QRCode"), ean13 = Self(rawValue: "org.gs1.EAN-13"), ean8 = Self(rawValue: "org.gs1.EAN-8"), upce = Self(rawValue: "org.gs1.UPC-E"), code39 = Self(rawValue: "org.iso.Code39"), code93 = Self(rawValue: "com.intermec.Code93"), code128 = Self(rawValue: "org.iso.Code128"), pdf417 = Self(rawValue: "org.iso.PDF417"), aztec = Self(rawValue: "org.iso.Aztec"), dataMatrix = Self(rawValue: "org.iso.DataMatrix"), itf14 = Self(rawValue: "org.gs1.ITF14"), interleaved2of5 = Self(rawValue: "org.ansi.Interleaved2of5"), face = Self(rawValue: "face") }
+    public static let qr = Self(rawValue: "org.iso.QRCode"), ean13 = Self(rawValue: "org.gs1.EAN-13"), ean8 = Self(rawValue: "org.gs1.EAN-8"), upce = Self(rawValue: "org.gs1.UPC-E"), code39 = Self(rawValue: "org.iso.Code39"), code39Mod43 = Self(rawValue: "org.iso.Code39Mod43"), code93 = Self(rawValue: "com.intermec.Code93"), code128 = Self(rawValue: "org.iso.Code128"), pdf417 = Self(rawValue: "org.iso.PDF417"), aztec = Self(rawValue: "org.iso.Aztec"), dataMatrix = Self(rawValue: "org.iso.DataMatrix"), itf14 = Self(rawValue: "org.gs1.ITF14"), interleaved2of5 = Self(rawValue: "org.ansi.Interleaved2of5"), face = Self(rawValue: "face") }
   public let type: ObjectType, bounds: CGRect, time = CMTime.invalid, duration = CMTime.invalid
   init(type: ObjectType, bounds: CGRect) { self.type = type; self.bounds = bounds }
 }

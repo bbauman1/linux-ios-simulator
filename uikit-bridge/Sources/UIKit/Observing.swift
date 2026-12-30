@@ -33,6 +33,27 @@ private func same<T>(_ a: T, _ b: T) -> Bool {
     if x.displayStyle == .class { return a as AnyObject === b as AnyObject }
     return false
 }
+@_silgen_name("SIMSetWatchers") private func setWatchers(_ f: @convention(c) () -> Void)
+private let frameWatchers: _SIMWatchers = { setWatchers { frameWatchers.tell() }; return _SIMWatchers() }()
+private func watch<O: _SIMObject, Value>(_ o: O, _ keyPath: KeyPath<O, Value>, _ options: NSKeyValueObservingOptions, _ watchers: _SIMWatchers, _ changeHandler: @escaping @Sendable (O, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
+    var last = o[keyPath: keyPath]
+    if options.contains(.initial) { changeHandler(o, NSKeyValueObservedChange(_newValue: options.contains(.new) ? last : nil, oldValue: nil)) }
+    return watchers.add { [weak o] in
+        guard let o else { return }
+        let now = o[keyPath: keyPath], old = last
+        guard !same(now, old) else { return }
+        last = now
+        changeHandler(o, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
+    }
+}
+extension NSObjectProtocol where Self: _SIMObject {
+    /// For views, controllers and layers. Nothing tells us about their changes one by one, so they are looked at once a frame, after layout:
+    /// the handler runs in the same frame as on iOS, but later than the change itself, and once for several changes.
+    @_disfavoredOverload
+    public func observe<Value>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
+        watch(self, keyPath, options, frameWatchers, changeHandler)
+    }
+}
 extension _SIMWatched {
     public func _watchedValue(_ keyPath: String) -> Any? { value(forKeyPath: keyPath) }
     public func observe<Value>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {

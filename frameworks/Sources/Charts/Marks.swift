@@ -26,7 +26,8 @@ public struct MarkStackingMethod: Hashable, Sendable {
   let name: String
   public static let standard = Self(name: "standard"), normalized = Self(name: "normalized"), center = Self(name: "center"), unstacked = Self(name: "unstacked")
 }
-public struct InterpolationMethod: Hashable, Sendable {
+public struct InterpolationMethod: Hashable, Sendable, CustomStringConvertible {
+  public var description: String { switch kind { case .linear: "linear"; case .monotone: "monotone"; case .catmullRom: "catmullRom"; case .cardinal: "cardinal"; case .stepStart: "stepStart"; case .stepCenter: "stepCenter"; case .stepEnd: "stepEnd" } }
   enum Kind: Hashable { case linear, monotone, catmullRom(CGFloat), cardinal(CGFloat), stepStart, stepCenter, stepEnd }
   let kind: Kind
   public static let linear = Self(kind: .linear), monotone = Self(kind: .monotone), catmullRom = Self(kind: .catmullRom(0.5)), cardinal = Self(kind: .cardinal(0))
@@ -257,6 +258,16 @@ extension ChartSymbolShape where Self == BasicChartSymbolShape {
   public static var cross: Self { .init(kind: .cross) }
   public static var asterisk: Self { .init(kind: .asterisk) }
 }
+struct OutlinedSymbolShape<Base: ChartSymbolShape>: ChartSymbolShape {
+  let base: Base, style: StrokeStyle
+  nonisolated var perceptualUnitRect: CGRect { base.perceptualUnitRect }
+  nonisolated func path(in rect: CGRect) -> Path { base.path(in: rect.insetBy(dx: style.lineWidth / 2, dy: style.lineWidth / 2)).strokedPath(style) }
+}
+extension ChartSymbolShape {
+  public func strokeBorder(lineWidth: CGFloat = 1) -> some ChartSymbolShape { OutlinedSymbolShape(base: self, style: StrokeStyle(lineWidth: lineWidth)) }
+  public func strokeBorder(style: StrokeStyle) -> some ChartSymbolShape { OutlinedSymbolShape(base: self, style: style) }
+}
+extension Circle: ChartSymbolShape { nonisolated public var perceptualUnitRect: CGRect { CGRect(x: 0, y: 0, width: 1, height: 1) } }
 enum ChartSymbol { case shape(AnyShape), view(AnyView) }
 
 // MARK: - Modifiers
