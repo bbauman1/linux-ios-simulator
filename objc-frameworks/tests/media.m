@@ -3,6 +3,7 @@
 #import <CoreImage/CoreImage.h>
 #import <CoreMotion/CoreMotion.h>
 #import <Photos/Photos.h>
+#include <mach/mach.h>
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <Vision/Vision.h>
@@ -18,8 +19,11 @@ static BOOL wait(dispatch_semaphore_t s) {
 static BOOL near(int a, int b) { return abs(a - b) <= 2; }
 static BOOL is(const uint8_t *p, int a, int b, int c, int d) { return near(p[0], a) && near(p[1], b) && near(p[2], c) && near(p[3], d); }
 
+int RunRuntimeTests(void);
 int main(void) {
   @autoreleasepool {
+    CHECK(!RunRuntimeTests());
+
     // Pixel buffers and pools
     CVPixelBufferRef b = NULL;
     CHECK(CVPixelBufferCreate(NULL, 5, 4, kCVPixelFormatType_32BGRA, NULL, &b) == kCVReturnSuccess && CVPixelBufferGetBytesPerRow(b) >= 20 && !CVPixelBufferGetPlaneCount(b));
@@ -90,6 +94,24 @@ int main(void) {
     int16_t swap[16] = {0, 256, 0, 0, 256, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 256};
     CHECK(!vImageMatrixMultiply_ARGB8888(&from, &to, swap, 256, NULL, NULL, 0) && is(out + 8, 100, 200, 10, 255));
 
+    uint8_t half[4] = {128, 100, 50, 0}, back[4];
+    vImage_Buffer px = {half, 1, 1, 4}, px2 = {back, 1, 1, 4};
+    CHECK(!vImagePremultiplyData_ARGB8888(&px, &px2, 0) && is(back, 128, 50, 25, 0) && !vImageUnpremultiplyData_ARGB8888(&px2, &px2, 0) && is(back, 128, 100, 50, 0));
+    // Colors survive the way to video and back, in both ranges. A row of 3 leaves a color for the odd pixel.
+    vImage_YpCbCrPixelRange ranges[2] = {{0, 128, 255, 255, 255, 1, 255, 0}, {16, 128, 235, 240, 235, 16, 240, 16}};
+    for (int i = 0; i < 2; i++) {
+      uint8_t argb[2 * 3 * 4], again[2 * 3 * 4], y[6], c[4], u[2], v[2];
+      for (int k = 0; k < 6; k++) memcpy(argb + k * 4, k % 3 == 2 ? (uint8_t[]){255, 255, 255, 255} : (uint8_t[]){255, 200, 30, 90}, 4);
+      vImage_Buffer a = {argb, 2, 3, 12}, b2 = {again, 2, 3, 12}, yb = {y, 2, 3, 3}, cb = {c, 1, 2, 4}, ub = {u, 1, 2, 2}, vb = {v, 1, 2, 2};
+      vImage_ARGBToYpCbCr to = {0};
+      vImage_YpCbCrToARGB fro = {0};
+      vImageConvert_ARGBToYpCbCr_GenerateConversion(kvImage_ARGBToYpCbCrMatrix_ITU_R_709_2, &ranges[i], &to, kvImageARGB8888, kvImage420Yp8_CbCr8, 0);
+      vImageConvert_YpCbCrToARGB_GenerateConversion(kvImage_YpCbCrToARGBMatrix_ITU_R_709_2, &ranges[i], &fro, kvImage420Yp8_CbCr8, kvImageARGB8888, 0);
+      CHECK(!vImageConvert_ARGB8888To420Yp8_CbCr8(&a, &yb, &cb, &to, NULL, 0) && !vImageConvert_420Yp8_CbCr8ToARGB8888(&yb, &cb, &b2, &fro, NULL, 255, 0) && is(again, 255, 200, 30, 90) && is(again + 20, 255, 255, 255, 255));
+      CHECK(y[2] == (i ? 235 : 255) && c[2] == 128 && c[3] == 128);
+      CHECK(!vImageConvert_ARGB8888To420Yp8_Cb8_Cr8(&a, &yb, &ub, &vb, &to, NULL, 0) && u[0] == c[0] && v[0] == c[1]);
+    }
+
     // No camera, no photos, no motion
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
     __block BOOL said = YES;
@@ -121,6 +143,15 @@ int main(void) {
     NSString *escaped = CFBridgingRelease(CFURLCreateStringByAddingPercentEscapes(NULL, CFSTR("a b&é/"), NULL, CFSTR("&"), kCFStringEncodingUTF8));
     CHECK([escaped isEqual:@"a%20b%26%C3%A9/"]);
     CHECK([CFBridgingRelease(CFURLCreateStringByReplacingPercentEscapesUsingEncoding(NULL, (__bridge CFStringRef)escaped, CFSTR(""), kCFStringEncodingUTF8)) isEqual:@"a b&é/"]);
+    NSMutableString *words = [NSMutableString stringWithString:@"Žluťoučký Привет"];
+    CHECK(CFStringTransform((__bridge CFMutableStringRef)words, NULL, kCFStringTransformToLatin, false) && CFStringTransform((__bridge CFMutableStringRef)words, NULL, kCFStringTransformStripCombiningMarks, false) && [words isEqual:@"Zlutoucky Privet"]);
+    // A ring buffer: the same memory twice in a row
+    vm_address_t ring = 0, second;
+    vm_size_t page = round_page(1);
+    CHECK(!vm_allocate(mach_task_self(), &ring, page * 2, VM_FLAGS_ANYWHERE) && !vm_deallocate(mach_task_self(), second = ring + page, page));
+    CHECK(!vm_remap(mach_task_self(), &second, page, 0, 0, mach_task_self(), ring, 0, NULL, NULL, VM_INHERIT_DEFAULT) && second == ring + page);
+    ((char *)ring)[page + 5] = 'x';
+    CHECK(((char *)ring)[5] == 'x');
     NSURL *self_ = [NSURL fileURLWithPath:@"/proc/self/exe"];
     CHECK([[NSURL URLByResolvingBookmarkData:[self_ bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil] options:0 relativeToURL:nil bookmarkDataIsStale:NULL error:nil].path isEqual:@"/proc/self/exe"]);
     NSError *error = nil;

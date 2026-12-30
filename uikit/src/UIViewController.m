@@ -2,7 +2,21 @@
 #import "SIMNib.h"
 
 typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
-@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated; }
+@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated; UIBarButtonItem *_editItem; }
+- (void)setEditing:(BOOL)e { [self setEditing:e animated:NO]; }
+- (void)setEditing:(BOOL)e animated:(BOOL)a {
+  _editing = e;
+  _editItem.title = e ? @"Done" : @"Edit";
+  _editItem.style = e ? UIBarButtonItemStyleDone : UIBarButtonItemStylePlain;
+}
+- (UIBarButtonItem *)editButtonItem {
+  if (!_editItem) {
+    _editItem = [[UIBarButtonItem alloc] initWithTitle:_editing ? @"Done" : @"Edit" style:_editing ? UIBarButtonItemStyleDone : UIBarButtonItemStylePlain target:self action:@selector(simToggleEditing)];
+    _editItem.accessibilityIdentifier = @"Edit";
+  }
+  return _editItem;
+}
+- (void)simToggleEditing { [self setEditing:!self.editing animated:YES]; }
 - (void)simBeginAppear:(BOOL)a {
   if (_appearance == Appearing || _appearance == Shown) return;
   _appearance = Appearing; _animated = a;

@@ -21,3 +21,30 @@ CF_EXPORT vImage_Error vImagePermuteChannels_ARGB8888(const vImage_Buffer *src, 
 /// 8 bits per component and 32 per pixel only.
 CF_EXPORT vImage_Error vImageBuffer_InitWithCGImage(vImage_Buffer *buffer, vImage_CGImageFormat *format, const CGFloat *background, CGImageRef image, vImage_Flags flags);
 CF_EXPORT CGImageRef vImageCreateCGImageFromBuffer(const vImage_Buffer *buffer, const vImage_CGImageFormat *format, void (*callback)(void *info, void *data), void *info, vImage_Flags flags, vImage_Error *error) CF_RETURNS_RETAINED;
+
+// Alpha comes first, as in the functions' names. Other orders go through vImagePermuteChannels_ARGB8888.
+CF_EXPORT vImage_Error vImagePremultiplyData_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageUnpremultiplyData_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
+CF_EXPORT vImage_Error vImagePremultiplyData_RGBA8888(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageUnpremultiplyData_RGBA8888(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageScale_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageExtractChannel_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, long channel, vImage_Flags flags);
+/// The mask's bit 8 is the first channel, and 1 the last.
+CF_EXPORT vImage_Error vImageOverwriteChannels_ARGB8888(const vImage_Buffer *channel, const vImage_Buffer *src, const vImage_Buffer *dst, uint8_t mask, vImage_Flags flags);
+
+// Between RGB and video's brightness and color planes, where two by two pixels share a color.
+typedef struct { float Yp, Cr_R, Cr_G, Cb_G, Cb_B; } vImage_YpCbCrToARGBMatrix;
+typedef struct { float R_Yp, G_Yp, B_Yp, R_Cb, G_Cb, B_Cb_R_Cr, G_Cr, B_Cr; } vImage_ARGBToYpCbCrMatrix;
+typedef struct { int32_t Yp_bias, CbCr_bias, YpRangeMax, CbCrRangeMax, YpMax, YpMin, CbCrMax, CbCrMin; } vImage_YpCbCrPixelRange;
+typedef struct { vImage_YpCbCrToARGBMatrix matrix; vImage_YpCbCrPixelRange range; } vImage_YpCbCrToARGB;
+typedef struct { vImage_ARGBToYpCbCrMatrix matrix; vImage_YpCbCrPixelRange range; } vImage_ARGBToYpCbCr;
+typedef enum { kvImage422CbYpCrYp8 = 0, kvImage422YpCbYpCr8 = 1, kvImage420Yp8_Cb8_Cr8 = 3, kvImage420Yp8_CbCr8 = 4 } vImageYpCbCrType;
+typedef enum { kvImageARGB8888 = 0 } vImageARGBType;
+CF_EXPORT const vImage_YpCbCrToARGBMatrix *const kvImage_YpCbCrToARGBMatrix_ITU_R_601_4, *const kvImage_YpCbCrToARGBMatrix_ITU_R_709_2;
+CF_EXPORT const vImage_ARGBToYpCbCrMatrix *const kvImage_ARGBToYpCbCrMatrix_ITU_R_601_4, *const kvImage_ARGBToYpCbCrMatrix_ITU_R_709_2;
+CF_EXPORT vImage_Error vImageConvert_YpCbCrToARGB_GenerateConversion(const vImage_YpCbCrToARGBMatrix *matrix, const vImage_YpCbCrPixelRange *range, vImage_YpCbCrToARGB *out, vImageYpCbCrType in, vImageARGBType to, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_ARGBToYpCbCr_GenerateConversion(const vImage_ARGBToYpCbCrMatrix *matrix, const vImage_YpCbCrPixelRange *range, vImage_ARGBToYpCbCr *out, vImageARGBType in, vImageYpCbCrType to, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_420Yp8_CbCr8ToARGB8888(const vImage_Buffer *yp, const vImage_Buffer *cbcr, const vImage_Buffer *dst, const vImage_YpCbCrToARGB *info, const uint8_t map[4], uint8_t alpha, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_420Yp8_Cb8_Cr8ToARGB8888(const vImage_Buffer *yp, const vImage_Buffer *cb, const vImage_Buffer *cr, const vImage_Buffer *dst, const vImage_YpCbCrToARGB *info, const uint8_t map[4], uint8_t alpha, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_ARGB8888To420Yp8_CbCr8(const vImage_Buffer *src, const vImage_Buffer *yp, const vImage_Buffer *cbcr, const vImage_ARGBToYpCbCr *info, const uint8_t map[4], vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_ARGB8888To420Yp8_Cb8_Cr8(const vImage_Buffer *src, const vImage_Buffer *yp, const vImage_Buffer *cb, const vImage_Buffer *cr, const vImage_ARGBToYpCbCr *info, const uint8_t map[4], vImage_Flags flags);

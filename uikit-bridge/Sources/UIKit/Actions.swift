@@ -72,6 +72,9 @@ extension NSObjectProtocol where Self: NSObject {
     }
     public func responds(to s: Selector!) -> Bool { _action(self, s.description) != nil || so_responds(_object(self), s.p) }
 }
+extension _SIMObject {
+    public class func instancesRespond(to s: Selector!) -> Bool { so_instances_respond(_class(self), s.p) }
+}
 extension NSObject {
     public class func cancelPreviousPerformRequests(withTarget target: Any) { _Delayed.cancel { $0.target === target as AnyObject } }
     public class func cancelPreviousPerformRequests(withTarget target: Any, selector: Selector, object: Any?) { _Delayed.cancel { $0.target === target as AnyObject && $0.selector == selector } }

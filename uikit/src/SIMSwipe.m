@@ -56,11 +56,21 @@
   UIView<SIMSwipeCell> *c = [_owner simSwipeCellAt:[_pan locationInView:_owner]];
   UISwipeActionsConfiguration *k = c ? [_owner simSwipeActionsFor:c] : nil;
   if (!k.actions.count) return NO;
+  [self take:c with:k];
+  return YES;
+}
+- (void)take:(UIView<SIMSwipeCell> *)c with:(UISwipeActionsConfiguration *)k {
   c.simActions = k.actions;
   _open = c;
   _full = k.performsFirstActionWithFullSwipe;
   _width = 82 * k.actions.count;
-  return YES;
+}
+- (void)openCell:(UIView<SIMSwipeCell> *)c with:(UISwipeActionsConfiguration *)k {
+  if (_open) [self close];
+  if (!k.actions.count) return;
+  [self take:c with:k];
+  CGFloat to = _width;
+  [UIView animateWithDuration:0.25 animations:^{ c.simSwipe = to; }];
 }
 - (void)panned:(UIPanGestureRecognizer *)g {
   if (!_open) return;
