@@ -467,3 +467,25 @@ extension ShapeStyle {
     @_disfavoredOverload
     public func opacity(_ opacity: Double) -> some ShapeStyle { _OpacityShapeStyle(base: self, value: opacity) }
 }
+
+// MARK: - Shadows and blending as part of a style
+
+/// For now the style is drawn without the shadow and without blending.
+public struct ShadowStyle: Hashable, Sendable {
+    let isInner: Bool, color: Color, radius: CGFloat, x: CGFloat, y: CGFloat
+    public static func drop(color: Color = Color(.sRGBLinear, white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> Self { Self(isInner: false, color: color, radius: radius, x: x, y: y) }
+    public static func inner(color: Color = Color(.sRGBLinear, white: 0, opacity: 0.55), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> Self { Self(isInner: true, color: color, radius: radius, x: x, y: y) }
+}
+struct EffectStyle<Base: ShapeStyle>: PaintableStyle {
+    let base: Base
+    var shadow: ShadowStyle?, blendMode: BlendMode?
+    func paint(in env: EnvironmentValues) -> Paint { AnyShapeStyle(base).paint(in: env) }
+}
+extension ShapeStyle {
+    public func shadow(_ style: ShadowStyle) -> some ShapeStyle { EffectStyle(base: self, shadow: style) }
+    public func blendMode(_ mode: BlendMode) -> some ShapeStyle { EffectStyle(base: self, blendMode: mode) }
+}
+extension ShapeStyle where Self == AnyShapeStyle {
+    public static func shadow(_ style: ShadowStyle) -> some ShapeStyle { EffectStyle(base: ForegroundStyle(), shadow: style) }
+    public static func blendMode(_ mode: BlendMode) -> some ShapeStyle { EffectStyle(base: ForegroundStyle(), blendMode: mode) }
+}
