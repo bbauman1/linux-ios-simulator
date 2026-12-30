@@ -118,7 +118,7 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   open func primitiveValue(forKey key: String) -> Any? { visible(key, raw(key)) }
   /// Changes the value without its inverse relationship, and without telling anyone.
   open func setPrimitiveValue(_ value: Any?, forKey key: String) { load(); store(kept(value, key), key, quietly: true) }
-  open func value(forKey key: String) -> Any? {
+  open /*override*/ func value(forKey key: String) -> Any? {
     if let property = entity.propertiesByName[key] {
       if let property = property as? NSFetchedPropertyDescription { return fetched(property) }
       return primitiveValue(forKey: key)
@@ -131,17 +131,17 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   }
   nonisolated(unsafe) private static var complaints = Set<String>()
   private static func complain(_ text: String) { if complaints.insert(text).inserted { FileHandle.standardError.write(Data("CoreData: \(text)\n".utf8)) } }
-  open func setValue(_ value: Any?, forKey key: String) {
+  open /*override*/ func setValue(_ value: Any?, forKey key: String) {
     guard entity.propertiesByName[key] != nil else { fatalError("[<\(type(of: self))> setValue:forUndefinedKey:]: the entity \(entity.name ?? "") is not key value coding-compliant for the key \"\(key)\".") }
     assign(kept(value, key), key)
   }
-  open func setValue(_ value: Any?, forKeyPath path: String) {
+  open /*override*/ func setValue(_ value: Any?, forKeyPath path: String) {
     var parts = path.split(separator: ".").map(String.init); let last = parts.removeLast()
     var target: NSManagedObject? = self; for part in parts { target = target?.value(forKey: part) as? NSManagedObject }
     target?.setValue(value, forKey: last)
   }
-  open func setValuesForKeys(_ values: [String: Any]) { for (key, value) in values { setValue(value, forKey: key) } }
-  open func dictionaryWithValues(forKeys keys: [String]) -> [String: Any] { Dictionary(uniqueKeysWithValues: keys.map { ($0, value(forKey: $0) ?? NSNull()) }) }
+  open /*override*/ func setValuesForKeys(_ values: [String: Any]) { for (key, value) in values { setValue(value, forKey: key) } }
+  open /*override*/ func dictionaryWithValues(forKeys keys: [String]) -> [String: Any] { Dictionary(uniqueKeysWithValues: keys.map { ($0, value(forKey: $0) ?? NSNull()) }) }
   open func objectIDs(forRelationshipNamed key: String) -> [NSManagedObjectID] { (raw(key) as? IDList)?.list ?? (raw(key) as? NSManagedObjectID).map { [$0] } ?? [] }
 
   private func kept(_ value: Any?, _ key: String) -> Any? {
@@ -209,7 +209,7 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
     request.predicate = request.predicate?.withSubstitutionVariables(["FETCH_SOURCE": self, "FETCHED_PROPERTY": property])
     return (try? context.objects(request)) ?? [NSManagedObject]()
   }
-  open func mutableSetValue(forKey key: String) -> NSMutableSet { ManagedSet(self, key) }
+  open /*override*/ func mutableSetValue(forKey key: String) -> NSMutableSet { ManagedSet(self, key) }
   open func mutableOrderedSetValue(forKey key: String) -> NSMutableOrderedSet { ManagedOrderedSet(self, key) }
 
   // MARK: @NSManaged
@@ -272,8 +272,8 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   open func didTurnIntoFault() {}
   open func willAccessValue(forKey key: String?) { load() }
   open func didAccessValue(forKey key: String?) {}
-  open func willChangeValue(forKey key: String) { announce() }
-  open func didChangeValue(forKey key: String) { if entity.propertiesByName[key] != nil { store(raw(key), key, quietly: true) } }
+  open /*override*/ func willChangeValue(forKey key: String) { announce() }
+  open /*override*/ func didChangeValue(forKey key: String) { if entity.propertiesByName[key] != nil { store(raw(key), key, quietly: true) } }
   open func validateForInsert() throws { try validate() }
   open func validateForUpdate() throws { try validate() }
   open func validateForDelete() throws {
@@ -319,6 +319,7 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
     return "<\(type(of: self)): \(ObjectIdentifier(self).hashValue)> (entity: \(entity.name ?? ""); id: \(objectID); data: \(data))"
   }
 }
+// With a compiler that knows Objective-C, /*override*/ becomes override. See compiler/overlay/CoreData.swift.
 extension NSManagedObject {
   /// The generated classes have one of their own that says which class comes out.
   @_disfavoredOverload public class func fetchRequest() -> NSFetchRequest<any NSFetchRequestResult> { NSFetchRequest(entityName: entity().name ?? "\(self)") }
@@ -330,7 +331,7 @@ public struct NSSnapshotEventType: OptionSet, Sendable { public let rawValue: UI
 private final class ManagedSet: NSMutableSet {
   let owner: NSManagedObject, key: String
   init(_ owner: NSManagedObject, _ key: String) { self.owner = owner; self.key = key; super.init(capacity: 0) }
-  required init(capacity: Int) { fatalError() }
+  required /*override*/ init(capacity: Int) { fatalError() }
   required init?(coder: NSCoder) { fatalError() }
   override init(objects: UnsafePointer<AnyObject>!, count: Int) { fatalError() }
   private var now: NSSet { owner.value(forKey: key) as? NSSet ?? NSSet() }

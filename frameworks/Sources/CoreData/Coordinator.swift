@@ -362,7 +362,7 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
             var parts = ["_opt = _opt + 1"], values: [Column] = []
             for (item, value) in request.propertiesToUpdate ?? [:] {
               let property = (item.base as? NSPropertyDescription)?.name ?? "\(item.base)"
-              let new = (value as? FoundationAdditions.NSExpression).map { $0.expressionValue(with: object, context: nil) } ?? value
+              let new = (value as? _PredicateExpression).map { $0.expressionValue(with: object, context: nil) } ?? value
               guard let description = object.entity.propertiesByName[property] else { fatalError("Invalid property \(property) in a batch update of \(request.entityName)") }
               parts.append("\(name(property)) = ?"); values.append(try (description as? NSAttributeDescription)?.column(new) ?? ((new as? NSManagedObject)?.objectID ?? new as? NSManagedObjectID)?.key.map { .int($0) } ?? .null)
             }
@@ -400,21 +400,21 @@ enum SQL {
       default: return nil
       }
     }
-    guard let predicate = predicate as? FoundationAdditions.NSComparisonPredicate, predicate.comparisonPredicateModifier == .direct, predicate.options.isEmpty else { return nil }
-    let flipped: [FoundationAdditions.NSComparisonPredicate.Operator: FoundationAdditions.NSComparisonPredicate.Operator] = [.lessThan: .greaterThan, .greaterThan: .lessThan, .lessThanOrEqualTo: .greaterThanOrEqualTo, .greaterThanOrEqualTo: .lessThanOrEqualTo, .equalTo: .equalTo, .notEqualTo: .notEqualTo]
+    guard let predicate = predicate as? _ComparisonPredicate, predicate.comparisonPredicateModifier == .direct, predicate.options.isEmpty else { return nil }
+    let flipped: [_ComparisonPredicate.Operator: _ComparisonPredicate.Operator] = [.lessThan: .greaterThan, .greaterThan: .lessThan, .lessThanOrEqualTo: .greaterThanOrEqualTo, .greaterThanOrEqualTo: .lessThanOrEqualTo, .equalTo: .equalTo, .notEqualTo: .notEqualTo]
     if predicate.rightExpression.expressionType == .constantValue { return compare(predicate.leftExpression, predicate.predicateOperatorType, predicate.rightExpression.constantValue, entity) }
     if predicate.leftExpression.expressionType == .constantValue, let type = flipped[predicate.predicateOperatorType] { return compare(predicate.rightExpression, type, predicate.leftExpression.constantValue, entity) }
     return nil
   }
   private static func join(_ parts: [Condition], _ word: String) -> Condition { Condition(text: "(" + parts.map(\.text).joined(separator: word) + ")", values: parts.flatMap(\.values)) }
-  private static func compare(_ side: FoundationAdditions.NSExpression, _ type: FoundationAdditions.NSComparisonPredicate.Operator, _ value: Any?, _ entity: NSEntityDescription) -> Condition? {
+  private static func compare(_ side: _PredicateExpression, _ type: _ComparisonPredicate.Operator, _ value: Any?, _ entity: NSEntityDescription) -> Condition? {
     switch side.expressionType {
     case .evaluatedObject: return test("_pk", nil, type, unwrap(value))
     case .keyPath: return path(side.keyPath.split(separator: ".").map(String.init)[...], type, unwrap(value), entity)
     default: return nil
     }
   }
-  private static func path(_ path: ArraySlice<String>, _ type: FoundationAdditions.NSComparisonPredicate.Operator, _ value: Any?, _ entity: NSEntityDescription) -> Condition? {
+  private static func path(_ path: ArraySlice<String>, _ type: _ComparisonPredicate.Operator, _ value: Any?, _ entity: NSEntityDescription) -> Condition? {
     guard let first = path.first, let property = entity.propertiesByName[first], !property.isTransient else { return nil }
     let column = SQLiteFile.quoted(first)
     if path.count == 1 {
@@ -425,7 +425,7 @@ enum SQL {
     guard let relationship = property as? NSRelationshipDescription, !relationship.isToMany, let target = relationship.destinationEntity, value != nil, type != .notEqualTo, let inner = self.path(path.dropFirst(), type, value, target) else { return nil }
     return Condition(text: "\(column) IN (SELECT _pk FROM \(SQLiteFile.quoted(target.root.name ?? "")) WHERE \(inner.text))", values: inner.values)
   }
-  private static func test(_ column: String, _ attribute: NSAttributeDescription?, _ type: FoundationAdditions.NSComparisonPredicate.Operator, _ value: Any?) -> Condition? {
+  private static func test(_ column: String, _ attribute: NSAttributeDescription?, _ type: _ComparisonPredicate.Operator, _ value: Any?) -> Condition? {
     func bound(_ value: Any?) -> Column? {
       guard let value = unwrap(value) else { return nil }
       guard let attribute else { return ((value as? NSManagedObject)?.objectID ?? value as? NSManagedObjectID)?.key.map { .int($0) } }

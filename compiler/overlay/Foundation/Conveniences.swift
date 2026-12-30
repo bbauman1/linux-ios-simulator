@@ -40,3 +40,34 @@ extension Timer {
     set { objc_setAssociatedObject(self, Self.toleranceKey, NSNumber(value: newValue), .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
   }
 }
+
+extension DateFormatter {
+  public func setLocalizedDateFormatFromTemplate(_ template: String) {
+    dateFormat = DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: locale) ?? template
+  }
+}
+
+extension FileWrapper {
+  public func write(to url: URL, options: WritingOptions = []) throws { try write(to: url, options: options, originalContentsURL: nil) }
+}
+
+private nonisolated(unsafe) let sortKeyPath = malloc(1)!
+extension NSSortDescriptor {
+  /// Only properties that Objective-C sees have the name that sorting needs.
+  public convenience init<Root, Value>(keyPath: KeyPath<Root, Value>, ascending: Bool) {
+    self.init(key: name(of: keyPath), ascending: ascending)
+    objc_setAssociatedObject(self, sortKeyPath, keyPath, .OBJC_ASSOCIATION_RETAIN)
+  }
+  public convenience init<Root, Value>(keyPath: KeyPath<Root, Value>, ascending: Bool, comparator: @escaping (Any, Any) -> ComparisonResult) {
+    self.init(key: name(of: keyPath), ascending: ascending, comparator: comparator)
+    objc_setAssociatedObject(self, sortKeyPath, keyPath, .OBJC_ASSOCIATION_RETAIN)
+  }
+  public var keyPath: AnyKeyPath? { objc_getAssociatedObject(self, sortKeyPath) as? AnyKeyPath }
+}
+extension NSExpression {
+  public convenience init<Root, Value>(forKeyPath path: KeyPath<Root, Value>) { self.init(forKeyPath: name(of: path)) }
+}
+private func name(of path: AnyKeyPath) -> String {
+  guard let name = path._kvcKeyPathString else { fatalError("\(path) has no name, because it goes through properties that aren't @objc") }
+  return name
+}

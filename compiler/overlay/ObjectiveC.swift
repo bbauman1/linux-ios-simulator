@@ -34,7 +34,7 @@ extension NSObject: Equatable, Hashable {
 
 // Objects can be passed to C functions with variable arguments, such as String(format: "%@", object).
 extension NSObject: CVarArg {
-  public var _cVarArgEncoding: [Int] { _encodeBitsAsWords(Unmanaged.passUnretained(self).autorelease().toOpaque()) }
+  public var _cVarArgEncoding: [Int] { _encodeBitsAsWords(Unmanaged.passRetained(self).autorelease().toOpaque()) }
 }
 
 // MARK: Autorelease pools
