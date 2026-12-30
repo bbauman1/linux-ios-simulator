@@ -14,6 +14,9 @@
 - (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleDefault; }
 - (BOOL)prefersStatusBarHidden { return NO; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return NO; }
+- (BOOL)prefersInterfaceOrientationLocked { return NO; }
+- (UIViewController *)childViewControllerForInterfaceOrientationLock { return nil; }
+- (void)setNeedsUpdateOfPrefersInterfaceOrientationLocked {}
 - (UIStatusBarAnimation)preferredStatusBarUpdateAnimation { return UIStatusBarAnimationFade; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeNone; }
 - (void)setNeedsStatusBarAppearanceUpdate { SIMStatusBarChanged(); }
@@ -38,7 +41,7 @@ NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
 - (void)setStatusBarStyle:(UIStatusBarStyle)s { [self setStatusBarStyle:s animated:NO]; }
 - (void)setStatusBarHidden:(BOOL)h withAnimation:(UIStatusBarAnimation)a { extern void SIMStatusBarWay(UIStatusBarAnimation way); SIMSetAppStatusBar(SIMOwnStatusBarStyle(), h); SIMStatusBarWay(a); }
 - (void)setStatusBarHidden:(BOOL)h { [self setStatusBarHidden:h withAnimation:UIStatusBarAnimationNone]; }
-- (UIInterfaceOrientation)statusBarOrientation { return SIMOrientation(); }
+- (UIInterfaceOrientation)statusBarOrientation { return SIMSceneOrientation(); }
 - (CGRect)statusBarFrame { return CGRectMake(0, 0, SIMWindowBounds().size.width, SIMAppStatusBarHidden() ? 0 : SIMStatusBarHeight()); }
 - (UIStatusBarStyle)statusBarStyle { return SIMAppStatusBarStyle(); }
 - (BOOL)isStatusBarHidden { return SIMAppStatusBarHidden(); }
