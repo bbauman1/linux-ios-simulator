@@ -64,7 +64,9 @@ extension TimelineView: View where Content: View {
                     if wait < -0.5, schedule is AnimationTimelineSchedule { continue }
                     if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(min(wait, 1e8) * 1e9)) }
                     if Task.isCancelled { return }
-                    if entry != date { date = entry }
+                    var transaction = Transaction()
+                    transaction.isEndless = true
+                    if entry != date { withTransaction(transaction) { date = entry } }
                 }
             }
     }
