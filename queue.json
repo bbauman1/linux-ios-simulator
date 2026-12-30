@@ -6,6 +6,13 @@
    "sha": "c7b4553c29133d4a17d4c241867de45826a6e2ac",
    "title": "Rebuild large apps faster after a small change",
    "since": 1798610669.034953
+  },
+  {
+   "pr": 279,
+   "branch": "uikit/core",
+   "sha": "323e6db83b1a1768f880777d7d93476b6f139ee1",
+   "title": "Status bar, and fixes from review",
+   "since": 1798610683.7180154
   }
  ],
  "refused": {},
