@@ -233,8 +233,6 @@ extension NSFetchedResultsController {
   public func sectionIndexTitle(forSectionName: String) -> String? { _idle(); return nil }
 }
 extension NSPersistentCloudKitContainer {
-  public static var eventChangedNotification: NSNotification.Name { Notification.Name("eventChangedNotification") }
-  public static var eventNotificationUserInfoKey: String { "" }
   public func canUpdateRecord(forManagedObjectWith: NSManagedObjectID) -> Bool { _idle(); return false }
   public func canDeleteRecord(forManagedObjectWith: NSManagedObjectID) -> Bool { _idle(); return false }
   public func canModifyManagedObjects(in a: NSPersistentStore) -> Bool { _idle(); return false }
@@ -245,20 +243,6 @@ public struct NSPersistentCloudKitContainerSchemaInitializationOptions: OptionSe
   public static let dryRun = NSPersistentCloudKitContainerSchemaInitializationOptions(rawValue: 1 << 0)
   public static let printSchema = NSPersistentCloudKitContainerSchemaInitializationOptions(rawValue: 1 << 1)
 }
-extension NSPersistentCloudKitContainer { open class Event: NSObject, @unchecked Sendable {
-  open var type: NSPersistentCloudKitContainer.EventType = .setup
-  open var identifier: UUID = UUID()
-  open var storeIdentifier: String = ""
-  open var succeeded: Bool = false
-  open var startDate: Date = Date(timeIntervalSince1970: 0)
-  open var endDate: Date? = nil
-  open var error: (any Error)? = nil
-} }
-extension NSPersistentCloudKitContainer { public enum EventType: Int, Sendable {
-  case setup
-  case `import`
-  case export
-} }
 open class NSPersistentCloudKitContainerEventRequest: NSObject, @unchecked Sendable {
   open var resultType: NSPersistentCloudKitContainerEventResult.ResultType = .events
   public static func fetchEvents(after: Date) -> Self { _missing("fetchEvents") }

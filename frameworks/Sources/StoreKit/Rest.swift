@@ -527,16 +527,6 @@ public struct InvalidRequestError: Swift.Error, @unchecked Sendable {
   public var message: String = ""
   init() {}
 }
-extension SKPaymentQueue {
-  public func restoreCompletedTransactions(withApplicationUsername: String? = nil) { _idle() }
-  public func start(_ a: [SKDownload]) { _idle() }
-  public func cancel(_ a: [SKDownload]) { _idle() }
-  public func pause(_ a: [SKDownload]) { _idle() }
-  public func resume(_ a: [SKDownload]) { _idle() }
-}
-extension SKPaymentTransactionObserver {
-  public func paymentQueue(_ a: SKPaymentQueue, updatedDownloads: [SKDownload]) {  }
-}
 open class SKProductStorePromotionController: NSObject, @unchecked Sendable {
   public static func `default`() -> Self { _missing("`default`") }
 }
