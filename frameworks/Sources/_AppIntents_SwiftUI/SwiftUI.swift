@@ -9,7 +9,16 @@ extension IntentResult {
   public static func result<V>(value: V, view: some View) -> Self where Self == IntentResultContainer<V> { Self(_value: value, view: view) }
   public static func result<V>(value: V, dialog: IntentDialog, view: some View) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, view: view) }
 }
-@MainActor private func run(_ intent: some AppIntent) { Task { do { _ = try await intent.perform() } catch { FileHandle.standardError.write(Data("\(type(of: intent)) failed: \(error)\n".utf8)) } } }
+@MainActor private func run(_ intent: some AppIntent) {
+  OpenURLIntent._open = { EnvironmentValues().openURL($0) }
+  Task {
+    do {
+      // What the result opens runs next, as when Apple's system runs the intent.
+      var next: (any AppIntent)? = intent
+      while let one = next { next = (try await one.perform() as? any _ResultThatOpens)?.opensIntent }
+    } catch { FileHandle.standardError.write(Data("\(type(of: intent)) failed: \(error)\n".utf8)) }
+  }
+}
 extension Button {
   @preconcurrency @MainActor public init(role: ButtonRole? = nil, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(role: role, action: { run(intent) }, label: label) }
 }

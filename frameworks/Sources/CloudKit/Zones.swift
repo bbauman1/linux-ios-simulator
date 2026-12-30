@@ -53,6 +53,15 @@ extension CKDatabase {
         (Result<(saveResults: [CKRecordZone.ID: Result<CKRecordZone, any Error>], deleteResults: [CKRecordZone.ID: Result<Void, any Error>]), any Error>) -> Void) {
         answer(completionHandler) { try await self.modifyRecordZones(saving: saving, deleting: deleting) }
     }
+    public func modifySubscriptions(saving: [CKSubscription], deleting: [CKSubscription.ID]) async throws
+        -> (saveResults: [CKSubscription.ID: Result<CKSubscription, any Error>], deleteResults: [CKSubscription.ID: Result<Void, any Error>]) {
+        try store.modifySubscriptions(save: saving, delete: deleting)
+        return (Dictionary(saving.map { ($0.subscriptionID, .success($0)) }) { $1 }, Dictionary(deleting.map { ($0, .success(())) }) { $1 })
+    }
+    public func modifySubscriptions(saving: [CKSubscription], deleting: [CKSubscription.ID], completionHandler: @escaping @Sendable
+        (Result<(saveResults: [CKSubscription.ID: Result<CKSubscription, any Error>], deleteResults: [CKSubscription.ID: Result<Void, any Error>]), any Error>) -> Void) {
+        answer(completionHandler) { try await self.modifySubscriptions(saving: saving, deleting: deleting) }
+    }
     public func modifyRecords(saving: [CKRecord], deleting: [CKRecord.ID], savePolicy: CKModifyRecordsOperation.RecordSavePolicy = .ifServerRecordUnchanged, atomically: Bool = true,
         completionHandler: @escaping @Sendable (Result<(saveResults: [CKRecord.ID: Result<CKRecord, any Error>], deleteResults: [CKRecord.ID: Result<Void, any Error>]), any Error>) -> Void) {
         answer(completionHandler) { try await self.modifyRecords(saving: saving, deleting: deleting, savePolicy: savePolicy, atomically: atomically) }

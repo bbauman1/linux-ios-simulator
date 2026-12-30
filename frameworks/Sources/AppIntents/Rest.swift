@@ -32,13 +32,6 @@ extension IntentModes { public struct Current: @unchecked Sendable {
   public static var foreground: IntentModes.Current { var it = Current(); it._which = "foreground"; return it }
   init() {}
 } }
-public struct OpenURLIntent: @unchecked Sendable {
-  public var url: URL = URL(fileURLWithPath: "/")
-  public init(_ a: URL) {  }
-  public init(urlRepresentable: some URLRepresentableEnum) throws {  }
-  public init(urlRepresentable: some URLRepresentableEntity) async throws {  }
-  init() {}
-}
 public protocol DeprecatedAppIntent: AppIntent {
   associatedtype ReplacementIntent
 }

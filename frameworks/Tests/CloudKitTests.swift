@@ -172,7 +172,8 @@ import FoundationAdditions
         // Subscriptions and notifications
         let news = CKQuerySubscription(recordType: "Person", predicate: NSPredicate(format: "age > 10"), subscriptionID: "q", options: .firesOnRecordCreation); news.notificationInfo = .init(alertBody: "New", soundName: "default")
         try await database.save(news); try await database.save(CKRecordZoneSubscription(zoneID: zone.zoneID, subscriptionID: "people")); try await database.save(CKDatabaseSubscription(subscriptionID: "all"))
-        try await database.deleteSubscription(withID: "all")
+        let gone = try await database.modifySubscriptions(saving: [], deleting: ["all"])
+        check(gone.deleteResults.count == 1, "deleting subscriptions")
         let push: [AnyHashable: Any] = ["ck": ["cid": "iCloud.x", "fet": ["zid": "People", "zoid": "_me", "sid": "people"]], "aps": ["alert": "Hi"]]
         same(CKRecordZoneNotification(fromRemoteNotificationDictionary: push)?.recordZoneID?.zoneName, "People", "zone notification"); same(CKNotification(fromRemoteNotificationDictionary: push)?.alertBody, "Hi", "its alert")
         check(CKQueryNotification(fromRemoteNotificationDictionary: push) == nil && CKNotification(fromRemoteNotificationDictionary: [:]) == nil, "other notifications")
