@@ -76,6 +76,11 @@ void simsound_stretch_reset(simsound_stretch *stretch);
 uint32_t simsound_stretch_needs(const simsound_stretch *stretch, double speed, uint32_t frames);
 void simsound_stretch_run(simsound_stretch *stretch, double speed, const float *const *in, uint32_t count, float *const *out, uint32_t frames);
 
+/// What an audio unit is, laid out like AudioComponentDescription
+typedef struct { uint32_t type, subtype, manufacturer, flags, mask; } SimSoundUnitKind;
+/// Calls the initializer of an app's own audio unit, `init(componentDescription:options:) throws`, which was found in the table of its class.
+void *simsound_make_unit(const void *make, const void *type, SimSoundUnitKind kind, uint32_t options, void **error);
+
 #ifdef __cplusplus
 }
 #endif
