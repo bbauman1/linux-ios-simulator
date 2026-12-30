@@ -2489,6 +2489,38 @@ static void kept_layers() {
         CHECK(worst <= 1);
     }
 }
+// A large photo that turns is drawn from a smaller copy, and exactly once it rests.
+static void turned_photos() {
+    constexpr int kWide = 1600, kHigh = 1200;
+    std::vector<uint8_t> rgba(kWide * kHigh * 4);
+    for (int y = 0; y < kHigh; y++) for (int x = 0; x < kWide; x++) {
+        uint8_t *p = &rgba[(size_t)(y * kWide + x) * 4];
+        p[0] = (uint8_t)(x / 7), p[1] = (uint8_t)(y / 5), p[2] = (uint8_t)(127 + 120 * std::sin(x * .3) * std::sin(y * .3)), p[3] = 255;
+    }
+    Pixels got[3];  // after turning, still from the start, and while turning
+    for (int fresh = 0; fresh < 3; fresh++) {
+        SrImage *i = sr_image_create_rgba(rgba.data(), kWide, kHigh, kWide * 4, true, 1);
+        SrLayer *root = box({{0, 0}, {240, 200}}, {1, 1, 1, 1}), *l = box({{20, 25}, {200, 150}}, none, root);
+        sr_layer_set_image(l, i);
+        SrSurface *s = sr_surface_create(240, 200, 2);
+        const uint64_t before = sr_moved_picture_count();
+        for (int k = fresh == 1 ? 20 : 0; k < (fresh == 2 ? 21 : 26); k++) {
+            const double a = .4 - .01 * std::min(k, 20), turn[16] = {std::cos(a), std::sin(a), 0, 0, -std::sin(a), std::cos(a), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            sr_layer_set(l, SR_TRANSFORM, turn, 16);
+            sr_layer_set_number(root, SR_CORNER_RADIUS, k % 2 * .001);  // so that each frame is drawn
+            sr_surface_render(s, root, k, {1, 1, 1, 1});
+        }
+        if (fresh != 1) CHECK(sr_moved_picture_count() > before);
+        SrImage *copy = sr_surface_copy_image(s);
+        got[fresh] = read(copy);
+        sr_release(copy); sr_release(s); sr_release(root); sr_release(i);
+    }
+    int worst = 0;
+    double apart = 0;
+    for (size_t i = 0; i < got[0].v.size(); i++) worst = std::max(worst, std::abs(got[0].v[i] - got[1].v[i])), apart += std::abs(got[2].v[i] - got[1].v[i]);
+    CHECK(worst <= 1);
+    CHECK(apart / (double)got[0].v.size() < 8);
+}
 static void steady_shadows() {
     // A see-through page with a faint shadow of its own holds a wide shadow and a bar. As it slides, the shadow stays the same next to the bar.
     for (const double scale : {1., 1.5, 3.}) for (const double fade : {.8, 1.}) for (int solid = 0; solid < 2; solid++) for (const double from : {4., 260.}) {
@@ -3843,6 +3875,7 @@ int main() {
     faint_parts_anywhere();
     direct_shadows();
     kept_layers();
+    turned_photos();
     steady_shadows();
     blur_masks();
     recolored_backdrop();
