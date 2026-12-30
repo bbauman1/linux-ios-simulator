@@ -13,7 +13,7 @@ struct LifecycleView<Content: View, V: Equatable>: View, PrimitiveView {
     var priority: TaskPriority?
     func makeNode(_ context: NodeContext) -> Node { LifecycleNode<Content, V>(context) }
 }
-final class LifecycleNode<Content: View, V: Equatable>: Node {
+final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     private var child: Node?
     private var task: Task<Void, Never>?
     private var hasAppeared = false
@@ -30,17 +30,38 @@ final class LifecycleNode<Content: View, V: Equatable>: Node {
             host.scheduleAfterLayout { [weak self] in
                 guard self?.isMounted == true else { return }
                 new.change?(old.value, new.value)
-                if new.task != nil { self?.startTask() }
+                if new.task != nil, self?.hasAppeared == true { self?.startTask() }
             }
         } else {
             host.scheduleAfterLayout { [weak self] in
                 guard let self, isMounted else { return }
-                hasAppeared = true
-                current.appear?()
-                if new.isInitial { new.change?(new.value, new.value) }
-                if new.task != nil { startTask() }
+                // Inside a list this waits until the row is drawn. What draws nothing cannot wait for that.
+                if waits, !items.isEmpty { return }
+                appear()
             }
         }
+    }
+    private var waits: Bool { env.appearsWhenDrawn }
+    private var wasToldInitially = false
+    func appear() {
+        guard isMounted, !hasAppeared else { return }
+        hasAppeared = true
+        current.appear?()
+        if current.isInitial, !wasToldInitially { current.change?(current.value, current.value) }
+        wasToldInitially = true
+        if current.task != nil { startTask() }
+    }
+    func leave() {
+        guard isMounted, hasAppeared else { return }
+        hasAppeared = false
+        task?.cancel()
+        task = nil
+        current.disappear?()
+    }
+    override func makeItems() -> [LayoutItem] {
+        let items = super.makeItems(), view = current
+        guard waits, view.appear != nil || view.disappear != nil || view.task != nil || view.isInitial, let first = items.first else { return items }
+        return [DrawnItem(first, env: env, node: self)] + items.dropFirst()
     }
     private func startTask() {
         task?.cancel()

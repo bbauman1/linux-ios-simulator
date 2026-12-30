@@ -204,6 +204,8 @@ final class GeometryNode<Content: View>: EvaluatingNode {
         if isStale || proxy != self.proxy {
             self.proxy = proxy
             reevaluate()
+            // What is above may show something that this content decides, such as a title.
+            invalidateLayout()
         }
         return child?.items ?? []
     }
