@@ -1,20 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 444,
-   "branch": "sound/players",
-   "sha": "75c3b8d9900c0ca7d2d71bfedb8c6c90c1d4b429",
-   "title": "Apps can record and play the user's music, and fixes for the music players",
-   "since": 1798644903.548075
-  },
-  {
-   "pr": 445,
-   "branch": "viewer/clear-failures",
-   "sha": "4a12e8dca7b6f71a70529c551308b8ac005707d6",
-   "title": "Say what to do when an app doesn't build",
-   "since": 1798645048.7157345
-  },
-  {
    "pr": 431,
    "branch": "uikit/core",
    "sha": "58bfe90a258655f5c8e96191ee4ff1e3122ee41f",
@@ -109,14 +95,6 @@
  "refused": {
   "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed."
  },
- "test": {
-  "by": "585d078b",
-  "prs": [
-   444,
-   445
-  ],
-  "since": 1798648782.8821278,
-  "beat": 1798648876.682378
- },
- "limit": 2
+ "test": null,
+ "limit": null
 }
