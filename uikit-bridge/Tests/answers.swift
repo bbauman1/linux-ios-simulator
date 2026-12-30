@@ -49,10 +49,10 @@ final class Shy: NSObject, UIGestureRecognizerDelegate {
         window.addSubview(view); window.isHidden = false
         // UIKit itself asks the router, which passes the question on to the second object
         window.addGestureRecognizer(pan)
-        let handle = dlopen(nil, RTLD_NOW), touch = unsafeBitCast(dlsym(handle, "SIMHostTouch"), to: (@convention(c) (Int, Int, Double, Double) -> Void).self)
-        touch(0, 1, 50, 20)
-        for y in stride(from: 30.0, through: 90, by: 10) { touch(1, 1, 50, y); RunLoop.main.run(until: Date() + 0.02) }
-        touch(3, 1, 50, 90)
+        let handle = dlopen(nil, RTLD_NOW), finger = unsafeBitCast(dlsym(handle, "SIMHostTouch"), to: (@convention(c) (Int, Int, Double, Double) -> Void).self)
+        finger(0, 1, 50, 20)
+        for y in stride(from: 30.0, through: 90, by: 10) { finger(1, 1, 50, y); RunLoop.main.run(until: Date() + 0.02) }
+        finger(3, 1, 50, 90)
         check("passed on: \(pan.second.asked)", pan.second.asked == 1)
         var done = 0
         UIView.animate(.spring(duration: 0.2)) { view.alpha = 0.5 } completion: { done += 1 }

@@ -1,5 +1,47 @@
 import Foundation
 
+extension Date {
+  /// Writes how long a range of dates is, such as "2 hr, 10 min". Foundation for Linux has only the type's name.
+  public struct ComponentsFormatStyle: FormatStyle {
+    public struct Field: Hashable, Codable, Sendable {
+      let raw: UInt
+      public static let year = Self(raw: NSCalendar.Unit.year.rawValue), month = Self(raw: NSCalendar.Unit.month.rawValue), week = Self(raw: NSCalendar.Unit.weekOfMonth.rawValue)
+      public static let day = Self(raw: NSCalendar.Unit.day.rawValue), hour = Self(raw: NSCalendar.Unit.hour.rawValue), minute = Self(raw: NSCalendar.Unit.minute.rawValue), second = Self(raw: NSCalendar.Unit.second.rawValue)
+    }
+    public struct Style: Hashable, Codable, Sendable {
+      let raw: Int
+      public static let wide = Self(raw: DateComponentsFormatter.UnitsStyle.full.rawValue), abbreviated = Self(raw: DateComponentsFormatter.UnitsStyle.short.rawValue)
+      public static let condensedAbbreviated = Self(raw: DateComponentsFormatter.UnitsStyle.brief.rawValue), narrow = Self(raw: DateComponentsFormatter.UnitsStyle.abbreviated.rawValue)
+      public static let spellOut = Self(raw: DateComponentsFormatter.UnitsStyle.spellOut.rawValue)
+    }
+    public var style: Style, locale: Locale, calendar: Calendar, fields: Set<Field>?
+    public init(style: Style, locale: Locale = .autoupdatingCurrent, calendar: Calendar = .autoupdatingCurrent, fields: Set<Field>? = nil) {
+      (self.style, self.locale, self.calendar, self.fields) = (style, locale, calendar, fields)
+    }
+    public func locale(_ locale: Locale) -> Self { var new = self; new.locale = locale; return new }
+    public func calendar(_ calendar: Calendar) -> Self { var new = self; new.calendar = calendar; return new }
+    public func format(_ range: Range<Date>) -> String {
+      let formatter = DateComponentsFormatter()
+      formatter.unitsStyle = .init(rawValue: style.raw)!
+      formatter.calendar = calendar; formatter.calendar?.locale = locale
+      formatter.zeroFormattingBehavior = .dropAll
+      if let fields { formatter.allowedUnits = NSCalendar.Unit(rawValue: fields.reduce(0) { $0 | $1.raw }) }
+      return formatter.string(from: range.lowerBound, to: range.upperBound) ?? ""
+    }
+  }
+}
+extension FormatStyle where Self == Date.ComponentsFormatStyle {
+  public static func components(style: Date.ComponentsFormatStyle.Style, fields: Set<Date.ComponentsFormatStyle.Field>? = nil) -> Self { .init(style: style, fields: fields) }
+}
+extension DateFormatter {
+  /// Kept for the app. The dates read the same in every context here.
+  public var formattingContext: Formatter.Context {
+    get { objc_getAssociatedObject(self, &contextKey) as? Formatter.Context ?? .unknown }
+    set { objc_setAssociatedObject(self, &contextKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
+  }
+}
+nonisolated(unsafe) private var contextKey = 0
+
 open class DateComponentsFormatter: Formatter, @unchecked Sendable {
   public enum UnitsStyle: Int, Sendable { case positional, abbreviated, short, full, spellOut, brief }
   public struct ZeroFormattingBehavior: OptionSet, Sendable {

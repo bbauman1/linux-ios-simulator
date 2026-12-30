@@ -20,7 +20,8 @@ public struct NSPointerFunctions {
   }
 }
 
-open class NSHashTable<ObjectType: AnyObject>: NSObject {
+/// Without `AnyObject` here, because a protocol that Objective-C could see doesn't count as one without Objective-C.
+open class NSHashTable<ObjectType>: NSObject {
   public typealias Options = NSPointerFunctions.Options
   private var items: [Held] = []
   private let options: Options
@@ -29,12 +30,12 @@ open class NSHashTable<ObjectType: AnyObject>: NSObject {
   open class func weakObjects() -> NSHashTable<ObjectType> { .init(options: .weakMemory) }
   private var byPointer: Bool { options.contains(.objectPointerPersonality) }
   private func index(_ object: ObjectType?) -> Int? {
-    guard let object else { return nil }
+    guard let object = object as AnyObject? else { return nil }
     return items.firstIndex { $0.object.map { Held.same($0, object, byPointer) } ?? false }
   }
   open var allObjects: [ObjectType] {
     items.removeAll { $0.object == nil }
-    return items.compactMap { $0.object.map { unsafeDowncast($0, to: ObjectType.self) } }
+    return items.compactMap { $0.object as? ObjectType }
   }
   open var count: Int { allObjects.count }
   open var anyObject: ObjectType? { allObjects.first }
@@ -42,12 +43,12 @@ open class NSHashTable<ObjectType: AnyObject>: NSObject {
   open func add(_ object: ObjectType?) {
     guard let object, index(object) == nil else { return }
     items.removeAll { $0.object == nil }
-    items.append(Held(object, weakly: options.contains(.weakMemory)))
+    items.append(Held(object as AnyObject, weakly: options.contains(.weakMemory)))
   }
   open func remove(_ object: ObjectType?) { if let index = index(object) { items.remove(at: index) } }
   open func removeAllObjects() { items.removeAll() }
   open func contains(_ object: ObjectType?) -> Bool { index(object) != nil }
-  open func member(_ object: ObjectType?) -> ObjectType? { index(object).flatMap { items[$0].object.map { unsafeDowncast($0, to: ObjectType.self) } } }
+  open func member(_ object: ObjectType?) -> ObjectType? { index(object).flatMap { items[$0].object as? ObjectType } }
   open func objectEnumerator() -> NSEnumerator { NSArray(array: allObjects).objectEnumerator() }
 }
 
