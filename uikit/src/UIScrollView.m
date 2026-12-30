@@ -66,7 +66,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
     [self addGestureRecognizer:_panGestureRecognizer];
     for (int i = 0; i < 2; i++) {
       CALayer *l = [CALayer layer];
-      l.simFollowsViews = YES;
+      l.simFollowsViews = l.simInternal = YES;
       l.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35].CGColor;
       l.cornerRadius = 1.5;
       l.zPosition = 1e6;

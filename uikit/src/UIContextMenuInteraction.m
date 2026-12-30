@@ -90,6 +90,7 @@
 static const CGFloat kPressLift = 1.055;  // measured at the end of the press on iOS 18.0
 - (instancetype)initWithDelegate:(id<UIContextMenuInteractionDelegate>)d { if ((self = [super init])) _delegate = d; return self; }
 - (UIView *)view { return _view; }
+- (void)simStandFor:(UIView *)v { _view = v; }
 - (void)willMoveToView:(UIView *)v { if (_press) { [_view removeGestureRecognizer:_press]; _press = nil; } }
 - (void)didMoveToView:(UIView *)v {
   _view = v;

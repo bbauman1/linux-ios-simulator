@@ -1,5 +1,7 @@
+#define _GNU_SOURCE  // dladdr
 #import "CALayerPrivate.h"
 #import <pthread.h>
+#import <dlfcn.h>
 #include <time.h>
 
 #pragma mark Clock
@@ -449,8 +451,21 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (CGRect)convertRect:(CGRect)r toLayer:(CALayer *)l { return ConvertRect(r, ^(CGPoint p) { return [self convertPoint:p toLayer:l]; }); }
 - (BOOL)containsPoint:(CGPoint)p { return CGRectContainsPoint(self.bounds, p); }
 
+// Subclasses in apps needn't have a plain init, and one in Swift that lacks it stops the app. So this runs the init of the
+// closest class of ours.
+static id OwnInit(CALayer *l) {
+  static void *ours; Dl_info at;
+  if (!ours && dladdr((void *)OwnInit, &at)) ours = at.dli_fbase;
+  IMP init = NULL;
+  for (Class k = object_getClass(l); k; k = class_getSuperclass(k)) {
+    init = class_getMethodImplementation(k, @selector(init));
+    if (dladdr((void *)init, &at) && at.dli_fbase == ours) break;
+  }
+  typedef id (*Init)(id __attribute__((ns_consumed)), SEL) __attribute__((ns_returns_retained));
+  return ((Init)init)(l, @selector(init));
+}
 - (instancetype)initWithLayer:(id)other {
-  if ((self = [self init]) && [other isKindOfClass:[CALayer class]]) _extra = [((CALayer *)other)->_extra mutableCopy];
+  if ((self = OwnInit(self)) && [other isKindOfClass:[CALayer class]]) _extra = [((CALayer *)other)->_extra mutableCopy];
   return self;
 }
 - (instancetype)presentationLayer {

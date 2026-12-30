@@ -52,7 +52,7 @@ REDRAWS(NSString *, _alignmentMode, setAlignmentMode, [v copy])
   UIGraphicsPushContext(c);
   CGRect b = self.bounds;
   NSAttributedString *s = self.simText;
-  if (_wrapped) [s drawWithRect:b options:NSStringDrawingUsesLineFragmentOrigin context:nil];
+  if (_wrapped) [s drawWithRect:b options:NSStringDrawingUsesLineFragmentOrigin | ([_truncationMode isEqual:kCATruncationEnd] ? NSStringDrawingTruncatesLastVisibleLine : 0) context:nil];
   // Without wrapping, every line of the text gets one line.
   else for (NSUInteger i = 0; i < s.length;) {
     NSUInteger end, next;
@@ -105,6 +105,7 @@ REDRAWS(NSString *, _alignmentMode, setAlignmentMode, [v copy])
 - (instancetype)init { if ((self = [super init])) { _tileSize = CGSizeMake(256, 256); _levelsOfDetail = 1; _tiles = [NSMutableDictionary new]; } return self; }
 - (void)dealloc { for (NSValue *v in _tiles.allValues) sr_release(v.pointerValue); }
 - (void)simForget { for (NSValue *v in _tiles.allValues) sr_release(v.pointerValue); [_tiles removeAllObjects]; _showing = nil; }
+- (void)setBounds:(CGRect)b { BOOL same = CGRectEqualToRect(b, self.bounds); [super setBounds:b]; if (!same) [self setNeedsDisplay]; }  // tiles are cut at the edges
 - (void)setTileSize:(CGSize)s { _tileSize = s; [self setNeedsDisplay]; }
 - (void)setLevelsOfDetail:(size_t)n { _levelsOfDetail = MAX(n, 1u); [self setNeedsDisplay]; }
 - (void)setLevelsOfDetailBias:(size_t)n { _levelsOfDetailBias = n; [self setNeedsDisplay]; }
