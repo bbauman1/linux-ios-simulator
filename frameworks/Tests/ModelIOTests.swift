@@ -26,7 +26,8 @@ struct Corners {
   /// Six times the volume inside is the sum over a closed surface; it is negative when the triangles face in.
   var volume: Float { triangles.reduce(0) { $0 + simd_dot(at[$1.0], simd_cross(at[$1.1], at[$1.2])) } / 6 }
   var area: Float { triangles.reduce(0) { $0 + simd_length(side($1)) } / 2 }
-  var unit: Bool { normals.allSatisfy { abs(simd_length($0) - 1) < 1e-3 } }
+  /// Spheres end with a row of zeros that nothing uses, as Apple's do.
+  var unit: Bool { normals.allSatisfy { let l = simd_length($0); return l == 0 || abs(l - 1) < 1e-3 } }
 }
 func near(_ a: Float, _ b: Float, _ by: Float = 0.02) -> Bool { abs(a - b) <= abs(b) * by + 1e-5 }
 

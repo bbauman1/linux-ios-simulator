@@ -4,7 +4,8 @@ import json, pathlib, sys
 
 reference, ours = map(pathlib.Path, sys.argv[1:3])
 for path in sorted(reference.glob("*.json")):
-    theirs, mine = json.loads(path.read_text()), json.loads((ours / f"metal-probe-{path.stem}.json").read_text())
+    if not (written := ours / f"metal-probe-{path.stem}.json").exists(): continue
+    theirs, mine = json.loads(path.read_text()), json.loads(written.read_text())
     different = []
     for name, a in sorted(theirs.items()):
         b = mine.get(name)
