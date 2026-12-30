@@ -38,6 +38,7 @@ KEPT_BOOL(showsLargeContentViewer, setShowsLargeContentViewer)
 KEPT_BOOL(scalesLargeContentImage, setScalesLargeContentImage)
 @end
 @implementation UIWindowScene (UIWindowSceneMore)
+- (void)simUpdateTraits { for (UIWindow *w in self.windows) [w simUpdateTraits]; }
 - (UITraitOverrides *)traitOverrides { return SIMOverridesOf(self, YES); }
 - (void)setTraitOverrides:(UITraitOverrides *)o {}
 @end

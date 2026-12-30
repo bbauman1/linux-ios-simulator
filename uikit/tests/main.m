@@ -3910,6 +3910,15 @@ static void TestTraits(void) {
   CHECK(child.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular && parent.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact);
   UITraitCollection *made = [root.traitCollection traitCollectionByModifyingTraits:^(id<UIMutableTraits> m) { m.legibilityWeight = UILegibilityWeightBold; }];
   CHECK(made.legibilityWeight == UILegibilityWeightBold && made.displayScale == UIScreen.mainScreen.scale && ![made isEqual:root.traitCollection]);
+  // A scene's overrides reach its windows, where nothing nearer has its own.
+  UIWindowScene *scene = [UIWindowScene new];
+  UIWindowScene *before = root.window.windowScene;
+  root.window.windowScene = scene;
+  scene.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassCompact;
+  scene.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  CHECK(scene.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact && root.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact);
+  CHECK(root.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
+  root.window.windowScene = before;
   FreshRoot();
 }
 // Falling, resting, stacking, bouncing, hanging, snapping and pushing.

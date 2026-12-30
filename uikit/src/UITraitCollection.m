@@ -152,6 +152,7 @@ SETS(UILegibilityWeight, legibilityWeight, LegibilityWeight, integerValue, UILeg
 BOOL SIMAnyOverrides;
 static char kOverrides;
 UITraitOverrides *SIMOverridesOf(id owner, BOOL make) {
+  if (!owner) return nil;
   UITraitOverrides *o = objc_getAssociatedObject(owner, &kOverrides);
   if (!o && make) { o = [UITraitOverrides new]; o.simOwner = owner; objc_setAssociatedObject(owner, &kOverrides, o, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
   return o;
