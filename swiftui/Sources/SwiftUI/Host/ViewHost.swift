@@ -29,6 +29,7 @@ import Foundation
     private var needsLayout = true
     private var isRendering = false
     private var afterLayout: [() -> Void] = []
+    private var events: [LifecycleEvent] = []
     private var preferenceObservers: [ObjectIdentifier: WeakObserver] = [:]
     private struct WeakObserver { weak var node: Node?; let check: () -> Void }
     private var pendingAnimation: Animation?
@@ -48,6 +49,9 @@ import Foundation
     private var root: RootNode!
     private(set) var editing: TextEditing!
     private var drawn = DrawnContent()
+    var isMoving: Bool { drawn.isMoving }
+    /// Counts layouts, of which one drawing can take several.
+    private(set) var layoutCount = 0
     func mayLeaveOut(_ cell: Int) -> Bool { drawn.mayLeaveOut(cell) }
     func drew(_ cell: Int) { drawn.drew(cell) }
     func drew(_ node: any DrawnNode) { if drawn.drew(node) { scheduleAfterLayout { [weak node] in node?.appear() } } }
@@ -153,6 +157,7 @@ import Foundation
     public func close() {
         root.unmount()
         runAfterLayout()
+        runEvents(.disappearance)
     }
 
     // MARK: Services for nodes
@@ -176,12 +181,19 @@ import Foundation
         noteAnimation()
         requestUpdate()
     }
+    /// Asks for another layout from inside one, because sizes turned out to be others than assumed.
+    func measureAgain() { needsLayout = true }
     private func noteAnimation() {
         if let animation = Transaction.current.animation, !Transaction.current.disablesAnimations { pendingAnimation = animation }
     }
     /// Runs `action` once the current update has been laid out.
     func scheduleAfterLayout(_ action: @escaping () -> Void) {
         afterLayout.append(action)
+        requestUpdate()
+    }
+    /// The same for what views want to know about themselves, in the order of Host/LifecycleOrder.swift.
+    func schedule(_ kind: LifecycleKind, of node: Node, _ action: @escaping () -> Void) {
+        events.append(LifecycleEvent(node: node, id: node.id, kind: kind, action: action))
         requestUpdate()
     }
     func observePreferences(_ node: Node, _ check: @escaping () -> Void) {
@@ -229,7 +241,7 @@ import Foundation
             if needsLayout { layout() }
             runAfterLayout()
             for observer in preferenceObservers.values where observer.node?.isMounted == true { observer.check() }
-            if dirty.isEmpty, !needsLayout, afterLayout.isEmpty { return tree }
+            if dirty.isEmpty, !needsLayout, afterLayout.isEmpty, events.isEmpty { return tree }
         }
         print("SwiftUI: the view tree did not settle after 32 updates in one frame")
         unsettledUpdates += 1
@@ -251,6 +263,7 @@ import Foundation
     }
     private func layout() {
         needsLayout = false
+        layoutCount += 1
         let window = CGRect(origin: .zero, size: size)
         let isRTL = environment.layoutDirection == .rightToLeft
         let safe = CGRect(x: isRTL ? safeAreaInsets.trailing : safeAreaInsets.leading, y: safeAreaInsets.top,
@@ -267,6 +280,16 @@ import Foundation
         let actions = afterLayout
         afterLayout = []
         for action in actions { action() }
+        runEvents(.change)
+        runEvents(.appearance)
+        if dirty.isEmpty, !needsLayout { runEvents(.disappearance) }
+    }
+    private func runEvents(_ kind: LifecycleKind) {
+        let now = events.filter { $0.kind == kind }
+        guard !now.isEmpty else { return }
+        events.removeAll { $0.kind == kind }
+        var order = LifecycleOrder()
+        for event in order.sort(now) { event.action() }
     }
 
     // MARK: Input

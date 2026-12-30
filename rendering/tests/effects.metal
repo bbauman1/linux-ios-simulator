@@ -30,3 +30,13 @@ using namespace metal;
     return half4(both, position.x < 7 ? 1.0 : 0.0, 1.0);
 }
 half4 helper(half4 c) { return c; }
+// Large soft patterns, the last two with details that a few rows alone don't show.
+static half3 soft(float2 p) { return half3(0.5 + 0.4 * sin(p.x * 0.03 + 2 * sin(p.y * 0.02)), 0.5 + 0.3 * cos(p.y * 0.04), 0.5 + 0.5 * sin((p.x + p.y) * 0.01)); }
+[[ stitchable ]] half4 clouds(float2 position, half4 color) { return half4(soft(position), 1) * color.a; }
+[[ stitchable ]] half4 ruled(float2 position, half4 color) { return half4(int(position.y) % 20 == 7 ? half3(1) : soft(position), 1); }
+[[ stitchable ]] half4 stars(float2 position, half4 color) {
+    float2 cell = floor(position / 6), at = position - cell * 6;
+    int a = int(cell.x), b = int(cell.y);
+    float2 star = float2((a * 7 + b * 3 + a * b) % 5, (a * 2 + b * 11 + a * b) % 6) + 0.5;
+    return half4(all(abs(at - star) < 0.6) ? half3(1) : soft(position), 1);
+}

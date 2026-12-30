@@ -133,6 +133,9 @@ STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", 
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
 
 METHODS = """
+UIWindow becomeKeyWindow becomeKey()
+UIWindow resignKeyWindow resignKey()
+UIWindow makeKeyWindow makeKey()
 UIControl beginTrackingWithTouch:withEvent: beginTracking(_:with:)
 UIControl continueTrackingWithTouch:withEvent: continueTracking(_:with:)
 UIControl endTrackingWithTouch:withEvent: endTracking(_:with:)
@@ -153,6 +156,9 @@ UIView simUnregisterTraits: simUnregisterTraits(_:)
 UIViewController simRegisterForTraitKeys:handler: simRegister(forTraitKeys:handler:)
 UIViewController simRegisterForTraitKeys:target:action: simRegister(forTraitKeys:target:action:)
 UIViewController simUnregisterTraits: simUnregisterTraits(_:)
+UIWindowScene simRegisterForTraitKeys:handler: simRegister(forTraitKeys:handler:)
+UIWindowScene simRegisterForTraitKeys:target:action: simRegister(forTraitKeys:target:action:)
+UIWindowScene simUnregisterTraits: simUnregisterTraits(_:)
 UIWindowScene requestGeometryUpdateWithPreferences:errorHandler: requestGeometryUpdate(_:errorHandler:)
 UIContentUnavailableConfiguration +emptyConfiguration empty()
 UIContentUnavailableConfiguration +loadingConfiguration loading()

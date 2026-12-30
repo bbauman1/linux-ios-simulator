@@ -71,6 +71,8 @@ public struct Query<Element: PersistentModel, Result: Collection>: DynamicProper
   public var fetchError: (any Error)? { current().error }
   public var wrappedValue: Result { current().items as! Result }
 
+  /// In the type itself, not in the extension below, so that a memberwise initializer finds it: `@Query var items: [Item]` needs no argument there.
+  public init() { self.init(FetchDescriptor<Element>()) }
   init(_ descriptor: FetchDescriptor<Element>) {
     self.descriptor = descriptor
     key = "\(descriptor.predicate.map { outline($0.expression) } ?? "")|\(descriptor.sortBy)|\(descriptor.fetchLimit ?? -1)|\(descriptor.fetchOffset ?? 0)"
@@ -83,7 +85,6 @@ private func outline(_ value: Any) -> String {
   return parts.isEmpty ? "\(value)" : "\(type(of: value))(\(parts.map { outline($0.value) }.joined(separator: ",")))"
 }
 extension Query where Result == [Element] {
-  public init() { self.init(FetchDescriptor<Element>()) }
   public init(_ descriptor: FetchDescriptor<Element>, animation: Animation? = nil) { self.init(descriptor) }
   public init(_ descriptor: FetchDescriptor<Element>, transaction: Transaction) { self.init(descriptor) }
   public init(filter: Predicate<Element>? = nil, sort descriptors: [SortDescriptor<Element>] = [], animation: Animation? = nil) { self.init(FetchDescriptor(predicate: filter, sortBy: descriptors)) }
