@@ -24,6 +24,7 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         let centred = NSMutableParagraphStyle(); centred.alignment = .center
         check("attributes from a dictionary", AttributeContainer([.paragraphStyle: centred, .foregroundColor: UIColor.red]).paragraphStyle?.alignment == .center)
         check("plain color", rgb(Color(UIColor(red: 1, green: 0, blue: 0.2, alpha: 0.6)), .light) == [255, 0, 51, 153])
+        check("clear is UIKit's", rgb(Color(.clear), .light)[3] == 0 && rgb(Color(CGColor(red: 1, green: 0, blue: 0, alpha: 1)), .light) == [255, 0, 0, 255])
         check("dynamic color, light", rgb(Color(.systemGray6), .light) == [242, 242, 247, 255])
         check("dynamic color, dark", rgb(Color(uiColor: .systemGray6), .dark) == [28, 28, 30, 255])
         let back = UIColor(Color.primary)
