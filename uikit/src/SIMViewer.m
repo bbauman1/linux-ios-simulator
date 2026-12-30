@@ -51,87 +51,117 @@ static void Drawn(void *link) {
 }
 static void AskToTurn(BOOL landscape) { simlink_ask_to_turn(gLink, landscape); }
 
+static NSString *gPrincipal, *gDelegate;
+static BOOL started;
+static double frameStart;
+static int shown;  // frames since the start
+
+// Takes what the viewer sent and draws a frame. NO once the viewer is gone.
+static BOOL Turn(void) {
+  simlink *link = gLink;
+  static NSMutableArray<NSNumber *> *waiting;
+  if (!waiting) waiting = [NSMutableArray new];
+  static double clockOffset = NAN;  // from the viewer's touch clock to ours
+  static int quiet;  // frames in a row that had nothing new to show
+  // Frames start 1/60 s apart, not that long after a late one. After a pause the count starts again.
+  double now = SIMNow();
+  double due = frameStart + 1 / 60.0;
+  frameStart = due <= now && now < due + 1 / 60.0 ? due : now;
+  simlink_event e;
+  int more;
+  while ((more = simlink_next(link, &e)) == 1) {
+    quiet = 0;
+    if (e.request_id) sr_drawing_wait();  // an answer comes after the frames before it
+    switch (e.type) {
+      case SIMLINK_CONFIGURE:
+        if (started) break;
+        SIMHostSetDevice((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}});
+        SIMHostSetDarkMode(e.dark != 0);
+        SIMStartApp(gPrincipal, gDelegate);
+        started = YES;
+        break;
+      case SIMLINK_TOUCH: {
+        if (!started) break;
+        double now = SIMNow(), sent = e.time_ms / 1000;
+        // The smallest delay seen is the best estimate of the clocks' difference.
+        if (isnan(clockOffset) || now - sent < clockOffset) clockOffset = now - sent;
+        static const UITouchPhase phases[] = {UITouchPhaseBegan, UITouchPhaseMoved, UITouchPhaseEnded, UITouchPhaseCancelled};
+        SIMSendTouch(phases[e.phase], (NSInteger)e.touch_id, CGPointMake(e.x, e.y), MIN(now, sent + clockOffset));
+        break;
+      }
+      case SIMLINK_TURN: {
+        NSString *problem = started ? SIMHostTurn((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}}, e.by_app) : @"the app has not started";
+        if (problem) simlink_reply_error(link, e.request_id, problem.UTF8String); else simlink_reply_ok(link, e.request_id);
+        break;
+      }
+      case SIMLINK_TREE:
+        if (started) { SIMFrame(); ReplyTree(link, e.request_id); }
+        else simlink_reply_error(link, e.request_id, "the app has not started");
+        break;
+      case SIMLINK_APPEARANCE:
+        SIMHostSetDarkMode(e.dark != 0);
+        if (e.request_id) simlink_reply_ok(link, e.request_id);
+        break;
+      case SIMLINK_TEXT: case SIMLINK_KEY: {
+        NSString *t = e.text ? @(e.text) : @"";
+        if (started) { if (e.type == SIMLINK_TEXT) SIMHostType(t); else SIMHostKey(t); }
+        if (e.request_id) simlink_reply_ok(link, e.request_id);
+        break;
+      }
+      case SIMLINK_IDLE: [waiting addObject:@(e.request_id)]; break;
+      default:
+        if (e.request_id && !simlink_serve(link, &e)) simlink_reply_error(link, e.request_id, "not supported by UIKit yet");
+    }
+  }
+  if (more < 0) { sr_drawing_wait(); return NO; }
+  if (started) {
+    double t0 = SIMNow();
+    SIMFrame();
+    double t1 = SIMNow();
+    // Straight into the memory that the viewer reads.
+    sr_drawing_wait();
+    double t2 = SIMNow(), drawTime = gDrawTime;
+    gDrawStart = t2;
+    BOOL drew = SIMRenderStart(Memory, Drawn, link);
+    if (drew) FrameTimes(t1 - t0, drawTime, SIMNow() - t1);
+    quiet = drew || SIMFiniteAnimations > 0 || !SIMFrameWorkIsIdle() ? 0 : quiet + 1;
+    // The second one also has what the main queue and timers did after the first.
+    if (quiet > 1) {
+      for (NSNumber *n in waiting) simlink_reply_ok(link, n.longLongValue);
+      [waiting removeAllObjects];
+    }
+  }
+  if (started) shown++;
+  return YES;
+}
+
+// Unit tests that need the app run inside it, called from here and not from a frame, so that they can wait while the app goes on.
+static void (*gGuest)(void);
+void SIMWhenStarted(void (*guest)(void)) { gGuest = guest; }
+// One frame for a guest that waits. NO before there is an app.
+BOOL SIMPump(void) {
+  static BOOL inside;
+  if (!started || inside) return started;
+  inside = YES;
+  @autoreleasepool {
+    if (!Turn()) exit(0);
+    [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate date]];
+  }
+  inside = NO;
+  return YES;
+}
+
 int SIMRunWithViewer(NSString *principal, NSString *delegate) {
   simlink *link = gLink = simlink_connect(NULL);
   if (!link) { fprintf(stderr, "Could not connect to the viewer.\n"); return 1; }
   SIMAskToTurn = AskToTurn;
+  gPrincipal = principal; gDelegate = delegate;
   NSString *name = NSProcessInfo.processInfo.processName;
   simlink_hello(link, name.UTF8String, (NSBundle.mainBundle.bundleIdentifier ?: name).UTF8String,
                 (LandscapeOnly(@"iphone") ? SIMLINK_LANDSCAPE_PHONE : 0) | (LandscapeOnly(@"ipad") ? SIMLINK_LANDSCAPE_PAD : 0));
-  NSMutableArray<NSNumber *> *waiting = [NSMutableArray new];
-  BOOL started = NO;
-  double clockOffset = NAN;  // from the viewer's touch clock to ours
-  double frameStart = 0;
-  int quiet = 0;  // frames in a row that had nothing new to show
   for (;;) @autoreleasepool {
-    // Frames start 1/60 s apart, not that long after a late one. After a pause the count starts again.
-    double now = SIMNow();
-    double due = frameStart + 1 / 60.0;
-    frameStart = due <= now && now < due + 1 / 60.0 ? due : now;
-    simlink_event e;
-    int more;
-    while ((more = simlink_next(link, &e)) == 1) {
-      quiet = 0;
-      if (e.request_id) sr_drawing_wait();  // an answer comes after the frames before it
-      switch (e.type) {
-        case SIMLINK_CONFIGURE:
-          if (started) break;
-          SIMHostSetDevice((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}});
-          SIMHostSetDarkMode(e.dark != 0);
-          SIMStartApp(principal, delegate);
-          started = YES;
-          break;
-        case SIMLINK_TOUCH: {
-          if (!started) break;
-          double now = SIMNow(), sent = e.time_ms / 1000;
-          // The smallest delay seen is the best estimate of the clocks' difference.
-          if (isnan(clockOffset) || now - sent < clockOffset) clockOffset = now - sent;
-          static const UITouchPhase phases[] = {UITouchPhaseBegan, UITouchPhaseMoved, UITouchPhaseEnded, UITouchPhaseCancelled};
-          SIMSendTouch(phases[e.phase], (NSInteger)e.touch_id, CGPointMake(e.x, e.y), MIN(now, sent + clockOffset));
-          break;
-        }
-        case SIMLINK_TURN: {
-          NSString *problem = started ? SIMHostTurn((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}}, e.by_app) : @"the app has not started";
-          if (problem) simlink_reply_error(link, e.request_id, problem.UTF8String); else simlink_reply_ok(link, e.request_id);
-          break;
-        }
-        case SIMLINK_TREE:
-          if (started) { SIMFrame(); ReplyTree(link, e.request_id); }
-          else simlink_reply_error(link, e.request_id, "the app has not started");
-          break;
-        case SIMLINK_APPEARANCE:
-          SIMHostSetDarkMode(e.dark != 0);
-          if (e.request_id) simlink_reply_ok(link, e.request_id);
-          break;
-        case SIMLINK_TEXT: case SIMLINK_KEY: {
-          NSString *t = e.text ? @(e.text) : @"";
-          if (started) { if (e.type == SIMLINK_TEXT) SIMHostType(t); else SIMHostKey(t); }
-          if (e.request_id) simlink_reply_ok(link, e.request_id);
-          break;
-        }
-        case SIMLINK_IDLE: [waiting addObject:@(e.request_id)]; break;
-        default:
-          if (e.request_id && !simlink_serve(link, &e)) simlink_reply_error(link, e.request_id, "not supported by UIKit yet");
-      }
-    }
-    if (more < 0) { sr_drawing_wait(); return 0; }
-    if (started) {
-      double t0 = SIMNow();
-      SIMFrame();
-      double t1 = SIMNow();
-      // Straight into the memory that the viewer reads.
-      sr_drawing_wait();
-      double t2 = SIMNow(), drawTime = gDrawTime;
-      gDrawStart = t2;
-      BOOL drew = SIMRenderStart(Memory, Drawn, link);
-      if (drew) FrameTimes(t1 - t0, drawTime, SIMNow() - t1);
-      quiet = drew || SIMFiniteAnimations > 0 || !SIMFrameWorkIsIdle() ? 0 : quiet + 1;
-      // The second one also has what the main queue and timers did after the first.
-      if (quiet > 1) {
-        for (NSNumber *n in waiting) simlink_reply_ok(link, n.longLongValue);
-        [waiting removeAllObjects];
-      }
-    }
+    if (!Turn()) return 0;
+    if (gGuest && shown > 2) { void (*guest)(void) = gGuest; gGuest = NULL; guest(); }
     double left = 1 / 60.0 - (SIMNow() - frameStart);
     // Serve the main queue and timers until the next frame is due.
     [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:MAX(0, left)]];

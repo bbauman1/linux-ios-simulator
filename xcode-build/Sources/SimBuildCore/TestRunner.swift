@@ -194,7 +194,8 @@ public struct TestScan {
     /// Both exit with 69 if there is nothing to run, as Swift Testing itself does.
     ///
     /// UI tests get another XCTestCase and are run by XCTestAdditions.
-    public static func runner(_ cases: [Case], usesSwiftTesting: Bool, ui: Bool = false) -> String {
+    /// With `host`, the name of the app's main function, `--simbuild-in-app` runs the tests inside the app.
+    public static func runner(_ cases: [Case], usesSwiftTesting: Bool, ui: Bool = false, host: String? = nil) -> String {
         var text = """
         // Written by simbuild.
         import Foundation
@@ -232,9 +233,17 @@ public struct TestScan {
         return text + """
             return result
         }
-
+        \(host.map { "\n@_silgen_name(\"\($0)\") private func simbuildApp(_: Int32, _: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Int32\n" } ?? "")
         @main @MainActor struct SimbuildTestRunner {
             static func main() {
+                \(host == nil ? "run()" : """
+                if XCTestHost.isInside { XCTestHost.enter(app: simbuildApp) { MainActor.assumeIsolated { run() } } }
+                let arguments = Array(CommandLine.arguments.dropFirst())
+                if arguments.contains("--simbuild-in-app"), let code = XCTestHost.run(arguments.filter { $0 != "--simbuild-in-app" }) { exit(code) }
+                run()
+                """.replacingOccurrences(of: "\n", with: "\n        "))
+            }
+            static func run() -> Never {
                 if CommandLine.arguments.contains("--simbuild-xctest") {
                     let tests = simbuildTests(ProcessInfo.processInfo.environment["SIMBUILD_TEST_FILTER"] ?? "")
                     if tests.isEmpty { exit(69) }

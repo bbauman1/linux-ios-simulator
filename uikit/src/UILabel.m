@@ -18,11 +18,12 @@
 - (void)setBaselineAdjustment:(UIBaselineAdjustment)b { _baselineAdjustment = b; [self setNeedsDisplay]; }
 - (void)simChanged { [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
 - (NSString *)text { return _attributed ? _attributed.string : _text; }
-- (void)setText:(NSString *)t { _text = [t copy]; _attributed = nil; [self simChanged]; }
+// The same again changes nothing, or a label that gets its text in layoutSubviews would ask for another layout each time.
+- (void)setText:(NSString *)t { if (!_attributed && (t == _text || [t isEqualToString:_text])) return; _text = [t copy]; _attributed = nil; [self simChanged]; }
 - (NSAttributedString *)attributedText { return _attributed ?: (_text ? [self simStyled] : nil); }
 - (void)setAttributedText:(NSAttributedString *)a { _attributed = [a copy]; _text = nil; [self simChanged]; }
 - (UIFont *)font { return _font ?: (_font = [UIFont systemFontOfSize:UIFont.labelFontSize]); }
-- (void)setFont:(UIFont *)f { _font = f; [self simChanged]; }
+- (void)setFont:(UIFont *)f { if (f && [f isEqual:_font]) return; _font = f; [self simChanged]; }
 - (void)simTextSizeChanged {
   if (!_adjustsFontForContentSizeCategory) return;
   if (_font) self.font = [_font simFontIn:self.traitCollection];
@@ -36,16 +37,16 @@
   }
 }
 - (UIColor *)textColor { return _textColor ?: UIColor.labelColor; }
-- (void)setTextColor:(UIColor *)c { _textColor = c; [self setNeedsDisplay]; }
+- (void)setTextColor:(UIColor *)c { if (c && c == _textColor) return; _textColor = c; [self setNeedsDisplay]; }
 - (void)setShadowColor:(UIColor *)c { _shadowColor = c; [self setNeedsDisplay]; }
 - (void)setShadowOffset:(CGSize)s { _shadowOffset = s; [self setNeedsDisplay]; }
 - (void)setHighlighted:(BOOL)h { _highlighted = h; [self setNeedsDisplay]; }
 - (void)setHighlightedTextColor:(UIColor *)c { _highlightedTextColor = c; [self setNeedsDisplay]; }
 - (void)setEnabled:(BOOL)e { _enabled = e; [self setNeedsDisplay]; }
-- (void)setTextAlignment:(NSTextAlignment)a { _textAlignment = a; [self setNeedsDisplay]; }
-- (void)setLineBreakMode:(NSLineBreakMode)m { _lineBreakMode = m; [self simChanged]; }
-- (void)setNumberOfLines:(NSInteger)n { _numberOfLines = n; [self simChanged]; }
-- (void)setPreferredMaxLayoutWidth:(CGFloat)w { _preferredMaxLayoutWidth = w; [self simChanged]; }
+- (void)setTextAlignment:(NSTextAlignment)a { if (a == _textAlignment) return; _textAlignment = a; [self setNeedsDisplay]; }
+- (void)setLineBreakMode:(NSLineBreakMode)m { if (m == _lineBreakMode) return; _lineBreakMode = m; [self simChanged]; }
+- (void)setNumberOfLines:(NSInteger)n { if (n == _numberOfLines) return; _numberOfLines = n; [self simChanged]; }
+- (void)setPreferredMaxLayoutWidth:(CGFloat)w { if (w == _preferredMaxLayoutWidth) return; _preferredMaxLayoutWidth = w; [self simChanged]; }
 
 // The text with the label's font and colour wherever a run has none.
 - (NSAttributedString *)simStyled {
