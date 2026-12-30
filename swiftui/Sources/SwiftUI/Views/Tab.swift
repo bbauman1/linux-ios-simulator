@@ -94,10 +94,10 @@ extension Tab {
     public func customizationID(_ id: String) -> Self { self }
 }
 extension View {
-    public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
-    public func badge(_ label: LocalizedStringKey?) -> some View { badge(label.map { Text($0) }) }
+    nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
+    nonisolated public func badge(_ label: LocalizedStringKey?) -> some View { badge(label.map { Text($0) }) }
     /// Shown on tabs. List rows do not show theirs yet.
-    public func badge(_ label: Text?) -> some View { transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].badge = label } } }
+    nonisolated public func badge(_ label: Text?) -> some View { transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].badge = label } } }
 }
 
 // MARK: - Bar visibility
@@ -112,12 +112,12 @@ struct TabBarHiddenKey: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() || value }
 }
 extension View {
-    public func toolbarVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
+    nonisolated public func toolbarVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
         let hides = visibility == .hidden
         return transformPreference(BarKey.self) { if hides, bars.contains(where: { $0.bar != .tab && $0.bar != .bottom }) { $0.isHidden = true }; if hides, bars.contains(.bottomBar) { $0.hidesBottomBar = true } }
             .transformPreference(TabBarHiddenKey.self) { if hides, bars.contains(.tabBar) { $0 = true } }
     }
-    public func toolbar(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View { toolbarVisibility(visibility, for: bars.first ?? .automatic) }
+    nonisolated public func toolbar(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View { toolbarVisibility(visibility, for: bars.first ?? .automatic) }
 }
 
 // MARK: - The small tab bar and its accessory
@@ -138,30 +138,30 @@ extension EnvironmentValues {
 }
 extension View {
     /// When the tab bar shrinks to one button. Only in the iOS 27 look.
-    public func tabBarMinimizeBehavior(_ behavior: TabBarMinimizeBehavior) -> some View { environment(\.tabBarMinimizeBehavior, behavior) }
+    nonisolated public func tabBarMinimizeBehavior(_ behavior: TabBarMinimizeBehavior) -> some View { environment(\.tabBarMinimizeBehavior, behavior) }
     /// A view on glass above the tab bar, or between its parts while the bar is small. Only in the iOS 27 look.
-    public func tabViewBottomAccessory<C: View>(@ViewBuilder content: () -> C) -> some View { environment(\.tabAccessory, AnyView(content())) }
-    public func tabViewBottomAccessory<C: View>(isEnabled: Bool, @ViewBuilder content: () -> C) -> some View { environment(\.tabAccessory, isEnabled ? AnyView(content()) : nil) }
+    nonisolated public func tabViewBottomAccessory<C: View>(@ViewBuilder content: () -> C) -> some View { environment(\.tabAccessory, AnyView(content())) }
+    nonisolated public func tabViewBottomAccessory<C: View>(isEnabled: Bool, @ViewBuilder content: () -> C) -> some View { environment(\.tabAccessory, isEnabled ? AnyView(content()) : nil) }
 }
 
 // MARK: - Bar backgrounds and the window's look
 
 extension View {
     /// Only navigation bars change. Tab bars keep their own background.
-    public func toolbarBackground<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View {
+    nonisolated public func toolbarBackground<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View {
         let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
         return transformPreference(BarKey.self) { if applies { $0.background = AnyShapeStyle(style) } }
     }
-    public func toolbarBackgroundVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
+    nonisolated public func toolbarBackgroundVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
         let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
         return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility } }
     }
-    public func toolbarBackground(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
+    nonisolated public func toolbarBackground(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
         let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
         return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility } }
     }
     /// Sets the look of the whole window, or of the sheet that the view is in.
-    public func preferredColorScheme(_ scheme: ColorScheme?) -> some View { preference(key: PreferredSchemeKey.self, value: scheme) }
+    nonisolated public func preferredColorScheme(_ scheme: ColorScheme?) -> some View { preference(key: PreferredSchemeKey.self, value: scheme) }
 }
 struct PreferredSchemeKey: PreferenceKey {
     static var defaultValue: ColorScheme? { nil }
@@ -184,10 +184,10 @@ public struct TabSection<Header: View, Content: View>: View {
 /// Where the tabs would be after someone rearranged them, which is not possible here.
 public struct TabViewCustomization: Equatable, Codable, Sendable { public init() {}; public mutating func resetSectionOrder() {}; public mutating func resetVisibility() {} }
 extension View {
-    public func tabViewCustomization(_ customization: Binding<TabViewCustomization>?) -> some View { self }
-    public func tabViewSidebarHeader<V: View>(@ViewBuilder content: () -> V) -> some View { self }
-    public func tabViewSidebarFooter<V: View>(@ViewBuilder content: () -> V) -> some View { self }
-    public func tabViewSidebarBottomBar<V: View>(@ViewBuilder content: () -> V) -> some View { self }
+    nonisolated public func tabViewCustomization(_ customization: Binding<TabViewCustomization>?) -> some View { self }
+    nonisolated public func tabViewSidebarHeader<V: View>(@ViewBuilder content: () -> V) -> some View { self }
+    nonisolated public func tabViewSidebarFooter<V: View>(@ViewBuilder content: () -> V) -> some View { self }
+    nonisolated public func tabViewSidebarBottomBar<V: View>(@ViewBuilder content: () -> V) -> some View { self }
     /// Mirrors content under a sidebar, which a phone has not.
-    public func backgroundExtensionEffect() -> some View { self }
+    nonisolated public func backgroundExtensionEffect() -> some View { self }
 }

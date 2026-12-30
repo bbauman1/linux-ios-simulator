@@ -154,6 +154,7 @@ how dashes fall and what a progress ring shows. `scripts/capture_path.sh` writes
 `scripts/capture.py --rtl` runs the same flows mirrored, with the launch arguments `-AppleTextDirection YES
 -NSForceRightToLeftWritingDirection YES`. The texts stay English. It writes `<app>/reference/<device>-rtl`, in light
 appearance and without clips. Fixed positions in `flow.json` are mirrored too.
+In `03-contacts-swiftui` the mirrored full swipe stops at the Delete button instead of deleting the row.
 
 ## flow.json
 

@@ -38,8 +38,8 @@ public protocol DynamicViewContent<Data>: View {
 extension ForEach: DynamicViewContent where Content: View {}
 extension View {
     /// Keeps a row where it is.
-    public func moveDisabled(_ isDisabled: Bool) -> some View { trait { if isDisabled { $0.isMoveDisabled = true } } }
-    public func deleteDisabled(_ isDisabled: Bool) -> some View { trait { if isDisabled { $0.isDeleteDisabled = true } } }
+    nonisolated public func moveDisabled(_ isDisabled: Bool) -> some View { trait { if isDisabled { $0.isMoveDisabled = true } } }
+    nonisolated public func deleteDisabled(_ isDisabled: Bool) -> some View { trait { if isDisabled { $0.isDeleteDisabled = true } } }
 }
 extension ForEach: PrimitiveView where Content: View {
     func makeNode(_ context: NodeContext) -> Node { ForEachNode<Data, ID, Content>(context) }

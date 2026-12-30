@@ -69,13 +69,13 @@ private struct SymbolEffectSwitch: ViewModifier {
 private struct EffectsRemovedKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { fileprivate var symbolEffectsRemoved: Bool { get { self[EffectsRemovedKey.self] } set { self[EffectsRemovedKey.self] = newValue } } }
 extension View {
-    public func symbolEffect<T: IndefiniteSymbolEffect & SymbolEffect>(_ effect: T, options: SymbolEffectOptions = .default, isActive: Bool = true) -> some View {
+    nonisolated public func symbolEffect<T: IndefiniteSymbolEffect & SymbolEffect>(_ effect: T, options: SymbolEffectOptions = .default, isActive: Bool = true) -> some View {
         modifier(SymbolEffectSwitch(effect: effect.configuration, options: options, isActive: isActive))
     }
-    public func symbolEffect<T: DiscreteSymbolEffect & SymbolEffect, U: Equatable>(_ effect: T, options: SymbolEffectOptions = .default, value: U) -> some View {
+    nonisolated public func symbolEffect<T: DiscreteSymbolEffect & SymbolEffect, U: Equatable>(_ effect: T, options: SymbolEffectOptions = .default, value: U) -> some View {
         modifier(SymbolEffectCounter(effect: effect.configuration, options: options, value: value))
     }
-    public func symbolEffectsRemoved(_ isEnabled: Bool = true) -> some View { environment(\.symbolEffectsRemoved, isEnabled) }
+    nonisolated public func symbolEffectsRemoved(_ isEnabled: Bool = true) -> some View { environment(\.symbolEffectsRemoved, isEnabled) }
 }
 extension ContentTransition {
     /// The new symbol replaces the old one at once.

@@ -49,7 +49,7 @@ public struct DefaultGlassEffectShape: Shape {
 }
 extension View {
     /// Glass is lit along its edge as a rounded rectangle, capsule or circle. Any other shape is cut out of the box around it.
-    public func glassEffect<S: Shape>(_ glass: Glass = .regular, in shape: S = DefaultGlassEffectShape(), isEnabled: Bool = true) -> some View {
+    nonisolated public func glassEffect<S: Shape>(_ glass: Glass = .regular, in shape: S = DefaultGlassEffectShape(), isEnabled: Bool = true) -> some View {
         modifyItems { base, id, env in GlassItem(base, id: id, env: env, glass: isEnabled ? glass : .identity, shape: shape) }
     }
 }
@@ -68,8 +68,8 @@ public struct GlassEffectTransition: Sendable {
 }
 extension View {
     /// Pieces of glass keep their identity with their view, so the ID has no effect of its own yet.
-    public func glassEffectID<ID: Hashable & Sendable>(_ id: ID?, in namespace: Namespace.ID) -> some View { self }
-    @ViewBuilder public func glassEffectTransition(_ transition: GlassEffectTransition) -> some View { if let value = transition.value { self.transition(value) } else { self } }
+    nonisolated public func glassEffectID<ID: Hashable & Sendable>(_ id: ID?, in namespace: Namespace.ID) -> some View { self }
+    @ViewBuilder nonisolated public func glassEffectTransition(_ transition: GlassEffectTransition) -> some View { if let value = transition.value { self.transition(value) } else { self } }
 }
 
 public struct GlassButtonStyle: ButtonStyle {
