@@ -78,6 +78,8 @@ import Foundation
     var dragSession: DragSession?
     /// The list row that has moved aside to show its buttons.
     var openRow: (node: Int, close: () -> Void)?
+    /// The focused view, where it isn't a text field.
+    var keyFocus: KeyFocus?
     var coasting: Coasting?
     var matchedFrames = MatchedFrames()
     /// Where the views are that a screen can grow out of, and their corners.
@@ -326,9 +328,10 @@ import Foundation
     /// Types into the focused text field, as a hardware keyboard does. "\n" is the return key and "\u{8}" deletes.
     /// With `capitalizes`, sentences start with a capital.
     @discardableResult public func type(_ string: String, capitalizes: Bool = true) -> Bool {
-        guard editing.input != nil else { return false }
+        guard editing.input != nil || keyFocus != nil else { return false }
         for character in string {
-            guard let input = editing.input else { return false }
+            if press(character, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); continue }
+            guard let input = editing.input else { continue }
             let isCapital = capitalizes && editing.shift.current != .off && input.traits().capitalization == .sentences
             switch character {
             case "\u{8}": editing.deleteBackward()
