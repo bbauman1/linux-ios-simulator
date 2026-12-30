@@ -34,6 +34,14 @@ import Testing
         host.advance(to: 2.7)
         #expect(bars(host.render()).isEmpty && !host.isAdvancing)
     }
+    @Test func theAppCanFlashTheBars() {
+        let host = self.host(200, 206, ScrollView { Box("tall", 200, 824) }.scrollIndicatorsFlash(onAppear: true))
+        #expect(bars(host.render()).count == 1 && host.isAdvancing)
+        host.advance(to: 5)
+        #expect(bars(host.render()).count == 1)
+        host.advance(to: 6.1)
+        #expect(bars(host.render()).isEmpty && !host.isAdvancing)
+    }
     @Test func hiddenBarsStayAway() {
         let host = long(shows: false)
         drag(host)

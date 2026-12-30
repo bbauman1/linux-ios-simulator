@@ -146,15 +146,17 @@ extern "C" void NAME(__wrap_, FILL_PATH)(const SkPathRaw &path, SkBlitter *blitt
 namespace {
 class Pool {
 public:
-    static thread_local bool inside;
+    static thread_local bool inside, yields;
     static Pool &shared() { static Pool &p = *new Pool; return p; }
     // Several threads can each have a job at a time. From inside a job, `work` is done alone.
     void run(int count, const std::function<void(int)> &work) {
         if (count < 2 || threads_ == 0 || inside) { for (int i = 0; i < count; i++) work(i); return; }
-        Job job{&work, count};
+        // One that can wait leaves most cores to the frames.
+        Job job{&work, count, yields ? std::max(1, threads_ / 3) : threads_};
         {
             std::lock_guard<std::mutex> hold(lock_);
-            jobs_.push_back(&job);
+            // Those that can't wait come first.
+            if (yields) jobs_.push_back(&job); else jobs_.insert(jobs_.begin(), &job);
         }
         wake_.notify_all();
         help(job);
@@ -167,7 +169,7 @@ public:
 private:
     struct Job {
         const std::function<void(int)> *work;
-        int count, joined = 0;
+        int count, most, joined = 0;
         std::atomic<int> next{0};
     };
     Pool() {
@@ -179,7 +181,7 @@ private:
                 for (;;) {
                     Job *job = nullptr;
                     wake_.wait(hold, [&] {
-                        for (Job *j : jobs_) if (j->next < j->count) { job = j; return true; }
+                        for (Job *j : jobs_) if (j->next < j->count && j->joined < j->most) { job = j; return true; }
                         return false;
                     });
                     job->joined++;
@@ -203,7 +205,7 @@ private:
     std::vector<Job *> jobs_;
     int threads_ = 0;
 };
-thread_local bool Pool::inside = false;
+thread_local bool Pool::inside = false, Pool::yields = false;
 
 // What one thread does alone. The parts of a parallel job count as that job.
 #define TRACE(name, ...) Trace name; if (Trace::limit() >= 0 && !Pool::inside) name.begin(__VA_ARGS__)
@@ -349,6 +351,7 @@ private:
 }  // namespace
 
 void in_parallel(int count, const std::function<void(int)> &work) { Pool::shared().run(count, work); }
+void sr_thread_yields(bool yields) { Pool::yields = yields; }
 void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key) {
     auto d = sk_make_sp<LiveDrawable>();
     d->draw = std::move(draw);
