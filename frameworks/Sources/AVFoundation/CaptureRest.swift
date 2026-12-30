@@ -16,6 +16,9 @@ open class AVCaptureAudioDataOutput: AVCaptureOutput, @unchecked Sendable {
   open private(set) weak var sampleBufferDelegate: (any AVCaptureAudioDataOutputSampleBufferDelegate)?
   open private(set) var sampleBufferCallbackQueue: DispatchQueue?
   open var audioSettings: [String: Any]! = [:]
+  let handing = Handing()
+  /// When listening began, and how many samples were handed out since
+  var heard: (Double, Int)?
   public override init() { super.init() }
   open func setSampleBufferDelegate(_ d: (any AVCaptureAudioDataOutputSampleBufferDelegate)?, queue: DispatchQueue?) { sampleBufferDelegate = d; sampleBufferCallbackQueue = queue }
   open func recommendedAudioSettingsForAssetWriter(writingTo type: AVFileType) -> [String: Any]? { nil }

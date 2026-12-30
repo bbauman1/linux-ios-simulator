@@ -202,6 +202,9 @@ for another compiler.
   the system's question appears, with the reason from the app's Info.plist. The answer stays until the app is removed. The settings here answer
   without a question; `SIM_LOCATION` with a place means yes and `SIM_LOCATION=deny` no, and `SIM_CAMERA=allow|deny` answers for the camera.
   Apps made only of SwiftUI can't show the question yet, and there the answer is yes.
+- **Camera.** As in Apple's simulator there is none, unless `SIM_CAMERA=/path/to/file` names a picture or a video. A back and a front camera then
+  see it, a video over and over: preview layers, frames, photos, movies and QR codes (`AVCaptureMetadataOutput`) work with it. The file is what
+  an upright phone sees, so 9:16 fits best; one of a very different shape is shown whole, on gray. Zoom works, light and focus change nothing.
 - **Microphone.** `SIM_MICROPHONE=allow|deny` answers the question. The microphone then hears silence. `SIM_MICROPHONE=/path/to/file` says yes
   and lets apps hear that sound file, from its start each time something begins to listen, and silence after it.
 - **Music.** `SIM_MUSIC=allow|deny` answers the question for the music library, which is empty. `SIM_MUSIC=/path/to/folder` gives access to the user's music, which is then the sound files in that folder, with the titles, artists,

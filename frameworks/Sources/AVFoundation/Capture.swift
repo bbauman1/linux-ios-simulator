@@ -3,8 +3,8 @@ import CoreMedia
 import Foundation
 import FoundationAdditions
 
-// As in Apple's simulator, there is no camera: apps find no device, and their sessions run empty. Asking to use the camera asks the user, or SIM_CAMERA
-// ("allow" or "deny") answers. SIM_MICROPHONE does the same for the microphone, or names a sound file to hear there instead of silence.
+// As in Apple's simulator, there is no camera: apps find no device, and their sessions run empty. But SIM_CAMERA can name a picture or a video
+// that a camera then shows: see Camera.swift. Asking to use the camera asks the user, or SIM_CAMERA ("allow", "deny" or a file) answers. SIM_MICROPHONE does the same for the microphone, or names a sound file to hear there instead of silence.
 
 public enum AVAuthorizationStatus: Int, Sendable { case notDetermined, restricted, denied, authorized }
 open class AVFrameRateRange: NSObject, @unchecked Sendable {
@@ -24,12 +24,22 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   public enum ExposureMode: Int, Sendable { case locked, autoExpose, continuousAutoExposure, custom }
   public enum WhiteBalanceMode: Int, Sendable { case locked, autoWhiteBalance, continuousAutoWhiteBalance }
   public final class DiscoverySession: NSObject, @unchecked Sendable {
-    public let devices: [AVCaptureDevice] = []
-    public init(deviceTypes: [DeviceType], mediaType: AVMediaType?, position: Position) {}
+    public let devices: [AVCaptureDevice]
+    public init(deviceTypes: [DeviceType], mediaType: AVMediaType?, position: Position) {
+      devices = AVCaptureDevice.all.filter { d in deviceTypes.contains(d.deviceType) && (mediaType.map(d.hasMediaType) ?? true) && (position == .unspecified || d.position == position) }
+    }
+    public var supportedMultiCamDeviceSets: [Set<AVCaptureDevice>] { [] }
   }
   private static let lock = NSLock()
   nonisolated(unsafe) private static var answers: [AVMediaType: AVAuthorizationStatus] = [:]
-  override init() { super.init() }
+  override convenience init() { self.init(nil) }
+  enum Lens: Sendable { case back, front, microphone }
+  private let lens: Lens?
+  private init(_ l: Lens?) { lens = l; super.init(); if l == .back || l == .front { activeFormat = Format(1920, 1080); activeVideoMinFrameDuration = CMTime(value: 1, timescale: 30); activeVideoMaxFrameDuration = CMTime(value: 1, timescale: 30); focusMode = .continuousAutoFocus; exposureMode = .continuousAutoExposure; whiteBalanceMode = .continuousAutoWhiteBalance } }
+  private var sees: Bool { lens == .back || lens == .front }
+  private static let cameras: [AVCaptureDevice] = Film.shared == nil ? [] : [AVCaptureDevice(.back), AVCaptureDevice(.front)]
+  private static let ears: [AVCaptureDevice] = Film.shared != nil || fixed("SIM_MICROPHONE").map { $0 != "allow" && $0 != "deny" } == true ? [AVCaptureDevice(.microphone)] : []
+  static var all: [AVCaptureDevice] { cameras + ears }
   open class func authorizationStatus(for t: AVMediaType) -> AVAuthorizationStatus { lock.lock(); defer { lock.unlock() }; return answers[t] ?? kept(t) ?? .notDetermined }
   /// What answers for a device, and where the user's answer is kept
   private class func names(_ t: AVMediaType) -> (setting: String, key: String, thing: String, purpose: String)? {
@@ -58,53 +68,111 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
     let ok = authorizationStatus(for: t) == .authorized; DispatchQueue.global().async { h(ok) }
   }
   open class func requestAccess(for t: AVMediaType) async -> Bool { await withCheckedContinuation { c in requestAccess(for: t) { c.resume(returning: $0) } } }
-  open class func `default`(for t: AVMediaType) -> AVCaptureDevice? { nil }
-  open class func `default`(_ d: DeviceType, for t: AVMediaType?, position: Position) -> AVCaptureDevice? { nil }
-  open class func devices(for t: AVMediaType) -> [AVCaptureDevice] { [] }
-  open var uniqueID: String { "" }
-  open var localizedName: String { "" }
-  open var position: Position { .unspecified }
-  open var deviceType: DeviceType { .builtInWideAngleCamera }
-  open var hasTorch: Bool { false }
-  open var hasFlash: Bool { false }
-  open var isTorchAvailable: Bool { false }
+  open class func `default`(for t: AVMediaType) -> AVCaptureDevice? { all.first { $0.hasMediaType(t) } }
+  open class func `default`(_ d: DeviceType, for t: AVMediaType?, position: Position) -> AVCaptureDevice? { DiscoverySession(deviceTypes: [d], mediaType: t, position: position).devices.first }
+  open class func devices(for t: AVMediaType) -> [AVCaptureDevice] { all.filter { $0.hasMediaType(t) } }
+  open var uniqueID: String { switch lens { case .back: "simulator.camera.back"; case .front: "simulator.camera.front"; case .microphone: "simulator.microphone"; case nil: "" } }
+  open var localizedName: String { switch lens { case .back: "Back Camera"; case .front: "Front Camera"; case .microphone: "Microphone"; case nil: "" } }
+  open var position: Position { switch lens { case .back: .back; case .front: .front; default: .unspecified } }
+  open var deviceType: DeviceType { lens == .microphone ? .microphone : .builtInWideAngleCamera }
+  open var hasTorch: Bool { lens == .back }
+  open var hasFlash: Bool { lens == .back }
+  open var isTorchAvailable: Bool { lens == .back }
   open var torchMode = TorchMode.off, focusMode = FocusMode.locked, exposureMode = ExposureMode.locked, whiteBalanceMode = WhiteBalanceMode.locked, focusPointOfInterest = CGPoint.zero, exposurePointOfInterest = CGPoint.zero, videoZoomFactor: CGFloat = 1, isSubjectAreaChangeMonitoringEnabled = false
-  open var isFocusPointOfInterestSupported: Bool { false }
-  open var isExposurePointOfInterestSupported: Bool { false }
+  open var isFocusPointOfInterestSupported: Bool { sees }
+  open var isExposurePointOfInterestSupported: Bool { sees }
   open var minExposureTargetBias: Float { 0 }
   open var maxExposureTargetBias: Float { 0 }
   open var exposureTargetBias: Float { 0 }
   open var exposureTargetOffset: Float { 0 }
   open var minAvailableVideoZoomFactor: CGFloat { 1 }
+  /// Goes there at once.
+  open func ramp(toVideoZoomFactor f: CGFloat, withRate r: Float) { videoZoomFactor = max(minAvailableVideoZoomFactor, min(maxAvailableVideoZoomFactor, f)) }
+  open func cancelVideoZoomRamp() {}
   /// In millimeters; -1 when unknown
   open var minimumFocusDistance: Int { -1 }
   open class Format: NSObject, @unchecked Sendable {
-    open var formatDescription: CMFormatDescription { CMFormatDescription(_mediaType: .video, subType: .h264, dimensions: CMVideoDimensions(width: 1920, height: 1080)) }
-    open var videoFieldOfView: Float { 0 }
-    open var videoMaxZoomFactor: CGFloat { 1 }
-    open var videoSupportedFrameRateRanges: [AVFrameRateRange] { [] }
+    open var formatDescription: CMFormatDescription { CMFormatDescription(_mediaType: .video, subType: .h264, dimensions: CMVideoDimensions(width: size.0, height: size.1)) }
+    private let size: (Int32, Int32), isReal: Bool
+    public override init() { size = (1920, 1080); isReal = false }
+    init(_ w: Int32, _ h: Int32) { size = (w, h); isReal = true }
+    open var videoFieldOfView: Float { isReal ? 70 : 0 }
+    open var videoMaxZoomFactor: CGFloat { isReal ? 16 : 1 }
+    open var videoSupportedFrameRateRanges: [AVFrameRateRange] { isReal ? [AVFrameRateRange(1, 30)] : [] }
     open var minISO: Float { 0 }
     open var maxISO: Float { 0 }
   }
-  open var formats: [Format] { [] }
+  private static let sizes = [Format(640, 480), Format(1280, 720), Format(1920, 1080), Format(1920, 1440), Format(3840, 2160)]
+  open var formats: [Format] { sees ? Self.sizes : [] }
   open var activeFormat = Format(), activeVideoMinFrameDuration = CMTime.invalid, activeVideoMaxFrameDuration = CMTime.invalid
-  open var maxAvailableVideoZoomFactor: CGFloat { 1 }
-  open func isTorchModeSupported(_ m: TorchMode) -> Bool { false }
-  open func isFocusModeSupported(_ m: FocusMode) -> Bool { false }
-  open func isExposureModeSupported(_ m: ExposureMode) -> Bool { false }
-  open func hasMediaType(_ t: AVMediaType) -> Bool { false }
-  open func lockForConfiguration() throws { throw AVError(.applicationIsNotAuthorizedToUseDevice) }
+  open var maxAvailableVideoZoomFactor: CGFloat { sees ? 16 : 1 }
+  open func isTorchModeSupported(_ m: TorchMode) -> Bool { hasTorch || m == .off && sees }
+  open func isFocusModeSupported(_ m: FocusMode) -> Bool { sees }
+  open func isExposureModeSupported(_ m: ExposureMode) -> Bool { sees && m != .custom }
+  open func hasMediaType(_ t: AVMediaType) -> Bool { t == .video && sees || t == .audio && lens == .microphone }
+  open func lockForConfiguration() throws { if lens != nil { return }; throw AVError(.applicationIsNotAuthorizedToUseDevice) }
   open func unlockForConfiguration() {}
 }
-open class AVCaptureInput: NSObject, @unchecked Sendable {}
-open class AVCaptureDeviceInput: AVCaptureInput, @unchecked Sendable { public let device: AVCaptureDevice; public init(device: AVCaptureDevice) throws { self.device = device } }
-open class AVCaptureOutput: NSObject, @unchecked Sendable { open func connection(with t: AVMediaType) -> AVCaptureConnection? { nil }; open var connections: [AVCaptureConnection] { [] } }
+open class AVCaptureInput: NSObject, @unchecked Sendable {
+  open class Port: NSObject, @unchecked Sendable {
+    public unowned let input: AVCaptureInput, mediaType: AVMediaType
+    open var isEnabled = true
+    init(_ i: AVCaptureInput, _ t: AVMediaType) { input = i; mediaType = t }
+  }
+  open var ports: [Port] { [] }
+}
+open class AVCaptureDeviceInput: AVCaptureInput, @unchecked Sendable {
+  public let device: AVCaptureDevice
+  public init(device: AVCaptureDevice) throws {
+    self.device = device; super.init()
+    for t in [AVMediaType.video, .audio] where device.hasMediaType(t) {
+      if AVCaptureDevice.authorizationStatus(for: t) == .notDetermined { AVCaptureDevice.requestAccess(for: t) { _ in } }
+      if AVCaptureDevice.authorizationStatus(for: t) == .denied { throw AVError(.applicationIsNotAuthorizedToUseDevice) }
+    }
+  }
+  private lazy var own = [AVMediaType.video, .audio].filter(device.hasMediaType).map { Port(self, $0) }
+  open override var ports: [Port] { own }
+}
+open class AVCaptureOutput: NSObject, @unchecked Sendable {
+  /// The connection to the running session's camera or microphone, if there is one
+  fileprivate(set) var made: AVCaptureConnection?
+  open func connection(with t: AVMediaType) -> AVCaptureConnection? { made.flatMap { $0.type == t || t == .metadataObject && self is AVCaptureMetadataOutput ? $0 : nil } }
+  open var connections: [AVCaptureConnection] { made.map { [$0] } ?? [] }
+  weak var session: AVCaptureSession?
+  /// How a new connection turns the picture: outputs give it as the sensor sees it.
+  var firstAngle: Int { self is AVCaptureVideoDataOutput || self is AVCaptureMetadataOutput ? 0 : 90 }
+  var wants: AVMediaType { self is AVCaptureAudioDataOutput ? .audio : .video }
+  fileprivate func join(_ s: AVCaptureSession?) {
+    session = s
+    guard let s, wants == .audio ? s.listens : s.camera != nil else { made = nil; return }
+    if made == nil { made = AVCaptureConnection(self, nil, firstAngle, wants) }
+    made!.inputPorts = s.inputs.flatMap(\.ports).filter { $0.mediaType == wants }
+  }
+}
+public enum AVCaptureVideoStabilizationMode: Int, Sendable { case off, standard, cinematic, cinematicExtended, previewOptimized, cinematicExtendedEnhanced, auto = -1 }
 public enum AVCaptureVideoOrientation: Int, Sendable { case portrait = 1, portraitUpsideDown, landscapeRight, landscapeLeft }
 open class AVCaptureConnection: NSObject, @unchecked Sendable {
-  open var isEnabled = true, videoOrientation = AVCaptureVideoOrientation.portrait, isVideoMirrored = false, automaticallyAdjustsVideoMirroring = true, videoRotationAngle: CGFloat = 0
-  open var isVideoOrientationSupported: Bool { false }
-  open var isVideoMirroringSupported: Bool { false }
-  open func isVideoRotationAngleSupported(_ a: CGFloat) -> Bool { false }
+  open private(set) weak var output: AVCaptureOutput?
+  open private(set) weak var videoPreviewLayer: AVCaptureVideoPreviewLayer?
+  open fileprivate(set) var inputPorts: [AVCaptureInput.Port] = []
+  let type: AVMediaType
+  /// Clockwise, from the sensor that lies on its side
+  private(set) var angle: Int
+  init(_ o: AVCaptureOutput?, _ l: AVCaptureVideoPreviewLayer?, _ a: Int, _ t: AVMediaType = .video) { output = o; videoPreviewLayer = l; angle = a; type = t }
+  private var isVideo: Bool { type == .video }
+  open var isEnabled = true, automaticallyAdjustsVideoMirroring = true, isVideoMirrored = false
+  open var isActive: Bool { isEnabled && (output?.session ?? videoPreviewLayer?.session)?.isRunning == true }
+  open var preferredVideoStabilizationMode = AVCaptureVideoStabilizationMode.off
+  open var activeVideoStabilizationMode: AVCaptureVideoStabilizationMode { .off }
+  open var isVideoStabilizationSupported: Bool { false }
+  open var videoOrientation: AVCaptureVideoOrientation {
+    get { switch angle { case 0: .landscapeRight; case 180: .landscapeLeft; case 270: .portraitUpsideDown; default: .portrait } }
+    set { angle = switch newValue { case .portrait: 90; case .portraitUpsideDown: 270; case .landscapeRight: 0; case .landscapeLeft: 180 } }
+  }
+  open var videoRotationAngle: CGFloat { get { CGFloat(angle) } set { if isVideoRotationAngleSupported(newValue) { angle = Int(newValue) } } }
+  open var isVideoOrientationSupported: Bool { isVideo }
+  open var isVideoMirroringSupported: Bool { isVideo }
+  open func isVideoRotationAngleSupported(_ a: CGFloat) -> Bool { isVideo && [0, 90, 180, 270].contains(a) }
 }
 open class AVCaptureSession: _AVObject, @unchecked Sendable {
   public struct Preset: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
@@ -115,41 +183,122 @@ open class AVCaptureSession: _AVObject, @unchecked Sendable {
   open private(set) var isRunning = false { didSet { changed() } }
   public override init() { super.init() }
   open func canSetSessionPreset(_ p: Preset) -> Bool { true }
-  open func canAddInput(_ i: AVCaptureInput) -> Bool { !inputs.contains { $0 === i } }
+  open func canAddInput(_ i: AVCaptureInput) -> Bool {
+    !inputs.contains { $0 === i } && !(camera != nil && (i as? AVCaptureDeviceInput)?.device.hasMediaType(.video) == true)
+  }
   open func canAddOutput(_ o: AVCaptureOutput) -> Bool { !outputs.contains { $0 === o } }
-  open func addInput(_ i: AVCaptureInput) { inputs.append(i) }
-  open func addOutput(_ o: AVCaptureOutput) { outputs.append(o) }
-  open func removeInput(_ i: AVCaptureInput) { inputs.removeAll { $0 === i } }
-  open func removeOutput(_ o: AVCaptureOutput) { outputs.removeAll { $0 === o } }
+  open func addInput(_ i: AVCaptureInput) { inputs.append(i); connect() }
+  open func addOutput(_ o: AVCaptureOutput) { outputs.append(o); connect() }
+  open func removeInput(_ i: AVCaptureInput) { inputs.removeAll { $0 === i }; connect() }
+  open func removeOutput(_ o: AVCaptureOutput) { outputs.removeAll { $0 === o }; o.join(nil); connect() }
   open func beginConfiguration() {}
   open func commitConfiguration() {}
-  open func startRunning() { isRunning = true; NotificationCenter.default.post(name: Self.didStartRunningNotification, object: self) }
-  open func stopRunning() { isRunning = false; NotificationCenter.default.post(name: Self.didStopRunningNotification, object: self) }
+  private let sinkLock = NSLock()
+  private var clock: CameraClock?, feeds: [any CameraSink] = [], previews: [CameraPreview] = []
+  /// What the camera and the microphone feed now
+  var sinks: [any CameraSink] { sinkLock.withLock { feeds } }
+  private func connect() {
+    outputs.forEach { $0.join(self) }
+    sinkLock.withLock {
+      previews.removeAll { $0.layer == nil }
+      feeds = outputs.filter { $0.made != nil }.compactMap { $0 as? any CameraSink } + (camera == nil ? [] : previews)
+      if isRunning, !feeds.isEmpty { if clock == nil { clock = CameraClock(self) } } else { clock?.stop(); clock = nil }
+    }
+  }
+  func add(_ p: CameraPreview) { sinkLock.withLock { previews.append(p) }; connect() }
+  func remove(_ p: CameraPreview) { sinkLock.withLock { previews.removeAll { $0 === p } }; p.rest(); connect() }
+  open var connections: [AVCaptureConnection] { outputs.flatMap(\.connections) + (camera == nil ? [] : sinkLock.withLock { previews.map(\.connection) }) }
+  open func startRunning() { isRunning = true; connect(); NotificationCenter.default.post(name: Self.didStartRunningNotification, object: self) }
+  deinit { clock?.stop() }
+  open func stopRunning() { isRunning = false; connect(); NotificationCenter.default.post(name: Self.didStopRunningNotification, object: self) }
 }
 open class AVCaptureVideoPreviewLayer: CALayer, @unchecked Sendable {
-  open var session: AVCaptureSession?
-  open var videoGravity = AVLayerVideoGravity.resizeAspect
-  open var connection: AVCaptureConnection? { nil }
+  private var held: AVCaptureSession?, preview: CameraPreview?
+  open var session: AVCaptureSession? {
+    get { held }
+    set {
+      guard newValue !== held else { return }
+      if let preview { held?.remove(preview) }
+      held = newValue; contents = nil
+      if let held { let p = preview ?? CameraPreview(self); preview = p; held.add(p) }
+    }
+  }
+  deinit { if let preview { held?.remove(preview) } }
+  open func setSessionWithNoConnection(_ s: AVCaptureSession) { held = s }
+  open var isPreviewing: Bool { contents != nil && held?.isRunning == true }
+  open var videoGravity = AVLayerVideoGravity.resizeAspect { didSet { fit() } }
+  open var connection: AVCaptureConnection? { held?.camera == nil ? nil : preview?.connection }
   public convenience init(session: AVCaptureSession) { self.init(); self.session = session }
-  open func captureDevicePointConverted(fromLayerPoint p: CGPoint) -> CGPoint { bounds.isEmpty ? .zero : CGPoint(x: p.x / bounds.width, y: p.y / bounds.height) }
-  open func layerPointConverted(fromCaptureDevicePoint p: CGPoint) -> CGPoint { CGPoint(x: p.x * bounds.width, y: p.y * bounds.height) }
-  open func metadataOutputRectConverted(fromLayerRect r: CGRect) -> CGRect { bounds.isEmpty ? .zero : CGRect(x: r.minX / bounds.width, y: r.minY / bounds.height, width: r.width / bounds.width, height: r.height / bounds.height) }
-  open func transformedMetadataObject(for o: AVMetadataObject) -> AVMetadataObject? { o }
+  public convenience init(sessionWithNoConnection s: AVCaptureSession) { self.init(); setSessionWithNoConnection(s) }
+  private func fit() { contentsGravity = videoGravity == .resize ? .resize : videoGravity == .resizeAspectFill ? .resizeAspectFill : .resizeAspect; masksToBounds = true }
+  func see(_ image: CGImage?, _ part: CGRect?) {
+    guard held?.isRunning == true else { return }
+    if let image { if contents == nil { fit() }; contents = image }
+    if let part, part != contentsRect { contentsRect = part }
+  }
+  /// Where the whole picture lies in the layer, also what is outside of it. Without a camera it is the layer itself.
+  private var place: CGRect {
+    guard let s = held, s.camera != nil, videoGravity != .resize, !bounds.isEmpty, let c = preview?.connection else { return bounds }
+    let (w, h) = s.view(c).size, size = CGSize(width: w, height: h)
+    if videoGravity != .resizeAspectFill { return AVMakeRect(aspectRatio: size, insideRect: bounds) }
+    let k = max(bounds.width / size.width, bounds.height / size.height)
+    return CGRect(x: bounds.midX - size.width * k / 2, y: bounds.midY - size.height * k / 2, width: size.width * k, height: size.height * k)
+  }
+  private var isMirrored: Bool { preview.map { $0.connection.automaticallyAdjustsVideoMirroring ? held?.camera?.position == .front : $0.connection.isVideoMirrored } ?? false }
+  private var turn: Int { held?.camera == nil ? 0 : preview?.connection.angle ?? 0 }
+  /// Points on the camera's side go from 0 to 1 on the sensor, which lies on its side.
+  open func captureDevicePointConverted(fromLayerPoint p: CGPoint) -> CGPoint {
+    let r = place; if r.isEmpty { return .zero }
+    var u = (p.x - r.minX) / r.width; let v = (p.y - r.minY) / r.height
+    if isMirrored { u = 1 - u }
+    return switch turn { case 90: CGPoint(x: v, y: 1 - u); case 180: CGPoint(x: 1 - u, y: 1 - v); case 270: CGPoint(x: 1 - v, y: u); default: CGPoint(x: u, y: v) }
+  }
+  open func layerPointConverted(fromCaptureDevicePoint p: CGPoint) -> CGPoint {
+    let r = place
+    var (u, v) = switch turn { case 90: (1 - p.y, p.x); case 180: (1 - p.x, 1 - p.y); case 270: (p.y, 1 - p.x); default: (p.x, p.y) }
+    if isMirrored { u = 1 - u }
+    u = r.minX + u * r.width; v = r.minY + v * r.height
+    return CGPoint(x: u, y: v)
+  }
+  private static func around(_ a: CGPoint, _ b: CGPoint) -> CGRect { CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y)) }
+  open func metadataOutputRectConverted(fromLayerRect r: CGRect) -> CGRect {
+    Self.around(captureDevicePointConverted(fromLayerPoint: r.origin), captureDevicePointConverted(fromLayerPoint: CGPoint(x: r.maxX, y: r.maxY)))
+  }
+  open func layerRectConverted(fromMetadataOutputRect r: CGRect) -> CGRect {
+    Self.around(layerPointConverted(fromCaptureDevicePoint: r.origin), layerPointConverted(fromCaptureDevicePoint: CGPoint(x: r.maxX, y: r.maxY)))
+  }
+  open func transformedMetadataObject(for o: AVMetadataObject) -> AVMetadataObject? {
+    guard let code = o as? AVMetadataMachineReadableCodeObject, let text = code.stringValue else { return o }
+    let new = AVMetadataMachineReadableCodeObject(code.type, text, code.corners.map(layerPointConverted(fromCaptureDevicePoint:))); new.at = code.at
+    return new
+  }
 }
 open class AVMetadataObject: NSObject, @unchecked Sendable {
   public struct ObjectType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
     public static let qr = Self(rawValue: "org.iso.QRCode"), ean13 = Self(rawValue: "org.gs1.EAN-13"), ean8 = Self(rawValue: "org.gs1.EAN-8"), upce = Self(rawValue: "org.gs1.UPC-E"), code39 = Self(rawValue: "org.iso.Code39"), code39Mod43 = Self(rawValue: "org.iso.Code39Mod43"), code93 = Self(rawValue: "com.intermec.Code93"), code128 = Self(rawValue: "org.iso.Code128"), pdf417 = Self(rawValue: "org.iso.PDF417"), aztec = Self(rawValue: "org.iso.Aztec"), dataMatrix = Self(rawValue: "org.iso.DataMatrix"), itf14 = Self(rawValue: "org.gs1.ITF14"), interleaved2of5 = Self(rawValue: "org.ansi.Interleaved2of5"), face = Self(rawValue: "face") }
-  public let type: ObjectType, bounds: CGRect, time = CMTime.invalid, duration = CMTime.invalid
+  public let type: ObjectType, bounds: CGRect, duration = CMTime.invalid
+  var at = CMTime.invalid
+  open var time: CMTime { at }
   init(type: ObjectType, bounds: CGRect) { self.type = type; self.bounds = bounds }
 }
-open class AVMetadataMachineReadableCodeObject: AVMetadataObject, @unchecked Sendable { open var stringValue: String? { nil }; open var corners: [CGPoint] { [] } }
+open class AVMetadataMachineReadableCodeObject: AVMetadataObject, @unchecked Sendable {
+  open private(set) var stringValue: String?, corners: [CGPoint] = []
+  override init(type: ObjectType, bounds: CGRect) { super.init(type: type, bounds: bounds) }
+  init(_ type: ObjectType, _ text: String, _ corners: [CGPoint]) {
+    let xs = corners.map(\.x), ys = corners.map(\.y)
+    super.init(type: type, bounds: CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!))
+    stringValue = text; self.corners = corners
+  }
+}
 public protocol AVCaptureMetadataOutputObjectsDelegate: NSObjectProtocol { func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) }
 extension AVCaptureMetadataOutputObjectsDelegate { public func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {} }
 open class AVCaptureMetadataOutput: AVCaptureOutput, @unchecked Sendable {
   open private(set) weak var metadataObjectsDelegate: (any AVCaptureMetadataOutputObjectsDelegate)?
   open private(set) var metadataObjectsCallbackQueue: DispatchQueue?
   open var metadataObjectTypes: [AVMetadataObject.ObjectType]! = [], rectOfInterest = CGRect(x: 0, y: 0, width: 1, height: 1)
-  open var availableMetadataObjectTypes: [AVMetadataObject.ObjectType] { [] }
+  open var availableMetadataObjectTypes: [AVMetadataObject.ObjectType] { made == nil ? [] : [.qr] }
+  let reels = ReelHolder(), handing = Handing()
+  var count = 0, seen: [AVMetadataMachineReadableCodeObject] = [], told = false
   open func setMetadataObjectsDelegate(_ d: (any AVCaptureMetadataOutputObjectsDelegate)?, queue: DispatchQueue?) { metadataObjectsDelegate = d; metadataObjectsCallbackQueue = queue }
 }
 public protocol AVCaptureVideoDataOutputSampleBufferDelegate: NSObjectProtocol {
@@ -164,7 +313,9 @@ open class AVCaptureVideoDataOutput: AVCaptureOutput, @unchecked Sendable {
   open private(set) weak var sampleBufferDelegate: (any AVCaptureVideoDataOutputSampleBufferDelegate)?
   open var availableVideoPixelFormatTypes: [OSType] { [kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_32BGRA] }
   open var videoSettings: [String: Any]! = [:], alwaysDiscardsLateVideoFrames = true
-  open func setSampleBufferDelegate(_ d: (any AVCaptureVideoDataOutputSampleBufferDelegate)?, queue: DispatchQueue?) { sampleBufferDelegate = d }
+  open func setSampleBufferDelegate(_ d: (any AVCaptureVideoDataOutputSampleBufferDelegate)?, queue: DispatchQueue?) { sampleBufferDelegate = d; sampleBufferCallbackQueue = queue }
+  open private(set) var sampleBufferCallbackQueue: DispatchQueue?
+  let reels = ReelHolder(), handing = Handing()
 }
 open class AVCapturePhotoSettings: NSObject, @unchecked Sendable {
   open var flashMode = AVCaptureDevice.FlashMode.off, isHighResolutionPhotoEnabled = false
@@ -174,14 +325,33 @@ open class AVCapturePhotoSettings: NSObject, @unchecked Sendable {
   public override init() { super.init() }
   public convenience init(format: [String: Any]?) { self.init() }
 }
-open class AVCapturePhoto: NSObject, @unchecked Sendable { override init() { super.init() }; open func fileDataRepresentation() -> Data? { nil }; open func cgImageRepresentation() -> CGImage? { nil } }
-/// The settings that a picture was taken with. No picture is ever taken, so apps only name this type.
+open class AVCapturePhoto: NSObject, @unchecked Sendable {
+  private let image: CGImage?, turned: UInt32
+  open private(set) var resolvedSettings: AVCaptureResolvedPhotoSettings, timestamp: CMTime
+  open var photoCount: Int { 1 }
+  open var isRawPhoto: Bool { false }
+  override convenience init() { self.init(nil, 1, AVCaptureResolvedPhotoSettings(uniqueID: 0), .invalid) }
+  init(_ i: CGImage?, _ t: UInt32, _ s: AVCaptureResolvedPhotoSettings, _ at: CMTime) { image = i; turned = t; resolvedSettings = s; timestamp = at }
+  open var metadata: [String: Any] { image.map { ["Orientation": Int(turned), "PixelWidth": $0.width, "PixelHeight": $0.height] } ?? [:] }
+  /// A JPEG file, whatever the settings say
+  open func fileDataRepresentation() -> Data? {
+    guard let image else { return nil }
+    let data = NSMutableData()
+    guard let to = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(to, image, [kCGImagePropertyOrientation as String: Int(turned), kCGImageDestinationLossyCompressionQuality as String: 0.9] as CFDictionary)
+    return CGImageDestinationFinalize(to) ? data as Data : nil
+  }
+  open func cgImageRepresentation() -> CGImage? { image }
+  open func previewCGImageRepresentation() -> CGImage? { nil }
+  open var pixelBuffer: CVPixelBuffer? { nil }
+}
+/// The settings that a picture was taken with
 open class AVCaptureResolvedPhotoSettings: NSObject, @unchecked Sendable {
   public let uniqueID: Int64
-  open var photoDimensions: CMVideoDimensions { CMVideoDimensions() }
+  open private(set) var photoDimensions = CMVideoDimensions()
   open var isFlashEnabled: Bool { false }
   open var expectedPhotoCount: Int { 1 }
-  init(uniqueID: Int64) { self.uniqueID = uniqueID }
+  init(uniqueID: Int64, _ size: CMVideoDimensions = CMVideoDimensions()) { self.uniqueID = uniqueID; photoDimensions = size }
 }
 public protocol AVCapturePhotoCaptureDelegate: NSObjectProtocol {
   func photoOutput(_ output: AVCapturePhotoOutput, willBeginCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings)
@@ -199,9 +369,26 @@ extension AVCapturePhotoCaptureDelegate {
 }
 open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
   open var isHighResolutionCaptureEnabled = false
-  open var supportedFlashModes: [AVCaptureDevice.FlashMode] { [] }
-  open var availablePhotoCodecTypes: [AVVideoCodecType] { [] }
+  open var supportedFlashModes: [AVCaptureDevice.FlashMode] { session?.camera?.hasFlash == true ? [.off, .on, .auto] : [.off].filter { _ in made != nil } }
+  open var availablePhotoCodecTypes: [AVVideoCodecType] { made == nil ? [] : [.hevc, .jpeg] }
   open func capturePhoto(with s: AVCapturePhotoSettings, delegate d: any AVCapturePhotoCaptureDelegate) { 
+    if let session, session.isRunning, let made {
+      let (w, h) = session.sessionPreset == .photo ? (4032, 3024) : session.sensor, t = Film.seconds, d = _Sent(d)
+      let settings = AVCaptureResolvedPhotoSettings(uniqueID: s.uniqueID, CMVideoDimensions(width: Int32(w), height: Int32(h)))
+      DispatchQueue.main.async {
+        d.value.photoOutput(self, willBeginCaptureFor: settings)
+        d.value.photoOutput(self, willCapturePhotoFor: settings)
+        d.value.photoOutput(self, didCapturePhotoFor: settings)
+      }
+      return DispatchQueue.global(qos: .userInitiated).async {
+        let photo = AVCapturePhoto.take(session, made, settings, at: t)
+        DispatchQueue.main.async {
+          let error = photo == nil ? AVError(.unknown) : nil
+          d.value.photoOutput(self, didFinishProcessingPhoto: photo ?? AVCapturePhoto(), error: error)
+          d.value.photoOutput(self, didFinishCaptureFor: settings, error: error)
+        }
+      }
+    }
     let settings = AVCaptureResolvedPhotoSettings(uniqueID: s.uniqueID), error = AVError(.sessionNotRunning)
     DispatchQueue.main.async {
       d.photoOutput(self, didFinishProcessingPhoto: AVCapturePhoto(), error: error)

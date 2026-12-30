@@ -9,7 +9,7 @@ public struct AVMediaType: RawRepresentable, Hashable, Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
   public init(_ rawValue: String) { self.rawValue = rawValue }
-  public static let video = Self("vide"), audio = Self("soun"), text = Self("text"), subtitle = Self("sbtl"), closedCaption = Self("clcp"), metadata = Self("meta"), muxed = Self("muxx"), timecode = Self("tmcd"), depthData = Self("dpth"), haptic = Self("hapt")
+  public static let video = Self("vide"), audio = Self("soun"), text = Self("text"), subtitle = Self("sbtl"), closedCaption = Self("clcp"), metadata = Self("meta"), muxed = Self("muxx"), timecode = Self("tmcd"), depthData = Self("dpth"), metadataObject = Self("mobj"), haptic = Self("hapt")
 }
 public struct AVFileType: RawRepresentable, Hashable, Sendable {
   public let rawValue: String
@@ -27,7 +27,7 @@ public struct AVLayerVideoGravity: RawRepresentable, Hashable, Sendable {
 public let AVFoundationErrorDomain = "AVFoundationErrorDomain"
 public struct AVError: Error, CustomNSError, LocalizedError, Hashable, Sendable {
   public enum Code: Int, Sendable {
-    case unknown = -11800, outOfMemory = -11801, sessionNotRunning = -11803, deviceAlreadyUsedByAnotherSession = -11804, noDataCaptured = -11805, sessionConfigurationChanged = -11806, diskFull = -11807, failedToLoadMediaData = -11849, deviceWasDisconnected = -11808
+    case unknown = -11800, maximumDurationReached = -11810, maximumFileSizeReached = -11811, outOfMemory = -11801, sessionNotRunning = -11803, deviceAlreadyUsedByAnotherSession = -11804, noDataCaptured = -11805, sessionConfigurationChanged = -11806, diskFull = -11807, failedToLoadMediaData = -11849, deviceWasDisconnected = -11808
     case mediaServicesWereReset = -11819, exportFailed = -11820, decodeFailed = -11821, invalidSourceMedia = -11822, fileAlreadyExists = -11823, contentIsProtected = -11831, noImageAtTime = -11832, decoderNotFound = -11833, encoderNotFound = -11834
     case contentIsNotAuthorized = -11835, applicationIsNotAuthorized = -11836, operationNotSupportedForAsset = -11838, serverIncorrectlyConfigured = -11850, applicationIsNotAuthorizedToUseDevice = -11852, fileFormatNotRecognized = -11828, operationCancelled = -11878, invalidVideoComposition = -11841, compositionTrackSegmentsNotContiguous = -11824
   }
