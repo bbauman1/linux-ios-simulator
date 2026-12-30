@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 255,
-   "branch": "uikit/core",
-   "sha": "accdf66d707292a5f94d2c5e06ced2f35ed5e581",
-   "title": "Phones on their side, title menus and menus of controls",
-   "since": 1798606575.6819527
-  },
-  {
    "pr": 256,
    "branch": "glass/bottom-bar",
    "sha": "01f35a698401d066af11f87fc57db05b044918e8",
@@ -16,13 +9,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "d422e9e7",
-  "prs": [
-   255
-  ],
-  "since": 1798606769.836464,
-  "beat": 1798607234.5066614
- },
+ "test": null,
  "limit": null
 }
