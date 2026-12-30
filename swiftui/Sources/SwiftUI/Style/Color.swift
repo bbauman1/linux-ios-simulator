@@ -447,6 +447,7 @@ public struct AnyGradient: PaintableStyle, Hashable {
     public init(_ gradient: Gradient) { self.gradient = gradient }
     func paint(in env: EnvironmentValues) -> Paint { .linear(gradient.resolve(env), .top, .bottom) }
 }
+extension Gradient: PaintableStyle { func paint(in env: EnvironmentValues) -> Paint { AnyGradient(self).paint(in: env) } }
 public struct LinearGradient: PaintableStyle, View, PrimitiveView {
     public typealias Body = Never
     let gradient: Gradient, startPoint: UnitPoint, endPoint: UnitPoint

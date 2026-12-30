@@ -81,3 +81,23 @@ import Testing
     let h = phone(Image("flavors/box", bundle: Bundle(path: folder.path)))
     #expect(h.labels == ["flavors/box"])
 }
+
+@MainActor @Suite struct SampleAppTests {
+    @Test func proxiesKnowTheScrollViewAroundThem() {
+        var seen: CGRect?, named: CGRect?, none: CGRect? = .zero
+        let h = host(200, 300, ScrollView {
+            Color.red.frame(height: 50)
+            GeometryReader { space in
+                let _ = (seen, none, named) = (space.bounds(of: .scrollView), space.bounds(of: .named("other")), space.bounds(of: .named("page")))
+                Color.blue
+            }
+            .frame(height: 100)
+        }.coordinateSpace(.named("page")))
+        _ = h.render()
+        #expect(seen?.size == CGSize(width: 200, height: 300) && (seen?.minY ?? 0) < -49 && named?.size == seen?.size && none == nil)
+    }
+    @Test func scenePaddingAndSmallStyles() {
+        let h = host(200, 100, Rectangle().fill(Gradient(colors: [.red, .blue])).clipShape(.containerRelative).accessibilityElement().accessibilityLabel("bar").frame(height: 20).scenePadding(.horizontal))
+        #expect(h.element(label: "bar")?.frame == [16, 40, 168, 20])
+    }
+}
