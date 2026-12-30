@@ -70,3 +70,9 @@ public func CFErrorGetCode(_ error: CFError!) -> CFIndex { error.code }
 public func CFErrorCopyUserInfo(_ error: CFError!) -> CFDictionary! { NSDictionary(dictionary: error.userInfo) }
 public func CFErrorCopyDescription(_ error: CFError!) -> CFString! { error.localizedDescription as NSString }
 public typealias CFErrorDomain = CFString
+
+// CFNetwork's names for the versions of HTTP
+nonisolated(unsafe) public let kCFHTTPVersion1_0: CFString = "HTTP/1.0"
+nonisolated(unsafe) public let kCFHTTPVersion1_1: CFString = "HTTP/1.1"
+nonisolated(unsafe) public let kCFHTTPVersion2_0: CFString = "HTTP/2.0"
+nonisolated(unsafe) public let kCFHTTPVersion3_0: CFString = "HTTP/3.0"

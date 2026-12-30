@@ -121,6 +121,8 @@ import Foundation
 @_spi(Host) @MainActor public final class Interaction {
     public var isEnabled = true
     public var onTap: (() -> Void)?
+    /// Where the finger is while `onTap` runs, in the window and in the view. Nil when something else than a finger set it off.
+    var tapPlace: (window: CGPoint, view: CGPoint)?
     public var tapCount = 1
     public var onPress: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?

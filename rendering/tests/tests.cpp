@@ -728,6 +728,14 @@ static void glass_layers() {
     };
     CHECK(contrast(SR_GLASS_REGULAR) > 10);
     CHECK(contrast(SR_GLASS_FROSTED) <= 3);
+    // Next to the screen, with only the shadow in sight, as while a screen slides in: nothing but the shadow is drawn.
+    for (double x : {202., -122.}) {
+        SrLayer *r = box(sr_rect(0, 0, 200, 200), white);
+        glass(sr_rect(x, 70, 120, 60), 30, SR_GLASS_REGULAR, r);
+        Pixels q = render(r, 200, 200, 2);
+        CHECK(is(q.at(200, 200), 255, 255, 255) && is(q.at(x > 0 ? 0 : 399, 200), 255, 255, 255) && q.at(x > 0 ? 399 : 0, 200)[0] > 200);
+        sr_release(r);
+    }
     // The lens is clear in the middle, and bends only what is near its rim.
     sr_layer_set_number(g, SR_GLASS, SR_GLASS_LENS);
     {
@@ -1618,9 +1626,64 @@ static void erasing() {
     }
 }
 
+// A large picture is drawn in strips on several cores. It has the pixels of one drawn at once.
+static void strips() {
+    constexpr int side = 640;  // the strips are 192 rows high
+    std::vector<uint8_t> pixels[2];
+    SrLayer *root = box({{0, 0}, {320, 320}}, {.9, .95, 1, 1});
+    for (int i = 0; i < 12; i++) {
+        SrLayer *card = box({{10. + i % 3 * 100, 5. + i / 3 * 78}, {90, 70}}, {i / 12., .4, 1 - i / 12., 1}, root);
+        sr_layer_set_number(card, SR_CORNER_RADIUS, 14);
+        sr_layer_set_number(card, SR_SHADOW_OPACITY, .4);
+        sr_layer_set_number(card, SR_SHADOW_RADIUS, i % 4 == 3 ? 45 : 8);
+        if (i % 5 == 1) sr_layer_set_number(card, SR_OPACITY, .6);
+    }
+    glass({{30, 60}, {200, 70}}, 30, SR_GLASS_REGULAR, root);
+    SrPath *oval = sr_path_create();
+    sr_path_add_ellipse(oval, {{20, 20}, {270, 250}});
+    for (int whole = 0; whole < 2; whole++) {
+        pixels[whole].resize(side * side * 4);
+        SrContext *c = whole ? sr_context_create_bitmap_on(pixels[1].data(), side, side, side * 4, SR_PIXELS_RGBA, 2) : sr_context_create_bitmap(side, side, 2);
+        sr_layer_render(root, c, 0);
+        sr_context_save(c);
+        sr_context_clip_path(c, oval, false);
+        SrMaterial thin = sr_material_system(SR_MATERIAL_THIN, false);
+        SrPath *panel = sr_path_create();
+        sr_path_add_rect(panel, {{60, 80}, {200, 130}});
+        sr_context_fill_material(c, panel, false, &thin, 1);
+        sr_context_begin_filter_layer(c, 6, nullptr);
+        sr_context_set_fill_color(c, red);
+        sr_context_draw_path(c, oval, SR_DRAW_FILL);
+        sr_context_begin_layer(c);
+        sr_context_fill_material(c, panel, false, &thin, 1);
+        sr_context_end_layer(c);
+        sr_context_end_layer(c);
+        sr_context_restore(c);
+        sr_context_rotate(c, .1);
+        sr_context_set_shadow(c, {3, 4}, 20, {0, 0, 0, .5});
+        sr_context_set_fill_color(c, green);
+        sr_context_fill_rect(c, {{120, 40}, {40, 220}});
+        sr_release(panel);
+        if (!whole) {
+            SrImage *i = sr_context_copy_image(c);
+            CHECK(sr_image_read_rgba(i, pixels[0].data(), side * 4, true));
+            sr_release(i);
+        }
+        sr_release(c);
+    }
+    int most = 0, other = 0, drawn = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) {
+        const int d = std::abs(pixels[0][i] - pixels[1][i]);
+        most = std::max(most, d), other += d > 0, drawn += pixels[0][i] != pixels[0][i % 4];
+    }
+    std::printf("strips: %d of %zu values differ, by at most %d\n", other, pixels[0].size(), most);
+    CHECK(most <= 1 && drawn > side * side);
+    sr_release(oval);
+    sr_release(root);
+}
+
 int main() {
-    erasing();
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

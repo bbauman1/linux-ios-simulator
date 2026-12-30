@@ -45,6 +45,7 @@ JetBrains Mono, Liberation, DejaVu, Noto and Noto Color Emoji. Each package has 
 its CommonCrypto. `setup` does not install Mesa yet.
 HEIC and AVIF pictures are read by [libheif](https://github.com/strukturag/libheif) and [libde265](https://github.com/strukturag/libde265) (LGPL-3.0)
 and libaom (BSD), if those packages are installed. The renderer loads libheif while an app runs.
+`frameworks/` loads the system's OpenSSL 3 for connections with TLS in Network, and Brotli (MIT) and liblzma (public domain) in Compression, if they are installed.
 The English hyphenation patterns (`hyphen-en-us`) are read from their own file while an app runs.
 
 ## In a ready-made package

@@ -1,0 +1,465 @@
+{
+ "role": "application",
+ "label": "StoreUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Cart",
+                 "value": null,
+                 "frame": [
+                  0,
+                  53.667,
+                  393,
+                  96
+                 ],
+                 "children": [
+                  {
+                   "role": "heading",
+                   "label": "Cart",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    307.333,
+                    101.333,
+                    69.667,
+                    40.667
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  393,
+                  852
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    393,
+                    852
+                   ],
+                   "children": [
+                    {
+                     "role": "scrollView",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      393,
+                      852
+                     ],
+                     "children": [
+                      {
+                       "role": "scrollView",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        149.667,
+                        353,
+                        852
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": "emptyCart",
+                         "value": "",
+                         "frame": [
+                          20,
+                          149.667,
+                          353,
+                          44.333
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": "Your cart is empty",
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            215,
+                            161.667,
+                            138,
+                            20.333
+                           ],
+                           "children": []
+                          },
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            149.667,
+                            353,
+                            44.333
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              20,
+                              149.667,
+                              353,
+                              44.333
+                             ],
+                             "children": []
+                            }
+                           ]
+                          },
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            193.667,
+                            353,
+                            0.333
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "role": "scrollIndicator",
+                       "label": "Vertical scroll bar, 1 page",
+                       "identifier": null,
+                       "value": "0%",
+                       "frame": [
+                        -24,
+                        103,
+                        30,
+                        666
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          3,
+                          477,
+                          3,
+                          289.0
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "scrollIndicator",
+                       "label": "Horizontal scroll bar, 1 page",
+                       "identifier": null,
+                       "value": "100%",
+                       "frame": [
+                        49.333,
+                        736,
+                        294.333,
+                        30
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          52.333,
+                          763,
+                          288.333,
+                          3
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "scrollIndicator",
+                       "label": "Vertical scroll bar, 1 page",
+                       "identifier": null,
+                       "value": "0%",
+                       "frame": [
+                        -24,
+                        103,
+                        30,
+                        666
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          3,
+                          477,
+                          3,
+                          289.0
+                         ],
+                         "children": []
+                        }
+                       ]
+                      },
+                      {
+                       "role": "scrollIndicator",
+                       "label": "Horizontal scroll bar, 1 page",
+                       "identifier": null,
+                       "value": "100%",
+                       "frame": [
+                        49.333,
+                        736,
+                        294.333,
+                        30
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          52.333,
+                          763,
+                          288.333,
+                          3
+                         ],
+                         "children": []
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": "Tab Bar",
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            769,
+            393,
+            83
+           ],
+           "children": [
+            {
+             "role": "radioButton",
+             "label": "Shop",
+             "identifier": null,
+             "value": 0,
+             "frame": [
+              199,
+              770,
+              192,
+              48
+             ],
+             "children": []
+            },
+            {
+             "role": "radioButton",
+             "label": "Cart",
+             "identifier": null,
+             "value": 1,
+             "frame": [
+              2,
+              770,
+              193,
+              48
+             ],
+             "children": [
+              {
+               "role": "image",
+               "label": "shopping cart",
+               "identifier": "cart",
+               "value": null,
+               "frame": [
+                82.333,
+                775,
+                31.667,
+                26.667
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

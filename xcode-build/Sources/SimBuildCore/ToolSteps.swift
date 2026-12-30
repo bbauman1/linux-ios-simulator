@@ -116,8 +116,10 @@ public enum ToolSteps {
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged"].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?."].contains { text.contains($0) }
             || text.contains(#/\bUI[A-Z]|\.(keyboardType|textContentType)\(/#)
+            // An override that an extension declares
+            || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // These bring UIKit along, and their delegates need it.
             || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }
@@ -127,14 +129,16 @@ public enum ToolSteps {
     ///
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
-    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false,
+    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false,
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
         for path in paths where !keepConditions {
             guard let text = readText(path) else { continue }
             let conditions = rewritePlatformConditions(text)
-            guard let rewritten = rewriteSubmoduleImports(conditions ?? text) ?? conditions else { continue }
+            let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
+            let networking = (separateNetworking ? qualifyNetworking(imports ?? text) : nil) ?? imports
+            guard let rewritten = (hasUIKit ? importUIKit(networking ?? text) : nil) ?? networking else { continue }
             let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
             try Files.writeIfChanged(rewritten, to: copy)
             copies[path] = copy
@@ -217,6 +221,32 @@ public enum ToolSteps {
             return result
         }
         return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// Apple's StoreKit and other frameworks with screens bring UIKit along. Ours don't, so files that rely on it get the import, on
+    /// the same line.
+    static func importUIKit(_ text: String) -> String? {
+        let frameworks: Set = ["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"]
+        guard frameworks.contains(where: text.contains) else { return nil }
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let names = lines.map { $0.contains("import ") ? ImportReport.swiftImport($0[...]) : nil }
+        guard !names.contains("UIKit") else { return nil }
+        var changed = false
+        for (index, name) in names.enumerated() {
+            guard let name, frameworks.contains(name), let range = lines[index].range(of: "import \(name)") else { continue }
+            guard lines[index][range.upperBound...].first.map({ $0.isWhitespace || $0 == ";" }) ?? true else { continue }
+            lines[index].insert(contentsOf: "; import UIKit", at: range.upperBound)
+            changed = true
+        }
+        return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// Turns `Foundation.URLRequest` into `FoundationNetworking.URLRequest`, which is where Linux has it.
+    static func qualifyNetworking(_ text: String) -> String? {
+        guard text.contains("Foundation.") else { return nil }
+        let pattern = #/\bFoundation\.(URLRequest|URLResponse|HTTPURLResponse|URLSession\w*|URLCache|CachedURLResponse|URLCredential\w*|URLProtectionSpace|URLAuthenticationChallenge\w*|URLProtocol\w*|HTTPCookie\w*|NSURLRequest|NSMutableURLRequest)\b/#
+        let result = text.replacing(pattern) { "FoundationNetworking.\($0.1)" }
+        return result == text ? nil : result
     }
 
     /// Turns `import UIKit.UIImage` into `import UIKit`. Apple's modules are C modules with a part for each header. Ours are

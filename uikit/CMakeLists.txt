@@ -15,7 +15,7 @@ set(OBJC_WARNINGS -Wno-unused-function -Werror=objc-method-access -Werror=incomp
 target_compile_options(UIKit PUBLIC "$<$<COMPILE_LANGUAGE:OBJC>:${OBJC_FLAGS}>"
   PRIVATE -Wall "$<$<COMPILE_LANGUAGE:OBJC>:${OBJC_WARNINGS}>")
 target_link_directories(UIKit PUBLIC ${GNUSTEP_PREFIX}/lib)
-target_link_libraries(UIKit PUBLIC gnustep-base objc dispatch BlocksRuntime m)
+target_link_libraries(UIKit PUBLIC gnustep-base objc dispatch BlocksRuntime m z)
 target_link_options(UIKit PUBLIC -fuse-ld=lld -Wl,-rpath,${GNUSTEP_PREFIX}/lib,-rpath,${CMAKE_BINARY_DIR})
 
 set(SIMLINK_DIR "" CACHE PATH "viewer/link; with it, apps started by the viewer connect to it")
