@@ -356,7 +356,8 @@ public enum ToolSteps {
     /// camera are built as for a device.
     static func isAboutCamera(_ text: String) -> Bool {
         guard text.contains("targetEnvironment(simulator)") else { return false }
-        if text.contains("AVCapture") || text.contains("CVMetalTexture") { return true }
+        // Whatever handles the camera's pictures has to agree on how they are read, so all files with pixel buffers count.
+        if ["AVCapture", "CVMetalTexture", "cvMetalTexture", "CVPixelBuffer", "CVImageBuffer", "CMSampleBuffer"].contains(where: text.contains) { return true }
         // A list of pages, for example, that leaves out the one for the camera: the word stands right beside the condition.
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
         return lines.indices.contains { line in

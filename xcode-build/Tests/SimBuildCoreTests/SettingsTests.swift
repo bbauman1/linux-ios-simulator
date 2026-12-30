@@ -143,14 +143,15 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         try Data(condition.utf8).write(to: URL(fileURLWithPath: folder + "/b.swift"))
         try Data(("case .camera:\n" + condition).utf8).write(to: URL(fileURLWithPath: folder + "/c.swift"))
         try Data((condition + "\n\n\n\nlet camera = 1").utf8).write(to: URL(fileURLWithPath: folder + "/d.swift"))
-        try Data("abcd".map { "\(folder)/\($0).swift" }.joined(separator: " ").utf8).write(to: URL(fileURLWithPath: folder + "/list"))
+        try Data((condition + "func load(_ b: CVPixelBuffer) { }").utf8).write(to: URL(fileURLWithPath: folder + "/e.swift"))
+        try Data("abcde".map { "\(folder)/\($0).swift" }.joined(separator: " ").utf8).write(to: URL(fileURLWithPath: folder + "/list"))
         func answers(_ hasCamera: Bool) throws -> [String] {
             try ToolSteps.prepareSources(list: folder + "/list", folder: folder + "/copies", overlay: folder + "/overlay", hasCamera: hasCamera)
             return try FileManager.default.contentsOfDirectory(atPath: folder + "/copies").filter { $0.hasSuffix(".swift") }
                 .sorted { $0.suffix(7) < $1.suffix(7) }.map { try String(contentsOfFile: folder + "/copies/" + $0, encoding: .utf8).contains("#if true") ? "simulator" : "device" }
         }
-        #expect(try answers(true) == ["device", "simulator", "device", "simulator"])
-        #expect(try answers(false) == ["simulator", "simulator", "simulator", "simulator"])
+        #expect(try answers(true) == ["device", "simulator", "device", "simulator", "device"])
+        #expect(try answers(false) == ["simulator", "simulator", "simulator", "simulator", "simulator"])
     }
 
     @Test func commandsKeepTheirCharacters() {
