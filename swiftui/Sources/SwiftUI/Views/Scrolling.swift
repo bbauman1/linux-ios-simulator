@@ -187,10 +187,11 @@ final class ScrollItem: UnaryItem {
         var inner = context.moved(by: area.origin)
         inner.viewport = ScrollViewport(visible: CGRect(x: origin.x, y: origin.y + collapsed, width: rect.width, height: rect.height - collapsed), position: position, limit: limit, axes: axes, move: setOffset)
         let corner = CGPoint(x: context.origin.x + rect.minX, y: context.origin.y + rect.minY + collapsed)
-        inner.spaces[ScrollSpace.any] = corner
-        if axes.contains(.horizontal) { inner.spaces[ScrollSpace.horizontal] = corner }
+        let seen = CGSize(width: rect.width, height: rect.height - collapsed)
+        (inner.spaces[ScrollSpace.any], inner.spaceSizes[ScrollSpace.any]) = (corner, seen)
+        if axes.contains(.horizontal) { (inner.spaces[ScrollSpace.horizontal], inner.spaceSizes[ScrollSpace.horizontal]) = (corner, seen) }
         if axes.contains(.vertical) {
-            inner.spaces[ScrollSpace.vertical] = corner
+            (inner.spaces[ScrollSpace.vertical], inner.spaceSizes[ScrollSpace.vertical]) = (corner, seen)
             inner.scrollTop = context.origin.y + rect.minY
             // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
             inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
