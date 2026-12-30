@@ -16,6 +16,19 @@ final class Counter: CALayer {
     override class func needsDisplay(forKey key: String) -> Bool { key == "frameNumber" || super.needsDisplay(forKey: key) }
     override func display() { Counter.drawn += 1 }
 }
+// As Lottie follows its animations.
+final class Follower: CALayer {
+    @objc private var animationProgress: CGFloat = 0
+    override init() { super.init() }
+    override init(layer: Any) { super.init(layer: layer) }
+    required init?(coder: NSCoder) { nil }
+    func start() {
+        let run = CABasicAnimation(keyPath: #keyPath(animationProgress))
+        run.fromValue = 0; run.toValue = 1; run.duration = 2; run.timeOffset = 0.5; run.speed = 0
+        add(run, forKey: #keyPath(animationProgress))
+    }
+    var shown: CGFloat { (presentation() ?? self).animationProgress }
+}
 class Badge: UIView {
     let words: String
     override init(frame: CGRect) { words = "made by its type"; super.init(frame: frame) }
@@ -39,6 +52,13 @@ func name<T: UIView>(_: T.Type) -> String { T.description() }
         check(layer.frameNumber == 2.5 && layer.title == "a", "values of a layer's own properties")
         layer.displayIfNeeded()
         check(Counter.drawn == 1, "a property that needs a redraw: \(Counter.drawn)")
+        let follower = Follower()
+        follower.start()
+        check(abs(follower.shown - 0.25) < 0.001, "a layer's own property in its animation: \(follower.shown)")
+        let move = CABasicAnimation(keyPath: "frameNumber")
+        move.fromValue = 0; move.toValue = 10; move.duration = 1; move.timeOffset = 0.3; move.speed = 0
+        layer.add(move, forKey: "move")
+        check(abs((layer.presentation()?.frameNumber ?? 0) - 3) < 0.01 && layer.frameNumber == 2.5, "an animated property that Core Animation keeps: \(layer.presentation()?.frameNumber ?? -1)")
         check(make(Badge.self).words == "made by its type" && make(Badge.self).frame.width == 5, "a view made from its type")
         check(name(Badge.self).hasSuffix(".Badge"), name(Badge.self))
         let stack = Stack(frame: CGRect(x: 0, y: 0, width: 10, height: 10))

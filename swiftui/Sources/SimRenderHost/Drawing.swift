@@ -29,7 +29,20 @@ import Foundation
         return PixelImage(width: width, height: height, rgba: pixels)
     }
     private var memory: [UInt8] = []
+    /// The last few mesh gradients. One that rests keeps its picture, and what the engine keeps for that picture stays good too.
+    private var meshes: [(mesh: Paint.Mesh, width: Int, height: Int, image: OpaquePointer)] = []
+    private func picture(of mesh: Paint.Mesh, width: Int, height: Int) -> OpaquePointer? {
+        if let known = meshes.firstIndex(where: { $0.width == width && $0.height == height && $0.mesh == mesh }) {
+            meshes.append(meshes.remove(at: known))
+        } else {
+            guard let image = mesh.numbers({ sr_image_create_mesh($0, $1, $2, $3, $4, $5, $6, Int32(width), Int32(height)) }) else { return nil }
+            if meshes.count == 6 { sr_release(UnsafeMutableRawPointer(meshes.removeFirst().image)) }
+            meshes.append((mesh, width, height, image))
+        }
+        return meshes.last?.image
+    }
     deinit {
+        for known in meshes { sr_release(UnsafeMutableRawPointer(known.image)) }
         for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
     }
 
@@ -587,10 +600,8 @@ import Foundation
             // Without a rim inside the view there is no sharp detail, so half the points are enough and the engine smooths the rest.
             let scale = mesh.fillsItsView ? 0.5 : 3, most = mesh.fillsItsView ? 256.0 : 1200
             let width = Int(min(max(size.width * scale, 2), most)), height = Int(min(max(size.height * scale, 2), most))
-            let image = mesh.pixels(width: width, height: height).withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(width), Int32(height), Int64(width * 4), true, 1) }
-            guard let image else { break }
+            guard let image = picture(of: mesh, width: width, height: height) else { break }
             sr_context_draw_image(context, image, SrRect(CGRect(origin: .zero, size: size)))
-            sr_release(UnsafeMutableRawPointer(image))
         case .shader(let shader, let opacity):
             withShader(shader, size) {
                 sr_context_set_alpha(context, opacity)

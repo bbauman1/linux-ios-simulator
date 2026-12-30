@@ -2978,6 +2978,7 @@ static void pictures_by_rows() {
             px.push_back((uint8_t)a);
         }
         for (int y = 0; y < 30; y++) for (int x = 10; x < 13; x++) std::memcpy(&px[(size_t)(y * 24 + x) * 4], &px[(size_t)(y * 24 + 10) * 4], 4);  // the part that stretches
+        if (scene % 4 == 1) for (int y = 9; y < 12; y++) std::memset(&px[(size_t)(y * 24 + 10) * 4], 0, 12);  // nothing in the middle, as in an outline
         SrImage *i = sr_image_create_rgba(px.data(), 24, 30, 24 * 4, true, 1);
         const uint32_t start = seed;
         for (int direct = 0; direct < 2; direct++) {
@@ -3299,6 +3300,17 @@ static void blended_rows() {
     }
 }
 // A layer with one drawing blends without a layer around it. One with an empty sublayer goes the long way, and looks the same.
+static void empty_masked_layers() {
+    SrLayer *root = box(sr_rect(0, 0, 40, 40), none), *held = box(sr_rect(0, 0, 40, 40), none, root), *inner = box(sr_rect(0, 0, 40, 40), red, held), *mask = box(sr_rect(0, 0, 20, 40), blue);
+    sr_layer_set_mask(held, mask);
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 0, 0) && is(render(root, 40, 40, 1).at(30, 10), 255, 255, 255));
+    sr_layer_set_number(inner, SR_HIDDEN, 1);
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
+    SrLayer *deep = box(sr_rect(5, 5, 10, 10), green, box(sr_rect(0, 0, 20, 20), none, held));  // seen again as soon as anything further in draws
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 0, 255, 0));
+    (void)deep;
+    sr_release(mask); sr_release(root);
+}
 static void blending_layers() {
     std::vector<uint8_t> v(40 * 30 * 4);
     for (int i = 0; i < 40 * 30; i++) v[i * 4 + 3] = (i % 40) * 6, v[i * 4] = v[i * 4 + 3] / 2, v[i * 4 + 1] = v[i * 4 + 3] * (i / 40) / 30;
@@ -3377,6 +3389,159 @@ static void own_memory() {
     sr_release(on);
     sr_release(plain);
     sr_release(root);
+}
+// Soft circles in groups that fade and blend: the blur's layer does that itself, with the same pixels as a picture of it that is blended afterwards.
+static void blended_blurs() {
+    const int w = 500, h = 1300;
+    auto circle = [](SrContext *c, int i) {
+        sr_context_begin_filter_layer(c, 24, nullptr);
+        sr_context_set_fill_color(c, {i % 2 ? 1. : .1, .3 * (i % 3), i % 2 ? .2 : 1, i % 4 ? 1 : .6});
+        SrPath *path = sr_path_create();
+        sr_path_add_ellipse(path, {{-60. + 90 * (i % 4), -40. + 110 * i}, {260, 260}});
+        sr_context_draw_path(c, path, SR_DRAW_FILL);
+        sr_release(path);
+        sr_context_end_layer(c);
+    };
+    const SrBlendMode modes[] = {SR_BLEND_SCREEN, SR_BLEND_PLUS_LIGHTER, SR_BLEND_MULTIPLY, SR_BLEND_NORMAL};
+    int most = 0;
+    for (const SrBlendMode mode : modes) for (const double alpha : {1., .4}) {
+        std::vector<uint8_t> pixels[2] = {std::vector<uint8_t>(w * h * 4), std::vector<uint8_t>(w * h * 4)};
+        for (int way = 0; way < 2; way++) {
+            SrContext *c = sr_context_create_bitmap(w, h, 1);
+            sr_context_set_fill_color(c, {.2, .5, .3, 1});
+            sr_context_fill_rect(c, {{0, 0}, {w, h * .7}});
+            for (int i = 0; i < 10; i++) {
+                sr_context_save(c);
+                sr_context_set_blend_mode(c, mode);
+                sr_context_set_alpha(c, alpha);
+                if (way) {
+                    SrContext *own = sr_context_create_bitmap(w, h, 1);
+                    circle(own, i);
+                    SrImage *image = sr_context_copy_image(own);
+                    sr_context_draw_image(c, image, {{0, 0}, {w, h}});
+                    sr_release(image), sr_release(own);
+                } else {
+                    sr_context_begin_layer(c);
+                    circle(c, i);
+                    sr_context_end_layer(c);
+                }
+                sr_context_restore(c);
+            }
+            SrImage *image = sr_context_copy_image(c);
+            sr_image_read_rgba(image, pixels[way].data(), w * 4, true);
+            sr_release(image), sr_release(c);
+        }
+        for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i]));
+    }
+    CHECK(most <= 5);
+    if (most > 5) std::printf("%d\n", most);
+}
+// A gradient that fills what a group holds, also where recordings begin left of 0: the shape's edges stay, and what is around it does too.
+static void filled_with_gradient() {
+    for (const double fade : {1., .5}) for (const bool recorded : {false, true}) {
+        SrContext *c = recorded ? sr_context_create_recording_rect({{-5, -5}, {130, 130}}) : sr_context_create_bitmap(120, 120, 1);
+        sr_context_set_fill_color(c, {0, 0, 1, 1});
+        sr_context_fill_rect(c, {{-5, -5}, {130, 130}});
+        sr_context_begin_layer(c);
+        sr_context_set_fill_color(c, {0, 0, 0, 1});
+        sr_context_fill_rect(c, {{20.5, 20}, {40, 60}});
+        sr_context_save(c);
+        sr_context_set_blend_mode(c, SR_BLEND_SOURCE_IN);
+        sr_context_begin_layer(c);
+        const SrColor colors[2] = {{1, 0, 0, fade}, {0, 1, 0, fade}};
+        const double at[2] = {0, 1};
+        sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, at, 2, {0, 0}, 0, {0, 100}, 0, SR_GRADIENT_DRAW_BEFORE | SR_GRADIENT_DRAW_AFTER);
+        sr_context_end_layer(c);
+        sr_context_restore(c);
+        sr_context_end_layer(c);
+        if (recorded) {
+            SrPicture *picture = sr_context_finish_recording(c);
+            sr_release(c);
+            c = sr_context_create_bitmap(120, 120, 1);
+            sr_context_draw_picture(c, picture);
+            sr_release(picture);
+        }
+        std::vector<uint8_t> p(120 * 120 * 4);
+        SrImage *image = sr_context_copy_image(c);
+        sr_image_read_rgba(image, p.data(), 480, true);
+        sr_release(image), sr_release(c);
+        auto near = [&](int x, int y, double r, double g, double b) {
+            const uint8_t *v = &p[(size_t)(y * 120 + x) * 4];
+            return std::abs(v[0] - r * 255) < 3 && std::abs(v[1] - g * 255) < 3 && std::abs(v[2] - b * 255) < 3 && v[3] == 255;
+        };
+        CHECK(near(5, 50, 0, 0, 1) && near(40, 100, 0, 0, 1) && near(19, 50, 0, 0, 1));
+        CHECK(near(40, 50, .495 * fade, .505 * fade, 1 - fade) && near(20, 50, .2475 * fade, .2525 * fade, 1 - fade / 2));
+    }
+}
+// Small things with shadows are worked out together, each on a core of its own. One by one, the cores share each. The pixels are the same.
+static void shadows_together() {
+    const int w = 1200, h = 1300;
+    std::vector<uint8_t> pixels[2] = {std::vector<uint8_t>(w * h * 4), std::vector<uint8_t>(w * h * 4)};
+    for (int way = 0; way < 2; way++) {
+        SrContext *c = sr_context_create_bitmap(w, h, 2);
+        sr_context_set_fill_color(c, {.9, .95, 1, 1});
+        sr_context_fill_rect(c, {{0, 0}, {600, 500}});
+        for (int i = 0; i < 14; i++) {
+            sr_context_save(c);
+            sr_context_translate(c, 90 + 135 * (i % 4), 80 + 150 * (i / 4));
+            sr_context_rotate(c, .1 * i);
+            sr_context_set_alpha(c, i % 5 ? 1 : .6);
+            if (i % 3) sr_context_set_shadow(c, {4, 6}, 6 + 3 * i, {0, 0, .3, .6});
+            if (i % 3) sr_context_begin_layer(c); else sr_context_begin_filter_layer(c, 3 + i, nullptr);
+            sr_context_set_fill_color(c, {.1 * i, 1 - .05 * i, .4, i % 4 ? 1 : .7});
+            sr_context_fill_rect(c, {{-50, -60}, {i == 7 ? 420. : 100., 120}});
+            sr_context_set_fill_color(c, {1, 1, 1, .5});
+            sr_context_fill_rect(c, {{-20, -20}, {30, 90}});
+            sr_context_end_layer(c);
+            sr_context_restore(c);
+            if (way) sr_release(sr_context_copy_image(c));
+        }
+        SrImage *image = sr_context_copy_image(c);
+        sr_image_read_rgba(image, pixels[way].data(), w * 4, true);
+        sr_release(image), sr_release(c);
+    }
+    int most = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i]));
+    CHECK(most <= 2);
+    if (most > 2) std::printf("%d\n", most);
+}
+// Mesh gradients, as in SwiftUI
+static void mesh() {
+    // Straight lines between the crossings, which `bend` moves
+    auto draw = [](int side, double low, double high, double bend, const std::vector<float> &colors, const float *back, bool perceptual) {
+        std::vector<float> points;
+        const double step = (high - low) / (side - 1);
+        for (int i = 0; i < side * side; i++) {
+            const int x = i % side, y = i / side;
+            const bool inner = x > 0 && x < side - 1 && y > 0 && y < side - 1;
+            const double px = low + step * x + (inner ? bend * std::sin(i * 2.) : 0), py = low + step * y + (inner ? bend * std::cos(i * 3.) : 0);
+            for (double v : {px, py, px - step / 3, py, px, py - step / 3, px + step / 3, py, px, py + step / 3}) points.push_back((float)v);
+        }
+        std::vector<uint8_t> pixels(101 * 101 * 4);
+        SrImage *image = sr_image_create_mesh(side, side, points.data(), colors.data(), back, true, perceptual, 101, 101);
+        CHECK(image && sr_image_read_rgba(image, pixels.data(), 404, true));
+        sr_release(image);
+        return pixels;
+    };
+    const float clear[4] = {}, blue[4] = {0, 0, 1, 1};
+    const std::vector<float> across = {0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1}, half(16, .5f), oklab = {0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1};
+    auto a = draw(2, 0, 1, 0, across, clear, false);
+    bool right = true;
+    for (int y = 0; y < 101; y++) for (int x = 0; x < 101; x++) for (int c = 0; c < 4; c++) right &= std::abs(a[(size_t)(y * 101 + x) * 4 + (size_t)c] - (c == 3 ? 255 : (x + .5) / 101 * 255)) < 1.1;
+    CHECK(right);
+    a = draw(2, .3, .7, 0, half, clear, false);
+    CHECK(a[(10 * 101 + 10) * 4 + 3] == 0 && a[(50 * 101 + 50) * 4] == 128 && a[(50 * 101 + 50) * 4 + 3] == 128);
+    a = draw(2, .3, .7, 0, half, blue, false);
+    CHECK(a[(10 * 101 + 10) * 4] == 0 && a[(10 * 101 + 10) * 4 + 2] == 255 && a[(10 * 101 + 10) * 4 + 3] == 255);
+    // Half of Oklab's lightness is an eighth of the light, a gray of 99.
+    a = draw(2, 0, 1, 0, oklab, clear, true);
+    CHECK(std::abs(a[(50 * 101 + 50) * 4] - 99) < 2 && a[(50 * 101 + 100) * 4] > 250 && std::abs(a[(50 * 101 + 50) * 4 + 2] - 99) < 2);
+    // No pixel falls between two pieces, however the lines bend.
+    a = draw(5, 0, 1, .12, std::vector<float>(100, 1), clear, false);
+    right = true;
+    for (uint8_t v : a) right &= v == 255;
+    CHECK(right);
+    CHECK(!sr_image_create_mesh(1, 2, across.data(), across.data(), clear, true, false, 10, 10));
 }
 // A soft mask over the whole of a page that is mostly empty: only what is there gets masked, copied and cleared.
 static void masked_parts() {
@@ -3514,6 +3679,10 @@ int main() {
     caps_without_middle();
     tall_frames();
     masked_parts();
+    mesh();
+    blended_blurs();
+    filled_with_gradient();
+    shadows_together();
     plus_darker();
     smaller_pictures();
     faint_groups();
@@ -3540,6 +3709,7 @@ int main() {
     simple_masks();
     blended_rows();
     blending_layers();
+    empty_masked_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

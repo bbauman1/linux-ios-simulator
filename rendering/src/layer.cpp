@@ -464,6 +464,16 @@ struct Renderer {
         }
         return false;
     }
+    // False if nothing of the layer can be seen. Apps keep such layers with a mask, as places for what is shown only at times.
+    bool draws(const SrLayer *l, const Presentation &p) const {
+        if (l->image || l->picture || l->portal || l->kind != SR_LAYER_PLAIN || !clear(p.color(SR_BACKGROUND_COLOR)) || p.num(SR_BORDER_WIDTH) > 0 || p.num(SR_GLASS) ||
+            p.num(SR_GLASS_SPACING) > 0 || has_backdrop(p)) return true;
+        for (auto &c : l->children) {
+            const Presentation q(c.get(), time);
+            if (!q.num(SR_HIDDEN) && q.num(SR_OPACITY) > 0 && draws(c.get(), q)) return true;
+        }
+        return false;
+    }
     void draw_glass_groups(const SrLayer *l, const std::vector<Glass> &groups) {
         for (size_t i = 0; i < groups.size(); i++) {
             // The shapes count in the pixels of the frame. `canvas` can hold just a part of it, and its matrix says which.
@@ -663,6 +673,7 @@ struct Renderer {
                     (l->kind == SR_LAYER_GRADIENT) + 2 * (l->kind == SR_LAYER_SHAPE) + 2 * (!l->children.empty() || l->portal) + 2 * shadow;
         SkPath outline;
         bool smooth = false;
+        if (l->mask && !draws(l, p)) { in_glass_container = container; return; }
         const Mask mask = kind_of_mask(l, parts <= 1, &outline, &smooth);
         const bool masked = mask == Mask::paint || mask == Mask::any;
         if (mask == Mask::shape || mask == Mask::paint) canvas->save(), canvas->clipPath(outline, smooth);

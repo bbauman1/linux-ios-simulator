@@ -186,8 +186,9 @@ bool casts_shadow(const SkImageFilter *);  // a soft_shadow, which leaves the pi
 bool is_shader(const SkImageFilter *);  // one of SwiftUI's shader effects, on what is drawn itself
 sk_sp<SkImage> shader_applied(const SkImageFilter *, const SkMatrix &, const SkImage *, SkIPoint at, SkIRect seen, SkIPoint *where);
 sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *, const SkMatrix &, sk_sp<SkImage>, SkIPoint at, SkIRect seen);
+SkIRect soft_reach(const SkImageFilter *, const SkMatrix &, SkIRect content);  // where the result of soft_prepared can be
 // Draws a part of what soft_prepared made over what is there. False if it has to be drawn as a filter.
-bool draw_prepared(SkCanvas *, const SkImageFilter *, SkIRect);
+bool draw_prepared(SkCanvas *, const SkImageFilter *, SkIRect, const SkPaint &);
 sk_sp<SkImageFilter> shader_filter(SrShader *, SrShaderEffect, const SkRect &bounds, SkSize reach);  // null if the function has other parameters
 void shader_filter_add(SkImageFilter *, const SkRect &content);  // only for one that shader_filter made, before it is used
 sk_sp<SkImageFilter> shader_style(SrShader *, const SkRect &bounds);
