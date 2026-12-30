@@ -124,6 +124,16 @@ import Foundation
     /// Where the finger is while `onTap` runs, in the window and in the view. Nil when something else than a finger set it off.
     var tapPlace: (window: CGPoint, view: CGPoint)?
     public var tapCount = 1
+    /// Where the named coordinate spaces around the view start, in the window.
+    var spaces: [AnyHashable: CGPoint] = [:]
+    /// The start of a space in the window, when the view itself starts at `origin`.
+    func start(of space: CoordinateSpace, _ origin: CGPoint) -> CGPoint {
+        switch space {
+        case .global: .zero
+        case .local: origin
+        case .named(let name): spaces[name] ?? origin
+        }
+    }
     public var onPress: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5

@@ -116,7 +116,7 @@ portable tests pass here; the other one checks how a key path is printed.
 
 ## Known gaps
 
-- These compile and change nothing: zoom transitions, pointer and hover effects, keyboard shortcuts, `onKeyPress`,
+- These compile and change nothing: pointer and hover effects, keyboard shortcuts, `onKeyPress`,
   `textSelection`, `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints and representations (`Modifiers/Accessibility.swift`).
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
@@ -146,8 +146,8 @@ portable tests pass here; the other one checks how a key path is printed.
   from the edge pops the screen but does not follow the finger.
 - Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.
-- Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links in text have the tint but do not open,
-  and `backgroundColor` of attributed strings is not drawn.
+- Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links open on a tap, which here
+  prints where they lead unless the app sets its own `openURL`. How high the background of a text run is follows the line, which is a guess.
 - The curves and color blending of `MeshGradient` follow Apple's description, but have not been compared with iOS.
 - Lists are not UIKit tables, so packages that look for a `UITableView` behind them, such as Introspect, find nothing.
 - Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.

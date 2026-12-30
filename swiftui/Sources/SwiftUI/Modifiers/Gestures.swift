@@ -73,18 +73,19 @@ public struct TapGesture: Gesture {
         target.interaction.onTap = { actions.ended(()); actions.finished() }
     }
 }
-/// A tap that says where it was. Named spaces count from the view for now.
+/// A tap that says where it was.
 public struct SpatialTapGesture: Gesture {
     public struct Value: Equatable, Sendable { public var location: CGPoint }
     public var count: Int, coordinateSpace: CoordinateSpace
     nonisolated public init(count: Int = 1, coordinateSpace: CoordinateSpace = .local) { (self.count, self.coordinateSpace) = (count, coordinateSpace) }
     nonisolated public init(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol) { self.init(count: count, coordinateSpace: coordinateSpace.coordinateSpace) }
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
-        let isGlobal = coordinateSpace == .global
+        let space = coordinateSpace
         target.interaction.tapCount = count
         target.interaction.onTap = { [weak interaction = target.interaction] in
-            let place = interaction?.tapPlace
-            actions.ended(Value(location: (isGlobal ? place?.window : place?.view) ?? .zero)); actions.finished()
+            // Without a finger, as in VoiceOver, there is no place.
+            let place = interaction.flatMap { own in own.tapPlace.map { $0.window - own.start(of: space, $0.window - $0.view) } }
+            actions.ended(Value(location: place ?? .zero)); actions.finished()
         }
     }
 }
@@ -110,9 +111,10 @@ public struct DragGesture: Gesture {
     nonisolated public init(minimumDistance: CGFloat = 10, coordinateSpace: CoordinateSpace = .local) { (self.minimumDistance, self.coordinateSpace) = (minimumDistance, coordinateSpace) }
     nonisolated public init(minimumDistance: CGFloat = 10, coordinateSpace: some CoordinateSpaceProtocol) { self.init(minimumDistance: minimumDistance, coordinateSpace: coordinateSpace.coordinateSpace) }
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        // Weak, since the interaction holds the handler.
+        weak var interaction = target.interaction
         func value(_ drag: DragPoint, _ origin: CGPoint) -> Value {
-            // Named spaces count from the view for now, which leaves translations right.
-            let origin = coordinateSpace == .global ? .zero : origin
+            let origin = interaction?.start(of: coordinateSpace, origin) ?? origin
             return Value(time: drag.time, location: drag.location - origin, startLocation: drag.start - origin, velocity: drag.velocity)
         }
         target.interaction.drag = DragHandler(minimumDistance: minimumDistance, changed: { actions.changed(value($0, $1)) },
