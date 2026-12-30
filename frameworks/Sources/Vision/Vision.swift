@@ -82,6 +82,9 @@ open class VNRecognizeTextRequest: VNImageBasedRequest, @unchecked Sendable {
   open func supportedRecognitionLanguages() throws -> [String] { ["en-US"] }
 }
 extension VNRecognizeTextRequest { public var results: [VNRecognizedTextObservation]? { found as? [VNRecognizedTextObservation] } }
+open class VNHorizonObservation: VNObservation, @unchecked Sendable { open var transform: CGAffineTransform { .identity }; open var angle: CGFloat { 0 } }
+open class VNDetectHorizonRequest: VNImageBasedRequest, @unchecked Sendable {}
+extension VNDetectHorizonRequest { public var results: [VNHorizonObservation]? { found as? [VNHorizonObservation] } }
 open class VNDetectTextRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open var reportCharacterBoxes = false }
 open class VNDetectFaceRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open override class var supportedRevisions: IndexSet { [2, 3] } }
 extension VNDetectFaceRectanglesRequest { public var results: [VNFaceObservation]? { found as? [VNFaceObservation] } }
@@ -109,7 +112,12 @@ private func perform(_ requests: [VNRequest], on image: CIImage?) {
     let kind = "\(type(of: request))", barcodes = (request as? VNDetectBarcodesRequest).map { $0.symbologies.isEmpty || $0.symbologies.contains(.qr) } ?? false
     if !barcodes, noted.withLock({ kinds.insert(kind).inserted }) { FileHandle.standardError.write(Data("Vision: \(kind) finds nothing, because recognition is not available on Linux.\n".utf8)) }
     guard !request.isCancelled else { request.completionHandler?(request, NSError(domain: VNErrorDomain, code: VNErrorCode.requestCancelled.rawValue)); continue }
-    request.found = barcodes ? image.map { image in _qrCodes(in: image).map { VNBarcodeObservation($0, in: image.extent) } } ?? [] : []
+    let region = (request as? VNImageBasedRequest)?.regionOfInterest ?? VNNormalizedIdentityRect
+    func part(_ image: CIImage) -> CIImage {
+      let all = image.extent
+      return region == VNNormalizedIdentityRect ? image : image.cropped(to: CGRect(x: all.minX + region.minX * all.width, y: all.minY + region.minY * all.height, width: region.width * all.width, height: region.height * all.height))
+    }
+    request.found = barcodes ? image.map { image in _qrCodes(in: part(image)).map { VNBarcodeObservation($0, in: image.extent) } } ?? [] : []
     request.completionHandler?(request, nil)
   }
 }

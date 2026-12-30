@@ -8,6 +8,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, strong) UIImage *image, *highlightedImage;
 @property(nullable, nonatomic, strong) UIImageSymbolConfiguration *preferredSymbolConfiguration;
 @property(nonatomic, getter=isHighlighted) BOOL highlighted;
+/// Kept, but the screen here has the standard range.
+@property(nonatomic) UIImageDynamicRange preferredImageDynamicRange;
+@property(nonatomic, readonly) UIImageDynamicRange imageDynamicRange;
 @property(nullable, nonatomic, copy) NSArray<UIImage *> *animationImages, *highlightedAnimationImages;
 /// 0 for 30 pictures a second.
 @property(nonatomic) NSTimeInterval animationDuration;

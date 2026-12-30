@@ -9,6 +9,9 @@ struct ItemTraits {
     var layoutPriority = 0.0
     var zIndex = 0.0
     var isSpacer = false
+    var isImage = false
+    /// Set for the page of a tab: hides and shows it.
+    var visibility: VisibilityScope?
     /// Set for text: its extra space between lines, which also separates stacked texts.
     var textLeading: CGFloat?
     var tag: AnyHashable?

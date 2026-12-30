@@ -163,6 +163,12 @@ extension GlobalCoordinateSpace: CoordinateSpaceProtocol { public var coordinate
 extension CoordinateSpaceProtocol where Self == GlobalCoordinateSpace { public static var global: Self { .init() } }
 extension CoordinateSpaceProtocol where Self == LocalCoordinateSpace { public static var local: Self { .init() } }
 extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace { public static func named(_ name: some Hashable) -> Self { .init(name: AnyHashable(name)) } }
+extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace {
+    /// The visible part of the nearest scroll view, which starts where the content rests.
+    public static var scrollView: Self { .init(name: ScrollSpace.any) }
+    public static func scrollView(axis: Axis) -> Self { .init(name: axis == .vertical ? ScrollSpace.vertical : .horizontal) }
+}
+enum ScrollSpace { case any, vertical, horizontal }
 
 public struct GeometryProxy: Equatable {
     public let size: CGSize

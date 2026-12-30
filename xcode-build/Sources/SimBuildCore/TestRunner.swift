@@ -199,6 +199,14 @@ public struct TestScan {
         \(usesSwiftTesting ? "import Testing" : "")
         import XCTest
 
+        // As in Apple's XCTest.
+        extension XCTestCase: @retroactive @unchecked Sendable {}
+        extension XCTestCase {
+            func fulfillment(of expectations: [XCTestExpectation], enforceOrder: Bool = false) async {
+                await fulfillment(of: expectations, timeout: 1e9, enforceOrder: enforceOrder)
+            }
+        }
+
         @MainActor private func simbuildTests(_ filter: String) -> [XCTestCaseEntry] {
             \(cases.isEmpty ? "let" : "var") result: [XCTestCaseEntry] = []
 
@@ -206,7 +214,9 @@ public struct TestScan {
         for item in cases {
             text += "    do {\n        let all: [(String, (\(item.name)) -> () throws -> Void)] = [\n"
             for method in item.methods {
-                let call = "{ test in { \(method.isAsync ? "try await" : "try") test.\(method.name)() } }"
+                // The test only ever runs in one place at a time.
+                let call = method.isAsync ? "{ nonisolated(unsafe) let test = $0; return { try await test.\(method.name)() } }"
+                    : "{ test in { try test.\(method.name)() } }"
                 text += "            (\"\(method.name)\", \(method.isAsync ? "asyncTest(\(call))" : call)),\n"
             }
             text += """

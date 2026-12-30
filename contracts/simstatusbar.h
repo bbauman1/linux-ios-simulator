@@ -1,4 +1,4 @@
-// The status bar that iOS draws over an app: time, signal, Wi-Fi and battery. Shared by the hosts of UIKit and SwiftUI
+// The status bar that iOS draws over an app: time, signal, Wi-Fi and battery. It also has the home indicator. Shared by the hosts of UIKit and SwiftUI
 // apps, which draw it last, above everything else. Needs only simrender.h.
 //
 // The shapes are our own, fitted to screenshots of iOS 18.0 (iPhone 16) and iOS 27.2 (iPhone 17): 9:41, full signal and
@@ -124,4 +124,32 @@ static inline void sim_status_bar_draw(SrContext *c, double width, double safe_t
         sim__fill(c, sim__box(left + 2, top + 2, 21, 9, 2.4));
     }
     sr_context_restore(c);
+}
+
+/// The bar at the bottom for swiping home, on iOS 18 as it rests: it is fainter than right after a new page comes up, when
+/// Apple's is black or white. iOS 27.2 shows none in the captures. Draw it above everything, like the status bar.
+/// `light` is for a dark page. Devices with a home button have a `safe_bottom` of 0, and no such bar.
+static inline void sim_home_indicator_draw(SrContext *c, double width, double height, double safe_bottom, int ios, bool light) {
+    if (ios >= 27 || safe_bottom <= 0) return;
+    double w = width > height ? 219 : 140, top = height - 13;
+    const double ends[2] = {0, 1};
+    // Over white it goes from gray 0.31 to 0.48, over black from 0.2 to 0.155.
+    const SrColor dark[2] = {sr_rgba(0, 0, 0, 0.694), sr_rgba(0, 0, 0, 0.518)}, pale[2] = {sr_rgba(0.324, 0.324, 0.324, 0.63), sr_rgba(0.245, 0.245, 0.245, 0.63)};
+    SrPath *p = sr_path_create();
+    sr_path_add_corner_rect(p, sr_rect(ceil((width - w) * 1.5) / 3, top, w, 5), 2.5, SR_CORNER_ALL, SR_CORNER_CIRCULAR);
+    sr_context_save(c);
+    sr_context_clip_path(c, p, false);
+    sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, light ? pale : dark, ends, 2, sr_point(0, top), 0, sr_point(0, top + 5), 0, 3);
+    sr_context_restore(c);
+    sr_release(p);
+}
+/// Its colour, like `sim_status_bar_wants_light`, from the page to both sides of it.
+static inline bool sim_home_indicator_wants_light(const void *pixels, int64_t bytes_per_row, double scale, double width, double height, bool was_light) {
+    double sum = 0;
+    for (int i = 0; i < 8; i++) {
+        double x = i < 4 ? width * (0.06 + 0.05 * i) : width * (0.79 + 0.05 * (i - 4));
+        const uint8_t *p = (const uint8_t *)pixels + (int64_t)((height - 10.5) * scale) * bytes_per_row + (int64_t)(x * scale) * 4;
+        sum += (p[0] + 2 * p[1] + p[2]) / 1020.0;
+    }
+    return sum / 8 < 0.35 ? true : sum / 8 > 0.7 ? false : was_light;
 }
