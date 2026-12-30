@@ -54,6 +54,10 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 @end
 
 typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U << 0, kCALayerRightEdge = 1U << 1, kCALayerBottomEdge = 1U << 2, kCALayerTopEdge = 1U << 3 };
+typedef NSString *CALayerContentsFilter NS_TYPED_ENUM;
+CG_EXTERN CALayerContentsFilter const kCAFilterNearest, kCAFilterLinear, kCAFilterTrilinear;
+typedef NSString *CALayerContentsFormat NS_TYPED_ENUM;
+CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint, kCAContentsFormatRGBA16Float, kCAContentsFormatGray8Uint;
 @interface CALayer : NSObject <CAMediaTiming>
 + (instancetype)layer;
 - (instancetype)init;
@@ -101,6 +105,14 @@ typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U
 @property(nonatomic, strong, nullable) id contents;
 @property(nonatomic, copy) CALayerContentsGravity contentsGravity;
 @property(nonatomic) CGFloat contentsScale;
+/// The part of the contents to show, and the part that stretches, in unit coordinates.
+@property(nonatomic) CGRect contentsRect, contentsCenter;
+/// Nearest shows hard pixels, anything else is smooth. The two can't differ: the last one set counts.
+@property(nonatomic, copy) CALayerContentsFilter magnificationFilter, minificationFilter;
+/// Kept, but not followed: contents have 8 bits a channel.
+@property(nonatomic, copy) CALayerContentsFormat contentsFormat;
+/// Whether a layer that is turned away still shows.
+@property(nonatomic, getter=isDoubleSided) BOOL doubleSided;
 @property(nonatomic, strong, nullable) CALayer *mask;
 @property(nonatomic, copy, nullable) NSString *name;
 @property(nonatomic, weak, nullable) id<CALayerDelegate> delegate;
@@ -144,8 +156,10 @@ CG_EXTERN NSString *const kCAOnOrderIn, *const kCAOnOrderOut, *const kCATransiti
 + (nullable id)defaultValueForKey:(NSString *)key;
 /// For subclasses: whether a change of this property needs a new picture. NO here, and only asked by apps so far.
 + (BOOL)needsDisplayForKey:(NSString *)key;
+/// Of the filters made with CAFilter, blurs and colour matrices are drawn. The rest are kept.
+@property(nullable, nonatomic, copy) NSArray *filters;
 /// Kept, but not drawn.
-@property(nullable, nonatomic, copy) NSArray *filters, *backgroundFilters;
+@property(nullable, nonatomic, copy) NSArray *backgroundFilters;
 @property(nullable, nonatomic, strong) id compositingFilter;
 @end
 @interface CALayer (CALayerAnimations)
