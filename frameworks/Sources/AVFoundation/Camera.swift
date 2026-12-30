@@ -196,20 +196,23 @@ extension AVCaptureAudioDataOutput: CameraSink {
 }
 
 extension AVCaptureMetadataOutput: CameraSink {
-  /// Looks for QR codes about eight times a second. A still picture needs only one look.
+  /// Looks for codes about eight times a second. A still picture needs only one look.
   func tick(_ t: Double, _ session: AVCaptureSession) {
     count += 1
-    guard count % 4 == 1, let c = made, c.isEnabled, metadataObjectsDelegate != nil, metadataObjectTypes?.contains(.qr) == true else { return }
+    guard count % 4 == 1, let c = made, c.isEnabled, metadataObjectsDelegate != nil else { return }
+    let kinds = Set((metadataObjectTypes ?? []).compactMap { Self.kinds[$0] })
+    guard !kinds.isEmpty else { return }
     var view = session.view(c); view.angle = 90; view.mirrored = false
     let k = 960 / Double(max(view.width, 1)); view.width = 960; view.height = Int(Double(view.height) * k / 2) * 2
     let (w, h) = view.size
     guard let (data, isNew) = reels.data(t, view, kCVPixelFormatType_32BGRA) else { return }
-    if isNew {
+    if isNew || kinds != asked {
+      asked = kinds
       guard let kind = PixelKind.of(kCVPixelFormatType_32BGRA), let buffer = kind.buffer(data, w, h) else { return }
-      seen = _qrCodes(in: CIImage(cvPixelBuffer: buffer)).map { code in
+      seen = _barcodes(in: CIImage(cvPixelBuffer: buffer), kinds).map { code in
         // From an upright picture, y growing upwards, to the sensor that lies on its side
         func place(_ p: CGPoint) -> CGPoint { CGPoint(x: 1 - p.y / CGFloat(h), y: 1 - p.x / CGFloat(w)) }
-        return AVMetadataMachineReadableCodeObject(.qr, code.text, [code.topLeft, code.bottomLeft, code.bottomRight, code.topRight].map(place))
+        return AVMetadataMachineReadableCodeObject(Self.kinds.first { $0.value == code.kind }?.key ?? .qr, code.text, [code.topLeft, code.bottomLeft, code.bottomRight, code.topRight].map(place))
       }
     }
     let area = rectOfInterest, found = seen.filter { $0.bounds.intersects(area) }

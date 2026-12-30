@@ -314,9 +314,11 @@ open class AVCaptureMetadataOutput: AVCaptureOutput, @unchecked Sendable {
   open private(set) weak var metadataObjectsDelegate: (any AVCaptureMetadataOutputObjectsDelegate)?
   open private(set) var metadataObjectsCallbackQueue: DispatchQueue?
   open var metadataObjectTypes: [AVMetadataObject.ObjectType]! = [], rectOfInterest = CGRect(x: 0, y: 0, width: 1, height: 1)
-  open var availableMetadataObjectTypes: [AVMetadataObject.ObjectType] { made == nil ? [] : [.qr] }
+  open var availableMetadataObjectTypes: [AVMetadataObject.ObjectType] { made == nil ? [] : Array(Self.kinds.keys) }
+  /// What the reader of barcodes calls them
+  static let kinds: [AVMetadataObject.ObjectType: String] = [.qr: "QR", .ean13: "EAN13", .ean8: "EAN8", .upce: "UPCE", .code128: "Code128", .code39: "Code39", .itf14: "ITF14", .interleaved2of5: "I2of5"]
   let reels = ReelHolder(), handing = Handing()
-  var count = 0, seen: [AVMetadataMachineReadableCodeObject] = [], told = false
+  var count = 0, seen: [AVMetadataMachineReadableCodeObject] = [], told = false, asked: Set<String> = []
   open func setMetadataObjectsDelegate(_ d: (any AVCaptureMetadataOutputObjectsDelegate)?, queue: DispatchQueue?) { metadataObjectsDelegate = d; metadataObjectsCallbackQueue = queue }
 }
 public protocol AVCaptureVideoDataOutputSampleBufferDelegate: NSObjectProtocol {
