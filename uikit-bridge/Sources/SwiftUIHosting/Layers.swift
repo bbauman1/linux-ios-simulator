@@ -135,7 +135,12 @@ extension RenderNode {
         let l = inner.layer
         if l.isOpaque && String(describing: type(of: l)) == "CAMetalLayer" || (inner.backgroundColor?.cgColor.alpha ?? 0) >= 1 { return true }
         // A picture without gaps, such as a video's frame, that fills the view
+        #if SIM_OBJC_RUNTIME  // CGImage is a type of Core Foundation there, which a cast can't check.
+        guard let contents = l.contents, CFGetTypeID(contents as CFTypeRef) == CGImage.typeID else { return false }
+        let i = contents as! CGImage
+        #else
         guard let i = l.contents as? CGImage else { return false }
+        #endif
         let size = l.bounds.size
         guard String(describing: type(of: l)) == "AVPlayerLayer" || [.none, .noneSkipLast, .noneSkipFirst].contains(i.alphaInfo), size.width > 0, size.height > 0 else { return false }
         if l.contentsGravity == .resize || l.contentsGravity == .resizeAspectFill { return true }
