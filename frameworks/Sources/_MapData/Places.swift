@@ -113,9 +113,22 @@ public enum Places {
       return short[String(word)] ?? String(word)
     }
   }
+  private static let long = Set(short.values)
+  /// A quick look, because folding tens of thousands of names takes long. False only if the word can't be there.
+  private static func mayContain(_ word: String, _ name: String) -> Bool {
+    if long.contains(word) { return true }
+    var word = word, name = name
+    return word.withUTF8 { word in
+      name.withUTF8 { name in
+        guard word.allSatisfy({ $0 < 128 }), name.allSatisfy({ $0 < 128 && $0 != 39 }) else { return true }
+        guard word.count <= name.count else { return false }
+        return (0...name.count - word.count).contains { start in word.indices.allSatisfy { i in let c = name[start + i]; return (65...90 ~= c ? c + 32 : c) == word[i] } }
+      }
+    }
+  }
   /// 0 for the same name, more for a looser fit, nil for none. The last word may be unfinished.
   static func fit(_ wanted: [String], _ name: String) -> Int? {
-    guard !wanted.isEmpty else { return nil }
+    guard let first = wanted.first, mayContain(first, name) else { return nil }
     let have = words(name)
     if have == wanted { return 0 }
     guard wanted.allSatisfy({ w in have.contains { $0.hasPrefix(w) } }) else { return nil }
