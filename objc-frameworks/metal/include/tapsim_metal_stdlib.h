@@ -96,9 +96,9 @@ template <class V, class... A> __attribute__((always_inline)) constexpr V tm_mak
   constexpr int given = (0 + ... + (int)tm_traits<A>::N);
   if constexpr (N == 1) return (V)(a, ...);
   else {
-    // Metal's compiler takes float4(two, 0.0f) as well: what is missing is 0.
-    static_assert(given == N || (sizeof...(A) == 1 && given == 1) || (sizeof...(A) > 1 && given < N), "wrong number of values for this vector");
-    T t[N + 1] = {};
+    // Metal's compiler takes float4(two, 0.0f) as well: what is missing is 0. float3(four) leaves the last one out.
+    static_assert(given == N || (sizeof...(A) == 1 && (given == 1 || given > N)) || (sizeof...(A) > 1 && given < N), "wrong number of values for this vector");
+    T t[(given > N ? given : N) + 1] = {};
     int n = 0;
     (tm_put(t, n, a), ...);
     V v{};
@@ -139,6 +139,8 @@ template <int C, int R> struct tm_matrix {
   friend tm_matrix operator-(const tm_matrix &a, const tm_matrix &b) { tm_matrix o; for (int c = 0; c < C; c++) o.columns[c] = a.columns[c] - b.columns[c]; return o; }
 };
 template <int C, int R, int K> tm_matrix<K, R> operator*(const tm_matrix<C, R> &a, const tm_matrix<K, C> &b) { tm_matrix<K, R> o; for (int k = 0; k < K; k++) o.columns[k] = a * b.columns[k]; return o; }
+// v *= m
+template <class A, int C> A &operator*=(A &a, const tm_matrix<C, C> &m) { return a = a * m; }
 template <class T, int C, int R> using matrix = tm_matrix<C, R>;
 #define TM_MATRIX(C, R) typedef tm_matrix<C, R> float##C##x##R, half##C##x##R, matrix_float##C##x##R, simd_float##C##x##R;
 TM_MATRIX(2, 2) TM_MATRIX(2, 3) TM_MATRIX(2, 4) TM_MATRIX(3, 2) TM_MATRIX(3, 3) TM_MATRIX(3, 4) TM_MATRIX(4, 2) TM_MATRIX(4, 3) TM_MATRIX(4, 4)
@@ -234,7 +236,33 @@ inline float determinant(const float4x4 &m) {
   return d;
 }
 
-// Logic. True is -1 in vectors that come from a comparison.
+// What comparing vectors gives. metalc writes a > tm_gt > b for a > b: C++ would give -1 for true, and Metal gives 1.
+template <class T> constexpr bool tm_many = tm_traits<T>::N > 1;
+template <class V> __attribute__((always_inline)) constexpr auto tm_one(V v) { if constexpr (__is_same(V, bool) || !tm_many<V>) return v; else return v & (typename tm_traits<V>::T)1; }
+template <class A, class B> __attribute__((always_inline)) constexpr auto tm_like(const B &b) {
+  if constexpr (tm_many<A> && !tm_many<B> && !__is_class(B)) return (typename tm_traits<A>::T)b; else return b;
+}
+#define TM_COMPARE(NAME, OP) \
+  constexpr struct tm_##NAME##_ {} tm_##NAME{}; \
+  template <class A> struct tm_##NAME##_left { A a; }; \
+  template <class A> __attribute__((always_inline)) constexpr tm_##NAME##_left<A> operator OP(const A &a, tm_##NAME##_) { return {a}; } \
+  template <class A, class B> __attribute__((always_inline)) constexpr auto operator OP(tm_##NAME##_left<A> l, const B &b) { return tm_one(tm_like<B>(l.a) OP tm_like<A>(b)); }
+TM_COMPARE(lt, <) TM_COMPARE(gt, >) TM_COMPARE(le, <=) TM_COMPARE(ge, >=) TM_COMPARE(eq, ==) TM_COMPARE(ne, !=)
+// Between plain numbers tm_and is just true and tm_or false, so that the right side is still worked out only when it counts.
+#define TM_JOIN(NAME, OP, ALONE) \
+  constexpr struct tm_##NAME##_ { constexpr operator bool() const { return ALONE; } } tm_##NAME{}; \
+  template <class A> struct tm_##NAME##_left { A a; }; \
+  template <class A, class = typename tm_only<tm_many<A>, A>::type> __attribute__((always_inline)) constexpr tm_##NAME##_left<A> operator OP(const A &a, tm_##NAME##_) { return {a}; } \
+  template <class A, class B> __attribute__((always_inline)) constexpr A operator OP(tm_##NAME##_left<A> l, const B &b) { return tm_one(l.a OP tm_like<A>(b)); }
+TM_JOIN(and, &&, true) TM_JOIN(or, ||, false)
+template <class A> __attribute__((always_inline)) constexpr auto tm_not(const A &a) { if constexpr (tm_many<A>) return tm_one(!a); else return !a; }
+template <class A> __attribute__((always_inline)) constexpr auto tm_yes(const A &a) {
+  if constexpr (!tm_many<A>) return (bool)a;
+  else { vec<int, tm_traits<A>::N> v{}; for (int i = 0; i < tm_traits<A>::N; i++) v[i] = a[i] != 0; return v; }
+}
+template <class V, class... A> __attribute__((always_inline)) constexpr V tm_bools(const A &...a) { return tm_make<V>(tm_yes(a)...); }
+
+// Logic
 #define TM_L(V) \
   inline bool any(V a) { for (int i = 0; i < TM_N(V); i++) if (a[i]) return true; return false; } \
   inline bool all(V a) { for (int i = 0; i < TM_N(V); i++) if (!a[i]) return false; return true; }
@@ -497,6 +525,15 @@ static float4 tm_sample(const TMTexture *t, const TMSampler &s, float2 at, float
 #include "tapsim_metal_textures.h"
 #include "tapsim_metal_more.h"
 template <class A, class B> inline auto divide(const A &a, const B &b) { return a / b; }
+#define TM_PART tm_traits
+#define TM_VEC vec
+#define TM_FLOATING(T) __is_floating_point(T)
+#define TM_INTEGRAL(T) __is_integral(T)
+#include "tapsim_metal_traits.h"
+#undef TM_PART
+#undef TM_VEC
+#undef TM_FLOATING
+#undef TM_INTEGRAL
 namespace fast { using namespace metal; }
 namespace precise { using namespace metal; }
 }  // namespace metal

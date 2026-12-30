@@ -611,6 +611,29 @@ static void TestCanvas(NSString *dir) {
 - (void)drawRect:(CGRect)r { CGFloat w; [UIColor.labelColor getRed:&w green:NULL blue:NULL alpha:NULL]; self.drawnWhite = w; self.draws++; }
 @end
 static CGFloat Red(CGColorRef c) { return CGColorGetComponents(c)[0]; }
+// A label that gets its text while its view is laid out, as many apps do it
+@interface RowView : UIView
+@property (nonatomic, strong) UILabel *label;
+@property (nonatomic) int layouts;
+@end
+@implementation RowView
+- (void)layoutSubviews { [super layoutSubviews]; _layouts++; _label.text = @"Same"; _label.font = [UIFont systemFontOfSize:13]; _label.textAlignment = NSTextAlignmentCenter; }
+@end
+static void TestSameText(void) {
+  UIView *root = FreshRoot();
+  RowView *row = [[RowView alloc] initWithFrame:CGRectMake(0, 0, 100, 40)];
+  [row addSubview:row.label = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 100, 20)]];
+  [root addSubview:row];
+  for (int i = 0; i < 4; i++) SIMHostAdvance(0);
+  CHECK(row.layouts <= 3);
+  row.layouts = 0;
+  row.label.text = @"Other";
+  SIMHostAdvance(0); SIMHostAdvance(0);
+  CHECK(row.layouts >= 1 && row.layouts <= 3 && [row.label.text isEqual:@"Same"]);
+  row.label.attributedText = [[NSAttributedString alloc] initWithString:@"Same" attributes:@{NSForegroundColorAttributeName : UIColor.redColor}];
+  row.label.text = @"Same";
+  CHECK(![row.label.attributedText attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] || row.label.attributedText.length == 4);
+}
 static void TestDarkMode(void) {
   UIView *root = FreshRoot();
   TraitView *v = [[TraitView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)];
@@ -1713,6 +1736,9 @@ static void TestCellStates(NSString *dir) {
   d.selected = YES; SIMHostAdvance(0.05);
   CHECK([d.backgroundConfiguration.backgroundColor isEqual:UIColor.systemGray4Color]);
   WriteOutput(dir, @"cell-background");
+  b.edgesAddingLayoutMarginsToBackgroundInsets = NSDirectionalRectEdgeLeading; d.backgroundConfiguration = b; SIMHostAdvance(0.05);
+  CHECK([(NSObject *)[b copy] isKindOfClass:UIBackgroundConfiguration.class] && [(UIBackgroundConfiguration *)[b copy] edgesAddingLayoutMarginsToBackgroundInsets] == NSDirectionalRectEdgeLeading);
+  b.edgesAddingLayoutMarginsToBackgroundInsets = 0;
   b.backgroundColor = UIColor.yellowColor; d.backgroundConfiguration = b; SIMHostAdvance(0.05);
   CHECK([d.backgroundConfiguration.backgroundColor isEqual:UIColor.yellowColor]);
   b.backgroundColorTransformer = ^(UIColor *x) { return UIColor.greenColor; };
@@ -3076,8 +3102,23 @@ static void TestSmallNames(void) {
   SIMHostAdvance(1.0 / 60);
   UIImage *two = shot();
   CHECK(green(two, CGRectMake(10, 90, 80, 40)) > 10 && green(two, CGRectMake(290, 590, 80, 40)) > 10 && !green(two, CGRectMake(120, 300, 150, 200)));
+  // Far more colors than are kept exactly: none of them has any blue, though the picture does.
+  c.view.backgroundColor = UIColor.blackColor;
+  cell.color = [UIColor colorWithRed:0.5 green:0.5 blue:0 alpha:1].CGColor; cell.redRange = cell.greenRange = 1; cell.birthRate = 8000;
+  for (int i = 0; i < 40; i++) SIMHostAdvance(1.0 / 60);
+  UIImage *many = shot(); int blue = 0, lit = 0;
+  for (int y = 100; y < 120; y++) for (int x = 20; x < 80; x++) { blue += PixelAt(many, x * px, y * px, 2) > 0.1; lit += PixelAt(many, x * px, y * px, 0) > 0.3; }
+  CHECK(born() > 3000 && !blue && lit > 100, "%d of %d", blue, lit);
+  c.view.backgroundColor = nil; cell.color = UIColor.greenColor.CGColor; cell.redRange = cell.greenRange = 0;
   e.birthRate = 0; for (int i = 0; i < 80; i++) SIMHostAdvance(1.0 / 60);
   CHECK(!born() && !green(shot(), c.view.bounds), "%ld left", born());
+  // Snow: from a line, a longitude of .pi is down
+  cell.birthRate = 100; cell.lifetime = 2; cell.velocity = 200; cell.emissionLongitude = M_PI; cell.emissionRange = 0; e.birthRate = 1;
+  e.emitterShape = kCAEmitterLayerLine; e.emitterPosition = CGPointMake(200, 300); e.emitterSize = CGSizeMake(200, 1);
+  for (int i = 0; i < 90; i++) SIMHostAdvance(1.0 / 60);
+  UIImage *snow = shot();
+  CHECK(green(snow, CGRectMake(90, 400, 220, 180)) > 10 && !green(snow, CGRectMake(0, 0, 390, 290)) && !green(snow, CGRectMake(320, 290, 70, 300)));
+  [e removeFromSuperlayer];
 }
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
@@ -3707,6 +3748,64 @@ static void TestReplacedAnimations(void) {
   [l removeFromSuperlayer];
   SIMHostAdvance(0.1);
   CHECK(!l.animationKeys.count && [log.lastObject isEqual:@"moved cut"], "%@", log);
+  w.hidden = YES;
+}
+@interface OrderedLayer : CALayer @property NSMutableArray *log; @end
+@implementation OrderedLayer
+- (id<CAAction>)actionForKey:(NSString *)e { if ([e hasPrefix:@"onOrder"]) [_log addObject:self.name ? [NSString stringWithFormat:@"%@ %@", self.name, e] : e]; return [super actionForKey:e]; }
+@end
+@interface OrderedView : UIView @property NSMutableArray *log; @end
+@implementation OrderedView
+- (id<CAAction>)actionForLayer:(CALayer *)l forKey:(NSString *)e {
+  if ([e hasPrefix:@"onOrder"]) [_log addObject:[NSString stringWithFormat:@"%@ %d", e, self.window != nil]];
+  return [super actionForLayer:l forKey:e];
+}
+@end
+// Layers hear when they come on the screen and when they leave it, also as part of a tree.
+static void TestOrderActions(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  OrderedLayer *l = [OrderedLayer layer]; l.log = [NSMutableArray new];
+  CALayer *holder = [CALayer layer]; [holder addSublayer:l];
+  UIView *v = [UIView new]; [v.layer addSublayer:holder];
+  [w addSubview:v];
+  CHECK(!l.log.count, "%@", l.log);
+  w.hidden = NO;
+  CHECK([l.log isEqual:@[ kCAOnOrderIn ]], "%@", l.log);
+  [v removeFromSuperview];
+  CHECK(([l.log isEqual:@[ kCAOnOrderIn, kCAOnOrderOut ]]), "%@", l.log);
+  [holder removeFromSuperlayer]; [holder addSublayer:l];
+  CHECK(l.log.count == 2, "%@", l.log);
+  // Children first, out and then in for a move, and nothing while actions are off.
+  OrderedLayer *top = [OrderedLayer layer], *low = [OrderedLayer layer]; NSMutableArray *log = top.log = low.log = [NSMutableArray new];
+  top.name = @"top"; low.name = @"low"; [top addSublayer:low];
+  top.hidden = YES;
+  [w.layer addSublayer:top];
+  CHECK(([log isEqual:@[ @"low onOrderIn", @"top onOrderIn" ]]), "%@", log);
+  [log removeAllObjects];
+  CALayer *other = [CALayer layer]; [w.layer addSublayer:other]; [other addSublayer:top];
+  CHECK(([log isEqual:@[ @"low onOrderOut", @"top onOrderOut", @"low onOrderIn", @"top onOrderIn" ]]), "%@", log);
+  [top removeFromSuperlayer]; [log removeAllObjects];
+  [CATransaction begin]; [CATransaction setDisableActions:YES]; [other addSublayer:top]; [CATransaction commit];
+  CHECK(!log.count, "%@", log);
+  [top removeFromSuperlayer];
+  CHECK(([log isEqual:@[ @"low onOrderOut", @"top onOrderOut" ]]), "%@", log);
+  // A view is told out while it still has its window, and in before it has one.
+  OrderedView *ordered = [OrderedView new]; ordered.log = [NSMutableArray new];
+  [w addSubview:ordered]; [ordered removeFromSuperview];
+  CHECK(([ordered.log isEqual:@[ @"onOrderIn 0", @"onOrderOut 1" ]]), "%@", ordered.log);
+  // The action it gets runs.
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"]; a.fromValue = @0; a.duration = 0.3;
+  l.actions = @{kCAOnOrderIn : a};
+  [w.layer addSublayer:holder];
+  CHECK([l.animationKeys isEqual:@[ kCAOnOrderIn ]], "%@", l.animationKeys);
+  SIMHostAdvance(0.1);
+  // Taken out of a tree that has just left: its animation ends all the same.
+  FadeListener *f = [FadeListener new]; f.log = [NSMutableArray new]; f.name = @"left"; a.delegate = f;
+  [l addAnimation:a forKey:@"k"];
+  SIMHostAdvance(0.1);
+  [holder removeFromSuperlayer]; [l removeFromSuperlayer];
+  SIMHostAdvance(0.1);
+  CHECK(!l.animationKeys.count && [f.log.lastObject isEqual:@"left cut"], "%@ %@", l.animationKeys, f.log);
   w.hidden = YES;
 }
 static void TestMotion(NSString *root) {
@@ -8436,6 +8535,11 @@ static void TestBarMembers(NSString *dir) {
   CHECK(!n.navigationBarHidden);
   FreshRoot();
 }
+static UILabel *FindLabel(UIView *v, NSString *text) {
+  if ([v isKindOfClass:[UILabel class]] && [((UILabel *)v).text isEqual:text]) return (UILabel *)v;
+  for (UIView *s in v.subviews) { UILabel *l = FindLabel(s, text); if (l) return l; }
+  return nil;
+}
 // The bar at the bottom of a page. The places are Apple's, from test app 14.
 static void TestNewToolbar(NSString *dir) {
   UIViewController *page = [UIViewController new];
@@ -8463,6 +8567,21 @@ static void TestNewToolbar(NSString *dir) {
   CHECK(CGRectEqualToRect(place(@"Delete"), CGRectMake(28, 798, 48, 48)) && fabs(CGRectGetMaxX(place(@"Done")) - 374) < 0.01 && fabs(CGRectGetMidX(place(@"2 selected")) - 201) < 0.5, "%@ %@ %@", NSStringFromCGRect(place(@"Delete")), NSStringFromCGRect(place(@"Done")), NSStringFromCGRect(place(@"2 selected")));
   CHECK(CGRectIsNull(place(@"Like")) && CGRectIsNull(place(@"Select")));
   WriteOutput(dir, @"toolbar-glass-done");
+  // The search field between two buttons of the toolbar, and a subtitle under the title.
+  page.navigationItem.title = @"Unread"; page.navigationItem.subtitle = @"12 articles";
+  UISearchController *find = page.navigationItem.searchController = [[UISearchController alloc] initWithSearchResultsController:nil];
+  page.toolbarItems = @[ symbol(@"trash", @"Delete"), UIBarButtonItem.flexibleSpaceItem, page.navigationItem.searchBarPlacementBarButtonItem, UIBarButtonItem.flexibleSpaceItem, symbol(@"heart", @"Like") ];
+  SIMHostAdvance(0.5);
+  CGRect field = [find.searchBar convertRect:find.searchBar.bounds toView:nil], title = [FindLabel(n.navigationBar, @"Unread") convertRect:FindLabel(n.navigationBar, @"Unread").bounds toView:nil], under = place(@"12 articles");
+  CHECK(CGRectEqualToRect(field, CGRectMake(88, 798, 226, 48)) && place(@"Like").origin.x == 326, "%@ %@", NSStringFromCGRect(field), NSStringFromCGRect(place(@"Like")));
+  CHECK(CGRectGetMinY(under) == CGRectGetMaxY(title) && fabs(CGRectGetMidX(under) - CGRectGetMidX(title)) < 0.5 && fabs((title.origin.y + CGRectGetMaxY(under)) / 2 - 84) < 1, "%@ %@", NSStringFromCGRect(title), NSStringFromCGRect(under));
+  WriteOutput(dir, @"toolbar-glass-search");
+  SIMHostSetHardwareKeyboard(NO);
+  find.active = YES; SIMHostAdvance(1);
+  field = [find.searchBar convertRect:find.searchBar.bounds toView:nil];
+  CHECK(field.size.width > 300 && CGRectGetMaxY(field) < 798, "%@", NSStringFromCGRect(field));
+  find.active = NO; SIMHostAdvance(1);
+  SIMHostSetHardwareKeyboard(YES);
   page.toolbarItems = @[ [[UIBarButtonItem alloc] initWithTitle:@"Select" style:0 target:nil action:nil] ];
   SIMHostAdvance(1);
   CHECK(fabs(CGRectGetMidX(place(@"Select")) - 201) < 0.5, "%@", NSStringFromCGRect(place(@"Select")));
@@ -8574,6 +8693,47 @@ static void TestNewSearch(NSString *dir) {
   CHECK(CGRectEqualToRect(place(find), CGRectMake(28, 798, 346, 48)), "%@", NSStringFromCGRect(place(find)));
   SIMHostSetHardwareKeyboard(YES);
   FreshRoot();
+}
+// Columns that are plain pages.
+static void TestPlainColumns(void) {
+  UISplitViewController *split = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleTripleColumn];
+  UIViewController *feeds = [UIViewController new], *list = [UIViewController new], *article = [UIViewController new];
+  [split setViewController:feeds forColumn:UISplitViewControllerColumnPrimary];
+  [split setViewController:list forColumn:UISplitViewControllerColumnSupplementary];
+  [split setViewController:article forColumn:UISplitViewControllerColumnSecondary];
+  UINavigationController *n = feeds.navigationController;
+  CHECK(n && list.navigationController && article.navigationController && [split viewControllerForColumn:UISplitViewControllerColumnPrimary] == feeds);
+  gWindow.rootViewController = split; SIMHostAdvance(0.5);
+  CHECK(feeds.navigationController == n && article.navigationController == n && n.topViewController == article && n.viewControllers.count == 3);
+  [split showColumn:UISplitViewControllerColumnPrimary]; SIMHostAdvance(1);
+  CHECK(n.topViewController == feeds);
+  [split showColumn:UISplitViewControllerColumnSupplementary]; SIMHostAdvance(1);
+  CHECK(n.topViewController == list && list.view.window);
+  FreshRoot();
+}
+@interface LateView : UIView @end
+@implementation LateView
+- (void)layoutSubviews { self.subviews[0].frame = self.bounds; }
+@end
+// A view that was never on screen is laid out before its layer is drawn into a picture.
+static void TestDrawnUnseen(void) {
+  LateView *v = [[LateView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)]; UIView *in = [UIView new]; in.backgroundColor = UIColor.redColor; [v addSubview:in];
+  (void)[[[UIGraphicsImageRenderer alloc] initWithSize:v.bounds.size] imageWithActions:^(UIGraphicsImageRendererContext *c) { [v.layer renderInContext:c.CGContext]; }];
+  CHECK(CGRectEqualToRect(in.frame, v.bounds));
+}
+static void TestBundles(NSString *dir) {
+  NSString *folder = [dir stringByAppendingPathComponent:@"Some.bundle"], *language = [folder stringByAppendingPathComponent:@"en.lproj"];
+  [NSFileManager.defaultManager createDirectoryAtPath:language withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@"page" writeToFile:[folder stringByAppendingPathComponent:@"page.html"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [[NSPropertyListSerialization dataWithPropertyList:@{@"hello": @"Good day"} format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL]
+      writeToFile:[language stringByAppendingPathComponent:@"Table.strings"] atomically:YES];
+  [@"\"bye\" = \"Farewell\";" writeToFile:[language stringByAppendingPathComponent:@"Plain.strings"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  NSBundle *b = [NSBundle bundleWithPath:folder];
+  CHECK([b pathForResource:@"page" ofType:@".html"].length > 0);
+  CHECK([[b URLForResource:@"page" withExtension:@".html"] isEqual:[b URLForResource:@"page" withExtension:@"html"]]);
+  CHECK([b pathsForResourcesOfType:@".html" inDirectory:nil].count == 1);
+  CHECK([[b localizedStringForKey:@"hello" value:nil table:@"Table"] isEqual:@"Good day"]);
+  CHECK([[b localizedStringForKey:@"bye" value:nil table:@"Plain"] isEqual:@"Farewell"]);
 }
 static void TestOwnSymbols(void) {
   NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"own-symbols-%d.bundle", getpid()]], *assets = [d stringByAppendingPathComponent:@"Assets.simassets"];
@@ -9236,6 +9396,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
+      TestOrderActions();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
@@ -9305,7 +9466,8 @@ int main(int argc, char **argv) {
     TestAutoLayout(dir); TestLooseColumn(); TestReplicator();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
-    TestDarkMode();
+    TestSameText();
+  TestDarkMode();
     TestImages();
     TestNavigation();
     TestContacts(dir);
@@ -9325,6 +9487,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
+    TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages();
