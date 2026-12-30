@@ -43,3 +43,5 @@ int runObjCSide(void) {
   check([[s describe] isEqual:@"<fancy>"], "ObjC base method reaches the Swift override");
   return bad;
 }
+
+NSUInteger hashOf(NSObject *o) { return [o hash]; }

@@ -1,7 +1,8 @@
 import Dispatch
 import Foundation
+@_exported import IOSurface
 
-// Metal's protocols. What only newer hardware has (ray tracing, mesh shaders, tile shaders, sparse textures) is left out, and supportsFamily(_:) says so.
+// Metal's protocols. What only newer hardware has (ray tracing, mesh shaders) is left out, and supportsFamily(_:) says so. Tile shaders, rate maps and sparse textures can be asked for, and the device declines them.
 
 public typealias MTLNewLibraryCompletionHandler = @Sendable ((any MTLLibrary)?, (any Error)?) -> Void
 public typealias MTLNewRenderPipelineStateCompletionHandler = @Sendable ((any MTLRenderPipelineState)?, (any Error)?) -> Void
@@ -45,6 +46,7 @@ public protocol MTLDevice: NSObjectProtocol, Sendable {
   func makeBuffer(bytes pointer: UnsafeRawPointer, length: Int, options: MTLResourceOptions) -> (any MTLBuffer)?
   func makeBuffer(bytesNoCopy pointer: UnsafeMutableRawPointer, length: Int, options: MTLResourceOptions, deallocator: ((UnsafeMutableRawPointer, Int) -> Void)?) -> (any MTLBuffer)?
   func makeTexture(descriptor: MTLTextureDescriptor) -> (any MTLTexture)?
+  func makeTexture(descriptor: MTLTextureDescriptor, iosurface: IOSurfaceRef, plane: Int) -> (any MTLTexture)?
   func makeSharedTexture(descriptor: MTLTextureDescriptor) -> (any MTLTexture)?
   func makeSharedTexture(handle: MTLSharedTextureHandle) -> (any MTLTexture)?
   func makeSamplerState(descriptor: MTLSamplerDescriptor) -> (any MTLSamplerState)?
@@ -105,6 +107,7 @@ extension MTLDevice {
   public func supportsCounterSampling(_ point: MTLCounterSamplingPoint) -> Bool { false }
   public func supportsVertexAmplificationCount(_ count: Int) -> Bool { count == 1 }
   public func supportsRasterizationRateMap(layerCount: Int) -> Bool { false }
+  public func makeRasterizationRateMap(descriptor: MTLRasterizationRateMapDescriptor) -> (any MTLRasterizationRateMap)? { nil }
   public func makeCounterSampleBuffer(descriptor: MTLCounterSampleBufferDescriptor) throws -> any MTLCounterSampleBuffer { throw MTLLibraryError(.unsupported, "This device has no counters.") }
   public func sampleTimestamps() -> (cpu: MTLTimestamp, gpu: MTLTimestamp) { let t = DispatchTime.now().uptimeNanoseconds; return (t, t) }
   public func getDefaultSamplePositions(sampleCount: Int) -> [MTLSamplePosition] {
@@ -178,6 +181,8 @@ public protocol MTLTexture: MTLResource {
   var buffer: (any MTLBuffer)? { get }
   var bufferOffset: Int { get }
   var bufferBytesPerRow: Int { get }
+  var iosurface: IOSurfaceRef? { get }
+  var iosurfacePlane: Int { get }
   var gpuResourceID: MTLResourceID { get }
   func getBytes(_ pixelBytes: UnsafeMutableRawPointer, bytesPerRow: Int, bytesPerImage: Int, from region: MTLRegion, mipmapLevel level: Int, slice: Int)
   func getBytes(_ pixelBytes: UnsafeMutableRawPointer, bytesPerRow: Int, from region: MTLRegion, mipmapLevel level: Int)
@@ -599,7 +604,6 @@ public protocol MTLCounterSampleBuffer: NSObjectProtocol, Sendable {
   var sampleCount: Int { get }
   func resolveCounterRange(_ range: Range<Int>) throws -> Data?
 }
-public protocol MTLRasterizationRateMap: NSObjectProtocol, Sendable { var device: any MTLDevice { get } }
 public protocol MTLCaptureScope: NSObjectProtocol {
   var label: String? { get set }
   var device: any MTLDevice { get }

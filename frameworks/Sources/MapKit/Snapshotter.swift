@@ -39,7 +39,7 @@ import UIKit
     let mine = run
     func finish() {
       guard isLoading, run == mine, let picture = feed.picture else { return }
-      isLoading = false; self.feed = nil
+      isLoading = false; self.feed = nil; feed.onChange = nil
       let format = UIGraphicsImageRendererFormat(); format.scale = pixels; format.opaque = true
       let place = CGRect(origin: CGPoint(x: (size.width - picture.scene.projection.size.width) / 2, y: (size.height - picture.scene.projection.size.height) / 2), size: picture.scene.projection.size)
       let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
@@ -59,5 +59,5 @@ import UIKit
   open func start() async throws -> Snapshot {
     try await withCheckedThrowingContinuation { next in start { snapshot, error in if let snapshot { next.resume(returning: snapshot) } else { next.resume(throwing: error ?? MKError(.unknown)) } } }
   }
-  open func cancel() { isLoading = false; run += 1; feed = nil }
+  open func cancel() { isLoading = false; run += 1; feed?.onChange = nil; feed = nil }
 }

@@ -44,11 +44,11 @@ The install downloads about 250 MB and usually takes about a minute. Run the sam
 
 ### Will my app run?
 
-Small apps that use common parts of SwiftUI or UIKit have the best chance. We opened 20 open source apps without changing them, among them
-[MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
+Small apps that use common parts of SwiftUI or UIKit have the best chance. We opened 21 open source apps without changing them, among them
+[Ice Cubes](https://github.com/Dimillian/IceCubesApp), a large Mastodon app, [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
 [ExpenseTracker](https://github.com/alfianlosari/SwiftUICDExpenseTrackerCompleted), [clean-architecture-swiftui](https://github.com/nalexn/clean-architecture-swiftui) and
 [swift-2048](https://github.com/austinzheng/swift-2048), and all the sample projects of [Hacking with Swift](https://github.com/twostraws/HackingWithSwift), games included.
-We checked most of them only on their first screen.
+We checked most of them only on their first screen, and Ice Cubes without signing in.
 
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
@@ -57,7 +57,7 @@ If something is missing, the build lists it, and you can leave that code out for
 - Widgets and other extensions, which are skipped
 
 Web views need Chromium on your machine. Maps have a world map built in and load closer views from open map servers, which see
-the area you look at. [How to change that](frameworks/README.md#maps).
+the area you look at. Place search, addresses and directions are worked out on your machine from the same map. [How to change that](frameworks/README.md#maps).
 
 The install gives you the latest release. Releases come out a few times a day, so the newest features here can take some hours to reach you.
 
@@ -74,6 +74,7 @@ The install gives you the latest release. Releases come out a few times a day, s
 | `tapsim set_location latitude=40.7 longitude=-74.0` | Moves the device |
 | `tapsim rotate orientation=landscape` | Turns the device on its side, or back with `portrait` |
 | `tapsim send_push payload='{"aps":{"alert":"Hello"}}'` | Sends the app a push |
+| `tapsim tap label=Allow` | Answers iOS's question when the app asks to send notifications |
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs |
 
@@ -83,8 +84,8 @@ Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim ru
 
 | | Status |
 | --- | --- |
-| SwiftUI apps | ✅ All 17 test apps play their whole script: lists, forms, navigation, tabs, menus, sheets, grids, text editing, date pickers, gauges, charts, animations, saved data |
-| UIKit apps | ✅ 14 of 15 test apps play their whole script: tables, collection views, tabs, Auto Layout, navigation, controls, menus, sheets, text editing, calendars. The one for notifications stops partway |
+| SwiftUI apps | ✅ All 18 test apps play their whole script: lists, forms, navigation, tabs, menus, sheets, grids, text editing, date pickers, gauges, charts, animations, saved data |
+| UIKit apps | ✅ All 17 test apps play their whole script: tables, collection views, tabs, Auto Layout, navigation, controls, menus, sheets, text editing, calendars, notifications |
 | SwiftUI and UIKit in one app | ✅ Works in both directions |
 | Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
@@ -93,9 +94,9 @@ Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim ru
 | Liquid Glass (iOS 26 and later) | 🟡 Tab bars, toolbars, buttons, controls, alerts, menus, sheets, search, the keyboard and date pickers, in SwiftUI and UIKit |
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
 | Games | 🟡 SpriteKit and SceneKit, with physics. No sound |
-| Metal | 🟡 Shaders, `MTKView`, `CAMetalLayer`, compute, Metal Performance Shaders' image filters and Model I/O, in Swift and Objective-C, all on the processor. No ray tracing, tessellation or mesh shaders |
-| Third-party apps | 🟡 20 small open source apps open, [see above](#will-my-app-run). No large app runs yet |
-| Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Scrolling in our shop app is about as smooth there as in Apple's simulator on an M1 Max. Long SwiftUI lists and full-screen Metal shaders are slow |
+| Metal | 🟡 Shaders, `MTKView`, `CAMetalLayer`, compute, Metal Performance Shaders' image filters and Model I/O, in Swift and Objective-C, all on the processor. Heavy scenes are slow. No ray tracing, tessellation or mesh shaders |
+| Third-party apps | 🟡 21 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet |
+| Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Scrolling in our shop app is about as smooth there as in Apple's simulator on an M1 Max. A full-screen shader runs at about 30 frames a second there, against 60 on the Mac |
 
 [STATUS.md](STATUS.md) shows how closely each test app matches Apple's simulator.
 Text uses the open font Inter in place of Apple's San Francisco.
@@ -119,6 +120,10 @@ Widths are within 0.3% of Apple's on average.
 
 ![Bar, line, point, area and ring charts](docs/images/charts.png)
 
+**Maps, Metal and SceneKit**, in small apps of ours:
+
+![A map with coffee shops and a walking route, a cube, waves and particles drawn with Metal, and a SceneKit cube](docs/images/metal-maps.png)
+
 **In the browser**, with the element tree that agents use:
 
 ![The shop app in the browser viewer, with its element tree beside it](docs/images/viewer.png)
@@ -128,7 +133,7 @@ Widths are within 0.3% of Apple's on average.
 - [ ] Larger open source apps
 - [ ] Apps that mix Swift with Objective-C
 - [ ] Sound
-- [ ] Speed: long SwiftUI lists and full-screen Metal shaders
+- [ ] Speed: full-screen shaders and heavy Metal scenes
 - [ ] React Native
 
 ## Build from source and contribute
