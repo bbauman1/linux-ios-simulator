@@ -74,17 +74,17 @@ private final class Tape {
   var rows: Int { width * height }
   init(_ width: Int, _ height: Int, record: Bool = false) { self.width = width; self.height = height; self.record = record }
   func goBack() { for b in back.reversed() { b() } }
-  private func grow(_ n: Node) { if n.g.isEmpty { n.g = .init(repeating: 0, count: n.v.count) } }
+  private static func grow(_ n: Node) { if n.g.isEmpty { n.g = .init(repeating: 0, count: n.v.count) } }
   func add(_ a: Node?, _ b: Node?) -> Node? {
     guard let a, let b else { return a ?? b }; let o = Node(zip(a.v, b.v).map(+))
-    if record { back.append { [self] in guard !o.g.isEmpty else { return }; grow(a); for i in o.g.indices { a.g[i] += o.g[i] }; grow(b); for i in o.g.indices { b.g[i] += o.g[i] } } }; return o
+    if record { back.append { guard !o.g.isEmpty else { return }; Tape.grow(a); for i in o.g.indices { a.g[i] += o.g[i] }; Tape.grow(b); for i in o.g.indices { b.g[i] += o.g[i] } } }; return o
   }
   func times(_ a: Node, _ b: Node) -> Node {
-    let o = Node(zip(a.v, b.v).map(*)); if record { back.append { [self] in guard !o.g.isEmpty else { return }; grow(a); for i in o.g.indices { a.g[i] += o.g[i] * b.v[i] }; grow(b); for i in o.g.indices { b.g[i] += o.g[i] * a.v[i] } } }; return o
+    let o = Node(zip(a.v, b.v).map(*)); if record { back.append { guard !o.g.isEmpty else { return }; Tape.grow(a); for i in o.g.indices { a.g[i] += o.g[i] * b.v[i] }; Tape.grow(b); for i in o.g.indices { b.g[i] += o.g[i] * a.v[i] } } }; return o
   }
   /// Any function of single numbers, with its slope
   func bend(_ a: Node, _ n: Int, _ f: (Float, Int) -> Float, _ slope: @escaping (Float, Int) -> Float) -> Node {
-    let o = Node(a.v.indices.map { f(a.v[$0], $0 % n) }); if record { back.append { [self] in guard !o.g.isEmpty else { return }; grow(a); for i in o.g.indices { a.g[i] += o.g[i] * slope(a.v[i], i % n) } } }; return o
+    let o = Node(a.v.indices.map { f(a.v[$0], $0 % n) }); if record { back.append { guard !o.g.isEmpty else { return }; Tape.grow(a); for i in o.g.indices { a.g[i] += o.g[i] * slope(a.v[i], i % n) } } }; return o
   }
   func mix(_ w: Part?, _ x: Node) -> Node? {
     guard let w else { return nil }; let ins = w.ins, outs = w.outs, rows = rows
@@ -96,8 +96,8 @@ private final class Tape {
       parallel(rows, ins * outs) { r in for o in 0..<outs { y[r * outs + o] = dot(x + r * ins, w + o * ins, ins) } }
     } } }
     let o = Node(y)
-    if record { back.append { [self] in
-      guard !o.g.isEmpty else { return }; grow(x); if w.g.isEmpty { w.g = .init(repeating: 0, count: w.v.count) }
+    if record { back.append {
+      guard !o.g.isEmpty else { return }; Tape.grow(x); if w.g.isEmpty { w.g = .init(repeating: 0, count: w.v.count) }
       for r in 0..<rows { for k in 0..<outs { let s = o.g[r * outs + k]; if s != 0 { for i in 0..<ins { x.g[r * ins + i] += s * w.v[k * ins + i]; w.g[k * ins + i] += s * x.v[r * ins + i] } } } }
     } }
     return o
@@ -105,11 +105,11 @@ private final class Tape {
   /// One number for each channel, times the channel or just added
   func each(_ w: Part?, _ x: Node, _ n: Int) -> Node? {
     guard let w else { return nil }; let o = Node(x.v.indices.map { x.v[$0] * w.v[$0 % n] })
-    if record { back.append { [self] in guard !o.g.isEmpty else { return }; grow(x); if w.g.isEmpty { w.g = .init(repeating: 0, count: w.v.count) }; for i in o.g.indices { x.g[i] += o.g[i] * w.v[i % n]; w.g[i % n] += o.g[i] * x.v[i] } } }; return o
+    if record { back.append { guard !o.g.isEmpty else { return }; Tape.grow(x); if w.g.isEmpty { w.g = .init(repeating: 0, count: w.v.count) }; for i in o.g.indices { x.g[i] += o.g[i] * w.v[i % n]; w.g[i % n] += o.g[i] * x.v[i] } } }; return o
   }
   func plus(_ w: Part?, _ x: Node, _ n: Int) -> Node {
     guard let w else { return x }; let o = Node(x.v.indices.map { x.v[$0] + w.v[$0 % n] })
-    if record { back.append { [self] in guard !o.g.isEmpty else { return }; grow(x); if w.g.isEmpty { w.g = .init(repeating: 0, count: w.v.count) }; for i in o.g.indices { x.g[i] += o.g[i]; w.g[i % n] += o.g[i] } } }; return o
+    if record { back.append { guard !o.g.isEmpty else { return }; Tape.grow(x); if w.g.isEmpty { w.g = .init(repeating: 0, count: w.v.count) }; for i in o.g.indices { x.g[i] += o.g[i]; w.g[i % n] += o.g[i] } } }; return o
   }
 }
 /// Weights: a row of input channels for each output channel, or one number for each channel

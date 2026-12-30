@@ -32,7 +32,10 @@ public final class MPSNNReductionSpatialMeanNode: MPSNNUnaryReductionNode {
   override func step(_ d: any MTLDevice) -> Step {
     // Both halves would leave a state behind, and the way back needs none.
     let rows = MPSNNReduceRowMean(device: d), columns = MPSNNReduceColumnMean(device: d); rows.clipRectSource = clipRectSource; func half(_ k: MPSCNNKernel) -> Step { k.padding = paddingPolicy; k.label = label; return { r, s, a in k.destinationImageAllocator = a; return k.encodeBatch(commandBuffer: r.buffer, sourceImages: s[0]) } }; let first = half(rows), second = half(columns)
-    return { [unowned self] r, s, a in if let left = asked(r) { r.states[ObjectIdentifier(left)] = s[0].map { _ in MPSNNGradientState(resources: nil) } }; return second(r, [first(r, s, a)], a) }
+    return { [unowned self] r, s, a in
+      // The first half puts the rows of the clip at the top.
+      let c = rows.clipRectSource; if let one = s[0].first { let y = min(max(0, c.origin.y), one.height); columns.clipRectSource = MTLRegionMake2D(0, 0, 1, min(c.size.height, one.height - y)) }
+      if let left = asked(r) { r.states[ObjectIdentifier(left)] = s[0].map { _ in MPSNNGradientState(resources: nil) } }; return second(r, [first(r, s, a)], a) }
   }
 }
 
