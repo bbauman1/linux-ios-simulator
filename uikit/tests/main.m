@@ -4847,15 +4847,15 @@ static void TestPromptAndBubble(NSString *dir) {
   w.rootViewController = was;
   SIMHostAdvance(0.1);
 }
-extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
+extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *identifier, NSString *action, NSString *text));
 static void TestBanners(NSString *dir) {
   UIView *root = FreshRoot();
   root.backgroundColor = UIColor.systemTealColor;
   __block NSString *tapped = nil;
-  void (^answer)(NSString *) = ^(NSString *i) { tapped = i; };
+  void (^answer)(NSString *, NSString *, NSString *) = ^(NSString *i, NSString *action, NSString *text) { tapped = action ? [NSString stringWithFormat:@"%@ %@ %@", i, action, text] : i; };
   UIWindow *key = UIApplication.sharedApplication.keyWindow;
   NSUInteger windows = UIApplication.sharedApplication.windows.count;
-  SIMShowBanner(@"a", @"Tea is ready", @"", @"It has been steeping for four minutes, so it is time to take the leaves out.", answer);
+  SIMShowBanner(@"a", @"Tea is ready", @"", @"It has been steeping for four minutes, so it is time to take the leaves out.", nil, answer);
   SIMHostAdvance(1);
   NSDictionary *e = SIMHostFindElement(@"NotificationShortLookView");
   CHECK(e != nil);
@@ -4879,12 +4879,12 @@ static void TestBanners(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
   // One leaves by itself, and one leaves when it is swiped up.
-  SIMShowBanner(@"b", @"", @"Kitchen", @"Done", answer);
+  SIMShowBanner(@"b", @"", @"Kitchen", @"Done", nil, answer);
   SIMHostAdvance(5);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") != nil);
   SIMHostAdvance(2);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
-  SIMShowBanner(@"c", @"Swipe me", @"", @"Up", answer);
+  SIMShowBanner(@"c", @"Swipe me", @"", @"Up", nil, answer);
   SIMHostAdvance(1);
   SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(196, 90));
   for (int i = 1; i <= 6; i++) { SIMHostAdvance(1 / 60.0); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(196, 90 - 10 * i)); }
@@ -4892,6 +4892,53 @@ static void TestBanners(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
   CHECK([tapped isEqual:@"a"]);
+
+  // With a picture and actions: a hold opens it.
+  NSString *file = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"banner-%d.png", getpid()]];
+  UIImage *tea = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(300, 150)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.systemOrangeColor setFill]; [c fillRect:CGRectMake(0, 0, 300, 150)]; }];
+  [UIImagePNGRepresentation(tea) writeToFile:file atomically:YES];
+  NSDictionary *more = @{ @"picture": file, @"actions": @[
+    @{ @"id": @"snooze", @"title": @"One More Minute", @"icon": @"clock", @"systemIcon": @YES },
+    @{ @"id": @"reply", @"title": @"Reply", @"textButton": @"Send", @"placeholder": @"Message" },
+    @{ @"id": @"stop", @"title": @"Stop", @"destructive": @YES } ] };
+  SIMShowBanner(@"d", @"Tea is ready", @"", @"Take the leaves out.", more, answer);
+  SIMHostAdvance(1);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"banner-picture.png"]);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(196, 90));
+  SIMHostAdvance(0.8);
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(196, 90));
+  SIMHostAdvance(8);  // it doesn't leave while it is open
+  CHECK(SIMHostFindElement(@"Stop") && SIMHostFindElement(@"Reply"));
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"banner-open.png"]);
+  SIMHostTap(Center(@"One More Minute"));
+  SIMHostAdvance(1);
+  CHECK([tapped isEqual:@"d snooze (null)"], "%s", tapped.UTF8String);
+  CHECK(!SIMHostFindElement(@"Stop"));
+  // Pulling it down opens it too, and typing answers with the text.
+  SIMShowBanner(@"e", @"Sam", @"", @"Tea?", more, answer);
+  SIMHostAdvance(1);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(196, 90));
+  for (int i = 1; i <= 15; i++) { SIMHostAdvance(1 / 60.0); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(196, 90 + 10 * i)); }
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(196, 240));
+  SIMHostAdvance(1);
+  SIMHostTap(Center(@"Reply"));
+  SIMHostAdvance(1);
+  SIMHostType(@"yes");
+  SIMHostTap(Center(@"Send"));
+  SIMHostAdvance(1);
+  CHECK([tapped hasPrefix:@"e reply "] && [tapped.lowercaseString hasSuffix:@"yes"], "%s", tapped.UTF8String);
+  CHECK(!SIMHostFindElement(@"Stop") && !SIMHostFindElement(@"Send"));
+  // A tap beside it closes it without an answer.
+  SIMShowBanner(@"f", @"Sam", @"", @"Tea?", @{ @"actions": more[@"actions"] }, answer);
+  SIMHostAdvance(1);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(196, 90)); SIMHostAdvance(0.8); SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(196, 90));
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(196, 700));
+  SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"Stop") && !SIMHostFindElement(@"NotificationShortLookView") && [tapped hasPrefix:@"e "]);
+  SIMHostTap(CGPointMake(160, 422));
+  CHECK(taps == 2);
+  [NSFileManager.defaultManager removeItemAtPath:file error:NULL];
 }
 extern void SIMShowQuestion(NSString *, NSString *, NSString *, NSString *, void (^)(BOOL));
 static void TestQuestions(NSString *dir) {
@@ -6581,7 +6628,7 @@ static void TestTurning(NSString *dir) {
   UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 200, 40)];
   [t.view addSubview:field];
   [field becomeFirstResponder];
-  SIMShowBanner(@"t", @"Turning", @"", @"This one is centered.", ^(NSString *i) {});
+  SIMShowBanner(@"t", @"Turning", @"", @"This one is centered.", nil, ^(NSString *i, NSString *action, NSString *text) {});
   SIMHostAdvance(1);
   UIWindow *keys = SIMKeyboardWindow();
   CGRect tallKeys = keys.subviews[0].frame;

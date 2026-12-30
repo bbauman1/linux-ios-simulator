@@ -138,7 +138,8 @@ Each of these has a test in `tests/main.m`:
 - The home indicator of iOS 18, as it rests; iOS 27.2 shows none in Apple's captures. `prefersHomeIndicatorAutoHidden` hides it.
 - The status bar, drawn by `contracts/simstatusbar.h`, which SwiftUI's host can share: 9:41, full signal and battery. It follows the page's colour, `preferredStatusBarStyle`, `prefersStatusBarHidden`, the child controllers and the older `UIApplication` way. Hiding and changing have no animation.
 - Notification banners over the app, for `UserNotifications`: tap to answer, swipe up to dismiss, gone after six seconds.
-  Compared with Apple's iOS 18. No pictures or actions in them, and the permission question isn't asked
+  Holding one or pulling it down opens its picture and its actions; those looks are from memory of iOS, and typing an answer uses an alert.
+  The rest is compared with Apple's iOS 18. The first request for permission shows iOS's question; `SIM_NOTIFICATIONS=allow` or `deny` answers it unseen
 - `prompt` above a page's title, compared with Apple's iOS 18, and popover bubbles that apps draw with `UIPopoverBackgroundView`
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.
   The names for focus and state restoration exist so that apps

@@ -492,7 +492,7 @@ extern UIWindow *SIMKeyboardWindow(void);
 extern void SIMReloadKeyboard(void);
 /// Notification banners: the window above everything, and what shows one. `answer` gets the identifier of a tapped one.
 extern UIWindow *SIMBannerWindow(void);
-extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
+extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *identifier, NSString *action, NSString *text));
 /// Shows the banners that UserNotifications asks for, if the app has that framework.
 /// Typed text with `looks` over it, if that has the same words.
 extern NSAttributedString *SIMStyled(NSString *s, NSDictionary *typing, NSAttributedString *_Nullable looks);
