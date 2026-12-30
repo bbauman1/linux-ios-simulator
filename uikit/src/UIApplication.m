@@ -445,6 +445,7 @@ void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before la
 
 void SIMHostSetDarkMode(BOOL dark) {
   gDark = dark;
+  SIMSceneTraitsChanged();
   for (UIWindow *w in gApp.simWindows) [w simUpdateTraits];
 }
 

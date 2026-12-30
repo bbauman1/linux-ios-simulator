@@ -233,6 +233,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simPlaceUnavailable;
 @end
 /// Runs what was registered for the traits that differ.
+void SIMSceneTraitsChanged(void);
 void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITraitCollection *now);
 /// A navigation or tab bar controller whose bars follow a scroll view.
 @protocol SIMBarOwner <NSObject>
@@ -293,6 +294,11 @@ void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int
 /// Shows `menu` next to `from` and calls back with what was picked. `title` is the control's text, which the rows line up with.
 @class _UIContextMenuContainerView;
 _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect title, BOOL reversible, void (^chosen)(UIAction *action), void (^closing)(void));
+@interface UIContextMenuInteraction ()
+/// A menu that its control opened: tells the delegate, here and when it closes.
+- (void)simOpened:(_UIContextMenuContainerView *)menu;
+- (void)simClosed;
+@end
 @interface UIMenu ()
 @property(nonatomic, readonly) NSArray<UIAction *> *simActions;
 @end

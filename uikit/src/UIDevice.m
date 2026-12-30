@@ -41,11 +41,17 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
 @end
 
 @implementation UIScreen (UIScreenDetails)
+NSNotificationName const UIScreenBrightnessDidChangeNotification = @"UIScreenBrightnessDidChangeNotification";
 static CGFloat gBrightness = 0.5;
 - (UITraitCollection *)traitCollection { return [UITraitCollection simStyle:SIMSystemStyle() elevated:NO]; }
 - (CGRect)nativeBounds { CGSize s = self.bounds.size; return CGRectMake(0, 0, s.width * self.scale, s.height * self.scale); }
 - (CGFloat)nativeScale { return self.scale; }
 - (NSInteger)maximumFramesPerSecond { return 60; }
 - (CGFloat)brightness { return gBrightness; }
-- (void)setBrightness:(CGFloat)b { gBrightness = MIN(MAX(b, 0), 1); }
+- (void)setBrightness:(CGFloat)b {
+  b = MIN(MAX(b, 0), 1);
+  if (b == gBrightness) return;
+  gBrightness = b;
+  [NSNotificationCenter.defaultCenter postNotificationName:UIScreenBrightnessDidChangeNotification object:self];
+}
 @end

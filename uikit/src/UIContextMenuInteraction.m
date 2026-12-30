@@ -118,6 +118,27 @@ static const CGFloat kPressLift = 1.055;  // measured at the end of the press on
   [UIView animateWithDuration:0.42 delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{ v.transform = CGAffineTransformMakeScale(kPressLift, kPressLift); } completion:nil];
   return YES;
 }
+- (void)simOpened:(_UIContextMenuContainerView *)menu {
+  if (!menu) return;
+  UIMenu *m = menu.menu;
+  _menu = menu;
+  _config = [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *a) { return m; }];
+  id<UIContextMenuInteractionDelegate> d = _delegate;
+  if (![d respondsToSelector:@selector(contextMenuInteraction:willDisplayMenuForConfiguration:animator:)]) return;
+  SIMMenuAnimator *a = [[SIMMenuAnimator alloc] initWithPreview:nil];
+  [d contextMenuInteraction:self willDisplayMenuForConfiguration:_config animator:a];
+  [a run];
+}
+- (void)simClosed {
+  if (!_menu) return;
+  UIContextMenuConfiguration *c = _config;
+  _menu = nil; _config = nil;
+  id<UIContextMenuInteractionDelegate> d = _delegate;
+  if (![d respondsToSelector:@selector(contextMenuInteraction:willEndForConfiguration:animator:)]) return;
+  SIMMenuAnimator *a = [[SIMMenuAnimator alloc] initWithPreview:nil];
+  [d contextMenuInteraction:self willEndForConfiguration:c animator:a];
+  [a run];
+}
 - (void)simGiveUp {
   if (!_growing) return;
   _growing = NO;
@@ -144,6 +165,7 @@ static const CGFloat kPressLift = 1.055;  // measured at the end of the press on
   id<UIContextMenuInteractionDelegate> d = _delegate;
   _UIContextMenuContainerView *c = _menu = [[_UIContextMenuContainerView alloc] initWithFrame:v.window.bounds];
   if (menu) c.menu = menu;
+  c.nearestFirst = config.preferredMenuElementOrder == UIContextMenuConfigurationElementOrderPriority;
   __weak UIContextMenuInteraction *me = self;
   c.chosen = ^(UIAction *a) { [a simPerformFrom:me.view]; };
   __block SIMMenuAnimator *ending = nil;

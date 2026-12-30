@@ -231,7 +231,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self simInsert:b at:lo];
   [self simInsert:a at:hi + 1];
 }
-- (void)bringSubviewToFront:(UIView *)v { if (v.superview == self) [self simInsert:v at:_subviews.count]; }
+- (void)bringSubviewToFront:(UIView *)v { if (v.superview == self && v != _subviews.lastObject) [self simInsert:v at:_subviews.count]; }
 - (void)sendSubviewToBack:(UIView *)v { if (v.superview == self) [self simInsert:v at:0]; }
 - (void)removeFromSuperview {
   UIView *parent = _superview;

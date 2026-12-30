@@ -4140,6 +4140,63 @@ static void TestDocuments(void) {
   CHECK([t.text isEqualToString:@"New"]);
   [t resignFirstResponder];
 }
+@interface MenuButton : UIButton @property(nonatomic) int shown, ended; @end
+@implementation MenuButton
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a { [super contextMenuInteraction:i willDisplayMenuForConfiguration:c animator:a]; _shown++; }
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willEndForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a { [a addCompletion:^{ self.ended++; }]; }
+@end
+@interface MenuControl : UIControl @end
+@implementation MenuControl
+- (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
+  UIContextMenuConfiguration *c = [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *s) {
+    UIAction *one = [UIAction actionWithTitle:@"One" image:nil identifier:nil handler:^(UIAction *a) {}], *two = [UIAction actionWithTitle:@"Two" image:nil identifier:nil handler:^(UIAction *a) {}];
+    one.accessibilityIdentifier = @"first-row";
+    return [UIMenu menuWithTitle:@"" children:@[ one, two ]];
+  }];
+  c.preferredMenuElementOrder = UIContextMenuConfigurationElementOrderPriority;
+  return c;
+}
+@end
+static void TestControlMenus(void) {
+  UIView *root = FreshRoot();
+  MenuButton *b = [MenuButton buttonWithType:UIButtonTypeSystem];
+  [b setTitle:@"Open" forState:UIControlStateNormal];
+  b.frame = CGRectMake(50, 200, 100, 44);
+  [root addSubview:b];
+  CHECK(!b.contextMenuInteraction && !b.contextMenuInteractionEnabled);
+  b.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Pick" image:nil identifier:nil handler:^(UIAction *a) {}] ]];
+  b.showsMenuAsPrimaryAction = YES;
+  CHECK(b.contextMenuInteractionEnabled && b.contextMenuInteraction);
+  SIMHostAdvance(0.1);
+  SIMHostTap(CGPointMake(100, 222)); SIMHostAdvance(0.6);
+  CHECK(b.shown == 1 && b.ended == 0 && SIMHostFindElement(@"Pick"));
+  [b.contextMenuInteraction dismissMenu]; SIMHostAdvance(0.8);
+  CHECK(b.shown == 1 && b.ended == 1 && !SIMHostFindElement(@"Pick"), "%d %d", b.shown, b.ended);
+  b.contextMenuInteractionEnabled = NO;
+  SIMHostTap(CGPointMake(100, 222)); SIMHostAdvance(0.6);
+  CHECK(b.shown == 1 && !b.contextMenuInteraction);
+  MenuControl *c = [[MenuControl alloc] initWithFrame:CGRectMake(50, 700, 200, 50)];
+  c.backgroundColor = UIColor.systemGreenColor;
+  [root addSubview:c];
+  c.contextMenuInteractionEnabled = YES;
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, 720)); SIMHostAdvance(0.9);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 720)); SIMHostAdvance(0.6);
+  CHECK(SIMHostFindElement(@"first-row") && Center(@"One").y > Center(@"Two").y);
+  [c.contextMenuInteraction dismissMenu]; SIMHostAdvance(0.6);
+  __block int dark = 0, bright = 0;
+  UIWindowScene *scene = gWindow.windowScene;
+  id r = [scene registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ] withHandler:^(id s, UITraitCollection *old) { dark += old.userInterfaceStyle == UIUserInterfaceStyleLight && s == scene; }];
+  SIMHostSetDarkMode(YES); SIMHostSetDarkMode(NO);
+  [scene unregisterForTraitChanges:r];
+  SIMHostSetDarkMode(YES); SIMHostSetDarkMode(NO);
+  CHECK(dark == 1, "%d", dark);
+  id o = [NSNotificationCenter.defaultCenter addObserverForName:UIScreenBrightnessDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) { bright++; }];
+  CGFloat was = UIScreen.mainScreen.brightness;
+  UIScreen.mainScreen.brightness = 0.9; UIScreen.mainScreen.brightness = 0.9; UIScreen.mainScreen.brightness = was;
+  [NSNotificationCenter.defaultCenter removeObserver:o];
+  CHECK(bright == 2, "%d", bright);
+}
+
 // Previews registered the older way open when held.
 @interface PeekPage : UIViewController @property(nonatomic, copy) void (^picked)(void); @end
 @implementation PeekPage
@@ -5586,6 +5643,7 @@ int main(int argc, char **argv) {
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
         if (!strcmp(argv[3], "peek")) TestPeeking(dir);
+        if (!strcmp(argv[3], "controlmenus")) TestControlMenus();
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
         if (!strcmp(argv[3], "names")) TestNamesAgain(dir);
         if (!strcmp(argv[3], "files")) TestImageFiles();
@@ -5643,6 +5701,7 @@ int main(int argc, char **argv) {
     TestTicksAndBadges(dir);
     TestTitleMenu(dir);
     TestPeeking(dir);
+    TestControlMenus();
     TestLayerKinds(dir);
     TestTextLists();
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once

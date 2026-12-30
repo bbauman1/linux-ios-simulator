@@ -184,5 +184,8 @@ typedef NS_ENUM(NSInteger, UIPencilPreferredAction) { UIPencilPreferredActionIgn
 @end
 @interface UILargeContentViewerInteraction : NSObject <UIInteraction>
 @property(class, nonatomic, readonly, getter=isEnabled) BOOL enabled;
+/// Never begins, because the viewer never opens.
+@property(nonatomic, readonly, strong) UIGestureRecognizer *gestureRecognizerForExclusionRelationship;
 @end
+UIKIT_EXTERN NSNotificationName const UILargeContentViewerInteractionEnabledStatusDidChangeNotification NS_SWIFT_NAME(UILargeContentViewerInteraction.enabledStatusDidChangeNotification);
 NS_ASSUME_NONNULL_END
