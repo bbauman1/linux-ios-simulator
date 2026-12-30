@@ -38,6 +38,8 @@ void tm_draw(const TMDraw *d, const uint32_t *indices, uint32_t start, uint32_t 
 void tm_dispatch(const TMFunction *f, TMArguments *a, const uint32_t groups[3], const uint32_t size[3], const uint32_t threads[3]);
 /// Halves a level into the next.
 void tm_mipmap(const TMTexture *t, uint32_t level);
+// Part of a row as four floats for each pixel, for work that isn't a shader. The part has to lie inside the texture.
+void tm_row(const TMTexture *t, uint32_t level, uint32_t x, uint32_t y, float *rgba, uint32_t count, int write);
 /// The average of the samples of a multisampled texture.
 void tm_resolve(const TMTexture *planes, uint32_t samples, const TMTexture *out, uint32_t level);
 void tm_clear(const TMTexture *t, uint32_t level, const double color[4]);

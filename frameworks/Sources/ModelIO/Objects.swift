@@ -34,7 +34,7 @@ open class MDLObject: NSObject, MDLNamed, @unchecked Sendable {
     var at: MDLObject? = self, parts = path.split(separator: "/")
     if path.hasPrefix("/") {  // from the top, as `path` gives it
       while let up = at?.parent as? MDLObject { at = up }
-      guard let first = parts.first, at?.name == first else { return nil }
+      guard let first = parts.first, at?.name == String(first) else { return nil }
       parts.removeFirst()
     }
     for part in parts { at = at?.children.objects.first { $0.name == part } }

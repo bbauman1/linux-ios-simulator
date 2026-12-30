@@ -566,6 +566,12 @@ void tm_dispatch(const TMFunction *f, TMArguments *a, const uint32_t groups[3], 
   });
 }
 
+void tm_row(const TMTexture *t, uint32_t l, uint32_t x, uint32_t y, float *rgba, uint32_t n, int write) {
+  uint8_t *row = t->bytes[l] + (size_t)y * t->stride[l]; float4 c;
+  if (write) for (uint32_t i = 0; i < n; i++) memcpy(&c, rgba + i * 4, 16), metal::tm_store(row, t->format, x + i, c);
+  else for (uint32_t i = 0; i < n; i++) c = metal::tm_load(row, t->format, x + i), memcpy(rgba + i * 4, &c, 16);
+}
+
 void tm_mipmap(const TMTexture *t, uint32_t l) {
   const uint32_t w = t->width[l], h = t->height[l], deep = t->volume ? Max(1u, t->depth >> l) : 1, planes = t->volume ? Max(1u, t->depth >> (l + 1)) : 1;
   for (uint32_t z = 0; z < planes; z++) {

@@ -22,5 +22,10 @@ public func _simPixels<T>(_ texture: any MTLTexture, opaque: Bool, linear: Bool,
 }
 private final class Scratch: @unchecked Sendable { let lock = NSLock(); var bytes: UnsafeMutableRawPointer?, size = 0 }
 private let scratch = Scratch()
+/// Part of a row of a texture's first slice, as four floats for each pixel
+public func _simRow(_ t: any MTLTexture, level: Int, x: Int, y: Int, _ rgba: UnsafeMutablePointer<SIMD4<Float>>, _ count: Int, write: Bool) {
+  guard let t = t as? Texture, level < t.mipmapLevelCount, x >= 0, y >= 0, count > 0, x + count <= max(1, t.width >> level), y < max(1, t.height >> level) else { return }
+  rgba.withMemoryRebound(to: Float.self, capacity: count * 4) { tm_row(t.shared, UInt32(level), UInt32(x), UInt32(y), $0, UInt32(count), write ? 1 : 0) }
+}
 /// Runs work of another framework in its place among a command buffer's own.
 public func _simRun(_ buffer: any MTLCommandBuffer, _ work: @escaping @Sendable () -> Void) { if let b = buffer as? CommandBuffer { b.add(work) } else { work() } }
