@@ -3289,6 +3289,99 @@ static void TestTableMembers(NSString *dir) {
   CHECK([m.heard containsObject:@"hide A"] && [m.heard containsObject:@"show Z"] && m.cancelled > 0);
   FreshRoot();
 }
+#pragma mark Collection view members
+@interface UpdatesLayout : UICollectionViewFlowLayout
+@property(nonatomic, copy) NSArray<UICollectionViewUpdateItem *> *seen;
+@property(nonatomic) int finals, finalized, contexts;
+@end
+@implementation UpdatesLayout
+- (void)prepareForCollectionViewUpdates:(NSArray *)u { [super prepareForCollectionViewUpdates:u]; _seen = u; }
+- (void)finalizeCollectionViewUpdates { _finalized++; }
+- (void)invalidateLayoutWithContext:(UICollectionViewLayoutInvalidationContext *)c { _contexts++; [super invalidateLayoutWithContext:c]; }
+- (UICollectionViewLayoutAttributes *)finalLayoutAttributesForDisappearingItemAtIndexPath:(NSIndexPath *)p { _finals++; return nil; }
+@end
+@interface TilesPage : UICollectionViewController <UICollectionViewDataSourcePrefetching>
+@property(nonatomic, strong) NSMutableArray<NSMutableArray<NSString *> *> *tiles;
+@property(nonatomic, strong) NSMutableSet *ahead;
+@property(nonatomic) int moves, cancelled, primary, headers;
+@end
+@implementation TilesPage
+- (instancetype)initWithCollectionViewLayout:(UICollectionViewLayout *)l {
+  if ((self = [super initWithCollectionViewLayout:l])) {
+    _ahead = [NSMutableSet new]; _tiles = [NSMutableArray new];
+    for (int s = 0; s < 2; s++) { NSMutableArray *a = [NSMutableArray new]; for (int i = 0; i < (s ? 60 : 6); i++) [a addObject:[NSString stringWithFormat:@"%c%d", 'A' + s, i]]; [_tiles addObject:a]; }
+  }
+  return self;
+}
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  [self.collectionView registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  [self.collectionView registerClass:[UICollectionReusableView class] forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"h"];
+  self.collectionView.prefetchDataSource = self;
+}
+- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)c { return (NSInteger)_tiles.count; }
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return (NSInteger)_tiles[s].count; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *c = [v dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  UILabel *l = c.contentView.subviews.firstObject ?: [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 90, 60)];
+  if (!l.superview) [c.contentView addSubview:l];
+  l.text = _tiles[p.section][p.item]; l.textAlignment = NSTextAlignmentCenter;
+  c.backgroundColor = p.section ? UIColor.systemTealColor : UIColor.systemOrangeColor;
+  return c;
+}
+- (UICollectionReusableView *)collectionView:(UICollectionView *)v viewForSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return [v dequeueReusableSupplementaryViewOfKind:k withReuseIdentifier:@"h" forIndexPath:p]; }
+- (void)collectionView:(UICollectionView *)v willDisplaySupplementaryView:(UICollectionReusableView *)h forElementKind:(NSString *)k atIndexPath:(NSIndexPath *)p { _headers++; }
+- (void)collectionView:(UICollectionView *)v moveItemAtIndexPath:(NSIndexPath *)f toIndexPath:(NSIndexPath *)t { _moves++; NSString *x = _tiles[f.section][f.item]; [_tiles[f.section] removeObjectAtIndex:f.item]; [_tiles[t.section] insertObject:x atIndex:t.item]; }
+- (void)collectionView:(UICollectionView *)v prefetchItemsAtIndexPaths:(NSArray *)p { [_ahead addObjectsFromArray:p]; }
+- (void)collectionView:(UICollectionView *)v cancelPrefetchingForItemsAtIndexPaths:(NSArray *)p { _cancelled += p.count; }
+- (void)collectionView:(UICollectionView *)v performPrimaryActionForItemAtIndexPath:(NSIndexPath *)p { _primary++; }
+@end
+#define AT(i, s) [NSIndexPath indexPathForItem:i inSection:s]
+static NSString *TileText(UICollectionView *c, NSIndexPath *p) { return ((UILabel *)[c cellForItemAtIndexPath:p].contentView.subviews.firstObject).text; }
+static void TestCollectionMembers(NSString *dir) {
+  UpdatesLayout *l = [UpdatesLayout new];
+  l.itemSize = CGSizeMake(90, 60); l.headerReferenceSize = CGSizeMake(0, 30); l.sectionInset = UIEdgeInsetsMake(10, 10, 10, 10);
+  TilesPage *page = [[TilesPage alloc] initWithCollectionViewLayout:l];
+  gWindow.rootViewController = page; SIMHostAdvance(0.3);
+  UICollectionView *c = page.collectionView;
+  CHECK(page.ahead.count > 5 && page.headers == 2 && [c indexPathsForVisibleSupplementaryElementsOfKind:UICollectionElementKindSectionHeader].count == 2);
+  SIMHostTap([[c cellForItemAtIndexPath:AT(1, 0)] convertPoint:CGPointMake(20, 20) toView:nil]); SIMHostAdvance(0.2);
+  CHECK(page.primary == 1);
+  // Hold A1 and take it past A2, then into the second section.
+#define MIDDLE(p) ([c convertPoint:[l layoutAttributesForItemAtIndexPath:p].center toView:nil])
+  UICollectionViewCell *held = [c cellForItemAtIndexPath:AT(1, 0)], *next = [c cellForItemAtIndexPath:AT(2, 0)];
+  CGPoint a1 = MIDDLE(AT(1, 0)), a2 = MIDDLE(AT(2, 0)), b1 = MIDDLE(AT(1, 1));
+  SIMHostTouch(UITouchPhaseBegan, 1, a1); SIMHostAdvance(0.8);
+  SIMHostTouch(UITouchPhaseMoved, 1, a2); SIMHostAdvance(0.4);
+  CGPoint shown = [next.superview convertPoint:next.center toView:nil], finger = [held.superview convertPoint:held.center toView:nil];
+  NEAR(shown.x, a1.x, 0.5); NEAR(finger.x, a2.x, 0.5); CHECK(page.moves == 0);
+  WriteOutput(dir, @"collection-moving");
+  SIMHostTouch(UITouchPhaseMoved, 1, b1); SIMHostAdvance(0.4);
+  CHECK([c numberOfItemsInSection:0] == 5 && [c numberOfItemsInSection:1] == 61);
+  SIMHostTouch(UITouchPhaseEnded, 1, b1); SIMHostAdvance(0.6);
+  CHECK(page.moves == 1 && [page.tiles[1][1] isEqual:@"A1"] && page.tiles[0].count == 5);
+  CHECK([c cellForItemAtIndexPath:AT(1, 1)] == held && [c cellForItemAtIndexPath:AT(1, 0)] == next);
+  NEAR(held.center.x, [l layoutAttributesForItemAtIndexPath:AT(1, 1)].center.x, 0.5);
+  // Cancelled, everything goes back.
+  CHECK([c beginInteractiveMovementForItemAtIndexPath:AT(0, 0)]);
+  [c updateInteractiveMovementTargetPosition:[l layoutAttributesForItemAtIndexPath:AT(3, 1)].center]; SIMHostAdvance(0.3);
+  [c cancelInteractiveMovement]; SIMHostAdvance(0.5);
+  CHECK(page.moves == 1 && [c numberOfItemsInSection:0] == 5 && [TileText(c, AT(0, 0)) isEqual:@"A0"]);
+  NEAR([c cellForItemAtIndexPath:AT(0, 0)].center.x, [l layoutAttributesForItemAtIndexPath:AT(0, 0)].center.x, 0.5);
+  // A custom layout hears about changes.
+  [page.tiles[0] removeObjectAtIndex:0]; [page.tiles[1] insertObject:@"new" atIndex:0];
+  [c performBatchUpdates:^{ [c deleteItemsAtIndexPaths:@[ AT(0, 0) ]]; [c insertItemsAtIndexPaths:@[ AT(0, 1) ]]; } completion:nil]; SIMHostAdvance(0.6);
+  CHECK(l.seen.count == 2 && l.seen[0].updateAction == UICollectionUpdateActionDelete && [l.seen[1].indexPathAfterUpdate isEqual:AT(0, 1)] && l.finals == 1 && l.finalized == 1 && l.contexts > 0);
+  [page.tiles exchangeObjectAtIndex:0 withObjectAtIndex:1];
+  [c moveSection:0 toSection:1]; SIMHostAdvance(0.6);
+  CHECK([c numberOfItemsInSection:0] == 62 && [TileText(c, AT(0, 0)) isEqual:@"new"] && l.seen.count == 1 && l.seen[0].updateAction == UICollectionUpdateActionMove);
+  SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 200), 0.1); SIMHostAdvance(2);
+  c.editing = YES;
+  CHECK(((UICollectionViewCell *)c.visibleCells.firstObject).configurationState.editing);
+  SIMHostTap(CGPointMake(200, 400)); SIMHostAdvance(0.2);
+  CHECK(page.primary == 1 && c.indexPathsForSelectedItems.count == 0);
+  FreshRoot();
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -3433,6 +3526,7 @@ int main(int argc, char **argv) {
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
+        if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
         return gFailures != 0;
       }
@@ -3446,6 +3540,7 @@ int main(int argc, char **argv) {
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
+    TestCollectionMembers(dir);
     TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
