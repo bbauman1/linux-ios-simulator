@@ -246,8 +246,12 @@ KEY(TextEffect, "NSTextEffect") KEY(WritingDirection, "NSWritingDirection")
 static int32_t LineStyle(NSNumber *n) {
   NSInteger v = n.integerValue;
   if (!v) return SR_LINE_NONE;
-  if (v & NSUnderlineStylePatternDot) return SR_LINE_DOTTED;
-  if (v & NSUnderlineStylePatternDash) return SR_LINE_DASHED;
+  switch (v & 0x700) {
+    case NSUnderlineStylePatternDot: return SR_LINE_DOTTED;
+    case NSUnderlineStylePatternDash: return SR_LINE_DASHED;
+    case NSUnderlineStylePatternDashDot: return SR_LINE_DASH_DOT;
+    case NSUnderlineStylePatternDashDotDot: return SR_LINE_DASH_DOT_DOT;
+  }
   return (v & 0xf) == NSUnderlineStyleDouble ? SR_LINE_DOUBLE : SR_LINE_SINGLE;
 }
 // Space that the style adds, on top of what a text style's font asks for.

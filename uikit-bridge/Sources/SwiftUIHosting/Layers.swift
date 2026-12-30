@@ -7,6 +7,8 @@ struct EmbeddedPlace {
     let id: String, frame: CGRect, opacity: Double
     /// What the SwiftUI views around it leave visible, and the outline if that isn't a rectangle
     var visible: CGRect, outline: Path?
+    /// How far bars and cutouts reach over it
+    var covered: EdgeInsets?
     /// The masks of the SwiftUI views around it, in the coordinates of the whole tree
     var masks: [RenderNode] = []
     /// The shadows of the SwiftUI views around it, the outermost first, and where each can be seen
@@ -47,8 +49,9 @@ extension RenderNode {
     }
     func places(of ids: Set<String>) -> [EmbeddedPlace] {
         var found: [EmbeddedPlace] = []
-        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ visible: CGRect, _ outline: Path?, _ shadows: [(effect: ShadowEffect, within: CGRect)], _ masks: [RenderNode]) {
+        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ visible: CGRect, _ outline: Path?, _ shadows: [(effect: ShadowEffect, within: CGRect)], _ masks: [RenderNode], _ covered: EdgeInsets?) {
             let frame = node.frame.offsetBy(dx: origin.x, dy: origin.y), opacity = opacity * node.opacity
+            let covered = node.coveredEdges ?? covered
             var visible = visible, outline = outline, shadows = shadows, masks = masks
             if let mask = node.mask { masks.append(.group(id: node.id, frame: frame, mask)) }
             if let shadow = node.shadow { shadows.append((shadow, visible)) }
@@ -57,10 +60,10 @@ extension RenderNode {
                 visible = visible.intersection(box)
                 if clip != Path(clip.boundingRect) { outline = clip.offsetBy(dx: frame.minX, dy: frame.minY) }
             }
-            if let id = node.accessibility?.identifier, ids.contains(id) { found.append(EmbeddedPlace(id: id, frame: frame, opacity: opacity, visible: visible, outline: outline, masks: masks, shadows: shadows)) }
-            for child in node.children { visit(child, frame.origin, opacity, visible, outline, shadows, masks) }
+            if let id = node.accessibility?.identifier, ids.contains(id) { found.append(EmbeddedPlace(id: id, frame: frame, opacity: opacity, visible: visible, outline: outline, covered: covered, masks: masks, shadows: shadows)) }
+            for child in node.children { visit(child, frame.origin, opacity, visible, outline, shadows, masks, covered) }
         }
-        visit(self, .zero, 1, .infinite, nil, [], [])
+        visit(self, .zero, 1, .infinite, nil, [], [], nil)
         return found
     }
 }
@@ -69,10 +72,20 @@ extension RenderNode {
     let inner: UIView
     init(_ v: UIView) { inner = v; super.init(frame: .zero); addSubview(v) }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    /// SwiftUI's bars count for the view inside, which UIKit doesn't know of.
+    private var covered: UIEdgeInsets?
+    override var safeAreaInsets: UIEdgeInsets { covered ?? super.safeAreaInsets }
     func move(to p: EmbeddedPlace) {
+        // Without the part that is cut off, which `safeAreaInsets` of the view inside puts back.
         let shown = p.visible.intersection(p.frame), cuts = shown != p.frame && !p.visible.contains(p.frame)
         let area = !cuts ? p.frame : shown.isNull ? CGRect(origin: p.frame.origin, size: .zero) : shown
+        let reach = p.covered.map { e in
+            let end = traitCollection.layoutDirection == .rightToLeft
+            return UIEdgeInsets(top: max(0, e.top - (area.minY - p.frame.minY)), left: max(0, (end ? e.trailing : e.leading) - (area.minX - p.frame.minX)),
+                                bottom: max(0, e.bottom - (p.frame.maxY - area.maxY)), right: max(0, (end ? e.leading : e.trailing) - (p.frame.maxX - area.maxX)))
+        }
         if frame != area { _simPlace(self, area) }
+        if reach != covered { covered = reach; _simSafeAreaChanged(self) }
         let inside = p.frame.offsetBy(dx: -area.minX, dy: -area.minY)
         if inner.superview !== self { addSubview(inner) }
         if inner.frame != inside { _simPlace(inner, inside) }
@@ -118,12 +131,23 @@ extension RenderNode {
     /// The shadows of a view that something cuts off, below it. HostView adds them.
     private(set) var shadowViews: [UIView] = []
     /// Whether the view hides everything behind it
-    private var covers: Bool { inner.layer.isOpaque && String(describing: type(of: inner.layer)) == "CAMetalLayer" || (inner.backgroundColor?.cgColor.alpha ?? 0) >= 1 }
+    private var covers: Bool {
+        let l = inner.layer
+        if l.isOpaque && String(describing: type(of: l)) == "CAMetalLayer" || (inner.backgroundColor?.cgColor.alpha ?? 0) >= 1 { return true }
+        // A picture without gaps, such as a video's frame, that fills the view
+        guard let i = l.contents as? CGImage else { return false }
+        let size = l.bounds.size
+        guard String(describing: type(of: l)) == "AVPlayerLayer" || [.none, .noneSkipLast, .noneSkipFirst].contains(i.alphaInfo), size.width > 0, size.height > 0 else { return false }
+        if l.contentsGravity == .resize || l.contentsGravity == .resizeAspectFill { return true }
+        let k = min(size.width / CGFloat(i.width), size.height / CGFloat(i.height))
+        return l.contentsGravity == .resizeAspect && size.width - CGFloat(i.width) * k < 1 && size.height - CGFloat(i.height) * k < 1
+    }
     private func cast(_ shadows: [(effect: ShadowEffect, within: CGRect)], _ cut: EmbeddedPlace?) {
         // A whole view's layer knows the outline of what it shows. That one can have a single shadow.
         let own = cut == nil ? shadows.last?.effect : nil
         if own != nil || layer.shadowOpacity > 0 { show(own, 1, on: layer) }
         let wanted = cut != nil && covers && !frame.isEmpty ? shadows : []
+        if cut != nil, !shadows.isEmpty, !covers { if waits == nil { waits = 0; wait() } } else { waits = nil }
         while shadowViews.count > wanted.count { shadowViews.removeLast().removeFromSuperview() }
         while shadowViews.count < wanted.count { let v = UIView(frame: .zero); v.isUserInteractionEnabled = false; v.isOpaque = false; v.clipsToBounds = true; v.addSubview(UIView(frame: .zero)); shadowViews.append(v) }
         for (v, s) in zip(shadowViews, wanted) {
@@ -133,6 +157,15 @@ extension RenderNode {
             let l = v.subviews[0].layer
             l.shadowPath = ((cut?.outline).map { $0.intersection(Path(frame)) } ?? Path(frame)).offsetBy(dx: -area.minX, dy: -area.minY).cgPath
             show(s.effect, cut?.opacity ?? 1, on: l)
+        }
+    }
+    /// A video's first frame comes a moment after the view. Its shadow comes with it.
+    var shows: (() -> Void)?
+    private var waits: Int?
+    private func wait() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self, let n = waits else { return }
+            if covers { waits = nil; shows?() } else if n < 50 { waits = n + 1; wait() }
         }
     }
     private func show(_ s: ShadowEffect?, _ opacity: Double, on l: CALayer) {

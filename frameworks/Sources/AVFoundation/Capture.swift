@@ -14,7 +14,7 @@ open class AVFrameRateRange: NSObject, @unchecked Sendable {
 open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   public struct DeviceType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
     public static let continuityCamera = Self(rawValue: "AVCaptureDeviceTypeContinuityCamera")
-    public static let builtInWideAngleCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInWideAngleCamera"), builtInUltraWideCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInUltraWideCamera"), builtInTelephotoCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInTelephotoCamera"), builtInDualCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInDualCamera"), builtInDualWideCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInDualWideCamera"), builtInTripleCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInTripleCamera"), builtInTrueDepthCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInTrueDepthCamera"), builtInLiDARDepthCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInLiDARDepthCamera"), microphone = Self(rawValue: "AVCaptureDeviceTypeMicrophone"), external = Self(rawValue: "AVCaptureDeviceTypeExternal") }
+    public static let builtInWideAngleCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInWideAngleCamera"), builtInUltraWideCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInUltraWideCamera"), builtInTelephotoCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInTelephotoCamera"), builtInDualCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInDualCamera"), builtInDualWideCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInDualWideCamera"), builtInTripleCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInTripleCamera"), builtInTrueDepthCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInTrueDepthCamera"), builtInLiDARDepthCamera = Self(rawValue: "AVCaptureDeviceTypeBuiltInLiDARDepthCamera"), microphone = Self(rawValue: "AVCaptureDeviceTypeMicrophone"), builtInMicrophone = Self(rawValue: "AVCaptureDeviceTypeBuiltInMicrophone"), external = Self(rawValue: "AVCaptureDeviceTypeExternal") }
   /// The camera that the person chose in the app, which iOS remembers.
   nonisolated(unsafe) public static var userPreferredCamera: AVCaptureDevice?
   public class var systemPreferredCamera: AVCaptureDevice? { userPreferredCamera ?? `default`(for: .video) }
@@ -72,6 +72,10 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   open var torchMode = TorchMode.off, focusMode = FocusMode.locked, exposureMode = ExposureMode.locked, whiteBalanceMode = WhiteBalanceMode.locked, focusPointOfInterest = CGPoint.zero, exposurePointOfInterest = CGPoint.zero, videoZoomFactor: CGFloat = 1, isSubjectAreaChangeMonitoringEnabled = false
   open var isFocusPointOfInterestSupported: Bool { false }
   open var isExposurePointOfInterestSupported: Bool { false }
+  open var minExposureTargetBias: Float { 0 }
+  open var maxExposureTargetBias: Float { 0 }
+  open var exposureTargetBias: Float { 0 }
+  open var exposureTargetOffset: Float { 0 }
   open var minAvailableVideoZoomFactor: CGFloat { 1 }
   /// In millimeters; -1 when unknown
   open var minimumFocusDistance: Int { -1 }

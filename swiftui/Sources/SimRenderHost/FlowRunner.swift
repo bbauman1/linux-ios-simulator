@@ -13,6 +13,7 @@ import Foundation
 /// Under the viewer, which sets SIMLINK_SOCKET, the app runs live instead. See LiveHost.swift.
 @_cdecl("swiftui_sim_host_install")
 public func installHost() {
+    sr_fonts_prepare()
     MainActor.assumeIsolated { AppHost.run = { ProcessInfo.processInfo.environment["SIMLINK_SOCKET"] == nil ? FlowRunner(makeRootView: $0).run() : LiveHost(makeRootView: $0).run() } }
 }
 
@@ -123,10 +124,13 @@ private func isRightToLeft() -> Bool {
         animator = Animator()
         var values = launchValues(isDark: isDark)
         if size.width > size.height { values.verticalSizeClass = .compact }
+        values.scenePhase = .inactive
         statusBar = StatusBar(size: size, insets: insets, version: values.systemVersion, isDark: isDark)
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) }, 
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = isRecording
+        _ = host.render()
+        host.enter(.active)
         settle(0.2)
     }
     /// Scrolls the middle of the screen up and down and prints how long each part of a frame takes, as the live host does them.

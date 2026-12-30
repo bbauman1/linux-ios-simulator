@@ -42,6 +42,9 @@ static BOOL LandscapeOnly(NSString *device) {
   return YES;
 }
 
+// While the app's own libraries still load, another core can look through the fonts.
+__attribute__((constructor)) static void PrepareFonts(void) { if (getenv("SIMLINK_SOCKET")) sr_fonts_prepare(); }
+
 static simlink *gLink;
 static void *Memory(int32_t width, int32_t height) { return simlink_begin_frame(gLink, width, height); }
 static double gDrawStart, gDrawTime;  // of the last frame; the main thread looks after waiting for it
@@ -62,7 +65,7 @@ static BOOL Turn(void) {
   static NSMutableArray<NSNumber *> *waiting;
   if (!waiting) waiting = [NSMutableArray new];
   static double clockOffset = NAN;  // from the viewer's touch clock to ours
-  static int quiet;  // frames in a row that had nothing new to show
+  static int quiet, calm;  // frames in a row that had nothing new to show, and in which nothing moved that comes to an end
   // Frames start 1/60 s apart, not that long after a late one. After a pause the count starts again.
   double now = SIMNow();
   double due = frameStart + 1 / 60.0;
@@ -70,7 +73,7 @@ static BOOL Turn(void) {
   simlink_event e;
   int more;
   while ((more = simlink_next(link, &e)) == 1) {
-    quiet = 0;
+    quiet = calm = 0;
     if (e.request_id) sr_drawing_wait();  // an answer comes after the frames before it
     switch (e.type) {
       case SIMLINK_CONFIGURE:
@@ -124,9 +127,12 @@ static BOOL Turn(void) {
     gDrawStart = t2;
     BOOL drew = SIMRenderStart(Memory, Drawn, link);
     if (drew) FrameTimes(t1 - t0, drawTime, SIMNow() - t1);
-    quiet = drew || SIMFiniteAnimations > 0 || !SIMFrameWorkIsIdle() ? 0 : quiet + 1;
+    BOOL busy = SIMFiniteAnimations > 0 || !SIMFrameWorkIsIdle();
+    quiet = drew || busy ? 0 : quiet + 1;
+    calm = busy ? 0 : calm + 1;
     // The second one also has what the main queue and timers did after the first.
-    if (quiet > 1) {
+    // Animations without an end, such as spinners, draw in every frame. After 0.4 s of nothing else it is only them.
+    if (quiet > 1 || calm > 24) {
       for (NSNumber *n in waiting) simlink_reply_ok(link, n.longLongValue);
       [waiting removeAllObjects];
     }

@@ -1,4 +1,5 @@
 #define _GNU_SOURCE  // dladdr
+#import <UIKit/UIGeometry.h>
 #import "CALayerPrivate.h"
 #import <pthread.h>
 #import <dlfcn.h>
@@ -115,6 +116,34 @@ G(BottomLeft) = @"bottomLeft"; G(BottomRight) = @"bottomRight";
 @implementation NSValue (CATransform3DAdditions)
 + (NSValue *)valueWithCATransform3D:(CATransform3D)t { return [NSValue valueWithBytes:&t objCType:@encode(CATransform3D)]; }
 - (CATransform3D)CATransform3DValue { CATransform3D t; [self getValue:&t]; return t; }
+// Core Animation lets key paths go on into a transform, a point, a size and a rectangle: "transform.scale.z", "center.x".
+- (id)simPart:(NSString *)p {
+  const char *type = self.objCType;
+  if ([self isKindOfClass:[NSNumber class]] || !type) return nil;
+  if (!strncmp(type, "{CGPoint", 8)) { CGPoint v = self.CGPointValue; return [p isEqual:@"x"] ? @(v.x) : [p isEqual:@"y"] ? @(v.y) : nil; }
+  if (!strncmp(type, "{CGSize", 7)) { CGSize v = self.CGSizeValue; return [p isEqual:@"width"] ? @(v.width) : [p isEqual:@"height"] ? @(v.height) : nil; }
+  if (!strncmp(type, "{CGRect", 7)) {
+    CGRect v = self.CGRectValue;
+    if ([p hasPrefix:@"origin"]) return p.length == 6 ? [NSValue valueWithCGPoint:v.origin] : [[NSValue valueWithCGPoint:v.origin] simPart:[p substringFromIndex:7]];
+    if ([p hasPrefix:@"size"]) return p.length == 4 ? [NSValue valueWithCGSize:v.size] : [[NSValue valueWithCGSize:v.size] simPart:[p substringFromIndex:5]];
+    return nil;
+  }
+  if (strncmp(type, "{CATransform3D", 14)) return nil;
+  CATransform3D t = self.CATransform3DValue;
+  if ([p isEqual:@"translation"]) return [NSValue valueWithCGSize:CGSizeMake(t.m41, t.m42)];
+  if ([p isEqual:@"translation.x"]) return @(t.m41);
+  if ([p isEqual:@"translation.y"]) return @(t.m42);
+  if ([p isEqual:@"translation.z"]) return @(t.m43);
+  if ([p isEqual:@"scale"] || [p isEqual:@"scale.x"]) return @(sqrt(t.m11 * t.m11 + t.m12 * t.m12 + t.m13 * t.m13));
+  if ([p isEqual:@"scale.y"]) return @(sqrt(t.m21 * t.m21 + t.m22 * t.m22 + t.m23 * t.m23));
+  if ([p isEqual:@"scale.z"]) return @(sqrt(t.m31 * t.m31 + t.m32 * t.m32 + t.m33 * t.m33));
+  if ([p isEqual:@"rotation"] || [p isEqual:@"rotation.z"]) return @(sr_transform_angle(&t.m11, 2));
+  if ([p isEqual:@"rotation.x"]) return @(sr_transform_angle(&t.m11, 0));
+  if ([p isEqual:@"rotation.y"]) return @(sr_transform_angle(&t.m11, 1));
+  return nil;
+}
+- (id)valueForKey:(NSString *)k { return [self simPart:k] ?: [super valueForKey:k]; }
+- (id)valueForKeyPath:(NSString *)p { return [self simPart:p] ?: [super valueForKeyPath:p]; }
 @end
 
 #pragma mark Layer
@@ -636,6 +665,7 @@ NSUInteger SIMLayoutStamp;
   if ([d respondsToSelector:@selector(drawLayer:inContext:)]) [d drawLayer:self inContext:c];
 }
 - (void)renderInContext:(CGContextRef)c {
+  [self layoutIfNeeded];  // Apps draw views that were never on screen this way, and rely on their layout.
   [self simDisplayTree];
   SrImage *i = SIMCopyLayerImage(self);
   if (!i) return;

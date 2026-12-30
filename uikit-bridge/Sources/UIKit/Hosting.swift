@@ -2,11 +2,17 @@ import SimObjC
 // What the module that joins SwiftUI and UIKit needs from this one. See Sources/SwiftUIHosting.
 
 /// Something that wants a call before each frame.
-@MainActor public protocol _SIMFrameClient: AnyObject { func _frame(at time: Double) }
+@MainActor public protocol _SIMFrameClient: AnyObject {
+    func _frame(at time: Double)
+    /// Whether something in it moves that comes to an end
+    var _isBusy: Bool { get }
+}
+extension _SIMFrameClient { public var _isBusy: Bool { false } }
 @MainActor public enum _SIMFrames {
     private struct Entry { weak var client: (any _SIMFrameClient)? }
     private static var clients: [Entry] = []
     public static func add(_ c: any _SIMFrameClient) { if !clients.contains(where: { $0.client === c }) { clients.append(Entry(client: c)) } }
+    static var isBusy: Bool { clients.contains { $0.client?._isBusy == true } }
     static func run() {
         guard !clients.isEmpty else { return }
         clients.removeAll { $0.client == nil }
@@ -22,6 +28,8 @@ nonisolated(unsafe) private var _withRole: Set<_P> = []
     v.frame = frame
     if v.safeAreaInsets != before { so_safe_area_changed(v._o) }
 }
+/// For a view that has another safe area now.
+@MainActor public func _simSafeAreaChanged(_ v: UIView) { so_safe_area_changed(v._o) }
 private final class _Dismisser { let run: () -> Bool; init(_ run: @escaping () -> Bool) { self.run = run } }
 /// Asked when `c`, or a view controller inside it, is to be dismissed and UIKit has not presented anything from it.
 @MainActor public func _simDismissOutside(_ c: UIViewController, _ run: @escaping () -> Bool) {
