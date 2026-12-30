@@ -41,6 +41,13 @@
    "sha": "468f1a3b1b28c056a2d39c7efeaff884dd66778d",
    "title": "Metal shaders on eight pixels at once, less work in moving pages, and shadows that were too strong",
    "since": 1798630059.7091587
+  },
+  {
+   "pr": 374,
+   "branch": "swiftui/merge",
+   "sha": "a07c7e3bd935ac3d386bd0e2391d9abe63715c9b",
+   "title": "Apply changes with different animations one after the other",
+   "since": 1798630257.9898765
   }
  ],
  "refused": {},
