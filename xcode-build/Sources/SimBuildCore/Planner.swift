@@ -313,7 +313,7 @@ public final class Planner {
             let runner = layout.derived.appending(path: "TestRunner.swift")
             let list = try responseFile(swift, layout.intermediates.appending(path: "test-sources.rsp"))
             add("Find tests in \(target.name)",
-                tool("find-tests", (target.kind == .uiTestBundle ? ["--ui"] : []) + conditions(settings).flatMap { ["--condition", $0] } + ["--sources", list, "--output", runner]),
+                tool("find-tests", (target.kind == .uiTestBundle ? ["--ui"] : []) + (hostFunction(of: target).map { ["--host", $0] } ?? []) + conditions(settings).flatMap { ["--condition", $0] } + ["--sources", list, "--output", runner]),
                 inputs: swift + [list], outputs: [runner])
             swift.append(runner)
             if clang.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
@@ -602,6 +602,7 @@ public final class Planner {
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
         if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
+        if !host, let name = mainFunction(of: target) { arguments += ["-entry-point-function-name", name].flatMap { ["-Xfrontend", $0] } }
         if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
         let packageName = target.package.map { c99Identifier($0.identity) } ?? settings.string("SWIFT_PACKAGE_NAME")
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
@@ -826,6 +827,23 @@ public final class Planner {
         return ([named].compactMap { $0 } + apps.filter { $0 != named }).map { Key(id: $0, host: false) }
     }
 
+    /// What an app's main function is called when its tests are built. They are in the same program and have a main of their own.
+    private func mainFunction(of target: BuildTarget) -> String? {
+        guard options.runsTests, target.kind == .application else { return nil }
+        let marks = ["@main", "@UIApplicationMain", "@NSApplicationMain"]
+        let paths = target.sources.map { target.settings.expand($0.path) }.filter { $0.hasSuffix(".swift") }
+        guard paths.contains(where: { path in
+            path.lastPathComponent == "main.swift" || notes.isTrue("starts the app", about: path) { text in marks.contains { text.contains($0) } }
+        }) else { return nil }
+        return "simbuild_\(target.moduleName)_main"
+    }
+    /// The same of the app that unit tests run in, if the project says that they do.
+    private func hostFunction(of target: BuildTarget) -> String? {
+        guard target.kind == .unitTestBundle, !target.settings.string("TEST_HOST").isEmpty,
+              simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }) else { return nil }
+        return hostApps(of: target).first.flatMap { graph.targets[$0.id] }.flatMap(mainFunction)
+    }
+
     private func planLink(_ target: BuildTarget, _ key: Key, _ layout: Layout, objects: [String], usesCxx: Bool) throws {
         let settings = target.settings
         var links = linkClosure(of: key)
@@ -869,6 +887,7 @@ public final class Planner {
             // The app has a main function as well. The first one is used, and the tests' objects come first.
             arguments += ["-lXCTest", "-lTesting", "-Xlinker", "--allow-multiple-definition"]
         } else if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
+        if !key.host, let name = mainFunction(of: target) { arguments += ["-Xlinker", "--defsym=main=\(name)"] }
         var inputs = allObjects + made
         var searched: Set<String> = []
         var allLibraries = links.libraries

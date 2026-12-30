@@ -184,6 +184,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 
 #pragma mark Dragging
+@synthesize tracking = _tracking;
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
   if (g == _pinchGestureRecognizer) return [self simZoomView] != nil;
   if (g != _panGestureRecognizer) return [super gestureRecognizerShouldBegin:g];
@@ -201,6 +202,8 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   [self simStop];
   if (was) [self simEndDecelerating];
 }
+// Another recognizer that took the touch ends the tracking, although the finger is still down.
+- (BOOL)isTracking { return _tracking && _scrollEnabled && _panGestureRecognizer.state != UIGestureRecognizerStateFailed; }
 - (void)simTouchUp {
   _tracking = NO;
   if (!_dragging) [self simSettle];  // the finger caught it mid-bounce

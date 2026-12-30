@@ -62,7 +62,7 @@ final class FormTests: XCTestCase {
         app.buttons["Increment"].tap()
         app.buttons["Increment"].tap()
         app.buttons["Decrement"].tap()
-        XCTAssertTrue(app.staticTexts["Count 1"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["Count 1"].exists)  // in SwiftUI the label of the stepper
     }
 
     func testSegments() {

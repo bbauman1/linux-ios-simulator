@@ -350,6 +350,8 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (BOOL)simGapFrom:(NSIndexPath *)path;
 - (NSIndexPath *)simGapTo:(CGPoint)point;
 - (void)simGapClose;
+/// For UI tests: makes the cells of the rows that are not on the screen, one after the other, up to a thousand.
+- (void)simEachRowElsewhere:(void (^)(UITableViewCell *cell, CGRect row))block;
 /// Cells from a storyboard: dictionaries with header, footer, cells and heights.
 @property(nonatomic, copy) NSArray<NSDictionary *> *simStaticSections;
 - (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;

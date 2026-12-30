@@ -82,7 +82,9 @@ import Testing
         let tests = [TestScan.Case(name: "FormTests", methods: [.init(name: "testTyping", isAsync: false)])]
         let ui = TestScan.runner(tests, usesSwiftTesting: false, ui: true), unit = TestScan.runner(tests, usesSwiftTesting: false)
         #expect(ui.contains("typealias XCTestCase = XCUITestCase") && ui.contains("exit(XCUITestRunner.run(tests))"))
-        #expect(!unit.contains("XCUI"))
+        #expect(!unit.contains("XCUI") && !unit.contains("XCTestHost"))
+        let hosted = TestScan.runner(tests, usesSwiftTesting: false, host: "simbuild_Shop_main")
+        #expect(hosted.contains("@_silgen_name(\"simbuild_Shop_main\")") && hosted.contains("XCTestHost.enter(app: simbuildApp)"))
     }
 
     @Test func uiTestsStartTheAppTheyName() throws {

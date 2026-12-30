@@ -92,6 +92,10 @@ struct AppView<A: App>: View {
 /// before there is a renderer.
 @_spi(Host) @MainActor public enum AppHost {
     private static var triedLibrary = false
+    /// Unit tests that need the app run inside it. The host calls this once, between two turns of its loop.
+    public static var guest: (@convention(c) () -> Void)?
+    /// Shows a frame while the guest waits. The host sets it once the app has started.
+    public static var pump: (() -> Void)?
     public static var run: (_ makeRootView: @escaping () -> AnyView) -> Void = { makeRootView in
         // A host library installs itself here when it is loaded.
         if let library = ProcessInfo.processInfo.environment["SWIFTUI_HOST"], !triedLibrary {
@@ -104,3 +108,7 @@ struct AppView<A: App>: View {
         print(String(decoding: (try? encoder.encode(host.accessibilityTree())) ?? Data(), as: UTF8.self))
     }
 }
+
+/// For XCTestAdditions, which finds these by name. UIKit has the same two.
+@_cdecl("SIMSwiftUIWhenStarted") public func _simWhenStarted(_ guest: @escaping @convention(c) () -> Void) { MainActor.assumeIsolated { AppHost.guest = guest } }
+@_cdecl("SIMSwiftUIPump") public func _simPump() -> Bool { MainActor.assumeIsolated { AppHost.pump?(); return AppHost.pump != nil } }

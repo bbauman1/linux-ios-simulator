@@ -24,7 +24,7 @@ private final class Questions: @unchecked Sendable {
 }
 
 /// Asks the user, as the system does for a permission. `answer` gets true at once in an app that has nothing to show the question with.
-/// Asking once and keeping the answer is up to the caller. `answer` may come on any thread.
+/// `allow` can have several lines, each a button that allows it. Asking once and keeping the answer is up to the caller. `answer` may come on any thread.
 public func simulatorAsk(identifier: String, title: String, message: String, refuse: String = "Don’t Allow", allow: String = "Allow", answer: @escaping @Sendable (Bool) -> Void) {
   Questions.shared.ask(identifier, [title, message, refuse, allow], answer)
 }
