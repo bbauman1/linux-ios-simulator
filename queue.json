@@ -85,6 +85,13 @@
    "sha": "d97c7f9d92420c8c44cb27df7d27ed320782be6c",
    "title": "Animate and read every part of a transform by key path, sublayerTransform included",
    "since": 1798656035.0179744
+  },
+  {
+   "pr": 487,
+   "branch": "rendering/engine",
+   "sha": "229be0f57622de041638a1f04acef820653a797d",
+   "title": "Start apps faster: look through the fonts on a second core",
+   "since": 1798656113.931024
   }
  ],
  "refused": {
