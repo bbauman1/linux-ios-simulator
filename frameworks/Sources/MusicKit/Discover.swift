@@ -204,7 +204,7 @@ public struct MusicRecentlyPlayedRequest<MusicItemType: MusicRecentlyPlayedReque
 }
 public struct MusicRecentlyPlayedResponse<MusicItemType: MusicItem>: Sendable { public let items: MusicItemCollection<MusicItemType> }
 
-// MARK: Sections and search in the library, which is empty
+// MARK: Sections and search in the library
 
 public protocol MusicLibrarySectionRequestable: MusicLibraryRequestable {}
 extension Album: MusicLibrarySectionRequestable {}
@@ -221,16 +221,20 @@ extension MusicLibrarySection: Equatable where MusicItemType: Equatable, Section
 extension MusicLibrarySection: Hashable where MusicItemType: Hashable, Section: Hashable {}
 public struct MusicLibrarySectionedRequest<Section: MusicLibrarySectionRequestable, MusicItemType: MusicLibraryRequestable>: Sendable {
   public var includeOnlyDownloadedContent = false
+  private var items = Choice<MusicItemType>(), sections = Choice<Section>()
   public init() {}
-  public mutating func filterItems<Value: Equatable>(matching keyPath: KeyPath<MusicItemType.LibraryFilter, Value>, equalTo value: Value) {}
-  public mutating func filterItems(text: String) {}
-  public mutating func filterSections<Value: Equatable>(matching keyPath: KeyPath<Section.LibraryFilter, Value>, equalTo value: Value) {}
-  public mutating func sortItems<Value>(by keyPath: KeyPath<MusicItemType.LibrarySortableProperties, Value>, ascending: Bool) {}
-  public mutating func sortSections<Value>(by keyPath: KeyPath<Section.LibrarySortableProperties, Value>, ascending: Bool) {}
-  public func response() async throws -> MusicLibrarySectionedResponse<MusicLibrarySection<Section, MusicItemType>> { .init(sections: []) }
+  public mutating func filterItems<Value: Equatable>(matching keyPath: KeyPath<MusicItemType.LibraryFilter, Value>, equalTo value: Value) { items.keep(keyPath) { $0 == value } }
+  public mutating func filterItems(text: String) { items.keep { Shelf.matches($0, text) } }
+  public mutating func filterSections<Value: Equatable>(matching keyPath: KeyPath<Section.LibraryFilter, Value>, equalTo value: Value) { sections.keep(keyPath) { $0 == value } }
+  public mutating func sortItems<Value>(by keyPath: KeyPath<MusicItemType.LibrarySortableProperties, Value>, ascending: Bool) { items.sort(keyPath, ascending) }
+  public mutating func sortSections<Value>(by keyPath: KeyPath<Section.LibrarySortableProperties, Value>, ascending: Bool) { sections.sort(keyPath, ascending) }
+  public func response() async throws -> MusicLibrarySectionedResponse<MusicLibrarySection<Section, MusicItemType>> {
+    let all = items.apply(Shelf.shared.items(MusicItemType.self))
+    return .init(sections: sections.apply(Shelf.shared.items(Section.self)).compactMap { section in let own = all.filter { Shelf.belongs($0, to: section) }; return own.isEmpty ? nil : .init(section: section, items: MusicItemCollection(own)) })
+  }
 }
 public struct MusicLibrarySectionedResponse<Section: Sendable>: Sendable { public let sections: [Section] }
-extension MusicLibraryRequest { public mutating func filter<Item: MusicItem>(matching keyPath: KeyPath<MusicItemType.LibraryFilter, MusicItemCollection<Item>?>, contains item: Item) {} }
+extension MusicLibraryRequest { public mutating func filter<Item: MusicItem>(matching keyPath: KeyPath<MusicItemType.LibraryFilter, MusicItemCollection<Item>?>, contains item: Item) { choice.keep(keyPath) { $0?.contains { $0.id == item.id } ?? false } } }
 
 public protocol MusicLibrarySearchable: MusicItem {}
 extension Song: MusicLibrarySearchable {}
@@ -242,10 +246,16 @@ public struct MusicLibrarySearchRequest: Sendable {
   public let term: String, types: [any MusicLibrarySearchable.Type]
   public var limit: Int?, includeTopResults = false
   public init(term: String, types: [any MusicLibrarySearchable.Type]) { self.term = term; self.types = types }
-  public func response() async throws -> MusicLibrarySearchResponse { .init() }
+  public func response() async throws -> MusicLibrarySearchResponse {
+    func find<Item: MusicItem>(_ type: Item.Type) -> MusicItemCollection<Item> {
+      guard types.contains(where: { $0 == type }) else { return [] }
+      let found = Shelf.shared.items(type).filter { Shelf.matches($0, term) }; return MusicItemCollection(limit.map { Array(found.prefix($0)) } ?? found)
+    }
+    return MusicLibrarySearchResponse(songs: find(Song.self), albums: find(Album.self), artists: find(Artist.self))
+  }
 }
 public struct MusicLibrarySearchResponse: Hashable, Sendable {
-  public let songs: MusicItemCollection<Song> = [], albums: MusicItemCollection<Album> = [], artists: MusicItemCollection<Artist> = [], playlists: MusicItemCollection<Playlist> = [], musicVideos: MusicItemCollection<MusicVideo> = []
+  public let songs: MusicItemCollection<Song>, albums: MusicItemCollection<Album>, artists: MusicItemCollection<Artist>, playlists: MusicItemCollection<Playlist> = [], musicVideos: MusicItemCollection<MusicVideo> = []
 }
 
 public protocol MusicPlaylistAddable: MusicItem {}
