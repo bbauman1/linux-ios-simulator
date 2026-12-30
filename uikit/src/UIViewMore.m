@@ -24,6 +24,10 @@
 }
 - (UITraitOverrides *)traitOverrides { return SIMOverridesOf(self, YES); }
 - (void)setTraitOverrides:(UITraitOverrides *)o {}
+- (UIContentSizeCategory)minimumContentSizeCategory { return objc_getAssociatedObject(self, @selector(minimumContentSizeCategory)); }
+- (UIContentSizeCategory)maximumContentSizeCategory { return objc_getAssociatedObject(self, @selector(maximumContentSizeCategory)); }
+- (void)setMinimumContentSizeCategory:(UIContentSizeCategory)c { objc_setAssociatedObject(self, @selector(minimumContentSizeCategory), c, OBJC_ASSOCIATION_COPY_NONATOMIC); SIMAnyOverrides = YES; [self simUpdateTraits]; }
+- (void)setMaximumContentSizeCategory:(UIContentSizeCategory)c { objc_setAssociatedObject(self, @selector(maximumContentSizeCategory), c, OBJC_ASSOCIATION_COPY_NONATOMIC); SIMAnyOverrides = YES; [self simUpdateTraits]; }
 - (BOOL)canBecomeFocused { return NO; }
 - (BOOL)isFocused { return NO; }
 KEPT(NSString *, focusGroupIdentifier, setFocusGroupIdentifier, OBJC_ASSOCIATION_COPY_NONATOMIC)

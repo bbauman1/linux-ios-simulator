@@ -35,6 +35,8 @@ typedef NS_ENUM(NSUInteger, UISystemAnimation) { UISystemAnimationDelete };
 /// Shrinks and fades the views, then removes them.
 + (void)performSystemAnimation:(UISystemAnimation)animation onViews:(NSArray<__kindof UIView *> *)views options:(UIViewAnimationOptions)options animations:(void (^_Nullable)(void))parallelAnimations completion:(void (^_Nullable)(BOOL finished))completion;
 @property(nonatomic, strong) UITraitOverrides *traitOverrides;  // setting it does nothing; Swift needs a setter for mutating extensions
+/// Keeps the text in this view between two sizes.
+@property(nullable, nonatomic, copy) UIContentSizeCategory minimumContentSizeCategory, maximumContentSizeCategory;
 /// Nothing moves the focus on a phone without a keyboard.
 @property(nonatomic, readonly) BOOL canBecomeFocused;
 @property(nonatomic, readonly, getter=isFocused) BOOL focused;

@@ -3585,6 +3585,11 @@ static void TestTraits(void) {
   box.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryUnspecified;
   [root.traitOverrides removeTrait:[ThemeTrait class]];
   CHECK(big.font.pointSize == 17 && told == 307 + 703);
+  box.minimumContentSizeCategory = UIContentSizeCategoryExtraExtraExtraLarge;
+  CHECK(big.font.pointSize == 23);
+  box.minimumContentSizeCategory = nil; box.maximumContentSizeCategory = UIContentSizeCategoryExtraSmall;
+  CHECK(big.font.pointSize == 14);
+  box.maximumContentSizeCategory = nil;
   UIViewController *parent = [UIViewController new], *child = [UIViewController new];
   [parent addChildViewController:child]; [parent.view addSubview:child.view];
   [parent setOverrideTraitCollection:[UITraitCollection traitCollectionWithHorizontalSizeClass:UIUserInterfaceSizeClassRegular] forChildViewController:child];
@@ -3592,6 +3597,133 @@ static void TestTraits(void) {
   UITraitCollection *made = [root.traitCollection traitCollectionByModifyingTraits:^(id<UIMutableTraits> m) { m.legibilityWeight = UILegibilityWeightBold; }];
   CHECK(made.legibilityWeight == UILegibilityWeightBold && made.displayScale == UIScreen.mainScreen.scale && ![made isEqual:root.traitCollection]);
   FreshRoot();
+}
+// Falling, resting, stacking, bouncing, hanging, snapping and pushing.
+@interface Contacts : NSObject <UICollisionBehaviorDelegate, UIDynamicAnimatorDelegate> { @public NSMutableArray *log; int paused, resumed; }
+@end
+@implementation Contacts
+- (instancetype)init { if ((self = [super init])) log = [NSMutableArray new]; return self; }
+- (void)collisionBehavior:(UICollisionBehavior *)b beganContactForItem:(id<UIDynamicItem>)i withBoundaryIdentifier:(id<NSCopying>)n atPoint:(CGPoint)p { [log addObject:(id)n ?: @"edge"]; }
+- (void)collisionBehavior:(UICollisionBehavior *)b endedContactForItem:(id<UIDynamicItem>)i withBoundaryIdentifier:(id<NSCopying>)n { [log addObject:[NSString stringWithFormat:@"-%@", (id)n ?: @"edge"]]; }
+- (void)collisionBehavior:(UICollisionBehavior *)b beganContactForItem:(id<UIDynamicItem>)i withItem:(id<UIDynamicItem>)j atPoint:(CGPoint)p { [log addObject:@"items"]; }
+- (void)dynamicAnimatorWillResume:(UIDynamicAnimator *)a { resumed++; }
+- (void)dynamicAnimatorDidPause:(UIDynamicAnimator *)a { paused++; }
+@end
+static UIView *Block(UIView *in, CGFloat x, CGFloat y, CGFloat side) {
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(x - side / 2, y - side / 2, side, side)];
+  v.backgroundColor = UIColor.systemBlueColor;
+  [in addSubview:v];
+  return v;
+}
+static void TestDynamics(void) {
+  UIView *root = FreshRoot();
+  CGFloat floor = CGRectGetHeight(root.bounds);
+  Contacts *d = [Contacts new];
+  UIView *a = Block(root, 100, 100, 100);
+  UIDynamicAnimator *m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  m.delegate = d;
+  UIGravityBehavior *g = [[UIGravityBehavior alloc] initWithItems:@[ a ]];
+  NEAR(g.magnitude, 1, 0.001); NEAR(g.angle, M_PI_2, 0.001);
+  __block int steps = 0;
+  g.action = ^{ steps++; };
+  [m addBehavior:g];
+  CHECK(m.running && d->resumed == 1 && g.dynamicAnimator == m);
+  SIMHostAdvance(0.5);
+  NEAR(a.center.y, 225, 18);  // half of 1000 points per second squared for half a second
+  CHECK(steps > 20);
+  // It lands on the bottom edge, stays there and the animator rests.
+  UICollisionBehavior *c = [[UICollisionBehavior alloc] initWithItems:@[ a ]];
+  c.translatesReferenceBoundsIntoBoundary = YES; c.collisionDelegate = d;
+  [m addBehavior:c];
+  SIMHostAdvance(4);
+  NEAR(a.center.y, floor - 50, 1); NEAR(a.center.x, 100, 0.5); NEAR(a.transform.b, 0, 0.01);
+  CHECK([d->log.firstObject isEqual:@"edge"] && !m.running && d->paused == 1);
+  // A second one, off to the side, falls on it and turns over.
+  UIView *b = Block(root, 170, 300, 100);
+  [g addItem:b]; [c addItem:b];
+  UIDynamicItemBehavior *rough = [[UIDynamicItemBehavior alloc] initWithItems:@[ a, b ]];
+  rough.friction = 0.5;
+  [m addBehavior:rough];
+  CHECK(m.running && d->resumed == 2);
+  SIMHostAdvance(1.05);
+  CHECK([d->log containsObject:@"items"] && fabs(b.transform.b) > 0.02);
+  SIMHostAdvance(6);
+  CHECK(!m.running && b.center.y > floor - 200 && b.center.y < floor - 49 && CGRectGetMinY(b.frame) > floor - 210);
+  // Exactly above, it stays on top.
+  [m removeAllBehaviors];
+  a.transform = b.transform = CGAffineTransformIdentity;
+  a.center = CGPointMake(200, floor - 50); b.center = CGPointMake(200, floor - 250);
+  m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  g = [[UIGravityBehavior alloc] initWithItems:@[ a, b ]]; c = [[UICollisionBehavior alloc] initWithItems:@[ a, b ]];
+  c.translatesReferenceBoundsIntoBoundary = YES;
+  [m addBehavior:g]; [m addBehavior:c];
+  SIMHostAdvance(4);
+  NEAR(a.center.y, floor - 50, 1); NEAR(b.center.y, floor - 150, 1.5); NEAR(b.center.x, 200, 1);
+  [m removeAllBehaviors];
+  // A bouncing ball on a line comes back up; a line with a name reports it.
+  d = [Contacts new];
+  b.hidden = YES; a.center = CGPointMake(200, 200);
+  m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  g = [[UIGravityBehavior alloc] initWithItems:@[ a ]]; c = [[UICollisionBehavior alloc] initWithItems:@[ a ]];
+  c.collisionDelegate = d;
+  [c addBoundaryWithIdentifier:@"line" fromPoint:CGPointMake(0, 450) toPoint:CGPointMake(400, 450)];
+  CHECK([c.boundaryIdentifiers isEqual:@[ @"line" ]] && [c boundaryWithIdentifier:@"line"]);
+  UIDynamicItemBehavior *i = [[UIDynamicItemBehavior alloc] initWithItems:@[ a ]];
+  i.elasticity = 0.8; i.allowsRotation = NO;
+  UIDynamicBehavior *all = [UIDynamicBehavior new];
+  [all addChildBehavior:g]; [all addChildBehavior:c]; [all addChildBehavior:i];
+  [m addBehavior:all];
+  CHECK(all.childBehaviors.count == 3 && g.dynamicAnimator == m);
+  __block CGFloat low = 0, high = 1000; __block BOOL hit = NO;
+  all.action = ^{ if ([d->log containsObject:@"-line"]) { hit = YES; high = MIN(high, a.center.y); } low = MAX(low, a.center.y); };
+  SIMHostAdvance(1.2);
+  CHECK(hit && [d->log.firstObject isEqual:@"line"]);
+  NEAR(low, 400, 3); NEAR(high, 400 - 200 * 0.64, 14);
+  [m removeAllBehaviors];
+  CHECK(!g.dynamicAnimator);
+  // A pendulum keeps its length.
+  a.center = CGPointMake(300, 200);
+  UIAttachmentBehavior *rod = [[UIAttachmentBehavior alloc] initWithItem:a attachedToAnchor:CGPointMake(200, 200)];
+  NEAR(rod.length, 100, 0.001);
+  CHECK(rod.attachedBehaviorType == UIAttachmentBehaviorTypeAnchor);
+  [m addBehavior:rod]; [m addBehavior:[[UIGravityBehavior alloc] initWithItems:@[ a ]]];
+  __block CGFloat off = 0, left = 1000;
+  rod.action = ^{ off = MAX(off, fabs(hypot(a.center.x - 200, a.center.y - 200) - 100)); left = MIN(left, a.center.x); };
+  SIMHostAdvance(1.5);
+  CHECK(off < 3 && left < 125);
+  [m removeAllBehaviors];
+  // Snapping ends at the point, upright.
+  a.transform = CGAffineTransformMakeRotation(0.6);
+  [m updateItemUsingCurrentState:a];
+  UISnapBehavior *snap = [[UISnapBehavior alloc] initWithItem:a snapToPoint:CGPointMake(120, 500)];
+  [m addBehavior:snap];
+  SIMHostAdvance(2.5);
+  NEAR(a.center.x, 120, 0.5); NEAR(a.center.y, 500, 0.5); NEAR(a.transform.b, 0, 0.01);
+  CHECK(!m.running);
+  [m removeAllBehaviors];
+  // A push of 1 gives 100 by 100 points a speed of 100; velocity added before joining counts.
+  m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  UIPushBehavior *push = [[UIPushBehavior alloc] initWithItems:@[ a ] mode:UIPushBehaviorModeInstantaneous];
+  push.pushDirection = CGVectorMake(1, 0);
+  i = [[UIDynamicItemBehavior alloc] initWithItems:@[ a ]];
+  [i addLinearVelocity:CGPointMake(0, -50) forItem:a];
+  [m addBehavior:push]; [m addBehavior:i];
+  SIMHostAdvance(0.5);
+  CGPoint v = [i linearVelocityForItem:a];
+  NEAR(v.x, 100, 0.5); NEAR(v.y, -50, 0.5); CHECK(!push.active);
+  [m removeAllBehaviors];
+  // A field pulls only inside its region.
+  a.center = CGPointMake(100, 300); b.hidden = NO; b.transform = CGAffineTransformIdentity; b.center = CGPointMake(100, 700);
+  m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  UIFieldBehavior *f = [UIFieldBehavior radialGravityFieldWithPosition:CGPointMake(200, 300)];
+  f.region = [[UIRegion alloc] initWithRadius:150];
+  [f addItem:a]; [f addItem:b];
+  [m addBehavior:f];
+  SIMHostAdvance(0.2);
+  CHECK(a.center.x > 110 && b.center.x == 100 && f.items.count == 2);
+  CHECK([[UIRegion.infiniteRegion regionByDifferenceFromRegion:f.region] containsPoint:CGPointMake(151, 0)] && ![f.region.inverseRegion containsPoint:CGPointZero]);
+  CHECK([[m itemsInRect:CGRectMake(50, 650, 100, 100)] isEqual:@[ b ]]);
+  [m removeAllBehaviors];
 }
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
@@ -3740,6 +3872,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "names")) TestNamesAgain(dir);
         if (!strcmp(argv[3], "files")) TestImageFiles();
         if (!strcmp(argv[3], "traits")) TestTraits();
+        if (!strcmp(argv[3], "physics")) TestDynamics();
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -3758,6 +3891,7 @@ int main(int argc, char **argv) {
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestTraits(); TestImageFiles(); TestListEditing(dir);
+    TestDynamics();
     TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;

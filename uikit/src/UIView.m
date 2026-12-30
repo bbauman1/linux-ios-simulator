@@ -417,6 +417,15 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
     up |= v->_simElevated;
   }
   UITraitCollection *t = [UITraitCollection simStyle:s ?: SIMSystemStyle() elevated:up];
+  if (SIMAnyOverrides) {
+    NSInteger was = SIMSizeIndex(more[@"preferredContentSizeCategory"] ?: t.preferredContentSizeCategory), k = was;
+    for (UIView *v = self; v; v = v->_superview) {
+      NSInteger low = SIMSizeIndex(v.minimumContentSizeCategory), high = SIMSizeIndex(v.maximumContentSizeCategory);
+      if (low >= 0) k = MAX(k, low);
+      if (high >= 0) k = MIN(k, high);
+    }
+    if (k != was) { more = more ?: [NSMutableDictionary new]; more[@"preferredContentSizeCategory"] = SIMSizeCategoryAt(k); }
+  }
   return more ? [t simWith:more] : t;
 }
 - (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [self simUpdateTraits]; }
