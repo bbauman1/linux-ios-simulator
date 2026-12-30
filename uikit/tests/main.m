@@ -3841,6 +3841,115 @@ static void TestDragging(NSString *dir) {
   for (UICollectionViewCell *x in c.visibleCells) CHECK(x.alpha == 1);
   CHECK(c.visibleCells.count == 5);
 }
+// Placeholders hold the place of what was dropped until its data is there, and a second finger adds to a running drag.
+@interface Waiter : Dragger <UITableViewDelegate, UICollectionViewDropDelegate> { @public NSMutableArray *held; NSMutableArray *asked; NSArray *gone; }
+@end
+@implementation Waiter
+- (instancetype)init { if ((self = [super init])) { held = [NSMutableArray new]; asked = [NSMutableArray new]; op = UIDropOperationCopy; } return self; }
+- (NSArray *)tableView:(UITableView *)t itemsForAddingToDragSession:(id<UIDragSession>)s atIndexPath:(NSIndexPath *)p point:(CGPoint)q { [self say:[NSString stringWithFormat:@"add %d", (int)p.row]]; return @[ Carry(rows[p.row]) ]; }
+- (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p { [self say:[NSString stringWithFormat:@"chose %@", rows[p.row]]]; }
+- (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)p { [asked addObject:@(p.row)]; return 50; }
+- (void)tableView:(UITableView *)t performDropWithCoordinator:(id<UITableViewDropCoordinator>)c {
+  for (id<UITableViewDropItem> x in c.items) {
+    UITableViewDropPlaceholder *p = [[UITableViewDropPlaceholder alloc] initWithInsertionIndexPath:c.destinationIndexPath reuseIdentifier:@"wait" rowHeight:70];
+    p.cellUpdateHandler = ^(UITableViewCell *k) { k.textLabel.text = @"Loading"; };
+    [held addObject:[c dropItem:x.dragItem toPlaceholder:p]];
+  }
+}
+- (UICollectionViewDropProposal *)collectionView:(UICollectionView *)c dropSessionDidUpdate:(id<UIDropSession>)s withDestinationIndexPath:(NSIndexPath *)p { return [[UICollectionViewDropProposal alloc] initWithDropOperation:UIDropOperationCopy intent:UICollectionViewDropIntentInsertAtDestinationIndexPath]; }
+- (void)collectionView:(UICollectionView *)c performDropWithCoordinator:(id<UICollectionViewDropCoordinator>)k {
+  UICollectionViewDropPlaceholder *p = [[UICollectionViewDropPlaceholder alloc] initWithInsertionIndexPath:k.destinationIndexPath reuseIdentifier:@"wait"];
+  p.cellUpdateHandler = ^(UICollectionViewCell *x) { x.backgroundColor = UIColor.systemGray4Color; };
+  [held addObject:[k dropItem:k.items[0].dragItem toPlaceholder:p]];
+}
+@end
+static NSString *RowsShown(UITableView *t) {
+  NSMutableArray *a = [NSMutableArray new];
+  for (NSInteger i = 0; i < [t numberOfRowsInSection:0]; i++) { NSString *x = [t cellForRowAtIndexPath:AT(i, 0)].textLabel.text; [a addObject:[x isEqual:@"Loading"] ? @"*" : x ?: @"?"]; }
+  return [a componentsJoinedByString:@""];
+}
+static void TestPlaceholders(NSString *dir) {
+  UIView *root = FreshRoot();
+  Waiter *d = [Waiter new];
+  UITableView *t = [[UITableView alloc] initWithFrame:CGRectMake(0, 100, root.bounds.size.width, 600)];
+  [t registerClass:[UITableViewCell class] forCellReuseIdentifier:@"wait"];
+  t.dataSource = d; t.delegate = d; t.dragDelegate = d; t.dropDelegate = d;
+  [root addSubview:t]; SIMHostAdvance(0.2);
+  const CGFloat h = 50;
+  // During the drag of the first row, another finger taps the third, and once more, which adds nothing.
+  Carried(ROW(0), ROW(1.6), ^{
+    for (int i = 0; i < 2; i++) { SIMHostTouch(UITouchPhaseBegan, 2, ROW(2)); SIMHostAdvance(0.05); SIMHostTouch(UITouchPhaseEnded, 2, ROW(2)); SIMHostAdvance(0.4); }
+    WriteOutput(dir, @"drag-two");
+  });
+  CHECK([d->log isEqual:@[ @"add 2" ]], "%@", d->log);
+  CHECK(d->held.count == 2, "%d", (int)d->held.count);
+  CHECK(t.hasUncommittedUpdates && [RowsShown(t) isEqual:@"ab**cde"], "%@", RowsShown(t));
+  WriteOutput(dir, @"placeholders");
+  if (d->held.count != 2) return;
+  NEAR([t rectForRowAtIndexPath:AT(3, 0)].size.height, 70, 0.1); NEAR([t rectForRowAtIndexPath:AT(4, 0)].origin.y, 240, 0.1);
+  CHECK(![d->asked containsObject:@5] && ![d->asked containsObject:@6]);
+  CHECK([t dataSourceIndexPathForPresentationIndexPath:AT(4, 0)].row == 2 && ![t dataSourceIndexPathForPresentationIndexPath:AT(3, 0)] && [t presentationIndexPathForDataSourceIndexPath:AT(2, 0)].row == 4);
+  // Choosing a row below them gives the app's index path; a placeholder can't be chosen.
+  [d->log removeAllObjects];
+  SIMHostTap(CGPointMake(150, 100 + 240 + 25)); SIMHostAdvance(0.3); SIMHostTap(CGPointMake(150, 100 + 135)); SIMHostAdvance(0.3);
+  CHECK([d->log isEqual:@[ @"chose c" ]], "%@", d->log);
+  // The app changes other rows meanwhile, in its own index paths.
+  [d->rows removeObjectAtIndex:0]; [d->rows addObject:@"z"];
+  [t performBatchUpdates:^{ [t deleteRowsAtIndexPaths:@[ AT(0, 0) ] withRowAnimation:UITableViewRowAnimationAutomatic]; [t insertRowsAtIndexPaths:@[ AT(4, 0) ] withRowAnimation:UITableViewRowAnimationAutomatic]; } completion:nil];
+  SIMHostAdvance(0.5);
+  CHECK([RowsShown(t) isEqual:@"b**cdez"], "%@", RowsShown(t));
+  // The second one's data arrives first.
+  id<UITableViewDropPlaceholderContext> one = d->held[0], two = d->held[1];
+  CHECK([two.dragItem.localObject isEqual:@"c"]);
+  __block NSInteger at = -1;
+  CHECK([two commitInsertionWithDataSourceUpdates:^(NSIndexPath *p) { at = p.row; [d->rows insertObject:@"Y" atIndex:p.row]; }]);
+  SIMHostAdvance(0.5);
+  CHECK(at == 1 && [RowsShown(t) isEqual:@"b*Ycdez"], "%d %@", (int)at, RowsShown(t));
+  CHECK(![two deletePlaceholder]);
+  CHECK([one commitInsertionWithDataSourceUpdates:^(NSIndexPath *p) { at = p.row; [d->rows insertObject:@"X" atIndex:p.row]; }]);
+  SIMHostAdvance(0.5);
+  CHECK(at == 1 && [RowsShown(t) isEqual:@"bXYcdez"] && !t.hasUncommittedUpdates, "%d %@", (int)at, RowsShown(t));
+  // Deleted, or lost when everything loads again.
+  [d->held removeAllObjects];
+  Carried(ROW(0), ROW(1.6), nil);
+  CHECK([RowsShown(t) isEqual:@"bX*Ycdez"], "%@", RowsShown(t));
+  CHECK([d->held[0] deletePlaceholder]); SIMHostAdvance(0.5);
+  CHECK([RowsShown(t) isEqual:@"bXYcdez"] && !t.hasUncommittedUpdates, "%@", RowsShown(t));
+  Carried(ROW(0), ROW(1.6), nil);
+  [t reloadData]; SIMHostAdvance(0.1);
+  CHECK([RowsShown(t) isEqual:@"bXYcdez"] && ![d->held[1] commitInsertionWithDataSourceUpdates:^(NSIndexPath *p) {}], "%@", RowsShown(t));
+  // Outside a drag, a tap chooses a row as before.
+  [d->log removeAllObjects];
+  SIMHostTap(ROW(3)); SIMHostAdvance(0.3);
+  CHECK([d->log isEqual:@[ @"chose c" ]], "%@", d->log);
+
+  // A diffable data source shows no placeholder.
+  UITableViewDiffableDataSource *own = [[UITableViewDiffableDataSource alloc] initWithTableView:t cellProvider:^(UITableView *v, NSIndexPath *p, id x) { UITableViewCell *k = [UITableViewCell new]; k.textLabel.text = x; return k; }];
+  NSDiffableDataSourceSnapshot *shot = [NSDiffableDataSourceSnapshot new];
+  [shot appendSectionsWithIdentifiers:@[ @0 ]]; [shot appendItemsWithIdentifiers:@[ @"p", @"q", @"r" ]];
+  [own applySnapshot:shot animatingDifferences:NO]; [d->held removeAllObjects];
+  SIMHostAdvance(0.1);
+  Carried(ROW(0), ROW(1.6), nil);
+  CHECK([RowsShown(t) isEqual:@"pqr"] && d->held.count == 1 && ![d->held[0] commitInsertionWithDataSourceUpdates:^(NSIndexPath *p) {}], "%@", RowsShown(t));
+
+  // A grid.
+  root = FreshRoot(); d = [Waiter new];
+  UICollectionViewFlowLayout *l = [UICollectionViewFlowLayout new];
+  l.itemSize = CGSizeMake(80, 80); l.minimumInteritemSpacing = l.minimumLineSpacing = 10;
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(10, 100, 350, 400) collectionViewLayout:l];
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"]; [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"wait"];
+  c.dataSource = d; c.dragDelegate = d; c.dropDelegate = d;
+  [root addSubview:c]; SIMHostAdvance(0.2);
+  Carried(CGPointMake(50, 140), CGPointMake(200, 145), nil);
+  CHECK([c numberOfItemsInSection:0] == 6 && c.hasUncommittedUpdates && d->held.count == 1);
+  WriteOutput(dir, @"placeholder-grid");
+  id<UICollectionViewDropPlaceholderContext> k = d->held.firstObject;
+  [k setNeedsCellUpdate];
+  CHECK([k commitInsertionWithDataSourceUpdates:^(NSIndexPath *p) { at = p.item; [d->rows insertObject:@"N" atIndex:p.item]; }]);
+  SIMHostAdvance(0.5);
+  CHECK([c numberOfItemsInSection:0] == 6 && !c.hasUncommittedUpdates && at == 2, "%d", (int)at);
+  CHECK([[c cellForItemAtIndexPath:AT(2, 0)].backgroundColor isEqual:[c cellForItemAtIndexPath:AT(0, 0)].backgroundColor]);
+}
 // The smaller classes around the app: files, status bar, frame link, keyboards of the app's own.
 @interface PlainPage : UIViewController
 @end
@@ -4919,6 +5028,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "finding")) TestFinding(dir);
         if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
+        if (!strcmp(argv[3], "places")) TestPlaceholders(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -4944,6 +5054,7 @@ int main(int argc, char **argv) {
     TestTraits(); TestImageFiles(); TestListEditing(dir);
     TestDynamics();
     TestDragging(dir);
+    TestPlaceholders(dir);
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);
