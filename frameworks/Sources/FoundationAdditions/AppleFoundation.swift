@@ -1,5 +1,6 @@
 import Foundation
 import Glibc
+@_exported import Observation
 
 // Small things that Apple's Foundation has, or shows from the modules below it. Names that Darwin has too are disfavored.
 

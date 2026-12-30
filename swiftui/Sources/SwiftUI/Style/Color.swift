@@ -312,6 +312,7 @@ public struct RadialGradient: PaintableStyle, View, PrimitiveView {
     let gradient: Gradient, center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat
     nonisolated public init(gradient: Gradient, center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) { (self.gradient, self.center, self.startRadius, self.endRadius) = (gradient, center, startRadius, endRadius) }
     nonisolated public init(colors: [Color], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) { self.init(gradient: Gradient(colors: colors), center: center, startRadius: startRadius, endRadius: endRadius) }
+    nonisolated public init(stops: [Gradient.Stop], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) { self.init(gradient: Gradient(stops: stops), center: center, startRadius: startRadius, endRadius: endRadius) }
     nonisolated func paint(in env: EnvironmentValues) -> Paint { .radial(gradient.resolve(env), center: center, startRadius: startRadius, endRadius: endRadius) }
     func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! RadialGradient } }
 }
@@ -320,6 +321,10 @@ public struct AngularGradient: PaintableStyle, View, PrimitiveView {
     let gradient: Gradient, center: UnitPoint, startAngle: Angle, endAngle: Angle
     nonisolated public init(gradient: Gradient, center: UnitPoint, startAngle: Angle = .zero, endAngle: Angle = .zero) { (self.gradient, self.center, self.startAngle, self.endAngle) = (gradient, center, startAngle, endAngle) }
     nonisolated public init(colors: [Color], center: UnitPoint, angle: Angle = .zero) { self.init(gradient: Gradient(colors: colors), center: center, startAngle: angle, endAngle: Angle(degrees: angle.degrees + 360)) }
+    nonisolated public init(gradient: Gradient, center: UnitPoint, angle: Angle = .zero) { self.init(gradient: gradient, center: center, startAngle: angle, endAngle: Angle(degrees: angle.degrees + 360)) }
+    nonisolated public init(stops: [Gradient.Stop], center: UnitPoint, angle: Angle = .zero) { self.init(gradient: Gradient(stops: stops), center: center, angle: angle) }
+    nonisolated public init(stops: [Gradient.Stop], center: UnitPoint, startAngle: Angle, endAngle: Angle) { self.init(gradient: Gradient(stops: stops), center: center, startAngle: startAngle, endAngle: endAngle) }
+    nonisolated public init(colors: [Color], center: UnitPoint, startAngle: Angle, endAngle: Angle) { self.init(gradient: Gradient(colors: colors), center: center, startAngle: startAngle, endAngle: endAngle) }
     nonisolated func paint(in env: EnvironmentValues) -> Paint { .angular(gradient.resolve(env), center: center, start: startAngle.radians, end: endAngle.radians) }
     func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! AngularGradient } }
 }

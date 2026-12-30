@@ -262,6 +262,28 @@ let recipes: [String: Recipe] = {
       let all = render(area.grown(reach)); return Pixels(area) { all.near(middle($0, cx), middle($1, cy)) }
     }
   }
+  // Every point takes the color of the nearest of a loose grid of seeds.
+  all["CICrystallize"] = Recipe([kCIInputRadiusKey: 20, kCIInputCenterKey: center]) { f in
+    guard let image = f.image() else { return nil }
+    let size = max(f.number(kCIInputRadiusKey), 1), c = f.point(kCIInputCenterKey), cx = Float(c.x), cy = Float(c.y), render = image.render, reach = Int(2 * size) + 2
+    func seed(_ column: Int, _ row: Int) -> (x: Float, y: Float) {
+      var h = UInt32(truncatingIfNeeded: column) &* 0x9E37_79B1 ^ UInt32(truncatingIfNeeded: row) &* 0x85EB_CA77
+      h = (h ^ h >> 15) &* 0x2C1B_3C6D; h ^= h >> 12
+      return ((Float(column) + Float(h & 0xFFFF) / 65535) * size + cx, (Float(row) + Float(h >> 16) / 65535) * size + cy)
+    }
+    return CIImage(image.extent) { area in
+      let all = render(area.grown(reach))
+      return Pixels(area) { px, py in
+        let x = Float(px) + 0.5, y = Float(py) + 0.5, column = Int(((x - cx) / size).rounded(.down)), row = Int(((y - cy) / size).rounded(.down))
+        var best = seed(column, row), distance = Float.infinity
+        for r in row - 1...row + 1 { for k in column - 1...column + 1 {
+          let s = seed(k, r), d = (s.x - x) * (s.x - x) + (s.y - y) * (s.y - y)
+          if d < distance { (best, distance) = (s, d) }
+        } }
+        return all.near(best.x, best.y)
+      }
+    }
+  }
 
   // Pictures from nothing
   all["CIConstantColorGenerator"] = Recipe([kCIInputColorKey: CIColor.red], images: []) { CIImage(color: $0.color(kCIInputColorKey)) }

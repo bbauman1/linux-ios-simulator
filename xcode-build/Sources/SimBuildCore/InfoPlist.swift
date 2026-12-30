@@ -30,7 +30,7 @@ public struct InfoPlistSpec: Codable {
     init(target: BuildTarget) {
         let scope = target.settings
         let file = scope.string("INFOPLIST_FILE")
-        source = file.isEmpty ? nil : absolute(file, relativeTo: scope.string("SRCROOT"))
+        source = file.isEmpty ? nil : Files.onDisk(absolute(file, relativeTo: scope.string("SRCROOT")))
         generated = [:]
         if scope.bool("GENERATE_INFOPLIST_FILE") || source == nil {
             for (key, setting) in ["CFBundleName": "PRODUCT_NAME", "CFBundleExecutable": "EXECUTABLE_NAME",
