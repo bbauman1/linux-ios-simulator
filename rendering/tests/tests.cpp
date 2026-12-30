@@ -2,6 +2,9 @@
 #include "simrender.h"
 #include "heic.h"
 
+#include <algorithm>
+#include <thread>
+#include <utility>
 #include <cmath>
 #include <fstream>
 #include <cstdio>
@@ -2990,6 +2993,131 @@ static void drawn_later() {
     CHECK(!sr_context_create_later_on(nullptr, w, h, w * 4, 2));
     for (void *o : {(void *)x, (void *)y, (void *)later, (void *)plain, (void *)a.root, (void *)b.root, (void *)dot}) sr_release(o);
 }
+// A surface that can carry on draws from its own copy of the layers. Whatever happens to them, it has to look like a surface that draws
+// the layers themselves.
+static void carried_on() {
+    const SrColor white = sr_rgba(1, 1, 1, 1);
+    uint32_t seed = 11;
+    auto any = [&](int n) { seed = seed * 1664525 + 1013904223; return (int)((seed >> 8) % (uint32_t)n); };
+    auto same = [](SrSurface *a, SrSurface *b) {
+        SrImage *x = sr_surface_copy_image(a), *y = sr_surface_copy_image(b);
+        const bool ok = read(x).v == read(y).v;
+        sr_release(x), sr_release(y);
+        return ok;
+    };
+    int differ = 0, still = 0, carried = 0;
+    for (int scene = 0; scene < (std::getenv("SCENES") ? std::atoi(std::getenv("SCENES")) : 12); scene++) {
+        SrLayer *root = box(sr_rect(0, 0, 200, 300), white);
+        std::vector<SrLayer *> all = {root};
+        SrSurface *own = sr_surface_create(200, 300, 1), *plain = sr_surface_create(200, 300, 1), *part = sr_surface_create(200, 300, 1);
+        CHECK(!sr_surface_carry_on(own, 0, nullptr, nullptr));
+        double time = 1;
+        for (int step = 0; step < 60; step++, time += 0.02) {
+            for (int k = any(6); k >= 0; k--) {
+                SrLayer *l = all[(size_t)any((int)all.size())], *other = all[(size_t)any((int)all.size())];
+                switch (any(12)) {
+                    case 0: case 1: case 2: {
+                        SrLayer *made = box(sr_rect(any(150), any(250), 20 + any(90), 20 + any(90)), sr_rgba(any(5) / 4.0, any(5) / 4.0, any(5) / 4.0, 0.8));
+                        sr_layer_insert(l, made, any(3) - 1);
+                        all.push_back(made);
+                        break;
+                    }
+                    case 3: if (l != root) sr_layer_insert(other, l, any(3) - 1); break;
+                    case 4:
+                        if (l != root) {
+                            sr_layer_remove_from_parent(l);
+                            if (any(2)) { sr_release(l); all.erase(std::find(all.begin(), all.end(), l)); }
+                        }
+                        break;
+                    case 5: sr_layer_set_number(l, SR_OPACITY, 0.3 + any(8) / 10.0); break;
+                    case 6: sr_layer_set_frame(l, l == root ? sr_rect(0, 0, 200, 300) : sr_rect(any(150), any(250), 20 + any(90), 20 + any(90))); break;
+                    case 7: {
+                        SrLayer *mask = any(3) ? box(sr_rect(0, 0, 40 + any(60), 40 + any(60)), sr_rgba(0, 0, 0, 1)) : nullptr;
+                        if (l != root) sr_layer_set_mask(l, mask);
+                        if (mask) { sr_layer_set_number(mask, SR_CORNER_RADIUS, 12); sr_release(mask); }
+                        break;
+                    }
+                    case 8: sr_layer_set_portal(l, any(3) ? other : nullptr, any(4)); break;
+                    case 9: {
+                        SrPath *path = sr_path_create();
+                        sr_path_add_ellipse(path, sr_rect(0, 0, 30 + any(50), 30));
+                        sr_layer_set_shadow_path(l, path);
+                        sr_layer_set_number(l, SR_SHADOW_OPACITY, 0.6);
+                        sr_release(path);
+                        break;
+                    }
+                    case 10: {
+                        SrAnimation *move = sr_animation_create(SR_KEY_POSITION_X, 0.1 + any(5) / 10.0);
+                        const double from[] = {(double)any(200)}, to[] = {(double)any(200)};
+                        sr_animation_add_keyframe(move, 0, from, 1), sr_animation_add_keyframe(move, 1, to, 1);
+                        sr_layer_add_animation(l, move, any(2) ? "x" : "y", time);
+                        sr_release(move);
+                        break;
+                    }
+                    case 11: if (any(2)) sr_layer_remove_all_animations(l); else sr_layer_remove_animation(l, "x"); break;
+                }
+            }
+            if (!any(4)) sr_surface_render_start(part, all.back(), time, white, nullptr, nullptr);
+            sr_surface_render_start(own, root, time, white, nullptr, nullptr);
+            sr_surface_render_start(plain, root, time, white, nullptr, nullptr);
+            differ += !same(own, plain);
+            if (any(3)) continue;
+            // The app is busy for a while. What it does in that time doesn't show.
+            std::thread other([&] {
+                for (int i = 0; i < 6; i++) {
+                    const bool drew = sr_surface_carry_on(own, time + i * 0.05, nullptr, nullptr), really = sr_surface_render_start(plain, root, time + i * 0.05, white, nullptr, nullptr);
+                    carried += drew, still += !drew;
+                    (void)really;
+                    differ += !same(own, plain);
+                }
+            });
+            other.join();
+            time += 0.3;
+            sr_layer_tick(root, time);
+        }
+        for (void *o : {(void *)own, (void *)plain, (void *)part}) sr_release(o);
+        for (auto *l : all) sr_release(l);
+    }
+    CHECK(!differ);
+    CHECK(carried > 50 && still > 50);
+    // Both at once
+    SrLayer *root = box(sr_rect(0, 0, 200, 300), white), *slide = box(sr_rect(0, 100, 50, 50), sr_rgba(1, 0, 0, 1), root);
+    SrLayer *lens = glass(sr_rect(20, 200, 120, 60), 30, SR_GLASS_REGULAR, root);
+    sr_layer_set_number(slide, SR_SHADOW_OPACITY, 0.5);
+    SrAnimation *move = sr_animation_create(SR_KEY_POSITION_X, 1);
+    const double from[] = {25}, to[] = {175};
+    sr_animation_add_keyframe(move, 0, from, 1), sr_animation_add_keyframe(move, 1, to, 1);
+    sr_layer_add_animation(slide, move, "x", 0);
+    SrSurface *s = sr_surface_create(200, 300, 1);
+    sr_surface_carry_on(s, 0, nullptr, nullptr);
+    CHECK(sr_surface_render_start(s, root, 0, white, nullptr, nullptr));
+    std::atomic<bool> busy = true;
+    std::thread app([&] {
+        std::vector<SrLayer *> made;
+        while (busy) {
+            made.push_back(box(sr_rect(0, 0, 200, 90), sr_rgba(0, 0, 1, 1), root));
+            sr_layer_set_number(slide, SR_OPACITY, (made.size() % 10) / 10.0);
+            sr_layer_set_number(lens, SR_CORNER_RADIUS, (double)(made.size() % 20));
+            sr_layer_set_portal(made.back(), made.size() % 2 ? slide : lens, 0);
+            SrPath *path = sr_path_create();
+            sr_path_add_ellipse(path, sr_rect(0, 0, 30 + (double)(made.size() % 20), 30));
+            sr_layer_set_shadow_path(slide, path), sr_layer_set_shadow_path(made.back(), path);
+            sr_release(path);
+            (void)sr_layer_glass_luminance(lens);
+            if (made.size() > 20) for (auto *l : std::exchange(made, {})) sr_layer_remove_from_parent(l);
+        }
+    });
+    for (int i = 1; i <= 100; i++) CHECK(sr_surface_carry_on(s, i / 100.0, nullptr, nullptr));  // the last picture is the one at rest
+    CHECK(!sr_surface_carry_on(s, 1.5, nullptr, nullptr) || !sr_surface_carry_on(s, 1.6, nullptr, nullptr));
+    busy = false;
+    app.join();
+    SrImage *image = sr_surface_copy_image(s);
+    auto v = read(image).v;
+    auto at = [&](int x, int y) { return &v[(size_t)(y * 200 + x) * 4]; };
+    CHECK(at(100, 20)[0] == 255 && at(100, 20)[2] == 255);  // no blue yet
+    CHECK(at(20, 125)[1] == 0 && at(20, 125)[0] == 255);    // back at the layer's own place, and solid
+    for (void *o : {(void *)image, (void *)s, (void *)move, (void *)root}) sr_release(o);
+}
 // Gradients that run straight down are drawn row by row, and a mask that is only one of them goes on without a layer.
 static void gradient_rows() {
     const int w = 600, h = 800;
@@ -3589,6 +3717,7 @@ int main() {
     pictures_by_rows();
     backdrop_in_a_fade();
     drawn_later();
+    carried_on();
     gradient_rows();
     sliding_glass();
     shared_backgrounds();

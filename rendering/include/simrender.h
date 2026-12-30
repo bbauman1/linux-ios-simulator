@@ -739,6 +739,12 @@ SR_API bool sr_surface_render(SrSurface *, SrLayer *root, double time, SrColor b
 SR_API bool sr_surface_render_start(SrSurface *, SrLayer *root, double time, SrColor background, SrDone done, void *user);
 // Waits until everything that was started is drawn, and frees what that held. Call it on the thread that owns the layers.
 SR_API void sr_drawing_wait(void);
+// Goes on with the animations of the last frame while the app is busy, as Apple's render server does. The surface keeps a copy of
+// the tree as it was in its last sr_surface_render or sr_surface_render_start, and this draws that copy at a later time. It may be
+// called on any thread while others change layers, but never at the same moment as the other functions of this surface: use one
+// lock for all of them. False, and nothing is drawn, once nothing moves anymore, and in the first call, which turns this on: make
+// that one right after creating the surface. Completions are still called by sr_layer_tick only.
+SR_API bool sr_surface_carry_on(SrSurface *, double time, SrDone done, void *user);
 // Pictures that move are drawn at the nearest quarter of a pixel, or whole pixel if they are enlarged a lot. This counts how
 // often that happened. If it went up while drawing the last frame before things come to rest, draw that frame once more, for
 // the exact places. sr_surface_render does so by itself, so keep calling it. For drawings that were started, ask after

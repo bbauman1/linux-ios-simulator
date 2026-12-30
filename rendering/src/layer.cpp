@@ -9,6 +9,7 @@
 #include "include/effects/SkImageFilters.h"
 #include "include/effects/SkTrimPathEffect.h"
 
+#include <utility>
 #include <algorithm>
 #include <cstdio>
 
@@ -751,7 +752,7 @@ struct Renderer {
     void draw(const SrLayer *l, const Presentation *parent) {
         Presentation p(l, time);
         if (p.num(SR_HIDDEN) || p.num(SR_OPACITY) <= 0) return;
-        for (SrLayer *s : l->shown_in) if (!portals && (s->portal_flags & SR_PORTAL_HIDES_SOURCE)) return;
+        if (!portals && l->only_there) return;
         canvas->save();
         canvas->concat(to_parent(p, parent));
         straighten(canvas);
@@ -774,11 +775,20 @@ struct Renderer {
 int property_count(int p) { return valid(p) ? defaults()[p].count : 0; }
 
 SrLayer::SrLayer() { for (int i = 0; i < SR_LAYER_PROPERTY_COUNT; i++) props[i] = defaults()[i].value; }
+static void set_only_there(SrLayer *source) {
+    if (source->is_copy) return;
+    const bool now = std::any_of(source->shown_in.begin(), source->shown_in.end(), [](SrLayer *p) { return p->portal_flags & SR_PORTAL_HIDES_SOURCE; });
+    if (std::exchange(source->only_there, now) != now) changed(source, SrLayer::LINKS);
+}
 SrLayer::~SrLayer() {
-    for (auto &c : children) c->parent = nullptr;
+    for (auto &c : children) if (c->parent == this) c->parent = nullptr;
     if (mask && mask->masked == this) mask->masked = nullptr;
-    if (portal) std::erase(portal->shown_in, this);
-    for (SrLayer *l : shown_in) l->portal = nullptr;
+    if (portal) { std::erase(portal->shown_in, this); set_only_there(portal); note_portal(this, false); }
+    for (SrLayer *l : shown_in) { l->portal = nullptr; changed(l, LINKS); note_portal(l, false); }
+    if (copy) {
+        std::lock_guard<std::recursive_mutex> hold(committed_lock());
+        copy = {};
+    }
 }
 
 SrLayer *sr_layer_create(SrLayerKind kind) {
@@ -794,7 +804,7 @@ void sr_layer_set(SrLayer *l, SrLayerProperty p, const double *v, int32_t n) {
     auto &cur = l->props[p];
     if ((int)cur.size() == n && std::equal(v, v + n, cur.begin())) return;
     cur.assign(v, v + n);
-    g_tree_version++;
+    changed_property(l, p);
 }
 static int32_t give(const Values &v, double *out, int32_t cap) {
     if (out) std::copy_n(v.begin(), std::min((size_t)std::max(0, cap), v.size()), out);
@@ -808,44 +818,45 @@ void sr_layer_set_image(SrLayer *l, const SrImage *i) {
     if (!l || (l->image.get() == i && !l->picture)) return;
     l->image = Ref<SrImage>(i);
     l->picture = {};
-    g_tree_version++;
+    changed(l, SrLayer::CONTENTS);
 }
 void sr_layer_set_picture(SrLayer *l, const SrPicture *p) {
     if (!l || (l->picture.get() == p && !l->image)) return;
     l->picture = Ref<SrPicture>(p && p->picture ? p : nullptr);
     l->image = {};
-    g_tree_version++;
+    changed(l, SrLayer::CONTENTS);
 }
 void sr_layer_set_path(SrLayer *l, const SrPath *p) {
     if (!l) return;
     l->path = p ? p->path() : SkPath();
-    g_tree_version++;
+    changed(l, SrLayer::PATHS);
 }
 void sr_layer_set_shadow_path(SrLayer *l, const SrPath *p) {
     if (!l) return;
     l->has_shadow_path = p != nullptr;
     l->shadow_path = p ? p->drawn() : SkPath();
-    g_tree_version++;
+    changed(l, SrLayer::PATHS);
 }
 void sr_layer_set_portal(SrLayer *l, SrLayer *source, int flags) {
     if (!l || source == l || (l->portal == source && l->portal_flags == flags)) return;
-    if (l->portal) std::erase(l->portal->shown_in, l);
+    if (SrLayer *old = std::exchange(l->portal, nullptr)) { std::erase(old->shown_in, l); set_only_there(old); }
     l->portal = source;
     l->portal_flags = flags;
-    if (source) source->shown_in.push_back(l);
-    g_tree_version++;
+    if (source) { source->shown_in.push_back(l); set_only_there(source); }
+    note_portal(l, source);
+    changed(l, SrLayer::LINKS);
 }
 void sr_layer_set_blur_mask(SrLayer *l, const SrImage *i) {
     if (!l || l->blur_mask.get() == i) return;
     l->blur_mask = Ref<SrImage>(i);
-    g_tree_version++;
+    changed(l, SrLayer::CONTENTS);
 }
 void sr_layer_set_mask(SrLayer *l, SrLayer *mask) {
     if (!l || l->mask.get() == mask || mask == l) return;
     if (l->mask && l->mask->masked == l) l->mask->masked = nullptr;
     l->mask = Ref<SrLayer>(mask);
     if (mask) mask->masked = l;
-    g_tree_version++;
+    changed(l, SrLayer::LINKS);
 }
 void sr_layer_set_user_data(SrLayer *l, void *u) { if (l) l->user = u; }
 void *sr_layer_get_user_data(const SrLayer *l) { return l ? l->user : nullptr; }
@@ -854,8 +865,8 @@ void sr_layer_set_name(SrLayer *l, const char *n) { if (l) l->name = n ? n : "";
 void sr_layer_remove_from_parent(SrLayer *l) {
     if (!l || !l->parent) return;
     auto &v = l->parent->children;
+    changed(l->parent, SrLayer::CHILDREN);
     l->parent = nullptr;
-    g_tree_version++;
     v.erase(std::find_if(v.begin(), v.end(), [&](auto &c) { return c.get() == l; }));  // may free l
 }
 void sr_layer_insert(SrLayer *parent, SrLayer *child, int32_t index) {
@@ -867,7 +878,7 @@ void sr_layer_insert(SrLayer *parent, SrLayer *child, int32_t index) {
     size_t at = index < 0 || (size_t)index > v.size() ? v.size() : (size_t)index;
     v.insert(v.begin() + (long)at, keep);
     child->parent = parent;
-    g_tree_version++;
+    changed(parent, SrLayer::CHILDREN);
 }
 SrLayer *sr_layer_parent(const SrLayer *l) { return l ? l->parent : nullptr; }
 int32_t sr_layer_child_count(const SrLayer *l) { return l ? (int32_t)l->children.size() : 0; }
@@ -901,6 +912,8 @@ double sr_layer_glass_luminance(const SrLayer *l) {
     if (!l) return -1;
     double sum = 0;
     int n = 0;
+    std::lock_guard<std::recursive_mutex> hold(committed_lock());
+    if (l->copy && !l->copy->glass.empty()) l = l->copy.get();
     for (auto &[i, g] : l->glass) if (const float v = g->luminance; v >= 0) { sum += v; n++; }
     return n ? sum / n : -1;
 }
@@ -977,6 +990,8 @@ struct SrSurface : SrObject {
     ~SrSurface() override { wait(); }
     double last_time = 0;
     SkColor4f background{};
+    bool carries = false;     // draws from the copy of the tree, see sr_surface_carry_on
+    Ref<SrLayer> committed;
 };
 SrSurface *sr_surface_create(double w, double h, double scale) {
     if (!(scale > 0)) return nullptr;
@@ -996,21 +1011,14 @@ bool sr_surface_set_pixels(SrSurface *s, void *pixels, int64_t stride) {
     return true;
 }
 // `done`: drawn on another thread, which then calls it.
-static bool render(SrSurface *s, SrLayer *root, double time, SrColor background, bool later, SrDone done, void *user) {
-    if (!s) return false;
-    s->wait();
-    uint64_t version = g_tree_version;
-    bool animating = root && tree_animating(root, true);
-    const bool same = s->version == version && s->last_root == root && s->background == sk(background) &&
-        ((!animating && !s->animating) || s->last_time == time);
-    if (same && !*s->settle) return false;
+static void draw_frame(SrSurface *s, const SrLayer *root, double time, bool same, bool later, SrDone done, void *user) {
     const uint64_t moved = g_moved_pictures;
     if (s->next) s->surface = std::move(s->next);
     const int width = s->surface->width(), height = s->surface->height();
     auto trace = later ? nullptr : trace_frame(width, height);
     auto frame = later ? Frame::make_recording(width, height) : Frame::make(s->surface, true);
     SkCanvas *c = frame->canvas();
-    c->clear(sk(background));
+    c->clear(s->background);
     c->save();
     c->scale((float)s->scale, (float)s->scale);
     if (root) Renderer{c, time, frame.get()}.draw(root, nullptr);
@@ -1024,11 +1032,37 @@ static bool render(SrSurface *s, SrLayer *root, double time, SrColor background,
         frame->flush();
         *s->settle = !same && g_moved_pictures != moved;
     }
+    s->last_time = time;
+}
+static bool render(SrSurface *s, SrLayer *root, double time, SrColor background, bool later, SrDone done, void *user) {
+    if (!s) return false;
+    s->wait();
+    uint64_t version = g_tree_version;
+    bool animating = root && tree_animating(root, true);
+    const bool same = s->version == version && s->last_root == root && s->background == sk(background) &&
+        ((!animating && !s->animating) || s->last_time == time);
+    if (same && !*s->settle) return false;
     s->version = version;
     s->last_root = root;
     s->animating = animating;
-    s->last_time = time;
     s->background = sk(background);
+    if (s->carries) {
+        std::lock_guard<std::recursive_mutex> hold(committed_lock());
+        s->committed = Ref<SrLayer>(root ? commit(root) : nullptr);
+        draw_frame(s, s->committed.get(), time, same, later, done, user);
+    } else draw_frame(s, root, time, same, later, done, user);
+    return true;
+}
+bool sr_surface_carry_on(SrSurface *s, double time, SrDone done, void *user) {
+    if (!s) return false;
+    s->carries = true;
+    if (!s->committed) return false;
+    s->wait();
+    std::lock_guard<std::recursive_mutex> hold(committed_lock());
+    const bool moving = moves(s->committed.get(), time), same = !moving && !s->animating;
+    if (same && !*s->settle) return false;
+    s->animating = moving;
+    draw_frame(s, s->committed.get(), time, same, true, done, user);
     return true;
 }
 bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor background) { return render(s, root, time, background, false, nullptr, nullptr); }
