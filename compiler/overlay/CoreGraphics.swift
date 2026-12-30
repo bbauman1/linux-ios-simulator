@@ -317,7 +317,6 @@ extension _CGGradientMaking where Self: CGGradient {
 
 // MARK: Patterns and layers
 extension CGContext {
-  public func flush() {}
   public func setFillColorSpace(_ space: CGColorSpace) { CGContextSetFillColorSpace(self, space) }
   public func setStrokeColorSpace(_ space: CGColorSpace) { CGContextSetStrokeColorSpace(self, space) }
   public func setFillColor(_ components: UnsafePointer<CGFloat>) { CGContextSetFillColor(self, components) }
