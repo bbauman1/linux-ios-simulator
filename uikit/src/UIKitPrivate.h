@@ -127,6 +127,7 @@ extern CGFloat SIMTopRow(void);
 @property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
 @property(nonatomic, readonly) NSInteger mode, behavior;
 - (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
+- (void)setChosen:(NSInteger)mode from:(UISplitViewControllerDisplayMode)before animated:(BOOL)animated;
 @end
 /// Whether the view is in a column that lies over the last one. Lists are clear there, on the column's material.
 /// Of readableContentGuide at the usual text size.
@@ -737,6 +738,7 @@ extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
 /// Whether the app has a wide window on an iPad. In a narrow one it looks as it does on an iPhone.
 extern BOOL SIMIsPad(void);
 extern BOOL SIMOnPad(void);
+extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist
 /// What the app has of the screen. Its windows start in the corner of it.
 extern CGRect SIMWindowBounds(void);
 /// After the window became wide or narrow: what is presented over this page takes the form that fits, such as a sheet for a popover.

@@ -25,6 +25,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 - (void)simSetSmall:(BOOL)small with:(void (^)(void))also;
 @property(nonatomic) BOOL simShowsBackground;
 @property(nonatomic, copy) void (^simTapped)(UITabBarItem *item);  // the tab bar controller's
+@property(nonatomic, copy) dispatch_block_t simReloaded;  // its row of tabs at the top shows the same items
 @end
 @interface UITabBarItem ()
 @property(nonatomic, weak) UITabBar *simBar;
@@ -291,6 +292,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _overs = o;
   [self simColors];
   [self setNeedsLayout];
+  if (_simReloaded) _simReloaded();
 }
 - (void)simColors {
   UIColor *other = _unselectedItemTintColor ?: (Glass() ? UIColor.labelColor : UIColor.systemGrayColor);
@@ -725,6 +727,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   __weak UITabBarController *me = self;
   _top = [SIMTopTabs new];
   _top.tapped = ^(UITabBarItem *i) { [me simTap:i]; };
+  _tabBar.simReloaded = ^{ [me simShowTop]; };
   [self.view addSubview:_top];
   // Seen on iOS 18.0: automatic has the sidebar too, in an app with a group of tabs. Without one it is a guess.
   BOOL groups = NO;
@@ -1029,13 +1032,16 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   self.selectedIndex = i;
 }
 - (void)simShowMore { [self simReturn]; _inMore = YES; _index = NSNotFound; [self simShow]; }
+- (void)simShowTop {
+  if (_top) [_top showItems:_tabBar.items search:_tabBar.simSearchItem];
+  if (_side) [_side showTabs:_tabs selected:self.selectedTab];
+}
 - (void)simShow {
   if (!_inMore && [self simOverflows:_index]) { _inMore = YES; [self simPushMore:_viewControllers[_index] animated:NO]; }
   UIViewController *c = self.simFront;
   if (_more && c != _more) [_more.viewIfLoaded removeFromSuperview];
   _tabBar.selectedItem = _top.selectedItem = c.tabBarItem;
-  if (_top) [_top showItems:_tabBar.items search:_tabBar.simSearchItem];
-  if (_side) [_side showTabs:_tabs selected:self.selectedTab];
+  [self simShowTop];
   if (c.tabBarItem != _tabBar.simSearchItem) _last = c.tabBarItem;
   if (!self.viewIfLoaded) return;
   dispatch_block_t end = _endSwitch;
