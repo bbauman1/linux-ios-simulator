@@ -462,6 +462,20 @@ extension Animator {
             self.code(&c.x); self.code(&c.y); self.code(&a); self.code(&b)
             paint = .angular(s, center: c, start: a, end: b)
         case .material(let level, var c): mark(5); mark(level); self.code(&c); paint = .material(level, c)
+        case .mesh(var mesh):
+            mark(7); mark(mesh.width); mark(mesh.height)
+            func code(_ p: inout SIMD2<Float>) {
+                var x = CGFloat(p.x), y = CGFloat(p.y)
+                self.code(&x); self.code(&y)
+                p = SIMD2(Float(x), Float(y))
+            }
+            for i in mesh.points.indices {
+                code(&mesh.points[i].position); code(&mesh.points[i].leadingControlPoint); code(&mesh.points[i].topControlPoint)
+                code(&mesh.points[i].trailingControlPoint); code(&mesh.points[i].bottomControlPoint)
+            }
+            for i in mesh.colors.indices { self.code(&mesh.colors[i]) }
+            self.code(&mesh.background)
+            paint = .mesh(mesh)
         case .shader(let s, var o): mark(6); self.code(&o); paint = .shader(s, opacity: min(max(o, 0), 1))
         }
     }

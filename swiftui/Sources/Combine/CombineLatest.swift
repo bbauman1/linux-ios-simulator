@@ -122,3 +122,22 @@ private final class Latest<S: Subscriber>: Subscription {
         }
     }
 }
+
+// MARK: - Values in UserDefaults
+
+import Foundation
+
+extension UserDefaults {
+    /// Sends the value now and each time it has changed. On Apple's systems key-value observing does this for any property.
+    /// Here it reads the property again after every change of the defaults, so setting an equal value sends nothing.
+    public func publisher<Value>(for keyPath: KeyPath<UserDefaults, Value>) -> AnyPublisher<Value, Never> {
+        nonisolated(unsafe) let store = self, path = keyPath
+        return Deferred {
+            NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification, object: store).map { _ in store[keyPath: path] }.prepend(store[keyPath: path])
+                .removeDuplicates { old, new in
+                    func isEqual<T: Equatable>(_ old: T) -> Bool { old == new as? T }
+                    return (old as? any Equatable).map { isEqual($0) } ?? false
+                }
+        }.eraseToAnyPublisher()
+    }
+}

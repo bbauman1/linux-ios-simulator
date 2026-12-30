@@ -86,12 +86,18 @@ struct Maker {
     var made: Made?
     weak var host: HostView?
     func update(_ maker: Maker, _ env: EnvironmentValues) -> Made {
+        let before = HostView.current
+        HostView.current = env
         let m = made ?? maker.make(env)
         maker.update(m, env)
+        HostView.current = before
+        host?.environments[m.id] = env
+        if made != nil { HostView.pass(env, to: m.view) }
         guard made == nil else { return m }
         made = m
         host = env._uiHost.view
         host?.embedded[m.id] = m.view
+        host?.environments[m.id] = env
         if let c = m.controller {
             var next: UIResponder? = host
             while let r = next, !(r is UIViewController) { next = r.next }
@@ -102,6 +108,7 @@ struct Maker {
     isolated deinit {
         guard let m = made else { return }
         host?.embedded[m.id] = nil
+        host?.environments[m.id] = nil
         if let c = m.controller { c.willMove(toParent: nil); m.view.removeFromSuperview(); c.removeFromParent() } else { m.view.removeFromSuperview() }
         m.dismantle()
     }

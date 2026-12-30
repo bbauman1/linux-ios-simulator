@@ -1418,6 +1418,15 @@ static void shaders() {
     CHECK(is(p.at(25, 30), 255, 51, 0) && is(p.at(23, 30), 0, 0, 0, 0) && is(p.at(65, 30), 255, 51, 0) && is(p.at(30, 14), 0, 0, 0, 0));
     sr_release(s);
 
+    // What the clip hides can still be moved into it.
+    s = make("shifted", {{SR_SHADER_FLOATS, by, 2}});
+    p = draw(1, [&](SrContext *c) {
+        sr_context_clip_rect(c, {{0, 0}, {8, 20}});
+        sr_context_begin_shader_layer(c, s, SR_SHADER_DISTORTION, {{10, 5}, {10, 10}}, {5, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c);
+    });
+    CHECK(is(p.at(6, 10), 255, 51, 0) && is(p.at(8, 10), 0, 0, 0, 0));
+    sr_release(s);
+
     // As a style: inside the clip, with an array of colors
     s = make("stripes", {{SR_SHADER_FLOATS, &five, 1}, {SR_SHADER_COLORS, colors, 2}});
     p = draw(1, [&](SrContext *c) { sr_context_clip_rect(c, {{0, 0}, {12, 20}}); sr_context_fill_shader(c, s); });
