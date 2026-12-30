@@ -31,7 +31,8 @@ extension RenderNode {
                 place.clips = place.clips.map { old in old.flatMap { a in parts.map { a.intersection($0) } }.filter { $0.width >= Covers.least && $0.height >= Covers.least } } ?? parts
             }
         }
-        for index in children.indices.reversed() { children[index].leaveOutHidden(&covers, origin, place) }
+        // The engine finds what is hidden in a large drawing by itself, which costs less.
+        if !(isDrawing && children.count > 60) { for index in children.indices.reversed() { children[index].leaveOutHidden(&covers, origin, place) } }
         if let area = softEdge?.area, covers.hide(area.offsetBy(dx: origin.x, dy: origin.y), in: place) { softEdge = nil }
         switch content {
         case .glass(let glass):

@@ -22,7 +22,7 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(DEPS REQUIRED IMPORTED_TARGET harfbuzz freetype2 icu-uc icu-i18n libpng libjpeg libwebp libwebpmux libwebpdemux zlib expat)
 
-add_library(simrender SHARED src/path.cpp src/context.cpp src/image_file.cpp src/heif.cpp src/font.cpp src/text.cpp src/unicode.cpp src/hyphen.cpp src/wheel.cpp src/animation.cpp src/layer.cpp src/material.cpp src/glass.cpp src/shader.cpp src/blur.cpp src/frame.cpp src/kept.cpp src/buffers.cpp src/clip.cpp src/trace.cpp)
+add_library(simrender SHARED src/path.cpp src/context.cpp src/image_file.cpp src/heif.cpp src/font.cpp src/text.cpp src/unicode.cpp src/hyphen.cpp src/wheel.cpp src/animation.cpp src/layer.cpp src/material.cpp src/glass.cpp src/shader.cpp src/blur.cpp src/frame.cpp src/committed.cpp src/kept.cpp src/buffers.cpp src/clip.cpp src/trace.cpp)
 # Ubuntu has Chinese, Japanese and Korean letters in two weights only. This font (SIL Open Font License 1.1) has the rest.
 # Without it, text looks the same but those two weights stand in for the others.
 set(CJK_FONT "${CMAKE_CURRENT_BINARY_DIR}/fonts/NotoSansCJK-VF.otf.ttc")
@@ -59,7 +59,7 @@ target_link_libraries(simrender PRIVATE
   "${SKIA_LIBS}/libskunicode_core.a" "${SKIA_LIBS}/libsrpathops.a" "${SKIA_LIBS}/libskia.a" "${SKIA_LIBS}/libskcms.a"
   PkgConfig::DEPS pthread dl)
 target_link_options(simrender PRIVATE -Wl,--exclude-libs,ALL -Wl,--no-undefined -Wl,--gc-sections
-  -Wl,--wrap=_ZN6SkScan11AAAFillPathERK9SkPathRawP9SkBlitterRK7SkIRectS7_b  # see frame.cpp
+  -Wl,--wrap=_ZN6SkScan11AAAFillPathERK9SkPathRawP9SkBlitterRK7SkIRectS7_b -Wl,--wrap=_ZN14SkAnalyticEdge7setLineERK7SkPointS2_  # see frame.cpp
   -Wl,--wrap=_ZN12SkRasterClip2opERK6SkRectRK8SkMatrix8SkClipOpb -Wl,--wrap=_ZN12SkRasterClip2opERK7SkRRectRK8SkMatrix8SkClipOpb
   -Wl,--wrap=_ZN12SkRasterClip2opERK6SkPathRK8SkMatrix8SkClipOpb  # see clip.cpp
   -Wl,--wrap=_ZN9SkBlitRow9Factory32Ej -Wl,--wrap=_ZN9SkBlitter12ChooseSpriteERK8SkPixmapRK7SkPaintS2_iiP12SkArenaAlloc5sk_spI8SkShaderE  # see blend_rows.cpp

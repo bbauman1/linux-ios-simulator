@@ -115,6 +115,10 @@ struct DrawingStep {
     /// Animation to use for changes of this node and under it, from `.animation(_:value:)`.
     public var animation = AnimationScope.inherited
     public var children: [RenderNode] = []
+    /// What a canvas has drawn. The nodes inside have no identity, so they change at once and nothing keeps track of them.
+    var isDrawing = false
+    /// Has only a frame and content.
+    public internal(set) var isPlain = false
 
     /// What few nodes have. A node is copied several times for each picture, and keeping this in one shared place makes
     /// that a lot cheaper. Setting something gives the node a place of its own first.

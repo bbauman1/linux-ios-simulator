@@ -267,7 +267,7 @@ import Foundation
         case .image(let source, let drawing): draw(source, drawing, CGRect(origin: .zero, size: node.frame.size), context)
         }
         // Glass that goes on into a soft edge has to see the page there without its own other half.
-        for strip in node.children {
+        for strip in node.children where !strip.isPlain {
             guard let faded = strip.children.first, let edge = faded.softEdge, strip.children.count == 1, hasMaterial(faded) else { continue }
             sr_context_keep_page(context, SrRect(edge.area), edge.towardsEnd)
             // And materials in the sharp part look around as well, so that goes on a little. The edge puts the page back.
@@ -277,7 +277,15 @@ import Foundation
                 node.children[0].clip = Path(sharp)
             }
         }
-        for child in node.children { draw(child, context) }
+        for child in node.children {
+            // A canvas can have thousands of shapes.
+            if child.isPlain, child.opacity == 1, child.clip == nil, case .shape(let path, .color(let color), let drawing) = child.content {
+                let origin = child.frame.origin
+                if origin != .zero { sr_context_translate(context, Double(origin.x), Double(origin.y)) }
+                draw(path, .color(color), drawing, size: child.frame.size, context)
+                if origin != .zero { sr_context_translate(context, -Double(origin.x), -Double(origin.y)) }
+            } else { draw(child, context) }
+        }
         if let mask = node.mask {
             sr_context_save(context)
             sr_context_set_blend_mode(context, SR_BLEND_DESTINATION_IN)
