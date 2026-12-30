@@ -1175,7 +1175,9 @@ static const CGFloat kToolbar = 44;
 }
 - (void)layoutSubviews {
   [super layoutSubviews];
-  CGFloat w = self.bounds.size.width, h = self.bounds.size.height, px = 1 / UIScreen.mainScreen.scale, m = Glass() ? SIMSideMargin(w) : 8, gap = Glass() ? 12 : 0, used = 0;
+  CGFloat w = self.bounds.size.width, h = self.bounds.size.height, px = 1 / UIScreen.mainScreen.scale;
+  BOOL over = Glass() && self.window && self.window == SIMKeyboardWindow();  // above the keyboard, with larger buttons
+  CGFloat m = over ? 16 : Glass() ? SIMSideMargin(w) : 8, gap = Glass() ? 12 : 0, used = 0;
   // At the bottom of the screen the bar's background goes on below it.
   CGFloat under = self.window ? MAX(0, self.window.bounds.size.height - CGRectGetMaxY([self convertRect:self.bounds toView:nil])) : 0;
   _back.frame = CGRectMake(0, 0, w, h + (under <= SIMScreenSafeArea().bottom ? under : 0));
@@ -1186,6 +1188,7 @@ static const CGFloat kToolbar = 44;
     UIView *v = _views[i];
     BOOL flexible = v.tag == -4711 && !v.superview;
     sizes[i] = flexible ? CGSizeZero : [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
+    if (over && [v isKindOfClass:[_UIButtonBarButton class]]) sizes[i].height = 48;
     loose += flexible;
     used += sizes[i].width + (i && !flexible ? gap : 0);
   }

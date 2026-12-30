@@ -72,7 +72,7 @@ typedef NS_ENUM(int, Page) { PageLetters, PageNumbers, PageSymbols, PagePhone };
   CGFloat w = [_title sizeWithAttributes:a].width;
   [_title drawAtPoint:CGPointMake(CGRectGetMidX(f) - w / 2, f.origin.y + _baseline - font.ascender) withAttributes:a];
   if (_detail) {
-    UIFont *small = [UIFont systemFontOfSize:glass ? 9.5 : 10 weight:UIFontWeightBold];
+    UIFont *small = [UIFont systemFontOfSize:glass ? 9.5 : 10 weight:glass ? UIFontWeightMedium : UIFontWeightBold];
     a = @{NSFontAttributeName : small, NSForegroundColorAttributeName : ink, NSKernAttributeName : @2};
     w = [_detail sizeWithAttributes:a].width - 2;
     [_detail drawAtPoint:CGPointMake(CGRectGetMidX(f) - w / 2, f.origin.y + (glass ? 42 - small.ascender : 29.5)) withAttributes:a];
@@ -220,7 +220,7 @@ static BOOL IsPad(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t =
   NSArray<NSString *> *all = [s componentsSeparatedByString:@" "];
   CGFloat width = self.bounds.size.width;
   BOOL glass = Glass();
-  if (x < 0) x = (glass ? kEdge + (width - 7 - w * all.count) / 2 : (width - w * all.count) / 2);
+  if (x < 0 || glass) x = (glass ? kEdge + (width - 7 - w * all.count) / 2 : (width - w * all.count) / 2);
   for (NSString *c in all) {
     BOOL up = _shift && _page == PageLetters;
     NSString *t = up ? c.uppercaseString : c;
@@ -278,7 +278,7 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
       if (i < 9 && signs && i > 2) continue;
       if (i < 9) { k = [self simKey:KeyText title:signs ? phone[i] : digits[i] frame:f]; k.detail = signs || ![under[i] length] ? nil : under[i]; }
       else if (i == 10) k = [self simKey:KeyText title:@"0" frame:f];
-      else if (i == 11) { k = [self simKey:KeyDelete title:@"Delete" frame:f]; k.symbol = @"delete.left"; k.size = 21; face = CGRectZero; k.accessibilityIdentifier = @"delete"; }
+      else if (i == 11) { k = [self simKey:KeyDelete title:@"Delete" frame:f]; k.symbol = @"delete.left"; k.size = glass ? 24 : 21; face = CGRectZero; k.accessibilityIdentifier = @"delete"; }
       else if (_type == UIKeyboardTypeDecimalPad) { k = [self simKey:KeyText title:[NSLocale.currentLocale objectForKey:NSLocaleDecimalSeparator] ?: @"." frame:f]; k.baseline = 34; face = CGRectZero; }
       else if (_type == UIKeyboardTypePhonePad) { k = [self simKey:KeyPage title:signs ? @"123" : @"+*#" frame:f]; k.page = signs ? PageLetters : PagePhone; k.baseline = 33; face = CGRectZero; }
       if (!k) continue;
@@ -322,7 +322,7 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
     UIReturnKeyType rt = TRAIT(_client, returnKeyType);
     _UIKBKey *ret = [self simKey:KeyReturn title:ReturnTitle(rt) frame:CGRectMake(end - back, y, back, high)];
     ret.blue = rt != UIReturnKeyDefault && rt != UIReturnKeyNext; ret.off = off;
-    if (glass) { ret.symbol = ReturnSymbol(rt); ret.size = [ret.symbol isEqualToString:@"chevron.right"] || [ret.symbol isEqualToString:@"checkmark"] ? 18 : 20; }
+    if (glass) { ret.symbol = ReturnSymbol(rt); ret.size = [ret.symbol isEqualToString:@"chevron.right"] || [ret.symbol isEqualToString:@"checkmark"] ? 18 : [ret.symbol isEqualToString:@"return"] ? 24 : 20; }
     else { ret.face = CGRectMake(3, 1, back - 6, 42); ret.baseline = 26.67; }
     ret.accessibilityIdentifier = rt == UIReturnKeyDefault ? @"Return" : [ReturnTitle(rt).capitalizedString stringByAppendingString:@":"];
     // What some keyboards have beside the space key.
@@ -339,6 +339,7 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
     CGFloat each = extra.count ? (stop - x) / extra.count : 0;
     for (NSString *e in extra) {
       _UIKBKey *k = [self simKey:KeyText title:e frame:CGRectMake(x, y, each, high)];
+      if (glass && [e isEqualToString:@"@"]) k.size = 20;
       if (e.length == 1 && !glass) { k.size = [e isEqualToString:@"."] ? 17 : 20.5; k.baseline = [e isEqualToString:@"."] ? 25.67 : 26; }
       [all addObject:k];
       x += each;
@@ -352,7 +353,7 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
     _UIKBKey *emoji = [self simKey:KeyPlain title:@"Emoji" frame:CGRectMake(14.5, strip, 56, 54)];
     emoji.symbol = glass && dark ? @"face.smiling.fill" : @"face.smiling"; emoji.size = 26; emoji.pale = !dark && !glass; emoji.face = CGRectZero;
     [all addObject:emoji];
-    if (_type != UIKeyboardTypeEmailAddress && _type != UIKeyboardTypeURL) {
+    if (glass || (_type != UIKeyboardTypeEmailAddress && _type != UIKeyboardTypeURL)) {
       _UIKBKey *mic = [self simKey:KeyPlain title:@"Dictate" frame:CGRectMake(w - 70.67, strip, 56, 54)];
       mic.symbol = dark ? @"mic.fill" : @"mic"; mic.size = 27; mic.pale = !dark && !glass; mic.face = CGRectZero; mic.accessibilityIdentifier = @"dictation";
       [all addObject:mic];
@@ -501,11 +502,16 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
   else for (int i = 0; i < 2; i++) UIRectFill(CGRectMake(i ? w - 31 : 30, top, 1, high));
   if (!_passwords) return;
   UIColor *ink = Glass() ? (dark ? GREY(162) : GREY(74)) : dark ? UIColor.whiteColor : UIColor.blackColor;
-  UIImage *key = [[UIImage systemImageNamed:@"key.fill"] imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:Glass() ? 17 : 16]];
+  UIImage *key = [[UIImage systemImageNamed:@"key.fill"] imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:Glass() ? 21 : 16]];
   NSDictionary *a = @{NSFontAttributeName : [UIFont systemFontOfSize:Glass() ? 17 : 16], NSForegroundColorAttributeName : ink};
   CGSize t = [@"Passwords" sizeWithAttributes:a];
   CGFloat all = key.size.width + 6 + t.width, x = (w - all) / 2, mid = 25;
-  [[key imageWithTintColor:ink renderingMode:UIImageRenderingModeAlwaysOriginal] drawInRect:CGRectMake(x, mid - key.size.height / 2, key.size.width, key.size.height)];
+  CGContextRef g = UIGraphicsGetCurrentContext();
+  CGContextSaveGState(g);
+  CGContextTranslateCTM(g, x + key.size.width / 2, mid);
+  if (Glass()) CGContextRotateCTM(g, -M_PI_4);
+  [[key imageWithTintColor:ink renderingMode:UIImageRenderingModeAlwaysOriginal] drawInRect:CGRectMake(-key.size.width / 2, -key.size.height / 2, key.size.width, key.size.height)];
+  CGContextRestoreGState(g);
   [@"Passwords" drawAtPoint:CGPointMake(x + key.size.width + 6, mid - t.height / 2) withAttributes:a];
 }
 @end

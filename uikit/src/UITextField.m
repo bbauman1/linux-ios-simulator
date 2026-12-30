@@ -4,6 +4,35 @@ NSNotificationName const UITextFieldTextDidBeginEditingNotification = @"UITextFi
 NSNotificationName const UITextFieldTextDidEndEditingNotification = @"UITextFieldTextDidEndEditingNotification";
 NSNotificationName const UITextFieldTextDidChangeNotification = @"UITextFieldTextDidChangeNotification";
 
+#define CONTENT(n) UITextContentType const UITextContentType##n = @"UITextContentType" #n;
+CONTENT(Name)
+CONTENT(NamePrefix)
+CONTENT(GivenName)
+CONTENT(MiddleName)
+CONTENT(FamilyName)
+CONTENT(NameSuffix)
+CONTENT(Nickname)
+CONTENT(JobTitle)
+CONTENT(OrganizationName)
+CONTENT(Location)
+CONTENT(FullStreetAddress)
+CONTENT(StreetAddressLine1)
+CONTENT(StreetAddressLine2)
+CONTENT(AddressCity)
+CONTENT(AddressState)
+CONTENT(AddressCityAndState)
+CONTENT(Sublocality)
+CONTENT(CountryName)
+CONTENT(PostalCode)
+CONTENT(TelephoneNumber)
+CONTENT(EmailAddress)
+CONTENT(URL)
+CONTENT(CreditCardNumber)
+CONTENT(Username)
+CONTENT(Password)
+CONTENT(NewPassword)
+CONTENT(OneTimeCode)
+
 @implementation UITextPosition
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:[UITextPosition class]] && ((UITextPosition *)o)->_at == _at; }
 - (NSUInteger)hash { return (NSUInteger)_at; }

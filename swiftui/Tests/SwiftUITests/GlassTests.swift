@@ -228,8 +228,35 @@ private struct Resizing: View {
         #expect(host.tap(host.control(label: "Search")))
         // The title goes away, and the field moves above the keyboard.
         #expect(host.element(label: "Title") == nil && field()[1] < 600)
+        // Nothing to search for yet.
+        #expect(host.tap(host.control(label: "search")) && host.element(label: "Title") == nil)
         #expect(host.tap(host.element(label: "close")))
         #expect(host.element(label: "Title") != nil && field()[1] > 790)
+    }
+    @Test func keyboardIsGlass() {
+        struct Page: View {
+            @State private var amount = ""
+            @State private var name = ""
+            var body: some View {
+                VStack { TextField("Name", text: $name).accessibilityIdentifier("name"); TextField("Amount", text: $amount).keyboardKind(.decimal).accessibilityIdentifier("amount"); Text("[\(name)] [\(amount)]"); Spacer() }
+                    .toolbar { ToolbarItemGroup(placement: .keyboard) { if !amount.isEmpty { Spacer(); Button("Done") {} } } }
+            }
+        }
+        let host = glassPhone(Page())
+        host.showsKeyboard = true
+        host.render()
+        #expect(host.tap(host.element(identifier: "name")))
+        #expect(host.keyboardFrame.height == 328)
+        #expect(panes(host.render()).contains { $0.kind == .keyboard && $0.shapes[0].cornerRadius == 28 })
+        // Measured on iOS 27.2: areas without gaps, from 4 2/3 points.
+        let q = host.control(label: "Q")?.frame ?? [], p = host.control(label: "P")?.frame ?? []
+        #expect(q.count == 4 && abs(q[0] - 4.67) < 0.01 && q[1] == 597 && q[3] == 54 && abs(p[0] + p[2] - 399.67) < 0.01, "\(q) \(p)")
+        #expect(host.tap(host.element(identifier: "amount")))
+        #expect(host.keyboardFrame.height == 302)
+        #expect(host.tap(host.control(label: "7")))
+        // The app's own button floats above it.
+        let done = host.control(label: "Done")?.frame ?? []
+        #expect(host.element(label: "[] [7]") != nil && host.keyboardFrame.height == 350 && done.count == 4 && done[1] > 524 && done[1] < 572, "\(done)")
     }
     @Test func searchInATabFoldsAway() {
         let host = glassPhone(TabView { Finding().tabItem { Text("One") } })

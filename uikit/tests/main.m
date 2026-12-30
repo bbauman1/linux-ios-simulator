@@ -4008,6 +4008,12 @@ static void TestNewSearch(NSString *dir) {
   CGRect f = [find.searchBar convertRect:find.searchBar.bounds toView:nil];
   CHECK(find.active && f.origin.x == 8 && CGRectGetMaxY(f) < 600, "%@", NSStringFromCGRect(f));
   WriteOutput(dir, @"search-over-keyboard");
+  // The keyboard of iOS 27.2: 328 points high, its keys in areas without gaps.
+  CHECK(fabs(Center(@"more").x - 54) < 0.1 && Center(@"more").y == 786, "%@", NSStringFromCGPoint(Center(@"more")));
+  CHECK(fabs(Center(@"shift").x - 30.33) < 0.1 && Center(@"shift").y == 732, "%@", NSStringFromCGPoint(Center(@"shift")));
+  // Nothing to search for yet.
+  SIMHostTap(CGPointMake(350, 786)); SIMHostAdvance(1);
+  CHECK(find.active && CGRectGetMaxY([find.searchBar convertRect:find.searchBar.bounds toView:nil]) < 600);
   SIMHostTap(Center(@"close")); SIMHostAdvance(1);
   CHECK(!find.active);
   CHECK(CGRectEqualToRect(place(find), CGRectMake(28, 798, 346, 48)), "%@", NSStringFromCGRect(place(find)));

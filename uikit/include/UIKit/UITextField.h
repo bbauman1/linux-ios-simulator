@@ -52,6 +52,7 @@ typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEd
 @property(nonatomic) UITextSmartQuotesType smartQuotesType;
 @property(nonatomic) UITextSmartDashesType smartDashesType;
 @property(nonatomic) UITextSmartInsertDeleteType smartInsertDeleteType;
+@property(nonatomic) UITextInlinePredictionType inlinePredictionType;
 @property(nonatomic) UIKeyboardType keyboardType;
 @property(nonatomic) UIKeyboardAppearance keyboardAppearance;
 @property(nonatomic) UIReturnKeyType returnKeyType;

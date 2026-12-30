@@ -93,7 +93,7 @@ Each of these has a test in `tests/main.m`:
     that open as a popover from their button, popovers and alert text fields, measured against test apps 09 and 11. Menus open a
     little faster than Apple's, and large glass does not pick up colour from as far around it
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
-  - Missing: the search tab that turns the tab bar into a field (`automaticallyActivatesSearch`), and the glass keyboard
+  - Missing: the search tab that turns the tab bar into a field (`automaticallyActivatesSearch`), and the edit menu's glass
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
 - Drag and drop within the app: `UIDragInteraction`, `UIDropInteraction`, and the drag and drop delegates of tables and collection
   views, with rows making way for one that moves inside its list. A line shows where something from elsewhere would go, where iOS
@@ -137,7 +137,7 @@ accessory and input views, `UIToolbar`, the keyboard notifications and `keyboard
 `12-text-uikit` about 1% of a page's pixels differ visibly from iOS 18.0. Text has the edit menu, selection
 handles that drag, and holding to place the caret; the menu leaves out Apple's AutoFill, Look Up and Translate, and there is no
 magnifier. The emoji and dictation keys do nothing, the suggestion
-bar suggests nothing, letters don't pop up under the finger, and iOS 27 gets the same keyboard. Typing on a hardware keyboard
+bar suggests nothing, letters don't pop up under the finger. On iOS 27 it is a piece of glass; how a held key looks there is a guess. Typing on a hardware keyboard
 hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches.
 
 `06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ

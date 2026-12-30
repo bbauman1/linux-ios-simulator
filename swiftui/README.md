@@ -135,7 +135,7 @@ portable tests pass here; the other one checks how a key path is printed.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
-- The keyboard is US English, suggests only the word as typed, and has no emoji page or dictation.
+- The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.

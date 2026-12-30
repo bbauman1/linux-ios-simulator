@@ -7,6 +7,7 @@ typedef NS_ENUM(NSInteger, UITextAutocorrectionType) { UITextAutocorrectionTypeD
 typedef NS_ENUM(NSInteger, UITextSpellCheckingType) { UITextSpellCheckingTypeDefault, UITextSpellCheckingTypeNo, UITextSpellCheckingTypeYes };
 typedef NS_ENUM(NSInteger, UITextSmartQuotesType) { UITextSmartQuotesTypeDefault, UITextSmartQuotesTypeNo, UITextSmartQuotesTypeYes };
 typedef NS_ENUM(NSInteger, UITextSmartDashesType) { UITextSmartDashesTypeDefault, UITextSmartDashesTypeNo, UITextSmartDashesTypeYes };
+typedef NS_ENUM(NSInteger, UITextInlinePredictionType) { UITextInlinePredictionTypeDefault, UITextInlinePredictionTypeNo, UITextInlinePredictionTypeYes };
 typedef NS_ENUM(NSInteger, UITextSmartInsertDeleteType) { UITextSmartInsertDeleteTypeDefault, UITextSmartInsertDeleteTypeNo, UITextSmartInsertDeleteTypeYes };
 typedef NS_ENUM(NSInteger, UITextStorageDirection) { UITextStorageDirectionForward, UITextStorageDirectionBackward };
 typedef NS_ENUM(NSInteger, UITextLayoutDirection) { UITextLayoutDirectionRight = 2, UITextLayoutDirectionLeft, UITextLayoutDirectionUp, UITextLayoutDirectionDown };
@@ -25,6 +26,34 @@ typedef NS_ENUM(NSInteger, UIReturnKeyType) {
   UIReturnKeyYahoo, UIReturnKeyDone, UIReturnKeyEmergencyCall, UIReturnKeyContinue,
 };
 typedef NSString *UITextContentType NS_TYPED_ENUM;
+/// Kept, but nothing is filled in by itself.
+UIKIT_EXTERN UITextContentType const UITextContentTypeName;
+UIKIT_EXTERN UITextContentType const UITextContentTypeNamePrefix;
+UIKIT_EXTERN UITextContentType const UITextContentTypeGivenName;
+UIKIT_EXTERN UITextContentType const UITextContentTypeMiddleName;
+UIKIT_EXTERN UITextContentType const UITextContentTypeFamilyName;
+UIKIT_EXTERN UITextContentType const UITextContentTypeNameSuffix;
+UIKIT_EXTERN UITextContentType const UITextContentTypeNickname;
+UIKIT_EXTERN UITextContentType const UITextContentTypeJobTitle;
+UIKIT_EXTERN UITextContentType const UITextContentTypeOrganizationName;
+UIKIT_EXTERN UITextContentType const UITextContentTypeLocation;
+UIKIT_EXTERN UITextContentType const UITextContentTypeFullStreetAddress;
+UIKIT_EXTERN UITextContentType const UITextContentTypeStreetAddressLine1;
+UIKIT_EXTERN UITextContentType const UITextContentTypeStreetAddressLine2;
+UIKIT_EXTERN UITextContentType const UITextContentTypeAddressCity;
+UIKIT_EXTERN UITextContentType const UITextContentTypeAddressState;
+UIKIT_EXTERN UITextContentType const UITextContentTypeAddressCityAndState;
+UIKIT_EXTERN UITextContentType const UITextContentTypeSublocality;
+UIKIT_EXTERN UITextContentType const UITextContentTypeCountryName;
+UIKIT_EXTERN UITextContentType const UITextContentTypePostalCode;
+UIKIT_EXTERN UITextContentType const UITextContentTypeTelephoneNumber;
+UIKIT_EXTERN UITextContentType const UITextContentTypeEmailAddress;
+UIKIT_EXTERN UITextContentType const UITextContentTypeURL;
+UIKIT_EXTERN UITextContentType const UITextContentTypeCreditCardNumber;
+UIKIT_EXTERN UITextContentType const UITextContentTypeUsername;
+UIKIT_EXTERN UITextContentType const UITextContentTypePassword;
+UIKIT_EXTERN UITextContentType const UITextContentTypeNewPassword;
+UIKIT_EXTERN UITextContentType const UITextContentTypeOneTimeCode;
 @class UIResponder;
 @protocol UITextInputTraits <NSObject>
 @optional
@@ -35,6 +64,7 @@ typedef NSString *UITextContentType NS_TYPED_ENUM;
 @property(nonatomic) UITextSmartQuotesType smartQuotesType;
 @property(nonatomic) UITextSmartDashesType smartDashesType;
 @property(nonatomic) UITextSmartInsertDeleteType smartInsertDeleteType;
+@property(nonatomic) UITextInlinePredictionType inlinePredictionType;
 @property(nonatomic) UIKeyboardType keyboardType;
 @property(nonatomic) UIKeyboardAppearance keyboardAppearance;
 @property(nonatomic) UIReturnKeyType returnKeyType;

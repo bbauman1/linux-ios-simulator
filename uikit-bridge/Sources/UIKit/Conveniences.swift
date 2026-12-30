@@ -10,6 +10,10 @@ extension UIAction {
     }
 }
 extension UIBarButtonItem {
+    public convenience init(systemItem: UIBarButtonItem.SystemItem, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
+        self.init(barButtonSystemItem: systemItem, primaryAction: primaryAction)
+        if let menu { self.menu = menu }
+    }
     public convenience init(title: String? = nil, image: UIImage? = nil, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
         self.init(primaryAction: primaryAction, menu: menu)
         if let title { self.title = title }

@@ -203,6 +203,7 @@ private struct KeyboardView: View {
         .ignoresSafeArea()
     }
     private func press(_ key: Key) {
+        guard key.look != .off else { return }
         switch key.action {
         case .insert(let string):
             editing.insert(string)
