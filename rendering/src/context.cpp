@@ -810,6 +810,9 @@ private:
     void onDrawPath(const SkPath &path, const SkPaint &p) override { Base::onDrawPath(path, with(p)); }
     void onDrawImage2(const SkImage *i, SkScalar x, SkScalar y, const SkSamplingOptions &s, const SkPaint *p) override { const SkPaint n = with(p ? *p : SkPaint()); Base::onDrawImage2(i, x, y, s, &n); }
     void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &to, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override { const SkPaint n = with(p ? *p : SkPaint()); Base::onDrawImageRect2(i, from, to, s, &n, c); }
+    // Piece by piece, or what is in them would keep its paint.
+    void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override { SkCanvas::onDrawPicture(p, m, paint); }
+    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { SkCanvas::onDrawDrawable(d, m); }
 };
 class AsMask final : public Changed {
 public:
