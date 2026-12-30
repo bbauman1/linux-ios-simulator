@@ -7,7 +7,7 @@ public enum MPSDataType: UInt32, Sendable {
   public static let signedInt = MPSDataType.int32
   var bytes: Int { Int(rawValue & 0xff) / 8 }
 }
-private func load(_ p: UnsafeRawPointer, _ t: MPSDataType) -> Float {
+private func loaded(_ p: UnsafeRawPointer, _ t: MPSDataType) -> Float {
   switch t {
   case .float32: return p.loadUnaligned(as: Float.self)
   case .float16: let h = p.loadUnaligned(as: UInt16.self), e = Int(h >> 10 & 31), m = Float(h & 1023), v = e == 0 ? m * 0x1p-24 : e == 31 ? (m == 0 ? .infinity : .nan) : (1 + m / 1024) * Float(sign: .plus, exponent: e - 15, significand: 1); return h >> 15 == 1 ? -v : v
@@ -77,12 +77,12 @@ open class MPSMatrixMultiplication: MPSKernel {
     _simRun(commandBuffer) {
       for m in first..<max(first, last) {
         // An origin's x is the row, its y the column.
-        let a = (0..<rows * inner).map { i in let y = i / inner, x = i % inner; return load(turnLeft ? l.place(m, x + lo.x, y + lo.y) : l.place(m, y + lo.x, x + lo.y), l.dataType) }
-        let b = (0..<inner * columns).map { i in let y = i / columns, x = i % columns; return load(turnRight ? r.place(m, x + ro.x, y + ro.y) : r.place(m, y + ro.x, x + ro.y), r.dataType) }
+        let a = (0..<rows * inner).map { i in let y = i / inner, x = i % inner; return loaded(turnLeft ? l.place(m, x + lo.x, y + lo.y) : l.place(m, y + lo.x, x + lo.y), l.dataType) }
+        let b = (0..<inner * columns).map { i in let y = i / columns, x = i % columns; return loaded(turnRight ? r.place(m, x + ro.x, y + ro.y) : r.place(m, y + ro.x, x + ro.y), r.dataType) }
         parallel(rows, inner * columns) { y in
           var sum = [Float](repeating: 0, count: columns)
           sum.withUnsafeMutableBufferPointer { s in b.withUnsafeBufferPointer { b in for k in 0..<inner { let v = a[y * inner + k]; for x in 0..<columns { s[x] += v * b[k * columns + x] } } } }
-          for x in 0..<columns { let p = o.place(m, y + oo.x, x + oo.y); store(p, o.dataType, alpha * sum[x] + (beta == 0 ? 0 : beta * load(p, o.dataType))) }
+          for x in 0..<columns { let p = o.place(m, y + oo.x, x + oo.y); store(p, o.dataType, alpha * sum[x] + (beta == 0 ? 0 : beta * loaded(p, o.dataType))) }
         }
       }
     }
@@ -95,10 +95,10 @@ open class MPSMatrixVectorMultiplication: MPSKernel {
   open func encode(commandBuffer: any MTLCommandBuffer, inputMatrix m: MPSMatrix, inputVector v: MPSVector, resultVector o: MPSVector) {
     let turn = turn, rows = rows, columns = columns, alpha = alpha, beta = beta
     _simRun(commandBuffer) {
-      let x = (0..<columns).map { load(v.data.contents() + v.offset + $0 * v.dataType.bytes, v.dataType) }
+      let x = (0..<columns).map { loaded(v.data.contents() + v.offset + $0 * v.dataType.bytes, v.dataType) }
       parallel(rows, columns) { r in
-        var sum: Float = 0; for c in 0..<columns { sum += load(turn ? m.place(0, c, r) : m.place(0, r, c), m.dataType) * x[c] }
-        let p = o.data.contents() + o.offset + r * o.dataType.bytes; store(p, o.dataType, alpha * sum + (beta == 0 ? 0 : beta * load(p, o.dataType)))
+        var sum: Float = 0; for c in 0..<columns { sum += loaded(turn ? m.place(0, c, r) : m.place(0, r, c), m.dataType) * x[c] }
+        let p = o.data.contents() + o.offset + r * o.dataType.bytes; store(p, o.dataType, alpha * sum + (beta == 0 ? 0 : beta * loaded(p, o.dataType)))
       }
     }
   }

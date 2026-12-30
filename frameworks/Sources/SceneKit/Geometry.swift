@@ -215,8 +215,8 @@ open class SCNGeometry: NSObject, NSCopying {
   open func copy(with zone: NSZone? = nil) -> Any { duplicate() }
   func duplicate() -> SCNGeometry { SCNGeometry(sources: sources, elements: elements).taking(self) }
   func taking(_ other: SCNGeometry) -> Self { (name, materials, subdivisionLevel, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.levelsOfDetail); return self }
-  open func setValue(_ value: Any?, forKey key: String) { extra[key] = value }
-  open func value(forKey key: String) -> Any? { extra[key] }
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { extra[key] = value }
+  /*override*/ open func value(forKey key: String) -> Any? { extra[key] }
   private var extra: [String: Any] = [:]
 }
 public struct SCNShaderModifierEntryPoint: RawRepresentable, Hashable, Sendable {

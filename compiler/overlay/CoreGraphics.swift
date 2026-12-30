@@ -40,6 +40,12 @@ private func with<T>(_ t: CGAffineTransform, _ body: (UnsafePointer<CGAffineTran
 
 // MARK: Colours
 
+extension CGColor: _CGColorMaking {}
+/// Only an extension of a protocol can add an initializer to one of Core Graphics' types.
+public protocol _CGColorMaking {}
+extension _CGColorMaking where Self: CGColor {
+  public init(gray: CGFloat, alpha: CGFloat) { self = unsafeDowncast(CGColor(srgbRed: gray, green: gray, blue: gray, alpha: alpha), to: Self.self) }
+}
 extension CGColor {
   public var alpha: CGFloat { CGColorGetAlpha(self) }
   public var numberOfComponents: Int { CGColorGetNumberOfComponents(self) }
@@ -62,6 +68,7 @@ extension CGColorSpace {
   public static var genericGrayGamma2_2: String { kCGColorSpaceGenericGrayGamma2_2 }
   public var numberOfComponents: Int { CGColorSpaceGetNumberOfComponents(self) }
   public var model: CGColorSpaceModel { CGColorSpaceGetModel(self) }
+  public var name: CFString? { CGColorSpaceGetName(self) as NSString? }
 }
 
 // MARK: Paths
@@ -260,6 +267,16 @@ extension CGContext {
     set { CGContextSetInterpolationQuality(self, newValue) }
   }
 }
+extension CGColor {
+  public static let black = CGColor(gray: 0, alpha: 1), white = CGColor(gray: 1, alpha: 1), clear = CGColor(gray: 0, alpha: 0)
+}
+extension _CGDataProviderMaking where Self: CGDataProvider {
+  /// nil if the file can't be read
+  public init?(url: CFURL) {
+    guard let data = try? Data(contentsOf: url as URL) else { return nil }
+    self.init(data: data as CFData)
+  }
+}
 extension CGImage { public static var typeID: UInt { CGImageGetTypeID() } }
 extension CGColor { public static var typeID: UInt { CGColorGetTypeID() } }
 extension CGPath { public static var typeID: UInt { CGPathGetTypeID() } }
@@ -268,3 +285,12 @@ extension CGContext { public static var typeID: UInt { CGContextGetTypeID() } }
 extension CGColorRenderingIntent { public static var defaultIntent: Self { Self(rawValue: 0)! } }
 extension CGColorSpace { public var supportsOutput: Bool { model != .pattern && model != .indexed } }
 extension CGColorSpaceModel { public static let rgb = CGColorSpaceModel.RGB, cmyk = CGColorSpaceModel.CMYK, xyz = CGColorSpaceModel.XYZ }
+
+extension CGGradient: _CGGradientMaking {}
+public protocol _CGGradientMaking {}
+extension _CGGradientMaking where Self: CGGradient {
+  public init?(colorsSpace space: CGColorSpace?, colors: CFArray, locations: UnsafePointer<CGFloat>?) {
+    guard let made = _CGGradientCreate(space, colors as [AnyObject], locations) else { return nil }
+    self = unsafeDowncast(made, to: Self.self)
+  }
+}

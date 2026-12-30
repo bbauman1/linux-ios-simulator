@@ -7,7 +7,7 @@ static void Release(const void *p) { if (p) { id o = (__bridge_transfer id)p; (v
 
 #pragma mark Colour spaces
 
-@interface SIMCGColorSpace : NSObject { @public CGColorSpaceModel _model; bool _p3; }
+@interface SIMCGColorSpace : NSObject { @public CGColorSpaceModel _model; bool _p3; NSString *_name; }
 @end
 @implementation SIMCGColorSpace
 SIM_TYPE_ID(SIMTypeColorSpace)
@@ -17,11 +17,17 @@ NSString *const kCGColorSpaceSRGB = @"kCGColorSpaceSRGB", *const kCGColorSpaceEx
          *const kCGColorSpaceDisplayP3 = @"kCGColorSpaceDisplayP3", *const kCGColorSpaceGenericGrayGamma2_2 = @"kCGColorSpaceGenericGrayGamma2_2";
 CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void) { return Space(kCGColorSpaceModelRGB); }
 CGColorSpaceRef CGColorSpaceCreateDeviceGray(void) { return Space(kCGColorSpaceModelMonochrome); }
-CGColorSpaceRef CGColorSpaceCreateWithName(NSString *n) {
+static CGColorSpaceRef Named(NSString *n) {
   if ([n isEqualToString:kCGColorSpaceDisplayP3]) { SIMCGColorSpace *s = [SIMCGColorSpace new]; s->_model = kCGColorSpaceModelRGB; s->_p3 = true; return REF(CGColorSpaceRef, s); }
   if ([@[ kCGColorSpaceSRGB, kCGColorSpaceExtendedSRGB ] containsObject:n]) return Space(kCGColorSpaceModelRGB);
   return [n isEqualToString:kCGColorSpaceGenericGrayGamma2_2] ? Space(kCGColorSpaceModelMonochrome) : NULL;
 }
+CGColorSpaceRef CGColorSpaceCreateWithName(NSString *n) {
+  CGColorSpaceRef s = Named(n);
+  if (s) ((SIMCGColorSpace *)Retain(s))->_name = [n copy];
+  return s;
+}
+NSString *CGColorSpaceGetName(CGColorSpaceRef s) { return s ? ((SIMCGColorSpace *)Retain(s))->_name : nil; }
 CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef s) { return s ? REF(CGColorSpaceRef, Retain(s)) : NULL; }
 void CGColorSpaceRelease(CGColorSpaceRef s) { Release(s); }
 CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef s) { return s ? ((SIMCGColorSpace *)Retain(s))->_model : kCGColorSpaceModelUnknown; }
@@ -405,3 +411,16 @@ void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef g, CGPoint a, CGP
 void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef g, CGPoint a, CGFloat r0, CGPoint b, CGFloat r1, CGGradientDrawingOptions o) {
   Fill(c, g, SR_GRADIENT_RADIAL, a, r0, b, r1, o);
 }
+
+#pragma mark For compiler/overlay/CoreGraphics, which gives Swift code CGFont, CGPDFDocument and what CoreText and ImageIO need
+
+/// Keeps the image.
+CGImageRef SIMImageMake(SrImage *i, BOOL opaque) {
+  if (!i) return NULL;
+  sr_retain(i);
+  SIMCGImage *image = [[SIMCGImage alloc] initTaking:i];
+  image->_opaque = opaque;
+  return REF(CGImageRef, image);
+}
+/// Takes over the path.
+CGPathRef SIMPathMake(SrPath *p) { return p ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:p]) : NULL; }
