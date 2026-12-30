@@ -56,6 +56,8 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)viewDidDisappear:(BOOL)animated;
 - (void)viewWillLayoutSubviews;
 - (void)viewDidLayoutSubviews;
+/// Calls updateConstraints of the view. Runs before the first layout, and after setNeedsUpdateConstraints of the view.
+- (void)updateViewConstraints;
 - (void)viewSafeAreaInsetsDidChange;
 @property(nonatomic) UIEdgeInsets additionalSafeAreaInsets;
 /// For popovers, previews and containers.

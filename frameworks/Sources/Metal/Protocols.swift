@@ -326,7 +326,7 @@ public protocol MTLCommandQueue: NSObjectProtocol, Sendable {
   func removeResidencySets(_ sets: [any MTLResidencySet])
 }
 public protocol MTLLogState: NSObjectProtocol, Sendable {}
-public protocol MTLFunctionLog: NSObjectProtocol {}
+public protocol MTLFunctionLog: NSObjectProtocol { var type: MTLFunctionLogType { get }; var encoderLabel: String? { get }; var function: (any MTLFunction)? { get }; var debugLocation: (any MTLFunctionLogDebugLocation)? { get } }
 public protocol MTLLogContainer: Sequence where Element == any MTLFunctionLog {}
 public protocol MTLDrawable: NSObjectProtocol {
   var drawableID: Int { get }
@@ -553,6 +553,12 @@ public protocol MTLIndirectRenderCommand: NSObjectProtocol {
   func setRenderPipelineState(_ pipelineState: any MTLRenderPipelineState)
   func setVertexBuffer(_ buffer: any MTLBuffer, offset: Int, at index: Int)
   func setFragmentBuffer(_ buffer: any MTLBuffer, offset: Int, at index: Int)
+  func setDepthStencilState(_ depthStencilState: (any MTLDepthStencilState)?)
+  func setDepthBias(_ depthBias: Float, slopeScale: Float, clamp: Float)
+  func setDepthClipMode(_ depthClipMode: MTLDepthClipMode)
+  func setCullMode(_ cullMode: MTLCullMode)
+  func setFrontFacing(_ frontFacingWinding: MTLWinding)
+  func setTriangleFillMode(_ fillMode: MTLTriangleFillMode)
   func drawPrimitives(_ primitiveType: MTLPrimitiveType, vertexStart: Int, vertexCount: Int, instanceCount: Int, baseInstance: Int)
   func drawIndexedPrimitives(_ primitiveType: MTLPrimitiveType, indexCount: Int, indexType: MTLIndexType, indexBuffer: any MTLBuffer, indexBufferOffset: Int, instanceCount: Int, baseVertex: Int, baseInstance: Int)
   func setBarrier()

@@ -5728,6 +5728,44 @@ index cfbe95e..1edd235 100644
  static void
  setThreadForCurrentThread(NSThread *t)
  {
+diff --git a/Source/NSURL.m b/Source/NSURL.m
+index 6bbe80a..bb4964d 100644
+--- a/Source/NSURL.m
++++ b/Source/NSURL.m
+@@ -838,7 +838,7 @@ static NSUInteger	urlAlign;
+       BOOL	usesQueries = YES;
+       BOOL	canBeGeneric = YES;
+ 
+-      size += sizeof(parsedURL) + urlAlign + 1;
++      size += sizeof(parsedURL) + urlAlign + 2;	// one more for a query that moves
+       buf = _data = (parsedURL*)NSZoneMalloc(NSDefaultMallocZone(), size);
+       memset(buf, '\0', size);
+       start = end = (char*)&buf[1];
+@@ -945,12 +945,23 @@ static NSUInteger	urlAlign;
+ 	       * Set 'end' to point to the start of the path, or just past
+ 	       * the 'authority' if there is no path.
+ 	       */
+-	      end = strchr(start, '/');
++	      end = strpbrk(start, "/?#");
+ 	      if (end == 0)
+ 		{
+ 		  buf->hasNoPath = YES;
++		  buf->emptyPath = YES;	// as for http: an authority, and "" for the path
+ 		  end = &start[strlen(start)];
+ 		}
++	      else if (*end != '/')
++		{
++		  /* A query or fragment follows the host. It keeps its mark,
++		   * so it moves to make room for the end of the host.
++		   */
++		  buf->hasNoPath = YES;
++		  buf->emptyPath = YES;	// as for http: an authority, and "" for the path
++		  memmove(end + 1, end, strlen(end) + 1);
++		  *end++ = '\0';
++		}
+ 	      else
+ 		{
+ 		  *end++ = '\0';
 diff --git a/Source/NSURLResponse.m b/Source/NSURLResponse.m
 index b0fb640..08313f3 100644
 --- a/Source/NSURLResponse.m

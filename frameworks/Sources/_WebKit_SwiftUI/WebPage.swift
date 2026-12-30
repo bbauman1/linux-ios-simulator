@@ -114,6 +114,7 @@ import _SwiftUI_UIKit
     self.decider = decider
     watcher = Watcher(self)
     view.navigationDelegate = watcher
+    view._refused = { [weak self] navigation, error in MainActor.assumeIsolated { self?.fail(navigation, error) } }
     // Each of them only tells when the page's value is another one.
     tokens = [
       view.observe(\.title) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } }, view.observe(\.url) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } },
@@ -137,13 +138,11 @@ import _SwiftUI_UIKit
 
   // MARK: Loading
 
-  /// The navigation that the app asked for and that hasn't started
-  @ObservationIgnored private var asking: ObjectIdentifier?
   private func follow(_ navigation: WKNavigation?) -> Stream {
     Stream { waiting in
       guard let navigation else { return waiting.finish(throwing: NavigationError.invalidURL) }
       let id = ObjectIdentifier(navigation)
-      single[id] = waiting; asking = id
+      single[id] = waiting
       waiting.onTermination = { [weak self] _ in Task { @MainActor in self?.single[id] = nil } }
     }
   }
@@ -170,7 +169,6 @@ import _SwiftUI_UIKit
   }
   fileprivate func tell(_ navigation: WKNavigation?, _ event: NavigationEvent) {
     look()
-    if let navigation, asking == ObjectIdentifier(navigation) { asking = nil }
     for one in every.values { one.yield(event) }
     guard let navigation, let one = single[ObjectIdentifier(navigation)] else { return }
     one.yield(event)
@@ -187,11 +185,6 @@ import _SwiftUI_UIKit
     var wanted = NavigationPreferences(preferences)
     let answer = await asked.decidePolicy(for: NavigationAction(action: action), preferences: &wanted)
     decider = asked
-    // The web view says nothing about a page that never started to load
-    if answer == .cancel, action.targetFrame?.isMainFrame == true, let id = asking {
-      asking = nil
-      single[id]?.finish(throwing: NavigationError.failedProvisionalNavigation(NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted"])))
-    }
     return (answer, wanted.preferences)
   }
   fileprivate func decide(_ response: WKNavigationResponse) async -> WKNavigationResponsePolicy {

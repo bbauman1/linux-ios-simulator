@@ -434,6 +434,7 @@ typedef void (^MTLCommandBufferHandler)(id<MTLCommandBuffer> buffer);
 - (void)setFragmentSamplerState:(nullable id<MTLSamplerState>)s atIndex:(NSUInteger)i NS_SWIFT_NAME(setFragmentSamplerState(_:index:));
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)start vertexCount:(NSUInteger)n NS_SWIFT_NAME(drawPrimitives(type:vertexStart:vertexCount:));
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)start vertexCount:(NSUInteger)n instanceCount:(NSUInteger)k NS_SWIFT_NAME(drawPrimitives(type:vertexStart:vertexCount:instanceCount:));
+- (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)start vertexCount:(NSUInteger)n instanceCount:(NSUInteger)k baseInstance:(NSUInteger)first NS_SWIFT_NAME(drawPrimitives(type:vertexStart:vertexCount:instanceCount:baseInstance:));
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o NS_SWIFT_NAME(drawIndexedPrimitives(type:indexCount:indexType:indexBuffer:indexBufferOffset:));
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o instanceCount:(NSUInteger)k NS_SWIFT_NAME(drawIndexedPrimitives(type:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:));
 @end

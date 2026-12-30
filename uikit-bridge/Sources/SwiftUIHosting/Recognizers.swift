@@ -104,8 +104,10 @@ extension HostView {
     func recognizerPlace(at point: CGPoint) -> UIView? {
         guard recognizerCount > 0 else { return nil }
         var outer: (view: UIView, origin: CGPoint) = (self, .zero)
-        for (token, frame) in host.recognizers(at: point).reversed() {
+        for (token, frame, hasTapInside) in host.recognizers(at: point).reversed() {
             guard let place = token as? RecognizerPlace else { continue }
+            // A button is pressed without the taps of the views around it
+            if hasTapInside, place.recognizer is UITapGestureRecognizer { continue }
             if place.superview !== outer.view { outer.view.addSubview(place) }
             let new = CGRect(x: frame.minX - outer.origin.x, y: frame.minY - outer.origin.y, width: frame.width, height: frame.height)
             if place.frame != new { place.frame = new }

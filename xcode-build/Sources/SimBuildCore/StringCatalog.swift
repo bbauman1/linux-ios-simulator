@@ -47,12 +47,18 @@ enum StringCatalog {
         return result
     }
 
-    private static func unit(_ entry: [String: Any]) -> String? {
-        (entry["stringUnit"] as? [String: Any])?["value"] as? String
+    /// The names of values are for the generated Swift code only: "%1$(count)lld" becomes "%1$lld".
+    private static func unit(_ entry: [String: Any]) -> String? { written(entry)?.replacing(StringSymbols.placeholder) { $0.2 == nil ? String($0.0) : $0.0.replacingOccurrences(of: "(\($0.2!))", with: "") } }
+    private static func written(_ entry: [String: Any]) -> String? { (entry["stringUnit"] as? [String: Any])?["value"] as? String }
+    /// The text as it was typed, or one of its forms.
+    static func sample(_ entry: [String: Any]) -> String? {
+        if let text = written(entry) { return text }
+        let variations = entry["variations"] as? [String: [String: [String: Any]]] ?? [:]
+        return (variations["plural"]?["other"] ?? variations["device"]?["iphone"] ?? variations["device"]?["other"]).flatMap(sample)
     }
 
     /// Plain text, taking the iPhone's version of anything that varies by device.
-    private static func text(_ entry: [String: Any]) -> String? {
+    static func text(_ entry: [String: Any]) -> String? {
         if let text = unit(entry) { return text }
         let devices = (entry["variations"] as? [String: Any])?["device"] as? [String: [String: Any]] ?? [:]
         return (devices["iphone"] ?? devices["other"]).flatMap(text)
