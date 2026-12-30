@@ -10,9 +10,10 @@ let _actionImp: _P = unsafeBitCast({ (o, s, a, b, c) -> _P? in
 } as @convention(c) (_P, _P, _P?, _P?, _P?) -> _P?, to: _P.self)
 
 /// nil when the object's class has no such method.
-func _action(_ o: AnyObject, _ name: String) -> ((AnyObject, [Any?]) -> Any?)? {
+func _action(_ o: AnyObject, _ name: String) -> ((AnyObject, [Any?]) -> Any?)? { _action(type(of: o) as AnyClass, name) }
+func _action(_ type: AnyClass, _ name: String) -> ((AnyObject, [Any?]) -> Any?)? {
     _classes.loadMembers()
-    var t: AnyClass? = type(of: o)
+    var t: AnyClass? = type
     while let k = t {
         if let f = _classes.own(k)?.actions[name] { return f }
         t = _getSuperclass(k)
@@ -194,6 +195,6 @@ extension NotificationCenter {
 /// Libraries that swap methods look them up first, often with a `!`, private ones of UIKit too. They find a method that nothing can be done with:
 /// swapping it changes nothing.
 public func class_getInstanceMethod(_ type: AnyClass?, _ name: Selector) -> Method? {
-    guard let type, name.description.hasPrefix("_") || (type as? _SIMObject.Type)?.instancesRespond(to: name) == true else { return nil }
+    guard let type, name.description.hasPrefix("_") || _action(type, name.description) != nil || (type as? _SIMObject.Type)?.instancesRespond(to: name) == true else { return nil }
     return OpaquePointer(name.p)
 }

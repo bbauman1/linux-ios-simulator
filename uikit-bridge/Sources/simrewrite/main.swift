@@ -223,7 +223,14 @@ final class Collector: SyntaxVisitor {
             if isOverride(n.modifiers), let e = extensionAround(n), let type = b.typeAnnotation?.trimmedDescription {
                 var settable = false
                 if case .accessors(let list)? = b.accessorBlock?.accessors { settable = list.contains { $0.accessorSpecifier.text == "set" } }
-                let own = overridden(path, id), body = settable ? "get { \(own) } set { \(own) = newValue }" : own
+                let own = overridden(path, id)
+                if let observers = observers(b) {
+                    let calls = observers.map { "\($0.accessorSpecifier.text) { \(own)_\($0.accessorSpecifier.text)(\($0.accessorSpecifier.text == "didSet" ? "oldValue" : "newValue")) }" }
+                    extend(key, n, "\"\(id)\") { o, _ in return o.\(id) }")
+                    types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(calls.joined(separator: " ")) }")
+                    continue
+                }
+                let body = settable ? "get { \(own) } set { \(own) = newValue }" : own
                 extend(key, n, "\"\(id)\") { o, _ in return o.\(own) }")
                 types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(body) }")
             }
@@ -235,6 +242,12 @@ final class Collector: SyntaxVisitor {
         if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause))) }
         return .skipChildren
     }
+}
+
+/// The `willSet` and `didSet` of a property that has nothing else.
+func observers(_ b: PatternBindingSyntax) -> [AccessorDeclSyntax]? {
+    guard case .accessors(let list)? = b.accessorBlock?.accessors, !list.isEmpty, list.allSatisfy({ ["willSet", "didSet"].contains($0.accessorSpecifier.text) }) else { return nil }
+    return Array(list)
 }
 
 /// Second pass: the edits to one file.
@@ -341,7 +354,8 @@ final class Rewriter: SyntaxVisitor {
     override func visitPost(_ n: FunctionDeclSyntax) { if supers.last?.0 == n.id { supers.removeLast() } }
     /// An override in an extension gets another name. The class overrides the member and calls it.
     private func rename(_ name: TokenSyntax, _ modifiers: DeclModifierListSyntax, _ n: some SyntaxProtocol) {
-        guard isOverride(modifiers), extensionAround(n) != nil, module[path.joined(separator: ".")]?.isClass == true || isFramework(path.joined(separator: ".")) else { return }
+        guard isOverride(modifiers), extensionAround(n) != nil, module[path.joined(separator: ".")]?.isClass == true || isFramework(path.joined(separator: "."))
+                || ["description", "debugDescription"].contains(name.text) else { return }  // of a class of another framework, which keeps its own
         for m in modifiers where m.name.text == "override" { blank(m) }
         edits.append((range(name), overridden(path, name.text.trimmingCharacters(in: ["`"]))))
     }
@@ -385,6 +399,20 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
+        // An override in an extension that only watches the property. The class watches it and calls these.
+        if isOverride(n.modifiers), extensionAround(n) != nil, let type = b.typeAnnotation?.type, let block = b.accessorBlock, let observers = observers(b) {
+            var from = n.positionAfterSkippingLeadingTrivia.utf8Offset
+            for o in observers {
+                guard let body = o.body else { continue }
+                let kind = o.accessorSpecifier.text, value = o.parameters?.name.text ?? (kind == "didSet" ? "oldValue" : "newValue")
+                edits.append((from..<body.positionAfterSkippingLeadingTrivia.utf8Offset, "func \(overridden(path, id.text))_\(kind)(_ \(value): \(type.trimmedDescription)) "))
+                from = body.endPositionBeforeTrailingTrivia.utf8Offset
+                if o.id != observers.last?.id { edits.append((from..<from, "; ")) }
+                walk(body)
+            }
+            blank(block.rightBrace)
+            return .skipChildren
+        }
         rename(id, n.modifiers, n)
         note(b.pattern, b.typeAnnotation, b.initializer)
         guard isOptional(n.modifiers), let type = b.typeAnnotation?.trimmedDescription else { return .visitChildren }

@@ -136,6 +136,11 @@ public enum ToolSteps {
         }
         try process.run()
         process.waitUntilExit()
+        // A generator that CocoaPods can't get for Linux, such as R.swift. Projects often keep the file that it made.
+        if process.terminationStatus == 127, !spec.outputs.isEmpty, spec.outputs.allSatisfy(Files.exists) {
+            print("warning: a script needs a program that is not here, so what it made before stays")
+            return try touch(stamp)
+        }
         guard process.terminationStatus == 0 else {
             throw SimBuildError("script failed with exit code \(process.terminationStatus)")
         }

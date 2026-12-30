@@ -32,6 +32,10 @@ extension Bundle {
 // A number on Apple, a structure on Linux. For code that makes its own files with funopen.
 typealias fpos_t = Int64
 
+// Apple's headers don't say whether these can give nothing, so code uses what they give without unwrapping it.
+@usableFromInline nonisolated func localtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Foundation.localtime(time) }
+@usableFromInline nonisolated func gmtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Foundation.gmtime(time) }
+
 // Linux Foundation marks these as unavailable. Its URLSession never asks for them, so code that handles them compiles and does not run.
 @usableFromInline nonisolated let NSURLAuthenticationMethodServerTrust = "NSURLAuthenticationMethodServerTrust"
 @usableFromInline nonisolated let NSURLAuthenticationMethodClientCertificate = "NSURLAuthenticationMethodClientCertificate"

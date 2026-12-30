@@ -176,6 +176,8 @@ import Testing
         func requires(_ text: String) -> Bool { ImportReport.requires("Darwin", text) }
         #expect(requires("import Foundation\nimport Darwin.C\n"))
         #expect(requires("#if os(iOS) || os(macOS)\nimport Darwin\n#else\nimport Glibc\n#endif"))
+        #expect(requires("#if os(Linux)\nimport Glibc\n#else\nimport Darwin\n#endif"))
+        #expect(!requires("#if canImport(Glibc)\nimport Glibc\n#else\nimport Darwin\n#endif") && !requires("#if !os(Linux)\n#else\nimport Darwin\n#endif"))
         #expect(requires("#if DEBUG\nlet a = 1\n#endif\nimport Darwin"))
         #expect(!requires("#if canImport(Darwin)\nimport Darwin\n#endif"))
         #expect(!requires("#if canImport(Glibc)\nimport Glibc\n#else\nimport Darwin\n#endif"))

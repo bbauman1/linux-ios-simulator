@@ -69,6 +69,15 @@ extension Ace { override func touchesEnded(with event: NSEvent) {} }
 class Bar: UIView {}
 extension Bar { @objc func send(_: Int, with _: String) -> String { "bar" } }
 class Loud: Bar { override func send(_ n: Int, with text: String) -> String { "\(text) \(n)" } }
+// Extensions that watch what the class above has
+class Drawn: CAShapeLayer { var seen: [String] = [] }
+extension Drawn {
+    override var lineWidth: CGFloat { didSet { seen.append("\(oldValue) to \(lineWidth)") } }
+    override var lineDashPhase: CGFloat {
+        willSet(new) { seen.append("will \(new)") }
+        didSet { seen.append("did") }
+    }
+}
 final class Batch: UIViewController {
     var rows = 1
     let table = UITableView()
@@ -155,6 +164,13 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check(ProcessInfo().processName.isEmpty, false)
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
         check([Bar().send(1, with: "a"), (Loud() as Bar).send(2, with: "b")], ["bar", "b 2"])
+        let drawn = Drawn(); drawn.lineWidth = 3; drawn.lineDashPhase = 2; check(drawn.seen, ["1.0 to 3.0", "will 2.0", "did"])
+        check(UIWindow().bounds.size, UIScreen.main.bounds.size)
+        check([class_getInstanceMethod(Bar.self, #selector(Bar.send(_:with:))) != nil, class_getInstanceMethod(Bar.self, NSSelectorFromString("other")) != nil], [true, false])
+        let moved = CALayer(); moved.setValue(CGPoint(x: 1, y: 0), forKeyPath: "anchorPoint"); moved.setValue(NSValue(cgPoint: CGPoint(x: 5, y: 6)), forKey: "position")
+        check([moved.anchorPoint, moved.position], [CGPoint(x: 1, y: 0), CGPoint(x: 5, y: 6)])
+        let grow = CABasicAnimation(keyPath: "bounds"); grow.fromValue = CGRect(x: 0, y: 0, width: 3, height: 4); grow.toValue = NSValue(cgRect: .zero)
+        check([grow.fromValue as? CGRect, (grow.toValue as? NSValue)?.cgRectValue], [CGRect(x: 0, y: 0, width: 3, height: 4), .zero])
         let batch = Batch(); batch.add(); check(batch.rows, 2)
         for url in Bundle.main.urls(forResourcesWithExtension: "none", subdirectory: "no") ?? [] { check(url.isFileURL, true) }
         check(Card().isEqual(Ace()), true); check(Ace().isEqual(Card()), false)

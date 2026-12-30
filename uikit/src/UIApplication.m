@@ -57,6 +57,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
 
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
+- (instancetype)init { return [self initWithFrame:UIScreen.mainScreen.bounds]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _screen = UIScreen.mainScreen;

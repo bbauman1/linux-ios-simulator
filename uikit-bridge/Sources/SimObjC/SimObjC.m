@@ -273,10 +273,16 @@ void so_block_release(void *b) { _Block_release(b); }
 
 #pragma mark Foundation
 
-@interface SOBox : NSObject { @public void *context; void (*free)(void *); }
+@interface SOBox : NSObject { @public void *context; void (*free)(void *); NSValue *value; }
 @end
 @implementation SOBox
-- (void)dealloc { free(context); [super dealloc]; }
+- (void)dealloc { free(context); [value release]; [super dealloc]; }
+// A point, size or rectangle comes back to Swift as what it was, and is an NSValue for UIKit and Core Animation.
+- (BOOL)isKindOfClass:(Class)c { return [super isKindOfClass:c] || (value && c == [NSValue class]); }
+- (BOOL)respondsToSelector:(SEL)s { return [super respondsToSelector:s] || [value respondsToSelector:s]; }
+- (id)forwardingTargetForSelector:(SEL)s { return value; }
+- (BOOL)isEqual:(id)o { return o == self || (value && [value isEqual:[o isKindOfClass:[SOBox class]] ? ((SOBox *)o)->value : o]); }
+- (NSUInteger)hash { return value ? value.hash : [super hash]; }
 - (BOOL)simIsBoxedValue { return YES; }  // for UIControl
 @end
 
@@ -353,6 +359,11 @@ void *so_attributed_at(void *a, long i, SORange *out) {
   return d ?: @{};
 }
 void *so_box(void *c, void (*f)(void *)) { SOBox *b = [[SOBox new] autorelease]; b->context = c; b->free = f; return b; }
+void *so_geometry_value(int kind, const double *n) {
+  if (kind == 4) return [NSValue valueWithCGRect:CGRectMake(n[0], n[1], n[2], n[3])];
+  return kind == 3 ? [NSValue valueWithCGSize:CGSizeMake(n[0], n[1])] : [NSValue valueWithCGPoint:CGPointMake(n[0], n[1])];
+}
+void so_box_set_geometry(void *b, int kind, const double *n) { ((SOBox *)b)->value = [(NSValue *)so_geometry_value(kind, n) retain]; }
 void *so_box_context(void *b) { return ((SOBox *)b)->context; }
 void *so_null(void) { return [NSNull null]; }
 void *so_error(void *d, long c, so_ref m) { return [NSError errorWithDomain:(id)d code:c userInfo:m ? @{NSLocalizedDescriptionKey : (id)m} : nil]; }

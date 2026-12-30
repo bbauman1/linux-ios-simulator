@@ -61,7 +61,7 @@ public struct ImportReport: Codable {
         guard text.contains(module) else { return false }
         if module == "Darwin", ToolSteps.showDarwin(text) != nil { return true }
         // One entry for each `#if` around the line: whether its current branch is sure to be used.
-        var branches: [Bool] = []
+        var branches: [(isUsed: Bool, noneBefore: Bool)] = []
         func certain(_ line: Substring) -> Bool {
             let condition = line.drop { !$0.isWhitespace }.prefix(while: { $0 != "/" }).filter { !$0.isWhitespace }
             return condition.split(separator: "||").contains { $0.split(separator: "&&").allSatisfy { term in
@@ -70,13 +70,23 @@ public struct ImportReport: Codable {
                 return !isNegated && ["canImport(UIKit)", "canImport(SwiftUI)", "canImport(Foundation)"].contains(String(name))
             } }
         }
+        /// Whether a condition is about other systems only, so that the branch after it is used.
+        func impossible(_ line: Substring) -> Bool {
+            let condition = line.drop { !$0.isWhitespace }.prefix(while: { $0 != "/" }).filter { !$0.isWhitespace }
+            guard !condition.contains("((") else { return false }
+            return condition.split(separator: "||").allSatisfy { $0.split(separator: "&&").contains { term in
+                let isNegated = term.hasPrefix("!"), name = term.drop { $0 == "!" }
+                return name.hasPrefix("os(") && name.hasSuffix(")") && (name == "os(iOS)") == isNegated
+            } }
+        }
         for line in text.split(separator: "\n") {
             let start = line.drop { $0 == " " || $0 == "\t" }
-            if start.hasPrefix("#if") { branches.append(certain(start)) }
-            else if start.hasPrefix("#elseif") { if !branches.isEmpty { branches[branches.count - 1] = certain(start) } }
-            else if start.hasPrefix("#else") { if !branches.isEmpty { branches[branches.count - 1] = false } }
+            if start.hasPrefix("#if") { branches.append((certain(start), impossible(start))) }
+            else if start.hasPrefix("#elseif") {
+                if let b = branches.last { branches[branches.count - 1] = (certain(start), b.noneBefore && impossible(start)) }
+            } else if start.hasPrefix("#else") { if let b = branches.last { branches[branches.count - 1].isUsed = b.noneBefore } }
             else if start.hasPrefix("#endif") { _ = branches.popLast() }
-            else if branches.allSatisfy({ $0 }), start.contains("import"), swiftImport(start) == module { return true }
+            else if branches.allSatisfy(\.isUsed), start.contains("import"), swiftImport(start) == module { return true }
         }
         return false
     }

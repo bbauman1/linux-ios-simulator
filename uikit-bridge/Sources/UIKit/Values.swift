@@ -158,6 +158,15 @@ func _any(_ v: Any?) -> _P? {
     case is NSNull: return so_null()
     case let v as CATransform3D: return withUnsafeBytes(of: v) { so_transform_value($0.baseAddress!.assumingMemoryBound(to: Double.self)) }
     case let v as NSValue where _transform(v) != nil: return _any(_transform(v)!)
+    case let v as CGRect: return _geometry(v, 4, [v.origin.x, v.origin.y, v.width, v.height])
+    case let v as CGSize: return _geometry(v, 3, [v.width, v.height])
+    case let v as CGPoint: return _geometry(v, 2, [v.x, v.y])
+    case let v as NSValue where !(v is NSNumber):
+        let type = String(cString: v.objCType)
+        if type.contains("Rect") { return so_geometry_value(4, [v.rectValue.origin.x, v.rectValue.origin.y, v.rectValue.width, v.rectValue.height]) }
+        if type.contains("Size") { return so_geometry_value(3, [v.sizeValue.width, v.sizeValue.height]) }
+        if type.contains("Point") { return so_geometry_value(2, [v.pointValue.x, v.pointValue.y]) }
+        return _classes.box(v)
     case let v as [Any]: return _list(v) { _any($0) ?? so_null() }
     case let v as [AnyHashable: Any]: return _dict(v, { _any($0.base)! }, { _any($0) ?? so_null() })
     default: break
@@ -168,6 +177,11 @@ func _any(_ v: Any?) -> _P? {
     if let r = v as? any RawRepresentable, ["UIKit.", "Foundation"].contains(where: _typeName(Swift.type(of: v), qualified: true).hasPrefix), let raw = _raw(r) { return raw }
     if Swift.type(of: v) is AnyClass { return _classes.box(v as AnyObject) }
     return so_box(Unmanaged.passRetained(_Box(v)).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() }
+}
+private func _geometry(_ v: Any, _ kind: Int32, _ numbers: [Double]) -> _P? {
+    let box = so_box(Unmanaged.passRetained(_Box(v)).toOpaque()) { Unmanaged<AnyObject>.fromOpaque($0).release() }
+    so_box_set_geometry(box, kind, numbers)
+    return box
 }
 private func _raw<R: RawRepresentable>(_ r: R) -> _P? {
     switch r.rawValue {

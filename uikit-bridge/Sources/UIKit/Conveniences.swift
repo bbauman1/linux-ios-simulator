@@ -153,8 +153,11 @@ extension UIColor {
 
 extension Bundle {
     /// The objects at the top of a nib. Nil when the bundle has no such nib.
-    @MainActor public func loadNibNamed(_ name: String, owner: Any?, options: [UINib.OptionsKey: Any]? = nil) -> [Any]? {
+    public func loadNibNamed(_ name: String, owner: Any?, options: [UINib.OptionsKey: Any]? = nil) -> [Any]? {
         guard path(forResource: name, ofType: "nib") != nil else { return nil }
-        return UINib(nibName: name, bundle: self).instantiate(withOwner: owner, options: options)
+        nonisolated(unsafe) let owner = owner, options = options
+        nonisolated(unsafe) var made: [Any] = []
+        MainActor.assumeIsolated { made = UINib(nibName: name, bundle: self).instantiate(withOwner: owner, options: options) }
+        return made
     }
 }
