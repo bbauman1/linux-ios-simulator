@@ -1,6 +1,7 @@
 #!/bin/bash
-# Builds Swift's own libFoundationEssentials.so again with one change: Locale.current follows the device's settings and is US English
-# without any, where Linux Foundation always has en_001. An app must find this copy before the one of the toolchain (LD_LIBRARY_PATH).
+# Builds Swift's own libFoundationEssentials.so again with two changes. Locale.current follows the device's settings and is US English
+# without any, where Linux Foundation always has en_001. And comparing texts without regard to case, accents or width works for letters outside
+# ASCII, where Linux Foundation stops the program. An app must find this copy before the one of the toolchain (LD_LIBRARY_PATH).
 # usage: scripts/build-foundation.sh <output folder> [folder to build in]
 # It has to match the compiler exactly, because Foundation has no stable binary interface. So the tag is the compiler's version.
 set -euo pipefail

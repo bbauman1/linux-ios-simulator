@@ -18,7 +18,6 @@ public typealias CFBoolean = NSNumber
 public typealias CFDate = NSDate
 public typealias CFURL = NSURL
 public typealias CFError = NSError
-public typealias CFUUID = NSUUID
 public typealias CFAttributedString = NSAttributedString
 public typealias CFLocale = NSLocale
 public typealias CFIndex = Int
