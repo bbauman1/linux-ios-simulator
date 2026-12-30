@@ -100,6 +100,8 @@ and relative paths are relative to the file. `Sources/SimBuildCore/Toolchain.swi
 - `implicitImports`: modules that every Swift file sees without importing them. Apple's Foundation includes `URLSession`,
   Core Foundation and the unfair locks, and app code relies on it. On Linux these are in `FoundationNetworking`,
   `CoreFoundation` and `os_lock`. Targets that import neither Foundation nor one of Apple's frameworks do not get them.
+  Unit tests also see UIKit, which Apple's XCTest brings along, and a target that uses SwiftUI and Core Data sees what the two
+  offer together (`managedObjectContext`) in every file.
 - `foundationSources`: Swift files to compile into every module that uses Foundation. What a module declares itself wins over
   what it imports, so these can replace functions that do not work on Linux.
 - `modulePathsWhenImported`: more module folders, by module name, as in `{ "Darwin": ["sdk/darwin"] }`. Only targets that
