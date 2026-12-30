@@ -572,6 +572,27 @@ import Foundation
         case .named(let name):
             guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
             show(image)
+        case .system(let request) where CustomSymbol.variant(request) != nil:
+            let (symbol, times) = CustomSymbol.variant(request)!, ink = symbol.ink
+            if drawing.fillsFrame, ink.width > 0, ink.height > 0 {
+                sr_context_scale(context, Double(rect.width / ink.width), Double(rect.height / ink.height))
+                sr_context_translate(context, Double(-ink.minX), Double(-ink.minY))
+            } else {
+                let height = ink.height * times + 2 * request.font.size * CustomSymbol.roomAround
+                if symbol.width > 0, height > 0 { sr_context_scale(context, Double(rect.width / (symbol.width * times)), Double(rect.height / height)) }
+                sr_context_translate(context, 0, Double(ink.height == 0 ? 0 : height / 2 - ink.midY * times))
+                sr_context_scale(context, Double(times), Double(times))
+            }
+            // In one colour the parts are one shape, so that nothing shows where they overlap.
+            func draw(_ path: Path, _ paint: Paint?) {
+                sr_context_set_fill_color(context, paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1))
+                withPath(path) { sr_context_draw_path(context, $0, UInt32(SR_DRAW_FILL)) }
+            }
+            if drawing.layers.isEmpty {
+                var all = Path()
+                for part in symbol.parts { all.addPath(part.path) }
+                draw(all, drawing.tint)
+            } else { for part in symbol.parts { draw(part.path, drawing.layers[min(part.level, drawing.layers.count - 1)]) } }
         case .system(let request):
             var symbol = Symbols.lookup(request)
             func outline(_ layer: Int32) -> OpaquePointer {
@@ -746,6 +767,7 @@ extension SrRect {
         return sim_symbol_lookup(name, 17, 4, SimSymbolScale(2), &symbol) == SIM_SYMBOL_MATCH
     }
     static func metrics(_ request: SymbolRequest, scale: CGFloat) -> SymbolMetrics {
+        if let own = CustomSymbol.metrics(request, scale: scale) { return own }
         var symbol = lookup(request)
         let room = sim_symbol_layout(&symbol, Double(request.font.size)), width = symbol.width - room.left - room.right
         func round(_ v: Double) -> CGFloat { (CGFloat(v) * scale).rounded() / scale }

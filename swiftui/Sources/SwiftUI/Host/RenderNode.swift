@@ -262,7 +262,7 @@ extension RenderNode {
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
         case .image(.system(let symbol), let drawing):
-            var image = element("image", label: symbol.name)
+            var image = element("image", label: BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
             if let part = drawing.outline { image.frame = [image.frame[0] + image.frame[2] * part.minX, image.frame[1] + image.frame[3] * part.minY, image.frame[2] * part.width, image.frame[3] * part.height] }
             result.insert(image, at: 0)
         case .image(.named(let name), _): result.insert(element("image", label: BundledName.split(name).name), at: 0)
