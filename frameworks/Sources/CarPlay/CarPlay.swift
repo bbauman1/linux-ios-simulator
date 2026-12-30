@@ -51,8 +51,8 @@ extension CPSessionConfigurationDelegate {
 public struct CPContentStyle: OptionSet {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let dark = CPContentStyle(rawValue: 1 << 0)
-  public static let light = CPContentStyle(rawValue: 1 << 1)
+  public static let dark = CPContentStyle(rawValue: 2)
+  public static let light = CPContentStyle(rawValue: 1)
 }
 public struct CPLimitableUserInterface: OptionSet {
   public let rawValue: UInt
@@ -210,7 +210,7 @@ public struct CPManeuverDisplayStyle: OptionSet {
   public static let leadingSymbol = CPManeuverDisplayStyle(rawValue: 1 << 0)
   public static let trailingSymbol = CPManeuverDisplayStyle(rawValue: 1 << 1)
   public static let instructionOnly = CPManeuverDisplayStyle(rawValue: 1 << 2)
-  public static let symbolOnly = CPManeuverDisplayStyle(rawValue: 1 << 3)
+  public static let symbolOnly = CPManeuverDisplayStyle(rawValue: 3)
 }
 extension CPMapTemplate { public struct PanDirection: OptionSet {
   public let rawValue: Int
@@ -651,9 +651,9 @@ extension CPAlertAction { public enum Style: UInt, Sendable {
 } }
 public typealias CPAlertActionHandler = (CPAlertAction) -> Void
 public enum CPTextButtonStyle: Int, Sendable {
-  case normal
-  case confirm
-  case cancel
+  case normal = 0
+  case confirm = 2
+  case cancel = 1
 }
 @MainActor open class CPImageSet: NSObject {
   open var lightContentImage: UIImage = UIImage()
@@ -760,10 +760,10 @@ extension CPInstrumentClusterControllerDelegate {
   public func instrumentClusterControllerDidZoomOut(_ a: CPInstrumentClusterController) {  }
 }
 public enum CPInstrumentClusterSetting: UInt, Sendable {
-  case disabled
-  case enabled
-  case unspecified
-  case userPreference
+  case disabled = 2
+  case enabled = 1
+  case unspecified = 0
+  case userPreference = 3
 }
 @MainActor open class CPNavigationSession: NSObject {
   private var _trip: CPTrip?; open var trip: CPTrip { get { if let it = _trip { return it }; let it: CPTrip = CPTrip(); _trip = it; return it } set { _trip = newValue } }
@@ -920,82 +920,82 @@ extension CPNavigationSession { public enum PauseReason: UInt, Sendable {
   public convenience init(origin: CPNavigationWaypoint, destination: CPNavigationWaypoint, maneuvers: [CPManeuver], laneGuidances: [CPLaneGuidance], currentManeuvers: [CPManeuver], currentLaneGuidance: CPLaneGuidance, tripTravelEstimates: CPTravelEstimates, maneuverTravelEstimates: CPTravelEstimates, coordinates: [CPLocationCoordinate3D]) { self.init(); self.origin = origin; self.destination = destination; self.maneuvers = maneuvers; self.laneGuidances = laneGuidances; self.currentManeuvers = currentManeuvers; self.currentLaneGuidance = currentLaneGuidance; self.tripTravelEstimates = tripTravelEstimates; self.maneuverTravelEstimates = maneuverTravelEstimates; self.coordinates = coordinates }
 }
 public enum CPRerouteReason: Int, Sendable {
-  case alternateRoute
-  case missedTurn
-  case offline
-  case mandated
-  case waypointModified
-  case unknown
+  case alternateRoute = 3
+  case missedTurn = 1
+  case offline = 2
+  case mandated = 5
+  case waypointModified = 4
+  case unknown = 0
 }
 public enum CPRouteSource: UInt, Sendable {
-  case sourceInactive
-  case sourceVehicle
-  case sourceiOSDestinationsOnly
-  case sourceiOSRouteDestinationsModified
-  case sourceiOSRouteModified
-  case sourceiOSUnchanged
+  case sourceInactive = 0
+  case sourceVehicle = 5
+  case sourceiOSDestinationsOnly = 4
+  case sourceiOSRouteDestinationsModified = 3
+  case sourceiOSRouteModified = 2
+  case sourceiOSUnchanged = 1
 }
 public enum CPManeuverState: Int, Sendable {
-  case prepare
-  case initial
-  case execute
-  case `continue`
+  case prepare = 2
+  case initial = 1
+  case execute = 3
+  case `continue` = 0
 }
 public enum CPManeuverType: UInt, Sendable {
-  case arriveAtDestination
-  case arriveAtDestinationLeft
-  case arriveAtDestinationRight
-  case arriveEndOfDirections
-  case arriveEndOfNavigation
-  case changeFerry
-  case changeHighway
-  case changeHighwayLeft
-  case changeHighwayRight
-  case enterRoundabout
-  case enter_Ferry
-  case exitFerry
-  case exitRoundabout
-  case followRoad
-  case highwayOffRampLeft
-  case highwayOffRampRight
-  case keepLeft
-  case keepRight
-  case leftTurn
-  case leftTurnAtEnd
-  case noTurn
-  case offRamp
-  case onRamp
-  case rightTurn
-  case rightTurnAtEnd
-  case roundaboutExit1
-  case roundaboutExit10
-  case roundaboutExit11
-  case roundaboutExit12
-  case roundaboutExit13
-  case roundaboutExit14
-  case roundaboutExit15
-  case roundaboutExit16
-  case roundaboutExit17
-  case roundaboutExit18
-  case roundaboutExit19
-  case roundaboutExit2
-  case roundaboutExit3
-  case roundaboutExit4
-  case roundaboutExit5
-  case roundaboutExit6
-  case roundaboutExit7
-  case roundaboutExit8
-  case roundaboutExit9
-  case sharpLeftTurn
-  case sharpRightTurn
-  case slightLeftTurn
-  case slightRightTurn
-  case startRoute
-  case startRouteWithUTurn
-  case straightAhead
-  case uTurn
-  case uTurnAtRoundabout
-  case uTurnWhenPossible
+  case arriveAtDestination = 12
+  case arriveAtDestinationLeft = 24
+  case arriveAtDestinationRight = 25
+  case arriveEndOfDirections = 27
+  case arriveEndOfNavigation = 10
+  case changeFerry = 17
+  case changeHighway = 51
+  case changeHighwayLeft = 52
+  case changeHighwayRight = 53
+  case enterRoundabout = 6
+  case enter_Ferry = 15
+  case exitFerry = 16
+  case exitRoundabout = 7
+  case followRoad = 5
+  case highwayOffRampLeft = 22
+  case highwayOffRampRight = 23
+  case keepLeft = 13
+  case keepRight = 14
+  case leftTurn = 1
+  case leftTurnAtEnd = 20
+  case noTurn = 0
+  case offRamp = 8
+  case onRamp = 9
+  case rightTurn = 2
+  case rightTurnAtEnd = 21
+  case roundaboutExit1 = 28
+  case roundaboutExit10 = 37
+  case roundaboutExit11 = 38
+  case roundaboutExit12 = 39
+  case roundaboutExit13 = 40
+  case roundaboutExit14 = 41
+  case roundaboutExit15 = 42
+  case roundaboutExit16 = 43
+  case roundaboutExit17 = 44
+  case roundaboutExit18 = 45
+  case roundaboutExit19 = 46
+  case roundaboutExit2 = 29
+  case roundaboutExit3 = 30
+  case roundaboutExit4 = 31
+  case roundaboutExit5 = 32
+  case roundaboutExit6 = 33
+  case roundaboutExit7 = 34
+  case roundaboutExit8 = 35
+  case roundaboutExit9 = 36
+  case sharpLeftTurn = 47
+  case sharpRightTurn = 48
+  case slightLeftTurn = 49
+  case slightRightTurn = 50
+  case startRoute = 11
+  case startRouteWithUTurn = 18
+  case straightAhead = 3
+  case uTurn = 4
+  case uTurnAtRoundabout = 19
+  case uTurnWhenPossible = 26
 }
 public struct CPLocationCoordinate3D: @unchecked Sendable {
   private var _altitude: CLLocationDistance?; public var altitude: CLLocationDistance { get { _altitude ?? _missing() } set { _altitude = newValue } }
@@ -1065,10 +1065,10 @@ extension CPApplicationDelegate {
   public func application(_ a: UIApplication, didSelect: CPManeuver) {  }
 }
 public let CPMaximumListSectionImageSize: CGSize = .zero
-public let CPMaximumNumberOfGridImages: Int = 0
+public let CPMaximumNumberOfGridImages: Int = 24
 public let CPMaximumMessageItemImageSize: CGSize = .zero
 public let CPMaximumMessageItemLeadingDetailTextImageSize: CGSize = .zero
-public let CPGridTemplateMaximumItems: Int = 0
+public let CPGridTemplateMaximumItems: Int = 8
 public let CPNowPlayingButtonMaximumImageSize: CGSize = .zero
 public let CPButtonMaximumImageSize: CGSize = .zero
 public func NSStringFromCPRerouteReason(_ a: CPRerouteReason) -> String! { nil }

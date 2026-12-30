@@ -789,11 +789,11 @@ extension CMTypedTag { public struct Category: @unchecked Sendable {
   init() {}
 } }
 public enum CMProjectionType: UInt64, Sendable {
-  case rectangular
-  case equirectangular
-  case halfEquirectangular
-  case fisheye
-  case parametricImmersive
+  case rectangular = 1919247220
+  case equirectangular = 1701934441
+  case halfEquirectangular = 1751478645
+  case fisheye = 1718186856
+  case parametricImmersive = 1886546285
 }
 public struct CMStereoViewComponents: OptionSet, @unchecked Sendable {
   public let rawValue: UInt64
@@ -804,13 +804,13 @@ public struct CMStereoViewComponents: OptionSet, @unchecked Sendable {
 public struct CMStereoViewInterpretationOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt64
   public init(rawValue: UInt64) { self.rawValue = rawValue }
-  public static let additionalViews = CMStereoViewInterpretationOptions(rawValue: 1 << 0)
-  public static let stereoOrderReversed = CMStereoViewInterpretationOptions(rawValue: 1 << 1)
+  public static let additionalViews = CMStereoViewInterpretationOptions(rawValue: 2)
+  public static let stereoOrderReversed = CMStereoViewInterpretationOptions(rawValue: 1)
 }
 public enum CMPackingType: UInt64, Sendable {
-  case none
-  case sideBySide
-  case overUnder
+  case none = 1852796517
+  case sideBySide = 1936286821
+  case overUnder = 1870030194
 }
 open class CMSimpleQueue: NSObject, @unchecked Sendable {
   open var head: UnsafeRawPointer? = nil
@@ -960,8 +960,8 @@ nonisolated(unsafe) public let kCMSampleBufferConduitNotificationParameter_Upcom
 nonisolated(unsafe) public let kCMSampleBufferConduitNotificationParameter_MinUpcomingOutputPTS: CFString = "kCMSampleBufferConduitNotificationParameter_MinUpcomingOutputPTS"
 nonisolated(unsafe) public let kCMSampleBufferConduitNotificationParameter_MaxUpcomingOutputPTS: CFString = "kCMSampleBufferConduitNotificationParameter_MaxUpcomingOutputPTS"
 nonisolated(unsafe) public let kCMSampleBufferConduitNotificationParameter_ResumeTag: CFString = "kCMSampleBufferConduitNotificationParameter_ResumeTag"
-public let kCMSampleBufferError_InvalidMediaTypeForOperation: OSStatus = 0
-public let kCMSampleBufferError_SampleTimingInfoInvalid: OSStatus = 0
+public let kCMSampleBufferError_InvalidMediaTypeForOperation: OSStatus = -12741
+public let kCMSampleBufferError_SampleTimingInfoInvalid: OSStatus = -12740
 // let kCMPersistentTrackID_Invalid: CMPersistentTrackID
 public func CMTimeFoldIntoRange(_ a: CMTime, foldRange: CMTimeRange) -> CMTime { _idle(); return .invalid }
 public func CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(_ a: CMFormatDescription, parameterSetIndex: Int, parameterSetPointerOut: UnsafeMutablePointer<UnsafePointer<UInt8>?>? = nil, parameterSetSizeOut: UnsafeMutablePointer<Int>? = nil, parameterSetCountOut: UnsafeMutablePointer<Int>? = nil, nalUnitHeaderLengthOut: UnsafeMutablePointer<Int32>? = nil) -> OSStatus { _idle(); return -4 }
@@ -1128,13 +1128,13 @@ nonisolated(unsafe) public let kCMFormatDescriptionFieldDetail_SpatialFirstLineE
 nonisolated(unsafe) public let kCMFormatDescriptionFieldDetail_SpatialFirstLineLate: CFString = "kCMFormatDescriptionFieldDetail_SpatialFirstLineLate"
 nonisolated(unsafe) public let kCMFormatDescriptionFieldDetail_TemporalTopFirst: CFString = "kCMFormatDescriptionFieldDetail_TemporalTopFirst"
 nonisolated(unsafe) public let kCMFormatDescriptionFieldDetail_TemporalBottomFirst: CFString = "kCMFormatDescriptionFieldDetail_TemporalBottomFirst"
-public let kCMFormatDescriptionBridgeError_InvalidParameter: OSStatus = 0
-public let kCMFormatDescriptionBridgeError_AllocationFailed: OSStatus = 0
-public let kCMFormatDescriptionBridgeError_IncompatibleFormatDescription: OSStatus = 0
-public let kCMFormatDescriptionBridgeError_InvalidFormatDescription: OSStatus = 0
-public let kCMFormatDescriptionBridgeError_InvalidSerializedSampleDescription: OSStatus = 0
-public let kCMFormatDescriptionBridgeError_InvalidSlice: OSStatus = 0
-public let kCMFormatDescriptionBridgeError_UnsupportedSampleDescriptionFlavor: OSStatus = 0
+public let kCMFormatDescriptionBridgeError_InvalidParameter: OSStatus = -12712
+public let kCMFormatDescriptionBridgeError_AllocationFailed: OSStatus = -12713
+public let kCMFormatDescriptionBridgeError_IncompatibleFormatDescription: OSStatus = -12716
+public let kCMFormatDescriptionBridgeError_InvalidFormatDescription: OSStatus = -12715
+public let kCMFormatDescriptionBridgeError_InvalidSerializedSampleDescription: OSStatus = -12714
+public let kCMFormatDescriptionBridgeError_InvalidSlice: OSStatus = -12719
+public let kCMFormatDescriptionBridgeError_UnsupportedSampleDescriptionFlavor: OSStatus = -12717
 nonisolated(unsafe) public let kCMFormatDescriptionAlphaChannelMode_PremultipliedAlpha: CFString = "kCMFormatDescriptionAlphaChannelMode_PremultipliedAlpha"
 nonisolated(unsafe) public let kCMFormatDescriptionAlphaChannelMode_StraightAlpha: CFString = "kCMFormatDescriptionAlphaChannelMode_StraightAlpha"
 nonisolated(unsafe) public let kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG: CFString = "kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG"
@@ -1219,9 +1219,9 @@ nonisolated(unsafe) public let kCMTextFormatDescriptionExtension_VerticalJustifi
 nonisolated(unsafe) public let kCMTextFormatDescriptionExtension_FontTable: CFString = "kCMTextFormatDescriptionExtension_FontTable"
 nonisolated(unsafe) public let kCMTextFormatDescriptionExtension_TextJustification: CFString = "kCMTextFormatDescriptionExtension_TextJustification"
 nonisolated(unsafe) public let kCMTextFormatDescriptionExtension_DefaultFontName: CFString = "kCMTextFormatDescriptionExtension_DefaultFontName"
-public let kCMTimeCodeFlag_DropFrame: UInt32 = 0
-public let kCMTimeCodeFlag_24HourMax: UInt32 = 0
-public let kCMTimeCodeFlag_NegTimesOK: UInt32 = 0
+public let kCMTimeCodeFlag_DropFrame: UInt32 = 1
+public let kCMTimeCodeFlag_24HourMax: UInt32 = 2
+public let kCMTimeCodeFlag_NegTimesOK: UInt32 = 4
 nonisolated(unsafe) public let kCMTimeCodeFormatDescriptionKey_LangCode: CFString = "kCMTimeCodeFormatDescriptionKey_LangCode"
 nonisolated(unsafe) public let kCMTimeCodeFormatDescriptionKey_Value: CFString = "kCMTimeCodeFormatDescriptionKey_Value"
 nonisolated(unsafe) public let kCMTimeCodeFormatDescriptionExtension_SourceReferenceName: CFString = "kCMTimeCodeFormatDescriptionExtension_SourceReferenceName"
@@ -1230,44 +1230,44 @@ nonisolated(unsafe) public let kCMFormatDescriptionTransferFunction_ITU_R_709_2:
 nonisolated(unsafe) public let kCMFormatDescriptionTransferFunction_SMPTE_240M_1995: CFString = "kCMFormatDescriptionTransferFunction_SMPTE_240M_1995"
 nonisolated(unsafe) public let kCMFormatDescriptionTransferFunction_SMPTE_ST_428_1: CFString = "kCMFormatDescriptionTransferFunction_SMPTE_ST_428_1"
 nonisolated(unsafe) public let kCMFormatDescriptionTransferFunction_UseGamma: CFString = "kCMFormatDescriptionTransferFunction_UseGamma"
-public let kCMMPEG2VideoProfile_HDV_720p30: Int32 = 0
-public let kCMMPEG2VideoProfile_HDV_1080i60: Int32 = 0
-public let kCMMPEG2VideoProfile_HDV_1080i50: Int32 = 0
-public let kCMMPEG2VideoProfile_HDV_720p24: Int32 = 0
-public let kCMMPEG2VideoProfile_HDV_720p25: Int32 = 0
-public let kCMMPEG2VideoProfile_HDV_1080p24: Int32 = 0
-public let kCMMPEG2VideoProfile_HDV_1080p25: Int32 = 0
-public let kCMMPEG2VideoProfile_HDV_1080p30: Int32 = 0
-public let kCMMPEG2VideoProfile_HDV_720p60: Int32 = 0
-public let kCMMPEG2VideoProfile_HDV_720p50: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD_1080i60_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD_1080i50_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD_1080p24_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD_1080p25_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD_1080p30_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_EX_720p24_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_EX_720p25_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_EX_720p30_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_EX_720p50_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_EX_720p60_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_EX_1080i60_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_EX_1080i50_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_EX_1080p24_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_EX_1080p25_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_EX_1080p30_VBR35: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_720p50_CBR50: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_720p60_CBR50: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_1080i60_CBR50: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_1080i50_CBR50: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_1080p24_CBR50: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_1080p25_CBR50: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_1080p30_CBR50: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD_540p: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_540p: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_720p24_CBR50: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_720p25_CBR50: Int32 = 0
-public let kCMMPEG2VideoProfile_XDCAM_HD422_720p30_CBR50: Int32 = 0
-public let kCMMPEG2VideoProfile_XF: Int32 = 0
+public let kCMMPEG2VideoProfile_HDV_720p30: Int32 = 1751414321
+public let kCMMPEG2VideoProfile_HDV_1080i60: Int32 = 1751414322
+public let kCMMPEG2VideoProfile_HDV_1080i50: Int32 = 1751414323
+public let kCMMPEG2VideoProfile_HDV_720p24: Int32 = 1751414324
+public let kCMMPEG2VideoProfile_HDV_720p25: Int32 = 1751414325
+public let kCMMPEG2VideoProfile_HDV_1080p24: Int32 = 1751414326
+public let kCMMPEG2VideoProfile_HDV_1080p25: Int32 = 1751414327
+public let kCMMPEG2VideoProfile_HDV_1080p30: Int32 = 1751414328
+public let kCMMPEG2VideoProfile_HDV_720p60: Int32 = 1751414329
+public let kCMMPEG2VideoProfile_HDV_720p50: Int32 = 1751414369
+public let kCMMPEG2VideoProfile_XDCAM_HD_1080i60_VBR35: Int32 = 2019849778
+public let kCMMPEG2VideoProfile_XDCAM_HD_1080i50_VBR35: Int32 = 2019849779
+public let kCMMPEG2VideoProfile_XDCAM_HD_1080p24_VBR35: Int32 = 2019849782
+public let kCMMPEG2VideoProfile_XDCAM_HD_1080p25_VBR35: Int32 = 2019849783
+public let kCMMPEG2VideoProfile_XDCAM_HD_1080p30_VBR35: Int32 = 2019849784
+public let kCMMPEG2VideoProfile_XDCAM_EX_720p24_VBR35: Int32 = 2019849780
+public let kCMMPEG2VideoProfile_XDCAM_EX_720p25_VBR35: Int32 = 2019849781
+public let kCMMPEG2VideoProfile_XDCAM_EX_720p30_VBR35: Int32 = 2019849777
+public let kCMMPEG2VideoProfile_XDCAM_EX_720p50_VBR35: Int32 = 2019849825
+public let kCMMPEG2VideoProfile_XDCAM_EX_720p60_VBR35: Int32 = 2019849785
+public let kCMMPEG2VideoProfile_XDCAM_EX_1080i60_VBR35: Int32 = 2019849826
+public let kCMMPEG2VideoProfile_XDCAM_EX_1080i50_VBR35: Int32 = 2019849827
+public let kCMMPEG2VideoProfile_XDCAM_EX_1080p24_VBR35: Int32 = 2019849828
+public let kCMMPEG2VideoProfile_XDCAM_EX_1080p25_VBR35: Int32 = 2019849829
+public let kCMMPEG2VideoProfile_XDCAM_EX_1080p30_VBR35: Int32 = 2019849830
+public let kCMMPEG2VideoProfile_XDCAM_HD422_720p50_CBR50: Int32 = 2019833185
+public let kCMMPEG2VideoProfile_XDCAM_HD422_720p60_CBR50: Int32 = 2019833145
+public let kCMMPEG2VideoProfile_XDCAM_HD422_1080i60_CBR50: Int32 = 2019833186
+public let kCMMPEG2VideoProfile_XDCAM_HD422_1080i50_CBR50: Int32 = 2019833187
+public let kCMMPEG2VideoProfile_XDCAM_HD422_1080p24_CBR50: Int32 = 2019833188
+public let kCMMPEG2VideoProfile_XDCAM_HD422_1080p25_CBR50: Int32 = 2019833189
+public let kCMMPEG2VideoProfile_XDCAM_HD422_1080p30_CBR50: Int32 = 2019833190
+public let kCMMPEG2VideoProfile_XDCAM_HD_540p: Int32 = 2019846244
+public let kCMMPEG2VideoProfile_XDCAM_HD422_540p: Int32 = 2019846194
+public let kCMMPEG2VideoProfile_XDCAM_HD422_720p24_CBR50: Int32 = 2019833140
+public let kCMMPEG2VideoProfile_XDCAM_HD422_720p25_CBR50: Int32 = 2019833141
+public let kCMMPEG2VideoProfile_XDCAM_HD422_720p30_CBR50: Int32 = 2019833137
+public let kCMMPEG2VideoProfile_XF: Int32 = 2019981873
 nonisolated(unsafe) public let kCMFormatDescriptionYCbCrMatrix_ITU_R_2020: CFString = "kCMFormatDescriptionYCbCrMatrix_ITU_R_2020"
 nonisolated(unsafe) public let kCMFormatDescriptionYCbCrMatrix_ITU_R_601_4: CFString = "kCMFormatDescriptionYCbCrMatrix_ITU_R_601_4"
 nonisolated(unsafe) public let kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2: CFString = "kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2"
@@ -1318,10 +1318,10 @@ nonisolated(unsafe) public let kCMTimeMappingSourceKey: CFString = "kCMTimeMappi
 nonisolated(unsafe) public let kCMTimeMappingTargetKey: CFString = "kCMTimeMappingTargetKey"
 public func CMClockGetAnchorTime(_ a: CMClock, clockTimeOut: UnsafeMutablePointer<CMTime>, referenceClockTimeOut: UnsafeMutablePointer<CMTime>) -> OSStatus { _idle(); return -4 }
 public func CMClockGetTypeID() -> CFTypeID { _missing("CMClockGetTypeID") }
-public let kCMClockError_MissingRequiredParameter: OSStatus = 0
-public let kCMClockError_InvalidParameter: OSStatus = 0
-public let kCMClockError_AllocationFailed: OSStatus = 0
-public let kCMClockError_UnsupportedOperation: OSStatus = 0
+public let kCMClockError_MissingRequiredParameter: OSStatus = -12745
+public let kCMClockError_InvalidParameter: OSStatus = -12746
+public let kCMClockError_AllocationFailed: OSStatus = -12747
+public let kCMClockError_UnsupportedOperation: OSStatus = -12756
 public let kCMTimebaseError_TimerIntervalTooShort: OSStatus = -12751
 public let kCMTimebaseError_ReadOnly: OSStatus = -12757
 nonisolated(unsafe) public let kCMTimebaseNotification_EffectiveRateChanged: CFString = "kCMTimebaseNotification_EffectiveRateChanged"
@@ -1402,21 +1402,21 @@ public func CMMetadataDataTypeRegistryDataTypeConformsToDataType(_ a: CFString, 
 public func CMMetadataDataTypeRegistryDataTypeIsBaseDataType(_ a: CFString) -> Bool { _idle(); return false }
 public func CMMetadataDataTypeRegistryGetBaseDataTypeForConformingDataType(_ a: CFString) -> CFString { _idle(); return "CMMetadataDataTypeRegistryGetBaseDataTypeForConformingDataType" as NSString }
 public func CMMetadataDataTypeRegistryGetBaseDataTypes() -> CFArray? { _idle(); return nil }
-public let kCMMetadataIdentifierError_AllocationFailed: OSStatus = 0
-public let kCMMetadataIdentifierError_BadIdentifier: OSStatus = 0
-public let kCMMetadataIdentifierError_BadKey: OSStatus = 0
-public let kCMMetadataIdentifierError_BadKeyLength: OSStatus = 0
-public let kCMMetadataIdentifierError_BadKeySpace: OSStatus = 0
-public let kCMMetadataIdentifierError_BadKeyType: OSStatus = 0
-public let kCMMetadataIdentifierError_BadNumberKey: OSStatus = 0
-public let kCMMetadataIdentifierError_NoKeyValueAvailable: OSStatus = 0
-public let kCMMetadataIdentifierError_RequiredParameterMissing: OSStatus = 0
-public let kCMMetadataDataTypeRegistryError_AllocationFailed: OSStatus = 0
-public let kCMMetadataDataTypeRegistryError_BadDataTypeIdentifier: OSStatus = 0
-public let kCMMetadataDataTypeRegistryError_DataTypeAlreadyRegistered: OSStatus = 0
-public let kCMMetadataDataTypeRegistryError_MultipleConformingBaseTypes: OSStatus = 0
-public let kCMMetadataDataTypeRegistryError_RequiredParameterMissing: OSStatus = 0
-public let kCMMetadataDataTypeRegistryError_RequiresConformingBaseType: OSStatus = 0
+public let kCMMetadataIdentifierError_AllocationFailed: OSStatus = -16300
+public let kCMMetadataIdentifierError_BadIdentifier: OSStatus = -16307
+public let kCMMetadataIdentifierError_BadKey: OSStatus = -16302
+public let kCMMetadataIdentifierError_BadKeyLength: OSStatus = -16303
+public let kCMMetadataIdentifierError_BadKeySpace: OSStatus = -16306
+public let kCMMetadataIdentifierError_BadKeyType: OSStatus = -16304
+public let kCMMetadataIdentifierError_BadNumberKey: OSStatus = -16305
+public let kCMMetadataIdentifierError_NoKeyValueAvailable: OSStatus = -16308
+public let kCMMetadataIdentifierError_RequiredParameterMissing: OSStatus = -16301
+public let kCMMetadataDataTypeRegistryError_AllocationFailed: OSStatus = -16310
+public let kCMMetadataDataTypeRegistryError_BadDataTypeIdentifier: OSStatus = -16312
+public let kCMMetadataDataTypeRegistryError_DataTypeAlreadyRegistered: OSStatus = -16313
+public let kCMMetadataDataTypeRegistryError_MultipleConformingBaseTypes: OSStatus = -16315
+public let kCMMetadataDataTypeRegistryError_RequiredParameterMissing: OSStatus = -16311
+public let kCMMetadataDataTypeRegistryError_RequiresConformingBaseType: OSStatus = -16314
 nonisolated(unsafe) public let kCMMetadataKeySpace_QuickTimeUserData: CFString = "kCMMetadataKeySpace_QuickTimeUserData"
 nonisolated(unsafe) public let kCMMetadataKeySpace_ISOUserData: CFString = "kCMMetadataKeySpace_ISOUserData"
 nonisolated(unsafe) public let kCMMetadataKeySpace_QuickTimeMetadata: CFString = "kCMMetadataKeySpace_QuickTimeMetadata"
@@ -1464,10 +1464,10 @@ public func CMSimpleQueueGetHead(_ a: CMSimpleQueue) -> UnsafeRawPointer? { _idl
 public func CMSimpleQueueGetCapacity(_ a: CMSimpleQueue) -> Int32 { _idle(); return 0 }
 public func CMSimpleQueueGetCount(_ a: CMSimpleQueue) -> Int32 { _idle(); return 0 }
 public func CMSimpleQueueGetTypeID() -> CFTypeID { _missing("CMSimpleQueueGetTypeID") }
-public let kCMSimpleQueueError_AllocationFailed: OSStatus = 0
-public let kCMSimpleQueueError_QueueIsFull: OSStatus = 0
-public let kCMSimpleQueueError_ParameterOutOfRange: OSStatus = 0
-public let kCMSimpleQueueError_RequiredParameterMissing: OSStatus = 0
+public let kCMSimpleQueueError_AllocationFailed: OSStatus = -12770
+public let kCMSimpleQueueError_QueueIsFull: OSStatus = -12773
+public let kCMSimpleQueueError_ParameterOutOfRange: OSStatus = -12772
+public let kCMSimpleQueueError_RequiredParameterMissing: OSStatus = -12771
 public func CMBufferQueueMarkEndOfData(_ a: CMBufferQueue) -> OSStatus { _idle(); return -4 }
 public func CMBufferQueueReset(_ a: CMBufferQueue) -> OSStatus { _idle(); return -4 }
 // let kCMBufferQueueTrigger_WhenDurationBecomesLessThan: CMBufferQueueTriggerCondition
@@ -1496,24 +1496,24 @@ public func CMBufferQueueGetTotalSize(_ a: CMBufferQueue) -> Int { _idle(); retu
 public func CMBufferQueueContainsEndOfData(_ a: CMBufferQueue) -> Bool { _idle(); return false }
 public func CMBufferQueueIsAtEndOfData(_ a: CMBufferQueue) -> Bool { _idle(); return false }
 public func CMBufferQueueGetTypeID() -> CFTypeID { _missing("CMBufferQueueGetTypeID") }
-public let kCMBufferQueueError_AllocationFailed: OSStatus = 0
-public let kCMBufferQueueError_RequiredParameterMissing: OSStatus = 0
-public let kCMBufferQueueError_InvalidCMBufferCallbacksStruct: OSStatus = 0
-public let kCMBufferQueueError_EnqueueAfterEndOfData: OSStatus = 0
-public let kCMBufferQueueError_QueueIsFull: OSStatus = 0
-public let kCMBufferQueueError_BadTriggerDuration: OSStatus = 0
-public let kCMBufferQueueError_CannotModifyQueueFromTriggerCallback: OSStatus = 0
-public let kCMBufferQueueError_InvalidTriggerCondition: OSStatus = 0
-public let kCMBufferQueueError_InvalidTriggerToken: OSStatus = 0
-public let kCMBufferQueueError_InvalidBuffer: OSStatus = 0
+public let kCMBufferQueueError_AllocationFailed: OSStatus = -12760
+public let kCMBufferQueueError_RequiredParameterMissing: OSStatus = -12761
+public let kCMBufferQueueError_InvalidCMBufferCallbacksStruct: OSStatus = -12762
+public let kCMBufferQueueError_EnqueueAfterEndOfData: OSStatus = -12763
+public let kCMBufferQueueError_QueueIsFull: OSStatus = -12764
+public let kCMBufferQueueError_BadTriggerDuration: OSStatus = -12765
+public let kCMBufferQueueError_CannotModifyQueueFromTriggerCallback: OSStatus = -12766
+public let kCMBufferQueueError_InvalidTriggerCondition: OSStatus = -12767
+public let kCMBufferQueueError_InvalidTriggerToken: OSStatus = -12768
+public let kCMBufferQueueError_InvalidBuffer: OSStatus = -12769
 public func CMMemoryPoolCreate(options: CFDictionary? = nil) -> CMMemoryPool { _idle(); return CMMemoryPool() }
 nonisolated(unsafe) public let kCMMemoryPoolOption_AgeOutPeriod: CFString = "kCMMemoryPoolOption_AgeOutPeriod"
 public func CMMemoryPoolGetAllocator(_ a: CMMemoryPool) -> CFAllocator { _missing("CMMemoryPoolGetAllocator") }
 public func CMMemoryPoolFlush(_ a: CMMemoryPool) { _idle() }
 public func CMMemoryPoolInvalidate(_ a: CMMemoryPool) { _idle() }
 public func CMMemoryPoolGetTypeID() -> CFTypeID { _missing("CMMemoryPoolGetTypeID") }
-public let kCMMemoryPoolError_AllocationFailed: OSStatus = 0
-public let kCMMemoryPoolError_InvalidParameter: OSStatus = 0
+public let kCMMemoryPoolError_AllocationFailed: OSStatus = -15490
+public let kCMMemoryPoolError_InvalidParameter: OSStatus = -15491
 public let COREMEDIA_DECLARE_BRIDGED_TYPES: Bool = false
 public let COREMEDIA_DECLARE_NULLABILITY: Bool = false
 public let COREMEDIA_DECLARE_NULLABILITY_BEGIN_END: Bool = false
@@ -1521,13 +1521,13 @@ public let COREMEDIA_DECLARE_RETURNS_NOT_RETAINED_ON_PARAMETERS: Bool = false
 public let COREMEDIA_DECLARE_RETURNS_RETAINED: Bool = false
 public let COREMEDIA_DECLARE_RETURNS_RETAINED_ON_PARAMETERS: Bool = false
 public let COREMEDIA_USE_DERIVED_ENUMS_FOR_CONSTANTS: Bool = false
-public let CMITEMCOUNT_MAX: Int = 0
+public let CMITEMCOUNT_MAX: Int = 9223372036854775807
 public let COREMEDIA_CMBASECLASS_VERSION_IS_POINTER_ALIGNED: Bool = false
 public let COREMEDIA_DECLARE_RELEASES_ARGUMENT: Bool = false
 public let COREMEDIA_FALSE: Bool = false
 public let COREMEDIA_TRUE: Bool = false
 public let COREMEDIA_USE_ALIGNED_CMBASECLASS_VERSION: Bool = false
-public let CMTIMEBASE_USE_SOURCE_TERMINOLOGY: Int32 = 0
+public let CMTIMEBASE_USE_SOURCE_TERMINOLOGY: Int32 = 1
 public let COREMEDIA_DECLARE_RETURNS_RETAINED_BLOCK: Bool = false
 nonisolated(unsafe) public let kCMFormatDescriptionExtension_ProjectionKind: CFString = "kCMFormatDescriptionExtension_ProjectionKind"
 nonisolated(unsafe) public let kCMFormatDescriptionExtension_ViewPackingKind: CFString = "kCMFormatDescriptionExtension_ViewPackingKind"
@@ -1574,7 +1574,7 @@ nonisolated(unsafe) public let kCMFormatDescriptionCameraCalibrationLensRole_Lef
 nonisolated(unsafe) public let kCMFormatDescriptionCameraCalibrationLensRole_Mono: CFString = "kCMFormatDescriptionCameraCalibrationLensRole_Mono"
 nonisolated(unsafe) public let kCMFormatDescriptionCameraCalibrationLensRole_Right: CFString = "kCMFormatDescriptionCameraCalibrationLensRole_Right"
 public let COREMEDIA_SUPPORTS_GENLOCK_CLOCK: Int32 = 0
-public let kCMClockError_PreferredStartTimeNotAvailable: OSStatus = 0
+public let kCMClockError_PreferredStartTimeNotAvailable: OSStatus = -12758
 nonisolated(unsafe) public let kCMFormatDescriptionLogTransferFunction_AppleLog2: CFString = "kCMFormatDescriptionLogTransferFunction_AppleLog2"
 nonisolated(unsafe) public let kCMGenlockClockNotificationPayload_AnyDisplayIsSynchronizedToLockedGenlockSignal: CFString = "kCMGenlockClockNotificationPayload_AnyDisplayIsSynchronizedToLockedGenlockSignal"
 nonisolated(unsafe) public let kCMGenlockClockNotification_DisplayGenlockModeChanged: CFString = "kCMGenlockClockNotification_DisplayGenlockModeChanged"

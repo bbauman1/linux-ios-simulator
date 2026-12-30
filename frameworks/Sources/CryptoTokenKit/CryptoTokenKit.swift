@@ -74,8 +74,8 @@ public struct TKSmartCardProtocol: OptionSet, @unchecked Sendable {
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let t0 = TKSmartCardProtocol(rawValue: 1 << 0)
   public static let t1 = TKSmartCardProtocol(rawValue: 1 << 1)
-  public static let t15 = TKSmartCardProtocol(rawValue: 1 << 2)
-  public static let `any` = TKSmartCardProtocol(rawValue: 1 << 3)
+  public static let t15 = TKSmartCardProtocol(rawValue: 32768)
+  public static let `any` = TKSmartCardProtocol(rawValue: 65535)
 }
 open class TKSmartCardPINFormat: NSObject, @unchecked Sendable {
   open var charset: TKSmartCardPINFormat.Charset = .numeric
@@ -368,4 +368,4 @@ open class TKSmartCardTokenRegistrationManager: NSObject, @unchecked Sendable {
   open func unregisterSmartCard(tokenID: String) throws { throw _unavailable() }
 }
 public typealias TKTokenObjectID = Any
-public let TKErrorDomain: String = "TKErrorDomain"
+public let TKErrorDomain: String = "CryptoTokenKit"

@@ -46,10 +46,10 @@ public struct JSTypedArrayType: RawRepresentable, Hashable, @unchecked Sendable 
   public init(_ rawValue: UInt32) { self.rawValue = rawValue }
 }
 public enum JSRelationCondition: UInt32, Sendable {
-  case equal
-  case greaterThan
-  case lessThan
-  case undefined
+  case equal = 1
+  case greaterThan = 2
+  case lessThan = 3
+  case undefined = 0
 }
 // let kJSTypeUndefined: JSType
 // let kJSTypeNull: JSType
@@ -60,11 +60,11 @@ public enum JSRelationCondition: UInt32, Sendable {
 // let kJSTypeSymbol: JSType
 // let kJSClassDefinitionEmpty: JSClassDefinition
 public let kJSClassAttributeNone: Int = 0
-public let kJSClassAttributeNoAutomaticPrototype: Int = 0
+public let kJSClassAttributeNoAutomaticPrototype: Int = 2
 public let kJSPropertyAttributeNone: Int = 0
-public let kJSPropertyAttributeReadOnly: Int = 0
-public let kJSPropertyAttributeDontEnum: Int = 0
-public let kJSPropertyAttributeDontDelete: Int = 0
+public let kJSPropertyAttributeReadOnly: Int = 2
+public let kJSPropertyAttributeDontEnum: Int = 4
+public let kJSPropertyAttributeDontDelete: Int = 8
 // let kJSTypedArrayTypeNone: JSTypedArrayType
 // let kJSTypedArrayTypeArrayBuffer: JSTypedArrayType
 // let kJSTypedArrayTypeInt8Array: JSTypedArrayType
@@ -78,5 +78,5 @@ public let kJSPropertyAttributeDontDelete: Int = 0
 // let kJSTypedArrayTypeBigUint64Array: JSTypedArrayType
 // let kJSTypedArrayTypeFloat32Array: JSTypedArrayType
 // let kJSTypedArrayTypeFloat64Array: JSTypedArrayType
-public let JSC_OBJC_API_ENABLED: Int32 = 0
+public let JSC_OBJC_API_ENABLED: Int32 = 1
 // let kJSTypeBigInt: JSType

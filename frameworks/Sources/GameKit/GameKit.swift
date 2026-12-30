@@ -7,10 +7,10 @@ func _missing<T>(_ what: String = #function) -> T { fatalError("GameKit: \(what)
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 public enum GKFriendsAuthorizationStatus: Int, Sendable {
-  case authorized
-  case denied
-  case notDetermined
-  case restricted
+  case authorized = 3
+  case denied = 2
+  case notDetermined = 0
+  case restricted = 1
 }
 public protocol GKSavedGameListener: NSObjectProtocol {
   func player(_ a: GKPlayer, hasConflictingSavedGames: [GKSavedGame])
@@ -49,8 +49,8 @@ open class GKChallengeDefinition: NSObject, @unchecked Sendable {
 public struct GKReleaseState: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let prereleased = GKReleaseState(rawValue: 1 << 0)
-  public static let released = GKReleaseState(rawValue: 1 << 1)
+  public static let prereleased = GKReleaseState(rawValue: 2)
+  public static let released = GKReleaseState(rawValue: 1)
 }
 open class GKGameActivity: NSObject, @unchecked Sendable {
   private var _activityDefinition: GKGameActivityDefinition?; open var activityDefinition: GKGameActivityDefinition { get { if let it = _activityDefinition { return it }; let it: GKGameActivityDefinition = GKGameActivityDefinition(); _activityDefinition = it; return it } set { _activityDefinition = newValue } }
@@ -121,9 +121,9 @@ open class GKGameActivityDefinition: NSObject, @unchecked Sendable {
   open func loadLeaderboards() async throws -> [GKLeaderboard] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKLeaderboard], any Error>) in loadLeaderboards(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 public enum GKGameActivityPlayStyle: Int, Sendable {
-  case asynchronous
-  case synchronous
-  case unspecified
+  case asynchronous = 2
+  case synchronous = 1
+  case unspecified = 0
 }
 public protocol GKGameActivityListener: NSObjectProtocol {
   func player(_ a: GKPlayer, wantsToPlay: GKGameActivity, completionHandler: @escaping (Bool) -> Void)
@@ -655,8 +655,8 @@ open class GKGameSession: NSObject, @unchecked Sendable {
   open func sendMessage(withLocalizedFormatKey: String, arguments: [String], data: Data? = nil, to: [GKCloudPlayer], badgePlayers: Bool) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in sendMessage(withLocalizedFormatKey: withLocalizedFormatKey, arguments: arguments, data: data, to: to, badgePlayers: badgePlayers, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum GKTransportType: Int, Sendable {
-  case reliable
-  case unreliable
+  case reliable = 1
+  case unreliable = 0
 }
 open class GKGameSessionSharingViewController: UIViewController {
   open weak var delegate: (any GKGameSessionSharingViewControllerDelegate)? = nil
@@ -923,8 +923,8 @@ extension GKGameSessionEventListener {
   public func session(_ a: GKGameSession, player: GKCloudPlayer, didSave: Data) {  }
 }
 public enum GKConnectionState: Int, Sendable {
-  case connected
-  case notConnected
+  case connected = 1
+  case notConnected = 0
 }
 public protocol GKLeaderboardViewControllerDelegate: NSObjectProtocol {
   func leaderboardViewControllerDidFinish(_ a: GKLeaderboardViewController!)
@@ -1027,12 +1027,12 @@ extension GKGameSessionError { public enum Code: Int, Sendable {
   case cloudDriveDisabled
   case invalidSession
 } }
-public let GKPlayerIDNoLongerAvailable: String = "GKPlayerIDNoLongerAvailable"
+public let GKPlayerIDNoLongerAvailable: String = "playerID is no longer available"
 public let GKTurnTimeoutDefault: TimeInterval = 0
 public let GKTurnTimeoutNone: TimeInterval = 0
 public let GKExchangeTimeoutDefault: TimeInterval = 0
 public let GKExchangeTimeoutNone: TimeInterval = 0
 public let GKErrorDomain: String = "GKErrorDomain"
-public let GKSessionErrorDomain: String = "GKSessionErrorDomain"
+public let GKSessionErrorDomain: String = "com.apple.gamekit.GKSessionErrorDomain"
 public let GKVoiceChatServiceErrorDomain: String = "GKVoiceChatServiceErrorDomain"
 public let GKGameSessionErrorDomain: String = "GKGameSessionErrorDomain"

@@ -14,8 +14,8 @@ public struct PDFDocumentAttribute: RawRepresentable, Hashable, Sendable {
 public struct PDFDocumentWriteOption: RawRepresentable, Hashable, Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let ownerPasswordOption = Self(rawValue: "kCGPDFContextOwnerPassword"), userPasswordOption = Self(rawValue: "kCGPDFContextUserPassword"), burnInAnnotationsOption = Self(rawValue: "PDFDocumentWriteOptionBurnInAnnotations")
-  public static let saveTextFromOCROption = Self(rawValue: "PDFDocumentWriteOptionSaveTextFromOCR"), saveImagesAsJPEGOption = Self(rawValue: "PDFDocumentWriteOptionSaveImagesAsJPEG"), optimizeImagesForScreenOption = Self(rawValue: "PDFDocumentWriteOptionOptimizeImagesForScreen")
+  public static let ownerPasswordOption = Self(rawValue: "PDFDocumentOwnerPasswordOption"), userPasswordOption = Self(rawValue: "PDFDocumentUserPasswordOption"), burnInAnnotationsOption = Self(rawValue: "PDFDocumentBurnInAnnotationsOption")
+  public static let saveTextFromOCROption = Self(rawValue: "PDFDocumentSaveTextFromOCROption"), saveImagesAsJPEGOption = Self(rawValue: "PDFDocumentSaveImagesAsJPEGOption"), optimizeImagesForScreenOption = Self(rawValue: "PDFDocumentOptimizeImagesForScreenOption")
 }
 extension Notification.Name {
   public static let PDFDocumentDidUnlock = Self("PDFDocumentDidUnlock"), PDFDocumentDidBeginFind = Self("PDFDocumentDidBeginFind"), PDFDocumentDidEndFind = Self("PDFDocumentDidEndFind"), PDFDocumentDidFindMatch = Self("PDFDocumentDidFindMatch")

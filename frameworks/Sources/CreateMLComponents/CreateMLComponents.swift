@@ -231,15 +231,15 @@ public struct AudioConvertingTransformer: @unchecked Sendable {
 public struct DateFeatures: OptionSet, @unchecked Sendable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
-  public static let day = DateFeatures(rawValue: 1 << 0)
-  public static let dayOfYear = DateFeatures(rawValue: 1 << 1)
+  public static let day = DateFeatures(rawValue: 16)
+  public static let dayOfYear = DateFeatures(rawValue: 32)
   public static let hour = DateFeatures(rawValue: 1 << 2)
-  public static let minute = DateFeatures(rawValue: 1 << 3)
-  public static let month = DateFeatures(rawValue: 1 << 4)
-  public static let second = DateFeatures(rawValue: 1 << 5)
+  public static let minute = DateFeatures(rawValue: 2)
+  public static let month = DateFeatures(rawValue: 256)
+  public static let second = DateFeatures(rawValue: 1)
   public static let weekOfMonth = DateFeatures(rawValue: 1 << 6)
   public static let weekOfYear = DateFeatures(rawValue: 1 << 7)
-  public static let weekday = DateFeatures(rawValue: 1 << 8)
+  public static let weekday = DateFeatures(rawValue: 8)
 }
 public struct DateFeatureExtractor: @unchecked Sendable {
   public var calendar: Calendar = .current

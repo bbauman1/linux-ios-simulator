@@ -140,10 +140,10 @@ extension NSCoreDataCoreSpotlightDelegate { public struct IndexDidUpdateMessage:
   init() {}
 } }
 public enum NSPersistentStoreUbiquitousTransitionType: UInt, Sendable {
-  case accountAdded
-  case accountRemoved
-  case contentRemoved
-  case initialImportCompleted
+  case accountAdded = 1
+  case accountRemoved = 2
+  case contentRemoved = 3
+  case initialImportCompleted = 4
 }
 extension NSPersistentStoreCoordinator { public struct RemoteChangeMessage: @unchecked Sendable {
   public var historyToken: NSPersistentHistoryToken? = nil
@@ -237,8 +237,8 @@ extension NSPersistentCloudKitContainer {
 public struct NSPersistentCloudKitContainerSchemaInitializationOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let dryRun = NSPersistentCloudKitContainerSchemaInitializationOptions(rawValue: 1 << 0)
-  public static let printSchema = NSPersistentCloudKitContainerSchemaInitializationOptions(rawValue: 1 << 1)
+  public static let dryRun = NSPersistentCloudKitContainerSchemaInitializationOptions(rawValue: 2)
+  public static let printSchema = NSPersistentCloudKitContainerSchemaInitializationOptions(rawValue: 4)
 }
 open class NSPersistentCloudKitContainerEventRequest: NSObject, @unchecked Sendable {
   open var resultType: NSPersistentCloudKitContainerEventResult.ResultType = .events
@@ -274,12 +274,12 @@ open class NSPersistentHistoryResult: NSObject, @unchecked Sendable {
   open var resultType: NSPersistentHistoryResultType = .statusOnly
 }
 public enum NSPersistentHistoryResultType: Int, Sendable {
-  case statusOnly
-  case count
-  case objectIDs
-  case transactionsAndChanges
-  case transactionsOnly
-  case changesOnly
+  case statusOnly = 0
+  case count = 2
+  case objectIDs = 1
+  case transactionsAndChanges = 5
+  case transactionsOnly = 3
+  case changesOnly = 4
 }
 open class NSPersistentHistoryTransaction: NSObject, @unchecked Sendable {
   public static var entityDescription: NSEntityDescription? { nil }
@@ -305,9 +305,9 @@ open class NSPersistentHistoryChange: NSObject, @unchecked Sendable {
   public static func entityDescription(with: NSManagedObjectContext) -> NSEntityDescription? { _idle(); return nil }
 }
 public enum NSPersistentHistoryChangeType: Int, Sendable {
-  case delete
-  case insert
-  case update
+  case delete = 2
+  case insert = 0
+  case update = 1
 }
 extension NSMergePolicy {
   public func resolve(mergeConflicts: [Any]) throws { throw _unavailable() }
@@ -317,7 +317,7 @@ extension NSMergePolicy {
 open class NSQueryGenerationToken: NSObject, @unchecked Sendable {
   public static let current: NSQueryGenerationToken = NSQueryGenerationToken()
 }
-public let NSManagedObjectContextQueryGenerationKey: String = "NSManagedObjectContextQueryGenerationKey"
+public let NSManagedObjectContextQueryGenerationKey: String = "newQueryGeneration"
 public let NSEntityMigrationPolicyError: Int = 134170
 public let NSManagedObjectModelReferenceNotFoundError: Int = 134504
 public let NSMigrationCancelledError: Int = 134120
@@ -345,10 +345,10 @@ public let NSStoreUUIDInPathKey: String = "NSStoreUUIDInPathKey"
 public let NSStorePathKey: String = "NSStorePathKey"
 public let NSModelPathKey: String = "NSModelPathKey"
 public let NSObjectURIKey: String = "NSObjectURIKey"
-public let NSAddedPersistentStoresKey: String = "NSAddedPersistentStoresKey"
-public let NSRemovedPersistentStoresKey: String = "NSRemovedPersistentStoresKey"
-public let NSUUIDChangedPersistentStoresKey: String = "NSUUIDChangedPersistentStoresKey"
-public let NSPersistentStoreConnectionPoolMaxSizeKey: String = "NSPersistentStoreConnectionPoolMaxSizeKey"
+public let NSAddedPersistentStoresKey: String = "added"
+public let NSRemovedPersistentStoresKey: String = "removed"
+public let NSUUIDChangedPersistentStoresKey: String = "changedUUID"
+public let NSPersistentStoreConnectionPoolMaxSizeKey: String = "NSPersistentStoreConnectionPoolMaxSize"
 public let NSPersistentStoreUbiquitousTransitionTypeKey: String = "NSPersistentStoreUbiquitousTransitionTypeKey"
 public let NSXMLExternalRecordType: String = "NSXMLExternalRecordType"
 public let NSBinaryExternalRecordType: String = "NSBinaryExternalRecordType"
@@ -359,54 +359,54 @@ public let NSBinaryExternalRecordType: String = "NSBinaryExternalRecordType"
 // let NSOverwriteMergePolicy: AnyObject
 // let NSRollbackMergePolicy: AnyObject
 public let NSPersistentStoreStagedMigrationManagerOptionKey: String = "NSPersistentStoreStagedMigrationManagerOptionKey"
-public let NSMigrationManagerKey: String = "NSMigrationManagerKey"
-public let NSMigrationSourceObjectKey: String = "NSMigrationSourceObjectKey"
-public let NSMigrationDestinationObjectKey: String = "NSMigrationDestinationObjectKey"
-public let NSMigrationEntityMappingKey: String = "NSMigrationEntityMappingKey"
-public let NSMigrationPropertyMappingKey: String = "NSMigrationPropertyMappingKey"
-public let NSMigrationEntityPolicyKey: String = "NSMigrationEntityPolicyKey"
-public let NSCoreDataVersionNumber: Double = 0
-public let NSCoreDataVersionNumber10_10: Double = 0
-public let NSCoreDataVersionNumber10_10_2: Double = 0
-public let NSCoreDataVersionNumber10_10_3: Double = 0
-public let NSCoreDataVersionNumber10_11: Double = 0
-public let NSCoreDataVersionNumber10_11_3: Double = 0
-public let NSCoreDataVersionNumber10_4: Double = 0
-public let NSCoreDataVersionNumber10_4_3: Double = 0
-public let NSCoreDataVersionNumber10_5: Double = 0
-public let NSCoreDataVersionNumber10_5_3: Double = 0
-public let NSCoreDataVersionNumber10_6: Double = 0
-public let NSCoreDataVersionNumber10_6_2: Double = 0
-public let NSCoreDataVersionNumber10_6_3: Double = 0
-public let NSCoreDataVersionNumber10_7: Double = 0
-public let NSCoreDataVersionNumber10_7_2: Double = 0
-public let NSCoreDataVersionNumber10_7_3: Double = 0
-public let NSCoreDataVersionNumber10_7_4: Double = 0
-public let NSCoreDataVersionNumber10_8: Double = 0
-public let NSCoreDataVersionNumber10_8_2: Double = 0
-public let NSCoreDataVersionNumber10_9: Double = 0
-public let NSCoreDataVersionNumber10_9_2: Double = 0
-public let NSCoreDataVersionNumber10_9_3: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_3_0: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_3_1: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_3_2: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_4_0: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_4_1: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_4_2: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_4_3: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_5_0: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_5_1: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_6_0: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_6_1: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_7_0: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_7_1: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_8_0: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_8_3: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_9_0: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_9_2: Double = 0
-public let NSCoreDataVersionNumber_iPhoneOS_9_3: Double = 0
-public let NSPersistentHistoryTokenKey: String = "NSPersistentHistoryTokenKey"
-public let NSPersistentStoreURLKey: String = "NSPersistentStoreURLKey"
-public let NSBinaryStoreInsecureDecodingCompatibilityOption: String = "NSBinaryStoreInsecureDecodingCompatibilityOption"
+public let NSMigrationManagerKey: String = "manager"
+public let NSMigrationSourceObjectKey: String = "source"
+public let NSMigrationDestinationObjectKey: String = "destination"
+public let NSMigrationEntityMappingKey: String = "entityMapping"
+public let NSMigrationPropertyMappingKey: String = "propertyMapping"
+public let NSMigrationEntityPolicyKey: String = "entityPolicy"
+public let NSCoreDataVersionNumber: Double = 1634.0
+public let NSCoreDataVersionNumber10_10: Double = 526.0
+public let NSCoreDataVersionNumber10_10_2: Double = 526.1
+public let NSCoreDataVersionNumber10_10_3: Double = 526.2
+public let NSCoreDataVersionNumber10_11: Double = 640.0
+public let NSCoreDataVersionNumber10_11_3: Double = 641.3
+public let NSCoreDataVersionNumber10_4: Double = 46.0
+public let NSCoreDataVersionNumber10_4_3: Double = 77.0
+public let NSCoreDataVersionNumber10_5: Double = 185.0
+public let NSCoreDataVersionNumber10_5_3: Double = 186.0
+public let NSCoreDataVersionNumber10_6: Double = 246.0
+public let NSCoreDataVersionNumber10_6_2: Double = 250.0
+public let NSCoreDataVersionNumber10_6_3: Double = 251.0
+public let NSCoreDataVersionNumber10_7: Double = 358.4
+public let NSCoreDataVersionNumber10_7_2: Double = 358.12
+public let NSCoreDataVersionNumber10_7_3: Double = 358.13
+public let NSCoreDataVersionNumber10_7_4: Double = 358.14
+public let NSCoreDataVersionNumber10_8: Double = 407.5
+public let NSCoreDataVersionNumber10_8_2: Double = 407.7
+public let NSCoreDataVersionNumber10_9: Double = 481.0
+public let NSCoreDataVersionNumber10_9_2: Double = 481.1
+public let NSCoreDataVersionNumber10_9_3: Double = 481.3
+public let NSCoreDataVersionNumber_iPhoneOS_3_0: Double = 241.0
+public let NSCoreDataVersionNumber_iPhoneOS_3_1: Double = 248.0
+public let NSCoreDataVersionNumber_iPhoneOS_3_2: Double = 310.2
+public let NSCoreDataVersionNumber_iPhoneOS_4_0: Double = 320.5
+public let NSCoreDataVersionNumber_iPhoneOS_4_1: Double = 320.11
+public let NSCoreDataVersionNumber_iPhoneOS_4_2: Double = 320.15
+public let NSCoreDataVersionNumber_iPhoneOS_4_3: Double = 320.17
+public let NSCoreDataVersionNumber_iPhoneOS_5_0: Double = 386.1
+public let NSCoreDataVersionNumber_iPhoneOS_5_1: Double = 386.5
+public let NSCoreDataVersionNumber_iPhoneOS_6_0: Double = 419.0
+public let NSCoreDataVersionNumber_iPhoneOS_6_1: Double = 419.1
+public let NSCoreDataVersionNumber_iPhoneOS_7_0: Double = 479.1
+public let NSCoreDataVersionNumber_iPhoneOS_7_1: Double = 479.3
+public let NSCoreDataVersionNumber_iPhoneOS_8_0: Double = 519.0
+public let NSCoreDataVersionNumber_iPhoneOS_8_3: Double = 519.15
+public let NSCoreDataVersionNumber_iPhoneOS_9_0: Double = 640.0
+public let NSCoreDataVersionNumber_iPhoneOS_9_2: Double = 641.4
+public let NSCoreDataVersionNumber_iPhoneOS_9_3: Double = 641.6
+public let NSPersistentHistoryTokenKey: String = "historyToken"
+public let NSPersistentStoreURLKey: String = "storeURL"
+public let NSBinaryStoreInsecureDecodingCompatibilityOption: String = "_NSBinaryStoreInsecureDecodingCompatibilityOption"
 public let NSBinaryStoreSecureDecodingClasses: String = "NSBinaryStoreSecureDecodingClasses"
-public let NSPersistentStoreModelVersionChecksumKey: String = "NSPersistentStoreModelVersionChecksumKey"
+public let NSPersistentStoreModelVersionChecksumKey: String = "NSStoreModelVersionChecksumKey"

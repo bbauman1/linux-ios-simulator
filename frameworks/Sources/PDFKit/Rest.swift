@@ -73,44 +73,44 @@ open class PDFActionResetForm: NSObject, @unchecked Sendable {
   open var fieldsIncludedAreCleared: Bool = false
 }
 public enum PDFActionNamedName: Int, Sendable {
-  case find
-  case firstPage
-  case goBack
-  case goForward
-  case goToPage
-  case lastPage
-  case nextPage
-  case none
-  case previousPage
-  case print
-  case zoomIn
-  case zoomOut
+  case find = 8
+  case firstPage = 3
+  case goBack = 5
+  case goForward = 6
+  case goToPage = 7
+  case lastPage = 4
+  case nextPage = 1
+  case none = 0
+  case previousPage = 2
+  case print = 9
+  case zoomIn = 10
+  case zoomOut = 11
 }
 public struct PDFAnnotationHighlightingMode: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let invert = PDFAnnotationHighlightingMode(rawValue: "invert")
-  public static let none = PDFAnnotationHighlightingMode(rawValue: "none")
-  public static let outline = PDFAnnotationHighlightingMode(rawValue: "outline")
-  public static let push = PDFAnnotationHighlightingMode(rawValue: "push")
+  public static let invert = PDFAnnotationHighlightingMode(rawValue: "/I")
+  public static let none = PDFAnnotationHighlightingMode(rawValue: "/N")
+  public static let outline = PDFAnnotationHighlightingMode(rawValue: "/O")
+  public static let push = PDFAnnotationHighlightingMode(rawValue: "/P")
 }
 public struct PDFAnnotationLineEndingStyle: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let circle = PDFAnnotationLineEndingStyle(rawValue: "circle")
-  public static let closedArrow = PDFAnnotationLineEndingStyle(rawValue: "closedArrow")
-  public static let diamond = PDFAnnotationLineEndingStyle(rawValue: "diamond")
-  public static let none = PDFAnnotationLineEndingStyle(rawValue: "none")
-  public static let openArrow = PDFAnnotationLineEndingStyle(rawValue: "openArrow")
-  public static let square = PDFAnnotationLineEndingStyle(rawValue: "square")
+  public static let circle = PDFAnnotationLineEndingStyle(rawValue: "/Circle")
+  public static let closedArrow = PDFAnnotationLineEndingStyle(rawValue: "/ClosedArrow")
+  public static let diamond = PDFAnnotationLineEndingStyle(rawValue: "/Diamond")
+  public static let none = PDFAnnotationLineEndingStyle(rawValue: "/None")
+  public static let openArrow = PDFAnnotationLineEndingStyle(rawValue: "/OpenArrow")
+  public static let square = PDFAnnotationLineEndingStyle(rawValue: "/Square")
 }
 public struct PDFAnnotationWidgetSubtype: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let button = PDFAnnotationWidgetSubtype(rawValue: "button")
-  public static let choice = PDFAnnotationWidgetSubtype(rawValue: "choice")
-  public static let signature = PDFAnnotationWidgetSubtype(rawValue: "signature")
-  public static let text = PDFAnnotationWidgetSubtype(rawValue: "text")
+  public static let button = PDFAnnotationWidgetSubtype(rawValue: "/Btn")
+  public static let choice = PDFAnnotationWidgetSubtype(rawValue: "/Ch")
+  public static let signature = PDFAnnotationWidgetSubtype(rawValue: "/Sig")
+  public static let text = PDFAnnotationWidgetSubtype(rawValue: "/Tx")
 }
 extension PDFBorder {
   public func draw(in a: CGRect) { _idle() }
@@ -118,9 +118,9 @@ extension PDFBorder {
 public struct PDFBorderKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let dashPattern = PDFBorderKey(rawValue: "dashPattern")
-  public static let lineWidth = PDFBorderKey(rawValue: "lineWidth")
-  public static let style = PDFBorderKey(rawValue: "style")
+  public static let dashPattern = PDFBorderKey(rawValue: "D")
+  public static let lineWidth = PDFBorderKey(rawValue: "W")
+  public static let style = PDFBorderKey(rawValue: "S")
 }
 public enum PDFTextAnnotationIconType: Int, Sendable {
   case comment
@@ -134,19 +134,19 @@ public enum PDFTextAnnotationIconType: Int, Sendable {
 public struct PDFAnnotationTextIconType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let comment = PDFAnnotationTextIconType(rawValue: "comment")
-  public static let key = PDFAnnotationTextIconType(rawValue: "key")
-  public static let note = PDFAnnotationTextIconType(rawValue: "note")
-  public static let help = PDFAnnotationTextIconType(rawValue: "help")
-  public static let newParagraph = PDFAnnotationTextIconType(rawValue: "newParagraph")
-  public static let paragraph = PDFAnnotationTextIconType(rawValue: "paragraph")
-  public static let insert = PDFAnnotationTextIconType(rawValue: "insert")
+  public static let comment = PDFAnnotationTextIconType(rawValue: "/Comment")
+  public static let key = PDFAnnotationTextIconType(rawValue: "/Key")
+  public static let note = PDFAnnotationTextIconType(rawValue: "/Note")
+  public static let help = PDFAnnotationTextIconType(rawValue: "/Help")
+  public static let newParagraph = PDFAnnotationTextIconType(rawValue: "/NewParagraph")
+  public static let paragraph = PDFAnnotationTextIconType(rawValue: "/Paragraph")
+  public static let insert = PDFAnnotationTextIconType(rawValue: "/Insert")
 }
 public enum PDFWidgetControlType: Int, Sendable {
-  case unknownControl
-  case pushButtonControl
-  case radioButtonControl
-  case checkBoxControl
+  case unknownControl = -1
+  case pushButtonControl = 0
+  case radioButtonControl = 1
+  case checkBoxControl = 2
 }
 open class PDFAppearanceCharacteristics: NSObject, @unchecked Sendable {
   open var backgroundColor: UIColor? = nil
@@ -161,17 +161,17 @@ open class PDFAppearanceCharacteristics: NSObject, @unchecked Sendable {
 public struct PDFAppearanceCharacteristicsKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let backgroundColor = PDFAppearanceCharacteristicsKey(rawValue: "backgroundColor")
-  public static let borderColor = PDFAppearanceCharacteristicsKey(rawValue: "borderColor")
-  public static let caption = PDFAppearanceCharacteristicsKey(rawValue: "caption")
-  public static let downCaption = PDFAppearanceCharacteristicsKey(rawValue: "downCaption")
-  public static let rolloverCaption = PDFAppearanceCharacteristicsKey(rawValue: "rolloverCaption")
-  public static let rotation = PDFAppearanceCharacteristicsKey(rawValue: "rotation")
+  public static let backgroundColor = PDFAppearanceCharacteristicsKey(rawValue: "BG")
+  public static let borderColor = PDFAppearanceCharacteristicsKey(rawValue: "BC")
+  public static let caption = PDFAppearanceCharacteristicsKey(rawValue: "CA")
+  public static let downCaption = PDFAppearanceCharacteristicsKey(rawValue: "AC")
+  public static let rolloverCaption = PDFAppearanceCharacteristicsKey(rawValue: "RC")
+  public static let rotation = PDFAppearanceCharacteristicsKey(rawValue: "R")
 }
 public enum PDFWidgetCellState: Int, Sendable {
-  case onState
-  case offState
-  case mixedState
+  case onState = 1
+  case offState = 0
+  case mixedState = -1
 }
 open class PDFAnnotationButtonWidget: NSObject, @unchecked Sendable {
   open func controlType() -> PDFWidgetControlType { _idle(); return .unknownControl }
@@ -269,17 +269,17 @@ extension PDFPageOverlayViewProvider {
   public func pdfView(_ a: PDFView, willEndDisplayingOverlayView: UIView, for c: PDFPage) {  }
 }
 public enum PDFAccessPermissions: UInt, Sendable {
-  case allowsCommenting
-  case allowsContentAccessibility
-  case allowsContentCopying
-  case allowsDocumentAssembly
-  case allowsDocumentChanges
-  case allowsFormFieldEntry
-  case allowsHighQualityPrinting
-  case allowsLowQualityPrinting
+  case allowsCommenting = 64
+  case allowsContentAccessibility = 32
+  case allowsContentCopying = 16
+  case allowsDocumentAssembly = 8
+  case allowsDocumentChanges = 4
+  case allowsFormFieldEntry = 128
+  case allowsHighQualityPrinting = 2
+  case allowsLowQualityPrinting = 1
 }
 public enum PDFSelectionGranularity: UInt, Sendable {
-  case character
-  case line
-  case word
+  case character = 0
+  case line = 2
+  case word = 1
 }

@@ -450,25 +450,25 @@ public struct NFCReaderError: CustomNSError, Hashable, Sendable {
   public static var readerErrorIneligible: NFCReaderError.Code { .readerErrorIneligible }
 }
 public enum NFCFeliCaEncryptionId: Int, Sendable {
-  case AES
-  case AES_DES
+  case AES = 79
+  case AES_DES = 65
   public static var aes: NFCFeliCaEncryptionId { .AES }
   public static var aes_des: NFCFeliCaEncryptionId { .AES }
 }
 public enum NFCFeliCaPollingRequestCode: Int, Sendable {
-  case communicationPerformance
-  case noRequest
-  case systemCode
+  case communicationPerformance = 2
+  case noRequest = 0
+  case systemCode = 1
   public static var PollingRequestCodeNoRequest: NFCFeliCaPollingRequestCode { .communicationPerformance }
   public static var PollingRequestCodeSystemCode: NFCFeliCaPollingRequestCode { .communicationPerformance }
   public static var PollingRequestCodeCommunicationPerformance: NFCFeliCaPollingRequestCode { .communicationPerformance }
 }
 public enum NFCFeliCaPollingTimeSlot: Int, Sendable {
-  case max1
-  case max16
-  case max2
-  case max4
-  case max8
+  case max1 = 0
+  case max16 = 15
+  case max2 = 1
+  case max4 = 3
+  case max8 = 7
   public static var PollingTimeSlotMax1: NFCFeliCaPollingTimeSlot { .max1 }
   public static var PollingTimeSlotMax2: NFCFeliCaPollingTimeSlot { .max1 }
   public static var PollingTimeSlotMax4: NFCFeliCaPollingTimeSlot { .max1 }
@@ -480,27 +480,27 @@ public struct NFCISO15693RequestFlag: OptionSet, @unchecked Sendable {
   public init(rawValue: UInt8) { self.rawValue = rawValue }
   public static let RequestFlagDualSubCarriers = NFCISO15693RequestFlag(rawValue: 1 << 0)
   public static let RequestFlagHighDataRate = NFCISO15693RequestFlag(rawValue: 1 << 1)
-  public static let RequestFlagProtocolExtension = NFCISO15693RequestFlag(rawValue: 1 << 2)
-  public static let RequestFlagSelect = NFCISO15693RequestFlag(rawValue: 1 << 3)
-  public static let RequestFlagAddress = NFCISO15693RequestFlag(rawValue: 1 << 4)
-  public static let RequestFlagOption = NFCISO15693RequestFlag(rawValue: 1 << 5)
-  public static let address = NFCISO15693RequestFlag(rawValue: 1 << 6)
+  public static let RequestFlagProtocolExtension = NFCISO15693RequestFlag(rawValue: 8)
+  public static let RequestFlagSelect = NFCISO15693RequestFlag(rawValue: 16)
+  public static let RequestFlagAddress = NFCISO15693RequestFlag(rawValue: 32)
+  public static let RequestFlagOption = NFCISO15693RequestFlag(rawValue: 64)
+  public static let address = NFCISO15693RequestFlag(rawValue: 32)
   public static let commandSpecificBit8 = NFCISO15693RequestFlag(rawValue: 1 << 7)
-  public static let dualSubCarriers = NFCISO15693RequestFlag(rawValue: 1 << 8)
-  public static let highDataRate = NFCISO15693RequestFlag(rawValue: 1 << 9)
-  public static let option = NFCISO15693RequestFlag(rawValue: 1 << 10)
-  public static let protocolExtension = NFCISO15693RequestFlag(rawValue: 1 << 11)
-  public static let select = NFCISO15693RequestFlag(rawValue: 1 << 12)
+  public static let dualSubCarriers = NFCISO15693RequestFlag(rawValue: 1)
+  public static let highDataRate = NFCISO15693RequestFlag(rawValue: 2)
+  public static let option = NFCISO15693RequestFlag(rawValue: 64)
+  public static let protocolExtension = NFCISO15693RequestFlag(rawValue: 8)
+  public static let select = NFCISO15693RequestFlag(rawValue: 16)
 }
 public struct NFCISO15693ResponseFlag: OptionSet, @unchecked Sendable {
   public let rawValue: UInt8
   public init(rawValue: UInt8) { self.rawValue = rawValue }
-  public static let blockSecurityStatusBit5 = NFCISO15693ResponseFlag(rawValue: 1 << 0)
-  public static let blockSecurityStatusBit6 = NFCISO15693ResponseFlag(rawValue: 1 << 1)
-  public static let error = NFCISO15693ResponseFlag(rawValue: 1 << 2)
-  public static let finalResponse = NFCISO15693ResponseFlag(rawValue: 1 << 3)
-  public static let protocolExtension = NFCISO15693ResponseFlag(rawValue: 1 << 4)
-  public static let responseBufferValid = NFCISO15693ResponseFlag(rawValue: 1 << 5)
+  public static let blockSecurityStatusBit5 = NFCISO15693ResponseFlag(rawValue: 16)
+  public static let blockSecurityStatusBit6 = NFCISO15693ResponseFlag(rawValue: 32)
+  public static let error = NFCISO15693ResponseFlag(rawValue: 1)
+  public static let finalResponse = NFCISO15693ResponseFlag(rawValue: 4)
+  public static let protocolExtension = NFCISO15693ResponseFlag(rawValue: 8)
+  public static let responseBufferValid = NFCISO15693ResponseFlag(rawValue: 2)
   public static let waitTimeExtension = NFCISO15693ResponseFlag(rawValue: 1 << 6)
 }
 extension NFCVASResponse { public enum ErrorCode: Int, Sendable {
@@ -578,6 +578,6 @@ public struct NFCISO15693SystemInfo: @unchecked Sendable {
   public var uniqueIdentifier: Data = Data()
   init() {}
 }
-public let NFCISO15693TagResponseErrorKey: String = "NFCISO15693TagResponseErrorKey"
-public let NFCErrorDomain: String = "NFCErrorDomain"
-public let NFCTagResponseUnexpectedLengthErrorKey: String = "NFCTagResponseUnexpectedLengthErrorKey"
+public let NFCISO15693TagResponseErrorKey: String = "ISO15693TagResponseErrorCode"
+public let NFCErrorDomain: String = "NFCError"
+public let NFCTagResponseUnexpectedLengthErrorKey: String = "TagResponseInvalidLength"

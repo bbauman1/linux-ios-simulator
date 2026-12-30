@@ -322,7 +322,7 @@ public struct SCNHitTestOption: RawRepresentable, Hashable, Sendable {
   public init(rawValue: String) { self.rawValue = rawValue }
   public static let firstFoundOnly = Self(rawValue: "kHitTestFirstFoundOnly"), sortResults = Self(rawValue: "kHitTestSortResults"), clipToZRange = Self(rawValue: "kHitTestClipToZRange"), backFaceCulling = Self(rawValue: "kHitTestBackFaceCulling")
   public static let boundingBoxOnly = Self(rawValue: "kHitTestBoundingBoxOnly"), ignoreChildNodes = Self(rawValue: "kHitTestIgnoreChildNodes"), rootNode = Self(rawValue: "kHitTestRootNode"), ignoreHiddenNodes = Self(rawValue: "kHitTestSkipHiddenNode")
-  public static let categoryBitMask = Self(rawValue: "kHitTestCategoryBitMask"), searchMode = Self(rawValue: "kHitTestSearchMode"), ignoreLightArea = Self(rawValue: "kHitTestIgnoreLightArea")
+  public static let categoryBitMask = Self(rawValue: "kHitTestCategoryBitMask"), searchMode = Self(rawValue: "kHitTestSearchMode"), ignoreLightArea = Self(rawValue: "kHitTestResultIgnoreLightArea")
 }
 public enum SCNHitTestSearchMode: Int, Sendable { case closest, all, any }
 open class SCNHitTestResult: NSObject {

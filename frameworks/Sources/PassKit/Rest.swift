@@ -32,23 +32,23 @@ extension PKPaymentAuthorizationControllerDelegate {
 public protocol PKPaymentAuthorizationViewControllerDelegate: NSObjectProtocol {
 }
 public enum PKPaymentButtonType: Int, Sendable {
-  case plain
-  case buy
-  case addMoney
-  case book
-  case checkout
-  case `continue`
-  case contribute
-  case donate
-  case inStore
-  case order
-  case reload
-  case rent
-  case setUp
-  case subscribe
-  case support
-  case tip
-  case topUp
+  case plain = 0
+  case buy = 1
+  case addMoney = 9
+  case book = 6
+  case checkout = 5
+  case `continue` = 16
+  case contribute = 14
+  case donate = 4
+  case inStore = 3
+  case order = 11
+  case reload = 8
+  case rent = 12
+  case setUp = 2
+  case subscribe = 7
+  case support = 13
+  case tip = 15
+  case topUp = 10
 }
 public enum PKPaymentButtonStyle: Int, Sendable {
   case white
@@ -147,8 +147,8 @@ open class PKDateComponentsRange: NSObject, @unchecked Sendable {
   public convenience init?(startDateComponents: DateComponents, endDateComponents: DateComponents) { self.init(); self.startDateComponents = startDateComponents; self.endDateComponents = endDateComponents }
 }
 public enum PKShippingContactEditingMode: UInt, Sendable {
-  case available
-  case storePickup
+  case available = 1
+  case storePickup = 2
   public static var enabled: PKShippingContactEditingMode { .available }
 }
 public struct PKAddressField: OptionSet, @unchecked Sendable {
@@ -158,7 +158,7 @@ public struct PKAddressField: OptionSet, @unchecked Sendable {
   public static let phone = PKAddressField(rawValue: 1 << 1)
   public static let email = PKAddressField(rawValue: 1 << 2)
   public static let name = PKAddressField(rawValue: 1 << 3)
-  public static let all = PKAddressField(rawValue: 1 << 4)
+  public static let all = PKAddressField(rawValue: 15)
 }
 extension PKPaymentRequest { public enum ApplePayLaterAvailability: Sendable {
   case unavailable(PKPaymentRequest.ApplePayLaterAvailability.Reason)
@@ -247,9 +247,9 @@ open class PKBarcodeEventConfigurationRequest: NSObject, @unchecked Sendable {
   open var configurationData: Data = Data()
 }
 public enum PKBarcodeEventConfigurationDataType: Int, Sendable {
-  case signingCertificate
-  case signingKeyMaterial
-  case unknown
+  case signingCertificate = 2
+  case signingKeyMaterial = 1
+  case unknown = 0
 }
 open class PKBarcodeEventMetadataRequest: NSObject, @unchecked Sendable {
   open var deviceAccountIdentifier: String = ""
@@ -293,7 +293,7 @@ extension PKDisbursementError { public enum Code: Int, Sendable {
 public struct PKDisbursementErrorKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let contactFieldUserInfoKey = PKDisbursementErrorKey(rawValue: "contactFieldUserInfoKey")
+  public static let contactFieldUserInfoKey = PKDisbursementErrorKey(rawValue: "PKDisbursementErrorContactField")
 }
 public struct PKPaymentError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
@@ -319,8 +319,8 @@ extension PKPaymentError { public enum Code: Int, Sendable {
 public struct PKPaymentErrorKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let postalAddressUserInfoKey = PKPaymentErrorKey(rawValue: "postalAddressUserInfoKey")
-  public static let contactFieldUserInfoKey = PKPaymentErrorKey(rawValue: "contactFieldUserInfoKey")
+  public static let postalAddressUserInfoKey = PKPaymentErrorKey(rawValue: "PKPaymentErrorPostalAddress")
+  public static let contactFieldUserInfoKey = PKPaymentErrorKey(rawValue: "PKPaymentErrorContactField")
 }
 public enum PKApplePayLaterAvailability: Int, Sendable {
   case available
@@ -416,17 +416,17 @@ public enum PKAutomaticPassPresentationSuppressionResult: UInt, Sendable {
 public struct PKPassLibraryNotificationKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let addedPassesUserInfoKey = PKPassLibraryNotificationKey(rawValue: "addedPassesUserInfoKey")
-  public static let passTypeIdentifierUserInfoKey = PKPassLibraryNotificationKey(rawValue: "passTypeIdentifierUserInfoKey")
-  public static let recoveredPassesUserInfoKey = PKPassLibraryNotificationKey(rawValue: "recoveredPassesUserInfoKey")
-  public static let removedPassInfosUserInfoKey = PKPassLibraryNotificationKey(rawValue: "removedPassInfosUserInfoKey")
-  public static let replacementPassesUserInfoKey = PKPassLibraryNotificationKey(rawValue: "replacementPassesUserInfoKey")
-  public static let serialNumberUserInfoKey = PKPassLibraryNotificationKey(rawValue: "serialNumberUserInfoKey")
+  public static let addedPassesUserInfoKey = PKPassLibraryNotificationKey(rawValue: "PKPassLibraryAddedPassesUserInfo")
+  public static let passTypeIdentifierUserInfoKey = PKPassLibraryNotificationKey(rawValue: "PKPassLibraryPassTypeIdentifierUserInfo")
+  public static let recoveredPassesUserInfoKey = PKPassLibraryNotificationKey(rawValue: "PKPassLibraryRecoveredPassesUserInfoKey")
+  public static let removedPassInfosUserInfoKey = PKPassLibraryNotificationKey(rawValue: "PKPassLibraryRemovedPassInfosUserInfo")
+  public static let replacementPassesUserInfoKey = PKPassLibraryNotificationKey(rawValue: "PKPassLibraryReplacementPassesUserInfo")
+  public static let serialNumberUserInfoKey = PKPassLibraryNotificationKey(rawValue: "PKPassLibrarySerialNumberUserInfo")
 }
 public struct PKPassLibraryNotificationName: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let PKPassLibraryDidChange = PKPassLibraryNotificationName(rawValue: "PKPassLibraryDidChange")
+  public static let PKPassLibraryDidChange = PKPassLibraryNotificationName(rawValue: "PKPassLibraryDidChangeNotification")
   public static let PKPassLibraryRemotePaymentPassesDidChange = PKPassLibraryNotificationName(rawValue: "PKPassLibraryRemotePaymentPassesDidChange")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
@@ -478,9 +478,9 @@ extension PKShareablePassMetadata { open class Preview: NSObject, @unchecked Sen
   public convenience init(templateIdentifier: String) { self.init() }
 } }
 public enum PKShareSecureElementPassResult: Int, Sendable {
-  case canceled
-  case failed
-  case shared
+  case canceled = 0
+  case failed = 2
+  case shared = 1
 }
 open class PKIdentityPhotoIDDescriptor: NSObject, @unchecked Sendable {
 }
@@ -694,12 +694,12 @@ open class PKAddPaymentPassRequestConfiguration: NSObject, @unchecked Sendable {
 public struct PKEncryptionScheme: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let ECC_V2 = PKEncryptionScheme(rawValue: "ECC_V2")
-  public static let RSA_V2 = PKEncryptionScheme(rawValue: "RSA_V2")
+  public static let ECC_V2 = PKEncryptionScheme(rawValue: "EV_ECC_v2")
+  public static let RSA_V2 = PKEncryptionScheme(rawValue: "EV_RSA_v2")
 }
 public enum PKAddPaymentPassStyle: Int, Sendable {
-  case access
-  case payment
+  case access = 1
+  case payment = 0
 }
 open class PKTransitPassProperties: NSObject, @unchecked Sendable {
   open var expirationDate: Date? = nil
@@ -800,10 +800,10 @@ extension PKVehicleConnectionDelegate {
   public func sessionDidReceive(_ a: Data) {  }
 }
 public enum PKVehicleConnectionSessionConnectionState: Int, Sendable {
-  case connected
-  case connecting
-  case disconnected
-  case failedToConnect
+  case connected = 1
+  case connecting = 2
+  case disconnected = 0
+  case failedToConnect = 3
 }
 open class PKIssuerProvisioningExtensionHandler: NSObject, @unchecked Sendable {
   open func status(completion: @escaping (PKIssuerProvisioningExtensionStatus) -> Void) { _idle() }
@@ -830,8 +830,8 @@ extension PKIssuerProvisioningExtensionAuthorizationProviding {
   public var completionHandler: ((PKIssuerProvisioningExtensionAuthorizationResult) -> Void)? { nil }
 }
 public enum PKIssuerProvisioningExtensionAuthorizationResult: Int, Sendable {
-  case authorized
-  case canceled
+  case authorized = 1
+  case canceled = 0
 }
 extension PKPassKitError {
   public static var invalidDataError: PKPassKitError.Code { .invalidDataError }
@@ -906,9 +906,9 @@ extension PKShareSecureElementPassError { public enum Code: Int, Sendable {
   case unknownError
 } }
 public enum PKVehicleConnectionErrorCode: Int, Sendable {
-  case sessionNotActive
-  case sessionUnableToStart
-  case unknown
+  case sessionNotActive = 2
+  case sessionUnableToStart = 1
+  case unknown = 0
 }
 public enum PayWithApplePayButtonPaymentAuthorizationPhase: Sendable {
   case didFinish
@@ -935,8 +935,8 @@ public struct PayLaterViewDisplayStyle: @unchecked Sendable {
 public protocol PKPayLaterViewDelegate: NSObjectProtocol {
 }
 public enum PKPayLaterAction: Int, Sendable {
-  case calculator
-  case learnMore
+  case calculator = 1
+  case learnMore = 0
 }
 public enum PKPayLaterDisplayStyle: Int, Sendable {
   case standard

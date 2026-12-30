@@ -48,12 +48,12 @@ var unmanaged: Bool {
 }
 
 public struct CIImageOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-  public static let applyOrientationProperty = Self(rawValue: "kCIImageApplyOrientationProperty"), colorSpace = Self(rawValue: "kCIImageColorSpace"), properties = Self(rawValue: "kCIImageProperties")
+  public static let applyOrientationProperty = Self(rawValue: "kCIImageApplyOrientationProperty"), colorSpace = Self(rawValue: "CIImageColorSpace"), properties = Self(rawValue: "CIImageProperties")
   // Pictures have 8 bits per color here, and are kept once drawn, so these change nothing
   public static let cacheImmediately = Self(rawValue: "kCIImageCacheImmediately"), toneMapHDRtoSDR = Self(rawValue: "kCIImageToneMapHDRtoSDR"), expandToHDR = Self(rawValue: "kCIImageExpandToHDR") }
 public struct CIFormat: RawRepresentable, Hashable, Sendable { public let rawValue: Int32; public init(rawValue: Int32) { self.rawValue = rawValue }
-  public static let ARGB8 = Self(rawValue: 1), BGRA8 = Self(rawValue: 2), RGBA8 = Self(rawValue: 3), RGBAh = Self(rawValue: 4), RGBAf = Self(rawValue: 5), ABGR8 = Self(rawValue: 6), R8 = Self(rawValue: 7), Rh = Self(rawValue: 8), Rf = Self(rawValue: 9)
-  public static let RG8 = Self(rawValue: 10), RGh = Self(rawValue: 11), RGf = Self(rawValue: 12), A8 = Self(rawValue: 13), L8 = Self(rawValue: 14), R16 = Self(rawValue: 15), RGBA16 = Self(rawValue: 16) }
+  public static let ARGB8 = Self(rawValue: 265), BGRA8 = Self(rawValue: 266), RGBA8 = Self(rawValue: 264), RGBAh = Self(rawValue: 2056), RGBAf = Self(rawValue: 2312), ABGR8 = Self(rawValue: 267), R8 = Self(rawValue: 261), Rh = Self(rawValue: 2053), Rf = Self(rawValue: 2309)
+  public static let RG8 = Self(rawValue: 262), RGh = Self(rawValue: 2054), RGf = Self(rawValue: 2310), A8 = Self(rawValue: 257), L8 = Self(rawValue: 259), R16 = Self(rawValue: 1797), RGBA16 = Self(rawValue: 1800) }
 
 public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   public let extent: CGRect
@@ -280,8 +280,8 @@ public final class CIVector: NSObject, @unchecked Sendable {
 }
 
 public struct CIContextOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-  public static let useSoftwareRenderer = Self(rawValue: "kCIContextUseSoftwareRenderer"), priorityRequestLow = Self(rawValue: "kCIContextPriorityRequestLow"), workingColorSpace = Self(rawValue: "kCIContextWorkingColorSpace"), outputColorSpace = Self(rawValue: "kCIContextOutputColorSpace")
-  public static let workingFormat = Self(rawValue: "kCIContextWorkingFormat"), cacheIntermediates = Self(rawValue: "kCIContextCacheIntermediates"), highQualityDownsample = Self(rawValue: "kCIContextHighQualityDownsample"), allowLowPower = Self(rawValue: "kCIContextAllowLowPower"), name = Self(rawValue: "kCIContextName") }
+  public static let useSoftwareRenderer = Self(rawValue: "software_renderer"), priorityRequestLow = Self(rawValue: "priority_request_low"), workingColorSpace = Self(rawValue: "working_color_space"), outputColorSpace = Self(rawValue: "output_color_space")
+  public static let workingFormat = Self(rawValue: "working_format"), cacheIntermediates = Self(rawValue: "kCIContextCacheIntermediates"), highQualityDownsample = Self(rawValue: "high_quality_downsample"), allowLowPower = Self(rawValue: "kCIContextAllowLowPower"), name = Self(rawValue: "kCIContextName") }
 public struct CIImageRepresentationOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue } }
 /// Draws on the processor.
 public final class CIContext: NSObject, @unchecked Sendable {

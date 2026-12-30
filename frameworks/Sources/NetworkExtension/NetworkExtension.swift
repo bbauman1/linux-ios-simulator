@@ -19,24 +19,24 @@ open class NEHotspotConfigurationManager: NSObject, @unchecked Sendable {
   open func getConfiguredSSIDs() async -> [String] { await withCheckedContinuation { (done: CheckedContinuation<[String], Never>) in getConfiguredSSIDs(completionHandler: { x in done.resume(returning: x) }) } }
 }
 public enum NEHotspotConfigurationError: Int, Swift.Error, Sendable {
-  case invalid
-  case invalidSSID
-  case invalidWPAPassphrase
-  case invalidWEPPassphrase
-  case invalidEAPSettings
-  case invalidHS20Settings
-  case invalidHS20DomainName
-  case invalidSSIDPrefix
-  case userDenied
-  case `internal`
-  case pending
-  case systemConfiguration
-  case unknown
-  case joinOnceNotSupported
-  case alreadyAssociated
-  case applicationIsNotInForeground
-  case systemDenied
-  case userUnauthorized
+  case invalid = 0
+  case invalidSSID = 1
+  case invalidWPAPassphrase = 2
+  case invalidWEPPassphrase = 3
+  case invalidEAPSettings = 4
+  case invalidHS20Settings = 5
+  case invalidHS20DomainName = 6
+  case invalidSSIDPrefix = 15
+  case userDenied = 7
+  case `internal` = 8
+  case pending = 9
+  case systemConfiguration = 10
+  case unknown = 11
+  case joinOnceNotSupported = 12
+  case alreadyAssociated = 13
+  case applicationIsNotInForeground = 14
+  case systemDenied = 17
+  case userUnauthorized = 16
 }
 open class NEHotspotConfiguration: NSObject, @unchecked Sendable {
   open var ssid: String = ""
@@ -149,9 +149,9 @@ public enum NEHotspotNetworkSecurityType: Int, Sendable {
   case unknown
 }
 public enum NEHotspotHelperConfidence: Int, Sendable {
-  case high
-  case low
-  case none
+  case high = 2
+  case low = 1
+  case none = 0
 }
 open class NWTCPConnection: NSObject, @unchecked Sendable {
   open var state: NWTCPConnectionState = .invalid
@@ -343,42 +343,42 @@ open class NEVPNIKEv2SecurityAssociationParameters: NSObject, @unchecked Sendabl
   open var postQuantumKeyExchangeMethods: [NEVPNIKEv2PostQuantumKeyExchangeMethod] = []
 }
 public enum NEVPNIKEv2EncryptionAlgorithm: Int, Sendable {
-  case algorithmAES128
-  case algorithmAES256
-  case algorithmAES128GCM
-  case algorithmAES256GCM
-  case algorithmChaCha20Poly1305
+  case algorithmAES128 = 3
+  case algorithmAES256 = 4
+  case algorithmAES128GCM = 5
+  case algorithmAES256GCM = 6
+  case algorithmChaCha20Poly1305 = 7
 }
 public enum NEVPNIKEv2IntegrityAlgorithm: Int, Sendable {
-  case SHA256
-  case SHA384
-  case SHA512
+  case SHA256 = 3
+  case SHA384 = 4
+  case SHA512 = 5
 }
 public enum NEVPNIKEv2DiffieHellmanGroup: Int, Sendable {
-  case groupInvalid
-  case group14
-  case group15
-  case group16
-  case group17
-  case group18
-  case group19
-  case group20
-  case group21
-  case group31
-  case group32
+  case groupInvalid = 0
+  case group14 = 14
+  case group15 = 15
+  case group16 = 16
+  case group17 = 17
+  case group18 = 18
+  case group19 = 19
+  case group20 = 20
+  case group21 = 21
+  case group31 = 31
+  case group32 = 32
 }
 public enum NEVPNIKEv2PostQuantumKeyExchangeMethod: Int, Sendable {
-  case method36
-  case method37
-  case methodNone
+  case method36 = 36
+  case method37 = 37
+  case methodNone = 0
 }
 public enum NEVPNIKEv2CertificateType: Int, Sendable {
-  case RSA
-  case ECDSA256
-  case ECDSA384
-  case ECDSA521
-  case ed25519
-  case RSAPSS
+  case RSA = 1
+  case ECDSA256 = 2
+  case ECDSA384 = 3
+  case ECDSA521 = 4
+  case ed25519 = 5
+  case RSAPSS = 6
 }
 public enum NEVPNIKEv2TLSVersion: Int, Sendable {
   case versionDefault
@@ -445,8 +445,8 @@ open class NEEvaluateConnectionRule: NSObject, @unchecked Sendable {
   public convenience init(matchDomains: [String], andAction: NEEvaluateConnectionRuleAction) { self.init(); self.matchDomains = matchDomains }
 }
 public enum NEEvaluateConnectionRuleAction: Int, Sendable {
-  case connectIfNeeded
-  case neverConnect
+  case connectIfNeeded = 1
+  case neverConnect = 2
 }
 open class NEOnDemandRule: NSObject, @unchecked Sendable {
   open var dnsSearchDomainMatch: [String]? = nil
@@ -463,10 +463,10 @@ public enum NEOnDemandRuleInterfaceType: Int, Sendable {
   case cellular
 }
 public enum NEOnDemandRuleAction: Int, Sendable {
-  case connect
-  case disconnect
-  case evaluateConnection
-  case ignore
+  case connect = 1
+  case disconnect = 2
+  case evaluateConnection = 3
+  case ignore = 4
 }
 public enum NEVPNStatus: Int, Sendable {
   case invalid = 0
@@ -586,9 +586,9 @@ open class NEDNSSettings: NSObject, @unchecked Sendable {
   public convenience init(servers: [String]) { self.init(); self.servers = servers }
 }
 public enum NEDNSProtocol: Int, Sendable {
-  case cleartext
-  case TLS
-  case HTTPS
+  case cleartext = 1
+  case TLS = 2
+  case HTTPS = 3
 }
 open class NEProxySettings: NSObject, @unchecked Sendable {
   open var autoProxyConfigurationEnabled: Bool = false
@@ -632,14 +632,14 @@ open class NEPacket: NSObject, @unchecked Sendable {
   public convenience init(data: Data, protocolFamily: sa_family_t) { self.init(); self.data = data; self.protocolFamily = protocolFamily }
 }
 public enum NETrafficDirection: Int, Sendable {
-  case inbound
-  case outbound
-  case `any`
+  case inbound = 1
+  case outbound = 2
+  case `any` = 0
 }
 public enum NETunnelProviderRoutingMethod: Int, Sendable {
-  case destinationIP
-  case sourceApplication
-  case networkRule
+  case destinationIP = 1
+  case sourceApplication = 2
+  case networkRule = "networkRule"
 }
 open class NETunnelProviderProtocol: NEVPNProtocol, @unchecked Sendable {
   open var providerConfiguration: [String : Any]? = nil
@@ -778,10 +778,10 @@ open class NERelayManager: NSObject, @unchecked Sendable {
   open func getLastClientErrors(_ a: TimeInterval) async -> [any Error]? { await withCheckedContinuation { (done: CheckedContinuation<[any Error]?, Never>) in getLastClientErrors(a, completionHandler: { x in done.resume(returning: x) }) } }
 }
 public enum NERelayManagerError: Int, Swift.Error, Sendable {
-  case configurationInvalid
-  case configurationDisabled
-  case configurationStale
-  case configurationCannotBeRemoved
+  case configurationInvalid = 1
+  case configurationDisabled = 2
+  case configurationStale = 3
+  case configurationCannotBeRemoved = 4
 }
 open class NERelay: NSObject, @unchecked Sendable {
   open var http3RelayURL: URL? = nil
@@ -850,12 +850,12 @@ open class NEFilterProvider: NEProvider, @unchecked Sendable {
   open func stopFilter(with: NEProviderStopReason) async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in stopFilter(with: with, completionHandler: { done.resume(returning: ()) }) } }
 }
 public enum NEFilterManagerError: Int, Swift.Error, Sendable {
-  case configurationInvalid
-  case configurationDisabled
-  case configurationStale
-  case configurationCannotBeRemoved
-  case configurationPermissionDenied
-  case configurationInternalError
+  case configurationInvalid = 1
+  case configurationDisabled = 2
+  case configurationStale = 3
+  case configurationCannotBeRemoved = 4
+  case configurationPermissionDenied = 5
+  case configurationInternalError = 6
 }
 open class NEFilterFlow: NSObject, @unchecked Sendable {
   open var url: URL? = nil
@@ -1107,10 +1107,10 @@ open class NEDNSSettingsManager: NSObject, @unchecked Sendable {
   open func removeFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum NEDNSSettingsManagerError: Int, Swift.Error, Sendable {
-  case configurationInvalid
-  case configurationDisabled
-  case configurationStale
-  case configurationCannotBeRemoved
+  case configurationInvalid = 1
+  case configurationDisabled = 2
+  case configurationStale = 3
+  case configurationCannotBeRemoved = 4
 }
 open class NEDNSOverHTTPSSettings: NEDNSSettings, @unchecked Sendable {
   open var serverURL: URL? = nil
@@ -1144,10 +1144,10 @@ open class NEDNSProxyManager: NSObject, @unchecked Sendable {
   open func removeFromPreferences() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeFromPreferences(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum NEDNSProxyManagerError: Int, Swift.Error, Sendable {
-  case configurationInvalid
-  case configurationDisabled
-  case configurationStale
-  case configurationCannotBeRemoved
+  case configurationInvalid = 1
+  case configurationDisabled = 2
+  case configurationStale = 3
+  case configurationCannotBeRemoved = 4
 }
 open class NEDNSProxyProviderProtocol: NEVPNProtocol, @unchecked Sendable {
   open var providerConfiguration: [String : Any]? = nil
@@ -1245,35 +1245,35 @@ public struct NEVPNError: CustomNSError, Hashable, Sendable {
   public static var configurationUnknown: NEVPNError.Code { .configurationUnknown }
 }
 public enum NERelayManagerClientError: Int, Swift.Error, Sendable {
-  case certificateExpired
-  case certificateInvalid
-  case certificateMissing
-  case dnsFailed
-  case none
-  case other
-  case pvDConfigurationTruncated
-  case serverCertificateExpired
-  case serverCertificateInvalid
-  case serverDisconnected
-  case serverUnreachable
+  case certificateExpired = 7
+  case certificateInvalid = 6
+  case certificateMissing = 5
+  case dnsFailed = 2
+  case none = 1
+  case other = 10
+  case pvDConfigurationTruncated = 11
+  case serverCertificateExpired = 9
+  case serverCertificateInvalid = 8
+  case serverDisconnected = 4
+  case serverUnreachable = 3
 }
 public let NEHotspotConfigurationErrorDomain: String = "NEHotspotConfigurationErrorDomain"
-public let kNEHotspotHelperOptionDisplayName: String = "kNEHotspotHelperOptionDisplayName"
+public let kNEHotspotHelperOptionDisplayName: String = "DisplayName"
 public let NEVPNErrorDomain: String = "NEVPNErrorDomain"
-public let NEVPNConnectionStartOptionUsername: String = "NEVPNConnectionStartOptionUsername"
-public let NEVPNConnectionStartOptionPassword: String = "NEVPNConnectionStartOptionPassword"
+public let NEVPNConnectionStartOptionUsername: String = "AuthName"
+public let NEVPNConnectionStartOptionPassword: String = "AuthPassword"
 public let NEVPNConnectionErrorDomain: String = "NEVPNConnectionErrorDomain"
 public let NETunnelProviderErrorDomain: String = "NETunnelProviderErrorDomain"
-public let NEAppProxyErrorDomain: String = "NEAppProxyErrorDomain"
+public let NEAppProxyErrorDomain: String = "NEAppProxyFlowErrorDomain"
 public let NERelayErrorDomain: String = "NERelayErrorDomain"
-public let NEFilterProviderRemediationMapRemediationButtonTexts: String = "NEFilterProviderRemediationMapRemediationButtonTexts"
-public let NEFilterProviderRemediationMapRemediationURLs: String = "NEFilterProviderRemediationMapRemediationURLs"
-public let NEFilterProviderRemediationURLFlowURL: String = "NEFilterProviderRemediationURLFlowURL"
-public let NEFilterProviderRemediationURLFlowURLHostname: String = "NEFilterProviderRemediationURLFlowURLHostname"
-public let NEFilterProviderRemediationURLOrganization: String = "NEFilterProviderRemediationURLOrganization"
-public let NEFilterProviderRemediationURLUsername: String = "NEFilterProviderRemediationURLUsername"
+public let NEFilterProviderRemediationMapRemediationButtonTexts: String = "RemediationMapRemediationButtonText"
+public let NEFilterProviderRemediationMapRemediationURLs: String = "RemediationMapRemediationURL"
+public let NEFilterProviderRemediationURLFlowURL: String = "NE_FLOW_URL"
+public let NEFilterProviderRemediationURLFlowURLHostname: String = "NE_FLOW_HOSTNAME"
+public let NEFilterProviderRemediationURLOrganization: String = "NE_ORGANIZATION"
+public let NEFilterProviderRemediationURLUsername: String = "NE_USERNAME"
 public let NEFilterErrorDomain: String = "NEFilterErrorDomain"
-public let NEFilterFlowBytesMax: UInt64 = 0
+public let NEFilterFlowBytesMax: UInt64 = 18446744073709551615
 public let NEDNSSettingsErrorDomain: String = "NEDNSSettingsErrorDomain"
 public let NEDNSProxyErrorDomain: String = "NEDNSProxyErrorDomain"
 public let NEAppPushErrorDomain: String = "NEAppPushErrorDomain"

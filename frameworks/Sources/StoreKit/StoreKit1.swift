@@ -241,4 +241,4 @@ open class SKAdNetwork: NSObject {
 }
 
 /// Apple's sheets with a product page. Loading one fails, because there is no App Store.
-public let SKStoreProductParameterITunesItemIdentifier = "id", SKStoreProductParameterProductIdentifier = "productIdentifier", SKStoreProductParameterAffiliateToken = "at", SKStoreProductParameterCampaignToken = "ct"
+public let SKStoreProductParameterITunesItemIdentifier = "id", SKStoreProductParameterProductIdentifier = "offerName", SKStoreProductParameterAffiliateToken = "at", SKStoreProductParameterCampaignToken = "ct"

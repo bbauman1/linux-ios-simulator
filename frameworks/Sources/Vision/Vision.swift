@@ -8,7 +8,7 @@ import ImageIO
 // Vision's types, so that apps compile and open. Only QR codes are recognized: any other request ends without an error and without results,
 // as if the picture had no text or face, and a line on standard error says so once for each kind of request.
 
-public let VNErrorDomain = "com.apple.vis"
+public let VNErrorDomain = "com.apple.Vision"
 public enum VNErrorCode: Int, Error, Sendable { case ok = 0, requestCancelled, invalidFormat, operationFailed, outOfBoundsError, invalidOption, ioError, missingOption, notImplemented, internalError, outOfMemory, unknownError, invalidOperation, invalidImage, invalidArgument, invalidModel, unsupportedRevision, dataUnavailable, timeStampNotFound, unsupportedRequest, timeout }
 public typealias VNConfidence = Float
 public typealias VNRequestCompletionHandler = (VNRequest, (any Error)?) -> Void

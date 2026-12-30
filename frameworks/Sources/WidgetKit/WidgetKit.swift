@@ -3,8 +3,8 @@
 import Foundation
 
 public enum WidgetFamily: Int, CaseIterable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
-    case systemSmall, systemMedium, systemLarge, systemExtraLarge
-    case accessoryCircular = 5, accessoryRectangular, accessoryInline
+    case systemSmall = 0, systemMedium = 1, systemLarge = 2, systemExtraLarge = 3
+    case accessoryCircular = 6, accessoryRectangular = 7, accessoryInline = 8
     public var description: String {
         switch self {
         case .systemSmall: "systemSmall"

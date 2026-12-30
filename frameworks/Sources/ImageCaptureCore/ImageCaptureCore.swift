@@ -87,69 +87,69 @@ open class ICDevice: NSObject, @unchecked Sendable {
   open func requestEject() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in requestEject(completion: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum ICDeviceType: UInt, Sendable {
-  case camera
-  case scanner
+  case camera = 1
+  case scanner = 2
 }
 public enum ICDeviceTypeMask: UInt, Sendable {
-  case camera
-  case scanner
+  case camera = 1
+  case scanner = 2
 }
 public enum ICDeviceLocationType: UInt, Sendable {
-  case bluetooth
-  case bonjour
-  case local
-  case shared
+  case bluetooth = 2048
+  case bonjour = 1024
+  case local = 256
+  case shared = 512
 }
 public enum ICDeviceLocationTypeMask: UInt, Sendable {
-  case bluetooth
-  case bonjour
-  case local
-  case remote
-  case shared
+  case bluetooth = 2048
+  case bonjour = 1024
+  case local = 256
+  case remote = 65024
+  case shared = 512
 }
 public struct ICDeviceLocationOptions: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let descriptionBluetooth = ICDeviceLocationOptions(rawValue: "descriptionBluetooth")
-  public static let descriptionFireWire = ICDeviceLocationOptions(rawValue: "descriptionFireWire")
-  public static let descriptionMassStorage = ICDeviceLocationOptions(rawValue: "descriptionMassStorage")
-  public static let descriptionUSB = ICDeviceLocationOptions(rawValue: "descriptionUSB")
+  public static let descriptionBluetooth = ICDeviceLocationOptions(rawValue: "ICDeviceLocationDescriptionBluetooth")
+  public static let descriptionFireWire = ICDeviceLocationOptions(rawValue: "ICDeviceLocationDescriptionFireWire")
+  public static let descriptionMassStorage = ICDeviceLocationOptions(rawValue: "ICDeviceLocationDescriptionMassStorage")
+  public static let descriptionUSB = ICDeviceLocationOptions(rawValue: "ICDeviceLocationDescriptionUSB")
 }
 public struct ICDeviceTransport: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
   public static let transportTypeBluetooth = ICDeviceTransport(rawValue: "transportTypeBluetooth")
-  public static let transportTypeExFAT = ICDeviceTransport(rawValue: "transportTypeExFAT")
+  public static let transportTypeExFAT = ICDeviceTransport(rawValue: "ICTransportTypeExFAT")
   public static let transportTypeFireWire = ICDeviceTransport(rawValue: "transportTypeFireWire")
-  public static let transportTypeMassStorage = ICDeviceTransport(rawValue: "transportTypeMassStorage")
-  public static let transportTypeProximity = ICDeviceTransport(rawValue: "transportTypeProximity")
-  public static let transportTypeTCPIP = ICDeviceTransport(rawValue: "transportTypeTCPIP")
-  public static let transportTypeUSB = ICDeviceTransport(rawValue: "transportTypeUSB")
+  public static let transportTypeMassStorage = ICDeviceTransport(rawValue: "ICTransportTypeMassStorage")
+  public static let transportTypeProximity = ICDeviceTransport(rawValue: "ICTransportTypeProximity")
+  public static let transportTypeTCPIP = ICDeviceTransport(rawValue: "ICTransportTypeTCPIP")
+  public static let transportTypeUSB = ICDeviceTransport(rawValue: "ICTransportTypeUSB")
 }
 public struct ICDeviceCapability: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let cameraDeviceCanTakePicture = ICDeviceCapability(rawValue: "cameraDeviceCanTakePicture")
-  public static let cameraDeviceCanTakePictureUsingShutterReleaseOnCamera = ICDeviceCapability(rawValue: "cameraDeviceCanTakePictureUsingShutterReleaseOnCamera")
-  public static let cameraDeviceCanDeleteOneFile = ICDeviceCapability(rawValue: "cameraDeviceCanDeleteOneFile")
-  public static let cameraDeviceCanDeleteAllFiles = ICDeviceCapability(rawValue: "cameraDeviceCanDeleteAllFiles")
-  public static let cameraDeviceCanReceiveFile = ICDeviceCapability(rawValue: "cameraDeviceCanReceiveFile")
-  public static let cameraDeviceCanSyncClock = ICDeviceCapability(rawValue: "cameraDeviceCanSyncClock")
-  public static let cameraDeviceCanAcceptPTPCommands = ICDeviceCapability(rawValue: "cameraDeviceCanAcceptPTPCommands")
-  public static let canEjectOrDisconnect = ICDeviceCapability(rawValue: "canEjectOrDisconnect")
-  public static let cameraDeviceSupportsHEIF = ICDeviceCapability(rawValue: "cameraDeviceSupportsHEIF")
+  public static let cameraDeviceCanTakePicture = ICDeviceCapability(rawValue: "ICCameraDeviceCanTakePicture")
+  public static let cameraDeviceCanTakePictureUsingShutterReleaseOnCamera = ICDeviceCapability(rawValue: "ICCameraDeviceCanTakePictureUsingShutterReleaseOnCamera")
+  public static let cameraDeviceCanDeleteOneFile = ICDeviceCapability(rawValue: "ICCameraDeviceCanDeleteOneFile")
+  public static let cameraDeviceCanDeleteAllFiles = ICDeviceCapability(rawValue: "ICCameraDeviceCanDeleteAllFiles")
+  public static let cameraDeviceCanReceiveFile = ICDeviceCapability(rawValue: "ICCameraDeviceCanReceiveFile")
+  public static let cameraDeviceCanSyncClock = ICDeviceCapability(rawValue: "ICCameraDeviceCanSyncClock")
+  public static let cameraDeviceCanAcceptPTPCommands = ICDeviceCapability(rawValue: "ICCameraDeviceCanAcceptPTPCommands")
+  public static let canEjectOrDisconnect = ICDeviceCapability(rawValue: "ICDeviceCanEjectOrDisconnect")
+  public static let cameraDeviceSupportsHEIF = ICDeviceCapability(rawValue: "ICCameraDeviceSupportsHEIF")
 }
 public struct ICSessionOptions: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let enumerationChronologicalOrder = ICSessionOptions(rawValue: "enumerationChronologicalOrder")
+  public static let enumerationChronologicalOrder = ICSessionOptions(rawValue: "ICEnumerationChronologicalOrder")
 }
 public struct ICDeviceStatus: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
   public static let localizedStatusNotificationKey = ICDeviceStatus(rawValue: "localizedStatusNotificationKey")
   public static let statusCodeKey = ICDeviceStatus(rawValue: "statusCodeKey")
-  public static let statusNotificationKey = ICDeviceStatus(rawValue: "statusNotificationKey")
+  public static let statusNotificationKey = ICDeviceStatus(rawValue: "ICStatusNotificationKey")
 }
 public protocol ICDeviceDelegate: NSObjectProtocol {
   func device(_ a: ICDevice, didOpenSessionWithError: (any Error)?)
@@ -207,14 +207,14 @@ public struct ICUploadOption: RawRepresentable, Hashable, @unchecked Sendable {
 public struct ICDownloadOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let downloadsDirectoryURL = ICDownloadOption(rawValue: "downloadsDirectoryURL")
-  public static let saveAsFilename = ICDownloadOption(rawValue: "saveAsFilename")
-  public static let savedFilename = ICDownloadOption(rawValue: "savedFilename")
-  public static let savedAncillaryFiles = ICDownloadOption(rawValue: "savedAncillaryFiles")
-  public static let overwrite = ICDownloadOption(rawValue: "overwrite")
-  public static let deleteAfterSuccessfulDownload = ICDownloadOption(rawValue: "deleteAfterSuccessfulDownload")
-  public static let sidecarFiles = ICDownloadOption(rawValue: "sidecarFiles")
-  public static let truncateAfterSuccessfulDownload = ICDownloadOption(rawValue: "truncateAfterSuccessfulDownload")
+  public static let downloadsDirectoryURL = ICDownloadOption(rawValue: "ICDownloadsDirectoryURL")
+  public static let saveAsFilename = ICDownloadOption(rawValue: "ICSaveAsFilename")
+  public static let savedFilename = ICDownloadOption(rawValue: "ICSavedFilename")
+  public static let savedAncillaryFiles = ICDownloadOption(rawValue: "ICSavedAncillaryFiles")
+  public static let overwrite = ICDownloadOption(rawValue: "ICOverwrite")
+  public static let deleteAfterSuccessfulDownload = ICDownloadOption(rawValue: "ICDeleteAfterSuccessfulDownload")
+  public static let sidecarFiles = ICDownloadOption(rawValue: "ICDownloadSidecarFiles")
+  public static let truncateAfterSuccessfulDownload = ICDownloadOption(rawValue: "ICTruncateAfterSuccessfulDownload")
 }
 public protocol ICCameraDeviceDownloadDelegate: NSObjectProtocol {
   func didDownloadFile(_ a: ICCameraFile, error: (any Error)?, options: [String : Any], contextInfo: UnsafeMutableRawPointer?)
@@ -227,17 +227,17 @@ extension ICCameraDeviceDownloadDelegate {
 public struct ICDeleteResult: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let canceled = ICDeleteResult(rawValue: "canceled")
-  public static let failed = ICDeleteResult(rawValue: "failed")
-  public static let successful = ICDeleteResult(rawValue: "successful")
+  public static let canceled = ICDeleteResult(rawValue: "ICDeleteCanceled")
+  public static let failed = ICDeleteResult(rawValue: "ICDeleteFailed")
+  public static let successful = ICDeleteResult(rawValue: "ICDeleteSuccessful")
 }
 public struct ICDeleteError: RawRepresentable, Hashable, Swift.Error, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let canceled = ICDeleteError(rawValue: "canceled")
-  public static let deviceMissing = ICDeleteError(rawValue: "deviceMissing")
-  public static let fileMissing = ICDeleteError(rawValue: "fileMissing")
-  public static let readOnly = ICDeleteError(rawValue: "readOnly")
+  public static let canceled = ICDeleteError(rawValue: "ICDeleteErrorCanceled")
+  public static let deviceMissing = ICDeleteError(rawValue: "ICDeleteErrorDeviceMissing")
+  public static let fileMissing = ICDeleteError(rawValue: "ICDeleteErrorFileMissing")
+  public static let readOnly = ICDeleteError(rawValue: "ICDeleteErrorReadOnly")
 }
 public protocol ICCameraDeviceDelegate: NSObjectProtocol {
   func deviceDidBecomeReady(withCompleteContentCatalog: ICCameraDevice)
@@ -308,8 +308,8 @@ public struct ICCameraItemMetadataOption: RawRepresentable, Hashable, @unchecked
 public struct ICCameraItemThumbnailOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let imageSourceShouldCache = ICCameraItemThumbnailOption(rawValue: "imageSourceShouldCache")
-  public static let imageSourceThumbnailMaxPixelSize = ICCameraItemThumbnailOption(rawValue: "imageSourceThumbnailMaxPixelSize")
+  public static let imageSourceShouldCache = ICCameraItemThumbnailOption(rawValue: "kCGImageSourceShouldCache")
+  public static let imageSourceThumbnailMaxPixelSize = ICCameraItemThumbnailOption(rawValue: "kCGImageSourceThumbnailMaxPixelSize")
 }
 open class ICCameraFile: ICCameraItem, @unchecked Sendable {
   open var originalFilename: String? = nil
@@ -350,14 +350,14 @@ open class ICCameraFile: ICCameraItem, @unchecked Sendable {
   open func requestSecurityScopedURL() async throws -> URL { try await withCheckedThrowingContinuation { (done: CheckedContinuation<URL, any Error>) in requestSecurityScopedURL(completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 public enum ICEXIFOrientationType: UInt, Sendable {
-  case orientation1
-  case orientation2
-  case orientation3
-  case orientation4
-  case orientation5
-  case orientation6
-  case orientation7
-  case orientation8
+  case orientation1 = 1
+  case orientation2 = 2
+  case orientation3 = 3
+  case orientation4 = 4
+  case orientation5 = 5
+  case orientation6 = 6
+  case orientation7 = 7
+  case orientation8 = 8
 }
 open class ICCameraFolder: ICCameraItem, @unchecked Sendable {
   open var contents: [ICCameraItem]? = nil
@@ -728,14 +728,14 @@ extension ICReturnThumbnailError { public enum Code: Int, Sendable {
 public struct ICAuthorizationStatus: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let authorized = ICAuthorizationStatus(rawValue: "authorized")
-  public static let denied = ICAuthorizationStatus(rawValue: "denied")
-  public static let notDetermined = ICAuthorizationStatus(rawValue: "notDetermined")
-  public static let restricted = ICAuthorizationStatus(rawValue: "restricted")
+  public static let authorized = ICAuthorizationStatus(rawValue: "ICAuthorizationStatusAuthorized")
+  public static let denied = ICAuthorizationStatus(rawValue: "ICAuthorizationStatusDenied")
+  public static let notDetermined = ICAuthorizationStatus(rawValue: "ICAuthorizationStatusNotDetermined")
+  public static let restricted = ICAuthorizationStatus(rawValue: "ICAuthorizationStatusRestricted")
 }
 public enum ICMediaPresentation: UInt, Sendable {
-  case convertedAssets
-  case originalAssets
+  case convertedAssets = 1
+  case originalAssets = 2
 }
 public let ICScannerStatusRequestsOverviewScan: String = "ICScannerStatusRequestsOverviewScan"
 public let ICScannerStatusWarmingUp: String = "ICScannerStatusWarmingUp"
@@ -746,5 +746,5 @@ public let ICButtonTypePrint: String = "ICButtonTypePrint"
 public let ICButtonTypeScan: String = "ICButtonTypeScan"
 public let ICButtonTypeTransfer: String = "ICButtonTypeTransfer"
 public let ICButtonTypeWeb: String = "ICButtonTypeWeb"
-public let ICErrorDomain: String = "ICErrorDomain"
+public let ICErrorDomain: String = "com.apple.ImageCaptureCore"
 public let ICRunLoopMode: String = "ICRunLoopMode"

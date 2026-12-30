@@ -53,7 +53,7 @@ open class SNClassifySoundRequest: NSObject, @unchecked Sendable {
 public struct SNClassifierIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let version1 = SNClassifierIdentifier(rawValue: "version1")
+  public static let version1 = SNClassifierIdentifier(rawValue: "com.apple.SoundAnalysis.classifier.v1")
 }
 public enum SNTimeDurationConstraint: Sendable {
   case durationRange(CMTimeRange)
@@ -87,4 +87,4 @@ extension SNError { public enum Code: Int, Sendable {
   case operationFailed
   case unknownError
 } }
-public let SNErrorDomain: String = "SNErrorDomain"
+public let SNErrorDomain: String = "com.apple.SoundAnalysis"

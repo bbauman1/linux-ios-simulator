@@ -275,8 +275,8 @@ public struct ArchiveHash: OptionSet, @unchecked Sendable {
   public static let crc32 = ArchiveHash(rawValue: 1 << 0)
   public static var maxSize: Int { 0 }
   public static let sha1 = ArchiveHash(rawValue: 1 << 1)
-  public static let sha256 = ArchiveHash(rawValue: 1 << 2)
-  public static let sha384 = ArchiveHash(rawValue: 1 << 3)
-  public static let sha512 = ArchiveHash(rawValue: 1 << 4)
+  public static let sha256 = ArchiveHash(rawValue: 3)
+  public static let sha384 = ArchiveHash(rawValue: 4)
+  public static let sha512 = ArchiveHash(rawValue: 5)
 }
-public let APPLE_ARCHIVE_API_VERSION: Int32 = 0
+public let APPLE_ARCHIVE_API_VERSION: Int32 = 1200

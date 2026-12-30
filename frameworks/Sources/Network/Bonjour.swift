@@ -119,7 +119,7 @@ public final class NWBrowser: @unchecked Sendable, CustomDebugStringConvertible 
             public struct Flags: OptionSet, Hashable, Sendable {
                 public let rawValue: UInt32
                 public init(rawValue: UInt32) { self.rawValue = rawValue }
-                public static let identical = Flags(rawValue: 1), interfaceAdded = Flags(rawValue: 8), interfaceRemoved = Flags(rawValue: 16), metadataChanged = Flags(rawValue: 32)
+                public static let identical = Flags(rawValue: 1), interfaceAdded = Flags(rawValue: 2), interfaceRemoved = Flags(rawValue: 4), metadataChanged = Flags(rawValue: 8)
             }
             case identical, added(Result), removed(Result), changed(old: Result, new: Result, flags: Flags)
             public init(between old: Result?, _ new: Result?) {

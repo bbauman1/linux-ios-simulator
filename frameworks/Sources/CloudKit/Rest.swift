@@ -113,9 +113,9 @@ extension CKSyncEngine.Event { public struct FetchedDatabaseChanges: @unchecked 
   init() {}
 } }
 public enum CKSyncEngineZoneDeletionReason: Int, Sendable {
-  case deleted
-  case encryptedDataReset
-  case purged
+  case deleted = 0
+  case encryptedDataReset = 2
+  case purged = 1
 }
 extension CKSyncEngine.Event { public struct DidFetchChanges: @unchecked Sendable {
   private var _context: CKSyncEngine.FetchChangesContext?; public var context: CKSyncEngine.FetchChangesContext { get { _context ?? CKSyncEngine.FetchChangesContext() } set { _context = newValue } }
@@ -223,8 +223,8 @@ extension CKSyncEngine { public enum PendingRecordZoneChange: Sendable {
   case saveRecord(CKRecord.ID)
 } }
 public enum CKSyncEnginePendingRecordZoneChangeType: Int, Sendable {
-  case deleteRecord
-  case saveRecord
+  case deleteRecord = 1
+  case saveRecord = 0
 }
 extension CKSyncEngine { open class State: NSObject, @unchecked Sendable {
   open var hasPendingUntrackedChanges: Bool = false
@@ -241,8 +241,8 @@ extension CKSyncEngine { public enum PendingDatabaseChange: Sendable, Equatable 
   case saveZone(CKRecordZone)
 } }
 public enum CKSyncEnginePendingDatabaseChangeType: Int, Sendable {
-  case deleteZone
-  case saveZone
+  case deleteZone = 1
+  case saveZone = 0
 }
 extension CKSyncEngine.State { public struct Serialization: @unchecked Sendable {
   init() {}
@@ -349,16 +349,16 @@ open class CKAllowedSharingOptions: NSObject, @unchecked Sendable {
 public struct CKSharingParticipantAccessOption: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let `any` = CKSharingParticipantAccessOption(rawValue: 1 << 0)
-  public static let anyoneWithLink = CKSharingParticipantAccessOption(rawValue: 1 << 1)
-  public static let specifiedRecipientsOnly = CKSharingParticipantAccessOption(rawValue: 1 << 2)
+  public static let `any` = CKSharingParticipantAccessOption(rawValue: 3)
+  public static let anyoneWithLink = CKSharingParticipantAccessOption(rawValue: 1)
+  public static let specifiedRecipientsOnly = CKSharingParticipantAccessOption(rawValue: 2)
 }
 public struct CKSharingParticipantPermissionOption: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let `any` = CKSharingParticipantPermissionOption(rawValue: 1 << 0)
-  public static let readOnly = CKSharingParticipantPermissionOption(rawValue: 1 << 1)
-  public static let readWrite = CKSharingParticipantPermissionOption(rawValue: 1 << 2)
+  public static let `any` = CKSharingParticipantPermissionOption(rawValue: 3)
+  public static let readOnly = CKSharingParticipantPermissionOption(rawValue: 1)
+  public static let readWrite = CKSharingParticipantPermissionOption(rawValue: 2)
 }
 open class CKSystemSharingUIObserver: NSObject, @unchecked Sendable {
   open var systemSharingUIDidSaveShareBlock: ((CKRecord.ID, Result<CKShare, any Error>) -> Void)? = nil
@@ -522,7 +522,7 @@ open class CKShareRequestAccessOperation: NSObject, @unchecked Sendable {
   open var shareURLs: [URL]? = nil
   public convenience init(shareURLs: [URL]) { self.init(); self.shareURLs = shareURLs }
 }
-public let CKOwnerDefaultName: String = "CKOwnerDefaultName"
+public let CKOwnerDefaultName: String = "__defaultOwner__"
 public let CKRecordParentKey: String = "CKRecordParentKey"
 public let CKRecordShareKey: String = "CKRecordShareKey"
 public let CKRecordTypeShare: String = "CKRecordTypeShare"

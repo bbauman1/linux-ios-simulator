@@ -5,8 +5,8 @@ public enum CNEntityType: Int, Sendable { case contacts }
 public enum CNAuthorizationStatus: Int, Sendable { case notDetermined, restricted, denied, authorized, limited }
 
 public let CNErrorDomain = "CNErrorDomain"
-public let CNErrorUserInfoAffectedRecordsKey = "CNErrorUserInfoAffectedRecordsKey"
-public let CNErrorUserInfoAffectedRecordIdentifiersKey = "CNErrorUserInfoAffectedRecordIdentifiersKey"
+public let CNErrorUserInfoAffectedRecordsKey = "CNInvalidRecords"
+public let CNErrorUserInfoAffectedRecordIdentifiersKey = "CNInvalidRecordIdentifiers"
 
 public struct CNError: Error, CustomNSError, LocalizedError, Hashable, Sendable {
     public enum Code: Int, Sendable {

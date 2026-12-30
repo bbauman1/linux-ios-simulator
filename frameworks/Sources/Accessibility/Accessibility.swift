@@ -181,14 +181,14 @@ extension AccessibilityNotification { public struct PageScrolled: @unchecked Sen
 public struct AccessibilityTechnology: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let automation = AccessibilityTechnology(rawValue: "automation")
-  public static let fullKeyboardAccess = AccessibilityTechnology(rawValue: "fullKeyboardAccess")
-  public static let hoverText = AccessibilityTechnology(rawValue: "hoverText")
-  public static let speakScreen = AccessibilityTechnology(rawValue: "speakScreen")
-  public static let switchControl = AccessibilityTechnology(rawValue: "switchControl")
-  public static let voiceControl = AccessibilityTechnology(rawValue: "voiceControl")
-  public static let voiceOver = AccessibilityTechnology(rawValue: "voiceOver")
-  public static let zoom = AccessibilityTechnology(rawValue: "zoom")
+  public static let automation = AccessibilityTechnology(rawValue: "Automation")
+  public static let fullKeyboardAccess = AccessibilityTechnology(rawValue: "FullKeyboardAccess")
+  public static let hoverText = AccessibilityTechnology(rawValue: "HoverText")
+  public static let speakScreen = AccessibilityTechnology(rawValue: "SpeakScreen")
+  public static let switchControl = AccessibilityTechnology(rawValue: "SwitchControl")
+  public static let voiceControl = AccessibilityTechnology(rawValue: "VoiceControl")
+  public static let voiceOver = AccessibilityTechnology(rawValue: "VoiceOver")
+  public static let zoom = AccessibilityTechnology(rawValue: "Zoom")
 }
 open class AccessibilityRequest: NSObject, @unchecked Sendable {
   private var _technology: AccessibilityTechnology?; open var technology: AccessibilityTechnology { get { _technology ?? _missing() } set { _technology = newValue } }

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 public let CSSearchableItemActionType = "com.apple.corespotlightitem"
 public let CSSearchableItemActivityIdentifier = "kCSSearchableItemActivityIdentifier"
-public let CSQueryContinuationActionType = "com.apple.corespotlightquery"
+public let CSQueryContinuationActionType = "com.apple.corespotlightquerycontinuation"
 public let CSSearchQueryString = "kCSSearchQueryString"
 public let CSIndexErrorDomain = "CSIndexErrorDomain"
 

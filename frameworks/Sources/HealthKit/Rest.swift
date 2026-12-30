@@ -60,10 +60,10 @@ extension HKObjectType {
   public static func userAnnotatedMedicationType() -> HKUserAnnotatedMedicationType { _idle(); return HKUserAnnotatedMedicationType() }
 }
 public enum HKVO2MaxTestType: Int, Sendable {
-  case maxExercise
-  case predictionSubMaxExercise
-  case predictionNonExercise
-  case predictionStepTest
+  case maxExercise = 1
+  case predictionSubMaxExercise = 2
+  case predictionNonExercise = 3
+  case predictionStepTest = 4
 }
 public enum HKHeartRateSensorLocation: Int, Sendable {
   case other
@@ -75,9 +75,9 @@ public enum HKHeartRateSensorLocation: Int, Sendable {
   case foot
 }
 public enum HKHeartRateMotionContext: Int, Sendable {
-  case active
-  case notSet
-  case sedentary
+  case active = 2
+  case notSet = 0
+  case sedentary = 1
 }
 public enum HKBodyTemperatureSensorLocation: Int, Sendable {
   case other
@@ -94,23 +94,23 @@ public enum HKBodyTemperatureSensorLocation: Int, Sendable {
   case forehead
 }
 public enum HKBloodGlucoseMealTime: Int, Sendable {
-  case postprandial
-  case preprandial
+  case postprandial = 2
+  case preprandial = 1
 }
 public enum HKInsulinDeliveryReason: Int, Sendable {
-  case basal
-  case bolus
+  case basal = 1
+  case bolus = 2
 }
 public enum HKCategoryValueEnvironmentalAudioExposureEvent: Int, Sendable {
-  case momentaryLimit
+  case momentaryLimit = 1
 }
 public enum HKCategoryValueHeadphoneAudioExposureEvent: Int, Sendable {
-  case sevenDayLimit
+  case sevenDayLimit = 1
 }
 public struct HKDocumentTypeIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let CDA = HKDocumentTypeIdentifier(rawValue: "CDA")
+  public static let CDA = HKDocumentTypeIdentifier(rawValue: "HKDocumentTypeIdentifierCDA")
 }
 open class HKAttachment: NSObject, @unchecked Sendable {
   open var name: String = ""
@@ -137,34 +137,34 @@ open class HKAttachmentDataReader: NSObject, @unchecked Sendable {
   private var _attachment: HKAttachment?; open var attachment: HKAttachment { get { if let it = _attachment { return it }; let it: HKAttachment = HKAttachment(); _attachment = it; return it } set { _attachment = newValue } }
 }
 public enum HKCategoryValueVaginalBleeding: Int, Sendable {
-  case unspecified
-  case light
-  case medium
-  case heavy
-  case none
+  case unspecified = 1
+  case light = 2
+  case medium = 3
+  case heavy = 4
+  case none = 5
 }
 public enum HKCategoryValueMenopausalState: Int, Sendable {
-  case menopause
-  case perimenopause
-  case none
+  case menopause = 1
+  case perimenopause = 2
+  case none = 3
 }
 public enum HKAppleSleepingBreathingDisturbancesClassification: Int, Sendable, CaseIterable {
-  case elevated
-  case notElevated
+  case elevated = 1
+  case notElevated = 0
   public var minimum: HKQuantity { _missing() }
 }
 public struct HKClinicalTypeIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let allergyRecord = HKClinicalTypeIdentifier(rawValue: "allergyRecord")
-  public static let clinicalNoteRecord = HKClinicalTypeIdentifier(rawValue: "clinicalNoteRecord")
-  public static let conditionRecord = HKClinicalTypeIdentifier(rawValue: "conditionRecord")
-  public static let immunizationRecord = HKClinicalTypeIdentifier(rawValue: "immunizationRecord")
-  public static let labResultRecord = HKClinicalTypeIdentifier(rawValue: "labResultRecord")
-  public static let medicationRecord = HKClinicalTypeIdentifier(rawValue: "medicationRecord")
-  public static let procedureRecord = HKClinicalTypeIdentifier(rawValue: "procedureRecord")
-  public static let vitalSignRecord = HKClinicalTypeIdentifier(rawValue: "vitalSignRecord")
-  public static let coverageRecord = HKClinicalTypeIdentifier(rawValue: "coverageRecord")
+  public static let allergyRecord = HKClinicalTypeIdentifier(rawValue: "HKClinicalTypeIdentifierAllergyRecord")
+  public static let clinicalNoteRecord = HKClinicalTypeIdentifier(rawValue: "HKClinicalTypeIdentifierClinicalNoteRecord")
+  public static let conditionRecord = HKClinicalTypeIdentifier(rawValue: "HKClinicalTypeIdentifierConditionRecord")
+  public static let immunizationRecord = HKClinicalTypeIdentifier(rawValue: "HKClinicalTypeIdentifierImmunizationRecord")
+  public static let labResultRecord = HKClinicalTypeIdentifier(rawValue: "HKClinicalTypeIdentifierLabResultRecord")
+  public static let medicationRecord = HKClinicalTypeIdentifier(rawValue: "HKClinicalTypeIdentifierMedicationRecord")
+  public static let procedureRecord = HKClinicalTypeIdentifier(rawValue: "HKClinicalTypeIdentifierProcedureRecord")
+  public static let vitalSignRecord = HKClinicalTypeIdentifier(rawValue: "HKClinicalTypeIdentifierVitalSignRecord")
+  public static let coverageRecord = HKClinicalTypeIdentifier(rawValue: "HKClinicalTypeIdentifierCoverageRecord")
 }
 public struct BufferedAsyncByteIterator: @unchecked Sendable {
   init() {}
@@ -180,69 +180,69 @@ open class HKDiscreteQuantitySample: NSObject, @unchecked Sendable {
   private var _mostRecentQuantityDateInterval: DateInterval?; open var mostRecentQuantityDateInterval: DateInterval { get { if let it = _mostRecentQuantityDateInterval { return it }; let it: DateInterval = DateInterval(); _mostRecentQuantityDateInterval = it; return it } set { _mostRecentQuantityDateInterval = newValue } }
 }
 public enum HKCategoryValueCervicalMucusQuality: Int, Sendable {
-  case dry
-  case sticky
-  case creamy
-  case watery
-  case eggWhite
+  case dry = 1
+  case sticky = 2
+  case creamy = 3
+  case watery = 4
+  case eggWhite = 5
 }
 public enum HKCategoryValueMenstrualFlow: Int, Sendable {
-  case unspecified
-  case none
-  case light
-  case medium
-  case heavy
+  case unspecified = 1
+  case none = 5
+  case light = 2
+  case medium = 3
+  case heavy = 4
 }
 public enum HKCategoryValueOvulationTestResult: Int, Sendable {
-  case negative
-  case luteinizingHormoneSurge
-  case indeterminate
-  case estrogenSurge
+  case negative = 1
+  case luteinizingHormoneSurge = 2
+  case indeterminate = 3
+  case estrogenSurge = 4
   public static var positive: HKCategoryValueOvulationTestResult { .negative }
 }
 public enum HKCategoryValueContraceptive: Int, Sendable {
-  case unspecified
-  case implant
-  case injection
-  case intrauterineDevice
-  case intravaginalRing
-  case oral
-  case patch
+  case unspecified = 1
+  case implant = 2
+  case injection = 3
+  case intrauterineDevice = 4
+  case intravaginalRing = 5
+  case oral = 6
+  case patch = 7
 }
 public enum HKCategoryValueAppetiteChanges: Int, Sendable {
-  case decreased
-  case increased
-  case noChange
-  case unspecified
+  case decreased = 2
+  case increased = 3
+  case noChange = 1
+  case unspecified = 0
 }
 public enum HKCategoryValueLowCardioFitnessEvent: Int, Sendable {
-  case lowFitness
+  case lowFitness = 1
 }
 public enum HKAppleWalkingSteadinessClassification: Int, Sendable, CaseIterable {
-  case ok
-  case low
-  case veryLow
+  case ok = 1
+  case low = 2
+  case veryLow = 3
   public var minimum: HKQuantity { _missing() }
   public var maximum: HKQuantity { _missing() }
 }
 public enum HKCategoryValueAppleWalkingSteadinessEvent: Int, Sendable {
-  case initialLow
-  case initialVeryLow
-  case repeatLow
-  case repeatVeryLow
+  case initialLow = 1
+  case initialVeryLow = 2
+  case repeatLow = 3
+  case repeatVeryLow = 4
 }
 public enum HKCategoryValuePregnancyTestResult: Int, Sendable {
-  case positive
-  case negative
-  case indeterminate
+  case positive = 2
+  case negative = 1
+  case indeterminate = 3
 }
 public enum HKCategoryValueProgesteroneTestResult: Int, Sendable {
-  case positive
-  case negative
-  case indeterminate
+  case positive = 2
+  case negative = 1
+  case indeterminate = 3
 }
 public enum HKCategoryValueAudioExposureEvent: Int, Sendable {
-  case loudEnvironment
+  case loudEnvironment = 1
 }
 extension HKUnit {
   public static func energyFormatterUnit(from: HKUnit) -> EnergyFormatter.Unit { _missing("energyFormatterUnit") }
@@ -260,10 +260,10 @@ extension HKUnit {
   public static func luxUnit(with: HKMetricPrefix) -> Self { _missing("luxUnit") }
 }
 public enum HKDevicePlacementSide: Int, Sendable {
-  case central
-  case left
-  case right
-  case unknown
+  case central = 3
+  case left = 1
+  case right = 2
+  case unknown = 0
 }
 public enum HKWeatherCondition: Int, Sendable {
   case none
@@ -296,47 +296,47 @@ public enum HKWeatherCondition: Int, Sendable {
   case tornado
 }
 public enum HKCyclingFunctionalThresholdPowerTestType: Int, Sendable {
-  case maxExercise20Minute
-  case maxExercise60Minute
-  case predictionExercise
-  case rampTest
+  case maxExercise20Minute = 2
+  case maxExercise60Minute = 1
+  case predictionExercise = 4
+  case rampTest = 3
 }
 public enum HKPhysicalEffortEstimationType: Int, Sendable {
-  case activityLookup
-  case deviceSensed
+  case activityLookup = 1
+  case deviceSensed = 2
 }
 public enum HKWorkoutSwimmingLocationType: Int, Sendable {
-  case openWater
-  case pool
-  case unknown
+  case openWater = 2
+  case pool = 1
+  case unknown = 0
 }
 public enum HKSwimmingStrokeStyle: Int, Sendable {
-  case backstroke
-  case breaststroke
-  case butterfly
-  case freestyle
-  case mixed
-  case kickboard
-  case unknown
+  case backstroke = 3
+  case breaststroke = 4
+  case butterfly = 5
+  case freestyle = 2
+  case mixed = 1
+  case kickboard = 6
+  case unknown = 0
 }
 public enum HKWaterSalinity: Int, Sendable {
-  case freshWater
-  case saltWater
+  case freshWater = 1
+  case saltWater = 2
 }
 public enum HKUserMotionContext: Int, Sendable {
-  case notSet
-  case active
-  case stationary
+  case notSet = 0
+  case active = 2
+  case stationary = 1
 }
 public enum HKHeartRateRecoveryTestType: Int, Sendable {
-  case maxExercise
-  case predictionNonExercise
-  case predictionSubMaxExercise
-  case stepTest
+  case maxExercise = 1
+  case predictionNonExercise = 3
+  case predictionSubMaxExercise = 2
+  case stepTest = 4
 }
 public enum HKAppleECGAlgorithmVersion: Int, Sendable {
-  case version1
-  case version2
+  case version1 = 1
+  case version2 = 2
 }
 open class HKQuantitySeriesSampleBuilder: NSObject, @unchecked Sendable {
   open var startDate: Date = Date(timeIntervalSince1970: 0)
@@ -418,25 +418,25 @@ open class HKFHIRVersion: NSObject, @unchecked Sendable {
 public struct HKFHIRRelease: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let dstu2 = HKFHIRRelease(rawValue: "dstu2")
-  public static let r4 = HKFHIRRelease(rawValue: "r4")
+  public static let dstu2 = HKFHIRRelease(rawValue: "DSTU2")
+  public static let r4 = HKFHIRRelease(rawValue: "R4")
   public static let unknown = HKFHIRRelease(rawValue: "unknown")
 }
 public struct HKFHIRResourceType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let allergyIntolerance = HKFHIRResourceType(rawValue: "allergyIntolerance")
-  public static let condition = HKFHIRResourceType(rawValue: "condition")
-  public static let diagnosticReport = HKFHIRResourceType(rawValue: "diagnosticReport")
-  public static let documentReference = HKFHIRResourceType(rawValue: "documentReference")
-  public static let immunization = HKFHIRResourceType(rawValue: "immunization")
-  public static let medicationOrder = HKFHIRResourceType(rawValue: "medicationOrder")
-  public static let medicationDispense = HKFHIRResourceType(rawValue: "medicationDispense")
-  public static let medicationStatement = HKFHIRResourceType(rawValue: "medicationStatement")
-  public static let medicationRequest = HKFHIRResourceType(rawValue: "medicationRequest")
-  public static let observation = HKFHIRResourceType(rawValue: "observation")
-  public static let procedure = HKFHIRResourceType(rawValue: "procedure")
-  public static let coverage = HKFHIRResourceType(rawValue: "coverage")
+  public static let allergyIntolerance = HKFHIRResourceType(rawValue: "AllergyIntolerance")
+  public static let condition = HKFHIRResourceType(rawValue: "Condition")
+  public static let diagnosticReport = HKFHIRResourceType(rawValue: "DiagnosticReport")
+  public static let documentReference = HKFHIRResourceType(rawValue: "DocumentReference")
+  public static let immunization = HKFHIRResourceType(rawValue: "Immunization")
+  public static let medicationOrder = HKFHIRResourceType(rawValue: "MedicationOrder")
+  public static let medicationDispense = HKFHIRResourceType(rawValue: "MedicationDispense")
+  public static let medicationStatement = HKFHIRResourceType(rawValue: "MedicationStatement")
+  public static let medicationRequest = HKFHIRResourceType(rawValue: "MedicationRequest")
+  public static let observation = HKFHIRResourceType(rawValue: "Observation")
+  public static let procedure = HKFHIRResourceType(rawValue: "Procedure")
+  public static let coverage = HKFHIRResourceType(rawValue: "Coverage")
 }
 open class HKVerifiableClinicalRecord: NSObject, @unchecked Sendable {
   private var _subject: HKVerifiableClinicalRecordSubject?; open var subject: HKVerifiableClinicalRecordSubject { get { if let it = _subject { return it }; let it: HKVerifiableClinicalRecordSubject = HKVerifiableClinicalRecordSubject(); _subject = it; return it } set { _subject = newValue } }
@@ -453,8 +453,8 @@ open class HKVerifiableClinicalRecord: NSObject, @unchecked Sendable {
 public struct HKVerifiableClinicalRecordSourceType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let euDigitalCOVIDCertificate = HKVerifiableClinicalRecordSourceType(rawValue: "euDigitalCOVIDCertificate")
-  public static let smartHealthCard = HKVerifiableClinicalRecordSourceType(rawValue: "smartHealthCard")
+  public static let euDigitalCOVIDCertificate = HKVerifiableClinicalRecordSourceType(rawValue: "EUDigitalCOVIDCertificate")
+  public static let smartHealthCard = HKVerifiableClinicalRecordSourceType(rawValue: "SMARTHealthCard")
 }
 open class HKVerifiableClinicalRecordSubject: NSObject, @unchecked Sendable {
   open var fullName: String = ""
@@ -485,8 +485,8 @@ open class HKVisionPrescription: NSObject, @unchecked Sendable {
   public convenience init(type: HKVisionPrescriptionType, dateIssued: Date, expirationDate: Date? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.dateIssued = dateIssued; self.expirationDate = expirationDate }
 }
 public enum HKVisionPrescriptionType: UInt, Sendable {
-  case glasses
-  case contacts
+  case glasses = 1
+  case contacts = 2
 }
 open class HKGlassesPrescription: NSObject, @unchecked Sendable {
   open var leftEye: HKGlassesLensSpecification? = nil
@@ -529,8 +529,8 @@ open class HKVisionPrism: NSObject, @unchecked Sendable {
   public convenience init(verticalAmount: HKQuantity, verticalBase: HKPrismBase, horizontalAmount: HKQuantity, horizontalBase: HKPrismBase, eye: HKVisionEye) { self.init(); self.verticalAmount = verticalAmount; self.verticalBase = verticalBase; self.horizontalAmount = horizontalAmount; self.horizontalBase = horizontalBase; self.eye = eye }
 }
 public enum HKVisionEye: Int, Sendable {
-  case left
-  case right
+  case left = 1
+  case right = 2
 }
 public enum HKPrismBase: Int, Sendable {
   case none
@@ -682,10 +682,10 @@ open class HKVerifiableClinicalRecordQuery: NSObject, @unchecked Sendable {
 public struct HKVerifiableClinicalRecordCredentialType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let covid19 = HKVerifiableClinicalRecordCredentialType(rawValue: "covid19")
-  public static let immunization = HKVerifiableClinicalRecordCredentialType(rawValue: "immunization")
-  public static let laboratory = HKVerifiableClinicalRecordCredentialType(rawValue: "laboratory")
-  public static let recovery = HKVerifiableClinicalRecordCredentialType(rawValue: "recovery")
+  public static let covid19 = HKVerifiableClinicalRecordCredentialType(rawValue: "https://smarthealth.cards#covid19")
+  public static let immunization = HKVerifiableClinicalRecordCredentialType(rawValue: "https://smarthealth.cards#immunization")
+  public static let laboratory = HKVerifiableClinicalRecordCredentialType(rawValue: "https://smarthealth.cards#laboratory")
+  public static let recovery = HKVerifiableClinicalRecordCredentialType(rawValue: "https://smarthealth.cards#recovery")
 }
 open class HKDocumentQuery: NSObject, @unchecked Sendable {
   open var includeDocumentData: Bool = false
@@ -745,7 +745,7 @@ open class HKUserAnnotatedMedicationType: NSObject, @unchecked Sendable {
 public struct HKHealthConceptDomain: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let medication = HKHealthConceptDomain(rawValue: "medication")
+  public static let medication = HKHealthConceptDomain(rawValue: "HKHealthConceptDomainMedication")
 }
 public struct HKMedicationGeneralForm: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -813,8 +813,8 @@ extension HKWorkoutBuilder {
   @discardableResult public func endCollection(withEnd: Date) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in endCollection(withEnd: withEnd, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 public enum HKWorkoutSessionType: Int, Sendable {
-  case mirrored
-  case primary
+  case mirrored = 1
+  case primary = 0
 }
 open class HKWorkoutSession: NSObject, @unchecked Sendable {
   open weak var delegate: (any HKWorkoutSessionDelegate)? = nil
@@ -864,12 +864,12 @@ extension HKWorkoutSessionDelegate {
   public func workoutSession(_ a: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession: [Data]) {  }
 }
 public enum HKWorkoutSessionState: Int, Sendable {
-  case notStarted
-  case prepared
-  case running
-  case paused
-  case stopped
-  case ended
+  case notStarted = 1
+  case prepared = 5
+  case running = 2
+  case paused = 4
+  case stopped = 6
+  case ended = 3
 }
 open class HKLiveWorkoutBuilder: NSObject, @unchecked Sendable {
   open weak var dataSource: HKLiveWorkoutDataSource? = nil
@@ -1092,8 +1092,8 @@ open class HKStateOfMindType: NSObject, @unchecked Sendable {
 public struct HKScoredAssessmentTypeIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let GAD7 = HKScoredAssessmentTypeIdentifier(rawValue: "GAD7")
-  public static let PHQ9 = HKScoredAssessmentTypeIdentifier(rawValue: "PHQ9")
+  public static let GAD7 = HKScoredAssessmentTypeIdentifier(rawValue: "HKScoredAssessmentTypeIdentifierGAD7")
+  public static let PHQ9 = HKScoredAssessmentTypeIdentifier(rawValue: "HKScoredAssessmentTypeIdentifierPHQ9")
 }
 public struct HKWorkoutEffortRelationshipQueryDescriptor: @unchecked Sendable {
   public var anchor: HKQueryAnchor? = nil
@@ -1118,138 +1118,138 @@ public enum HKReferenceSex: Int, Sendable {
   case male
   case notSet
 }
-public let HKMetadataKeyVO2MaxTestType: String = "HKMetadataKeyVO2MaxTestType"
-public let HKMetadataKeyHeartRateSensorLocation: String = "HKMetadataKeyHeartRateSensorLocation"
-public let HKMetadataKeyAlgorithmVersion: String = "HKMetadataKeyAlgorithmVersion"
-public let HKMetadataKeyBodyTemperatureSensorLocation: String = "HKMetadataKeyBodyTemperatureSensorLocation"
-public let HKMetadataKeyBloodGlucoseMealTime: String = "HKMetadataKeyBloodGlucoseMealTime"
-public let HKMetadataKeyDateOfEarliestDataUsedForEstimate: String = "HKMetadataKeyDateOfEarliestDataUsedForEstimate"
-public let HKMetadataKeySexualActivityProtectionUsed: String = "HKMetadataKeySexualActivityProtectionUsed"
+public let HKMetadataKeyVO2MaxTestType: String = "HKVO2MaxTestType"
+public let HKMetadataKeyHeartRateSensorLocation: String = "HKHeartRateSensorLocation"
+public let HKMetadataKeyAlgorithmVersion: String = "HKAlgorithmVersion"
+public let HKMetadataKeyBodyTemperatureSensorLocation: String = "HKBodyTemperatureSensorLocation"
+public let HKMetadataKeyBloodGlucoseMealTime: String = "HKBloodGlucoseMealTime"
+public let HKMetadataKeyDateOfEarliestDataUsedForEstimate: String = "HKDateOfEarliestDataUsedForEstimate"
+public let HKMetadataKeySexualActivityProtectionUsed: String = "HKSexualActivityProtectionUsed"
 public let HKMetadataKeyAudioExposureLevel: String = "HKMetadataKeyAudioExposureLevel"
 public let HKMetadataKeyAudioExposureDuration: String = "HKMetadataKeyAudioExposureDuration"
-public let HKMetadataKeyHeartRateEventThreshold: String = "HKMetadataKeyHeartRateEventThreshold"
+public let HKMetadataKeyHeartRateEventThreshold: String = "HKHeartRateEventThreshold"
 public let HKDataTypeIdentifierHeartbeatSeries: String = "HKDataTypeIdentifierHeartbeatSeries"
 public let HKWorkoutRouteTypeIdentifier: String = "HKWorkoutRouteTypeIdentifier"
 public let HKVisionPrescriptionTypeIdentifier: String = "HKVisionPrescriptionTypeIdentifier"
-public let HKPredicateKeyPathMin: String = "HKPredicateKeyPathMin"
-public let HKPredicateKeyPathAverage: String = "HKPredicateKeyPathAverage"
-public let HKPredicateKeyPathMax: String = "HKPredicateKeyPathMax"
-public let HKPredicateKeyPathMostRecent: String = "HKPredicateKeyPathMostRecent"
-public let HKPredicateKeyPathMostRecentStartDate: String = "HKPredicateKeyPathMostRecentStartDate"
-public let HKPredicateKeyPathMostRecentEndDate: String = "HKPredicateKeyPathMostRecentEndDate"
-public let HKPredicateKeyPathMostRecentDuration: String = "HKPredicateKeyPathMostRecentDuration"
-public let HKPredicateKeyPathCount: String = "HKPredicateKeyPathCount"
-public let HKPredicateKeyPathCategoryValue: String = "HKPredicateKeyPathCategoryValue"
-public let HKPredicateKeyPathCorrelation: String = "HKPredicateKeyPathCorrelation"
+public let HKPredicateKeyPathMin: String = "min"
+public let HKPredicateKeyPathAverage: String = "quantity"
+public let HKPredicateKeyPathMax: String = "max"
+public let HKPredicateKeyPathMostRecent: String = "most_recent"
+public let HKPredicateKeyPathMostRecentStartDate: String = "most_recent_start_date"
+public let HKPredicateKeyPathMostRecentEndDate: String = "most_recent_end_date"
+public let HKPredicateKeyPathMostRecentDuration: String = "most_recent_duration"
+public let HKPredicateKeyPathCount: String = "count"
+public let HKPredicateKeyPathCategoryValue: String = "value"
+public let HKPredicateKeyPathCorrelation: String = "correlation"
 public let HKMetadataKeyQuantityClampedToLowerBound: String = "HKMetadataKeyQuantityClampedToLowerBound"
 public let HKMetadataKeyQuantityClampedToUpperBound: String = "HKMetadataKeyQuantityClampedToUpperBound"
 public let HKMetadataKeySessionEstimate: String = "HKMetadataKeySessionEstimate"
-public let HKMetadataKeyDeviceSerialNumber: String = "HKMetadataKeyDeviceSerialNumber"
-public let HKMetadataKeyUDIDeviceIdentifier: String = "HKMetadataKeyUDIDeviceIdentifier"
-public let HKMetadataKeyUDIProductionIdentifier: String = "HKMetadataKeyUDIProductionIdentifier"
-public let HKMetadataKeyDigitalSignature: String = "HKMetadataKeyDigitalSignature"
-public let HKMetadataKeyDeviceManufacturerName: String = "HKMetadataKeyDeviceManufacturerName"
+public let HKMetadataKeyDeviceSerialNumber: String = "HKDeviceSerialNumber"
+public let HKMetadataKeyUDIDeviceIdentifier: String = "HKUDIDeviceIdentifier"
+public let HKMetadataKeyUDIProductionIdentifier: String = "HKUDIProductionIdentifier"
+public let HKMetadataKeyDigitalSignature: String = "HKDigitalSignature"
+public let HKMetadataKeyDeviceManufacturerName: String = "HKDeviceManufacturerName"
 public let HKMetadataKeyDevicePlacementSide: String = "HKMetadataKeyDevicePlacementSide"
 public let HKMetadataKeyAppleDeviceCalibrated: String = "HKMetadataKeyAppleDeviceCalibrated"
-public let HKMetadataKeyWasTakenInLab: String = "HKMetadataKeyWasTakenInLab"
-public let HKMetadataKeyReferenceRangeLowerLimit: String = "HKMetadataKeyReferenceRangeLowerLimit"
-public let HKMetadataKeyReferenceRangeUpperLimit: String = "HKMetadataKeyReferenceRangeUpperLimit"
+public let HKMetadataKeyWasTakenInLab: String = "HKWasTakenInLab"
+public let HKMetadataKeyReferenceRangeLowerLimit: String = "HKReferenceRangeLowerLimit"
+public let HKMetadataKeyReferenceRangeUpperLimit: String = "HKReferenceRangeUpperLimit"
 public let HKMetadataKeyBarometricPressure: String = "HKMetadataKeyBarometricPressure"
-public let HKMetadataKeyWeatherCondition: String = "HKMetadataKeyWeatherCondition"
-public let HKMetadataKeyWeatherHumidity: String = "HKMetadataKeyWeatherHumidity"
-public let HKMetadataKeyWeatherTemperature: String = "HKMetadataKeyWeatherTemperature"
-public let HKMetadataKeyActivityType: String = "HKMetadataKeyActivityType"
+public let HKMetadataKeyWeatherCondition: String = "HKWeatherCondition"
+public let HKMetadataKeyWeatherHumidity: String = "HKWeatherHumidity"
+public let HKMetadataKeyWeatherTemperature: String = "HKWeatherTemperature"
+public let HKMetadataKeyActivityType: String = "HKActivityType"
 public let HKMetadataKeyAppleFitnessPlusSession: String = "HKMetadataKeyAppleFitnessPlusSession"
-public let HKMetadataKeyCoachedWorkout: String = "HKMetadataKeyCoachedWorkout"
-public let HKMetadataKeyGroupFitness: String = "HKMetadataKeyGroupFitness"
-public let HKMetadataKeyCyclingFunctionalThresholdPowerTestType: String = "HKMetadataKeyCyclingFunctionalThresholdPowerTestType"
-public let HKMetadataKeyFitnessMachineDuration: String = "HKMetadataKeyFitnessMachineDuration"
-public let HKMetadataKeyCrossTrainerDistance: String = "HKMetadataKeyCrossTrainerDistance"
-public let HKMetadataKeyIndoorBikeDistance: String = "HKMetadataKeyIndoorBikeDistance"
-public let HKMetadataKeyAverageMETs: String = "HKMetadataKeyAverageMETs"
-public let HKMetadataKeyPhysicalEffortEstimationType: String = "HKMetadataKeyPhysicalEffortEstimationType"
-public let HKMetadataKeyAlpineSlopeGrade: String = "HKMetadataKeyAlpineSlopeGrade"
-public let HKMetadataKeyElevationAscended: String = "HKMetadataKeyElevationAscended"
-public let HKMetadataKeyElevationDescended: String = "HKMetadataKeyElevationDescended"
-public let HKMetadataKeyAverageSpeed: String = "HKMetadataKeyAverageSpeed"
-public let HKMetadataKeyMaximumSpeed: String = "HKMetadataKeyMaximumSpeed"
-public let HKMetadataKeySwimmingLocationType: String = "HKMetadataKeySwimmingLocationType"
-public let HKMetadataKeySwimmingStrokeStyle: String = "HKMetadataKeySwimmingStrokeStyle"
-public let HKMetadataKeyLapLength: String = "HKMetadataKeyLapLength"
-public let HKMetadataKeySWOLFScore: String = "HKMetadataKeySWOLFScore"
+public let HKMetadataKeyCoachedWorkout: String = "HKCoachedWorkout"
+public let HKMetadataKeyGroupFitness: String = "HKGroupFitness"
+public let HKMetadataKeyCyclingFunctionalThresholdPowerTestType: String = "HKCyclingCyclingFunctionalThresholdPowerTestType"
+public let HKMetadataKeyFitnessMachineDuration: String = "HKFitnessMachineDuration"
+public let HKMetadataKeyCrossTrainerDistance: String = "HKCrossTrainerDistance"
+public let HKMetadataKeyIndoorBikeDistance: String = "HKIndoorBikeDistance"
+public let HKMetadataKeyAverageMETs: String = "HKAverageMETs"
+public let HKMetadataKeyPhysicalEffortEstimationType: String = "HKPhysicalEffortEstimationType"
+public let HKMetadataKeyAlpineSlopeGrade: String = "HKAlpineSlopeGrade"
+public let HKMetadataKeyElevationAscended: String = "HKElevationAscended"
+public let HKMetadataKeyElevationDescended: String = "HKElevationDescended"
+public let HKMetadataKeyAverageSpeed: String = "HKAverageSpeed"
+public let HKMetadataKeyMaximumSpeed: String = "HKMaximumSpeed"
+public let HKMetadataKeySwimmingLocationType: String = "HKSwimmingLocationType"
+public let HKMetadataKeySwimmingStrokeStyle: String = "HKSwimmingStrokeStyle"
+public let HKMetadataKeyLapLength: String = "HKLapLength"
+public let HKMetadataKeySWOLFScore: String = "HKSWOLFScore"
 public let HKMetadataKeyWaterSalinity: String = "HKMetadataKeyWaterSalinity"
-public let HKMetadataKeyVO2MaxValue: String = "HKMetadataKeyVO2MaxValue"
-public let HKMetadataKeyLowCardioFitnessEventThreshold: String = "HKMetadataKeyLowCardioFitnessEventThreshold"
+public let HKMetadataKeyVO2MaxValue: String = "HKVO2MaxValue"
+public let HKMetadataKeyLowCardioFitnessEventThreshold: String = "HKLowCardioFitnessEventThreshold"
 public let HKMetadataKeyUserMotionContext: String = "HKMetadataKeyUserMotionContext"
-public let HKPredicateKeyPathAverageHeartRate: String = "HKPredicateKeyPathAverageHeartRate"
+public let HKPredicateKeyPathAverageHeartRate: String = "ecg_average_heart_rate"
 public let HKMetadataKeyHeartRateRecoveryActivityDuration: String = "HKMetadataKeyHeartRateRecoveryActivityDuration"
 public let HKMetadataKeyHeartRateRecoveryActivityType: String = "HKMetadataKeyHeartRateRecoveryActivityType"
 public let HKMetadataKeyHeartRateRecoveryMaxObservedRecoveryHeartRate: String = "HKMetadataKeyHeartRateRecoveryMaxObservedRecoveryHeartRate"
 public let HKMetadataKeyHeartRateRecoveryTestType: String = "HKMetadataKeyHeartRateRecoveryTestType"
 public let HKMetadataKeyHeadphoneGain: String = "HKMetadataKeyHeadphoneGain"
 public let HKMetadataKeyAppleECGAlgorithmVersion: String = "HKMetadataKeyAppleECGAlgorithmVersion"
-public let HKPredicateKeyPathECGClassification: String = "HKPredicateKeyPathECGClassification"
-public let HKPredicateKeyPathECGSymptomsStatus: String = "HKPredicateKeyPathECGSymptomsStatus"
+public let HKPredicateKeyPathECGClassification: String = "ecg_public_classification"
+public let HKPredicateKeyPathECGSymptomsStatus: String = "ecg_symptoms_status"
 public let HKDetailedCDAValidationErrorKey: String = "HKDetailedCDAValidationErrorKey"
-public let HKPredicateKeyPathCDAAuthorName: String = "HKPredicateKeyPathCDAAuthorName"
-public let HKPredicateKeyPathCDACustodianName: String = "HKPredicateKeyPathCDACustodianName"
-public let HKPredicateKeyPathCDAPatientName: String = "HKPredicateKeyPathCDAPatientName"
-public let HKPredicateKeyPathCDATitle: String = "HKPredicateKeyPathCDATitle"
+public let HKPredicateKeyPathCDAAuthorName: String = "author_name"
+public let HKPredicateKeyPathCDACustodianName: String = "custodian_name"
+public let HKPredicateKeyPathCDAPatientName: String = "patient_name"
+public let HKPredicateKeyPathCDATitle: String = "title"
 public let HKMetadataKeyGlassesPrescriptionDescription: String = "HKMetadataKeyGlassesPrescriptionDescription"
-public let HKPredicateKeyPathMetadata: String = "HKPredicateKeyPathMetadata"
-public let HKPredicateKeyPathSum: String = "HKPredicateKeyPathSum"
-public let HKWorkoutSortIdentifierDuration: String = "HKWorkoutSortIdentifierDuration"
-public let HKWorkoutSortIdentifierTotalDistance: String = "HKWorkoutSortIdentifierTotalDistance"
-public let HKWorkoutSortIdentifierTotalFlightsClimbed: String = "HKWorkoutSortIdentifierTotalFlightsClimbed"
-public let HKWorkoutSortIdentifierTotalEnergyBurned: String = "HKWorkoutSortIdentifierTotalEnergyBurned"
-public let HKWorkoutSortIdentifierTotalSwimmingStrokeCount: String = "HKWorkoutSortIdentifierTotalSwimmingStrokeCount"
-public let HKDevicePropertyKeyName: String = "HKDevicePropertyKeyName"
-public let HKDevicePropertyKeyManufacturer: String = "HKDevicePropertyKeyManufacturer"
-public let HKDevicePropertyKeyModel: String = "HKDevicePropertyKeyModel"
-public let HKDevicePropertyKeyHardwareVersion: String = "HKDevicePropertyKeyHardwareVersion"
-public let HKDevicePropertyKeyFirmwareVersion: String = "HKDevicePropertyKeyFirmwareVersion"
-public let HKDevicePropertyKeySoftwareVersion: String = "HKDevicePropertyKeySoftwareVersion"
-public let HKDevicePropertyKeyLocalIdentifier: String = "HKDevicePropertyKeyLocalIdentifier"
-public let HKDevicePropertyKeyUDIDeviceIdentifier: String = "HKDevicePropertyKeyUDIDeviceIdentifier"
-public let HKPredicateKeyPathDevice: String = "HKPredicateKeyPathDevice"
-public let HKPredicateKeyPathSource: String = "HKPredicateKeyPathSource"
-public let HKPredicateKeyPathSourceRevision: String = "HKPredicateKeyPathSourceRevision"
-public let HKPredicateKeyPathDateComponents: String = "HKPredicateKeyPathDateComponents"
-public let HKPredicateKeyPathClinicalRecordFHIRResourceIdentifier: String = "HKPredicateKeyPathClinicalRecordFHIRResourceIdentifier"
-public let HKPredicateKeyPathClinicalRecordFHIRResourceType: String = "HKPredicateKeyPathClinicalRecordFHIRResourceType"
-public let HKPredicateKeyPathWorkout: String = "HKPredicateKeyPathWorkout"
-public let HKPredicateKeyPathWorkoutType: String = "HKPredicateKeyPathWorkoutType"
-public let HKPredicateKeyPathWorkoutDuration: String = "HKPredicateKeyPathWorkoutDuration"
-public let HKPredicateKeyPathWorkoutAverageQuantity: String = "HKPredicateKeyPathWorkoutAverageQuantity"
-public let HKPredicateKeyPathWorkoutMaximumQuantity: String = "HKPredicateKeyPathWorkoutMaximumQuantity"
-public let HKPredicateKeyPathWorkoutMinimumQuantity: String = "HKPredicateKeyPathWorkoutMinimumQuantity"
-public let HKPredicateKeyPathWorkoutSumQuantity: String = "HKPredicateKeyPathWorkoutSumQuantity"
-public let HKPredicateKeyPathWorkoutTotalDistance: String = "HKPredicateKeyPathWorkoutTotalDistance"
-public let HKPredicateKeyPathWorkoutTotalEnergyBurned: String = "HKPredicateKeyPathWorkoutTotalEnergyBurned"
-public let HKPredicateKeyPathWorkoutTotalFlightsClimbed: String = "HKPredicateKeyPathWorkoutTotalFlightsClimbed"
-public let HKPredicateKeyPathWorkoutTotalSwimmingStrokeCount: String = "HKPredicateKeyPathWorkoutTotalSwimmingStrokeCount"
-public let HKPredicateKeyPathWorkoutActivity: String = "HKPredicateKeyPathWorkoutActivity"
-public let HKPredicateKeyPathWorkoutActivityType: String = "HKPredicateKeyPathWorkoutActivityType"
-public let HKPredicateKeyPathWorkoutActivityStartDate: String = "HKPredicateKeyPathWorkoutActivityStartDate"
-public let HKPredicateKeyPathWorkoutActivityEndDate: String = "HKPredicateKeyPathWorkoutActivityEndDate"
-public let HKPredicateKeyPathWorkoutActivityDuration: String = "HKPredicateKeyPathWorkoutActivityDuration"
-public let HKPredicateKeyPathWorkoutActivityAverageQuantity: String = "HKPredicateKeyPathWorkoutActivityAverageQuantity"
-public let HKPredicateKeyPathWorkoutActivityMaximumQuantity: String = "HKPredicateKeyPathWorkoutActivityMaximumQuantity"
-public let HKPredicateKeyPathWorkoutActivityMinimumQuantity: String = "HKPredicateKeyPathWorkoutActivityMinimumQuantity"
-public let HKPredicateKeyPathWorkoutActivitySumQuantity: String = "HKPredicateKeyPathWorkoutActivitySumQuantity"
+public let HKPredicateKeyPathMetadata: String = "metadata"
+public let HKPredicateKeyPathSum: String = "quantity"
+public let HKWorkoutSortIdentifierDuration: String = "duration"
+public let HKWorkoutSortIdentifierTotalDistance: String = "totalDistance"
+public let HKWorkoutSortIdentifierTotalFlightsClimbed: String = "totalFlightsClimbed"
+public let HKWorkoutSortIdentifierTotalEnergyBurned: String = "totalEnergyBurned"
+public let HKWorkoutSortIdentifierTotalSwimmingStrokeCount: String = "totalSwimmingStrokeCount"
+public let HKDevicePropertyKeyName: String = "HKDevicePropertyName"
+public let HKDevicePropertyKeyManufacturer: String = "HKDevicePropertyManufacturer"
+public let HKDevicePropertyKeyModel: String = "HKDevicePropertyModel"
+public let HKDevicePropertyKeyHardwareVersion: String = "HKDevicePropertyHardwareVersion"
+public let HKDevicePropertyKeyFirmwareVersion: String = "HKDevicePropertyFirmwareVersion"
+public let HKDevicePropertyKeySoftwareVersion: String = "HKDevicePropertySoftwareVersion"
+public let HKDevicePropertyKeyLocalIdentifier: String = "HKDevicePropertyLocalIdentifier"
+public let HKDevicePropertyKeyUDIDeviceIdentifier: String = "HKDevicePropertyUDIDeviceIdentifier"
+public let HKPredicateKeyPathDevice: String = "device"
+public let HKPredicateKeyPathSource: String = "source"
+public let HKPredicateKeyPathSourceRevision: String = "sourceRevision"
+public let HKPredicateKeyPathDateComponents: String = "dateComponents"
+public let HKPredicateKeyPathClinicalRecordFHIRResourceIdentifier: String = "FHIRResource.identifier"
+public let HKPredicateKeyPathClinicalRecordFHIRResourceType: String = "FHIRResource.resourceType"
+public let HKPredicateKeyPathWorkout: String = "workout"
+public let HKPredicateKeyPathWorkoutType: String = "workoutType"
+public let HKPredicateKeyPathWorkoutDuration: String = "duration"
+public let HKPredicateKeyPathWorkoutAverageQuantity: String = "averageQuantity"
+public let HKPredicateKeyPathWorkoutMaximumQuantity: String = "maximumQuantity"
+public let HKPredicateKeyPathWorkoutMinimumQuantity: String = "minimumQuantity"
+public let HKPredicateKeyPathWorkoutSumQuantity: String = "sumQuantity"
+public let HKPredicateKeyPathWorkoutTotalDistance: String = "totalDistance"
+public let HKPredicateKeyPathWorkoutTotalEnergyBurned: String = "totalEnergyBurned"
+public let HKPredicateKeyPathWorkoutTotalFlightsClimbed: String = "totalFlightsClimbed"
+public let HKPredicateKeyPathWorkoutTotalSwimmingStrokeCount: String = "totalSwimmingStrokeCount"
+public let HKPredicateKeyPathWorkoutActivity: String = "workoutActivity"
+public let HKPredicateKeyPathWorkoutActivityType: String = "activityType"
+public let HKPredicateKeyPathWorkoutActivityStartDate: String = "activityStartDate"
+public let HKPredicateKeyPathWorkoutActivityEndDate: String = "activityEndDate"
+public let HKPredicateKeyPathWorkoutActivityDuration: String = "activityDuration"
+public let HKPredicateKeyPathWorkoutActivityAverageQuantity: String = "activityAverageQuantity"
+public let HKPredicateKeyPathWorkoutActivityMaximumQuantity: String = "activityMaximumQuantity"
+public let HKPredicateKeyPathWorkoutActivityMinimumQuantity: String = "activityMinimumQuantity"
+public let HKPredicateKeyPathWorkoutActivitySumQuantity: String = "activitySumQuantity"
 public let HKAnchoredObjectQueryNoAnchor: Int32 = 0
 public let HKSourceRevisionAnyVersion: String = "HKSourceRevisionAnyVersion"
 // let HKSourceRevisionAnyOperatingSystem: OperatingSystemVersion
 public let HKSourceRevisionAnyProductType: String = "HKSourceRevisionAnyProductType"
-public let HKDataTypeIdentifierStateOfMind: String = "HKDataTypeIdentifierStateOfMind"
+public let HKDataTypeIdentifierStateOfMind: String = "HKDataTypeStateOfMind"
 public let HKMetadataKeyAppleFitnessPlusCatalogIdentifier: String = "HKMetadataKeyAppleFitnessPlusCatalogIdentifier"
 public let HKMetadataKeyMaximumLightIntensity: String = "HKMetadataKeyMaximumLightIntensity"
-public let HKPredicateKeyPathWorkoutEffortRelationship: String = "HKPredicateKeyPathWorkoutEffortRelationship"
-public let HKDataTypeIdentifierUserAnnotatedMedicationConcept: String = "HKDataTypeIdentifierUserAnnotatedMedicationConcept"
+public let HKPredicateKeyPathWorkoutEffortRelationship: String = "ratingOfExertionAssociation"
+public let HKDataTypeIdentifierUserAnnotatedMedicationConcept: String = "HKDataTypeUserAnnotatedMedicationConcept"
 public let HKMedicationDoseEventTypeIdentifierMedicationDoseEvent: String = "HKMedicationDoseEventTypeIdentifierMedicationDoseEvent"
-public let HKPredicateKeyPathLogOrigin: String = "HKPredicateKeyPathLogOrigin"
-public let HKPredicateKeyPathMedicationConceptIdentifier: String = "HKPredicateKeyPathMedicationConceptIdentifier"
-public let HKPredicateKeyPathScheduledDate: String = "HKPredicateKeyPathScheduledDate"
-public let HKPredicateKeyPathStatus: String = "HKPredicateKeyPathStatus"
-public let HKUserAnnotatedMedicationPredicateKeyPathHasSchedule: String = "HKUserAnnotatedMedicationPredicateKeyPathHasSchedule"
-public let HKUserAnnotatedMedicationPredicateKeyPathIsArchived: String = "HKUserAnnotatedMedicationPredicateKeyPathIsArchived"
+public let HKPredicateKeyPathLogOrigin: String = "logOrigin"
+public let HKPredicateKeyPathMedicationConceptIdentifier: String = "medicationConceptIdentifier"
+public let HKPredicateKeyPathScheduledDate: String = "scheduledDate"
+public let HKPredicateKeyPathStatus: String = "status"
+public let HKUserAnnotatedMedicationPredicateKeyPathHasSchedule: String = "hasSchedule"
+public let HKUserAnnotatedMedicationPredicateKeyPathIsArchived: String = "isArchived"

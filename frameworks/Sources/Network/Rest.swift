@@ -200,8 +200,8 @@ extension NWProtocolIP.Options { public enum AddressPreference: Sendable {
   case temporary
 } }
 public enum nw_parameters_attribution_t: UInt8, Sendable {
-  case developer
-  case user
+  case developer = 1
+  case user = 2
 }
 extension NWPath { public enum LinkQuality: Sendable {
   case good
@@ -887,9 +887,9 @@ nonisolated(unsafe) public let kNWErrorDomainTLS: CFString = "kNWErrorDomainTLS"
 // let nw_ws_version_invalid: nw_ws_version_t
 // let nw_ws_version_13: nw_ws_version_t
 public let NW_FRAMER_CREATE_FLAGS_DEFAULT: Int32 = 0
-public let NW_FRAMER_WAKEUP_TIME_FOREVER: UInt64 = 0
-public let NW_LISTENER_INFINITE_CONNECTION_LIMIT: UInt32 = 0
-public let NW_QUIC_CONNECTION_DEFAULT_KEEPALIVE: Int32 = 0
+public let NW_FRAMER_WAKEUP_TIME_FOREVER: UInt64 = 18446744073709551615
+public let NW_LISTENER_INFINITE_CONNECTION_LIMIT: UInt32 = 4294967295
+public let NW_QUIC_CONNECTION_DEFAULT_KEEPALIVE: Int32 = 65535
 // let nw_browser_state_waiting: nw_browser_state_t
 // let nw_interface_radio_type_cell_cdma: nw_interface_radio_type_t
 // let nw_interface_radio_type_cell_endc_mmw: nw_interface_radio_type_t
@@ -921,12 +921,12 @@ public let NW_QUIC_CONNECTION_DEFAULT_KEEPALIVE: Int32 = 0
 // let nw_quic_stream_type_unidirectional: nw_quic_stream_type_t
 // let nw_quic_stream_type_unknown: nw_quic_stream_type_t
 public let nw_browse_result_change_invalid: Int = 0
-public let nw_browse_result_change_identical: Int = 0
-public let nw_browse_result_change_result_added: Int = 0
-public let nw_browse_result_change_result_removed: Int = 0
-public let nw_browse_result_change_txt_record_changed: Int = 0
-public let nw_browse_result_change_interface_added: Int = 0
-public let nw_browse_result_change_interface_removed: Int = 0
+public let nw_browse_result_change_identical: Int = 1
+public let nw_browse_result_change_result_added: Int = 2
+public let nw_browse_result_change_result_removed: Int = 4
+public let nw_browse_result_change_txt_record_changed: Int = 32
+public let nw_browse_result_change_interface_added: Int = 8
+public let nw_browse_result_change_interface_removed: Int = 16
 nonisolated(unsafe) public let kNWErrorDomainWiFiAware: CFString = "kNWErrorDomainWiFiAware"
 // let nw_error_domain_wifi_aware: nw_error_domain_t
 // let nw_link_quality_good: nw_link_quality_t

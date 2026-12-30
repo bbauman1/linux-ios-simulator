@@ -111,22 +111,22 @@ public struct MIDICIProfileIDStandard: @unchecked Sendable {
 public struct MIDICICategoryOptions: Hashable, @unchecked Sendable {
 }
 public enum MIDICIDeviceType: UInt8, Sendable {
-  case legacyMIDI1
-  case unknown
-  case usbMIDI
-  case virtual
+  case legacyMIDI1 = 1
+  case unknown = 0
+  case usbMIDI = 3
+  case virtual = 2
 }
 public enum MIDICIProfileType: UInt8, Sendable {
-  case functionBlock
-  case group
-  case multichannel
-  case singleChannel
+  case functionBlock = 3
+  case group = 2
+  case multichannel = 4
+  case singleChannel = 1
 }
 public struct MIDIPerNoteManagementOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt8
   public init(rawValue: UInt8) { self.rawValue = rawValue }
-  public static let detach = MIDIPerNoteManagementOptions(rawValue: 1 << 0)
-  public static let reset = MIDIPerNoteManagementOptions(rawValue: 1 << 1)
+  public static let detach = MIDIPerNoteManagementOptions(rawValue: 2)
+  public static let reset = MIDIPerNoteManagementOptions(rawValue: 1)
 }
 public struct MIDIProgramChangeOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt8
@@ -134,10 +134,10 @@ public struct MIDIProgramChangeOptions: OptionSet, @unchecked Sendable {
   public static let bankValid = MIDIProgramChangeOptions(rawValue: 1 << 0)
 }
 public enum MIDIUMPCIObjectBackingType: UInt8, Sendable {
-  case driverDevice
-  case unknown
-  case usbMIDI
-  case virtual
+  case driverDevice = 2
+  case unknown = 0
+  case usbMIDI = 3
+  case virtual = 1
 }
 public struct MIDIUMPProtocolOptions: Hashable, @unchecked Sendable {
 }
@@ -150,7 +150,7 @@ extension MIDICIDeviceManager { public struct DictionaryKey: RawRepresentable, H
 public struct MIDICIPropertyExchangeRequestID: OptionSet, @unchecked Sendable {
   public let rawValue: UInt8
   public init(rawValue: UInt8) { self.rawValue = rawValue }
-  public static let badRequestID = MIDICIPropertyExchangeRequestID(rawValue: 1 << 0)
+  public static let badRequestID = MIDICIPropertyExchangeRequestID(rawValue: 255)
 }
 extension MIDIUMPEndpointManager { public struct DictionaryKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -282,7 +282,7 @@ nonisolated(unsafe) public let kMIDIDriverPropertyUsesSerial: CFString = "kMIDID
 nonisolated(unsafe) public let kMIDIPropertyAssociatedEndpoint: CFString = "associatedEndpoint"
 nonisolated(unsafe) public let kMIDIPropertyUMPActiveGroupBitmap: CFString = "UMPActiveGroupBitmap"
 nonisolated(unsafe) public let kMIDIPropertyUMPCanTransmitGroupless: CFString = "UMPCanTransmitGroupless"
-public let kMIDINoteAttributeManufacturerSpecific: Int = 0
+public let kMIDINoteAttributeManufacturerSpecific: Int = 1
 public let kMIDINoteAttributeNone: Int = 0
-public let kMIDINoteAttributePitch: Int = 0
-public let kMIDINoteAttributeProfileSpecific: Int = 0
+public let kMIDINoteAttributePitch: Int = 3
+public let kMIDINoteAttributeProfileSpecific: Int = 2

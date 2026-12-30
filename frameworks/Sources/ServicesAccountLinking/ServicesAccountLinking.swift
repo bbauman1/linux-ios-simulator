@@ -25,5 +25,5 @@ extension RegistrationError { public enum Code: Int, Sendable {
   case notEligible
   case rateLimited
 } }
-public let RegistrationErrorDomain: String = "RegistrationErrorDomain"
-public let RegistrationErrorRetryAfterKey: String = "RegistrationErrorRetryAfterKey"
+public let RegistrationErrorDomain: String = "SALRegistrationErrorDomain"
+public let RegistrationErrorRetryAfterKey: String = "retryAfter"

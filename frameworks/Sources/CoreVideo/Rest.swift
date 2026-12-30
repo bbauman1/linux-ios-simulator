@@ -478,33 +478,33 @@ public struct CVSMPTETime: @unchecked Sendable {
   public init(subframes: Int16, subframeDivisor: Int16, counter: UInt32, type: CVSMPTETimeType, flags: CVSMPTETimeFlags, hours: Int16, minutes: Int16, seconds: Int16, frames: Int16) { self.subframes = subframes; self.subframeDivisor = subframeDivisor; self.counter = counter; self.hours = hours; self.minutes = minutes; self.seconds = seconds; self.frames = frames }
 }
 public enum CVSMPTETimeType: UInt32, Sendable {
-  case type24
-  case type25
-  case type2997
-  case type2997Drop
-  case type30
-  case type30Drop
-  case type5994
-  case type60
+  case type24 = 0
+  case type25 = 1
+  case type2997 = 4
+  case type2997Drop = 5
+  case type30 = 3
+  case type30Drop = 2
+  case type5994 = 7
+  case type60 = 6
 }
 public struct CVSMPTETimeFlags: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let running = CVSMPTETimeFlags(rawValue: 1 << 0)
-  public static let valid = CVSMPTETimeFlags(rawValue: 1 << 1)
+  public static let running = CVSMPTETimeFlags(rawValue: 2)
+  public static let valid = CVSMPTETimeFlags(rawValue: 1)
 }
 public struct CVTimeStampFlags: OptionSet, @unchecked Sendable {
   public let rawValue: UInt64
   public init(rawValue: UInt64) { self.rawValue = rawValue }
-  public static let bottomField = CVTimeStampFlags(rawValue: 1 << 0)
+  public static let bottomField = CVTimeStampFlags(rawValue: 131072)
   public static let hostTimeValid = CVTimeStampFlags(rawValue: 1 << 1)
-  public static let isInterlaced = CVTimeStampFlags(rawValue: 1 << 2)
-  public static let rateScalarValid = CVTimeStampFlags(rawValue: 1 << 3)
-  public static let smpteTimeValid = CVTimeStampFlags(rawValue: 1 << 4)
-  public static let topField = CVTimeStampFlags(rawValue: 1 << 5)
-  public static let videoHostTimeValid = CVTimeStampFlags(rawValue: 1 << 6)
-  public static let videoRefreshPeriodValid = CVTimeStampFlags(rawValue: 1 << 7)
-  public static let videoTimeValid = CVTimeStampFlags(rawValue: 1 << 8)
+  public static let isInterlaced = CVTimeStampFlags(rawValue: 196608)
+  public static let rateScalarValid = CVTimeStampFlags(rawValue: 16)
+  public static let smpteTimeValid = CVTimeStampFlags(rawValue: 4)
+  public static let topField = CVTimeStampFlags(rawValue: 65536)
+  public static let videoHostTimeValid = CVTimeStampFlags(rawValue: 3)
+  public static let videoRefreshPeriodValid = CVTimeStampFlags(rawValue: 8)
+  public static let videoTimeValid = CVTimeStampFlags(rawValue: 1)
 }
 open class CVDisplayLink: NSObject, @unchecked Sendable {
 }
@@ -743,9 +743,9 @@ public func CVOpenGLESTextureGetTypeID() -> CFTypeID { _missing("CVOpenGLESTextu
 // let kCVReturnDisplayLinkAlreadyRunning: CVReturn
 // let kCVReturnDisplayLinkNotRunning: CVReturn
 // let kCVReturnDisplayLinkCallbacksNotSet: CVReturn
-public let kCVVersatileBayer_BayerPattern_BGGR: Int = 0
-public let kCVVersatileBayer_BayerPattern_GBRG: Int = 0
-public let kCVVersatileBayer_BayerPattern_GRBG: Int = 0
+public let kCVVersatileBayer_BayerPattern_BGGR: Int = 3
+public let kCVVersatileBayer_BayerPattern_GBRG: Int = 2
+public let kCVVersatileBayer_BayerPattern_GRBG: Int = 1
 public let kCVVersatileBayer_BayerPattern_RGGB: Int = 0
 // let kCVPixelFormatType_Lossless_32BGRA: OSType
 // let kCVPixelFormatType_Lossless_420YpCbCr10PackedBiPlanarVideoRange: OSType
@@ -772,7 +772,7 @@ public let COREVIDEO_SUPPORTS_PERMANENT_ALLOCATOR: Bool = false
 public let COREVIDEO_SUPPORTS_PREFETCH: Bool = false
 public let COREVIDEO_TRUE: Bool = false
 public let COREVIDEO_USE_DERIVED_ENUMS_FOR_CONSTANTS: Bool = false
-public let COREVIDEO_USE_EAGLCONTEXT_CLASS_IN_API: Int32 = 0
+public let COREVIDEO_USE_EAGLCONTEXT_CLASS_IN_API: Int32 = 1
 nonisolated(unsafe) public let kCVImageBufferAlphaChannelModeKey: CFString = "kCVImageBufferAlphaChannelModeKey"
 nonisolated(unsafe) public let kCVImageBufferAlphaChannelMode_PremultipliedAlpha: CFString = "kCVImageBufferAlphaChannelMode_PremultipliedAlpha"
 nonisolated(unsafe) public let kCVImageBufferAlphaChannelMode_StraightAlpha: CFString = "kCVImageBufferAlphaChannelMode_StraightAlpha"

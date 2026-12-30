@@ -95,4 +95,4 @@ extension CLBeaconRegion {
 // let kCLLocationCoordinate2DInvalid: CLLocationCoordinate2D
 public let CLLocationPushServiceErrorDomain: String = "CLLocationPushServiceErrorDomain"
 public let kCLErrorUserInfoAlternateRegionKey: String = "kCLErrorUserInfoAlternateRegionKey"
-public let CL_TARGET_SUPPORTS_CONDITIONS: Int32 = 0
+public let CL_TARGET_SUPPORTS_CONDITIONS: Int32 = 1

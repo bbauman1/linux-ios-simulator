@@ -71,16 +71,16 @@ public enum PTChannelJoinReason: Int, Sendable {
   case channelRestoration
 }
 public enum PTChannelLeaveReason: Int, Sendable {
-  case userRequest
-  case developerRequest
-  case systemPolicy
-  case unknown
+  case userRequest = 1
+  case developerRequest = 2
+  case systemPolicy = 3
+  case unknown = 0
 }
 public enum PTChannelTransmitRequestSource: Int, Sendable {
-  case userRequest
-  case developerRequest
-  case handsfreeButton
-  case unknown
+  case userRequest = 1
+  case developerRequest = 2
+  case handsfreeButton = 3
+  case unknown = 0
 }
 open class PTChannelDescriptor: NSObject, @unchecked Sendable {
   open var name: String = ""
@@ -152,5 +152,5 @@ extension PTInstantiationError { public enum Code: Int, Sendable {
   case missingEntitlement
   case instantiationAlreadyInProgress
 } }
-public let PTChannelErrorDomain: String = "PTChannelErrorDomain"
-public let PTInstantiationErrorDomain: String = "PTInstantiationErrorDomain"
+public let PTChannelErrorDomain: String = "com.apple.pushtotalk.channel"
+public let PTInstantiationErrorDomain: String = "com.apple.pushtotalk.instantiation"

@@ -37,9 +37,9 @@ open class MLImageSizeConstraint: NSObject, @unchecked Sendable {
   open var enumeratedImageSizes: [MLImageSize] = []
 }
 public enum MLImageSizeConstraintType: Int, Sendable {
-  case range
-  case enumerated
-  case unspecified
+  case range = 3
+  case enumerated = 2
+  case unspecified = 0
 }
 open class MLImageSize: NSObject, @unchecked Sendable {
   open var pixelsHigh: Int = 0
@@ -59,9 +59,9 @@ open class MLMultiArrayShapeConstraint: NSObject, @unchecked Sendable {
   open var type: MLMultiArrayShapeConstraintType = .enumerated
 }
 public enum MLMultiArrayShapeConstraintType: Int, Sendable {
-  case enumerated
-  case range
-  case unspecified
+  case enumerated = 2
+  case range = 3
+  case unspecified = 1
 }
 open class MLSequenceConstraint: NSObject, @unchecked Sendable {
   open var countRange: NSRange = NSRange()
@@ -136,11 +136,11 @@ open class MLTask: NSObject, @unchecked Sendable {
   open func cancel() { _idle() }
 }
 public enum MLTaskState: Int, Sendable {
-  case running
-  case suspended
-  case cancelling
-  case completed
-  case failed
+  case running = 2
+  case suspended = 1
+  case cancelling = 3
+  case completed = 4
+  case failed = 5
 }
 open class MLUpdateTask: NSObject, @unchecked Sendable {
   public convenience init(forModelAt: URL, trainingData: any MLBatchProvider, completionHandler: @escaping (MLUpdateContext) -> Void) throws { self.init() }
@@ -164,8 +164,8 @@ public struct MLUpdateProgressEvent: OptionSet, @unchecked Sendable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let trainingBegin = MLUpdateProgressEvent(rawValue: 1 << 0)
-  public static let miniBatchEnd = MLUpdateProgressEvent(rawValue: 1 << 1)
-  public static let epochEnd = MLUpdateProgressEvent(rawValue: 1 << 2)
+  public static let miniBatchEnd = MLUpdateProgressEvent(rawValue: 4)
+  public static let epochEnd = MLUpdateProgressEvent(rawValue: 2)
 }
 open class MLMetricKey: NSObject, @unchecked Sendable {
   public static let lossValue: MLMetricKey = MLMetricKey()

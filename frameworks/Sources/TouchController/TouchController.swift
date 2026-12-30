@@ -62,25 +62,25 @@ open class TCButtonDescriptor: NSObject, @unchecked Sendable {
   open var colliderShape: TCColliderShape = .circle
 }
 public enum TCControlLayoutAnchor: Int, Sendable {
-  case bottomCenter
-  case bottomLeft
-  case bottomRight
-  case center
-  case centerLeft
-  case centerRight
-  case topCenter
-  case topLeft
-  case topRight
+  case bottomCenter = 7
+  case bottomLeft = 6
+  case bottomRight = 8
+  case center = 4
+  case centerLeft = 3
+  case centerRight = 5
+  case topCenter = 1
+  case topLeft = 0
+  case topRight = 2
 }
 public enum TCControlLayoutAnchorCoordinateSystem: Int, Sendable {
-  case absolute
-  case relative
+  case absolute = 1
+  case relative = 0
 }
 public enum TCColliderShape: Int, Sendable {
-  case circle
-  case leftSide
-  case rect
-  case rightSide
+  case circle = 0
+  case leftSide = 2
+  case rect = 1
+  case rightSide = 3
 }
 open class TCDirectionPadDescriptor: NSObject, @unchecked Sendable {
   open var compositeLabel: TCControlLabel? = nil
@@ -313,4 +313,4 @@ extension TCControlLayout {
   public var size: CGSize { .zero }
   public var zIndex: Int { 0 }
 }
-public let TCGameControllerProductCategoryTouchController: String = "TCGameControllerProductCategoryTouchController"
+public let TCGameControllerProductCategoryTouchController: String = "Touch Controller"

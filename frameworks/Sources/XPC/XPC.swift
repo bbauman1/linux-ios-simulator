@@ -165,11 +165,11 @@ public struct XPCPeerRequirement: @unchecked Sendable {
 }
 // typealias xpc_peer_requirement_t
 public let XPC_ACTIVITY_STATE_CHECK_IN: Int = 0
-public let XPC_ACTIVITY_STATE_CONTINUE: Int = 0
-public let XPC_ACTIVITY_STATE_DEFER: Int = 0
-public let XPC_ACTIVITY_STATE_DONE: Int = 0
-public let XPC_ACTIVITY_STATE_RUN: Int = 0
-public let XPC_ACTIVITY_STATE_WAIT: Int = 0
+public let XPC_ACTIVITY_STATE_CONTINUE: Int = 4
+public let XPC_ACTIVITY_STATE_DEFER: Int = 3
+public let XPC_ACTIVITY_STATE_DONE: Int = 5
+public let XPC_ACTIVITY_STATE_RUN: Int = 2
+public let XPC_ACTIVITY_STATE_WAIT: Int = 1
 // let XPC_ACTIVITY_REPEATING: UnsafePointer<CChar>
 // let XPC_ACTIVITY_DELAY: UnsafePointer<CChar>
 // let XPC_ACTIVITY_GRACE_PERIOD: UnsafePointer<CChar>
@@ -194,7 +194,7 @@ public let XPC_ACTIVITY_INTERVAL_7_DAYS: Int64 = 0
 // let XPC_EVENT_KEY_NAME: UnsafePointer<CChar>
 // let XPC_ARRAY_APPEND: size_t
 // let XPC_ERROR_KEY_DESCRIPTION: UnsafePointer<CChar>
-public let XPC_API_VERSION: Int32 = 0
-public let IPHONE_SIMULATOR_HOST_MIN_VERSION_REQUIRED: Int32 = 0
-public let XPC_CONNECTION_MACH_SERVICE_LISTENER: Int32 = 0
-public let XPC_CONNECTION_MACH_SERVICE_PRIVILEGED: Int32 = 0
+public let XPC_API_VERSION: Int32 = 20200610
+public let IPHONE_SIMULATOR_HOST_MIN_VERSION_REQUIRED: Int32 = 999999
+public let XPC_CONNECTION_MACH_SERVICE_LISTENER: Int32 = 1
+public let XPC_CONNECTION_MACH_SERVICE_PRIVILEGED: Int32 = 2

@@ -49,13 +49,13 @@ open class GSSyncedDirectoryState: NSObject, @unchecked Sendable {
   open var url: URL? = nil
 }
 public enum GSSyncState: Int, Sendable {
-  case closed
-  case conflicted
-  case error
-  case local
-  case offline
-  case ready
-  case syncing
+  case closed = 6
+  case conflicted = 4
+  case error = 5
+  case local = 2
+  case offline = 1
+  case ready = 0
+  case syncing = 3
 }
 open class GSSyncedDirectoryVersion: NSObject, @unchecked Sendable {
   open var isLocal: Bool = false

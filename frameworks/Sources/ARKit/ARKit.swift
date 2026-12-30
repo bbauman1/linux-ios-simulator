@@ -1181,14 +1181,14 @@ open class ARGeometrySource: NSObject, @unchecked Sendable {
   open var stride: Int = 0
 }
 public enum ARMeshClassification: Int, Sendable {
-  case ceiling
-  case door
-  case floor
-  case none
-  case seat
-  case table
-  case wall
-  case window
+  case ceiling = 3
+  case door = 7
+  case floor = 2
+  case none = 0
+  case seat = 5
+  case table = 4
+  case wall = 1
+  case window = 6
 }
 open class ARGeometryElement: NSObject, @unchecked Sendable {
   private var _buffer: (any MTLBuffer)?; open var buffer: any MTLBuffer { get { _buffer ?? _missing() } set { _buffer = newValue } }
@@ -1530,4 +1530,4 @@ extension ARError { public enum Code: Int, Sendable {
   case highResolutionFrameCaptureFailed
   case highResolutionFrameCaptureInProgress
 } }
-public let ARErrorDomain: String = "ARErrorDomain"
+public let ARErrorDomain: String = "com.apple.arkit.error"

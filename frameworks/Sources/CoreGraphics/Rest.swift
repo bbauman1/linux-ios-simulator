@@ -61,9 +61,9 @@ extension CGFont {
   public func canCreatePostScriptSubset(_ a: CGFontPostScriptFormat) -> Bool { _idle(); return false }
 }
 public enum CGFontPostScriptFormat: Int32, Sendable {
-  case type1
-  case type3
-  case type42
+  case type1 = 1
+  case type3 = 3
+  case type42 = 42
 }
 public struct CGPDFArrayRef: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: OpaquePointer
@@ -76,15 +76,15 @@ public struct CGPDFObjectRef: RawRepresentable, Hashable, @unchecked Sendable {
   public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
 }
 public enum CGPDFObjectType: Int32, Sendable {
-  case null
-  case boolean
-  case integer
-  case real
-  case name
-  case string
-  case array
-  case dictionary
-  case stream
+  case null = 1
+  case boolean = 2
+  case integer = 3
+  case real = 4
+  case name = 5
+  case string = 6
+  case array = 7
+  case dictionary = 8
+  case stream = 9
 }
 public struct CGPDFStreamRef: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: OpaquePointer
@@ -144,77 +144,77 @@ public struct CGColorDataFormat: @unchecked Sendable {
 public struct CGPDFAccessPermissions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let allowsCommenting = CGPDFAccessPermissions(rawValue: 1 << 0)
-  public static let allowsContentAccessibility = CGPDFAccessPermissions(rawValue: 1 << 1)
-  public static let allowsContentCopying = CGPDFAccessPermissions(rawValue: 1 << 2)
+  public static let allowsCommenting = CGPDFAccessPermissions(rawValue: 64)
+  public static let allowsContentAccessibility = CGPDFAccessPermissions(rawValue: 32)
+  public static let allowsContentCopying = CGPDFAccessPermissions(rawValue: 16)
   public static let allowsDocumentAssembly = CGPDFAccessPermissions(rawValue: 1 << 3)
-  public static let allowsDocumentChanges = CGPDFAccessPermissions(rawValue: 1 << 4)
-  public static let allowsFormFieldEntry = CGPDFAccessPermissions(rawValue: 1 << 5)
-  public static let allowsHighQualityPrinting = CGPDFAccessPermissions(rawValue: 1 << 6)
-  public static let allowsLowQualityPrinting = CGPDFAccessPermissions(rawValue: 1 << 7)
+  public static let allowsDocumentChanges = CGPDFAccessPermissions(rawValue: 4)
+  public static let allowsFormFieldEntry = CGPDFAccessPermissions(rawValue: 128)
+  public static let allowsHighQualityPrinting = CGPDFAccessPermissions(rawValue: 2)
+  public static let allowsLowQualityPrinting = CGPDFAccessPermissions(rawValue: 1)
 }
 public enum CGPDFTagType: Int32, Sendable {
-  case TOC
-  case TOCI
-  case annotation
-  case art
-  case bibliography
-  case blockQuote
-  case caption
-  case code
-  case div
-  case document
-  case figure
-  case form
-  case formula
-  case header
-  case header1
-  case header2
-  case header3
-  case header4
-  case header5
-  case header6
-  case index
-  case label
-  case link
-  case list
-  case listBody
-  case listItem
-  case nonStructure
-  case note
-  case object
-  case paragraph
-  case part
-  case `private`
-  case quote
-  case reference
-  case ruby
-  case rubyAnnotationText
-  case rubyBaseText
-  case rubyPunctuation
-  case section
-  case span
-  case table
-  case tableBody
-  case tableDataCell
-  case tableFooter
-  case tableHeader
-  case tableHeaderCell
-  case tableRow
-  case warichu
-  case warichuPunctiation
-  case warichuText
-  case artifact
+  case TOC = 107
+  case TOCI = 108
+  case annotation = 507
+  case art = 102
+  case bibliography = 504
+  case blockQuote = 105
+  case caption = 106
+  case code = 505
+  case div = 104
+  case document = 100
+  case figure = 700
+  case form = 702
+  case formula = 701
+  case header = 201
+  case header1 = 202
+  case header2 = 203
+  case header3 = 204
+  case header4 = 205
+  case header5 = 206
+  case header6 = 207
+  case index = 109
+  case label = 302
+  case link = 506
+  case list = 300
+  case listBody = 303
+  case listItem = 301
+  case nonStructure = 110
+  case note = 502
+  case object = 800
+  case paragraph = 200
+  case part = 101
+  case `private` = 111
+  case quote = 501
+  case reference = 503
+  case ruby = 600
+  case rubyAnnotationText = 602
+  case rubyBaseText = 601
+  case rubyPunctuation = 603
+  case section = 103
+  case span = 500
+  case table = 400
+  case tableBody = 405
+  case tableDataCell = 403
+  case tableFooter = 406
+  case tableHeader = 404
+  case tableHeaderCell = 402
+  case tableRow = 401
+  case warichu = 604
+  case warichuPunctiation = 606
+  case warichuText = 605
+  case artifact = 900
   public var name: UnsafePointer<CChar> { _missing() }
 }
 public enum CGToneMapping: UInt32, Sendable {
-  case `default`
-  case exrGamma
-  case imageSpecificLumaScaling
-  case ituRecommended
-  case none
-  case referenceWhiteBased
-  case headroomAdaptiveGainCurve
+  case `default` = 0
+  case exrGamma = 4
+  case imageSpecificLumaScaling = 1
+  case ituRecommended = 3
+  case none = 5
+  case referenceWhiteBased = 2
+  case headroomAdaptiveGainCurve = 6
 }
 public struct CGPDFTagProperty: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: CFString
@@ -252,11 +252,11 @@ public struct CGBitmapParameters: @unchecked Sendable {
 public struct CGColorModel: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let cmyk = CGColorModel(rawValue: 1 << 0)
-  public static let deviceN = CGColorModel(rawValue: 1 << 1)
-  public static let gray = CGColorModel(rawValue: 1 << 2)
+  public static let cmyk = CGColorModel(rawValue: 4)
+  public static let deviceN = CGColorModel(rawValue: 16)
+  public static let gray = CGColorModel(rawValue: 1)
   public static let lab = CGColorModel(rawValue: 1 << 3)
-  public static let rgb = CGColorModel(rawValue: 1 << 4)
+  public static let rgb = CGColorModel(rawValue: 2)
 }
 public struct CGContentInfo: @unchecked Sendable {
   public var contentColorModels: CGColorModel = []
@@ -268,27 +268,27 @@ public struct CGContentInfo: @unchecked Sendable {
   public init(deepestImageComponent: CGComponent, contentColorModels: CGColorModel, hasWideGamut: Bool, hasTransparency: Bool, largestContentHeadroom: Float) { self.deepestImageComponent = deepestImageComponent; self.contentColorModels = contentColorModels; self.hasWideGamut = hasWideGamut; self.hasTransparency = hasTransparency; self.largestContentHeadroom = largestContentHeadroom }
 }
 public enum CGBitmapLayout: UInt32, Sendable {
-  case abgr
-  case alphaOnly
-  case argb
-  case bgra
-  case bgrx
-  case cmyk
-  case gray
-  case grayAlpha
-  case rgba
-  case rgbx
-  case xbgr
-  case xrgb
+  case abgr = 9
+  case alphaOnly = 0
+  case argb = 4
+  case bgra = 7
+  case bgrx = 8
+  case cmyk = 11
+  case gray = 1
+  case grayAlpha = 2
+  case rgba = 3
+  case rgbx = 5
+  case xbgr = 10
+  case xrgb = 6
 }
 public enum CGComponent: UInt32, Sendable {
-  case float16Bit
-  case float32Bit
-  case integer10Bit
-  case integer16Bit
-  case integer32Bit
-  case integer8Bit
-  case unknown
+  case float16Bit = 5
+  case float32Bit = 4
+  case integer10Bit = 6
+  case integer16Bit = 2
+  case integer32Bit = 3
+  case integer8Bit = 1
+  case unknown = 0
 }
 public enum CGContentToneMappingInfo: Sendable {
   case `default`(CGContentToneMappingInfo.DefaultOptions)
@@ -330,8 +330,8 @@ extension CGContentToneMappingInfo { public enum LightLevel: Sendable {
   case relative(Float)
 } }
 public enum CGImageComponentInfo: UInt32, Sendable {
-  case float
-  case integer
+  case float = 256
+  case integer = 0
 }
 nonisolated(unsafe) public let kCGPDFContextAuthor: CFString = "kCGPDFContextAuthor"
 nonisolated(unsafe) public let kCGPDFContextCreator: CFString = "kCGPDFContextCreator"
@@ -398,7 +398,7 @@ nonisolated(unsafe) public let kCGWindowName: CFString = "kCGWindowName"
 nonisolated(unsafe) public let kCGWindowIsOnscreen: CFString = "kCGWindowIsOnscreen"
 nonisolated(unsafe) public let kCGWindowBackingLocationVideoMemory: CFString = "kCGWindowBackingLocationVideoMemory"
 nonisolated(unsafe) public let kCGDisplayShowDuplicateLowResolutionModes: CFString = "kCGDisplayShowDuplicateLowResolutionModes"
-public let CG_HDR_BT_2100: Int32 = 0
+public let CG_HDR_BT_2100: Int32 = 1
 nonisolated(unsafe) public let kCGColorSpaceExtendedRange: CFString = "kCGColorSpaceExtendedRange"
 nonisolated(unsafe) public let kCGEXRToneMappingGammaDefog: CFString = "kCGEXRToneMappingGammaDefog"
 nonisolated(unsafe) public let kCGEXRToneMappingGammaExposure: CFString = "kCGEXRToneMappingGammaExposure"

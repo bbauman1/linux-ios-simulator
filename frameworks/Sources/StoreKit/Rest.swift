@@ -531,9 +531,9 @@ open class SKProductStorePromotionController: NSObject, @unchecked Sendable {
   public static func `default`() -> Self { _missing("`default`") }
 }
 public enum SKProductStorePromotionVisibility: Int, Sendable {
-  case `default`
-  case hide
-  case show
+  case `default` = 0
+  case hide = 2
+  case show = 1
 }
 extension SKError {
   public static var paymentMethodBindingConfigurationRequired: SKError.Code { .paymentMethodBindingConfigurationRequired }
@@ -683,16 +683,16 @@ public protocol SKCloudServiceSetupViewControllerDelegate: NSObjectProtocol {
 public struct SKCloudServiceSetupOptionsKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let action = SKCloudServiceSetupOptionsKey(rawValue: "action")
-  public static let iTunesItemIdentifier = SKCloudServiceSetupOptionsKey(rawValue: "iTunesItemIdentifier")
-  public static let affiliateToken = SKCloudServiceSetupOptionsKey(rawValue: "affiliateToken")
-  public static let campaignToken = SKCloudServiceSetupOptionsKey(rawValue: "campaignToken")
-  public static let messageIdentifier = SKCloudServiceSetupOptionsKey(rawValue: "messageIdentifier")
+  public static let action = SKCloudServiceSetupOptionsKey(rawValue: "SKCloudServiceSetupOptionsActionKey")
+  public static let iTunesItemIdentifier = SKCloudServiceSetupOptionsKey(rawValue: "adamId")
+  public static let affiliateToken = SKCloudServiceSetupOptionsKey(rawValue: "at")
+  public static let campaignToken = SKCloudServiceSetupOptionsKey(rawValue: "ct")
+  public static let messageIdentifier = SKCloudServiceSetupOptionsKey(rawValue: "messageId")
 }
 public struct SKCloudServiceSetupAction: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let subscribe = SKCloudServiceSetupAction(rawValue: "subscribe")
+  public static let subscribe = SKCloudServiceSetupAction(rawValue: "sdkSubscribe")
 }
 public struct SKCloudServiceSetupMessageIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -734,25 +734,25 @@ public struct SKCloudServiceCapability: OptionSet, @unchecked Sendable {
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let musicCatalogPlayback = SKCloudServiceCapability(rawValue: 1 << 0)
   public static let musicCatalogSubscriptionEligible = SKCloudServiceCapability(rawValue: 1 << 1)
-  public static let addToCloudMusicLibrary = SKCloudServiceCapability(rawValue: 1 << 2)
+  public static let addToCloudMusicLibrary = SKCloudServiceCapability(rawValue: 256)
 }
 public struct RedeemOption: Hashable, @unchecked Sendable {
   init() {}
 }
-public let SKReceiptPropertyIsExpired: String = "SKReceiptPropertyIsExpired"
-public let SKReceiptPropertyIsRevoked: String = "SKReceiptPropertyIsRevoked"
-public let SKReceiptPropertyIsVolumePurchase: String = "SKReceiptPropertyIsVolumePurchase"
+public let SKReceiptPropertyIsExpired: String = "expired"
+public let SKReceiptPropertyIsRevoked: String = "revoked"
+public let SKReceiptPropertyIsVolumePurchase: String = "vpp"
 public let SKDownloadTimeRemainingUnknown: TimeInterval = 0
 public func SKTerminateForInvalidReceipt() { _idle() }
-public let SKStoreProductParameterAdvertisingPartnerToken: String = "SKStoreProductParameterAdvertisingPartnerToken"
-public let SKStoreProductParameterProviderToken: String = "SKStoreProductParameterProviderToken"
-public let SKStoreProductParameterCustomProductPageIdentifier: String = "SKStoreProductParameterCustomProductPageIdentifier"
-public let SKStoreProductParameterAdNetworkSourceIdentifier: String = "SKStoreProductParameterAdNetworkSourceIdentifier"
-public let SKStoreProductParameterAdNetworkVersion: String = "SKStoreProductParameterAdNetworkVersion"
-public let SKStoreProductParameterAdNetworkSourceAppStoreIdentifier: String = "SKStoreProductParameterAdNetworkSourceAppStoreIdentifier"
-public let SKStoreProductParameterAdNetworkIdentifier: String = "SKStoreProductParameterAdNetworkIdentifier"
-public let SKStoreProductParameterAdNetworkCampaignIdentifier: String = "SKStoreProductParameterAdNetworkCampaignIdentifier"
-public let SKStoreProductParameterAdNetworkTimestamp: String = "SKStoreProductParameterAdNetworkTimestamp"
-public let SKStoreProductParameterAdNetworkNonce: String = "SKStoreProductParameterAdNetworkNonce"
-public let SKStoreProductParameterAdNetworkAttributionSignature: String = "SKStoreProductParameterAdNetworkAttributionSignature"
+public let SKStoreProductParameterAdvertisingPartnerToken: String = "advp"
+public let SKStoreProductParameterProviderToken: String = "pt"
+public let SKStoreProductParameterCustomProductPageIdentifier: String = "ppid"
+public let SKStoreProductParameterAdNetworkSourceIdentifier: String = "sourceIdentifier"
+public let SKStoreProductParameterAdNetworkVersion: String = "adNetworkPayloadVersion"
+public let SKStoreProductParameterAdNetworkSourceAppStoreIdentifier: String = "adNetworkSourceAppStoreIdentifier"
+public let SKStoreProductParameterAdNetworkIdentifier: String = "adNetworkId"
+public let SKStoreProductParameterAdNetworkCampaignIdentifier: String = "adNetworkCampaignId"
+public let SKStoreProductParameterAdNetworkTimestamp: String = "adNetworkImpressionTimestamp"
+public let SKStoreProductParameterAdNetworkNonce: String = "adNetworkNonce"
+public let SKStoreProductParameterAdNetworkAttributionSignature: String = "adNetworkAttributionSignature"
 public let SKANErrorDomain: String = "SKANErrorDomain"

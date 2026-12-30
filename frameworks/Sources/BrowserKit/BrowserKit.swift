@@ -119,4 +119,4 @@ open class BEBrowserContentFilter: NSObject, @unchecked Sendable {
   open func evaluateURL(_ a: URL, completionHandler: @escaping (Bool) -> Void) { completionHandler(false) }
   @discardableResult open func evaluateURL(_ a: URL) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in evaluateURL(a, completionHandler: { x in done.resume(returning: x) }) } }
 }
-public let BEBrowserDataExchangeErrorDomain: String = "BEBrowserDataExchangeErrorDomain"
+public let BEBrowserDataExchangeErrorDomain: String = "com.apple.BrowserKit.BrowserDataExchangeError"

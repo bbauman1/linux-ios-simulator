@@ -25,10 +25,10 @@ open class CTQuickSwitchManager: NSObject, @unchecked Sendable {
   open func getPhoneNumberState(forSuffix: String) async throws -> CTQuickSwitchState { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CTQuickSwitchState, any Error>) in getPhoneNumberState(forSuffix: forSuffix, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 public enum CTQuickSwitchState: Int, Sendable {
-  case active
-  case failed
-  case notEnrolled
-  case passive
+  case active = 2
+  case failed = 0
+  case notEnrolled = 1
+  case passive = 3
 }
 extension CTQuickSwitchManager { public protocol Delegate: NSObjectProtocol {
   func quickSwitchManager(_ a: CTQuickSwitchManager, didChangeTo: CTQuickSwitchState)
@@ -45,10 +45,10 @@ open class CTCellularPlanProvisioning: NSObject, @unchecked Sendable {
   open func update(_ a: CTCellularPlanProperties) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in update(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
 }
 public enum CTCellularPlanProvisioningAddPlanResult: UInt, Sendable {
-  case fail
-  case success
-  case unknown
-  case cancel
+  case fail = 1
+  case success = 2
+  case unknown = 0
+  case cancel = 3
 }
 open class CTCellularPlanProvisioningRequest: NSObject, @unchecked Sendable {
   open var address: String = ""
@@ -68,8 +68,8 @@ extension CTCellularPlanProperties { open class lifecycle: NSObject, @unchecked 
   open var expirationDate: DateComponents = DateComponents()
 } }
 public enum CTCellularPlanCapability: Int, Sendable {
-  case dataAndVoice
-  case dataOnly
+  case dataAndVoice = 1
+  case dataOnly = 0
 }
 open class CTCellularPlanStatus: NSObject, @unchecked Sendable {
   public static func getTokenWithCompletion(_ a: @escaping (String?, (any Error)?) -> Void) { _idle(); return a(nil, _unavailable()) }
@@ -84,18 +84,18 @@ open class CTCellularPlanStatus: NSObject, @unchecked Sendable {
   public static func getHintForPhoneNumber(_ a: String) async throws -> (CTCellularPlanStatusAvailability, CTCellularPlanStatusAvailabilityConfidence) { try await withCheckedThrowingContinuation { (done: CheckedContinuation<(CTCellularPlanStatusAvailability, CTCellularPlanStatusAvailabilityConfidence), any Error>) in getHintForPhoneNumber(a, completion: { x, y, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: (x, y)) } }) } }
 }
 public enum CTCellularPlanStatusAuthorization: Int, Sendable {
-  case authorized
-  case notAuthorized
-  case restricted
-  case notSupported
+  case authorized = 1
+  case notAuthorized = 0
+  case restricted = 2
+  case notSupported = 3
 }
 public enum CTCellularPlanStatusAvailability: Int, Sendable {
-  case available
-  case unavailable
+  case available = 1
+  case unavailable = 0
 }
 public enum CTCellularPlanStatusAvailabilityConfidence: Int, Sendable {
-  case high
-  case low
+  case high = 1
+  case low = 0
 }
 open class CTSubscriber: NSObject, @unchecked Sendable {
   open var identifier: String = ""
@@ -158,9 +158,9 @@ open class CTCallCenter: NSObject, @unchecked Sendable {
   open var currentCalls: Set<CTCall>? = nil
 }
 public let CTSubscriberTokenRefreshed: String = "CTSubscriberTokenRefreshed"
-public let kCTErrorDomainMach: Int = 0
+public let kCTErrorDomainMach: Int = 2
 public let kCTErrorDomainNoError: Int = 0
-public let kCTErrorDomainPOSIX: Int = 0
+public let kCTErrorDomainPOSIX: Int = 1
 public let CTCallStateDialing: String = "CTCallStateDialing"
 public let CTCallStateIncoming: String = "CTCallStateIncoming"
 public let CTCallStateConnected: String = "CTCallStateConnected"

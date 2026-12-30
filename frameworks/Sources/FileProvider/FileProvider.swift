@@ -112,16 +112,16 @@ extension NSFileProviderPendingSetEnumerator {
 public struct NSFileProviderItemFields: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let filename = NSFileProviderItemFields(rawValue: 1 << 0)
-  public static let contents = NSFileProviderItemFields(rawValue: 1 << 1)
+  public static let filename = NSFileProviderItemFields(rawValue: 2)
+  public static let contents = NSFileProviderItemFields(rawValue: 1)
   public static let parentItemIdentifier = NSFileProviderItemFields(rawValue: 1 << 2)
-  public static let contentModificationDate = NSFileProviderItemFields(rawValue: 1 << 3)
-  public static let creationDate = NSFileProviderItemFields(rawValue: 1 << 4)
-  public static let lastUsedDate = NSFileProviderItemFields(rawValue: 1 << 5)
-  public static let extendedAttributes = NSFileProviderItemFields(rawValue: 1 << 6)
-  public static let fileSystemFlags = NSFileProviderItemFields(rawValue: 1 << 7)
-  public static let tagData = NSFileProviderItemFields(rawValue: 1 << 8)
-  public static let favoriteRank = NSFileProviderItemFields(rawValue: 1 << 9)
+  public static let contentModificationDate = NSFileProviderItemFields(rawValue: 128)
+  public static let creationDate = NSFileProviderItemFields(rawValue: 64)
+  public static let lastUsedDate = NSFileProviderItemFields(rawValue: 8)
+  public static let extendedAttributes = NSFileProviderItemFields(rawValue: 512)
+  public static let fileSystemFlags = NSFileProviderItemFields(rawValue: 256)
+  public static let tagData = NSFileProviderItemFields(rawValue: 16)
+  public static let favoriteRank = NSFileProviderItemFields(rawValue: 32)
   public static let typeAndCreator = NSFileProviderItemFields(rawValue: 1 << 10)
 }
 open class NSFileProviderItemVersion: NSObject, @unchecked Sendable {
@@ -246,14 +246,14 @@ public enum NSFileProviderTestingOperationSide: UInt, Sendable {
   case fileProvider
 }
 public enum NSFileProviderTestingOperationType: Int, Sendable {
-  case childrenEnumeration
-  case collisionResolution
-  case contentFetch
-  case creation
-  case deletion
-  case ingestion
-  case lookup
-  case modification
+  case childrenEnumeration = 6
+  case collisionResolution = 7
+  case contentFetch = 5
+  case creation = 2
+  case deletion = 4
+  case ingestion = 0
+  case lookup = 1
+  case modification = 3
 }
 open class NSFileProviderExtension: NSObject, @unchecked Sendable {
   open var domain: NSFileProviderDomain? = nil
@@ -297,9 +297,9 @@ open class NSFileProviderExtension: NSObject, @unchecked Sendable {
 public struct NSFileProviderItemIdentifier: RawRepresentable, Hashable, @unchecked Sendable, Codable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let rootContainer = NSFileProviderItemIdentifier(rawValue: "rootContainer")
-  public static let workingSet = NSFileProviderItemIdentifier(rawValue: "workingSet")
-  public static let trashContainer = NSFileProviderItemIdentifier(rawValue: "trashContainer")
+  public static let rootContainer = NSFileProviderItemIdentifier(rawValue: "NSFileProviderRootContainerItemIdentifier")
+  public static let workingSet = NSFileProviderItemIdentifier(rawValue: "NSFileProviderWorkingSetContainerItemIdentifier")
+  public static let trashContainer = NSFileProviderItemIdentifier(rawValue: "NSFileProviderTrashContainerItemIdentifier")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
 public protocol NSFileProviderServiceSource: NSObjectProtocol {
@@ -539,34 +539,34 @@ extension NSFileProviderItemProtocol {
   public var namespacePolicy: NSFileProviderNamespacePolicy { .inherited }
 }
 public enum NSFileProviderContentPolicy: Int, Sendable {
-  case downloadEagerlyAndKeepDownloaded
-  case downloadLazily
-  case downloadLazilyAndEvictOnRemoteUpdate
-  case inherited
+  case downloadEagerlyAndKeepDownloaded = 3
+  case downloadLazily = 4
+  case downloadLazilyAndEvictOnRemoteUpdate = 2
+  case inherited = 0
 }
 public struct NSFileProviderFileSystemFlags: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let userReadable = NSFileProviderFileSystemFlags(rawValue: 1 << 0)
-  public static let userWritable = NSFileProviderFileSystemFlags(rawValue: 1 << 1)
-  public static let userExecutable = NSFileProviderFileSystemFlags(rawValue: 1 << 2)
+  public static let userReadable = NSFileProviderFileSystemFlags(rawValue: 2)
+  public static let userWritable = NSFileProviderFileSystemFlags(rawValue: 4)
+  public static let userExecutable = NSFileProviderFileSystemFlags(rawValue: 1)
   public static let hidden = NSFileProviderFileSystemFlags(rawValue: 1 << 3)
   public static let pathExtensionHidden = NSFileProviderFileSystemFlags(rawValue: 1 << 4)
 }
 public struct NSFileProviderItemCapabilities: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let allowsAddingSubItems = NSFileProviderItemCapabilities(rawValue: 1 << 0)
-  public static let allowsContentEnumerating = NSFileProviderItemCapabilities(rawValue: 1 << 1)
-  public static let allowsDeleting = NSFileProviderItemCapabilities(rawValue: 1 << 2)
-  public static let allowsEvicting = NSFileProviderItemCapabilities(rawValue: 1 << 3)
-  public static let allowsReading = NSFileProviderItemCapabilities(rawValue: 1 << 4)
-  public static let allowsRenaming = NSFileProviderItemCapabilities(rawValue: 1 << 5)
-  public static let allowsReparenting = NSFileProviderItemCapabilities(rawValue: 1 << 6)
-  public static let allowsTrashing = NSFileProviderItemCapabilities(rawValue: 1 << 7)
-  public static let allowsWriting = NSFileProviderItemCapabilities(rawValue: 1 << 8)
+  public static let allowsAddingSubItems = NSFileProviderItemCapabilities(rawValue: 2)
+  public static let allowsContentEnumerating = NSFileProviderItemCapabilities(rawValue: 1)
+  public static let allowsDeleting = NSFileProviderItemCapabilities(rawValue: 32)
+  public static let allowsEvicting = NSFileProviderItemCapabilities(rawValue: 64)
+  public static let allowsReading = NSFileProviderItemCapabilities(rawValue: 1)
+  public static let allowsRenaming = NSFileProviderItemCapabilities(rawValue: 8)
+  public static let allowsReparenting = NSFileProviderItemCapabilities(rawValue: 4)
+  public static let allowsTrashing = NSFileProviderItemCapabilities(rawValue: 16)
+  public static let allowsWriting = NSFileProviderItemCapabilities(rawValue: 2)
   public static let allowsExcludingFromSync = NSFileProviderItemCapabilities(rawValue: 1 << 9)
-  public static let allowsAll = NSFileProviderItemCapabilities(rawValue: 1 << 10)
+  public static let allowsAll = NSFileProviderItemCapabilities(rawValue: 63)
 }
 public struct NSFileProviderTypeAndCreator: @unchecked Sendable {
   public init() {  }
@@ -705,16 +705,16 @@ extension NSFileProviderError { public enum Code: Int, Sendable {
 public struct NSFileProviderUserInfoKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let experimentID = NSFileProviderUserInfoKey(rawValue: "experimentID")
+  public static let experimentID = NSFileProviderUserInfoKey(rawValue: "NSFileProviderUserInfoExperimentID")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
 public enum NSFileProviderNamespacePolicy: Int, Sendable {
-  case inherited
-  case materializeEagerly
-  case materializeLazily
+  case inherited = 0
+  case materializeEagerly = 2
+  case materializeLazily = 1
 }
-public let NSFileProviderFavoriteRankUnranked: UInt64 = 0
+public let NSFileProviderFavoriteRankUnranked: UInt64 = 1
 public let NSFileProviderErrorDomain: String = "NSFileProviderErrorDomain"
-public let NSFileProviderErrorItemKey: String = "NSFileProviderErrorItemKey"
-public let NSFileProviderErrorNonExistentItemIdentifierKey: String = "NSFileProviderErrorNonExistentItemIdentifierKey"
-public let NSFileProviderErrorCollidingItemKey: String = "NSFileProviderErrorCollidingItemKey"
+public let NSFileProviderErrorItemKey: String = "NSFileProviderErrorItem"
+public let NSFileProviderErrorNonExistentItemIdentifierKey: String = "NSFileProviderErrorNonExistentItemIdentifier"
+public let NSFileProviderErrorCollidingItemKey: String = "NSFileProviderErrorItem"

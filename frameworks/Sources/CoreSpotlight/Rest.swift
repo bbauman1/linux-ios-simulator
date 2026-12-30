@@ -632,12 +632,12 @@ extension CSSearchQueryError { public enum Code: Int, Sendable {
 public struct SearchableItem: @unchecked Sendable {
   init() {}
 }
-public let CSMailboxInbox: String = "CSMailboxInbox"
-public let CSMailboxDrafts: String = "CSMailboxDrafts"
-public let CSMailboxSent: String = "CSMailboxSent"
-public let CSMailboxJunk: String = "CSMailboxJunk"
-public let CSMailboxTrash: String = "CSMailboxTrash"
-public let CSMailboxArchive: String = "CSMailboxArchive"
-public let CSActionIdentifier: String = "CSActionIdentifier"
+public let CSMailboxInbox: String = "mailbox.inbox"
+public let CSMailboxDrafts: String = "mailbox.drafts"
+public let CSMailboxSent: String = "mailbox.sent"
+public let CSMailboxJunk: String = "mailbox.junk"
+public let CSMailboxTrash: String = "mailbox.trash"
+public let CSMailboxArchive: String = "mailbox.archive"
+public let CSActionIdentifier: String = "CoreSpotlightActionIdentifier"
 public let CSSearchQueryErrorDomain: String = "CSSearchQueryErrorDomain"
-public let CoreSpotlightAPIVersion: Int32 = 0
+public let CoreSpotlightAPIVersion: Int32 = 40

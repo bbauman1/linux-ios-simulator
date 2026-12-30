@@ -174,19 +174,19 @@ public let kColorSyncPQDerivative: Unmanaged<CFString>! = nil
 public let kColorSyncHLGDerivative: Unmanaged<CFString>! = nil
 public let kColorSyncPreferredCMM: Unmanaged<CFString>! = nil
 // let kColorSyncAlphaFirst: ColorSyncAlphaInfo
-public let kColorSyncAlphaInfoMask: Int = 0
+public let kColorSyncAlphaInfoMask: Int = 31
 // let kColorSyncAlphaLast: ColorSyncAlphaInfo
 // let kColorSyncAlphaNone: ColorSyncAlphaInfo
 // let kColorSyncAlphaNoneSkipFirst: ColorSyncAlphaInfo
 // let kColorSyncAlphaNoneSkipLast: ColorSyncAlphaInfo
 // let kColorSyncAlphaPremultipliedFirst: ColorSyncAlphaInfo
 // let kColorSyncAlphaPremultipliedLast: ColorSyncAlphaInfo
-public let kColorSyncByteOrder16Big: Int = 0
-public let kColorSyncByteOrder16Little: Int = 0
-public let kColorSyncByteOrder32Big: Int = 0
-public let kColorSyncByteOrder32Little: Int = 0
+public let kColorSyncByteOrder16Big: Int = 12288
+public let kColorSyncByteOrder16Little: Int = 4096
+public let kColorSyncByteOrder32Big: Int = 16384
+public let kColorSyncByteOrder32Little: Int = 8192
 public let kColorSyncByteOrderDefault: Int = 0
-public let kColorSyncByteOrderMask: Int = 0
+public let kColorSyncByteOrderMask: Int = 28672
 // let kColorSync10BitInteger: ColorSyncDataDepth
 // let kColorSync16BitFloat: ColorSyncDataDepth
 // let kColorSync16BitInteger: ColorSyncDataDepth
@@ -248,7 +248,7 @@ public let kColorSyncProfileIsValid: Unmanaged<CFString>! = nil
 public let kColorSyncProfilePCS: Unmanaged<CFString>! = nil
 public let kColorSyncProfileURL: Unmanaged<CFString>! = nil
 public func ColorSyncProfileGetMD5(_ a: ColorSyncProfile!) -> ColorSyncMD5 { ColorSyncMD5() }
-public let COLORSYNC_MD5_LENGTH: Int32 = 0
+public let COLORSYNC_MD5_LENGTH: Int32 = 16
 public let kColorSyncProfileMD5Digest: Unmanaged<CFString>! = nil
 public let kColorSyncProfileRepositoryChangeNotification: Unmanaged<CFString>! = nil
 public let kColorSyncProfileCacheSeed: Unmanaged<CFString>! = nil
@@ -366,7 +366,7 @@ public let kColorSyncSigProfileSequenceDescTag: Unmanaged<CFString>! = nil
 public let kColorSyncSigTechnologyTag: Unmanaged<CFString>! = nil
 public let kColorSyncSigViewingCondDescTag: Unmanaged<CFString>! = nil
 public let kColorSyncSigViewingConditionsTag: Unmanaged<CFString>! = nil
-public let COLORSYNC_API_VERSION: Int = 0
+public let COLORSYNC_API_VERSION: Int = 452984832
 public func ColorSyncAPIVersion() -> UInt32 { 0 }
-public let icVersion4Number: Int = 0
-public let icVersion4Point4Number: Int = 0
+public let icVersion4Number: Int = 67108864
+public let icVersion4Point4Number: Int = 71303168

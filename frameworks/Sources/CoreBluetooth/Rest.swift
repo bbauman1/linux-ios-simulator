@@ -23,22 +23,22 @@ extension CBCentralManager { public struct Feature: OptionSet, @unchecked Sendab
   public static let channelSounding = Feature(rawValue: 1 << 1)
 } }
 public enum CBConnectionEvent: Int, Sendable {
-  case peerConnected
-  case peerDisconnected
+  case peerConnected = 1
+  case peerDisconnected = 0
 }
 public struct CBConnectionEventMatchingOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let peripheralUUIDs = CBConnectionEventMatchingOption(rawValue: "peripheralUUIDs")
-  public static let serviceUUIDs = CBConnectionEventMatchingOption(rawValue: "serviceUUIDs")
+  public static let peripheralUUIDs = CBConnectionEventMatchingOption(rawValue: "kCBConnectionEventMatchingOptionPeripheralUUIDs")
+  public static let serviceUUIDs = CBConnectionEventMatchingOption(rawValue: "kCBConnectionEventMatchingOptionServiceUUIDs")
 }
 public enum CBCentralManagerState: Int, Sendable {
-  case poweredOff
-  case poweredOn
-  case resetting
-  case unauthorized
-  case unknown
-  case unsupported
+  case poweredOff = 4
+  case poweredOn = 5
+  case resetting = 1
+  case unauthorized = 3
+  case unknown = 0
+  case unsupported = 2
 }
 extension CBCentralManagerDelegate {
   public func centralManager(_ a: CBCentralManager, connectionEventDidOccur: CBConnectionEvent, for c: CBPeripheral) {  }
@@ -136,28 +136,28 @@ extension CBATTError {
   public static var unsupportedGroupType: CBATTError.Code { .unsupportedGroupType }
   public static var insufficientResources: CBATTError.Code { .insufficientResources }
 }
-public let CBCentralManagerRestoredStateScanServicesKey: String = "CBCentralManagerRestoredStateScanServicesKey"
-public let CBCentralManagerRestoredStateScanOptionsKey: String = "CBCentralManagerRestoredStateScanOptionsKey"
-public let CBConnectPeripheralOptionEnableAutoReconnect: String = "CBConnectPeripheralOptionEnableAutoReconnect"
-public let CBConnectPeripheralOptionEnableTransportBridgingKey: String = "CBConnectPeripheralOptionEnableTransportBridgingKey"
-public let CBConnectPeripheralOptionNotifyOnConnectionKey: String = "CBConnectPeripheralOptionNotifyOnConnectionKey"
-public let CBConnectPeripheralOptionNotifyOnDisconnectionKey: String = "CBConnectPeripheralOptionNotifyOnDisconnectionKey"
-public let CBConnectPeripheralOptionNotifyOnNotificationKey: String = "CBConnectPeripheralOptionNotifyOnNotificationKey"
-public let CBConnectPeripheralOptionRequiresANCS: String = "CBConnectPeripheralOptionRequiresANCS"
-public let CBConnectPeripheralOptionStartDelayKey: String = "CBConnectPeripheralOptionStartDelayKey"
-public let CBAdvertisementDataOverflowServiceUUIDsKey: String = "CBAdvertisementDataOverflowServiceUUIDsKey"
-public let CBAdvertisementDataSolicitedServiceUUIDsKey: String = "CBAdvertisementDataSolicitedServiceUUIDsKey"
-public let CBPeripheralManagerOptionShowPowerAlertKey: String = "CBPeripheralManagerOptionShowPowerAlertKey"
-public let CBPeripheralManagerOptionRestoreIdentifierKey: String = "CBPeripheralManagerOptionRestoreIdentifierKey"
-public let CBPeripheralManagerRestoredStateServicesKey: String = "CBPeripheralManagerRestoredStateServicesKey"
-public let CBPeripheralManagerRestoredStateAdvertisementDataKey: String = "CBPeripheralManagerRestoredStateAdvertisementDataKey"
-public let CBUUIDCharacteristicObservationScheduleString: String = "CBUUIDCharacteristicObservationScheduleString"
-public let CBUUIDCharacteristicExtendedPropertiesString: String = "CBUUIDCharacteristicExtendedPropertiesString"
-public let CBUUIDCharacteristicUserDescriptionString: String = "CBUUIDCharacteristicUserDescriptionString"
-public let CBUUIDClientCharacteristicConfigurationString: String = "CBUUIDClientCharacteristicConfigurationString"
-public let CBUUIDServerCharacteristicConfigurationString: String = "CBUUIDServerCharacteristicConfigurationString"
-public let CBUUIDCharacteristicFormatString: String = "CBUUIDCharacteristicFormatString"
-public let CBUUIDCharacteristicAggregateFormatString: String = "CBUUIDCharacteristicAggregateFormatString"
-public let CBUUIDL2CAPPSMCharacteristicString: String = "CBUUIDL2CAPPSMCharacteristicString"
-public let CBCentralManagerOptionDeviceAccessForMedia: String = "CBCentralManagerOptionDeviceAccessForMedia"
-public let CBUUIDCharacteristicValidRangeString: String = "CBUUIDCharacteristicValidRangeString"
+public let CBCentralManagerRestoredStateScanServicesKey: String = "kCBRestoredScanServices"
+public let CBCentralManagerRestoredStateScanOptionsKey: String = "kCBRestoredScanOptions"
+public let CBConnectPeripheralOptionEnableAutoReconnect: String = "kCBConnectOptionAutoReconnect"
+public let CBConnectPeripheralOptionEnableTransportBridgingKey: String = "kCBConnectOptionEnableTransportBridging"
+public let CBConnectPeripheralOptionNotifyOnConnectionKey: String = "kCBConnectOptionNotifyOnConnection"
+public let CBConnectPeripheralOptionNotifyOnDisconnectionKey: String = "kCBConnectOptionNotifyOnDisconnection"
+public let CBConnectPeripheralOptionNotifyOnNotificationKey: String = "kCBConnectOptionNotifyOnNotification"
+public let CBConnectPeripheralOptionRequiresANCS: String = "kCBConnectOptionRequiresANCS"
+public let CBConnectPeripheralOptionStartDelayKey: String = "kCBConnectOptionStartDelay"
+public let CBAdvertisementDataOverflowServiceUUIDsKey: String = "kCBAdvDataHashedServiceUUIDs"
+public let CBAdvertisementDataSolicitedServiceUUIDsKey: String = "kCBAdvDataSolicitedServiceUUIDs"
+public let CBPeripheralManagerOptionShowPowerAlertKey: String = "kCBInitOptionShowPowerAlert"
+public let CBPeripheralManagerOptionRestoreIdentifierKey: String = "kCBInitOptionRestoreIdentifier"
+public let CBPeripheralManagerRestoredStateServicesKey: String = "kCBRestoredServices"
+public let CBPeripheralManagerRestoredStateAdvertisementDataKey: String = "kCBRestoredAdvertisement"
+public let CBUUIDCharacteristicObservationScheduleString: String = "2910"
+public let CBUUIDCharacteristicExtendedPropertiesString: String = "2900"
+public let CBUUIDCharacteristicUserDescriptionString: String = "2901"
+public let CBUUIDClientCharacteristicConfigurationString: String = "2902"
+public let CBUUIDServerCharacteristicConfigurationString: String = "2903"
+public let CBUUIDCharacteristicFormatString: String = "2904"
+public let CBUUIDCharacteristicAggregateFormatString: String = "2905"
+public let CBUUIDL2CAPPSMCharacteristicString: String = "ABDD3056-28FA-441D-A470-55A75A52553A"
+public let CBCentralManagerOptionDeviceAccessForMedia: String = "kCBInitOptionsDeviceAccessForMedia"
+public let CBUUIDCharacteristicValidRangeString: String = "2906"

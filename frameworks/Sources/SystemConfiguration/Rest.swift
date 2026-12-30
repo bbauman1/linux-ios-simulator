@@ -45,11 +45,11 @@ public struct SCNetworkConnectionContext: @unchecked Sendable {
   public init(version: CFIndex, info: UnsafeMutableRawPointer? = nil, retain: ((UnsafeRawPointer) -> UnsafeRawPointer)? = nil, release: ((UnsafeRawPointer) -> Void)? = nil, copyDescription: ((UnsafeRawPointer) -> Unmanaged<CFString>)? = nil) { self.version = version; self.info = info; self.retain = retain; self.release = release; self.copyDescription = copyDescription }
 }
 public enum SCNetworkConnectionStatus: Int32, Sendable {
-  case invalid
-  case disconnected
-  case connecting
-  case connected
-  case disconnecting
+  case invalid = -1
+  case disconnected = 0
+  case connecting = 1
+  case connected = 2
+  case disconnecting = 3
 }
 public enum SCNetworkConnectionPPPStatus: Int32, Sendable {
   case disconnected
@@ -113,13 +113,13 @@ public func SCDynamicStoreKeyCreateConsoleUser(_ a: CFAllocator?) -> CFString { 
 public func SCDynamicStoreKeyCreateHostNames(_ a: CFAllocator?) -> CFString { _idle(); return "SCDynamicStoreKeyCreateHostNames" as NSString }
 public func SCDynamicStoreKeyCreateLocation(_ a: CFAllocator?) -> CFString { _idle(); return "SCDynamicStoreKeyCreateLocation" as NSString }
 public func SCDynamicStoreKeyCreateProxies(_ a: CFAllocator?) -> CFString { _idle(); return "SCDynamicStoreKeyCreateProxies" as NSString }
-public let kSCNetworkFlagsTransientConnection: Int = 0
-public let kSCNetworkFlagsReachable: Int = 0
-public let kSCNetworkFlagsConnectionRequired: Int = 0
-public let kSCNetworkFlagsConnectionAutomatic: Int = 0
-public let kSCNetworkFlagsInterventionRequired: Int = 0
-public let kSCNetworkFlagsIsLocalAddress: Int = 0
-public let kSCNetworkFlagsIsDirect: Int = 0
+public let kSCNetworkFlagsTransientConnection: Int = 1
+public let kSCNetworkFlagsReachable: Int = 2
+public let kSCNetworkFlagsConnectionRequired: Int = 4
+public let kSCNetworkFlagsConnectionAutomatic: Int = 8
+public let kSCNetworkFlagsInterventionRequired: Int = 16
+public let kSCNetworkFlagsIsLocalAddress: Int = 65536
+public let kSCNetworkFlagsIsDirect: Int = 131072
 public func SCBondInterfaceCopyAll(_ a: SCPreferences) -> CFArray { _idle(); return NSArray() }
 public func SCBondInterfaceCopyAvailableMemberInterfaces(_ a: SCPreferences) -> CFArray { _idle(); return NSArray() }
 public func SCBondStatusGetInterfaceStatus(_ a: SCBondStatus, _ b: SCNetworkInterface?) -> CFDictionary? { _idle(); return nil }
@@ -187,10 +187,10 @@ public func SCNetworkSetSetServiceOrder(_ a: SCNetworkSet, _ b: CFArray) -> Bool
 public func SCVLANInterfaceCopyAll(_ a: SCPreferences) -> CFArray { _idle(); return NSArray() }
 public func SCVLANInterfaceCopyAvailablePhysicalInterfaces() -> CFArray { _idle(); return NSArray() }
 public let kSCBondStatusOK: Int = 0
-public let kSCBondStatusLinkInvalid: Int = 0
-public let kSCBondStatusNoPartner: Int = 0
-public let kSCBondStatusNotInActiveGroup: Int = 0
-public let kSCBondStatusUnknown: Int = 0
+public let kSCBondStatusLinkInvalid: Int = 1
+public let kSCBondStatusNoPartner: Int = 2
+public let kSCBondStatusNotInActiveGroup: Int = 3
+public let kSCBondStatusUnknown: Int = 999
 nonisolated(unsafe) public let kSCBondStatusDeviceAggregationStatus: CFString = "kSCBondStatusDeviceAggregationStatus"
 nonisolated(unsafe) public let kSCBondStatusDeviceCollecting: CFString = "kSCBondStatusDeviceCollecting"
 nonisolated(unsafe) public let kSCBondStatusDeviceDistributing: CFString = "kSCBondStatusDeviceDistributing"
@@ -228,14 +228,14 @@ public func SCNetworkConnectionStop(_ a: SCNetworkConnection, _ b: Bool) -> Bool
 public func SCNetworkConnectionScheduleWithRunLoop(_ a: SCNetworkConnection, _ b: CFRunLoop, _ c: CFString) -> Bool { _idle(); return false }
 public func SCNetworkConnectionUnscheduleFromRunLoop(_ a: SCNetworkConnection, _ b: CFRunLoop, _ c: CFString) -> Bool { _idle(); return false }
 public func SCNetworkConnectionSetDispatchQueue(_ a: SCNetworkConnection, _ b: DispatchQueue?) -> Bool { _idle(); return false }
-public let kSCNetworkConnectionBytesIn: String = "kSCNetworkConnectionBytesIn"
-public let kSCNetworkConnectionBytesOut: String = "kSCNetworkConnectionBytesOut"
-public let kSCNetworkConnectionPacketsIn: String = "kSCNetworkConnectionPacketsIn"
-public let kSCNetworkConnectionPacketsOut: String = "kSCNetworkConnectionPacketsOut"
-public let kSCNetworkConnectionErrorsIn: String = "kSCNetworkConnectionErrorsIn"
-public let kSCNetworkConnectionErrorsOut: String = "kSCNetworkConnectionErrorsOut"
-public let kSCNetworkConnectionSelectionOptionOnDemandHostName: String = "kSCNetworkConnectionSelectionOptionOnDemandHostName"
-public let kSCNetworkConnectionSelectionOptionOnDemandRetry: String = "kSCNetworkConnectionSelectionOptionOnDemandRetry"
+public let kSCNetworkConnectionBytesIn: String = "BytesIn"
+public let kSCNetworkConnectionBytesOut: String = "BytesOut"
+public let kSCNetworkConnectionPacketsIn: String = "PacketsIn"
+public let kSCNetworkConnectionPacketsOut: String = "PacketsOut"
+public let kSCNetworkConnectionErrorsIn: String = "ErrorsIn"
+public let kSCNetworkConnectionErrorsOut: String = "ErrorsOut"
+public let kSCNetworkConnectionSelectionOptionOnDemandHostName: String = "OnDemandHostName"
+public let kSCNetworkConnectionSelectionOptionOnDemandRetry: String = "OnDemandRetry"
 public func SCNetworkReachabilityCreateWithAddressPair(_ a: CFAllocator?, _ b: UnsafePointer<sockaddr>?, _ c: UnsafePointer<sockaddr>?) -> SCNetworkReachability? { _idle(); return nil }
 public func SCNetworkReachabilityGetTypeID() -> CFTypeID { _missing("SCNetworkReachabilityGetTypeID") }
 public func SCPreferencesCreate(_ a: CFAllocator?, _ b: CFString, _ c: CFString?) -> SCPreferences? { _idle(); return nil }
@@ -516,23 +516,23 @@ public func SCCopyLastError() -> CFError { _missing("SCCopyLastError") }
 public func SCError() -> Int32 { _idle(); return 0 }
 public func SCErrorString(_ a: Int32) -> UnsafePointer<CChar> { _missing("SCErrorString") }
 public let kSCStatusOK: Int = 0
-public let kSCStatusFailed: Int = 0
-public let kSCStatusInvalidArgument: Int = 0
-public let kSCStatusAccessError: Int = 0
-public let kSCStatusNoKey: Int = 0
-public let kSCStatusKeyExists: Int = 0
-public let kSCStatusLocked: Int = 0
-public let kSCStatusNeedLock: Int = 0
-public let kSCStatusNoStoreSession: Int = 0
-public let kSCStatusNoStoreServer: Int = 0
-public let kSCStatusNotifierActive: Int = 0
-public let kSCStatusNoPrefsSession: Int = 0
-public let kSCStatusPrefsBusy: Int = 0
-public let kSCStatusNoConfigFile: Int = 0
-public let kSCStatusNoLink: Int = 0
-public let kSCStatusStale: Int = 0
-public let kSCStatusMaxLink: Int = 0
-public let kSCStatusReachabilityUnknown: Int = 0
+public let kSCStatusFailed: Int = 1001
+public let kSCStatusInvalidArgument: Int = 1002
+public let kSCStatusAccessError: Int = 1003
+public let kSCStatusNoKey: Int = 1004
+public let kSCStatusKeyExists: Int = 1005
+public let kSCStatusLocked: Int = 1006
+public let kSCStatusNeedLock: Int = 1007
+public let kSCStatusNoStoreSession: Int = 2001
+public let kSCStatusNoStoreServer: Int = 2002
+public let kSCStatusNotifierActive: Int = 2003
+public let kSCStatusNoPrefsSession: Int = 3001
+public let kSCStatusPrefsBusy: Int = 3002
+public let kSCStatusNoConfigFile: Int = 3003
+public let kSCStatusNoLink: Int = 3004
+public let kSCStatusStale: Int = 3005
+public let kSCStatusMaxLink: Int = 3006
+public let kSCStatusReachabilityUnknown: Int = 4001
 public let kSCStatusConnectionNoService: Int = 0
 public let kSCStatusConnectionIgnore: Int = 0
 nonisolated(unsafe) public let kCFErrorDomainSystemConfiguration: CFString = "kCFErrorDomainSystemConfiguration"

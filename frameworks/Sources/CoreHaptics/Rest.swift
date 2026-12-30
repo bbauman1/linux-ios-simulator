@@ -70,6 +70,6 @@ extension CHHapticError {
   public static var serverInitFailed: CHHapticError.Code { .serverInitFailed }
   public static var unknownError: CHHapticError.Code { .unknownError }
 }
-public let CHHapticAudioResourceKeyLoopEnabled: String = "CHHapticAudioResourceKeyLoopEnabled"
-public let CHHapticAudioResourceKeyUseVolumeEnvelope: String = "CHHapticAudioResourceKeyUseVolumeEnvelope"
-public let CoreHapticsErrorDomain: String = "CoreHapticsErrorDomain"
+public let CHHapticAudioResourceKeyLoopEnabled: String = "LoopEnabled"
+public let CHHapticAudioResourceKeyUseVolumeEnvelope: String = "UseVolumeEnvelope"
+public let CoreHapticsErrorDomain: String = "com.apple.CoreHaptics"

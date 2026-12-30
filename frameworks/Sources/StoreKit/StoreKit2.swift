@@ -56,7 +56,7 @@ public struct Product: Identifiable, Hashable, Sendable {
   }
   public struct SubscriptionOffer: Hashable, Sendable {
     public struct OfferType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-      public static let introductory = Self(rawValue: "Introductory"), promotional = Self(rawValue: "AdHoc"), winBack = Self(rawValue: "WinBack") }
+      public static let introductory = Self(rawValue: "IntroOffer"), promotional = Self(rawValue: "AdhocOffer"), winBack = Self(rawValue: "Winback") }
     public struct PaymentMode: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
       public static let freeTrial = Self(rawValue: "FreeTrial"), payAsYouGo = Self(rawValue: "PayAsYouGo"), payUpFront = Self(rawValue: "PayUpFront") }
     public let id: String?, type: OfferType, price: Decimal, period: SubscriptionPeriod, periodCount: Int, paymentMode: PaymentMode
@@ -65,7 +65,7 @@ public struct Product: Identifiable, Hashable, Sendable {
   }
   public struct SubscriptionInfo: Hashable, Sendable {
     public struct BillingPlanType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-      public static let monthly = Self(rawValue: "MONTHLY"), upFront = Self(rawValue: "UP_FRONT") }
+      public static let monthly = Self(rawValue: "MONTHLY"), upFront = Self(rawValue: "BILLED_UPFRONT") }
     /// How a subscription is paid. Every product here is paid for the whole period at its start.
     public struct PricingTerms: Hashable, Sendable {
       public struct CommitmentInfo: Hashable, Sendable { public let period: SubscriptionPeriod, price: Decimal, displayPrice: String }
@@ -328,7 +328,7 @@ public struct AppTransaction: Hashable, Sendable {
 /// What the App Store wants to tell people. It never does.
 public struct Message: Hashable, Sendable {
   public struct Reason: RawRepresentable, Hashable, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
-    public static let generic = Self(rawValue: 0), priceIncreaseConsent = Self(rawValue: 1), billingIssue = Self(rawValue: 2), winBackOffer = Self(rawValue: 3) }
+    public static let generic = Self(rawValue: 1), priceIncreaseConsent = Self(rawValue: 2), billingIssue = Self(rawValue: 4), winBackOffer = Self(rawValue: 5) }
   public let reason: Reason
   @MainActor public func display<Scene: AnyObject>(in scene: Scene) throws {}
   public static var messages: AsyncStream<Message> { never() }

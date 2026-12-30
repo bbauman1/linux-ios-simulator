@@ -14,7 +14,7 @@ public let kNotifyDSCacheInvalidation = "com.apple.system.DirectoryService.Inval
 public let kNotifyDSCacheInvalidationHost = "com.apple.system.DirectoryService.InvalidateCache.host", kNotifyDSCacheInvalidationService = "com.apple.system.DirectoryService.InvalidateCache.service"
 public let kNotifyDSCacheInvalidationUser = "com.apple.system.DirectoryService.InvalidateCache.user"
 public let kNotifySCHostNameChange = "com.apple.system.hostname", kNotifySCNetworkChange = "com.apple.system.config.network_change"
-public let kNotifyVFSLowDiskSpace = "com.apple.system.lowdiskspace", kNotifyVFSLowDiskSpaceOtherFS = "com.apple.system.lowdiskspace.other", kNotifyVFSLowDiskSpaceRootFS = "com.apple.system.lowdiskspace.system"
+public let kNotifyVFSLowDiskSpace = "com.apple.system.lowdiskspace", kNotifyVFSLowDiskSpaceOtherFS = "com.apple.system.lowdiskspace.user", kNotifyVFSLowDiskSpaceRootFS = "com.apple.system.lowdiskspace.system"
 public let kNotifyVFSMount = "com.apple.system.kernel.mount", kNotifyVFSUnmount = "com.apple.system.kernel.unmount", kNotifyVFSUpdate = "com.apple.system.kernel.mountupdate"
 
 private final class Center: @unchecked Sendable {

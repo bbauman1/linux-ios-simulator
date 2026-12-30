@@ -407,6 +407,6 @@ extension AudioChannelLayout { public struct UnsafePointer: @unchecked Sendable 
 // let kAudioFormatULaw: AudioFormatID
 // let kAudioFormatiLBC: AudioFormatID
 // let kAudioStreamAnyRate: Float64
-public let COREAUDIOTYPES_VERSION: Int32 = 0
-public let CA_PREFER_FIXED_POINT: Int32 = 0
+public let COREAUDIOTYPES_VERSION: Int32 = 20211130
+public let CA_PREFER_FIXED_POINT: Int32 = 1
 // let kAudioFormatAPAC: AudioFormatID
