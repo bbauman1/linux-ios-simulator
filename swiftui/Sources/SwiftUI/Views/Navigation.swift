@@ -913,8 +913,9 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.cardRadius) private var cardRadius
     @Environment(\.cardFoot) private var cardFoot
+    @Environment(\.isWideWindow) private var isWide
     var body: some View {
-        let holdsPreview = presented.contains { $0.anchor?.style == .preview }
+        let holdsPreview = presented.contains { $0.anchor?.style == .preview }, isPlain = usesGlass || isWide
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
@@ -927,10 +928,10 @@ struct PresentationRoot<Content: View>: View {
                 }
                 .testCovered(!presented.isEmpty)
                 .effect {
-                    // The screen behind a held view sinks back.
-                    let scale: CGFloat = holdsPreview && !usesGlass ? 0.955 : 1
+                    // The screen behind a held view sinks back. On iOS 27 and in a wide window it only gets darker.
+                    let scale: CGFloat = holdsPreview && !isPlain ? 0.955 : 1
                     $0.transforms = [.scale(x: scale, y: scale, anchor: .center)]
-                    $0.blurRadius = holdsPreview && !usesGlass ? 10 : 0
+                    $0.blurRadius = holdsPreview && !isPlain ? 10 : 0
                 }
                 .modifyItems { [isCard = !usesGlass && presented.contains { ($0.kind == .sheet || $0.kind == .popover) && !partial.contains($0.id) }] in SheetBackdropItem($0, id: $1, env: $2, isCard: isCard) }
                 .observePreference(PresentationKey.self) { new in
@@ -944,7 +945,7 @@ struct PresentationRoot<Content: View>: View {
                 .modifyItems { [cardRadius, cardFoot] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0, foot: cardFoot) }
                 .environment(\.cardRadius, nil)
             // Behind a held view.
-            if holdsPreview { (usesGlass ? Color.black.opacity(scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
+            if holdsPreview { (isPlain ? Color.black.opacity(scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
             ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
                 // The status bar goes by what is behind a sheet.
