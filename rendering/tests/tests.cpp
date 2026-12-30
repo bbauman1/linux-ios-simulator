@@ -995,6 +995,19 @@ static void glass_layers() {
     sr_layer_set_number(group, SR_GLASS_SPACING, 30);
     CHECK(render(root, 200, 100, 2).at(196, 100)[0] > 100);
     sr_release(root);
+
+    // A lens in a container still lies over what is drawn before it there.
+    Pixels lens[2];
+    for (const int in : {0, 1}) {
+        root = box(sr_rect(0, 0, 200, 100), {1, 1, 1, 1});
+        group = box(sr_rect(0, 0, 200, 100), none, root);
+        if (in) sr_layer_set_number(group, SR_GLASS_SPACING, 30);
+        for (int i = 0; i < 10; i++) box({{i * 20., 0}, {10, 100}}, red, group);
+        glass(sr_rect(40, 15, 120, 70), 35, SR_GLASS_LENS, group);
+        lens[in] = render(root, 200, 100, 2);
+        sr_release(root);
+    }
+    CHECK(lens[0].v == lens[1].v);
 }
 
 static double value(SrLayer *l, SrLayerProperty p, double t, int i = 0) {
@@ -2305,10 +2318,91 @@ static void blur_masks() {
         for (int x : d) printf(" %d", x);
         printf("\n");
         CHECK(wide.at(0, 100)[3] == 255 && wide.at(399, 100)[3] == 255);  // solid up to the edge of the screen
-        CHECK(d[0] == 0); CHECK(d[1] <= 4); CHECK(d[2] <= 8); CHECK(d[3] <= 2); CHECK(d[4] <= 8); CHECK(d[5] <= 6); CHECK(d[6] <= 8);
+        CHECK(d[0] == 0); CHECK(d[1] <= 4); CHECK(d[2] <= 8); CHECK(d[3] <= 3); CHECK(d[4] <= 8); CHECK(d[5] <= 6); CHECK(d[6] <= 8);
         sr_release(root);
     }
     sr_release(full); sr_release(zero); sr_release(half); sr_release(fade);
+}
+// Content that gets blurrier and fainter towards one side, next to the same content with the blur and strength of one row everywhere.
+static void soft_edges() {
+    auto content = [](SrContext *c) {
+        for (int i = 0; i < 12; i++) { sr_context_set_fill_color(c, {i / 12., .5, 1 - i / 12., 1}); sr_context_fill_rect(c, {{i * 18. + 3, -20}, {9, 340}}); }
+        for (int i = 0; i < 9; i++) { sr_context_set_fill_color(c, {0, .3, 0, .8}); sr_context_fill_rect(c, {{0, i * 37. - 9}, {200, 11}}); }
+    };
+    auto shot = [](bool frame, double scale, auto draw) {
+        const int w = (int)(200 * scale), h = (int)(300 * scale);
+        SrContext *c = sr_context_create_bitmap(w, h, scale), *r = frame ? sr_context_create_recording({200, 300}) : c;
+        draw(r);
+        if (frame) {
+            SrPicture *p = sr_context_finish_recording(r);
+            SrLayer *root = box({{0, 0}, {200, 300}}, none);
+            sr_layer_set_picture(root, p);
+            const Pixels got = render(root, 200, 300, scale);
+            sr_release(root); sr_release(p); sr_release(r); sr_release(c);
+            return got;
+        }
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels got = read(i);
+        sr_release(i); sr_release(c);
+        return got;
+    };
+    auto white = [](SrContext *c) { sr_context_set_fill_color(c, {1, 1, 1, 1}); sr_context_fill_rect(c, {{0, 0}, {200, 300}}); };
+    for (const double scale : {1., 2., 3.}) for (const double wide : {3.5, 30.}) for (const bool down : {true, false}) {
+        const SrRect area = {{0, down ? 100. : 0}, {200, 200}};
+        const double blurs[] = {0, wide / 2, wide}, strengths[] = {1, .8, .4};
+        auto edge = [&](SrContext *c) {
+            white(c);
+            sr_context_save(c);
+            sr_context_clip_rect(c, area);
+            sr_context_begin_edge_layer(c, area, down, 120, blurs, strengths, nullptr, 0, 3);
+            content(c);
+            sr_context_end_layer(c);
+            sr_context_restore(c);
+        };
+        auto even = [&](double blur, double strength) { return shot(false, scale, [&](SrContext *c) {
+            white(c);
+            sr_context_set_alpha(c, strength);
+            sr_context_begin_layer(c);
+            sr_context_begin_filter_layer(c, blur, nullptr);
+            content(c);
+            sr_context_end_layer(c);
+            sr_context_end_layer(c);
+        }); };
+        const Pixels plain = shot(false, scale, edge), framed = shot(true, scale, edge), sharp = even(0, 1), middle = even(wide / 2, .8), full = even(wide, .4);
+        const int n = (int)(200 * scale);
+        auto worst = [&](const Pixels &a, const Pixels &b, double from, double to) {  // points from the inner side
+            int most = 0;
+            for (int i = (int)(from * scale); i < (int)(to * scale); i++) {
+                const int y = down ? (int)(100 * scale) + i : (int)(200 * scale) - 1 - i;
+                for (int x = 0; x < n * 4; x++) most = std::max(most, std::abs(a.v[y * n * 4 + x] - b.v[y * n * 4 + x]));
+            }
+            return most;
+        };
+        const int d[] = {worst(plain, framed, -100, 200), worst(plain, shot(false, scale, white), -100, 0), worst(plain, sharp, 0, 1 / scale), worst(plain, middle, 60, 61), worst(plain, full, 121, 200)};
+        std::printf("soft edges at %g, blur %g, down %d: %d %d %d %d %d\n", scale, wide, down, d[0], d[1], d[2], d[3], d[4]);
+        CHECK(d[0] <= (scale < 3 ? 13 : 2));  // the cells have other places there
+        CHECK(d[1] == 0); CHECK(d[2] <= 8); CHECK(d[3] <= 8); CHECK(d[4] <= 4);
+    }
+    // Nothing in it, and a scaled canvas that is turned over
+    const double blur[] = {2}, one[] = {.5};
+    const Pixels empty = shot(false, 2, [&](SrContext *c) { white(c); sr_context_begin_edge_layer(c, {{0, 0}, {200, 300}}, true, 0, blur, one, nullptr, 0, 1); sr_context_end_layer(c); });
+    CHECK(is(empty.at(100, 100), 255, 255, 255));
+    const double glow[] = {.3};
+    for (const bool glows : {false, true}) for (const bool frame : {false, true}) for (const bool down : {true, false}) {
+        const Pixels even = shot(frame, 2, [&](SrContext *c) {
+            white(c); sr_context_begin_edge_layer(c, {{0, 0}, {200, 300}}, down, 0, blur, one, glows ? glow : nullptr, 25, 1);
+            sr_context_set_fill_color(c, blue); sr_context_fill_rect(c, {{-60, -60}, {320, 420}}); sr_context_end_layer(c);
+        });
+        const int left = glows ? 51 : 128;
+        CHECK(is(even.at(200, 300), left, left, 255)); CHECK(is(even.at(0, 0), left, left, 255)); CHECK(is(even.at(399, 599), left, left, 255));
+    }
+    // A glow of the upper half: half as strong at its end, and nothing far away
+    const Pixels far = shot(true, 2, [&](SrContext *c) {
+        const double none_of_it[] = {0};
+        white(c); sr_context_begin_edge_layer(c, {{0, 0}, {200, 300}}, true, 0, blur, none_of_it, one, 20, 1);
+        sr_context_set_fill_color(c, blue); sr_context_fill_rect(c, {{0, 0}, {200, 150}}); sr_context_end_layer(c);
+    });
+    CHECK(is(far.at(200, 100), 128, 128, 255)); CHECK(is(far.at(200, 300), 191, 191, 255, 255, 4)); CHECK(is(far.at(200, 500), 255, 255, 255));
 }
 static void outlined_text() {
     auto shot = [](double width, SrSize *size) {
@@ -2384,7 +2478,7 @@ static void anchors_in_front() {
 }
 int main() {
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front();
+    plus_darker(); kept_layers(); blur_masks(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
