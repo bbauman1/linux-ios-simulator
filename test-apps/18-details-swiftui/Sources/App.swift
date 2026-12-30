@@ -47,6 +47,8 @@ import SwiftUI
             case "held-row-plain": HeldRowPage().listStyle(.plain)
             case "ignoring": IgnoringPage()
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
+            case "underlines": UnderlinesPage()
+            case "bar-places": BarPlacesPage()
             case "levels": LevelsPage()
             case "tall-page": TallPage()
             default: WrapPage()
@@ -901,6 +903,37 @@ struct TallPage: View {
         NavigationStack {
             VStack { ForEach(0..<3, id: \.self) { Text("\($0)").frame(maxWidth: .infinity).frame(height: 284).background(.blue) } }
                 .navigationTitle("Tall").navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+/// Lines under and through text, in each pattern and in a color.
+struct UnderlinesPage: View {
+    private let patterns: [(String, Text.LineStyle.Pattern)] = [("Solid", .solid), ("Dot", .dot), ("Dash", .dash), ("DashDot", .dashDot), ("DashDotDot", .dashDotDot)]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(patterns, id: \.0) { name, pattern in
+                HStack(spacing: 20) {
+                    Text("\(name) gypsum").underline(pattern: pattern)
+                    Text("\(name) red").strikethrough(pattern: pattern, color: .red)
+                }
+            }
+            Text("Large gypsum").font(.largeTitle).underline(color: .orange)
+            Text("Both of them").underline(color: .green).strikethrough(color: .blue)
+        }
+    }
+}
+/// Where a sheet's bar puts a destructive button, and how far symbols are from each other.
+struct BarPlacesPage: View {
+    var body: some View {
+        NavigationStack {
+            Text("Inside").navigationTitle("Places").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .destructiveAction) { Button("Discard", role: .destructive) {} }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Star", systemImage: "star") {} }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Heart", systemImage: "heart") {} }
+                    ToolbarItem(placement: .topBarLeading) { Button("Add", systemImage: "plus") {} }
+                    ToolbarItem(placement: .topBarLeading) { Button("Left") {} }
+                }
         }
     }
 }
