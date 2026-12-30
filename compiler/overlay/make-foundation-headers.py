@@ -86,7 +86,7 @@ NULLABLE_SELECTORS = [r'objectForKey:', r'nextObject;', r'valueForKey(Path)?:', 
   r'initWithBytes:.*encoding:', r'decodeObjectForKey:', r'decodeObjectOfClass', r'stringForObjectValue:',
   r'URLForDirectory:', r'timeZoneWith(Name|Abbreviation):', r'initWithName:', r'firstMatchInString:', r'operand;', r'URLForAuxiliaryExecutable:', r'initWithContentsOf', r'initWithCoder:', r'inputStream', r'initWithPattern:']
 # Arguments documented as accepting nil, by keyword.
-NULL_ARGS = r'(object|userInfo|forKey_|options_|ofType|inDirectory|locale|defaultValue|value|table|with|withObject|argument|target|context|queue|usingBlock_|attributes|relativeToURL|delegate|delegateQueue)'
+NULL_ARGS = r'(object|userInfo|forKey_|options_|ofType|inDirectory|locale|defaultValue|value|table|with|withObject|argument|target|context|queue|usingBlock_|attributes|relativeToURL|delegate|delegateQueue|contents)'
 
 GETTER = re.compile(r'^([-+])\s*\(((?:[^()]|\([^()]*\))*)\)\s*(\w+)\s*;(.*)$')
 SETTER = re.compile(r'^([-+])\s*\(void\)\s*set(\w+)\s*:\s*\(((?:[^()]|\([^()]*\))*)\)\s*\w+\s*;')
@@ -260,11 +260,18 @@ FIXES = {
     'NSCalendar.h': [(r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)')],
     'NSTimeZone.h': [(r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSString *name;')],
     'NSNotification.h': [(r'^- \(id\)(?=\s*addObserverForName)', '- (id<NSObject>)'), (r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;'), (r'(?<=ForName: \()NSNotificationName', 'nullable NSNotificationName')],
-    'NSAttributedString.h': [(r'NSDictionary\s*\*\)', 'NSDictionary<NSAttributedStringKey, id> *)'), (r'(?<=[aA]ttribute: \()NSString\s*\*', 'NSAttributedStringKey'),
+    'NSAttributedString.h': [(r'(ffectiveRange: \()NSRange ?\*', r'\1nullable NSRange *'), (r'NSDictionary\s*\*\)', 'NSDictionary<NSAttributedStringKey, id> *)'), (r'(?<=[aA]ttribute: \()NSString\s*\*', 'NSAttributedStringKey'),
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
                              (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
     # FoundationEssentials uses these options too.
-    'NSString.h': [(r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
+    'NSDictionary.h': [(r'^- \(void\) ?setObject:[^;]*forKeyedSubscript:[^;]*;', ''), (r'^- \((?!void)[^;]*objectForKeyedSubscript:[^;]*;', '')],  # Foundation/Collections.swift has one that takes any key.
+    'NSLinguisticTagger.h': [(r'^(- \(instancetype\) initWithTagSchemes: \()NSArray \*', r'\1NSArray<NSLinguisticTagScheme> *'),
+                             (r'^([-+] \()NSArray( \*\) availableTagSchemes)', r'\1NSArray<NSLinguisticTagScheme>\2'), (r'nonnull\) NSArray \* tagSchemes', 'nonnull) NSArray<NSLinguisticTagScheme> *tagSchemes'),
+                             (r'nonnull\) NSString \* string', 'nullable) NSString *string'), (r'\bNSRangePointer\)', 'nullable NSRangePointer)'),
+                             (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
+    'NSObject.h': [(r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)')],
+    'NSString.h': [(r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
+                   (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
                    (r'^(- )\(instancetype\)(?= initWith(?:Bytes|BytesNoCopy|UTF8String|Data):)', r'\1(nullable instancetype)'), (r'nullable NSDictionary\*\)locale', 'nullable id)locale'),
                    (r'(?<=: \()(NSUInteger \*)(?=\)(?:startIndex|lineEndIndex|contentsEndIndex|endIndex|contentsEnd))', r'nullable \1'),
                    (r'(?<=options: \()NSUInteger(?=\)\s*mask)', 'NSStringCompareOptions')],
@@ -280,7 +287,8 @@ FIXES = {
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],
     'NSRegularExpression.h': [(r'^- \(NSArray\*\)(?= matchesInString)', '- (NSArray<NSTextCheckingResult *> *)'), (r'(?<=usingBlock: \()GSRegexBlock', 'void (NS_NOESCAPE ^)(NSTextCheckingResult *_Nullable, NSMatchingFlags, BOOL *_Nonnull)')],
     'NSOperation.h': [(r'nonnull\) id mainQueue;', 'nonnull) NSOperationQueue *mainQueue;')],
-    'NSFileHandle.h': [(r'^\+ \((?:id|instancetype)\) fileHandleWith(Standard\w+|NullDevice);', r'@property (class, readonly, nonnull) NSFileHandle *fileHandleWith\1;')],
+    'NSFileHandle.h': [(r'^\+ \((?:id|instancetype)\) fileHandleWith(Standard\w+|NullDevice);', r'@property (class, readonly, nonnull) NSFileHandle *fileHandleWith\1;'),
+                       (r'^\+ \(instancetype\)(?= fileHandleFor\w+AtPath)', '+ (nullable instancetype)')],
     'NSIndexSet.h': [(r'^\+ \(id\)', '+ (instancetype)'), (r'^- \(id\)(?= init)', '- (instancetype)')],
     # Regions are added per declaration below, and one can't open inside another.
     'NSURLSession.h': [(r'^NS_ASSUME_NONNULL_(BEGIN|END)$', '')],
