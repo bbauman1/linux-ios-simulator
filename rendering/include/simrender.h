@@ -310,7 +310,10 @@ SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd,
 typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                SR_GLASS_FROSTED = 3, /* alerts: like regular glass, but nothing behind it stays sharp */
                SR_GLASS_LENS = 4     /* the lifted lens while a tab is dragged: bends its surroundings into the rim, with colour fringes */,
-               SR_GLASS_KEYBOARD = 5 /* behind the keys of the on-screen keyboard: frosted and nearly gray */ } SrGlass;
+               SR_GLASS_KEYBOARD = 5 /* behind the keys of the on-screen keyboard: frosted and nearly gray */,
+               // Draws nothing. Give it the lens's shape and put it right below what lies in the lens, such as the tinted tabs:
+               // the lens then stretches those to its rim, and shows its surroundings in the rim as before.
+               SR_GLASS_LENS_BELOW = 6 } SrGlass;
 typedef struct {
     SrRect rect;
     double corner_radius;

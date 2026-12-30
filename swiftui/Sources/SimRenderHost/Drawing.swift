@@ -797,39 +797,3 @@ private final class EngineImage {
     deinit { sr_release(image.map { UnsafeMutableRawPointer($0) }) }
     static func of(_ pixels: PixelImage) -> OpaquePointer? { pixels.made.value { EngineImage(pixels) }.image }
 }
-
-private extension Path {
-    /// The rectangle that this goes around once, if it does. Corners too small to see count as none: the whole window is clipped
-    /// to such a shape, and as a path that took a tenth of every frame.
-    var plainRect: CGRect? {
-        guard elements.count <= 60 else { return nil }
-        let box = boundingRect, near: CGFloat = 0.01
-        guard box.width > 1, box.height > 1 else { return nil }
-        var corners: [Int] = [], start: CGPoint?  // rounded rectangles begin in the middle of a side
-        func add(_ p: CGPoint) -> Bool {
-            let left = abs(p.x - box.minX) < near, top = abs(p.y - box.minY) < near
-            guard left || abs(p.x - box.maxX) < near, top || abs(p.y - box.maxY) < near else { return false }
-            let corner = top ? (left ? 0 : 1) : (left ? 3 : 2)
-            if corners.last != corner { corners.append(corner) }
-            return true
-        }
-        for (index, element) in elements.enumerated() {
-            switch element {
-            case .move(let p):
-                guard index == 0 else { return nil }
-                if !add(p) {
-                    guard min(abs(p.x - box.minX), abs(p.x - box.maxX), abs(p.y - box.minY), abs(p.y - box.maxY)) < near else { return nil }
-                    start = p
-                }
-            case .line(let p): guard add(p) || p == start && index >= elements.count - 2 else { return nil }
-            case .quadCurve(let p, let c): guard add(c), add(p) else { return nil }
-            case .curve(let p, let a, let b): guard add(a), add(b), add(p) else { return nil }
-            case .closeSubpath: guard index == elements.count - 1 else { return nil }
-            }
-        }
-        if corners.count == 5, corners[0] == corners[4] { corners.removeLast() }
-        guard corners.count == 4, Set(corners).count == 4 else { return nil }
-        let step = (corners[1] - corners[0] + 4) % 4
-        return step != 2 && (1..<4).allSatisfy { (corners[$0] - corners[$0 - 1] + 4) % 4 == step } ? box : nil
-    }
-}

@@ -858,6 +858,20 @@ static void glass_layers() {
         Pixels r = render(root, 200, 200, 2);
         sr_layer_set_number(g, SR_GLASS, SR_GLASS_NONE);
         CHECK(r.v != render(root, 200, 200, 2).v);
+        // Contents drawn after SR_GLASS_LENS_BELOW stretch to the rim. Without it, a mark just inside is bent away from it.
+        SrLayer *page = box(sr_rect(0, 0, 200, 200), white), *below = glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_LENS_BELOW, page);
+        SrLayer *dot = box(sr_rect(90, 76, 20, 14), red, page), *lens = glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_LENS, page);
+        Pixels with = render(page, 200, 200, 2);
+        CHECK(with.at(200, 145)[0] > 200 && with.at(200, 145)[1] < 60);   // 2.5 points from the edge
+        CHECK(with.at(200, 170)[1] < 5 && with.at(200, 200)[1] > 250 && with.at(200, 130)[1] > 200);
+        sr_layer_set_number(below, SR_HIDDEN, 1);
+        CHECK(render(page, 200, 200, 2).at(200, 145)[1] > 200);
+        // The mark below the lens draws nothing itself.
+        sr_layer_set_number(below, SR_HIDDEN, 0);
+        sr_layer_set_number(lens, SR_HIDDEN, 1);
+        sr_layer_set_number(dot, SR_HIDDEN, 1);
+        CHECK(is(render(page, 200, 200, 2).at(200, 200), 255, 255, 255));
+        sr_release(page);
         sr_layer_set_frame(mark, sr_rect(99, 80, 2, 10));
     }
     sr_layer_remove_from_parent(mark);
@@ -2441,6 +2455,21 @@ static void blur_masks() {
 }
 // Content that gets blurrier and fainter towards one side, next to the same content with the blur and strength of one row everywhere.
 // The surroundings of a solid picture get its shadow once, also in a frame, where they are drawn in pieces around its middle.
+static void faded_blur() {
+    for (const double opacity : {1., .25}) {
+        SrLayer *root = box({{0, 0}, {200, 200}}, {1, 1, 1, 1}), *l = box({{50, 50}, {100, 100}}, {0, 0, 0, 1}, root);
+        sr_layer_set_number(l, SR_BLUR_RADIUS, 4);
+        sr_layer_set_number(l, SR_OPACITY, opacity);
+        SrContext *c = sr_context_create_bitmap(400, 400, 2);
+        sr_layer_render(root, c, 0);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels plain = read(i), frame = render(root, 200, 200, 2);
+        const int want = (int)std::lround(255 * (1 - opacity)), at = (200 * 400 + 200) * 4;
+        CHECK(std::abs(plain.v[at] - want) <= 1);
+        CHECK(std::abs(frame.v[at] - want) <= 1);
+        sr_release(i); sr_release(c); sr_release(root);
+    }
+}
 static void shadow_around_solid() {
     auto draw = [](SrContext *c, double turn, int around) {
         sr_context_set_fill_color(c, {1, 1, 1, 1}); sr_context_fill_rect(c, {{0, 0}, {300, 400}});
@@ -2635,7 +2664,7 @@ static void anchors_in_front() {
 }
 int main() {
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
