@@ -30,6 +30,8 @@ public final class Planner {
         var interface: [String] = []
         /// Flags for clang, and for Swift through `-Xcc`.
         var clangFlags: [String] = []
+        /// Flags for clang alone: how Objective-C finds the module of a package's Swift code, which Swift finds by itself.
+        var objcFlags: [String] = []
         var objects: [String] = []
         var linkFlags: [String] = []
         /// Files that `linkFlags` name and the build makes.
@@ -59,6 +61,7 @@ public final class Planner {
     private var closures: [Key: [Key]] = [:]
     private var plan: BuildPlan
     private var claimedOutputs: Set<String> = []
+    private var headerImportsFound: [String: [String]] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
@@ -324,7 +327,7 @@ public final class Planner {
             let runner = layout.derived.appending(path: "TestRunner.swift")
             let list = try responseFile(swift, layout.intermediates.appending(path: "test-sources.rsp"))
             add("Find tests in \(target.name)",
-                tool("find-tests", (target.kind == .uiTestBundle ? ["--ui"] : []) + conditions(settings).flatMap { ["--condition", $0] } + ["--sources", list, "--output", runner]),
+                tool("find-tests", (target.kind == .uiTestBundle ? ["--ui"] : []) + (hostFunction(of: target).map { ["--host", $0] } ?? []) + conditions(settings).flatMap { ["--condition", $0] } + ["--sources", list, "--output", runner]),
                 inputs: swift + [list], outputs: [runner])
             swift.append(runner)
             if clang.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
@@ -345,7 +348,7 @@ public final class Planner {
 
         var interface: [String] = scriptStamps + headers.outputs
         var clangFlags = headers.internal
-        var macros: [(executable: String, module: String)] = []
+        var objcFlags: [String] = [], macros: [(executable: String, module: String)] = []
         for dependency in dependencyKeys {
             guard let product = outputs[dependency] else { continue }
             if let macro = product.macro, dependency.host != key.host || target.kind != .macro {
@@ -355,6 +358,7 @@ public final class Planner {
             if dependency.host != key.host { continue }
             interface += product.interface
             clangFlags += product.clangFlags
+            objcFlags += product.objcFlags
         }
         clangFlags += try commonClangFlags(target, layout, host: key.host)
 
@@ -365,9 +369,14 @@ public final class Planner {
             output.objects += result.objects
             if let module = result.module { output.interface.append(module) }
             swiftHeader = result.header
+            if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
+                let map = try write("module \(target.moduleName) {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
+                                    layout.intermediates.appending(path: "swift.modulemap"))
+                output.objcFlags = ["-fmodule-map-file=" + map]
+            }
         }
         for source in clang {
-            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags,
+            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -612,6 +621,7 @@ public final class Planner {
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
         if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
+        if !host, let name = mainFunction(of: target) { arguments += ["-entry-point-function-name", name].flatMap { ["-Xfrontend", $0] } }
         if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
         let packageName = target.package.map { c99Identifier($0.identity) } ?? settings.string("SWIFT_PACKAGE_NAME")
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
@@ -648,6 +658,12 @@ public final class Planner {
                    ([target.podModuleMap?.umbrella].compactMap { $0 } + target.headers.filter { $0.visibility == .public }.map(\.path))
                     .contains(where: { readText($0)?.contains(#/[#@]import\s+(<UIKit/|UIKit;)/#) == true }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
+                }
+                if !toolchain.objcInterop {
+                    // The same goes for the code that uses the framework: importing it also imports Apple's frameworks that its header names.
+                    let used = graph.allTargets.filter { other in other === target || !headerImports(other).isEmpty && texts.contains { ImportReport.imports(other.moduleName, $0) } }
+                    let brought = Set(used.flatMap { other in headerImports(other).filter { other !== target || $0 != "UIKit" } }).subtracting([target.moduleName])
+                    arguments += brought.sorted().flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 }
                 // UIKit and SwiftUI bring Metal along on Apple, through QuartzCore. Only code that uses it has to load it here.
                 if texts.contains(where: { $0.contains("MTL") || $0.contains("CAMetal") }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
@@ -767,6 +783,21 @@ public final class Planner {
         }
     }
 
+    /// Apple's frameworks that the public headers of a framework or pod import, as far as they exist here
+    private func headerImports(_ target: BuildTarget) -> [String] {
+        if let known = headerImportsFound[target.id] { return known }
+        var found: Set<String> = []
+        if target.kind.isFramework || target.podModuleMap != nil {
+            for path in [target.podModuleMap?.umbrella].compactMap({ $0 }) + target.headers.filter({ $0.visibility == .public }).map(\.path) {
+                guard let text = readText(path) else { continue }
+                for line in text.split(separator: "\n") where line.contains("import") || line.contains("include") { if let name = ImportReport.clangImport(line) { found.insert(name) } }
+            }
+            found = found.filter { name in !["Foundation", "CoreFoundation"].contains(name) && simulatorModules.contains { $0.contains("/\(name).swiftmodule") } }
+        }
+        headerImportsFound[target.id] = found.sorted()
+        return found.sorted()
+    }
+
     private func conditions(_ settings: SettingsScope) -> [String] {
         var seen: Set<String> = []
         return settings.list("SWIFT_ACTIVE_COMPILATION_CONDITIONS").filter { seen.insert($0).inserted }
@@ -822,7 +853,9 @@ public final class Planner {
             if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
         }
-        if isObjC, settings.bool("CLANG_ENABLE_MODULES") {
+        // As with Apple's compiler, C++ has modules only when it is told so.
+        if isObjC, settings.bool("CLANG_ENABLE_MODULES"),
+           !isCxx || (settings.list("OTHER_CPLUSPLUSFLAGS") + settings.list("OTHER_CFLAGS")).contains("-fcxx-modules") {
             arguments += ["-fmodules", "-fmodule-name=" + target.moduleName,
                           "-fmodules-cache-path=" + locations.intermediates.appending(path: "ModuleCache")]
         }
@@ -868,6 +901,23 @@ public final class Planner {
         return ([named].compactMap { $0 } + apps.filter { $0 != named }).map { Key(id: $0, host: false) }
     }
 
+    /// What an app's main function is called when its tests are built. They are in the same program and have a main of their own.
+    private func mainFunction(of target: BuildTarget) -> String? {
+        guard options.runsTests, target.kind == .application else { return nil }
+        let marks = ["@main", "@UIApplicationMain", "@NSApplicationMain"]
+        let paths = target.sources.map { target.settings.expand($0.path) }.filter { $0.hasSuffix(".swift") }
+        guard paths.contains(where: { path in
+            path.lastPathComponent == "main.swift" || notes.isTrue("starts the app", about: path) { text in marks.contains { text.contains($0) } }
+        }) else { return nil }
+        return "simbuild_\(target.moduleName)_main"
+    }
+    /// The same of the app that unit tests run in, if the project says that they do.
+    private func hostFunction(of target: BuildTarget) -> String? {
+        guard target.kind == .unitTestBundle, !target.settings.string("TEST_HOST").isEmpty,
+              simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }) else { return nil }
+        return hostApps(of: target).first.flatMap { graph.targets[$0.id] }.flatMap(mainFunction)
+    }
+
     private func planLink(_ target: BuildTarget, _ key: Key, _ layout: Layout, objects: [String], usesCxx: Bool) throws {
         let settings = target.settings
         var links = linkClosure(of: key)
@@ -911,6 +961,7 @@ public final class Planner {
             // The app has a main function as well. The first one is used, and the tests' objects come first.
             arguments += ["-lXCTest", "-lTesting", "-Xlinker", "--allow-multiple-definition"]
         } else if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
+        if !key.host, let name = mainFunction(of: target) { arguments += ["-Xlinker", "--defsym=main=\(name)"] }
         var inputs = allObjects + made
         var searched: Set<String> = []
         var allLibraries = links.libraries
@@ -942,13 +993,14 @@ public final class Planner {
         let objectList = try responseFile(allObjects, layout.intermediates.appending(path: "link-objects.rsp"))
         let argumentFile = try responseFile(arguments, layout.intermediates.appending(path: "link-arguments.rsp"))
         add("Link \(target.name)" + (key.host ? " (macro)" : ""),
-            [key.host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + objectList],
+            tool("link", ["--", key.host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + objectList]),
             inputs: inputs + [objectList, argumentFile], outputs: [layout.binary])
     }
 
     /// A library that a package only offers compiled. Linux can use it after conversion, if it is a static one for Intel simulators.
     private func planBinary(_ target: BuildTarget, _ layout: Layout, host: Bool) throws -> Output {
         var output = Output()
+        if toolchain.modulePathsWhenImported[target.name] != nil { return output }  // The toolchain has a stand-in.
         let path = target.prebuiltLibraries.first ?? target.name
         do {
             guard !host, let path = target.prebuiltLibraries.first else { throw SimBuildError("it has not been downloaded") }

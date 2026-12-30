@@ -504,7 +504,11 @@ extension simd_quatd: Equatable, Hashable, @unchecked Sendable, Codable, CustomD
   public static func / (a: Self, b: Self) -> Self { a * b.inverse }
   public static func / (a: Self, b: Double) -> Self { .init(vector: a.vector / b) }
   public static func *= (a: inout Self, b: Self) { a = a * b }
+  public static func *= (a: inout Self, b: Double) { a = a * b }
+  public static func /= (a: inout Self, b: Self) { a = a / b }
+  public static func /= (a: inout Self, b: Double) { a = a / b }
   public static func += (a: inout Self, b: Self) { a = a + b }
+  public static func -= (a: inout Self, b: Self) { a = a - b }
   public var debugDescription: String { "simd_quatd(real: \(real), imag: \(imag))" }
 }
 extension simd_double3x3 {
@@ -641,6 +645,67 @@ private func slerp(_ a: simd_quatd, _ b: simd_quatd, _ t: Double) -> simd_quatd 
 @inlinable public func smoothstep(_ a: SIMD2<Double>, edge0: SIMD2<Double>, edge1: SIMD2<Double>) -> SIMD2<Double> { simd_smoothstep(edge0, edge1, a) }
 @inlinable public func smoothstep(_ a: SIMD3<Double>, edge0: SIMD3<Double>, edge1: SIMD3<Double>) -> SIMD3<Double> { simd_smoothstep(edge0, edge1, a) }
 @inlinable public func smoothstep(_ a: SIMD4<Double>, edge0: SIMD4<Double>, edge1: SIMD4<Double>) -> SIMD4<Double> { simd_smoothstep(edge0, edge1, a) }
+
+// MARK: C's math functions for every number of a vector
+
+@_specialize(where V == SIMD2<Double>) @_specialize(where V == SIMD3<Double>) @_specialize(where V == SIMD4<Double>) @_specialize(where V == SIMD8<Double>) @_specialize(where V == SIMD16<Double>)
+public func _each<V: SIMD>(_ x: V, _ f: (Double) -> Double) -> V where V.Scalar == Double { var r = x; for i in 0..<x.scalarCount { r[i] = f(x[i]) }; return r }
+@_specialize(where V == SIMD2<Double>) @_specialize(where V == SIMD3<Double>) @_specialize(where V == SIMD4<Double>) @_specialize(where V == SIMD8<Double>) @_specialize(where V == SIMD16<Double>)
+public func _each<V: SIMD>(_ x: V, _ y: V, _ f: (Double, Double) -> Double) -> V where V.Scalar == Double { var r = x; for i in 0..<x.scalarCount { r[i] = f(x[i], y[i]) }; return r }
+public func acos<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.acos($0) } }
+public func asin<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.asin($0) } }
+public func atan<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.atan($0) } }
+public func cos<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.cos($0) } }
+public func sin<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.sin($0) } }
+public func tan<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.tan($0) } }
+public func acosh<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.acosh($0) } }
+public func asinh<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.asinh($0) } }
+public func atanh<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.atanh($0) } }
+public func cosh<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.cosh($0) } }
+public func sinh<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.sinh($0) } }
+public func tanh<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.tanh($0) } }
+public func exp<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.exp($0) } }
+public func exp2<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.exp2($0) } }
+public func expm1<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.expm1($0) } }
+public func log<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.log($0) } }
+public func log2<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.log2($0) } }
+public func log10<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.log10($0) } }
+public func log1p<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.log1p($0) } }
+public func cbrt<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.cbrt($0) } }
+public func erf<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.erf($0) } }
+public func erfc<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.erfc($0) } }
+public func tgamma<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.tgamma($0) } }
+public func sqrt<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.sqrt($0) } }
+public func ceil<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.ceil($0) } }
+public func floor<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.floor($0) } }
+public func rint<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.rint($0) } }
+public func round<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.round($0) } }
+public func trunc<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.trunc($0) } }
+public func fabs<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { $0.magnitude } }
+public func exp10<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { Foundation.pow(10, $0) } }
+/// The sine of so many half turns, exact at quarters
+public func sinpi<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { sineOfHalfTurns($0) } }
+public func cospi<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { cosineOfHalfTurns($0) } }
+public func tanpi<V: SIMD>(_ x: V) -> V where V.Scalar == Double { _each(x) { sineOfHalfTurns($0) / cosineOfHalfTurns($0) } }
+private func sineOfHalfTurns(_ x: Double) -> Double {
+  let r = x.remainder(dividingBy: 2), a = r.magnitude, s = a > 0.5 ? 1 - a : a  // -1...1, folded to 0...0.5
+  return (r < 0 ? -1 : 1) * (s > 0.25 ? Foundation.cos((0.5 - s) * .pi) : Foundation.sin(s * .pi))
+}
+private func cosineOfHalfTurns(_ x: Double) -> Double {
+  let a = x.remainder(dividingBy: 2).magnitude, s = a > 0.5 ? 1 - a : a, c = s > 0.25 ? Foundation.sin((0.5 - s) * .pi) : Foundation.cos(s * .pi)
+  return a > 0.5 ? -c : c
+}
+public func atan2<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.atan2($0, $1) } }
+public func pow<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.pow($0, $1) } }
+public func fmod<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.fmod($0, $1) } }
+public func remainder<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.remainder($0, $1) } }
+public func hypot<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.hypot($0, $1) } }
+public func copysign<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.copysign($0, $1) } }
+public func nextafter<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.nextafter($0, $1) } }
+public func fdim<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.fdim($0, $1) } }
+public func fmin<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Double.minimum($0, $1) } }
+public func fmax<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Double.maximum($0, $1) } }
+public func fma<V: SIMD>(_ x: V, _ y: V, _ z: V) -> V where V.Scalar == Double { z.addingProduct(x, y) }
 
 // Single numbers, as in simd's C header
 @inlinable public func simd_abs(_ a: Double) -> Double { Swift.abs(a) }

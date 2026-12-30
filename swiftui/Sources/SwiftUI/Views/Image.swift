@@ -126,7 +126,7 @@ extension Image: PrimitiveView {
                 content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
                                                                         capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled)) } ?? .group
             case .named(let name):
-                natural = node.host.imageSize(name) ?? CGSize(width: 100, height: 100)
+                natural = node.host.imageSize(name) ?? .zero
                 content = .image(.named(name), ImageDrawing(label: image.label?.resolve(in: env).string, tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
                                                               capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled))
             }

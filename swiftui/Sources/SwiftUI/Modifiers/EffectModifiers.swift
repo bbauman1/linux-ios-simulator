@@ -193,7 +193,7 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
             let old = self.view as! AnimatedView<Content, V>?
             super.update(view, env)
             let view = view as! AnimatedView<Content, V>
-            if let old, old.value != view.value { active = (view.animation, host.drawingCount) }
+            if let old { if old.value != view.value { active = (view.animation, host.drawingCount) } } else { host.hasNewAnimatedViews = true }
             return view.content
         }
         child = reconcile(child, content, env)
@@ -214,7 +214,11 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
 public struct NamedCoordinateSpace: Hashable { let name: AnyHashable }
 public struct LocalCoordinateSpace: Hashable { }
 public struct GlobalCoordinateSpace: Hashable { }
-public enum CoordinateSpace: Hashable { case global, local, named(AnyHashable) }
+public enum CoordinateSpace: Hashable {
+    case global, local, named(AnyHashable)
+    public var isGlobal: Bool { self == .global }
+    public var isLocal: Bool { self == .local }
+}
 public protocol CoordinateSpaceProtocol { var coordinateSpace: CoordinateSpace { get } }
 extension NamedCoordinateSpace: CoordinateSpaceProtocol { public var coordinateSpace: CoordinateSpace { .named(name) } }
 extension LocalCoordinateSpace: CoordinateSpaceProtocol { public var coordinateSpace: CoordinateSpace { .local } }

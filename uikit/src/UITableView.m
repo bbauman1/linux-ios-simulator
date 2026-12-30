@@ -446,6 +446,30 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   [c setSelected:[_selected containsObject:p] animated:NO];
   return c;
 }
+- (void)simEachRowElsewhere:(void (^)(UITableViewCell *, CGRect))block {
+  if (_updating || _placing || _drag || !self.simSource) return;
+  [self layoutIfNeeded];
+  NSInteger left = 1000;
+  for (NSInteger i = 0; i < (NSInteger)_sections.count; i++) {
+    SIMSection *s = _sections[i];
+    for (NSInteger r = 0; r < s->count && left > 0; r++) {
+      NSIndexPath *p = IP(r, i);
+      if (_cells[p]) continue;
+      left--;
+      [UIView performWithoutAnimation:^{
+        UITableViewCell *c = [self simMakeCell:p];
+        CGRect f = [self simRowRect:s row:r];
+        c.simEdges = _style == UITableViewStyleInsetGrouped ? UIEdgeInsetsZero : self.simEdges;
+        c.frame = (CGRect){CGPointZero, f.size};
+        [self simStyle:c row:r of:s];
+        [c layoutIfNeeded];
+        if (!c.superview) block(c, f);
+        // A static table has the same cell for a row each time.
+        if (c.reuseIdentifier && !_cells[p] && !self.simStaticSections) [self simRecycle:c at:nil];
+      }];
+    }
+  }
+}
 // Laying out a new cell can come back here through the table; once is enough.
 - (void)simPlace {
   if (_placing) return;

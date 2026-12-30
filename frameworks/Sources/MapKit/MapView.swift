@@ -116,9 +116,10 @@ extension MKMapViewDelegate {
 }
 
 @preconcurrency @MainActor open class MKMapView: UIView {
-#if SIM_OBJC_RUNTIME  // Its methods have defaults written in Swift, so it isn't a protocol of Objective-C. Storyboards call the setter.
+#if SIM_OBJC_RUNTIME
+  // Objective-C can't see this protocol, so an outlet in a storyboard is set by its name.
   open weak var delegate: (any MKMapViewDelegate)?
-  @objc(setDelegate:) final func _connect(delegate: AnyObject?) { self.delegate = delegate as? any MKMapViewDelegate }
+  @objc(setDelegate:) final func _setOutlet(delegate: AnyObject?) { self.delegate = delegate as? any MKMapViewDelegate }
 #else
   @IBOutlet open weak var delegate: (any MKMapViewDelegate)?
 #endif

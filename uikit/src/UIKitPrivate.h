@@ -89,6 +89,8 @@ extern void SIMSetGlass(UIView *view, SrGlass kind, UIColor *tint);
 /// Lets the light of the glass below through: for coloured labels, or (fill) the capsule that marks a selection.
 /// Call again when the traits change.
 extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
+/// How a colour mixes with the glass that the view lies on. SR_BLEND_NORMAL if it isn't one of the system's, or there is no glass.
+extern SrBlendMode SIMGlassBlend(UIView *view, UIColor *color);
 /// A CAFilter, which has its type as its name.
 extern id SIMFilter(NSString *type);
 /// Grows and lights up a view with interactive glass while a finger is on it.
@@ -197,6 +199,12 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @property(nonatomic) BOOL simElevated;
 /// How much of the background colour is left out, 0 to 1: a sheet that is not at full height shows its glass instead.
 @property(nonatomic) CGFloat simSheer;
+/// Whether the background colour changes with the glass below.
+@property(nonatomic, readonly) BOOL simChangesOnGlass;
+/// Looks again at which colours in here and further inside change with the glass below.
+- (void)simPaintOnGlass;
+/// The same for the view's own colours other than the background.
+- (void)simPaintColors;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
@@ -353,6 +361,8 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (BOOL)simGapFrom:(NSIndexPath *)path;
 - (NSIndexPath *)simGapTo:(CGPoint)point;
 - (void)simGapClose;
+/// For UI tests: makes the cells of the rows that are not on the screen, one after the other, up to a thousand.
+- (void)simEachRowElsewhere:(void (^)(UITableViewCell *cell, CGRect row))block;
 /// Cells from a storyboard: dictionaries with header, footer, cells and heights.
 @property(nonatomic, copy) NSArray<NSDictionary *> *simStaticSections;
 - (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;
@@ -482,6 +492,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @end
 @interface UIColor ()
 @property(nonatomic, readonly) UIImage *simPattern;
+/// Whether this is one of the system's colours as it is, which change on glass.
+@property(nonatomic, readonly) BOOL simFollowsGlass;
 @end
 extern UIColor *SIMSelectionColor(UIView *view);
 /// Selection handles, holding to place the caret, and the edit menu of a text field or text view.

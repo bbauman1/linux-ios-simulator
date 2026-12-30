@@ -21,6 +21,11 @@ def machine(home, number, few):
             time.sleep(0.25)
             if getattr(m, "stopped", False): break
         names = {f.name for f in m.TREE.iterdir()}
+        # Somebody stops the first two tests that have number 4, wherever they run.
+        if "file4" in names:
+            with (home / "stopped.log").open("a+") as f:
+                f.seek(0)
+                if len(f.readlines()) < 2: f.write("x\n"); f.flush(); return "Building uikit\nscripts/setup.sh: line 88: 4711 Terminated   bash build.sh"
         tree = m.git("rev-parse", "HEAD^{tree}", cwd=m.TREE)
         bad = sorted(n for n in names if n.startswith("bad-")) + (["pair"] if {"pair-a", "pair-b"} <= names else [])
         with log.open("a") as f: f.write(f"{tree} {'failed' if bad else 'passed'}\n")
@@ -40,6 +45,46 @@ def machine(home, number, few):
     m.change(lambda queue: queue["waiting"].append(entry(number)))
     try: m.wait_for(number); print(f"RESULT {number} merged", flush=True)
     except m.Refused as problem: print(f"RESULT {number} refused: {str(problem)[:60]} … {str(problem)[-40:]}", flush=True)
+
+def last_suspect():
+    """A short train landed before the longer one reported its failure: the one that is left gets tested alone."""
+    spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    now = time.time()
+    entry = lambda pr: {"pr": pr, "sha": f"s{pr}", "ok": f"s{pr}", "since": pr}
+    run = lambda by, *prs: {"by": by, "kind": "train", "prs": list(prs), "shas": [f"s{pr}" for pr in prs], "since": now, "beat": now}
+    queue = {"waiting": [entry(9), entry(10)], "landed": [6, 7, 8], "runs": [], "failed": [{"prs": [6, 7, 8, 9], "shas": ["s6", "s7", "s8", "s9"], "onto": "x", "error": "e"}]}
+    kind, chosen = m.choose(queue, 10)
+    assert (kind, [e["pr"] for e in chosen]) == ("train", [9]), (kind, chosen)
+    assert not m.pointless(queue, run("a", 9)) and m.pointless(queue, run("b", 9, 10)), "the last suspect must be tested, and nothing longer with it"
+
+def stopped():
+    spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    for text in ("Built simbuild\nTerminated", "x.sh: line 5:  811 Killed   swift build", "./tapsim ended with status -15 and no output"): assert m.was_stopped(text), text
+    with tempfile.TemporaryDirectory() as folder:
+        m.ROOT = m.TREE = pathlib.Path(folder); (m.ROOT / ".sim").mkdir()
+        for end, killed in (("kill -9 $$", True), ("kill $$", True), ("exit 1", False)):
+            output = m.run("bash", "-c", f"echo Building uikit; {end}")
+            assert output.startswith("Building uikit") and m.was_stopped(output) == killed, output
+    for text in ("error: x", "The app was Terminated early", "terminated(1): swiftc", "FAILED: Killed twice"): assert not m.was_stopped(text), text
+
+def lists():
+    """What merge-lists.py joins, and what it leaves as a conflict."""
+    def merge(base, ours, theirs):
+        with tempfile.TemporaryDirectory() as folder:
+            files = [pathlib.Path(folder) / name for name in ("base", "ours", "theirs")]
+            for file, text in zip(files, (base, ours, theirs)): file.write_bytes(text.encode())
+            status = subprocess.run([sys.executable, "-I", HERE / "merge-lists.py", *files]).returncode
+            return status, files[1].read_bytes().decode()
+    for end in ("\n", "\r\n"):
+        lines = lambda *all: end.join(all) + end
+        assert merge(lines("| a | b c d |"), lines("| x | b c d |"), lines("| a | b c y |")) == (0, lines("| x | b c y |"))
+        assert merge(lines("T", ""), lines("T", "", "- one"), lines("T", "", "- two")) == (0, lines("T", "", "- one", "- two"))
+        example = lines("<<<<<<< a", "- one", "||||||| b", "=======", "- two", ">>>>>>> c", "x", "y")
+        assert merge("1" + end + example + "2", "3" + end + example + "2", "1" + end + example + "4") == (0, "3" + end + example + "4")
+        for case in ((lines("hello"), lines("ours"), lines("theirs")), (lines("| a |"), lines("| b |"), lines("| c |")),
+                     (lines("```", "x", "```"), lines("```", "x", "- (int)v;", "```"), lines("```", "x", "- (id)v;", "```"))):
+            status, text = merge(*case)
+            assert status == 1 and "<<<<<<<" in text, (case, status, text)
 
 def main(few):
     count = 14
@@ -86,4 +131,5 @@ def main(few):
 
 if sys.argv[1:2] == ["machine"]: machine(pathlib.Path(sys.argv[2]), int(sys.argv[3]), len(sys.argv) > 4)
 else:
+    last_suspect(); stopped(); lists()
     for few in (False, True): main(few)

@@ -80,6 +80,16 @@ KEPT(BOOL, allowsConstrainedNetworkAccess, setAllowsConstrainedNetworkAccess, YE
 @implementation NSURLCredential (AppleNames)
 + (NSURLCredential *)credentialForTrust:(SecTrustRef)trust { return [NSURLCredential credentialWithUser:@"" password:@"" persistence:NSURLCredentialPersistenceNone]; }
 @end
+static BOOL Write(id list, NSURL *url, NSError **error) {
+  NSData *data = [NSPropertyListSerialization dataWithPropertyList:list format:NSPropertyListXMLFormat_v1_0 options:0 error:error];
+  return data && [data writeToURL:url options:NSDataWritingAtomic error:error];
+}
+@implementation NSArray (AppleNames)
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error { return Write(self, url, error); }
+@end
+@implementation NSDictionary (AppleNames)
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error { return Write(self, url, error); }
+@end
 @implementation NSOutputStream (AppleNames)
 - (instancetype)initWithURL:(NSURL *)url append:(BOOL)append { return url.isFileURL ? [self initToFileAtPath:url.path append:append] : nil; }
 @end

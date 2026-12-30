@@ -1,13 +1,14 @@
 #!/bin/bash
 # Gets the Swift compiler that knows Objective-C, for apps that contain Objective-C, and writes <.sim folder>/objc/toolchain.json.
 # simbuild runs it when a build needs that compiler. Setup doesn't, because it is large. Once all is there it only checks that.
-#   scripts/get-objc-compiler.sh [.sim folder]
+#   scripts/get-objc-compiler.sh [--only-compiler] [.sim folder]
+# With --only-compiler it stops before the frameworks and writes no toolchain.json.
 # In the ready-made tapsim it comes with UIKit, SwiftUI and the other frameworks compiled for it. In the repo they are compiled here.
 # TAPSIM_OBJC_COMPILER=<sim-swift-x86_64.tar.xz, or tapsim-objc-linux-x86_64.tar.zst for the ready-made one> uses a file instead of downloading.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd); sim=$(realpath "${1:-$root/.sim}"); to=$sim/objc; logs=$sim/logs
-# Each tapsim uses the compiler that it was tested with, so the version is fixed here. Empty until the first one is published.
-version='' sha256=''
+# Each tapsim uses the compiler that it was tested with, so the version is fixed here.
+version='compiler-1' sha256='e7bee05f997f0ce9838d73d746f7384a40b7b21b685b6768e2ccde3b495a3c76'
 file=sim-swift-x86_64.tar.xz
 say() { echo "$*" >&2; }
 
@@ -19,7 +20,6 @@ exec 9> "$to/lock"; flock 9  # two builds at once
 
 local=${TAPSIM_OBJC_COMPILER:-} releases=https://github.com/${TAPSIM_REPO:-bbauman1/tapsim}/releases/download
 work=; trap '[ -z "$work" ] || rm -rf "$work"' EXIT
-no_download() { say "The compiler for Objective-C can't be downloaded yet. Apps that are all Swift work without it."; exit 1; }
 fetch() { # url, file
   say "Downloading the compiler for Objective-C, 100 to 200 MB. This happens once"
   curl -fsSL --retry 3 "$1" -o "$2" || { say "Could not download $1"; return 1; }
@@ -53,7 +53,6 @@ if [ ! -e "$root/compiler/overlay/build-uikit.sh" ]; then
 else
   want=$sha256; [ -z "$local" ] || want=$(sha256sum < "$local" | cut -d' ' -f1)
   have=$(cat "$to/sim-swift/.archive" 2> /dev/null || true)
-  [ -n "$want$have" ] || no_download
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
     work=$(mktemp -d "$to/new.XXXXXX"); package=${local:-$work/$file}
     [ -n "$local" ] || { fetch "$releases/$version/$file" "$package" || exit 1; check "$package" "$want"; }
@@ -74,6 +73,8 @@ if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
     { tail -20 "$logs/objc-packages.log" >&2; exit 1; }
   "$S/setup.sh" > "$logs/objc-setup.log" 2>&1 || { cat "$logs/objc-setup.log" >&2; exit 1; }
 fi
+
+[ -z "$only" ] || exit 0
 
 # The folder with UIKit also holds stock Swift's libraries, some under names that are used here too. So it isn't searched itself.
 [ -d "$sim/build/uikit/lib" ] && uikit=$sim/build/uikit/lib || uikit=$sim/modules/uikit

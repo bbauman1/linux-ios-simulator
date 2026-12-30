@@ -148,10 +148,11 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     var isEmphasized = false
     /// Goes behind the button with three dots.
     var isSecondary = false
+    /// Comes after the other buttons, wherever the app names it.
+    var isLast = false
     public static let secondaryAction = Self(side: .trailing, isSecondary: true), largeTitle = Self(side: .center)
     public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing)
-    /// That it is on the trailing side is a guess.
-    public static let destructiveAction = Self(side: .trailing)
+    public static let destructiveAction = Self(side: .trailing, isLast: true)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom)
 }
@@ -211,6 +212,7 @@ public struct NavigationStack<Data, Root: View>: View {
     let path: Binding<[AnyHashable]>?
     @State private var entries: [NavigationEntry] = []
     @State private var nextID = 1
+    @State private var closings = 0
     @Environment(\.sheetFloat) private var sheetFloat
     @Environment(\.splitColumn) private var column
     @Environment(\.previousBar) private var previousBar
@@ -249,12 +251,12 @@ public struct NavigationStack<Data, Root: View>: View {
         for entry in closed { entry.onPop?() }
     }
     private func pop() {
-        if let last = entries.popLast() { last.onPop?() } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
+        if let last = entries.popLast() { if let done = last.onPop { store.closed.append(done) } } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
     }
     private func content(_ entry: NavigationEntry) -> AnyView {
         switch entry.target {
         case .view(let view): return view
-        case .value(let value): return AnyView(DestinationView(value: value, destination: store.destination(for: type(of: value.base))))
+        case .value(let value): return AnyView(DestinationView(value: value, destination: store.destination(for: type(of: value.base)), any: store.destination(for: AnyHashable.self)))
         }
     }
     public var body: some View {
@@ -267,6 +269,13 @@ public struct NavigationStack<Data, Root: View>: View {
             }
         }
         .coversInPlace()
+        // The app hears that a page was closed one update later, once the page below has appeared.
+        .onChange(of: entries.map(\.id)) { if !store.closed.isEmpty { closings += 1 } }
+        .onChange(of: closings) { [store] in
+            let closed = store.closed
+            store.closed = []
+            for tell in closed { tell() }
+        }
         .animation(.push, value: screens.map(\.id))
         .modifyItems { TouchAreaItem($0, id: $1, env: $2) }
         .modifier(TabFieldReport(edge: fillsTabBar ? tabBarEdge : nil, screen: screens.last?.id ?? 0, store: store))
@@ -387,6 +396,8 @@ struct SearchRow: View {
         titles[screen] = new
         return new
     }
+    /// What to tell about pages that were closed, once the page below has appeared.
+    var closed: [@MainActor () -> Void] = []
     func destination(for type: Any.Type) -> StateLocation<NavigationDestination?> {
         if let known = destinations[ObjectIdentifier(type)] { return known }
         let new = StateLocation<NavigationDestination?>(nil)
@@ -444,8 +455,9 @@ private final class ContentTopItem: UnaryItem {
     }
 }
 private struct DestinationView: View {
-    let value: AnyHashable, destination: StateLocation<NavigationDestination?>
-    var body: some View { destination.get()?.make(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill")) }
+    /// `any` is for apps that declare a destination for AnyHashable itself.
+    let value: AnyHashable, destination: StateLocation<NavigationDestination?>, any: StateLocation<NavigationDestination?>
+    var body: some View { (destination.get() ?? any.get())?.make(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill")) }
 }
 private struct NavigationBarHost: View {
     @Environment(\.softEdgeEffects) private var softEdges
@@ -503,7 +515,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         child = reconcile(child, apart { (view as! PreferenceReporter<Content, K>).content as any View }, env)
-        host.observePreferences(self) { [unowned self] in
+        host.observePreferences(self, isEarly: K.self is any WindowPreferenceKey.Type) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
             checkedVersion = version
@@ -549,7 +561,11 @@ struct NavigationBar: View {
     @Environment(\.tintColor) private var tintColor
     @Environment(\.navigationTitleLook) private var look
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, fold: CGFloat, floats: Bool, backTitle: Text?, back: @MainActor () -> Void
-    private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side && !$0.isSpacer }.enumerated()) }
+    private func ordered(_ side: ToolbarItemPlacement.Side) -> [ToolbarEntry] {
+        let all = bar.items.filter { $0.placement.side == side }
+        return all.filter { !$0.placement.isLast } + all.filter(\.placement.isLast)
+    }
+    private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(ordered(side).filter { !$0.isSpacer }.enumerated()) }
     /// Buttons on glass: one capsule for each side, and a tinted one for the main action.
     private var glassButtons: some View {
         GlassBarLayout {
@@ -583,7 +599,7 @@ struct NavigationBar: View {
     }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
-        let groups = bar.items.filter { $0.placement.side == side && !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
+        let groups = ordered(side).filter { !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
         return ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
             ChildrenReader(ForEach(group, id: \.offset) { $0.element.barContent.environment(\.fontWeight, .medium) }) { children in
                 ForEach(Array(children.split { $0.traits.drawsOwnGlass }.enumerated()), id: \.offset) { _, run in
@@ -602,14 +618,15 @@ struct NavigationBar: View {
                                 Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true)
                                 ViewThatFits(in: .horizontal) { (backTitle ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1); Color.clear.frame(width: 0, height: 20) }
                             }
+                            .contentShape(Rectangle().inset(by: -10))  // also between the two and around them
                         }
                         .accessibilityLabel(backTitle ?? Text("Back"))
                         .padding(.leading, -8)
                     }
-                    ForEach(items(.leading), id: \.offset) { $0.element.content }
+                    BarButtons(isTrailing: false, content: ForEach(items(.leading), id: \.offset) { $0.element.content })
                 }
                 .modifier(BarButtonLook())
-                BarButtons(content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }).modifier(BarButtonLook())
+                BarButtons(isTrailing: true, content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }).modifier(BarButtonLook())
                 ZStack { titleView }
             }
             } }
@@ -652,15 +669,16 @@ struct SharedBarGlass: View {
 private struct BarButtonLook: ViewModifier {
     func body(content: Content) -> some View { content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large) }
 }
-/// Bar buttons next to each other without glass. Room measured on iOS 18.0 for a symbol before a text.
+/// Bar buttons next to each other without glass. Each has room on both sides, measured on iOS 18.0, except at the ends of the bar.
 private struct BarButtons<Content: View>: View {
+    let isTrailing: Bool
     let content: Content
     var body: some View {
         ChildrenReader(content) { children in
             HStack(spacing: 8) {
                 ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
-                    let isSymbol = child.traits.textLeading == nil && child.traits.isButton
-                    child.padding(EdgeInsets(top: 0, leading: index == 0 ? 0 : isSymbol ? 10.8 : 8, bottom: 0, trailing: isSymbol && index < children.count - 1 ? 10.8 : 0))
+                    let isSymbol = child.traits.textLeading == nil && child.traits.isButton, room: CGFloat = isSymbol ? 10.8 : 8
+                    child.padding(EdgeInsets(top: 0, leading: index == 0 && !(isTrailing && child.traits.isButton) ? 0 : room, bottom: 0, trailing: child.traits.isButton && !(isTrailing && index == children.count - 1) ? room : 0))
                 }
             }
         }
@@ -724,6 +742,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @Environment(\.pickInList) private var pickInList
     @Environment(\.rowBadge) private var rowBadge
     @Environment(\.navigationLinkIndicatorVisibility) private var arrow
+    @Environment(\.isInButton) private var isInButton
     public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination()))) }
     public init(destination: Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination))) }
     public init(destination: Destination, isActive: Binding<Bool>, @ViewBuilder label: () -> Label) { self.init(destination: destination, label: label); self.isActive = isActive }
@@ -746,22 +765,26 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     }
     private func current(_ target: NavigationEntry.Target) -> NavigationEntry.Target { if case .view(let view) = target { latest.open(view) } else { target } }
     @ViewBuilder private var button: some View {
-        let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { _ = navigator?.push(current(target), nil) } } label: {
-            if isInList {
-                // The badge can be on the link or on what is in it.
-                ChildrenReader(label) { children in
-                    HStack {
-                        ForEach(children) { $0 }
-                        Spacer()
-                        if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
-                        if arrow != .hidden { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
-                    }
-                }
-                .contentShape(Rectangle())
-            } else { label }
+        // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
+        if isInButton { row } else {
+            let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { _ = navigator?.push(current(target), nil) } } label: { row }
+                .disabled(target == nil || navigator == nil && pickInList == nil)
+            if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true } } else { button }
         }
-        .disabled(target == nil || navigator == nil && pickInList == nil)
-        if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true } } else { button }
+    }
+    @ViewBuilder private var row: some View {
+        if isInList {
+            // The badge can be on the link or on what is in it.
+            ChildrenReader(label) { children in
+                HStack {
+                    ForEach(children) { $0 }
+                    Spacer()
+                    if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
+                    if arrow != .hidden { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
+                }
+            }
+            .contentShape(Rectangle())
+        } else { label }
     }
 }
 extension NavigationLink where Label == Text {
@@ -853,7 +876,7 @@ struct PresentationRoot<Content: View>: View {
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
         .observePreference(PreferredSchemeKey.self) { preferredScheme = $0 }
-        .background { if preferredScheme != nil { Color.systemBackground.ignoresSafeArea() } }
+        .modifyItems { [fills = preferredScheme != nil] in WindowColorItem($0, id: $1, env: $2, fills: fills) }
         .environment(\.colorScheme, preferredScheme ?? scheme)
     }
 }
@@ -888,6 +911,17 @@ private struct PresentationView: View {
                 if let anchor = item.anchor { item.content.modifyItems { FloatingItem($0, id: $1, env: $2, anchor: anchor) }.avoidsKeyboard() }
             }
         }
+    }
+}
+/// Fills the window behind the view, however small that is.
+private final class WindowColorItem: UnaryItem {
+    let color: Paint?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, fills: Bool) { color = fills ? AnyShapeStyle(Color.systemBackground).paint(in: env) : nil; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        guard let color else { return super.render(in: rect, p, context) }
+        var back = RenderNode(id: -id, frame: context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y))
+        back.content = .shape(Path(back.bounds), color, ShapeDrawing())
+        return [back] + super.render(in: rect, p, context)
     }
 }
 /// Shrinks the screen behind a sheet into a card on black.

@@ -80,12 +80,6 @@ extension NSTextAttachment {
     public static var character: Int { 0xFFFC }
 }
 
-// Numbers of font features, which apps get from Core Text through UIKit
-public let kNumberSpacingType = 6, kMonospacedNumbersSelector = 0, kProportionalNumbersSelector = 1
-public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1
-public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6
-public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
-
 extension UIViewLayoutRegion {
     public class func safeArea() -> UIViewLayoutRegion { safeArea(cornerAdaptation: .none) }
     public class func margins() -> UIViewLayoutRegion { margins(cornerAdaptation: .none) }
@@ -138,17 +132,21 @@ extension UIViewInvalidating where Self == UIView.Invalidations.Layout { public 
 extension UIViewInvalidating where Self == UIView.Invalidations.Constraints { public static var constraints: Self { .init() } }
 extension UIViewInvalidating where Self == UIView.Invalidations.IntrinsicContentSize { public static var intrinsicContentSize: Self { .init() } }
 extension UIViewInvalidating where Self == UIView.Invalidations.Configuration { public static var configuration: Self { .init() } }
+extension UIContentSizeCategory {
+    /// The new category's place in the user info of `didChangeNotification`
+    public static var newValueUserInfoKey: String { "UIContentSizeCategoryNewValueKey" }
+}
 
 // Numbers of font features, which apps get from Core Text through UIKit
+public let kNumberSpacingType = 6, kMonospacedNumbersSelector = 0, kProportionalNumbersSelector = 1
+public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1
+public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6
+public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
 public let kVerticalPositionType = 10, kNormalPositionSelector = 0, kSuperiorsSelector = 1, kInferiorsSelector = 2, kOrdinalsSelector = 3, kScientificInferiorsSelector = 4
 public let kFractionsType = 11, kNoFractionsSelector = 0, kVerticalFractionsSelector = 1, kDiagonalFractionsSelector = 2
 public let kLowerCaseType = 37, kDefaultLowerCaseSelector = 0, kLowerCaseSmallCapsSelector = 1, kLowerCasePetiteCapsSelector = 2
 public let kUpperCaseType = 38, kDefaultUpperCaseSelector = 0, kUpperCaseSmallCapsSelector = 1, kUpperCasePetiteCapsSelector = 2
 
-extension UIApplication {
-    @available(*, deprecated, renamed: "open(_:options:completionHandler:)")
-    @discardableResult public func openURL(_ url: URL) -> Bool { let can = canOpenURL(url); if can { open(url) }; return can }
-}
 extension UIStoryboard {
     /// The page's class follows from where it is used.
     @MainActor @preconcurrency public func instantiateViewController<Page: UIViewController>(identifier: String, creator: ((NSCoder) -> Page?)? = nil) -> Page {
@@ -162,14 +160,6 @@ extension UILayoutPriority {
   nonisolated public static func - (a: Self, b: Float) -> Self { Self(rawValue: a.rawValue - b) }
   nonisolated public static func += (a: inout Self, b: Float) { a = a + b }
   nonisolated public static func -= (a: inout Self, b: Float) { a = a - b }
-}
-extension UIContentSizeCategory {
-    /// The new category's place in the user info of `didChangeNotification`
-    public static var newValueUserInfoKey: String { "UIContentSizeCategoryNewValueKey" }
-}
-extension UICalendarView.Decoration {
-    public class func image(_ image: UIImage?, color: UIColor? = nil) -> Self { self.image(image, color: color, size: .medium) }
-    public class func `default`(color: UIColor? = nil) -> Self { self.default(color: color, size: .medium) }
 }
 extension UISegmentedControl { nonisolated public static var noSegment: Int { -1 } }
 // Objective-C may let go of its block a little after the call, which `withoutActuallyEscaping` alone takes for an error. So the block

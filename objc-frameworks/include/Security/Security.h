@@ -5,7 +5,8 @@
 #include <Security/SecureTransport.h>
 CF_EXPORT const CFStringRef kSecClass, kSecClassKey, kSecClassGenericPassword, kSecClassInternetPassword, kSecClassCertificate, kSecClassIdentity;
 CF_EXPORT const CFStringRef kSecUseDataProtectionKeychain, kSecAttrAccount, kSecAttrSynchronizable, kSecAttrService, kSecAttrServer, kSecAttrAccessGroup, kSecAttrLabel, kSecAttrApplicationTag, kSecAttrAccessible,
-    kSecAttrKeyType, kSecAttrKeyTypeRSA, kSecAttrKeyClass, kSecAttrKeyClassPublic, kSecAttrKeyClassPrivate, kSecAttrKeySizeInBits;
+    kSecAttrKeyType, kSecAttrKeyTypeRSA, kSecAttrKeyClass, kSecAttrKeyClassPublic, kSecAttrKeyClassPrivate, kSecAttrKeySizeInBits, kSecAttrGeneric, kSecAttrDescription, kSecAttrComment, kSecAttrCreator, kSecAttrType, kSecAttrIsInvisible,
+    kSecAttrCreationDate, kSecAttrModificationDate, kSecAttrProtocol, kSecAttrPort, kSecAttrPath, kSecAttrSecurityDomain, kSecAttrAuthenticationType;
 CF_EXPORT const CFStringRef kSecAttrAccessibleWhenUnlocked, kSecAttrAccessibleAfterFirstUnlock, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
 CF_EXPORT const CFStringRef kSecValueData, kSecValueRef, kSecReturnData, kSecReturnAttributes, kSecReturnRef, kSecReturnPersistentRef, kSecMatchLimit, kSecMatchLimitOne, kSecMatchLimitAll;
 CF_EXPORT OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef CF_RETURNS_RETAINED *result);

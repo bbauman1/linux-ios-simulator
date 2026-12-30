@@ -87,4 +87,3 @@ extension CGAffineTransform: Codable {
 }
 
 // Older code makes one with this function of C. Those for points, sizes and rectangles are in FoundationAdditions.
-@inlinable public func CGVectorMake(_ dx: CGFloat, _ dy: CGFloat) -> CGVector { CGVector(dx: dx, dy: dy) }
