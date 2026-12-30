@@ -245,14 +245,15 @@ function place(box, [x, y, w, h]) {
   box.style.height = `${h / height * 100}%`;
 }
 
-function showAgentTouch({ phase, x, y }) {
-  const finger = $("finger");
-  clearTimeout(showAgentTouch.timer);
+const agentFingers = [$("finger")];
+function showAgentTouch({ phase, touchId, x, y }) {
+  // A pinch has a second finger.
+  const finger = agentFingers[touchId] ??= $("finger").parentElement.appendChild($("finger").cloneNode());
+  finger.removeAttribute("id");
+  clearTimeout(finger.timer);
   place(finger, [x, y]);
   finger.hidden = false;
-  if (phase === "ended" || phase === "cancelled") {
-    showAgentTouch.timer = setTimeout(() => { finger.hidden = true; }, 350);
-  }
+  if (phase === "ended" || phase === "cancelled") finger.timer = setTimeout(() => { finger.hidden = true; }, 350);
 }
 
 // ---- Elements ----
