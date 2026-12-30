@@ -308,6 +308,12 @@ void *so_index_set(const long *i, long n) {
 void so_index_set_get(void *s, long *out) { [(NSIndexSet *)s getIndexes:(NSUInteger *)out maxCount:[(NSIndexSet *)s count] inIndexRange:NULL]; }
 void *so_attributed(void *s) { return [[[NSMutableAttributedString alloc] initWithString:(NSString *)s] autorelease]; }
 void so_attributed_set(void *a, void *d, SORange r) { [(NSMutableAttributedString *)a setAttributes:(NSDictionary *)d range:NSMakeRange(r.a, r.b)]; }
+void so_attributed_replace(void *a, SORange r, void *s) { [(NSMutableAttributedString *)a replaceCharactersInRange:NSMakeRange(r.a, r.b) withString:(NSString *)s]; }
+void so_attributed_replace_attributed(void *a, SORange r, void *s) { [(NSMutableAttributedString *)a replaceCharactersInRange:NSMakeRange(r.a, r.b) withAttributedString:(NSAttributedString *)s]; }
+void so_attributed_add(void *a, void *d, SORange r) { [(NSMutableAttributedString *)a addAttributes:(NSDictionary *)d range:NSMakeRange(r.a, r.b)]; }
+void so_attributed_remove(void *a, void *name, SORange r) { [(NSMutableAttributedString *)a removeAttribute:(NSString *)name range:NSMakeRange(r.a, r.b)]; }
+void so_attributed_editing(void *a, int begins) { if (begins) [(NSMutableAttributedString *)a beginEditing]; else [(NSMutableAttributedString *)a endEditing]; }
+long so_attributed_length(void *a) { return (long)[(NSAttributedString *)a length]; }
 void *so_attributed_string(void *a) { return [(NSAttributedString *)a string]; }
 void *so_attributed_at(void *a, long i, SORange *out) {
   NSRange r;

@@ -126,6 +126,12 @@ void *so_index_set(const long *_Nullable indexes, long count);
 void so_index_set_get(void *set, long *out);
 void *so_attributed(void *string);                 // mutable
 void so_attributed_set(void *attributed, void *dictionary, SORange range);
+void so_attributed_replace(void *attributed, SORange range, void *string);
+void so_attributed_replace_attributed(void *attributed, SORange range, void *other);
+void so_attributed_add(void *attributed, void *dictionary, SORange range);
+void so_attributed_remove(void *attributed, void *name, SORange range);
+void so_attributed_editing(void *attributed, int begins);
+long so_attributed_length(void *attributed);
 void *so_attributed_string(void *attributed);
 void *so_attributed_at(void *attributed, long i, SORange *range);
 void *so_box(void *context, void (*release)(void *context));
