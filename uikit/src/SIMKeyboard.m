@@ -8,6 +8,7 @@ UIColor *SIMKeyboardColor(void) {
 
 #define NOTE(n) NSNotificationName const UIKeyboard##n##Notification = @"UIKeyboard" #n "Notification";
 NOTE(WillShow) NOTE(DidShow) NOTE(WillHide) NOTE(DidHide) NOTE(WillChangeFrame) NOTE(DidChangeFrame)
+NSString *const UIKeyboardCenterBeginUserInfoKey = @"UIKeyboardCenterBeginUserInfoKey", *const UIKeyboardCenterEndUserInfoKey = @"UIKeyboardCenterEndUserInfoKey", *const UIKeyboardBoundsUserInfoKey = @"UIKeyboardBoundsUserInfoKey";
 NSString *const UIKeyboardFrameBeginUserInfoKey = @"UIKeyboardFrameBeginUserInfoKey", *const UIKeyboardFrameEndUserInfoKey = @"UIKeyboardFrameEndUserInfoKey";
 NSString *const UIKeyboardAnimationDurationUserInfoKey = @"UIKeyboardAnimationDurationUserInfoKey", *const UIKeyboardAnimationCurveUserInfoKey = @"UIKeyboardAnimationCurveUserInfoKey";
 NSString *const UIKeyboardIsLocalUserInfoKey = @"UIKeyboardIsLocalUserInfoKey";
@@ -571,6 +572,8 @@ void SIMToggleKeyboard(void) { SIMHostSetHardwareKeyboard(!Hardware()); }
 static void Post(NSNotificationName n, CGRect from, CGRect to, NSTimeInterval d) {
   [NSNotificationCenter.defaultCenter postNotificationName:n object:nil userInfo:@{
     UIKeyboardFrameBeginUserInfoKey : [NSValue valueWithCGRect:from], UIKeyboardFrameEndUserInfoKey : [NSValue valueWithCGRect:to],
+    UIKeyboardCenterBeginUserInfoKey : [NSValue valueWithCGPoint:CGPointMake(CGRectGetMidX(from), CGRectGetMidY(from))], UIKeyboardCenterEndUserInfoKey : [NSValue valueWithCGPoint:CGPointMake(CGRectGetMidX(to), CGRectGetMidY(to))],
+    UIKeyboardBoundsUserInfoKey : [NSValue valueWithCGRect:(CGRect){CGPointZero, to.size}],
     UIKeyboardAnimationDurationUserInfoKey : @(d), UIKeyboardAnimationCurveUserInfoKey : @7, UIKeyboardIsLocalUserInfoKey : @YES }];
 }
 static CGFloat HeightOf(UIView *v, CGFloat fallback) {
