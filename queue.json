@@ -41,6 +41,13 @@
    "sha": "70341d79dd879503da9f092d32d3fe3fdcd0ee8f",
    "title": "Build only the visible part of sideways lazy rows, and match wide chart labels",
    "since": 1798622970.7118592
+  },
+  {
+   "pr": 345,
+   "branch": "glass/speed",
+   "sha": "d512edc42feb6214444074cace1f08a9181918ec",
+   "title": "Soft bar edges in one pass, and a lens closer to Apple's",
+   "since": 1798623070.589151
   }
  ],
  "refused": {},
