@@ -13,6 +13,13 @@
    "sha": "34845e906f7e84538cdca54da64247d8d5a50df8",
    "title": "Make simd's common functions fast in debug apps",
    "since": 1798631068.6628196
+  },
+  {
+   "pr": 370,
+   "branch": "glass/speed",
+   "sha": "b5be3a7db22b33c820243ff1d35e39109e897d28",
+   "title": "Soft edges under bars of any height, and disabled glass buttons",
+   "since": 1798631121.0063365
   }
  ],
  "refused": {},
