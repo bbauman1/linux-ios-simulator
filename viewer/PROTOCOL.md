@@ -125,5 +125,5 @@ An app that a UI test starts finds `SIM_TEST_TREE=1` in its environment. Its ele
 | `hittable` | `false` if a finger on it would touch something else |
 | `system` | `true` for a question that iOS asks, not the app, such as one for a permission |
 
-There are more elements too: bars, rows and the keyboard hold what is inside them, and a button holds its text. Without that
+Frames are exact, not rounded, because tests compare the edges of neighbours. There are more elements too: bars, rows and the keyboard hold what is inside them, and a button holds its text. Without that
 variable the tree stays short, because agents read it.

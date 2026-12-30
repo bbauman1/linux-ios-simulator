@@ -46,8 +46,13 @@ This is not a sandbox. The app can still read and write anything that you can.
 `simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
 takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
 
-The app's code and the tests go into one program, so `@testable import` works, but the app itself is not started: there is no
-running `UIApplication`. `Bundle.main` shows the app's files, plus the tests' own. Each run starts with an empty home folder.
+The app's code and the tests go into one program, so `@testable import` works. `Bundle.main` shows the app's files, plus the tests'
+own. Each run starts with an empty home folder.
+
+As in Xcode, tests with a `TEST_HOST` run inside their app: it starts, and once it is on screen the tests run on its main thread. That
+needs a simulator, which `./tapsim test <project>` provides. An app that doesn't start is reported, and its tests then run without it.
+With `simbuild test` alone, all unit tests run without the app, so there is no running `UIApplication`.
+
 XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. Tests written in Objective-C are
 not run.
 

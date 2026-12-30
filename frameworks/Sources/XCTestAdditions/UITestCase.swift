@@ -63,6 +63,11 @@ open class XCUITestCase: XCTestCase, @unchecked Sendable {
       elements.name = "Elements at the failure of \(name)"
       elements.keep()
     }
+    if let state = (try? Driver.shared.ask("state", ["lines": 500])) as? [String: Any], let lines = state["output"] as? [String], !lines.isEmpty {
+      let output = XCTAttachment(string: lines.joined(separator: "\n"))
+      output.name = "Output of the app at the failure of \(name)"
+      output.keep()
+    }
   }
   /// Leaves the test in the middle. Swift can't unwind it, so this process ends, and the next one runs the remaining tests.
   private func end() -> Never {

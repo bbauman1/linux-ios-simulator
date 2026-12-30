@@ -252,6 +252,8 @@ simlink *simlink_connect(const char *path) {
         return NULL;
     }
     l->fd = fd;
+    // What the app prints goes through a pipe. Without this it would come in blocks, long after it was printed.
+    setvbuf(stdout, NULL, _IOLBF, 0);
     pthread_mutex_init(&l->lock, NULL);
     pthread_mutex_init(&l->writing, NULL);
     pthread_cond_init(&l->moved, NULL);

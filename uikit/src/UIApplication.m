@@ -785,7 +785,9 @@ void SIMHostKey(NSString *k) {
 }
 BOOL SIMHostWritePNG(NSString *path) { SIMRender(); return sr_surface_write_png(gSurface, path.fileSystemRepresentation); }
 
-static NSNumber *Rounded(CGFloat v) { return @(round(v * 1000) / 1000); }
+static BOOL gFull;
+// Tests compare edges of neighbours, so they get the exact numbers.
+static NSNumber *Rounded(CGFloat v) { return @(gFull ? v : round(v * 1000) / 1000); }
 // Apple's trees list siblings by where they are: rows from the top, then left
 // to right. Tops up to about 10 points apart count as one row.
 static BOOL Before(CGRect a, CGRect b) {
@@ -793,7 +795,6 @@ static BOOL Before(CGRect a, CGRect b) {
   return fabs(dy) > 10 ? dy < 0 : a.origin.x < b.origin.x;
 }
 // What UI tests see beyond the shared format: see PROTOCOL.md in viewer/. Only apps that a UI test started write it.
-static BOOL gFull;
 __attribute__((constructor)) static void AskFull(void) { const char *e = getenv("SIM_TEST_TREE"); gFull = e && *e == '1'; }
 static NSString *TypeOf(UIView *v) {
   static NSArray<NSArray *> *types;  // the first that fits
@@ -854,6 +855,16 @@ static void AddDetails(NSMutableDictionary *d, UIView *v, UIWindow *w, CGRect f)
     if (!v.accessibilityLabel) d[@"label"] = turns ? @"In progress" : @"Progress halted";
     if (!v.accessibilityValue) d[@"value"] = turns ? @"1" : @"0";
   } else if ([v isKindOfClass:[UITabBar class]]) d[@"label"] = v.accessibilityLabel;
+  else if ([v isKindOfClass:[UINavigationBar class]]) {
+    // Without a title it goes by the class of the page: "MyApp.StartView" for a StartViewController.
+    UIResponder *n = v;
+    while (n && ![n isKindOfClass:[UINavigationController class]]) n = n.nextResponder;
+    if (![d[@"identifier"] isKindOfClass:[NSString class]] || ![d[@"identifier"] length]) {
+      UIViewController *top = ((UINavigationController *)n).topViewController;
+      NSString *name = top ? NSStringFromClass(top.class) : @"UINavigationBar";
+      d[@"identifier"] = [name hasSuffix:@"Controller"] ? [name substringToIndex:name.length - 10] : name;
+    }
+  }
   else if ([v isKindOfClass:[UILabel class]] && v.userInteractionEnabled) {
     for (UIGestureRecognizer *g in v.gestureRecognizers) if (g.enabled && [g isKindOfClass:[UITapGestureRecognizer class]]) d[@"type"] = @"button";
   } else if ([v.superview isKindOfClass:[UITableViewCell class]] && [v.accessibilityLabel isEqual:@"chevron"]) d[@"enabled"] = @NO;

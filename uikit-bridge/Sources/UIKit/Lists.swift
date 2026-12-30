@@ -661,13 +661,23 @@ func _runLoop(_ p: _P) -> RunLoop { .main }
 
 // The headers promise that the updates run before the call returns, so a closure passed there may use closures that must not escape.
 // Swift has no way to write that for an optional closure, so there is a second method.
+/// The block that UIKit gets may live on until its pool is emptied, so it reaches the closure through a box that is empty by then.
+private func _once(_ f: () -> Void, _ body: (@escaping () -> Void) -> Void) {
+    final class Box { var f: (() -> Void)? }
+    withoutActuallyEscaping(f) {
+        let box = Box()
+        box.f = $0
+        body { box.f?() }
+        box.f = nil
+    }
+}
 extension UICollectionView {
     public func performBatchUpdates(_ updates: () -> Void, completion: ((Bool) -> Void)? = nil) {
-        withoutActuallyEscaping(updates) { performBatchUpdates(Optional($0), completion: completion) }
+        _once(updates) { performBatchUpdates(Optional($0), completion: completion) }
     }
 }
 extension UITableView {
     public func performBatchUpdates(_ updates: () -> Void, completion: ((Bool) -> Void)? = nil) {
-        withoutActuallyEscaping(updates) { performBatchUpdates(Optional($0), completion: completion) }
+        _once(updates) { performBatchUpdates(Optional($0), completion: completion) }
     }
 }

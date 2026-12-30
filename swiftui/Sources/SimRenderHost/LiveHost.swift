@@ -44,8 +44,19 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         let input = DispatchSource.makeReadSource(fileDescriptor: simlink_fd(link), queue: .main)
         input.setEventHandler {}
         input.resume()
+        var isInside = false
         while true {
             pass()
+            if host != nil, let guest = AppHost.guest {
+                AppHost.guest = nil
+                AppHost.pump = { [unowned self] in
+                    if isInside { return }
+                    isInside = true
+                    pass()
+                    isInside = false
+                }
+                guest()
+            }
             let wait = isBusy ? max(0, lastFrame + 1 / 60 - now()) : waitingForIdle.isEmpty ? 1 : 0
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: wait))
         }

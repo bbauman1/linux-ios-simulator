@@ -27,6 +27,7 @@ bool so_responds(void *object, void *sel);
 bool so_instances_respond(void *cls, void *sel);
 /// The method that `cls` runs for `sel`; the object's own class when `cls` is NULL.
 void *so_lookup(void *object, so_ref cls, void *sel);
+bool so_takes_bool(void *object, void *sel);  // a method with one argument, a BOOL
 void *so_class_lookup(void *cls, void *sel);
 void *so_alloc(void *cls);                 // +1
 void *so_retain(void *object);

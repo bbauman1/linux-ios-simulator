@@ -286,7 +286,7 @@ struct Run: ParsableCommand {
 struct Test: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Build tests and run them.",
-        discussion: "Runs every test target, or those given with --target. Unit tests run without starting the app. UI tests start it, in the simulator of 'simview uitest -- simbuild test ...'.")
+        discussion: "Runs every test target, or those given with --target. In the simulator of 'simview uitest -- simbuild test ...' unit tests run inside their app, and UI tests start it. Otherwise unit tests run without the app and UI tests are left out.")
     /// Where simview takes requests from UI tests.
     static var driver: String? { ProcessInfo.processInfo.environment["SIMVIEW_DRIVER"].flatMap { $0.isEmpty ? nil : $0 } }
     @OptionGroup var options: BuildingOptions
@@ -330,10 +330,12 @@ struct Test: ParsableCommand {
             let app = try AppLauncher(product: run, dataFolder: "\(folder)/TestRuns/\(product.moduleName)-data", toolchain: toolchain)
             try app.prepareContainer(reset: true)
             let nothingToRun: Int32 = 69
-            let first = try app.wait(arguments: ["--simbuild-xctest"], extra: filter.map { ["SIMBUILD_TEST_FILTER": $0] } ?? [:])
+            // Tests of an app run inside it if there is a simulator. TestScan.runner looks at this.
+            let inApp = Self.driver == nil ? [] : ["--simbuild-in-app"]
+            let first = try app.wait(arguments: ["--simbuild-xctest"] + inApp, extra: filter.map { ["SIMBUILD_TEST_FILTER": $0] } ?? [:])
             let report = "\(folder)/TestRuns/\(product.moduleName).xml"
             try? FileManager.default.removeItem(atPath: report)
-            var second = try app.wait(arguments: ["--xunit-output", report]
+            var second = try app.wait(arguments: inApp + ["--xunit-output", report]
                 + (filter.map { ["--filter", NSRegularExpression.escapedPattern(for: $0)] } ?? []))
             // It also succeeds when the filter matches nothing.
             if second == 0, let text = try? String(contentsOfFile: report, encoding: .utf8), text.contains("tests=\"0\"") { second = nothingToRun }
@@ -447,8 +449,9 @@ struct Tool: ParsableCommand {
         @Option var sources: String
         @Option var condition: [String] = []
         @Flag var ui = false
+        @Option var host: String?
         @Option var output: String
-        func run() throws { try ToolSteps.findTests(list: sources, conditions: condition, ui: ui, output: output) }
+        func run() throws { try ToolSteps.findTests(list: sources, conditions: condition, ui: ui, host: host, output: output) }
     }
 
     struct PrepareSources: ParsableCommand {
