@@ -75,7 +75,7 @@ final class SwipeActionsNode<Content: View, Actions: View>: Node {
     override func makeItems() -> [LayoutItem] {
         let view = view as! SwipeActionsView<Content, Actions>
         let row = RowActions(edge: view.edge, allowsFullSwipe: view.allowsFullSwipe, buttons: AnyView(view.actions)) { [weak self] in self?.runFirstAction() }
-        return (content?.items ?? []).map { base in TraitItem(base, id: base.id, env: env) { $0.swipeActions.append(row) } }
+        return (content?.items ?? []).wrapped { [env] base in TraitItem(base, id: base.id, env: env) { $0.swipeActions.append(row) } }
     }
     private func runFirstAction() {
         func action(_ nodes: [RenderNode]) -> (() -> Void)? {
