@@ -34,6 +34,13 @@
    "sha": "bc68bc2cae0cad837b1700e3a806c3490eee233d",
    "title": "Icons that show a value, equal images, and constants on any thread",
    "since": 1798635978.7243683
+  },
+  {
+   "pr": 402,
+   "branch": "viewer/outside-apps",
+   "sha": "8c2a4f8ce4974fc66fe6f8372b7029349f1c295a",
+   "title": "Publish a release only if open source apps still build and open",
+   "since": 1798636235.2737339
   }
  ],
  "refused": {},
