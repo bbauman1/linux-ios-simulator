@@ -72,6 +72,35 @@ extension View {
         modifier(SearchFocus(isFocused: { binding.wrappedValue == value }, set: { if $0 { binding.wrappedValue = value } else if binding.wrappedValue == value { binding.wrappedValue = binding.reset } }))
     }
 }
+/// When the choice between search scopes appears. It goes when the search ends.
+public struct SearchScopeActivation: Hashable, Sendable {
+    let name: String
+    /// On an iPhone, the same as `onTextEntry`.
+    public static let automatic = Self(name: "automatic"), onTextEntry = Self(name: "onTextEntry"), onSearchPresentation = Self(name: "onSearchPresentation")
+}
+struct SearchScopes { let picker: AnyView, activation: SearchScopeActivation }
+extension View {
+    nonisolated public func searchScopes<V: Hashable, S: View>(_ scope: Binding<V>, @ViewBuilder scopes: () -> S) -> some View { searchScopes(scope, activation: .automatic, scopes) }
+    nonisolated public func searchScopes<V: Hashable, S: View>(_ scope: Binding<V>, activation: SearchScopeActivation, @ViewBuilder _ scopes: () -> S) -> some View {
+        let all = scopes()
+        let made = SearchScopes(picker: AnyView(Picker(selection: scope) { all } label: { Text(verbatim: "Scope") }.pickerStyle(.segmented)), activation: activation)
+        return transformPreference(BarKey.self) { $0.scopes = $0.scopes ?? made }
+    }
+}
+/// Exists only during a search. Its distances are estimates.
+struct ScopeBar: View {
+    let scopes: SearchScopes, search: SearchContent
+    @State private var hasTyped = false
+    var body: some View {
+        let isTyping = !search.text.wrappedValue.isEmpty
+        Group {
+            if scopes.activation == .onSearchPresentation || hasTyped || isTyping {
+                scopes.picker.labelsHidden().padding(EdgeInsets(top: 1, leading: 16, bottom: 8, trailing: 16))
+            }
+        }
+        .onChange(of: isTyping, initial: true) { _, isTyping in if isTyping { hasTyped = true } }
+    }
+}
 private struct SearchTextKey: EnvironmentKey { static var defaultValue: Binding<String>? { nil } }
 extension EnvironmentValues { fileprivate var searchText: Binding<String>? { get { self[SearchTextKey.self] } set { self[SearchTextKey.self] = newValue } } }
 private struct TakenKey: EnvironmentKey { static var defaultValue: StateLocation<String?>? { nil } }

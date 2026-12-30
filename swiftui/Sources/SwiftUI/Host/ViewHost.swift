@@ -16,6 +16,8 @@ import Foundation
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
     /// Values the platform provides, such as the color scheme.
     public private(set) var environment: EnvironmentValues
+    /// Whether the app wants to see the status bar, and how. Up to date after `render()`.
+    public private(set) var statusBar = StatusBarWish()
     /// The animation of the changes since the previous `render()`, if any.
     public private(set) var animation: Animation?
 
@@ -109,11 +111,11 @@ import Foundation
         self.environment.editing = editing
         root = RootNode(NodeContext(host: self, parent: nil))
         if OffscreenDrawing.host == nil { OffscreenDrawing.host = self }
-        root.show(PresentationRoot(content: RootContent(rootView)), self.environment)
+        setRootView(rootView)
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: RootContent(view)), environment)
+        root.show(PresentationRoot(content: RootContent(view)).observePreference(StatusBarKey.self) { [unowned self] in statusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }

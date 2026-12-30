@@ -109,6 +109,32 @@ final class RenderTextEngine: TextEngine {
         style.line_spacing = Double(text.lineSpacing)
         return sr_text_layout_create(string, &style)!
     }
+    private struct Fit: Hashable { let text: ResolvedText, width: CGFloat?, height: CGFloat? }
+    private var fits: [Fit: CGFloat] = [:]
+    /// The text as large as it can be, down to its smallest size, without being cut off.
+    private func fitted(_ text: ResolvedText, width: CGFloat?, height: CGFloat?) -> ResolvedText {
+        let least = text.minimumScaleFactor
+        guard least < 1, width != nil || height != nil else { return text }
+        let key = Fit(text: text, width: width, height: height)
+        if let known = self.fits[key] { return known == 1 ? text : text.scaled(by: known) }
+        func fits(_ scale: CGFloat) -> Bool {
+            let text = scale == 1 ? text : text.scaled(by: scale)
+            guard let lines = lineLimit(text, height: height) else { return true }
+            let layout = plainLayout(text, width: width, lines: lines)
+            defer { sr_release(UnsafeMutableRawPointer(layout)) }
+            return !sr_text_layout_is_truncated(layout)
+        }
+        // Steps of a hundredth keep the number of fonts small.
+        var scale: CGFloat = 1
+        if !fits(1) {
+            var low = Int((max(least, 0.01) * 100).rounded(.up)), high = 100
+            while high - low > 1 { let middle = (low + high) / 2; if fits(CGFloat(middle) / 100) { low = middle } else { high = middle } }
+            scale = CGFloat(low) / 100
+        }
+        if self.fits.count > 500 { self.fits.removeAll() }
+        self.fits[key] = scale
+        return scale == 1 ? text : text.scaled(by: scale)
+    }
     /// How many lines fit, when the height limits them.
     private func lineLimit(_ text: ResolvedText, height: CGFloat?) -> Int? {
         var limit = text.lineLimit.map { max($0, 1) }
@@ -120,6 +146,7 @@ final class RenderTextEngine: TextEngine {
         return limit
     }
     func measure(_ text: ResolvedText, in proposal: ProposedViewSize) -> TextMetrics {
+        let text = fitted(text, width: proposal.width, height: proposal.height)
         let layout = layout(text, width: proposal.width, lines: lineLimit(text, height: proposal.height))
         defer { sr_release(UnsafeMutableRawPointer(layout)) }
         // As on iOS, the width includes the spaces that wrapped lines end with.
@@ -176,6 +203,7 @@ final class RenderTextEngine: TextEngine {
         for paint in paints { if let part = only({ $0 == paint }) { cover(paint) { draw(part, size: size, in: context, drawImage: drawImage) } } }
     }
     private func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, drawImage: (ResolvedText.InlineImage, CGRect) -> Void) {
+        let text = fitted(text, width: size.width + 0.01, height: size.height)
         let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, height: size.height))
         var place = 0
         for run in text.runs {
@@ -191,6 +219,24 @@ final class RenderTextEngine: TextEngine {
 extension CGRect { init(_ r: SrRect) { self.init(x: r.origin.x, y: r.origin.y, width: r.size.width, height: r.size.height) } }
 extension SrColor {
     init(_ c: SwiftUI.Color.Resolved) { self.init(r: Double(c.red), g: Double(c.green), b: Double(c.blue), a: Double(c.opacity)) }
+}
+private extension ResolvedText {
+    func scaled(by scale: CGFloat) -> ResolvedText {
+        var text = self
+        text.minimumScaleFactor = 1
+        text.lineSpacing *= scale
+        text.emptyFont.size *= scale
+        for index in text.runs.indices {
+            text.runs[index].font.size *= scale
+            text.runs[index].kerning *= scale
+            text.runs[index].baselineOffset *= scale
+            if let image = text.runs[index].image {
+                text.runs[index].image!.size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+                text.runs[index].image!.baseline *= scale
+            }
+        }
+        return text
+    }
 }
 private extension ResolvedText.Run {
     /// Nil for a picture in its own colors.

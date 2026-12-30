@@ -46,11 +46,14 @@ struct BarContent {
     var titleMenu: AnyView?
     /// Shown over the content while someone searches.
     var suggestions: AnyView?
+    /// The choice below the search field.
+    var scopes: SearchScopes?
     /// The content's headers stay under the bar and continue its look.
     var hasPinnedHeaders = false
     /// The content is a grouped list, whose background continues under the bar.
     var isGrouped = false
     var background: AnyShapeStyle?, backgroundVisibility = Visibility.automatic
+    var scheme: ColorScheme?, bottomScheme: ColorScheme?
     func showsLargeTitle(isRoot: Bool) -> Bool { title != nil && (mode == .large || (mode == .automatic && isRoot)) }
 }
 struct BarKey: PreferenceKey {
@@ -68,10 +71,13 @@ struct BarKey: PreferenceKey {
         value.search = value.search ?? next.search
         value.titleMenu = value.titleMenu ?? next.titleMenu
         value.suggestions = value.suggestions ?? next.suggestions
+        value.scopes = value.scopes ?? next.scopes
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
         value.background = value.background ?? next.background
         if value.backgroundVisibility == .automatic { value.backgroundVisibility = next.backgroundVisibility }
+        value.scheme = value.scheme ?? next.scheme
+        value.bottomScheme = value.bottomScheme ?? next.bottomScheme
     }
 }
 extension View {
@@ -380,8 +386,13 @@ private struct NavigationBarHost: View {
             NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), TitleCollapse.height) : 0, fold: fold, floats: floats, backTitle: previous?.get().title, back: back)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Material.scrollEdge) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders { Color.primary.opacity(0.1).frame(height: 1 / 3) } } else { Divider() } } }
+                .barScheme(isOverContent ? content.scheme : nil)
+                .transformPreference(StatusBarKey.self) { if isOverContent, let scheme = content.scheme { $0.scheme = scheme } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
                 .padding(.top, isInSheet || usesGlass ? 0 : -5 - 1 / 3)
+        } else if !content.isHidden, let search = content.search, let scopes = content.scopes {
+            // The field is at the bottom, and the choice stays at the top.
+            ScopeBar(scopes: scopes, search: search).padding(.top, 8)
         }
     }
 }
@@ -526,6 +537,7 @@ struct NavigationBar: View {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
                 .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, TitleCollapse.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? 8 + 2 / 3 : 1, leading: 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: 16))
+                if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }
     }
@@ -686,7 +698,10 @@ struct PresentationRoot<Content: View>: View {
             // Behind a held view.
             if holdsPreview { (usesGlass ? Color.black.opacity(scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
             // A sheet or cover brings its own buttons for the keyboard.
-            ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } }) }
+            ForEach(presented) { item in PresentationView(item: item, setFull: { isFull in if isFull == partial.contains(item.id) { withAnimation(.present) { if isFull { partial.remove(item.id) } else { partial.insert(item.id) } } } })
+                // The status bar goes by what is behind a sheet.
+                .transformPreference(StatusBarKey.self) { if item.kind != .cover { $0 = StatusBarWish() } }
+            }
             KeyboardHost()
         }
         .animation(motion, value: presented.map(\.id))
@@ -1054,6 +1069,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var labels: [TabItemKey.Item] = []
     @State private var isBarHidden = false
     @State private var edge = TabBarEdge()
+    @State private var look = TabBarLook()
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tabPages) private var pages
     @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
@@ -1075,8 +1091,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @ViewBuilder private var tabs: some View {
         let selected = selection?.wrappedValue, _ = edge.behavior = minimizeBehavior, _ = edge.activatesSearch = searchActivation == .searchTabSelection
         VStack(spacing: 0) {
-            ChildrenReader(content.environment(\.tabBarEdge, edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)) { children in
-                let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
+            ChildrenReader(ShownScreens(content: content.environment(\.tabBarEdge, edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)) { [edge] in edge.current }) { children in
+                let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index, _ = edge.current = current
                 // A page larger than the screen must not push the bar out of it.
                 ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity).culled($0 != current) } }
                     .avoidsKeyboard()
@@ -1099,12 +1115,13 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                     }
                 }
                 .frame(height: 49)
-                .modifier(TabBarBackground(edge: edge)).zIndex(1) }
+                .modifier(TabBarBackground(edge: edge, style: look.background, visibility: look.visibility, scheme: look.scheme)).zIndex(1) }
             }
         }
         // The keyboard covers the tab bar, and only the pages make room for it.
         .ignoresSafeArea(.keyboard)
         .onPreferenceChange(TabBarHiddenKey.self) { isBarHidden = $0 }
+        .observePreference(TabBarLookKey.self) { look = $0 }
         .observePreference(TabItemKey.self) { labels = $0 }
     }
 }
@@ -1114,6 +1131,8 @@ final class TabBarEdge { let isOverContent = StateLocation(false); nonisolated(u
     /// What the scroll views say while the content is being placed.
     nonisolated(unsafe) var found = false
     let isMinimized = StateLocation(false)
+    /// Which page shows.
+    nonisolated(unsafe) var current = 0
     /// Whether the search tab turns the bar into a search field, and whose.
     nonisolated(unsafe) var activatesSearch = false
     let field = StateLocation<TabField?>(nil)
@@ -1127,10 +1146,11 @@ final class TabBarEdge { let isOverContent = StateLocation(false); nonisolated(u
 }
 struct TabBarBackground: ViewModifier {
     let edge: TabBarEdge
-    var style: AnyShapeStyle?, visibility = Visibility.automatic
+    var style: AnyShapeStyle?, visibility = Visibility.automatic, scheme: ColorScheme?
     func body(content: Content) -> some View {
         let isOver = visibility == .visible || visibility == .automatic && edge.isOverContent.get()
         content.background(isOver ? style ?? AnyShapeStyle(Material.bar) : AnyShapeStyle(Color.clear)).overlay(alignment: .top) { if isOver { Divider() } }
+            .barScheme(isOver ? scheme : nil)
     }
 }
 /// The bottom of the safe area for the content above a bar, which goes on under the bar.
@@ -1189,4 +1209,11 @@ extension View {
 extension ToolbarContent {
     /// The iOS 18 look has no shared background, and the newer one keeps it.
     public func sharedBackgroundVisibility(_ visibility: Visibility) -> some ToolbarContent { self }
+    /// A screen can grow out of these items. Items of an app's own `ToolbarContent` type need the modifier inside.
+    public func matchedTransitionSource<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some ToolbarContent {
+        _ToolbarList(_entries: .init(list: _entries.list.map { entry in
+            if entry.isSpacer || entry.isCustom { return entry }
+            return ToolbarEntry(placement: entry.placement, content: AnyView(entry.content.matchedTransitionSource(id: id, in: namespace)))
+        }))
+    }
 }

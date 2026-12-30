@@ -194,7 +194,14 @@ final class ScrollItem: UnaryItem {
         (inner.fadeTop, inner.fadeBottom) = (nil, nil)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
         if top != nil || bottom != nil {
-            node.children = EdgeFade.apply(node.children, in: area, top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y }, id: id)
+            let soft = env.softEdgeEffects, ends = (top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y })
+            node.children = EdgeFade.apply(node.children, in: area, top: soft.contains(.top) ? ends.top : nil, bottom: soft.contains(.bottom) ? ends.bottom : nil, id: id)
+            // Without content underneath there is nothing to veil.
+            let y = start.y - area.minY, veiledTop = ends.top.flatMap { !soft.contains(.top) && y < $0 - 0.5 ? $0 : nil }
+            let veiledBottom = ends.bottom.flatMap { !soft.contains(.bottom) && y + content.height > $0 + 0.5 ? $0 : nil }
+            if veiledTop != nil || veiledBottom != nil {
+                node.children += EdgeFade.veils(in: area, top: veiledTop, bottom: veiledBottom, paint: Material.scrollEdge.paint(in: env), id: id)
+            }
         }
         report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
         return [node]
@@ -327,12 +334,12 @@ struct ListSectionLabel<Content: View>: View {
     @Environment(\.headerProminence) private var prominence
     var body: some View {
         if usesGlass, isHeader {
-            content.font(.headline).foregroundStyle(Color.secondary)
+            content.font(.headline).containerForeground(Color.secondary)
         } else if style == .plain {
-            content.font(.subheadline.weight(.semibold)).foregroundStyle(Color.secondary)
+            content.font(.subheadline.weight(.semibold)).containerForeground(Color.secondary)
         } else {
-            if isHeader, prominence == .increased { content.font(.title3.weight(.semibold)).foregroundStyle(Color.primary) }
-            else { content.font(.footnote).foregroundStyle(Color.secondary).textCase(isHeader ? .uppercase : nil) }
+            if isHeader, prominence == .increased { content.font(.title3.weight(.semibold)).containerForeground(Color.primary) }
+            else { content.font(.footnote).containerForeground(Color.secondary).textCase(isHeader ? .uppercase : nil) }
         }
     }
 }
