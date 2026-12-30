@@ -688,13 +688,7 @@ import Foundation
             // The layer behind comes first.
             let count = drawing.layers.isEmpty ? 1 : Int(symbol.layer_count)
             for layer in (0..<count).reversed() {
-<<<<<<< HEAD
-                let path = outline(count == 1 ? -1 : Int32(layer)), paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(Int(sim_symbol_layer_level(&symbol, Int32(layer))), drawing.layers.count - 1)]
-                sr_context_set_fill_color(context, paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1))
-                sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
-                sr_release(UnsafeMutableRawPointer(path))
-=======
-                let paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(layer, drawing.layers.count - 1)]
+                let paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(Int(sim_symbol_layer_level(&symbol, Int32(layer))), drawing.layers.count - 1)]
                 var color = paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1)
                 // The parts that a variable value leaves off stay visible faintly.
                 for isOff in request.value != nil && symbol.variable_steps > 0 ? [false, true] : [false] {
@@ -704,7 +698,6 @@ import Foundation
                     sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
                     sr_release(UnsafeMutableRawPointer(path))
                 }
->>>>>>> origin/main
             }
             if drawing.hasWhiteSign, !drawing.layers.isEmpty {
                 let path = outline(Int32(SIM_SYMBOL_BADGE_SIGN))
