@@ -32,9 +32,10 @@ let move = unsafeBitCast(dlsym(nil, "tapsim_set_location"), to: (@convention(c) 
     let city = try await geocoder.reverseGeocodeLocation(berlin).first; same(city?.locality, "Berlin", "a city"); same(city?.isoCountryCode, "DE", "its country"); same(city?.timeZone?.identifier, "Europe/Berlin", "its time"); same(city?.location, berlin, "the place itself")
     let found = try await geocoder.geocodeAddressString("Paris, France").first; check((found?.location?.distance(from: paris) ?? .infinity) < 10_000, "where Paris is"); same((found?.region as? CLCircularRegion)?.contains(paris.coordinate), true, "its region")
     do { _ = try await geocoder.geocodeAddressString(""); check(false, "nothing asked") } catch CLError.geocodeFoundNoResult {}
-    let stopped = Task { @MainActor in do { _ = try await geocoder.reverseGeocodeLocation(paris); return false } catch CLError.geocodeCanceled { return true } catch { return false } }
-    while !geocoder.isGeocoding { await Task.yield() }; geocoder.cancelGeocode(); same(await stopped.value, true, "stopped")
     setenv("SIM_NETWORK", "none", 1); do { _ = try await CLGeocoder().reverseGeocodeLocation(berlin); check(false, "geocoder") } catch CLError.network {}; unsetenv("SIM_NETWORK")
+    // Stopped at once. Its work goes on for a moment behind the scenes and reads the settings, so none may change after this.
+    let stopped: Bool = await withCheckedContinuation { next in geocoder.reverseGeocodeLocation(paris) { _, error in next.resume(returning: (error as? CLError)?.code == .geocodeCanceled) }; check(geocoder.isGeocoding, "busy"); geocoder.cancelGeocode() }
+    same(stopped, true, "stopped")
     // The viewer moves the device.
     let near = CLCircularRegion(center: paris.coordinate, radius: 500, identifier: "paris"), lazy = CLLocationManager(), other = Listener()
     lazy.delegate = other; lazy.distanceFilter = 1000; lazy.startUpdatingLocation(); manager.startMonitoring(for: near)

@@ -193,7 +193,7 @@ public struct LazyHStack<Content: View>: View {
         (layout, self.content) = (HStackLayout(alignment: alignment, spacing: spacing), content())
     }
     public var body: some View {
-        LayoutView(layout: layout, content: content.lazyCells()).frame(maxHeight: .infinity, alignment: Alignment(horizontal: .center, vertical: layout.alignment))
+        LayoutView(layout: layout, content: content.lazyCells(), isLazy: layout.canBeLazy).frame(maxHeight: .infinity, alignment: Alignment(horizontal: .leading, vertical: layout.alignment))
     }
 }
 
@@ -289,12 +289,12 @@ struct GridLayout: Layout, LineLayout {
         return (size, cells)
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { solve(proposal, subviews).size }
-    func columns(in width: CGFloat) -> Int { resolve(width).count }
-    func idealWidth(_ items: [LayoutItem]) -> CGFloat { 0 }
+    func columns(in offered: CGFloat?) -> Int { resolve(offered ?? 0).count }
+    func length(_ items: [LayoutItem], offered: CGFloat?) -> CGFloat { offered ?? 0 }
     var lineSpacing: CGFloat? { spacing ?? 8 }
-    func line(_ items: [LayoutItem], in width: CGFloat) -> (size: CGSize, cells: [(origin: CGPoint, proposal: ProposedViewSize)]) {
+    func line(_ items: [LayoutItem], offered: CGFloat?, in length: CGFloat) -> (size: CGSize, cells: [(origin: CGPoint, proposal: ProposedViewSize)]) {
         let recorder = LayoutSubview.Recorder(), subviews = LayoutSubviews(elements: items.enumerated().map { LayoutSubview(item: $1, index: $0, recorder: recorder) }, layoutDirection: .leftToRight)
-        let line = solve(ProposedViewSize(width: width, height: nil), subviews)
+        let line = solve(axis == .vertical ? ProposedViewSize(width: offered ?? 0, height: nil) : ProposedViewSize(width: nil, height: offered ?? 0), subviews)
         return (line.size, line.cells.map { ($0.0, $0.1) })
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -315,7 +315,7 @@ public struct LazyHGrid<Content: View>: View {
         layout = GridLayout(axis: .horizontal, tracks: rows, alignment: Alignment(horizontal: .center, vertical: alignment), spacing: spacing)
         self.content = content()
     }
-    public var body: some View { LayoutView(layout: layout, content: content.lazyCells()) }
+    public var body: some View { LayoutView(layout: layout, content: content.lazyCells(), isLazy: true) }
 }
 
 public struct ViewThatFits<Content: View>: View {

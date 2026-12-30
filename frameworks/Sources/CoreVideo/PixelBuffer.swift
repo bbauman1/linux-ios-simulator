@@ -1,5 +1,6 @@
 @_exported import CoreFoundation
 @_exported import CoreGraphics
+@_exported import IOSurface
 import Foundation
 
 public typealias OSType = UInt32
@@ -74,10 +75,12 @@ struct Layout {
 public class CVBuffer: Hashable, @unchecked Sendable {
   struct Plane { var width: Int, height: Int, rowBytes: Int, start: UnsafeMutableRawPointer }
   let width: Int, height: Int, format: OSType, planes: [Plane], isPlanar: Bool, size: Int
+  let surface: IOSurface?  // whose memory it is, if somebody asked for one
   private let release: () -> Void
   private let lock = NSLock()
   private var attachments: [String: (value: CFTypeRef, mode: CVAttachmentMode)] = [:]
-  init(width: Int, height: Int, format: OSType, planes: [Plane], isPlanar: Bool, size: Int, release: @escaping () -> Void) {
+  init(width: Int, height: Int, format: OSType, planes: [Plane], isPlanar: Bool, size: Int, surface: IOSurface? = nil, release: @escaping () -> Void) {
+    self.surface = surface
     (self.width, self.height, self.format, self.planes, self.isPlanar, self.size, self.release) = (width, height, format, planes, isPlanar, size, release)
   }
   deinit { release() }
@@ -102,9 +105,26 @@ public func CVPixelBufferCreate(_ allocator: CFAllocator?, _ width: Int, _ heigh
   var total = 0; let parts = layout.map { l -> (Int, Int, Int, Int) in
     let w = (width + l.across - 1) / l.across, h = (height + l.down - 1) / l.down, row = (w * l.bytes + align - 1) / align * align; defer { total += row * h }; return (w, h, row, total)
   }
+  if attributes?.object(forKey: kCVPixelBufferIOSurfacePropertiesKey) != nil {
+    var p: [IOSurfacePropertyKey: Any] = [.width: width, .height: height, .pixelFormat: Int(pixelFormatType), .bytesPerElement: layout[0].bytes, .bytesPerRow: parts[0].2]
+    if layout.count > 1 { p[.planeInfo] = zip(layout, parts).map { l, q in ["IOSurfacePlaneWidth": q.0, "IOSurfacePlaneHeight": q.1, "IOSurfacePlaneBytesPerRow": q.2, "IOSurfacePlaneOffset": q.3, "IOSurfacePlaneBytesPerElement": l.bytes] as [String: Any] } }
+    guard let surface = IOSurface(properties: p) else { return kCVReturnAllocationFailed }
+    out.pointee = CVPixelBuffer(on: surface, format: pixelFormatType); return kCVReturnSuccess
+  }
   let memory = UnsafeMutableRawPointer.allocate(byteCount: total, alignment: 64); memset(memory, 0, total)
   out.pointee = CVPixelBuffer(width: width, height: height, format: pixelFormatType, planes: parts.map { .init(width: $0.0, height: $0.1, rowBytes: $0.2, start: memory + $0.3) }, isPlanar: layout.count > 1, size: total) { memory.deallocate() }
   return kCVReturnSuccess
+}
+extension CVBuffer {
+  convenience init(on s: IOSurface, format: OSType) {
+    self.init(width: s.width, height: s.height, format: format, planes: (0..<max(1, s.planeCount)).map { .init(width: s.widthOfPlane(at: $0), height: s.heightOfPlane(at: $0), rowBytes: s.bytesPerRowOfPlane(at: $0), start: s.baseAddressOfPlane(at: $0)) }, isPlanar: s.planeCount > 0, size: s.allocationSize, surface: s) {}
+  }
+}
+@discardableResult public func CVPixelBufferCreateWithIOSurface(_ allocator: CFAllocator?, _ surface: IOSurfaceRef, _ pixelBufferAttributes: CFDictionary?, _ pixelBufferOut: UnsafeMutablePointer<Unmanaged<CVPixelBuffer>?>) -> CVReturn {
+  pixelBufferOut.pointee = nil
+  guard surface.width > 0, surface.height > 0 else { return kCVReturnInvalidSize }
+  guard let layout = Layout.of(surface.pixelFormat), layout.count == max(1, surface.planeCount) else { return kCVReturnInvalidPixelFormat }
+  pixelBufferOut.pointee = .passRetained(CVPixelBuffer(on: surface, format: surface.pixelFormat)); return kCVReturnSuccess
 }
 public func CVPixelBufferCreateWithBytes(_ allocator: CFAllocator?, _ width: Int, _ height: Int, _ pixelFormatType: OSType, _ baseAddress: UnsafeMutableRawPointer, _ bytesPerRow: Int, _ releaseCallback: CVPixelBufferReleaseBytesCallback?, _ releaseRefCon: UnsafeMutableRawPointer?, _ attributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
   guard width > 0, height > 0 else { return kCVReturnInvalidSize }
@@ -143,7 +163,7 @@ public func CVPixelBufferGetExtendedPixels(_ b: CVPixelBuffer, _ left: UnsafeMut
 public func CVPixelBufferFillExtendedPixels(_ b: CVPixelBuffer) -> CVReturn { kCVReturnSuccess }
 public func CVPixelBufferCopyCreationAttributes(_ b: CVPixelBuffer) -> CFDictionary { [kCVPixelBufferPixelFormatTypeKey: NSNumber(value: b.format), kCVPixelBufferWidthKey: NSNumber(value: b.width), kCVPixelBufferHeightKey: NSNumber(value: b.height)] as NSDictionary }
 public func CVPixelBufferGetTypeID() -> CFTypeID { 0x4356 }
-public func CVPixelBufferGetIOSurface(_ b: CVPixelBuffer?) -> Unmanaged<AnyObject>? { nil }
+public func CVPixelBufferGetIOSurface(_ b: CVPixelBuffer?) -> Unmanaged<IOSurfaceRef>? { b?.surface.map { Unmanaged.passUnretained($0) } }
 
 // MARK: What is attached
 

@@ -393,7 +393,7 @@ private struct Resizing: View {
             let host = glassPhone(NavigationStack { ScrollView { Color.red.frame(height: 3000) }.scrollEdgeEffectStyle(style, for: .top).navigationTitle("Title").navigationBarTitleDisplayMode(.inline) })
             host.render(); swipeUp(host)
             func count(_ node: RenderNode) -> (Int, Int) {
-                var own = (0, node.blurRadius > 0 ? 1 : 0)
+                var own = (0, node.softEdge != nil ? 1 : 0)
                 if case .shape(_, .material, _) = node.content { own.0 = 1 }
                 return node.children.reduce(own) { let next = count($1); return ($0.0 + next.0, $0.1 + next.1) }
             }

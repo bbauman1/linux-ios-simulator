@@ -1162,6 +1162,17 @@ void sr_context_begin_filter_layer(SrContext *c, double blur, const double *matr
     p.setImageFilter(std::move(f));
     c->begin_group(p);
 }
+void sr_context_begin_edge_layer(SrContext *c, SrRect area, bool towards_bottom, double fade, const double *blurs, const double *strengths, const double *glows, double glow_radius, int32_t count) {
+    NEED_CANVAS();
+    SkPaint p = c->image_paint();
+    if (count > 0 && blurs && strengths) {
+        SoftEdge edge{sk(area), towards_bottom, (float)fade, (float)glow_radius, std::vector<float>(blurs, blurs + count), std::vector<float>(strengths, strengths + count)};
+        if (glows && glow_radius > 0) edge.glows.assign(glows, glows + count);
+        for (float &b : edge.blurs) b = std::max(b, 0.f);
+        p.setImageFilter(soft_edge(std::move(edge)));
+    }
+    c->begin_group(p);
+}
 void sr_context_begin_shader_layer(SrContext *c, SrShader *shader, SrShaderEffect effect, SrRect bounds, SrSize reach) {
     NEED_CANVAS();
     SkPaint p = c->image_paint();
