@@ -404,6 +404,10 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   if (_accessory) [a addObject:_accessory];
   if (_grip.alpha > 0) [a addObject:_grip];
   if (_pull) [a addObjectsFromArray:_pull.subviews];
+  // Many apps add their views to the cell itself
+  NSArray *own = [NSArray arrayWithObjects:_contentView, _system, _topSeparator, nil];
+  for (UIView *v in self.subviews)
+    if (![own containsObject:v] && v != _backgroundView && v != _selectedBackgroundView && v != _defaultSelected && v != _pull && v != _control && v != _grip && ![a containsObject:v]) [a addObject:v];
   return a;
 }
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: @""; }

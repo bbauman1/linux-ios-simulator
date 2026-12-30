@@ -1,8 +1,10 @@
 // Checks the values that pass between SwiftUI and UIKit. Run with scripts/test.sh.
 import SwiftUI
 import UIKit
+import FoundationNetworking
 import CoreText
 
+final class Forwarder: NSObject, URLSessionTaskDelegate, @unchecked Sendable { var called = false; func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError e: Error?) { called = true } }
 /// Not on the main actor, which Swift 5 mode lets pass
 final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UINavigationController) { super.init(); c.delegate = self } }
 @main struct Test {
@@ -25,6 +27,11 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         let literal: UIColor = #colorLiteral(red: 1, green: 0, blue: 0, alpha: 1)
         check("color literal", literal == UIColor(red: 1, green: 0, blue: 0, alpha: 1))
         _ = Coordinator(UINavigationController())
+        let red = UIImage(ciImage: CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 2)))
+        check("UIImage(ciImage:)", red.size == CGSize(width: 4, height: 2) && red.preparingThumbnail(of: CGSize(width: 2, height: 1))?.size == CGSize(width: 2, height: 1))
+        let forwarder: URLSessionTaskDelegate = Forwarder()
+        (forwarder as? URLSessionTaskDelegate)?.urlSession?(URLSession.shared, task: URLSession.shared.dataTask(with: URL(string: "http://localhost")!), didCompleteWithError: nil)
+        check("optional call of a session delegate", (forwarder as! Forwarder).called)
         let clip = NSTextAttachment()
         clip.bounds = CGRect(x: 0, y: 0, width: 30, height: 10)
         let clipped = NSAttributedString(attachment: clip)

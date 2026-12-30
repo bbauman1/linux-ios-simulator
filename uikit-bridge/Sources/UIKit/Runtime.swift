@@ -1,5 +1,6 @@
 @_exported import Foundation
 @_exported import CoreGraphics
+@_exported import CoreImage
 import SimObjC
 // How a Swift object and its Objective-C half belong together. README.md explains the design.
 
