@@ -1780,30 +1780,6 @@ public let kAudioFileStreamError_ValueUnknown: OSStatus = 1970170687
 // let kAudioFileLATMInLOASType: AudioFileTypeID
 // let kAudioFileRF64Type: AudioFileTypeID
 // let kAudioFileWave64Type: AudioFileTypeID
-// let kAudioFileStreamProperty_ReadyToProducePackets: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_FileFormat: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_DataFormat: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_FormatList: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_MagicCookieData: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_AudioDataByteCount: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_AudioDataPacketCount: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_MaximumPacketSize: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_DataOffset: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_ChannelLayout: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_PacketToFrame: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_FrameToPacket: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_PacketToByte: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_ByteToPacket: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_PacketTableInfo: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_PacketSizeUpperBound: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_AverageBytesPerPacket: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_BitRate: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_InfoDictionary: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_NextIndependentPacket: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_PacketToDependencyInfo: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_PacketToRollDistance: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_PreviousIndependentPacket: AudioFileStreamPropertyID
-// let kAudioFileStreamProperty_RestrictsRandomAccess: AudioFileStreamPropertyID
 public let kAudioFileCloseSelect: Int = 0
 public let kAudioFileCountUserDataSelect: Int = 0
 public let kAudioFileCreateSelect: Int = 0

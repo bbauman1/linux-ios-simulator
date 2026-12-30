@@ -18,19 +18,6 @@ extension CNInstantMessageAddress {
 extension CNPhoneNumber {
   public static func new() -> Self! { _idle(); return nil }
 }
-extension CNGroup {
-  public static func predicateForGroups(withIdentifiers: [String]) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-  public static func predicateForGroupsInContainer(withIdentifier: String) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-  public static func predicateForSubgroupsInGroup(withIdentifier: String) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-}
-open class CNMutableGroup: CNGroup, @unchecked Sendable {
-  open override var name: String { get { super.name } set { super.name = newValue } }
-}
-extension CNContainer {
-  public static func predicateForContainerOfContact(withIdentifier: String) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-  public static func predicateForContainers(withIdentifiers: [String]) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-  public static func predicateForContainerOfGroup(withIdentifier: String) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-}
 extension CNSocialProfile {
   public static func localizedString(forKey: String) -> String { _idle(); return "" }
   public static func localizedString(forService: String) -> String { _idle(); return "" }
@@ -44,12 +31,6 @@ open class CNContactProperty: NSObject, @unchecked Sendable {
 }
 open class CNFetchResult: NSObject, @unchecked Sendable {
   open var currentHistoryToken: Data = Data()
-}
-extension CNSaveRequest {
-  public func addMember(_ a: CNContact, to: CNGroup) { _idle() }
-  public func removeMember(_ a: CNContact, from: CNGroup) { _idle() }
-  public func addSubgroup(_ a: CNGroup, to: CNGroup) { _idle() }
-  public func removeSubgroup(_ a: CNGroup, from: CNGroup) { _idle() }
 }
 open class CNChangeHistoryAddContactEvent: CNChangeHistoryEvent, @unchecked Sendable {
   private var _contact: CNContact?; open var contact: CNContact { get { if let it = _contact { return it }; let it: CNContact = CNContact(); _contact = it; return it } set { _contact = newValue } }

@@ -2,7 +2,7 @@
 // sound in space, skeletons and captures. The other files hold what works.
 @_exported import Foundation
 @_exported import UIKit
-@_exported import SwiftUI
+import SwiftUI
 @_exported import CoreGraphics
 import CoreVideo
 import CoreMedia

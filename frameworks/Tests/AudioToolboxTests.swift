@@ -56,7 +56,7 @@ nonisolated(unsafe) private var rendered = 0, played: [Int] = [], buffersGiven =
     let ulaw = AudioStreamBasicDescription(mSampleRate: 8000, mFormatID: kAudioFormatULaw, mFormatFlags: 0, mBytesPerPacket: 1, mFramesPerPacket: 1, mBytesPerFrame: 1, mChannelsPerFrame: 1, mBitsPerChannel: 8, mReserved: 0); var alaw = ulaw; alaw.mFormatID = kAudioFormatALaw
     same(convert(format(8000, 1, 16), ulaw, [Int16(0), 1000, -1000, 32000], UInt8(0), 8), [0xFF, 0xCE, 0x4E, 0x80], "µ-law"); same(convert(ulaw, format(8000, 1, 16), [UInt8(0xFF), 0xCE, 0x4E, 0x80], Int16(0), 8), [0, 988, -988, 32124], "from µ-law")
     for one in stride(from: -32000, through: 32000, by: 777) { let back = convert(alaw, format(8000, 1, 16), convert(format(8000, 1, 16), alaw, [Int16(one)], UInt8(0), 1), Int16(0), 1)[0]; check(abs(Int(back) - one) <= max(8, abs(one) / 30), "A-law of \(one) is \(back)") }
-    var from = ulaw, to = format(8000, 1, 16), none: AudioConverterRef?; from.mFormatID = kAudioFormatMPEG4AAC; same(AudioConverterNew(&from, &to, &none), kAudioConverterErr_FormatNotSupported, "AAC isn't decoded")
+    var from = ulaw, to = format(8000, 1, 16), none: AudioConverterRef?; from.mFormatID = kAudioFormatMIDIStream; same(AudioConverterNew(&from, &to, &none), kAudioConverterErr_FormatNotSupported, "MIDI isn't sound")
   }
 
   static func extended() {
