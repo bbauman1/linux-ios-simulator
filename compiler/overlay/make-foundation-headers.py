@@ -256,6 +256,10 @@ NOT_SWIFT = r'#ifndef __swift__\n\g<0>\n#endif'  # Objective-C code keeps these.
 # GNUstep's are empty. Foundation takes the ones in frameworks/Sources/FoundationAdditions/Sharing.swift.
 SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRequestHandling.h', 'NSItemProvider.h', 'NSItemProviderReadingWriting.h', 'NSUserActivity.h'}
 FIXES = {
+    'NSException.h': [(r'^@class\s+NSDictionary;', '\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
+                      (r'^\+ \(void\) raise: \(NSString\*\)', '+ (void) raise: (NSExceptionName)'), (r'nonnull\) NSString\* reason;', 'nullable) NSString *reason;'), (r'nonnull\) NSDictionary\* userInfo;', 'nullable) NSDictionary *userInfo;'),
+                      (r'nullable\) NSString\* name;', 'nonnull) NSExceptionName name;'),
+                      (r'^- \(nullable id\) initWithName: \(NSString\*\)name\s+reason: \(NSString\*\)reason\s+userInfo:', '- (instancetype) initWithName: (NSExceptionName)name reason: (nullable NSString *)reason userInfo:')],
     'NSNumberFormatter.h': [(r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)')],
     'NSDateComponentsFormatter.h': [(r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
     'NSDateIntervalFormatter.h': [(r'\(NSString \*\)(?=stringFromDateInterval)', '(nullable NSString *)')],

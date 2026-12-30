@@ -176,22 +176,32 @@ import Testing
             }
         }
     }
-    private func drawings(_ host: ViewHost, _ times: [Double]) -> Set<String> {
-        func describe(_ node: RenderNode) -> String { "\(node.opacity) \(node.transforms)" + node.children.map(describe).joined() }
-        return Set(times.map { host.advanceValues(to: $0); return describe(host.render(at: $0)) })
+    private func drawings(_ host: ViewHost, _ animator: Animator, _ times: [Double]) -> Set<String> {
+        func describe(_ node: RenderNode) -> String {
+            var moment = ""
+            if case .image(_, let drawing) = node.content { moment = "\(drawing.effectsNow.plays.map(\.time))" }
+            return "\(node.opacity) \(node.transforms) \(moment)" + node.children.map(describe).joined()
+        }
+        return Set(times.map {
+            host.advanceValues(to: $0)
+            animator.update(host.render(at: $0), animation: host.animation, at: $0)
+            return describe(animator.frame(at: $0))
+        })
     }
     @Test func symbolEffectsPlay() {
-        let host = phone(Bouncing())
+        let host = phone(Bouncing()), animator = Animator()
         host.playsAnimatedValues = true
-        _ = drawings(host, [0, 1])
-        #expect(drawings(host, [2, 2.1, 2.2]).count == 1)
+        _ = drawings(host, animator, [0, 1])
+        #expect(drawings(host, animator, [2, 2.1, 2.2]).count == 1)
         host.tap(host.control(label: "Bounce"))
-        #expect(drawings(host, [3, 3.1, 3.2, 3.3]).count > 2)
-        #expect(drawings(host, [6, 6.2, 6.4]).count == 1)
+        #expect(drawings(host, animator, [3, 3.1, 3.2, 3.3]).count > 2)
+        #expect(drawings(host, animator, [6, 6.2, 6.4]).count == 1)
         host.tap(host.control(label: "Live"))
-        #expect(drawings(host, [10, 10.2, 10.4, 15.3]).count > 2)
+        #expect(drawings(host, animator, [10, 10.2, 10.4, 15.3]).count > 2)
         host.tap(host.control(label: "Live"))
-        #expect(drawings(host, [20, 20.2, 20.4]).count == 1)
+        // The round that has begun ends.
+        #expect(drawings(host, animator, [20, 20.2, 20.4]).count > 2)
+        #expect(drawings(host, animator, [25, 25.2, 25.4]).count == 1)
     }
     #endif
 }

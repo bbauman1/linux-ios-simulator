@@ -54,7 +54,10 @@ swift)
 package)
   SWIFT_BUILD=$(ls -d "$S"/build/gnustep-x86_64/swift-linux-x86_64)
   export SWIFT_BUILD BOOTSTRAP=$B SOURCES=$W ESSENTIALS=$W/essentials
-  SWIFTC="$SWIFT_BUILD/bin/swiftc" ICU=$B/lib/swift MACROS=$B/lib/swift/host/plugins bash "$here/overlay/build-essentials.sh" "$S" "$ESSENTIALS"
+  # Straight from its build folder, the compiler has to be told to run on stock Swift's libraries. Next to it are those for apps.
+  printf '#!/bin/sh\nLD_LIBRARY_PATH="%s" PATH="%s:$PATH" exec "%s/bin/swiftc" -resource-dir "%s/lib/swift" -use-ld=lld "$@"\n' \
+    "$B/lib/swift/linux:$B/lib" "$B/bin" "$SWIFT_BUILD" "$SWIFT_BUILD" > "$W/swiftc"; chmod +x "$W/swiftc"
+  SWIFTC="$W/swiftc" ICU=$B/lib/swift MACROS=$B/lib/swift/host/plugins bash "$here/overlay/build-essentials.sh" "$S" "$ESSENTIALS"
   bash "$here/package.sh" "$W/dist/sim-swift-x86_64.tar.xz"
   (cd "$W/dist"; sha256sum sim-swift-x86_64.tar.xz | tee sim-swift-x86_64.tar.xz.sha256)
   ;;

@@ -43,3 +43,7 @@ extension UIViewController {
     @available(swift, obsoleted: 4.2, renamed: "willMove(toParent:)") public func willMove(toParentViewController parent: UIViewController?) { willMove(toParent: parent) }
     @available(swift, obsoleted: 4.2, renamed: "children") public var childViewControllers: [UIViewController] { children }
 }
+extension UIApplication {
+    @available(iOS, introduced: 2.0, deprecated: 10.0, renamed: "open(_:options:completionHandler:)")
+    @discardableResult public func openURL(_ url: URL) -> Bool { guard canOpenURL(url) else { return false }; open(url); return true }
+}

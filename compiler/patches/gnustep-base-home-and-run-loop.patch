@@ -1607,6 +1607,61 @@ index 9416e4d..2048fac 100644
    return self;
  }
  
+diff --git a/Source/NSException.m b/Source/NSException.m
+index 4c525e1..2004fa4 100644
+--- a/Source/NSException.m
++++ b/Source/NSException.m
+@@ -1554,48 +1554,13 @@ callUncaughtHandler(id value)
+ 
+ - (NSString*) description
+ {
+-  NSAutoreleasePool	*pool = [NSAutoreleasePool new];
+-  NSString      	*result;
+-
+   if (_e_name == nil)
+     {
+       [NSException raise: NSInvalidArgumentException
+ 		  format: @"Atttempt to use uninitialised NSException"];
+     }
+-  if (_reserved != 0)
+-    {
+-      if (_e_stack != nil
+-        && (GSPrivateEnvironmentFlag("GNUSTEP_STACK_TRACE", NO) == YES
+-          || GSPrivateDefaultsFlag(GSExceptionStackTrace) == YES))
+-        {
+-          if (_e_info != nil)
+-            {
+-              result = [NSString stringWithFormat:
+-                @"%@ NAME:%@ REASON:%@ INFO:%@ STACK:%@",
+-                [super description], _e_name, _e_reason, _e_info, _e_stack];
+-            }
+-          else
+-            {
+-              result = [NSString stringWithFormat:
+-                @"%@ NAME:%@ REASON:%@ STACK:%@",
+-                [super description], _e_name, _e_reason, _e_stack];
+-            }
+-        }
+-      else
+-        {
+-          result = [NSString stringWithFormat:
+-            @"%@ NAME:%@ REASON:%@ INFO:%@",
+-            [super description], _e_name, _e_reason, _e_info];
+-        }
+-    }
+-  else
+-    {
+-      result = [NSString stringWithFormat: @"%@ NAME:%@ REASON:%@",
+-        [super description], _e_name, _e_reason];
+-    }
+-  [result retain];
+-  [pool drain];
+-  return [result autorelease];
++  /* As on Apple's systems.  */
++  return _e_reason ? (NSString*)_e_reason : (NSString*)_e_name;
+ }
+ 
+ - (void) raise
 diff --git a/Source/NSFileManager.m b/Source/NSFileManager.m
 index 8732354..57d20b8 100644
 --- a/Source/NSFileManager.m
