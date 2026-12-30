@@ -59,6 +59,14 @@
    "title": "Libraries built from source, pictures in shared memory, and a glass crash",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFound by using two large messaging apps that mix Swift and Objective-C.\n\n- **Libraries built from source** (`xcode-build`): some Swift packages offer a part only as a compiled `.xcframework` to download. If the download is blocked, or can't be converted, but the source is public, it can be built for Linux instead: `SIM_LIBRARIES` names a folder with `<target>/`, holding a static library and, where needed, `include/` with headers and a module map.\n- **Pictures in shared memory**: a layer shows an `IOSurface` as its contents and follows what Metal draws into it. Such layers stayed empty.\n- **Glass that goes away under a finger** no longer crashes: a touch that outlives its glass view is ignored.\n- **Microphone permission for Objective-C apps** follows `SIM_MICROPHONE`, as it does for Swift apps.\n\nTested with new unit tests for the library folder and the pictures in shared memory, beside the existing ones of `uikit` and `objc-frameworks`. In the app, a voice message can be recorded and sent.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798674044.377568
+  },
+  {
+   "pr": 1000070,
+   "branch": "xcode-build/libraries",
+   "sha": "449456e1f42cb57071c060f677b9c0257ec92d30",
+   "title": "Storyboard fixes, Swift 4 names, and packages for iOS 27",
+   "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n**simbuild**\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798674331.7639601
   }
  ],
  "refused": {
@@ -71,8 +79,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798674329.212892,
-  "beat": 1798674329.2128925
+  "since": 1798674334.5800567,
+  "beat": 1798674334.5800571
  },
  "limit": 8,
  "runs": [
@@ -370,7 +378,7 @@
   1000044,
   475
  ],
- "last": 1000069,
+ "last": 1000070,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
