@@ -129,6 +129,14 @@
    "title": "Firebase from its source, Text with a formatter, and the first app for the Objective-C package of releases",
    "body": "More of what apps with Objective-C need, and the first app in the list that turns on their ready-made package in releases.\n\n- **Firebase builds from its source.** C++ next to Objective-C++ sees `__APPLE__`, as its authors expect. Plain C and C++ can include our Core Foundation, which now has `CFStringGetBytes`. The macros of Apple's `sys/cdefs.h`, such as `__deprecated_msg`, are there for Swift's view of a header too. `visionOS` in `@available` no longer stops an older Clang.\n- **Firebase Crashlytics has a stand-in**, like Firebase Analytics. It reads crashes from Apple's kernel and Apple's kind of executables, so its source can't work on Linux. Reports go nowhere, and the app's log says so once.\n- **`Text(_:formatter:)`** was missing in SwiftUI, for every app. The compiler answered with \"unable to type-check this expression in reasonable time\".\n- `NSData` with reading and writing options, `debugDescription` and `NSFileProtectionKey` in Objective-C, GameKit's older identity signature.\n- SwiftUI's host and AVFoundation compile again with the compiler that knows Objective-C (`CGContext.flush`). This is the probable reason why the last release had no package for these apps.\n- An Objective-C file that only has functions now also switches to that compiler.\n- `scripts/outside-apps-objc.txt` has its first app, RxSwift-MVVM-iOS. With an entry there, a release publishes the second package once that app works in it.\n\nTested: the way of a release, locally: setup, `get-objc-compiler.sh` with the published compiler (all framework modules compiled), both packages, install in a bare Ubuntu 24.04. There the RxSwift app builds from its unedited source in 54 seconds, unpacking the compiler included. simbuild's tests pass. A Firebase app compiles on the development machine up to its last screen; its complete build on the clean machine was still running when this was opened.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798665396.1685185
+  },
+  {
+   "pr": 1000021,
+   "branch": "rendering/engine",
+   "sha": "b275f20cc6f12972ddf71d1a2d71c73cd99693e1",
+   "title": "Draw tilted pages and cards on all cores",
+   "body": "A page or a card that tilts in 3D and holds a shadow, a blur or a round clip was drawn on one core. Now it is first drawn flat into a picture of its own, on all cores, and only that picture is tilted, row by row (`tilted_rows.cpp`).\n\nWhat else made these pages slow, and helps elsewhere too:\n\n- Skia checks whether a smooth clip comes to a plain rectangle, but by mistake that only worked in the first row of a picture. So everything in the middle of a page with round corners took the slow way. The check is corrected through the linker, as with our other changes to Skia.\n- Where a clip's edges lie between pixels, the middle of a picture or shadow now takes the fast way, and only the edges the slow one.\n- Copies of pictures at a new size are made by our own row code.\n\nDrawing in ms a picture, iPhone 17, four cores, old and new in turns: a page that turns aside like a drawer 37 to 19, turning covers with blur 25 to 14, pages of cards that slide sideways 5.8 to 4.5. Other screens stay as they were.\n\nTests: a new one compares turned cards with drawing them in place. All renderer tests pass, also with 60 random scenes each.",
+   "since": 1798665619.6847095
   }
  ],
  "refused": {
@@ -138,8 +146,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798665610.352819,
-  "beat": 1798665610.352819
+  "since": 1798665622.296711,
+  "beat": 1798665622.2967112
  },
  "limit": 8,
  "runs": [
@@ -424,7 +432,7 @@
   508,
   1000008
  ],
- "last": 1000020,
+ "last": 1000021,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
