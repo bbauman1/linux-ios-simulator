@@ -32,9 +32,10 @@ simulator in light mode.
 | `12-text-uikit` | works | 1.2% of pixels differ in the middle one of 10 shots, 2.5% in the worst (selected-light) |
 | `13-grids-swiftui` | works | 0.5% of pixels differ in the middle one of 8 shots, 38.2% in the worst (sections-pinned-header-light) |
 | `13-grids-uikit` | works | 0.4% of pixels differ in the middle one of 8 shots, 7.3% in the worst (sections-pinned-header-light) |
-| `14-glass-swiftui` | stops | Scenario 7, {"type":"1"}: The app refused "text": no text field has focus |
-| `14-glass-uikit` | works | 1.5% of pixels differ in the middle one of 25 shots, 97.9% in the worst (bars-minimized-light) |
+| `14-glass-swiftui` | works | 1.4% of pixels differ in the middle one of 24 shots, 43.2% in the worst (expand-keyboard-light) |
+| `14-glass-uikit` | works | 1.2% of pixels differ in the middle one of 25 shots, 97.9% in the worst (bars-minimized-light) |
 | `15-charts-swiftui` | works | 1.0% of pixels differ in the middle one of 5 shots, 1.6% in the worst (bars-and-lines-light) |
+| `16-controls-swiftui` | works | 0.6% of pixels differ in the middle one of 12 shots, 0.9% in the worst (bar-group-light) |
 <!-- end of results -->
 
 ## What is missing
