@@ -3,7 +3,7 @@
   {
    "pr": 485,
    "branch": "viewer/queue-suspect",
-   "sha": "62aedea425ebc45da9e84d4428d020437765d87a",
+   "sha": "cca6391f23261893afb5431ff4ca03948da06346",
    "title": "Keep the merge queue from getting stuck on the last suspect of a failed group",
    "since": 1798655322.7752156
   },
