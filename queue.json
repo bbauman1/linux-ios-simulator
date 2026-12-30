@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 318,
-   "branch": "frameworks/system-modules",
-   "sha": "4f16f2a4623cbb786334fc0cc0ce6ad76f0d1148",
-   "title": "Audio Toolbox, Core Foundation, Accelerate, RealityKit, GameKit, permission questions and more",
-   "since": 1798621816.6937318
-  },
-  {
    "pr": 332,
    "branch": "metal/networks",
    "sha": "020cd601c7cec085b42dff7c9111d9f8e617ead4",
@@ -50,17 +43,9 @@
    "since": 1798623070.589151
   }
  ],
- "refused": {},
- "test": {
-  "by": "bf7a82ce",
-  "prs": [
-   318,
-   332,
-   340,
-   341
-  ],
-  "since": 1798622929.0011675,
-  "beat": 1798623206.1280618
+ "refused": {
+  "318": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
- "limit": null
+ "test": null,
+ "limit": 1
 }
