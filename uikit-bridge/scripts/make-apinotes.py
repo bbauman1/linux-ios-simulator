@@ -8,6 +8,11 @@ import pathlib, sys
 
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
+UIContextMenuConfigurationElementOrder UIContextMenuConfiguration.ElementOrder
+UISearchBarIcon UISearchBar.Icon
+UISearchBarStyle UISearchBar.Style
+UINavigationItemBackButtonDisplayMode UINavigationItem.BackButtonDisplayMode
+UINavigationItemStyle UINavigationItem.ItemStyle
 UIWindowSceneGeometryPreferences UIWindowScene.GeometryPreferences
 UIWindowSceneGeometryPreferencesIOS UIWindowScene.GeometryPreferences.iOS
 UIWindowSceneGeometry UIWindowScene.Geometry
@@ -100,6 +105,9 @@ STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", 
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
 
 METHODS = """
+UISegmentedControl insertSegmentWithAction:atIndex:animated: insertSegment(action:at:animated:)
+UISegmentedControl actionForSegmentAtIndex: actionForSegment(at:)
+UISegmentedControl segmentIndexForActionIdentifier: segmentIndex(identifiedBy:)
 UIView simRegisterForTraitKeys:handler: simRegister(forTraitKeys:handler:)
 UIView simRegisterForTraitKeys:target:action: simRegister(forTraitKeys:target:action:)
 UIView simUnregisterTraits: simUnregisterTraits(_:)

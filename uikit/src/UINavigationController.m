@@ -139,7 +139,37 @@ SETTER(UIColor *, setTintColor, _tintColor, v)
 - (void)setAccessibilityIdentifier:(NSString *)i { [super setAccessibilityIdentifier:i]; [self simChanged]; }
 @end
 
+@implementation UIBarButtonItemGroup
+- (instancetype)initWithBarButtonItems:(NSArray *)b representativeItem:(UIBarButtonItem *)r { if ((self = [super init])) { _barButtonItems = [b copy]; _representativeItem = r; } return self; }
++ (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(UIBarButtonItem *)r items:(NSArray *)b { return [[self alloc] initWithBarButtonItems:b representativeItem:r]; }
++ (UIBarButtonItemGroup *)movableGroupWithCustomizationIdentifier:(NSString *)n representativeItem:(UIBarButtonItem *)r items:(NSArray *)b { return [self fixedGroupWithRepresentativeItem:r items:b]; }
++ (UIBarButtonItemGroup *)optionalGroupWithCustomizationIdentifier:(NSString *)n inDefaultCustomization:(BOOL)in representativeItem:(UIBarButtonItem *)r items:(NSArray *)b {
+  UIBarButtonItemGroup *g = [self fixedGroupWithRepresentativeItem:r items:b];
+  g.hidden = !in;
+  return g;
+}
+@end
+static NSArray<UIBarButtonItem *> *Flat(NSArray<UIBarButtonItemGroup *> *groups) {
+  NSMutableArray *all = [NSMutableArray new];
+  for (UIBarButtonItemGroup *g in groups) if (!g.hidden) [all addObjectsFromArray:g.barButtonItems];
+  return all;
+}
 @implementation UINavigationItem
+@synthesize leadingItemGroups = _leadingItemGroups, trailingItemGroups = _trailingItemGroups, centerItemGroups = _centerItemGroups;
+- (void)setHidesBackButton:(BOOL)h animated:(BOOL)a { self.hidesBackButton = h; }
+- (NSArray *)simGroupsOf:(NSArray *)items { return items.count ? @[ [[UIBarButtonItemGroup alloc] initWithBarButtonItems:items representativeItem:nil] ] : @[]; }
+- (NSArray *)leadingItemGroups { return _leadingItemGroups ?: [self simGroupsOf:_leftBarButtonItems]; }
+- (NSArray *)trailingItemGroups { return _trailingItemGroups ?: [self simGroupsOf:_rightBarButtonItems.reverseObjectEnumerator.allObjects]; }
+- (NSArray *)centerItemGroups { return _centerItemGroups ?: @[]; }
+- (void)setLeadingItemGroups:(NSArray *)g { self.leftBarButtonItems = Flat(g); _leadingItemGroups = [g copy]; }
+- (void)simTrailing {
+  NSArray *g = _trailingItemGroups ?: @[];
+  UIBarButtonItemGroup *pin = _pinnedTrailingGroup;
+  self.rightBarButtonItems = Flat(pin ? [g arrayByAddingObject:pin] : g).reverseObjectEnumerator.allObjects;
+  _trailingItemGroups = g;
+}
+- (void)setTrailingItemGroups:(NSArray *)g { _trailingItemGroups = [g copy]; [self simTrailing]; }
+- (void)setPinnedTrailingGroup:(UIBarButtonItemGroup *)g { _trailingItemGroups = self.trailingItemGroups; _pinnedTrailingGroup = g; [self simTrailing]; }
 - (void)simAppearanceChanged { [(id<SIMAppearanceOwner>)_simBar simAppearanceChanged]; }
 - (instancetype)initWithTitle:(NSString *)t { if ((self = [self init])) _title = [t copy]; return self; }
 - (void)simChanged { [_simBar simReload]; }
@@ -148,10 +178,12 @@ SETTER(NSString *, setBackButtonTitle, _backButtonTitle, [v copy])
 SETTER(UIView *, setTitleView, _titleView, v)
 SETTER(UIBarButtonItem *, setBackBarButtonItem, _backBarButtonItem, v)
 SETTER(BOOL, setHidesBackButton, _hidesBackButton, v)
+SETTER(UINavigationItemBackButtonDisplayMode, setBackButtonDisplayMode, _backButtonDisplayMode, v)
+SETTER(UIAction *, setBackAction, _backAction, [v copy])
 SETTER(BOOL, setLeftItemsSupplementBackButton, _leftItemsSupplementBackButton, v)
 SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTitleDisplayMode, v)
-- (void)setLeftBarButtonItems:(NSArray *)v { _leftBarButtonItems = [v copy]; for (UIBarButtonItem *b in v) b.simItem = self; [self simChanged]; }
-- (void)setRightBarButtonItems:(NSArray *)v { _rightBarButtonItems = [v copy]; for (UIBarButtonItem *b in v) b.simItem = self; [self simChanged]; }
+- (void)setLeftBarButtonItems:(NSArray *)v { _leadingItemGroups = nil; _leftBarButtonItems = [v copy]; for (UIBarButtonItem *b in v) b.simItem = self; [self simChanged]; }
+- (void)setRightBarButtonItems:(NSArray *)v { _trailingItemGroups = nil; _rightBarButtonItems = [v copy]; for (UIBarButtonItem *b in v) b.simItem = self; [self simChanged]; }
 - (UIBarButtonItem *)leftBarButtonItem { return _leftBarButtonItems.firstObject; }
 - (UIBarButtonItem *)rightBarButtonItem { return _rightBarButtonItems.firstObject; }
 - (void)setLeftBarButtonItem:(UIBarButtonItem *)b { self.leftBarButtonItems = b ? @[ b ] : nil; }
@@ -514,11 +546,17 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   UINavigationItem *top = self.topItem, *under = self.backItem;
   _UINavigationBarContentView *c = [[_UINavigationBarContentView alloc] initWithFrame:self.bounds];
   NSMutableArray *l = [NSMutableArray new], *r = [NSMutableArray new];
-  if (under && !top.hidesBackButton && (!top.leftBarButtonItems.count || top.leftItemsSupplementBackButton)) {
+  if ((under || top.backAction) && !top.hidesBackButton && (!top.leftBarButtonItems.count || top.leftItemsSupplementBackButton)) {
     NSString *t = under.backBarButtonItem.title ?: under.backButtonTitle ?: under.title;
-    _UIButtonBarButton *b = [[_UIButtonBarButton alloc] initWithItem:nil title:t.length ? t : @"Back" image:self.simLook.backIndicatorImage ?: _backIndicatorImage ?: [UIImage systemImageNamed:@"chevron.backward"] back:YES];
+    if (!t.length && !under.backBarButtonItem.image) t = @"Back";
+    if (under.backButtonDisplayMode == UINavigationItemBackButtonDisplayModeGeneric) t = @"Back";
+    if (under.backButtonDisplayMode == UINavigationItemBackButtonDisplayModeMinimal) t = nil;
+    if (top.backAction.title.length) t = top.backAction.title;
+    _UIButtonBarButton *b = [[_UIButtonBarButton alloc] initWithItem:nil title:t image:self.simLook.backIndicatorImage ?: _backIndicatorImage ?: [UIImage systemImageNamed:@"chevron.backward"] back:YES];
     __weak UINavigationBar *me = self;
-    b.tapped = ^{ if (me.simOwner) [me.simOwner popViewControllerAnimated:YES]; else [me popNavigationItemAnimated:YES]; };
+    if (!t.length) b.accessibilityLabel = @"Back";
+    UIAction *own = top.backAction;
+    b.tapped = ^{ if (own) [own simPerformFrom:top]; else if (me.simOwner) [me.simOwner popViewControllerAnimated:YES]; else [me popNavigationItemAnimated:YES]; };
     [l addObject:b];
   }
   for (UIBarButtonItem *b in top.leftBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [l addObject:v]; }
@@ -647,7 +685,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @end
 
 static const CGFloat kToolbar = 44;
-@implementation UINavigationController { UIControl *_results;  // of a search, over the page
+@implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results;  // of a search, over the page
 
   NSMutableArray<UIViewController *> *_stack;
   UINavigationTransitionView *_container;
@@ -938,7 +976,10 @@ static const CGFloat kToolbar = 44;
   }
   // How dark is from memory.
   _results.backgroundColor = dim ? [UIColor colorWithWhite:0 alpha:0.2] : nil;
-  _results.frame = self.view.bounds;
+  // Dimming starts below the bar; results go under it.
+  CGRect all = self.view.bounds;
+  CGFloat below = dim ? CGRectGetMaxY(_navigationBar.frame) : 0;
+  _results.frame = CGRectMake(0, below, all.size.width, all.size.height - below);
   _results.simBarInsets = _wrapper.simBarInsets;
   if (!show) return;
   if (results.view.superview != _results) { results.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight; [_results addSubview:results.view]; }
@@ -946,7 +987,34 @@ static const CGFloat kToolbar = 44;
   _navigationBar.simShowsBackground = YES;
 }
 - (void)simEndSearch { _navigationBar.topItem.searchController.active = NO; }
-- (void)simContentScrolled:(UIScrollView *)s { if (s == [self simScrollOf:_shown]) [self simLayoutBarFor:s fresh:NO]; }
+- (void)simContentScrolled:(UIScrollView *)s {
+  if (s != [self simScrollOf:_shown]) return;
+  [self simLayoutBarFor:s fresh:NO];
+  // How far and how fast is from memory.
+  if (!_hidesBarsOnSwipe || !s.dragging) return;
+  CGFloat by = [s.panGestureRecognizer translationInView:s].y, v = [s.panGestureRecognizer velocityInView:s].y;
+  if (by < -20 && v < 0) [self simHideBars:YES]; else if (by > 20 && v > 0) [self simHideBars:NO];
+}
+- (void)simHideBars:(BOOL)hide {
+  if (hide == _navigationBarHidden) return;
+  if (hide) _hidTools = !_toolbarHidden;
+  [self setNavigationBarHidden:hide animated:YES];
+  if (_hidTools) [self setToolbarHidden:hide animated:YES];
+}
+- (UIPanGestureRecognizer *)barHideOnSwipeGestureRecognizer { return [self simScrollOf:_shown].panGestureRecognizer ?: (_swipe ?: (_swipe = [UIPanGestureRecognizer new])); }
+- (UITapGestureRecognizer *)barHideOnTapGestureRecognizer {
+  if (!_hideTap) { _hideTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(simTapped)]; _hideTap.cancelsTouchesInView = NO; _hideTap.enabled = _hidesBarsOnTap; [_container addGestureRecognizer:_hideTap]; }
+  return _hideTap;
+}
+- (void)simTapped { [self simHideBars:!_navigationBarHidden]; }
+- (void)setHidesBarsOnTap:(BOOL)h { _hidesBarsOnTap = h; if (h) [self loadViewIfNeeded]; if (h || _hideTap) self.barHideOnTapGestureRecognizer.enabled = h; }
+- (void)setHidesBarsWhenKeyboardAppears:(BOOL)h {
+  if (h == _hidesBarsWhenKeyboardAppears) return;
+  _hidesBarsWhenKeyboardAppears = h;
+  if (h) [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(simKeyboardCame) name:UIKeyboardWillShowNotification object:nil];
+  else [NSNotificationCenter.defaultCenter removeObserver:self name:UIKeyboardWillShowNotification object:nil];
+}
+- (void)simKeyboardCame { if (self.viewIfLoaded.window) [self simHideBars:YES]; }
 - (void)viewDidLayoutSubviews {
   [super viewDidLayoutSubviews];
   UIScrollView *s = [self simScrollOf:_shown];
