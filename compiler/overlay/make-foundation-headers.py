@@ -298,11 +298,18 @@ def nonnull(m):
 def main(src, dst):
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(src, dst, symlinks=False)
+    # Core Foundation's C interface comes from objc-frameworks/. GNUstep's own would tie Foundation and Core Graphics in a circle.
+    for name in os.listdir(os.path.join(dst, 'CoreFoundation')):
+        if name != 'CFCGTypes.h': os.remove(os.path.join(dst, 'CoreFoundation', name))
     # Apple's objc_AssociationPolicy is an enum with these as its cases.
     p = os.path.join(dst, 'objc', 'runtime.h'); t = open(p).read()
     t, k = re.subn(r'\benum\s*(\{[^{}]*OBJC_ASSOCIATION_ASSIGN[^{}]*\});', lambda m: 'enum __attribute__((enum_extensibility(open))) objc_AssociationPolicy : uintptr_t ' + m[1] + ';', t)
     t, k2 = re.subn(r'^typedef\s+uintptr_t\s+objc_AssociationPolicy;', 'typedef enum objc_AssociationPolicy objc_AssociationPolicy;', t, flags=re.M)
     if (k, k2) != (1, 1): sys.exit('objc_AssociationPolicy not found')
+    open(p, 'w').write(t)
+    p = os.path.join(dst, 'Foundation', 'NSObjCRuntime.h'); t = open(p).read()
+    t, k = re.subn(r'\bSEL(\s+)NSSelectorFromString', r'SEL _Nonnull\1NSSelectorFromString', t)
+    if not k: sys.exit('NSSelectorFromString not found')
     open(p, 'w').write(t)
     f = os.path.join(dst, 'Foundation')
     n = 0

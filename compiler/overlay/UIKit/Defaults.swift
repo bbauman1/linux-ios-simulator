@@ -77,6 +77,7 @@ extension UIView {
 // More of C's zero flags.
 extension UIView.AnimationOptions {
   public static var curveEaseInOut: UIView.AnimationOptions { [] }
+  public static var transitionNone: UIView.AnimationOptions { [] }
 }
 
 extension UIAccessibilityTraits: @retroactive OptionSet {}
@@ -88,3 +89,5 @@ extension UIBarButtonItem {
     if let image { self.image = image }
   }
 }
+extension UIView.KeyframeAnimationOptions { public static var calculationModeLinear: Self { [] } }
+extension NSLayoutConstraint.FormatOptions { public static var directionLeadingToTrailing: Self { [] } }
