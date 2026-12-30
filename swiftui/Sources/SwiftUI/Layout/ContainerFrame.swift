@@ -21,9 +21,9 @@ private struct ContainerFrame<Content: View>: View {
     }
 }
 extension View {
-    public func containerRelativeFrame(_ axes: Axis.Set, alignment: Alignment = .center) -> some View { ContainerFrame(content: self, axes: axes, alignment: alignment) { length, _ in length } }
-    public func containerRelativeFrame(_ axes: Axis.Set, alignment: Alignment = .center, _ length: @escaping (CGFloat, Axis) -> CGFloat) -> some View { ContainerFrame(content: self, axes: axes, alignment: alignment, length: length) }
-    public func containerRelativeFrame(_ axes: Axis.Set, count: Int, span: Int = 1, spacing: CGFloat, alignment: Alignment = .center) -> some View {
+    nonisolated public func containerRelativeFrame(_ axes: Axis.Set, alignment: Alignment = .center) -> some View { ContainerFrame(content: self, axes: axes, alignment: alignment) { length, _ in length } }
+    nonisolated public func containerRelativeFrame(_ axes: Axis.Set, alignment: Alignment = .center, _ length: @escaping (CGFloat, Axis) -> CGFloat) -> some View { ContainerFrame(content: self, axes: axes, alignment: alignment, length: length) }
+    nonisolated public func containerRelativeFrame(_ axes: Axis.Set, count: Int, span: Int = 1, spacing: CGFloat, alignment: Alignment = .center) -> some View {
         ContainerFrame(content: self, axes: axes, alignment: alignment) { length, _ in
             let one = (length - spacing * CGFloat(count - 1)) / CGFloat(max(count, 1))
             return one * CGFloat(span) + spacing * CGFloat(span - 1)

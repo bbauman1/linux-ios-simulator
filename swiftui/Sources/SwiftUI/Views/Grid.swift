@@ -36,10 +36,10 @@ final class GridRowNode<Content: View>: Node {
     }
 }
 extension View {
-    public func gridCellColumns(_ count: Int) -> some View { trait { $0.grid.span = max(count, 1) } }
-    public func gridCellAnchor(_ anchor: UnitPoint) -> some View { trait { $0.grid.anchor = anchor } }
-    public func gridColumnAlignment(_ guide: HorizontalAlignment) -> some View { trait { $0.grid.column = guide } }
-    public func gridCellUnsizedAxes(_ axes: Axis.Set) -> some View { trait { $0.grid.unsized = axes } }
+    nonisolated public func gridCellColumns(_ count: Int) -> some View { trait { $0.grid.span = max(count, 1) } }
+    nonisolated public func gridCellAnchor(_ anchor: UnitPoint) -> some View { trait { $0.grid.anchor = anchor } }
+    nonisolated public func gridColumnAlignment(_ guide: HorizontalAlignment) -> some View { trait { $0.grid.column = guide } }
+    nonisolated public func gridCellUnsizedAxes(_ axes: Axis.Set) -> some View { trait { $0.grid.unsized = axes } }
 }
 struct AlignedGridLayout: Layout {
     let alignment: Alignment, horizontalSpacing: CGFloat?, verticalSpacing: CGFloat?
