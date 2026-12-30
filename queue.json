@@ -40,17 +40,6 @@
    "pull": 536
   },
   {
-   "pr": 1000024,
-   "branch": "viewer/background",
-   "sha": "04eaba549e84c5aaa7fa594103715eeb8c548ae2",
-   "title": "Leave an app and come back",
-   "body": "`tapsim background` leaves the app as the home gesture does, and `tapsim foreground` comes back. The viewer has a Home button for it, and shows that the app is in the background, with a button to return. Meanwhile touches are refused with a hint, and opening a link brings the app back first.\n\nTried with real apps: scenePhase in SwiftUI goes through inactive to background and back in that order, for views and for the App, and a UIKit app comes back with its screen. UIKit's part is in PR 482.",
-   "since": 1798666274.6616764,
-   "ok": "04eaba549e84c5aaa7fa594103715eeb8c548ae2",
-   "on": "fa90a12cb175d9d56c9d6336fcf015d4ed8f15f4",
-   "pull": 533
-  },
-  {
    "pr": 1000031,
    "branch": "compiler/only-option",
    "sha": "9a5d9300209823027a7a56527a8d65107b012798",
@@ -433,7 +422,11 @@
   1000029,
   1000028,
   1000030,
-  482
+  482,
+  1000028,
+  1000030,
+  482,
+  1000024
  ],
  "last": 1000042,
  "pulls": {
