@@ -336,7 +336,7 @@ struct Renderer {
         for (auto &x : groups) if (x.style == s && x.alpha == alpha) g = &x;
         if (!g) { groups.push_back({s, alpha, {}, {}}); g = &groups.back(); }
         const float radius = (float)p.num(SR_CORNER_RADIUS) * scale, low = (float)p.num(SR_GLASS_BOTTOM_RADIUS) * scale;
-        g->shapes.push_back({r, radius, low < 0 ? radius : low});
+        g->shapes.push_back({r, radius, low < 0 ? radius : low, false, p.num(SR_CORNER_CURVE) == SR_CORNER_CONTINUOUS});
         if (auto &a = p.get(SR_GLASS_ARROW); a[0] > 0 && a[2] > 0) {
             g->shapes.push_back(glass_arrow(r, (int)a[0], m.mapPoint({(float)a[1], (float)a[1]}), (float)a[2], scale));
         }

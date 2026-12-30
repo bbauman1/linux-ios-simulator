@@ -754,7 +754,7 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
         for (const SrGlassShape &g : given) {
             SkRect r = m.mapRect(sk(g.rect));
             if (r.isEmpty()) continue;
-            list.push_back({r, (float)g.corner_radius * scale, (float)(g.bottom_radius > 0 ? g.bottom_radius : g.corner_radius) * scale});
+            list.push_back({r, (float)g.corner_radius * scale, (float)(g.bottom_radius > 0 ? g.bottom_radius : g.corner_radius) * scale, false, g.corner_curve == SR_CORNER_CONTINUOUS});
             if (g.arrow_side > 0 && g.arrow_height > 0) {
                 const SkPoint at = m.mapPoint({(float)(g.rect.origin.x + g.arrow_at), (float)(g.rect.origin.y + g.arrow_at)});
                 list.push_back(glass_arrow(r, g.arrow_side, at, (float)g.arrow_height, scale));

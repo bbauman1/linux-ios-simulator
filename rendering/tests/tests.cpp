@@ -740,6 +740,20 @@ static void glass_layers() {
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_LABEL_LIGHT), 151, 151, 151));
     CHECK(near4(on_grey(43 / 255.0, {1, 1, 1, 1}, SR_BLEND_GLASS_LABEL_DARK), 127, 127, 127));
 
+    // The ends of a capsule with continuous corners start to curve earlier. Everything else stays where it was.
+    sr_layer_set_number(g, SR_GLASS_DARK, 1);
+    Pixels round = render(root, 200, 200, 3);
+    sr_layer_set_number(g, SR_CORNER_CURVE, SR_CORNER_CONTINUOUS);
+    Pixels eased = render(root, 200, 200, 3);
+    sr_layer_set_number(g, SR_CORNER_CURVE, SR_CORNER_CIRCULAR);
+    int moved = 0, middle = 0;
+    for (int y = 0; y < 600; y++) for (int x = 0; x < 600; x++) {
+        auto a = round.at(x, y), b = eased.at(x, y);
+        bool differs = std::abs(a[0] - b[0]) + std::abs(a[1] - b[1]) + std::abs(a[2] - b[2]) > 6;
+        (x > 294 && x < 306 ? middle : moved) += differs;
+    }
+    CHECK(moved > 0 && middle == 0);
+
     // A mark behind shows through regular glass, not through frosted glass. (Light glass hides detail over white.)
     sr_layer_set_number(g, SR_GLASS_DARK, 1);
     SrLayer *mark = box(sr_rect(99, 80, 2, 10), red);
