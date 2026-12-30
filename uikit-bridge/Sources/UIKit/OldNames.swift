@@ -108,3 +108,44 @@ extension NSNotification.Name {
 @available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.cropRect") public var UIImagePickerControllerCropRect: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.cropRect }
 @available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.mediaURL") public var UIImagePickerControllerMediaURL: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.mediaURL }
 @available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.mediaMetadata") public var UIImagePickerControllerMediaMetadata: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.mediaMetadata }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionType.fade") public var kCATransitionFade: CATransitionType { CATransitionType.fade }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionType.moveIn") public var kCATransitionMoveIn: CATransitionType { CATransitionType.moveIn }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionType.push") public var kCATransitionPush: CATransitionType { CATransitionType.push }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionType.reveal") public var kCATransitionReveal: CATransitionType { CATransitionType.reveal }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromRight") public var kCATransitionFromRight: CATransitionSubtype { CATransitionSubtype.fromRight }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromLeft") public var kCATransitionFromLeft: CATransitionSubtype { CATransitionSubtype.fromLeft }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromTop") public var kCATransitionFromTop: CATransitionSubtype { CATransitionSubtype.fromTop }
+@available(swift, obsoleted: 4.2, renamed: "CATransitionSubtype.fromBottom") public var kCATransitionFromBottom: CATransitionSubtype { CATransitionSubtype.fromBottom }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.forwards") public var kCAFillModeForwards: CAMediaTimingFillMode { CAMediaTimingFillMode.forwards }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.backwards") public var kCAFillModeBackwards: CAMediaTimingFillMode { CAMediaTimingFillMode.backwards }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.both") public var kCAFillModeBoth: CAMediaTimingFillMode { CAMediaTimingFillMode.both }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFillMode.removed") public var kCAFillModeRemoved: CAMediaTimingFillMode { CAMediaTimingFillMode.removed }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.linear") public var kCAMediaTimingFunctionLinear: CAMediaTimingFunctionName { CAMediaTimingFunctionName.linear }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.easeIn") public var kCAMediaTimingFunctionEaseIn: CAMediaTimingFunctionName { CAMediaTimingFunctionName.easeIn }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.easeOut") public var kCAMediaTimingFunctionEaseOut: CAMediaTimingFunctionName { CAMediaTimingFunctionName.easeOut }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.easeInEaseOut") public var kCAMediaTimingFunctionEaseInEaseOut: CAMediaTimingFunctionName { CAMediaTimingFunctionName.easeInEaseOut }
+@available(swift, obsoleted: 4.2, renamed: "CAMediaTimingFunctionName.default") public var kCAMediaTimingFunctionDefault: CAMediaTimingFunctionName { CAMediaTimingFunctionName.default }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.center") public var kCAGravityCenter: CALayerContentsGravity { CALayerContentsGravity.center }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.top") public var kCAGravityTop: CALayerContentsGravity { CALayerContentsGravity.top }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.bottom") public var kCAGravityBottom: CALayerContentsGravity { CALayerContentsGravity.bottom }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.left") public var kCAGravityLeft: CALayerContentsGravity { CALayerContentsGravity.left }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.right") public var kCAGravityRight: CALayerContentsGravity { CALayerContentsGravity.right }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.topLeft") public var kCAGravityTopLeft: CALayerContentsGravity { CALayerContentsGravity.topLeft }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.topRight") public var kCAGravityTopRight: CALayerContentsGravity { CALayerContentsGravity.topRight }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.bottomLeft") public var kCAGravityBottomLeft: CALayerContentsGravity { CALayerContentsGravity.bottomLeft }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.bottomRight") public var kCAGravityBottomRight: CALayerContentsGravity { CALayerContentsGravity.bottomRight }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.resize") public var kCAGravityResize: CALayerContentsGravity { CALayerContentsGravity.resize }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.resizeAspect") public var kCAGravityResizeAspect: CALayerContentsGravity { CALayerContentsGravity.resizeAspect }
+@available(swift, obsoleted: 4.2, renamed: "CALayerContentsGravity.resizeAspectFill") public var kCAGravityResizeAspectFill: CALayerContentsGravity { CALayerContentsGravity.resizeAspectFill }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineJoin.round") public var kCALineJoinRound: CAShapeLayerLineJoin { CAShapeLayerLineJoin.round }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineJoin.bevel") public var kCALineJoinBevel: CAShapeLayerLineJoin { CAShapeLayerLineJoin.bevel }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineJoin.miter") public var kCALineJoinMiter: CAShapeLayerLineJoin { CAShapeLayerLineJoin.miter }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineCap.butt") public var kCALineCapButt: CAShapeLayerLineCap { CAShapeLayerLineCap.butt }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineCap.round") public var kCALineCapRound: CAShapeLayerLineCap { CAShapeLayerLineCap.round }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerLineCap.square") public var kCALineCapSquare: CAShapeLayerLineCap { CAShapeLayerLineCap.square }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerFillRule.evenOdd") public var kCAFillRuleEvenOdd: CAShapeLayerFillRule { CAShapeLayerFillRule.evenOdd }
+@available(swift, obsoleted: 4.2, renamed: "CAShapeLayerFillRule.nonZero") public var kCAFillRuleNonZero: CAShapeLayerFillRule { CAShapeLayerFillRule.nonZero }
+extension UIActivityIndicatorView {
+    @available(swift, obsoleted: 4.2, renamed: "init(style:)") public convenience init(activityIndicatorStyle: UIActivityIndicatorView.Style) { self.init(style: activityIndicatorStyle) }
+    @available(swift, obsoleted: 4.2, renamed: "style") public var activityIndicatorViewStyle: UIActivityIndicatorView.Style { get { style } set { style = newValue } }
+}

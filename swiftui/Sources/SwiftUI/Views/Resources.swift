@@ -13,6 +13,6 @@ extension Label where Title == Text, Icon == Image {
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image resource: ImageResource) { self.init(title: { Text(title) }, icon: { Image(resource) }) }
 }
 extension Button where Label == SwiftUI.Label<Text, Image> {
-    public init(_ title: LocalizedStringKey, image resource: ImageResource, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, image: resource) } }
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image resource: ImageResource, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, image: resource) } }
+    @preconcurrency public init(_ title: LocalizedStringKey, image resource: ImageResource, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, image: resource) } }
+    @preconcurrency @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image resource: ImageResource, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, image: resource) } }
 }
