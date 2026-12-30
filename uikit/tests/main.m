@@ -3382,6 +3382,65 @@ static void TestCollectionMembers(NSString *dir) {
   CHECK(page.primary == 1 && c.indexPathsForSelectedItems.count == 0);
   FreshRoot();
 }
+#pragma mark More names
+@interface NamedThing : NSObject
+@property(nonatomic, copy) NSString *name;
+@end
+@implementation NamedThing
+@end
+static CGFloat PixelAt(UIImage *i, int x, int y, int channel) {
+  uint8_t p[4] = {0};
+  CGColorSpaceRef s = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(p, 1, 1, 8, 4, s, kCGImageAlphaPremultipliedLast);
+  size_t h = CGImageGetHeight(i.CGImage);
+  CGContextDrawImage(c, CGRectMake(-x, (CGFloat)y + 1 - (CGFloat)h, CGImageGetWidth(i.CGImage), h), i.CGImage);
+  CGContextRelease(c); CGColorSpaceRelease(s);
+  return p[channel] / 255.0;
+}
+static void TestNamesAgain(NSString *dir) {
+  UIGraphicsImageRendererFormat *one = [UIGraphicsImageRendererFormat new];
+  one.scale = 1;
+  UIImage *(^half)(UIColor *) = ^(UIColor *c) { return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 20) format:one] imageWithActions:^(UIGraphicsImageRendererContext *x) { [c setFill]; [x fillRect:CGRectMake(0, 0, 20, 20)]; }]; };
+  UIImage *red = half(UIColor.redColor), *flip = red.imageWithHorizontallyFlippedOrientation;
+  CHECK(PixelAt(red, 5, 5, 0) == 1 && PixelAt(red, 30, 5, 3) == 0 && PixelAt(flip, 5, 5, 3) == 0 && PixelAt(flip, 30, 5, 0) == 1);
+  UIImage *small = [red imageByPreparingThumbnailOfSize:CGSizeMake(10, 10)];
+  CHECK(small.size.width == 10 && small.size.height == 5);
+  // One name, two looks.
+  [red.imageAsset registerImage:half(UIColor.blueColor) withTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
+  UIImage *dark = [red.imageAsset imageWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
+  CHECK(PixelAt(dark, 5, 5, 2) == 1 && PixelAt([red.imageAsset imageWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight]], 5, 5, 0) == 1);
+  UIView *root = FreshRoot();
+  UIImageView *a = [[UIImageView alloc] initWithImage:red], *b = [[UIImageView alloc] initWithImage:red];
+  a.frame = CGRectMake(20, 100, 40, 20); b.frame = CGRectMake(20, 130, 40, 20);
+  b.traitOverrides.userInterfaceStyle = UIUserInterfaceStyleDark;
+  UIImageView *c = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"plus.circle.fill" withConfiguration:[[UIImageSymbolConfiguration configurationWithPointSize:60] configurationByApplyingConfiguration:[UIImageSymbolConfiguration configurationWithPaletteColors:@[ UIColor.whiteColor, UIColor.systemRedColor ]]]]];
+  UIImageView *d = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"plus.circle.fill" withConfiguration:[[UIImageSymbolConfiguration configurationWithPointSize:60] configurationByApplyingConfiguration:[UIImageSymbolConfiguration configurationWithHierarchicalColor:UIColor.systemBlueColor]]]];
+  c.center = CGPointMake(120, 130); d.center = CGPointMake(220, 130);
+  for (UIView *v in @[ a, b, c, d ]) [root addSubview:v];
+  SIMHostAdvance(0.1);
+  WriteOutput(dir, @"image-names");
+  CHECK(b.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  CHECK([UIFont.familyNames containsObject:[UIFont systemFontOfSize:12].familyName] || UIFont.familyNames.count > 3);
+  CGFloat r, g, bl, al;
+  [[UIColor colorWithDisplayP3Red:1 green:1 blue:1 alpha:0.5] getRed:&r green:&g blue:&bl alpha:&al];
+  NEAR(r, 1, 0.002); NEAR(g, 1, 0.002); NEAR(bl, 1, 0.002); NEAR(al, 0.5, 0.01);
+  __block int hits = 0;
+  UIControl *k = [UIControl new];
+  UIAction *act = [UIAction actionWithHandler:^(UIAction *x) { hits++; }];
+  [k addAction:act forControlEvents:UIControlEventPrimaryActionTriggered];
+  CHECK(k.allControlEvents == UIControlEventPrimaryActionTriggered);
+  [k performPrimaryAction]; [k removeAction:act forControlEvents:UIControlEventPrimaryActionTriggered]; [k performPrimaryAction];
+  CHECK(hits == 1 && k.allControlEvents == 0);
+  UILocalizedIndexedCollation *l = UILocalizedIndexedCollation.currentCollation;
+  NSMutableArray *names = [NSMutableArray new];
+  for (NSString *n in @[ @"zoe", @"Élan", @"bob", @"42" ]) { NamedThing *t = [NamedThing new]; t.name = n; [names addObject:t]; }
+  CHECK([l sectionForObject:names[0] collationStringSelector:@selector(name)] == 25 && [l sectionForObject:names[1] collationStringSelector:@selector(name)] == 4 && [l sectionForObject:names[3] collationStringSelector:@selector(name)] == 26);
+  CHECK([[[l sortedArrayFromArray:names collationStringSelector:@selector(name)][1] name] isEqual:@"bob"]);
+  CHECK([UIView userInterfaceLayoutDirectionForSemanticContentAttribute:UISemanticContentAttributeForceRightToLeft] == UIUserInterfaceLayoutDirectionRightToLeft);
+  [UIView performSystemAnimation:UISystemAnimationDelete onViews:@[ a ] options:0 animations:nil completion:nil]; SIMHostAdvance(0.5);
+  CHECK(!a.superview && b.superview);
+  FreshRoot();
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -3526,6 +3585,7 @@ int main(int argc, char **argv) {
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
+        if (!strcmp(argv[3], "names")) TestNamesAgain(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
         return gFailures != 0;
@@ -3541,6 +3601,7 @@ int main(int argc, char **argv) {
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
+    TestNamesAgain(dir);
     TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;

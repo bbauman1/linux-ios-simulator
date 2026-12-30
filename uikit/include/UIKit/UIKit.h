@@ -73,6 +73,9 @@
 #import <UIKit/UIMenuBuilder.h>
 #import <UIKit/UIOrientation.h>
 #import <UIKit/UISplitViewController.h>
+#import <UIKit/UIViewMore.h>
+#import <UIKit/UIInputView.h>
+#import <UIKit/UILocalizedIndexedCollation.h>
 #import <UIKit/UIApplicationShortcutItem.h>
 #import <UIKit/UIColorPicker.h>
 #import <UIKit/UIActivityViewController.h>
