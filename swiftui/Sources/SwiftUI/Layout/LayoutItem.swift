@@ -57,6 +57,8 @@ struct RenderContext {
     /// The safe area as it was before the keyboard took part of it.
     var withoutKeyboard: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
+    /// For `ContainerRelativeShape`.
+    var containerShape: ContainerArea?
     /// Top of the visible part of the vertical scroll view around this, in window coordinates.
     var scrollTop: CGFloat?
     /// The scroll view around this.
