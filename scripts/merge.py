@@ -135,6 +135,7 @@ def join(entry):
     date = f"{int(entry['since'])} +0000"
     who = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": mail, "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": mail}
     if git("merge", "-q", "--no-ff", "-m", message, entry["sha"], cwd=TREE, check=False, env=who).returncode == 0: return True
+    entry["clash"] = git("diff", "--name-only", "--diff-filter=U", cwd=TREE, check=False).stdout.split()
     git("merge", "--abort", cwd=TREE, check=False)
     return False
 
@@ -304,6 +305,10 @@ def refuse(queue, entry, reason):
         queue["waiting"] = [e for e in queue["waiting"] if e["pr"] != entry["pr"]]
         queue["refused"][str(entry["pr"])] = reason
 
+def conflict(entry):
+    files = entry.get("clash", [])
+    return f"it conflicts with main in {', '.join(files[:8]) or 'some files'}{' and others' if len(files) > 8 else ''}. Merge origin/main into your branch, commit, and run this again"
+
 def fault(onto, error):
     return f"setup or the test apps fail on your branch together with main at {onto[:7]}. If main alone fails too, tell the thread that owns the part. The end of the output:\n{error}"
 
@@ -393,15 +398,15 @@ def do(kind, entries):
         prepare_tree()
         base, joined, clashing = build(entries)
         if kind == "check" and clashing:
-            return end(lambda queue: refuse(queue, entries[0], "it conflicts with main. Merge origin/main into your branch, commit, and run this again"))
+            return end(lambda queue: refuse(queue, entries[0], conflict(entries[0])))
         if clashing:
-            if not joined: return end(lambda queue: refuse(queue, entries[0], "it conflicts with main. Merge origin/main into your branch, commit, and run this again"))
+            if not joined: return end(lambda queue: refuse(queue, entries[0], conflict(entries[0])))
             # They may only be at odds with one of the others, so they wait for the next round.
             def narrow(queue):
                 run = mine_in(queue)
                 if not run: raise Lost
                 # The first one met only main itself.
-                if entries[0] in clashing: refuse(queue, entries[0], "it conflicts with main. Merge origin/main into your branch, commit, and run this again")
+                if entries[0] in clashing: refuse(queue, entries[0], conflict(entries[0]))
                 run.update(prs=[e["pr"] for e in joined], shas=[e["sha"] for e in joined], clashing=[e["pr"] for e in clashing])
             change(narrow)
         tested = git("rev-parse", "HEAD", cwd=TREE)
