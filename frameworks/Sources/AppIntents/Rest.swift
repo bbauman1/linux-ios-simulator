@@ -150,8 +150,8 @@ public protocol IntentPredictionConfiguration {
   associatedtype Intent
 }
 public enum IntentPredictionsBuilder: Sendable {
-  public static func buildBlock<A0>(_ a: A0) -> A0 { _missing("buildBlock") }
-  public static func buildExpression<A0>(_ a: A0) -> A0 { _missing("buildExpression") }
+  public static func buildBlock<A0>(_ a: A0) -> A0 { a }
+  public static func buildExpression<A0>(_ a: A0) -> A0 { a }
 }
 public struct TupleIntentPrediction: @unchecked Sendable {
   init() {}
@@ -520,7 +520,7 @@ public struct StringSearchCriteriaFromStringResolverSpecificification: @unchecke
   init() {}
 }
 public enum ResolverSpecificationBuilder: Sendable {
-  public static func buildExpression<ResolverType>(_ a: ResolverType) -> ResolverType { _missing("buildExpression") }
+  public static func buildExpression<ResolverType>(_ a: ResolverType) -> ResolverType { a }
 }
 extension ResolverSpecificationBuilder { public struct Specification: @unchecked Sendable {
   init() {}

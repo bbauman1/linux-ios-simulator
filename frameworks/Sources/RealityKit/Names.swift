@@ -417,7 +417,7 @@ extension RealityCoordinateSpaceProjecting {
 public struct AttachmentContentBuilder: @unchecked Sendable {
   init() {}
   public static func buildBlock() -> EmptyAttachmentContent { _missing("buildBlock") }
-  public static func buildExpression<Content>(_ a: Content) -> Content { _missing("buildExpression") }
+  public static func buildExpression<Content>(_ a: Content) -> Content { a }
   public static func buildIf<Content>(_ a: Content?) -> Content? { nil }
 }
 public protocol AttachmentContent {

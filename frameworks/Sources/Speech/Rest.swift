@@ -174,8 +174,8 @@ extension SFCustomLanguageModelData { public struct DataInsertableBuilder: @unch
   init() {}
   public static func buildArray(_ a: [any DataInsertable]) -> any DataInsertable { _missing("buildArray") }
   public static func buildBlock(_ a: any DataInsertable...) -> any DataInsertable { _missing("buildBlock") }
-  public static func buildEither(first: any DataInsertable) -> any DataInsertable { _missing("buildEither") }
-  public static func buildEither(second: any DataInsertable) -> any DataInsertable { _missing("buildEither") }
+  public static func buildEither(first: any DataInsertable) -> any DataInsertable { first }
+  public static func buildEither(second: any DataInsertable) -> any DataInsertable { second }
   public static func buildOptional(_ a: (any DataInsertable)?) -> any DataInsertable { _missing("buildOptional") }
 } }
 extension SFCustomLanguageModelData { public struct CustomPronunciation: @unchecked Sendable {
@@ -198,8 +198,8 @@ extension SFCustomLanguageModelData { public struct TemplateInsertableBuilder: @
   init() {}
   public static func buildArray(_ a: [any TemplateInsertable]) -> any TemplateInsertable { _missing("buildArray") }
   public static func buildBlock(_ a: any TemplateInsertable...) -> any TemplateInsertable { _missing("buildBlock") }
-  public static func buildEither(first: any TemplateInsertable) -> any TemplateInsertable { _missing("buildEither") }
-  public static func buildEither(second: any TemplateInsertable) -> any TemplateInsertable { _missing("buildEither") }
+  public static func buildEither(first: any TemplateInsertable) -> any TemplateInsertable { first }
+  public static func buildEither(second: any TemplateInsertable) -> any TemplateInsertable { second }
   public static func buildOptional(_ a: (any TemplateInsertable)?) -> any TemplateInsertable { _missing("buildOptional") }
 } }
 extension SFCustomLanguageModelData { open class TemplatePhraseCountGenerator: NSObject, @unchecked Sendable {
