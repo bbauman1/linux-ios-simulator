@@ -7,6 +7,7 @@
       { "wait": 0.5 }, { "shot": "selection-and-grids" },
       { "record": "selection" }, { "drag": [70, 170, 300, 170] }, { "wait": 1 }, { "stopRecord": true }
     ] },
-    { "args": ["-page", "4"], "steps": [ { "wait": 0.5 }, { "shot": "single-bar-and-months" } ] }
+    { "args": ["-page", "4"], "steps": [ { "wait": 0.5 }, { "shot": "single-bar-and-months" } ] },
+    { "args": ["-page", "5"], "steps": [ { "wait": 0.5 }, { "shot": "wide-labels" } ] }
   ]
 }
