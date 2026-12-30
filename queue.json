@@ -1,60 +1,11 @@
 {
  "waiting": [
   {
-   "pr": 320,
-   "branch": "uikit-bridge/media",
-   "sha": "f9f2223c0e1b12c5bc8f1ec5940f440e6424080d",
-   "title": "Sign in on web pages, and give the keyboard to UIKit views in SwiftUI",
-   "since": 1798620095.915931
-  },
-  {
-   "pr": 321,
-   "branch": "viewer/menu-speed",
-   "sha": "468877fe1de5233e6a25ce76d4ad899943a70238",
-   "title": "Send and record pictures that change all over in less time",
-   "since": 1798620158.944444
-  },
-  {
-   "pr": 322,
-   "branch": "telegram/loose-views",
-   "sha": "c9305a7f86668f52d527061c5f17c619ab8a8cd2",
-   "title": "Convert between views outside a window, and let SIM_NETWORK decide reachability",
-   "since": 1798620179.8711622
-  },
-  {
-   "pr": 323,
-   "branch": "rendering/engine",
-   "sha": "313a870d44f3f9d59261d27de5eeb7f967e4f80f",
-   "title": "Move finished pictures of layers, blurs that follow a mask, outlined text",
-   "since": 1798620217.3862357
-  },
-  {
-   "pr": 324,
-   "branch": "metal/compressed",
-   "sha": "1add2a7c8752b352092066694a45613c45c3fda8",
-   "title": "Compressed Metal textures, and SwiftUI animations for one closure",
-   "since": 1798620279.8689044
-  },
-  {
-   "pr": 325,
-   "branch": "symbols/more-names",
-   "sha": "71ff9c0e9e395d7bde3e3541a12d09fa0d869188",
-   "title": "Add 31 symbol names that apps use",
-   "since": 1798620367.7465053
-  },
-  {
    "pr": 326,
    "branch": "mapkit/more",
    "sha": "6a2bc4711513eb0c679646d43550e2dac69b0229",
    "title": "Place cards, landmarks and maps measured like Apple's",
    "since": 1798620414.387469
-  },
-  {
-   "pr": 328,
-   "branch": "swiftui/merge",
-   "sha": "91153059757091a4d24d6fe2ff4663b1983edf8b",
-   "title": "Fix accent colors and badges, and add names that Apple's sample apps use",
-   "since": 1798620750.0460582
   },
   {
    "pr": 329,
@@ -86,20 +37,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "9e49f687",
-  "prs": [
-   320,
-   321,
-   322,
-   323,
-   324,
-   325,
-   326,
-   328
-  ],
-  "since": 1798621256.5914025,
-  "beat": 1798621720.731083
- },
+ "test": null,
  "limit": null
 }
