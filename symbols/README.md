@@ -3,7 +3,7 @@
 Open icons for the SF Symbols names that apps already use. `Image(systemName: "star.fill")` finds a solid star, drawn by
 someone other than Apple.
 
-- 1,788 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
+- 2,024 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
 - `<name>.circle`, `.square`, `.rectangle`, `.rectangle.portrait`, `.app` and their `.fill` are made on demand for every
   listed name, and for `a` to `z` and `0` to `50`.
 - One name, `bonjour`, is a stand-in: a related picture, because the real one is a company mark. Lookup reports stand-ins as `SIM_SYMBOL_STAND_IN`.
@@ -37,7 +37,7 @@ An app's layout depends on the size of Apple's images, so those sizes were measu
 measured get an estimate. Other weights, scales and point sizes follow a formula that is off by 0.2 points on average over 270 measured cases (12 to 100 pt).
 
 `sim_symbol_layout` gives the alignment insets and the drawn rectangle. SwiftUI lays an icon out at
-`(width - left - right) x height`, which matched all 1,650 measured names. When new measurements replace the file, keep the old
+`(width - left - right) x height`, which matched all measured names. When new measurements replace the file, keep the old
 `missing` names in it: `measure.swift` only checks names that are listed.
 Results are not rounded; Apple's are whole pixels, and rounding to the nearest pixel comes closest.
 
@@ -87,8 +87,8 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 
 - The drawings differ from Apple's on purpose. Style and size are close, details are not.
 - Solid icons without inner lines look the same at every weight.
-- About 280 of the 870 names with several palette layers on iOS have them here, namely badges, slashes and variable values. The colours of multicolour icons are up to the caller.
-- Variable values do nothing for the 21 names that iOS fills smoothly (`heart`, `thermometer`), for `ellipsis.bubble.fill` and two
+- About 290 of the 1,009 names with several palette layers on iOS have them here, namely badges, slashes and variable values. The colours of multicolour icons are up to the caller.
+- Variable values do nothing for the 22 names that iOS fills smoothly (`heart`, `thermometer`), for `ellipsis.bubble.fill` and two
   like it, and for a few charts. `rainbow`, `humidity`, `wand.and.rays` and five others have fewer steps than on iOS.
 - No symbol effects, or mirroring for right-to-left languages.
 - Names were checked against iOS 27.2, including shapes such as `carrot.circle`, which iOS lacks. Those count as missing here too.

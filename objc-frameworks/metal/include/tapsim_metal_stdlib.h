@@ -20,6 +20,9 @@ TM_VECTORS(float, float) TM_VECTORS(int, int) TM_VECTORS(unsigned, uint) TM_VECT
 typedef float2 half2; typedef float3 half3; typedef float4 half4;
 typedef int2 bool2; typedef int3 bool3; typedef int4 bool4;  // what comparing vectors gives
 template <class T, int N> using vec = T __attribute__((ext_vector_type(N)));
+// The same where nothing is worked out from it, so that T can also be tm_half, whose numbers are floats outside of buffers.
+template <class T> struct tm_element { typedef T type; };
+template <class T, int N> using tm_vec = typename tm_element<T>::type __attribute__((ext_vector_type(N)));
 #define TM_SIMD(N) typedef N##2 vector_##N##2; typedef N##3 vector_##N##3; typedef N##4 vector_##N##4; typedef N##2 simd_##N##2; typedef N##3 simd_##N##3; typedef N##4 simd_##N##4; typedef N simd_##N##1;
 TM_SIMD(float) TM_SIMD(int) TM_SIMD(uint) TM_SIMD(short) TM_SIMD(ushort) TM_SIMD(char) TM_SIMD(uchar)
 #define METAL_FUNC inline __attribute__((always_inline))
@@ -93,7 +96,8 @@ template <class V, class... A> __attribute__((always_inline)) constexpr V tm_mak
   constexpr int given = (0 + ... + (int)tm_traits<A>::N);
   if constexpr (N == 1) return (V)(a, ...);
   else {
-    static_assert(given == N || (sizeof...(A) == 1 && given == 1), "wrong number of values for this vector");
+    // Metal's compiler takes float4(two, 0.0f) as well: what is missing is 0.
+    static_assert(given == N || (sizeof...(A) == 1 && given == 1) || (sizeof...(A) > 1 && given < N), "wrong number of values for this vector");
     T t[N + 1] = {};
     int n = 0;
     (tm_put(t, n, a), ...);
@@ -242,6 +246,9 @@ inline bool isinf(float a) { return ((*(uint *)&a) & 0x7fffffff) == 0x7f800000; 
 inline bool isfinite(float a) { return ((*(uint *)&a) & 0x7f800000) != 0x7f800000; }
 #define TM_SEL(V, B) inline V select(V a, V b, B c) { V o; for (int i = 0; i < TM_N(V); i++) o[i] = c[i] ? b[i] : a[i]; return o; }
 TM_SEL(float2, int2) TM_SEL(float3, int3) TM_SEL(float4, int4) TM_SEL(int2, int2) TM_SEL(int3, int3) TM_SEL(int4, int4) TM_SEL(uint2, int2) TM_SEL(uint3, int3) TM_SEL(uint4, int4)
+TM_SEL(short2, int2) TM_SEL(short3, int3) TM_SEL(short4, int4) TM_SEL(ushort2, int2) TM_SEL(ushort3, int3) TM_SEL(ushort4, int4) TM_SEL(char2, int2) TM_SEL(char3, int3) TM_SEL(char4, int4) TM_SEL(uchar2, int2) TM_SEL(uchar3, int3) TM_SEL(uchar4, int4)
+// Comparing short and char vectors gives answers of the same size.
+TM_SEL(short2, short2) TM_SEL(short3, short3) TM_SEL(short4, short4) TM_SEL(ushort2, short2) TM_SEL(ushort3, short3) TM_SEL(ushort4, short4) TM_SEL(char2, char2) TM_SEL(char3, char3) TM_SEL(char4, char4) TM_SEL(uchar2, char2) TM_SEL(uchar3, char3) TM_SEL(uchar4, char4)
 template <class T> T select(T a, T b, bool c) { return c ? b : a; }
 template <class T, class U> T as_type(const U &u) { static_assert(sizeof(T) == sizeof(U)); T t; memcpy(&t, &u, sizeof t); return t; }
 
