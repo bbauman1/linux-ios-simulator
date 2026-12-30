@@ -253,8 +253,9 @@ def elements(text):
 
 # Corrections to what the general rules above give, by header.
 NOT_SWIFT = r'#ifndef __swift__\n\g<0>\n#endif'  # Objective-C code keeps these.
+# GNUstep's are empty. Foundation takes the ones in frameworks/Sources/FoundationAdditions/Sharing.swift.
+SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRequestHandling.h', 'NSItemProvider.h', 'NSItemProviderReadingWriting.h', 'NSUserActivity.h'}
 FIXES = {
-    'NSItemProvider.h': [(r'^(DEFINE_BLOCK_TYPE\(GSProvider\w*CompletionHandler, void, NS(?:Data|URL)\*)(, BOOL)?, NSError\*\*\)', r'\1 _Nullable\2, NSError *_Nullable)')],
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
     'NSUbiquitousKeyValueStore.h': [(r'^- \(void\) synchronize;', '- (void) synchronize __attribute__((swift_private));'), (r'(?<=setObject: \()id(?=\))', 'nullable id'),
                                     (r'(?<=: \()(?=NS(?:Array|Data|Dictionary|String) \*\)(?!key))', 'nullable ')],
@@ -277,6 +278,10 @@ FIXES = {
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
                              (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
     # FoundationEssentials uses these options too.
+    'NSUserDefaults.h': [(r'^- \(([^()]*)\)(?= ?stringArrayForKey:)', r'- (nullable \1)'), (r'nullable NSDictionary\s*\*\)(?= ?dictionaryForKey:)', 'nullable NSDictionary<NSString *, id> *)')],
+    'NSFileWrapper.h': [(r'^originalContentsURL:\(NSURL \*\)', 'originalContentsURL:(nullable NSURL *)')],
+    'NSSortDescriptor.h': [(r'(?<=sortedArrayUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *'), (r'(?<=sortUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *')],
+    'NSBundle.h': [(r'NSDictionary\* (infoDictionary|localizedInfoDictionary);', r'NSDictionary<NSString *, id> *\1;')],
     'NSDictionary.h': [(r'^- \(void\) ?setObject:[^;]*forKeyedSubscript:[^;]*;', NOT_SWIFT), (r'^- \((?!void)[^;]*objectForKeyedSubscript:[^;]*;', NOT_SWIFT)],  # Foundation/Collections.swift has one that takes any key.
     'NSLinguisticTagger.h': [(r'^(- \(instancetype\) initWithTagSchemes: \()NSArray \*', r'\1NSArray<NSLinguisticTagScheme> *'),
                              (r'^([-+] \()NSArray( \*\) availableTagSchemes)', r'\1NSArray<NSLinguisticTagScheme>\2'), (r'nonnull\) NSArray \* tagSchemes', 'nonnull) NSArray<NSLinguisticTagScheme> *tagSchemes'),
@@ -359,6 +364,7 @@ def main(src, dst):
             t, k = re.subn(a, b, t, flags=re.M)
             if not k: sys.exit(f'{name}: nothing matches {a}')
         if name == 'NSValue.h': t = numbers(t)
+        if name in SWIFT_HAS_ITS_OWN: t = '#ifndef __swift__\n' + t + '\n#endif\n'
         if name == 'NSObjCRuntime.h':
             t = t.replace('enum {NSNotFound = NSIntegerMax};', 'static const NSInteger NSNotFound = NSIntegerMax;')  # An Int in Swift, not a UInt.
             t = re.sub(r'(^#define NS_ENUM\(\.\.\.\).*$)', lambda m: m[1] + ENUM_MACROS, t, count=1, flags=re.M)

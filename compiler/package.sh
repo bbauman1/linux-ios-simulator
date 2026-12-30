@@ -20,6 +20,10 @@ cp "$B"/lib/swift/host/*.so "$L/host/"
 mkdir -p "$L/host/plugins"; cp "$B"/lib/swift/host/plugins/*.so "$L/host/plugins/"
 # FoundationEssentials' macros (#Predicate) come from stock Swift.
 cp "$S/lib/swift/host/plugins/libFoundationMacros.so" "$L/host/plugins/"
+# SwiftUI's macros, for overlay/build-swiftui.sh. The compiler has swift-syntax loaded already.
+"$S/bin/swiftc" -O -wmo -parse-as-library -swift-version 5 -module-name SwiftUIMacros -emit-library -o "$L/host/plugins/libSwiftUIMacros.so" \
+  -I "$S/lib/swift/host" -L "$S/lib/swift/host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
+  -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import "$here"/../swiftui/Sources/SwiftUIMacros/*.swift
 for l in swiftCore swift_Concurrency swiftGlibc swift_Builtin_float swift_StringProcessing swift_RegexParser swiftSwiftOnoneSupport swiftSynchronization dispatch BlocksRuntime; do
   cp "$S/lib/swift/linux/lib$l.so" "$P/usr/lib/host-runtime/"
 done

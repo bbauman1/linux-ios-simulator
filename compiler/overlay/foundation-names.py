@@ -29,7 +29,7 @@ NSURLAuthenticationChallengeSender NSStreamDelegate NSXMLParserDelegate NSNetSer
 SPECIAL = {'NSTask': 'Process', 'NSDirectoryEnumerator': 'NSFileManager.DirectoryEnumerator'}
 # NSFileManager, NSNotificationCenter and NSProcessInfo get their names in Foundation/Names.swift instead, because
 # FoundationEssentials has classes with the short names and only a Swift declaration hides those.
-TAGS = '''NSJSONReadingOptions JSONSerialization.ReadingOptions|NSJSONWritingOptions JSONSerialization.WritingOptions
+TAGS = '''NSFileWrapperReadingOptions FileWrapper.ReadingOptions|NSFileWrapperWritingOptions FileWrapper.WritingOptions|NSJSONReadingOptions JSONSerialization.ReadingOptions|NSJSONWritingOptions JSONSerialization.WritingOptions
 NSPropertyListMutabilityOptions PropertyListSerialization.MutabilityOptions|NSPropertyListFormat PropertyListSerialization.PropertyListFormat|NSRegularExpressionOptions NSRegularExpression.Options
 NSMatchingOptions NSRegularExpression.MatchingOptions|NSMatchingFlags NSRegularExpression.MatchingFlags
 NSSearchPathDirectory NSFileManager.SearchPathDirectory|NSSearchPathDomainMask NSFileManager.SearchPathDomainMask
@@ -74,7 +74,7 @@ NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberForm
 NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut
 NSDateFormatterNoStyle none|NSDateFormatterShortStyle short|NSDateFormatterMediumStyle medium|NSDateFormatterLongStyle long|NSDateFormatterFullStyle full'''
 # Selectors whose documented Swift name isn't what the compiler would work out. Those with __ are wrapped in Foundation/Files.swift.
-METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
+METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)|sortedArrayUsingDescriptors: sortedArray(using:)', 'NSMutableArray': 'sortUsingDescriptors: sort(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
 postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)
 addObserverForName:object:queue:usingBlock: addObserver(forName:object:queue:using:)''',
 'NSFileManager': '''URLsForDirectory:inDomains: urls(for:in:)|URLForDirectory:inDomain:appropriateForURL:create:error: __url(for:in:appropriateFor:create:)
@@ -97,6 +97,7 @@ isValidJSONObject: isValidJSONObject(_:)''',
 'NSCharacterSet': 'characterSetWithCharactersInString: init(charactersIn:)|characterSetWithRange: init(range:)|characterSetWithBitmapRepresentation: init(bitmapRepresentation:)',
 'NSMutableCharacterSet': '''addCharactersInRange: addCharacters(in:)|addCharactersInString: addCharacters(in:)|removeCharactersInRange: removeCharacters(in:)
 removeCharactersInString: removeCharacters(in:)|formIntersectionWithCharacterSet: formIntersection(with:)|formUnionWithCharacterSet: formUnion(with:)''',
+'NSDateFormatter': 'localizedStringFromDate:dateStyle:timeStyle: localizedString(from:dateStyle:timeStyle:)',
 'NSDirectoryEnumerator': 'fileAttributes __fileAttributes()',
 'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)'}
 SETS = '''controlCharacterSet controlCharacters|whitespaceCharacterSet whitespaces|whitespaceAndNewlineCharacterSet whitespacesAndNewlines
@@ -105,7 +106,7 @@ nonBaseCharacterSet nonBaseCharacters|alphanumericCharacterSet alphanumerics|dec
 punctuationCharacterSet punctuationCharacters|capitalizedLetterCharacterSet capitalizedLetters|symbolCharacterSet symbols|newlineCharacterSet newlines
 URLFragmentAllowedCharacterSet urlFragmentAllowed|URLHostAllowedCharacterSet urlHostAllowed|URLPasswordAllowedCharacterSet urlPasswordAllowed
 URLPathAllowedCharacterSet urlPathAllowed|URLQueryAllowedCharacterSet urlQueryAllowed|URLUserAllowedCharacterSet urlUserAllowed'''
-CLASS_LEVEL = {'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
+CLASS_LEVEL = {'localizedStringFromDate:dateStyle:timeStyle:', 'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
 
 SET = 'Object Bool Double Float Integer'.split()
 def write_methods(f, c):
@@ -124,7 +125,7 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
             f.write('  Properties:\n')
             for n in 'StandardInput', 'StandardOutput', 'StandardError', 'NullDevice':
                 f.write(f'  - Name: fileHandleWith{n}\n    PropertyKind: Class\n    SwiftName: {n[0].lower()}{n[1:]}\n')
-    for c in 'NSArray', 'NSSet', 'NSNotificationCenter', 'NSFileManager', 'NSString', 'NSMutableCharacterSet', 'NSCharacterSet':
+    for c in 'NSArray', 'NSMutableArray', 'NSSet', 'NSNotificationCenter', 'NSFileManager', 'NSString', 'NSMutableCharacterSet', 'NSCharacterSet':
         f.write(f'- Name: {c}\n'); write_methods(f, c)
         if c == 'NSString':
             f.write('  Properties:\n')

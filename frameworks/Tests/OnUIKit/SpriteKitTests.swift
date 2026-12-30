@@ -1,0 +1,74 @@
+import SpriteKit
+
+/// Moves the simulator's clock.
+let clock = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Double) -> Void).self)
+
+final class Game: SKScene, SKPhysicsContactDelegate {
+  var steps: [String] = [], contacts = 0
+  override func didMove(to view: SKView) { steps.append("moved"); physicsWorld.contactDelegate = self }
+  override func update(_ currentTime: TimeInterval) { if steps.count < 6 { steps.append("update") } }
+  override func didEvaluateActions() { if steps.count < 6 { steps.append("actions") } }
+  override func didSimulatePhysics() { if steps.count < 6 { steps.append("physics") } }
+  override func didFinishUpdate() { if steps.count < 6 { steps.append("finish") } }
+  func didBegin(_ contact: SKPhysicsContact) { contacts += 1 }
+}
+
+@main struct SpriteKitTests {
+  @MainActor static func main() {
+    func near(_ a: CGFloat, _ b: CGFloat, _ by: CGFloat, _ what: String) { check(abs(a - b) <= by, "\(what): \(a), not \(b)") }
+    func wait(_ seconds: Double) { for _ in 0..<Int(seconds * 60) { clock(1.0 / 60) } }
+
+    // The tree
+    let parent = SKNode(), child = SKNode(), leaf = SKNode()
+    parent.position = CGPoint(x: 100, y: 0); parent.zRotation = .pi / 2; child.position = CGPoint(x: 10, y: 0); child.name = "child"; leaf.name = "leaf"
+    parent.addChild(child); child.addChild(leaf)
+    let root = SKNode(); root.addChild(parent)
+    let place = root.convert(.zero, from: child); near(place.x, 100, 0.001, "x"); near(place.y, 10, 0.001, "y")
+    check(root.childNode(withName: "//leaf") === leaf && root.childNode(withName: "leaf") == nil, "search")
+    var found = 0; root.enumerateChildNodes(withName: "//*") { _, _ in found += 1 }; same(found, 3, "everything")
+    child.removeFromParent(); check(child.parent == nil && parent.children.isEmpty, "removed")
+
+    // The scene, one frame after another
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 400)), view = SKView(frame: window.bounds)
+    window.addSubview(view); window.isHidden = false
+    let scene = Game(size: CGSize(width: 100, height: 200)); scene.scaleMode = .aspectFill
+    let corner = SKSpriteNode(color: .red, size: CGSize(width: 10, height: 10)); corner.position = CGPoint(x: 5, y: 195); scene.addChild(corner)
+    let ground = SKNode(); ground.physicsBody = SKPhysicsBody(edgeFrom: CGPoint(x: 0, y: 20), to: CGPoint(x: 100, y: 20)); scene.addChild(ground)
+    let ball = SKShapeNode(circleOfRadius: 5); ball.position = CGPoint(x: 50, y: 60); ball.physicsBody = SKPhysicsBody(circleOfRadius: 5)
+    ball.physicsBody?.contactTestBitMask = .max; ball.physicsBody?.restitution = 0; scene.addChild(ball)
+    let runner = SKNode(); scene.addChild(runner); var order: [Int] = []
+    runner.run(.sequence([.moveBy(x: 30, y: 0, duration: 0.2), .run { order.append(1) }, .group([.wait(forDuration: 0.1), .run { order.append(2) }]), .removeFromParent()])) { order.append(3) }
+    let spinner = SKNode(); scene.addChild(spinner); spinner.run(.repeatForever(.rotate(byAngle: 1, duration: 0.1)), withKey: "spin")
+    view.presentScene(scene); check(scene.view === view, "shown")
+    wait(1.2)
+    same(Array(scene.steps.prefix(5)), ["moved", "update", "actions", "physics", "finish"], "order of a frame")
+    same(order, [1, 2, 3], "order of actions"); near(runner.position.x, 30, 0.01, "moved"); check(runner.parent == nil, "removed itself")
+    check(spinner.zRotation > 2 && spinner.action(forKey: "spin") != nil, "spins"); spinner.removeAllActions(); check(!spinner.hasActions(), "stopped")
+    near(ball.position.y, 25, 1, "rests on the ground"); same(scene.contacts, 1, "one contact"); check(ball.physicsBody!.allContactedBodies().contains(ground.physicsBody!), "touches")
+
+    // Points and pixels
+    let top = scene.convertPoint(toView: CGPoint(x: 5, y: 195)); near(top.x, 10, 0.01, "view x"); near(top.y, 10, 0.01, "view y")
+    check(scene.atPoint(CGPoint(x: 5, y: 195)) === corner && scene.nodes(at: CGPoint(x: 50, y: 150)).isEmpty, "at a point")
+    let picture = view.texture(from: corner); same(picture?.size(), CGSize(width: 10, height: 10), "picture of a node")
+
+    view.touchesMoved([], with: nil); scene.touchesMoved([], with: nil)  // goes up to the window, not round in circles
+
+    // Impulses: a body of 150 points square weighs density × 1 m²
+    let box = SKPhysicsBody(rectangleOf: CGSize(width: 150, height: 150)); near(box.mass, 1, 0.01, "mass")
+
+    // A body follows its node's scale: a ball twice as large rests higher
+    let big = SKNode(); big.position = CGPoint(x: 20, y: 60); big.physicsBody = SKPhysicsBody(circleOfRadius: 5); big.setScale(2); scene.addChild(big); wait(1)
+    near(big.position.y, 30, 1, "a scaled body")
+
+    // A scene file
+    guard let loaded = SKScene(fileNamed: "Small"), let ship = loaded.childNode(withName: "ship") as? SKSpriteNode else { check(false, "no scene file"); finish("SpriteKit") }
+    same(loaded.size, CGSize(width: 320, height: 480), "size"); same(loaded.anchorPoint, CGPoint(x: 0.5, y: 0.5), "anchor"); same(loaded.scaleMode, .aspectFill, "scale mode")
+    same(ship.position, CGPoint(x: 10, y: 20), "position"); same(ship.size, CGSize(width: 30, height: 40), "sprite size"); same(ship.zPosition, 3, "z")
+    check(SKScene(fileNamed: "Missing") == nil && Game(fileNamed: "Small") != nil, "missing, and as a class of the app")
+
+    // Particles
+    let sparks = SKEmitterNode(); sparks.particleBirthRate = 100; sparks.particleLifetime = 1; sparks.particleSpeed = 50; sparks.numParticlesToEmit = 10
+    scene.addChild(sparks); sparks.advanceSimulationTime(0.5); view.presentScene(nil); check(scene.view == nil, "gone")
+    finish("SpriteKit")
+  }
+}

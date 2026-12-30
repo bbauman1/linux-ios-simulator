@@ -280,7 +280,7 @@ def main():
 class Generator:
     def __init__(self, infos, stage, gnustep, out):
         self.infos, self.stage, self.gnustep, self.outdir = infos, stage, gnustep, out
-        self.w = World(); self.out = []; self.selectors = {}; self.exports = []; self.functions = []; self.skipped = []; self.forwarders = 0
+        self.w = World(); self.out = []; self.selectors = {}; self.protocol_decls = []; self.exports = []; self.functions = []; self.skipped = []; self.forwarders = 0
         self.order = []          # class names, superclasses first
         self.getters = {}
         for h in stage.rglob("*.h"):
@@ -511,8 +511,8 @@ class Generator:
 
     def zero(self, t):
         if t.swift == "Void": return "return"
-        if t.optional: return "return nil"
-        return f"return {t.default}" if t.default else "fatalError(\"not implemented\")"
+        if t.optional: return "_simMissing(); return nil"
+        return f"_simMissing(); return {t.default}" if t.default else "fatalError(\"not implemented\")"
 
     def forwarder(self, owner, d, is_protocol):
         """C functions through which Objective-C reaches an app's implementation. Returns _Entry expressions."""
@@ -579,7 +579,7 @@ class Generator:
         self.line(f"{iso}public protocol {name}: {', '.join(above) or 'NSObjectProtocol'} {{")
         for d in decls:
             if d.kind == "var": self.line(f"  var {d.name}: {d.type.swift} {{ get{' set' if d.settable else ''} }}")
-            else: self.line(f"  {'@MainActor ' if d.name in MAIN_METHODS else ''}func {d.shown}({', '.join(p.declare(False).replace('@_implicitSelfCapture ', '') for p in d.params)}) -> {d.ret.swift}")
+            else: self.line(f"  {'@MainActor ' if d.name in MAIN_METHODS else ''}func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift}")
         self.line("}")
         self.line(f"extension {name} {{")
         for d in decls:
@@ -587,6 +587,7 @@ class Generator:
             if d.kind == "var": self.line(f"  public var {d.name}: {d.type.swift} {{ get {{ {self.zero(d.type)} }}{' set {}' if d.settable else ''} }}")
             else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {self.zero(d.ret)} }}")
         self.line("}")
+        self.protocol_decls.append((name, decls))
         entries = [x for d in decls for x in self.forwarder(name, d, True)]
         self.protocol_tables.append((name, entries))
         # A stand-in for private objects of the framework
@@ -853,6 +854,8 @@ class Generator:
             + "static const void *const kGlobals[] = {" + ", ".join(f"&{n}" for n in self.exports) + "};\nconst void *so_global(long i) { return kGlobals[i]; }\n"
             + "static void *const kFunctions[] = {" + ", ".join(f"(void *){n}" for n in self.functions) + "};\nvoid *so_function(long i) { return kFunctions[i]; }\n")
         table = {n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.class_decls.items()}
+        # The optional methods of delegates, for calls such as delegate.done?(self)
+        table["?"] = {d.name: "Void" if d.ret.swift == "Void" else "value" for n, ds in self.protocol_decls for d in ds if d.kind == "func" and d.optional}
         (self.outdir / "selectors.json").write_text(json.dumps({k: v for k, v in table.items() if v}, indent=1, sort_keys=True))
         (self.outdir / "skipped.txt").write_text("\n".join(sorted(set(self.skipped))) + "\n")
         print(f"{len(self.w.classes)} classes, {len(self.w.protocols)} protocols, {len(names)} selectors, {len(set(self.skipped))} skipped")

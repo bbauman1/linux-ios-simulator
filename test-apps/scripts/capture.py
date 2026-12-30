@@ -106,11 +106,11 @@ class Runner:
     def tap(self, key, text):
         n = self.find(key, text)
         f = n["frame"]
-        # A SwiftUI toggle's frame is the whole row, but only the switch at its trailing end reacts.
+        # A SwiftUI toggle's frame is the whole row, but only the switch at its trailing end reacts. It misses some shorter taps.
         toggle = n["type"] in ("CheckBox", "Switch")
         x = f["x"] + ((32 if self.rtl else f["width"] - 32) if toggle else f["width"] / 2)
         self.axe("tap", "-x", round(x, 1), "-y", round(f["y"] + f["height"] / 2, 1),
-                 "--tap-style", "physical" if toggle else "automatic")
+                 *(["--tap-style", "physical", "--hold", 0.1] if toggle else ["--tap-style", "automatic"]))
 
     def stop_clip(self):
         clip, self.clip = self.clip, None

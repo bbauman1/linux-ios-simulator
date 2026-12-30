@@ -41,6 +41,11 @@ final class Page: UIViewController {
             check("made by UIKit", row?.text == "row")
             withExtendedLifetime(cell) {}
         }
+        // UIKit's own weak references: a view knows its controller, until the controller goes away
+        func viewOf(_ c: UIViewController) -> UIView { let v = c.view!; check("next responder", v.next === c); return v }
+        let (plain, own) = autoreleasepool { (viewOf(UIViewController()), viewOf(Page())) }
+        plain.backgroundColor = .red; own.backgroundColor = .red
+        check("controller gone", plain.next == nil && own.next == nil)
         // UIKit gave the button its label before Swift saw it. The label must stay, and the button must still go away.
         weak var button: UIView?
         autoreleasepool {

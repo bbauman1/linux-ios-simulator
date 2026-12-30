@@ -54,6 +54,13 @@ extension Image {
     nonisolated public func antialiased(_ isAntialiased: Bool) -> Image { self }
 }
 
+extension EnvironmentValues {
+    /// Forward and backward arrows point along the reading direction.
+    func directed(_ symbol: String) -> String {
+        guard layoutDirection == .rightToLeft, symbol.hasPrefix("chevron.") || symbol.hasPrefix("arrow") else { return symbol }
+        return symbol.split(separator: ".").map { $0 == "forward" ? "left" : $0 == "backward" ? "right" : $0 }.joined(separator: ".")
+    }
+}
 extension Image {
     /// The image as part of a text. Symbols sit on its baseline, others stand on it.
     func inline(_ font: ResolvedFont, _ paint: Paint, _ env: EnvironmentValues) -> ResolvedText.InlineImage? {
@@ -61,7 +68,7 @@ extension Image {
         let tint = renderingMode == .template ? paint : nil
         switch source {
         case .system(let name):
-            let request = SymbolRequest(name: name, font: font, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2), side = (font.size * 1.2).rounded()
+            let request = SymbolRequest(name: env.directed(name), font: font, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2), side = (font.size * 1.2).rounded()
             let metrics = host.symbolMetrics(request) ?? SymbolMetrics(size: CGSize(width: side, height: side), baseline: side / 5)
             return .init(source: .system(request), drawing: ImageDrawing(tint: renderingMode == .original ? nil : paint), size: metrics.size, baseline: metrics.baseline)
         case .named(let name):
@@ -88,7 +95,7 @@ extension Image: PrimitiveView {
                 let resolved = font.resolve(in: env)
                 // Tab bars prefer the filled form of a symbol.
                 let filled = name + ".fill", usesFilled = env.isTabLabel && !name.hasSuffix(".fill") && node.host.hasSymbol(filled)
-                let request = SymbolRequest(name: usesFilled ? filled : name, font: resolved, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2)
+                let request = SymbolRequest(name: env.directed(usesFilled ? filled : name), font: resolved, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2)
                 if let metrics = node.host.symbolMetrics(request) {
                     natural = metrics.size
                     baseline = metrics.baseline

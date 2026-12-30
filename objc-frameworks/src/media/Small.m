@@ -100,3 +100,23 @@ const CFStringRef kVTProfileLevel_HEVC_Main_AutoLevel = (__bridge CFStringRef) @
 #define K(name) NSString *const name = @ #name;
 K(CTServiceRadioAccessTechnologyDidChangeNotification) K(CTRadioAccessTechnologyGPRS) K(CTRadioAccessTechnologyEdge) K(CTRadioAccessTechnologyWCDMA) K(CTRadioAccessTechnologyHSDPA)
 K(CTRadioAccessTechnologyHSUPA) K(CTRadioAccessTechnologyLTE) K(CTRadioAccessTechnologyCDMA1x) K(CTRadioAccessTechnologyCDMAEVDORev0) K(CTRadioAccessTechnologyCDMAEVDORevA) K(CTRadioAccessTechnologyCDMAEVDORevB) K(CTRadioAccessTechnologyeHRPD) K(CTRadioAccessTechnologyNRNSA) K(CTRadioAccessTechnologyNR)
+
+@implementation AVPictureInPictureVideoCallViewController
+@end
+@implementation AVPictureInPictureControllerContentSource
+- (instancetype)initWithPlayerLayer:(AVPlayerLayer *)l { if (self = [super init]) _playerLayer = l; return self; }
+- (instancetype)initWithSampleBufferDisplayLayer:(AVSampleBufferDisplayLayer *)l playbackDelegate:(id)d { if (self = [super init]) _sampleBufferDisplayLayer = l; return self; }
+- (instancetype)initWithActiveVideoCallSourceView:(UIView *)v contentViewController:(AVPictureInPictureVideoCallViewController *)c { if (self = [super init]) _activeVideoCallSourceView = v; return self; }
+@end
+@implementation AVPictureInPictureController
++ (BOOL)isPictureInPictureSupported { return NO; }
+- (instancetype)initWithPlayerLayer:(AVPlayerLayer *)l { return nil; }
+- (instancetype)initWithContentSource:(AVPictureInPictureControllerContentSource *)s { if (self = [super init]) _contentSource = s; return self; }
+- (AVPlayerLayer *)playerLayer { return _contentSource.playerLayer; }
+- (BOOL)isPictureInPicturePossible { return NO; }
+- (BOOL)isPictureInPictureActive { return NO; }
+- (BOOL)isPictureInPictureSuspended { return NO; }
+- (void)startPictureInPicture {}
+- (void)stopPictureInPicture {}
+- (void)invalidatePlaybackState {}
+@end

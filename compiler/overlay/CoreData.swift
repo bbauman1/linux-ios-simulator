@@ -73,3 +73,6 @@ private func relationship(_ type: AnyClass, _ name: String) {
   add(type, "replaceObjectIn\(name)AtIndex:withObject:", { $0._changeManagedRelationship("replace" + name, ["at": $1, "with": $2]) } as @convention(block) (Object, Int, AnyObject) -> Void, "v@:q@")
   add(type, "replace\(name)AtIndexes:with\(name):", { $0._changeManagedRelationship("replace" + name, ["at": $1, "with": $2]) } as @convention(block) (Object, NSIndexSet, AnyObject) -> Void, "v@:@@")
 }
+
+/// What frameworks/ calls an object that answers for many. GNUstep's expressions only need its value(forKey:).
+protocol _KeyValueGroup { var _members: [Any] { get } }
