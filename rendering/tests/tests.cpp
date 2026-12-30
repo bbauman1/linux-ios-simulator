@@ -3325,6 +3325,47 @@ static void long_shapes() {
     CHECK(far < 2000 && drawn > 1000000);  // Skia has two ways, for shapes with few and with many edges per row
 }
 // Glass and materials that don't need each other's pixels are drawn at the same time. Drawn one by one, they have to look the same.
+// Glass and materials on a page with round corners look the same in a frame, on several cores, as drawn straight into a bitmap.
+static void reading_in_round_clips() {
+    const int w = 600, h = 900;
+    for (int slanted = 0; slanted < 2; slanted++) {
+        std::vector<uint8_t> pixels[2];
+        for (int frame = 0; frame < 2; frame++) {
+            pixels[frame].resize(w * h * 4);
+            SrContext *c = frame ? sr_context_create_frame_on(pixels[1].data(), w, h, w * 4, 1) : sr_context_create_bitmap_on(pixels[0].data(), w, h, w * 4, SR_PIXELS_RGBA, 1);
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 0.9, 1));
+            sr_context_fill_rect(c, sr_rect(0, 0, w, h));
+            for (int i = 0; i < 24; i++) sr_context_set_fill_color(c, sr_rgba(i % 3 / 2.0, i % 4 / 3.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(i * 97 % w, i * 61 % h, 90, 70));
+            SrPath *page = sr_path_create();
+            sr_path_add_rounded_rect(page, sr_rect(20, 20, 560, 860), 60, 60);
+            if (slanted) sr_path_move(page, 300, 890), sr_path_line(page, 340, 860), sr_path_line(page, 260, 860), sr_path_close(page);
+            sr_context_clip_path(c, page, false);
+            sr_release(page);
+            const auto glass = [&](SrRect r, double alpha) {
+                const SrGlassShape shape = {r, 30};
+                const SrGlassStyle style = {SR_GLASS_REGULAR, false, {0, 0, 0, 0}, 0};
+                sr_context_fill_glass(c, &shape, 1, &style, alpha, nullptr);
+            };
+            glass(sr_rect(120, 200, 360, 300), 1);  // all of it stays
+            glass(sr_rect(10, 10, 300, 160), 0.7);  // over a corner
+            glass(sr_rect(380, 560, 300, 300), 1);  // over a side
+            SrMaterial m = sr_material_system(SR_MATERIAL_REGULAR, false);
+            for (SrRect r : {sr_rect(150, 540, 200, 180), sr_rect(0, 760, 500, 140)}) {
+                SrPath *path = sr_path_create();
+                sr_path_add_rect(path, r);
+                sr_context_fill_material(c, path, false, &m, 1);
+                sr_release(path);
+            }
+            sr_context_flush(c);
+            sr_release(c);
+        }
+        int most = 0, many = 0;
+        for (size_t i = 0; i < pixels[0].size(); i++) { const int d = std::abs(pixels[0][i] - pixels[1][i]); most = std::max(most, d); many += d > 2; }
+        CHECK(most <= 8 && many < 200);
+        if (std::getenv("SHOW")) std::printf("round clip: at most %d, %d over 2\n", most, many);
+    }
+}
+
 static void reading_together() {
     const int w = 600, h = 900;
     int differ = 0;
@@ -4187,6 +4228,7 @@ int main() {
     backdrop_in_a_fade();
     drawn_later();
     reading_together();
+    reading_in_round_clips();
     carried_on();
     long_shapes();
     gradient_rows();
