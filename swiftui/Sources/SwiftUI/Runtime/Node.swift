@@ -122,11 +122,17 @@ class Node {
 
     /// The keys that this node or one below it sets, as bits.
     private var preferencesBelow: UInt64 = 0
+    /// While only one of a node's children counts, by the node. See `ShownScreens`.
+    static var onlyChild: [ObjectIdentifier: Node] = [:]
+    private func counts(_ child: Node, _ bit: UInt64) -> Bool {
+        guard child.preferencesBelow & bit != 0 else { return false }
+        return Node.onlyChild.isEmpty || Node.onlyChild[ObjectIdentifier(self)].map { $0 === child } ?? true
+    }
 
     func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
         var result: K.Value?
         let bit = preferenceBit(key)
-        for child in children where child.preferencesBelow & bit != 0 {
+        for child in children where counts(child, bit) {
             guard let next = child.preference(key) else { continue }
             if var value = result {
                 K.reduce(value: &value) { next }
@@ -141,7 +147,7 @@ class Node {
     func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] {
         let bit = preferenceBit(key)
         var result: [Int] = []
-        for child in children where child.preferencesBelow & bit != 0 { result += child.preferenceRevisions(key) }
+        for child in children where counts(child, bit) { result += child.preferenceRevisions(key) }
         return result
     }
     /// This node sets the preference. Nodes above remember it, so that lookups go only where they can find something. That
