@@ -50,7 +50,7 @@ open class JSValue: NSObject, @unchecked Sendable {
   open var isDate: Bool { kind == js_date }
 
   private func truth(_ body: () -> Int32) -> Bool { context.use(jobs: true) { let answer = body(); if answer < 0 { context.failed() }; return answer > 0 } }
-  open func isEqual(to value: Any!) -> Bool { let other = JSValue(object: value, in: context)!; return truth { js_equal(c, raw, other.raw, true) } }
+  /*override*/ open func isEqual(to value: Any!) -> Bool { let other = JSValue(object: value, in: context)!; return truth { js_equal(c, raw, other.raw, true) } }
   open func isEqualWithTypeCoercion(to value: Any!) -> Bool { let other = JSValue(object: value, in: context)!; return truth { js_equal(c, raw, other.raw, false) } }
   open func isInstance(of value: Any!) -> Bool { let other = JSValue(object: value, in: context)!; return truth { js_instance_of(c, raw, other.raw) } }
 

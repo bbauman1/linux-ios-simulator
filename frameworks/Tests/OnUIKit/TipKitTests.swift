@@ -81,10 +81,10 @@ final class Heard: @unchecked Sendable { var statuses: [Tips.Status] = []; var a
     popover.imageSize = CGSize(width: 24, height: 24); popover.popoverPresentationController?.permittedArrowDirections = .down
     same(popover.modalPresentationStyle, .popover, "popover"); check(popover.preferredContentSize.width > 40 && popover.preferredContentSize.width <= 320 && popover.preferredContentSize.height > 40, "size \(popover.preferredContentSize)")
     Tips.showTipsForTesting([])
-    root.present(popover, animated: false); soon("presented") { root.presentedViewController === popover && popover.view.window != nil }
+    root.present(popover, animated: false, completion: nil); soon("presented") { root.presentedViewController === popover && popover.view.window != nil }
     window.layoutIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.3))
     let place = popover.view.convert(popover.view.bounds, to: window); check(place.maxY <= 400 && place.minY > 0, "above the button \(place)")
-    root.dismiss(animated: false); soon("away") { root.presentedViewController == nil }; soon("shown once, which is all") { once.status == .invalidated(.displayCountExceeded) }
+    root.dismiss(animated: false, completion: nil); soon("away") { root.presentedViewController == nil }; soon("shown once, which is all") { once.status == .invalidated(.displayCountExceeded) }
     group.currentTip?.invalidate(reason: .tipClosed); for _ in 0..<100 where group.currentTip?.id != "b" { try await Task.sleep(for: .milliseconds(20)) }
     same(group.currentTip?.id, "b", "the group moves on"); view.removeFromSuperview()
     await PlainTip(id: "a").resetEligibility(); same(PlainTip(id: "a").status, .available, "as new")

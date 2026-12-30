@@ -9,7 +9,9 @@ func _missing<T>(_ what: String = #function) -> T { fatalError("PencilKit: \(wha
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 open class PKCanvasView: UIScrollView {
+  #if !SIM_OBJC_RUNTIME   // Otherwise it is the scroll view's, which a PKCanvasViewDelegate fits too.
   open weak var delegate: (any PKCanvasViewDelegate)? = nil
+  #endif
   private var _tool: (any PKTool)?; open var tool: any PKTool { get { _tool ?? _missing() } set { _tool = newValue } }
   open var isRulerActive: Bool = false
   open var allowsFingerDrawing: Bool = false
