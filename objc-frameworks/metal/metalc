@@ -118,8 +118,9 @@ class Branches:
     is left in it. What is assigned inside keeps its old value for all others. `gone` are the pixels that have returned.
     Functions in `passes` are told by their last argument which pixels ask."""
 
-    def __init__(self, arrays, textures, impure, returns, passes, entry):
+    def __init__(self, arrays, textures, impure, returns, passes, entry, fixed=()):
         self.arrays, self.textures, self.impure, self.returns, self.passes, self.entry = arrays, textures, impure, returns, passes, entry
+        self.fixed = fixed  # function constants: alike for all pixels
         self.region, self.count, self.scopes, self.loops = 0, 0, [{}], []
         self.returned = 0
         self.switches = set()  # the numbers in `loops` that are switches: a break leaves them, a continue doesn't
@@ -140,6 +141,12 @@ class Branches:
     def new(self):
         self.count += 1
         return self.count
+
+    def settled(self, ts):
+        """Whether a condition consists of function constants alone, so that all pixels go the same way."""
+        words = [w for w in ts if not blank(w)]
+        return any(w in self.fixed for w in words) and all(
+            w in self.fixed and self.where(w) == -1 or w in ("is_function_constant_defined", "true", "false") or re.fullmatch(r"\d+[uU]?|[()!&|=<>]+", w) for w in words)
 
     def where(self, name):
         return next((s[name] for s in reversed(self.scopes) if name in s), -1)
@@ -194,6 +201,12 @@ class Branches:
             if ts[a] != "(":
                 raise Problem("if constexpr")
             end, n = closing(ts, a), self.new()
+            if self.settled(ts[a + 1:end]):
+                yes, i = self.inner(ts, end + 1, False)
+                no, k = "", solid(ts, i)
+                if k < len(ts) and ts[k] == "else":
+                    no, i = self.inner(ts, k + 1, False)
+                return f"if ({''.join(ts[a + 1:end])}) {{ {yes} }}" + (f" else {{ {no} }}" if no else ""), i
             condition = self.expression(ts[a + 1:end])
             returns = self.returned
             yes, i = self.inner(ts, end + 1)
@@ -507,6 +520,8 @@ class Branches:
         if k >= len(ts):
             raise Problem("a ? without its :")
         condition, yes, no = "".join(ts[begin:at]), self.choice(ts[at + 1:k]), self.choice(ts[k + 1:])
+        if self.settled(tokens(condition)):
+            return "".join(ts[:begin]) + f" tm_either({condition}, [&]() {{ return {yes}; }}, [&]() {{ return {no}; }})"
         if "[" in yes + no:  # one of the places may be outside
             return "".join(ts[:begin]) + f" {condition} ? {yes} : {no}"
         return "".join(ts[:begin]) + f" tm_choose({condition}, {yes}, {no})"
@@ -816,6 +831,12 @@ class Library:
         end = closing(ts, after)
         return solid(ts, after + 1) != end and ts[solid(ts, end + 1)] in ";,"
 
+    def alike(self, kind):
+        """The type of a function constant. Where numbers hold eight pixels, it stays a single one: it is alike for all."""
+        if self.plain and kind not in ("bool", "int", "uint", "float"):
+            raise Problem(f"a function constant of the type {kind}")
+        return f"tm_same_{kind}" if self.plain else kind
+
     def constant(self, ts, i, depth, out):
         """`constant float x = 1` at file scope, a function constant, or a pointer or reference."""
         end = i
@@ -825,7 +846,7 @@ class Library:
         if depth == 0 and "function_constant" in found:
             index, kind, name = number(found["function_constant"]), join(rest[:-1]), rest[-1]
             self.constants.append((index, kind, name))
-            out.append(f"static thread_local {kind} {name}; static thread_local bool tm_has_{name}")
+            out.append(f"static thread_local {self.alike(kind)} {name}; static thread_local {self.alike('bool')} tm_has_{name}")
             return end, False
         if depth == 0 and ts[end] == "=" and "[" not in rest:  # worked out from function constants
             stop = end
@@ -836,9 +857,14 @@ class Library:
                 kind, name = join([t for t in rest[:-1] if t not in ("const", "constexpr")]), rest[-1]
                 value = Library(plain=True).rewrite("".join(ts[end + 1:stop]), "")
                 self.computed.append((kind, name, value))
-                out.append(f"static thread_local {kind} {name}")
+                out.append(f"static thread_local {self.alike(kind)} {name}")
                 return stop, False
         after = ts[solid(ts, i + 1)]
+        if self.plain and depth == 0 and ts[end] == "=" and join([t for t in rest[:-1] if t != "const"]) in ("int", "uint"):  # as an array's size, for one
+            stop = ts.index(";", end)
+            if all(blank(t) or re.fullmatch(r"\d+[uU]?|0[xX][\da-fA-F]+[uU]?|[-+*/()]|<<|>>", t) for t in ts[end + 1:stop]):
+                out.append("constexpr")
+                return i + 1, True
         out.append("" if after == "const" else "const")
         return i + 1, depth > 0 or "[" in rest or ts[end] in "),"
 
@@ -1078,9 +1104,10 @@ class Library:
             arg = f"tm_samplers_argument{{a->samplers + {k}}}" if many else f"sampler(a->samplers[{k}] ? *a->samplers[{k}] : TMSampler{{}})"
         return arg
 
-    def prepare(self):
-        return ("".join(f"  tm_has_{n} = a->constants[{i}]; if (tm_has_{n}) {n} = *(const {k} *)a->constants[{i}];\n" for i, k, n in self.constants)
-                + "".join(f"  {n} = {v};\n" for _, n, v in self.computed))
+    def prepare(self, words=None):
+        """Function constants get their values. `words`: only those that are among them."""
+        return ("".join(f"  tm_has_{n} = a->constants[{i}]; if (tm_has_{n}) {n} = *(const {k} *)a->constants[{i}];\n" for i, k, n in self.constants if words is None or n in words)
+                + "".join(f"  {n} = {v};\n" for _, n, v in self.computed if words is None or n in words))
 
     def vertex(self, name, result, parameters, _):
         args = []
@@ -1190,7 +1217,7 @@ class Library:
             stores += f" depths[i] = {depth};"
         if mask:
             stores += f" if (!({mask} >> s->sample & 1)) live[i] = 0;"
-        eight = not reads and not depth and not mask and "<" not in self.call and not (self.constants or self.computed)
+        eight = not reads and not depth and not mask and "<" not in self.call
         text = f"static void {'tm_one_' if eight else 'tm_f_'}{name}(const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live) {{\n{self.prepare()}{vertices}"
         if reads:
             text += "  auto before = [&](int X) { return s->before + (X < s->x ? 0 : X - s->x >= s->count ? s->count - 1 : X - s->x) * 8 * 4; };\n"
@@ -1218,10 +1245,12 @@ class Library:
         text += f"  if (tm_now.levels) {{\n{slow}  }} else {{\n{fast}  }}\n" if slow and fast else slow or fast
         text += "  tm_now.levels = false;\n}\n"
         if eight:
+            # Where function constants may leave the derivatives out, blocks of four by two wait until one asks.
+            lazily = f"{' || '.join(levels) or 'false'}, true" if self.constants else "true"
             self.shaders[name] = (result, parameters)
             text += (f'extern "C" __attribute__((weak)) void TM_FILE(tm_eight_{name})(const TMArguments *, const TMSpan *, volatile int *, float *, uint8_t *, bool);\n'
                      f"static void tm_f_{name}(const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live) {{\n"
-                     f"  if (TM_FILE(tm_eight_{name}) && s->count >= 8) tm_fragments(TM_FILE(tm_eight_{name}), tm_one_{name}, a, s, colors, depths, live, {'true' if derived == 'always' else ' || '.join(levels) or 'false'});\n"
+                     f"  if (TM_FILE(tm_eight_{name}) && s->count >= 8) tm_fragments(TM_FILE(tm_eight_{name}), tm_one_{name}, a, s, colors, depths, live, {lazily if derived == 'always' else ' || '.join(levels) or 'false'});\n"
                      f"  else tm_one_{name}(a, s, colors, depths, live);\n}}\n")
         return text, f'{{"{name}", TMFragment, 0, -1, -1, nullptr, {targets}, {int(bool(depth))}, tm_f_{name}, .more = &tm_more_{name}}}'
 
@@ -1248,7 +1277,7 @@ class Library:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
             args.append(arg)
         waits = self.call.split("<")[0] in self.uses(("threadgroup_barrier", "simdgroup_barrier", "quadgroup_barrier"))
-        eight = not waits and not locals_ and "<" not in self.call and not (self.constants or self.computed)
+        eight = not waits and not locals_ and "<" not in self.call
         text = (f"static void tm_k_{name}(const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads) {{\n{self.prepare()}{locals_}"
                 "  auto run = [&](uint32_t i) __attribute__((always_inline)) {\n"
                 "    uint32_t p[3] = {i % size[0], i / size[0] % size[1], i / size[0] / size[1]}, at[3];\n"
@@ -1348,9 +1377,9 @@ class Library:
             names = {t for t in words[1:3] if re.match(r"[A-Za-z_]", t)}
             if words[0] == "typedef" or "}" in words:
                 names |= {t for t in words[-3:] if re.match(r"[A-Za-z_]", t)}
+            if "enum" in kinds:
+                names |= {t for t in words if re.match(r"[A-Za-z_]", t)} - {"enum", "class", "uint", "int"}
             return names, text
-        if "enum" in kinds:
-            names |= set(words)
         end = min((words.index(t) for t in ("(", "=", "[", ";") if t in words), default=1)
         return {words[end - 1]}, text
 
@@ -1409,7 +1438,7 @@ class Library:
                 words |= set(re.findall(r"[A-Za-z_]\w*", everything[k][1]))
         self.entry_name, self.single = name, set()
         texts = [self.followed(everything[k][1]) for k in sorted(wanted)]
-        ahead = {m[1] for t in texts for m in [re.match(r"[^={}();]*?(\w+)\s*\([^{}]*\)\s*;\s*$", t.strip())] if m}
+        ahead = {m[1] for t in texts for m in [re.match(r"[^={}();]*?(\w+)\s*\([^{}]*\)\s*;\s*$", t.strip())] if m and not re.search(r"\bsampler\s+\w+\s*\(", t)}
         for missing in ahead - {m[1] for t in texts for m in re.finditer(r"(\w+)\s*\([^{};]*\)\s*(?:const\s*)?\{", t)}:
             raise Problem(f"{missing} is defined in another file")
         if branches:
@@ -1419,7 +1448,13 @@ class Library:
         kinds = "|".join(f"{t}[234]?" for t in ("float", "half", "int", "uint"))
         body = re.sub(rf"\b(device|constant)\s+(?:const\s+)?({kinds})\s*(?:const\s*)?\*\s*(?:const\b\s*)?(\w+)", r"tm_Array_\2 \3", body)
         body = re.sub(rf"\b(device|constant)\s+(?:const\s+)?({kinds})\s+(\w+)\s*\[\s*\]", r"tm_Array_\2 \3", body)
+        rows = "|".join(sorted(map(re.escape, self.structs), key=len, reverse=True))
+        self.rows = set()
+        if rows:
+            body = re.sub(rf"\b(?:device|constant)\s+(?:const\s+)?({rows})\s*(?:const\s*)?\*\s*(?:const\b\s*)?(\w+)", lambda m: (self.rows.add(m[1]), f"tm_Rows_{m[1]} {m[2]}")[1], body)
+        body = re.sub(r'^(#[^\n"]*"[^\n"]*")[ \d]+$', r"\1", body, flags=re.M)  # which file included which no longer fits
         body = eight(Library(plain=True).rewrite(discards(body), name))
+        body = "".join(f"struct {n}; typedef Rows<{n}> tm_Rows_{n};\n" for n in sorted(self.rows)) + body
         body = re.sub(r"\bfor\s*\(", '_Pragma("clang loop unroll(full)") for (', body)
         return body, words
 
@@ -1442,6 +1477,7 @@ class Library:
     def branching(self, texts):
         """Functions whose pixels can go different ways, where that can be written. The others stay as they are."""
         self.entry = self.entry_name
+        fixed = {n for _, _, n in self.constants} | {n for _, n, _ in self.computed}
         impure_calls = {"sincos", "modf", "frexp", "atomic_store_explicit"}
         found, impure = [], {"sincos", "modf", "frexp", "atomic_store_explicit"}
         for k, text in enumerate(texts):
@@ -1495,7 +1531,7 @@ class Library:
                     returns = returns[returns.rindex(")") + 1:].strip()
                 try:
                     given = "".join(ts[opening + 1:end])
-                    text = Branches(arrays, textures, impure - passes, returns, passes, name == entry).function(ts[opening + 1:end], ts[body:])
+                    text = Branches(arrays, textures, impure - passes, returns, passes, name == entry, fixed).function(ts[opening + 1:end], ts[body:])
                     mask = "i8 tm_on" if name in ahead else "i8 tm_on = ~(i8)0"
                     done[k] = "".join(ts[:opening + 1]) + (f"{given}, {mask}" if given.strip() not in ("", "void") else mask) + ")" + "".join(ts[end + 1:body]) + text + "\n"
                 except (Problem, IndexError, StopIteration) as problem:
@@ -1554,6 +1590,7 @@ class Library:
         out += "}\n"
         for n in order:
             out += f"TM_IN void spread({n} &o, const tm_plain::{n} &p) {{ {' '.join(f'spread(o.{f}, p.{f});' for _, f, _, _ in self.structs[n])} }}\n"
+            out += f"TM_IN void tm_row({n} &o, const void *p, int i) {{ spread(o, ((const tm_plain::{n} *)p)[i]); }}\n" if n in self.rows else ""
         return out
 
     def order(self, names):
@@ -1575,8 +1612,6 @@ class Library:
         """C++ for one fragment function on eight pixels. Problem where that isn't possible."""
         result, parameters = self.shaders[name]
         body, words = self.needed(text, name, branches)
-        if words & ({n for _, _, n in self.constants} | {n for _, n, _ in self.computed}):
-            raise Problem("it depends on function constants")
         if words & {"alignas", "__attribute__", "union"}:
             raise Problem("a struct may have another layout")
         parameters = [(found, [t for t in rest if t != "*"] if rest[-1] in self.single else rest) for found, rest in parameters]
@@ -1590,7 +1625,9 @@ class Library:
                 for of, field, size, at in self.structs[stage]:
                     if "position" in at:
                         inputs += f"    in.{field} = place;\n"
-                    elif "point_size" in at or "render_target_array_index" in at or any("no_perspective" in a or "sample" in a for a in at):
+                    elif "point_size" in at:
+                        inputs += f"    in.{field} = F(s.pointSize);\n"
+                    elif "render_target_array_index" in at or any("no_perspective" in a or "sample" in a for a in at):
                         raise Problem(f"'{field}' is not supported")
                     elif "flat" in at or not re.fullmatch(r"(float|half)[234]?", of):
                         inputs += f"    spread(in.{field}, v0->{field});\n"
@@ -1608,6 +1645,8 @@ class Library:
             elif "buffer" in found and "constant" in rest and re.fullmatch(r"(float|int|uint)[234]?", kind[0]) and "*" in rest and len(kind) == 2:
                 before += f"  const int *a{k} = (const int *)a->buffers[{number(found['buffer'])}];\n"
                 call.append(f"{{a{k}}}")
+            elif self.table(found, rest, kind, call, structs):
+                pass
             else:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
         outputs = [("0", "r")]
@@ -1641,7 +1680,7 @@ class Library:
                 + NO_BODY + "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
                 + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)
                 + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const TMSpan *given, volatile int *done, float *colors, uint8_t *live, bool quads) {{\n'
-                f"  const TMSpan s = *given;\n  const f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  constexpr int targets = {targets};\n{before}" + square +
+                f"  const TMSpan s = *given;\n  const f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  constexpr int targets = {targets};\n{self.prepare(words)}{before}" + square +
                 "  for (int i = *done; i + 8 <= s.count; i += 8) {\n    *done = i;\n    uint64_t some;\n    memcpy(&some, live + i, 8);\n    if (!some) { *done = i + 8; continue; }\n"
                 + ("    tm_gone = 0;\n" if gone else "") +
                 "    const float y = s.y + .5f;\n    const f8 dx = lane + (float)i, x = lane + (float)(s.x + i) + .5f, iw = s.w + s.wX * dx, u = 1 / iw;\n"
@@ -1660,8 +1699,6 @@ class Library:
         body, words = self.needed(text, name, True)
         if name in self.stays:
             raise Problem(self.stays[name])
-        if words & ({n for _, _, n in self.constants} | {n for _, n, _ in self.computed}):
-            raise Problem("it depends on function constants")
         writes = any("device" in rest and "const" not in rest for _, rest in parameters)
         if words & {"alignas", "__attribute__", "union", "threadgroup", "atomic", "read_write", "threadgroup_barrier"} or any(w.startswith("atomic_") for w in words):
             raise Problem("it uses threadgroup memory, atomic numbers or textures that are read and written")
@@ -1687,9 +1724,18 @@ class Library:
         return (("#define TM_TOGETHER 1\n" if writes else "") + '#include "tapsim_metal_wide_draw.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
                 + NO_BODY + "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
                 + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)
-                + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *done) {{\n{before}'
+                + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *done) {{\n{self.prepare(words)}{before}'
                 "  for (int i = *done; i + 8 <= count; i += 8) {\n    *done = i;\n    const U x((u8){0, 1, 2, 3, 4, 5, 6, 7} + (at[0] + i));\n"
                 f"    {name}({', '.join(call)});\n    *done = i + 8;\n  }}\n}}\n}}\n")
+
+    def table(self, found, rest, kind, call, structs):
+        """`constant Style *styles`: structs that a function only reads."""
+        if "buffer" not in found or "*" not in rest or len(kind) != 2 or kind[0] not in self.rows or "device" in rest and "const" not in rest:
+            return False
+        structs.append(kind[0])
+        at = f"a->buffers[{number(found['buffer'])}]"
+        call.append(f"tm_Rows_{kind[0]}{{{at} ? {at} : (const void *)tm_nothing}}")
+        return True
 
     def uniform(self, found, rest, kind, k, call, structs):
         """A parameter that is alike for all pixels: what sets it is in uniform_text. None for any other."""
@@ -1705,7 +1751,7 @@ class Library:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
             self.uniform_text = f"  {kind[0] if kind[0] in self.structs else eight(kind[0])} a{k};\n  spread(a{k}, *(const {plain} *){where});\n"
             call.append(f"a{k}")
-        elif "texture" in found and kind[0] == "texture2d" and "array" not in rest and "[" not in rest:
+        elif "texture" in found and kind[0] in ("texture2d", "texture2d_array", "texturecube", "depth2d", "depth2d_array") and "array" not in rest and "[" not in rest:
             call.append(f"a->textures[{number(found['texture'])}]")
         elif "sampler" in found and "array" not in rest and "[" not in rest:
             self.uniform_text = f"  const sampler a{k}(a->samplers[{number(found['sampler'])}] ? *a->samplers[{number(found['sampler'])}] : TMSampler{{}});\n"
@@ -1756,12 +1802,17 @@ def eight(text):
     ts, out, i = tokens(text), [], 0
     while i < len(ts):
         t = ts[i]
-        m = re.fullmatch(r"(tm_Array_)?(float|half|int|uint|bool)([234])?(?:x([234]))?", t)
+        m = re.fullmatch(r"(tm_Array_|packed_(?=\w+[234]$))?(float|half|int|uint|bool)([234])?(?:x([234]))?", t)
         after = solid(ts, i + 1)
         if t == "template" and after < len(ts) and ts[after] == "<":  # its numbers stay plain
             end = angle(ts, after)
             out += ts[i:end + 1]
             i = end
+        elif t == "enum" and ":" in ts[i:i + 12]:  # the numbers behind it stay plain
+            end = ts.index(":", i)
+            out += ts[i:end + 1] + [" "]
+            i = solid(ts, end + 1)
+            out.append(ts[i])
         elif t == "constexpr":
             if after < len(ts) and ts[after] in ("int", "uint"):
                 out.append("constexpr " + ts[after])
@@ -1774,7 +1825,7 @@ def eight(text):
                 i = after
         elif m:
             kind = f"Mat<{m[3]}, {m[4]}>" if m[4] else f"V<{base[m[2]]}, {m[3]}>" if m[3] else base[m[2]]
-            out.append(f"Array<{kind}>" if m[1] else kind)
+            out.append(f"Array<{kind}>" if m[1] == "tm_Array_" else kind)
         elif t == "tm_make":
             out.append("make")
         elif t in ("vec", "tm_vec"):

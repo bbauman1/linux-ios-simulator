@@ -7,6 +7,7 @@
 #include "tapsim_metal_runtime.h"
 #define TM_IN __attribute__((always_inline)) inline
 
+extern "C" { extern __attribute__((visibility("hidden"))) thread_local bool tm_asked; }  // a derivative wants blocks of four by two
 namespace wide {
 constexpr int L = 8;
 typedef float f8 __attribute__((ext_vector_type(8)));
@@ -141,6 +142,7 @@ TM_OP(&, 0) TM_OP(|, 0) TM_OP(^, 0)
     typedef typename both<A, C>::E E; typename both<A, C>::M o; for (int i = 0; i < both<A, C>::N; i++) put(o, i, B((i8)(at<E>(a, i).v OP at<E>(b, i).v))); return o; }
 TM_CMP(<) TM_CMP(>) TM_CMP(<=) TM_CMP(>=) TM_CMP(==) TM_CMP(!=)
 // Both sides are worked out, as nothing in a shader minds.
+template <class A> TM_IN B truth(const A &a);
 template <class A, class C, TM_WHEN(of<A>::any && of<C>::any && of<A>::N == 1 && of<C>::N == 1 && (of<A>::wide || of<C>::wide))> TM_IN B operator&&(const A &a, const C &b) { return truth(a).v & truth(b).v; }
 template <class A, class C, TM_WHEN(of<A>::any && of<C>::any && of<A>::N == 1 && of<C>::N == 1 && (of<A>::wide || of<C>::wide))> TM_IN B operator||(const A &a, const C &b) { return truth(a).v | truth(b).v; }
 template <class A> TM_IN B truth(const A &a) { typedef typename of<A>::E E; if constexpr (of<A>::rank == 0) return B(a); else return a != E(0); }
@@ -331,6 +333,18 @@ template <class M, class A, class C> TM_IN auto tm_choose(const M &m, const A &a
   if constexpr (of<A>::any && of<C>::any) { typedef typename both<A, C>::T T; typedef typename both<A, C>::E E; T x, y; for (int i = 0; i < of<T>::N; i++) put(x, i, at<E>(a, i)), put(y, i, at<E>(b, i)); return tm_pick(tm_mask(m), x, y); }
   else return tm_pick(tm_mask(m), a, b);
 }
+// One of two, where a function constant decides for all pixels: the other isn't worked out.
+typedef bool tm_same_bool; typedef int tm_same_int; typedef unsigned tm_same_uint; typedef float tm_same_float;
+template <class A, class C> TM_IN auto tm_either(bool m, const A &a, const C &b) {
+  typedef decltype(a()) X; typedef decltype(b()) Y;
+  if constexpr (of<X>::any && of<Y>::any) {
+    typedef typename both<X, Y>::T T; typedef typename both<X, Y>::E E;
+    T o;
+    if (m) { const X x = a(); for (int i = 0; i < of<T>::N; i++) put(o, i, at<E>(x, i)); }
+    else { const Y y = b(); for (int i = 0; i < of<T>::N; i++) put(o, i, at<E>(y, i)); }
+    return o;
+  } else return m ? a() : b();
+}
 // Pixels that aren't asked get the place of one that is, as theirs may be outside.
 template <class A> TM_IN auto tm_place(const i8 &m, const A &a) {
   if constexpr (!of<A>::wide) return a;
@@ -372,6 +386,10 @@ template <uint32_t Format, bool Together, class P> TM_IN F4 texels(P p) {
     i8 v;
     for (int i = 0; i < L; i++) v[i] = *p(i);
     o.v[0] = __builtin_convertvector(v, f8) * (1 / 255.f);
+  } else if constexpr (Format == 30) {
+    i8 v;
+    for (int i = 0; i < L; i++) { uint16_t t; memcpy(&t, p(i), 2); v[i] = t; }
+    o.v[0] = bytes8(v, 0), o.v[1] = bytes8(v, 8);
   } else if constexpr (Format == 25) {
     uint16_t h[L];
     for (int i = 0; i < L; i++) memcpy(h + i, p(i), 2);
@@ -416,7 +434,7 @@ template <uint32_t Format, int Bytes, bool Smooth> __attribute__((noinline)) sta
   if constexpr (!Smooth) *out = row(0, 0);
   else {
     const F4 a = row(0, 0), b = row(1, 0), c = row(0, 1), d = row(1, 1);
-    constexpr int n = Format == 10 || Format == 25 || Format == 55 ? 1 : Format == 65 || Format == 105 ? 2 : 4;
+    constexpr int n = Format == 10 || Format == 25 || Format == 55 ? 1 : Format == 30 || Format == 65 || Format == 105 ? 2 : 4;
     F4 o = a;
     for (int k = 0; k < n; k++) {
       const f8 top = a.v[k].v + (b.v[k].v - a.v[k].v) * f[0], low = c.v[k].v + (d.v[k].v - c.v[k].v) * f[0];
@@ -446,7 +464,7 @@ __attribute__((noinline)) static bool sample8(const TMTexture *t, const TMSample
   if (!wrapped(i[0], w, s.s) || !wrapped(j[0], h, s.t) || (smooth && (!wrapped(i[1], w, s.s) || !wrapped(j[1], h, s.t)))) return false;
 #define TM_FORMAT(N, BYTES) case N: if (smooth) look_up<N, BYTES, true>(t, level, i, j, f, out); else look_up<N, BYTES, false>(t, level, i, j, f, out); return true;
   switch (t->format) {
-    TM_FORMAT(70, 4) TM_FORMAT(71, 4) TM_FORMAT(80, 4) TM_FORMAT(81, 4) TM_FORMAT(10, 1) TM_FORMAT(25, 2) TM_FORMAT(65, 4) TM_FORMAT(115, 8) TM_FORMAT(55, 4) TM_FORMAT(105, 8) TM_FORMAT(125, 16)
+    TM_FORMAT(70, 4) TM_FORMAT(71, 4) TM_FORMAT(80, 4) TM_FORMAT(81, 4) TM_FORMAT(10, 1) TM_FORMAT(30, 2) TM_FORMAT(25, 2) TM_FORMAT(65, 4) TM_FORMAT(115, 8) TM_FORMAT(55, 4) TM_FORMAT(105, 8) TM_FORMAT(125, 16)
   }
 #undef TM_FORMAT
   return false;
@@ -479,15 +497,18 @@ __attribute__((noinline)) static bool detailed8(const TMTexture *t, const TMSamp
 }
 // Whether the eight pixels are a block of four by two. Then each has its neighbors for derivatives and levels of detail.
 static thread_local bool tm_quads;
-template <class T, TM_WHEN(of<T>::any)> TM_IN T dfdx(const T &a) { T o; for (int k = 0; k < of<T>::N; k++) { const f8 v = at<F>(a, k).v; put(o, k, F(__builtin_shufflevector(v, v, 1, 1, 3, 3, 5, 5, 7, 7) - __builtin_shufflevector(v, v, 0, 0, 2, 2, 4, 4, 6, 6))); } return o; }
-template <class T, TM_WHEN(of<T>::any)> TM_IN T dfdy(const T &a) { T o; for (int k = 0; k < of<T>::N; k++) { const f8 v = at<F>(a, k).v; put(o, k, F(__builtin_shufflevector(v, v, 4, 5, 6, 7, 4, 5, 6, 7) - __builtin_shufflevector(v, v, 0, 1, 2, 3, 0, 1, 2, 3))); } return o; }
+TM_IN void tm_beside() { if (__builtin_expect(!tm_quads, 0)) { tm_asked = true; tm_apart(); } }  // the rest of the row runs in such blocks
+template <class T, TM_WHEN(of<T>::any)> TM_IN T tm_across(const T &a) { T o; for (int k = 0; k < of<T>::N; k++) { const f8 v = at<F>(a, k).v; put(o, k, F(__builtin_shufflevector(v, v, 1, 1, 3, 3, 5, 5, 7, 7) - __builtin_shufflevector(v, v, 0, 0, 2, 2, 4, 4, 6, 6))); } return o; }
+template <class T, TM_WHEN(of<T>::any)> TM_IN T tm_down(const T &a) { T o; for (int k = 0; k < of<T>::N; k++) { const f8 v = at<F>(a, k).v; put(o, k, F(__builtin_shufflevector(v, v, 4, 5, 6, 7, 4, 5, 6, 7) - __builtin_shufflevector(v, v, 0, 1, 2, 3, 0, 1, 2, 3))); } return o; }
+template <class T, TM_WHEN(of<T>::any)> TM_IN T dfdx(const T &a) { tm_beside(); return tm_across(a); }
+template <class T, TM_WHEN(of<T>::any)> TM_IN T dfdy(const T &a) { tm_beside(); return tm_down(a); }
 template <class T, TM_WHEN(of<T>::any)> TM_IN T fwidth(const T &a) { return fabs(dfdx(a)) + fabs(dfdy(a)); }
 __attribute__((noinline)) static bool read8(const TMTexture *t, u8 x, u8 y, F4 *out) {
   if (!t || !t->levels || t->swizzled || t->volume || any_of((i8)(x >= t->width[0]) | (i8)(y >= t->height[0]))) return false;
   const i8 i[2] = {(i8)x, 0}, j[2] = {(i8)y, 0};
 #define TM_FORMAT(N, BYTES) case N: look_up<N, BYTES, false>(t, 0, i, j, nullptr, out); return true;
   switch (t->format) {
-    TM_FORMAT(70, 4) TM_FORMAT(71, 4) TM_FORMAT(80, 4) TM_FORMAT(81, 4) TM_FORMAT(10, 1) TM_FORMAT(25, 2) TM_FORMAT(65, 4) TM_FORMAT(115, 8) TM_FORMAT(55, 4) TM_FORMAT(105, 8) TM_FORMAT(125, 16)
+    TM_FORMAT(70, 4) TM_FORMAT(71, 4) TM_FORMAT(80, 4) TM_FORMAT(81, 4) TM_FORMAT(10, 1) TM_FORMAT(30, 2) TM_FORMAT(25, 2) TM_FORMAT(65, 4) TM_FORMAT(115, 8) TM_FORMAT(55, 4) TM_FORMAT(105, 8) TM_FORMAT(125, 16)
   }
 #undef TM_FORMAT
   return false;
@@ -520,6 +541,8 @@ __attribute__((noinline)) static void write8(const TMTexture *t, const i8 &m, co
 }
 struct level { F v; TM_IN explicit level(const F &l) : v(l) {} TM_IN explicit level(float l) : v(l) {} };
 struct bias { F v; TM_IN explicit bias(const F &b) : v(b) {} TM_IN explicit bias(float b) : v(b) {} };
+struct gradient2d { V<F, 2> x, y; TM_IN gradient2d(const V<F, 2> &a, const V<F, 2> &b) : x(a), y(b) {} };
+template <class X> TM_IN auto is_null_texture(const X &t) -> decltype(!t.t) { return !t.t; }
 template <class T, access A = access::sample> struct texture2d;
 template <access A> struct texture2d<F, A> {
   const TMTexture *t;
@@ -531,9 +554,10 @@ template <access A> struct texture2d<F, A> {
     const metal::texture2d<float> m{t};
     return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}); });
   }
+  // Every shader of a library shares one copy of this, but not tm_quads.
   __attribute__((noinline)) f8 detail(const sampler &s, const V<F, 2> &p, f8 bias) const {
     if (!t) return 0;
-    const V<F, 2> size = s.v.pixels ? make<V<F, 2>>(1.f) : make<V<F, 2>>(F((float)t->width[0]), F((float)t->height[0])), x = dfdx(p) * size, y = dfdy(p) * size;
+    const V<F, 2> size = s.v.pixels ? make<V<F, 2>>(1.f) : make<V<F, 2>>(F((float)t->width[0]), F((float)t->height[0])), x = tm_across(p) * size, y = tm_down(p) * size;
     return 0.5f * log2(F(vmax(vmax(dot(x, x).v, dot(y, y).v), (f8)1e-12f))).v + bias;
   }
   TM_IN F4 detailed(const sampler &s, const V<F, 2> &p, const f8 &lod) const {
@@ -544,6 +568,10 @@ template <access A> struct texture2d<F, A> {
   }
   TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const level &l) const { return detailed(s, p, l.v.v); }
   TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const bias &b) const { return detailed(s, p, tm_quads ? detail(s, p, b.v.v) : b.v.v); }
+  TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const gradient2d &g) const {
+    const metal::texture2d<float> m{t};
+    return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}, metal::gradient2d(float2{g.x.x.v[i], g.x.y.v[i]}, float2{g.y.x.v[i], g.y.y.v[i]})); });
+  }
   template <class... O> TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const O &...o) const {
     if (tm_quads) tm_apart();
     const metal::texture2d<float> m{t};
@@ -556,6 +584,66 @@ template <access A> struct texture2d<F, A> {
     return each_pixel([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}); });
   }
   template <class C> TM_IN void write(const i8 &m, const C &c, const V<U, 2> &p) const { F4 all; for (int k = 0; k < 4; k++) all.v[k] = at<F>(c, of<C>::N == 1 ? 0 : k); write8(t, m, p.x.v, p.y.v, all); }
+  TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
+  TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
+};
+// Depth pictures and layers: one pixel after the other
+using metal::compare_func;
+template <class G> TM_IN F each_one(G g) { f8 o; for (int i = 0; i < L; i++) o[i] = g(i); return o; }
+template <class P> TM_IN float2 place2(const P &p, int i) { return float2{p.x.v[i], p.y.v[i]}; }
+template <class T, access A = access::sample> struct depth2d {
+  const TMTexture *t;
+  TM_IN depth2d(const TMTexture *t) : t(t) {}
+  TM_IN metal::depth2d<float> one() const { return metal::depth2d<float>{t}; }
+  template <class... O> TM_IN F sample(const sampler &s, const V<F, 2> &p, const O &...o) const { if (tm_quads) tm_apart(); const auto m = one(); return each_one([&](int i) { return m.sample(s, place2(p, i), o...); }); }
+  TM_IN F sample(const sampler &s, const V<F, 2> &p, const level &l) const { const auto m = one(); return each_one([&](int i) { return m.sample(s, place2(p, i), metal::level(l.v.v[i])); }); }
+  template <class... O> TM_IN F sample_compare(const sampler &s, const V<F, 2> &p, const F &to, const O &...o) const { const auto m = one(); return each_one([&](int i) { return m.sample_compare(s, place2(p, i), to.v[i], o...); }); }
+  TM_IN F4 gather(const sampler &s, const V<F, 2> &p) const { const auto m = one(); return each_pixel([&](int i) { return m.gather(s, place2(p, i)); }); }
+  TM_IN F4 gather_compare(const sampler &s, const V<F, 2> &p, const F &to) const { const auto m = one(); return each_pixel([&](int i) { return m.gather_compare(s, place2(p, i), to.v[i]); }); }
+  TM_IN F read(const V<U, 2> &p) const { const auto m = one(); return each_one([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}); }); }
+  TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
+  TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
+};
+template <class T, access A = access::sample> struct depth2d_array {
+  const TMTexture *t;
+  TM_IN depth2d_array(const TMTexture *t) : t(t) {}
+  TM_IN metal::depth2d_array<float> one() const { return metal::depth2d_array<float>{t}; }
+  TM_IN F sample(const sampler &s, const V<F, 2> &p, const U &n) const { if (tm_quads) tm_apart(); const auto m = one(); return each_one([&](int i) { return m.sample(s, place2(p, i), n.v[i]); }); }
+  TM_IN F sample(const sampler &s, const V<F, 2> &p, const U &n, const level &l) const { const auto m = one(); return each_one([&](int i) { return m.sample(s, place2(p, i), n.v[i], metal::level(l.v.v[i])); }); }
+  template <class... O> TM_IN F sample_compare(const sampler &s, const V<F, 2> &p, const U &n, const F &to, const O &...o) const { const auto m = one(); return each_one([&](int i) { return m.sample_compare(s, place2(p, i), n.v[i], to.v[i], o...); }); }
+  TM_IN F4 gather(const sampler &s, const V<F, 2> &p, const U &n) const { const auto m = one(); return each_pixel([&](int i) { return m.gather(s, place2(p, i), n.v[i]); }); }
+  TM_IN F4 gather_compare(const sampler &s, const V<F, 2> &p, const U &n, const F &to) const { const auto m = one(); return each_pixel([&](int i) { return m.gather_compare(s, place2(p, i), n.v[i], to.v[i]); }); }
+  TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
+  TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
+};
+template <class T, access A = access::sample> struct texturecube;
+template <access A> struct texturecube<F, A> {
+  const TMTexture *t;
+  TM_IN texturecube(const TMTexture *t) : t(t) {}
+  TM_IN metal::texturecube<float> one() const { return metal::texturecube<float>{t}; }
+  TM_IN F4 sample(const sampler &s, const V<F, 3> &p) const { return sample(s, p, bias(0.f)); }
+  TM_IN F4 sample(const sampler &s, const V<F, 3> &p, const bias &b) const {
+    const auto m = one();
+    auto one3 = [](const V<F, 3> &a, int i) { return float3{a.x.v[i], a.y.v[i], a.z.v[i]}; };
+    if (!tm_quads) return each_pixel([&](int i) { return m.sample(s, one3(p, i), metal::bias(b.v.v[i])); });
+    const F far = exp2(b.v);  // a larger step to the neighbors asks for a smaller level
+    const V<F, 3> x = dfdx(p) * far, y = dfdy(p) * far;
+    return each_pixel([&](int i) { return m.sample(s, one3(p, i), metal::gradientcube(one3(x, i), one3(y, i))); });
+  }
+  TM_IN F4 sample(const sampler &s, const V<F, 3> &p, const level &l) const { const auto m = one(); return each_pixel([&](int i) { return m.sample(s, float3{p.x.v[i], p.y.v[i], p.z.v[i]}, metal::level(l.v.v[i])); }); }
+  TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
+  TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
+};
+template <class T, access A = access::sample> struct texture2d_array;
+template <access A> struct texture2d_array<F, A> {
+  const TMTexture *t;
+  TM_IN texture2d_array(const TMTexture *t) : t(t) {}
+  TM_IN metal::texture2d_array<float> one() const { return metal::texture2d_array<float>{t}; }
+  TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const U &n) const { if (tm_quads) tm_apart(); const auto m = one(); return each_pixel([&](int i) { return m.sample(s, place2(p, i), n.v[i]); }); }
+  TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const U &n, const level &l) const { const auto m = one(); return each_pixel([&](int i) { return m.sample(s, place2(p, i), n.v[i], metal::level(l.v.v[i])); }); }
+  TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const U &n, const gradient2d &g) const { const auto m = one(); return each_pixel([&](int i) { return m.sample(s, place2(p, i), n.v[i], metal::gradient2d(place2(g.x, i), place2(g.y, i))); }); }
+  TM_IN F4 read(const V<U, 2> &p, const U &n, const U &level = U(0)) const { const auto m = one(); return each_pixel([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}, n.v[i], level.v[i]); }); }
+  TM_IN U get_array_size() const { return U(one().get_array_size()); }
   TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
   TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
 };
@@ -577,6 +665,28 @@ template <class T> struct Array {
   }
   TM_IN const T operator[](const I &i) const { T o; for (int k = 0; k < N; k++) { i8 t; for (int j = 0; j < L; j++) t[j] = p[(long)i.v[j] * step + k]; wide::put(o, k, E((decltype(E::v))t)); } return o; }
   TM_IN const T operator[](int i) const { T o; for (int k = 0; k < N; k++) wide::put(o, k, E((decltype(E::v))(i8)p[(long)i * step + k])); return o; }
+  TM_IN const T operator[](const U &i) const { return (*this)[I(i)]; }
+  TM_IN const T operator[](unsigned i) const { return (*this)[(int)i]; }
+};
+// Structs in memory, given to the shader. tm_row, which metalc writes, reads one.
+template <class T> struct Rows {
+  const void *p;
+  TM_IN const T operator[](const I &i) const {
+    T o;
+    tm_row(o, p, i.v[0]);
+    i8 left = i.v != i.v[0];
+    while (__builtin_expect(any_of(left), 0)) {
+      int k = 0;
+      while (!left[k]) k++;
+      T other;
+      tm_row(other, p, i.v[k]);
+      const i8 mine = i.v == i.v[k];
+      o = tm_pick(mine, other, o);
+      left &= ~mine;
+    }
+    return o;
+  }
+  TM_IN const T operator[](int i) const { T o; tm_row(o, p, i); return o; }
   TM_IN const T operator[](const U &i) const { return (*this)[I(i)]; }
   TM_IN const T operator[](unsigned i) const { return (*this)[(int)i]; }
 };
