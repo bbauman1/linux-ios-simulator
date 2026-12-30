@@ -507,7 +507,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   UIEdgeInsets e = self.safeAreaInsets;
   w -= e.left + e.right;
   CGFloat slot = n ? w / n : w, x = e.left;
-  if (Low() && slot > 300) { slot = 300; x = (self.bounds.size.width - slot * n) / 2; }  // seen with two tabs
+  if (Low() && slot > 302) { slot = 302; x = (self.bounds.size.width - slot * n) / 2; }  // seen with two tabs
   for (NSUInteger i = 0; i < n; i++) {
     CGFloat a = x + round(slot * i + 2), b = x + round(slot * (i + 1) - 2);
     _buttons[i].frame = CGRectMake(a, 1, b - a, MIN(TabHeight() - 1, h));

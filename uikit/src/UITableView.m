@@ -279,6 +279,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
       UIListContentConfiguration *c = foot && self.simGrouped ? [UIListContentConfiguration groupedFooterConfiguration] : h.defaultContentConfiguration;
       c.text = !foot && self.simGrouped && SIMSystemVersion() < 26 ? t.uppercaseString : t;
       if (foot && h.simTextMargin > 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = h.simTextMargin; c.directionalLayoutMargins = m; }
+      // Measured on iOS 18.0: the first title is 17.33 points lower, except under a large title.
+      if (!foot && i == 0 && self.simGrouped && SIMSystemVersion() < 26 && self.simViewController.navigationController.simLargeHeight <= 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.top += 52 / 3.0; c.directionalLayoutMargins = m; }
       h.contentConfiguration = c;
       v = h;
     }
