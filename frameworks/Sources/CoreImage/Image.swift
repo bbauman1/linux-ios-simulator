@@ -308,11 +308,12 @@ public final class CIContext: NSObject, @unchecked Sendable {
   public func createCGImage(_ image: CIImage, from rect: CGRect, format: CIFormat, colorSpace: CGColorSpace?) -> CGImage? { createCGImage(image, from: rect) }
   public func draw(_ image: CIImage, in rect: CGRect, from source: CGRect) { if let target, let made = createCGImage(image, from: source) { target.draw(made, in: rect) } }
   public func render(_ image: CIImage, toBitmap data: UnsafeMutableRawPointer, rowBytes: Int, bounds: CGRect, format: CIFormat, colorSpace: CGColorSpace?) {
-    let plain = plain || plainOutput && colorSpace == nil
+    let plain = plain || plainOutput && colorSpace == nil, name = (colorSpace?.name as String?)?.lowercased() ?? "", linear = name.contains("linear"), wide = name.contains("extended")
     write(pixels(image, Area(bounds)), to: data, rowBytes: rowBytes, format: format) { one in
-      if plain { return one }
+      if plain || linear && wide { return one }
       let a = min(max(one.w, 0), 1); if a == 0 { return .zero }
-      func channel(_ c: Int) -> Float { encoded(min(max(one[c] / a, 0), 1)) * a }
+      // A space with "extended" in its name keeps what is darker than black and brighter than white.
+      func channel(_ c: Int) -> Float { let v = one[c] / a, w = wide ? v : min(max(v, 0), 1); return (linear ? w : w < 0 ? -encoded(-w) : encoded(w)) * a }
       return .init(channel(0), channel(1), channel(2), a)
     }
   }

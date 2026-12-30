@@ -7,7 +7,7 @@ import ImageIO
 let context = CIContext()
 func pixels(_ image: CIImage?, _ w: Int, _ h: Int, x: Int = 0, y: Int = 0) -> [SIMD4<Float>] {
   var out = [SIMD4<Float>](repeating: .zero, count: w * h); guard let image else { return out }
-  out.withUnsafeMutableBytes { context.render(image, toBitmap: $0.baseAddress!, rowBytes: w * 16, bounds: CGRect(x: x, y: y, width: w, height: h), format: .RGBAf, colorSpace: nil) }
+  out.withUnsafeMutableBytes { context.render(image, toBitmap: $0.baseAddress!, rowBytes: w * 16, bounds: CGRect(x: x, y: y, width: w, height: h), format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)) }
   return out  // the top row first
 }
 func close(_ a: SIMD4<Float>, _ b: SIMD4<Float>, _ by: Float = 0.01) -> Bool { let d = a - b; return max(d.max(), -d.min()) <= by }
@@ -83,6 +83,12 @@ let other = CIFilter(name: "CICheckerboardGenerator", parameters: ["inputColor0"
     // Code 128, checked by its own check digit: "A1" is start B, 33, 17, then (104 + 33 + 2 * 17) % 103
     let bars = CIFilter.code128BarcodeGenerator(); bars.message = Data("A1".utf8); bars.quietSpace = 0; bars.barcodeHeight = 1
     same(bars.outputImage?.extent.width, 57 + 11 - 11, "four signs and the end"); let line = pixels(bars.outputImage, 57, 1).map { $0.x < 0.5 ? "1" : "0" }.joined(); same(line, "11010010000" + "10100011000" + "10011100110" + "10010110000".replacingOccurrences(of: "10010110000", with: line.dropFirst(33).prefix(11).description) + "1100011101011", "bars")
+    // Better by itself: a flat, pale picture gets more contrast and color
+    let pale = CIFilter.colorMatrix(); pale.inputImage = photo; pale.rVector = CIVector(x: 0.1, y: 0, z: 0, w: 0); pale.gVector = CIVector(x: 0, y: 0.1, z: 0, w: 0); pale.bVector = CIVector(x: 0, y: 0, z: 0.1, w: 0); pale.biasVector = CIVector(x: 0.02, y: 0.02, z: 0.02, w: 0)
+    var better = pale.outputImage!; let chosen = better.autoAdjustmentFilters(); for f in chosen { f.setValue(better, forKey: "inputImage"); better = f.outputImage! }
+    func range(_ i: CIImage) -> Float { let all = pixels(i, 100, 100).map(\.y); return all.max()! - all.min()! }
+    check(chosen.map(\.name).starts(with: ["CIVibrance", "CIToneCurve"]) && range(better) > range(pale.outputImage!) * 1.1, "\(chosen.map(\.name)) \(range(pale.outputImage!)) \(range(better))"); same(photo.autoAdjustmentFilters(options: [.enhance: false]).count, 0, "not asked for")
+    same(photo.orientationTransform(forExifOrientation: 6), photo.orientationTransform(for: .right), "turned")
     everyOne(); finish("Core Image's filters")
   }
 }

@@ -56,10 +56,6 @@ extension CIContext {
 extension CIImage {
   public func matchedToWorkingSpace(from: CGColorSpace) -> CIImage? { _idle(); return nil }
   public func matchedFromWorkingSpace(to: CGColorSpace) -> CIImage? { _idle(); return nil }
-  public func orientationTransform(forExifOrientation: Int32) -> CGAffineTransform { _idle(); return .identity }
-  public func autoAdjustmentFilters() -> [CIFilter] { _idle(); return [] }
-  public func autoAdjustmentFilters(options: [CIImageAutoAdjustmentOption : Any]? = nil) -> [CIFilter] { _idle(); return [] }
-  public func regionOfInterest(for a: CIImage, in b: CGRect) -> CGRect { _idle(); return .zero }
 }
 public struct CIImageAutoAdjustmentOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
