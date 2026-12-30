@@ -1,27 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 318,
-   "branch": "frameworks/system-modules",
-   "sha": "3bf558849faa3b2078fcb27d39262a136d2ea180",
-   "title": "Audio Toolbox, Core Foundation, Accelerate, RealityKit, GameKit, permission questions and more",
-   "since": 1798623369.334159
-  },
-  {
-   "pr": 349,
-   "branch": "telegram/blur-emitters",
-   "sha": "ccde955da7c37962d977a8e0d317d9707b46bf7a",
-   "title": "Add variable blurs, emitter behaviors and iOS font names, and convert Display P3 pictures faster",
-   "since": 1798623815.4352522
-  },
-  {
-   "pr": 352,
-   "branch": "rendering/engine",
-   "sha": "7e0ff083c87329483b813bba91289172e0c4e23e",
-   "title": "Faster moving pages: fewer layers and copies, and pictures scaled as iOS does",
-   "since": 1798624171.0653267
-  },
-  {
    "pr": 353,
    "branch": "uikit/core",
    "sha": "9bf9442b62a4301c6c9488ac43a251dc55ca4cc7",
@@ -71,20 +50,11 @@
    "since": 1798626948.793099
   }
  ],
- "refused": {},
- "test": {
-  "by": "560b7c70",
-  "prs": [
-   318,
-   349,
-   352,
-   353,
-   357,
-   358,
-   359
-  ],
-  "since": 1798626563.1307642,
-  "beat": 1798626931.9266005
+ "refused": {
+  "318": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "349": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "352": "GitHub refused pulls/352/merge: {\"message\":\"Pull Request has merge conflicts\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#merge-a-pull-request\",\"status\":\"405\"}gh: Pull Request has merge conflicts (HTTP 405)"
  },
+ "test": null,
  "limit": null
 }
