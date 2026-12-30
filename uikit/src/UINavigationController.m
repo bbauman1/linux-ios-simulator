@@ -965,19 +965,6 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 
 @interface UINavigationController (SIMGestures) <UIGestureRecognizerDelegate>
 @end
-// A push or pop by the app's own animator. The pages' views are loose in the container meanwhile.
-@interface SIMNavigationTransition : SIMTransitionContext
-@property(nonatomic) UIView *container;
-@property(nonatomic) UIViewController *from, *to;
-@end
-@implementation SIMNavigationTransition
-- (UIView *)containerView { return _container; }
-- (UIViewController *)viewControllerForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewControllerKey] ? _from : [k isEqual:UITransitionContextToViewControllerKey] ? _to : nil; }
-- (UIView *)viewForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewKey] ? _from.view : [k isEqual:UITransitionContextToViewKey] ? _to.view : nil; }
-- (CGRect)initialFrameForViewController:(UIViewController *)vc { return vc == _from ? _container.bounds : CGRectZero; }
-- (CGRect)finalFrameForViewController:(UIViewController *)vc { return vc == _to ? _container.bounds : CGRectZero; }
-@end
-
 static const CGFloat kToolbar = 44;
 @implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
@@ -1096,20 +1083,20 @@ static const CGFloat kToolbar = 44;
   a = a && from && to && self.view.window && UIView.areAnimationsEnabled;
   id<UINavigationControllerDelegate> del = self.delegate;
   if (to && [del respondsToSelector:@selector(navigationController:willShowViewController:animated:)]) [del navigationController:self willShowViewController:to animated:a];
-  SIMNavigationTransition *x = nil;
+  SIMPageTransition *x = nil;
   NSArray *before = _settled;
   _settled = [_stack copy];
   if (a && !_under && [del respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) {
     id<UIViewControllerAnimatedTransitioning> own = [del navigationController:self animationControllerForOperation:d < 0 ? UINavigationControllerOperationPop : UINavigationControllerOperationPush fromViewController:from toViewController:to];
     if (own) {
-      x = [SIMNavigationTransition new];
+      x = [SIMPageTransition new];
       x.container = _container; x.from = from; x.to = to; x.simAnimator = own;
       if ([del respondsToSelector:@selector(navigationController:interactionControllerForAnimationController:)]) x.simInteractor = [del navigationController:self interactionControllerForAnimationController:own];
     }
   }
   SIMZoom *zoom = a && !_under && !x ? [SIMZoom zoomFor:d < 0 ? from : to] : nil;
   if (zoom) {
-    x = [SIMNavigationTransition new];
+    x = [SIMPageTransition new];
     x.container = _container; x.from = from; x.to = to; x.simAnimator = zoom; x.simInteractor = zoom.interactor;
   }
   NSTimeInterval time = x ? [x.simAnimator transitionDuration:x] : kPushTime;

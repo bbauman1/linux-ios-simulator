@@ -4,7 +4,17 @@
 #include <unistd.h>
 
 static NSString *Setting(const char *n, NSString *fallback) { const char *v = getenv(n); return v ? @(v) : fallback; }
+// A label is also found as the last part of a longer one, such as "Copies: 1, Increment", as viewer/ does it.
+static NSDictionary *EndsWith(NSDictionary *e, NSString *end) {
+  id label = e[@"label"];
+  if ([label isKindOfClass:[NSString class]] && [label hasSuffix:end]) return e;
+  for (NSDictionary *c in e[@"children"]) { NSDictionary *f = EndsWith(c, end); if (f) return f; }
+  return nil;
+}
+static NSDictionary *Element(NSString *s) { return SIMHostFindElement(s) ?: EndsWith(SIMHostAccessibilityTree(), [@", " stringByAppendingString:s]); }
 static CGPoint Center(NSDictionary *e) {
+  NSArray *a = e[@"activationPoint"];
+  if ([a isKindOfClass:[NSArray class]]) return CGPointMake([a[0] doubleValue], [a[1] doubleValue]);
   NSArray *f = e[@"frame"];
   return CGPointMake([f[0] doubleValue] + [f[2] doubleValue] / 2, [f[1] doubleValue] + [f[3] doubleValue] / 2);
 }
@@ -44,7 +54,7 @@ int SOPlayFlow(NSString *delegate) {
     for (NSString *key in step) {
       id v = step[key];
       if ([key isEqual:@"tap"] || [key isEqual:@"tapLabel"] || [key isEqual:@"swipeLeft"] || [key isEqual:@"longPress"]) {
-        NSDictionary *e = SIMHostFindElement(v);
+        NSDictionary *e = Element(v);
         if (!e) { printf("FAILED %s %s: not found\n", key.UTF8String, [v UTF8String]); failures++; continue; }
         CGPoint p = Center(e);
         if ([key isEqual:@"swipeLeft"]) SIMHostSwipe(CGPointMake([e[@"frame"][0] doubleValue] + [e[@"frame"][2] doubleValue] - 20, p.y), CGPointMake(10, p.y), 0.3);

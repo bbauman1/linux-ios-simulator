@@ -2250,6 +2250,72 @@ static void TestTextMembers(void) {
   w.hidden = YES;
   [before makeKeyWindow];
 }
+@interface SIMSlideTabs : NSObject <UITabBarControllerDelegate, UIViewControllerAnimatedTransitioning>
+@property(nonatomic) int ended, completed;
+@property(nonatomic, strong) UIPercentDrivenInteractiveTransition *hand;
+@end
+@implementation SIMSlideTabs
+- (id<UIViewControllerAnimatedTransitioning>)tabBarController:(UITabBarController *)t animationControllerForTransitionFromViewController:(UIViewController *)a toViewController:(UIViewController *)b { return self; }
+- (id<UIViewControllerInteractiveTransitioning>)tabBarController:(UITabBarController *)t interactionControllerForAnimationController:(id<UIViewControllerAnimatedTransitioning>)a { return _hand; }
+- (NSTimeInterval)transitionDuration:(id<UIViewControllerContextTransitioning>)x { return 0.4; }
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)x {
+  UIView *to = [x viewForKey:UITransitionContextToViewKey], *from = [x viewForKey:UITransitionContextFromViewKey];
+  CGFloat w = x.containerView.bounds.size.width;
+  [x.containerView addSubview:to];
+  to.transform = CGAffineTransformMakeTranslation(w, 0);
+  [UIView animateWithDuration:0.4 delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ to.transform = CGAffineTransformIdentity; from.transform = CGAffineTransformMakeTranslation(-w, 0); }
+                   completion:^(BOOL f) { from.transform = CGAffineTransformIdentity; [x completeTransition:!x.transitionWasCancelled]; }];
+}
+- (void)animationEnded:(BOOL)done { _ended++; _completed += done; }
+@end
+@interface SIMHeardPage : UIViewController
+@property(nonatomic, strong) NSMutableString *heard;
+@end
+@implementation SIMHeardPage
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [_heard appendFormat:@"+%@", self.title]; }
+- (void)viewDidAppear:(BOOL)a { [super viewDidAppear:a]; [_heard appendFormat:@"!%@", self.title]; }
+- (void)viewWillDisappear:(BOOL)a { [super viewWillDisappear:a]; [_heard appendFormat:@"-%@", self.title]; }
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; [_heard appendFormat:@".%@", self.title]; }
+@end
+static void TestTabTransitions(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  UITabBarController *t = [UITabBarController new];
+  NSMutableString *heard = [NSMutableString new];
+  NSMutableArray *pages = [NSMutableArray new];
+  for (NSString *n in @[ @"A", @"B", @"C" ]) { SIMHeardPage *p = [SIMHeardPage new]; p.title = n; p.heard = heard; [pages addObject:p]; }
+  t.viewControllers = pages;
+  w.rootViewController = t;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.2);
+  UIView *a = [pages[0] view], *b = [pages[1] view], *c = [pages[2] view];
+  SIMSlideTabs *d = [SIMSlideTabs new];
+  t.delegate = d;
+  [heard setString:@""];
+  t.selectedIndex = 1;
+  SIMHostAdvance(0.2);
+  CGFloat x = b.layer.presentationLayer.frame.origin.x;
+  CHECK(a.window && b.window && x > 100 && x < 300, "halfway between two tabs: %g", x);
+  CHECK([heard isEqual:@"-A+B"], "told at the start: %s", heard.UTF8String);
+  for (int i = 0; i < 4; i++) SIMHostAdvance(0.1);
+  CHECK(!a.window && b.window && d.ended == 1 && d.completed == 1 && [heard isEqual:@"-A+B.A!B"], "and at the end: %s", heard.UTF8String);
+  // A second change ends the first at once.
+  t.selectedIndex = 2; SIMHostAdvance(0.1); t.selectedIndex = 0;
+  for (int i = 0; i < 6; i++) SIMHostAdvance(0.1);
+  CHECK(a.window && !b.window && !c.window && d.ended == 3 && t.selectedIndex == 0, "two changes in a row: %d", d.ended);
+  // By hand, and given up.
+  d.hand = [UIPercentDrivenInteractiveTransition new];
+  [heard setString:@""];
+  t.selectedIndex = 1;
+  [d.hand updateInteractiveTransition:0.5]; SIMHostAdvance(0.05);
+  x = b.layer.presentationLayer.frame.origin.x;
+  CHECK(fabs(x - 196.5) < 2, "under the finger: %g", x);
+  [d.hand cancelInteractiveTransition];
+  for (int i = 0; i < 6; i++) SIMHostAdvance(0.1);
+  CHECK(t.selectedIndex == 0 && a.window && !b.window && t.tabBar.selectedItem == [pages[0] tabBarItem] && d.completed == 3, "given up: %d %s", d.completed, heard.UTF8String);
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -8643,7 +8709,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -8734,7 +8800,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers();
+    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

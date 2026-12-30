@@ -1,6 +1,7 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
 #import "SIMNib.h"
+#import "SIMTransition.h"
 #import "UIBarAppearancePrivate.h"
 
 // Measured on iOS 18.0 and 27.2 with test-apps/06-store-uikit.
@@ -679,7 +680,8 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
-@implementation UITabBarController { UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; }
+@implementation UITabBarController { dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
+  UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
 @synthesize viewControllers = _viewControllers;
@@ -938,6 +940,11 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _tabBar.selectedItem = c.tabBarItem;
   if (c.tabBarItem != _tabBar.simSearchItem) _last = c.tabBarItem;
   if (!self.viewIfLoaded) return;
+  dispatch_block_t end = _endSwitch;
+  if (end) end();
+  UIViewController *from = _inFront;
+  _inFront = c;
+  if (from != c && [self simSwitchFrom:from to:c]) return;
   for (UIViewController *o in _viewControllers) if (o != c && o != _lent) { [o.viewIfLoaded removeFromSuperview]; SIMScrollOf(o).simBarOwner = SIMScrollOf(o).simBarOwner == self ? nil : SIMScrollOf(o).simBarOwner; }
   if (c && c.view.superview != _container) {
     [self simInset:c];
@@ -948,6 +955,61 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   [self simSettleBar];
   [self simUpdateField:_starts];
   [self.view setNeedsLayout];
+}
+// The app's own animation between two tabs. The delegate is asked for taps and for changes in code alike.
+- (BOOL)simSwitchFrom:(UIViewController *)from to:(UIViewController *)to {
+  id<UITabBarControllerDelegate> d = _delegate;
+  if (!from || !to || from.viewIfLoaded.superview != _container || !self.view.window || !UIView.areAnimationsEnabled) return NO;
+  if (![d respondsToSelector:@selector(tabBarController:animationControllerForTransitionFromViewController:toViewController:)]) return NO;
+  id<UIViewControllerAnimatedTransitioning> own = [d tabBarController:self animationControllerForTransitionFromViewController:from toViewController:to];
+  if (!own) return NO;
+  SIMPageTransition *x = [SIMPageTransition new];
+  x.container = _container; x.from = from; x.to = to; x.simAnimator = own;
+  if ([d respondsToSelector:@selector(tabBarController:interactionControllerForAnimationController:)]) x.simInteractor = [d tabBarController:self interactionControllerForAnimationController:own];
+  NSTimeInterval time = [own transitionDuration:x];
+  from.simInTransition = to.simInTransition = YES;
+  [from simBeginDisappear:YES];
+  [self simInset:to];
+  to.view.frame = _container.bounds;
+  to.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [to simBeginAppear:YES];
+  SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:_container from:from to:to animated:YES duration:time];
+  x.simCoordinator = k;
+  UIScrollView *s = SIMScrollOf(from);
+  if (s.simBarOwner == self) s.simBarOwner = nil;
+  _container.userInteractionEnabled = NO;
+  __weak UITabBarController *me = self;
+  __block BOOL ended = NO;
+  _endSwitch = ^{
+    UITabBarController *t = me;
+    if (!t || ended) return;
+    ended = YES;
+    t->_endSwitch = nil;
+    BOOL undo = x.transitionWasCancelled;
+    UIViewController *stay = undo ? from : to, *go = undo ? to : from;
+    if (undo) { [to simBeginDisappear:YES]; [from simBeginAppear:YES]; }
+    [go.viewIfLoaded removeFromSuperview];
+    if (stay.view.superview != t->_container) [t->_container addSubview:stay.view];
+    stay.view.frame = t->_container.bounds;
+    t->_container.userInteractionEnabled = YES;
+    if ([own respondsToSelector:@selector(animationEnded:)]) [own animationEnded:!undo];
+    from.simInTransition = to.simInTransition = NO;
+    [go simEndDisappear]; [stay simEndAppear];
+    NSUInteger back = [t->_viewControllers indexOfObjectIdenticalTo:from];
+    if (undo && back != NSNotFound) {
+      t->_index = back; t->_inFront = from;
+      t->_tabBar.selectedItem = t->_last = from.tabBarItem;
+      [t simUpdateField:NO];
+    }
+    [t simSettleBar];
+    [t.view setNeedsLayout];
+    [k end];
+  };
+  x.complete = ^(BOOL f) { UITabBarController *t = me; dispatch_block_t end = t && !ended ? t->_endSwitch : nil; if (end) end(); };
+  [self simUpdateField:_starts];
+  [self.view setNeedsLayout];
+  [x simStart:time alongside:^{ [k run]; }];
+  return YES;
 }
 // A navigation controller gives each of its pages the bar's space by itself.
 - (void)simInset:(UIViewController *)c {

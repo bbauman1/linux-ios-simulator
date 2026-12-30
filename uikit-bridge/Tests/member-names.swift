@@ -1,6 +1,11 @@
 import UIKit
 // Members of common classes, as apps override and call them.
 struct ThemeTrait: UITraitDefinition { static let defaultValue = "plain" }
+final class TabsDelegate: NSObject, UITabBarControllerDelegate {
+    var asked = 0
+    func tabBarController(_ tabBarController: UITabBarController, animationControllerForTransitionFrom fromVC: UIViewController, to toVC: UIViewController) -> (any UIViewControllerAnimatedTransitioning)? { asked += 1; return nil }
+    func tabBarController(_ tabBarController: UITabBarController, interactionControllerFor animationController: any UIViewControllerAnimatedTransitioning) -> (any UIViewControllerInteractiveTransitioning)? { nil }
+}
 final class RangesDelegate: NSObject, UITextFieldDelegate {
     var asked: [NSRange] = []
     func textField(_ textField: UITextField, shouldChangeCharactersInRanges ranges: [NSValue], replacementString string: String) -> Bool { asked += ranges.map { $0.rangeValue }; return true }
@@ -157,6 +162,7 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     check(themed[ThemeTrait.self] == "bold" && UITraitCollection()[ThemeTrait.self] == "plain" && themed.changedTraits(from: UITraitCollection()).contains { $0 == ThemeTrait.self }, "a trait of the app's own")
     watched.registerForTraitChanges([ThemeTrait.self]) { (v: UIView, old: UITraitCollection) in heard.append(old[ThemeTrait.self] + v.traitCollection[ThemeTrait.self]) }
     watched.traitOverrides[ThemeTrait.self] = "loud"; check(watched.traitCollection[ThemeTrait.self] == "loud", "its value in a view: \(heard)")
+    let tabsDelegate = TabsDelegate(); check(tabsDelegate.responds(to: Selector(("tabBarController:animationControllerForTransitionFromViewController:toViewController:"))), "tab transitions")
     let ranges = RangesDelegate(), typed = UITextField(); typed.delegate = ranges
     typed.text = "abc"; _ = typed.shouldChangeText(in: typed.textRange(from: typed.beginningOfDocument, to: typed.endOfDocument)!, replacementText: "x")
     check(ranges.asked.isEmpty || ranges.asked == [NSRange(location: 0, length: 3)], "ranges for delegates")
