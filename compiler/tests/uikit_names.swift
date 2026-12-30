@@ -193,3 +193,9 @@ check(web.string.hasPrefix("bold text"), "attributed strings from HTML")
 check(CGBitmapInfo(alpha: .premultipliedFirst, byteOrder: .order32Little).rawValue == 0x2002, "bitmap info")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)
+// On iOS an action may take nothing, the sender, or the sender and the event.
+final class ActionTarget: NSObject {
+  @IBAction func none() {}
+  @IBAction func one(_ sender: Any) {}
+  @IBAction func two(_ sender: Any, event: UIEvent) {}
+}

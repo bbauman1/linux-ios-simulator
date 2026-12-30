@@ -27,9 +27,8 @@ Works, each covered by a test that passes:
 
 Frameworks built separately with library evolution work, from their `.swiftinterface` alone and after an upgrade of the binary.
 
-- The modules of `../frameworks`, 195 of them, from the same sources that stock Swift builds (`overlay/build-frameworks.py`). 79 of their 83 test programs
-  pass (`tests/frameworks.sh`). Of the others, one needs Core Foundation functions that aren't there, one needs Apple's music service, one doesn't finish
-  where example.com can't be reached, and Core Data's has a script of its own.
+- The modules of `../frameworks`, 196 of them, from the same sources that stock Swift builds (`overlay/build-frameworks.py`). All of their 91 test programs
+  pass (`tests/frameworks.sh`), but for one that needs Apple's music service. `tests/swift.sh` runs Core Data's.
 
 The runtime finds methods by name alone, as Apple's does. `tests/tools/clash.m` lists methods that hide another one of the same name but other types.
 
@@ -37,13 +36,13 @@ Not tested yet: frameworks built by other people, threads under load, arm64.
 
 Known gaps:
 - Foundation here is GNUstep's classes with swift-foundation's value types on top. `PersonNameComponents` isn't there as a Swift value yet.
-- Core Foundation has about 220 of its most used functions (`overlay/Foundation/CFFunctions.swift`). Its collections hold objects only. Sockets, streams and run loop sources are missing.
+- Core Foundation has its most used functions (`overlay/Foundation/CF*.swift`), run loops, sockets, streams and collections included. Mach ports and plug-ins are missing.
 - Bridging a collection copies it. Apple's doesn't.
 - Key-value observing or associated objects on a dispatch queue would break it. Dispatch sources for processes and Mach ports don't exist.
 - `os(iOS)` and `targetEnvironment(simulator)` are true only with `-Xfrontend -simulate-ios`. `os(Linux)` is false then.
 
 ## Pieces
-- `patches/000*.patch`: the Swift fork, on the base above. `patches/libobjc2-swift-subclasses.patch`: libobjc2 v2.3 at the tag. It copies Swift's
+- `patches/00*.patch`: the Swift fork, on the base above. `patches/libobjc2-swift-subclasses.patch`: libobjc2 v2.3 at the tag. It copies Swift's
   method table into the hidden subclasses used for observing, fixes a lookup bug in
   `class_setSuperclass`, finds the methods of classes that no message was sent to yet, tells Swift's objects when it keeps weak references to them,
   and warns about method signatures only when the call would go wrong.

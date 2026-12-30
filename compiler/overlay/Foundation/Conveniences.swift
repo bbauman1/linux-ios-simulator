@@ -34,6 +34,11 @@ extension RunLoop {
     for mode in modes { add(timer, forMode: mode) }
   }
 }
+extension NSObject {
+  public func perform(_ selector: Selector, with argument: Any?, afterDelay delay: TimeInterval, inModes modes: [RunLoop.Mode]) {
+    perform(selector, with: argument, afterDelay: delay, inModes: modes.map(\.rawValue) as [Any])
+  }
+}
 private final class BlockCall: NSObject {
   let block: () -> Void
   init(_ block: @escaping () -> Void) { self.block = block }
