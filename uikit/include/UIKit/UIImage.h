@@ -129,29 +129,39 @@ UIKIT_EXTERN UIImage *_Nullable UIGraphicsGetImageFromCurrentImageContext(void);
 UIKIT_EXTERN void UIGraphicsEndImageContext(void);
 UIKIT_EXTERN void UIRectFill(CGRect rect);
 
-@interface UIGraphicsImageRendererFormat : NSObject
+/// What the renderers of images and PDF files have in common.
+@interface UIGraphicsRendererFormat : NSObject <NSCopying>
 + (instancetype)defaultFormat;
 + (instancetype)preferredFormat;
-@property(nonatomic) CGFloat scale;
-@property(nonatomic) BOOL opaque;
 /// The renderer's area, while it draws.
 @property(nonatomic, readonly) CGRect bounds;
 @end
-@interface UIGraphicsImageRendererContext : NSObject
+@interface UIGraphicsRendererContext : NSObject
 @property(nonatomic, readonly) CGContextRef CGContext;
-@property(nonatomic, readonly) UIGraphicsImageRendererFormat *format;
-@property(nonatomic, readonly) UIImage *currentImage;
+@property(nonatomic, readonly) __kindof UIGraphicsRendererFormat *format;
 - (void)fillRect:(CGRect)rect;
+- (void)fillRect:(CGRect)rect blendMode:(CGBlendMode)blendMode;
 - (void)strokeRect:(CGRect)rect;
+- (void)strokeRect:(CGRect)rect blendMode:(CGBlendMode)blendMode;
 - (void)clipToRect:(CGRect)rect;
 @end
-@interface UIGraphicsImageRenderer : NSObject
-- (instancetype)initWithSize:(CGSize)size;
+@interface UIGraphicsRenderer : NSObject
 - (instancetype)initWithBounds:(CGRect)bounds;
+@property(nonatomic, readonly) __kindof UIGraphicsRendererFormat *format;
+@property(nonatomic, readonly) BOOL allowsImageOutput;
+@end
+@interface UIGraphicsImageRendererFormat : UIGraphicsRendererFormat
+@property(nonatomic) CGFloat scale;
+@property(nonatomic) BOOL opaque;
+@end
+@interface UIGraphicsImageRendererContext : UIGraphicsRendererContext
+@property(nonatomic, readonly) UIImage *currentImage;
+@end
+@interface UIGraphicsImageRenderer : UIGraphicsRenderer
+- (instancetype)initWithSize:(CGSize)size;
 - (instancetype)initWithSize:(CGSize)size format:(UIGraphicsImageRendererFormat *)format;
 - (instancetype)initWithBounds:(CGRect)bounds format:(UIGraphicsImageRendererFormat *)format;
 - (BOOL)runDrawingActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))drawingActions completionActions:(nullable void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))completionActions error:(NSError *_Nullable *_Nullable)error;
-@property(nonatomic, readonly) UIGraphicsImageRendererFormat *format;
 - (UIImage *)imageWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
 - (NSData *)PNGDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
 @end

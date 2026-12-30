@@ -429,7 +429,12 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     }
 }
 /// Where a section's rows end in the window. Set while placing them, before the header is placed.
-final class SectionExtent { nonisolated(unsafe) var bottom = CGFloat.infinity; nonisolated init() {} }
+final class SectionExtent {
+    nonisolated(unsafe) var bottom = CGFloat.infinity
+    /// For asking the lazy container around the header.
+    let section: Int?
+    nonisolated init(section: Int? = nil) { self.section = section }
+}
 final class SectionExtentItem: UnaryItem {
     let extent: SectionExtent
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent) { self.extent = extent; super.init(base, id: id, env: env) }
@@ -459,7 +464,8 @@ final class PinnedItem: UnaryItem {
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var frame = rect
         if let top = context.scrollTop {
-            frame.origin.y = max(rect.minY, min(top - context.origin.y, extent.bottom - context.origin.y - rect.height))
+            let bottom = extent.section.flatMap { context.sectionEnd?($0) } ?? extent.bottom
+            frame.origin.y = max(rect.minY, min(top - context.origin.y, bottom - context.origin.y - rect.height))
         }
         var node = RenderNode(id: id, frame: frame)
         node.children = base.render(in: node.bounds, p, context.moved(by: frame.origin))

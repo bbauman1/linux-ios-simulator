@@ -43,11 +43,8 @@ typedef NS_ENUM(NSUInteger, UISystemAnimation) { UISystemAnimationDelete };
 @property(nonatomic, readonly) BOOL canBecomeFocused;
 @property(nonatomic, readonly, getter=isFocused) BOOL focused;
 @property(nullable, nonatomic, copy) NSString *focusGroupIdentifier;
-/// Kept for the app to read. State is not restored, and large titles are not shown when a finger rests on a bar.
+/// Kept for the app to read. State is not restored.
 @property(nullable, nonatomic, copy) NSString *restorationIdentifier;
-@property(nullable, nonatomic, copy) NSString *largeContentTitle;
-@property(nullable, nonatomic, strong) UIImage *largeContentImage;
-@property(nonatomic) BOOL showsLargeContentViewer, scalesLargeContentImage;
 @end
 @interface UIWindowScene (UIWindowSceneMore)
 @property(nonatomic, strong) UITraitOverrides *traitOverrides;  // setting it does nothing; Swift needs a setter for mutating extensions

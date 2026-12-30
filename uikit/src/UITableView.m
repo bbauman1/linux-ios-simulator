@@ -29,7 +29,7 @@ NSString *const UITableViewIndexSearch = @"{search}";
 NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableViewSelectionDidChangeNotification";
 @implementation UITableViewIndex { NSArray<NSNumber *> *_shown; NSInteger _last; CGSize _made; }  // which titles fit; -1 is a dot
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) _last = -1; return self; }
-- (CGFloat)line { return ceil([UIFont systemFontOfSize:11 weight:UIFontWeightSemibold].lineHeight); }
+- (CGFloat)line { return 41.0 / 3; }  // measured on iOS 18
 - (void)setTitles:(NSArray *)t { _titles = [t copy]; [self remake]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self remake]; }
 - (void)remake { _made = CGSizeZero; [self setNeedsLayout]; }
@@ -504,6 +504,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
       }
       BOOL stuck = NO;
       if (!k && !self.simGrouped && y < stick) { y = MIN(stick, s->end - hh); stuck = YES; }  // plain headers stay in view
+      else if (!k && !self.simGrouped && y == stick && stick > 0.5) stuck = YES;
       CGFloat hx = self.simTitleSide;
       CGRect f = CGRectMake(hx, y, v.size.width - 2 * hx, hh);
       BOOL fresh = h.superview != self;
@@ -520,7 +521,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   }
   if (_index) {
     UIEdgeInsets e = self.adjustedContentInset;
-    CGRect f = CGRectMake(CGRectGetMaxX(v) - kIndexWidth - self.safeAreaInsets.right, top + e.top, kIndexWidth, MAX(0, v.size.height - e.top - e.bottom));
+    CGRect f = CGRectMake(CGRectGetMaxX(v) - kIndexWidth - self.safeAreaInsets.right, top + e.top, kIndexWidth, MAX(0, v.size.height - e.top - e.bottom - (SIMSystemVersion() < 26 && self.safeAreaInsets.bottom > 0 ? 100.0 / 3 : 0)));  // it ends above the safe area on iOS 18
     if (!CGRectEqualToRect(f, _index.frame)) [UIView performWithoutAnimation:^{ self->_index.frame = f; }];
   }
   if (_tableFooterView) {

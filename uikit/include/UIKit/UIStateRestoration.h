@@ -7,6 +7,18 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol UIViewControllerRestoration
 + (nullable UIViewController *)viewControllerWithRestorationIdentifierPath:(NSArray<NSString *> *)identifierComponents coder:(NSCoder *)coder;
 @end
+@protocol UIStateRestoring;
+@protocol UIObjectRestoration
++ (nullable id<UIStateRestoring>)objectWithRestorationIdentifierPath:(NSArray<NSString *> *)identifierComponents coder:(NSCoder *)coder;
+@end
+@protocol UIStateRestoring <NSObject>
+@optional
+@property(nonatomic, readonly, nullable) id<UIStateRestoring> restorationParent;
+@property(nonatomic, readonly, nullable) Class<UIObjectRestoration> objectRestorationClass;
+- (void)encodeRestorableStateWithCoder:(NSCoder *)coder;
+- (void)decodeRestorableStateWithCoder:(NSCoder *)coder;
+- (void)applicationFinishedRestoringState;
+@end
 @protocol UIDataSourceModelAssociation
 - (nullable NSString *)modelIdentifierForElementAtIndexPath:(NSIndexPath *)indexPath inView:(UIView *)view;
 - (nullable NSIndexPath *)indexPathForElementWithModelIdentifier:(NSString *)identifier inView:(UIView *)view;
@@ -24,6 +36,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)extendStateRestoration;
 - (void)completeStateRestoration;
 - (void)ignoreSnapshotOnNextApplicationLaunch;
++ (void)registerObjectForStateRestoration:(id<UIStateRestoring>)object restorationIdentifier:(NSString *)restorationIdentifier;
 @end
 UIKIT_EXTERN NSString *const UIApplicationStateRestorationBundleVersionKey, *const UIApplicationStateRestorationUserInterfaceIdiomKey, *const UIApplicationStateRestorationTimestampKey, *const UIApplicationStateRestorationSystemVersionKey, *const UIStateRestorationViewControllerStoryboardKey;
 /// An input view that clicks like a key. There is no sound.

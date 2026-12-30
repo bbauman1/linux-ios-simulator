@@ -1,0 +1,92 @@
+{
+  "float16 [1], packed false" : [
+    16
+  ],
+  "float16 [1], packed true" : [
+    2
+  ],
+  "float16 [2, 3], packed false" : [
+    32
+  ],
+  "float16 [2, 3], packed true" : [
+    12
+  ],
+  "float16 [2, 4], packed false" : [
+    32
+  ],
+  "float16 [2, 4], packed true" : [
+    16
+  ],
+  "float16 [3], packed false" : [
+    16
+  ],
+  "float16 [3], packed true" : [
+    6
+  ],
+  "float16 [5, 17], packed false" : [
+    240
+  ],
+  "float16 [5, 17], packed true" : [
+    170
+  ],
+  "float32 [1], packed false" : [
+    16
+  ],
+  "float32 [1], packed true" : [
+    4
+  ],
+  "float32 [2, 3], packed false" : [
+    32
+  ],
+  "float32 [2, 3], packed true" : [
+    24
+  ],
+  "float32 [2, 4], packed false" : [
+    32
+  ],
+  "float32 [2, 4], packed true" : [
+    32
+  ],
+  "float32 [3], packed false" : [
+    16
+  ],
+  "float32 [3], packed true" : [
+    12
+  ],
+  "float32 [5, 17], packed false" : [
+    400
+  ],
+  "float32 [5, 17], packed true" : [
+    340
+  ],
+  "uInt8 [1], packed false" : [
+    16
+  ],
+  "uInt8 [1], packed true" : [
+    1
+  ],
+  "uInt8 [2, 3], packed false" : [
+    32
+  ],
+  "uInt8 [2, 3], packed true" : [
+    6
+  ],
+  "uInt8 [2, 4], packed false" : [
+    32
+  ],
+  "uInt8 [2, 4], packed true" : [
+    8
+  ],
+  "uInt8 [3], packed false" : [
+    16
+  ],
+  "uInt8 [3], packed true" : [
+    3
+  ],
+  "uInt8 [5, 17], packed false" : [
+    160
+  ],
+  "uInt8 [5, 17], packed true" : [
+    85
+  ]
+}

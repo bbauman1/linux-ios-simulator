@@ -6,7 +6,7 @@
 #import <UIKit/UIContentConfiguration.h>
 #import <UIKit/UIContextMenuInteraction.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UINib, UITableViewRowAction, UIVisualEffect;
+@class UINib, UITableViewRowAction, UIVisualEffect, UIBackgroundConfiguration, UICellConfigurationState, UIViewConfigurationState;
 @interface NSIndexPath (UIKitAdditions)
 + (instancetype)indexPathForRow:(NSInteger)row inSection:(NSInteger)section;
 + (instancetype)indexPathForItem:(NSInteger)item inSection:(NSInteger)section;
@@ -41,6 +41,16 @@ UIKIT_EXTERN const CGFloat UITableViewAutomaticDimension;
 @property(nullable, nonatomic, readonly, strong) UIImageView *imageView;
 @property(nullable, nonatomic, copy) id<UIContentConfiguration> contentConfiguration;
 - (UIListContentConfiguration *)defaultContentConfiguration;
+/// Takes the place of backgroundColor, backgroundView and the gray of a selected cell.
+@property(nullable, nonatomic, copy) UIBackgroundConfiguration *backgroundConfiguration;
+- (UIBackgroundConfiguration *)defaultBackgroundConfiguration;
+/// On at first: a configuration is updated for the cell's state by itself.
+@property(nonatomic) BOOL automaticallyUpdatesContentConfiguration, automaticallyUpdatesBackgroundConfiguration;
+@property(nonatomic, readonly) UICellConfigurationState *configurationState;
+@property(nullable, nonatomic, copy) void (^configurationUpdateHandler)(__kindof UITableViewCell *cell, UICellConfigurationState *state);
+/// The update comes before the next layout.
+- (void)setNeedsUpdateConfiguration;
+- (void)updateConfigurationUsingState:(UICellConfigurationState *)state;
 @property(nullable, nonatomic, strong) UIView *backgroundView, *selectedBackgroundView, *accessoryView;
 @property(nullable, nonatomic, readonly, copy) NSString *reuseIdentifier;
 - (void)prepareForReuse;
@@ -64,11 +74,17 @@ UIKIT_EXTERN const CGFloat UITableViewAutomaticDimension;
 @interface UITableViewHeaderFooterView : UIView
 - (instancetype)initWithReuseIdentifier:(nullable NSString *)identifier;
 @property(nonatomic, readonly, strong) UIView *contentView;
-/// Behind everything else, as large as the view.
-@property(nullable, nonatomic, strong) UIView *backgroundView;
 @property(nullable, nonatomic, readonly, strong) UILabel *textLabel;
 @property(nullable, nonatomic, copy) id<UIContentConfiguration> contentConfiguration;
 - (UIListContentConfiguration *)defaultContentConfiguration;
+@property(nullable, nonatomic, copy) UIBackgroundConfiguration *backgroundConfiguration;
+- (UIBackgroundConfiguration *)defaultBackgroundConfiguration;
+@property(nullable, nonatomic, strong) UIView *backgroundView;
+@property(nonatomic) BOOL automaticallyUpdatesContentConfiguration, automaticallyUpdatesBackgroundConfiguration;
+@property(nonatomic, readonly) UIViewConfigurationState *configurationState;
+@property(nullable, nonatomic, copy) void (^configurationUpdateHandler)(__kindof UITableViewHeaderFooterView *headerFooterView, UIViewConfigurationState *state);
+- (void)setNeedsUpdateConfiguration;
+- (void)updateConfigurationUsingState:(UIViewConfigurationState *)state;
 @property(nullable, nonatomic, readonly, copy) NSString *reuseIdentifier;
 - (void)prepareForReuse;
 @end

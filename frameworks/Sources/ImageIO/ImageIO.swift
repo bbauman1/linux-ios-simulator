@@ -2,7 +2,7 @@
 import Foundation
 @_implementationOnly import SimRender
 
-private func text(_ s: String) -> CFString { s as NSString }
+func text(_ s: String) -> CFString { s as NSString }
 /// A number out of a dictionary of options. On Linux a CGFloat in there doesn't turn into an NSNumber by itself.
 private func number(_ value: Any?) -> Double? { (value as? NSNumber)?.doubleValue ?? value as? Double ?? (value as? CGFloat).map { Double($0) } ?? (value as? Int).map { Double($0) } ?? (value as? Float).map { Double($0) } }
 nonisolated(unsafe) public let kCGImageSourceTypeIdentifierHint = text("kCGImageSourceTypeIdentifierHint")
@@ -75,6 +75,9 @@ nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeHDRGainMap = text("kCGIm
 nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeISOGainMap = text("kCGImageAuxiliaryDataTypeISOGainMap")
 nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeDepth = text("kCGImageAuxiliaryDataTypeDepth")
 nonisolated(unsafe) public let kCGImageAuxiliaryDataTypeDisparity = text("kCGImageAuxiliaryDataTypeDisparity")
+nonisolated(unsafe) public let kCGImageAuxiliaryDataInfoData = text("kCGImageAuxiliaryDataInfoData")
+nonisolated(unsafe) public let kCGImageAuxiliaryDataInfoDataDescription = text("kCGImageAuxiliaryDataInfoDataDescription")
+nonisolated(unsafe) public let kCGImageAuxiliaryDataInfoMetadata = text("kCGImageAuxiliaryDataInfoMetadata")
 public func CGImageSourceCopyAuxiliaryDataInfoAtIndex(_ source: CGImageSource, _ index: Int, _ type: CFString) -> CFDictionary? { nil }
 nonisolated(unsafe) public let kCGImageDestinationImageMaxPixelSize = text("kCGImageDestinationImageMaxPixelSize")
 
