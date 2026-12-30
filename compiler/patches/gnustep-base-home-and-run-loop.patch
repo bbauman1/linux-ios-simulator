@@ -4928,10 +4928,10 @@ index 3d418d9..4104b92 100644
    if (aFormat != 0)
      {
 diff --git a/Source/NSRunLoop.m b/Source/NSRunLoop.m
-index 9b13b56..04394ed 100644
+index 9b13b56..59faa85 100644
 --- a/Source/NSRunLoop.m
 +++ b/Source/NSRunLoop.m
-@@ -76,6 +76,13 @@
+@@ -76,8 +76,24 @@
  NSRunLoopMode const NSDefaultRunLoopMode = @"NSDefaultRunLoopMode";
  NSRunLoopMode const NSRunLoopCommonModes = @"NSRunLoopCommonModes";
  
@@ -4944,8 +4944,19 @@ index 9b13b56..04394ed 100644
 +
  static NSDate	*theFuture = nil;
  
++/* What Core Foundation's sources and observers need, which are in compiler/overlay/Foundation/CFRunLoop.swift.
++ * The hook is told of each activity, with the numbers of CFRunLoopActivity.  It returns YES when the loop shall not
++ * wait: before sources and after waiting because it has run one, before waiting because there is one to run.
++ */
++typedef BOOL (*sim_hook)(NSRunLoop *loop, NSString *mode, unsigned long activity);
++static sim_hook runLoopHook = 0;
++void sim_set_run_loop_hook(sim_hook hook) { runLoopHook = hook; }
++#define TELL(M, A) (runLoopHook != 0 && runLoopHook(self, (M), (A)))
++
  @interface NSObject (OptionalPortRunLoop)
-@@ -422,6 +429,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ - (void) getFds: (NSInteger*)fds count: (NSInteger*)count;
+ @end
+@@ -422,6 +438,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
  		 extra: (void*)extra
  	       forMode: (NSString*)mode
  {
@@ -4953,7 +4964,7 @@ index 9b13b56..04394ed 100644
  #if HAVE_DISPATCH_MAIN_QUEUE_DRAIN_NP
    dispatch_main_queue_drain_np();
  #elif HAVE__DISPATCH_MAIN_QUEUE_CALLBACK_4CF
-@@ -463,6 +471,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+@@ -463,6 +480,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
     limit-date order. */
  - (void) _addWatcher: (GSRunLoopWatcher*) item forMode: (NSString*)mode
  {
@@ -4961,7 +4972,15 @@ index 9b13b56..04394ed 100644
    GSRunLoopCtxt	*context;
    GSIArray	watchers;
    unsigned	i;
-@@ -567,6 +576,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+@@ -537,6 +555,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ 			  if (p == array[i])
+ 			    {
+ 			      GSIArrayRemoveItemAtIndex(performers, tmpCount);
++			      break;
+ 			    }
+ 			}
+ 		    }
+@@ -567,6 +586,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
  			     type: (RunLoopEventType)type
  			  forMode: (NSString*)mode
  {
@@ -4969,7 +4988,7 @@ index 9b13b56..04394ed 100644
    GSRunLoopCtxt	*context;
  
    if (mode == nil)
-@@ -624,6 +634,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+@@ -624,6 +644,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
                     type: (RunLoopEventType)type
                  forMode: (NSString*)mode
  {
@@ -4977,7 +4996,7 @@ index 9b13b56..04394ed 100644
    GSRunLoopCtxt	*context;
  
    if (mode == nil)
-@@ -665,6 +676,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+@@ -665,6 +686,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
            watcher: (id<RunLoopEvents>)watcher
            forMode: (NSString*)mode
  {
@@ -4985,7 +5004,7 @@ index 9b13b56..04394ed 100644
    GSRunLoopWatcher	*info;
  
    if (mode == nil)
-@@ -703,6 +715,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+@@ -703,6 +725,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
               forMode: (NSString*)mode
  		 all: (BOOL)removeAll
  {
@@ -4993,7 +5012,7 @@ index 9b13b56..04394ed 100644
    if (mode == nil)
      {
        mode = [self currentMode];
-@@ -886,6 +899,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
+@@ -886,6 +909,7 @@ static inline BOOL timerInvalidated(NSTimer *t)
  - (void) addTimer: (NSTimer*)timer
  	  forMode: (NSString*)mode
  {
@@ -5001,7 +5020,155 @@ index 9b13b56..04394ed 100644
    GSRunLoopCtxt	*context;
    GSIArray	timers;
    unsigned      i;
-@@ -1396,6 +1410,7 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+@@ -1200,11 +1224,17 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+   NS_DURING
+     {
+       BOOL      done = NO;
++      BOOL      waits;
+       NSDate    *when;
+ 
+       while (NO == done)
+         {
+           [arp emptyPool];
++          TELL(mode, 2);
++          if (TELL(mode, 4))
++            {
++              limit_date = nil;
++            }
+           when = [self _limitDateForContext: context];
+           if (nil == when)
+             {
+@@ -1236,6 +1266,11 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+             }
+ 
+           /* Find out how much time we should wait, and set SELECT_TIMEOUT. */
++          if (TELL(mode, 256))
++            {
++              limit_date = nil;
++              when = nil;
++            }
+           if (nil == when || (ti = [when timeIntervalSinceNow]) <= 0.0)
+             {
+               /* Don't wait at all. */
+@@ -1258,11 +1293,22 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+             @"accept I/P before %d millisec from now in %@",
+             timeout_ms, mode);
+ 
++          waits = (timeout_ms > 0);
++          if (waits && TELL(mode, 32))
++            {
++              timeout_ms = 0;
++              limit_date = nil;
++              waits = NO;
++            }
+ 	  if ([_contextStack indexOfObjectIdenticalTo: context] == NSNotFound)
+ 	    {
+ 	      [_contextStack addObject: context];
+ 	    }
+           done = [context pollUntil: timeout_ms within: _contextStack];
++          if (waits && TELL(mode, 64))
++            {
++              done = YES;
++            }
+           if (NO == done)
+             {
+               GSPrivateNotifyIdle(_currentMode);
+@@ -1317,6 +1363,7 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+    */
+   _currentMode = mode;
+   context = NSMapGet(_contextMap, mode);
++  TELL(mode, 1);
+   [self _checkPerformers: context];
+   _currentMode = savedMode;
+ 
+@@ -1324,10 +1371,11 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+    * If there are no input sources or timers, return immediately.
+    */
+   d = [self limitDateForMode: mode];
+-  if (nil == d)
++  if (nil == d || TELL(mode, 256))
+     {
++      TELL(mode, 128);
+       [arp drain];
+-      return NO;
++      return nil != d;
+     }
+ 
+   /* Use the earlier of the two dates we have (nil date is like distant past).
+@@ -1346,6 +1394,7 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+       RELEASE(d);
+     }
+ 
++  TELL(mode, 128);
+   [arp drain];
+   return YES;
+ }
+@@ -1384,6 +1433,64 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+ 
+ 
+ 
++/* For Core Foundation's timers.  Only on the loop's own thread. */
++@interface NSRunLoop (SimTimers)
++- (GSIArray) _simTimers: (NSString*)mode;
++@end
++@implementation NSRunLoop (SimTimers)
++- (GSIArray) _simTimers: (NSString*)mode
++{
++  GSRunLoopCtxt *context = NSMapGet(_contextMap, realMode(mode));
++
++  return nil == context ? 0 : context->timers;
++}
++@end
++void sim_remove_timer(NSRunLoop *loop, NSTimer *timer, NSString *mode)
++{
++  GSIArray	timers = [loop _simTimers: mode];
++  unsigned	i = timers ? GSIArrayCount(timers) : 0;
++
++  while (i-- > 0)
++    {
++      if (GSIArrayItemAtIndex(timers, i).obj == timer)
++        {
++          GSIArrayRemoveItemAtIndex(timers, i);
++        }
++    }
++}
++BOOL sim_has_timer(NSRunLoop *loop, NSTimer *timer, NSString *mode)
++{
++  GSIArray	timers = [loop _simTimers: mode];
++  unsigned	i = timers ? GSIArrayCount(timers) : 0;
++
++  while (i-- > 0)
++    {
++      if (GSIArrayItemAtIndex(timers, i).obj == timer)
++        {
++          return NO == timerInvalidated(timer);
++        }
++    }
++  return NO;
++}
++double sim_next_fire(NSRunLoop *loop, NSString *mode)
++{
++  GSIArray	timers = [loop _simTimers: mode];
++  unsigned	i = timers ? GSIArrayCount(timers) : 0;
++  double	first = 0;
++
++  while (i-- > 0)
++    {
++      NSTimer	*t = GSIArrayItemAtIndex(timers, i).obj;
++      double	at = [timerDate(t) timeIntervalSinceReferenceDate];
++
++      if (NO == timerInvalidated(t) && at < 60000000000.0 && (0 == first || at < first))
++        {
++          first = at;
++        }
++    }
++  return first;
++}
++
+ /**
+  * OpenStep-compatibility methods for [NSRunLoop].  These methods are also
+  * all in OS X.
+@@ -1396,6 +1503,7 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
  - (void) addPort: (NSPort*)port
           forMode: (NSString*)mode
  {
@@ -5009,7 +5176,30 @@ index 9b13b56..04394ed 100644
    [self addEvent: (void*)port
  	    type: ET_RPORT
  	 watcher: (id<RunLoopEvents>)port
-@@ -1590,6 +1605,7 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+@@ -1528,7 +1636,7 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+ 	}
+       while (count-- > 0)
+ 	{
+-	  NSString	*mode = array[count];
++	  NSString	*mode = realMode(array[count]);
+ 	  unsigned	end;
+ 	  unsigned	i;
+ 	  GSRunLoopCtxt	*context;
+@@ -1545,6 +1653,13 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+ 	  performers = context->performers;
+ 
+ 	  end = GSIArrayCount(performers);
++	  for (i = 0; i < end && GSIArrayItemAtIndex(performers, i).obj != item; i++)
++	    {
++	    }
++	  if (i < end)
++	    {
++	      continue;		// Both the default and the common modes were named.
++	    }
+ 	  for (i = 0; i < end; i++)
+ 	    {
+ 	      GSRunLoopPerformer	*p;
+@@ -1590,6 +1705,7 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
  - (void) removePort: (NSPort*)port
              forMode: (NSString*)mode
  {
