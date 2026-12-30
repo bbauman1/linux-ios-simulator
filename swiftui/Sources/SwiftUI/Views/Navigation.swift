@@ -283,6 +283,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .observePreference(DestinationKey.self) { [store] in store.update($0) }
         // A stack around this one has a bar of its own, which stays empty.
         .transformPreference(BarKey.self) { [isAlone = column == nil] in if isAlone { $0 = BarContent() } }
+        .testContainer("navigationStack")
     }
     /// A screen moves aside a little and gets darker under the next one.
     private static var behind: [TransitionPart] { [.window(.leading, 0.3), .dim(0.1)] }

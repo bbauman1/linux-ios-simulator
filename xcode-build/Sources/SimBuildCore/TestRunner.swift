@@ -193,18 +193,18 @@ public struct TestScan {
     /// A main program with two modes: `--simbuild-xctest` runs XCTest, anything else runs Swift Testing.
     /// Both exit with 69 if there is nothing to run, as Swift Testing itself does.
     ///
-    /// UI tests get another XCTestCase and are run by XCTestAdditions.
+    /// UI tests get another XCTestCase and are run by XCTestAdditions. So do unit tests that expect failures.
     /// With `host`, the name of the app's main function, `--simbuild-in-app` runs the tests inside the app.
-    public static func runner(_ cases: [Case], usesSwiftTesting: Bool, ui: Bool = false, host: String? = nil) -> String {
+    public static func runner(_ cases: [Case], usesSwiftTesting: Bool, ui: Bool = false, expectsFailures: Bool = false, host: String? = nil) -> String {
         var text = """
         // Written by simbuild.
         import Foundation
         \(usesSwiftTesting ? "import Testing" : "")
         import XCTest
-        \(host != nil ? "import XCTestAdditions" : "")
+        \(host != nil || expectsFailures ? "import XCTestAdditions" : "")
 
         // As in Apple's XCTest.
-        \(ui ? "typealias XCTestCase = XCUITestCase" : "extension XCTestCase: @retroactive @unchecked Sendable {}")
+        \(ui ? "typealias XCTestCase = XCUITestCase" : expectsFailures ? "typealias XCTestCase = XCExpectingTestCase" : "extension XCTestCase: @retroactive @unchecked Sendable {}")
         extension XCTestCase {
             func fulfillment(of expectations: [XCTestExpectation], enforceOrder: Bool = false) async {
                 await fulfillment(of: expectations, timeout: 1e9, enforceOrder: enforceOrder)

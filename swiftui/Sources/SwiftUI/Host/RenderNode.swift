@@ -340,6 +340,14 @@ struct DrawingStep {
             one.children = forTests(one.children, inRow: inRow || type == "cell")
             return one
         }
+        // A stack of pages is an element that a test can find by the name an app gives it. Without a name it is of no use here.
+        result = result.flatMap { one in
+            guard one.details?.type == "navigationStack" else { return [one] }
+            if one.identifier == nil, one.label == nil { return one.children }
+            var one = one
+            one.details?.type = nil
+            return [one]
+        }
         // A bar comes before the page under it.
         if let bar = result.firstIndex(where: { $0.details?.type == "navigationBar" }), bar > 0 {
             let bars = result.filter { $0.details?.type == "navigationBar" }

@@ -83,6 +83,8 @@ import Testing
         let ui = TestScan.runner(tests, usesSwiftTesting: false, ui: true), unit = TestScan.runner(tests, usesSwiftTesting: false)
         #expect(ui.contains("typealias XCTestCase = XCUITestCase") && ui.contains("exit(XCUITestRunner.run(tests))"))
         #expect(!unit.contains("XCUI") && !unit.contains("XCTestHost"))
+        let expecting = TestScan.runner(tests, usesSwiftTesting: false, expectsFailures: true)
+        #expect(expecting.contains("import XCTestAdditions") && expecting.contains("typealias XCTestCase = XCExpectingTestCase"))
         let hosted = TestScan.runner(tests, usesSwiftTesting: false, host: "simbuild_Shop_main")
         #expect(hosted.contains("@_silgen_name(\"simbuild_Shop_main\")") && hosted.contains("XCTestHost.enter(app: simbuildApp)"))
     }

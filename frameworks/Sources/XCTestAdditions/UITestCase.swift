@@ -1,7 +1,30 @@
 import Foundation
 
+/// What `XCTestCase` means in a target of unit tests that uses `XCTExpectFailure`.
+open class XCExpectingTestCase: XCTestCase, @unchecked Sendable {
+  nonisolated(unsafe) static weak var running: XCTestCase?
+
+  open override func perform(_ run: XCTestRun) {
+    Self.running = self
+    super.perform(run)
+    Self.running = nil
+  }
+  open override func invokeTest() {
+    super.invokeTest()
+    didInvoke()
+    ExpectedFailures.endAll()
+  }
+  func didInvoke() {}
+  open override func recordFailure(withDescription words: String, inFile file: String, atLine line: Int, expected: Bool) {
+    if !ExpectedFailures.take(words, file, line, expected) { keepFailure(words, file, line, expected) }
+  }
+  func keepFailure(_ words: String, _ file: String, _ line: Int, _ expected: Bool) {
+    super.recordFailure(withDescription: words, inFile: file, atLine: line, expected: expected)
+  }
+}
+
 /// What `XCTestCase` means in a target of UI tests: simbuild adds `typealias XCTestCase = XCUITestCase` to it.
-open class XCUITestCase: XCTestCase, @unchecked Sendable {
+open class XCUITestCase: XCExpectingTestCase, @unchecked Sendable {
   struct Monitor { let words: String, handler: (XCUIElement) -> Bool, token: NSObject }
   nonisolated(unsafe) static weak var current: XCUITestCase?
   private(set) var monitors: [Monitor] = []
@@ -25,7 +48,6 @@ open class XCUITestCase: XCTestCase, @unchecked Sendable {
     Activities.start = Date()
     Activities.depth = 0
     super.perform(run)
-    ExpectedFailures.endAll()
     Self.current = nil
   }
   open override func addTeardownBlock(_ block: @escaping () -> Void) {
@@ -40,11 +62,12 @@ open class XCUITestCase: XCTestCase, @unchecked Sendable {
     }
     current.recordFailure(withDescription: words, inFile: "\(file)", atLine: Int(line), expected: true)
   }
-  open override func recordFailure(withDescription words: String, inFile file: String, atLine line: Int, expected: Bool) {
-    if ExpectedFailures.take(words, file, line, expected) { return }
+  /// The test and what cleans up after it are over, so nothing is left to stop.
+  override func didInvoke() { isEnding = true }
+  override func keepFailure(_ words: String, _ file: String, _ line: Int, _ expected: Bool) {
     let goesOn = goesOn
     self.goesOn = true  // XCTest would end the program with a crash
-    super.recordFailure(withDescription: words, inFile: file, atLine: line, expected: expected)
+    super.keepFailure(words, file, line, expected)
     self.goesOn = goesOn
     if !isEnding { keepScreen() }
     guard !goesOn, !isEnding else { return }

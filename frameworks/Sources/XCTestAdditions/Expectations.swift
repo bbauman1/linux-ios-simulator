@@ -47,7 +47,7 @@ enum ExpectedFailures {
   static func endAll() { let left = all; all = []; left.forEach(complain) }
   private static func complain(_ one: One) {
     guard one.options.isStrict, !one.isMet else { return }
-    XCUITestCase.current?.recordFailure(withDescription: "Expected failure" + (one.reason.map { " '\($0)'" } ?? "") + " but none recorded", inFile: "<unknown>", atLine: 0, expected: true)
+    XCExpectingTestCase.running?.recordFailure(withDescription: "Expected failure" + (one.reason.map { " '\($0)'" } ?? "") + " but none recorded", inFile: "<unknown>", atLine: 0, expected: true)
   }
   /// Whether a failure was expected.
   static func take(_ words: String, _ file: String, _ line: Int, _ isAssertion: Bool) -> Bool {

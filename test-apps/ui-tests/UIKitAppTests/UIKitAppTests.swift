@@ -49,6 +49,13 @@ final class UIKitAppTests: XCTestCase {
         await withCheckedContinuation { done in UIView.animate(withDuration: 0.1, animations: { view.alpha = 1 }) { _ in done.resume() } }
         XCTAssertEqual(view.alpha, 1)
     }
+
+    func testExpectedFailures() {
+        XCTExpectFailure("in a block") { XCTFail("known") }
+        XCTExpectFailure("may work", strict: false) {}
+        XCTExpectFailure("until the end")
+        XCTFail("also known")
+    }
 }
 
 @MainActor struct RunningApp {

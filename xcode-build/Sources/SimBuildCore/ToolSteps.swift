@@ -109,13 +109,14 @@ public enum ToolSteps {
     }
 
     public static func findTests(list: String, conditions: [String], ui: Bool = false, host: String? = nil, output: String) throws {
-        var scan = TestScan(conditions: Set(conditions))
+        var scan = TestScan(conditions: Set(conditions)), expectsFailures = false
         for path in splitWords(readText(list) ?? "") {
             guard let text = readText(path) else { continue }
             scan.add(rewritePlatformConditions(text) ?? text)
+            if text.contains("XCTExpectFailure") { expectsFailures = true }
         }
         try FileManager.default.createDirectory(atPath: output.deletingLastPathComponent, withIntermediateDirectories: true)
-        try Data(TestScan.runner(scan.cases, usesSwiftTesting: scan.usesSwiftTesting && !ui, ui: ui, host: host).utf8).write(to: URL(fileURLWithPath: output))
+        try Data(TestScan.runner(scan.cases, usesSwiftTesting: scan.usesSwiftTesting && !ui, ui: ui, expectsFailures: expectsFailures, host: host).utf8).write(to: URL(fileURLWithPath: output))
     }
 
     public static func infoPlist(spec: String, output: String) throws {
