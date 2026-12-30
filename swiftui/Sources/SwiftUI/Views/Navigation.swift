@@ -134,7 +134,8 @@ extension View {
     nonisolated public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View {
         toolbarEntries(content()._entries.list)
     }
-    nonisolated public func toolbar<C: View>(@ViewBuilder content: () -> C) -> some View {
+    /// Not for a toolbar without anything in it, which both could be.
+    @_disfavoredOverload nonisolated public func toolbar<C: View>(@ViewBuilder content: () -> C) -> some View {
         let entry = ToolbarEntry(placement: .automatic, content: AnyView(content()))
         return transformPreference(BarKey.self) { $0.items.append(entry) }
     }

@@ -333,7 +333,7 @@ public final class CIContext: NSObject, @unchecked Sendable {
   public func draw(_ image: CIImage, in rect: CGRect, from source: CGRect) { if let target, let made = createCGImage(image, from: source) { target.draw(made, in: rect) } }
   public func render(_ image: CIImage, toBitmap data: UnsafeMutableRawPointer, rowBytes: Int, bounds: CGRect, format: CIFormat, colorSpace: CGColorSpace?) {
     let plain = plain || plainOutput && colorSpace == nil, name = (colorSpace?.name as String?)?.lowercased() ?? "", linear = name.contains("linear"), wide = name.contains("extended")
-    write(pixels(image, Area(bounds)), to: data, rowBytes: rowBytes, format: format) { one in
+    CoreImage.write(pixels(image, Area(bounds)), to: data, rowBytes: rowBytes, format: format) { one in
       if plain || linear && wide { return one }
       let a = min(max(one.w, 0), 1); if a == 0 { return .zero }
       // A space with "extended" in its name keeps what is darker than black and brighter than white.
@@ -349,5 +349,15 @@ public final class CIContext: NSObject, @unchecked Sendable {
   }
   public func pngRepresentation(of image: CIImage, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption: Any] = [:]) -> Data? { file(image, "public.png", options) }
   public func jpegRepresentation(of image: CIImage, colorSpace: CGColorSpace, options: [CIImageRepresentationOption: Any] = [:]) -> Data? { file(image, "public.jpeg", options) }
+  private func write(_ data: Data?, to url: URL) throws {
+    guard let data else { throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path]) }
+    try data.write(to: url)
+  }
+  public func writePNGRepresentation(of image: CIImage, to url: URL, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption: Any] = [:]) throws {
+    try write(pngRepresentation(of: image, format: format, colorSpace: colorSpace, options: options), to: url)
+  }
+  public func writeJPEGRepresentation(of image: CIImage, to url: URL, colorSpace: CGColorSpace, options: [CIImageRepresentationOption: Any] = [:]) throws {
+    try write(jpegRepresentation(of: image, colorSpace: colorSpace, options: options), to: url)
+  }
   public func clearCaches() {}
 }
