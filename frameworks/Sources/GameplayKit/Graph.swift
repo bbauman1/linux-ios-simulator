@@ -4,6 +4,10 @@ import simd
 open class GKGraphNode: NSObject {
     public fileprivate(set) var connectedNodes: [GKGraphNode] = []
 
+    public override init() { super.init() }
+    /// Without its connections
+    public required init?(coder: NSCoder) { super.init() }
+
     open func addConnections(to nodes: [GKGraphNode], bidirectional: Bool) {
         for node in nodes {
             if !connectedNodes.contains(where: { $0 === node }) { connectedNodes.append(node) }
@@ -64,6 +68,8 @@ open class GKGraphNode: NSObject {
 open class GKGraphNode2D: GKGraphNode {
     open var position: vector_float2
     public init(point: vector_float2) { position = point; super.init() }
+    public required init?(coder: NSCoder) { position = .init(coder.decodeFloat(forKey: "x"), coder.decodeFloat(forKey: "y")); super.init(coder: coder) }
+    open class func node(withPoint point: vector_float2) -> GKGraphNode2D { GKGraphNode2D(point: point) }
     open override func estimatedCost(to node: GKGraphNode) -> Float { cost(to: node) }
     open override func cost(to node: GKGraphNode) -> Float { (node as? GKGraphNode2D).map { simd_distance(position, $0.position) } ?? 1 }
 }
@@ -71,6 +77,7 @@ open class GKGraphNode2D: GKGraphNode {
 open class GKGridGraphNode: GKGraphNode {
     public internal(set) var gridPosition: vector_int2
     public init(gridPosition: vector_int2) { self.gridPosition = gridPosition; super.init() }
+    public required init?(coder: NSCoder) { gridPosition = .init(coder.decodeInt32(forKey: "x"), coder.decodeInt32(forKey: "y")); super.init(coder: coder) }
     open override func estimatedCost(to node: GKGraphNode) -> Float { cost(to: node) }
     open override func cost(to node: GKGraphNode) -> Float {
         guard let other = node as? GKGridGraphNode else { return 1 }
@@ -83,6 +90,8 @@ open class GKGraph: NSObject {
     public private(set) var nodes: [GKGraphNode]?
     public override init() { nodes = []; super.init() }
     public init(_ nodes: [GKGraphNode]) { self.nodes = nodes; super.init() }
+    /// Without nodes
+    public required init?(coder: NSCoder) { nodes = []; super.init() }
 
     open func add(_ nodes: [GKGraphNode]) { for node in nodes where !self.nodes!.contains(where: { $0 === node }) { self.nodes!.append(node) } }
     open func remove(_ nodes: [GKGraphNode]) {
@@ -112,6 +121,9 @@ open class GKGridGraph<NodeType: GKGridGraphNode>: GKGraph {
             }
         }
     }
+    public convenience init(fromGridStartingAt position: vector_int2, width: Int32, height: Int32, diagonalsAllowed: Bool, nodeClass: AnyClass) { self.init(fromGridStartingAt: position, width: width, height: height, diagonalsAllowed: diagonalsAllowed) }
+    public required init?(coder: NSCoder) { nil }
+    open func classForGenericArgument(at index: Int) -> AnyClass { NodeType.self }
     private var steps: [(Int, Int)] {
         [(-1, 0), (1, 0), (0, -1), (0, 1)] + (diagonalsAllowed ? [(-1, -1), (-1, 1), (1, -1), (1, 1)] : [])
     }

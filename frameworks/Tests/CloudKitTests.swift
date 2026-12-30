@@ -83,6 +83,8 @@ import FoundationAdditions
             same(error.code, .serverRecordChanged, "conflict"); same(error.serverRecord?["age"] as? Int, 37, "the server's record"); check(error.clientRecord === ada, "the app's record")
         }
         same((try await database.modifyRecords(saving: [ada], deleting: [], savePolicy: .changedKeys).saveResults[ada.recordID]?.get())?["age"] as? Int, 37, "changed keys only")
+        let brief = CKRecord(recordType: "Person"); brief["a"] = 1; brief["b"] = 2; try await database.save(brief); brief["a"] = nil
+        same((try await database.modifyRecords(saving: [brief], deleting: [], savePolicy: .allKeys).saveResults[brief.recordID]?.get())?.allKeys(), ["b"], "a cleared field goes with all keys"); try await database.deleteRecord(withID: brief.recordID)
         let fresh = CKRecord(recordType: "Person", recordID: ada.recordID)
         do { try await database.save(fresh); check(false, "") } catch CKError.serverRecordChanged {} catch { check(false, "other error \(error)") }
         ada["name"] = "Ada"; try await database.save(ada)
