@@ -1,21 +1,8 @@
 {
- "waiting": [
-  {
-   "pr": 282,
-   "branch": "telegram/background-drawing",
-   "sha": "fdbfcb2b7aa5d0b885bc41a406abd8b175f49afe",
-   "title": "Give each thread its own drawing state, and fix what a large app found",
-   "since": 1798613987.9712608
-  }
- ],
- "refused": {},
- "test": {
-  "by": "c0003be8",
-  "prs": [
-   282
-  ],
-  "since": 1798614617.7995968,
-  "beat": 1798614617.799597
+ "waiting": [],
+ "refused": {
+  "282": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
