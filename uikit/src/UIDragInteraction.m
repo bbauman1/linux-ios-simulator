@@ -421,8 +421,14 @@ static UIDragPreviewTarget *TargetOf(UITargetedDragPreview *p) {
 
 // Where an item of this list came from.
 static NSIndexPath *SourceOf(id<UIDropSession> s, UIView *list, UIDragItem *item) {
-  SIMDragSession *d = (SIMDragSession *)s.localDragSession;
-  return d->source == list ? objc_getAssociatedObject(item, "simPath") : nil;
+  return s.localDragSession && objc_getAssociatedObject(item, "simList") == list ? objc_getAssociatedObject(item, "simPath") : nil;
+}
+// Items can join from other lists, so each knows its own.
+static void SetSource(NSArray<UIDragItem *> *items, UIView *list, NSIndexPath *p) {
+  for (UIDragItem *x in items) {
+    objc_setAssociatedObject(x, "simPath", x == items.firstObject ? p : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(x, "simList", list, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  }
 }
 @interface SIMDropItem : NSObject <UITableViewDropItem, UICollectionViewDropItem>
 @property(nonatomic) UIDragItem *dragItem;
@@ -508,15 +514,15 @@ static NSIndexPath *SourceOf(id<UIDropSession> s, UIView *list, UIDragItem *item
   NSIndexPath *p = [self pathAt:[s locationInView:list]];
   if (!p || !drag) return @[];
   NSArray *a = table ? [drag tableView:T itemsForBeginningDragSession:s atIndexPath:p] : [drag collectionView:C itemsForBeginningDragSession:s atIndexPath:p];
-  for (UIDragItem *x in a) objc_setAssociatedObject(x, "simPath", x == a.firstObject ? p : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  SetSource(a, list, p);
   return a;
 }
 - (NSArray *)dragInteraction:(UIDragInteraction *)i itemsForAddingToSession:(id<UIDragSession>)s withTouchAtPoint:(CGPoint)at {
   NSIndexPath *p = [self pathAt:at];
   if (!p || !(table ? [drag respondsToSelector:@selector(tableView:itemsForAddingToDragSession:atIndexPath:point:)] : [drag respondsToSelector:@selector(collectionView:itemsForAddingToDragSession:atIndexPath:point:)])) return @[];
-  for (UIDragItem *x in s.items) if (((SIMDragSession *)s)->source == list && [objc_getAssociatedObject(x, "simPath") isEqual:p]) return @[];  // it is in there already
+  for (UIDragItem *x in s.items) if (objc_getAssociatedObject(x, "simList") == list && [objc_getAssociatedObject(x, "simPath") isEqual:p]) return @[];  // it is in there already
   NSArray *a = table ? [drag tableView:T itemsForAddingToDragSession:s atIndexPath:p point:at] : [drag collectionView:C itemsForAddingToDragSession:s atIndexPath:p point:at];
-  for (UIDragItem *x in a) objc_setAssociatedObject(x, "simPath", x == a.firstObject ? p : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  SetSource(a, list, p);
   return a;
 }
 - (UITargetedDragPreview *)dragInteraction:(UIDragInteraction *)i previewForLiftingItem:(UIDragItem *)x session:(id<UIDragSession>)s {

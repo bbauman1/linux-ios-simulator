@@ -17,14 +17,7 @@
 
 #pragma mark Status bar
 @implementation UIStatusBarManager { @package __weak UIWindowScene *_scene; }
-// The page that decides: the one in front, then the child it points to.
-- (UIViewController *)simPage:(SEL)child {
-  UIWindow *w = _scene.keyWindow ?: _scene.windows.firstObject;
-  UIViewController *c = w.rootViewController;
-  while (c.presentedViewController && !c.presentedViewController.isBeingDismissed && (c.presentedViewController.modalPresentationStyle == UIModalPresentationFullScreen || c.presentedViewController.modalPresentationStyle == UIModalPresentationOverFullScreen)) c = c.presentedViewController;
-  for (UIViewController *n; (n = ((id (*)(id, SEL))[c methodForSelector:child])(c, child)) && n != c;) c = n;
-  return c;
-}
+- (UIViewController *)simPage:(SEL)child { return SIMStatusBarPage(_scene.keyWindow ?: _scene.windows.firstObject, child); }
 - (UIStatusBarStyle)statusBarStyle { return [self simPage:@selector(childViewControllerForStatusBarStyle)].preferredStatusBarStyle; }
 - (BOOL)isStatusBarHidden { return [self simPage:@selector(childViewControllerForStatusBarHidden)].prefersStatusBarHidden; }
 - (CGRect)statusBarFrame { return self.isStatusBarHidden ? CGRectZero : CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, SIMScreenSafeArea().top); }
