@@ -535,16 +535,15 @@ struct NavigationBar: View {
 struct SharedBarGlass: View {
     let children: [ChildView]
     @Environment(\.barButtonSize) private var size
-    private var isAtBottom: Bool { size > 44 }
-    private var padding: CGFloat {
-        if isAtBottom, children.count > 1 { return 13 }
+    static func padding(_ children: [ChildView], size: CGFloat) -> CGFloat {
+        if size > 44, children.count > 1 { return 13 }
         if children.contains(where: { $0.traits.textLeading != nil && $0.traits.isButton }) { return size > 44 ? 16 : 16.5 }
         if children.contains(where: { $0.traits.textLeading != nil }) { return 5 }
         return children.count > 1 ? 12 + 1 / 3 : 10
     }
     var body: some View {
-        HStack(spacing: isAtBottom ? 30 : 32) { ForEach(children, id: \.id) { $0 } }
-            .padding(.horizontal, padding).frame(minWidth: size, minHeight: size)
+        HStack(spacing: 32) { ForEach(children, id: \.id) { $0 } }
+            .padding(.horizontal, Self.padding(children, size: size)).frame(minWidth: size, minHeight: size)
             .barButtonGlass()
             .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
     }
