@@ -24,3 +24,8 @@ train-small: table, 16 x 1
 train-small: table, 1 x 1 x 16 x 1
 train-small: table of pairs, axis 0
 train-small: table of pairs, axis 1
+train-copies: one gate, input
+train-copies: one gate, recurrent
+train-copies: one gate, bias
+train-copies: LSTM, forget input
+train-copies: GRU, output input
