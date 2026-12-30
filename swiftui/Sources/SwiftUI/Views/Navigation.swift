@@ -150,6 +150,8 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     var isSecondary = false
     public static let secondaryAction = Self(side: .trailing, isSecondary: true), largeTitle = Self(side: .center)
     public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing)
+    /// That it is on the trailing side is a guess.
+    public static let destructiveAction = Self(side: .trailing)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom)
 }
