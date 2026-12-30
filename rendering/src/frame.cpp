@@ -1,4 +1,5 @@
 #include "frame.h"
+#include "gradient_rows.h"
 #include "kept.h"
 #include "trace.h"
 
@@ -128,7 +129,7 @@ struct Prepared final : SkDrawable {
         c->restore();
     }
 };
-bool is_prepared(SkDrawable *d) { return d->getTypeName() && !std::strcmp(d->getTypeName(), "SrPrepared"); }
+bool is_prepared(SkDrawable *d) { return (d->getTypeName() && !std::strcmp(d->getTypeName(), "SrPrepared")) || is_rows(d); }
 
 // The filter for shaders uses all cores itself, and works on the whole area at once.
 bool has_shader(const SkImageFilter *f) {
@@ -155,13 +156,13 @@ private:
     void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { if (is_whole(d)) found |= in(((Whole *)d)->picture.get()); else found |= !is_prepared(d); }
     void onDrawPicture(const SkPicture *p, const SkMatrix *, const SkPaint *) override { p->playback(this); }
     void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &, const SkSamplingOptions &s, const SkPaint *, SrcRectConstraint) override { images |= is_whole_image(i, from, s); }
-    void onDrawRect(const SkRect &r, const SkPaint &p) override { images |= is_large_gradient(p, SkRect::MakeWH(1e4f, 1e4f)) && !r.isEmpty(); }
+    void onDrawRect(const SkRect &r, const SkPaint &p) override { images |= (is_large_gradient(p, SkRect::MakeWH(1e4f, 1e4f)) || is_row_gradient(p)) && !r.isEmpty(); }
 };
 
 bool kept_gradient(SkCanvas *c, const SkRect &r, const SkPaint &p, const SkIRect &screen) {
     if (in_draw_image || !p.getShader()) return false;
     in_draw_image = true;
-    const bool done = draw_kept_gradient(c, r, p, screen);
+    const bool done = draw_gradient_rows(c, r, p, screen) || draw_kept_gradient(c, r, p, screen);
     in_draw_image = false;
     return done;
 }

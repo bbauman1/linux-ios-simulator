@@ -2847,6 +2847,55 @@ static void drawn_later() {
     CHECK(!sr_context_create_later_on(nullptr, w, h, w * 4, 2));
     for (void *o : {(void *)x, (void *)y, (void *)later, (void *)plain, (void *)a.root, (void *)b.root, (void *)dot}) sr_release(o);
 }
+// Gradients that run straight down are drawn row by row, and a mask that is only one of them goes on without a layer.
+static void gradient_rows() {
+    const int w = 600, h = 800;
+    uint32_t seed = 3;
+    auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
+    for (int scene = 0; scene < 40; scene++) {
+        std::vector<uint8_t> pixels[2];
+        for (int direct = 0; direct < 2; direct++) {
+            seed = 104729 * (scene + 1);
+            pixels[direct].resize(w * h * 4);
+            SrContext *c = direct ? sr_context_create_bitmap_on(pixels[1].data(), w, h, w * 4, SR_PIXELS_RGBA, 2) : sr_context_create_frame_on(pixels[0].data(), w, h, w * 4, 2);
+            SrPath *round = sr_path_create();
+            sr_path_add_rounded_rect(round, sr_rect(20, 20, 260, 360), 50, 50);
+            sr_context_set_fill_color(c, sr_rgba(any(0, 1), any(0, 1), any(0, 1), 1));
+            sr_context_fill_rect(c, sr_rect(0, any(0, 200), 300, 200));
+            if (scene % 4 == 1) sr_context_clip_path(c, round, false);
+            sr_context_translate(c, any(-20, 20), any(-20, 20));
+            if (scene % 5 == 2) sr_context_rotate(c, 0.3);
+            const SrColor colors[3] = {sr_rgba(any(0, 1), any(0, 1), any(0, 1), any(0, 1)), sr_rgba(any(0, 1), any(0, 1), any(0, 1), 1), sr_rgba(any(0, 1), any(0, 1), any(0, 1), scene % 2 ? 1 : 0)};
+            const double at[3] = {0, any(.1, .9), 1};
+            auto gradient = [&](double x) { sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, at, 3, sr_point(100, any(0, 100)), 0, sr_point(100 + x, any(200, 400)), 0, SR_GRADIENT_DRAW_BEFORE | SR_GRADIENT_DRAW_AFTER); };
+            sr_context_begin_layer(c);
+            sr_context_clip_rect(c, sr_rect(any(0, 40), any(0, 40), 250, 330));
+            if (scene % 3) {
+                sr_context_fill_rect(c, sr_rect(10, 10, 280, 360));
+                sr_context_set_blend_mode(c, SR_BLEND_DESTINATION_IN);
+                sr_context_begin_layer(c);
+                sr_context_set_blend_mode(c, SR_BLEND_NORMAL);
+                if (scene % 7 == 3) sr_context_clip_rect(c, sr_rect(60, 60, 150, 200));  // the mask doesn't fill everything then
+                gradient(scene % 8 == 5 ? 30 : 0);
+                if (scene % 7 == 4) sr_context_fill_rect(c, sr_rect(100, 100, 50, 50));
+                sr_context_end_layer(c);
+            } else {
+                gradient(0);
+            }
+            sr_context_end_layer(c);
+            sr_context_flush(c);
+            sr_release(round);
+            sr_release(c);
+        }
+        int most = 0, far = 0, drawn = 0;
+        for (size_t i = 0; i < pixels[0].size(); i++) {
+            const int d = std::abs(pixels[0][i] - pixels[1][i]);
+            most = std::max(most, d), far += d > 3, drawn += pixels[1][i] > 0;
+        }
+        if (far > 20) std::printf("gradient rows: scene %d has %d other values, by up to %d\n", scene, far, most);
+        CHECK(far <= 20 && drawn > 1000);
+    }
+}
 static void own_memory() {
     const SrColor white = sr_rgba(1, 1, 1, 1);
     const int w = 600, h = 800, stride = w * 4 + 64;
@@ -2922,7 +2971,7 @@ static void backdrop_in_a_fade() {
 int main() {
     display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
