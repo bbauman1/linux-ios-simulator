@@ -600,6 +600,51 @@ int main(void) {
     CHECK(wrong == 0);
   }
   @autoreleasepool {
+    // A cast between vectors converts the numbers and never takes over their bits, and true is 1 in what comparing vectors gives.
+    NSError *problem = nil;
+    id<MTLLibrary> casts = [device newLibraryWithSource:@"\
+#include <metal_stdlib>\n\
+#include <TargetConditionals.h>\n\
+#if !TARGET_OS_SIMULATOR || TARGET_OS_OSX\n\
+#error The simulator has its own switches\n\
+#endif\n\
+using namespace metal;\n\
+static float2 twice(float2);\n\
+static float2 twice(float2 v) { return v * 2; }\n\
+struct S { float2 a[2]; };\n\
+kernel void casts(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n\
+  float2 p = float2(i) + float2(5.5, 9.75); S s; s.a[1] = p;\n\
+  int2 whole = (int2)p, m = -(int2)s.a[1].yx; uint2 u = static_cast<uint2>(twice(p)); ushort2 q = (ushort2)(int2)p; float2 f = (float2)q / 2.0, g = (float2)twice((float2)whole).yx;\n\
+  float v[12] = {float(whole.x), float(whole.y), float(m.x), float(m.y), float(u.x), float(u.y), f.x, f.y, g.x, g.y, ((float3)2.0).z, float((p > (float2)whole).x)};\n\
+  for (int k = 0; k < 12; k++) o[i * 12 + k] = v[k]; }\n\
+template <typename T, int N> static vec<T, N> smaller(vec<T, N> a, vec<T, N> b) { return select(a, b, b<a && a>0); }\n\
+kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n\
+  float2 p = float2(i) + float2(5.5, 9.75), q = p - 1; bool2 b = p > q, whole = bool2(0.5, 0); bool2 on = true; int n = 3; bool one = n > 2 && p.x > 100 || !whole.y;\n\
+  float2 v = smaller<float, 2>(p, q); for (int k = 0; k < 3 && v.x > 0; k++) v -= float2(v > 2);\n\
+  float r[12] = {float2(p >= q).y, float(b.x + b.y), float2(whole).x, float2(on).y, float(one), v.x, v.y, float((ushort2(p) == 5).x), float2(!(p < 3) == bool2(true)).x, float3(bool3(p > 7, true)).x, float2(p > q && p < 3 || p != q).y, dot(float2(!b), float2(1))};\n\
+  for (int k = 0; k < 12; k++) o[i * 12 + k] = r[k]; }\n" options:nil error:&problem];
+    if (!casts) printf("%s\n", problem.localizedDescription.UTF8String);
+    CHECK(casts != nil);
+    int wrong = 0;
+    for (int part = 0; part < 2; part++) {
+      id<MTLBuffer> out = [device newBufferWithLength:20 * 12 * 4 options:0];
+      id<MTLCommandBuffer> b = [queue commandBuffer];
+      id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+      [e setComputePipelineState:[device newComputePipelineStateWithFunction:[casts newFunctionWithName:part ? @"truths" : @"casts"] error:NULL]];
+      [e setBuffer:out offset:0 atIndex:0];
+      [e dispatchThreads:MTLSizeMake(20, 1, 1) threadsPerThreadgroup:MTLSizeMake(20, 1, 1)];
+      [e endEncoding]; [b commit]; [b waitUntilCompleted];
+      for (int i = 0; i < 20; i++) {
+        const float x = 5 + i, y = 9 + i, right[2][12] = {{x, y, -y, -x, 2 * x + 1, 2 * y + 1, x / 2, y / 2, 2 * y, 2 * x, 2, 1}, {1, 2, 1, 1, 1, x - 3.5f, y - 3.25f, i == 0, 1, i > 1, 1, 0}};
+        for (int k = 0; k < 12; k++) {
+          const float is = ((float *)out.contents)[i * 12 + k];
+          if (is != right[part][k] && !wrong++) printf("%s, row %d, number %d: %g instead of %g\n", part ? "truths" : "casts", i, k, is, right[part][k]);
+        }
+      }
+    }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
     // Function constants, tables, layers and a depth picture with a stencil: eight pixels at once and one by one draw the same.
     enum { W = 90, H = 70 };
     NSError *problem = nil;

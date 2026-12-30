@@ -699,6 +699,7 @@ class Library:
     def rewrite(self, text, name):
         # <simd/simd.h> has names of its own for the same types.
         ts = [re.sub(r"^(?:vector|simd|matrix)_(?=(?:float|int|uint)[234](?:x[234])?$)", "", t) for t in tokens(text)]
+        casts(ts)
         self.survey(ts)
         space, inside, generic = False, None, None  # after `device` and so on; the end of a struct that buffers hold; what comes after template <...>
         out, i, depth, where, others = [], 0, 0, [], {}
@@ -1806,12 +1807,126 @@ class Library:
             i += 1
 
 
+def casts(ts):
+    """(int2)p and static_cast<int2>(p) become int2(p). For C++, they would give the same bits another type."""
+    for i in range(len(ts) - 1, -1, -1):
+        if ts[i] == "static_cast":
+            a = solid(ts, i + 1)
+            kind = solid(ts, a + 1)
+            if ts[a] == "<" and ts[kind] in VECTORS and ts[solid(ts, kind + 1)] == ">":
+                ts[i:solid(ts, kind + 1) + 1] = [ts[kind]]
+            continue
+        if ts[i] != "(" or i + 3 >= len(ts):
+            continue
+        kind = solid(ts, i + 1)
+        shut = solid(ts, kind + 1)
+        if shut + 1 >= len(ts) or ts[kind] not in VECTORS or ts[shut] != ")":
+            continue
+        before = solid(ts, i - 1, -1)
+        chained = before >= 2 and ts[before] == ")" and ts[solid(ts, before - 1, -1)] in VECTORS and ts[solid(ts, solid(ts, before - 1, -1) - 1, -1)] == "("
+        if before >= 0 and not chained and (ts[before] in (")", "]") or re.match(r"[A-Za-z_]", ts[before]) and ts[before] not in ("return", "else", "case")):
+            continue  # the parameter of a function without a name for it
+        first = solid(ts, shut + 1)
+        end = operand(ts, first)
+        if end is None:
+            continue
+        ts[i:end + 1] = [ts[kind], "(", *ts[first:end + 1], ")"]
+
+
+COMPARE = {"<": "tm_lt", ">": "tm_gt", "<=": "tm_le", ">=": "tm_ge", "==": "tm_eq", "!=": "tm_ne"}
+
+
+def truths(text):
+    """What comparing vectors gives is 1 for true, as in Metal. C++ gives -1, and its operators for vectors can't be replaced.
+    So a > b becomes a > tm_gt > b, which has the same places in every expression, and whose operators are ours."""
+    ts, out, i, level, plain = tokens(text), [], 0, 0, []
+    nots = []  # where the operand of a ! ends
+    while i < len(ts):
+        t = ts[i]
+        if t == "{":
+            level += 1
+        elif t == "}":
+            level -= 1
+        elif t in ("(", "["):
+            before = solid(ts, i - 1, -1)
+            # What an if or a loop compares by itself is one number.
+            plain.append(t == "(" and before >= 0 and ts[before] in ("if", "while", "for"))
+        elif t in (")", "]") and plain:
+            plain.pop()
+        before = solid(ts, i - 1, -1) if i else -1
+        if level <= 0 or before < 0 or ts[before] == "operator" or t == "[[":
+            end = closing(ts, i) if t == "[[" else i
+            out.append("".join(ts[i:end + 1]))
+            i = end + 1
+            continue
+        if t == "<" and ts[before] == "template":
+            end = angle(ts, i)
+            out.append("".join(ts[i:end + 1]))
+            i = end + 1
+            continue
+        if t == "<" and re.match(r"[A-Za-z_]", ts[before]):
+            # vec<float, 2> and other brackets
+            k, deep = i, 0
+            while k < len(ts) and (deep or k == i) and (blank(ts[k]) or re.match(r"\w", ts[k]) or ts[k] in ("<", ">", ">>", ",", "::", "*", "&", "+", "-")):
+                deep += {"<": 1, ">": -1, ">>": -2}.get(ts[k], 0)
+                k += 1
+            if deep <= 0 and k > i and (before == i - 1 or ts[before] in ("vec", "array", "static_cast", "as_type", "tm_make", "tm_vec") or re.match("texture|depth", ts[before])):
+                out.append("".join(ts[i:k]))
+                i = k
+                continue
+        if t in COMPARE and not (plain and plain[-1]):
+            out.append(f"{t} {COMPARE[t]} {t}")
+        elif t in ("&&", "||") and not (plain and plain[-1]):
+            out.append(f"{t} {'tm_and' if t == '&&' else 'tm_or'} {t}")
+        elif t == "!":
+            after = solid(ts, i + 1)
+            end = operand(ts, after)
+            if end is None:
+                out.append(t)
+            else:
+                out.append("tm_not(")
+                nots.append(end)
+        elif t == "tm_make" and ts[solid(ts, i + 1)] == "<" and re.fullmatch(r"bool[234]", ts[solid(ts, solid(ts, i + 1) + 1)]):
+            out.append("tm_bools")
+        elif t == "true" and ts[before] == "=" and re.fullmatch(r"bool[234]", ts[solid(ts, solid(ts, before - 1, -1) - 1, -1)]):
+            out.append("1")
+        else:
+            out.append(t)
+        while nots and nots[-1] == i:
+            out.append(")")
+            nots.pop()
+        i += 1
+    return "".join(out)
+
+
+def operand(ts, k):
+    """Where the value that starts at k ends, with its signs in front and what follows it: .x, ->x, [i], (a), ::name, <T>(a)"""
+    while k < len(ts) and ts[k] in ("-", "+", "!", "~", "++", "--", "*", "&"):
+        k = solid(ts, k + 1)
+    if k >= len(ts) or not re.match(r"[\w(.]", ts[k]):
+        return None
+    end = closing(ts, k) if ts[k] == "(" else k
+    while True:
+        k = solid(ts, end + 1)
+        if k >= len(ts):
+            return end
+        if ts[k] in (".", "->", "::"):
+            end = solid(ts, k + 1)
+        elif ts[k] in ("(", "["):
+            end = closing(ts, k)
+        elif ts[k] in ("++", "--"):
+            end = k
+        elif ts[k] == "<" and ts[end] in ("vec", "static_cast", "as_type", "tm_make"):
+            end = angle(ts, k)
+        else:
+            return end
+
+
 def turned(text):
     """p.xy *= m, for a matrix m: C++ can't pass on p.xy to be changed, so this becomes p.xy = p.xy * (m)."""
     if "*=" not in text:
         return text
     matrices = set(re.findall(r"\b(?:float|half)[234]x[234]\b[\s&*]*(\w+)", text))
-    matrices |= {n for n, body in re.findall(r"#\s*define\s+(\w+)([^\n]*)", text) if re.search(r"\b(?:float|half)[234]x[234]\b", body)}
     ts = tokens(text)
     for i in range(len(ts) - 1, 0, -1):
         if ts[i] != "*=":
@@ -1946,7 +2061,7 @@ def compile_file(path, args, folder, index):
         whole = pre.stdout
     library = Library()
     library.find_bodies(whole)
-    text = library.rewrite(whole, path)
+    text = truths(library.rewrite(whole, path))
     body = ('#include "tapsim_metal_runtime.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
             "namespace tm_file {\nusing namespace metal;\n" + text + "\nusing namespace metal;\n" + (library.wrappers() if library.functions else "") + "}\n")
     eights = {}

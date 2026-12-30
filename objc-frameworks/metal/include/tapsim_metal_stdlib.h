@@ -236,7 +236,33 @@ inline float determinant(const float4x4 &m) {
   return d;
 }
 
-// Logic. True is -1 in vectors that come from a comparison.
+// What comparing vectors gives. metalc writes a > tm_gt > b for a > b: C++ would give -1 for true, and Metal gives 1.
+template <class T> constexpr bool tm_many = tm_traits<T>::N > 1;
+template <class V> __attribute__((always_inline)) constexpr auto tm_one(V v) { if constexpr (__is_same(V, bool) || !tm_many<V>) return v; else return v & (typename tm_traits<V>::T)1; }
+template <class A, class B> __attribute__((always_inline)) constexpr auto tm_like(const B &b) {
+  if constexpr (tm_many<A> && !tm_many<B> && !__is_class(B)) return (typename tm_traits<A>::T)b; else return b;
+}
+#define TM_COMPARE(NAME, OP) \
+  constexpr struct tm_##NAME##_ {} tm_##NAME{}; \
+  template <class A> struct tm_##NAME##_left { A a; }; \
+  template <class A> __attribute__((always_inline)) constexpr tm_##NAME##_left<A> operator OP(const A &a, tm_##NAME##_) { return {a}; } \
+  template <class A, class B> __attribute__((always_inline)) constexpr auto operator OP(tm_##NAME##_left<A> l, const B &b) { return tm_one(tm_like<B>(l.a) OP tm_like<A>(b)); }
+TM_COMPARE(lt, <) TM_COMPARE(gt, >) TM_COMPARE(le, <=) TM_COMPARE(ge, >=) TM_COMPARE(eq, ==) TM_COMPARE(ne, !=)
+// Between plain numbers tm_and is just true and tm_or false, so that the right side is still worked out only when it counts.
+#define TM_JOIN(NAME, OP, ALONE) \
+  constexpr struct tm_##NAME##_ { constexpr operator bool() const { return ALONE; } } tm_##NAME{}; \
+  template <class A> struct tm_##NAME##_left { A a; }; \
+  template <class A, class = typename tm_only<tm_many<A>, A>::type> __attribute__((always_inline)) constexpr tm_##NAME##_left<A> operator OP(const A &a, tm_##NAME##_) { return {a}; } \
+  template <class A, class B> __attribute__((always_inline)) constexpr A operator OP(tm_##NAME##_left<A> l, const B &b) { return tm_one(l.a OP tm_like<A>(b)); }
+TM_JOIN(and, &&, true) TM_JOIN(or, ||, false)
+template <class A> __attribute__((always_inline)) constexpr auto tm_not(const A &a) { if constexpr (tm_many<A>) return tm_one(!a); else return !a; }
+template <class A> __attribute__((always_inline)) constexpr auto tm_yes(const A &a) {
+  if constexpr (!tm_many<A>) return (bool)a;
+  else { vec<int, tm_traits<A>::N> v{}; for (int i = 0; i < tm_traits<A>::N; i++) v[i] = a[i] != 0; return v; }
+}
+template <class V, class... A> __attribute__((always_inline)) constexpr V tm_bools(const A &...a) { return tm_make<V>(tm_yes(a)...); }
+
+// Logic
 #define TM_L(V) \
   inline bool any(V a) { for (int i = 0; i < TM_N(V); i++) if (a[i]) return true; return false; } \
   inline bool all(V a) { for (int i = 0; i < TM_N(V); i++) if (!a[i]) return false; return true; }
