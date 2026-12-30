@@ -17,7 +17,7 @@
 - (UIStatusBarAnimation)preferredStatusBarUpdateAnimation { return UIStatusBarAnimationFade; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeNone; }
 - (void)setNeedsStatusBarAppearanceUpdate { SIMStatusBarChanged(); }
-- (void)setNeedsUpdateOfHomeIndicatorAutoHidden {}
+- (void)setNeedsUpdateOfHomeIndicatorAutoHidden { SIMStatusBarChanged(); }
 - (void)setNeedsUpdateOfScreenEdgesDeferringSystemGestures {}
 @end
 NSNotificationName const UIApplicationDidChangeStatusBarOrientationNotification = @"UIApplicationDidChangeStatusBarOrientationNotification",

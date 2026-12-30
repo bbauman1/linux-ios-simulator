@@ -110,7 +110,7 @@ static const struct { const char *name; SIMKey key; } kKeys[] = {
   {"bounds.origin.x", {SR_KEY_BOUNDS_ORIGIN, 2, 0}}, {"bounds.origin.y", {SR_KEY_BOUNDS_ORIGIN, 2, 1}},
   {"position", {SR_POSITION, 2, -1}}, {"position.x", {SR_KEY_POSITION_X, 1, -1}}, {"position.y", {SR_KEY_POSITION_Y, 1, -1}},
   {"anchorPoint", {SR_ANCHOR_POINT, 2, -1}}, {"zPosition", {SR_Z_POSITION, 1, -1}},
-  {"transform", {SR_TRANSFORM, 16, -1}}, {"sublayerTransform", {SR_SUBLAYER_TRANSFORM, 16, -1}},
+  {"transform", {SR_TRANSFORM, 16, -1}}, {"sublayerTransform", {SR_SUBLAYER_TRANSFORM, 16, -1}}, {"instanceTransform", {SR_INSTANCE_TRANSFORM, 16, -1}}, {"instanceColor", {SR_INSTANCE_COLOR, 4, -1}},
   {"transform.rotation", {SR_KEY_ROTATION_Z, 1, -1}}, {"transform.rotation.z", {SR_KEY_ROTATION_Z, 1, -1}},
   {"transform.rotation.x", {SR_KEY_ROTATION_X, 1, -1}}, {"transform.rotation.y", {SR_KEY_ROTATION_Y, 1, -1}},
   {"transform.scale", {SR_KEY_SCALE, 1, -1}}, {"transform.scale.x", {SR_KEY_SCALE_X, 1, -1}}, {"transform.scale.y", {SR_KEY_SCALE_Y, 1, -1}},

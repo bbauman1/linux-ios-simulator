@@ -92,12 +92,12 @@ extension Image: PrimitiveView {
             case .system(let plain):
                 // The variants that the environment asks for, where the symbol has them.
                 let name = env.symbolVariants.suffixes.reduce(plain) { let next = $0 + "." + $1; return !$0.hasSuffix("." + $1) && node.host.hasSymbol(next) ? next : $0 }
-                var font = env.font ?? .body
+                var font = env.isTabLabel ? .system(size: 18, weight: .medium) : env.font ?? .body
                 if let weight = env.fontWeight { font.weight = weight }
                 let resolved = font.resolve(in: env)
                 // Tab bars prefer the filled form of a symbol.
                 let filled = name + ".fill", usesFilled = env.isTabLabel && !name.hasSuffix(".fill") && node.host.hasSymbol(filled)
-                let request = SymbolRequest(name: env.directed(usesFilled ? filled : name), font: resolved, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2)
+                let request = SymbolRequest(name: env.directed(usesFilled ? filled : name), font: resolved, scale: env.isTabLabel ? 3 : env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2)
                 if let metrics = node.host.symbolMetrics(request) {
                     let ink = image.isResizable ? metrics.outline : nil
                     natural = ink.map { CGSize(width: $0.width * metrics.size.width, height: $0.height * metrics.size.height) } ?? metrics.size
@@ -121,6 +121,7 @@ extension Image: PrimitiveView {
             let item = ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : CGSize(width: natural.width, height: natural.height - 2 * reach) },
                                    content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
             if env.placeholder != nil { item.opacity = placeholderOpacity }
+            item.traits.isImage = true
             return item
         }
     }

@@ -152,6 +152,8 @@
     _searchTextField.delegate = self;
     [_searchTextField addTarget:self action:@selector(simEdited) forControlEvents:UIControlEventEditingChanged];
     [self addSubview:_searchTextField];
+    // SwiftUI apps that wrap one get a bar of its own height, not one that fills the screen
+    [self setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisVertical];
   }
   return self;
 }

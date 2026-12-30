@@ -40,11 +40,15 @@ public enum ToolSteps {
     public static func assets(spec: String, output: String) throws {
         let compiler = AssetCatalogCompiler.compile(spec: try JSONDecoder().decode(AssetSpec.self, from: read(spec)))
         let vectors = VectorImages.render(&compiler.assets.images, from: compiler.files, into: output)
-        for warning in compiler.warnings + vectors.warnings { print(warning.description) }
+        let icons = VectorImages.render(compiler.composedIcons, into: output)
+        for (name, file) in icons.made {
+            compiler.assets.appIcons[name] = .init(preservesVector: false, renditions: [.init(file: file, scale: 1, size: [1024, 1024], traits: .init())])
+        }
+        for warning in compiler.warnings + vectors.warnings + icons.warnings { print(warning.description) }
         let files = compiler.files.filter { !vectors.unused.contains($0.key) }
         let folder = output.appending(path: "files")
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
-        where files["files/" + name] == nil && !vectors.made.contains("files/" + name) {
+        where files["files/" + name] == nil && !vectors.made.contains("files/" + name) && !icons.made.values.contains("files/" + name) {
             try FileManager.default.removeItem(atPath: folder.appending(path: name))
         }
         for (name, source) in files { try sync(source, output.appending(path: name)) }
@@ -57,6 +61,10 @@ public enum ToolSteps {
         let compiler = AssetCatalogCompiler()
         catalogs.forEach(compiler.add)
         try Files.writeIfChanged(AssetSymbols.swiftSource(compiler.assets, extensions: extensions, isPackage: isPackage), to: output)
+    }
+
+    public static func modelClass(_ path: String, output: String, isPackage: Bool) throws {
+        try Files.writeIfChanged(MachineLearningModel(path).swiftSource(name: path.lastPathComponent.deletingPathExtension, isPackage: isPackage), to: output)
     }
 
     public static func strings(_ path: String, output: String, stamp: String, plurals: Bool = true) throws {
@@ -117,7 +125,7 @@ public enum ToolSteps {
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber"].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue("].contains { text.contains($0) }
             || text.contains(#/\bUI[A-Z]|\.(keyboardType|textContentType)\(/#)
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)

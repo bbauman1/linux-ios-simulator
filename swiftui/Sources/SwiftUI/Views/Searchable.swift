@@ -23,6 +23,12 @@ extension View {
     nonisolated public func searchable(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
     @_disfavoredOverload nonisolated public func searchable<S: StringProtocol>(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
 }
+/// Whether a search field in a toolbar can shrink to a button. Ours keeps its size.
+public struct SearchToolbarBehavior: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), minimize = Self(name: "minimize")
+}
+extension View { nonisolated public func searchToolbarBehavior(_ behavior: SearchToolbarBehavior) -> some View { self } }
 /// What starts a search in a tab view with a search tab.
 public struct TabSearchActivation: Hashable, Sendable {
     let name: String

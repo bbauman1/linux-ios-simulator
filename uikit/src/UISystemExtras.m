@@ -62,6 +62,21 @@ static char kConditions;
 - (void)layoutSubviews { [super layoutSubviews]; if (_automaticallyPlacesContentView) _contentView.frame = UIEdgeInsetsInsetRect(self.bounds, self.safeAreaInsets); }
 @end
 
+@implementation UIScrollEdgeElementContainerInteraction { __weak UIView *_view; }
+- (UIView *)view { return _view; }
+- (void)willMoveToView:(UIView *)v {}
+- (void)didMoveToView:(UIView *)v { _view = v; }
+@end
+@implementation UIBandSelectionInteraction { __weak UIView *_view; void (^_handler)(UIBandSelectionInteraction *); }
+- (instancetype)initWithSelectionHandler:(void (^)(UIBandSelectionInteraction *))h { if ((self = [super init])) { _handler = [h copy]; _enabled = YES; } return self; }
+- (UIView *)view { return _view; }
+- (void)willMoveToView:(UIView *)v {}
+- (void)didMoveToView:(UIView *)v { _view = v; }
+- (UIBandSelectionInteractionState)state { return UIBandSelectionInteractionStatePossible; }
+- (CGRect)selectionRect { return CGRectNull; }
+- (UIKeyModifierFlags)initialModifierFlags { return 0; }
+@end
+
 @interface UIDocumentBrowserViewController () <UITableViewDataSource, UITableViewDelegate>
 @end
 @implementation UIDocumentBrowserViewController { UITableViewController *_list; NSArray<NSURL *> *_files; }
