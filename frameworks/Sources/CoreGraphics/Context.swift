@@ -8,6 +8,11 @@ public enum CGBlendMode: Int32, Sendable {
 }
 public enum CGInterpolationQuality: Int32, Sendable { case `default` = 0, none = 1, low = 2, medium = 4, high = 3 }
 
+/// What the renderer's own state has no place for
+private struct Paint {
+    var fill: PatternPaint?, stroke: PatternPaint?, fillSpace: CGColorSpace?, strokeSpace: CGColorSpace?, fillColor = CGColor.black, alpha: CGFloat = 1, phase = CGSize.zero
+}
+
 /// A bitmap context, with its origin at the bottom left. The renderer draws in its own RGBA pixels; `data` is a copy in the
 /// format the app asked for. Once an app has seen that memory, it is brought up to date after each drawing call, and what the
 /// app writes there is picked up before the next one.
@@ -51,7 +56,7 @@ public final class CGContext {
     }
     /// UIKit's own context object, when this is the context that a view is drawing in. See Bridge.swift.
     public private(set) var _simOwner: UnsafeMutableRawPointer?
-    init(live ref: OpaquePointer, owner: UnsafeMutableRawPointer) {
+    init(live ref: OpaquePointer, owner: UnsafeMutableRawPointer?) {
         sr_retain(UnsafeMutableRawPointer(ref))
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         self.ref = ref; _simOwner = owner; colorSpace = space; width = 0; height = 0; bytesPerRow = 0; flip = .identity
@@ -111,13 +116,15 @@ public final class CGContext {
 
     // MARK: State
 
-    public func saveGState() { sr_context_save(ref); saved.append((quality, text)) }
+    public func saveGState() { sr_context_save(ref); saved.append((quality, text, paint)) }
     public func restoreGState() {
         guard let last = saved.popLast() else { return }
-        (quality, text) = last
+        (quality, text, paint) = last
         sr_context_restore(ref)
     }
-    private var saved: [(CGInterpolationQuality, TextState)] = []
+    private var saved: [(CGInterpolationQuality, TextState, Paint)] = []
+    private var paint = Paint()
+    var alphaNow: CGFloat { paint.alpha }
     var text = TextState()
     /// Not part of what saveGState() saves.
     public var textMatrix = CGAffineTransform.identity
@@ -141,8 +148,24 @@ public final class CGContext {
     public func convertToUserSpace(_ r: CGRect) -> CGRect { r.applying(ctm.inverted()) }
 
     private func color(_ c: CGColor) -> SrColor { let v = c.srgb; return SrColor(r: v[0], g: v[1], b: v[2], a: v[3]) }
-    public func setFillColor(_ c: CGColor) { sr_context_set_fill_color(ref, color(c)) }
-    public func setStrokeColor(_ c: CGColor) { sr_context_set_stroke_color(ref, color(c)) }
+    public func setFillColor(_ c: CGColor) {
+        if let pattern = c.pattern { c.withComponents { paint.fill = PatternPaint(pattern, $0, c.colorSpace) }; return }
+        paint.fill = nil; paint.fillColor = c; paint.fillSpace = c.colorSpace
+        sr_context_set_fill_color(ref, color(c))
+    }
+    public func setStrokeColor(_ c: CGColor) {
+        if let pattern = c.pattern { c.withComponents { paint.stroke = PatternPaint(pattern, $0, c.colorSpace) }; return }
+        paint.stroke = nil; paint.strokeSpace = c.colorSpace
+        sr_context_set_stroke_color(ref, color(c))
+    }
+    public func setFillColorSpace(_ space: CGColorSpace) { paint.fillSpace = space }
+    public func setStrokeColorSpace(_ space: CGColorSpace) { paint.strokeSpace = space }
+    /// In the color space that was set last
+    public func setFillColor(_ components: UnsafePointer<CGFloat>) { CGColor(colorSpace: paint.fillSpace ?? CGColorSpaceCreateDeviceGray(), components: components).map(setFillColor) }
+    public func setStrokeColor(_ components: UnsafePointer<CGFloat>) { CGColor(colorSpace: paint.strokeSpace ?? CGColorSpaceCreateDeviceGray(), components: components).map(setStrokeColor) }
+    public func setFillPattern(_ pattern: CGPattern, colorComponents: UnsafePointer<CGFloat>) { paint.fill = PatternPaint(pattern, colorComponents, paint.fillSpace) }
+    public func setStrokePattern(_ pattern: CGPattern, colorComponents: UnsafePointer<CGFloat>) { paint.stroke = PatternPaint(pattern, colorComponents, paint.strokeSpace) }
+    public func setPatternPhase(_ phase: CGSize) { paint.phase = phase }
     public func setFillColor(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { setFillColor(CGColor(red: red, green: green, blue: blue, alpha: alpha)) }
     public func setStrokeColor(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { setStrokeColor(CGColor(red: red, green: green, blue: blue, alpha: alpha)) }
     public func setFillColor(gray: CGFloat, alpha: CGFloat) { setFillColor(CGColor(gray: gray, alpha: alpha)) }
@@ -152,7 +175,7 @@ public final class CGContext {
     public func setLineJoin(_ join: CGLineJoin) { sr_context_set_line_join(ref, SrLineJoin(UInt32(join.rawValue))) }
     public func setMiterLimit(_ limit: CGFloat) { sr_context_set_miter_limit(ref, Double(limit)) }
     public func setLineDash(phase: CGFloat, lengths: [CGFloat]) { sr_context_set_line_dash(ref, Double(phase), lengths.map(Double.init), Int32(lengths.count)) }
-    public func setAlpha(_ alpha: CGFloat) { sr_context_set_alpha(ref, Double(alpha)) }
+    public func setAlpha(_ alpha: CGFloat) { paint.alpha = min(max(alpha, 0), 1); sr_context_set_alpha(ref, Double(alpha)) }
     public func setBlendMode(_ mode: CGBlendMode) { sr_context_set_blend_mode(ref, SrBlendMode(UInt32(mode.rawValue))) }
     public func setShouldAntialias(_ on: Bool) { sr_context_set_antialias(ref, on) }
     public func setAllowsAntialiasing(_ on: Bool) { if !on { sr_context_set_antialias(ref, false) } }
@@ -174,6 +197,11 @@ public final class CGContext {
     public var boundingBoxOfPath: CGRect { path?.boundingBox ?? .null }
     public func pathContains(_ point: CGPoint, mode: CGPathDrawingMode) -> Bool {
         path?.contains(point, using: mode == .eoFill || mode == .eoFillStroke ? .evenOdd : .winding) ?? false
+    }
+    /// Turns the path into the outline that stroking it would fill.
+    public func replacePathWithStrokedPath() {
+        guard let path, let outline = sr_context_copy_stroke_outline(ref, path.ref) else { return }
+        beginPath(); addPath(CGPath(taking: outline))
     }
     public func beginPath() { builder = CGMutablePath() }
     public func closePath() { builder.closeSubpath() }
@@ -200,6 +228,11 @@ public final class CGContext {
         beginPath()
     }
     public func clip(to rect: CGRect) { sr_context_clip_rect(ref, sr(rect)); beginPath() }
+    /// An ordinary image lets through what is bright. An image mask lets through what is black.
+    public func clip(to rect: CGRect, mask: CGImage) {
+        mask.withAlphaOnly { sr_context_clip_image(ref, $0, sr(rect.standardized), true) }
+        beginPath()
+    }
     public func clip(to rects: [CGRect]) { beginPath(); addRects(rects); clip() }
     public var boundingBoxOfClipPath: CGRect { cg(sr_context_get_clip_bounds(ref)) }
 
@@ -208,15 +241,28 @@ public final class CGContext {
     public func drawPath(using mode: CGPathDrawingMode) {
         if let path {
             let flags: [UInt32] = [1, 1 | 2, 4, 1 | 4, 1 | 2 | 4]  // SR_DRAW_FILL, SR_DRAW_EVEN_ODD, SR_DRAW_STROKE
-            draw { sr_context_draw_path(ref, path.ref, flags[Int(mode.rawValue)]) }
+            draw { draw(path, flags[Int(mode.rawValue)]) }
         }
         beginPath()
     }
+    private func draw(_ path: CGPath, _ flags: UInt32) {
+        guard paint.fill != nil && flags & 1 != 0 || paint.stroke != nil && flags & 4 != 0 else { return sr_context_draw_path(ref, path.ref, flags) }
+        if flags & 1 != 0 {
+            if let fill = paint.fill { fill.fill(self, path.ref, evenOdd: flags & 2 != 0, phase: paint.phase) } else { sr_context_draw_path(ref, path.ref, flags & 3) }
+        }
+        if flags & 4 != 0 {
+            if let stroke = paint.stroke {
+                guard let outline = sr_context_copy_stroke_outline(ref, path.ref) else { return }
+                stroke.fill(self, outline, evenOdd: false, phase: paint.phase)
+                release(outline)
+            } else { sr_context_draw_path(ref, path.ref, 4) }
+        }
+    }
     public func fillPath(using rule: CGPathFillRule = .winding) { drawPath(using: rule == .evenOdd ? .eoFill : .fill) }
     public func strokePath() { drawPath(using: .stroke) }
-    public func fill(_ rect: CGRect) { draw { sr_context_fill_rect(ref, sr(rect)) } }
-    public func fill(_ rects: [CGRect]) { draw { for r in rects { sr_context_fill_rect(ref, sr(r)) } } }
-    public func stroke(_ rect: CGRect) { draw { sr_context_stroke_rect(ref, sr(rect)) } }
+    public func fill(_ rect: CGRect) { fill([rect]) }
+    public func fill(_ rects: [CGRect]) { draw { for r in rects { if paint.fill == nil { sr_context_fill_rect(ref, sr(r)) } else { draw(CGPath(rect: r, transform: nil), 1) } } } }
+    public func stroke(_ rect: CGRect) { draw { if paint.stroke == nil { sr_context_stroke_rect(ref, sr(rect)) } else { draw(CGPath(rect: rect, transform: nil), 4) } } }
     public func stroke(_ rect: CGRect, width: CGFloat) {
         saveGState(); setLineWidth(width); stroke(rect); restoreGState()
     }
@@ -241,13 +287,17 @@ public final class CGContext {
                 let columns = Int(((clip.minX - rect.minX) / rect.width).rounded(.down))...Int(((clip.maxX - rect.minX) / rect.width).rounded(.up))
                 let rows = Int(((clip.minY - rect.minY) / rect.height).rounded(.down))...Int(((clip.maxY - rect.minY) / rect.height).rounded(.up))
                 for row in rows { for column in columns {
-                    sr_context_draw_image(ref, image.ref, SrRect(origin: SrPoint(x: Double(column) * size.width, y: -Double(row) * size.height), size: size))
+                    put(image, SrRect(origin: SrPoint(x: Double(column) * size.width, y: -Double(row) * size.height), size: size))
                 } }
             } else {
-                sr_context_draw_image(ref, image.ref, SrRect(origin: SrPoint(), size: size))
+                put(image, SrRect(origin: SrPoint(), size: size))
             }
             sr_context_restore(ref)
         }
+    }
+    /// An image mask is painted in the fill color.
+    private func put(_ image: CGImage, _ rect: SrRect) {
+        if image.isMask { sr_context_draw_image_tinted(ref, image.ref, rect, color(paint.fillColor)) } else { sr_context_draw_image(ref, image.ref, rect) }
     }
     private func draw(_ gradient: CGGradient, _ type: SrGradientType, _ p0: CGPoint, _ r0: CGFloat, _ p1: CGPoint, _ r1: CGFloat, _ options: CGGradientDrawingOptions) {
         let colors = gradient.colors.map { SrColor(r: $0[0], g: $0[1], b: $0[2], a: $0[3]) }
@@ -268,4 +318,8 @@ public final class CGContext {
         sr_context_end_layer(ref); restoreGState()
         if isShared && layers == 0 { writePixels() }
     }
+}
+
+extension CGContext: CustomStringConvertible {
+    public var description: String { "<CGContext 0x\(String(UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque()), radix: 16))> (\(width > 0 ? "kCGContextTypeBitmap" : "kCGContextTypeUnknown"))" }
 }

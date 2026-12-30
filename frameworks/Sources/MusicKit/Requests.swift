@@ -55,6 +55,9 @@ public protocol MusicTokenProvider: AnyObject, Sendable {
   func developerToken(options: MusicTokenRequestOptions) async throws -> String
   func userToken(for developerToken: String, options: MusicTokenRequestOptions) async throws -> String
 }
+extension MusicTokenProvider {
+  public func userToken(for developerToken: String, options: MusicTokenRequestOptions) async throws -> String { throw MusicTokenRequestError.userNotSignedIn }
+}
 open class MusicUserTokenProvider: @unchecked Sendable {
   public init() {}
   open func userToken(for developerToken: String, options: MusicTokenRequestOptions) async throws -> String { throw MusicTokenRequestError.userNotSignedIn }
@@ -80,8 +83,8 @@ public struct MusicDataRequest: Sendable {
     do { request.setValue(try await provider.userToken(for: token, options: []), forHTTPHeaderField: "Music-User-Token") } catch {
       if request.url?.path.hasPrefix("/v1/me") == true { throw error }  // only the user's own things need it
     }
-    let (data, response) = try await URLSession.shared.data(for: request), answer = MusicDataResponse(data: data, urlResponse: response)
-    if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) { throw Error(answer, status) }
+    let (data, response) = try await URLSession.shared.data(for: request), answer = MusicDataResponse(data: data, urlResponse: response as! HTTPURLResponse), status = answer.urlResponse.statusCode
+    if !(200..<300).contains(status) { throw Error(answer, status) }
     return answer
   }
 
@@ -99,7 +102,7 @@ public struct MusicDataRequest: Sendable {
   }
 }
 public struct MusicDataResponse: @unchecked Sendable {
-  public let data: Data, urlResponse: URLResponse
+  public let data: Data, urlResponse: HTTPURLResponse
   public func hash(into hasher: inout Hasher) { hasher.combine(data) }
 }
 extension MusicDataResponse: Hashable { public static func == (a: Self, b: Self) -> Bool { a.data == b.data } }
@@ -112,17 +115,21 @@ func fetch(_ path: String, _ query: [String: String]) async throws -> _MusicJSON
 
 // MARK: Properties to ask for
 
-public class PartialMusicProperty<Root>: @unchecked Sendable {
-  enum Place { case relationship, view, `extension` }
-  let name: String, place: Place
-  init(_ name: String, _ place: Place) { self.name = name; self.place = place }
+enum PropertyPlace { case relationship, view, `extension` }
+public class PartialMusicProperty<Root>: Hashable, CustomStringConvertible, @unchecked Sendable {
+  let name: String, place: PropertyPlace
+  init(_ name: String, _ place: PropertyPlace) { self.name = name; self.place = place }
+  /// A curator and a radio show have the same name, so what they lead to counts too.
+  public static func == (a: PartialMusicProperty, b: PartialMusicProperty) -> Bool { type(of: a) == type(of: b) && a.name == b.name && a.place == b.place }
+  public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(type(of: self))); hasher.combine(name) }
+  public var description: String { "\(Root.self).\(name)" }
 }
 public class PartialMusicAsyncProperty<Root>: PartialMusicProperty<Root>, @unchecked Sendable {}
 public final class MusicRelationshipProperty<Root, RelatedMusicItemType>: PartialMusicAsyncProperty<Root>, @unchecked Sendable {}
 public final class MusicExtendedAttributeProperty<Root, Value>: PartialMusicAsyncProperty<Root>, @unchecked Sendable {}
 private func query<Root>(_ properties: [PartialMusicAsyncProperty<Root>]) -> [String: String] {
   var out: [String: String] = [:]
-  for (key, place) in [("include", PartialMusicProperty<Root>.Place.relationship), ("views", .view), ("extend", .extension)] {
+  for (key, place) in [("include", PropertyPlace.relationship), ("views", .view), ("extend", .extension)] {
     let names = properties.filter { $0.place == place }.map(\.name)
     if !names.isEmpty { out[key] = names.joined(separator: ",") }
   }
@@ -170,9 +177,12 @@ extension Station: MusicCatalogResourceRequestable { public typealias Filterable
 extension RecordLabel: MusicCatalogResourceRequestable { public typealias FilterableProperties = _MusicIDFilter }
 extension Curator: MusicCatalogResourceRequestable { public typealias FilterableProperties = _MusicIDFilter }
 
+/// `findEquivalents` gives the same music as the user's country has it.
+public struct MusicCatalogResourceRequestOption: Hashable, Sendable { let name: String; public static let findEquivalents = Self(name: "equivalents") }
 public struct MusicCatalogResourceRequest<MusicItemType: _MusicResource & MusicCatalogResourceRequestable>: Sendable {
   public var limit: Int?
   nonisolated(unsafe) public var properties: [PartialMusicAsyncProperty<MusicItemType>] = []
+  public var options: [MusicCatalogResourceRequestOption] = []
   private let key: String?, values: [String]
   /// The first items of the catalog, for kinds that have such a list.
   public init() { key = nil; values = [] }
@@ -183,7 +193,7 @@ public struct MusicCatalogResourceRequest<MusicItemType: _MusicResource & MusicC
   }
   public func response() async throws -> MusicCatalogResourceResponse<MusicItemType> {
     var asked = query(properties)
-    if let key { asked[key] = values.joined(separator: ",") }
+    if let key { asked[options.contains(.findEquivalents) && key == "ids" ? "filter[equivalents]" : key] = values.joined(separator: ",") }
     if let limit { asked["limit"] = "\(limit)" }
     let answer = try await fetch("/v1/catalog/\(try await MusicDataRequest.currentCountryCode)/\(MusicItemType._types[0])", asked)
     return MusicCatalogResourceResponse(items: MusicItemCollection(answer) ?? [])
@@ -208,6 +218,7 @@ public struct MusicCatalogSearchRequest: Sendable {
     var asked = ["term": term, "types": types.map { $0._types[0] }.joined(separator: ",")]
     if let limit { asked["limit"] = "\(limit)" }
     if let offset { asked["offset"] = "\(offset)" }
+    if includeTopResults { asked["with"] = "topResults" }
     return MusicCatalogSearchResponse(results: try await fetch("/v1/catalog/\(try await MusicDataRequest.currentCountryCode)/search", asked)["results"])
   }
 }
@@ -262,7 +273,7 @@ public final class MusicLibrary: Sendable {
   public static let shared = MusicLibrary()
   private var refusal: Error { MusicAuthorization.currentStatus == .authorized ? .unableToAddItem : .permissionDenied }
   public func add(_ item: some MusicLibraryAddable) async throws { throw refusal }
-  @discardableResult public func add(_ item: some MusicLibraryAddable, to playlist: Playlist) async throws -> Playlist { throw refusal }
+  @discardableResult public func add(_ item: some MusicPlaylistAddable, to playlist: Playlist) async throws -> Playlist { throw refusal }
   @discardableResult public func createPlaylist(name: String, description: String? = nil, authorDisplayName: String? = nil) async throws -> Playlist { throw refusal }
-  @discardableResult public func createPlaylist<Item: MusicLibraryAddable>(name: String, description: String? = nil, authorDisplayName: String? = nil, items: some Sequence<Item>) async throws -> Playlist { throw refusal }
+  @discardableResult public func createPlaylist<Item: MusicPlaylistAddable>(name: String, description: String? = nil, authorDisplayName: String? = nil, items: some Sequence<Item>) async throws -> Playlist { throw refusal }
 }
