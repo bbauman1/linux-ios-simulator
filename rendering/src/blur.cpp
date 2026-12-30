@@ -170,6 +170,12 @@ public:
         });
     }
     bool empty() const { return small_.empty(); }
+    int cells_at(int y) const {
+        int cy;
+        float ty;
+        spot(y, top_, y_.cell, h_, cy, ty);
+        return cy;
+    }
     // The columns of row y outside of which all pixels round to clear ones
     std::pair<int, int> seen(int y) const {
         int cy, first = w_, last = -1;
@@ -257,25 +263,41 @@ struct Mapped {
         return soft;
     }
 };
-// The first pixel between `a` and `b` where `test` isn't 0, or `b`. Many at once, as these are most of the pixels around a turned card.
-template <class Test> int skip(const uint32_t *p, int a, int b, const Test &test) {
-    for (; a + 32 <= b; a += 32) {
+// The first pixel between `a` and `b` that isn't clear, or `b`. Many at once, as these are most of the pixels around a turned card.
+SR_CLONES int skip_clear(const uint32_t *p, int a, int b) {
+    for (; a + 64 <= b; a += 64) {
         uint32_t any = 0;
-        for (int i = 0; i < 32; i++) any |= test(p[a + i]);
+        for (int i = 0; i < 64; i++) any |= p[a + i];
         if (any) break;
     }
-    while (a < b && !test(p[a])) a++;
+    while (a < b && !p[a]) a++;
     return a;
 }
 // After the last one
-template <class Test> int skip_end(const uint32_t *p, int a, int b, const Test &test) {
-    for (; a + 32 <= b; b -= 32) {
+SR_CLONES int skip_clear_end(const uint32_t *p, int a, int b) {
+    for (; a + 64 <= b; b -= 64) {
         uint32_t any = 0;
-        for (int i = 1; i <= 32; i++) any |= test(p[b - i]);
+        for (int i = 0; i < 64; i++) any |= p[b - 64 + i];
         if (any) break;
     }
-    while (b > a && !test(p[b - 1])) b--;
+    while (b > a && !p[b - 1]) b--;
     return b;
+}
+// The first solid one
+SR_CLONES int skip_unsolid(const uint32_t *p, int n) {
+    int a = 0;
+    for (; a + 64 <= n; a += 64) {
+        uint32_t any = 0;
+        for (int i = 0; i < 64; i++) any |= ((p[a + i] >> 24) + 1) >> 8;
+        if (any) break;
+    }
+    while (a < n && p[a] >> 24 != 255) a++;
+    return a;
+}
+SR_CLONES bool all_solid(const uint32_t *p, int n) {
+    uint32_t all = ~0u;
+    for (int x = 0; x < n; x++) all &= p[x];
+    return all >> 24 == 255;
 }
 // A picture over its shadow, or a picture blurred, row by row.
 class Together {
@@ -302,20 +324,20 @@ public:
         if (shade_ && line >= source_.top() && line < source_.bottom() && left_ < right_) {
             over = in_.getAddr32(left_ - source_.left(), line - source_.top());
             n = right_ - left_;
-            n = skip_end(over, 0, n, [](uint32_t p) { return p; });
-            const int clear = skip(over, 0, n, [](uint32_t p) { return p; });
+            n = skip_clear_end(over, 0, n);
+            const int clear = skip_clear(over, 0, n);
             over += clear, left += clear, n -= clear;
-            auto solid = [](uint32_t p) { return ((p >> 24) + 1) >> 8; };
-            a = skip(over, 0, n, solid), b = skip_end(over, a, n, solid);
-            uint32_t all = ~0u;
-            for (int x = a; x < b; x++) all &= over[x];
-            if (all >> 24 != 255) a = b = 0;
+            a = skip_unsolid(over, n), b = n;
+            while (b > a && over[b - 1] >> 24 != 255) b--;
+            if (!all_solid(over + a, b - a)) a = b = 0;
         }
         // Where there is something
         int first = left, last = left + n;
         std::pair<int, int> shadow = {0, 0};
         if (!soft_.empty()) {
-            auto [from, end] = soft_.seen(from_.top() + y);
+            // The same for all rows of a cell
+            if (const int cells = soft_.cells_at(from_.top() + y); cells != cells_) cells_ = cells, seen_ = soft_.seen(from_.top() + y), even_ = soft_.even(from_.top() + y);
+            auto [from, end] = seen_;
             shadow = {std::clamp(from, from_.left(), from_.right()) - from_.left(), std::clamp(end, from_.left(), from_.right()) - from_.left()};
         }
         if (shadow.first < shadow.second) first = n ? std::min(first, shadow.first) : shadow.first, last = n ? std::max(last, shadow.second) : shadow.second;
@@ -323,7 +345,7 @@ public:
         else std::fill(to + first, to + last, 0u);
         std::pair<int, int> same = {0, 0};
         if (shadow.second - shadow.first > 200) {
-            same = soft_.even(from_.top() + y);
+            same = even_;
             same.first -= from_.left(), same.second -= from_.left();
         }
         auto write = [&](int x, int end) {
@@ -362,7 +384,8 @@ private:
     const Blurred &soft_;
     SkIRect r_, source_, from_;
     bool shade_;
-    int left_, right_;
+    int left_, right_, cells_ = -1;
+    std::pair<int, int> seen_, even_;
     std::array<float, 4> color_{};
     std::vector<float> between_, values_, t_;
     std::vector<int> columns_;
