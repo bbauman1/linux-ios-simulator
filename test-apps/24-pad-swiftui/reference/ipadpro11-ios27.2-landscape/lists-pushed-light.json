@@ -1,0 +1,314 @@
+{
+ "role": "application",
+ "label": "PadSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  1210,
+  834
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    1210,
+    834
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      1210,
+      834
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        1210,
+        834
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          1210,
+          834
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            1210,
+            834
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              1210,
+              834
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Banana",
+               "value": null,
+               "frame": [
+                0,
+                32,
+                1210,
+                106
+               ],
+               "children": [
+                {
+                 "role": "button",
+                 "label": "Lists",
+                 "identifier": "BackButton",
+                 "value": null,
+                 "frame": [
+                  10,
+                  32,
+                  44,
+                  44
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "Reply",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  1160,
+                  36,
+                  36,
+                  36
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "heading",
+                 "label": "Banana",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  20,
+                  89.5,
+                  119.5,
+                  41
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                1210,
+                834
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  1210,
+                  834
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    1210,
+                    834
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      1210,
+                      834
+                     ],
+                     "children": [
+                      {
+                       "role": "image",
+                       "label": "Get Mail",
+                       "identifier": "envelope",
+                       "value": null,
+                       "frame": [
+                        585,
+                        445.5,
+                        40.5,
+                        29
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "Content of Banana",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        534,
+                        489.25,
+                        142,
+                        20.5
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "detail: 1210 x 676 at 0, 138, safe 138 0 20 0, regular x regular",
+                       "identifier": "metrics-detail",
+                       "value": null,
+                       "frame": [
+                        444.5,
+                        800.5,
+                        321,
+                        13.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": "Toolbar",
+               "identifier": "Toolbar",
+               "value": null,
+               "frame": [
+                0,
+                0,
+                1210,
+                834
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  1210,
+                  834
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    1210,
+    834
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      1210,
+      834
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        1210,
+        834
+       ],
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
