@@ -97,6 +97,13 @@
    "sha": "6b23e996706864c7e6844e64eb8c30374acfef24",
    "title": "Build main with our own compiler again: number casts, exception names and color spaces",
    "since": 1798648207.5506907
+  },
+  {
+   "pr": 457,
+   "branch": "swiftui/merge",
+   "sha": "503a1530240db8ff315e633ac7f0022e389bd439",
+   "title": "Bars, list rows and masks that open source apps showed wrong",
+   "since": 1798648908.3978531
   }
  ],
  "refused": {
