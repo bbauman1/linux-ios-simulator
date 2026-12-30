@@ -44,7 +44,8 @@ struct simsound_player {
     int loops, waited;
     double rate;
     float volume, pan, target, step, gain[2], average[2], peak[2];
-    int fresh, ending;
+    int fresh, ending, jumps; // `jumps`: fades out in the next block and goes on at `jump`
+    double jump;
     void (*ended)(void *);
     void *context;
 };
@@ -317,8 +318,9 @@ static void render(void *context, float *samples, uint32_t frames, int64_t time)
         p->volume += p->step;
         if ((p->step >= 0) == (p->volume >= p->target)) p->volume = p->target;
     }
-    to[0] = p->ending ? 0 : p->volume * fminf(1, 1 - p->pan);
-    to[1] = p->ending ? 0 : p->volume * fminf(1, 1 + p->pan);
+    int quiet = p->ending || p->jumps;
+    to[0] = quiet ? 0 : p->volume * fminf(1, 1 - p->pan);
+    to[1] = quiet ? 0 : p->volume * fminf(1, 1 + p->pan);
     if (p->fresh) memcpy(p->gain, to, sizeof to);
     p->fresh = 0;
     // A sound that had to wait for its first samples starts from its beginning, unless it is very late.
@@ -339,6 +341,7 @@ static void render(void *context, float *samples, uint32_t frames, int64_t time)
         p->average[c] += (sqrtf(sum[c] / (float)frames) - p->average[c]) * 0.2f;
         p->peak[c] = fmaxf(peak[c], p->peak[c] * 0.95f);
     }
+    if (p->jumps) { p->jumps = 0; if (!over && !p->ending) go(p, p->jump + (double)frames / RATE * p->rate); }
     if (!p->clip->kept) { p->clip->read = p->place; pthread_cond_broadcast(&moved); }
     simsound_voice *done = NULL;
     int was_ending = p->ending;
@@ -394,7 +397,7 @@ void simsound_player_play(simsound_player *p, double seconds, double rate, int l
     p->loops = loops;
     if (p->clip && !p->clip->ended) p->clip->again = loops;
     go(p, seconds);
-    p->ending = 0;
+    p->ending = p->jumps = 0;
     int start = !p->voice;
     if (start) p->fresh = 1;
     pthread_mutex_unlock(&lock);
@@ -420,7 +423,8 @@ void simsound_player_follow(simsound_player *p, double seconds) {
     if (p->clip && p->voice && !p->ending) {
         double at = p->clip->from + (double)p->place / RATE * p->clip->rate;
         // While the first samples are on their way, only the wanted place moves on.
-        if (fabs(at - seconds) > 0.1 * fmax(1, p->rate)) go(p, seconds);
+        if (p->waited) { go(p, seconds); p->waited = 1; }
+        else if (fabs(at - seconds) > 0.1 * fmax(1, p->rate)) { p->jumps = 1; p->jump = seconds; }
     }
     pthread_mutex_unlock(&lock);
 }
