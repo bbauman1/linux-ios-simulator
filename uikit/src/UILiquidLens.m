@@ -104,15 +104,17 @@ static const CGFloat kSpeed = 32, kGrow = 1.15;  // as in UITabBar's lens
   BOOL rests = lifted && !self.layer.animationKeys.count && CGPointEqualToPoint(now.position, self.layer.position) && CGRectEqualToRect(now.bounds, self.layer.bounds);
   if (rests) [self simStop];
   [self simPlace];
-  if (lifted) [self simFinish];
+  // On the way down the app shows its own capsule again when it hears back, so that comes as soon as the glass has faded.
+  if (lifted || (!_up && [self simClear] <= 0)) [self simFinish];
 }
+- (CGFloat)simClear { return MIN(MAX((_lift.at - 0.2) / 0.6, 0), 1); }
 // The app may move the lens with any animation. Its parts follow what is on screen in each frame, not where it will end.
 - (void)simPlace {
   CALayer *now = _link ? self.layer.presentationLayer ?: self.layer : self.layer;
   CGRect b = now.bounds;
   if (CGRectIsEmpty(b)) return;
   CGPoint at = now.position;
-  CGFloat up = MIN(MAX(_lift.at, 0), 1), clear = MIN(MAX((up - 0.2) / 0.6, 0), 1), g = 1 + (kGrow - 1) * up;
+  CGFloat up = MIN(MAX(_lift.at, 0), 1), clear = [self simClear], g = 1 + (kGrow - 1) * up;
   [UIView performWithoutAnimation:^{
     // Bounds that change don't move the middle of a layer, but its children are placed from its corner.
     self->_resting.frame = self->_clip.frame = self->_glass.frame = b;

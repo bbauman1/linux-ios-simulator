@@ -1091,6 +1091,10 @@ static void TestLiquidLens(NSString *root) {
   CHECK(done == 2);
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-lifted.png"]);
   lift(NO, YES); place(48 + 176, 0);
+  SIMHostAdvance(0.05);
+  CHECK(done == 2);
+  SIMHostAdvance(0.1);
+  CHECK(done == 3);  // the glass has faded, so the app's capsule takes over
   SIMHostAdvance(1);
   CHECK(done == 3 && !lifted() && fabs(still()) < 0.01);
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-landed.png"]);
