@@ -306,8 +306,8 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
 }
 - (BOOL)sendAction:(SEL)a to:(id)t from:(id)s forEvent:(UIEvent *)e {
   if (!t) {
-    UIResponder *start = self.simFirstResponder ?: ([s isKindOfClass:[UIResponder class]] ? s : self);
-    t = [start targetForAction:a withSender:s];
+    t = [self.simFirstResponder targetForAction:a withSender:s];
+    if (!t) t = [[s isKindOfClass:[UIResponder class]] ? s : self targetForAction:a withSender:s];
   }
   if (![t respondsToSelector:a]) {
     if (t) [t doesNotRecognizeSelector:a];

@@ -7,6 +7,7 @@ import SimObjC
     return body(o, sel, so_lookup(o, nil, sel))
 }
 extension NSAttributedString {
+    public convenience init(attachment: NSTextAttachment) { self.init(string: "\u{FFFC}", attributes: [.attachment: attachment]) }
     public func size() -> CGSize { call(self, "size") { _s(unsafeBitCast($2, to: (@convention(c) (_P, _P) -> SO2).self)($0, $1), CGSize.self) } }
     public func draw(at point: CGPoint) { call(self, "drawAtPoint:") { unsafeBitCast($2, to: (@convention(c) (_P, _P, SO2) -> Void).self)($0, $1, _c2(point)) } }
     public func draw(in rect: CGRect) { call(self, "drawInRect:") { unsafeBitCast($2, to: (@convention(c) (_P, _P, SO4) -> Void).self)($0, $1, _c4(rect)) } }

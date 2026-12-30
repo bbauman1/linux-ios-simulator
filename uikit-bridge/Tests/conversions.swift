@@ -3,6 +3,8 @@ import SwiftUI
 import UIKit
 import CoreText
 
+/// Not on the main actor, which Swift 5 mode lets pass
+final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UINavigationController) { super.init(); c.delegate = self } }
 @main struct Test {
     @MainActor static func main() {
         var failed = 0
@@ -20,6 +22,17 @@ import CoreText
         check("SwiftUI color in dark", w == 1 && a == 1)
         UINavigationBar.appearance().titleTextAttributes = [.foregroundColor: UIColor.red]
         check("appearance() remembers", (UINavigationBar.appearance().titleTextAttributes?[.foregroundColor] as? UIColor) == .red && UINavigationBar.appearance().barTintColor == nil)
+        let literal: UIColor = #colorLiteral(red: 1, green: 0, blue: 0, alpha: 1)
+        check("color literal", literal == UIColor(red: 1, green: 0, blue: 0, alpha: 1))
+        _ = Coordinator(UINavigationController())
+        let clip = NSTextAttachment()
+        clip.bounds = CGRect(x: 0, y: 0, width: 30, height: 10)
+        let clipped = NSAttributedString(attachment: clip)
+        check("attachment", clipped.length == 1 && clipped.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment === clip)
+        check("font names", UIFont.familyNames.allSatisfy { !UIFont.fontNames(forFamilyName: $0).isEmpty } && !UIFont.familyNames.isEmpty && UIFont.fontNames(forFamilyName: "No such family").isEmpty)
+        let tab = UITabBarItem(title: "A", image: nil, tag: 0)
+        tab.imageInsets = UIEdgeInsets(top: 5, left: 0, bottom: -5, right: 0)
+        check("imageInsets", tab.imageInsets.bottom == -5)
         let large = UIFont.systemFont(ofSize: 40), centered = NSMutableParagraphStyle()
         centered.alignment = .center; centered.firstLineHeadIndent = 7
         check("UIFont as CTFont", CTFontGetSize(large as CTFont) == 40)
