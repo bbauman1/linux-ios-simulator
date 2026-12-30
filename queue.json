@@ -41,6 +41,13 @@
    "sha": "e4f59b91e4b1df8041fefa94e7f3e6f7b5492754",
    "title": "Faster see-through pages and small blurs",
    "since": 1798616007.4676743
+  },
+  {
+   "pr": 300,
+   "branch": "swiftui/merge",
+   "sha": "6a8e64e0679490bcdcee5e131d263032ed62b8a1",
+   "title": "Let styles cast shadows, draw the home indicator, and scroll charts as on iOS 27",
+   "since": 1798616118.2580767
   }
  ],
  "refused": {},
