@@ -268,7 +268,7 @@ FIXES = {
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
     'NSUbiquitousKeyValueStore.h': [(r'^- \(void\) synchronize;', '- (void) synchronize __attribute__((swift_private));'), (r'(?<=setObject: \()id(?=\))', 'nullable id'),
                                     (r'(?<=: \()(?=NS(?:Array|Data|Dictionary|String) \*\)(?!key))', 'nullable ')],
-    'NSURL.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
+    'NSURL.h': [(r'^([-+] \()instancetype(?=\) (?:componentsWithString: \(NSString \*\)URLString|componentsWithURL:|initWithURL:))', r'\1nullable instancetype'), (r'^(-\s*)\((id|instancetype)\)(?=\s*initWithString:)', r'\1(nullable \2)'),
                 (r'nullable\) NSString \* name;', 'nonnull) NSString * name;'), (r'nonnull\) NSString \* value;', 'nullable) NSString * value;'),
                 (r'nonnull\) NSString\s*\*\s*string;', 'nullable) NSString *string;')],
     'NSSet.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\)\*)\) allObjects;', r'@property (readonly, nonatomic, copy) \1 allObjects;')],
@@ -322,7 +322,7 @@ FIXES = {
                    (r'(?<=options: \()NSUInteger(?=\)\s*mask)', 'NSStringCompareOptions')],
     'NSCharacterSet.h': [(r'^\+ \(id\)(?= characterSetWithContentsOfFile)', '+ (nullable instancetype)'), (r'^\+ \(id\)', '+ (instancetype)'), (r'nonnull\) id (?=\w+CharacterSet;)', 'nonnull) NSCharacterSet *')],
     'NSProcessInfo.h': [(r'^@class NSDictionary;', '#import <Foundation/NSDictionary.h>'), (r'nullable\) (?=NSArray<NSString \*> \*arguments)', 'nonnull) '), (r'nullable\) NSDictionary\* environment', 'nonnull) NSDictionary<NSString *, NSString *> *environment')],
-    'NSFileManager.h': [
+    'NSFileManager.h': [(r'^@property \(assign\) id<NSFileManagerDelegate> delegate;', '@property (nullable, weak) id<NSFileManagerDelegate> delegate;'),
                         # Generic for Objective-C, as Apple's. Swift's isn't.
                         (r'^@interface NSDirectoryEnumerator : NSEnumerator$', '#ifdef __swift__\n#define SIM_ELEMENT\n#else\n#define SIM_ELEMENT <ObjectType>\n#endif\n@interface NSDirectoryEnumerator SIM_ELEMENT : NSEnumerator'),
                         (r'(?<=includingPropertiesForKeys: \()NSArray\*(?=\))', 'nullable NSArray<NSString *> *')],
@@ -360,6 +360,7 @@ FIXES = {
     'NSURLAuthenticationChallenge.h': [(r'nonnull(?=\) (?:NSURLResponse \* failureResponse|NSURLCredential \* proposedCredential|id<NSURLAuthenticationChallengeSender> sender);)', 'nullable')],
     'NSURLCache.h': [(r'(?<=diskPath: \()(?=NSString \*\))', 'nullable '), (r'^- \((?=NSCachedURLResponse ?\*\) cachedResponseFor)', '- (nullable '),
                      (r'nullable(?=\) NSURLResponse \* response;)', 'nonnull'), (r'nonnull(?=\) NSDictionary \* userInfo;)', 'nullable')],
+    'NSLocale.h': [(r'^\+ \(instancetype\) (currentLocale|systemLocale);', r'@property (class, readonly, copy, nonnull) NSLocale *\1;')],
     'NSDate.h': [(r'^\+ \(instancetype\) (distantPast|distantFuture);', r'@property (class, readonly, copy, nonnull) NSDate *\1;')],
     'NSScanner.h': [(r'^@property \(readonly, nonatomic, nullable\) NSCharacterSet\* charactersToBeSkipped;\n- \(void\) setCharactersToBeSkipped: [^;]*;', '@property (readwrite, nonatomic, copy, nullable) NSCharacterSet *charactersToBeSkipped;')],
     'NSURLSession.h': [

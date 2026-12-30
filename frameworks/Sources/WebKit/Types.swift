@@ -262,7 +262,7 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
 /*@objc(WKUserScript)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKUserScript: NSObject, NSCopying {
   public let source: String, injectionTime: WKUserScriptInjectionTime, isForMainFrameOnly: Bool
   public init(source: String, injectionTime: WKUserScriptInjectionTime, forMainFrameOnly: Bool) { self.source = source; self.injectionTime = injectionTime; isForMainFrameOnly = forMainFrameOnly }
-  public convenience init(source: String, injectionTime: WKUserScriptInjectionTime, forMainFrameOnly: Bool, in contentWorld: WKContentWorld) { self.init(source: source, injectionTime: injectionTime, forMainFrameOnly: forMainFrameOnly) }
+  public init(source: String, injectionTime: WKUserScriptInjectionTime, forMainFrameOnly: Bool, in contentWorld: WKContentWorld) { self.source = source; self.injectionTime = injectionTime; isForMainFrameOnly = forMainFrameOnly }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any { self }
 }
 /*@objc(WKScriptMessage)*/ /*@objcMembers*/ @MainActor @preconcurrency open class WKScriptMessage: NSObject {

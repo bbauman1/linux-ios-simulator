@@ -82,10 +82,6 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 @property(nonatomic) UIModalTransitionStyle modalTransitionStyle;
 /// YES stops a sheet from being dragged away.
 @property(nonatomic, getter=isModalInPresentation) BOOL modalInPresentation;
-/// Switched by `editButtonItem`, which reads Edit or Done.
-@property(nonatomic, getter=isEditing) BOOL editing;
-- (void)setEditing:(BOOL)editing animated:(BOOL)animated;
-@property(nonatomic, readonly) UIBarButtonItem *editButtonItem;
 - (void)addChildViewController:(UIViewController *)child;
 - (void)removeFromParentViewController;
 /// Both must be children already. `animations` runs with the new view in place.
@@ -115,6 +111,13 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
     *childViewControllerForHomeIndicatorAutoHidden, *childViewControllerForScreenEdgesDeferringSystemGestures;
 - (void)willMoveToParentViewController:(nullable UIViewController *)parent;
 - (void)didMoveToParentViewController:(nullable UIViewController *)parent;
+@end
+// Not in the class itself, or a subclass with a property `editing` of its own would get no variable for it.
+@interface UIViewController (UIViewControllerEditing)
+/// Switched by `editButtonItem`, which reads Edit or Done.
+@property(nonatomic, getter=isEditing) BOOL editing;
+- (void)setEditing:(BOOL)editing animated:(BOOL)animated;
+@property(nonatomic, readonly) UIBarButtonItem *editButtonItem;
 @end
 @interface UIViewController (UIViewControllerPresentation)
 @property(nullable, nonatomic, readonly) UIViewController *presentedViewController;

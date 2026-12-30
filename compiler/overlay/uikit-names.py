@@ -54,6 +54,7 @@ DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewControl
 CODER = "- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;\n"
 NIB = "- (instancetype)initWithNibName:(nullable NSString *)nib bundle:(nullable NSBundle *)bundle NS_DESIGNATED_INITIALIZER;\n"
 ALSO = {"UIViewController": CODER, "UITableViewController": NIB + CODER, "UITableView": CODER, "UITableViewCell": CODER, "UICollectionView": CODER, "UIButton": CODER,
+        **dict.fromkeys(["UIBarAppearance", "UIBarButtonItemAppearance", "UITabBarItemAppearance"], "- (instancetype)copy;\n"),
         "UIActivityViewController": (NIB + CODER).replace("NS_DESIGNATED_INITIALIZER", "NS_UNAVAILABLE")}  # so a subclass needs no init(coder:)
 also = set()
 # Classes at the top of a family that belongs to the main actor (subclasses inherit that), and the protocols that don't.

@@ -3,8 +3,9 @@
 #import "SIMNib.h"
 
 typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
-@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated, _tellAppearing, _ownMargins, _byHand; UIBarButtonItem *_editItem; }
+@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _editing, _animated, _tellAppearing, _ownMargins, _byHand; UIBarButtonItem *_editItem; }
 SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
+- (BOOL)isEditing { return _editing; }
 - (void)setEditing:(BOOL)e { [self setEditing:e animated:NO]; }
 - (void)setEditing:(BOOL)e animated:(BOOL)a {
   _editing = e;

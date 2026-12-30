@@ -7,6 +7,8 @@ extension NSNumber: @retroactive ExpressibleByIntegerLiteral, @retroactive Expre
   public required convenience init(booleanLiteral value: Bool) { self.init(value: value) }
 }
 extension CGFloat: @retroactive _ObjectiveCBridgeable {
+  public init(truncating number: NSNumber) { self = CGFloat(number.doubleValue) }
+  public init?(exactly number: NSNumber) { guard let value = Double(exactly: number) else { return nil }; self = CGFloat(value) }
   public typealias _ObjectiveCType = NSNumber
   public func _bridgeToObjectiveC() -> NSNumber { NSNumber(value: native) }
   public static func _forceBridgeFromObjectiveC(_ source: NSNumber, result: inout CGFloat?) { result = CGFloat(source.doubleValue) }
