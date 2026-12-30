@@ -3654,6 +3654,27 @@ static void TestInnerPanGoesFirst(void) {
     SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(240, 350)); SIMHostAdvance(0.02);
   }
 }
+static void TestInsetKeepsPossibleOffset(void) {
+  // A sheet: room above for all of it, so it rests at the bottom of its view.
+  UIScrollView *s = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  s.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  s.contentSize = CGSizeMake(400, 600);
+  s.contentInset = UIEdgeInsetsMake(800, 0, 0, 0);
+  CHECK(s.contentOffset.y == -200, "%g", s.contentOffset.y);
+  // Room for a keyboard, and back
+  s = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  s.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  s.contentSize = CGSizeMake(400, 1000);
+  s.contentInset = UIEdgeInsetsMake(0, 0, 300, 0);
+  CHECK(s.contentOffset.y == 0);
+  s.contentOffset = CGPointMake(0, 500);
+  s.contentInset = UIEdgeInsetsZero;
+  CHECK(s.contentOffset.y == 200, "%g", s.contentOffset.y);
+  // Set before there is content
+  s = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  s.contentInset = UIEdgeInsetsMake(20, 0, 0, 0);
+  CHECK(s.contentOffset.y == -20, "%g", s.contentOffset.y);
+}
 static void TestLooseCoordinateSpaces(void) {
   UIView *top = [[UIView alloc] initWithFrame:CGRectMake(5, 5, 100, 100)], *mid = [[UIView alloc] initWithFrame:CGRectMake(16, 8, 60, 60)], *low = [[UIView alloc] initWithFrame:CGRectMake(1, 2, 10, 10)];
   [top addSubview:mid]; [mid addSubview:low];
@@ -6751,6 +6772,7 @@ int main(int argc, char **argv) {
     TestTimeZone();
     TestMovedCaret();
     TestLooseCoordinateSpaces();
+    TestInsetKeepsPossibleOffset();
     TestInnerPanGoesFirst();
     TestDrawingState();
     TestSeparators(dir);
