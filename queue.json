@@ -75,6 +75,14 @@
    "title": "SwiftUI: glass flows between the pieces of a container, and glassEffectID works",
    "body": "In a `GlassEffectContainer`, glass now flows the way it does on iOS 27.2. Until now a row of buttons that opened simply faded in.\n\n- **Rows that open**: new glass comes out of the piece next to it, stays joined to it by a neck, lets go and overshoots a little. It goes back the same way. The piece it comes out of swells for a moment.\n- **`glassEffectID`**: a view that takes the place of another with the same ID in the same namespace turns into it, as one shape. What was on it moves along and blurs away. Before, the ID did nothing.\n- **Pieces further away than the container's spacing** fade in where they stand.\n- Glass inside a `clipShape` that cuts nothing off can merge with its neighbours.\n- With the default animation, glass moves on Apple's livelier spring. An animation that the app chooses is used as it is.\n- **Search field**: the gray field that folds away while scrolling is 42 points tall until someone searches, and 44 afterwards. Ours was always 44, so everything below sat 2 points too low.\n\nThe new page `-page flow` in `14-glass-swiftui` shows all four cases, with captures of Apple's simulator. The clip was compared frame by frame. The stills differ in 1.0 and 1.5% of the pixels, and the pages with search went from over 5% to about 1.3%. Drawing a frame takes 7 to 13 ms while the glass flows (iPhone 17, four cores, release build).\n\nKnown differences: in a row of `.glass` buttons, Apple's second button leaves the first one a little later than ours, and a symbol that changes on a button changes at once.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798672926.438161
+  },
+  {
+   "pr": 1000061,
+   "branch": "compiler/interop",
+   "sha": "19e8a31389a79424c99f6ddd86caf6fed398c61f",
+   "title": "Objective-C compiler: XML delegates, PDFs, saved names, Core Data in the check",
+   "body": "More of what apps need from the compiler for Objective-C, before its second release:\n\n- `XMLParserDelegate`: the start of an element was never reported to an app that takes its attributes as `[String: String]`, which is the usual way. Feeds came out empty. Services on the network and archives had the same kind of fault.\n- A drawing context can write a PDF: `CGContext(consumer:mediaBox:_:)`, pages and links.\n- Core Data builds again after its import of FoundationAdditions, and `scripts/check-objc-compiler.sh` builds it from now on. The check takes under 4 minutes.\n- GNUstep Base: saving `NSPersonNameComponents` crashed, and names never were equal. Equal attributed texts, locales, calendars and character sets have equal hashes. `NSHashTable` has Apple's properties.\n- `keyPathsForValuesAffectingValue(forKey:)` can be overridden with `Set<String>`.\n- The flow player for UIKit apps knows an iPad. `24-pad-swiftui` passes, and `24-pad-uikit` except for one scenario.\n- Casts between `UIFont` and `CTFont` are the rewriter's, so `library-names` leaves them out with this compiler.",
+   "since": 1798673000.8782852
   }
  ],
  "refused": {
@@ -86,8 +94,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798672997.422782,
-  "beat": 1798672997.422782
+  "since": 1798673003.6699026,
+  "beat": 1798673003.6699026
  },
  "limit": 8,
  "runs": [
@@ -371,7 +379,7 @@
   1000054,
   1000053
  ],
- "last": 1000060,
+ "last": 1000061,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
