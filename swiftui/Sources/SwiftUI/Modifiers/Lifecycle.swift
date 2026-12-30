@@ -45,18 +45,20 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     private var wasToldInitially = false
     func appear() {
         guard isMounted, !hasAppeared else { return }
+        guard host.isInWindow else { return host.waitForWindow(self) }
         hasAppeared = true
         current.appear?()
         if current.isInitial, !wasToldInitially { current.change?(current.value, current.value) }
         wasToldInitially = true
         if current.task != nil { startTask() }
     }
-    func leave() {
-        guard isMounted, hasAppeared else { return }
+    @discardableResult func leave() -> Bool {
+        guard isMounted, hasAppeared else { host.stopWaiting(self); return false }
         hasAppeared = false
         task?.cancel()
         task = nil
         current.disappear?()
+        return true
     }
     override func makeItems() -> [LayoutItem] {
         let items = super.makeItems(), view = current

@@ -401,7 +401,8 @@ final class ContentItem: LayoutItem {
         return size(proposal).height - baseline
     }
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        var node = RenderNode(id: id, frame: rect, content: content(CGRect(origin: .zero, size: rect.size)), morph: morph)
+        let drawn = ContainerArea.drawing(context.containerShape, at: context.origin + rect.origin) { content(CGRect(origin: .zero, size: rect.size)) }
+        var node = RenderNode(id: id, frame: rect, content: drawn, morph: morph)
         node.opacity = opacity
         return [node]
     }

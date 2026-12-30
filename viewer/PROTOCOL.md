@@ -31,7 +31,8 @@ Scrolling moves most of the screen without changing it, so a frame says so inste
 of sending those pixels again. First, every rectangle in `moved` takes the pixels
 that were `shift` rows below it (above it, if `shift` is negative) in the last
 frame. Then the new pixels go into `rects`. Without `rects`, the payload is all of
-`rect`, which is enough for a simple app. The C library works all of this out by
+`rect`, which is enough for a simple app. With `packed`, the pixels are in the
+short form that `web/pixels.js` reads and `pack_rows` in the C library writes. The C library works all of this out by
 itself, on its own thread. Replies sent after a frame arrive after it.
 
 ## Server to app
