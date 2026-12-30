@@ -943,7 +943,12 @@ sk_sp<SkPathEffect> line_pattern(int kind, float unit, float phase) {
 // Moves what SkParagraph paints from its own line positions to ours.
 class Painter : public tl::ParagraphPainter {
 public:
-    Painter(SkCanvas *c, const SrTextLayout *l, const Piece &p, float alpha) : c_(c), l_(l), p_(p), alpha_(alpha) {}
+    // `offsets`: how far its runs are raised, each only once
+    Painter(SkCanvas *c, const SrTextLayout *l, const Piece &p, float alpha, const std::vector<double> &offsets) : c_(c), l_(l), p_(p), alpha_(alpha), offsets_(offsets) {
+        const int piece = (int)(&p - l->pieces.data());
+        first_ = std::partition_point(l->lines.begin(), l->lines.end(), [&](const Line &line) { return line.piece < piece; });
+        end_ = std::partition_point(first_, l->lines.end(), [&](const Line &line) { return line.piece == piece; });
+    }
     void drawTextBlob(const sk_sp<SkTextBlob> &b, float x, float y, const SkPaintOrID &p) override {
         SkPaint paint = std::get<SkPaint>(p);
         const float at = baseline(y) + lowered(*b);
@@ -1028,10 +1033,9 @@ private:
     // a whole point. Finds which line and offset gave `y`, and undoes that.
     float baseline(float y) const {
         double best = 1e18, to = y;
-        for (auto &l : l_->lines) if (&l_->piece(l) == &p_) for (auto &r : l_->runs) {
-            double dist = std::fabs(std::floor(l.sk_baseline - r.a.baseline_offset) - y);
-            if (dist < best) { best = dist; to = l.baseline - r.a.baseline_offset; }
-        }
+        for (const double offset : offsets_) near([&](const Line &l) { return std::floor(l.sk_baseline - offset); }, y, [&](const Line &l, double dist) {
+            if (dist < best) best = dist, to = l.baseline - offset;
+        });
         return (float)to;
     }
     float lowered(const SkTextBlob &b) const {
@@ -1044,17 +1048,22 @@ private:
     // Offset of the line whose baseline is nearest.
     float shift(float y) const {
         double best = 1e18, d = 0;
-        for (auto &l : l_->lines) if (&l_->piece(l) == &p_) {
-            double dist = std::fabs(l.sk_baseline - y);
-            if (dist < best) { best = dist; d = l.baseline - l.sk_baseline; }
-        }
+        near([](const Line &l) { return l.sk_baseline; }, y, [&](const Line &l, double dist) { if (dist < best) best = dist, d = l.baseline - l.sk_baseline; });
         return (float)d;
+    }
+    // The lines whose place is next to `y`, one above and one below. A long text has thousands, and is painted word by word.
+    template <class Place, class Found> void near(const Place &place, double y, const Found &found) const {
+        const auto below = std::partition_point(first_, end_, [&](const Line &l) { return place(l) < y; });
+        if (below != first_) found(below[-1], y - place(below[-1]));
+        if (below != end_) found(*below, place(*below) - y);
     }
     SkPaint faded(SkPaint p) const { p.setAlphaf(p.getAlphaf() * alpha_); return p; }
     SkCanvas *c_;
     const SrTextLayout *l_;
     const Piece &p_;
     float alpha_;
+    const std::vector<double> &offsets_;
+    std::vector<Line>::const_iterator first_, end_;  // the lines of the piece
     std::vector<float> moved_{0};
 };
 }  // namespace
@@ -1085,9 +1094,11 @@ void draw_text(SkCanvas *c, const SrTextLayout *l, SkPoint origin, float alpha) 
     Lock lock(text_mutex());
     c->save();
     c->translate(origin.x(), origin.y());
+    std::vector<double> offsets;
+    for (auto &r : l->runs) if (std::find(offsets.begin(), offsets.end(), r.a.baseline_offset) == offsets.end()) offsets.push_back(r.a.baseline_offset);
     for (auto &p : l->pieces) {
         if (p.start == p.end) continue;
-        Painter painter(c, l, p, alpha);
+        Painter painter(c, l, p, alpha, offsets);
         c->save();
         c->translate((float)p.x, 0);
         p.para->paint(&painter, 0, 0);
