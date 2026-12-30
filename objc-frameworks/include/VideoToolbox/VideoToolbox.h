@@ -1,8 +1,30 @@
 #pragma once
-// Names of encoder settings, and pictures out of pixel buffers. Nothing encodes or decodes.
+// Decoding with the system's libavcodec, names of encoder settings, and pictures out of pixel buffers. Nothing encodes.
 #include <CoreMedia/CoreMedia.h>
 CF_EXPORT const CFStringRef kVTProfileLevel_HEVC_Main_AutoLevel, kVTProfileLevel_H264_High_AutoLevel, kVTProfileLevel_H264_Main_AutoLevel;
-enum { kVTCouldNotFindVideoEncoderErr = -12908, kVTInvalidSessionErr = -12903 };
+enum { kVTCouldNotFindVideoEncoderErr = -12908, kVTInvalidSessionErr = -12903, kVTParameterErr = -12902, kVTPixelTransferNotSupportedErr = -12905, kVTCouldNotFindVideoDecoderErr = -12906,
+       kVTVideoDecoderBadDataErr = -12909, kVTVideoDecoderMalfunctionErr = -12911 };
+typedef struct CF_BRIDGED_TYPE(id) OpaqueVTDecompressionSession *VTDecompressionSessionRef CF_SWIFT_NAME(VTDecompressionSession);
+typedef NS_OPTIONS(uint32_t, VTDecodeFrameFlags) { kVTDecodeFrame_EnableAsynchronousDecompression = 1, kVTDecodeFrame_DoNotOutputFrame = 2, kVTDecodeFrame_1xRealTimePlayback = 4, kVTDecodeFrame_EnableTemporalProcessing = 8 };
+typedef NS_OPTIONS(uint32_t, VTDecodeInfoFlags) { kVTDecodeInfo_Asynchronous = 1, kVTDecodeInfo_FrameDropped = 2, kVTDecodeInfo_ImageBufferModifiable = 4 };
+typedef void (*VTDecompressionOutputCallback)(void *_Nullable refcon, void *_Nullable frameRefcon, OSStatus status, VTDecodeInfoFlags flags, CVImageBufferRef _Nullable image, CMTime time, CMTime duration);
+typedef struct VTDecompressionOutputCallbackRecord { VTDecompressionOutputCallback _Nullable decompressionOutputCallback; void *_Nullable decompressionOutputRefCon; } VTDecompressionOutputCallbackRecord;
+typedef void (^VTDecompressionOutputHandler)(OSStatus status, VTDecodeInfoFlags flags, CVImageBufferRef _Nullable image, CMTime time, CMTime duration);
+CF_EXPORT const CFStringRef _Nonnull kVTDecompressionPropertyKey_RealTime, kVTDecompressionPropertyKey_ThreadCount, kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder,
+    kVTVideoDecoderSpecification_RequireHardwareAcceleratedVideoDecoder;
+/// H.264, HEVC, MPEG-4, AV1, VP9 and JPEG, into BGRA or 420v/420f. Pictures come out in the order they are shown.
+CF_SWIFT_NAME(VTDecompressionSessionCreate(allocator:formatDescription:decoderSpecification:imageBufferAttributes:outputCallback:decompressionSessionOut:))
+CF_EXPORT OSStatus VTDecompressionSessionCreate(CFAllocatorRef _Nullable a, CMVideoFormatDescriptionRef _Nonnull format, CFDictionaryRef _Nullable specification, CFDictionaryRef _Nullable attributes,
+    const VTDecompressionOutputCallbackRecord *_Nullable callback, CF_RETURNS_RETAINED VTDecompressionSessionRef _Nullable *_Nonnull out);
+CF_SWIFT_NAME(VTDecompressionSessionDecodeFrame(_:sampleBuffer:flags:frameRefcon:infoFlagsOut:))
+CF_EXPORT OSStatus VTDecompressionSessionDecodeFrame(VTDecompressionSessionRef _Nonnull s, CMSampleBufferRef _Nonnull b, VTDecodeFrameFlags flags, void *_Nullable frame, VTDecodeInfoFlags *_Nullable info);
+CF_SWIFT_NAME(VTDecompressionSessionDecodeFrame(_:sampleBuffer:flags:infoFlagsOut:outputHandler:))
+CF_EXPORT OSStatus VTDecompressionSessionDecodeFrameWithOutputHandler(VTDecompressionSessionRef _Nonnull s, CMSampleBufferRef _Nonnull b, VTDecodeFrameFlags flags, VTDecodeInfoFlags *_Nullable info, VTDecompressionOutputHandler _Nonnull handler);
+CF_EXPORT OSStatus VTDecompressionSessionFinishDelayedFrames(VTDecompressionSessionRef _Nonnull s) CF_SWIFT_NAME(VTDecompressionSessionFinishDelayedFrames(_:));
+CF_EXPORT OSStatus VTDecompressionSessionWaitForAsynchronousFrames(VTDecompressionSessionRef _Nonnull s) CF_SWIFT_NAME(VTDecompressionSessionWaitForAsynchronousFrames(_:));
+CF_SWIFT_NAME(VTDecompressionSessionCanAcceptFormatDescription(_:formatDescription:))
+CF_EXPORT Boolean VTDecompressionSessionCanAcceptFormatDescription(VTDecompressionSessionRef _Nonnull s, CMFormatDescriptionRef _Nonnull f);
+CF_EXPORT void VTDecompressionSessionInvalidate(VTDecompressionSessionRef _Nonnull s) CF_SWIFT_NAME(VTDecompressionSessionInvalidate(_:));
 typedef struct CF_BRIDGED_TYPE(id) OpaqueVTCompressionSession *VTCompressionSessionRef CF_SWIFT_NAME(VTCompressionSession);
 typedef uint32_t VTEncodeInfoFlags;
 typedef void (*VTCompressionOutputCallback)(void *_Nullable refcon, void *_Nullable frameRefcon, OSStatus status, VTEncodeInfoFlags flags, CMSampleBufferRef _Nullable sample);

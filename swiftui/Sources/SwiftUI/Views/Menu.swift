@@ -99,8 +99,8 @@ final class FloatingItem: UnaryItem {
             from.origin.y = max(min(from.minY, area.maxY - from.height - gap - size.height), area.minY)
         }
         var x: CGFloat
-        // On glass a menu lies over its button, with the top or bottom in the same place, and in the middle as far as
-        // 16 points at the sides of the screen allow that.
+        // On glass a menu lies over its button, with the top in the same place or as low as there is room, and in the
+        // middle as far as 16 points at the sides of the screen allow that.
         let covers = usesGlass && anchor.style == .menu
         if isMenu, !covers {
             x = from.midX - size.width / 2
@@ -110,7 +110,7 @@ final class FloatingItem: UnaryItem {
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
         let fitsBelow = from.maxY + gap + size.height <= area.maxY, fitsAbove = from.minY - gap - size.height >= area.minY
         let isBelow = covers ? from.minY + size.height <= area.maxY || area.maxY - from.minY >= from.maxY - area.minY : isPreview && fitsBelow && fitsAbove ? from.midY < area.midY : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
-        let y = min(max(covers ? (isBelow ? from.minY : from.maxY - size.height) : isBelow ? from.maxY + gap : from.minY - gap - size.height, area.minY), max(area.minY, area.maxY - size.height))
+        let y = min(max(covers ? from.minY : isBelow ? from.maxY + gap : from.minY - gap - size.height, area.minY), max(area.minY, area.maxY - size.height))
         let frame = CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size)
         var node = RenderNode(id: id, frame: frame)
         node.children = base.render(in: node.bounds, proposal, context.moved(by: frame.origin))

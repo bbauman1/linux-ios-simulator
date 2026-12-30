@@ -417,6 +417,39 @@ static void texts() {
     sr_release(bc); sr_release(l); sr_release(t); sr_release(pic);
 }
 
+// Display P3 pixels in sRGB, next to the same sum done exactly
+static void display_p3() {
+    const int w = 300, h = 200;
+    std::vector<uint8_t> from(w * h * 4), to(w * h * 4);
+    uint32_t seed = 7;
+    const auto next = [&](uint32_t up_to) { seed = seed * 1664525 + 1013904223; return (seed >> 8) % (up_to + 1); };
+    for (int i = 0; i < w * h; i++) {
+        const uint32_t a = i % 3 ? 255 : next(255);
+        for (int k = 0; k < 3; k++) from[i * 4 + k] = (uint8_t)next(a);
+        if (i % 7 == 0) from[i * 4 + 1] = from[i * 4 + 2] = from[i * 4];
+        from[i * 4 + 3] = (uint8_t)a;
+    }
+    SrImage *p3 = sr_image_create_rgba(from.data(), w, h, w * 4, true, 1), *made = sr_image_copy_from_display_p3(p3);
+    CHECK(sr_image_read_rgba(made, to.data(), w * 4, true));
+    double most = 0;
+    int alphas = 0;
+    for (int i = 0; i < w * h; i++) {
+        const double a = from[i * 4 + 3];
+        double in[3], out[3];
+        for (int k = 0; k < 3; k++) { const double v = a > 0 ? from[i * 4 + k] / a : 0; in[k] = v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); }
+        out[0] = 1.2249401 * in[0] - 0.2249404 * in[1];
+        out[1] = -0.0420569 * in[0] + 1.0420571 * in[1];
+        out[2] = -0.0196376 * in[0] - 0.0786361 * in[1] + 1.0982735 * in[2];
+        for (int k = 0; k < 3; k++) {
+            const double v = std::fmin(1, std::fmax(0, out[k])), want = (v <= 0.0031308 ? v * 12.92 : 1.055 * std::pow(v, 1 / 2.4) - 0.055) * a;
+            most = std::fmax(most, std::fabs(want - to[i * 4 + k]));
+        }
+        alphas += to[i * 4 + 3] != from[i * 4 + 3];
+    }
+    CHECK(alphas == 0);
+    CHECK(most <= 1);
+    sr_release(p3), sr_release(made);
+}
 static void contexts() {
     SrContext *c = sr_context_create_bitmap(40, 40, 2);
     sr_context_set_fill_color(c, red);
@@ -858,6 +891,20 @@ static void glass_layers() {
         Pixels r = render(root, 200, 200, 2);
         sr_layer_set_number(g, SR_GLASS, SR_GLASS_NONE);
         CHECK(r.v != render(root, 200, 200, 2).v);
+        // Contents drawn after SR_GLASS_LENS_BELOW stretch to the rim. Without it, a mark just inside is bent away from it.
+        SrLayer *page = box(sr_rect(0, 0, 200, 200), white), *below = glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_LENS_BELOW, page);
+        SrLayer *dot = box(sr_rect(90, 76, 20, 14), red, page), *lens = glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_LENS, page);
+        Pixels with = render(page, 200, 200, 2);
+        CHECK(with.at(200, 145)[0] > 200 && with.at(200, 145)[1] < 60);   // 2.5 points from the edge
+        CHECK(with.at(200, 170)[1] < 5 && with.at(200, 200)[1] > 250 && with.at(200, 130)[1] > 200);
+        sr_layer_set_number(below, SR_HIDDEN, 1);
+        CHECK(render(page, 200, 200, 2).at(200, 145)[1] > 200);
+        // The mark below the lens draws nothing itself.
+        sr_layer_set_number(below, SR_HIDDEN, 0);
+        sr_layer_set_number(lens, SR_HIDDEN, 1);
+        sr_layer_set_number(dot, SR_HIDDEN, 1);
+        CHECK(is(render(page, 200, 200, 2).at(200, 200), 255, 255, 255));
+        sr_release(page);
         sr_layer_set_frame(mark, sr_rect(99, 80, 2, 10));
     }
     sr_layer_remove_from_parent(mark);
@@ -2324,6 +2371,62 @@ static void blur_masks() {
     sr_release(full); sr_release(zero); sr_release(half); sr_release(fade);
 }
 // Content that gets blurrier and fainter towards one side, next to the same content with the blur and strength of one row everywhere.
+// The surroundings of a solid picture get its shadow once, also in a frame, where they are drawn in pieces around its middle.
+static void faded_blur() {
+    for (const double opacity : {1., .25}) {
+        SrLayer *root = box({{0, 0}, {200, 200}}, {1, 1, 1, 1}), *l = box({{50, 50}, {100, 100}}, {0, 0, 0, 1}, root);
+        sr_layer_set_number(l, SR_BLUR_RADIUS, 4);
+        sr_layer_set_number(l, SR_OPACITY, opacity);
+        SrContext *c = sr_context_create_bitmap(400, 400, 2);
+        sr_layer_render(root, c, 0);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels plain = read(i), frame = render(root, 200, 200, 2);
+        const int want = (int)std::lround(255 * (1 - opacity)), at = (200 * 400 + 200) * 4;
+        CHECK(std::abs(plain.v[at] - want) <= 1);
+        CHECK(std::abs(frame.v[at] - want) <= 1);
+        sr_release(i); sr_release(c); sr_release(root);
+    }
+}
+static void shadow_around_solid() {
+    auto draw = [](SrContext *c, double turn, int around) {
+        sr_context_set_fill_color(c, {1, 1, 1, 1}); sr_context_fill_rect(c, {{0, 0}, {300, 400}});
+        if (around == 1) { sr_context_set_alpha(c, .999); sr_context_begin_layer(c); }
+        if (around == 2) sr_context_begin_filter_layer(c, .2, nullptr);
+        sr_context_save(c);
+        sr_context_concat(c, {turn, 0, 0, turn, 150 * (1 - turn), 200 * (1 - turn)});
+        sr_context_set_shadow(c, {0, 0}, 40, {0, 0, 0, .3});
+        sr_context_begin_layer(c);
+        sr_context_save(c);
+        SrPath *path = sr_path_create();
+        sr_path_add_rounded_rect(path, {{50, 140}, {200, 120}}, 20, 20);
+        sr_context_clip_path(c, path, false);
+        sr_context_set_fill_color(c, {0, .7, .8, 1}); sr_context_fill_rect(c, {{40, 130}, {220, 140}});
+        sr_context_restore(c);
+        sr_context_end_layer(c);
+        sr_context_restore(c);
+        if (around) sr_context_end_layer(c);
+        sr_release(path);
+    };
+    for (const double turn : {1., 1.13}) {
+        std::vector<Pixels> all;
+        for (const int around : {0, 1, 2}) {
+            SrContext *c = sr_context_create_bitmap(900, 1200, 3), *r = sr_context_create_recording({300, 400});
+            draw(c, turn, around), draw(r, turn, around);
+            SrPicture *p = sr_context_finish_recording(r);
+            SrLayer *root = box({{0, 0}, {300, 400}}, none);
+            sr_layer_set_picture(root, p);
+            SrImage *i = sr_context_copy_image(c);
+            all.push_back(read(i)), all.push_back(render(root, 300, 400, 3));
+            sr_release(i); sr_release(root); sr_release(p); sr_release(r); sr_release(c);
+        }
+        for (const Pixels &one : all) {
+            // Half of the shadow falls on the outside of the edge.
+            const int edge = (int)(450 - 300 * turn);
+            NEAR(one.at(edge - 3, 600)[1], 255 * (1 - .3 * .48), 4);
+            for (const int x : {20, 60, 100}) NEAR(one.at(x, 600)[1], all[2].at(x, 600)[1], 2);
+        }
+    }
+}
 static void soft_edges() {
     auto content = [](SrContext *c) {
         for (int i = 0; i < 12; i++) { sr_context_set_fill_color(c, {i / 12., .5, 1 - i / 12., 1}); sr_context_fill_rect(c, {{i * 18. + 3, -20}, {9, 340}}); }
@@ -2477,8 +2580,9 @@ static void anchors_in_front() {
     sr_release(root);
 }
 int main() {
+    display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); kept_layers(); blur_masks(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
+    plus_darker(); kept_layers(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

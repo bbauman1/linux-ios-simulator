@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMOwnSymbol.h"
 #include <dlfcn.h>
 #if SIM_HAS_SYMBOLS
 #include "simsymbols_simrender.h"
@@ -161,7 +162,7 @@ static UIImage *AppIconPicture(NSDictionary *assets, NSString *name) {
   return made;
 }
 
-@implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; NSString *_drawnFor; UIImageAsset *_asset; }
+@implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; BOOL _isOwnSymbol; NSString *_drawnFor; UIImageAsset *_asset; }
 static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOrientation
 // _i is upright and what gets drawn; CGImage has the pixels as they were stored.
 - (void)simKeep:(CGImageRef)i as:(UIImageOrientation)o { CGImageRetain(i); CGImageRelease(_cg); _cg = i; _imageOrientation = o; }
@@ -179,7 +180,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode;
   v->_simResizable = _simResizable; v->_tint = _tint; v->_bundle = _bundle; v->_name = _name;
   v->_images = _images; v->_duration = _duration;
-  v->_symbol = _symbol; v->_config = _config; v->_baselineOffsetFromBottom = _baselineOffsetFromBottom; v->_hasBaseline = _hasBaseline;
+  v->_symbol = _symbol; v->_isOwnSymbol = _isOwnSymbol; v->_config = _config; v->_baselineOffsetFromBottom = _baselineOffsetFromBottom; v->_hasBaseline = _hasBaseline;
   v->_flipsForRightToLeftLayoutDirection = _flipsForRightToLeftLayoutDirection; v->_alignmentRectInsets = _alignmentRectInsets; v->_asset = _asset; v->_drawnFor = _drawnFor;
   return v;
 }
@@ -201,6 +202,10 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   return [self animatedImageWithImages:a duration:d];
 }
 + (UIImage *)imageNamed:(NSString *)n { return [self imageNamed:n inBundle:nil compatibleWithTraitCollection:nil]; }
++ (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b withConfiguration:(UIImageConfiguration *)c {
+  UIImage *i = [self imageNamed:n inBundle:b compatibleWithTraitCollection:nil];
+  return c ? [i imageWithConfiguration:c] : i;
+}
 + (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b compatibleWithTraitCollection:(UITraitCollection *)t {
   if (!n.length) return nil;
   b = b ?: NSBundle.mainBundle;
@@ -229,6 +234,8 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
     [cache setObject:i forKey:path];
     return i;
   }
+  UIImage *symbol = [self simOwnSymbolNamed:n inBundle:b withConfiguration:nil];
+  if (symbol) return symbol;
   UIImage *icon = AppIconPicture(assets, n);
   if (icon) return icon;
   NSString *ext = n.pathExtension.length ? n.pathExtension : @"png", *base = n.pathExtension.length ? n.stringByDeletingPathExtension : n;
@@ -241,6 +248,34 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
       if (i) { [files setObject:i forKey:path]; return i; }
     }
   return nil;
+}
++ (UIImage *)simOwnSymbolNamed:(NSString *)n inBundle:(NSBundle *)b withConfiguration:(UIImageSymbolConfiguration *)k {
+  CGFloat times = 1, size = k && k->_size > 0 ? k->_size : 17;
+  SIMOwnSymbol *s = SIMFindOwnSymbol(b, n, k ? k->_weight : 0, k && k->_scale > 0 ? k->_scale : UIImageSymbolScaleMedium, &times);
+  if (!s) return nil;
+  times *= size / 100;
+  // System symbols have about this much room above and below what is drawn.
+  CGFloat room = size * 0.06, scale = UIScreen.mainScreen.scale;
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat preferredFormat];
+  f.scale = scale; f.opaque = NO;
+  CGSize whole = CGSizeMake(MAX(1, round(s.width * times * scale)) / scale, MAX(1, round((s.ink.size.height * times + 2 * room) * scale)) / scale);
+  UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:whole format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    CGContextTranslateCTM(c.CGContext, 0, room - CGRectGetMinY(s.ink) * times);
+    CGContextScaleCTM(c.CGContext, times, times);
+    for (NSUInteger x = 0; x < s.paths.count; x++) {
+      NSUInteger colors = k ? k->_colors.count : 0;
+      [colors ? k->_colors[MIN(colors - 1, s.levels[x].unsignedIntegerValue)] : UIColor.blackColor setFill];
+      [s.paths[x] fill];
+    }
+  }];
+  UIImage *i = [[self alloc] initTaking:sr_retain(drawn->_i)];
+  i->_symbol = [n copy]; i->_isOwnSymbol = YES; i->_bundle = b; i->_config = k; i->_hasBaseline = YES;
+  if (k && k->_colors.count) { i->_renderingMode = UIImageRenderingModeAlwaysOriginal; i->_drawnFor = SymbolLook(UITraitCollection.currentTraitCollection); }
+  i->_baselineOffsetFromBottom = round((CGRectGetMaxY(s.ink) * times + room) * scale) / scale;
+  return i;
+}
+- (UIImage *)simSymbolWithConfiguration:(UIImageSymbolConfiguration *)c {
+  return _isOwnSymbol ? [UIImage simOwnSymbolNamed:_symbol inBundle:_bundle withConfiguration:c] : [UIImage systemImageNamed:_symbol withConfiguration:c];
 }
 + (UIImage *)systemImageNamed:(NSString *)n { return [self systemImageNamed:n withConfiguration:nil]; }
 // Drawn at the screen's scale at its final size.
@@ -290,14 +325,15 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 - (UIImageConfiguration *)configuration { return _config; }
 - (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
   if (!_symbol) return self;
-  UIImage *i = [UIImage systemImageNamed:_symbol withConfiguration:_config ? [_config configurationByApplyingConfiguration:c] : c];
-  i->_renderingMode = _renderingMode; i->_tint = _tint;
+  UIImage *i = [self simSymbolWithConfiguration:_config ? [_config configurationByApplyingConfiguration:c] : c];
+  if (_renderingMode != UIImageRenderingModeAutomatic && !_drawnFor) i->_renderingMode = _renderingMode;  // unless colours of a configuration set it
+  i->_tint = _tint;
   return i;
 }
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)c { return [c isKindOfClass:[UIImageSymbolConfiguration class]] ? [self imageByApplyingSymbolConfiguration:(id)c] : self; }
 - (UIImage *)simFilled {
 #if SIM_HAS_SYMBOLS
-  NSString *n = _symbol ? [_symbol stringByAppendingString:@".fill"] : nil;
+  NSString *n = _symbol && !_isOwnSymbol ? [_symbol stringByAppendingString:@".fill"] : nil;
   SimSymbol s;
   if (!n || sim_symbol_lookup(n.UTF8String, 17, 0, SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MISSING) return self;
   UIImage *i = [UIImage systemImageNamed:n withConfiguration:_config];
@@ -316,7 +352,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   }
   if (_drawnFor && ![_drawnFor isEqual:SymbolLook(t)]) {  // its colours may differ in the dark
     __block UIImage *i;
-    [t performAsCurrentTraitCollection:^{ i = [UIImage systemImageNamed:self->_symbol withConfiguration:self->_config]; }];
+    [t performAsCurrentTraitCollection:^{ i = [self simSymbolWithConfiguration:self->_config]; }];
     i->_renderingMode = _renderingMode; i->_tint = _tint;
     return i;
   }
@@ -592,6 +628,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
                                                UIImageOrientationUp, UIImageOrientationDown, UIImageOrientationRight, UIImageOrientationLeft};
     seen = [UIImage imageWithCGImage:i.CGImage scale:i.scale orientation:other[i.imageOrientation]];
   }
+  if (i) l.contentsScale = i.scale;
   l.contents = seen.imageOrientation == UIImageOrientationUp ? (__bridge id)seen.CGImage : (id)[[SIMCGImage alloc] initTaking:sr_retain(seen.simUpright)];
   UIViewContentMode m = self.contentMode;  // SrGravity is the same list without Redraw
   sr_layer_set_number(s, SR_CONTENTS_GRAVITY, m < UIViewContentModeRedraw ? (int)m : m == UIViewContentModeRedraw ? 0 : (int)m - 1);
