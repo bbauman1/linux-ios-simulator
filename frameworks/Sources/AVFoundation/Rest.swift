@@ -137,7 +137,7 @@ open class AVAnyAsyncProperty: NSObject, @unchecked Sendable {
 }
 open class AVFragmentedAsset: AVURLAsset, @unchecked Sendable {
   open var tracks: [AVFragmentedAssetTrack] = []
-  public convenience init(URL: URL, options: [String : Any]? = nil) { self.init() }
+  public convenience init(URL: URL, options: [String : Any]? = nil) { self.init(url: URL, options: options) }
   open func loadTracks(withMediaType: AVMediaType, completionHandler: @escaping ([AVFragmentedAssetTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   open func track(withTrackID: CMPersistentTrackID) -> AVFragmentedAssetTrack? { _idle(); return nil }
   open func tracks(withMediaType: AVMediaType) -> [AVFragmentedAssetTrack] { _idle(); return [] }
@@ -475,8 +475,6 @@ extension AVCaption { public enum TextCombine: Int, Sendable {
   case fourDigits = 4
 } }
 open class AVMutableCaption: AVCaption, @unchecked Sendable {
-  private var _timeRange: CMTimeRange?; open var timeRange: CMTimeRange { get { if let it = _timeRange { return it }; let it: CMTimeRange = CMTimeRange(start: .zero, duration: .zero); _timeRange = it; return it } set { _timeRange = newValue } }
-  private var _region: AVCaptionRegion?; open var region: AVCaptionRegion { get { if let it = _region { return it }; let it: AVCaptionRegion = AVCaptionRegion(); _region = it; return it } set { _region = newValue } }
   open func setFontStyle(_ a: AVCaption.FontStyle, in b: NSRange) { _idle() }
   open func removeFontStyle(in a: NSRange) { _idle() }
   open func setFontWeight(_ a: AVCaption.FontWeight, in b: NSRange) { _idle() }
@@ -543,8 +541,6 @@ extension AVCaptionRegion { public enum WritingMode: Int, Sendable {
   case topToBottomAndRightToLeft = 2
 } }
 open class AVMutableCaptionRegion: AVCaptionRegion, @unchecked Sendable {
-  private var _origin: AVCaptionPoint?; open var origin: AVCaptionPoint { get { if let it = _origin { return it }; let it: AVCaptionPoint = AVCaptionPoint(); _origin = it; return it } set { _origin = newValue } }
-  private var _size: AVCaptionSize?; open var size: AVCaptionSize { get { if let it = _size { return it }; let it: AVCaptionSize = AVCaptionSize(); _size = it; return it } set { _size = newValue } }
   public convenience init(identifier: String) { self.init() }
 }
 open class AVCaptionGroup: NSObject, @unchecked Sendable {
@@ -1235,7 +1231,6 @@ open class AVMetadataGroup: NSObject, @unchecked Sendable {
   open var classifyingLabel: String? = nil
 }
 open class AVMutableTimedMetadataGroup: AVTimedMetadataGroup, @unchecked Sendable {
-  private var _timeRange: CMTimeRange?; open var timeRange: CMTimeRange { get { if let it = _timeRange { return it }; let it: CMTimeRange = CMTimeRange(start: .zero, duration: .zero); _timeRange = it; return it } set { _timeRange = newValue } }
 }
 open class AVDateRangeMetadataGroup: AVMetadataGroup, @unchecked Sendable {
   open var startDate: Date = Date(timeIntervalSince1970: 0)
@@ -1456,7 +1451,6 @@ open class AVAssetDownloadStorageManagementPolicy: NSObject, @unchecked Sendable
   private var _priority: AVAssetDownloadedAssetEvictionPriority?; open var priority: AVAssetDownloadedAssetEvictionPriority { get { _priority ?? _missing() } set { _priority = newValue } }
 }
 open class AVMutableAssetDownloadStorageManagementPolicy: AVAssetDownloadStorageManagementPolicy, @unchecked Sendable {
-  private var _priority: AVAssetDownloadedAssetEvictionPriority?; open var priority: AVAssetDownloadedAssetEvictionPriority { get { _priority ?? _missing() } set { _priority = newValue } }
 }
 public struct AVAssetDownloadedAssetEvictionPriority: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -2552,7 +2546,6 @@ open class AVMutableMovie: AVMovie, @unchecked Sendable {
   open var isModified: Bool = false
   private var _timescale: CMTimeScale?; open var timescale: CMTimeScale { get { _timescale ?? _missing() } set { _timescale = newValue } }
   open var interleavingPeriod: CMTime = .invalid
-  private var _preferredMediaSelection: AVMediaSelection?; open var preferredMediaSelection: AVMediaSelection { get { if let it = _preferredMediaSelection { return it }; let it: AVMediaSelection = AVMediaSelection(); _preferredMediaSelection = it; return it } set { _preferredMediaSelection = newValue } }
   public convenience init(url: URL, options: [String : Any]? = nil, error: ()) throws { self.init() }
   public convenience init(data: Data, options: [String : Any]? = nil, error: ()) throws { self.init() }
   public convenience init(settingsFrom: AVMovie? = nil, options: [String : Any]? = nil) throws { self.init() }
@@ -2575,9 +2568,7 @@ open class AVMutableMovieTrack: AVMovieTrack, @unchecked Sendable {
   open var isModified: Bool = false
   open var sampleReferenceBaseURL: URL? = nil
   open var hasProtectedContent: Bool = false
-  private var _timeRange: CMTimeRange?; open var timeRange: CMTimeRange { get { if let it = _timeRange { return it }; let it: CMTimeRange = CMTimeRange(start: .zero, duration: .zero); _timeRange = it; return it } set { _timeRange = newValue } }
   private var _timescale: CMTimeScale?; open var timescale: CMTimeScale { get { _timescale ?? _missing() } set { _timescale = newValue } }
-  private var _naturalTimeScale: CMTimeScale?; open var naturalTimeScale: CMTimeScale { get { _naturalTimeScale ?? _missing() } set { _naturalTimeScale = newValue } }
   open var layer: Int = 0
   open var cleanApertureDimensions: CGSize = .zero
   open var productionApertureDimensions: CGSize = .zero
@@ -2591,7 +2582,6 @@ open class AVMutableMovieTrack: AVMovieTrack, @unchecked Sendable {
   open func append(_ a: CMSampleBuffer, decodeTime: UnsafeMutablePointer<CMTime>? = nil, presentationTime: UnsafeMutablePointer<CMTime>? = nil) throws { throw _unavailable() }
   open func insertMediaTimeRange(_ a: CMTimeRange, into: CMTimeRange) -> Bool { _idle(); return false }
   open func replaceFormatDescription(_ a: CMFormatDescription, with: CMFormatDescription) { _idle() }
-  open func hasMediaCharacteristic(_ a: AVMediaCharacteristic) -> Bool { _idle(); return false }
 }
 open class AVFragmentedMovie: AVMovie, @unchecked Sendable {
 }
@@ -2678,10 +2668,6 @@ public struct AVSpatialVideoConfiguration: @unchecked Sendable {
   public init() {  }
   public init(formatDescription: CMFormatDescription) {  }
 }
-extension AVVideoComposition { public struct PerFrameHDRDisplayMetadataPolicy: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: String
-  public init(rawValue: String) { self.rawValue = rawValue }
-} }
 public enum AVAudioMixInputParametersTrackID: CMPersistentTrackID, Sendable {
   case mixID
 }
