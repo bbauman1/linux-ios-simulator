@@ -250,12 +250,26 @@ final class CameraPreview: CameraSink, @unchecked Sendable {
 
 extension AVCapturePhoto {
   /// Takes a picture as the sensor sees it: it lies on its side, and the orientation says so.
-  static func take(_ session: AVCaptureSession, _ c: AVCaptureConnection, _ settings: AVCaptureResolvedPhotoSettings, at t: Double) -> AVCapturePhoto? {
+  static func take(_ session: AVCaptureSession, _ c: AVCaptureConnection, _ settings: AVCaptureResolvedPhotoSettings, _ type: OSType?, at t: Double) -> AVCapturePhoto? {
     var view = session.view(c); view.angle = 0; view.mirrored = false
     let d = settings.photoDimensions; view.width = Int(d.width); view.height = Int(d.height)
     guard let image = Film.shared?.picture(view, at: t) else { return nil }
     let turned: UInt32 = switch (c.angle, c.isVideoMirrored) {
       case (0, false): 1; case (0, true): 2; case (180, false): 3; case (180, true): 4; case (90, true): 5; case (90, false): 6; case (270, true): 7; default: 8 }
-    return AVCapturePhoto(image, turned, settings, CMTime(seconds: t, preferredTimescale: 1_000_000_000))
+    let photo = AVCapturePhoto(image, turned, settings, CMTime(seconds: t, preferredTimescale: 1_000_000_000))
+    if let type { photo.pixelBuffer = photo.pixels(type) }
+    return photo
+  }
+  private func pixels(_ type: OSType) -> CVPixelBuffer? {
+    var made: CVPixelBuffer?
+    let more = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](), kCVPixelBufferMetalCompatibilityKey as String: true] as [String: Any]
+    guard let image = cgImageRepresentation(), CVPixelBufferCreate(nil, image.width, image.height, type, more as CFDictionary, &made) == kCVReturnSuccess, let made else { return nil }
+    CIContext().render(CIImage(cgImage: image), to: made)
+    return made
+  }
+  /// For the older delegate method
+  var sample: CMSampleBuffer? {
+    guard let buffer = pixelBuffer ?? pixels(kCVPixelFormatType_32BGRA), let format = try? CMFormatDescription(imageBuffer: buffer) else { return nil }
+    return try? CMSampleBuffer(imageBuffer: buffer, formatDescription: format, sampleTiming: CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: timestamp, decodeTimeStamp: .invalid))
   }
 }

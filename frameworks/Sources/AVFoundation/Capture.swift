@@ -327,7 +327,8 @@ open class AVCapturePhotoSettings: NSObject, @unchecked Sendable {
   nonisolated(unsafe) private static var number: Int64 = 0
   public let uniqueID: Int64 = last.withLock { number += 1; return number }
   public override init() { super.init() }
-  public convenience init(format: [String: Any]?) { self.init() }
+  open private(set) var format: [String: Any]?
+  public convenience init(format: [String: Any]?) { self.init(); self.format = format }
 }
 open class AVCapturePhoto: NSObject, @unchecked Sendable {
   private let image: CGImage?, turned: UInt32
@@ -347,7 +348,8 @@ open class AVCapturePhoto: NSObject, @unchecked Sendable {
   }
   open func cgImageRepresentation() -> CGImage? { image }
   open func previewCGImageRepresentation() -> CGImage? { nil }
-  open var pixelBuffer: CVPixelBuffer? { nil }
+  /// Only if the settings asked for a kind of pixels
+  open internal(set) var pixelBuffer: CVPixelBuffer?
 }
 /// The settings that a picture was taken with
 open class AVCaptureResolvedPhotoSettings: NSObject, @unchecked Sendable {
@@ -362,13 +364,18 @@ public protocol AVCapturePhotoCaptureDelegate: NSObjectProtocol {
   func photoOutput(_ output: AVCapturePhotoOutput, willCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings)
   func photoOutput(_ output: AVCapturePhotoOutput, didCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings)
   func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?)
+  /// The older one, for apps that don't have the one above
+  func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photoSampleBuffer: CMSampleBuffer?, previewPhoto previewPhotoSampleBuffer: CMSampleBuffer?, resolvedSettings: AVCaptureResolvedPhotoSettings, bracketSettings: AVCaptureBracketedStillImageSettings?, error: (any Error)?)
   func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: (any Error)?)
 }
 extension AVCapturePhotoCaptureDelegate {
   public func photoOutput(_ output: AVCapturePhotoOutput, willBeginCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings) {}
   public func photoOutput(_ output: AVCapturePhotoOutput, willCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings) {}
   public func photoOutput(_ output: AVCapturePhotoOutput, didCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings) {}
-  public func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?) {}
+  public func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?) {
+    photoOutput(output, didFinishProcessingPhoto: error == nil ? photo.sample : nil, previewPhoto: nil, resolvedSettings: photo.resolvedSettings, bracketSettings: nil, error: error)
+  }
+  public func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photoSampleBuffer: CMSampleBuffer?, previewPhoto previewPhotoSampleBuffer: CMSampleBuffer?, resolvedSettings: AVCaptureResolvedPhotoSettings, bracketSettings: AVCaptureBracketedStillImageSettings?, error: (any Error)?) {}
   public func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: (any Error)?) {}
 }
 open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
@@ -377,7 +384,7 @@ open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
   open var availablePhotoCodecTypes: [AVVideoCodecType] { made == nil ? [] : [.hevc, .jpeg] }
   open func capturePhoto(with s: AVCapturePhotoSettings, delegate d: any AVCapturePhotoCaptureDelegate) { 
     if let session, session.isRunning, let made {
-      let (w, h) = session.sessionPreset == .photo ? (4032, 3024) : session.sensor, t = Film.seconds, d = _Sent(d)
+      let (w, h) = session.sessionPreset == .photo ? (4032, 3024) : session.sensor, t = Film.seconds, d = _Sent(d), type = number(s.format?[kCVPixelBufferPixelFormatTypeKey as String]).map { OSType($0) }
       let settings = AVCaptureResolvedPhotoSettings(uniqueID: s.uniqueID, CMVideoDimensions(width: Int32(w), height: Int32(h)))
       DispatchQueue.main.async {
         d.value.photoOutput(self, willBeginCaptureFor: settings)
@@ -385,7 +392,7 @@ open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
         d.value.photoOutput(self, didCapturePhotoFor: settings)
       }
       return DispatchQueue.global(qos: .userInitiated).async {
-        let photo = AVCapturePhoto.take(session, made, settings, at: t)
+        let photo = AVCapturePhoto.take(session, made, settings, type, at: t)
         DispatchQueue.main.async {
           let error = photo == nil ? AVError(.unknown) : nil
           d.value.photoOutput(self, didFinishProcessingPhoto: photo ?? AVCapturePhoto(), error: error)

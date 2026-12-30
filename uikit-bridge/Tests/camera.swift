@@ -100,6 +100,15 @@ import UIKit
             check(photo.cgImageRepresentation()?.width == 1280 && image.imageOrientation == .right && image.size == CGSize(width: 720, height: 1280), "the photo's orientation: \(image.imageOrientation.rawValue) \(image.size)")
         } else { check(false, "a photo") }
 
+        final class Older: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
+            var buffer: CMSampleBuffer?
+            func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto b: CMSampleBuffer?, previewPhoto: CMSampleBuffer?, resolvedSettings: AVCaptureResolvedPhotoSettings, bracketSettings: AVCaptureBracketedStillImageSettings?, error: (any Error)?) { buffer = b }
+        }
+        let older = Older()
+        photos.capturePhoto(with: AVCapturePhotoSettings(format: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]), delegate: older)
+        wait { older.buffer != nil }
+        check(older.buffer?.imageBuffer.map(corners) == ["green", "yellow", "red", "blue"], "the older delegate method")
+
         // A movie
         let file = folder.appendingPathComponent("movie.mov")
         movies.startRecording(to: file, recordingDelegate: eyes); check(movies.isRecording, "recording")
