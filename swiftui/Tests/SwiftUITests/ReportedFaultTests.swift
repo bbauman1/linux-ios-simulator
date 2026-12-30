@@ -111,6 +111,24 @@ import Testing
             Text("h").transition(.scale(scale: 0.5).combined(with: .opacity).animation(.default)); Text("i").transition(.blurReplace(.upUp)); Text("j").transition(.identity)
         }
     }
+    @Test func stacksTakeNoTouchesOutsideOfThemselves() {
+        struct Page: View {
+            let isInStack: Bool
+            @State private var count = 0
+            var body: some View {
+                ZStack(alignment: .leading) {
+                    Button("Tapped \(count)") { count += 1 }.frame(width: 300, height: 60)
+                    let page = Text("Page").frame(maxWidth: .infinity, maxHeight: .infinity).background { Color.gray.frame(width: 1458, height: 1458).ignoresSafeArea() }
+                    if isInStack { NavigationStack { page }.mask { Rectangle().ignoresSafeArea() }.offset(x: 330) } else { page.offset(x: 330) }
+                }
+            }
+        }
+        for isInStack in [true, false] {
+            let h = phone(Page(isInStack: isInStack))
+            _ = h.tap(at: CGPoint(x: 150, y: 451))
+            #expect(h.labels.contains(isInStack ? "Tapped 1" : "Tapped 0"))
+        }
+    }
     @Test func aColumnWiderThanTheScreenIsMadeToFit() {
         func frame(_ item: GridItem) -> [Double]? { host(200, 100, LazyVGrid(columns: [item]) { Color.red.frame(height: 20).accessibilityElement().accessibilityLabel("cell") }).element(label: "cell")?.frame }
         #expect(frame(.init(.adaptive(minimum: 400)))?[2] == 200 && frame(.init(.adaptive(minimum: 90)))?[2] == 96)

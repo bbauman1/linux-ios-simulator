@@ -282,6 +282,15 @@ public struct SafeAreaRegions: OptionSet, Sendable {
     public init(rawValue: UInt) { self.rawValue = rawValue }
     public static let container = Self(rawValue: 1), keyboard = Self(rawValue: 2), all = Self(rawValue: .max)
 }
+/// A container that is a view of UIKit on iOS. It takes no touches outside its own area, however far things inside stick out.
+final class TouchAreaItem: UnaryItem {
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var node = RenderNode(id: id, frame: rect)
+        node.touchArea = context.extended(rect, edges: .all).offsetBy(dx: -rect.minX, dy: -rect.minY)
+        node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        return [node]
+    }
+}
 final class IgnoresSafeAreaItem: UnaryItem {
     let edges: Edge.Set, regions: SafeAreaRegions
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edges: Edge.Set, regions: SafeAreaRegions) {
