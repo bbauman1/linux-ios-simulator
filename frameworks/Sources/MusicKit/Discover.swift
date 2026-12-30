@@ -229,7 +229,6 @@ public struct MusicLibrarySectionedRequest<Section: MusicLibrarySectionRequestab
   public mutating func sortItems<Value>(by keyPath: KeyPath<MusicItemType.LibrarySortableProperties, Value>, ascending: Bool) { items.sort(keyPath, ascending) }
   public mutating func sortSections<Value>(by keyPath: KeyPath<Section.LibrarySortableProperties, Value>, ascending: Bool) { sections.sort(keyPath, ascending) }
   public func response() async throws -> MusicLibrarySectionedResponse<MusicLibrarySection<Section, MusicItemType>> {
-    guard MusicAuthorization.currentStatus == .authorized else { throw MusicLibrary.Error.permissionDenied }
     let all = items.apply(Shelf.shared.items(MusicItemType.self))
     return .init(sections: sections.apply(Shelf.shared.items(Section.self)).compactMap { section in let own = all.filter { Shelf.belongs($0, to: section) }; return own.isEmpty ? nil : .init(section: section, items: MusicItemCollection(own)) })
   }
@@ -248,7 +247,6 @@ public struct MusicLibrarySearchRequest: Sendable {
   public var limit: Int?, includeTopResults = false
   public init(term: String, types: [any MusicLibrarySearchable.Type]) { self.term = term; self.types = types }
   public func response() async throws -> MusicLibrarySearchResponse {
-    guard MusicAuthorization.currentStatus == .authorized else { throw MusicLibrary.Error.permissionDenied }
     func find<Item: MusicItem>(_ type: Item.Type) -> MusicItemCollection<Item> {
       guard types.contains(where: { $0 == type }) else { return [] }
       let found = Shelf.shared.items(type).filter { Shelf.matches($0, term) }; return MusicItemCollection(limit.map { Array(found.prefix($0)) } ?? found)

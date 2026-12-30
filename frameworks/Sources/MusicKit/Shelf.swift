@@ -39,7 +39,9 @@ final class Shelf: Sendable {
   func file(_ id: MusicItemID) -> URL? { files[id.rawValue] }
   /// An item of the library with all that it leads to.
   func whole(_ json: _MusicJSON) -> _MusicJSON? { json["id"]?.string.flatMap { all[$0] } }
+  /// Nothing without access.
   func items<Item>(_ type: Item.Type) -> [Item] {
+    guard MusicAuthorization.currentStatus == .authorized else { return [] }
     switch type {
     case is Song.Type: songs.map { Song(_json: $0) as! Item }
     case is Track.Type: songs.map { Track.song(Song(_json: $0)) as! Item }

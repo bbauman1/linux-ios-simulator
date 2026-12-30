@@ -262,7 +262,6 @@ public struct MusicLibraryRequest<MusicItemType: MusicLibraryRequestable>: Senda
   public mutating func filter(text: String) { choice.keep { Shelf.matches($0, text) } }
   public mutating func sort<Value>(by keyPath: KeyPath<MusicItemType.LibrarySortableProperties, Value>, ascending: Bool) { choice.sort(keyPath, ascending) }
   public func response() async throws -> MusicLibraryResponse<MusicItemType> {
-    guard MusicAuthorization.currentStatus == .authorized else { throw MusicLibrary.Error.permissionDenied }
     let all = choice.apply(Shelf.shared.items(MusicItemType.self)).dropFirst(offset); return MusicLibraryResponse(items: MusicItemCollection(limit > 0 ? all.prefix(limit) : all))
   }
 }
