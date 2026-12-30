@@ -929,6 +929,8 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
         d.print = print;
         if (keep) d.out.size(m.box.width(), m.box.height());
         else if (!still) d.out.size(m.box.width(), 1);
+    } else {
+        part.setEmpty();  // only the shadow is in sight, and intersect() has left `part` as it was
     }
 
     // Write straight to the pixels when the clip is a rectangle; otherwise let Skia clip a picture of the result.
