@@ -239,6 +239,31 @@ CF_EXPORT const double kCFCoreFoundationVersionNumber;
 #define kCFCoreFoundationVersionNumber_iOS_10_0 1348
 #define kCFCoreFoundationVersionNumber_iOS_11_0 1443.00
 
+typedef const struct SIM_CF(NSLocale) __CFLocale *CFLocaleRef;
+CF_EXPORT CFLocaleRef CFLocaleCopyCurrent(void) CF_RETURNS_RETAINED;
+CF_EXPORT CFLocaleRef CFLocaleCreate(CFAllocatorRef a, CFStringRef identifier) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFLocaleGetIdentifier(CFLocaleRef locale);
+
+// Splitting text into words, sentences, paragraphs and lines
+typedef struct SIM_CF(id) __CFStringTokenizer *CFStringTokenizerRef;
+enum {
+  kCFStringTokenizerUnitWord = 0, kCFStringTokenizerUnitSentence = 1, kCFStringTokenizerUnitParagraph = 2,
+  kCFStringTokenizerUnitLineBreak = 3, kCFStringTokenizerUnitWordBoundary = 4,
+  kCFStringTokenizerAttributeLatinTranscription = 1UL << 16, kCFStringTokenizerAttributeLanguage = 1UL << 17,
+};
+typedef CF_OPTIONS(CFOptionFlags, CFStringTokenizerTokenType) {
+  kCFStringTokenizerTokenNone = 0, kCFStringTokenizerTokenNormal = 1, kCFStringTokenizerTokenHasSubTokensMask = 1UL << 1,
+  kCFStringTokenizerTokenHasDerivedSubTokensMask = 1UL << 2, kCFStringTokenizerTokenHasHasNumbersMask = 1UL << 3,
+  kCFStringTokenizerTokenHasNonLettersMask = 1UL << 4, kCFStringTokenizerTokenIsCJWordMask = 1UL << 5,
+};
+CF_EXPORT CFStringTokenizerRef CFStringTokenizerCreate(CFAllocatorRef a, CFStringRef string, CFRange range, CFOptionFlags options, CFLocaleRef locale) CF_RETURNS_RETAINED;
+CF_EXPORT void CFStringTokenizerSetString(CFStringTokenizerRef t, CFStringRef string, CFRange range);
+CF_EXPORT CFStringTokenizerTokenType CFStringTokenizerGoToTokenAtIndex(CFStringTokenizerRef t, CFIndex index);
+CF_EXPORT CFStringTokenizerTokenType CFStringTokenizerAdvanceToNextToken(CFStringTokenizerRef t);
+CF_EXPORT CFRange CFStringTokenizerGetCurrentTokenRange(CFStringTokenizerRef t);
+/// The Latin transcription, or NULL. The language isn't worked out, so asking for it gives NULL.
+CF_EXPORT CFTypeRef CFStringTokenizerCopyCurrentTokenAttribute(CFStringTokenizerRef t, CFOptionFlags attribute) CF_RETURNS_RETAINED;
+
 #pragma clang arc_cf_code_audited end
 
 // Core Graphics functions that take CF types. CoreGraphics.h itself only knows Foundation.

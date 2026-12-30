@@ -1,5 +1,6 @@
 // A class that counts its own references and frees its own memory, in the way Apple's runtime allows. Built without ARC.
 #import <Foundation/Foundation.h>
+#include <objc/objc-arc.h>
 @interface Counted : NSObject {
 @public
   _Atomic int count;
@@ -40,8 +41,14 @@ int RunRuntimeTests(void) {
     if (gone || c->tail[99] != 7) failed++;
     [held release];
     [[[Counted make:0] retain] autorelease];
+    id weak = nil;
+    Counted *w = [Counted make:0];
+    objc_storeWeak(&weak, w);
+    @autoreleasepool { if (objc_loadWeak(&weak) != w) failed++; }
+    [w release];
+    if (objc_loadWeak(&weak)) failed++;
   }
-  if (gone != 1 || other != 1) failed++;
+  if (gone != 2 || other != 1) failed++;
   id plain = class_createInstance([Note class], 0);
   [plain release];
   if (other != 2) failed++;
