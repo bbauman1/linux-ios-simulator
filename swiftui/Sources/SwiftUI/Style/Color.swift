@@ -76,6 +76,8 @@ public struct Color: Hashable, Sendable {
     public static let secondary = adaptive(0x3C3C43, 0xEBEBF5, 0.6, 0.6)
     public static let accentColor = Color(.accent)
     static let tertiary = adaptive(0x3C3C43, 0xEBEBF5, 0.3, 0.3), quaternary = adaptive(0x3C3C43, 0xEBEBF5, 0.18, 0.16)
+    /// An estimate.
+    static let quinary = adaptive(0x3C3C43, 0xEBEBF5, 0.1, 0.09)
     static let separator = adaptive(0x3C3C43, 0x545458, 0.29, 0.6)
     static let systemBackground = surface(0xFFFFFF, 0x000000, 0x1C1C1E)
     static let groupedBackground = surface(0xF2F2F7, 0x000000, 0x1C1C1E), groupedCell = surface(0xFFFFFF, 0x1C1C1E, 0x2C2C2E)
@@ -117,7 +119,7 @@ public struct Color: Hashable, Sendable {
             // `tint` leaves it alone, measured with test app 18.
             if let accent = env.accent { return accent.resolve(in: env.withoutTint) }
             return Color.lookUp(Color.accentName, env.colorScheme == .dark) ?? Color.blue.resolve(in: env)
-        case .hierarchical(let level): return [Color.primary, .secondary, .tertiary, .quaternary][min(level, 3)].resolve(in: env)
+        case .hierarchical(let level): return [Color.primary, .secondary, .tertiary, .quaternary, .quinary][min(level, 4)].resolve(in: env)
         case .opacity(let base, let opacity):
             var color = base.resolve(in: env)
             color.opacity *= Float(opacity)
@@ -336,7 +338,7 @@ public struct SeparatorShapeStyle: PaintableStyle {
 }
 public struct HierarchicalShapeStyle: PaintableStyle {
     let level: Int
-    public static let primary = Self(level: 0), secondary = Self(level: 1), tertiary = Self(level: 2), quaternary = Self(level: 3)
+    public static let primary = Self(level: 0), secondary = Self(level: 1), tertiary = Self(level: 2), quaternary = Self(level: 3), quinary = Self(level: 4)
     /// A level of the style around the view, such as half of its red. Without one, the system's label colors.
     func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.level(level)?.paint(in: env.withoutForeground) ?? .color(Color(.hierarchical(level)).resolve(in: env)) }
     func effects(in env: EnvironmentValues) -> StyleEffects { env.foregroundStyle?.level(level)?.effects(in: env.withoutForeground) ?? .init() }
@@ -537,6 +539,7 @@ extension ShapeStyle where Self == HierarchicalShapeStyle {
     public static var secondary: HierarchicalShapeStyle { .init(level: 1) }
     public static var tertiary: HierarchicalShapeStyle { .init(level: 2) }
     public static var quaternary: HierarchicalShapeStyle { .init(level: 3) }
+    public static var quinary: HierarchicalShapeStyle { .init(level: 4) }
 }
 extension ShapeStyle where Self == Material {
     public static var ultraThinMaterial: Material { .ultraThin }

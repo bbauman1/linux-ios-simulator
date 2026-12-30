@@ -587,24 +587,26 @@ struct NavigationBar: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !isSearching { Group { if usesGlass { glassButtons } else { HStack(spacing: 16) {
-                if !isRoot, !bar.hidesBack {
-                    Button(action: back) { HStack(spacing: 5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") } }
+            if !isSearching { Group { if usesGlass { glassButtons.modifier(BarButtonLook()) } else { BarLayout {
+                HStack(spacing: 16) {
+                    if !isRoot, !bar.hidesBack {
+                        Button(action: back) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true)
+                                ViewThatFits(in: .horizontal) { (backTitle ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1) }
+                            }
+                        }
                         .padding(.leading, -8)
+                    }
+                    ForEach(items(.leading), id: \.offset) { $0.element.content }
                 }
-                ForEach(items(.leading), id: \.offset) { $0.element.content }
-                Spacer(minLength: 0)
-                ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }
+                .modifier(BarButtonLook())
+                HStack(spacing: 16) { ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) } }.modifier(BarButtonLook())
+                ZStack { titleView }
             }
             } }
-            .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
-            .environment(\.isInBar, true)
-            .imageScale(.large)
             .padding(.horizontal, 16)
             .frame(height: isInSheet && !usesGlass ? 56 : 44)
-            .overlay {
-                if !usesGlass { titleView }
-            }
             .padding(EdgeInsets(top: usesGlass && isInSheet ? 16 : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
             }
             if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
@@ -637,6 +639,34 @@ struct SharedBarGlass: View {
             .padding(.horizontal, Self.padding(children, size: size)).frame(minWidth: size, minHeight: size)
             .barButtonGlass()
             .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
+    }
+}
+private struct BarButtonLook: ViewModifier {
+    func body(content: Content) -> some View { content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large) }
+}
+/// The same without glass. A title that doesn't fit in the middle moves aside, and then a long back button becomes "Back".
+/// The distance between them is an estimate.
+struct BarLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: CGSize(width: 370, height: 44)) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let any = ProposedViewSize(width: nil, height: bounds.height), gap: CGFloat = 6
+        let title = subviews[2].sizeThatFits(any).width, trailing = subviews[1].sizeThatFits(any).width
+        var leading = subviews[0].sizeThatFits(any).width, offer = any
+        let end = trailing > 0 ? bounds.maxX - trailing - gap : bounds.maxX
+        if title > 0, leading > 0, bounds.minX + leading + gap + title > end {
+            offer.width = max(end - title - gap - bounds.minX, 0)
+            leading = subviews[0].sizeThatFits(offer).width
+        }
+        let start = leading > 0 ? bounds.minX + leading + gap : bounds.minX
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: offer)
+        subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: any)
+        if bounds.midX - title / 2 >= start, bounds.midX + title / 2 <= end {
+            subviews[2].place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(width: 2 * min(bounds.midX - start, end - bounds.midX), height: bounds.height))
+        } else {
+            let room = max(end - start, 0), isLeft = bounds.midX - title / 2 < start
+            subviews[2].place(at: CGPoint(x: isLeft ? start : end, y: bounds.midY), anchor: isLeft ? .leading : .trailing, proposal: ProposedViewSize(width: room, height: bounds.height))
+        }
     }
 }
 /// The leading buttons, the trailing buttons and the title. The title is centred when there is room for that,
