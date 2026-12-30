@@ -447,16 +447,18 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 - (UISearchController *)simSearch { return self.topItem.searchController; }
 - (BOOL)simSearching { UISearchController *s = self.simSearch; return s.active && s.hidesNavigationBarDuringPresentation; }
 // Above a tab bar the field stays under the titles.
-- (BOOL)simSearchFloats { return Glass() && _simOwner && !_simOwner.tabBarController && self.simSearch; }
+- (BOOL)simSearchFloats { return Glass() && _simOwner && self.simSearch && (!_simOwner.tabBarController || self.simSearchInTabs); }
+// The tab bar turns into the field.
+- (BOOL)simSearchInTabs { return [_simOwner.tabBarController simFieldIn:_simOwner]; }
 - (CGFloat)simFixedHeight {
   UISearchController *sc = self.simSearch;
   CGFloat search = sc && !self.simSearchFloats && !_simSearchFolds ? SearchHeight() + sc.searchBar.simScopeHeight : 0;
   return self.simSearching ? search : BarHeight() + 2 * _simPad + search;
 }
 - (void)simHomeSearch {
-  if (!_search) return;
-  BOOL floats = self.simSearchFloats;
-  UIView *home = floats ? _simOwner.viewIfLoaded : self;
+  if (!_search || _search.simLeaving) return;
+  BOOL floats = self.simSearchFloats, tabs = floats && self.simSearchInTabs;
+  UIView *home = !floats ? self : tabs ? _simOwner.tabBarController.viewIfLoaded : _simOwner.viewIfLoaded;
   [UIView performWithoutAnimation:^{
     self->_search.simFloats = floats;
     if (home && self->_search.superview != home) [home addSubview:self->_search];
@@ -464,11 +466,15 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   }];
 }
 - (void)simKeyboardChanged {
-  UIView *home = _simOwner.viewIfLoaded;
-  if (!home || !self.simSearchFloats) return;
+  if (!self.simSearchFloats || _search.simLeaving) return;
+  BOOL tabs = self.simSearchInTabs;
+  UIView *home = tabs ? _simOwner.tabBarController.viewIfLoaded : _simOwner.viewIfLoaded;
+  if (!home) return;
   // Measured on iOS 27.2: 28 points from the sides and from the bottom, on a screen with a home indicator.
   CGFloat safe = home.window ? home.safeAreaInsets.bottom : SIMScreenSafeArea().bottom, keys = SIMKeyboardOverlap(home), m = keys > 0 ? 8 : safe > 0 ? 28 : 16;
-  self->_search.frame = CGRectMake(m, home.bounds.size.height - keys - m - 48, home.bounds.size.width - 2 * m, 48);
+  CGFloat left = tabs && keys == 0 ? m + 60 : m;  // next to the round button of the last tab
+  _search.simTight = tabs && keys > 0;
+  _search.frame = CGRectMake(left, home.bounds.size.height - keys - m - 48, home.bounds.size.width - left - m, 48);
 }
 - (UINavigationItem *)topItem { return _items.lastObject; }
 - (UINavigationItem *)backItem { return _items.count > 1 ? _items[_items.count - 2] : nil; }
@@ -932,6 +938,7 @@ static const CGFloat kToolbar = 44;
   UINavigationItem *item = _navigationBar.topItem;
   _navigationBar.simSearchFolds = s && item.searchController && !item.searchController.active && item.hidesSearchBarWhenScrolling && !_navigationBar.simSearchFloats;
   item.searchController.searchBar.simFoldsAway = item.hidesSearchBarWhenScrolling;
+  [self.tabBarController simUpdateField];
   [_navigationBar simHomeSearch];
   CGFloat top = self.view.safeAreaInsets.top, w = self.view.bounds.size.width;
   if (!self.view.window) top = SIMScreenSafeArea().top;
@@ -949,7 +956,7 @@ static const CGFloat kToolbar = 44;
   if (!large) shown = 0; else if (!title) shown = MIN(shown, large);
   CGFloat extra = MIN(shown, large);
   s.simTopSlack = large - extra;
-  _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, [self simBottomFor:_shown] + (_navigationBar.simSearchFloats ? kFloatingSearch : 0), 0);
+  _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, [self simBottomFor:_shown] + (_navigationBar.simSearchFloats && !self.tabBarController ? kFloatingSearch : 0), 0);
   if (_shown) objc_setAssociatedObject(_shown, @selector(simWrap:), [NSValue valueWithUIEdgeInsets:_wrapper.simBarInsets], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   // Out of sight below the screen when the page has none, so that it slides.
   BOOL tools = !_toolbarHidden && ![self simHidesTabs:_shown];

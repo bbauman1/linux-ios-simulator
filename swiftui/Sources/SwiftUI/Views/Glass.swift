@@ -322,6 +322,9 @@ struct GlassTabBar: View {
     let labels: [TabItemKey.Item], current: Int, edge: TabBarEdge, select: @MainActor (Int) -> Void
     @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
     @Environment(\.tabAccessory) private var accessory
+    @Environment(\.editing) private var editing
+    /// The tab that was open before the search tab.
+    @State private var previous = 0
     /// Neighbouring selection capsules would overlap by this much.
     private static let inset: CGFloat = 4, height: CGFloat = 62
     /// The small bar: circles of this size, and how far they are from the edges of the screen.
@@ -336,69 +339,102 @@ struct GlassTabBar: View {
     /// The tab where a drag began, and how far it went.
     @State private var drag: (from: Int, distance: CGFloat)?
     var body: some View {
-        let isSmall = minimizeBehavior.isEnabled && edge.isMinimized.get()
+        // Measured on iOS 27.2 with test app 14: a search tab that starts a search has its own round button, which turns into the field.
+        let isMinimized = minimizeBehavior.isEnabled && edge.isMinimized.get(), parts = searchButton != nil
+        let field = searchButton == current ? edge.field.get() : nil, search = field?.bar.get().search, isField = search != nil
+        let isSmall = isMinimized || isField, tabs = Array(labels.enumerated()).filter { $0.offset != searchButton }
+        let kept = isField ? previous : current, slot = tabs.firstIndex { $0.offset == (isField ? previous : current) }
         GeometryReader { space in
-            let count = CGFloat(max(labels.count, 1)), extra = 2 * Self.inset + overlap
-            let pitch = min(isWide ? .infinity : 86 + 2 / 3, (space.size.width - 42 - extra) / count), width = pitch * count + extra
-            let last = pitch * (count - 1), x = drag.map { min(max(pitch * CGFloat($0.from) + $0.distance, 0), last) } ?? pitch * CGFloat(pressed ?? current)
+            let count = CGFloat(max(tabs.count, 1)), extra = 2 * Self.inset + overlap
+            let pitch = min(isWide ? .infinity : 86 + 2 / 3, (space.size.width - 42 - (parts ? Self.height + 14 : 0) - extra) / count), width = pitch * count + extra
+            let last = pitch * (count - 1), x = drag.map { min(max(pitch * CGFloat($0.from) + $0.distance, 0), last) } ?? pitch * CGFloat(pressed ?? slot ?? 0)
             let selection = Selection(x: x, isLifted: drag != nil || pressed != nil), isLifted = selection.isLifted
             let pill = CGRect(x: Self.inset + x, y: Self.inset, width: pitch + overlap, height: Self.height - 2 * Self.inset)
                 .insetBy(dx: isLifted ? -Self.reach : 0, dy: isLifted ? -Self.reach : 0)
-            let middle = space.size.height - 49 + Self.height / 2, start = (space.size.width - width) / 2
+            let middle = space.size.height - 49 + Self.height / 2, start = parts ? 21 : (space.size.width - width) / 2
             ZStack(alignment: .topLeading) {
             // The small button of the search tab splits off from the bar.
             ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 // Brightens the glass by a twentieth and keeps its colours.
                 Capsule().fill(Color(white: isLifted ? 0.05 : 0)).glassGlow()
-                Capsule().fill(Color.black.opacity(isLifted ? 0 : 1)).glassBlend(isFill: true)
+                Capsule().fill(Color.black.opacity(isLifted || slot == nil ? 0 : 1)).glassBlend(isFill: true)
                     .frame(width: pill.width, height: pill.height).offset(x: pill.minX, y: pill.minY)
                 HStack(spacing: 0) {
-                    ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
+                    ForEach(tabs, id: \.offset) { offset, item in
                         tab(item, pitch, isSmall: isSmall).contentShape(Rectangle())
-                            .buttonBehavior({ select(offset) }) { pressed = $0 ? offset : nil }
+                            .buttonBehavior({ select(offset) }) { isPressed in pressed = isPressed ? tabs.firstIndex { $0.offset == offset } : nil }
                             .accessibilityValue(item.badge ?? Text(verbatim: ""))
                     }
                 }
                 .padding(.horizontal, extra / 2)
                 .clipShape(PillShape(pill: pill, isHole: true), style: FillStyle(eoFill: true))
                 HStack(spacing: 0) {
-                    ForEach(Array(labels.enumerated()), id: \.offset) { _, item in
+                    ForEach(tabs, id: \.offset) { _, item in
                         tab(item, pitch, isSmall: isSmall, isSelected: true).scaleEffect(isLifted ? Self.magnification : 1)
                     }
                 }
                 .padding(.horizontal, extra / 2)
-                .clipShape(PillShape(pill: pill, isHole: false))
+                .clipShape(PillShape(pill: pill, isHole: false)).opacity(slot == nil && !isLifted ? 0 : 1)
                 .allowsHitTesting(false).accessibilityHidden(true)
                 Color.clear.frame(width: pill.width, height: pill.height).glassEffect(.lens).opacity(isLifted ? 1 : 0)
                     .offset(x: pill.minX, y: pill.minY).allowsHitTesting(false).accessibilityHidden(true)
             }
             .frame(width: width, height: Self.height, alignment: .topLeading)
             .opacity(isSmall ? 0 : 1)
-            .offset(x: isSmall ? Self.small / 2 - Self.inset - (pitch + overlap) / 2 - pitch * CGFloat(current) : 0)
+            .offset(x: isSmall ? Self.small / 2 - Self.inset - (pitch + overlap) / 2 - pitch * CGFloat(slot ?? 0) : 0)
             .frame(width: isSmall ? Self.small : width, height: isSmall ? Self.small : Self.height, alignment: .leading)
             .glassEffect(.regular)
             .scaleEffect(isLifted ? Self.growth : 1)
             .allowsHitTesting(!isSmall).accessibilityHidden(isSmall)
             .gesture(DragGesture(minimumDistance: 3).onChanged { value in
-                drag = (drag?.from ?? nearest(value.startLocation.x - extra / 2 - pitch / 2, pitch), value.translation.width)
+                drag = (drag?.from ?? nearest(value.startLocation.x - extra / 2 - pitch / 2, pitch, tabs.count), value.translation.width)
             }.onEnded { value in
-                let end = nearest(pitch * CGFloat(drag?.from ?? current) + value.translation.width, pitch)
+                let end = nearest(pitch * CGFloat(drag?.from ?? slot ?? 0) + value.translation.width, pitch, tabs.count)
                 drag = nil
-                select(end)
+                select(tabs[end].offset)
             })
             .animation(.spring(response: drag == nil ? 0.2 : 0.1, dampingFraction: 1), value: selection)
             .offset(x: isSmall ? Self.smallMargin : start, y: middle - (isSmall ? Self.small : Self.height) / 2)
-                if minimizeBehavior.isEnabled {
-                    circle(current, isSelected: true, isSmall: isSmall, hasGlass: false) { edge.minimize(false) }
+                if minimizeBehavior.isEnabled || parts {
+                    circle(kept, isSelected: !isField, isSmall: isSmall, hasGlass: false) { if isField { select(kept) } else { edge.minimize(false) } }
                         .offset(x: Self.smallMargin, y: middle - Self.small / 2)
-                    if let search = labels.firstIndex(where: \.isSearch), search != current {
+                    if let search = labels.firstIndex(where: \.isSearch), search != current, !parts {
                         circle(search, isSelected: false, isSmall: isSmall, hasGlass: true) { edge.minimize(false); select(search) }
                             .offset(x: isSmall ? space.size.width - Self.smallMargin - Self.small : start + width - Self.small - (Self.height - Self.small) / 2, y: middle - Self.small / 2)
                     }
                 }
             }
             .modifier(MergedGlass(isEnabled: minimizeBehavior.isEnabled))
+                if let button = searchButton {
+                    // The keyboard covers the bar, and the field moves above it.
+                    let covered = editing?.coveredHeight ?? 0, isUp = isField && covered > 0, isSearching = isField && field?.title.isSearching.get() == true
+                    let size = isSmall ? Self.small : Self.height, margin: CGFloat = isUp ? 8 : isSmall ? Self.smallMargin : 21
+                    let left = !isField ? space.size.width - margin - size : isUp ? 8 : Self.smallMargin + 60
+                    let top = middle - size / 2 - (isUp ? covered - 20 : 0)
+                    let end = space.size.width - margin - (isSearching ? Self.small + (isUp ? 8 : 12) : 0)
+                    if isSearching {
+                        Button { select(previous) } label: { Image(systemName: "xmark").font(.system(size: 20, weight: .semibold)).frame(width: Self.small, height: Self.small) }
+                            .accessibilityLabel(Text(verbatim: "Close")).tint(Color.primary).barButtonGlass()
+                            .offset(x: space.size.width - margin - Self.small, y: top)
+                            .transition(.offset(x: -60).combined(with: .opacity))
+                    }
+                    ZStack(alignment: .leading) {
+                        searchIcon(button, isShown: !isField).frame(width: size, height: size).contentShape(Circle())
+                            .buttonBehavior { edge.minimize(false); select(button) }.allowsHitTesting(!isField).accessibilityHidden(isField)
+                        if let search, let field {
+                            SearchField(search: search, look: .tabBar)
+                                .environment(\.focusBinding, Binding(get: { field.title.isSearching.get() }, set: { if $0 { field.start() } }))
+                                .transition(.opacity)
+                        }
+                    }
+                    .frame(width: end - left, height: size, alignment: .leading)
+                    .clipShape(Capsule())
+                    .glassEffect(.regular)
+                    .offset(x: left, y: top)
+                    .animation(.spring(response: 0.35, dampingFraction: 0.9), value: isSearching)
+                    .animation(.spring(response: 0.35, dampingFraction: 0.9), value: isUp)
+                }
                 if let accessory {
                     let sides = 2 * Self.smallMargin + (hasSmallSearch ? 2 : 1) * Self.small + (hasSmallSearch ? 2 : 1) * 14
                     accessory.environment(\.tabViewBottomAccessoryPlacement, isSmall ? .inline : .expanded)
@@ -409,6 +445,13 @@ struct GlassTabBar: View {
             .animation(.spring(response: 0.35, dampingFraction: 0.9), value: isSmall)
         }
         .frame(height: 49 + (accessory == nil ? 0 : isSmall ? 43 : 106))
+        .onChange(of: current, initial: true) { _, new in if new != searchButton { previous = new } }
+    }
+    /// The search tab, if it has its own button.
+    private var searchButton: Int? { edge.activatesSearch ? labels.firstIndex(where: \.isSearch) : nil }
+    private func searchIcon(_ index: Int, isShown: Bool) -> some View {
+        ZStack { labels[index].label }.environment(\.isTabLabel, true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).font(.system(size: 18, weight: .medium)).imageScale(.large)
+            .foregroundStyle(Color.primary).opacity(isShown ? 1 : 0)
     }
     private var hasSmallSearch: Bool { labels.indices.contains { labels[$0].isSearch && $0 != current } }
     /// What is left of a tab in the small bar.
@@ -423,7 +466,7 @@ struct GlassTabBar: View {
                 .allowsHitTesting(isSmall).accessibilityHidden(!isSmall)
         }
     }
-    private func nearest(_ x: CGFloat, _ pitch: CGFloat) -> Int { min(max(Int((x / pitch).rounded()), 0), max(labels.count - 1, 0)) }
+    private func nearest(_ x: CGFloat, _ pitch: CGFloat, _ count: Int) -> Int { min(max(Int((x / pitch).rounded()), 0), max(count - 1, 0)) }
     private func tab(_ item: TabItemKey.Item, _ pitch: CGFloat, isSmall: Bool, isSelected: Bool = false) -> some View {
         TabLabel(content: item.label).fontWeight(isSelected ? .semibold : nil).blur(radius: isSmall ? 8 : 0).glassBlend(isEnabled: isSelected)
             .foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))

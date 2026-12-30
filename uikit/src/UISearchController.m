@@ -145,6 +145,7 @@
 @synthesize inputAccessoryView = _inputAccessoryView;
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
+    _simButton = CGRectNull;
     _searchTextField = [UISearchTextField new];
     _searchTextField.delegate = self;
     [_searchTextField addTarget:self action:@selector(simEdited) forControlEvents:UIControlEventEditingChanged];
@@ -158,6 +159,8 @@
 - (void)setSimInBar:(BOOL)b { _simInBar = b; [self simUpdateGlass]; }
 - (void)setSimFoldsAway:(BOOL)f { if (f != _simFoldsAway) { _simFoldsAway = f; [self setNeedsLayout]; } }
 - (void)setSimFloats:(BOOL)f { if (f != _simFloats) { _simFloats = f; [self simUpdateGlass]; } }
+- (void)setSimTight:(BOOL)t { if (t != _simTight) { _simTight = t; [self setNeedsLayout]; } }
+- (void)setSimButton:(CGRect)r { _simButton = r; [self setNeedsLayout]; }
 - (void)simUpdateGlass {
   BOOL f = self.simIsNew;
   if (f && !_glass) {
@@ -281,7 +284,7 @@
   if (i == UISearchBarIconSearch && s == UIControlStateNormal) ((UIImageView *)_searchTextField.leftView).image = m ?: [UIImage systemImageNamed:@"magnifyingglass"];
   if (i == UISearchBarIconBookmark) [self simUpdateBook];
 }
-- (void)simShowClose { _round.alpha = _close.alpha = self.simIsNew && _showsCancelButton ? 1 : 0; }
+- (void)simShowClose { _round.alpha = _close.alpha = self.simIsNew && _showsCancelButton && CGRectIsNull(_simButton) ? 1 : 0; }
 - (NSString *)text { return _searchTextField.text; }
 - (void)setText:(NSString *)t { _searchTextField.text = t; }
 - (NSString *)placeholder { return _searchTextField.placeholder; }
@@ -315,16 +318,24 @@
     // The bar is lower than its field while that folds away, and higher with a scope bar.
     CGFloat m = _simFloats ? 0 : 16, w = self.bounds.size.width, h = _simFloats ? 48 : 44, shown = MIN(h, self.bounds.size.height);
     BOOL gray = _simFoldsAway && !_simFloats && !_showsCancelButton;
-    CGRect f = CGRectMake(m, 0, w - 2 * m - (_showsCancelButton ? h + (_simFloats ? 12 : 11) : 0), h);
+    CGRect f = CGRectMake(m, 0, w - 2 * m - (_showsCancelButton ? h + (_simTight ? 8 : _simFloats ? 12 : 11) : 0), h);
+    CGRect to = f;
+    BOOL button = !CGRectIsNull(_simButton);
+    if (button) f = _simButton;
     _glass.frame = f;
     _glass.alpha = gray ? 0 : 1;
     _gray.alpha = gray ? 1 : 0;
     _gray.frame = CGRectMake(m, 0, f.size.width, shown);
     _gray.layer.cornerRadius = shown / 2;
     _searchTextField.simBlends = !gray;
-    _searchTextField.frame = CGRectOffset(CGRectInset(f, 0, h / 2 - 14), 0, (shown - h) / 2);
+    // As a button, the field keeps its size, so that its magnifier lies in the middle and its text beyond the glass.
+    if (button) to = CGRectMake(CGRectGetMidX(f) - 12 - 61.0 / 6, CGRectGetMidY(f) - h / 2, to.size.width, h);
+    _searchTextField.frame = CGRectOffset(CGRectInset(to, 0, h / 2 - 14), 0, (shown - h) / 2);
+    _searchTextField.simEditor.alpha = button ? 0 : 1;
     _searchTextField.alpha = gray ? MAX(0, 1 - (h - shown) / 9) : 1;
-    _round.frame = CGRectMake(w - m - h, 0, h, h);
+    // The close button comes out of the field's end.
+    _round.frame = button ? CGRectMake(CGRectGetMaxX(f) - h, CGRectGetMidY(f) - h / 2, h, h) : CGRectMake(w - m - h, 0, h, h);
+    _round.alpha = _close.alpha = _showsCancelButton && !button ? 1 : 0;
     _scope.frame = CGRectMake(16, h + 8, MAX(0, w - 32), 32);
     _close.frame = CGRectInset(_round.frame, 5, 5);
     _cancel.alpha = 0;
@@ -384,7 +395,7 @@
       if (e == 0) me.active = YES;
       if (e == 1) { [me.searchResultsUpdater updateSearchResultsForSearchController:me]; [me.simNav simUpdateResults:me]; }
       if (e == 3) [me.simNav.viewIfLoaded setNeedsLayout];
-      if (e == 2) me.active = NO;
+      if (e == 2) { me.active = NO; if (me.simClosed) me.simClosed(); }
     };
   }
   return self;

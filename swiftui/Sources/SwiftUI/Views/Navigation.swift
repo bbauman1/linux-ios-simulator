@@ -140,6 +140,8 @@ public struct NavigationStack<Data, Root: View>: View {
     @Environment(\.previousBar) private var previousBar
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tabBarEdge) private var tabBarEdge
+    @Environment(\.outerSearch) private var outerSearch
+    @Environment(\.isInSearchTab) private var isInSearchTab
     @State private var store = NavigationStore()
 
     public init(@ViewBuilder root: () -> Root) where Data == NavigationPath { (self.root, path) = (root(), nil) }
@@ -188,6 +190,7 @@ public struct NavigationStack<Data, Root: View>: View {
         }
         .coversInPlace()
         .animation(.push, value: screens.map(\.id))
+        .modifier(TabFieldReport(edge: fillsTabBar ? tabBarEdge : nil, screen: screens.last?.id ?? 0, store: store))
         .environment(\.navigator, Navigator(push: push, remove: remove))
         .transformEnvironment(\.splitColumn) { $0 = $0?.inside }
         // In a column of a split view, this bar takes the place of the column's own.
@@ -203,14 +206,17 @@ public struct NavigationStack<Data, Root: View>: View {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title)
-                .observePreference(BarKey.self) {
-                    bar.set($0, transaction: .current)
-                    title.hasFixedSearch.set($0.search?.placement.isAlwaysShown == true, transaction: .current)
-                    title.foldsSearch.set(usesGlass && $0.search.map { !$0.placement.isAlwaysShown && !floats($0) } == true, transaction: .current)
+                .environment(\.outerSearch, nil)
+                .observePreference(BarKey.self) { [outerSearch, column] in
+                    var content = $0
+                    if id == 0, column == nil, content.search == nil { content.search = outerSearch?.content }
+                    bar.set(content, transaction: .current)
+                    title.hasFixedSearch.set(content.search?.placement.isAlwaysShown == true, transaction: .current)
+                    title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) } == true, transaction: .current)
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil), transaction: .current)
                 }
                 .modifyItems { ContentEndItem($0, id: $1, env: $2) }
-            FloatingSearch(bar: bar, title: title, floats: floats).zIndex(1)
+            if !fillsTabBar { FloatingSearch(bar: bar, title: title, floats: floats).zIndex(1) }
         }
         .background(Color.systemBackground.opacity(1 - sheetFloat))
         .interactive { if previous != nil { $0.goBack = pop } }
@@ -219,7 +225,17 @@ public struct NavigationStack<Data, Root: View>: View {
         .environment(\.previousBar, previous.map(store.bar(for:)))
     }
     /// On iOS 27.2 the search field is at the bottom of the screen, unless there is a tab bar or the app asks for the top.
-    private func floats(_ search: SearchContent) -> Bool { usesGlass && tabBarEdge == nil && !search.placement.isDrawer }
+    private func floats(_ search: SearchContent) -> Bool { fillsTabBar || usesGlass && tabBarEdge == nil && !search.placement.isDrawer }
+    private var fillsTabBar: Bool { usesGlass && isInSearchTab && tabBarEdge?.activatesSearch == true }
+}
+/// Tells the tab bar whose search field it is.
+private struct TabFieldReport: ViewModifier {
+    let edge: TabBarEdge?, screen: Int, store: NavigationStore
+    func body(content: Content) -> some View {
+        content.onChange(of: edge == nil ? nil : screen, initial: true) { [edge, store] _, screen in
+            if let edge, let screen { edge.field.set(TabField(bar: store.bar(for: screen), title: store.title(for: screen)), transaction: .current) }
+        }
+    }
 }
 /// The glass search field at the bottom of a screen without tabs. Measured on iOS 27.2 with test app 14.
 private struct FloatingSearch: View {
@@ -718,6 +734,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.navigator = nil
                     $0.titleCollapse = nil
                     $0.tabBarEdge = nil
+                    $0.outerSearch = nil
                     if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false); if $0.usesGlass { $0.imageScale = .medium } } else { $0.isInSheet = kind == .sheet || kind == .popover }
                     $0.isInMenu = false
                     $0.isInBar = false
@@ -977,6 +994,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tabPages) private var pages
     @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
+    @Environment(\.tabSearchActivation) private var searchActivation
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
         if let pages { paged(pages) } else { tabs }
@@ -992,13 +1010,15 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         }
     }
     @ViewBuilder private var tabs: some View {
-        let selected = selection?.wrappedValue, _ = edge.behavior = minimizeBehavior
+        let selected = selection?.wrappedValue, _ = edge.behavior = minimizeBehavior, _ = edge.activatesSearch = searchActivation == .searchTabSelection
         VStack(spacing: 0) {
-            ChildrenReader(content.environment(\.tabBarEdge, edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic)) { children in
+            ChildrenReader(content.environment(\.tabBarEdge, edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)) { children in
                 let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
                 ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(maxWidth: .infinity, maxHeight: .infinity).culled($0 != current) } }
+                    .avoidsKeyboard()
                     .modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) }
                 let select: @MainActor (Int) -> Void = { offset in
+                    if edge.activatesSearch, offset != current, labels.indices.contains(offset), let field = edge.field.current { if labels[offset].isSearch { field.start() } else if labels.indices.contains(current), labels[current].isSearch { field.end() } }
                     index = offset
                     edge.minimize(false)
                     if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
@@ -1018,6 +1038,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                 .modifier(TabBarBackground(edge: edge)).zIndex(1) }
             }
         }
+        // The keyboard covers the tab bar, and only the pages make room for it.
+        .ignoresSafeArea(.keyboard)
         .onPreferenceChange(TabBarHiddenKey.self) { isBarHidden = $0 }
         .observePreference(TabItemKey.self) { labels = $0 }
     }
@@ -1028,6 +1050,9 @@ final class TabBarEdge { let isOverContent = StateLocation(false); nonisolated(u
     /// What the scroll views say while the content is being placed.
     nonisolated(unsafe) var found = false
     let isMinimized = StateLocation(false)
+    /// Whether the search tab turns the bar into a search field, and whose.
+    nonisolated(unsafe) var activatesSearch = false
+    let field = StateLocation<TabField?>(nil)
     nonisolated(unsafe) var behavior = TabBarMinimizeBehavior.automatic
     nonisolated init() {}
     @MainActor func minimize(_ new: Bool) { if isMinimized.current != new { isMinimized.set(new, transaction: .current) } }

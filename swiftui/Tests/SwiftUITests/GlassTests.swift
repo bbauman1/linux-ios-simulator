@@ -231,6 +231,50 @@ private struct Resizing: View {
         #expect(host.tap(host.element(label: "close")))
         #expect(host.element(label: "Title") != nil && field()[1] > 790)
     }
+    @Test func searchTabTurnsTheBarIntoAField() {
+        struct Page: View {
+            @State private var query = ""
+            var body: some View {
+                TabView {
+                    Tab("Home", systemImage: "house") { NavigationStack { Text("Home page") } }
+                    Tab("Library", systemImage: "books.vertical") { Text("Library page") }
+                    Tab(role: .search) { NavigationStack { Text("Results for [\(query)]").navigationTitle("Everything").navigationBarTitleDisplayMode(.inline) } }
+                }
+                .searchable(text: $query, prompt: "Find").tabViewSearchActivation(.searchTabSelection)
+            }
+        }
+        let host = glassPhone(Page())
+        func place(_ label: String) -> [Double] { host.control(label: label)?.frame ?? [] }
+        var now = 1.0
+        func tap(_ x: Double) {
+            host.touchBegan(at: CGPoint(x: x, y: 822), time: now); host.touchEnded(at: CGPoint(x: x, y: 822), time: now + 0.05)
+            now += 10; host.advance(to: now); host.render(); host.advance(to: now + 5); host.render(); now += 10
+        }
+        // The places are Apple's, from test app 14.
+        func hasButton() -> Bool {
+            func has(_ e: AccessibilityElement) -> Bool { e.label == "Search" && e.frame == [319, 791, 62, 62] || e.children.contains(where: has) }
+            return has(host.accessibilityTree())
+        }
+        #expect(hasButton())
+        tap(350)
+        #expect(place("Home") == [28, 798, 48, 48] && place("Close") == [326, 798, 48, 48], "\(place("Home")) \(place("Close"))")
+        #expect(place("Search").first == 88, "\(place("Search"))")
+        #expect(host.element(label: "Everything") == nil)
+        host.type("ab", capitalizes: false)
+        #expect(host.element(label: "Results for [ab]") != nil)
+        // The close button goes back to the tab before, and ends the search.
+        tap(350)
+        #expect(host.element(label: "Home page") != nil && hasButton())
+        host.showsKeyboard = true
+        tap(350)
+        #expect(host.element(label: "Results for []") != nil)
+        let top = 874 - host.keyboardFrame.height - 56
+        #expect(place("Close").first == 346 && abs(place("Close")[1] - top) < 0.01, "\(place("Close"))")
+        // The small button of the tab before goes back too, once the keyboard is away.
+        host.showsKeyboard = false
+        tap(52)
+        #expect(host.element(label: "Home page") != nil)
+    }
     @Test func searchInATabFoldsAway() {
         let host = glassPhone(TabView { Finding().tabItem { Text("One") } })
         host.render()

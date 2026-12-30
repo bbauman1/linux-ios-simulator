@@ -4382,11 +4382,11 @@ static void TestNewSearch(NSString *dir) {
   UITabBarController *tabs = [UITabBarController new];
   UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
   UISearchTab *tab = [[UISearchTab alloc] initWithViewControllerProvider:^(UITab *t) { return n; }];
-  tab.automaticallyActivatesSearch = YES;
   tabs.tabs = @[ [[UITab alloc] initWithTitle:@"One" image:nil identifier:@"one" viewControllerProvider:^(UITab *t) { return [UIViewController new]; }], tab ];
   gWindow.rootViewController = tabs; SIMHostAdvance(0.5);
   SIMHostTap(Center(@"Search")); SIMHostAdvance(1);
-  CHECK(find.active);
+  CHECK(!find.active);
+  find.active = YES; SIMHostAdvance(1);
   CHECK(CGRectEqualToRect(place(find), CGRectMake(0, 62, 402, 44)), "%@", NSStringFromCGRect(place(find)));
   CHECK(!SIMHostFindElement(@"Cancel"));
   SIMHostTap(Center(@"Close")); SIMHostAdvance(1);
@@ -4397,6 +4397,34 @@ static void TestNewSearch(NSString *dir) {
   SIMHostTap(CGPointMake(300, 119)); SIMHostAdvance(1);
   CHECK(find.active);  // the edge of the capsule counts too
   find.active = NO; SIMHostAdvance(1);
+
+  // A search tab that starts a search by itself has its own button, and turns the tab bar into the field.
+  tab.automaticallyActivatesSearch = YES;
+  tabs.selectedIndex = 0; SIMHostAdvance(1);
+  CHECK(fabs(Center(@"Search").x - 350) < 1 && fabs(Center(@"Search").y - 822) < 1 && fabs(Center(@"One").x - 72) < 1, "%@", NSStringFromCGPoint(Center(@"Search")));
+  WriteOutput(dir, @"search-button");
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  CHECK(find.active && tabs.selectedIndex == 1);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(88, 798, 286, 48)), "%@", NSStringFromCGRect(place(find)));
+  CHECK(fabs(Center(@"One").x - 52) < 1);
+  WriteOutput(dir, @"search-in-tab-bar");
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  CHECK(!find.active && tabs.selectedIndex == 0 && fabs(Center(@"One").x - 72) < 1);
+  SIMHostSetHardwareKeyboard(NO);
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(8, 490, 386, 48)), "%@", NSStringFromCGRect(place(find)));
+  SIMHostTap(Center(@"close")); SIMHostAdvance(1.5);
+  CHECK(!find.active && tabs.selectedIndex == 0 && fabs(Center(@"Search").x - 350) < 1);
+  SIMHostSetHardwareKeyboard(YES);
+  // The round button of the last tab goes back too, and a page without a search leaves the bar alone.
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  SIMHostTap(CGPointMake(52, 822)); SIMHostAdvance(1.5);
+  CHECK(!find.active && tabs.selectedIndex == 0);
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  [n pushViewController:[UIViewController new] animated:YES]; SIMHostAdvance(1.5);
+  CHECK(tabs.selectedIndex == 1 && fabs(Center(@"One").x - 72) < 1);
+  [n popViewControllerAnimated:YES]; SIMHostAdvance(1.5);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(88, 798, 286, 48)), "%@", NSStringFromCGRect(place(find)));
 
   find = search(alone);
   gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:alone]; SIMHostAdvance(0.5);

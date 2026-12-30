@@ -93,7 +93,7 @@ Each of these has a test in `tests/main.m`:
     that open as a popover from their button, popovers and alert text fields, measured against test apps 09 and 11. Menus open a
     little faster than Apple's, and large glass does not pick up colour from as far around it
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
-  - Missing: the search tab that turns the tab bar into a field (`automaticallyActivatesSearch`), and the glass keyboard
+  - A search tab with `automaticallyActivatesSearch` gets its own round button, and the tab bar turns into the search field
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
 - `preferredTransition`, with the zoom of iOS 18 for pushed and presented pages, which can be pulled back into the view they came
   from. Its motion is from memory of iOS, not measured, and `dimmingVisualEffect` is not shown
