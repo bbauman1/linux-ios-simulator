@@ -289,10 +289,10 @@ open class HKWorkoutConfiguration: NSObject, @unchecked Sendable {
 }
 open class HKWorkoutBuilder: NSObject, @unchecked Sendable {
   public let workoutConfiguration: HKWorkoutConfiguration, device: HKDevice?
-  open private(set) var startDate: Date?, endDate: Date?, metadata: [String: Any] = [:], workoutEvents: [HKWorkoutEvent] = []
-  private var samples: [HKSample] = [], done = false
+  open internal(set) var startDate: Date?, endDate: Date?, metadata: [String: Any] = [:], workoutEvents: [HKWorkoutEvent] = [], workoutActivities: [HKWorkoutActivity] = []
+  var samples: [HKSample] = []; private var done = false
   public init(healthStore: HKHealthStore, configuration: HKWorkoutConfiguration, device: HKDevice?) { workoutConfiguration = configuration; self.device = device }
-  private func active() throws { if startDate == nil || done { throw HKError(.errorInvalidArgument) } }
+  func active() throws { if startDate == nil || done { throw HKError(.errorInvalidArgument) } }
   open func beginCollection(at start: Date) async throws { guard startDate == nil else { throw HKError(.errorInvalidArgument) }; startDate = start }
   open func addSamples(_ new: [HKSample]) async throws { try active(); for sample in new { try Database.shared.check(sample.sampleType) }; samples += new }
   open func addWorkoutEvents(_ events: [HKWorkoutEvent]) async throws { try active(); workoutEvents += events }
@@ -308,6 +308,8 @@ open class HKWorkoutBuilder: NSObject, @unchecked Sendable {
     try active(); guard let startDate, let endDate else { throw HKError(.errorInvalidArgument) }
     let distance = samples.first { ($0.sampleType as? HKQuantityType)?.short.hasPrefix("Distance") == true }?.sampleType as? HKQuantityType
     let workout = HKWorkout(workoutConfiguration.activityType, startDate, endDate, duration: nil, energy: statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity(), distance: distance.flatMap { statistics(for: $0)?.sumQuantity() }, events: workoutEvents.isEmpty ? nil : workoutEvents, device: device, metadata: metadata.isEmpty ? nil : metadata)
+    for one in workoutActivities { one.allStatistics = HealthKit.statistics(of: samples.filter { one.contains($0.endDate) }) }
+    workout.parts = workoutActivities
     for sample in samples { sample.metadata = (sample.metadata ?? [:]).merging(["_HKWorkout": workout.uuid.uuidString]) { $1 } }
     try Database.shared.save([workout] + samples); done = true
     return workout
@@ -316,5 +318,5 @@ open class HKWorkoutBuilder: NSObject, @unchecked Sendable {
   open func add(_ samples: [HKSample], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.addSamples(samples) } }
   open func endCollection(withEnd end: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.endCollection(at: end) } }
   open func finishWorkout(completion: @escaping @Sendable (HKWorkout?, (any Error)?) -> Void) { Task { do { completion(try await self.finishWorkout(), nil) } catch { completion(nil, error) } } }
-  private func run(_ completion: @escaping @Sendable (Bool, (any Error)?) -> Void, _ body: @escaping @Sendable () async throws -> Void) { Task { do { try await body(); completion(true, nil) } catch { completion(false, error) } } }
+  func run(_ completion: @escaping @Sendable (Bool, (any Error)?) -> Void, _ body: @escaping @Sendable () async throws -> Void) { Task { do { try await body(); completion(true, nil) } catch { completion(false, error) } } }
 }

@@ -80,38 +80,8 @@ extension HKAttachmentStore {
   @discardableResult public func getData(for a: HKAttachment, completion: @escaping (Data?, (any Error)?) -> Void) -> Progress { completion(nil, _unavailable()); return Progress(totalUnitCount: 0) }
   @discardableResult public func streamData(for a: HKAttachment, dataHandler: @escaping (Data?, (any Error)?, Bool) -> Void) -> Progress { dataHandler(nil, _unavailable(), false); return Progress(totalUnitCount: 0) }
 }
-extension HKQuantitySeriesSampleBuilder {
-  public var quantityType: HKQuantityType { get { _simKept(self, "quantityType") ?? _missing() } set { _simKeep(self, "quantityType", newValue) } }
-}
-extension HKSamplePredicate {
-  public var nsPredicate: NSPredicate? { nil }
-  public var sampleType: HKSampleType { _missing() }
-}
-extension HKCorrelationQuery {
-  public var correlationType: HKCorrelationType { get { _simKept(self, "correlationType") ?? _missing() } set { _simKeep(self, "correlationType", newValue) } }
-}
-extension HKWorkoutEffortRelationship {
-  public var workout: HKWorkout { get { _simKept(self, "workout") ?? _missing() } set { _simKeep(self, "workout", newValue) } }
-}
 extension HKStatisticsOptions {
   public static let discreteMostRecent = HKStatisticsOptions(rawValue: 1 << 7)
-}
-extension HKMedicationDoseEvent {
-  public var unit: HKUnit { get { _simKept(self, "unit") ?? _missing() } set { _simKeep(self, "unit", newValue) } }
-}
-extension HKWorkout {
-  public var workoutActivities: [HKWorkoutActivity] { get { _simKept(self, "workoutActivities") ?? [] } set { _simKeep(self, "workoutActivities", newValue) } }
-  public var allStatistics: [HKQuantityType : HKStatistics] { get { _simKept(self, "allStatistics") ?? [:] } set { _simKeep(self, "allStatistics", newValue) } }
-  public var totalFlightsClimbed: HKQuantity? { get { _simKept(self, "totalFlightsClimbed") ?? nil } set { _simKeep(self, "totalFlightsClimbed", newValue) } }
-  public var totalSwimmingStrokeCount: HKQuantity? { get { _simKept(self, "totalSwimmingStrokeCount") ?? nil } set { _simKeep(self, "totalSwimmingStrokeCount", newValue) } }
-  public var zoneGroupsByType: [HKQuantityType : HKWorkoutZoneGroup]? { get { _simKept(self, "zoneGroupsByType") ?? nil } set { _simKeep(self, "zoneGroupsByType", newValue) } }
-}
-extension HKWorkoutBuilder {
-  public var workoutActivities: [HKWorkoutActivity] { get { _simKept(self, "workoutActivities") ?? [] } set { _simKeep(self, "workoutActivities", newValue) } }
-  public var allStatistics: [HKQuantityType : HKStatistics] { get { _simKept(self, "allStatistics") ?? [:] } set { _simKeep(self, "allStatistics", newValue) } }
-}
-extension HKWorkoutEvent {
-  public var date: Date { get { _simKept(self, "date") ?? Date(timeIntervalSince1970: 0) } set { _simKeep(self, "date", newValue) } }
 }
 extension HKWorkoutConfiguration {
   public var swimmingLocationType: HKWorkoutSwimmingLocationType { get { _simKept(self, "swimmingLocationType") ?? .unknown } set { _simKeep(self, "swimmingLocationType", newValue) } }

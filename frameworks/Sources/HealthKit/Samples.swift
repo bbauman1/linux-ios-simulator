@@ -81,6 +81,7 @@ open class HKWorkoutEvent: NSObject, @unchecked Sendable {
 open class HKWorkout: HKSample, @unchecked Sendable {
   public let workoutActivityType: HKWorkoutActivityType, duration: TimeInterval, totalEnergyBurned: HKQuantity?, totalDistance: HKQuantity?
   open internal(set) var workoutEvents: [HKWorkoutEvent]?
+  var parts: [HKWorkoutActivity] = []
   init(_ activity: HKWorkoutActivityType, _ start: Date, _ end: Date, duration: TimeInterval?, energy: HKQuantity?, distance: HKQuantity?, events: [HKWorkoutEvent]?, device: HKDevice?, metadata: [String: Any]?) {
     workoutActivityType = activity
     var paused: TimeInterval = 0, since: Date?
