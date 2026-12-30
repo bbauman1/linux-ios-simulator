@@ -268,7 +268,21 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @interface UIAction ()
 - (void)simPerformFrom:(id)sender;
 @end
+@interface SIMPlaceholders : NSObject
+- (instancetype)initWithList:(UIScrollView *)list;
+- (id)sourceFor:(id)dataSource;
+- (id)delegateFor:(id)delegate;
+- (NSInteger)countIn:(NSInteger)section;
+@property(nonatomic, readonly) BOOL simAny;
+/// From an index path in the list to the app's, nil for a placeholder, and back.
+- (nullable NSIndexPath *)told:(NSIndexPath *)shown;
+- (NSIndexPath *)shown:(NSIndexPath *)told;
+- (void)deletes:(NSMutableSet *)del inserts:(NSMutableSet *)ins reloads:(NSMutableSet *)reload moves:(NSMutableArray *)moves sections:(BOOL)sections;
+@end
+extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDragItem *item, id placeholder, id<UIDragAnimating> (^land)(NSIndexPath *shown, UIDragPreviewParameters *(^look)(id)));
 @interface UITableView ()
+/// Placeholders for what was dropped; nil unless there are some. See UIDropPlaceholder.m.
+@property(nonatomic, strong, nullable) SIMPlaceholders *simPlaceholders;
 /// Makes room for a dragged item that starts at `path`; `simGapTo:` gives where it would land.
 - (BOOL)simGapFrom:(NSIndexPath *)path;
 - (NSIndexPath *)simGapTo:(CGPoint)point;
