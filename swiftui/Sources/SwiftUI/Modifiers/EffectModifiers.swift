@@ -214,7 +214,11 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
 public struct NamedCoordinateSpace: Hashable { let name: AnyHashable }
 public struct LocalCoordinateSpace: Hashable { }
 public struct GlobalCoordinateSpace: Hashable { }
-public enum CoordinateSpace: Hashable { case global, local, named(AnyHashable) }
+public enum CoordinateSpace: Hashable {
+    case global, local, named(AnyHashable)
+    public var isGlobal: Bool { self == .global }
+    public var isLocal: Bool { self == .local }
+}
 public protocol CoordinateSpaceProtocol { var coordinateSpace: CoordinateSpace { get } }
 extension NamedCoordinateSpace: CoordinateSpaceProtocol { public var coordinateSpace: CoordinateSpace { .named(name) } }
 extension LocalCoordinateSpace: CoordinateSpaceProtocol { public var coordinateSpace: CoordinateSpace { .local } }

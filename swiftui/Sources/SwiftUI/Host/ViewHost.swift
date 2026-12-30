@@ -459,7 +459,7 @@ import Foundation
         }
         // What lies on top comes last. Hidden buttons count, because apps use them for this.
         func find(in node: RenderNode) -> Interaction? {
-            node.children.reversed().lazy.compactMap(find).first ?? (node.shortcut == wanted ? tap(in: node) : nil)
+            node.children.reversed().lazy.compactMap(find).first ?? (node.shortcut?.key == wanted.key && node.shortcut?.modifiers == wanted.modifiers ? tap(in: node) : nil)
         }
         // Closed menus come after everything on the screen. They are drawn just to find the button.
         func findInMenus(_ node: RenderNode, _ values: FocusedValues) -> Interaction? {

@@ -67,6 +67,7 @@ public struct GraphicsContext {
     }
     public struct Filter: Sendable {
         let apply: @Sendable (inout RenderNode, EnvironmentValues) -> Void
+        public static func colorMatrix(_ matrix: ColorMatrix) -> Filter { colors(matrix) }
         private static func colors(_ matrix: ColorMatrix) -> Filter { .init { node, _ in node.colors = matrix } }
         public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init { node, _ in node.blurRadius = radius } }
         /// The shadow is below the drawing, whatever the options say.

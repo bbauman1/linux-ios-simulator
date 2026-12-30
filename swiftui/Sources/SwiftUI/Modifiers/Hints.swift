@@ -16,8 +16,14 @@ public struct KeyEquivalent: Hashable, Sendable, ExpressibleByExtendedGraphemeCl
     public static let pageUp = Self("\u{F72C}"), pageDown = Self("\u{F72D}"), upArrow = Self("\u{F700}"), downArrow = Self("\u{F701}"), leftArrow = Self("\u{F702}"), rightArrow = Self("\u{F703}")
 }
 public struct KeyboardShortcut: Hashable, Sendable {
-    public var key: KeyEquivalent, modifiers: EventModifiers
+    /// Whether the keys follow the keyboard's language. Ours has the keys that the app names, so it changes nothing.
+    public struct Localization: Hashable, Sendable {
+        private let name: String
+        public static let automatic = Self(name: "automatic"), withoutMirroring = Self(name: "withoutMirroring"), custom = Self(name: "custom")
+    }
+    public var key: KeyEquivalent, modifiers: EventModifiers, localization = Localization.automatic
     public init(_ key: KeyEquivalent, modifiers: EventModifiers = .command) { (self.key, self.modifiers) = (key, modifiers) }
+    public init(_ key: KeyEquivalent, modifiers: EventModifiers = .command, localization: Localization) { (self.key, self.modifiers, self.localization) = (key, modifiers, localization) }
     public static let defaultAction = Self(.return, modifiers: []), cancelAction = Self(.escape, modifiers: [])
 }
 extension EventModifiers: Hashable {}
@@ -32,6 +38,7 @@ extension View {
     nonisolated public func help(_ text: Text) -> some View { self }
     @_disfavoredOverload nonisolated public func help<S: StringProtocol>(_ text: S) -> some View { self }
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View { keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers)) }
+    nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command, localization: KeyboardShortcut.Localization) -> some View { keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers, localization: localization)) }
     nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { effect { $0.shortcut = shortcut } }
 
     nonisolated public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> some View { accessible {
