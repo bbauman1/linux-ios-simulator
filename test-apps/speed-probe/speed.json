@@ -1,0 +1,9 @@
+{
+  "scenarios": [
+    {"args": ["-page", "metal"], "steps": [{"wait": 2}, {"record": "metal"}, {"wait": 6}, {"stopRecord": true}, {"shot": "metal"}]},
+    {"args": ["-page", "shader"], "steps": [{"wait": 2}, {"record": "shader"}, {"wait": 6}, {"stopRecord": true}, {"shot": "shader"}]},
+    {"args": ["-page", "list"], "steps": [{"tap": "open"}, {"wait": 3}, {"record": "list-scroll"}, {"swipe": [200, 700, 200, 200]}, {"wait": 1.5}, {"swipe": [200, 700, 200, 200]}, {"wait": 1.5}, {"stopRecord": true}, {"tap": "end"}, {"wait": 3}, {"shot": "list-end"}]},
+    {"args": ["-page", "stack"], "steps": [{"tap": "open"}, {"wait": 3}, {"record": "stack-scroll"}, {"swipe": [200, 700, 200, 200]}, {"wait": 1.5}, {"swipe": [200, 700, 200, 200]}, {"wait": 1.5}, {"stopRecord": true}, {"tap": "end"}, {"wait": 3}, {"shot": "stack-end"}]},
+    {"args": ["-page", "table"], "steps": [{"tap": "open"}, {"wait": 3}, {"record": "table-scroll"}, {"swipe": [200, 700, 200, 200]}, {"wait": 1.5}, {"swipe": [200, 700, 200, 200]}, {"wait": 1.5}, {"stopRecord": true}, {"tap": "end"}, {"wait": 3}, {"shot": "table-end"}]}
+  ]
+}
