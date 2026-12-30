@@ -115,6 +115,13 @@ public struct CodableRepresentation<Item: Transferable & Codable>: TransferRepre
     _forms = [_TransferForm(type: contentType, export: { .data(try JSONEncoder().encode($0)) }, import: { try JSONDecoder().decode(Item.self, from: $0.data) })]
   }
   public init(for: Item.Type = Item.self, contentType: UTType) { self.init(contentType: contentType) }
+  // Apple takes any encoder of Combine, which is not below this module here.
+  public init(for: Item.Type = Item.self, contentType: UTType, encoder: JSONEncoder, decoder: JSONDecoder) {
+    _forms = [_TransferForm(type: contentType, export: { .data(try encoder.encode($0)) }, import: { try decoder.decode(Item.self, from: $0.data) })]
+  }
+  public init(for: Item.Type = Item.self, contentType: UTType, encoder: PropertyListEncoder, decoder: PropertyListDecoder) {
+    _forms = [_TransferForm(type: contentType, export: { .data(try encoder.encode($0)) }, import: { try decoder.decode(Item.self, from: $0.data) })]
+  }
 }
 /// Uses the forms of another type.
 public struct ProxyRepresentation<Item: Transferable, ProxyRepresentation: Transferable>: TransferRepresentation {

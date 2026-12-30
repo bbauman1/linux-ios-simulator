@@ -32,7 +32,7 @@ private struct CompactInList: ViewModifier {
 extension View { func compactInList(isRoomy: Bool = false) -> some View { modifier(CompactInList(isRoomy: isRoomy)) } }
 private struct LabelsHiddenKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } } }
-extension View { public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
+extension View { nonisolated public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
 
 public struct Toggle<Label: View>: View {
     @Binding var isOn: Bool
@@ -262,9 +262,9 @@ extension EnvironmentValues {
     var focusBinding: Binding<Bool>? { get { self[FocusKey.self] } set { self[FocusKey.self] = newValue } }
 }
 extension View {
-    public func onSubmit(of triggers: SubmitTriggers = .text, _ action: @escaping () -> Void) -> some View { environment(\.submit, action) }
-    public func focused(_ condition: FocusState<Bool>.Binding) -> some View { environment(\.focusBinding, condition.binding) }
-    public func focused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {
+    nonisolated public func onSubmit(of triggers: SubmitTriggers = .text, _ action: @escaping () -> Void) -> some View { environment(\.submit, action) }
+    nonisolated public func focused(_ condition: FocusState<Bool>.Binding) -> some View { environment(\.focusBinding, condition.binding) }
+    nonisolated public func focused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {
         environment(\.focusBinding, Binding(get: { binding.wrappedValue == value }, set: { isFocused in
             if isFocused { binding.wrappedValue = value } else if binding.wrappedValue == value { binding.wrappedValue = binding.reset }
         }))

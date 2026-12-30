@@ -74,19 +74,19 @@ struct PresentationSettingsKey: PreferenceKey {
 }
 extension View {
     private func settings(_ change: @escaping (inout PresentationSettings) -> Void) -> some View { transformPreference(PresentationSettingsKey.self, change) }
-    public func presentationDetents(_ detents: Set<PresentationDetent>) -> some View { settings { $0.detents = detents } }
-    public func presentationDetents(_ detents: Set<PresentationDetent>, selection: Binding<PresentationDetent>) -> some View { settings { ($0.detents, $0.selection) = (detents, selection) } }
-    public func presentationDragIndicator(_ visibility: Visibility) -> some View { settings { $0.indicator = visibility } }
-    public func presentationCornerRadius(_ radius: CGFloat?) -> some View { settings { $0.cornerRadius = radius } }
-    public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { let view = AnyView(Rectangle().fill(style)); return settings { $0.background = view } }
-    public func presentationBackground<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View {
+    nonisolated public func presentationDetents(_ detents: Set<PresentationDetent>) -> some View { settings { $0.detents = detents } }
+    nonisolated public func presentationDetents(_ detents: Set<PresentationDetent>, selection: Binding<PresentationDetent>) -> some View { settings { ($0.detents, $0.selection) = (detents, selection) } }
+    nonisolated public func presentationDragIndicator(_ visibility: Visibility) -> some View { settings { $0.indicator = visibility } }
+    nonisolated public func presentationCornerRadius(_ radius: CGFloat?) -> some View { settings { $0.cornerRadius = radius } }
+    nonisolated public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { let view = AnyView(Rectangle().fill(style)); return settings { $0.background = view } }
+    nonisolated public func presentationBackground<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View {
         let view = AnyView(ZStack(alignment: alignment) { content() }); return settings { $0.background = view }
     }
-    public func presentationBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { settings { $0.interaction = interaction } }
-    public func presentationContentInteraction(_ behavior: PresentationContentInteraction) -> some View { settings { $0.content = behavior } }
-    public func presentationCompactAdaptation(_ adaptation: PresentationAdaptation) -> some View { settings { $0.adaptation = adaptation } }
-    public func presentationCompactAdaptation(horizontal: PresentationAdaptation, vertical: PresentationAdaptation) -> some View { settings { $0.adaptation = horizontal } }
-    public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View { settings { $0.isLocked = isDisabled } }
+    nonisolated public func presentationBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { settings { $0.interaction = interaction } }
+    nonisolated public func presentationContentInteraction(_ behavior: PresentationContentInteraction) -> some View { settings { $0.content = behavior } }
+    nonisolated public func presentationCompactAdaptation(_ adaptation: PresentationAdaptation) -> some View { settings { $0.adaptation = adaptation } }
+    nonisolated public func presentationCompactAdaptation(horizontal: PresentationAdaptation, vertical: PresentationAdaptation) -> some View { settings { $0.adaptation = horizontal } }
+    nonisolated public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View { settings { $0.isLocked = isDisabled } }
 }
 
 // MARK: - Sheet

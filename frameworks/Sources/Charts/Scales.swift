@@ -64,6 +64,9 @@ struct Scale {
   var domain: Domain, type = ScaleType.linear, padding = PlotDimensionScaleRange(), isVertical: Bool, unit: Calendar.Component?
   /// Whether marks cover whole units or names, so that labels belong in the middle of them.
   var hasBands = false
+  /// Room for a label at the top of each name's band.
+  var inset: CGFloat = 0
+  var isNames: Bool { if case .names = domain { true } else { false } }
 
   /// From 0 to 1 in the direction of the axis.
   func part(_ value: _ChartValue) -> Double? {
@@ -77,7 +80,9 @@ struct Scale {
   }
   /// Numbers grow upwards, and names are listed downwards.
   private var isFlipped: Bool { if case .continuous = domain { isVertical } else { false } }
-  func position(_ value: _ChartValue, in length: CGFloat) -> CGFloat? { part(value).map { place($0, in: length) } }
+  func position(_ value: _ChartValue, in length: CGFloat) -> CGFloat? { part(value).map { place($0, in: length) + (isNames ? inset / 2 : 0) } }
+  /// The borders between the names.
+  func borders(in length: CGFloat) -> [CGFloat] { if case .names(let names) = domain, !names.isEmpty { (0...names.count).map { place(Double($0) / Double(names.count), in: length) } } else { [] } }
   func place(_ part: Double, in length: CGFloat) -> CGFloat {
     let along = padding.start + part * max(length - padding.start - padding.end, 0)
     return isFlipped ? length - along : along
@@ -92,7 +97,7 @@ struct Scale {
     }
   }
   /// The room for one name.
-  func band(in length: CGFloat) -> CGFloat? { if case .names(let names) = domain { max(length - padding.start - padding.end, 0) / CGFloat(max(names.count, 1)) } else { nil } }
+  func band(in length: CGFloat) -> CGFloat? { if case .names(let names) = domain { max(max(length - padding.start - padding.end, 0) / CGFloat(max(names.count, 1)) - inset, 0) } else { nil } }
 
   init(_ data: [_ChartDatum], _ options: ScaleOptions, isVertical: Bool, startsAtZero: Bool, hasBands: Bool) {
     self.isVertical = isVertical
@@ -143,7 +148,7 @@ struct Scale {
       case .dates(let unit, let count, let calendar): return (Ticks.dates(low, high, by: unit, count, calendar).map { .date($0) }, unit)
       case .step(let step): return (Ticks.numbers(low, high, step: step).map { isDate ? .date($0) : .number($0) }, nil)
       case .automatic(let count, let minimum):
-        if isDate { let (list, unit) = Ticks.dates(low, high, count ?? 6); return (list.map { .date($0) }, unit) }
+        if isDate { let (list, unit) = Ticks.dates(low, high, count ?? 4); return (list.map { .date($0) }, unit) }
         if type == .log { return (stride(from: log10(max(low, 1e-9)).rounded(.up), through: log10(high) + 1e-9, by: 1).map { .number(pow(10, $0)) }, nil) }
         var step = Ticks.step(high - low, count ?? 4)
         if let minimum { step = max(step, minimum) }

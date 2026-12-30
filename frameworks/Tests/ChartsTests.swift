@@ -36,6 +36,17 @@ struct Item: Identifiable { let name: String, count: Int, kind: String; var id: 
     let logs = draw(Chart { PointMark(x: .value("x", 10), y: .value("y", 2)) }.chartXScale(domain: 1...100, type: .log).chartXAxis(.hidden).chartYAxis(.hidden)).proxy!
     same(logs.position(forX: 10).map { ($0 * 100).rounded() / 100 }, 150, "logarithms")
 
+    // What VoiceOver reads: one element for each name, or for each day.
+    func read(_ chart: some View) -> [String] {
+      var found: [String] = []
+      func collect(_ element: AccessibilityElement) { if let value = element.value { found.append("\(element.label ?? ""): \(value)") }; element.children.forEach(collect) }
+      let host = ViewHost(size: CGSize(width: 300, height: 200), rootView: chart)
+      _ = host.render(); collect(host.accessibilityTree())
+      return found
+    }
+    same(read(Chart(items) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.count)).foregroundStyle(by: .value("City", $0.kind)) }), ["a: 10 to 20, 2 Cities", "b: 30"], "names are read")
+    same(read(Chart(0..<20, id: \.self) { PointMark(x: .value("x", $0), y: .value("y", $0 * 2)) }).first, "0 to 2: 0 to 2, 2 values", "numbers are read in stretches")
+
     let texts = draw(Chart(items) { LineMark(x: .value("Name", $0.name), y: .value("Count", $0.count)) }).nodes.compactMap { node -> String? in if case .text(let text) = node.content { text.runs.map(\.string).joined() } else { nil } }
     same(Set(["a", "b", "0", "10", "20", "30"]).isSubset(of: Set(texts)), true, "labels: \(texts)")
   }
