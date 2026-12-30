@@ -264,6 +264,8 @@ public struct AnyShapeStyle: PaintableStyle {
     let style: any ShapeStyle
     /// Set by a container for its texts, such as a list header. Buttons inside keep their tint.
     var isContainers = false
+    /// A tint that comes from `accentColor`, which leaves bordered buttons gray.
+    var isAccent = false
     public init<S: ShapeStyle>(_ style: S) { self.style = (style as? AnyShapeStyle)?.style ?? style }
     func paint(in env: EnvironmentValues) -> Paint {
         func open<S: ShapeStyle>(_ style: S) -> Paint {
@@ -282,7 +284,7 @@ public struct AnyShapeStyle: PaintableStyle {
 }
 extension AnyShapeStyle: ViewValueComparable {
     func isSameViewValue(as other: Any) -> Bool {
-        if (other as? AnyShapeStyle)?.isContainers != isContainers { return false }
+        guard let known = other as? AnyShapeStyle, known.isContainers == isContainers, known.isAccent == isAccent else { return false }
         func open<S: ShapeStyle>(_ mine: S) -> Bool { ((other as? AnyShapeStyle)?.style as? S).map { valuesMatch(mine, $0) } ?? false }
         return open(style)
     }

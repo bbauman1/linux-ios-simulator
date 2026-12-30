@@ -15,6 +15,11 @@ import Testing
         #expect(all(VStack { Text("a"); Image(systemName: "star") }.foregroundStyle(.primary.shadow(drop).shadow(.drop(radius: 1)))).compactMap(\.shadow).count == 4)
         #expect(all(Circle().fill(.regularMaterial.blendMode(.multiply))).compactMap(\.blendMode) == [.multiply])
     }
+    @Test func anAccentColorLeavesBorderedButtonsGray() {
+        func fills(_ view: some View) -> Set<Color.Resolved> { Set(all(view).compactMap { if case .shape(_, .color(let color), _) = $0.content { color } else { nil } }) }
+        let button = Button("a") {}.buttonStyle(.bordered)
+        #expect(fills(button.accentColor(.red)) == fills(button) && fills(button.tint(.red)) != fills(button))
+    }
     @Test func innerShadowsStayInside() {
         let nodes = all(Circle().fill(.blue.shadow(.inner(radius: 3))))
         #expect(nodes.compactMap(\.shadow).isEmpty && nodes.contains { $0.compositing == .sourceOut } && nodes.contains { $0.mask?.count == 1 && $0.compositing == .group })
