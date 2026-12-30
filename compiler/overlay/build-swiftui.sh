@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Adds SwiftUI, Combine, Symbols and CoreTransferable to an overlay that has UIKit (build-uikit.sh), and joins SwiftUI to UIKit.
+# Adds SwiftUI, Combine and CoreTransferable to an overlay that has UIKit (build-uikit.sh), and joins SwiftUI to UIKit.
 # usage: SWIFTC=path UIKIT_LIB=dir-with-libUIKit RENDERING=dir SYMBOLS=dir overlay/build-swiftui.sh OVERLAY_DIR
 #   RENDERING and SYMBOLS have the renderer's and the icon library's include/ and lib/
 # `import SwiftUI` then also brings UIKit, as on iOS, and every SwiftUI app runs on UIKit's UIApplication.
@@ -22,7 +22,6 @@ copy "$root/frameworks/Sources/CoreTransferable"; copy "$root/swiftui/Sources/Sw
 sed -i -E 's/^(@_disfavoredOverload )?public func CACurrentMediaTime.*/@_exported import func QuartzCore.CACurrentMediaTime/' "$tmp/SwiftUI/Data/Curves.swift"
 grep -q QuartzCore "$tmp/SwiftUI/Data/Curves.swift"
 jobs=(); [ -e "$inc/Combine.swiftmodule" ] || { build Combine "$root/swiftui/Sources/Combine" & jobs+=($!); }
-build Symbols "$root/frameworks/Sources/Symbols" & jobs+=($!)
 build DeveloperToolsSupport "$root/swiftui/Sources/DeveloperToolsSupport" & jobs+=($!)
 build CoreTransferable "$tmp/CoreTransferable" & jobs+=($!)
 for j in "${jobs[@]}"; do wait "$j"; done

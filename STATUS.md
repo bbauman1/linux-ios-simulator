@@ -42,6 +42,7 @@ simulator in light mode.
 | `21-metal-uikit` | works | 0.2% of pixels differ in the middle one of 4 shots, 0.2% in the worst (particles-light) |
 | `22-metal-swiftui` | works | 0.5% of pixels differ in the middle one of 4 shots, 0.7% in the worst (waves-warm-light) |
 | `23-metal4-uikit` | runs | No Apple screenshots to compare with |
+| `24-metal-video` | runs | No Apple screenshots yet |
 <!-- end of results -->
 
 ## What is missing

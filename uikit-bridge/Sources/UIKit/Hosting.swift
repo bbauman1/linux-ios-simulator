@@ -2,11 +2,17 @@ import SimObjC
 // What the module that joins SwiftUI and UIKit needs from this one. See Sources/SwiftUIHosting.
 
 /// Something that wants a call before each frame.
-@MainActor public protocol _SIMFrameClient: AnyObject { func _frame(at time: Double) }
+@MainActor public protocol _SIMFrameClient: AnyObject {
+    func _frame(at time: Double)
+    /// Whether something in it moves that comes to an end
+    var _isBusy: Bool { get }
+}
+extension _SIMFrameClient { public var _isBusy: Bool { false } }
 @MainActor public enum _SIMFrames {
     private struct Entry { weak var client: (any _SIMFrameClient)? }
     private static var clients: [Entry] = []
     public static func add(_ c: any _SIMFrameClient) { if !clients.contains(where: { $0.client === c }) { clients.append(Entry(client: c)) } }
+    static var isBusy: Bool { clients.contains { $0.client?._isBusy == true } }
     static func run() {
         guard !clients.isEmpty else { return }
         clients.removeAll { $0.client == nil }

@@ -70,6 +70,14 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         try #require(link.status == 0, "\(link.output)\(link.errors)")
         #expect((link.output + link.errors).split(separator: "\n").filter { $0.hasSuffix("/libFoundation.so") }.count == 1)
         #expect(try runProcess([folder + "/once"]).output == "true\n")
+
+        // Swiftly's folder holds links to itself. The tool beside its swiftc must not be used.
+        let real = try runProcess(["bash", "-c", "command -v swiftc"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        try Files.writeIfChanged("#!/bin/sh\ncase \"$0\" in *swiftc) exec '\(real)' \"$@\";; esac\necho 'Circular swiftly proxy invocation' >&2; exit 1\n", to: folder + "/bin/swiftly")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder + "/bin/swiftly")
+        for name in ["swiftc", "swift-autolink-extract"] { try FileManager.default.createSymbolicLink(atPath: folder + "/bin/" + name, withDestinationPath: "swiftly") }
+        let proxied = try runProcess([tool, "tool", "link", "--", folder + "/bin/swiftc", "-o", folder + "/twice"] + objects)
+        #expect(proxied.status == 0, "\(proxied.output)\(proxied.errors)")
     }
 
     @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {
