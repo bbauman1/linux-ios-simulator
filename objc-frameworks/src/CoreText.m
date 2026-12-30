@@ -351,6 +351,8 @@ void CTRunDraw(CTRunRef run, CGContextRef c, CFRange n) {
     if ((line & 0xf) == kCTUnderlineStyleDouble) sr_context_fill_rect(g, sr_rect(x, m.underline_position + 2 * thick, wide, thick));
   }
   sr_context_restore(g);
+  // Core Text leaves the text's color set, so a cut line's "…" that takes its color from the context looks like the text before it.
+  if (own) sr_context_set_fill_color(g, color);
 }
 
 #pragma mark Lines
