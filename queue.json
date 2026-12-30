@@ -8,13 +8,6 @@
    "since": 1798661010.9152026
   },
   {
-   "pr": 503,
-   "branch": "glass/speed",
-   "sha": "c5a1223ce5fb12f83094d950357b1791aa59f6b4",
-   "title": "Draw glass, blur and the rest of a page side by side",
-   "since": 1798660815.1510737
-  },
-  {
    "pr": 462,
    "branch": "ipad/ios27",
    "sha": "6bd635f93d3fc237c1974767759e3829f37a7474",
@@ -44,7 +37,8 @@
   }
  ],
  "refused": {
-  "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed."
+  "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed.",
+  "503": "setup or the test apps fail on your branch together with main at 56d15d7. If main alone fails too, tell the thread that owns the part. The end of the output:\nst[30311:30311] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.gQu05sdAVR/test'\nlayers: all passed\n2026-12-30 20:07:21.252 test[30406:30406] Core Animation: can't animate \"animationProgress\"\n2026-12-30 20:07:21.254 test[30406:30406] Core Animation: can't animate \"frameNumber\"\nlibraries: all passed\nlibrary names: passed\nok\nedits: all passed\nmasks: ok\nmetalloader: all passed\n2026-12-30 20:07:24.117 test[30556:30556] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.atORcvcxxU/test'\nmember names: passed\nnames: all passed\nobjc: passed\nFAILED: [\"visible\", \"key\", \"visible\", \"no key\", \"key\", \"no key\", \"hidden\"]\nobjc-calls: 1 failed\nFAILED objc-calls.swift, exit 1\npages: all passed\n2026-12-30 20:07:26.435 test[30680:30680] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.4dAudtpRg2/test'\npdf: all passed\nleaving: all passed\nold style: all passed\nphysics: all passed\n2026-12-30 20:07:27.998 test[30792:30792] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.gQdvdkMkww/test'\n2026-12-30 20:07:28.003 test[30813:30813] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Table' for executable '/tmp/tmp.6fB03vRw1U/test'\n2026-12-30 20:07:28.334 test[30792:30792] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'PhotosUI.PHPickerViewController' for executable '/tmp/tmp.gQdvdkMkww/test'\nplaceholders: all passed\nrecognizers: all passed\nscenedelegate: passed\nphotos: all passed\nsetters: passed\nstorage: all passed\n2026-12-30 20:07:30.162 test[30980:30980] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Screen' for executable '/tmp/tmp.RWbmhi0udD/test'\nswift6: passed\ntabsfind: all passed\nservices: all passed\n2026-12-30 20:07:31.032 test[31064:31064] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.R3jzP0Za3c/test'\nCalling [test.Layout -viewportBoundsForTextViewportLayoutController:] with incorrect signature.  Method has {CGRect=dddd}@:@ ({CGRect=dddd}@:@), selector has {CGRect={CGPoint=dd}{CGSize=dd}}24@0:8@16\ntextkit2: all passed\ntextitems: all passed\n2026-12-30 20:07:31.691 test[31115:31115] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.6o7r12mDup/test'\ntitles: all passed\ntextdrag: all passed\n2026-12-30 20:07:32.201 test[31164:31164] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.JzTJcHm925/test'\ntraits: all passed\ntapsim: changes of NSObject.nothing can't be watched with addObserver, because Swift on Linux has no key-value observing. The observer won't be called.\nwatching: all passed\n2026-12-30 20:07:32.864 test[31226:31226] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.dsnlKPmOw6/test'\nweak: all passed\npassed\nAgain: objc-calls\nFAILED: [\"visible\", \"key\", \"visible\", \"no key\", \"key\", \"no key\", \"hidden\"]\nobjc-calls: 1 failed\nFAILED objc-calls.swift, exit 1"
  },
  "test": {
   "by": "several machines",
@@ -52,26 +46,13 @@
    426,
    460,
    462,
-   503,
    504
   ],
-  "since": 1798660819.9205656,
-  "beat": 1798661254.5119207
+  "since": 1798660861.3998513,
+  "beat": 1798661257.4399905
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "f939ce76",
-   "kind": "check",
-   "prs": [
-    503
-   ],
-   "shas": [
-    "c5a1223ce5fb12f83094d950357b1791aa59f6b4"
-   ],
-   "since": 1798660819.9205656,
-   "beat": 1798661254.5119097
-  },
   {
    "by": "62dd0a7a",
    "kind": "check",
