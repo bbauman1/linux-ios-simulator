@@ -4,7 +4,7 @@
 #import <UIKit/UITextInput.h>
 #import <UIKit/NSTextStorage.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UITextView;
+@class UITextView, NSTextLayoutManager;
 typedef NS_ENUM(NSInteger, UITextItemInteraction) { UITextItemInteractionInvokeDefaultAction, UITextItemInteractionPresentActions, UITextItemInteractionPreview };
 /// Links in the text itself work; nothing is detected in plain text.
 typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
@@ -45,6 +45,8 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 @property(nonatomic, readonly) NSTextContainer *textContainer;
 @property(nonatomic) UIEdgeInsets textContainerInset;
 @property(nonatomic, readonly) NSLayoutManager *layoutManager;
+/// Always nil: text views use layoutManager here, as they do on iOS once an app has asked for that.
+@property(nullable, nonatomic, readonly) NSTextLayoutManager *textLayoutManager;
 @property(nonatomic, readonly, strong) NSTextStorage *textStorage;
 @property(nullable, nonatomic, strong) UIView *inputView, *inputAccessoryView;
 @property(nonatomic) UITextAutocapitalizationType autocapitalizationType;
