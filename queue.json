@@ -34,6 +34,13 @@
    "sha": "da43629118c1810234cb41ac80bd05068ec3d8cb",
    "title": "Apps make sound",
    "since": 1798636872.8988962
+  },
+  {
+   "pr": 409,
+   "branch": "viewer/release-time",
+   "sha": "461a922562546e80e80277b1f72065bcd733a11e",
+   "title": "Give a release more time",
+   "since": 1798636951.1090117
   }
  ],
  "refused": {},
