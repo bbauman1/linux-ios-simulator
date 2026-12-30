@@ -150,7 +150,10 @@ final class PackageLoader {
 
     static func withToolsVersion(_ version: ToolsVersion, _ manifest: String) -> String {
         guard let range = manifest.range(of: toolsVersionLine, options: .regularExpression) else { return manifest }
+        // The installed tools know versions of systems up to 26 by name, and later ones as a text.
         return manifest.replacingCharacters(in: range, with: "// swift-tools-version:\(version.major).\(version.minor)")
+            .replacingOccurrences(of: #"\(\s*\.v(2[7-9]|[3-9][0-9])_([0-9]+)\s*\)"#, with: "(\"$1.$2\")", options: .regularExpression)
+            .replacingOccurrences(of: #"\(\s*\.v(2[7-9]|[3-9][0-9])\s*\)"#, with: "(\"$1.0\")", options: .regularExpression)
     }
 
     /// Asked for only once, and only when there are packages to read.

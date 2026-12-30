@@ -131,6 +131,8 @@ import Testing
         #expect(PackageLoader.toolsVersion(manifest) == .init(major: 6, minor: 4))
         #expect(PackageLoader.toolsVersion("// swift-tools-version:5.10.1") == .init(major: 5, minor: 10))
         #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), manifest) == "// Copyright\n\n// swift-tools-version:6.3\nimport PackageDescription")
+        #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), "// swift-tools-version:6.4\nplatforms: [.iOS(.v27), .macOS(.v27_1), .tvOS(.v26)]")
+            == "// swift-tools-version:6.3\nplatforms: [.iOS(\"27.0\"), .macOS(\"27.1\"), .tvOS(.v26)]")
     }
 }
 

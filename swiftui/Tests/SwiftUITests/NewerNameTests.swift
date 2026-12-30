@@ -118,6 +118,6 @@ private func text(_ color: Color, _ string: String) -> AttributedString {
             ScrollView(.horizontal) { HStack { NavigationLink("Lake") { Text("There") } } }
             NavigationLink("Row") { Text("There") }
         } })
-        #expect((host.control(label: "Lake")?.frame.width ?? 999) < 60 && (host.control(label: "Row")?.frame.width ?? 0) > 200)
+        #expect((host.control(label: "Lake")?.frame[2] ?? 999) < 60 && (host.control(label: "Row")?.frame[2] ?? 0) > 200)
     }
 }
