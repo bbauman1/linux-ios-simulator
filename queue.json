@@ -92,6 +92,14 @@
    "title": "Plugins with Swift from Swiftly, and bar buttons without a menu",
    "body": "Two small fixes that let more open source apps build:\n\n- Build tool plugins also work when `swiftc` is a launcher, as with Swiftly. simbuild then asks it where its toolchain is.\n- `UIBarButtonItem(title:image:target:action:)` works without a menu, as in Apple's declaration, on both Swift routes.\n\nTests: `PluginTests.findsTheToolchainBehindALauncher` and a line in `member-names.swift`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798666526.3220022
+  },
+  {
+   "pr": 1000026,
+   "branch": "glass/speed",
+   "sha": "3640d71f911f262a513e48867fcccef37ccecb15",
+   "title": "Light glass and see-through tints closer to Apple's",
+   "body": "Light menus and large light glass were paler than Apple's over strong colors.\n\n- Light glass from 62 to 160 points in height gets the same kind of tone curve as large dark glass: the color of the page behind it, blurred, with some of a very wide blur. Menus, alerts and other frosted glass have their own numbers.\n- Over the colored stripes of `-page glass-menus`, light menus differ from Apple's by 2.6 to 3.7 levels on average, was 3.8 to 7.3; the large panel by 4.2, was 5.0. Alerts and menus over ordinary pages are the same or a little closer. `compare-glass.py`: 2.13, was 2.14.\n- Still off: the lowest 40 points of the large panel over a black stripe, as before.\n- White tints shine a little brighter than white in Apple's glass, and a white or black tint isn't moved by the page behind. Within 2 levels now for white at 10 and 30% and black at 20%, light and dark, was up to 16. That this ends at nearly gray tints is a guess.\n- New test page `-page tinted` in both glass apps, with Apple's captures, for see-through tints.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798666536.4155655
   }
  ],
  "refused": {
@@ -102,8 +110,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798666529.7458992,
-  "beat": 1798666529.7458994
+  "since": 1798666539.2497566,
+  "beat": 1798666539.2497568
  },
  "limit": 8,
  "runs": [
@@ -382,7 +390,7 @@
   1000012,
   1000014
  ],
- "last": 1000025,
+ "last": 1000026,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
