@@ -215,6 +215,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open func action(forKey key: String) -> SCNAction? { actions.first { $0.key == key }?.action }
   open func removeAction(forKey key: String) { actions.removeAll { $0.key == key } }
   open func removeAllActions() { actions = [] }
+  open internal(set) var audioPlayers: [SCNAudioPlayer] = []
   /// Goes on with the actions of this node and those below it. Returns whether something moves.
   func step(_ seconds: Double, at time: Double) -> Bool {
     if isPaused { return false }

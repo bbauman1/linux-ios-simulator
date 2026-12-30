@@ -348,7 +348,7 @@ extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollM
 
 // MARK: - List
 
-struct ListTraits { var insets: EdgeInsets?; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false; var badge: Text?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { var insets: EdgeInsets?; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false; var badge: Text?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped, sidebar }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct ListRowSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
@@ -373,6 +373,10 @@ extension View {
         if edges.contains(.bottom) { $0.list.hidesSectionBottom = visibility == .hidden }
     } }
     nonisolated public func listSectionSeparatorTint(_ color: Color?, edges: VerticalEdge.Set = .all) -> some View { trait { if edges.contains(.bottom) { $0.list.sectionTint = color }; if edges.contains(.top) { $0.list.sectionTopTint = color } } }
+    /// Room around a section with its header and footer, in the place of the list's own.
+    nonisolated public func listSectionMargins(_ edges: Edge.Set = .all, _ length: CGFloat?) -> some View {
+        trait { for edge in Edge.allCases where edges.contains(Edge.Set(edge)) { if $0.list.sectionMargins[edge] == nil { $0.list.sectionMargins[edge] = length } } }
+    }
     /// Room between rows. In lists with rounded sections, every row then is a card of its own.
     nonisolated public func listRowSpacing(_ spacing: CGFloat?) -> some View { environment(\.listRowSpacing, spacing) }
     /// While editing, the row can't be picked, and choosing it does nothing.
@@ -446,21 +450,27 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(groups) { group in
                     let extent = SectionExtent(), isFirst = group.id == groups.first?.id
-                    if isSidebar {
-                        ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11 : 21.5, leading: edge, bottom: 12.5, trailing: edge)) }
+                    let margins = (group.rows.first ?? group.headers.first ?? group.footers.first)?.traits.list.sectionMargins ?? [:], own = isInset ? side : 0
+                    let sides = EdgeInsets(top: 0, leading: margins[.leading].map { $0 - own } ?? 0, bottom: 0, trailing: margins[.trailing].map { $0 - own } ?? 0)
+                    if let top = margins[.top] { Color.clear.frame(height: top) } else if isSidebar {
                         if group.headers.isEmpty { Color.clear.frame(height: isFirst ? 0 : spacing ?? 20) }
                     } else if isPlain {
                         if !group.headers.isEmpty { Color.clear.frame(height: isFirst && usesGlass && title?.startsAtHeader == true ? 0 : 22) }
-                        ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1)
                     } else {
                         Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? spacing ?? 35 + 1 / 3 : spacing.map { max($0 - 17, 0) } ?? 17 + 2 / 3)
-                        ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)) }
+                    }
+                    if isSidebar {
+                        ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11 : 21.5, leading: edge, bottom: 12.5, trailing: edge)) }
+                    } else if isPlain { ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1) } else {
+                        ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)).padding(sides) }
                     }
                     LayoutView(layout: VStackLayout(spacing: rowSpacing ?? 0), content:
                         ForEach(group.rows) { row in ListRow(row: row, hasSeparator: !hasCards && !isSidebar && (isPlain ? row.id != group.rows.last?.id || !row.traits.list.hidesSectionBottom : row.id != group.rows.last?.id), endsSection: row.id == group.rows.last?.id, cardRadius: hasCards ? radius : nil, startsList: isPlain && !isMiddle && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing, look: look) }.environment(\.appearsWhenDrawn, true), isLazy: true)
                     .clipShape(RowsShape(radius: isInset && !hasCards ? radius : nil, beyond: look.isBare ? 30 : 0))
+                    .padding(sides)
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
-                    ForEach(group.footers) { $0.padding(isPlain && isWide && !usesGlass ? EdgeInsets(top: 12, leading: edge, bottom: 12, trailing: edge) : EdgeInsets(top: 8, leading: edge, bottom: endsLow && group.id == groups.last?.id ? 6 : 8, trailing: edge)) }
+                    ForEach(group.footers) { $0.padding(isPlain && isWide && !usesGlass ? EdgeInsets(top: 12, leading: edge, bottom: 12, trailing: edge) : EdgeInsets(top: 8, leading: edge, bottom: endsLow && group.id == groups.last?.id ? 6 : 8, trailing: edge)).padding(sides) }
+                    if let bottom = margins[.bottom], bottom > 0 { Color.clear.frame(height: bottom) }
                 }
             }
             .padding(EdgeInsets(top: isSidebar ? 0 : top, leading: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0))

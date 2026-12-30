@@ -4,6 +4,7 @@
  * text input, dark mode, push banners) to exercise the whole link protocol.
  */
 #include "../link/simlink.h"
+#include "SimSound/simsound.h"
 
 #include <cairo.h>
 #include <math.h>
@@ -47,6 +48,27 @@ static double now(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+/* ---- Sound: a second of A above middle C, twice as loud on the left ---- */
+
+static simsound_voice *beeping;
+static uint32_t beeped;
+
+static void render(void *context, float *samples, uint32_t frames, int64_t time) {
+    (void)context; (void)time;
+    for (uint32_t i = 0; i < frames && beeped < SIMSOUND_RATE; i++, beeped++) {
+        samples[i * 2] = 0.5f * (float)sin(2 * PI * 440 * beeped / SIMSOUND_RATE);
+        samples[i * 2 + 1] = samples[i * 2] / 2;
+    }
+}
+
+static void beep(void) {
+    if (!getenv("FAKE_SOUND")) return;
+    simsound_voice_stop(beeping);
+    beeped = 0;
+    simsound_note("beep.wav");
+    beeping = simsound_voice_start(render, NULL);
 }
 
 /* ---- Accessibility tree, written while drawing ---- */
@@ -319,7 +341,7 @@ static void perform(Hit h) {
     focused = h.action == A_FIELD;
     switch (h.action) {
     case A_ADD: add_item(); break;
-    case A_ITEM: done[h.index] = !done[h.index]; break;
+    case A_ITEM: done[h.index] = !done[h.index]; beep(); break;
     case A_SETTINGS: page_target = 1; break;
     case A_BACK: page_target = 0; break;
     case A_DARK: dark = !dark; break;
