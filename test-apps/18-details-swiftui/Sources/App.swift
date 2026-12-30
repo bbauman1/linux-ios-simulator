@@ -49,6 +49,10 @@ import SwiftUI
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
             case "underlines": UnderlinesPage()
             case "badges": BadgesPage()
+            case "subtitle": SubtitlePage(mode: .large, isOwn: false)
+            case "subtitle-inline": SubtitlePage(mode: .inline, isOwn: false)
+            case "subtitle-views": SubtitlePage(mode: .large, isOwn: true)
+            case "subtitle-views-inline": SubtitlePage(mode: .inline, isOwn: true)
             case "tilted": TiltedPage()
             case "phases": PhasesPage()
             case "spaces": SpacesPage()
@@ -1091,6 +1095,33 @@ struct TiltedPage: View {
             }
             HStack(spacing: 0) { Text("no"); Image("nothing-here").border(.red); Text("image") }
             Image("nothing-here").resizable().frame(width: 60, height: 30).border(.red)
+        }
+    }
+}
+
+/// Smaller texts under the large and the small title, as text and as views of the app's own. New in iOS 26.
+struct SubtitlePage: View {
+    let mode: NavigationBarItem.TitleDisplayMode, isOwn: Bool
+    var body: some View {
+        NavigationStack {
+            List(1..<40, id: \.self) { Text("Row \($0)") }
+                .navigationTitle("Harbor")
+                .navigationBarTitleDisplayMode(mode)
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") {} } }
+                .modifier(Subtitles(isOwn: isOwn))
+        }
+    }
+    private struct Subtitles: ViewModifier {
+        let isOwn: Bool
+        func body(content: Content) -> some View {
+            if #available(iOS 26.0, *) {
+                if isOwn {
+                    content.navigationSubtitle("Not shown").toolbar {
+                        ToolbarItem(placement: .subtitle) { Text("Own small").border(.red) }
+                        ToolbarItem(placement: .largeSubtitle) { HStack { Image(systemName: "circle.fill"); Text("Own large") }.border(.red) }
+                    }
+                } else { content.navigationSubtitle("12 boats, 3 at sea") }
+            } else { content }
         }
     }
 }
