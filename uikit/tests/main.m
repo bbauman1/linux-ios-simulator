@@ -4355,6 +4355,32 @@ static void TestOwnText(NSString *dir) {
   SIMHostAdvance(0.3);
 }
 
+// An animation of a name that only the app knows moves nothing, and still ends.
+@interface EndWatcher : NSObject <CAAnimationDelegate>
+@property(nonatomic) int begun, ended, finished;
+@end
+@implementation EndWatcher
+- (void)animationDidStart:(CAAnimation *)a { _begun++; }
+- (void)animationDidStop:(CAAnimation *)a finished:(BOOL)f { _ended++; _finished += f; }
+@end
+static void TestOwnAnimationName(void) {
+  UIView *v = Block(gWindow.rootViewController.view, 100, 100, 50);
+  EndWatcher *w = [EndWatcher new];
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"myOwnThing"];
+  a.fromValue = @0; a.toValue = @1; a.duration = 0.4; a.delegate = w;
+  [v.layer addAnimation:a forKey:@"own"];
+  SIMHostAdvance(0.2);
+  CHECK(w.begun == 1 && w.ended == 0 && [v.layer animationForKey:@"own"] && v.layer.presentationLayer.opacity == 1);
+  SIMHostAdvance(0.4);
+  CHECK(w.ended == 1 && w.finished == 1 && ![v.layer animationForKey:@"own"]);
+  [v.layer addAnimation:a forKey:@"own"];
+  SIMHostAdvance(0.1);
+  [v.layer removeAnimationForKey:@"own"];
+  SIMHostAdvance(0.1);
+  CHECK(w.ended == 2 && w.finished == 1);
+  [v removeFromSuperview];
+}
+
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -4550,6 +4576,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "pages")) TestPages(dir);
         if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
+        if (!strcmp(argv[3], "ownname")) TestOwnAnimationName();
         if (!strcmp(argv[3], "owntext")) TestOwnText(dir);
         if (!strcmp(argv[3], "finding")) TestFinding(dir);
         if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
@@ -4571,6 +4598,7 @@ int main(int argc, char **argv) {
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
+    TestOwnAnimationName();
     TestTraits(); TestImageFiles(); TestListEditing(dir);
     TestDynamics();
     TestDragging(dir);
