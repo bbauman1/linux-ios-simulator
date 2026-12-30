@@ -14,7 +14,8 @@ typedef struct { char magic[4]; uint32_t name_count, glyph_count, name_bytes; } 
 typedef struct {
     uint32_t name;
     uint16_t glyph, inner;            // inner: the drawing used inside a circle or square
-    uint16_t flags;                   // 1: stand-in; then for each enclosure, 2 bits: iOS has it, and has its .fill
+    uint16_t flags;                   // 1: stand-in; then for each enclosure, 2 bits: iOS has it, and has its .fill.
+                                      // Bit 15: the layer behind takes the third colour
     // Hundredths of a point at 100 pt, regular, medium. Width is 0 if not measured.
     uint16_t width, height;
     int16_t baseline, inset_left, inset_right;
@@ -189,6 +190,7 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
     }
     SimSymbol symbol = {.impl.steps_on = ALL_ON};
     const Entry *entry = resolve(name ? name : "", name ? strlen(name) : 0, &symbol.impl.enclosure, &symbol.match);
+    symbol.impl.third = symbol.impl.enclosure & 7 ? (symbol.impl.enclosure & ENCLOSE_FILLED) != 0 : entry->flags >> 15;
     if ((entry->flags & 1) && symbol.match == SIM_SYMBOL_MATCH) symbol.match = SIM_SYMBOL_STAND_IN;
 
     double left, top, right, bottom;  // of the ink, in box units
@@ -312,6 +314,10 @@ void sim_symbol_set_value(SimSymbol *symbol, double value) {
     int on = 0;
     while (on < symbol->variable_steps && value > (double)on / symbol->variable_steps) on++;
     symbol->impl.steps_on = symbol->variable_steps ? on : ALL_ON;
+}
+
+int32_t sim_symbol_layer_level(const SimSymbol *symbol, int32_t layer) {
+    return layer == 1 && symbol->impl.third ? 2 : layer < 0 ? 0 : layer;
 }
 
 // The first and last verb of the widest contour among verbs[start..<end]: the outside of a badge.
