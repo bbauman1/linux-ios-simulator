@@ -3487,7 +3487,19 @@ static CGFloat PixelAt(UIImage *i, int x, int y, int channel) {
   CGContextRelease(c); CGColorSpaceRelease(s);
   return p[channel] / 255.0;
 }
+@interface NoPlainInitLayer : CALayer
+@property(nonatomic) int number;
+@end
+@implementation NoPlainInitLayer
+- (instancetype)init { [NSException raise:NSInternalInconsistencyException format:@"no plain init"]; return nil; }
+- (instancetype)initWithNumber:(int)n { if ((self = [super init])) _number = n; return self; }
+- (instancetype)initWithLayer:(id)l { if ((self = [super initWithLayer:l])) _number = ((NoPlainInitLayer *)l).number; return self; }
+@end
 static void TestDrawingState(void) {
+  NoPlainInitLayer *numbered = [[NoPlainInitLayer alloc] initWithNumber:7];
+  numbered.bounds = CGRectMake(0, 0, 30, 40);
+  @autoreleasepool { CHECK(numbered.presentationLayer.number == 7 && numbered.presentationLayer.bounds.size.height == 40); }
+
   UIGraphicsImageRendererFormat *one = [UIGraphicsImageRendererFormat new];
   one.scale = 1;
   UIImage *(^draw)(void (^)(CGContextRef)) = ^(void (^body)(CGContextRef)) {
@@ -3547,6 +3559,43 @@ static void TestDrawingState(void) {
   CHECK(!UIGraphicsGetCurrentContext());
 
   CHECK([[[UIScrollView new] valueForKey:@"_verticalVelocity"] isEqual:@0]);
+
+  // Views among layers that aren't views: indexes count those layers, and a view added last goes on top.
+  UIView *mixed = [UIView new], *va = [UIView new], *vb = [UIView new], *vc = [UIView new];
+  CALayer *plain = [CALayer layer];
+  [mixed addSubview:va]; [mixed.layer addSublayer:plain]; [mixed addSubview:vb];
+  CHECK([mixed.layer.sublayers isEqual:(@[ va.layer, plain, vb.layer ])]);
+  [mixed insertSubview:vc atIndex:1];
+  CHECK([mixed.layer.sublayers isEqual:(@[ va.layer, vc.layer, plain, vb.layer ])] && [mixed.subviews isEqual:(@[ va, vc, vb ])]);
+  [mixed bringSubviewToFront:va];
+  CHECK([mixed.layer.sublayers isEqual:(@[ vc.layer, plain, vb.layer, va.layer ])] && [mixed.subviews isEqual:(@[ vc, vb, va ])]);
+  [mixed sendSubviewToBack:vb];
+  CHECK([mixed.layer.sublayers isEqual:(@[ vb.layer, vc.layer, plain, va.layer ])] && [mixed.subviews isEqual:(@[ vb, vc, va ])]);
+  UIScrollView *bars = [UIScrollView new];
+  [bars addSubview:va]; [bars insertSubview:vb atIndex:0]; [bars insertSubview:vc atIndex:1];
+  CHECK([bars.subviews isEqual:(@[ vb, vc, va ])]);
+
+  // An empty input view hides the keyboard and keeps the caret; one that may stretch gets a keyboard's height.
+  UIWindow *top = UIApplication.sharedApplication.windows.firstObject;
+  UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
+  [top addSubview:field];
+  __block CGFloat height = -1;
+  id seen = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardWillChangeFrameNotification object:nil queue:nil usingBlock:^(NSNotification *n) { height = CGRectGetHeight(top.bounds) - [n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue].origin.y; }];
+  SIMHostSetHardwareKeyboard(NO);
+  field.inputView = [UIView new];
+  [field becomeFirstResponder]; SIMHostAdvance(0.02);
+  CHECK(field.isFirstResponder && height <= 0);
+  field.inputView = nil; [field reloadInputViews]; SIMHostAdvance(0.6);
+  CHECK(height > 200);
+  field.inputView = [UIView new]; [field reloadInputViews]; SIMHostAdvance(0.6);
+  CHECK(height == 0);
+  UIView *wide = [UIView new]; wide.autoresizingMask = UIViewAutoresizingFlexibleHeight;
+  field.inputView = wide; [field reloadInputViews]; SIMHostAdvance(0.6);
+  CHECK(height > 200);
+  [field resignFirstResponder]; SIMHostAdvance(0.6);
+  SIMHostSetHardwareKeyboard(YES);
+  [NSNotificationCenter.defaultCenter removeObserver:seen];
+  [field removeFromSuperview];
 
   // The status bar can ask about a window that has no page yet.
   UIWindow *w = UIApplication.sharedApplication.windows.firstObject;
