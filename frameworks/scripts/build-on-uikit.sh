@@ -12,7 +12,7 @@ module() {  # name, extra flags
   mkdir -p "$work/$name"
   "$build/simrewrite" --selectors "$build/selectors.json" --module "$name" --output "$work/$name" "$dir"/*.swift
   for f in "$dir"/*.swift; do [ ! -f "$work/$name$f" ] || f=$work/$name$f; files+=("$f"); done
-  swiftc ${UIKIT_OPT:--O} -wmo -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
+  swiftc ${UIKIT_OPT:-${SWIFT_OPT:--O}} -wmo -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
     -emit-module-path "$lib/$name.swiftmodule" -o "$lib/lib$name.so" -I "$lib" -L "$lib" -plugin-path "$lib/plugins" -Xlinker -rpath -Xlinker '$ORIGIN' \
     -Xlinker -rpath-link -Xlinker "${GNUSTEP:-/opt/openswift/gnustep}/lib" -enable-experimental-feature SymbolLinkageMarkers \
     -Xfrontend -disable-cross-import-overlays "$@" "${files[@]}"
@@ -27,6 +27,8 @@ module AVFAudio
 module Speech
 module AVKit
 module MediaPlayer
+box2d=$(scripts/box2d.sh)
+module SpriteKit -I "$box2d/CBox2D" -L "$box2d" -lCBox2D -Xlinker --exclude-libs=ALL
 module AuthenticationServices
 module LinkPresentation
 module MultipeerConnectivity
@@ -40,4 +42,5 @@ if [ -f "$lib/libSwiftUI.so" ]; then
   module _QuickLook_SwiftUI
   module _AVKit_SwiftUI
   module TipKit
+  module _SpriteKit_SwiftUI
 fi

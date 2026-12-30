@@ -169,6 +169,8 @@ open class CLLocationManager: NSObject, @unchecked Sendable {
     let state: CLRegionState = Device.coordinate.flatMap { here in (region as? CLCircularRegion).map { $0.contains(here) ? .inside : .outside } } ?? .unknown
     tell { $0.locationManager($1, didDetermineState: state, for: region) }
   }
+  open func startRangingBeacons(in region: CLBeaconRegion) {}
+  open func stopRangingBeacons(in region: CLBeaconRegion) {}
   open func startRangingBeacons(satisfying constraint: CLBeaconIdentityConstraint) {}
   open func stopRangingBeacons(satisfying constraint: CLBeaconIdentityConstraint) {}
 }

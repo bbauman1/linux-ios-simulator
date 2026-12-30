@@ -13,13 +13,13 @@ if [ -f "$lib/UIKit.swiftmodule" ]; then
   new=$(mktemp -d); trap 'rm -rf "$new"' EXIT
   "$rewriter" --selectors "$selectors" --module MapKit --output "$new" Sources/MapKit/*.swift
   files=(); for file in Sources/MapKit/*.swift; do [ -f "$new/$file" ] && files+=("$new/$file") || files+=("$file"); done
-  swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name MapKit -module-link-name MapKit \
+  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name MapKit -module-link-name MapKit \
     -emit-module-path "$lib/MapKit.swiftmodule" -o "$lib/libMapKit.so" -I "$lib" -L "$lib" -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers \
     -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath-link -Xlinker "${GNUSTEP:-/opt/openswift/gnustep}/lib" "${files[@]}"
   map=(_MapKit_SwiftUI)
 fi
-for name in _CoreData_Combine _CoreData_SwiftUI _SwiftData_SwiftUI _AppIntents_SwiftUI MusicKit _MusicKit_SwiftUI _StoreKit_SwiftUI _PhotosUI_SwiftUI Charts "${map[@]}"; do
-swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name $name -module-link-name $name \
+for name in _CoreData_Combine _CoreData_SwiftUI _SwiftData_SwiftUI _AppIntents_SwiftUI MusicKit _MusicKit_SwiftUI _StoreKit_SwiftUI _PhotosUI_SwiftUI _Translation_SwiftUI Charts "${map[@]}"; do
+swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name $name -module-link-name $name \
   -emit-module-path "$lib/$name.swiftmodule" -o "$lib/lib$name.so" -I "$lib" -I "$ui" -L "$lib" -L "$ui" -plugin-path "$lib/plugins" \
   -Xfrontend -disable-cross-import-overlays -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath -Xlinker "$ui" Sources/$name/*.swift
 done

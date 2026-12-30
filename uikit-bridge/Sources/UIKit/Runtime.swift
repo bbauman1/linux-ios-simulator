@@ -290,7 +290,7 @@ final class _Classes: @unchecked Sendable {
             take(p.entries, from: p.name)
             so_add_protocol(c, p.name)
         }
-        for name in (own?.actions ?? [:]).keys { so_add_method(c, so_sel(name), _actionImp, "@@:@@@", nil) }
+        for name in (own?.actions ?? [:]).keys { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments
     }
 
     // MARK: Swift objects that aren't UIKit's, such as a data source
@@ -330,6 +330,7 @@ final class _Classes: @unchecked Sendable {
     }
     /// Frees the Objective-C halves of Swift objects that are gone. Runs once a frame.
     func purge() {
+        _contexts.forget()
         lock.lock(); defer { lock.unlock() }
         for (id, p) in live {
             guard let s = so_swift(p), so_swift_is_dead(s) else { continue }

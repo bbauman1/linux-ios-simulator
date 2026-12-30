@@ -74,7 +74,7 @@
 @end
 
 // The picture of one item.
-@interface SIMDragCard : UIView { @public UIDragItem *item; UITargetedDragPreview *lifted; CGPoint home, grip; CGSize size; SIMDragAnimator *ending; UIDragPreviewTarget *landing; }
+@interface SIMDragCard : UIView { @public UIDragItem *item; UITargetedDragPreview *lifted; CGPoint home, grip; CGSize size; SIMDragAnimator *ending; UIDragPreviewTarget *landing; UIDragInteraction *from; }
 @end
 @implementation SIMDragCard
 - (void)show:(UIView *)v parameters:(UIPreviewParameters *)p {
@@ -97,6 +97,10 @@
 }
 @end
 
+@protocol SIMDragAsking
+- (BOOL)simDragInteraction:(UIDragInteraction *)interaction beginsAt:(CGPoint)point;
+- (void)simDragInteractionStayed:(UIDragInteraction *)interaction;
+@end
 @interface UIDragInteraction () <UIGestureRecognizerDelegate>
 @end
 @interface SIMDragging : NSObject <SIMFrameClient>
@@ -104,6 +108,7 @@
 - (instancetype)initFrom:(UIDragInteraction *)i at:(CGPoint)p window:(UIWindow *)w;
 - (void)moveTo:(CGPoint)p;
 - (void)endDropping:(BOOL)drop;
+- (void)addFrom:(UIDragInteraction *)i at:(CGPoint)at;
 - (UIView *)cardFor:(UIDragItem *)i;
 - (id<UIDragAnimating>)land:(UIDragItem *)i on:(UIDragPreviewTarget *)t;
 @property(nonatomic, readonly) SIMDragSession *session;
@@ -113,6 +118,7 @@ static SIMDragging *gDragging;
 static NSString *const kDragBadge = @"SIMDragBadge";
 
 @implementation SIMDragging {
+  UISpringLoadedInteraction *_spring;
   UIDragInteraction *_from;
   id<UIDragInteractionDelegate> _delegate;
   SIMDropSession *_drop;
@@ -141,22 +147,7 @@ static NSString *const kDragBadge = @"SIMDragBadge";
   _carrier.accessibilityElementsHidden = YES;
   _cards = [NSMutableArray new];
   [UIView performWithoutAnimation:^{
-    for (UIDragItem *item in self->_session.items) {
-      UITargetedDragPreview *v = nil;
-      if ([self->_delegate respondsToSelector:@selector(dragInteraction:previewForLiftingItem:session:)]) {
-        v = [self->_delegate dragInteraction:i previewForLiftingItem:item session:self->_session];
-        if (!v && self->_cards.count) continue;  // no picture for this one
-      }
-      if (!v) { if (self->_cards.count) continue; v = [[UITargetedDragPreview alloc] initWithView:i.view]; }
-      SIMDragCard *c = [SIMDragCard new];
-      c->item = item; c->lifted = v;
-      [c show:v.view parameters:v.parameters];
-      c->home = [v.target.container convertPoint:v.target.center toView:nil];
-      c->grip = CGPointMake(c->home.x - p.x, c->home.y - p.y);
-      c.center = c->home;
-      [self->_cards addObject:c];
-      [self->_carrier insertSubview:c atIndex:0];
-    }
+    for (UIDragItem *item in self->_session.items) [self addCard:item from:i at:p];
   }];
   [w addSubview:_carrier];
   SIMDragAnimator *a = [SIMDragAnimator new];
@@ -167,6 +158,43 @@ static NSString *const kDragBadge = @"SIMDragBadge";
   } completion:^(BOOL f) { [a finish:self->_moving || self->_done == NO ? UIViewAnimatingPositionEnd : UIViewAnimatingPositionStart]; }];
   gDragging = self;
   return self;
+}
+- (SIMDragCard *)addCard:(UIDragItem *)item from:(UIDragInteraction *)i at:(CGPoint)p {
+  UITargetedDragPreview *v = nil;
+  if ([i.delegate respondsToSelector:@selector(dragInteraction:previewForLiftingItem:session:)]) {
+    v = [i.delegate dragInteraction:i previewForLiftingItem:item session:_session];
+    if (!v && _cards.count) return nil;  // no picture for this one
+  }
+  if (!v) { if (_cards.count && i == _from) return nil; v = [[UITargetedDragPreview alloc] initWithView:i.view]; }
+  SIMDragCard *c = [SIMDragCard new];
+  c->item = item; c->lifted = v; c->from = i;
+  [c show:v.view parameters:v.parameters];
+  c->home = [v.target.container convertPoint:v.target.center toView:nil];
+  c->grip = CGPointMake(c->home.x - p.x, c->home.y - p.y);
+  c.center = c->home;
+  [_cards addObject:c];
+  [_carrier insertSubview:c atIndex:0];
+  return c;
+}
+// Another finger tapped something that can come along.
+- (void)addFrom:(UIDragInteraction *)i at:(CGPoint)at {
+  id<UIDragInteractionDelegate> d = i.delegate;
+  if (_done || !_moving || ![d respondsToSelector:@selector(dragInteraction:itemsForAddingToSession:withTouchAtPoint:)]) return;
+  NSArray<UIDragItem *> *more = [d dragInteraction:i itemsForAddingToSession:_session withTouchAtPoint:at];
+  if (!more.count) return;
+  if ([d respondsToSelector:@selector(dragInteraction:session:willAddItems:forInteraction:)]) [d dragInteraction:i session:_session willAddItems:more forInteraction:i];
+  _session.items = [_session.items arrayByAddingObjectsFromArray:more];
+  CGPoint p = _session->at;
+  for (UIDragItem *item in more) {
+    __block SIMDragCard *c = nil;
+    [UIView performWithoutAnimation:^{ c = [self addCard:item from:i at:p]; }];
+    if (!c) continue;
+    CGFloat n = 6 * (CGFloat)_cards.count;
+    c->grip = CGPointMake(_cards[0]->grip.x + n, _cards[0]->grip.y + n);
+    c.layer.shadowOpacity = 0.25;
+    [UIView animateWithDuration:0.3 animations:^{ c.center = CGPointMake(p.x + c->grip.x, p.y + c->grip.y); }];
+  }
+  [self look];
 }
 - (void)begin {
   _moving = YES;
@@ -236,7 +264,7 @@ static NSString *const kDragBadge = @"SIMDragBadge";
       b = i;
     }
     b.backgroundColor = o == UIDropOperationForbidden ? UIColor.systemGrayColor : n > 1 ? UIColor.systemRedColor : UIColor.systemGreenColor;
-    b.frame = CGRectMake(c->size.width - 13, -13, 26, 26);
+    b.frame = CGRectMake(MIN(c->size.width - 13, self->_carrier.bounds.size.width - 34 - (c.center.x - c->size.width / 2)), -13, 26, 26);  // a wide row would hide it
     b.layer.cornerRadius = 13; b.clipsToBounds = YES;
     b.accessibilityIdentifier = want;
     [c addSubview:self->_badge = b];
@@ -257,6 +285,7 @@ static UIDragPreviewTarget *TargetOf(UITargetedDragPreview *p) {
 - (void)endDropping:(BOOL)drop {
   if (_done) return;
   _done = YES;
+  [_spring simLeave]; _spring = nil;
   UIDropInteraction *over = _over;
   id<UIDropInteractionDelegate> to = over.delegate;
   UIDropOperation o = drop && _moving ? self.operation : UIDropOperationCancel;
@@ -277,9 +306,9 @@ static UIDragPreviewTarget *TargetOf(UITargetedDragPreview *p) {
     } else if (!works) {
       c->ending = [SIMDragAnimator new];
       UITargetedDragPreview *p = now;
-      if (_moving && [_delegate respondsToSelector:@selector(dragInteraction:previewForCancellingItem:withDefault:)]) p = [_delegate dragInteraction:_from previewForCancellingItem:c->item withDefault:now];
+      if (_moving && [c->from.delegate respondsToSelector:@selector(dragInteraction:previewForCancellingItem:withDefault:)]) p = [c->from.delegate dragInteraction:c->from previewForCancellingItem:c->item withDefault:now];
       c->landing = TargetOf(p);
-      if (_moving && [_delegate respondsToSelector:@selector(dragInteraction:item:willAnimateCancelWithAnimator:)]) [_delegate dragInteraction:_from item:c->item willAnimateCancelWithAnimator:c->ending];
+      if (_moving && [c->from.delegate respondsToSelector:@selector(dragInteraction:item:willAnimateCancelWithAnimator:)]) [c->from.delegate dragInteraction:c->from item:c->item willAnimateCancelWithAnimator:c->ending];
     }
   }
   [UIView animateWithDuration:_moving ? 0.3 : 0.2 delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
@@ -296,17 +325,27 @@ static UIDragPreviewTarget *TargetOf(UITargetedDragPreview *p) {
     if (gDragging == self) gDragging = nil;
     for (SIMDragCard *c in self->_cards) [c->ending finish:UIViewAnimatingPositionEnd];
     if (works && [to respondsToSelector:@selector(dropInteraction:concludeDrop:)]) [to dropInteraction:over concludeDrop:self->_drop];
-    if (!self->_moving) return;
+    if (!self->_moving) { if (drop && [self->_delegate respondsToSelector:@selector(simDragInteractionStayed:)]) [(id<SIMDragAsking>)self->_delegate simDragInteractionStayed:self->_from]; return; }
     if (works && [self->_delegate respondsToSelector:@selector(dragInteraction:sessionDidTransferItems:)]) [self->_delegate dragInteraction:self->_from sessionDidTransferItems:self->_session];
     if ([to respondsToSelector:@selector(dropInteraction:sessionDidEnd:)]) [to dropInteraction:over sessionDidEnd:self->_drop];
     if ([self->_delegate respondsToSelector:@selector(dragInteraction:session:didEndWithOperation:)]) [self->_delegate dragInteraction:self->_from session:self->_session didEndWithOperation:o];
   }];
+}
+// Held over something that is spring loaded, that opens.
+- (void)springAt:(NSTimeInterval)now {
+  UISpringLoadedInteraction *found = nil;
+  for (UIView *v = [_session->window hitTest:_session->at withEvent:nil]; v && !found; v = v.superview)
+    for (id i in v.interactions) if ([i isKindOfClass:[UISpringLoadedInteraction class]]) found = i;
+  if (_spring != found) [_spring simLeave];
+  _spring = found;
+  [found simHeldAt:_session->at time:now];
 }
 // Held near an edge of a scroll view, its content moves along.
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
   if (_done) return NO;
   double dt = _last > 0 ? MIN(0.05, now - _last) : 0;
   _last = now;
+  [self springAt:now];
   for (UIView *v = [_session->window hitTest:_session->at withEvent:nil]; v; v = v.superview) {
     UIScrollView *s = (UIScrollView *)v;
     if (![v isKindOfClass:[UIScrollView class]] || !s.scrollEnabled) continue;
@@ -330,21 +369,31 @@ static UIDragPreviewTarget *TargetOf(UITargetedDragPreview *p) {
 
 #pragma mark Interactions
 
-@implementation UIDragInteraction { __weak UIView *_view; UILongPressGestureRecognizer *_press; SIMDragging *_dragging; CGPoint _at; }
+@implementation UIDragInteraction { __weak UIView *_view; UILongPressGestureRecognizer *_press; UITapGestureRecognizer *_tap; SIMDragging *_dragging; CGPoint _at; }
 + (BOOL)isEnabledByDefault { return YES; }
 - (instancetype)initWithDelegate:(id<UIDragInteractionDelegate>)d { if ((self = [super init])) { _delegate = d; _enabled = YES; } return self; }
 - (UIView *)view { return _view; }
 - (void)setEnabled:(BOOL)e { _enabled = e; _press.enabled = e; }
-- (void)willMoveToView:(UIView *)v { if (_press) { [_dragging endDropping:NO]; [_view removeGestureRecognizer:_press]; _press = nil; } }
+- (void)willMoveToView:(UIView *)v { if (_press) { [_dragging endDropping:NO]; [_view removeGestureRecognizer:_press]; [_view removeGestureRecognizer:_tap]; _press = nil; _tap = nil; } }
 - (void)didMoveToView:(UIView *)v {
   _view = v;
   if (!v) return;
   _press = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(simPressed:)];
   _press.delegate = self; _press.enabled = _enabled;
   [v addGestureRecognizer:_press];
+  _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(simTapped:)];
+  _tap.delegate = self;
+  [v addGestureRecognizer:_tap];
+}
+- (void)simTapped:(UITapGestureRecognizer *)g { [SIMDragging.current addFrom:self at:[g locationInView:_view]]; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+  if (g == _tap) return _enabled && SIMDragging.current.moving;
+  id<SIMDragAsking> d = (id)_delegate;
+  return ![(id)d respondsToSelector:@selector(simDragInteraction:beginsAt:)] || [d simDragInteraction:self beginsAt:[g locationInView:_view]];
 }
 // A menu may open for the same press; the drag starts if the finger then moves.
-- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return [NSStringFromClass(o.class) isEqual:@"SIMMenuPress"] || (_allowsSimultaneousRecognitionDuringLift && !_dragging.moving); }
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)t { return g != _tap || (_enabled && SIMDragging.current.moving); }
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)o { return g == _tap ? [o isKindOfClass:[UILongPressGestureRecognizer class]] : [NSStringFromClass(o.class) isEqual:@"SIMMenuPress"] || (_allowsSimultaneousRecognitionDuringLift && !_dragging.moving); }
 - (UIContextMenuInteraction *)simMenu {
   for (UIView *v = _view; v; v = v.superview) for (id i in v.interactions) if ([i isKindOfClass:[UIContextMenuInteraction class]] && ((UIContextMenuInteraction *)i).menuAppearance != UIContextMenuInteractionAppearanceUnknown) return i;
   return nil;
@@ -390,7 +439,11 @@ static NSIndexPath *SourceOf(id<UIDropSession> s, UIView *list, UIDragItem *item
 @property(nonatomic, weak) UIScrollView *list;
 @end
 @implementation SIMDropCoordinator
-- (CGRect)frameAt:(NSIndexPath *)p {
+- (CGRect)frameAt:(NSIndexPath *)p {  // the app doesn't count placeholders
+  UIScrollView *l = _list;
+  return [self shownFrameAt:[(UITableView *)l presentationIndexPathForDataSourceIndexPath:p]];
+}
+- (CGRect)shownFrameAt:(NSIndexPath *)p {
   UIScrollView *l = _list;
   [l layoutIfNeeded];
   if ([l isKindOfClass:[UITableView class]]) return [(UITableView *)l rectForRowAtIndexPath:p];
@@ -406,6 +459,16 @@ static NSIndexPath *SourceOf(id<UIDropSession> s, UIView *list, UIDragItem *item
 - (id<UIDragAnimating>)dropItem:(UIDragItem *)i toItemAtIndexPath:(NSIndexPath *)p { return [self dropItem:i in:[self frameAt:p] scaled:NO]; }
 - (id<UIDragAnimating>)dropItem:(UIDragItem *)i intoItemAtIndexPath:(NSIndexPath *)p rect:(CGRect)r { CGRect f = [self frameAt:p]; return [self dropItem:i in:CGRectOffset(r, f.origin.x, f.origin.y) scaled:YES]; }
 - (id<UIDragAnimating>)dropItem:(UIDragItem *)i intoRowAtIndexPath:(NSIndexPath *)p rect:(CGRect)r { return [self dropItem:i intoItemAtIndexPath:p rect:r]; }
+- (id)dropItem:(UIDragItem *)i toPlaceholder:(id)p {
+  UIScrollView *l = _list;
+  BOOL table = [l isKindOfClass:[UITableView class]];
+  // A diffable data source tells the list what to show by itself, so there is no place to hold.
+  id source = table ? (id)((UITableView *)l).dataSource : ((UICollectionView *)l).dataSource;
+  BOOL alone = [source isKindOfClass:[UITableViewDiffableDataSource class]] || [source isKindOfClass:[UICollectionViewDiffableDataSource class]];
+  SIMPlaceholders *k = table ? ((UITableView *)l).simPlaceholders : ((UICollectionView *)l).simPlaceholders;
+  if (!k && !alone) { k = [[SIMPlaceholders alloc] initWithList:l]; if (table) ((UITableView *)l).simPlaceholders = k; else ((UICollectionView *)l).simPlaceholders = k; }
+  return SIMDropPlaceholder(l, k, i, p, ^(NSIndexPath *shown, UIDragPreviewParameters *(^look)(id)) { return shown ? [self dropItem:i in:[self shownFrameAt:shown] scaled:NO] : [self dropItem:i toTarget:nil]; });
+}
 - (id<UIDragAnimating>)dropItem:(UIDragItem *)i toTarget:(UIDragPreviewTarget *)t { return [SIMDragging.current land:i on:t]; }
 @end
 
@@ -445,6 +508,14 @@ static NSIndexPath *SourceOf(id<UIDropSession> s, UIView *list, UIDragItem *item
   NSIndexPath *p = [self pathAt:[s locationInView:list]];
   if (!p || !drag) return @[];
   NSArray *a = table ? [drag tableView:T itemsForBeginningDragSession:s atIndexPath:p] : [drag collectionView:C itemsForBeginningDragSession:s atIndexPath:p];
+  for (UIDragItem *x in a) objc_setAssociatedObject(x, "simPath", x == a.firstObject ? p : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return a;
+}
+- (NSArray *)dragInteraction:(UIDragInteraction *)i itemsForAddingToSession:(id<UIDragSession>)s withTouchAtPoint:(CGPoint)at {
+  NSIndexPath *p = [self pathAt:at];
+  if (!p || !(table ? [drag respondsToSelector:@selector(tableView:itemsForAddingToDragSession:atIndexPath:point:)] : [drag respondsToSelector:@selector(collectionView:itemsForAddingToDragSession:atIndexPath:point:)])) return @[];
+  for (UIDragItem *x in s.items) if (((SIMDragSession *)s)->source == list && [objc_getAssociatedObject(x, "simPath") isEqual:p]) return @[];  // it is in there already
+  NSArray *a = table ? [drag tableView:T itemsForAddingToDragSession:s atIndexPath:p point:at] : [drag collectionView:C itemsForAddingToDragSession:s atIndexPath:p point:at];
   for (UIDragItem *x in a) objc_setAssociatedObject(x, "simPath", x == a.firstObject ? p : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   return a;
 }
@@ -510,7 +581,8 @@ static NSIndexPath *SourceOf(id<UIDropSession> s, UIView *list, UIDragItem *item
   CGPoint p = [s locationInView:list];
   NSIndexPath *from = s.items.count == 1 ? SourceOf(s, list, s.items[0]) : nil;
   to = gap ? (table ? [T simGapTo:p] : [C simGapTo:p]) : [self placeAt:p];
-  if (!gap && from && to && to.section == from.section && to.item > from.item && ![self isInto]) to = [NSIndexPath indexPathForItem:to.item - 1 inSection:to.section];
+  BOOL copies = ((UIDropProposal *)proposal).operation == UIDropOperationCopy;  // then the item itself stays where it is
+  if (!gap && !copies && from && to && to.section == from.section && to.item > from.item && ![self isInto]) to = [NSIndexPath indexPathForItem:to.item - 1 inSection:to.section];
   if (!drop) proposal = table ? [[UITableViewDropProposal alloc] initWithDropOperation:UIDropOperationMove intent:UITableViewDropIntentInsertAtDestinationIndexPath] : (id)[[UICollectionViewDropProposal alloc] initWithDropOperation:UIDropOperationMove intent:UICollectionViewDropIntentInsertAtDestinationIndexPath];
   else if (table) proposal = [drop respondsToSelector:@selector(tableView:dropSessionDidUpdate:withDestinationIndexPath:)] ? [drop tableView:T dropSessionDidUpdate:s withDestinationIndexPath:to] : [[UITableViewDropProposal alloc] initWithDropOperation:s.localDragSession && from ? UIDropOperationMove : UIDropOperationCopy intent:UITableViewDropIntentUnspecified];
   else proposal = [drop respondsToSelector:@selector(collectionView:dropSessionDidUpdate:withDestinationIndexPath:)] ? [drop collectionView:C dropSessionDidUpdate:s withDestinationIndexPath:to] : [[UICollectionViewDropProposal alloc] initWithDropOperation:from ? UIDropOperationMove : UIDropOperationCopy intent:UICollectionViewDropIntentUnspecified];

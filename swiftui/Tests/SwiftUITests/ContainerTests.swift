@@ -1,0 +1,86 @@
+@testable @_spi(Host) import SwiftUI
+import Foundation
+import Testing
+
+private struct ToneKey: ContainerValueKey { static let defaultValue = "plain" }
+extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.self] } set { self[ToneKey.self] = newValue } } }
+
+@MainActor struct ContainerTests {
+    @Test func containersReadTheirViews() {
+        struct Cards<Content: View>: View {
+            @ViewBuilder var content: Content
+            var body: some View {
+                VStack(spacing: 0) {
+                    ForEach(subviews: content) { view in HStack(spacing: 0) { Text(view.containerValues.tone); view } }
+                    Group(subviews: content) { all in Text("\(all.count) cards"); if let last = all.last { last } }
+                }
+            }
+        }
+        let h = host(400, 400, Cards { Text("one"); ForEach(2..<4) { Text("item \($0)").containerValue(\.tone, "loud") } })
+        #expect(h.labels == ["plain", "one", "loud", "item 2", "loud", "item 3", "3 cards", "item 3"])
+    }
+    @Test func containersReadTheirSections() {
+        let h = host(400, 400, VStack(spacing: 0) {
+            ForEach(sections: Group { Text("loose"); Section("Fruit") { Text("Pear"); Text("Fig") } }) { section in
+                Text("\(section.content.count) in"); section.header; section.content
+            }
+        })
+        #expect(h.labels == ["1 in", "loose", "2 in", "Fruit", "Pear", "Fig"])
+    }
+    @Test func pinchesMagnifyAndTurn() {
+        var scale = 1.0, ends: [(Double?, Double?)] = [], anchor = UnitPoint.zero, old = 0.0
+        let both = MagnifyGesture().onChanged { scale = $0.magnification; anchor = $0.startAnchor }.simultaneously(with: RotateGesture())
+            .onEnded { ends.append(($0.first.map { Double($0.magnification) }, $0.second?.rotation.degrees)) }
+        let h = host(200, 200, VStack(spacing: 0) { Color.red.frame(width: 100, height: 100).gesture(both); Color.blue.frame(width: 100, height: 100).gesture(MagnificationGesture().onChanged { old = $0 }) })
+        _ = h.render()
+        h.pinchBegan(at: CGPoint(x: 75, y: 50), time: 1)
+        h.pinchChanged(scale: 1.5, rotation: .degrees(20), time: 1.1)
+        #expect(scale == 1.5 && anchor == UnitPoint(x: 0.25, y: 0.5))
+        h.pinchChanged(scale: 2, rotation: .degrees(30), time: 1.2)
+        h.pinchEnded(time: 1.3)
+        // One end for both gestures.
+        #expect(ends.count == 1 && ends.first?.0 == 2 && abs((ends.first?.1 ?? 0) - 30) < 0.001)
+        h.pinchBegan(at: CGPoint(x: 75, y: 150), time: 2); h.pinchChanged(scale: 0.5, time: 2.1); h.pinchEnded(time: 2.2)
+        #expect(old == 0.5 && scale == 2)
+    }
+    @Test func gaugesAndStoredValues() {
+        let store = UserDefaults(suiteName: "ContainerTests")!
+        for key in ["name", "place"] { store.removeObject(forKey: key) }
+        struct Settings: View {
+            @AppStorage("name", store: UserDefaults(suiteName: "ContainerTests")!) var name: String?
+            @AppStorage("place", store: UserDefaults(suiteName: "ContainerTests")!) var place: URL?
+            var body: some View {
+                VStack { Text(name ?? "nobody"); Text(place?.host ?? "nowhere"); Button("Set") { name = "Ada"; place = URL(string: "https://a.example/x") }; Gauge(value: 30, in: 0...120) { Text("Speed") } }
+            }
+        }
+        let h = host(300, 300, Settings())
+        #expect(h.labels.contains("nobody") && h.labels.contains("nowhere") && h.element(label: "Speed")?.value == "25%")
+        _ = h.element(label: "Set").map { h.tap($0) }
+        #expect(h.labels.contains("Ada") && h.labels.contains("a.example"))
+    }
+    @Test func customAnimationsRunTheirCourse() {
+        struct Half: CustomAnimation {
+            func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+                guard time < 1 else { return nil }
+                var part = value; part.scale(by: time * time); return part
+            }
+        }
+        let curve = Animation(Half()).curve
+        #expect(abs(curve.duration - 1) < 0.01 && abs(curve.progress(0.5) - 0.25) < 0.001 && curve.progress(1.1) == 1)
+        #expect(Animation(Half()) == Animation(Half()))
+    }
+    @Test func suggestionsFillTheSearchField() {
+        struct Search: View {
+            @State var text = ""
+            var body: some View {
+                NavigationStack { Text("found \(text)").navigationTitle("Find").searchable(text: $text).searchSuggestions { if text.isEmpty { Text("Pears").searchCompletion("pear") } } }
+            }
+        }
+        let h = phone(Search())
+        #expect(!h.labels.contains("Pears"))
+        _ = h.element(label: "Search").map { h.tap($0) }
+        #expect(h.labels.contains("Pears"))
+        _ = h.element(label: "Pears").map { h.tap($0) }
+        #expect(h.labels.contains("found pear") && !h.labels.contains("Pears"))
+    }
+}

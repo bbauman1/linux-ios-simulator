@@ -579,7 +579,7 @@ class Generator:
         self.line(f"{iso}public protocol {name}: {', '.join(above) or 'NSObjectProtocol'} {{")
         for d in decls:
             if d.kind == "var": self.line(f"  var {d.name}: {d.type.swift} {{ get{' set' if d.settable else ''} }}")
-            else: self.line(f"  {'@MainActor ' if d.name in MAIN_METHODS else ''}func {d.shown}({', '.join(p.declare(False).replace('@_implicitSelfCapture ', '') for p in d.params)}) -> {d.ret.swift}")
+            else: self.line(f"  {'@MainActor ' if d.name in MAIN_METHODS else ''}func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift}")
         self.line("}")
         self.line(f"extension {name} {{")
         for d in decls:
