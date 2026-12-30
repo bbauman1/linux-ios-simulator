@@ -307,3 +307,7 @@ public struct UICellAccessory: _ObjectiveCBridgeable {
   }
   public static func customView(configuration: CustomViewConfiguration) -> UICellAccessory { .init(_UICellAccessoryCustomView(customView: configuration.customView), configuration.tintColor) }
 }
+extension UIContentUnavailableConfigurationState: UIConfigurationState {}
+extension UIContentUnavailableConfiguration {
+  public func updated(for state: any UIConfigurationState) -> Self { (state as? UIContentUnavailableConfigurationState).map { updatedConfiguration(for: $0) } ?? self }
+}
