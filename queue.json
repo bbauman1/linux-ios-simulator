@@ -62,6 +62,13 @@
    "sha": "76163f04234f2cd56256e5ab01879f7170415153",
    "title": "Full-size Swift objects, Core Foundation run loops and sockets, and web page fixes",
    "since": 1798644018.0230896
+  },
+  {
+   "pr": 440,
+   "branch": "xcode-build/libraries",
+   "sha": "cc88ea705eebdaa14907710a426a99611bc036f3",
+   "title": "Animate layers as Lottie does, and add names that open source apps use",
+   "since": 1798644482.8376343
   }
  ],
  "refused": {},
