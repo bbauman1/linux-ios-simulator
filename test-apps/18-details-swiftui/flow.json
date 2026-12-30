@@ -48,6 +48,7 @@
     { "args": ["-page", "tall-page"], "steps": [{ "wait": 0.5 }, { "shot": "tall-page" }] },
     { "args": ["-page", "held-row"], "steps": [{ "wait": 0.5 }, { "shot": "held-row" }, { "longPress": "held" }, { "wait": 1.5 }, { "shot": "held-row-open" }] },
     { "args": ["-page", "held-row-plain"], "steps": [{ "wait": 0.5 }, { "shot": "held-row-plain" }, { "longPress": "held" }, { "wait": 1.5 }, { "shot": "held-row-plain-open" }] },
+    { "args": ["-page", "spaces"], "steps": [{ "wait": 0.5 }, { "shot": "spaces" }] },
     { "args": ["-page", "underlines"], "steps": [{ "wait": 0.5 }, { "shot": "underlines" }] },
     { "args": ["-page", "bar-places"], "steps": [{ "wait": 0.5 }, { "shot": "bar-places" }] },
     { "args": ["-page", "spinners"], "steps": [{ "wait": 0.5 }, { "shot": "spinners" }] },

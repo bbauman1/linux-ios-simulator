@@ -48,6 +48,7 @@ import SwiftUI
             case "ignoring": IgnoringPage()
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
             case "underlines": UnderlinesPage()
+            case "spaces": SpacesPage()
             case "bar-places": BarPlacesPage()
             case "spinners": SpinnersPage()
             case "field-rows": FieldRowsPage()
@@ -921,6 +922,22 @@ struct UnderlinesPage: View {
             }
             Text("Large gypsum").font(.largeTitle).underline(color: .orange)
             Text("Both of them").underline(color: .green).strikethrough(color: .blue)
+        }
+    }
+}
+/// How wide spaces are at the start and end of texts, and in texts of nothing else.
+struct SpacesPage: View {
+    private let texts: [(String, String)] = [("none", ""), ("one", " "), ("two", "  "), ("after", "a "), ("before", " a"), ("both", " a "), ("many after", "a    "), ("line", "\n"), ("space, line", " \n"), ("line after", "a\n"), ("no-break", "\u{a0}"), ("tab", "\t")]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(texts, id: \.0) { name, text in
+                HStack(spacing: 12) {
+                    Text(name).font(.caption).frame(width: 80, alignment: .leading)
+                    HStack(spacing: 0) { Color.red.frame(width: 4, height: 10).accessibilityElement().accessibilityLabel("\(name) start"); Text(text).border(.blue); Color.red.frame(width: 4, height: 10).accessibilityElement().accessibilityLabel("\(name) end") }
+                }
+            }
+            // As apps do that move each letter by itself.
+            HStack(spacing: 0) { ForEach(Array("Is it so".enumerated()), id: \.offset) { Text(String($0.element)) } }
         }
     }
 }

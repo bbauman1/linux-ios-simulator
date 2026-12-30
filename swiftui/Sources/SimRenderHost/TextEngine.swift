@@ -175,6 +175,14 @@ final class RenderTextEngine: TextEngine {
         var first = SrTextLine(), last = SrTextLine()
         _ = sr_text_layout_line(layout, 0, &first)
         _ = sr_text_layout_line(layout, max(0, sr_text_layout_line_count(layout) - 1), &last)
+        // So it does the spaces at the very end. Apps put texts of one letter each side by side, some of them spaces.
+        let spaces = text.string.utf16.reversed().prefix { $0 == 32 }.count
+        if spaces > 0, !sr_text_layout_is_truncated(layout) {
+            var rects = [SrRect](repeating: SrRect(), count: 4)
+            let count = sr_text_layout_rects(layout, SrRange(location: Int64(text.string.utf16.count - spaces), length: Int64(spaces)), &rects, 4)
+            let width = rects.prefix(Int(min(count, 4))).filter { $0.origin.y + $0.size.height > last.rect.origin.y }.reduce(0) { $0 + $1.size.width }
+            size.width = max(size.width, last.rect.size.width + width)
+        }
         return TextMetrics(size: CGSize(width: min(up(size.width), proposal.width.map { max($0, 0) } ?? .infinity), height: up(size.height)),
                            firstBaseline: CGFloat(first.baseline), lastBaseline: CGFloat(last.baseline))
     }
