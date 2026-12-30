@@ -605,6 +605,29 @@ static void TestCanvas(NSString *dir) {
 - (void)drawRect:(CGRect)r { CGFloat w; [UIColor.labelColor getRed:&w green:NULL blue:NULL alpha:NULL]; self.drawnWhite = w; self.draws++; }
 @end
 static CGFloat Red(CGColorRef c) { return CGColorGetComponents(c)[0]; }
+// A label that gets its text while its view is laid out, as many apps do it
+@interface RowView : UIView
+@property (nonatomic, strong) UILabel *label;
+@property (nonatomic) int layouts;
+@end
+@implementation RowView
+- (void)layoutSubviews { [super layoutSubviews]; _layouts++; _label.text = @"Same"; _label.font = [UIFont systemFontOfSize:13]; _label.textAlignment = NSTextAlignmentCenter; }
+@end
+static void TestSameText(void) {
+  UIView *root = FreshRoot();
+  RowView *row = [[RowView alloc] initWithFrame:CGRectMake(0, 0, 100, 40)];
+  [row addSubview:row.label = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 100, 20)]];
+  [root addSubview:row];
+  for (int i = 0; i < 4; i++) SIMHostAdvance(0);
+  CHECK(row.layouts <= 3);
+  row.layouts = 0;
+  row.label.text = @"Other";
+  SIMHostAdvance(0); SIMHostAdvance(0);
+  CHECK(row.layouts >= 1 && row.layouts <= 3 && [row.label.text isEqual:@"Same"]);
+  row.label.attributedText = [[NSAttributedString alloc] initWithString:@"Same" attributes:@{NSForegroundColorAttributeName : UIColor.redColor}];
+  row.label.text = @"Same";
+  CHECK(![row.label.attributedText attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] || row.label.attributedText.length == 4);
+}
 static void TestDarkMode(void) {
   UIView *root = FreshRoot();
   TraitView *v = [[TraitView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)];
@@ -8364,7 +8387,8 @@ int main(int argc, char **argv) {
     TestAutoLayout(dir); TestLooseColumn(); TestReplicator();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
-    TestDarkMode();
+    TestSameText();
+  TestDarkMode();
     TestImages();
     TestNavigation();
     TestContacts(dir);

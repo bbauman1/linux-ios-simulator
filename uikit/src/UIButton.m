@@ -148,10 +148,10 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   return _icon;
 }
 - (void)simNew { [self simUpdate]; [self invalidateIntrinsicContentSize]; }
-- (void)setTitle:(NSString *)t forState:(UIControlState)s { _titles[@(s)] = t; [self simNew]; }
+- (void)setTitle:(NSString *)t forState:(UIControlState)s { if (t && [_titles[@(s)] isEqualToString:t]) return; _titles[@(s)] = t; [self simNew]; }
 - (void)setAttributedTitle:(NSAttributedString *)t forState:(UIControlState)s { _rich[@(s)] = t; [self simNew]; }
 - (void)setTitleColor:(UIColor *)c forState:(UIControlState)s { _colors[@(s)] = c; [self simUpdate]; }
-- (void)setImage:(UIImage *)i forState:(UIControlState)s { _images[@(s)] = i; [self simNew]; }
+- (void)setImage:(UIImage *)i forState:(UIControlState)s { if (i && _images[@(s)] == i) return; _images[@(s)] = i; [self simNew]; }
 - (void)setBackgroundImage:(UIImage *)i forState:(UIControlState)s { _backs[@(s)] = i; [self simNew]; }
 - (void)setPreferredSymbolConfiguration:(UIImageSymbolConfiguration *)c forImageInState:(UIControlState)s { _symbols[@(s)] = c; [self simNew]; }
 - (NSString *)titleForState:(UIControlState)s { return _titles[@(s)]; }

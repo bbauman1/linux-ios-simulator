@@ -4,7 +4,28 @@ import Foundation
 @_spi(Host) import SwiftUI
 
 /// Runs on the engine's thread when a frame is drawn.
-private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(OpaquePointer(link)) }
+private func present(_ link: UnsafeMutableRawPointer?) {
+    lastDrawn = ProcessInfo.processInfo.systemUptime
+    _ = simlink_end_frame(OpaquePointer(link))
+}
+/// When the engine was done with the last frame. The main thread looks at it after waiting for that frame.
+nonisolated(unsafe) private var lastDrawn = 0.0
+
+/// With SIM_FRAME_TIMES set to a number, prints the same line as UIKit's host (SIMViewer.m) after every so many frames.
+@MainActor private struct FrameTimes {
+    private let every = min(max(ProcessInfo.processInfo.environment["SIM_FRAME_TIMES"].flatMap { Int($0) } ?? 0, 0), 1000)
+    private var frames: [[Double]] = []
+    var isOn: Bool { every > 0 }
+    /// `send` is how long the app still waited for the frame before, and `draw` how long the engine took for that.
+    mutating func add(layout: Double, draw: Double, send: Double) {
+        frames.append([layout, draw, send, layout + send].map { $0 * 1000 })
+        guard frames.count >= every else { return }
+        let sorted = (0..<4).map { part in frames.map { $0[part] }.sorted() }, n = frames.count
+        let values = sorted.map { $0[n / 2] } + [sorted[3][n * 95 / 100], sorted[3][n - 1]]
+        fputs(String(format: "%d frames, ms: layout %.1f, draw %.1f, send %.1f, whole %.1f, 95%% %.1f, slowest %.1f\n", n, values[0], values[1], values[2], values[3], values[4], values[5]), stderr)
+        frames = []
+    }
+}
 
 /// Runs an app live in the viewer: input comes from its socket, and frames, the accessibility
 /// tree and "now idle" replies go back. The protocol is in viewer/PROTOCOL.md.
@@ -29,6 +50,7 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
     private var second: (id: Int64, place: CGPoint, start: CGSize, middle: CGPoint)?
     private var turn = 0.0  // of the second finger around the first, in radians
     private var lastFrame = 0.0
+    private var frameTimes = FrameTimes(), startedAt = 0.0, lastDraw = 0.0
 
     init(makeRootView: @escaping () -> AnyView) {
         self.makeRootView = makeRootView
@@ -85,8 +107,11 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
             tree = animator.frame(at: time)
         }
         // The layout above went on while the last frame was drawn.
-        let barChanged = finishFrame()
-        if let tree { start(tree, isMoving: true) } else if barChanged || needsSettling {
+        let laidOut = now(), barChanged = finishFrame(), waited = now()
+        if let tree {
+            start(tree, isMoving: true)
+            if frameTimes.isOn { frameTimes.add(layout: laidOut - time + now() - waited, draw: lastDraw, send: waited - laidOut) }
+        } else if barChanged || needsSettling {
             // Pictures that moved were drawn near their places. Now that they rest, they get the exact ones.
             start(animator.frame(at: time), isMoving: false)
         }
@@ -105,6 +130,7 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         guard let last = started else { return false }
         sr_drawing_wait()
         started = nil
+        lastDraw = max(lastDrawn - startedAt, 0)
         needsSettling = last.movedPictures.map { sr_moved_picture_count() != $0 } ?? false
         // If the bar itself ever made it change back and forth, that ends here.
         if redraws < 3, statusBar.changes(with: last.pixels, bytesPerRow: last.bytesPerRow, scale: scale) { redraws += 1; return true }
@@ -117,6 +143,7 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         let gray = isDark ? 0.0 : 1.0, width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
         guard let pixels = simlink_begin_frame(link, Int32(width), Int32(height)) else { return }
         started = (pixels, width * 4, isMoving ? sr_moved_picture_count() : nil)
+        startedAt = now()
         drawing.start(tree, into: pixels, width: width, height: height, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw, done: present, user: UnsafeMutableRawPointer(link))
     }
 
