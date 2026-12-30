@@ -396,9 +396,9 @@ template <uint32_t Format, class P> TM_IN F4 texels(P p) {
   }
   return o;
 }
-template <uint32_t Format, int Bytes, bool Smooth> __attribute__((noinline)) static void look_up(const TMTexture *t, const i8 *x, const i8 *y, const f8 *f, F4 *out) {
-  const uint8_t *base = t->bytes[0];
-  const size_t stride = t->stride[0];
+template <uint32_t Format, int Bytes, bool Smooth> __attribute__((noinline)) static void look_up(const TMTexture *t, int level, const i8 *x, const i8 *y, const f8 *f, F4 *out) {
+  const uint8_t *base = t->bytes[level];
+  const size_t stride = t->stride[level];
   auto row = [&](int a, int b) { return texels<Format>([&](int i) { return base + (size_t)y[b][i] * stride + (size_t)x[a][i] * Bytes; }); };
   if constexpr (!Smooth) *out = row(0, 0);
   else {
@@ -419,30 +419,60 @@ TM_IN bool wrapped(i8 &i, int n, int mode) {
   for (int k = 0; k < L; k++) i[k] = metal::tm_wrap(i[k], n, mode);
   return !any_of(i < 0);
 }
-// Level 0 of a plain picture. False where that isn't enough.
-__attribute__((noinline)) static bool sample8(const TMTexture *t, const TMSampler &s, f8 x, f8 y, F4 *out) {
+// One level of a plain picture. False where that isn't enough.
+__attribute__((noinline)) static bool sample8(const TMTexture *t, const TMSampler &s, f8 x, f8 y, F4 *out, int level, bool smooth) {
   if (!t || !t->levels || t->swizzled || t->volume) return false;
-  const int w = t->width[0], h = t->height[0];
+  const int w = t->width[level], h = t->height[level];
   if (!s.pixels) x *= (float)w, y *= (float)h;
   x = vmin(vmax(x, -1e6f), 1e6f), y = vmin(vmax(y, -1e6f), 1e6f);
-  const bool smooth = s.mag;
   f8 f[2] = {0, 0};
   if (smooth) x -= 0.5f, y -= 0.5f;
   const f8 lowX = vfloor(x), lowY = vfloor(y);
   i8 i[2] = {__builtin_convertvector(lowX, i8), 0}, j[2] = {__builtin_convertvector(lowY, i8), 0};
   if (smooth) f[0] = x - lowX, f[1] = y - lowY, i[1] = i[0] + 1, j[1] = j[0] + 1;
   if (!wrapped(i[0], w, s.s) || !wrapped(j[0], h, s.t) || (smooth && (!wrapped(i[1], w, s.s) || !wrapped(j[1], h, s.t)))) return false;
-#define TM_FORMAT(N, BYTES) case N: if (smooth) look_up<N, BYTES, true>(t, i, j, f, out); else look_up<N, BYTES, false>(t, i, j, f, out); return true;
+#define TM_FORMAT(N, BYTES) case N: if (smooth) look_up<N, BYTES, true>(t, level, i, j, f, out); else look_up<N, BYTES, false>(t, level, i, j, f, out); return true;
   switch (t->format) {
     TM_FORMAT(70, 4) TM_FORMAT(71, 4) TM_FORMAT(80, 4) TM_FORMAT(81, 4) TM_FORMAT(10, 1) TM_FORMAT(25, 2) TM_FORMAT(65, 4) TM_FORMAT(115, 8) TM_FORMAT(55, 4) TM_FORMAT(105, 8) TM_FORMAT(125, 16)
   }
 #undef TM_FORMAT
   return false;
 }
+// With the level of detail that each pixel wants, as in tm_look
+__attribute__((noinline)) static bool detailed8(const TMTexture *t, const TMSampler &s, f8 x, f8 y, f8 lod, F4 *out) {
+  if (!t || !t->levels) return false;
+  lod = vmax(lod, (f8)(s.lodMin / 128.f));
+  const i8 less = (i8)(lod > 0);
+  if (s.min != s.mag && any_of(less) && any_of(~less)) return false;
+  const bool smooth = any_of(less) ? s.min : s.mag;
+  if (!s.mip || t->levels == 1) return sample8(t, s, x, y, out, 0, smooth);
+  if (s.lodMax) lod = vmin(lod, (f8)((s.lodMax - 1) / 128.f));
+  const int most = t->levels - 1;
+  lod = vmin(vmax(lod, (f8)0.f), (f8)(float)most);
+  const i8 l = __builtin_convertvector(s.mip == 2 ? lod : lod + 0.5f, i8);
+  f8 f = s.mip == 2 ? lod - __builtin_convertvector(l, f8) : (f8)0.f;
+  const int first = __builtin_reduce_min(l), last = __builtin_reduce_max(l);
+  if (last - first > 3) return false;
+  F4 all(0.f);
+  for (int k = first; k <= last + 1 && k <= most; k++) {
+    const f8 share = (f8)((i8)((f8)(1 - f)) & (i8)(l == k)) + (f8)((i8)f & (i8)(l == k - 1));
+    if (!any_of((i8)(share > 0))) continue;
+    F4 c;
+    if (!sample8(t, s, x, y, &c, k, smooth)) return false;
+    for (int n = 0; n < 4; n++) all.v[n] = all.v[n].v + c.v[n].v * share;
+  }
+  *out = all;
+  return true;
+}
+// Whether the eight pixels are a block of four by two. Then each has its neighbors for derivatives and levels of detail.
+static thread_local bool tm_quads;
+template <class T, TM_WHEN(of<T>::any)> TM_IN T dfdx(const T &a) { T o; for (int k = 0; k < of<T>::N; k++) { const f8 v = at<F>(a, k).v; put(o, k, F(__builtin_shufflevector(v, v, 1, 1, 3, 3, 5, 5, 7, 7) - __builtin_shufflevector(v, v, 0, 0, 2, 2, 4, 4, 6, 6))); } return o; }
+template <class T, TM_WHEN(of<T>::any)> TM_IN T dfdy(const T &a) { T o; for (int k = 0; k < of<T>::N; k++) { const f8 v = at<F>(a, k).v; put(o, k, F(__builtin_shufflevector(v, v, 4, 5, 6, 7, 4, 5, 6, 7) - __builtin_shufflevector(v, v, 0, 1, 2, 3, 0, 1, 2, 3))); } return o; }
+template <class T, TM_WHEN(of<T>::any)> TM_IN T fwidth(const T &a) { return fabs(dfdx(a)) + fabs(dfdy(a)); }
 __attribute__((noinline)) static bool read8(const TMTexture *t, u8 x, u8 y, F4 *out) {
   if (!t || !t->levels || t->swizzled || t->volume || any_of((i8)(x >= t->width[0]) | (i8)(y >= t->height[0]))) return false;
   const i8 i[2] = {(i8)x, 0}, j[2] = {(i8)y, 0};
-#define TM_FORMAT(N, BYTES) case N: look_up<N, BYTES, false>(t, i, j, nullptr, out); return true;
+#define TM_FORMAT(N, BYTES) case N: look_up<N, BYTES, false>(t, 0, i, j, nullptr, out); return true;
   switch (t->format) {
     TM_FORMAT(70, 4) TM_FORMAT(71, 4) TM_FORMAT(80, 4) TM_FORMAT(81, 4) TM_FORMAT(10, 1) TM_FORMAT(25, 2) TM_FORMAT(65, 4) TM_FORMAT(115, 8) TM_FORMAT(55, 4) TM_FORMAT(105, 8) TM_FORMAT(125, 16)
   }
@@ -482,19 +512,30 @@ template <access A> struct texture2d<F, A> {
   const TMTexture *t;
   TM_IN texture2d(const TMTexture *t) : t(t) {}
   TM_IN F4 sample(const sampler &s, const V<F, 2> &p) const {
+    if (tm_quads) return detailed(s, p, detail(s, p, 0.f));
     F4 o;
-    if (__builtin_expect(sample8(t, s.v, p.x.v, p.y.v, &o), 1)) return o;
+    if (__builtin_expect(sample8(t, s.v, p.x.v, p.y.v, &o, 0, s.v.mag), 1)) return o;
     const metal::texture2d<float> m{t};
     return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}); });
   }
-  TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const level &l) const {
-    F4 o;
-    if (__builtin_expect(!any_of((i8)(l.v.v > 0)) && sample8(t, s.v, p.x.v, p.y.v, &o), 1)) return o;
-    const metal::texture2d<float> m{t};
-    return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}, metal::level(l.v.v[i])); });
+  __attribute__((noinline)) f8 detail(const sampler &s, const V<F, 2> &p, f8 bias) const {
+    if (!t) return 0;
+    const V<F, 2> size = s.v.pixels ? make<V<F, 2>>(1.f) : make<V<F, 2>>(F((float)t->width[0]), F((float)t->height[0])), x = dfdx(p) * size, y = dfdy(p) * size;
+    return 0.5f * log2(F(vmax(vmax(dot(x, x).v, dot(y, y).v), (f8)1e-12f))).v + bias;
   }
-  TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const bias &b) const { const metal::texture2d<float> m{t}; return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}, metal::bias(b.v.v[i])); }); }
-  template <class... O> TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const O &...o) const { const metal::texture2d<float> m{t}; return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}, o...); }); }
+  TM_IN F4 detailed(const sampler &s, const V<F, 2> &p, const f8 &lod) const {
+    F4 o;
+    if (__builtin_expect(detailed8(t, s.v, p.x.v, p.y.v, lod, &o), 1)) return o;
+    const metal::texture2d<float> m{t};
+    return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}, metal::level(lod[i])); });
+  }
+  TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const level &l) const { return detailed(s, p, l.v.v); }
+  TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const bias &b) const { return detailed(s, p, tm_quads ? detail(s, p, b.v.v) : b.v.v); }
+  template <class... O> TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const O &...o) const {
+    if (tm_quads) tm_apart();
+    const metal::texture2d<float> m{t};
+    return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}, o...); });
+  }
   TM_IN F4 read(const V<U, 2> &p) const {
     F4 o;
     if (__builtin_expect(read8(t, p.x.v, p.y.v, &o), 1)) return o;

@@ -1114,7 +1114,7 @@ class Library:
             stores += f" depths[i] = {depth};"
         if mask:
             stores += f" if (!({mask} >> s->sample & 1)) live[i] = 0;"
-        eight = derived != "always" and not reads and not depth and not mask and "<" not in self.call and not (self.constants or self.computed)
+        eight = not reads and not depth and not mask and "<" not in self.call and not (self.constants or self.computed)
         text = f"static void {'tm_one_' if eight else 'tm_f_'}{name}(const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live) {{\n{self.prepare()}{vertices}"
         if reads:
             text += "  auto before = [&](int X) { return s->before + (X < s->x ? 0 : X - s->x >= s->count ? s->count - 1 : X - s->x) * 8 * 4; };\n"
@@ -1142,9 +1142,9 @@ class Library:
         text += "  tm_now.levels = false;\n}\n"
         if eight:
             self.shaders[name] = (result, parameters)
-            text += (f'extern "C" __attribute__((weak)) void TM_FILE(tm_eight_{name})(const TMArguments *, const TMSpan *, volatile int *, float *, uint8_t *);\n'
+            text += (f'extern "C" __attribute__((weak)) void TM_FILE(tm_eight_{name})(const TMArguments *, const TMSpan *, volatile int *, float *, uint8_t *, bool);\n'
                      f"static void tm_f_{name}(const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live) {{\n"
-                     f"  if (TM_FILE(tm_eight_{name}) && s->count >= 8 && !({' || '.join(levels) or 'false'})) tm_fragments(TM_FILE(tm_eight_{name}), tm_one_{name}, a, s, colors, depths, live);\n"
+                     f"  if (TM_FILE(tm_eight_{name}) && s->count >= 8) tm_fragments(TM_FILE(tm_eight_{name}), tm_one_{name}, a, s, colors, depths, live, {'true' if derived == 'always' else ' || '.join(levels) or 'false'});\n"
                      f"  else tm_one_{name}(a, s, colors, depths, live);\n}}\n")
         return text, f'{{"{name}", TMFragment, 0, -1, -1, nullptr, {targets}, {int(bool(depth))}, tm_f_{name}, .more = &tm_more_{name}}}'
 
@@ -1522,7 +1522,7 @@ class Library:
             elif "front_facing" in found:
                 call.append("B((bool)s.front)")
             elif "point_coord" in found:
-                call.append("V<F, 2>((x - s.pointX) / s.pointSize, F((s.y + .5f - s.pointY) / s.pointSize))")
+                call.append("V<F, 2>((x - s.pointX) / s.pointSize, F((y - s.pointY) / s.pointSize))")
             elif self.uniform(found, rest, kind, k, call, structs) is not None:
                 before += self.uniform_text
             elif "buffer" in found and "constant" in rest and re.fullmatch(r"(float|int|uint)[234]?", kind[0]) and "*" in rest and len(kind) == 2:
@@ -1543,16 +1543,30 @@ class Library:
             before += "".join(f"  const tm_plain::{stage} *v{k} = (const tm_plain::{stage} *)s.vertices[{k}];\n" for k in range(3))
         body = re.sub(r"\bdiscard_fragment\s*\(\s*\)", "discard_fragment()", body)
         gone = "discard_fragment()" in body or "tm_discard" in body
+        square = ""
+        if words & {"sample", "dfdx", "dfdy", "fwidth"}:
+            # Blocks of four by two pixels, of which this row's four count
+            square = ("  tm_quads = quads;\n  if (quads) {\n    const int upper = s.y & 1;\n    for (int i = *done; i < s.count;) {\n      *done = i;\n"
+                      "      const int from = i - ((s.x + i) & 1), at = i - from, n = 4 - at < s.count - i ? 4 - at : s.count - i;\n      int some = 0;\n      for (int k = 0; k < n; k++) some |= live[i + k];\n"
+                      "      if (!some) { *done = i += n; continue; }\n" + ("      tm_gone = 0;\n" if gone else "") +
+                      "      const f8 dx = (f8){0, 1, 2, 3, 0, 1, 2, 3} + (float)from, dy = (f8){0, 0, 0, 0, 1, 1, 1, 1} - (float)upper, x = dx + (float)s.x + .5f, y = dy + (float)s.y + .5f, iw = s.w + s.wX * dx + s.wY * dy, u = 1 / iw;\n"
+                      "      const f8 w[3] = {(s.weight[0] + s.weightX[0] * dx + s.weightY[0] * dy) * u, (s.weight[1] + s.weightX[1] * dx + s.weightY[1] * dy) * u, (s.weight[2] + s.weightX[2] * dx + s.weightY[2] * dy) * u};\n"
+                      "      const V<F, 4> place{F(x), F(y), F(s.z + s.zX * dx + s.zY * dy), F(iw)};\n      (void)w, (void)place;\n"
+                      f"{inputs}      const auto r = {name}({', '.join(call)});\n      alignas(32) float all[8 * 4 * targets];\n"
+                      + "".join(f"      color(all, targets, {n}, {v});\n" for n, v in outputs)
+                      + "      memcpy(colors + i * targets * 4, all + (upper * 4 + at) * targets * 4, n * targets * 16);\n"
+                      + ("      for (int k = 0; k < n; k++) if (tm_gone[upper * 4 + at + k]) live[i + k] = 0;\n" if gone else "")
+                      + "      *done = i += n;\n    }\n    return;\n  }\n")
         return ('#include "tapsim_metal_wide_draw.h"\n#include "tapsim_metal_describe.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
                 "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
                 + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)
-                + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const TMSpan *given, volatile int *done, float *colors, uint8_t *live) {{\n'
-                f"  const TMSpan s = *given;\n  const f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  constexpr int targets = {targets};\n{before}"
+                + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const TMSpan *given, volatile int *done, float *colors, uint8_t *live, bool quads) {{\n'
+                f"  const TMSpan s = *given;\n  const f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  constexpr int targets = {targets};\n{before}" + square +
                 "  for (int i = *done; i + 8 <= s.count; i += 8) {\n    *done = i;\n    uint64_t some;\n    memcpy(&some, live + i, 8);\n    if (!some) { *done = i + 8; continue; }\n"
                 + ("    tm_gone = 0;\n" if gone else "") +
-                "    const f8 dx = lane + (float)i, x = lane + (float)(s.x + i) + .5f, iw = s.w + s.wX * dx, u = 1 / iw;\n"
+                "    const float y = s.y + .5f;\n    const f8 dx = lane + (float)i, x = lane + (float)(s.x + i) + .5f, iw = s.w + s.wX * dx, u = 1 / iw;\n"
                 "    const f8 w[3] = {(s.weight[0] + s.weightX[0] * dx) * u, (s.weight[1] + s.weightX[1] * dx) * u, (s.weight[2] + s.weightX[2] * dx) * u};\n"
-                "    const V<F, 4> place{F(x), F(s.y + .5f), F(s.z + s.zX * dx), F(iw)};\n    (void)w, (void)place;\n"
+                "    const V<F, 4> place{F(x), F(y), F(s.z + s.zX * dx), F(iw)};\n    (void)w, (void)place;\n"
                 f"{inputs}    const auto r = {name}({', '.join(call)});\n"
                 + "".join(f"    color(colors + i * targets * 4, targets, {n}, {v});\n" for n, v in outputs)
                 + ("    for (int k = 0; k < 8; k++) if (tm_gone[k]) live[i + k] = 0;\n" if gone else "")

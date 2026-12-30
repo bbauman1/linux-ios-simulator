@@ -8,11 +8,11 @@
 typedef void (*TMEight)(const TMEffectSpan *, volatile int *, float *);
 typedef void (*TMOrdinary)(const TMEffectSpan *, float *);
 extern "C" void tm_rows(TMEight, TMOrdinary, const TMEffectSpan *, float *);
-typedef void (*TMEightFragments)(const TMArguments *, const TMSpan *, volatile int *, float *, uint8_t *);
+typedef void (*TMEightFragments)(const TMArguments *, const TMSpan *, volatile int *, float *, uint8_t *, bool quads);
 typedef void (*TMOrdinaryFragments)(const TMArguments *, const TMSpan *, float *, float *, uint8_t *);
 typedef void (*TMEightThreads)(const TMArguments *, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *);
 extern "C" uint32_t tm_threads8(TMEightThreads, void (*one)(void *, uint32_t), void *, const TMArguments *, const uint32_t *, const uint32_t *, const uint32_t *, const uint32_t *, const uint32_t *, const uint32_t *, uint32_t first, uint32_t count);
-extern "C" void tm_fragments(TMEightFragments, TMOrdinaryFragments, const TMArguments *, const TMSpan *, float *, float *, uint8_t *);
+extern "C" void tm_fragments(TMEightFragments, TMOrdinaryFragments, const TMArguments *, const TMSpan *, float *, float *, uint8_t *, bool quads);
 extern "C" __attribute__((noreturn)) void tm_leave();
 namespace metal {
 static float tm_from_half(uint16_t h) {

@@ -56,7 +56,7 @@ kernel void gaps(device float *o [[buffer(0)]]) {\n\
   vec<float, 2> size(6, 7), other(1, 2); o[10] = size.x * size.y; float2 p(1, 2), q(3, 4); ulong far = ulong(3) << 40; o[13] = metal::precise::divide(q.y, p.y) + fast::divide(6.0, 2.0); o[14] = float(max(far, ulong(5)) >> 40) + other.y; matrix<float, 2, 2> m = { { 1, 2 }, { 3, 4 } }; o[11] = m[1][0]; o[12] = lib::zero(5.0) + lib::zero(5);\n\
 }\n";
 
-// Color functions run on eight pixels at once. dfdx keeps the second one of each pair at one pixel.
+// Color functions run on eight pixels at once. One that asks for the triangle's number runs one pixel at a time.
 static NSString *const Pairs = @"\
 #include <metal_stdlib>\n\
 using namespace metal;\n\
@@ -68,7 +68,7 @@ float4 work(O in, constant U &u, texture2d<float> t, sampler s) {\n\
   float4 c = t.sample(s, in.uv); float light = saturate(dot(normalize(float3(in.normal)), u.light)); float2 cell = floor(in.uv * 7); if (cell.x == 3 && cell.y > 2) c.rgb = c.bgr * 0.5;\n\
   c += u.weights[1] * float4(in.position.xy * 0.001, sin(in.uv.x * 9), 0) + 0.01 * in.tone; c = u.turn * c * light; return u.gray ? float4(c.g) : mix(c, float4(u.tint), 0.2); }\n\
 fragment float4 eight(O in [[stage_in]], constant U &u [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return work(in, u, t, s); }\n\
-fragment float4 single(O in [[stage_in]], constant U &u [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return work(in, u, t, s) + 0 * dfdx(in.uv.x); }\n";
+fragment float4 single(O in [[stage_in]], constant U &u [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], uint id [[primitive_id]]) { return work(in, u, t, s) + 0 * float(id); }\n";
 
 // Pixels that go different ways, in every kind of statement. `eightN` and `singleN` do the same.
 // The middle of the picture is a little off zero: there, the last digit of a coordinate would decide which way a pixel goes.
@@ -87,7 +87,7 @@ static float inner(float2 p) { float s = 0; for (int i = 0; i < 5; i++) { if (i 
 static float mixed(float2 p) { int cell = int(floor((p.x + 2) * 1.99)); float v = table[clamp(cell, 0, 3)]; float2 q = p; if (p.x > p.y) { float t = q.x; q.x = q.y; q.y = t; v += 0.2; { float v = 3; v += q.x; q.x = v; } } else v *= p.y > 0 ? 2.0 : p.x > -1 ? 0.5 : 0.25; for (float x = abs(p.x); x > 0.3; x *= 0.6) { v += 0.05; q.x += x * 0.1; if (q.x > 2) return v; } bool side = p.x > 0 || q.y < 0; if (!side) { v = 1 - v; } return v + q.x * 0.1; }\n\
 static float4 way(float2 p, int which) { if (which == 0) return float4(early(p, 0.7), 1); if (which == 1) return float4(loops(p), 0, 0, 1); if (which == 2) { Hit h = march(p); return float4(h.at.z, h.far, h.steps * 0.1, h.at.x); } if (which == 3) return float4(inner(p), 0, 1, 1); return float4(mixed(p), 1, 0, 1); }\n\
 fragment float4 eight(O in [[stage_in]], constant int &w [[buffer(0)]]) { return way(in.uv, w); }\n\
-fragment float4 single(O in [[stage_in]], constant int &w [[buffer(0)]]) { return way(in.uv, w) + 0 * dfdx(in.uv.x); }\n";
+fragment float4 single(O in [[stage_in]], constant int &w [[buffer(0)]], uint id [[primitive_id]]) { return way(in.uv, w) + 0 * float(id); }\n";
 
 static NSString *const Threads = @"\
 #include <metal_stdlib>\n\
@@ -97,6 +97,16 @@ kernel void reads(texture2d<float> a [[texture(0)]], texture2d<float, access::wr
 kernel void ways(texture2d<float, access::sample> a [[texture(0)]], texture2d<float, access::write> to [[texture(1)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]]) { constexpr sampler m(filter::linear, address::repeat); if (at.x % 5 == 3) return; float2 p = (float2(at) + 0.37) / s.size; if (at.y > 9) { to.write(float4(p, 0.1, 1), at); return; } float v = 0; for (int i = 0; i < s.most; i++) { v += a.sample(m, p * float(i + 1), level(0)).x; if (v > 1.51) break; } if (p.x > 0.5) to.write(float4(v * 0.25), uint2(at.x, at.y)); else to.write(float4(1 - v * 0.25, p.x, p.y, 0.5), at); }\n\
 kernel void numbers(device float *f [[buffer(0)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]], uint2 all [[threads_per_grid]]) { uint i = at.y * all.x + at.x; if (i % 3 == 1) f[i] = sin(float(i) * 0.1) * s.k; else if (i % 7 == 2) return; f[i] += float(i); if (at.x > 40) f[i] *= 2; }\n\
 kernel void pairs_(device float2 *f [[buffer(0)]], uint2 at [[thread_position_in_grid]]) { f[at.y * 97 + at.x] = float2(at) * 0.5 + f[at.y * 97 + at.x].yx; }\n";
+
+static NSString *const Slopes = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+struct O { float4 position [[position]]; float2 uv; float light; };\n\
+vertex O floor_(uint id [[vertex_id]], uint n [[instance_id]]) { O o; float2 p = float2(id & 1, id >> 1) * 2 - 1; float w = 1.3 + p.y; o.position = float4(p.x * (1 + 0.2 * n), p.y * 0.9 * w + 0.1 * p.x, (0.3 + 0.1 * n + 0.2 * p.x) * w, w); o.uv = p * 3.1 + float(n) * 0.3; o.light = p.x; return o; }\n\
+static float4 work(O in, int which, texture2d<float> t, sampler s) { if (which == 0) return t.sample(s, in.uv); if (which == 1) return float4(fwidth(in.uv.x) * 4, abs(dfdy(in.uv)) * 4, 1); if (which == 2) { float2 g = abs(fract(in.uv) - 0.5) / fwidth(in.uv); return float4(1 - min(min(g.x, g.y), 1.0)); }\n\
+  if (which == 3) { if (in.light > 0.7) discard_fragment(); return t.sample(s, in.uv, bias(0.8)) * 0.7; } return t.sample(s, in.uv * 0.5, level(1.4)) * 0.5 + 0.5 * t.sample(s, in.uv * 2); }\n\
+fragment float4 eight(O in [[stage_in]], constant int &w [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return work(in, w, t, s); }\n\
+fragment float4 single(O in [[stage_in]], constant int &w [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], uint id [[primitive_id]]) { return work(in, w, t, s) + 0 * float(id); }\n";
 
 typedef struct { float p[2], z, w; } In;
 static id<MTLDevice> device;
@@ -441,6 +451,53 @@ int main(void) {
       else if (target == 2) for (int i = 0; i < W * H * 4; i++) bad += fabsf(((float *)px[0])[i] - ((float *)px[1])[i]) > 2e-3f, different += ((float *)px[1])[i] != ((float *)px[1])[i % 4];
       else for (int i = 0; i < W * H * toBytes[target] / 2; i++) bad += abs(((uint16_t *)px[0])[i] - ((uint16_t *)px[1])[i]) > 8 && ((((uint16_t *)px[1])[i] & 0x7fff) > 0x1c00), different += ((uint16_t *)px[1])[i] != ((uint16_t *)px[1])[i % 4];
       if (bad > 3 || different < W * H / 4) printf("pair %d: %d wrong, %d drawn\n", k, bad, different), wrong++;
+    }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // Slopes and smaller levels of a texture, with one and four samples, depth, and two floors that cross
+    NSError *error = nil;
+    id<MTLLibrary> slopes = [device newLibraryWithSource:Slopes options:nil error:&error];
+    if (!slopes) printf("%s\n", error.localizedDescription.UTF8String);
+    enum { W = 75, H = 58 };
+    MTLTextureDescriptor *leveled = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm_sRGB width:32 height:32 mipmapped:YES];
+    id<MTLTexture> t = [device newTextureWithDescriptor:leveled];
+    for (int l = 0; l < 6; l++) {
+      uint8_t raw[32 * 32 * 4];
+      for (int i = 0; i < 32 * 32 * 4; i++) raw[i] = i % 4 == 3 ? 255 : (i / 4 + i / 128 + i % 4 * 5 + l) % 9 * 28 / (l + 1);
+      [t replaceRegion:MTLRegionMake2D(0, 0, 32 >> l, 32 >> l) mipmapLevel:l withBytes:raw bytesPerRow:(32 >> l) * 4];
+    }
+    int wrong = 0;
+    for (int k = 0; k < 60; k++) {
+      int which = k % 5, samples = k / 5 % 2 ? 4 : 1, mips = k / 10 % 3;
+      const MTLPixelFormat format = k / 10 % 2 ? MTLPixelFormatBGRA8Unorm_sRGB : MTLPixelFormatRGBA8Unorm;
+      static uint8_t px[2][W * H * 4];
+      for (int one = 0; one < 2; one++) {
+        MTLSamplerDescriptor *how = [MTLSamplerDescriptor new];
+        how.minFilter = k / 30 ? MTLSamplerMinMagFilterNearest : MTLSamplerMinMagFilterLinear, how.magFilter = MTLSamplerMinMagFilterLinear, how.mipFilter = (MTLSamplerMipFilter)mips;
+        how.sAddressMode = how.tAddressMode = MTLSamplerAddressModeRepeat;
+        MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+        d.vertexFunction = [slopes newFunctionWithName:@"floor_"], d.fragmentFunction = [slopes newFunctionWithName:one ? @"single" : @"eight"];
+        d.colorAttachments[0].pixelFormat = format, d.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float, d.rasterSampleCount = samples;
+        d.colorAttachments[0].blendingEnabled = k % 3 == 2, d.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+        MTLDepthStencilDescriptor *nearer = [MTLDepthStencilDescriptor new];
+        nearer.depthCompareFunction = MTLCompareFunctionLess, nearer.depthWriteEnabled = YES;
+        id<MTLTexture> out = Target(format, W, H, 1), many = samples > 1 ? Target(format, W, H, samples) : out, depth = Target(MTLPixelFormatDepth32Float, W, H, samples);
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
+        pass.colorAttachments[0].texture = many, pass.colorAttachments[0].loadAction = MTLLoadActionClear, pass.colorAttachments[0].clearColor = MTLClearColorMake(.2, .4, .6, 1);
+        pass.colorAttachments[0].storeAction = samples > 1 ? MTLStoreActionMultisampleResolve : MTLStoreActionStore;
+        if (samples > 1) pass.colorAttachments[0].resolveTexture = out;
+        pass.depthAttachment.texture = depth, pass.depthAttachment.loadAction = MTLLoadActionClear, pass.depthAttachment.clearDepth = 1;
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:pass];
+        [e setRenderPipelineState:[device newRenderPipelineStateWithDescriptor:d error:NULL]]; [e setDepthStencilState:[device newDepthStencilStateWithDescriptor:nearer]];
+        [e setFragmentBytes:&which length:4 atIndex:0]; [e setFragmentTexture:t atIndex:0]; [e setFragmentSamplerState:[device newSamplerStateWithDescriptor:how] atIndex:0];
+        [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:2]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        [out getBytes:px[one] bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+      }
+      int bad = 0, different = 0;
+      for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 2, different += px[1][i] != px[1][i % 4];
+      if (bad > 8 || different < W * H / 2) printf("slope %d: %d wrong, %d drawn\n", k, bad, different), wrong++;
     }
     CHECK(wrong == 0);
   }
