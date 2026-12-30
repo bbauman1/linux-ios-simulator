@@ -1,32 +1,11 @@
 {
  "waiting": [
   {
-   "pr": 300,
-   "branch": "swiftui/merge",
-   "sha": "6a8e64e0679490bcdcee5e131d263032ed62b8a1",
-   "title": "Let styles cast shadows, draw the home indicator, and scroll charts as on iOS 27",
-   "since": 1798616118.2580767
-  },
-  {
    "pr": 304,
    "branch": "telegram/compare-fixes",
    "sha": "157f7658d6ee60771bce3f7836b56fc3738e7991",
    "title": "Fix status bar height, corner radii, masks, blur filters, tints and wide-gamut colours found by a pixel comparison",
    "since": 1798616750.313895
-  },
-  {
-   "pr": 298,
-   "branch": "uikit-bridge/core",
-   "sha": "71c1865c453f4186c65f5808548f28977fd680f2",
-   "title": "Run Ice Cubes from its unmodified project",
-   "since": 1798616853.2880297
-  },
-  {
-   "pr": 306,
-   "branch": "viewer/long-lists",
-   "sha": "73f360d166cef54d42742456e33431a5460cad6b",
-   "title": "Build only the rows of long lists that are near the screen",
-   "since": 1798617239.2778578
   },
   {
    "pr": 308,
@@ -36,18 +15,9 @@
    "since": 1798617415.9439397
   }
  ],
- "refused": {},
- "test": {
-  "by": "ac9554dc",
-  "prs": [
-   300,
-   304,
-   298,
-   306,
-   308
-  ],
-  "since": 1798617457.494796,
-  "beat": 1798617735.7624533
+ "refused": {
+  "300": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
