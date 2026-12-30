@@ -48,7 +48,6 @@ typedef NS_ENUM(NSInteger, UIProgressViewStyle) { UIProgressViewStyleDefault, UI
 @property(nullable, nonatomic, strong) UIColor *progressTintColor, *trackTintColor;
 @end
 typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorViewStyleMedium = 100, UIActivityIndicatorViewStyleLarge = 101 };
-/// Draws the spokes; they do not turn yet.
 @interface UIActivityIndicatorView : UIView
 - (instancetype)initWithActivityIndicatorStyle:(UIActivityIndicatorViewStyle)style;
 @property(nonatomic) UIActivityIndicatorViewStyle activityIndicatorViewStyle;

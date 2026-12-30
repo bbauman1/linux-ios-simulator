@@ -66,6 +66,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   [self setNeedsLayout];
   [self simPlaceBars];
   [_simBarOwner simContentScrolled:self];
+  [_simRefresh simFollow];
   if (_simBarOwner && (self.dragging || self.decelerating)) [self.simTabs simScrolled:self by:by];
   id<UIScrollViewDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(scrollViewDidScroll:)]) [d scrollViewDidScroll:self];
@@ -96,10 +97,11 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 - (UIEdgeInsets)adjustedContentInset {
   UIEdgeInsets i = _contentInset;
+  i.top += _simRefresh.simRoom;
   if (_contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) return i;
   UIEdgeInsets s = self.safeAreaInsets;
   BOOL all = _contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentAlways;
-  if (all || _contentSize.height > 0 || _alwaysBounceVertical) { i.top += s.top; i.bottom += MAX(s.bottom, _simKeyboardInset); }
+  if (all || _contentSize.height > 0 || _alwaysBounceVertical || _simRefresh) { i.top += s.top; i.bottom += MAX(s.bottom, _simKeyboardInset); }
   if (all || _contentSize.width > self.bounds.size.width || _alwaysBounceHorizontal) { i.left += s.left; i.right += s.right; }
   return i;
 }
@@ -113,6 +115,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 - (void)layoutSubviews {
   [super layoutSubviews];
+  [_simRefresh simFollow];
   [self simInsetsMayHaveChanged];  // Auto Layout moves the view without setFrame:
 }
 - (CGPoint)simMin { UIEdgeInsets i = self.adjustedContentInset; return CGPointMake(-i.left, -i.top - _simTopSlack); }
@@ -128,7 +131,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 - (BOOL)simCanScroll:(int)axis {
   CGPoint lo = self.simMin, hi = self.simMax;
-  return axis == 0 ? hi.x > lo.x || (_bounces && _alwaysBounceHorizontal) : hi.y > lo.y || (_bounces && _alwaysBounceVertical);
+  return axis == 0 ? hi.x > lo.x || (_bounces && _alwaysBounceHorizontal) : hi.y > lo.y || (_bounces && (_alwaysBounceVertical || _simRefresh));
 }
 
 #pragma mark Dragging
@@ -203,6 +206,19 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (_lock != 2 && [self simCanScroll:0]) o.x = [self simBand:_dragStart.x - t.x lo:lo.x hi:hi.x view:s.width];
   if (_lock != 1 && [self simCanScroll:1]) o.y = [self simBand:_dragStart.y - t.y lo:lo.y hi:hi.y view:s.height];
   [self simMoveTo:o];
+  [_simRefresh simDragged];
+}
+- (void)simKeepPlace:(void (^)(void))change {
+  change();
+  if (_dragging) { CGPoint u = [self simUnband:self.contentOffset], t = [_panGestureRecognizer translationInView:nil]; _dragStart = CGPointMake(u.x + t.x, u.y + t.y); }
+}
+- (void)simRefreshRoomChanged:(BOOL)back {
+  CGFloat rest = self.simMin.y;
+  _appliedInset = self.adjustedContentInset;
+  [self setNeedsLayout];
+  [_simRefresh simFollow];
+  if (_dragging) [self simKeepPlace:^{}];
+  else if (back && self.contentOffset.y < rest) [self setContentOffset:CGPointMake(self.contentOffset.x, rest) animated:YES];
 }
 - (void)simRelease:(CGPoint)finger {
   id<UIScrollViewDelegate> d = self.delegate;

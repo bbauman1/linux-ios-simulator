@@ -374,6 +374,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 - (void)setTintAdjustmentMode:(UIViewTintAdjustmentMode)m { if (m == _tintAdjustmentMode) return; _tintAdjustmentMode = m; [self simTintChangedAll]; }
 - (void)simTintChangedAll { [self tintColorDidChange]; for (UIView *v in _subviews) [v simTintChangedAll]; }
+- (UIColor *)simSetTint { return _tint; }
 - (UIColor *)simOwnTint { return _tint ?: _superview.simOwnTint; }
 - (UIColor *)tintColor {
   if (self.tintAdjustmentMode == UIViewTintAdjustmentModeDimmed) return [UIColor colorWithWhite:0.59 alpha:1];

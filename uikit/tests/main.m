@@ -2658,6 +2658,58 @@ static void TestBarAppearance(NSString *root) {
   CHECK([LabelWith(n.navigationBar, @"Inbox").textColor isEqual:UIColor.blueColor]);
   FreshRoot();
 }
+@interface Counter : NSObject
+@property(nonatomic) int n;
+- (void)count;
+@end
+@implementation Counter
+- (void)count { _n++; }
+@end
+static void TestRefresh(NSString *root) {
+  for (int large = 0; large < 2; large++) {
+    UITableViewController *page = [UITableViewController new];
+    RowsSource *rows = [RowsSource new];
+    page.tableView.dataSource = rows;
+    page.title = @"Inbox";
+    UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+    n.navigationBar.prefersLargeTitles = large;
+    gWindow.rootViewController = n; SIMHostAdvance(0.5);
+    UIRefreshControl *c = [UIRefreshControl new];
+    Counter *k = [Counter new];
+    [c addTarget:k action:@selector(count) forControlEvents:UIControlEventValueChanged];
+    page.refreshControl = c; SIMHostAdvance(0.1);
+    UITableView *t = page.tableView;
+    CGFloat rest = t.contentOffset.y;
+    CHECK(c.hidden && !c.refreshing);
+    // A short pull does nothing.
+    SIMHostSwipe(CGPointMake(200, 300), CGPointMake(200, 380), 0.3); SIMHostAdvance(1.5);
+    CHECK(k.n == 0 && t.contentOffset.y == rest, "%d %f", k.n, t.contentOffset.y);
+    SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(200, 300)); SIMHostAdvance(0.02);
+    CGFloat last = 0, jump = 0;
+    for (int i = 1; i <= 30; i++) {
+      SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, 300 + 8 * i)); SIMHostAdvance(0.016);
+      if (i > 3) jump = MAX(jump, fabs(t.contentOffset.y - last));
+      last = t.contentOffset.y;
+      if (i == 12) WriteOutput(root, large ? @"refresh-pulled-large" : @"refresh-pulled");
+    }
+    CHECK(k.n == 1 && c.refreshing && jump < 9, "%d %f", k.n, jump);
+    SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, 540)); SIMHostAdvance(1.5);
+    NEAR(t.contentOffset.y, rest - 60, 0.5);
+    CHECK(!c.hidden);
+    WriteOutput(root, large ? @"refresh-running-large" : @"refresh-running");
+    [c endRefreshing]; SIMHostAdvance(1);
+    NEAR(t.contentOffset.y, rest, 0.5);
+    CHECK(c.hidden && k.n == 1);
+    // Started by the app: the room is there, but nothing scrolls.
+    [c beginRefreshing]; SIMHostAdvance(0.2);
+    CHECK(t.contentOffset.y == rest && k.n == 1);
+    [t setContentOffset:CGPointMake(0, rest - 60) animated:NO];
+    page.refreshControl = nil; SIMHostAdvance(1);
+    NEAR(t.contentOffset.y, rest, 0.5);
+    CHECK(c.superview == nil);
+  }
+  FreshRoot();
+}
 static void TestTextInput(void) {
   UIView *root = FreshRoot();
   UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 200, 200)];
@@ -3004,7 +3056,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestTextInput(); TestMoreNames(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }
