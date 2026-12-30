@@ -2,7 +2,8 @@
 # Gets the Swift compiler that knows Objective-C, for apps that contain Objective-C, and writes <.sim folder>/objc/toolchain.json.
 # simbuild runs it when a build needs that compiler. Setup doesn't, because it is large. Once all is there it only checks that.
 #   scripts/get-objc-compiler.sh [.sim folder]
-# TAPSIM_OBJC_COMPILER=<sim-swift-x86_64.tar.xz> uses a file instead of downloading.
+# In the ready-made tapsim it comes with UIKit, SwiftUI and the other frameworks compiled for it. In the repo they are compiled here.
+# TAPSIM_OBJC_COMPILER=<sim-swift-x86_64.tar.xz, or tapsim-objc-linux-x86_64.tar.zst for the ready-made one> uses a file instead of downloading.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd); sim=$(realpath "${1:-$root/.sim}"); to=$sim/objc; logs=$sim/logs
 # Each tapsim uses the compiler that it was tested with, so the version is fixed here. Empty until the first one is published.
@@ -16,30 +17,52 @@ say() { echo "$*" >&2; }
 mkdir -p "$to" "$logs"
 exec 9> "$to/lock"; flock 9  # two builds at once
 
-if [ -n "${TAPSIM_OBJC_COMPILER:-}" ]; then
-  want=$(sha256sum < "$TAPSIM_OBJC_COMPILER" | cut -d' ' -f1)
-else
-  want=$sha256
-fi
-have=$(cat "$to/sim-swift/.archive" 2> /dev/null || true)
-if [ -z "$want" ] && [ -z "$have" ]; then
-  say "The compiler for Objective-C can't be downloaded yet. Apps that are all Swift work without it."; exit 1
-fi
-
+local=${TAPSIM_OBJC_COMPILER:-} releases=https://github.com/${TAPSIM_REPO:-bbauman1/tapsim}/releases/download
 work=; trap '[ -z "$work" ] || rm -rf "$work"' EXIT
-if [ -n "$want" ] && [ "$have" != "$want" ]; then
-  work=$(mktemp -d "$to/new.XXXXXX"); package=${TAPSIM_OBJC_COMPILER:-$work/$file}
-  if [ -z "${TAPSIM_OBJC_COMPILER:-}" ]; then
-    say "Downloading the compiler for Objective-C, about 100 MB. This happens once"
-    curl -fsSL --retry 3 "https://github.com/bbauman1/tapsim/releases/download/$version/$file" -o "$package" ||
-      { say "Could not download the compiler for Objective-C"; exit 1; }
-    [ "$(sha256sum < "$package" | cut -d' ' -f1)" = "$want" ] || { say "The download is damaged. Try again"; exit 1; }
+no_download() { say "The compiler for Objective-C can't be downloaded yet. Apps that are all Swift work without it."; exit 1; }
+fetch() { # url, file
+  say "Downloading the compiler for Objective-C, 100 to 200 MB. This happens once"
+  curl -fsSL --retry 3 "$1" -o "$2" || { say "Could not download $1"; return 1; }
+}
+check() { [ "$(sha256sum < "$1" | cut -d' ' -f1)" = "$2" ] || { say "The download is damaged. Try again"; exit 1; }; }
+
+if [ ! -e "$root/compiler/overlay/build-uikit.sh" ]; then
+  # The ready-made tapsim. The package was built with exactly this version, whose name is also that of the release.
+  release=$(cat "$root/VERSION"); file=tapsim-objc-linux-x86_64.tar.zst
+  if [ "$(cat "$to/VERSION" 2> /dev/null)" != "$release" ]; then
+    work=$(mktemp -d "$to/new.XXXXXX"); package=${local:-$work/$file}
+    if [ -z "$local" ]; then
+      curl -fsSL --retry 3 "$releases/$release/$file.sha256" -o "$work/sum" || {
+        say "The release $release of tapsim has no compiler for Objective-C, or is no longer there. Install the newest tapsim and try again:"
+        say "  curl -fsSL https://github.com/${TAPSIM_REPO:-bbauman1/tapsim}/releases/latest/download/install.sh | bash"
+        say "Apps that are all Swift work without it."; exit 1; }
+      fetch "$releases/$release/$file" "$package" || exit 1
+      check "$package" "$(cut -d' ' -f1 "$work/sum")"
+    fi
+    say "Unpacking the compiler for Objective-C"
+    # Node can read zstd, which not every machine has a command for.
+    node -e '
+      const zlib = require("zlib"), window = { params: { [zlib.constants.ZSTD_d_windowLogMax]: 27 } };
+      require("stream").pipeline(require("fs").createReadStream(process.argv[1]), zlib.createZstdDecompress(window), process.stdout,
+        (error) => { if (error) { console.error(error.message); process.exit(1); } });' "$package" | tar -xf - -C "$work"
+    [ "$(cat "$work/objc/VERSION")" = "$release" ] || { say "This package is for tapsim $(cat "$work/objc/VERSION"), and this is $release"; exit 1; }
+    # VERSION goes last, so that nothing half done counts when this is stopped.
+    rm -rf "$to/VERSION" "$to/sim-swift" "$to/frameworks" "$to/toolchain.json"
+    mv "$work/objc/sim-swift" "$work/objc/frameworks" "$to/"; mv "$work/objc/VERSION" "$to/VERSION"
   fi
-  say "Unpacking the compiler for Objective-C"
-  tar -C "$work" -xf "$package"
-  echo "$want" > "$work/sim-swift/.archive"
-  # Moved into place whole, so that nothing half done stays when this is stopped.
-  rm -rf "$to/sim-swift" "$to/modules.stamp"; mv "$work/sim-swift" "$to/sim-swift"
+else
+  want=$sha256; [ -z "$local" ] || want=$(sha256sum < "$local" | cut -d' ' -f1)
+  have=$(cat "$to/sim-swift/.archive" 2> /dev/null || true)
+  [ -n "$want$have" ] || no_download
+  if [ -n "$want" ] && [ "$have" != "$want" ]; then
+    work=$(mktemp -d "$to/new.XXXXXX"); package=${local:-$work/$file}
+    [ -n "$local" ] || { fetch "$releases/$version/$file" "$package" || exit 1; check "$package" "$want"; }
+    say "Unpacking the compiler for Objective-C"
+    tar -C "$work" -xf "$package"
+    echo "$want" > "$work/sim-swift/.archive"
+    # Moved into place whole, so that nothing half done stays when this is stopped.
+    rm -rf "$to/sim-swift" "$to/modules.stamp"; mv "$work/sim-swift" "$to/sim-swift"
+  fi
 fi
 S=$to/sim-swift
 
