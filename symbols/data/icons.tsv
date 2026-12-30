@@ -224,6 +224,8 @@ backpack	match	backpack	Phosphor Icons 2.1.1 (MIT)
 backpack.fill	match	backpack	Phosphor Icons 2.1.1 (MIT)
 backward	match	rewind	Phosphor Icons 2.1.1 (MIT)
 backward.end	match	skip-back	Phosphor Icons 2.1.1 (MIT)
+backward.end.alt	match	skip_to_end	this project
+backward.end.alt.fill	match	skip_to_end	this project
 backward.end.fill	match	skip-back	Phosphor Icons 2.1.1 (MIT)
 backward.fill	match	rewind	Phosphor Icons 2.1.1 (MIT)
 backward.frame	match	skip-back	Phosphor Icons 2.1.1 (MIT)
@@ -736,6 +738,8 @@ flask	match	flask	Phosphor Icons 2.1.1 (MIT)
 flask.fill	match	flask	Phosphor Icons 2.1.1 (MIT)
 flip.horizontal	match	flip-horizontal	Phosphor Icons 2.1.1 (MIT)
 flip.horizontal.fill	match	flip-horizontal	Phosphor Icons 2.1.1 (MIT)
+flowchart	match	flowchart	this project
+flowchart.fill	match	flowchart	this project
 folder	match	folder	this project
 folder.badge.gearshape	match	folder, badge, gear	this project; Phosphor Icons 2.1.1 (MIT)
 folder.badge.minus	match	folder, badge, minus	this project; Phosphor Icons 2.1.1 (MIT)
@@ -756,6 +760,8 @@ football.fill	match	football	Phosphor Icons 2.1.1 (MIT)
 fork.knife	match	fork-knife	Phosphor Icons 2.1.1 (MIT)
 forward	match	fast-forward	Phosphor Icons 2.1.1 (MIT)
 forward.end	match	skip-forward	Phosphor Icons 2.1.1 (MIT)
+forward.end.alt	match	skip_to_end	this project
+forward.end.alt.fill	match	skip_to_end	this project
 forward.end.fill	match	skip-forward	Phosphor Icons 2.1.1 (MIT)
 forward.fill	match	fast-forward	Phosphor Icons 2.1.1 (MIT)
 forward.frame	match	skip-forward	Phosphor Icons 2.1.1 (MIT)
@@ -1454,6 +1460,8 @@ slider.horizontal.below.rectangle	match	slider_below	this project
 slider.vertical.3	match	sliders	Phosphor Icons 2.1.1 (MIT)
 smallcircle.filled.circle	match	small_filled_circle	this project
 smallcircle.filled.circle.fill	match	small_filled_circle	this project
+smiley	match	smiley	Phosphor Icons 2.1.1 (MIT)
+smiley.fill	match	smiley	Phosphor Icons 2.1.1 (MIT)
 snow	match	snowflake	Phosphor Icons 2.1.1 (MIT)
 snowflake	match	snowflake	Phosphor Icons 2.1.1 (MIT)
 soccerball	match	soccer-ball	Phosphor Icons 2.1.1 (MIT)
