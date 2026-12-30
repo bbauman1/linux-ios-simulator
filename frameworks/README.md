@@ -24,7 +24,7 @@ for another compiler.
 | CoreSpotlight | The index is kept in the app's folder, `CSSearchQuery` finds an app's own items with simple queries | A search page that shows them |
 | CoreMotion | Every type. As in Apple's simulator, no sensor is available | |
 | Vision | The older `VN` types. Barcode requests read QR codes; the others end without results, and standard error says so | Recognizing anything else, the newer Swift API |
-| Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets, TLS for connections through the system's OpenSSL 3 | TLS for listeners and UDP (such a connection fails, it never sends in the clear), client certificates, Bonjour, WebSocket and custom framers, choosing an interface, TCP fast open |
+| Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets, TLS for connections through the system's OpenSSL 3 | Proxies (`ProxyConfiguration` is kept, not used), TLS for listeners and UDP (such a connection fails, it never sends in the clear), client certificates, Bonjour, WebSocket and custom framers, choosing an interface, TCP fast open |
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
 | CoreTransferable | `Transferable`, the Codable, Data, File and Proxy representations, `NSItemProvider` loading | Encoders other than JSON, history between apps. `AttributedString` travels as plain text |
@@ -81,6 +81,7 @@ for another compiler.
 | Speech | `SFSpeechRecognizer` and iOS 26's `SpeechAnalyzer` hear `SIM_SPEECH`, word by word | Understanding speech: without `SIM_SPEECH` it is not available |
 | EventKit | Calendars, events with repetition, reminders, saving in batches, access levels, in a file of the app | Sharing between apps, attendees, moving single days of a repeating event inside its row, EventKitUI |
 | HealthKit | Units, samples, workouts and their builder, permissions, every kind of query with updates, statistics by interval, the async queries, in a file of the app | Characteristics (nothing is set), activity summaries, routes, clinical records, live workouts, waking the app |
+| JavaScriptCore | Contexts, values, Swift functions as JavaScript functions, promises, exceptions, on [QuickJS](https://github.com/quickjs-ng/quickjs) | `JSExport` members, the C API, `Intl`, Safari's exact error texts, blocks cast to `AnyObject` |
 | GameController | Controllers made by the app, and their events; no hardware is connected | Real controllers, keyboards and mice |
 | CFNetwork, Accounts | The system's proxy settings; an account store that is empty, as since iOS 11 | |
 | PushKit, AdServices | Registries and attribution that never get a token, as in Apple's simulator | |

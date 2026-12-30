@@ -1,4 +1,5 @@
 @_implementationOnly import CNetwork
+import FoundationNetworking
 import Foundation
 
 /// Apple has these in its Security framework.
@@ -12,7 +13,8 @@ public final class SecProtocolMetadata: @unchecked Sendable {
     init(version: tls_protocol_version_t?, chosen: String?) { self.version = version; self.chosen = chosen.flatMap { UnsafePointer(strdup($0)) } }
     deinit { free(UnsafeMutableRawPointer(mutating: chosen)) }
 }
-public enum tls_protocol_version_t: UInt16, Sendable { case TLSv10 = 0x0301, TLSv11, TLSv12, TLSv13 }
+/// The type that URLSession uses too.
+public typealias tls_protocol_version_t = FoundationNetworking.tls_protocol_version_t
 public func sec_protocol_options_add_tls_application_protocol(_ options: sec_protocol_options_t, _ name: String) { options.protocols.append(name) }
 public func sec_protocol_options_set_tls_server_name(_ options: sec_protocol_options_t, _ name: String) { options.serverName = name }
 public func sec_protocol_options_set_min_tls_protocol_version(_ options: sec_protocol_options_t, _ version: tls_protocol_version_t) { options.least = version }
