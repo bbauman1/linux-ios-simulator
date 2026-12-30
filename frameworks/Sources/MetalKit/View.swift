@@ -12,7 +12,8 @@ open class MTKView: UIView {
   open override class var layerClass: AnyClass { CAMetalLayer.self }
   private var metal: CAMetalLayer { layer as! CAMetalLayer }
   public init(frame: CGRect, device: (any MTLDevice)?) { super.init(frame: frame); prepare(); self.device = device; metal.device = device }  // Observers don't run in an init.
-  public override init(frame: CGRect) { super.init(frame: frame); prepare() }
+  /// Not a designated one, as on Apple: subclasses that override the one above also get this.
+  public override convenience init(frame: CGRect) { self.init(frame: frame, device: nil) }
   public required init(coder: NSCoder) { super.init(coder: coder)!; prepare() }
   private func prepare() { isOpaque = true; metal.isOpaque = true; metal.contentsScale = UIScreen.main.scale }
 
