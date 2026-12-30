@@ -2935,6 +2935,11 @@ static void TestEarlyBarLook(void) {
   bar.items = @[ [[UINavigationItem alloc] initWithTitle:@"Early"] ];
   CHECK([bar.titleTextAttributes[NSForegroundColorAttributeName] isEqual:UIColor.redColor]);
   CHECK(bar.preferredFocusedView == nil && [bar viewForBaselineLayout] == bar);
+  UIBarButtonItem *add = [[UIBarButtonItem alloc] initWithTitle:@"Add" style:UIBarButtonItemStylePlain target:nil action:NULL];
+  CHECK([add valueForKey:@"view"] == nil);
+  bar.items[0].rightBarButtonItem = add;
+  CHECK([[add valueForKey:@"view"] isDescendantOfView:bar]);
+  CHECK([UIApplication.sharedApplication supportedInterfaceOrientationsForWindow:nil] & UIInterfaceOrientationMaskPortrait);
 }
 static void TestRefilling(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];

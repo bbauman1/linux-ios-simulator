@@ -17,6 +17,12 @@ final class Below: Base {
 }
 final class Other: UIViewController {}
 final class Split: Base {}
+final class Field: UITextField {
+    var given = 0
+    weak override var delegate: UITextFieldDelegate? { get { super.delegate } set { given += 1; super.delegate = newValue } }
+    override weak var preferredFocusedView: UIView? { self }
+}
+final class Typing: NSObject, UITextFieldDelegate {}
 // These stand in an extension themselves
 extension Split {
     override var label: String { "split, " + super.label }
@@ -35,6 +41,8 @@ extension Split {
         let split = Split(), any: UIViewController = split
         precondition(any.label == "split, base, controller" && any.greet("x") == "hello x?" && any.preferredStatusBarStyle == .lightContent)
         precondition(!any.shouldPerformSegue(withIdentifier: "a", sender: nil) && other.shouldPerformSegue(withIdentifier: "a", sender: nil))
+        let field = Field(), typing = Typing(); field.delegate = typing
+        precondition(field.given == 1 && field.delegate === typing && field.preferredFocusedView === field)
         print("extension-overrides: all passed")
     }
 }

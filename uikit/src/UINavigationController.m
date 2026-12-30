@@ -154,6 +154,8 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 + (instancetype)flexibleSpaceItem { return [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:NULL]; }
 + (instancetype)fixedSpaceItemOfWidth:(CGFloat)w { UIBarButtonItem *i = [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFixedSpace target:nil action:NULL]; i.width = w; return i; }
 - (void)simChanged { [_simItem.simBar simReload]; [_simToolbar simReload]; }
+// Not public, but many libraries point a pop-up at the button with value(forKey: "view").
+- (UIView *)view { UIView *bar = _simItem.simBar ?: _simToolbar; return _customView ?: bar ? SIMViewOfBarItem(bar, self) : nil; }
 + (instancetype)fixedSpaceItem { return [self fixedSpaceItemOfWidth:0]; }
 #define SETTER(type, set, ivar, value) - (void)set:(type)v { ivar = value; [self simChanged]; }
 SETTER(UIBarButtonItemBadge *, setBadge, _badge, [v copy])

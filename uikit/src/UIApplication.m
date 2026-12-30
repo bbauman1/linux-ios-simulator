@@ -600,11 +600,16 @@ static UIInterfaceOrientationMask FromInfo(void) {
 }
 // Whether Info.plist names all four, or none. Only such an app can be beside others on an iPad.
 BOOL SIMTurnsAllWays(void) { return !NSBundle.mainBundle.infoDictionary[@"UISupportedInterfaceOrientations"] || FromInfo() == UIInterfaceOrientationMaskAll; }
+@implementation UIApplication (Orientations)
+- (UIInterfaceOrientationMask)supportedInterfaceOrientationsForWindow:(UIWindow *)w {
+  id<UIApplicationDelegate> d = self.delegate;
+  return [d respondsToSelector:@selector(application:supportedInterfaceOrientationsForWindow:)] ? [d application:self supportedInterfaceOrientationsForWindow:w] : FromInfo();
+}
+@end
 // What the app allows, by its delegate or Info.plist, and the screen in front.
 static UIInterfaceOrientationMask Allowed(void) {
   UIWindow *w = gApp.keyWindow ?: gApp.windows.firstObject;
-  id<UIApplicationDelegate> d = gApp.delegate;
-  UIInterfaceOrientationMask m = [d respondsToSelector:@selector(application:supportedInterfaceOrientationsForWindow:)] ? [d application:gApp supportedInterfaceOrientationsForWindow:w] : FromInfo();
+  UIInterfaceOrientationMask m = gApp ? [gApp supportedInterfaceOrientationsForWindow:w] : FromInfo();
   UIViewController *vc = w.rootViewController;
   while (vc.presentedViewController && !vc.presentedViewController.isBeingDismissed) {
     UIViewController *next = vc.presentedViewController;
