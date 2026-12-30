@@ -117,7 +117,7 @@
   {
    "pr": 472,
    "branch": "swiftui/merge",
-   "sha": "aec702c36b0fefae97dcba47278770a07a41d27e",
+   "sha": "9588ec3737eceff1577f385fe99a23d815ceb9b2",
    "title": "Loading spinners that turn, colored lines under text, and sources that watch files",
    "since": 1798652247.2694595
   }
