@@ -357,7 +357,7 @@ extension EnvironmentValues {
         // A filled shape is the third layer, even where there are only two. A badge is in front of the rest.
         let isFilled = [".circle.fill", ".square.fill", ".rectangle.fill"].contains(where: name.hasSuffix), hasBadge = !isFilled && name.contains(".badge")
         func layers(_ colors: [Paint]) -> [Paint] { [colors[0], colors[min(isFilled ? 2 : 1, colors.count - 1)]] }
-        if let leveled = style as? LeveledStyles, mode ?? .palette == .palette { return layers(leveled.styles.map { $0.paint(in: self) }) }
+        if let leveled = style as? LeveledStyles, mode ?? .palette == .palette { return layers(leveled.styles.map { $0.paint(in: withoutForeground) }) }
         switch mode {
         case .hierarchical?: return layers([paint, paint.opacity(0.5), paint.opacity(0.25)])
         case .palette?: return [paint, paint]

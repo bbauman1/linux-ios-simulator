@@ -320,7 +320,7 @@ extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollM
 
 // MARK: - List
 
-struct ListTraits { var insets: EdgeInsets?; var background: AnyView?; var hidesSeparator = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { var insets: EdgeInsets?; var background: AnyView?; var hidesSeparator = false; var badge: Text?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct InListKey: EnvironmentKey { static var defaultValue: Bool { false } }
@@ -500,6 +500,7 @@ private struct ListRow: View {
                 Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.accessibilityLabel("Remove").onTapGesture { withAnimation { asksToDelete.toggle() } }
             }
             row.frame(maxWidth: .infinity, alignment: .leading)
+            if let badge = row.traits.list.badge, !row.traits.list.showsBadge { RowBadgeLabel(label: badge) }
             if isEditing, row.traits.rowDrop?.move != nil {
                 Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder")
             }

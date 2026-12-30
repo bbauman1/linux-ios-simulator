@@ -181,6 +181,7 @@ public struct NavigationStack<Data, Root: View>: View {
     @Environment(\.hasSmallTitles) private var hasSmallTitles
     @Environment(\.isInSearchTab) private var isInSearchTab
     @State private var store = NavigationStore()
+    @State private var swipe = SwipeBack()
 
     public init(@ViewBuilder root: () -> Root) where Data == NavigationPath { (self.root, path) = (root(), nil) }
     public init(path: Binding<NavigationPath>, @ViewBuilder root: () -> Root) where Data == NavigationPath {
@@ -220,9 +221,9 @@ public struct NavigationStack<Data, Root: View>: View {
     public var body: some View {
         let screens = screens, back = column?.holdsStack == true ? column?.back : nil
         ZStack {
-            screen(root, id: 0, previous: nil, leave: back).appears(screens.isEmpty).transformPreference(KeyboardBarKey.self) { if !screens.isEmpty { $0 = [] } }.screen(isCovered: !screens.isEmpty, by: Self.behind)
+            screen(root, id: 0, previous: nil, leave: back).appears(screens.isEmpty).transformPreference(KeyboardBarKey.self) { if !screens.isEmpty { $0 = [] } }.screen(isCovered: !screens.isEmpty, by: Self.behind, swipe: screens.count == 1 ? (swipe, .below) : nil)
             ForEach(Array(screens.enumerated()), id: \.element.id) { index, entry in
-                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).appears(index == screens.count - 1).transformPreference(KeyboardBarKey.self) { if index != screens.count - 1 { $0 = [] } }.screen(isCovered: index != screens.count - 1, by: Self.behind)
+                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).appears(index == screens.count - 1).transformPreference(KeyboardBarKey.self) { if index != screens.count - 1 { $0 = [] } }.screen(isCovered: index != screens.count - 1, by: Self.behind, swipe: index == screens.count - 1 ? (swipe, .top) : index == screens.count - 2 ? (swipe, .below) : nil)
                     .transition(.parts(insertion: [.window(.trailing, 1)], removal: [.window(.trailing, 1)])).zoomsFromSource()
             }
         }
@@ -263,7 +264,7 @@ public struct NavigationStack<Data, Root: View>: View {
             BottomBar(bar: bar, title: title).zIndex(1)
         }
         .background(Color.systemBackground.opacity(1 - sheetFloat))
-        .interactive { if previous != nil { $0.goBack = pop } }
+        .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = DismissAction(action: pop) } }
         .environment(\.isPresented, previous != nil)
         .environment(\.previousBar, previous.map(store.bar(for:)))
@@ -617,6 +618,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @Environment(\.navigator) private var navigator
     @Environment(\.isInList) private var isInList
     @Environment(\.pickInList) private var pickInList
+    @Environment(\.rowBadge) private var rowBadge
     public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination()))) }
     public init(destination: Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination))) }
     public init(destination: Destination, isActive: Binding<Bool>, @ViewBuilder label: () -> Label) { self.init(destination: destination, label: label); self.isActive = isActive }
@@ -644,13 +646,14 @@ public struct NavigationLink<Label: View, Destination: View>: View {
                 HStack {
                     label
                     Spacer()
+                    if let rowBadge { RowBadgeLabel(label: rowBadge) }
                     Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             } else { label }
         }
         .disabled(target == nil || navigator == nil && pickInList == nil)
-        if isInList { button.buttonStyle(.plain) } else { button }
+        if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true } } else { button }
     }
 }
 extension NavigationLink where Label == Text {
