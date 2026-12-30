@@ -278,6 +278,21 @@ static sk_sp<SkBlender> plus_darker_blender() {
     }();
     return blender;
 }
+sk_sp<SkBlender> behind_blender(const double *m) {
+    static const auto all = [] {
+        auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
+            "uniform float4 r, g, b; uniform float3 add;"
+            "half4 main(half4 s, half4 d) {"
+            "  half4 c = half4(d.rgb / max(d.a, 0.001), d.a);"
+            "  half3 to = clamp(half3(dot(r, c), dot(g, c), dot(b, c)) + half3(add), 0, 1);"
+            "  return half4(mix(d.rgb, to * d.a, s.a), d.a);"
+            "}"));
+        return effect;
+    }();
+    float u[15];
+    for (int i = 0; i < 3; i++) { for (int k = 0; k < 4; k++) u[i * 4 + k] = (float)m[i * 5 + k]; u[12 + i] = (float)m[i * 5 + 4]; }
+    return all ? all->makeBlender(SkData::MakeWithCopy(u, sizeof u)) : nullptr;
+}
 static SkBlendMode blend_mode(int m) {
     using B = SkBlendMode;
     static const B t[] = {B::kSrcOver, B::kMultiply, B::kScreen, B::kOverlay, B::kDarken, B::kLighten, B::kColorDodge,
@@ -1019,6 +1034,7 @@ struct SrContext : SrObject {
     bool plain() { return s().blend == SR_BLEND_NORMAL && s().shadow.fA <= 0; }
     // What is drawn in a group is recorded first. Its bounds are then known, so
     // the layer, and any blur or shadow, covers that much and not the screen.
+    struct KeptPage;
     struct Group {
         size_t depth;  // of `stack` inside the group
         SkCanvas *outer;
@@ -1030,7 +1046,65 @@ struct SrContext : SrObject {
         bool live = false;  // holds drawing that has to see the real pixels
         bool masked = false;  // a layer in it only takes away
         std::optional<SkIRect> mask = {};  // it is such a layer itself, for these pixels
+        std::shared_ptr<KeptPage> page = {};  // what glass in a soft edge sees beside it
     };
+    // Pixels around the start of a soft edge, from before anything that continues into it was drawn.
+    struct KeptPage {
+        SkRect area;
+        bool down;
+        SkRect inside() const { return down ? SkRect::MakeLTRB(area.fLeft, area.fTop, area.fRight, std::min(area.fTop + 60, area.fBottom)) : SkRect::MakeLTRB(area.fLeft, std::max(area.fBottom - 60, area.fTop), area.fRight, area.fBottom); }
+        SkIPoint from = {0, 0};  // the first pixel, from the edge's top left corner
+        int width = 0, height = 0, bytes = 0;
+        std::vector<char> pixels = {};
+        // Puts back those inside the edge, or those beside it.
+        void put(const SkIRect &edge, bool inside, char *to, const SkImageInfo &info, size_t stride, SkIPoint at) const {
+            if (pixels.empty() || bytes != info.bytesPerPixel()) return;
+            const SkIPoint first = edge.topLeft() + from;
+            const int left = std::max(first.x(), at.x()), right = std::min(first.x() + width, at.x() + info.width());
+            if (left >= right) return;
+            for (int y = std::max(first.y(), at.y()); y < std::min(first.y() + height, at.y() + info.height()); y++)
+                if ((y >= edge.top() && y < edge.bottom()) == inside)
+                    std::memcpy(to + (y - at.y()) * stride + (size_t)(left - at.x()) * bytes, pixels.data() + ((size_t)(y - first.y()) * width + left - first.x()) * bytes, (size_t)(right - left) * bytes);
+        }
+    };
+    std::vector<std::shared_ptr<KeptPage>> pages;
+    void put_page_back(std::shared_ptr<KeptPage> page) {
+        auto work = [page](SkCanvas *c) {
+            SkImageInfo info;
+            size_t stride;
+            SkIPoint at;
+            if (char *pixels = (char *)c->accessTopLayerPixels(&info, &stride, &at)) page->put(c->getLocalToDeviceAs3x3().mapRect(page->area).round(), true, pixels, info, stride, at);
+        };
+        if (!draw_live(work, page->inside())) work(canvas);
+    }
+    void keep_page(const SkRect &area, bool down) {
+        if (!canvas || area.isEmpty()) return;
+        auto page = std::make_shared<KeptPage>(KeptPage{area, down});
+        if (pages.size() > 16) pages.erase(pages.begin());  // nobody came for them
+        pages.push_back(page);
+        constexpr float kReach = 120;  // glass looks about as far
+        SkRect band = page->inside();
+        if (down) band.fTop -= kReach; else band.fBottom += kReach;
+        auto work = [page, band](SkCanvas *c) {
+            page->pixels.clear();
+            const SkMatrix m = c->getLocalToDeviceAs3x3();
+            if (!m.isScaleTranslate()) return;
+            const SkIRect edge = m.mapRect(page->area).round();
+            SkIRect rows = m.mapRect(band).round();
+            SkImageInfo info;
+            size_t stride;
+            SkIPoint at;
+            const char *pixels = (const char *)c->accessTopLayerPixels(&info, &stride, &at);
+            if (!pixels || !rows.intersect(SkIRect::MakeXYWH(at.x(), at.y(), info.width(), info.height()))) return;
+            page->from = rows.topLeft() - edge.topLeft();
+            page->width = rows.width(), page->height = rows.height(), page->bytes = info.bytesPerPixel();
+            const size_t line = (size_t)rows.width() * page->bytes;
+            page->pixels.resize(line * rows.height());
+            for (int y = 0; y < rows.height(); y++)
+                std::memcpy(page->pixels.data() + y * line, pixels + (rows.top() - at.y() + y) * stride + (size_t)(rows.left() - at.x()) * page->bytes, line);
+        };
+        if (!draw_live(work, band)) work(canvas);
+    }
     std::vector<Group> groups;
     bool live = false;  // the same for a whole recording
     bool erases = false;  // the recording can take away what is under it, so it needs a layer of its own
@@ -1078,9 +1152,10 @@ struct SrContext : SrObject {
         s().shadow = SkColors::kTransparent;
     }
     // The rest of the content is drawn already, beside the edge. Glass in the edge would see its own other half there, and get a
-    // little brighter than that. So the page inside the edge goes on as its mirror image.
-    void mirror_page(const SkRect &area) {
-        auto work = [area](SkCanvas *c) {
+    // little brighter than that. So there goes the page as it was before, if it was kept, and else the mirror image of the page
+    // inside the edge.
+    void mirror_page(const SkRect &area, std::shared_ptr<KeptPage> page) {
+        auto work = [area, page = std::move(page)](SkCanvas *c) {
             const SkIRect edge = c->getLocalToDeviceAs3x3().mapRect(area).round();
             SkImageInfo info;
             size_t stride;
@@ -1094,6 +1169,7 @@ struct SrContext : SrObject {
                 const int from = y < top ? std::min(2 * top - 1 - y, bottom - 1) : std::max(2 * bottom - 1 - y, top);
                 std::memcpy(pixels + y * stride, pixels + from * stride, info.width() * (size_t)info.bytesPerPixel());
             }
+            if (page) page->put(edge, false, pixels, info, stride, at);
         };
         if (!draw_live(work)) work(canvas);
     }
@@ -1152,7 +1228,7 @@ struct SrContext : SrObject {
         // partly see-through, the copy hardly changes the page.
         const SkRect *edge = g.live ? soft_edge_area(g.paint.getImageFilter()) : nullptr;
         canvas->saveLayer(SkCanvas::SaveLayerRec(&local, &g.paint, edge ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
-        if (edge) mirror_page(*edge);
+        if (edge) mirror_page(*edge, std::move(g.page));
         canvas->setMatrix(SkM44());
         if (drawable) canvas->drawDrawable(drawable.get());
         else if (on_frame()) draw_whole(canvas, picture);
@@ -1527,7 +1603,18 @@ void sr_context_begin_edge_layer(SrContext *c, SrRect area, bool towards_bottom,
         for (float &b : edge.blurs) b = std::max(b, 0.f);
         p.setImageFilter(soft_edge(std::move(edge)));
     }
+    const SkRect here = sk(area);
+    const auto page = std::find_if(c->pages.rbegin(), c->pages.rend(), [&](const auto &kept) { return kept->area == here && kept->down == towards_bottom; });
+    const size_t before = c->groups.size();
+    if (page != c->pages.rend()) c->put_page_back(*page);
     c->begin_group(p);
+    if (page == c->pages.rend()) return;
+    if (c->groups.size() > before) c->groups.back().page = *page;
+    c->pages.erase(std::next(page).base());
+}
+void sr_context_keep_page(SrContext *c, SrRect area, bool towards_bottom) {
+    NEED_CANVAS();
+    c->keep_page(sk(area), towards_bottom);
 }
 void sr_context_begin_shader_layer(SrContext *c, SrShader *shader, SrShaderEffect effect, SrRect bounds, SrSize reach) {
     NEED_CANVAS();

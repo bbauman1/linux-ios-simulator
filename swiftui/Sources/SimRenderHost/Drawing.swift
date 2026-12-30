@@ -85,11 +85,23 @@ import Foundation
         guard node.opacity > 0.0019 else { return }
         var node = node.collectingGlass(), spread = outer
         if node.blurRadius < 0.03 { node.blurRadius = 0 }
+        // Interactive glass has one for growing under a finger.
+        node.transforms.removeAll { if case .scale(let x, let y, _) = $0 { x == 1 && y == 1 } else { false } }
         if node.spreadsEffects { spread.take(from: &node) }
+        if node.castsNoShadow { spread.shadows = [] }
         sr_context_save(context)
         defer { sr_context_restore(context) }
         sr_context_translate(context, Double(node.frame.minX), Double(node.frame.minY))
         if !spread.isEmpty {
+            // Glass and materials have to see the page also while they grow, so they don't get a layer with a shadow then.
+            if !node.transforms.isEmpty, node.transforms.allSatisfy({ if case .scale = $0 { true } else { false } }), hasMaterial(node) {
+                var still = node
+                still.transforms = []
+                if !Spread.joins(still) {
+                    node.transforms.reversed().forEach { apply($0, node, context) }
+                    node = still
+                }
+            }
             if !Spread.joins(node) {
                 for child in node.children { draw(child, context, spread) }
                 return
@@ -253,6 +265,17 @@ import Foundation
                 sr_context_restore(context)
             }
         case .image(let source, let drawing): draw(source, drawing, CGRect(origin: .zero, size: node.frame.size), context)
+        }
+        // Glass that goes on into a soft edge has to see the page there without its own other half.
+        for strip in node.children {
+            guard let faded = strip.children.first, let edge = faded.softEdge, strip.children.count == 1, hasMaterial(faded) else { continue }
+            sr_context_keep_page(context, SrRect(edge.area), edge.towardsEnd)
+            // And materials in the sharp part look around as well, so that goes on a little. The edge puts the page back.
+            if var sharp = node.children[0].clip?.plainRect {
+                let more = min(60, edge.area.height)
+                if edge.towardsEnd, sharp.maxY == edge.area.minY { sharp.size.height += more } else if !edge.towardsEnd, sharp.minY == edge.area.maxY { sharp.origin.y -= more; sharp.size.height += more }
+                node.children[0].clip = Path(sharp)
+            }
         }
         for child in node.children { draw(child, context) }
         if let mask = node.mask {

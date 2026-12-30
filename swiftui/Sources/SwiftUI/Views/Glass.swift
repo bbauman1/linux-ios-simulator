@@ -75,14 +75,25 @@ private struct GlassEffect<S: Shape>: ViewModifier {
     let glass: Glass, shape: S
     @ViewBuilder func body(content: Content) -> some View {
         let plain = content.modifyItems { [glass, shape] base, id, env in GlassItem(base, id: id, env: env, glass: glass, shape: shape) }
-        if glass.isInteractive, glass.kind != .identity { TouchedGlass(content: plain, shape: shape, isTinted: glass.tint != nil) } else { plain }
+        if glass.isInteractive, glass.kind != .identity { TouchedGlass(content: plain, shape: shape, tint: glass.tint) } else { plain }
+    }
+}
+private struct ReactionLight<S: Shape>: View {
+    let shape: S, tint: Color?
+    @Environment(\.self) private var environment
+    var body: some View {
+        let strength = Double(tint?.resolve(in: environment).opacity ?? 0)
+        ZStack {
+            if strength < 1 { shape.fill(Color.white).effect { $0.opacity = GlassReaction.light($0.frame.size, tint: strength).veil } }
+            shape.fill(Color.white).effect { $0.opacity = GlassReaction.light($0.frame.size, tint: strength).added }.blendMode(.plusLighter)
+        }
     }
 }
 private struct TouchedGlass<Content: View, S: Shape>: View {
-    let content: Content, shape: S, isTinted: Bool
+    let content: Content, shape: S, tint: Color?
     @State private var isTouched = false
     var body: some View {
-        content.glassReaction(isTouched, in: shape, isTinted: isTinted).interactive { $0.onTouch = { isTouched = $0 } }
+        content.glassReaction(isTouched, in: shape, tint: tint).interactive { $0.onTouch = { isTouched = $0 } }
     }
 }
 /// What interactive glass does under a finger, as measured on test-apps/14-glass-swiftui, `-page press`, on iOS 27.2. The stretch
@@ -97,25 +108,23 @@ enum GlassReaction {
     }
     /// What covers the glass and all on it: a white veil, and light added on top. The veil turns dark labels gray, most on small
     /// pieces. Tinted glass keeps its colour and gets only light.
-    static func light(_ size: CGSize, isTinted: Bool) -> (veil: Double, added: Double) {
-        if isTinted { return (0, 0.106) }
+    /// The stronger the glass is tinted, from 0 to 1, the more of it is light.
+    static func light(_ size: CGSize, tint: Double) -> (veil: Double, added: Double) {
         let long = Double(max(size.width, size.height)), small = min(max((160 - long) / 60, 0), 1), large = min(max((long - 160) / 160, 0), 1)
-        return (0.093 + 0.294 * small - 0.033 * large, 0.052 - 0.027 * small - 0.044 * large)
+        return ((1 - tint) * (0.093 + 0.294 * small - 0.033 * large), tint * 0.106 + (1 - tint) * (0.052 - 0.027 * small - 0.044 * large))
     }
     static let press = Animation.spring(response: 0.25, dampingFraction: 0.62), release = Animation.spring(response: 0.29, dampingFraction: 0.5)
 }
 extension View {
-    fileprivate func glassReaction<S: Shape>(_ isTouched: Bool, in shape: S, isTinted: Bool) -> some View {
+    fileprivate func glassReaction<S: Shape>(_ isTouched: Bool, in shape: S, tint: Color?) -> some View {
         overlay {
             ZStack {
-                if isTouched {
-                    if !isTinted { shape.fill(Color.white).effect { $0.opacity = GlassReaction.light($0.frame.size, isTinted: false).veil } }
-                    shape.fill(Color.white).effect { $0.opacity = GlassReaction.light($0.frame.size, isTinted: isTinted).added }.blendMode(.plusLighter)
-                }
+                if isTouched { ReactionLight(shape: shape, tint: tint) }
             }
             // Keeps its size when it is empty, or the light would move while it fades out.
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.easeOut(duration: isTouched ? 0.08 : 0.45), value: isTouched)
+            .effect { $0.castsNoShadow = true }
             .allowsHitTesting(false).accessibilityHidden(true)
         }
         .animation(isTouched ? GlassReaction.press : GlassReaction.release) { inner in
@@ -187,9 +196,11 @@ private struct GlassButtonBody: View {
         let full = environment.prominentTint ?? environment.tintColor
         let tint = isProminent ? (isEnabled ? Color(full) : full.disabledOnGlass(isDark: environment.colorScheme == .dark)) : isEnabled ? glass.tint : nil
         // With a tint, the label of plain glass has its colour, and lets the light behind through.
-        let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil
+        // A color that the app gives wins over it.
+        let own = isEnabled && !isProminent ? environment.appForeground : nil
+        let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil && own == nil
         configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
-            .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+            .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : isProminent ? AnyShapeStyle(Color.white) : own != nil ? own! : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
             .modifier(ButtonGlass(glass: (isInBar && glass == .regular ? .bar : glass).tint(tint), shape: shape, isLeftToBar: isInBar && environment.leavesGlassToBar, isPressed: configuration.isPressed))
@@ -199,7 +210,7 @@ private struct GlassButtonBody: View {
 private struct ButtonGlass: ViewModifier {
     let glass: Glass, shape: ButtonBorderShape, isLeftToBar: Bool, isPressed: Bool
     func body(content: Content) -> some View {
-        if isLeftToBar { content.opacity(isPressed ? 0.8 : 1).trait { $0.barGlass = glass } } else { content.glassEffect(glass.interactive(false), in: shape).glassReaction(isPressed, in: shape, isTinted: glass.tint != nil) }
+        if isLeftToBar { content.opacity(isPressed ? 0.8 : 1).trait { $0.barGlass = glass } } else { content.glassEffect(glass.interactive(false), in: shape).glassReaction(isPressed, in: shape, tint: glass.tint) }
     }
 }
 extension Color.Resolved {
