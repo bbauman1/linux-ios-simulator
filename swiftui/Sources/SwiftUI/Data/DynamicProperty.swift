@@ -51,7 +51,7 @@ final class PropertyStore {
                     }
                 }
                 open(property)
-            } else if searchAll, FieldAccess.isStruct(field.type) {
+            } else if searchAll || field.type is any Gesture.Type, FieldAccess.isStruct(field.type) {
                 nestedStore(slot(at: field.offset))
                     .install(type: field.type, at: base + field.offset, node: node, env: env, searchAll: false)
             }

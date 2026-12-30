@@ -439,6 +439,13 @@ import Foundation
             }
             sr_context_save(context)
             sr_context_clip_path(context, path, drawing.evenOdd)
+            var size = size
+            if case .image = paint, stroked != nil {
+                // The first tile starts at the outer corner of a line. Measured on iOS 18.0 and 27.2.
+                let bounds = sr_path_bounds(path)
+                sr_context_translate(context, bounds.origin.x, bounds.origin.y)
+                size = CGSize(width: bounds.size.width, height: bounds.size.height)
+            }
             gradient(paint, size, context)
             sr_context_restore(context)
         }
@@ -446,7 +453,7 @@ import Foundation
     private static var missing: Set<String> = []
     /// Passes nil if there is no such shader.
     private func withShader(_ shader: ResolvedShader, _ size: CGSize, _ body: (OpaquePointer?) -> Void) {
-        var arguments: [SrShaderArgument] = [], images: [OpaquePointer] = []
+        var arguments: [SrShaderArgument] = []
         // Numbers of one kind next to each other, as the arguments point into this.
         var floats: [Float] = [], places: [(Int, Int)] = []
         func add(_ type: SrShaderArgumentType, _ values: [Float], count: Int) {
@@ -467,8 +474,7 @@ import Foundation
                 var image: OpaquePointer?
                 if case .named(let name)? = source { image = assets.image(name) }
                 if case .pixels(let pixels, _)? = source {
-                    image = pixels.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(pixels.width), Int32(pixels.height), Int64(pixels.width * 4), true, 1) }
-                    if let image { images.append(image) }
+                    image = EngineImage.of(pixels)
                 }
                 arguments.append(SrShaderArgument(type: SR_SHADER_IMAGE, data: image.map { UnsafeRawPointer($0) }, count: 0))
             }
@@ -477,7 +483,6 @@ import Foundation
             for (index, offset) in places { arguments[index].data = bytes.baseAddress.map { $0 + offset } }
             return shader.library.flatMap { sr_shader_create($0, shader.name, arguments, Int32(arguments.count)) }
         }
-        images.forEach { sr_release(UnsafeMutableRawPointer($0)) }
         if made == nil, Self.missing.insert(shader.name).inserted { print("No compiled shader \(shader.name), so views that use it stay as they are") }
         body(made)
         sr_release(made.map { UnsafeMutableRawPointer($0) })
@@ -487,7 +492,7 @@ import Foundation
         sr_context_begin_layer(context)
         content()
         sr_context_save(context)
-        sr_context_set_blend_mode(context, SR_BLEND_SOURCE_ATOP)
+        sr_context_set_blend_mode(context, SR_BLEND_SOURCE_IN)
         sr_context_begin_layer(context)
         gradient(paint.perceptual, size, context)
         sr_context_end_layer(context)
@@ -547,7 +552,41 @@ import Foundation
                 sr_context_set_alpha(context, opacity)
                 sr_context_fill_shader(context, $0)
             }
+        case .image(let image, let part, let scale, let opacity): tiles(image, part, scale, opacity, size, context)
         case .color, .material: break
+        }
+    }
+    /// Fills the area with copies of a part of an image.
+    private func tiles(_ image: ResolvedText.InlineImage, _ part: CGRect, _ scale: CGFloat, _ opacity: Double, _ size: CGSize, _ context: OpaquePointer) {
+        let whole = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let tile = CGSize(width: whole.width * part.width, height: whole.height * part.height)
+        guard tile.width > 0, tile.height > 0, size.width > 0, size.height > 0 else { return }
+        sr_context_save(context)
+        defer { sr_context_restore(context) }
+        sr_context_set_alpha(context, opacity)
+        if case .named(let name) = image.source, image.drawing.tint == nil, let given = assets.image(name) {
+            let w = CGFloat(sr_image_pixel_width(given)), h = CGFloat(sr_image_pixel_height(given))
+            let pixels = CGRect(x: w * part.minX, y: h * part.minY, width: w * part.width, height: h * part.height)
+            let cut = sr_image_create_subimage(given, SrRect(pixels))
+            // The engine sets tiles side by side at the image's own size.
+            let sized = cut.flatMap { sr_image_copy_with_scale($0, Double(pixels.width / tile.width)) }
+            cut.map { sr_release(UnsafeMutableRawPointer($0)) }
+            if let sized {
+                sr_context_draw_image_nine_tiled(context, sized, 0, 0, 0, 0, SrRect(CGRect(origin: .zero, size: size)))
+                sr_release(UnsafeMutableRawPointer(sized))
+                return
+            }
+        }
+        let columns = min(Int((size.width / tile.width).rounded(.up)), 200), rows = min(Int((size.height / tile.height).rounded(.up)), 200)
+        for row in 0..<rows {
+            for column in 0..<columns {
+                let place = CGRect(x: CGFloat(column) * tile.width, y: CGFloat(row) * tile.height, width: tile.width, height: tile.height)
+                sr_context_save(context)
+                if part != CGRect(x: 0, y: 0, width: 1, height: 1) { sr_context_clip_rect(context, SrRect(place)) }
+                sr_context_translate(context, Double(place.minX - whole.width * part.minX), Double(place.minY - whole.height * part.minY))
+                draw(image.source, image.drawing, CGRect(origin: .zero, size: whole), context)
+                sr_context_restore(context)
+            }
         }
     }
 
@@ -562,6 +601,7 @@ import Foundation
             }
         }
         func show(_ image: OpaquePointer) {
+            sr_context_set_image_filter(context, SR_FILTER_BILINEAR)
             if let tint = drawing.tint {
                 sr_context_draw_image_tinted(context, image, SrRect(rect), tint.averageColor)
             } else if drawing.capInsets != nil || drawing.isTiled {
@@ -574,8 +614,7 @@ import Foundation
         switch source {
         case .pixels(let pixels, _):
             // Shown at the screen's scale. Cap insets of such images count in pixels.
-            let image = pixels.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(pixels.width), Int32(pixels.height), Int64(pixels.width * 4), true, 1) }
-            if let image { show(image); sr_release(UnsafeMutableRawPointer(image)) }
+            if let image = EngineImage.of(pixels) { show(image) }
         case .named(let name):
             guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
             show(image)
@@ -630,6 +669,12 @@ import Foundation
             for layer in (0..<count).reversed() {
                 let path = outline(count == 1 ? -1 : Int32(layer)), paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(layer, drawing.layers.count - 1)]
                 sr_context_set_fill_color(context, paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1))
+                sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
+                sr_release(UnsafeMutableRawPointer(path))
+            }
+            if drawing.hasWhiteSign, !drawing.layers.isEmpty {
+                let path = outline(Int32(SIM_SYMBOL_BADGE_SIGN))
+                sr_context_set_fill_color(context, SrColor(r: 1, g: 1, b: 1, a: 1))
                 sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
                 sr_release(UnsafeMutableRawPointer(path))
             }
@@ -790,4 +835,12 @@ private extension SrMaterial {
         let measured = level < 0.5 ? 0.0 : 1, shift = (level - measured) * (1 - (curve.8 - curve.0))
         withUnsafeMutableBytes(of: &curve) { for (i, value) in $0.bindMemory(to: Double.self).enumerated() { $0.bindMemory(to: Double.self)[i] = value + shift } }
     }
+}
+
+/// The engine's image of some pixels, which lives as long as they do.
+private final class EngineImage {
+    let image: OpaquePointer?
+    private init(_ p: PixelImage) { image = p.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(p.width), Int32(p.height), Int64(p.width * 4), true, 1) } }
+    deinit { sr_release(image.map { UnsafeMutableRawPointer($0) }) }
+    static func of(_ pixels: PixelImage) -> OpaquePointer? { pixels.made.value { EngineImage(pixels) }.image }
 }

@@ -32,3 +32,13 @@ private func currentQueueLabel() -> String {
   guard let symbol = dlsym(nil, "dispatch_queue_get_label") else { return Thread.isMainThread ? "com.apple.main-thread" : "" }
   return unsafeBitCast(symbol, to: Function.self)(nil).map { String(cString: $0) } ?? ""
 }
+
+// Foundation brings these along from Darwin. The module Darwin, where a target imports it, wins.
+@_disfavoredOverload public func mach_absolute_time() -> UInt64 { var now = timespec(); clock_gettime(CLOCK_MONOTONIC, &now); return UInt64(now.tv_sec) * 1_000_000_000 + UInt64(now.tv_nsec) }
+@_disfavoredOverload public func mach_approximate_time() -> UInt64 { mach_absolute_time() }
+/// Goes on while the computer sleeps
+@_disfavoredOverload public func mach_continuous_time() -> UInt64 { var now = timespec(); clock_gettime(CLOCK_BOOTTIME, &now); return UInt64(now.tv_sec) * 1_000_000_000 + UInt64(now.tv_nsec) }
+extension DispatchQueue {
+  @discardableResult public func asyncAndWait<T>(flags: DispatchWorkItemFlags = [], execute work: () throws -> T) rethrows -> T { try sync(flags: flags, execute: work) }
+  public func asyncAndWait(execute item: DispatchWorkItem) { sync(execute: item) }
+}
