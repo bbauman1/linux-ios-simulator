@@ -709,7 +709,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   return self;
 }
 - (void)loadView {
-  UIView *v = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIView *v = [[UIView alloc] initWithFrame:SIMWindowBounds()];
   // iOS 27.2 shows the system background where a page has none of its own (test-apps/14-glass-uikit).
   if (Glass()) v.backgroundColor = UIColor.systemBackgroundColor;
   _container = [[UIView alloc] initWithFrame:v.bounds];
@@ -741,6 +741,22 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _side.toggle = ^{ [me simCloseSidebar]; };
   _top.toggle = ^{ me.sidebar.hidden = NO; };
   [self.view addSubview:_side];
+}
+/// The window became wide or narrow: the tabs move between its top and its bottom.
+- (void)simWidthClassChanged {
+  BOOL wide = SIMIsPad() && self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular;
+  if (!self.viewIfLoaded || wide == (_top != nil)) return;
+  if (_endSwitch) _endSwitch();
+  if (wide) [self simMakeWide];
+  else {
+    for (UIView *v in @[ _top, _shade ?: _top, _side ?: _top ]) [v removeFromSuperview];
+    _top = nil; _shade = nil; _side = nil; _turn = 0;
+    _container.frame = self.view.bounds;
+    _container.simBarInsets = UIEdgeInsetsZero;
+  }
+  // Narrow windows can have other tabs, and a list behind the last one if there are more than five.
+  if (_compactTabIdentifiers && _tabs.count) [self simTabsChanged]; else [self setViewControllers:_viewControllers];
+  [self simInsetAll];
 }
 - (void)simCloseSidebar { self.sidebar.hidden = YES; }
 // Upright there is no room beside the page.

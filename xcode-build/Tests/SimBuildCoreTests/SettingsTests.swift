@@ -151,6 +151,15 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(try answers(false) == ["simulator", "simulator"])
     }
 
+    @Test func commandsKeepTheirCharacters() {
+        var plan = BuildPlan(configuration: "Debug", productsDirectory: "/out")
+        plan.tasks = [BuildTask(description: "Über $x", command: ["/bin/echo", "", "a b", "it's", "é|$1", "k=v,1+2@%"], inputs: ["/in/a b:c|d$e"], outputs: ["/out/plain-1.o"])]
+        let lines = plan.ninjaFile().split(separator: "\n")
+        #expect(lines.contains("build /out/plain-1.o: run /in/a$ b$:c${bar}d$$e"))
+        #expect(lines.contains(#"  cmd = /bin/echo '' 'a b' 'it'\''s' 'é|$$1' k=v,1+2@%"#))
+        #expect(lines.contains("  desc = Über $$x"))
+    }
+
     @Test func macOnlyScripts() {
         #expect(MacTools.used(in: "# xcrun is not needed\necho \"open the app\"\npython3 make.py").isEmpty)
         #expect(MacTools.used(in: "/usr/libexec/PlistBuddy -c Print x") == ["PlistBuddy"])

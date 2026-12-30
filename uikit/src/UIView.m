@@ -634,6 +634,7 @@ static __weak UIView *gWantsFocus;
     [self simPaintColors];
     [self setNeedsDisplay];
     if (resized) [self simTextSizeChanged];
+    if (old && old.horizontalSizeClass != now.horizontalSizeClass) [self.simViewController simWidthClassChanged];
     [self.simViewController traitCollectionDidChange:old];
     [self traitCollectionDidChange:old];
     if (old) { if (self.simViewController) SIMTraitsChanged(self.simViewController, old, now); SIMTraitsChanged(self, old, now); }

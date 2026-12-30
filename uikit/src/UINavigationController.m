@@ -1101,7 +1101,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
 - (instancetype)initWithRootViewController:(UIViewController *)r { if ((self = [super initWithNibName:nil bundle:nil])) { [self simSetUp]; [self pushViewController:r animated:NO]; } return self; }
 - (void)showViewController:(UIViewController *)vc sender:(id)sender { [self pushViewController:vc animated:YES]; }
 - (void)loadView {
-  UIView *v = [[UILayoutContainerView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIView *v = [[UILayoutContainerView alloc] initWithFrame:SIMWindowBounds()];
   _container = [[UINavigationTransitionView alloc] initWithFrame:v.bounds];
   _container.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   _container.clipsToBounds = YES;
