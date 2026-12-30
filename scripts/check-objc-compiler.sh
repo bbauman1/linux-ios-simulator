@@ -21,7 +21,7 @@ ICU_INCLUDE=${ICU_INCLUDE:-$sim/swift/usr/lib/swift}  # its headers come with st
 # The files that overlay/build.sh reads
 inputs=(compiler/overlay xcode-build/runtime/os frameworks/modules frameworks/Sources/{CLocalized,CoreFoundation,Darwin,MachO,UniformTypeIdentifiers,FoundationAdditions}
   uikit/include uikit-bridge/{include,scripts,Sources/UIKit,Sources/SimObjC} swiftui/Sources/{Combine,_CombineNames} rendering/include
-  frameworks/Sources/{CPDF,CoreGraphics,CoreImage,CoreText,CoreVideo,Compression,IOSurface,ImageIO,Metal,Symbols,UserNotifications,simd})
+  frameworks/Sources/{CPDF,CoreGraphics,CoreImage,CoreText,CoreVideo,Compression,IOSurface,ImageIO,Metal,Symbols,UserNotifications,simd,CoreData,SQLiteFile})
 now=$( (cd "$root" && find "${inputs[@]}" -type f -print0 | sort -z | xargs -0 sha256sum; cat "$S/.archive") | sha256sum)
 if [ "$(cat "$out/passed" 2> /dev/null)" = "$now" ]; then echo "Builds with the compiler for Objective-C (unchanged since the last check)"; exit 0; fi
 
@@ -37,7 +37,14 @@ uikit() {
   mkdir -p "$out/uikit"; ln -sfn "$lib" "$out/uikit/libUIKit.so"; ln -sfn "$lib" "$out/uikit/libUIKitCore.so"
   part=UIKit; "$root/compiler/overlay/build-uikit.sh" "$out/overlay" >> "$out/log" 2>&1
 }
-if "$root/compiler/overlay/build.sh" "$out/overlay" > "$out/log" 2>&1 && uikit; then
+# Core Data needs only Foundation, so it's built beside UIKit.
+both() {
+  "$root/compiler/overlay/build-coredata.sh" "$out/overlay" > "$out/log-coredata" 2>&1 & local data=$!
+  local ok=0; uikit || ok=1
+  wait $data || { [ $ok = 1 ] && part="UIKit and Core Data" || part="Core Data"; cat "$out/log-coredata" >> "$out/log"; ok=1; }
+  return $ok
+}
+if "$root/compiler/overlay/build.sh" "$out/overlay" > "$out/log" 2>&1 && both; then
   rm -rf "$out/overlay"; echo "$now" > "$out/passed"
   echo "Builds with the compiler for Objective-C ($((SECONDS - start)) s)"; exit 0
 fi
@@ -53,6 +60,7 @@ errors=$(cat "$out/log" $(sed -n 's/^FAILED .* see //p' "$out/log") | grep -aE '
     "$out"/overlay/tmp/frameworks/*) file=frameworks/Sources/${file#"$out"/overlay/tmp/frameworks/};;
     "$out"/overlay/maps/shared/*) file="a file of frameworks/Sources/CoreGraphics (${name#Shared})";;
     "$out"/overlay/maps/*) file=uikit-bridge/Sources/UIKit/$name;;
+    /tmp/tmp.*/*.swift) file=$(cd "$root" && find frameworks/Sources/{CoreData,SQLiteFile} -name "$name" | head -1);;
     "$root"/*) file=$(realpath --relative-to="$root" "$file");;
   esac
   echo "  $file:${line#*:}"
