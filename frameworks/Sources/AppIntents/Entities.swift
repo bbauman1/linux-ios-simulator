@@ -130,6 +130,29 @@ public struct ParameterSummaryWhenCondition<Intent: AppIntent>: ParameterSummary
   public init<V, A: ParameterSummary, B: ParameterSummary>(_ path: KeyPath<Intent, IntentParameter<V>>, _ comparison: ContainsOperator, _ values: [V], @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
 }
 
+public struct ParameterSummarySwitchCondition<Intent: AppIntent>: ParameterSummary {
+  public init<V>(_ path: KeyPath<Intent, IntentParameter<V>>, @ParameterSummaryCaseBuilder<Intent, V> _ cases: () -> ParameterSummaryCases<Intent, V>) {}
+}
+public struct ParameterSummaryCaseCondition<Intent: AppIntent, Value> {
+  public init<S: ParameterSummary>(_ value: Value, @ParameterSummaryBuilder _ summary: () -> S) {}
+  public init<S: ParameterSummary>(_ values: [Value], @ParameterSummaryBuilder _ summary: () -> S) {}
+}
+public struct ParameterSummaryDefaultCaseCondition<Intent: AppIntent> { public init<S: ParameterSummary>(@ParameterSummaryBuilder _ summary: () -> S) {} }
+public struct ParameterSummaryCases<Intent: AppIntent, Value> { init() {} }
+@resultBuilder public enum ParameterSummaryCaseBuilder<Intent: AppIntent, Value> {
+  public static func buildExpression(_ part: ParameterSummaryCaseCondition<Intent, Value>) -> ParameterSummaryCases<Intent, Value> { .init() }
+  public static func buildExpression(_ part: ParameterSummaryDefaultCaseCondition<Intent>) -> ParameterSummaryCases<Intent, Value> { .init() }
+  public static func buildBlock(_ parts: ParameterSummaryCases<Intent, Value>...) -> ParameterSummaryCases<Intent, Value> { .init() }
+}
+/// Whether an intent brings its app to the front.
+public struct IntentModes: OptionSet, Hashable, Sendable {
+  public struct ForegroundMode: Hashable, Sendable { let bit: Int; public static let immediate = Self(bit: 2), dynamic = Self(bit: 4), deferred = Self(bit: 8) }
+  public let rawValue: Int
+  public init(rawValue: Int) { self.rawValue = rawValue }
+  public static let background = Self(rawValue: 1), foreground = Self(rawValue: 2)
+  public static func foreground(_ mode: ForegroundMode) -> Self { Self(rawValue: mode.bit) }
+}
+
 // MARK: Shortcuts
 public enum AppShortcutPhraseToken: Sendable { case applicationName }
 public struct AppShortcutPhrase<Intent: AppIntent>: ExpressibleByStringInterpolation, Hashable, Sendable {

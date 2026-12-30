@@ -1,7 +1,7 @@
 import Foundation
 
 /// Immediate-mode drawing. The commands become nodes, so any backend can draw them.
-@MainActor public struct GraphicsContext {
+public struct GraphicsContext {
     public struct Shading: Sendable {
         enum Kind: Sendable {
             case style(AnyShapeStyle), foreground, backdrop
@@ -267,7 +267,7 @@ import Foundation
 
     // MARK: Text, images and symbols
 
-    @MainActor public struct ResolvedText {
+    public struct ResolvedText {
         var text: SwiftUI.ResolvedText
         let engine: any TextEngine
         public var shading: Shading = .foreground { didSet { isShaded = true } }
@@ -275,9 +275,9 @@ import Foundation
         nonisolated public func measure(in size: CGSize) -> CGSize { MainActor.assumeIsolated { metrics(size).size } }
         nonisolated public func firstBaseline(in size: CGSize) -> CGFloat { MainActor.assumeIsolated { metrics(size).firstBaseline } }
         nonisolated public func lastBaseline(in size: CGSize) -> CGFloat { MainActor.assumeIsolated { metrics(size).lastBaseline } }
-        func metrics(_ size: CGSize) -> TextMetrics { engine.measure(text, in: ProposedViewSize(size)) }
+        @MainActor func metrics(_ size: CGSize) -> TextMetrics { engine.measure(text, in: ProposedViewSize(size)) }
     }
-    @MainActor public struct ResolvedImage {
+    public struct ResolvedImage {
         var image: SwiftUI.ResolvedText.InlineImage?
         public var size: CGSize { image?.size ?? .zero }
         /// From the top edge.
@@ -285,9 +285,9 @@ import Foundation
         /// For symbols and template images.
         public var shading: Shading?
     }
-    @MainActor public struct ResolvedSymbol {
+    public struct ResolvedSymbol {
         let item: LayoutItem
-        public var size: CGSize { item.size(.unspecified) }
+        public var size: CGSize { MainActor.assumeIsolated { item.size(.unspecified) } }
     }
     public func resolve(_ text: Text) -> ResolvedText { ResolvedText(text: text.resolve(in: environment), engine: host.textEngine) }
     public func resolve(_ image: Image) -> ResolvedImage { ResolvedImage(image: Text(image).resolve(in: environment).runs.lazy.compactMap(\.image).first) }
@@ -304,7 +304,7 @@ import Foundation
     private func frame(_ size: CGSize, _ point: CGPoint, _ anchor: UnitPoint) -> CGRect { CGRect(x: point.x - size.width * anchor.x, y: point.y - size.height * anchor.y, width: size.width, height: size.height) }
     public func draw(_ text: ResolvedText, in rect: CGRect) {
         // Text starts at the top and ends with the last line that fits.
-        let size = text.metrics(rect.size).size
+        let size = MainActor.assumeIsolated { text.metrics(rect.size).size }
         draw(text, frame: CGRect(x: rect.minX, y: rect.minY, width: max(rect.width, size.width), height: size.height))
     }
     private func draw(_ text: ResolvedText, frame: CGRect) {
@@ -312,7 +312,7 @@ import Foundation
         if text.isShaded, let paint = paint(text.shading, within: frame) { for index in string.runs.indices { string.runs[index].paint = paint } }
         addMapped([RenderNode(id: 0, frame: frame, content: .text(string))])
     }
-    public func draw(_ text: ResolvedText, at point: CGPoint, anchor: UnitPoint = .center) { draw(text, frame: frame(text.engine.measure(text.text, in: .unspecified).size, point, anchor)) }
+    public func draw(_ text: ResolvedText, at point: CGPoint, anchor: UnitPoint = .center) { draw(text, frame: frame(MainActor.assumeIsolated { text.engine.measure(text.text, in: .unspecified).size }, point, anchor)) }
     public func draw(_ text: Text, in rect: CGRect) { draw(resolve(text), in: rect) }
     public func draw(_ text: Text, at point: CGPoint, anchor: UnitPoint = .center) { draw(resolve(text), at: point, anchor: anchor) }
     public func draw(_ image: ResolvedImage, in rect: CGRect, style: FillStyle = FillStyle()) {
@@ -329,7 +329,7 @@ import Foundation
         let size = symbol.size
         guard size.width > 0, size.height > 0 else { return }
         var node = RenderNode(id: 0, frame: CGRect(x: rect.minX, y: rect.minY, width: size.width, height: size.height))
-        node.children = symbol.item.render(in: CGRect(origin: .zero, size: size), .unspecified, place)
+        node.children = MainActor.assumeIsolated { symbol.item.render(in: CGRect(origin: .zero, size: size), .unspecified, place) }
         if rect.size != size { node.transforms = [.scale(x: rect.width / size.width, y: rect.height / size.height, anchor: .topLeading)] }
         addMapped([node])
     }

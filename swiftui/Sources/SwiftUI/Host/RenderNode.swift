@@ -12,13 +12,15 @@ import Foundation
     case group
     /// A path in the node's own coordinates.
     case shape(Path, Paint, ShapeDrawing)
-    case text(ResolvedText)
-    case image(ImageSource, ImageDrawing)
-    case glass(GlassDrawing)
+    indirect case text(ResolvedText)
+    indirect case image(ImageSource, ImageDrawing)
+    indirect case glass(GlassDrawing)
 }
 @_spi(Host) public struct ImageDrawing: Hashable, Sendable {
     /// For accessibility, instead of the picture's name
     var label: String?
+    /// What iOS calls a symbol that has no label.
+    var spokenName: String?
     /// Draws the image's alpha in this paint.
     public var tint: Paint?
     /// Top, leading, bottom and trailing parts that keep their size, in points.
@@ -95,8 +97,6 @@ struct DrawingStep {
     let tree: RenderNode, animation: Animation?
 }
 @_spi(Host) public struct RenderNode {
-    /// Only in the root of a drawing: what `Animator.update` takes first.
-    var earlier: [DrawingStep] = []
     /// Stable while the view keeps its identity, so a renderer can match nodes between frames.
     public internal(set) var id: Int
     public var frame: CGRect
@@ -104,68 +104,214 @@ struct DrawingStep {
     public var opacity = 1.0
     /// In the node's own coordinates.
     public var clip: Path?
-    /// The clip only cuts the drawing. What it hides shows elsewhere, so touches still count there.
-    var clipLetsTouchesIn = false
-    /// From `matchedGeometryEffect`.
-    public var match: MatchKey?
-    public var clipsEvenOdd = false
-    /// Shows the content only where these are opaque.
-    public var mask: [RenderNode]?
     public var transforms: [RenderTransform] = []
-    public var shadow: ShadowEffect?
-    /// The opacity and the shadow apply to each thing drawn inside by itself, up to nodes that join what is in them, such as
-    /// ones with a clip. Otherwise they apply to all of it together.
-    public var spreadsEffects = false
-    public var blurRadius: CGFloat = 0
-    public var colors: ColorMatrix?
-    public var softEdge: SoftEdge?
-    /// The first one gets the content, and the next ones what came out of the one before.
-    public var shaders: [ShaderEffect] = []
-    /// How it mixes with what is behind it.
-    public var blendMode: BlendMode?
-    /// The ways that only drawings in a canvas can ask for.
-    public var compositing: Compositing?
-    /// How it mixes with the glass it sits on.
-    public var glassBlend: GlassBlend?
-    /// Draws the glass of everything inside as one piece below the rest. Pieces closer than about half of this flow together.
-    public var glassSpacing: CGFloat?
-    /// How pieces of glass that are gone now leave, by the view they belonged to.
-    var glassRemovals: [Int: [TransitionPart]] = [:]
-    /// Area that takes touches in addition to visible content.
-    public var contentShape: Path?
-    public var allowsHitTesting = true
-    /// Nothing inside takes touches outside of this.
-    var touchArea: CGRect?
     public var interaction: Interaction?
-    /// Isn't drawn, and still has accessibility elements.
-    var standsForAnother = false
-    /// A key that taps the first button inside.
-    var shortcut: KeyboardShortcut?
-    /// What keys can reach although it isn't on the screen.
-    var keyExtras: KeyExtras?
-    public var accessibility: AccessibilityProperties?
     /// Animation to use for changes of this node and under it, from `.animation(_:value:)`.
     public var animation = AnimationScope.inherited
-    /// Whether the nodes under this one go back to the animation of the transaction.
-    public var resetsAnimation = false
-    /// How the node comes and goes. Nil looks for one further inside.
-    public var transition: NodeTransition?
-    /// How nodes directly under this one leave, instead of what they said themselves.
-    var childRemoval: [TransitionPart]?
-    /// Set on a node that something else has fully covered, and which therefore has no children.
-    /// Says how it moved out of the way.
-    public var covered: [TransitionPart]?
-    /// Set on a row that is too far from the visible part to be drawn.
-    var isLeftOut = false
-    /// Where it was before, when it was too far away to be drawn.
-    var cameFrom: CGPoint?
-    /// Draws the node's shape in states between two others.
-    public var morph: ShapeMorph?
+    public var children: [RenderNode] = []
     /// What a canvas has drawn. The nodes inside have no identity, so they change at once and nothing keeps track of them.
     var isDrawing = false
     /// Has only a frame and content.
-    @_spi(Host) public internal(set) var isPlain = false
-    public var children: [RenderNode] = []
+    public internal(set) var isPlain = false
+
+    /// What few nodes have. A node is copied several times for each picture, and keeping this in one shared place makes
+    /// that a lot cheaper. Setting something gives the node a place of its own first.
+    private struct Rare {
+        var earlier: [DrawingStep] = []
+        var clipLetsTouchesIn = false
+        var match: MatchKey?
+        var clipsEvenOdd = false
+        var mask: [RenderNode]?
+        var shadow: ShadowEffect?
+        var spreadsEffects = false
+        var blurRadius: CGFloat = 0
+        var colors: ColorMatrix?
+        var softEdge: SoftEdge?
+        var shaders: [ShaderEffect] = []
+        var blendMode: BlendMode?
+        var compositing: Compositing?
+        var glassBlend: GlassBlend?
+        var glassSpacing: CGFloat?
+        var glassRemovals: [Int: [TransitionPart]] = [:]
+        var contentShape: Path?
+        var allowsHitTesting = true
+        var touchArea: CGRect?
+        var standsForAnother = false
+        var shortcut: KeyboardShortcut?
+        var keyExtras: KeyExtras?
+        var accessibility: AccessibilityProperties?
+        var resetsAnimation = false
+        var transition: NodeTransition?
+        var childRemoval: [TransitionPart]?
+        var covered: [TransitionPart]?
+        var isLeftOut = false
+        var cameFrom: CGPoint?
+        var morph: ShapeMorph?
+    }
+    private final class Shared {
+        var values: Rare
+        init(_ values: Rare) { self.values = values }
+        nonisolated(unsafe) static let none = Shared(Rare())
+    }
+    private var shared = Shared.none
+    private var rare: Rare {
+        _read { yield shared.values }
+        _modify {
+            if !isKnownUniquelyReferenced(&shared) { shared = Shared(shared.values) }
+            yield &shared.values
+        }
+    }
+
+    init(id: Int, frame: CGRect, content: RenderContent = .group, morph: ShapeMorph? = nil) {
+        (self.id, self.frame, self.content) = (id, frame, content)
+        self.morph = morph
+    }
+
+    /// Only in the root of a drawing: what `Animator.update` takes first.
+    var earlier: [DrawingStep] {
+        get { rare.earlier }
+        set { if newValue.isEmpty && rare.earlier.isEmpty { return }; rare.earlier = newValue }
+    }
+    /// The clip only cuts the drawing. What it hides shows elsewhere, so touches still count there.
+    var clipLetsTouchesIn: Bool {
+        get { rare.clipLetsTouchesIn }
+        set { if newValue == rare.clipLetsTouchesIn { return }; rare.clipLetsTouchesIn = newValue }
+    }
+    /// From `matchedGeometryEffect`.
+    public var match: MatchKey? {
+        get { rare.match }
+        set { if newValue == nil && rare.match == nil { return }; rare.match = newValue }
+    }
+    public var clipsEvenOdd: Bool {
+        get { rare.clipsEvenOdd }
+        set { if newValue == rare.clipsEvenOdd { return }; rare.clipsEvenOdd = newValue }
+    }
+    /// Shows the content only where these are opaque.
+    public var mask: [RenderNode]? {
+        get { rare.mask }
+        set { if newValue == nil && rare.mask == nil { return }; rare.mask = newValue }
+    }
+    public var shadow: ShadowEffect? {
+        get { rare.shadow }
+        set { if newValue == nil && rare.shadow == nil { return }; rare.shadow = newValue }
+    }
+    /// The opacity and the shadow apply to each thing drawn inside by itself, up to nodes that join what is in them, such as
+    /// ones with a clip. Otherwise they apply to all of it together.
+    public var spreadsEffects: Bool {
+        get { rare.spreadsEffects }
+        set { if newValue == rare.spreadsEffects { return }; rare.spreadsEffects = newValue }
+    }
+    public var blurRadius: CGFloat {
+        get { rare.blurRadius }
+        set { if newValue == rare.blurRadius { return }; rare.blurRadius = newValue }
+    }
+    public var colors: ColorMatrix? {
+        get { rare.colors }
+        set { if newValue == nil && rare.colors == nil { return }; rare.colors = newValue }
+    }
+    public var softEdge: SoftEdge? {
+        get { rare.softEdge }
+        set { if newValue == nil && rare.softEdge == nil { return }; rare.softEdge = newValue }
+    }
+    /// The first one gets the content, and the next ones what came out of the one before.
+    public var shaders: [ShaderEffect] {
+        get { rare.shaders }
+        set { if newValue.isEmpty && rare.shaders.isEmpty { return }; rare.shaders = newValue }
+    }
+    /// How it mixes with what is behind it.
+    public var blendMode: BlendMode? {
+        get { rare.blendMode }
+        set { if newValue == nil && rare.blendMode == nil { return }; rare.blendMode = newValue }
+    }
+    /// The ways that only drawings in a canvas can ask for.
+    public var compositing: Compositing? {
+        get { rare.compositing }
+        set { if newValue == nil && rare.compositing == nil { return }; rare.compositing = newValue }
+    }
+    /// How it mixes with the glass it sits on.
+    public var glassBlend: GlassBlend? {
+        get { rare.glassBlend }
+        set { if newValue == nil && rare.glassBlend == nil { return }; rare.glassBlend = newValue }
+    }
+    /// Draws the glass of everything inside as one piece below the rest. Pieces closer than about half of this flow together.
+    public var glassSpacing: CGFloat? {
+        get { rare.glassSpacing }
+        set { if newValue == nil && rare.glassSpacing == nil { return }; rare.glassSpacing = newValue }
+    }
+    /// How pieces of glass that are gone now leave, by the view they belonged to.
+    var glassRemovals: [Int: [TransitionPart]] {
+        get { rare.glassRemovals }
+        set { if newValue.isEmpty && rare.glassRemovals.isEmpty { return }; rare.glassRemovals = newValue }
+    }
+    /// Area that takes touches in addition to visible content.
+    public var contentShape: Path? {
+        get { rare.contentShape }
+        set { if newValue == nil && rare.contentShape == nil { return }; rare.contentShape = newValue }
+    }
+    public var allowsHitTesting: Bool {
+        get { rare.allowsHitTesting }
+        set { if newValue == rare.allowsHitTesting { return }; rare.allowsHitTesting = newValue }
+    }
+    /// Nothing inside takes touches outside of this.
+    var touchArea: CGRect? {
+        get { rare.touchArea }
+        set { if newValue == nil && rare.touchArea == nil { return }; rare.touchArea = newValue }
+    }
+    /// Isn't drawn, and still has accessibility elements.
+    var standsForAnother: Bool {
+        get { rare.standsForAnother }
+        set { if newValue == rare.standsForAnother { return }; rare.standsForAnother = newValue }
+    }
+    /// A key that taps the first button inside.
+    var shortcut: KeyboardShortcut? {
+        get { rare.shortcut }
+        set { if newValue == nil && rare.shortcut == nil { return }; rare.shortcut = newValue }
+    }
+    /// What keys can reach although it isn't on the screen.
+    var keyExtras: KeyExtras? {
+        get { rare.keyExtras }
+        set { if newValue == nil && rare.keyExtras == nil { return }; rare.keyExtras = newValue }
+    }
+    public var accessibility: AccessibilityProperties? {
+        get { rare.accessibility }
+        set { if newValue == nil && rare.accessibility == nil { return }; rare.accessibility = newValue }
+    }
+    /// Whether the nodes under this one go back to the animation of the transaction.
+    public var resetsAnimation: Bool {
+        get { rare.resetsAnimation }
+        set { if newValue == rare.resetsAnimation { return }; rare.resetsAnimation = newValue }
+    }
+    /// How the node comes and goes. Nil looks for one further inside.
+    public var transition: NodeTransition? {
+        get { rare.transition }
+        set { if newValue == nil && rare.transition == nil { return }; rare.transition = newValue }
+    }
+    /// How nodes directly under this one leave, instead of what they said themselves.
+    var childRemoval: [TransitionPart]? {
+        get { rare.childRemoval }
+        set { if newValue == nil && rare.childRemoval == nil { return }; rare.childRemoval = newValue }
+    }
+    /// Set on a node that something else has fully covered, and which therefore has no children.
+    /// Says how it moved out of the way.
+    public var covered: [TransitionPart]? {
+        get { rare.covered }
+        set { if newValue == nil && rare.covered == nil { return }; rare.covered = newValue }
+    }
+    /// Set on a row that is too far from the visible part to be drawn.
+    var isLeftOut: Bool {
+        get { rare.isLeftOut }
+        set { if newValue == rare.isLeftOut { return }; rare.isLeftOut = newValue }
+    }
+    /// Where it was before, when it was too far away to be drawn.
+    var cameFrom: CGPoint? {
+        get { rare.cameFrom }
+        set { if newValue == nil && rare.cameFrom == nil { return }; rare.cameFrom = newValue }
+    }
+    /// Draws the node's shape in states between two others.
+    public var morph: ShapeMorph? {
+        get { rare.morph }
+        set { if newValue == nil && rare.morph == nil { return }; rare.morph = newValue }
+    }
 }
 
 /// Makes content blurrier and fainter from one side of an area to the other. The values are evenly spaced over the fade, and the
@@ -268,6 +414,8 @@ struct DrawingStep {
     var givesFrameToContent = false
     /// Where the app says that activating the element taps, for a view of a size.
     var activation: ((CGSize) -> CGPoint)?
+    /// The title of a control whose title isn't drawn. It goes in front of the names of the buttons inside.
+    var title: String?
     /// Text fields: how much larger than the text the field looks. Nil reports what is drawn.
     var fieldMargins: EdgeInsets?
     /// Only for UI tests: puts what is inside into an element of this type, such as a navigation bar or a row.
@@ -291,6 +439,8 @@ struct DrawingStep {
     public var details: Details?
     /// Where activating the element taps, when that is not its middle. Not part of the JSON.
     public var activationPoint: CGPoint?
+    /// A picture that the app gave no label. A button with a text is called only by the text.
+    var isUnnamedImage = false
     private enum CodingKeys: String, CodingKey { case role, label, identifier, value, frame, enabled, children }
     func scaled(_ x: Double, _ y: Double, around c: CGPoint) -> Self {
         var copy = self
@@ -298,6 +448,16 @@ struct DrawingStep {
         copy.activationPoint = activationPoint.map { CGPoint(x: c.x + ($0.x - c.x) * x, y: c.y + ($0.y - c.y) * y) }
         copy.children = children.map { $0.scaled(x, y, around: c) }
         return copy
+    }
+    /// The two buttons carry the title and value of their stepper.
+    mutating func nameStepperButtons() {
+        let title = children.filter { $0.role != "button" }.compactMap(\.label).joined(separator: ", ")
+        for index in children.indices where children[index].role == "button" {
+            let name = children[index].label ?? ""
+            children[index].label = title.isEmpty ? name : "\(title), \(name)"
+            children[index].identifier = name
+            children[index].value = value
+        }
     }
     /// Something else takes the touches on it.
     mutating func cover() {
@@ -320,10 +480,14 @@ extension RenderNode {
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
         case .image(.system(let symbol), let drawing):
-            var image = element("image", label: drawing.label ?? BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
+            var image = element("image", label: drawing.label ?? drawing.spokenName ?? BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
             if let part = drawing.outline { image.frame = [image.frame[0] + image.frame[2] * part.minX, image.frame[1] + image.frame[3] * part.minY, image.frame[2] * part.width, image.frame[3] * part.height] }
+            image.isUnnamedImage = drawing.label == nil
             if drawing.label != "" { result.insert(image, at: 0) }
-        case .image(.named(let name), let drawing): if drawing.label != "" { result.insert(element("image", label: drawing.label ?? BundledName.split(name).name), at: 0) }
+        case .image(.named(let name), let drawing): 
+            var image = element("image", label: drawing.label ?? BundledName.split(name).name)
+            image.isUnnamedImage = drawing.label == nil
+            if drawing.label != "" { result.insert(image, at: 0) }
         case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)
         case .group, .shape, .glass, .image(.pixels, _): break
         }
@@ -340,7 +504,8 @@ extension RenderNode {
             result[0].frame = [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) }
         }
         func joinedLabel() -> String? {
-            let labels = result.compactMap(\.label)
+            let named = properties.role == "button" ? result.filter { !$0.isUnnamedImage && $0.label != nil } : []
+            let labels = (named.isEmpty ? result : named).compactMap(\.label)
             return labels.isEmpty ? nil : labels.joined(separator: ", ")
         }
         switch properties.element {
@@ -367,15 +532,27 @@ extension RenderNode {
         case .containChildren:
             var container = element(properties.role ?? "group")
             container.children = result
+            container.value = properties.value
+            if properties.role == "stepper" { container.nameStepperButtons() }
             result = [container]
         }
         if let place = properties.activation?(rect.size) { for i in result.indices { result[i].activationPoint = CGPoint(x: rect.minX + place.x, y: rect.minY + place.y) } }
+        if properties.element == .inherit, let title = properties.title, title != "" {
+            func name(_ element: inout AccessibilityElement) { element.label = element.label.map { "\(title), \($0)" } ?? title }
+            for i in result.indices {
+                if result[i].role == "button" { name(&result[i]) }
+                if result[i].role == "stepper" { for j in result[i].children.indices { name(&result[i].children[j]) } }
+            }
+        }
         for index in result.indices {
             if properties.removedRoles.contains(result[index].role) { result[index].role = "staticText" }
             if properties.element == .inherit, let role = properties.role { result[index].role = role }
-            if let label = properties.label { result[index].label = label }
+            if let label = properties.label { result[index].label = label; result[index].isUnnamedImage = false }
             if let value = properties.value { result[index].value = value }
-            if let identifier = properties.identifier, result[index].identifier == nil { result[index].identifier = identifier }
+            if let identifier = properties.identifier, result[index].identifier == nil {
+                result[index].identifier = identifier
+                if result[index].role == "stepper" { for j in result[index].children.indices { result[index].children[j].identifier = result[index].children[j].identifier.map { "\(identifier)-\($0)" } } }
+            }
             if properties.isDisabled { result[index].enabled = false }
             if AccessibilityElement.isTested, let more = properties.details {
                 var all = result[index].details ?? .init()

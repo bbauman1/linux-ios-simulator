@@ -38,6 +38,8 @@ struct Page: View {
             Color.red.frame(width: 200, height: 100).gesture(Tap(name: "red", count: $count))
             Color.blue.frame(width: 200, height: 100).gesture(Pan(minimum: 1))
             Button("Press") { log.append("button") }.frame(width: 200, height: 100)
+            VStack(spacing: 0) { Color.green; Button("In") { log.append("inside") }.frame(width: 200, height: 50) }
+                .frame(width: 200, height: 100).contentShape(Rectangle()).gesture(Tap(name: "around", count: $taps))
         }
         .coordinateSpace(.named("page"))
     }
@@ -58,13 +60,17 @@ struct Page: View {
         func check(_ name: String, _ ok: Bool) { if !ok { failed += 1; print("FAILED \(name): \(log), moved \(moved)") }; log = [] }
         func tap(_ x: Double, _ y: Double) { touch(0, 1, x, y); advance(0.05); touch(3, 1, x, y); advance(0.5) }
         advance(0.1)
-        let x = window!.bounds.midX - 100, y = window!.bounds.midY - 150
+        let x = window!.bounds.midX - 100, y = window!.bounds.midY - 200
         tap(x + 30, y + 40)
         check("a tap", log == ["red 30,40 page 30,40 count 1"])
         tap(x + 50, y + 60)
         check("a tap with the changed state", log == ["red 50,60 page 50,60 count 2"])
         tap(x + 100, y + 250)
         check("a button without a gesture recognizer", log == ["button"])
+        tap(x + 100, y + 375)
+        check("a button in a view with a tap", log == ["inside"])
+        tap(x + 100, y + 320)
+        check("beside that button", log == ["around 100,20 page 100,320 count 1"])
         tap(x + 100, y + 150)
         check("a tap where only a pan is", log == [])
         touch(0, 1, x + 20, y + 150); advance(0.02)

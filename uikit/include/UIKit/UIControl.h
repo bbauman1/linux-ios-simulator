@@ -15,6 +15,7 @@ typedef NS_OPTIONS(NSUInteger, UIControlEvents) {
 };
 typedef NS_OPTIONS(NSUInteger, UIControlState) {
   UIControlStateNormal = 0, UIControlStateHighlighted = 1 << 0, UIControlStateDisabled = 1 << 1, UIControlStateSelected = 1 << 2,
+  UIControlStateFocused = 1 << 3, UIControlStateApplication = 0x00FF0000, UIControlStateReserved = 0xFF000000,
 };
 typedef NS_ENUM(NSInteger, UIControlContentHorizontalAlignment) {
   UIControlContentHorizontalAlignmentCenter, UIControlContentHorizontalAlignmentLeft,

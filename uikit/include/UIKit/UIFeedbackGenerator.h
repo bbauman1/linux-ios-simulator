@@ -3,13 +3,13 @@
 #import <UIKit/UIView.h>
 NS_ASSUME_NONNULL_BEGIN
 @interface UIFeedbackGenerator : NSObject <UIInteraction>
-+ (instancetype)feedbackGeneratorForView:(UIView *)view;
++ (instancetype)feedbackGeneratorForView:(UIView *)view NS_SWIFT_NAME(init(view:));
 - (void)prepare;
 @end
 typedef NS_ENUM(NSInteger, UIImpactFeedbackStyle) { UIImpactFeedbackStyleLight, UIImpactFeedbackStyleMedium, UIImpactFeedbackStyleHeavy, UIImpactFeedbackStyleSoft, UIImpactFeedbackStyleRigid };
 @interface UIImpactFeedbackGenerator : UIFeedbackGenerator
 - (instancetype)initWithStyle:(UIImpactFeedbackStyle)style;
-+ (instancetype)feedbackGeneratorWithStyle:(UIImpactFeedbackStyle)style forView:(UIView *)view;
++ (instancetype)feedbackGeneratorWithStyle:(UIImpactFeedbackStyle)style forView:(UIView *)view NS_SWIFT_NAME(init(style:view:));
 - (void)impactOccurred;
 - (void)impactOccurredWithIntensity:(CGFloat)intensity;
 - (void)impactOccurredAtLocation:(CGPoint)location;
