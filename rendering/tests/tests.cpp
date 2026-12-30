@@ -793,6 +793,32 @@ static void glass_shade() {
         sr_release(root);
     }
 }
+// The light along the edge on its own, over what lies in the glass.
+static void glass_light() {
+    for (bool dark : {false, true}) for (bool round : {false, true}) {
+        const auto draw = [&](bool apart, bool filled) {
+            SrContext *c = sr_context_create_bitmap(400, 300, 2);
+            const SrRect all = sr_rect(0, 0, 200, 150);
+            sr_context_set_fill_color(c, {0.3, 0.3, 0.3, 1});
+            sr_context_fill_rect(c, all);
+            if (round) { SrPath *p = sr_path_create(); sr_path_add_ellipse(p, sr_rect(-100, -100, 400, 350)); sr_context_clip_path(c, p, false); sr_release(p); }
+            const SrGlassShape shape = {sr_rect(20, 30, 160, 90), 28};
+            SrGlassStyle style = {SR_GLASS_REGULAR, dark, {0, 0, 0, 0}, 0, apart ? SR_GLASS_WITHOUT_LIGHT : SR_GLASS_WITH_LIGHT};
+            sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+            if (filled) { sr_context_set_fill_color(c, {0.5, 0.5, 0.5, 1}); sr_context_fill_rect(c, sr_rect(60, 30, 80, 90)); }
+            style.light = SR_GLASS_ONLY_LIGHT;
+            if (apart) sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+            SrImage *image = sr_context_copy_image(c);
+            Pixels p = read(image);
+            sr_release(image); sr_release(c);
+            return p;
+        };
+        const Pixels one = draw(false, false), two = draw(true, false), under = draw(false, true), over = draw(true, true);
+        for (int y : {59, 60, 61, 62, 64, 68, 150, 236, 238}) CHECK(std::abs(one.at(200, y)[1] - two.at(200, y)[1]) <= 3);
+        CHECK(under.at(200, 61)[1] == 128 && over.at(200, 61)[1] > 140 && over.at(200, 150)[1] == 128);
+        CHECK(std::memcmp(one.at(200, 40), over.at(200, 40), 4) == 0);
+    }
+}
 // Text far from its surroundings in brightness: it keeps its side of them through regular glass, and doesn't turn inside out.
 static void glass_text() {
     for (bool dark : {false, true}) {
@@ -3696,6 +3722,7 @@ int main() {
     glass_layers();
     glass_text();
     glass_shade();
+    glass_light();
     animations();
     clocks();
     repeated_images();

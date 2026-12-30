@@ -1540,7 +1540,7 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
                 list.push_back(glass_arrow(r, g.arrow_side, at, (float)g.arrow_height, scale));
             }
         }
-        return GlassStyle{look.kind, look.dark, sk(look.tint), scale, (float)look.spacing};
+        return GlassStyle{look.kind, look.dark, sk(look.tint), scale, (float)look.spacing, look.light};
     };
     const SkMatrix m = c->canvas->getLocalToDeviceAs3x3();
     if (m.isScaleTranslate()) {
@@ -1557,7 +1557,7 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
         };
         SkRect area = SkRect::MakeEmpty();
         for (auto &g : given) area.join(sk(g.rect).makeOutset((float)g.arrow_height, (float)g.arrow_height));
-        uint64_t key = live_key({(double)look.kind, (double)look.dark, look.tint.r, look.tint.g, look.tint.b, look.tint.a, look.spacing, alpha});
+        uint64_t key = live_key({(double)look.kind, (double)look.dark, look.tint.r, look.tint.g, look.tint.b, look.tint.a, look.spacing, alpha, (double)look.light});
         for (auto &g : given) key = live_key({g.rect.origin.x - area.left(), g.rect.origin.y - area.top(), g.rect.size.width, g.rect.size.height, g.corner_radius, g.bottom_radius,
                                               (double)g.arrow_side, g.arrow_at, g.arrow_height, (double)g.corner_curve}, key);
         if (!c->draw_live(either, area.makeOutset(kGlassReach, kGlassReach), key)) either(c->canvas);
