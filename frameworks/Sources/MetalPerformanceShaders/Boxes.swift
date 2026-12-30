@@ -46,7 +46,7 @@ struct Boxes: @unchecked Sendable {
     func at(_ cell: Int, _ box: Int, _ c: Int) -> Int { cell * y.channels + box * each + c }
     func box(_ v: Tensor, _ cell: Int, _ b: Int, guess: Bool) -> Box {
       let x = v.data[at(cell, b, 0)], z = v.data[at(cell, b, 1)], w = b * 2 + 1 < anchors.count ? anchors[b * 2] : 1, h = b * 2 + 1 < anchors.count ? anchors[b * 2 + 1] : 1
-      return Box(x: (Float(cell % y.width) + (guess ? sigmoid(x) : x)) / Float(y.width), y: (Float(cell / y.width) + (guess ? sigmoid(z) : z)) / Float(y.height), width: w * exp(v.data[at(cell, b, 2)]), height: h * exp(v.data[at(cell, b, 3)]))
+      return Box(x: (Float(cell % y.width) + (guess ? sigmoid(x) : x)) / Float(y.width), y: (Float(cell / y.width) + (guess ? sigmoid(z) : z)) / Float(y.height), width: guess ? w * exp(v.data[at(cell, b, 2)]) : v.data[at(cell, b, 2)], height: guess ? h * exp(v.data[at(cell, b, 3)]) : v.data[at(cell, b, 3)])
     }
     let count = cells * boxes; var real: [Box] = [], there = [Bool](repeating: false, count: count)
     for i in 0..<count where t.data[at(i / boxes, i % boxes, 4)] > 0 { there[i] = true; real.append(box(t, i / boxes, i % boxes, guess: false)) }

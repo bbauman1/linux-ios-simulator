@@ -5230,6 +5230,7 @@ static void TestSymbolValues(void) {
   CHECK(p > 100 && fabs(InkOf(full) - p) < p * 0.01);
   CHECK(InkOf(none) < InkOf(half) * 0.9 && InkOf(half) < p * 0.95);
   CHECK(fabs(InkOf([UIImage systemImageNamed:@"star" variableValue:0.2 withConfiguration:big]) - InkOf([UIImage systemImageNamed:@"star" withConfiguration:big])) < 1);
+  CHECK(![UIImage imageNamed:@"no such picture" inBundle:nil variableValue:0.5 withConfiguration:nil]);
   // The value stays when the size changes, and images compare by what they show.
   UIImage *small = [UIImage systemImageNamed:@"wifi" variableValue:0.5 withConfiguration:nil];
   CHECK(fabs(InkOf([small imageByApplyingSymbolConfiguration:big]) - InkOf(half)) < 1);
@@ -5238,6 +5239,73 @@ static void TestSymbolValues(void) {
   CHECK(![half isEqual:plain] && ![half isEqual:none] && ![full isEqual:plain] && ![small isEqual:half]);
   CHECK([[UIImage systemImageNamed:@"star"] isEqual:[UIImage systemImageNamed:@"star"]] && ![[UIImage systemImageNamed:@"star"] isEqual:[UIImage systemImageNamed:@"heart"]]);
   CHECK(![[half imageWithTintColor:UIColor.redColor] isEqual:half] && [[half imageWithTintColor:UIColor.redColor] isEqual:[half imageWithTintColor:UIColor.redColor]]);
+}
+static void TestTextPlaceholder(void) {
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(0, 100, 300, 200)];
+  v.font = [UIFont systemFontOfSize:17];
+  [FreshRoot() addSubview:v];
+  v.text = @"before after";
+  v.selectedRange = NSMakeRange(7, 0);
+  UITextPlaceholder *p = [v insertTextPlaceholderWithSize:CGSizeMake(80, 30)];
+  SIMHostAdvance(0.05);
+  CHECK(v.text.length == 13 && v.selectedRange.location == 8 && p.rects.count == 1);
+  NEAR(p.rects.firstObject.rect.size.width, 80, 1);
+  CHECK(p.rects.firstObject.rect.size.height >= 30);
+  [v insertText:@"new "];
+  [v removeTextPlaceholder:p];
+  CHECK([v.text isEqual:@"before new after"] && v.selectedRange.location == 11 && p.rects.count == 0);
+  [v removeTextPlaceholder:p];
+  CHECK(v.text.length == 16 && UITextAlignmentCenter == NSTextAlignmentCenter);
+}
+// Margins take in the bars only where a view lies under them, also in the first layout.
+static void TestMarginsAfterMoving(void) {
+  UIViewController *c = [UIViewController new];
+  UIWindow *was = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = c;
+  [w makeKeyAndVisible];
+  UIView *in = [UIView new], *space = [UIView new];
+  UIStackView *card = [[UIStackView alloc] initWithArrangedSubviews:@[ in ]], *page = [[UIStackView alloc] initWithArrangedSubviews:@[ space, card ]];
+  page.axis = card.axis = UILayoutConstraintAxisVertical;
+  card.layoutMarginsRelativeArrangement = YES;
+  card.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(12, 14, 13, 14);
+  page.translatesAutoresizingMaskIntoConstraints = NO;
+  [c.view addSubview:page];
+  [NSLayoutConstraint activateConstraints:@[ [page.topAnchor constraintEqualToAnchor:c.view.topAnchor], [page.leadingAnchor constraintEqualToAnchor:c.view.leadingAnchor], [page.trailingAnchor constraintEqualToAnchor:c.view.trailingAnchor],
+    [space.heightAnchor constraintEqualToConstant:200], [in.heightAnchor constraintEqualToConstant:50] ]];
+  [w layoutIfNeeded];
+  CHECK(card.frame.origin.y == 200 && in.frame.origin.y == 12 && card.bounds.size.height == 75);
+  CHECK(c.view.safeAreaInsets.top > 20 && c.view.safeAreaInsets.bottom > 10);
+  // Moved up under the status bar, it keeps clear of that.
+  space.hidden = YES;
+  [w layoutIfNeeded];
+  CHECK(card.frame.origin.y == 0);
+  NEAR(in.frame.origin.y, 12 + c.view.safeAreaInsets.top, 0.4);
+  w.hidden = YES;
+  [was makeKeyAndVisible];
+}
+static void TestLayerHits(void) {
+  CALayer *root = [CALayer layer], *a = [CALayer layer], *b = [CALayer layer], *deep = [CALayer layer];
+  root.frame = CGRectMake(10, 10, 200, 200); a.frame = CGRectMake(20, 20, 100, 100); b.frame = CGRectMake(60, 60, 100, 100); deep.frame = CGRectMake(90, 90, 40, 40);
+  [FreshRoot().layer addSublayer:root];
+  [root addSublayer:a]; [root addSublayer:b]; [a addSublayer:deep];
+  CHECK([root hitTest:CGPointMake(35, 35)] == a && [root hitTest:CGPointMake(75, 75)] == b && [root hitTest:CGPointMake(15, 15)] == root && ![root hitTest:CGPointMake(5, 5)]);
+  a.zPosition = 1;
+  CHECK([root hitTest:CGPointMake(75, 75)] == a && [root hitTest:CGPointMake(125, 125)] == deep);
+  CHECK([root hitTest:CGPointMake(145, 145)] == deep);  // outside of its superlayer
+  a.masksToBounds = YES;
+  CHECK([root hitTest:CGPointMake(145, 145)] == b);
+  a.hidden = YES;
+  CHECK([root hitTest:CGPointMake(35, 35)] == root);
+  a.hidden = NO;
+  // Where a moving layer is now, not where it ends.
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 300, 40, 40)];
+  [FreshRoot() addSubview:v];
+  SIMHostAdvance(0.05);
+  [UIView animateWithDuration:1 delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ v.frame = CGRectMake(200, 300, 40, 40); } completion:nil];
+  SIMHostAdvance(0.5);
+  CHECK([v.layer.presentationLayer hitTest:CGPointMake(120, 320)] && ![v.layer.presentationLayer hitTest:CGPointMake(220, 320)] && [v.layer hitTest:CGPointMake(220, 320)] == v.layer);
+  SIMHostAdvance(1);
+  CHECK(![UIImage systemImageNamed:@"star"].isHighDynamicRange);
 }
 static void TestEmptyImage(void) {
   UIImage *none = [UIImage new];
@@ -7895,6 +7963,9 @@ int main(int argc, char **argv) {
     TestRareNames();
     TestFontNames();
     TestEmptyImage();
+    TestLayerHits();
+    TestMarginsAfterMoving();
+    TestTextPlaceholder();
     TestSymbolValues();
     TestOlderNames();
     TestSliding();
