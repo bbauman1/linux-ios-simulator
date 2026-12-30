@@ -302,6 +302,21 @@ private struct Resizing: View {
         let done = host.control(label: "Done")?.frame ?? []
         #expect(host.element(label: "[] [7]") != nil && host.keyboardFrame.height == 350 && done.count == 4 && done[1] > 524 && done[1] < 572, "\(done)")
     }
+    @Test func editMenuIsGlass() {
+        struct Page: View {
+            @State private var text = "some words here"
+            var body: some View { VStack { Spacer(); TextField("Words", text: $text).accessibilityIdentifier("words"); Spacer() } }
+        }
+        let host = glassPhone(Page())
+        #expect(host.tap(host.element(identifier: "words")))
+        let field = host.element(identifier: "words")!.frame, at = CGPoint(x: field[0] + 5, y: field[1] + 10)
+        for time in [5, 5.2] { host.touchBegan(at: at, time: time); host.touchEnded(at: at, time: time + 0.05) }
+        host.render()
+        let copy = host.control(label: "Copy")?.frame ?? [], next = host.control(label: "Next Page")?.frame ?? []
+        #expect(copy.count == 4 && copy[3] == 44 && next.count == 4 && next[2] == 36 && next[1] == copy[1] + 4, "\(copy) \(next)")
+        #expect(panes(host.render()).contains { $0.kind == .regular && $0.shapes[0].cornerRadius == 22 })
+        #expect(host.element(label: "Forward") == nil)
+    }
     @Test func searchInATabFoldsAway() {
         let host = glassPhone(TabView { Finding().tabItem { Text("One") } })
         host.render()

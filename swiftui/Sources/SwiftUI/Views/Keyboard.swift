@@ -387,7 +387,7 @@ private struct EditMenu: View {
                 if commands.first == .cut {
                     // iOS has more here, such as looking the word up.
                     Image(systemName: "chevron.right").font(.system(size: 17, weight: .semibold)).frame(width: 36, height: 36).background(Color.adaptive(0x747480, 0x767680, 0.08, 0.18), in: Circle())
-                        .accessible { $0.label = "Next Page"; $0.role = "button" }.padding(.leading, -2)
+                        .accessible { $0.element = .combineChildren; $0.label = "Next Page"; $0.role = "button" }.padding(.leading, -2)
                 }
             }
             .padding(.horizontal, 4)
