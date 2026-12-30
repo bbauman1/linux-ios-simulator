@@ -66,7 +66,7 @@
   {
    "pr": 362,
    "branch": "uikit-bridge/objc-compiler",
-   "sha": "a1f507ded1f60de7abe1b000ea5e959d186e005f",
+   "sha": "426764294cb9b182b4185034ee638425a13cf4c7",
    "title": "Build apps that contain Objective-C with our own compiler",
    "since": 1798626948.793099
   }
