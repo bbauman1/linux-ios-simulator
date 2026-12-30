@@ -135,7 +135,11 @@ func _construct(_ o: _SIMObject, _ sel: Int, _ body: (_P, _P) -> _P?) -> Bool {
         t.c.pending = nil
         p = pending.object
         _attach(o, p)
-        if pending.isInitialized { _share(o); return true }
+        if pending.isInitialized {
+            if o._super != nil { so_move_counts(p, Unmanaged.passUnretained(o).toOpaque()) }
+            _share(o)
+            return true
+        }
     } else {
         p = so_alloc(_classes.objc(for: type))
         _attach(o, p)
