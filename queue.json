@@ -74,6 +74,13 @@
    "sha": "ba5b7dcff290e936739938351baa46e0da5189e0",
    "title": "Apps with Objective-C from the ready-made install, and calls and names that packages need on stock Swift",
    "since": 1798658123.907988
+  },
+  {
+   "pr": 462,
+   "branch": "ipad/ios27",
+   "sha": "a37971ae77d8dd885293f1becdf8511cda989608",
+   "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
+   "since": 1798658248.660612
   }
  ],
  "refused": {
