@@ -28,6 +28,10 @@ module MediaPlayer
 module AuthenticationServices
 module LinkPresentation
 module MultipeerConnectivity
+module CallKit
+module ContactsUI
+module IntentsUI
+module VisionKit
 module PDFKit -Xcc -fmodule-map-file="$PWD/Sources/CPDF/module.modulemap"
 if [ -f "$lib/libSwiftUI.so" ]; then
   module _AuthenticationServices_SwiftUI

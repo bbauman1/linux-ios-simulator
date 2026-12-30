@@ -106,6 +106,8 @@ for job in $(jobs -p); do wait "$job"; done
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &
+swift_module Intents Sources/Intents -swift-version 5 &
+swift_module FoundationModels Sources/FoundationModels -swift-version 5 &
 swift_module ActivityKit Sources/ActivityKit -swift-version 5 &
 swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swift-version 5 &
 for job in $(jobs -p); do wait "$job"; done
