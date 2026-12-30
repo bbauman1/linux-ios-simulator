@@ -103,6 +103,7 @@ SIM_ANCHORS
 - (void)updateConstraints;
 - (void)setNeedsUpdateConstraints;
 - (void)updateConstraintsIfNeeded;
+- (BOOL)needsUpdateConstraints;
 @property(nonatomic, readonly, copy) NSArray<__kindof UILayoutGuide *> *layoutGuides;
 - (void)addLayoutGuide:(UILayoutGuide *)layoutGuide;
 - (void)removeLayoutGuide:(UILayoutGuide *)layoutGuide;

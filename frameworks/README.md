@@ -33,6 +33,7 @@ for another compiler.
 | Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
 | FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, nested lists and tables in Markdown, iCloud |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
+| PhotosUI | `PhotosPicker` for SwiftUI (in `_PhotosUI_SwiftUI`), `PHPickerFilter`. The pictures are in `SIM_PHOTOS`, see below | Albums, search, Live Photos. Screenshots, panoramas and other special kinds are never found |
 | StoreKit | Products from a `.storekit` file, purchases, entitlements, subscriptions, refunds; the older `SKPaymentQueue` too; StoreKit's shop views with a plain look | Receipts. Offers are accepted without checking who may have them. Purchases are kept in the app's home folder and nothing is signed by Apple |
 | UserNotifications | Permission, triggers by time and date, delivered and pending lists, answers, badges | Push, location triggers, showing a banner (a host can, see below) |
 | BackgroundTasks | Registering, submitting, launching and expiring a task on request | Launching by itself |
@@ -98,6 +99,10 @@ for another compiler.
   `simbuild` writes them, or from the `.stringsdict`.
 - **Compared with Apple.** `Tests/compare-foundation.py out` runs `test-apps/scripts/foundation-probe.swift` here and compares the text
   with what Apple's Foundation gave on a Mac. All but a handful of about 4,600 cases are the same; the rest are listed in the script.
+- **Photos.** `_PhotosCore` has what Photos and PhotosUI share: one folder that stands for the device's library. It is the folder in
+  `SIM_PHOTOS`, with folders inside it, and `add` saves into it. Without it, eight drawn pictures go into the app's caches.
+- **FileWrapper and counted words.** `FileWrapper` holds files, folders and links. `startAccessingSecurityScopedResource` always allows.
+  `_Inflection` gives the English form in `^[3 song](inflect: true)`; SwiftUI's `Text` uses it, and other languages keep the word as it is.
 - **Settings for FoundationAdditions.** `SIM_THERMAL_STATE=fair|serious|critical`, `SIM_LOW_POWER_MODE=1`, and
   `SIMULATOR_SHARED_CONTAINERS`, a folder for app groups that several apps share. Posting `SimulatorMemoryPressure` to the default
   notification center, with 1, 2 or 4 under "event", sets off memory pressure sources.

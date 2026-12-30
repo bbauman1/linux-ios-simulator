@@ -197,7 +197,7 @@ static void AnimationDone(void *user, bool finished) {
   if (state.spring) sr_animation_set_spring(a, 1, state.stiffness, state.damping, state.initialVelocity);
   else sr_animation_set_timing(a, -1, state.c1x, state.c1y, state.c2x, state.c2y);
   if (state.repeats) sr_animation_set_repeat(a, INFINITY, state.autoreverses);
-  else if (state.autoreverses) sr_animation_set_repeat(a, 1, true);
+  else if (state.autoreverses || state.repeatCount > 0) sr_animation_set_repeat(a, state.repeatCount ?: 1, state.autoreverses);
   sr_animation_set_fill_mode(a, SR_FILL_BACKWARDS, true);  // hold the start value during the delay
   NSArray *states = [@[ state ] arrayByAddingObjectsFromArray:SIMTransactionStates() ?: @[]];
   [self simRun:a key:key begin:sr_layer_convert_time(_sr, now) + state.delay finite:!state.repeats states:states done:nil];
