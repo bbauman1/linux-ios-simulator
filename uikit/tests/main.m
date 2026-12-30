@@ -2886,6 +2886,30 @@ static void TestRefilling(void) {
   CHECK(v.passes == 5, "and so does asking for it: %d", v.passes);
   w.hidden = YES;
 }
+static NSData *Seen(void) { NSString *f = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"seen-%d.png", getpid()]]; SIMHostWritePNG(f); NSData *d = [NSData dataWithContentsOfFile:f]; [NSFileManager.defaultManager removeItemAtPath:f error:NULL]; return d; }
+static void TestMovingMasks(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  for (int how = 0; how < 4; how++) {
+    UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 300, 100)];
+    v.backgroundColor = UIColor.redColor;
+    CAGradientLayer *g = [CAGradientLayer layer];
+    g.frame = v.bounds; g.startPoint = CGPointMake(0, 0.5); g.endPoint = CGPointMake(1, 0.5);
+    g.colors = @[ (__bridge id)UIColor.blackColor.CGColor, (__bridge id)UIColor.clearColor.CGColor ];
+    if (how & 1) v.layer.mask = g; else [v.layer addSublayer:g];
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"locations"];
+    a.fromValue = @[ @0, @0.1 ]; a.toValue = @[ @0.9, @1 ]; a.duration = 1.2; a.repeatCount = INFINITY;
+    if (how & 2) { w.hidden = NO; [w addSubview:v]; }
+    [g addAnimation:a forKey:@"s"];
+    if (!(how & 2)) { [w addSubview:v]; w.hidden = NO; }
+    SIMHostAdvance(0.05);
+    NSData *one = Seen();
+    SIMHostAdvance(0.9);
+    NSData *two = Seen();
+    CHECK(![one isEqual:two], "a gradient that moves, %s, %s", how & 1 ? "a mask" : "a sublayer", how & 2 ? "added on the screen" : "added before");
+    [v removeFromSuperview];
+  }
+  w.hidden = YES;
+}
 static void TestLongSubtitles(void) {
   UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
   c.textLabel.text = @"Title";
@@ -2902,6 +2926,7 @@ static void TestLongSubtitles(void) {
 }
 static void TestLinks(void) {
   TestLongSubtitles();
+    TestMovingMasks();
     TestRefilling();
     TestBackTitles();
   TestTimedPaths();

@@ -173,6 +173,7 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
+  __weak CALayer *_masked;  // the layer that this one is the mask of
 }
 @synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords, simRedraw = _simRedraw;
 @synthesize duration = _duration, repeatCount = _repeatCount, repeatDuration = _repeatDuration, autoreverses = _autoreverses, fillMode = _fillMode;
@@ -203,7 +204,7 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
 - (SrLayer *)srLayer { return _sr; }
 - (BOOL)simOnScreen {
   CALayer *l = self;
-  while (l->_superlayer) l = l->_superlayer;
+  for (CALayer *up; (up = l->_superlayer ?: l->_masked); ) l = up;
   return l.simIsScreenRoot;
 }
 // Tells a tree's layers that they came on the screen or left it. As measured on iOS 27.2: at once, children first, hidden ones too, and
@@ -228,6 +229,7 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
 - (void)simCancelTree {
   [self removeAllAnimations];
   for (CALayer *l in [_subs copy]) [l simCancelTree];
+  [_mask simCancelTree];
 }
 
 // Every animatable property goes through here, so UIView animation blocks work
@@ -463,7 +465,11 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)setDoubleSided:(BOOL)d { sr_layer_set_number(_sr, SR_DOUBLE_SIDED, d); }
 - (CGSize)shadowOffset { double v[2] = {0}; sr_layer_get(_sr, SR_SHADOW_OFFSET, v, 2); return CGSizeMake(v[0], v[1]); }
 - (void)setShadowOffset:(CGSize)s { double v[2] = {s.width, s.height}; [self simSet:SR_SHADOW_OFFSET values:v count:2]; }
-- (void)setMask:(CALayer *)m { _mask = m; SIMLayoutStamp++; sr_layer_set_mask(_sr, m ? m->_sr : NULL); }
+- (void)setMask:(CALayer *)m {
+  if (m != _mask && _mask && _mask->_masked == self) { [_mask simCancelTree]; _mask->_masked = nil; }
+  if (m) m->_masked = self;
+  _mask = m; SIMLayoutStamp++; sr_layer_set_mask(_sr, m ? m->_sr : NULL);
+}
 - (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
 
 #pragma mark Tree
