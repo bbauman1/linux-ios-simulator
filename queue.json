@@ -34,7 +34,9 @@
    "sha": "b3677a06120597d318075ad3f080bd0b7528c7be",
    "title": "PNG files that say sRGB in the old way, and glass after a reset clip",
    "body": "- Many PNG files say sRGB in an old way: a gamma of 1 / 2.2 (gAMA) with the primaries of sRGB (cHRM), and no sRGB chunk or profile. iOS draws those as they are, compared on a page with such a background. The renderer converted the gamma, so dark parts were too dark: 23 became 16. Another gamma still counts. That files with only the gamma are treated the same is a guess.\n- When a page had reset its clip, glass and see-through materials that are copied through a shaped clip were drawn several times over. Found by the review of #503. The test for round clips now resets the clip first.",
-   "since": 1798663317.8963542
+   "since": 1798663317.8963542,
+   "ok": "b3677a06120597d318075ad3f080bd0b7528c7be",
+   "on": "0a6d0a4827d6b183cee00f94725f288e3b90c8c4"
   },
   {
    "pr": 1000006,
@@ -84,8 +86,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663988.4386508,
-  "beat": 1798663988.4386508
+  "since": 1798663994.0152674,
+  "beat": 1798663994.0152674
  },
  "limit": 8,
  "runs": [
@@ -124,18 +126,6 @@
    ],
    "since": 1798663438.2723417,
    "beat": 1798663988.4386497
-  },
-  {
-   "by": "05ced349",
-   "kind": "check",
-   "prs": [
-    1000005
-   ],
-   "shas": [
-    "b3677a06120597d318075ad3f080bd0b7528c7be"
-   ],
-   "since": 1798663489.9886806,
-   "beat": 1798663926.8605494
   },
   {
    "by": "d1f80870",
