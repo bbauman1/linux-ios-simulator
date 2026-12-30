@@ -569,6 +569,28 @@ private:
         auto s = surface_->makeSurface(size.width(), size.height());
         return {std::move(s), std::exchange(g_old_contents, 0) == 2};
     }
+    // Draws the contents over a copy of the pixels here, on all cores, and then the outer layer's filter of that.
+    void over_copy(SkCanvas *c, SkDrawable *content, const SkIRect &area, const SkMatrix &flat) {
+        auto own = surface_->makeSurface(area.width(), area.height());
+        SkPixmap from, to;
+        if (!own || !surface_->peekPixels(&from) || !own->peekPixels(&to)) return;
+        if (SkIRect part = area; part.intersect(from.bounds())) {
+            SkPixmap piece;
+            if (from.extractSubset(&piece, part)) piece.readPixels(to.info(), to.writable_addr(), to.rowBytes(), std::min(area.left() - part.left(), 0), std::min(area.top() - part.top(), 0));
+        }
+        FrameCanvas inside(own, false, false);
+        inside.translate(-(float)area.left(), -(float)area.top());
+        content->draw(&inside);
+        inside.flush();
+        auto image = own->makeImageSnapshot();
+        SkIPoint where;
+        auto shaded = variable_applied(outer_.paint.getImageFilter(), flat, image.get(), area.topLeft(), outer_.clip, &where);
+        if (!shaded) return;
+        SkPaint paint = outer_.paint;
+        paint.setImageFilter(nullptr);
+        c->setMatrix(SkM44());
+        c->drawImage(shaded, (float)where.x(), (float)where.y(), SkSamplingOptions(), &paint);
+    }
     void end_layer(const SkM44 &matrix, bool backdrop) {
         removeAll();
         sk_sp<SkDrawable> content = layer_.finishRecordingAsDrawable();
@@ -588,7 +610,13 @@ private:
                             outer_.paint.isSrcOver() && outer_.paint.isSrcOver() && !outer_.flags;
         // And for a blur that changes from place to place.
         const bool varies = is_variable_blur(outer_.paint.getImageFilter()) && flat.isScaleTranslate() && flat.getScaleX() > 0 && flat.getScaleY() > 0 && outer_.paint.isSrcOver() && !outer_.flags;
-        // Not for a layer that begins with the pixels behind it.
+        // A soft edge with glass in it begins with the pixels behind it.
+        if ((outer_.flags & SkCanvas::kInitWithPrevious_SaveLayerFlag) && soft_edge_area(outer_.paint.getImageFilter()) && flat.isScaleTranslate() && flat.getScaleX() > 0 && flat.getScaleY() > 0 &&
+            outer_.paint.isSrcOver() && contents_area(matrix, *contents_.all, &area, &needed, &most)) {
+            if (!area.isEmpty()) read([&](SkCanvas *c) { over_copy(c, content.get(), area, flat); }, SkRect::Make(area));
+            return;
+        }
+        // Other layers that begin like that are drawn alone.
         const bool known = !(outer_.flags & SkCanvas::kInitWithPrevious_SaveLayerFlag) && (alone_ || soft || shader || varies) && contents_area(matrix, *contents_.all, &area, &needed, &most);
         if (known) {
             if (area.isEmpty() && !shader) return;

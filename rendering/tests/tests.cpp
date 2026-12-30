@@ -2664,6 +2664,27 @@ static void soft_edges() {
         const int left = glows ? 51 : 128;
         CHECK(is(even.at(200, 300), left, left, 255)); CHECK(is(even.at(0, 0), left, left, 255)); CHECK(is(even.at(399, 599), left, left, 255));
     }
+    // Glass that lies half in the edge looks the same on both sides of the line where the edge begins.
+    for (const bool frame : {false, true}) for (const bool down : {true, false}) {
+        const SrRect whole = {{0, 0}, {200, 300}}, sharp = {{0, down ? 0. : 150}, {200, 150}}, soft = {{0, down ? 150. : 0}, {200, 150}};
+        const double blurs[] = {0, 3}, strengths[] = {1, .5}, glows[] = {0, .3};
+        auto pane = [&](SrContext *c) {
+            const SrGlassShape shape = {sr_rect(20, 60, 160, 180), 24};
+            const SrGlassStyle style = {SR_GLASS_REGULAR, true, none, 0};
+            sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+        };
+        const Pixels got = shot(frame, 2, [&](SrContext *c) {
+            sr_context_set_fill_color(c, {.3, .3, .3, 1}); sr_context_fill_rect(c, whole);
+            sr_context_save(c); sr_context_clip_rect(c, sharp); pane(c); sr_context_restore(c);
+            sr_context_save(c); sr_context_clip_rect(c, soft);
+            sr_context_begin_edge_layer(c, soft, down, 100, blurs, strengths, glows, 25, 2); pane(c); sr_context_end_layer(c);
+            sr_context_restore(c);
+        });
+        const int above = got.at(200, 296)[0], below = got.at(200, 303)[0];
+        std::printf("glass across a soft edge, frame %d, down %d: %d %d\n", frame, down, above, below);
+        CHECK(std::abs(above - below) <= 1); CHECK(above > 85);
+        CHECK(is(got.at(10, down ? 590 : 10), 77, 77, 77, 255, 1));  // the page itself stays
+    }
     // A glow of the upper half: half as strong at its end, and nothing far away
     const Pixels far = shot(true, 2, [&](SrContext *c) {
         const double none_of_it[] = {0};

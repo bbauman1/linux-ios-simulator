@@ -536,6 +536,7 @@ public:
     explicit VariableFilter(SoftEdge edge)
         : SkImageFilter_Base(&none_, 1), sigma_(std::max(*std::max_element(edge.blurs.begin(), edge.blurs.end()), 0.01f)), bounds_(edge.area), behind_(false),
           reach_(std::max(3 * sigma_, edge.glows.empty() ? 0 : 2 * edge.glow)), edge_(std::move(edge)) {}
+    const SkRect *edge_area() const { return edge_ ? &bounds_ : nullptr; }
     bool in_front() const { return !behind_ && !this->getInput(0); }
     // The same for a picture that is there already, with its corner at `at`. Null if there is nothing to see.
     sk_sp<SkImage> applied(const SkImage *image, SkIPoint at, const SkMatrix &matrix, SkIRect r, SkIPoint *where) const {
@@ -913,6 +914,7 @@ sk_sp<SkImageFilter> soft_edge(SoftEdge edge) { return sk_make_sp<VariableFilter
 bool is_variable_blur(const SkImageFilter *f) {
     return f && f->getTypeName() && !std::strcmp(f->getTypeName(), "SrVariableFilter") && static_cast<const VariableFilter *>(f)->in_front();
 }
+const SkRect *soft_edge_area(const SkImageFilter *f) { return is_variable_blur(f) ? static_cast<const VariableFilter *>(f)->edge_area() : nullptr; }
 sk_sp<SkImage> variable_applied(const SkImageFilter *f, const SkMatrix &m, const SkImage *image, SkIPoint at, SkIRect seen, SkIPoint *where) {
     return static_cast<const VariableFilter *>(f)->applied(image, at, m, seen, where);
 }

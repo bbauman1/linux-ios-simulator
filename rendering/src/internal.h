@@ -167,6 +167,7 @@ struct SoftEdge {
     }
 };
 sk_sp<SkImageFilter> soft_edge(SoftEdge);
+const SkRect *soft_edge_area(const SkImageFilter *);  // null if it is something else
 bool is_variable_blur(const SkImageFilter *);  // one of these, of what is drawn itself
 sk_sp<SkImage> variable_applied(const SkImageFilter *, const SkMatrix &, const SkImage *, SkIPoint at, SkIRect seen, SkIPoint *where);
 bool is_soft(const SkImageFilter *);  // one of these, with nothing before it
