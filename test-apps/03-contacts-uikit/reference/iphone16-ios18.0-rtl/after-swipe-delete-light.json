@@ -1,0 +1,1075 @@
+{
+ "role": "application",
+ "label": "ContactsUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Contacts",
+           "value": null,
+           "frame": [
+            0,
+            53.667,
+            393,
+            148
+           ],
+           "children": [
+            {
+             "role": "button",
+             "label": "Hide Cities",
+             "identifier": "toggleCities",
+             "value": null,
+             "frame": [
+              8,
+              53.667,
+              90.667,
+              44
+             ],
+             "children": []
+            },
+            {
+             "role": "heading",
+             "label": "Contacts",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              232,
+              101.333,
+              145,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Search",
+             "frame": [
+              16,
+              150.667,
+              361,
+              36
+             ],
+             "children": [
+              {
+               "role": "image",
+               "label": "Search",
+               "identifier": "magnifyingglass",
+               "value": null,
+               "frame": [
+                350.667,
+                159,
+                20.333,
+                18.667
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "scrollView",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "heading",
+                 "label": "A",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  223.667,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-abbott",
+                 "value": "",
+                 "frame": [
+                  0,
+                  251.667,
+                  393,
+                  60.0
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Austin",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    337.333,
+                    286,
+                    35.667,
+                    14.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Ada Abbott",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    287,
+                    262.667,
+                    86,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    251.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    251.667,
+                    393,
+                    60.0
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      251.667,
+                      393,
+                      60.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    274.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    311.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "B",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  333.667,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-barnes",
+                 "value": "",
+                 "frame": [
+                  0,
+                  361.667,
+                  393,
+                  60
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Boston",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    333.333,
+                    396,
+                    39.667,
+                    14.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Bea Barnes",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    286.333,
+                    372.667,
+                    86.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    361.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    361.667,
+                    393,
+                    60
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      361.667,
+                      393,
+                      60
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    384.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    421.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-boateng",
+                 "value": "",
+                 "frame": [
+                  0,
+                  421.667,
+                  393,
+                  60
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Accra",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    340.333,
+                    456,
+                    32.667,
+                    14.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Kofi Boateng",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    275.667,
+                    432.667,
+                    97.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    421.667,
+                    393,
+                    60
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      421.667,
+                      393,
+                      60
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    444.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    481.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "C",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  503.667,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-costa",
+                 "value": "",
+                 "frame": [
+                  0,
+                  531.667,
+                  393,
+                  60
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Lisbon",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    335.333,
+                    566,
+                    37.667,
+                    14.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Carla Costa",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    284.667,
+                    542.667,
+                    88.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    531.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    531.667,
+                    393,
+                    60
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      531.667,
+                      393,
+                      60
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    554.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    591.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "D",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  613.667,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-desai",
+                 "value": "",
+                 "frame": [
+                  0,
+                  641.667,
+                  393,
+                  60
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Mumbai",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    328,
+                    676,
+                    45,
+                    14.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Dev Desai",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    296.333,
+                    652.667,
+                    76.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    641.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    641.667,
+                    393,
+                    60
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      641.667,
+                      393,
+                      60
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    664.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    701.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-duarte",
+                 "value": "",
+                 "frame": [
+                  0,
+                  701.667,
+                  393,
+                  60
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Porto",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    342.333,
+                    736,
+                    30.667,
+                    14.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Elena Duarte",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    275.667,
+                    712.667,
+                    97.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    701.667,
+                    393,
+                    60
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      701.667,
+                      393,
+                      60
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    724.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    761.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "E",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  783.667,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "contact-eriksen",
+                 "value": "",
+                 "frame": [
+                  0,
+                  811.667,
+                  393,
+                  60
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Oslo",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    347.333,
+                    846,
+                    25.667,
+                    14.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Finn Eriksen",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    281.333,
+                    822.667,
+                    91.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    811.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    811.667,
+                    393,
+                    60
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      811.667,
+                      393,
+                      60
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    834.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    871.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 3 pages",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  -24,
+                  155,
+                  30,
+                  650.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    3,
+                    158,
+                    3,
+                    277.667
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "100%",
+                 "frame": [
+                  49.333,
+                  819,
+                  294.333,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    52.333,
+                    846,
+                    288.333,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 3 pages",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  -24,
+                  155,
+                  30,
+                  650.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    3,
+                    158,
+                    3,
+                    277.667
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "100%",
+                 "frame": [
+                  49.333,
+                  819,
+                  294.333,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    52.333,
+                    846,
+                    288.333,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

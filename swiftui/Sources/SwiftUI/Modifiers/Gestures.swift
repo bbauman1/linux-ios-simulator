@@ -73,6 +73,21 @@ public struct TapGesture: Gesture {
         target.interaction.onTap = { actions.ended(()); actions.finished() }
     }
 }
+/// A tap that says where it was. Named spaces count from the view for now.
+public struct SpatialTapGesture: Gesture {
+    public struct Value: Equatable, Sendable { public var location: CGPoint }
+    public var count: Int, coordinateSpace: CoordinateSpace
+    nonisolated public init(count: Int = 1, coordinateSpace: CoordinateSpace = .local) { (self.count, self.coordinateSpace) = (count, coordinateSpace) }
+    nonisolated public init(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol) { self.init(count: count, coordinateSpace: coordinateSpace.coordinateSpace) }
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        let isGlobal = coordinateSpace == .global
+        target.interaction.tapCount = count
+        target.interaction.onTap = { [weak interaction = target.interaction] in
+            let place = interaction?.tapPlace
+            actions.ended(Value(location: (isGlobal ? place?.window : place?.view) ?? .zero)); actions.finished()
+        }
+    }
+}
 public struct LongPressGesture: Gesture {
     public typealias Value = Bool
     public var minimumDuration: Double, maximumDistance: CGFloat
@@ -169,12 +184,12 @@ public struct GestureMask: OptionSet, Sendable {
 }
 extension View {
     /// Gestures on views inside win over those outside.
-    public func gesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { interactive { if isEnabled { gesture._install(_GestureTarget($0), .init()) } } }
+    nonisolated public func gesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { interactive { if isEnabled { gesture._install(_GestureTarget($0), .init()) } } }
     /// Turning off only the gestures of the views inside is not supported yet.
-    public func gesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, isEnabled: mask.contains(.gesture)) }
-    public func simultaneousGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, including: mask) }
-    public func highPriorityGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, including: mask) }
-    public func gesture<G: Gesture>(_ gesture: G?) -> some View { interactive { gesture?._install(_GestureTarget($0), .init()) } }
-    public func simultaneousGesture<G: Gesture>(_ gesture: G) -> some View { self.gesture(gesture) }
-    public func highPriorityGesture<G: Gesture>(_ gesture: G) -> some View { self.gesture(gesture) }
+    nonisolated public func gesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, isEnabled: mask.contains(.gesture)) }
+    nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, including: mask) }
+    nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, including: mask) }
+    nonisolated public func gesture<G: Gesture>(_ gesture: G?) -> some View { interactive { gesture?._install(_GestureTarget($0), .init()) } }
+    nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G) -> some View { self.gesture(gesture) }
+    nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G) -> some View { self.gesture(gesture) }
 }

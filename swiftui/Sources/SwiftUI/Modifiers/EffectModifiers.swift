@@ -22,37 +22,37 @@ extension RenderNode { var bounds: CGRect { CGRect(origin: .zero, size: frame.si
 extension View {
     func effect(_ configure: @escaping (inout RenderNode) -> Void) -> ItemModifierView<Self> { modifyItems { EffectItem($0, id: $1, env: $2, configure: configure) } }
 
-    public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity } }
+    nonisolated public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity } }
     /// Keeps the space but draws nothing and takes no input.
-    public func hidden() -> some View { effect { $0.opacity = 0; $0.accessibility = AccessibilityProperties(isHidden: true) } }
-    public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View { effect { $0.clip = shape.path(in: $0.bounds); $0.clipsEvenOdd = style.isEOFilled } }
-    public func clipped(antialiased: Bool = false) -> some View { clipShape(Rectangle()) }
-    public func cornerRadius(_ radius: CGFloat, antialiased: Bool = true) -> some View { clipShape(RoundedRectangle(cornerRadius: radius, style: .circular)) }
-    public func blur(radius: CGFloat, opaque: Bool = false) -> some View { effect { $0.blurRadius = radius } }
-    public func shadow(color: Color = Color(white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some View {
+    nonisolated public func hidden() -> some View { effect { $0.opacity = 0; $0.accessibility = AccessibilityProperties(isHidden: true) } }
+    nonisolated public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View { effect { $0.clip = shape.path(in: $0.bounds); $0.clipsEvenOdd = style.isEOFilled } }
+    nonisolated public func clipped(antialiased: Bool = false) -> some View { clipShape(Rectangle()) }
+    nonisolated public func cornerRadius(_ radius: CGFloat, antialiased: Bool = true) -> some View { clipShape(RoundedRectangle(cornerRadius: radius, style: .circular)) }
+    nonisolated public func blur(radius: CGFloat, opaque: Bool = false) -> some View { effect { $0.blurRadius = radius } }
+    nonisolated public func shadow(color: Color = Color(white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some View {
         modifyItems { base, id, env in
             let shadow = ShadowEffect(color: color.resolve(in: env), radius: radius, offset: CGSize(width: x, height: y))
             return EffectItem(base, id: id, env: env) { $0.shadow = shadow }
         }
     }
-    public func scaleEffect(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.scale(x: x, y: y, anchor: anchor)) } }
-    public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s, y: s, anchor: anchor) }
-    public func scaleEffect(_ s: CGSize, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s.width, y: s.height, anchor: anchor) }
-    public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.rotation(radians: angle.radians, anchor: anchor)) } }
+    nonisolated public func scaleEffect(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.scale(x: x, y: y, anchor: anchor)) } }
+    nonisolated public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s, y: s, anchor: anchor) }
+    nonisolated public func scaleEffect(_ s: CGSize, anchor: UnitPoint = .center) -> some View { scaleEffect(x: s.width, y: s.height, anchor: anchor) }
+    nonisolated public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.rotation(radians: angle.radians, anchor: anchor)) } }
 
-    public func rotation3DEffect(_ angle: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some View {
+    nonisolated public func rotation3DEffect(_ angle: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some View {
         effect { $0.transforms.append(.rotation3D(radians: angle.radians, axis: [axis.x, axis.y, axis.z].map { Double($0) }, anchor: anchor, anchorZ: anchorZ, perspective: perspective)) }
     }
     /// Effects already apply to a view as a whole here, so this only adds a group.
-    public func compositingGroup() -> some View { effect { $0.compositing = .group } }
-    public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View { effect { $0.compositing = .group } }
-    public func mask<Mask: View>(alignment: Alignment = .center, @ViewBuilder _ mask: () -> Mask) -> some View {
+    nonisolated public func compositingGroup() -> some View { effect { $0.compositing = .group } }
+    nonisolated public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View { effect { $0.compositing = .group } }
+    nonisolated public func mask<Mask: View>(alignment: Alignment = .center, @ViewBuilder _ mask: () -> Mask) -> some View {
         MaskView(content: self, mask: mask().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment))
     }
-    public func mask<Mask: View>(_ mask: Mask) -> some View { self.mask { mask } }
+    nonisolated public func mask<Mask: View>(_ mask: Mask) -> some View { self.mask { mask } }
 
-    public func contentShape<S: Shape>(_ shape: S, eoFill: Bool = false) -> some View { effect { $0.contentShape = shape.path(in: $0.bounds) } }
-    public func allowsHitTesting(_ enabled: Bool) -> some View { effect { $0.allowsHitTesting = enabled } }
+    nonisolated public func contentShape<S: Shape>(_ shape: S, eoFill: Bool = false) -> some View { effect { $0.contentShape = shape.path(in: $0.bounds) } }
+    nonisolated public func allowsHitTesting(_ enabled: Bool) -> some View { effect { $0.allowsHitTesting = enabled } }
     func interactive(_ configure: @escaping @MainActor (Interaction) -> Void) -> some View {
         modifyItems { base, id, env in
             let interaction = Interaction()
@@ -61,42 +61,44 @@ extension View {
             return EffectItem(base, id: id, env: env) { $0.interaction = interaction }
         }
     }
-    public func onTapGesture(count: Int = 1, perform action: @escaping () -> Void) -> some View { interactive { $0.onTap = action; $0.tapCount = count } }
-    public func onLongPressGesture(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10, perform action: @escaping () -> Void, onPressingChanged: ((Bool) -> Void)? = nil) -> some View { interactive { $0.onLongPress = action; $0.longPressDuration = minimumDuration; $0.onPress = onPressingChanged } }
-    public func coordinateSpace<T: Hashable>(name: T) -> some View { modifyItems { EffectItem($0, id: $1, env: $2, space: AnyHashable(name)) { _ in } } }
-    public func coordinateSpace(_ name: NamedCoordinateSpace) -> some View { modifyItems { EffectItem($0, id: $1, env: $2, space: name.name) { _ in } } }
+    nonisolated public func onTapGesture(count: Int = 1, perform action: @escaping () -> Void) -> some View { interactive { $0.onTap = action; $0.tapCount = count } }
+    nonisolated public func onTapGesture(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol = .local, perform action: @escaping (CGPoint) -> Void) -> some View { gesture(SpatialTapGesture(count: count, coordinateSpace: coordinateSpace).onEnded { action($0.location) }) }
+    @_disfavoredOverload nonisolated public func onTapGesture(count: Int = 1, coordinateSpace: CoordinateSpace, perform action: @escaping (CGPoint) -> Void) -> some View { gesture(SpatialTapGesture(count: count, coordinateSpace: coordinateSpace).onEnded { action($0.location) }) }
+    nonisolated public func onLongPressGesture(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10, perform action: @escaping () -> Void, onPressingChanged: ((Bool) -> Void)? = nil) -> some View { interactive { $0.onLongPress = action; $0.longPressDuration = minimumDuration; $0.onPress = onPressingChanged } }
+    nonisolated public func coordinateSpace<T: Hashable>(name: T) -> some View { modifyItems { EffectItem($0, id: $1, env: $2, space: AnyHashable(name)) { _ in } } }
+    nonisolated public func coordinateSpace(_ name: NamedCoordinateSpace) -> some View { modifyItems { EffectItem($0, id: $1, env: $2, space: name.name) { _ in } } }
 
     // MARK: Accessibility
 
     func accessible(_ change: @escaping (inout AccessibilityProperties) -> Void) -> some View {
         effect { var properties = $0.accessibility ?? .init(); change(&properties); $0.accessibility = properties }
     }
-    public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> some View { accessible { $0.element = children.element } }
-    public func accessibilityLabel(_ label: Text) -> some View { modifyItems { base, id, env in
+    nonisolated public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> some View { accessible { $0.element = children.element } }
+    nonisolated public func accessibilityLabel(_ label: Text) -> some View { modifyItems { base, id, env in
         let string = label.resolve(in: env).string
         return EffectItem(base, id: id, env: env) { $0.accessibility = AccessibilityProperties(label: string) }
     } }
-    public func accessibilityLabel(_ key: LocalizedStringKey) -> some View { accessibilityLabel(Text(key)) }
-    @_disfavoredOverload public func accessibilityLabel<S: StringProtocol>(_ label: S) -> some View { accessibilityLabel(Text(label)) }
-    public func accessibilityValue(_ value: Text) -> some View { modifyItems { base, id, env in
+    nonisolated public func accessibilityLabel(_ key: LocalizedStringKey) -> some View { accessibilityLabel(Text(key)) }
+    @_disfavoredOverload nonisolated public func accessibilityLabel<S: StringProtocol>(_ label: S) -> some View { accessibilityLabel(Text(label)) }
+    nonisolated public func accessibilityValue(_ value: Text) -> some View { modifyItems { base, id, env in
         let string = value.resolve(in: env).string
         return EffectItem(base, id: id, env: env) { $0.accessibility = AccessibilityProperties(value: string) }
     } }
-    public func accessibilityValue(_ key: LocalizedStringKey) -> some View { accessibilityValue(Text(key)) }
-    @_disfavoredOverload public func accessibilityValue<S: StringProtocol>(_ value: S) -> some View { accessibilityValue(Text(value)) }
-    public func accessibilityHint(_ key: LocalizedStringKey) -> some View { self }
-    public func accessibilityIdentifier(_ identifier: String) -> some View { accessible { $0.identifier = identifier } }
-    public func accessibilityHidden(_ hidden: Bool) -> some View { accessible { $0.isHidden = hidden } }
-    public func accessibilityAddTraits(_ traits: AccessibilityTraits) -> some View { accessible {
+    nonisolated public func accessibilityValue(_ key: LocalizedStringKey) -> some View { accessibilityValue(Text(key)) }
+    @_disfavoredOverload nonisolated public func accessibilityValue<S: StringProtocol>(_ value: S) -> some View { accessibilityValue(Text(value)) }
+    nonisolated public func accessibilityHint(_ key: LocalizedStringKey) -> some View { self }
+    nonisolated public func accessibilityIdentifier(_ identifier: String) -> some View { accessible { $0.identifier = identifier } }
+    nonisolated public func accessibilityHidden(_ hidden: Bool) -> some View { accessible { $0.isHidden = hidden } }
+    nonisolated public func accessibilityAddTraits(_ traits: AccessibilityTraits) -> some View { accessible {
         if traits.contains(.isButton) { $0.role = "button" } else if traits.contains(.isHeader) { $0.role = "heading" } else if traits.contains(.isImage) { $0.role = "image" }
     } }
 
     // MARK: Animation
 
-    public func animation<V: Equatable>(_ animation: Animation?, value: V) -> some View { AnimatedView(content: self, animation: animation, value: value) }
+    nonisolated public func animation<V: Equatable>(_ animation: Animation?, value: V) -> some View { AnimatedView(content: self, animation: animation, value: value) }
     @available(*, deprecated, message: "Use animation(_:value:) instead.")
-    public func animation(_ animation: Animation?) -> some View { effect { $0.animation = .use(animation) } }
-    public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View {
+    nonisolated public func animation(_ animation: Animation?) -> some View { effect { $0.animation = .use(animation) } }
+    nonisolated public func transaction(_ transform: @escaping (inout Transaction) -> Void) -> some View {
         effect {
             $0.animation = .transform { animation in
                 var transaction = Transaction(animation: animation)
@@ -238,7 +240,7 @@ final class GeometryItem: LayoutItem {
     }
 }
 extension View {
-    public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (T) -> Void) -> some View {
+    nonisolated public func onGeometryChange<T: Equatable>(for type: T.Type, of transform: @escaping (GeometryProxy) -> T, action: @escaping (T) -> Void) -> some View {
         background(alignment: .center) { GeometryReader { proxy in Color.clear.onChange(of: transform(proxy), initial: true) { _, new in action(new) } } }
     }
 }

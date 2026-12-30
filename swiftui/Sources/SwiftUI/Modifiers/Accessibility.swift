@@ -24,29 +24,29 @@ public enum AccessibilityAdjustmentDirection: Hashable, Sendable { case incremen
     }
 }
 extension View {
-    public func accessibilityAction(_ kind: AccessibilityActionKind = .default, _ handler: @escaping () -> Void) -> some View { self }
-    public func accessibilityAction(named name: Text, _ handler: @escaping () -> Void) -> some View { self }
-    public func accessibilityAction(named name: LocalizedStringKey, _ handler: @escaping () -> Void) -> some View { self }
-    @_disfavoredOverload public func accessibilityAction<S: StringProtocol>(named name: S, _ handler: @escaping () -> Void) -> some View { self }
-    public func accessibilityAction<L: View>(action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View { self }
-    public func accessibilityActions<C: View>(@ViewBuilder _ content: () -> C) -> some View { self }
-    public func accessibilityAdjustableAction(_ handler: @escaping (AccessibilityAdjustmentDirection) -> Void) -> some View { self }
-    public func accessibilityFocused(_ condition: AccessibilityFocusState<Bool>.Binding) -> some View { self }
-    public func accessibilityFocused<V: Hashable>(_ binding: AccessibilityFocusState<V>.Binding, equals value: V) -> some View { self }
-    public func accessibilityRepresentation<V: View>(@ViewBuilder representation: () -> V) -> some View { self }
-    public func accessibilityChildren<V: View>(@ViewBuilder children: () -> V) -> some View { self }
-    public func accessibilityShowsLargeContentViewer() -> some View { self }
-    public func accessibilityShowsLargeContentViewer<V: View>(@ViewBuilder _ content: () -> V) -> some View { self }
-    public func accessibilityHint(_ hint: Text, isEnabled: Bool) -> some View { self }
-    public func accessibilityHint(_ hint: LocalizedStringKey, isEnabled: Bool) -> some View { self }
-    @_disfavoredOverload public func accessibilityHint<S: StringProtocol>(_ hint: S, isEnabled: Bool) -> some View { self }
-    public func accessibilityIgnoresInvertColors(_ active: Bool = true) -> some View { self }
-    public func accessibilityLinkedGroup<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View { self }
+    nonisolated public func accessibilityAction(_ kind: AccessibilityActionKind = .default, _ handler: @escaping () -> Void) -> some View { self }
+    nonisolated public func accessibilityAction(named name: Text, _ handler: @escaping () -> Void) -> some View { self }
+    nonisolated public func accessibilityAction(named name: LocalizedStringKey, _ handler: @escaping () -> Void) -> some View { self }
+    @_disfavoredOverload nonisolated public func accessibilityAction<S: StringProtocol>(named name: S, _ handler: @escaping () -> Void) -> some View { self }
+    nonisolated public func accessibilityAction<L: View>(action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View { self }
+    nonisolated public func accessibilityActions<C: View>(@ViewBuilder _ content: () -> C) -> some View { self }
+    nonisolated public func accessibilityAdjustableAction(_ handler: @escaping (AccessibilityAdjustmentDirection) -> Void) -> some View { self }
+    nonisolated public func accessibilityFocused(_ condition: AccessibilityFocusState<Bool>.Binding) -> some View { self }
+    nonisolated public func accessibilityFocused<V: Hashable>(_ binding: AccessibilityFocusState<V>.Binding, equals value: V) -> some View { self }
+    nonisolated public func accessibilityRepresentation<V: View>(@ViewBuilder representation: () -> V) -> some View { self }
+    nonisolated public func accessibilityChildren<V: View>(@ViewBuilder children: () -> V) -> some View { self }
+    nonisolated public func accessibilityShowsLargeContentViewer() -> some View { self }
+    nonisolated public func accessibilityShowsLargeContentViewer<V: View>(@ViewBuilder _ content: () -> V) -> some View { self }
+    nonisolated public func accessibilityHint(_ hint: Text, isEnabled: Bool) -> some View { self }
+    nonisolated public func accessibilityHint(_ hint: LocalizedStringKey, isEnabled: Bool) -> some View { self }
+    @_disfavoredOverload nonisolated public func accessibilityHint<S: StringProtocol>(_ hint: S, isEnabled: Bool) -> some View { self }
+    nonisolated public func accessibilityIgnoresInvertColors(_ active: Bool = true) -> some View { self }
+    nonisolated public func accessibilityLinkedGroup<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View { self }
 
-    @ViewBuilder public func accessibilityLabel(_ label: Text, isEnabled: Bool) -> some View { if isEnabled { accessibilityLabel(label) } else { self } }
-    public func accessibilityLabel(_ key: LocalizedStringKey, isEnabled: Bool) -> some View { accessibilityLabel(Text(key), isEnabled: isEnabled) }
-    @_disfavoredOverload public func accessibilityLabel<S: StringProtocol>(_ label: S, isEnabled: Bool) -> some View { accessibilityLabel(Text(label), isEnabled: isEnabled) }
-    @ViewBuilder public func accessibilityValue(_ value: Text, isEnabled: Bool) -> some View { if isEnabled { accessibilityValue(value) } else { self } }
-    public func accessibilityValue(_ key: LocalizedStringKey, isEnabled: Bool) -> some View { accessibilityValue(Text(key), isEnabled: isEnabled) }
-    @_disfavoredOverload public func accessibilityValue<S: StringProtocol>(_ value: S, isEnabled: Bool) -> some View { accessibilityValue(Text(value), isEnabled: isEnabled) }
+    @ViewBuilder nonisolated public func accessibilityLabel(_ label: Text, isEnabled: Bool) -> some View { if isEnabled { accessibilityLabel(label) } else { self } }
+    nonisolated public func accessibilityLabel(_ key: LocalizedStringKey, isEnabled: Bool) -> some View { accessibilityLabel(Text(key), isEnabled: isEnabled) }
+    @_disfavoredOverload nonisolated public func accessibilityLabel<S: StringProtocol>(_ label: S, isEnabled: Bool) -> some View { accessibilityLabel(Text(label), isEnabled: isEnabled) }
+    @ViewBuilder nonisolated public func accessibilityValue(_ value: Text, isEnabled: Bool) -> some View { if isEnabled { accessibilityValue(value) } else { self } }
+    nonisolated public func accessibilityValue(_ key: LocalizedStringKey, isEnabled: Bool) -> some View { accessibilityValue(Text(key), isEnabled: isEnabled) }
+    @_disfavoredOverload nonisolated public func accessibilityValue<S: StringProtocol>(_ value: S, isEnabled: Bool) -> some View { accessibilityValue(Text(value), isEnabled: isEnabled) }
 }

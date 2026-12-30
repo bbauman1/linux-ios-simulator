@@ -22,37 +22,37 @@ public struct KeyboardShortcut: Hashable, Sendable {
 }
 extension EventModifiers: Hashable {}
 extension View {
-    public func hoverEffect(_ effect: HoverEffect = .automatic) -> some View { self }
-    public func hoverEffect(_ effect: HoverEffect = .automatic, isEnabled: Bool) -> some View { self }
-    public func hoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
-    public func listRowHoverEffect(_ effect: HoverEffect?) -> some View { self }
-    public func listRowHoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
-    public func onHover(perform action: @escaping (Bool) -> Void) -> some View { self }
-    public func help(_ text: LocalizedStringKey) -> some View { self }
-    public func help(_ text: Text) -> some View { self }
-    @_disfavoredOverload public func help<S: StringProtocol>(_ text: S) -> some View { self }
-    public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View { self }
-    public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { self }
+    nonisolated public func hoverEffect(_ effect: HoverEffect = .automatic) -> some View { self }
+    nonisolated public func hoverEffect(_ effect: HoverEffect = .automatic, isEnabled: Bool) -> some View { self }
+    nonisolated public func hoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
+    nonisolated public func listRowHoverEffect(_ effect: HoverEffect?) -> some View { self }
+    nonisolated public func listRowHoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
+    nonisolated public func onHover(perform action: @escaping (Bool) -> Void) -> some View { self }
+    nonisolated public func help(_ text: LocalizedStringKey) -> some View { self }
+    nonisolated public func help(_ text: Text) -> some View { self }
+    @_disfavoredOverload nonisolated public func help<S: StringProtocol>(_ text: S) -> some View { self }
+    nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View { self }
+    nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { self }
 
-    public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> some View { self }
-    public func accessibilitySortPriority(_ priority: Double) -> some View { self }
-    public func accessibilityInputLabels(_ labels: [LocalizedStringKey]) -> some View { self }
-    public func accessibilityInputLabels(_ labels: [Text]) -> some View { self }
-    @_disfavoredOverload public func accessibilityInputLabels<S: StringProtocol>(_ labels: [S]) -> some View { self }
-    public func accessibilityRespondsToUserInteraction(_ responds: Bool = true) -> some View { self }
-    public func accessibilityHint(_ hint: Text) -> some View { self }
-    @_disfavoredOverload public func accessibilityHint<S: StringProtocol>(_ hint: S) -> some View { self }
+    nonisolated public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> some View { self }
+    nonisolated public func accessibilitySortPriority(_ priority: Double) -> some View { self }
+    nonisolated public func accessibilityInputLabels(_ labels: [LocalizedStringKey]) -> some View { self }
+    nonisolated public func accessibilityInputLabels(_ labels: [Text]) -> some View { self }
+    @_disfavoredOverload nonisolated public func accessibilityInputLabels<S: StringProtocol>(_ labels: [S]) -> some View { self }
+    nonisolated public func accessibilityRespondsToUserInteraction(_ responds: Bool = true) -> some View { self }
+    nonisolated public func accessibilityHint(_ hint: Text) -> some View { self }
+    @_disfavoredOverload nonisolated public func accessibilityHint<S: StringProtocol>(_ hint: S) -> some View { self }
 
     // The older forms.
-    public func accessibility(label: Text) -> some View { accessibilityLabel(label) }
-    public func accessibility(value: Text) -> some View { accessibilityValue(value) }
-    public func accessibility(hint: Text) -> some View { self }
-    public func accessibility(identifier: String) -> some View { accessibilityIdentifier(identifier) }
-    public func accessibility(hidden: Bool) -> some View { accessibilityHidden(hidden) }
-    public func accessibility(addTraits traits: AccessibilityTraits) -> some View { accessibilityAddTraits(traits) }
-    public func accessibility(removeTraits traits: AccessibilityTraits) -> some View { self }
-    public func accessibility(sortPriority: Double) -> some View { self }
-    public func accessibility(inputLabels: [Text]) -> some View { self }
+    nonisolated public func accessibility(label: Text) -> some View { accessibilityLabel(label) }
+    nonisolated public func accessibility(value: Text) -> some View { accessibilityValue(value) }
+    nonisolated public func accessibility(hint: Text) -> some View { self }
+    nonisolated public func accessibility(identifier: String) -> some View { accessibilityIdentifier(identifier) }
+    nonisolated public func accessibility(hidden: Bool) -> some View { accessibilityHidden(hidden) }
+    nonisolated public func accessibility(addTraits traits: AccessibilityTraits) -> some View { accessibilityAddTraits(traits) }
+    nonisolated public func accessibility(removeTraits traits: AccessibilityTraits) -> some View { self }
+    nonisolated public func accessibility(sortPriority: Double) -> some View { self }
+    nonisolated public func accessibility(inputLabels: [Text]) -> some View { self }
 }
 extension AccessibilityTraits {
     public static let updatesFrequently = Self(rawValue: 64), playsSound = Self(rawValue: 128), isKeyboardKey = Self(rawValue: 256), isSummaryElement = Self(rawValue: 512), isSearchField = Self(rawValue: 1024)
@@ -70,25 +70,25 @@ public struct MatchedGeometryProperties: OptionSet, Sendable {
     public init(rawValue: UInt32) { self.rawValue = rawValue }
     public static let position = Self(rawValue: 1), size = Self(rawValue: 2), frame = Self(rawValue: 3)
 }
-public struct ContainerBackgroundPlacement: Hashable, Sendable { let name: String; public static let widget = Self(name: "widget"), navigation = Self(name: "navigation"), tabView = Self(name: "tabView") }
+public struct ContainerBackgroundPlacement: Hashable, Sendable { let name: String; public static let widget = Self(name: "widget"), navigation = Self(name: "navigation"), tabView = Self(name: "tabView"), subscriptionStore = Self(name: "subscriptionStore"), subscriptionStoreHeader = Self(name: "subscriptionStoreHeader"), subscriptionStoreFullHeight = Self(name: "subscriptionStoreFullHeight") }
 public struct KeyPress: Sendable {
     public enum Result: Sendable { case handled, ignored }
     public struct Phases: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let down = Self(rawValue: 1), `repeat` = Self(rawValue: 2), up = Self(rawValue: 4), all = Self(rawValue: 7) }
     public let key: KeyEquivalent, characters: String, modifiers: EventModifiers, phase: Phases
 }
 extension View {
-    public func textSelection(_ selectability: TextSelectability) -> some View { self }
-    public func formStyle(_ style: FormStyleKind) -> some View { self }
-    public func presentationSizing(_ sizing: PresentationSizingKind) -> some View { self }
-    public func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View { self }
-    public func scrollEdgeEffectHidden(_ hidden: Bool = true, for edges: Edge.Set = .all) -> some View { self }
-    public func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { self }
-    public func onKeyPress(_ key: KeyEquivalent, action: @escaping () -> KeyPress.Result) -> some View { self }
-    public func onKeyPress(_ key: KeyEquivalent, phases: KeyPress.Phases, action: @escaping (KeyPress) -> KeyPress.Result) -> some View { self }
-    public func onKeyPress(phases: KeyPress.Phases = [.down, .repeat], action: @escaping (KeyPress) -> KeyPress.Result) -> some View { self }
-    public func containerBackground<S: ShapeStyle>(_ style: S, for placement: ContainerBackgroundPlacement) -> some View { background(style) }
-    public func containerBackground<V: View>(for placement: ContainerBackgroundPlacement, alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { background(alignment: alignment) { content().ignoresSafeArea() } }
-    public func safeAreaBar<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View { safeAreaInset(edge: edge, alignment: alignment, spacing: spacing, content: content) }
+    nonisolated public func textSelection(_ selectability: TextSelectability) -> some View { self }
+    nonisolated public func formStyle(_ style: FormStyleKind) -> some View { self }
+    nonisolated public func presentationSizing(_ sizing: PresentationSizingKind) -> some View { self }
+    nonisolated public func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View { self }
+    nonisolated public func scrollEdgeEffectHidden(_ hidden: Bool = true, for edges: Edge.Set = .all) -> some View { self }
+    nonisolated public func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { self }
+    nonisolated public func onKeyPress(_ key: KeyEquivalent, action: @escaping () -> KeyPress.Result) -> some View { self }
+    nonisolated public func onKeyPress(_ key: KeyEquivalent, phases: KeyPress.Phases, action: @escaping (KeyPress) -> KeyPress.Result) -> some View { self }
+    nonisolated public func onKeyPress(phases: KeyPress.Phases = [.down, .repeat], action: @escaping (KeyPress) -> KeyPress.Result) -> some View { self }
+    nonisolated public func containerBackground<S: ShapeStyle>(_ style: S, for placement: ContainerBackgroundPlacement) -> some View { background(style) }
+    nonisolated public func containerBackground<V: View>(for placement: ContainerBackgroundPlacement, alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { background(alignment: alignment) { content().ignoresSafeArea() } }
+    nonisolated public func safeAreaBar<V: View>(edge: VerticalEdge, alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View { safeAreaInset(edge: edge, alignment: alignment, spacing: spacing, content: content) }
 }
 
 // MARK: - Windows, of which there is only one
@@ -127,9 +127,9 @@ extension VerticalEdge {
 
 public struct MenuOrder: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), priority = Self(name: "priority"), fixed = Self(name: "fixed") }
 extension View {
-    public func menuOrder(_ order: MenuOrder) -> some View { self }
+    nonisolated public func menuOrder(_ order: MenuOrder) -> some View { self }
     /// Every width of the system font is drawn as the standard one.
-    public func fontWidth(_ width: Font.Width?) -> some View { self }
+    nonisolated public func fontWidth(_ width: Font.Width?) -> some View { self }
 }
 extension Font {
     public struct Width: Hashable, Sendable {

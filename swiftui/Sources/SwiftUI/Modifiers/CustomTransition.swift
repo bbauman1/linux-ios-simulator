@@ -45,7 +45,7 @@ extension AnyTransition {
     }
 }
 extension View {
-    public func transition<T: Transition>(_ transition: T) -> some View { self.transition(AnyTransition(transition)) }
+    nonisolated public func transition<T: Transition>(_ transition: T) -> some View { self.transition(AnyTransition(transition)) }
 }
 extension NodeTransition {
     func customs(_ parts: [TransitionPart]) -> [CustomTransition] { parts.compactMap { if case .custom(let c) = $0 { c } else { nil } } }

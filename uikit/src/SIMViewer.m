@@ -16,6 +16,20 @@ static void ReplyTree(simlink *link, int64_t id) {
   else simlink_reply_error(link, id, "could not write the accessibility tree");
 }
 
+// With SIM_FRAME_TIMES set to a number, prints medians and the slowest frame after every so many drawn frames, in milliseconds.
+static int CompareTimes(const void *a, const void *b) { double d = *(const double *)a - *(const double *)b; return d < 0 ? -1 : d > 0; }
+static void FrameTimes(double layout, double draw, double send) {
+  static int every = -1, n;
+  static double t[4][1000];
+  if (every < 0) { const char *e = getenv("SIM_FRAME_TIMES"); every = e ? MIN(MAX(atoi(e), 0), 1000) : 0; }
+  if (!every) return;
+  double v[4] = {layout, draw, send, layout + draw + send};
+  for (int i = 0; i < 4; i++) t[i][n] = v[i] * 1000;
+  if (++n < every) return;
+  for (int i = 0; i < 4; i++) qsort(t[i], (size_t)n, sizeof(double), CompareTimes);
+  fprintf(stderr, "%d frames, ms: layout %.1f, draw %.1f, send %.1f, whole %.1f, 95%% %.1f, slowest %.1f\n", n, t[0][n / 2], t[1][n / 2], t[2][n / 2], t[3][n / 2], t[3][n * 95 / 100], t[3][n - 1]);
+  n = 0;
+}
 int SIMRunWithViewer(NSString *principal, NSString *delegate) {
   simlink *link = simlink_connect(NULL);
   if (!link) { fprintf(stderr, "Could not connect to the viewer.\n"); return 1; }
@@ -67,12 +81,16 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
     }
     if (more < 0) return 0;
     if (started) {
+      double t0 = SIMNow();
       SIMFrame();
+      double t1 = SIMNow();
       if (SIMRender()) {
+        double t2 = SIMNow();
         SrSurface *s = SIMScreenSurface();
         int64_t stride;
         const void *px = sr_surface_pixels(s, &stride);
         simlink_send_frame(link, px, sr_surface_pixel_width(s), sr_surface_pixel_height(s), (size_t)stride, SIMLINK_RGBA8);
+        FrameTimes(t1 - t0, t2 - t1, SIMNow() - t2);
       }
     }
     double left = 1 / 60.0 - (SIMNow() - frameStart);

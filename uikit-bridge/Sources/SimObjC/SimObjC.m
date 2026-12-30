@@ -130,7 +130,9 @@ void so_add_protocol(void *c, const char *n) { Protocol *p = objc_getProtocol(n)
 bool so_is_peer(void *o) { return IsPeerClass(object_getClass((id)o)); }
 bool so_is_peer_class(void *c) { return IsPeerClass((Class)c); }
 so_ref so_swift(void *o) { return *Slot((id)o); }
-void so_set_swift(void *o, so_ref s) { *Slot((id)o) = s; }
+// The runtime only clears weak references by itself for classes that count for themselves.
+extern BOOL objc_delete_weak_refs(id);
+void so_set_swift(void *o, so_ref s) { if (!s) objc_delete_weak_refs((id)o); *Slot((id)o) = s; }
 void *so_framework_class(void *o) {
   Class c = object_getClass((id)o);
   while (IsPeerClass(c)) c = class_getSuperclass(c);
@@ -197,7 +199,7 @@ bool so_share(void *p, void *swift) {
 }
 bool so_is_shared(void *p) { return IsShared(*(Class *)p); }
 void *so_shared_swift(void *p) { return *Half((id)p); }
-void so_unshare(void *p) { *Half((id)p) = NULL; }
+void so_unshare(void *p) { objc_delete_weak_refs((id)p); *Half((id)p) = NULL; }
 
 #pragma mark Swift
 
@@ -354,6 +356,18 @@ so_ref so_cgpath_sr(void *p) { return SIMPath(p); }
 void *so_cgimage(void *i) { return [[[SIMCGImage alloc] initTaking:i] autorelease]; }
 so_ref so_cgimage_sr(void *i) { return SIMImage(i); }
 so_ref so_cgcontext_sr(void *c) { return SIMContext(c); }
+
+// Stands for the data that a PDF is written to: Swift's NSMutableData is a class of its own.
+@interface SOPDFTarget : NSObject { @public void *data; void (*done)(void *, const void *, long); }
+@end
+@implementation SOPDFTarget
+- (void)setData:(NSData *)d { done(data, d.bytes, (long)d.length); }
+@end
+void so_begin_pdf(void *data, void (*done)(void *data, const void *bytes, long length), SO4 r, void *info) {
+  SOPDFTarget *t = [[SOPDFTarget new] autorelease];
+  t->data = data; t->done = done;
+  UIGraphicsBeginPDFContextToData((NSMutableData *)t, *(CGRect *)&r, (id)info);
+}
 
 #pragma mark Host
 
