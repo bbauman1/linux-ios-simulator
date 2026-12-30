@@ -1,4 +1,5 @@
 @_exported import CoreGraphics
+@_exported import CoreVideo
 import Foundation
 @_exported import ImageIO
 
@@ -51,6 +52,7 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   public let extent: CGRect
   let render: (Area) -> Pixels
   public private(set) var cgImage: CGImage?
+  public internal(set) var pixelBuffer: CVPixelBuffer?
   public private(set) var properties: [String: Any] = [:]
   public var url: URL? { nil }
   public var colorSpace: CGColorSpace? { cgImage?.colorSpace }
@@ -65,8 +67,13 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
       }
       return bytes
     }
+    self.init(width: w, height: h) { cache.value }
+    self.cgImage = cgImage
+  }
+  /// From rows of red, green, blue and alpha in sRGB, the top one first
+  convenience init(width w: Int, height h: Int, _ read: @escaping () -> [UInt8]) {
     self.init(CGRect(x: 0, y: 0, width: w, height: h)) { area in
-      let bytes = cache.value
+      let bytes = read()
       return Pixels(area) { x, y in
         guard x >= 0, y >= 0, x < w, y < h else { return .zero }
         let i = ((h - 1 - y) * w + x) * 4, a = bytes[i + 3]
@@ -76,7 +83,6 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
         return .init(linear(Float(bytes[i]) / 255 / alpha) * alpha, linear(Float(bytes[i + 1]) / 255 / alpha) * alpha, linear(Float(bytes[i + 2]) / 255 / alpha) * alpha, alpha)
       }
     }
-    self.cgImage = cgImage
   }
   public convenience init?(data: Data, options: [CIImageOption: Any]? = nil) {
     guard let source = CGImageSourceCreateWithData(data as NSData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }

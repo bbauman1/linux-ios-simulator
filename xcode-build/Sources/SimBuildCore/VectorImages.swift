@@ -42,6 +42,23 @@ enum VectorImages {
         return (Set(wanted.keys.filter { failed[$0] == nil }), unused, warnings)
     }
 
+    /// Draws Icon Composer files. Returns the picture of each icon.
+    static func render(_ icons: [String: String], into output: String) -> (made: [String: String], warnings: [Diagnostic]) {
+        var made: [String: String] = [:], warnings: [Diagnostic] = []
+        for (name, folder) in icons.sorted(by: { $0.key < $1.key }) {
+            let file = "files/\(stableHash(Data(folder.utf8)))-icon.png", target = output.appending(path: file)
+            let drawing = target + ".svg"
+            defer { try? FileManager.default.removeItem(atPath: drawing) }
+            do {
+                guard let svg = ComposedIcon.svg(folder) else { throw SimBuildError("cannot read this icon") }
+                try Files.writeIfChanged(svg, to: drawing)
+                if let problem = draw(drawing, target, scale: 1) { throw SimBuildError(problem) }
+                made[name] = file
+            } catch { warnings.append(Diagnostic(severity: .warning, message: "\(error)", path: folder)) }
+        }
+        return (made, warnings)
+    }
+
     private static func isNewer(_ file: String, than source: String) -> Bool {
         func date(_ path: String) -> Date? {
             (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
@@ -51,7 +68,7 @@ enum VectorImages {
     }
 
     /// Returns what went wrong.
-    private static func draw(_ source: String, _ target: String) -> String? {
+    private static func draw(_ source: String, _ target: String, scale: Double = Self.scale) -> String? {
         let isPDF = source.pathExtension.lowercased() == "pdf"
         // pdftocairo adds ".png" itself.
         let command = isPDF

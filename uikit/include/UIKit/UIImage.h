@@ -4,6 +4,7 @@
 NS_ASSUME_NONNULL_BEGIN
 @class UIColor, UITraitCollection, UIImageAsset;
 typedef NS_ENUM(NSInteger, UIImageRenderingMode) { UIImageRenderingModeAutomatic, UIImageRenderingModeAlwaysOriginal, UIImageRenderingModeAlwaysTemplate };
+typedef NS_ENUM(NSInteger, UIImageDynamicRange) { UIImageDynamicRangeUnspecified = -1, UIImageDynamicRangeStandard, UIImageDynamicRangeConstrainedHigh, UIImageDynamicRangeHigh };
 typedef NS_ENUM(NSInteger, UIImageResizingMode) { UIImageResizingModeTile, UIImageResizingModeStretch };
 typedef NS_ENUM(NSInteger, UIImageOrientation) {
   UIImageOrientationUp, UIImageOrientationDown, UIImageOrientationLeft, UIImageOrientationRight,
@@ -130,6 +131,8 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 + (instancetype)preferredFormat;
 @property(nonatomic) CGFloat scale;
 @property(nonatomic) BOOL opaque;
+/// The renderer's area, while it draws.
+@property(nonatomic, readonly) CGRect bounds;
 @end
 @interface UIGraphicsImageRendererContext : NSObject
 @property(nonatomic, readonly) CGContextRef CGContext;

@@ -1,0 +1,412 @@
+{
+ "role": "application",
+ "label": "ChartsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              -46,
+              -19,
+              476,
+              347
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "Apple",
+               "identifier": null,
+               "value": "12",
+               "frame": [
+                16,
+                78,
+                88,
+                182
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Pear",
+               "identifier": null,
+               "value": "7",
+               "frame": [
+                104,
+                78,
+                88,
+                182
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Plum",
+               "identifier": null,
+               "value": "17",
+               "frame": [
+                192,
+                78,
+                88,
+                182
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Cherry",
+               "identifier": null,
+               "value": "4",
+               "frame": [
+                280,
+                78,
+                88,
+                182
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              78,
+              352,
+              182
+             ],
+             "children": []
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              294,
+              370,
+              200
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "Mar 4, 2024 at 12 AM to Mar 4, 2024 at 12 PM",
+               "identifier": null,
+               "value": "40 to 80, 2 Cities",
+               "frame": [
+                16,
+                294,
+                28.75,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 5, 2024 at 12 AM to Mar 5, 2024 at 12 PM",
+               "identifier": null,
+               "value": "62 to 71, 2 Cities",
+               "frame": [
+                73.5,
+                294,
+                28.75,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 6, 2024 at 12 AM to Mar 6, 2024 at 12 PM",
+               "identifier": null,
+               "value": "55 to 95, 2 Cities",
+               "frame": [
+                131,
+                294,
+                28.75,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 7, 2024 at 12 AM to Mar 7, 2024 at 12 PM",
+               "identifier": null,
+               "value": "80 to 60, 2 Cities",
+               "frame": [
+                188.5,
+                294,
+                28.75,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 8, 2024 at 12 AM to Mar 8, 2024 at 12 PM",
+               "identifier": null,
+               "value": "71 to 40, 2 Cities",
+               "frame": [
+                246,
+                294,
+                28.75,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 9, 2024 at 12 AM to Mar 9, 2024 at 12 PM",
+               "identifier": null,
+               "value": "95 to 62, 2 Cities",
+               "frame": [
+                303.5,
+                294,
+                28.75,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 10, 2024 at 12 AM to Mar 10, 2024 at 1 PM",
+               "identifier": null,
+               "value": "60 to 55, 2 Cities",
+               "frame": [
+                361,
+                294,
+                28.75,
+                164.68
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "staticText",
+             "label": "Rome",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              29,
+              480.667,
+              29.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Oslo",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              79.667,
+              480.667,
+              24,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              510,
+              370,
+              200
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "Mar 4, 2024 at 12 AM to Mar 5, 2024 at 12 AM",
+               "identifier": null,
+               "value": "40 to 80, 2 Cities",
+               "frame": [
+                23.976,
+                520.65,
+                37.222,
+                120.7
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 5, 2024 at 12 AM to Mar 6, 2024 at 12 AM",
+               "identifier": null,
+               "value": "62 to 71, 2 Cities",
+               "frame": [
+                77.15,
+                520.65,
+                37.222,
+                120.7
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 6, 2024 at 12 AM to Mar 7, 2024 at 12 AM",
+               "identifier": null,
+               "value": "55 to 95, 2 Cities",
+               "frame": [
+                130.323,
+                520.65,
+                37.222,
+                120.7
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 7, 2024 at 12 AM to Mar 8, 2024 at 12 AM",
+               "identifier": null,
+               "value": "80 to 60, 2 Cities",
+               "frame": [
+                183.497,
+                520.65,
+                37.222,
+                120.7
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 8, 2024 at 12 AM to Mar 9, 2024 at 12 AM",
+               "identifier": null,
+               "value": "71 to 40, 2 Cities",
+               "frame": [
+                236.671,
+                520.65,
+                37.222,
+                120.7
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 9, 2024 at 12 AM to Mar 10, 2024 at 12 AM",
+               "identifier": null,
+               "value": "95 to 62, 2 Cities",
+               "frame": [
+                289.844,
+                520.65,
+                37.222,
+                120.7
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 10, 2024 at 12 AM to Mar 11, 2024 at 12 AM",
+               "identifier": null,
+               "value": "60 to 55, 2 Cities",
+               "frame": [
+                342.686,
+                520.65,
+                35.671,
+                120.7
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              678,
+              138,
+              32
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

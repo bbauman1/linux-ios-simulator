@@ -85,6 +85,7 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 - (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)geometryPreferences errorHandler:(void (^_Nullable)(NSError *error))errorHandler;
 @property(nonatomic, readonly) UITraitCollection *traitCollection;
 @property(nonatomic, readonly) UIScreen *screen;
+@property(nonatomic, readonly) id<UICoordinateSpace> coordinateSpace;
 @property(nonatomic, readonly) NSArray<UIWindow *> *windows;
 @property(nullable, nonatomic, readonly) UIWindow *keyWindow;
 @end

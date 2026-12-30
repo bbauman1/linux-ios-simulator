@@ -273,13 +273,14 @@ class Param:
         self.text, self.default = pieces[1], pieces[2]
         self.type = world.type(self.text)
         if self.name in ("self", "o", "f", "s", "_", "c", "p", "k", "type", "v", "b") or self.name in KEYWORDS: self.name += "_"
-        # A closure the app doesn't have to mark as escaping keeps that comfort, though we do let it escape into a block.
+        # Methods lend a closure that Apple doesn't mark as escaping. Elsewhere it does escape, into a block, but `self` stays optional in it.
         self.escaping = getattr(self.type, "function", None) and not self.type.optional
         self.quiet = self.escaping and "@escaping" not in self.text
-    def declare(self, defaults=True):
+    def declare(self, defaults=True, lent=False):
         label = f"{self.label} {self.name}" if self.label != self.name else self.name
-        attr = "@_implicitSelfCapture " if self.quiet else ""
-        return f"{attr}{label}: {'@escaping ' if self.escaping else ''}{self.type.swift}" + (f" = {self.default}" if self.default and defaults else "")
+        lent = lent and self.quiet
+        attr = "@_implicitSelfCapture " if self.quiet and not lent else ""
+        return f"{attr}{label}: {'@escaping ' if self.escaping and not lent else ''}{self.type.swift}" + (f" = {self.default}" if self.default and defaults else "")
 KEYWORDS = {"continue", "return", "where", "switch", "self", "func", "import", "else", "in", "is", "as", "for", "class", "default", "init", "operator", "protocol", "repeat"}
 
 class Decl:
@@ -524,7 +525,11 @@ class Generator:
             else: self.line(f"{lead}var {d.name}: {d.type.swift} {{ {get} }}")
         else:
             call = self.send(d.selector, [(p.type, p.name) for p in d.params], d.ret, tgt, imp(d.selector))
-            ps = ", ".join(p.declare() for p in d.params)
+            lent = [p.name for p in d.params if p.quiet]
+            for n in lent:
+                assert f"_block({n}, " in call
+                call = f"withoutActuallyEscaping({n}) {{ {n} in let l_{n} = _Loan({n}); defer {{ l_{n}.end() }}; return {call.replace(f'_block({n}, ', f'l_{n}.block(')} }}"
+            ps = ", ".join(p.declare(lent=True) for p in d.params)
             guard = f"guard so_responds(_o, _S[{self.sel(d.selector)}]!) else {{ {self.zero(d.ret)} }}; " if mirrored and d.optional else ""
             result = "" if d.ret.swift == "Void" else f" -> {d.ret.swift}"
             discard = ("@MainActor " if d.name in MAIN_METHODS else "") + "" if d.ret.swift == "Void" else "@discardableResult "
@@ -722,7 +727,7 @@ class Generator:
             plain = not d.convenience and d.inherited and not d.cls and (name, d.selector) not in CONVENIENCE and not d.failable
             (designated if plain else others).append(d)
         # Classes such as UIImage, whose initializers need values that can't be made up
-        if designated and not all(p.type.default or p.type.swift == "String" for p in designated[0].params): designated, others = [], designated + others
+        if designated and name != "UIAccessibilityElement" and not all(p.type.default or p.type.swift == "String" for p in designated[0].params): designated, others = [], designated + others
         parent = next((self.designated[a] for a in chain if a in self.designated), [])
         taken = {signature(d) for d in inits if not (d.name == "init()" and name in FORWARD_INHERITED)}
         empty = Decl(); empty.name, empty.selector, empty.params, empty.root = "init()", "init", [], True
@@ -796,6 +801,7 @@ class Generator:
         t = p.type
         if t.default: return t.default
         if t.swift == "String": return '""'
+        if t.swift == "Any": return "NSNull()"
         raise SystemExit(f"no default for {t.swift}")
 
     def designated_init(self, name, d, up, override):
@@ -846,7 +852,7 @@ class Generator:
         for name in self.w.classes:
             self.class_decls[name] = [d for d in self.decls(name) if name not in BY_HAND or d.kind != "func"]
         for name in [n for n in ACCESSIBILITY if n in self.class_decls and not set(self.ancestors(n)) & set(ACCESSIBILITY)]:
-            self.class_decls[name] += [d for d in self.decls("NSObject") if d.kind == "var"]
+            self.class_decls[name] += [d for d in self.decls("NSObject") if d.kind == "var" or d.kind == "func" and d.name.startswith("accessibility")]
         for name in self.w.protocols: self.emit_protocol(name)
         order = sorted(self.w.classes, key=lambda n: len(self.ancestors(n)))
         for name in order: self.emit_class(name)
