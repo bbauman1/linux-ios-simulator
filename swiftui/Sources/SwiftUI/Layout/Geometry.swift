@@ -38,6 +38,13 @@ public struct EdgeInsets: Equatable, Sendable {
     var width: CGFloat { leading + trailing }
     var height: CGFloat { top + bottom }
 }
+// Apple's documentation doesn't list these, but preference keys of apps add up insets with them.
+extension EdgeInsets {
+    public static func + (a: Self, b: Self) -> Self { Self(top: a.top + b.top, leading: a.leading + b.leading, bottom: a.bottom + b.bottom, trailing: a.trailing + b.trailing) }
+    public static func - (a: Self, b: Self) -> Self { Self(top: a.top - b.top, leading: a.leading - b.leading, bottom: a.bottom - b.bottom, trailing: a.trailing - b.trailing) }
+    public static func += (a: inout Self, b: Self) { a = a + b }
+    public static func -= (a: inout Self, b: Self) { a = a - b }
+}
 
 public struct UnitPoint: Hashable, Sendable {
     public var x: CGFloat = 0, y: CGFloat = 0

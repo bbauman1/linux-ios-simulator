@@ -27,6 +27,10 @@ typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideOffset, GuideSafeArea, GuideM
 @property(nonatomic) CGRect layoutFrame;
 @end
 
+@interface UIView (SIMGuideFrames)
+- (CGRect)simGuideFrame:(GuideKind)kind or:(CGRect)solved;
+@end
+
 @interface NSLayoutConstraint () {
   SIM_SWIFT_HALF
  @public
@@ -153,6 +157,13 @@ static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView
   BOOL a = Moved(_safe, ^(UIView *v) { return [self solvedSafe:v]; }), b = Moved(_margins, ^(UIView *v) { return [self solvedMargins:v]; });
   return a || b;
 }
+// Only one flexible part takes all of the change. With several, the view keeps its place until its superview is resized.
+static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, BOOL inside, BOOL after) {
+  if (!!before + !!inside + !!after != 1 || after || !whole.n) return;
+  Expr *e = inside ? size : at;
+  *e = Plus(*e, whole, 1);
+  e->c -= now;
+}
 - (Box)box:(id)item {
   Box b;
   NSData *have = [_boxes objectForKey:item];
@@ -188,6 +199,14 @@ static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView
     Box p = Outset([self box:v.superview], v.superview == _root ? UIEdgeInsetsZero : v.superview.alignmentRectInsets);
     CGRect f = v.frame;
     b = (Box){Plus(p.x, Constant(f.origin.x), 1), Plus(p.y, Constant(f.origin.y), 1), Constant(f.size.width), Constant(f.size.height)};
+    // A view that stretches with its superview passes on what its own contents ask for, as the content of an effect view does.
+    // One that keeps its distance to the far edge moves along.
+    if (v.superview.autoresizesSubviews) {
+      UIViewAutoresizing m = v.autoresizingMask;
+      CGSize z = v.superview.bounds.size;
+      Stretch(&b.x, &b.w, p.w, z.width, m & UIViewAutoresizingFlexibleLeftMargin, m & UIViewAutoresizingFlexibleWidth, m & UIViewAutoresizingFlexibleRightMargin);
+      Stretch(&b.y, &b.h, p.h, z.height, m & UIViewAutoresizingFlexibleTopMargin, m & UIViewAutoresizingFlexibleHeight, m & UIViewAutoresizingFlexibleBottomMargin);
+    }
     b = Inset(b, v.alignmentRectInsets);
   } else {
     b = [self freeBox];
@@ -323,8 +342,10 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (void)simMarkLayoutDirty {
   UIView *r = RootOf(self);
   r.simLayout->_dirty = YES;
+  r.simLayout->_changes++;
   [r setNeedsLayout];
 }
+- (NSUInteger)simLayoutChanges { return RootOf(self).simLayout->_changes; }
 - (UIEdgeInsets)simEffectiveMargins {
   UIView *up = self.preservesSuperviewLayoutMargins ? self.superview : nil;
   return MarginsIn(self, self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? up.simEffectiveMargins : UIEdgeInsetsZero);
@@ -513,6 +534,8 @@ static NSLayoutDimension *Between(NSLayoutAnchor *a, NSLayoutAnchor *b, BOOL sid
   Y(bottomAnchor, NSLayoutAttributeBottom) Y(centerYAnchor, NSLayoutAttributeCenterY) D(widthAnchor, NSLayoutAttributeWidth) D(heightAnchor, NSLayoutAttributeHeight)
 
 @implementation UILayoutGuide { SIM_SWIFT_HALF }
+// The view's own guides follow its size and insets right away, also in the first viewWillLayoutSubviews.
+- (CGRect)layoutFrame { UIView *v = _owningView; return v ? [v simGuideFrame:_simKind or:_layoutFrame] : _layoutFrame; }
 - (instancetype)init { if ((self = [super init])) _identifier = @""; return self; }
 ANCHORS
 @end
@@ -559,6 +582,8 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   for (UIView *v in @[ ViewOf(c.firstItem) ?: self, ViewOf(c.secondItem) ?: self ]) v.simLayout->_used = YES;
   [self simMarkLayoutDirty];
 }
+- (BOOL)hasAmbiguousLayout { return NO; }
+- (void)exerciseAmbiguityInLayout {}
 - (NSArray *)constraintsAffectingLayoutForAxis:(UILayoutConstraintAxis)axis {
   NSMutableArray *found = [NSMutableArray new];
   for (UIView *v = self; v; v = v.superview) for (NSLayoutConstraint *c in v.constraints) {
@@ -606,6 +631,21 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   [s->_guides addObject:g];
   return g;
 }
+@end
+@implementation UIView (SIMGuideFrames)
+- (CGRect)simGuideFrame:(GuideKind)k or:(CGRect)solved {
+  UIEdgeInsets i;
+  switch (k) {
+    case GuideSafeArea: i = self.safeAreaInsets; break;
+    case GuideMargins: case GuideReadable: i = self.simEffectiveMargins; break;
+    default: return solved;
+  }
+  CGRect b = self.bounds;
+  if (k == GuideReadable) { CGFloat more = MAX(0, (b.size.width - i.left - i.right - SIMReadableWidth()) / 2); i.left += more; i.right += more; }
+  return CGRectMake(b.origin.x + i.left, b.origin.y + i.top, MAX(0, b.size.width - i.left - i.right), MAX(0, b.size.height - i.top - i.bottom));
+}
+@end
+@implementation UIView (SIMGuides)
 - (UILayoutGuide *)safeAreaLayoutGuide { return [self simGuide:GuideSafeArea name:@"UIViewSafeAreaLayoutGuide"]; }
 - (UIKeyboardLayoutGuide *)keyboardLayoutGuide { SIMFollowKeyboard(self); return (UIKeyboardLayoutGuide *)[self simGuide:GuideKeyboard name:@"UIKeyboardLayoutGuide"]; }
 - (UILayoutGuide *)layoutMarginsGuide { return [self simGuide:GuideMargins name:@"UIViewLayoutMarginsGuide"]; }

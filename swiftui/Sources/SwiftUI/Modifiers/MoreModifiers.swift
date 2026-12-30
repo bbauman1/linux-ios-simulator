@@ -30,16 +30,15 @@ extension View {
     nonisolated public func invalidatableContent(_ invalidatable: Bool = true) -> some View { self }
     nonisolated public func handlesExternalEvents(preferring: Set<String>, allowing: Set<String>) -> some View { self }
     #if canImport(FoundationAdditions)
-    nonisolated public func onContinueUserActivity(_ activityType: String, perform action: @escaping (NSUserActivity) -> Void) -> some View { self }
     nonisolated public func userActivity(_ activityType: String, isActive: Bool = true, _ update: @escaping (NSUserActivity) -> Void) -> some View { self }
     nonisolated public func userActivity<P>(_ activityType: String, element: P?, _ update: @escaping (P, NSUserActivity) -> Void) -> some View { self }
     #endif
     nonisolated public func accessibilityZoomAction(_ handler: @escaping (AccessibilityZoomGestureAction) -> Void) -> some View { self }
     nonisolated public func accessibilityActions<C: View>(category: AccessibilityActionCategory, @ViewBuilder _ content: () -> C) -> some View { self }
-    /// Only a wide window has room for more than one line of titles.
-    nonisolated public func navigationSubtitle(_ subtitle: Text) -> some View { self }
-    nonisolated public func navigationSubtitle(_ subtitle: LocalizedStringKey) -> some View { self }
-    @_disfavoredOverload nonisolated public func navigationSubtitle<S: StringProtocol>(_ subtitle: S) -> some View { self }
+    /// Under the title, from iOS 26 on.
+    nonisolated public func navigationSubtitle(_ subtitle: Text) -> some View { transformPreference(BarKey.self) { $0.subtitle = subtitle } }
+    nonisolated public func navigationSubtitle(_ subtitle: LocalizedStringKey) -> some View { navigationSubtitle(Text(subtitle)) }
+    @_disfavoredOverload nonisolated public func navigationSubtitle<S: StringProtocol>(_ subtitle: S) -> some View { navigationSubtitle(Text(subtitle)) }
     nonisolated public func dialogIcon(_ icon: Image?) -> some View { self }
     /// Sets the field that has the keyboard when the view appears.
     nonisolated public func defaultFocus<V: Hashable>(_ binding: FocusState<V>.Binding, _ value: V, priority: DefaultFocusEvaluationPriority = .automatic) -> some View { onAppear { binding.wrappedValue = value } }

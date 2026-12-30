@@ -29,7 +29,7 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 @property(nullable, nonatomic) Class delegateClass;
 @property(nullable, nonatomic, strong) UIStoryboard *storyboard;
 @end
-/// Nothing opens a URL in the app yet, so apps don't get one of these.
+/// Links reach a running app only, so the options at its start never hold one.
 @interface UISceneOpenURLOptions : NSObject
 @property(nullable, nonatomic, readonly) NSString *sourceApplication;
 @property(nullable, nonatomic, readonly) id annotation;

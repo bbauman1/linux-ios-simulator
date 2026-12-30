@@ -209,6 +209,9 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     observation?.invalidate(); observation = nil
     progress.completedUnitCount = 10; try await Task.sleep(nanoseconds: 300_000_000)
     same(seen.all, [0, 0.5], "invalidated")
+    let queue = OperationQueue(), counts = Seen(), gate = DispatchSemaphore(value: 0); queue.addOperation { gate.wait() }
+    let all = queue.observe(\.operations, options: [.new]) { queue, _ in counts.add(Double(queue.operationCount)) }
+    try await Task.sleep(nanoseconds: 200_000_000); gate.signal(); try await Task.sleep(nanoseconds: 300_000_000); same(counts.all, [0], "observe a queue's operations"); all.invalidate()
     let settings = URLSessionConfiguration.default; settings.waitsForConnectivity = true; same(settings.waitsForConnectivity, false, "waitsForConnectivity can be set")
     final class Four { var a = 1, b = 2 }; same(class_getInstanceSize(Four.self), 32, "size of an instance")
     let key: NSError.UserInfoKey = NSLocalizedDescriptionKey as NSString; same(NSError(domain: "a", code: 1, userInfo: [key as String: "x"]).localizedDescription, "x", "UserInfoKey")
@@ -226,6 +229,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     told("text") { defaults.set("a", forKey: "k") }; told("the same text") { defaults.set("a", forKey: "k") }; told("a number") { defaults.set(1, forKey: "n") }; told("yes") { defaults.set(true, forKey: "b") }
     told("a link") { defaults.set(URL(string: "https://example.com"), forKey: "u") }; told("removing") { defaults.removeObject(forKey: "k") }; told("setting a domain") { defaults.setPersistentDomain(["x": 1, "y": 2], forName: "sim.changes") }; told("removing a domain") { defaults.removePersistentDomain(forName: "sim.changes") }
     check(defaults.object(forKey: "n") == nil && defaults.object(forKey: "k") == nil, "removed"); NotificationCenter.default.removeObserver(token)
+    #if !SIM_OBJC_RUNTIME // apps don't call synchronize(), so what they set has to reach the disk without it
+    let kept = UserDefaults(suiteName: "sim.kept")!, home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? NSHomeDirectory()
+    func onDisk() -> String { (FileManager.default.enumerator(atPath: home)?.compactMap { $0 as? String } ?? []).filter { $0.contains("sim.kept") }.compactMap { FileManager.default.contents(atPath: home + "/" + $0) }.map { String(decoding: $0, as: UTF8.self) }.joined() }
+    kept.set("first-value", forKey: "k"); kept.set(2, forKey: "n"); for _ in 0..<40 where !onDisk().contains("first-value") { try await Task.sleep(nanoseconds: 50_000_000) }
+    check(onDisk().contains("first-value"), "defaults are saved by themselves"); kept.set("second-value", forKey: "k"); _saveDefaults(); check(onDisk().contains("second-value") && !onDisk().contains("first-value"), "and at once before the end")
+    #endif
     let search = "CAFE", equal = ComparisonResult.orderedSame
     let finds = #Predicate<String> { $0.localizedStandardContains(search) }, equals = #Predicate<String> { $0.caseInsensitiveCompare(search) == equal }
     same(["Café au lait", "cafe", "tea"].map { (try? finds.evaluate($0)) ?? false }, [true, true, false], "text search in a predicate"); same(["Café", "cafe"].map { (try? equals.evaluate($0)) ?? false }, [false, true], "comparing in a predicate")

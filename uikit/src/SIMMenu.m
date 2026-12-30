@@ -26,7 +26,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
 @property(nonatomic) CGFloat band;  // height of the band before it, negative if that is below it now
 @property(nonatomic, weak) UIView *bandView;
 @end
-@implementation _UIContextMenuCell { UILabel *_label, *_sub; UIImageView *_mark, *_icon; UIView *_lit; }
+@implementation _UIContextMenuCell { UILabel *_label, *_sub; UIImageView *_mark, *_icon; UIView *_lit; BOOL _red; }
 - (instancetype)initWithElement:(UIMenuElement *)e header:(BOOL)header indent:(CGFloat)indent {
   if ((self = [super initWithFrame:CGRectZero])) {
     _element = e; _header = header; _indent = indent;
@@ -57,6 +57,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
     else if (mark) _mark = [self image:[UIImage systemImageNamed:mark] tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:glass ? 12.5 : 14 weight:PadGlass() ? UIImageSymbolWeightBold : UIImageSymbolWeightSemibold]];
     UIImage *own = [e isKindOfClass:[UIAction class]] && ((UIAction *)e).state == UIMenuElementStateOn && ((UIAction *)e).selectedImage ? ((UIAction *)e).selectedImage : e.image;
     if (own) _icon = [self image:own tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:body.pointSize weight:header ? UIImageSymbolWeightSemibold : UIImageSymbolWeightRegular]];
+    _red = glass && red && !off;
   }
   return self;
 }
@@ -102,7 +103,12 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   if (Glass()) return CGSizeMake(s.width, MAX(kGlassRow, h + 65.0 / 3));
   return CGSizeMake(s.width, MAX(SIMIsPad() ? 43.5 : kRow, h + 70.0 / 3));
 }
-- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIContextMenuCell]; }]; }
+- (void)layoutSubviews {
+  [self simMirrored:^{ [self simPlaceUIContextMenuCell]; }];
+  // Red changes with what is behind the glass.
+  if (_red) { SIMBlendOnGlass(_label, YES, NO); SIMBlendOnGlass(_icon, YES, NO); SIMBlendOnGlass(_mark, YES, NO); }
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; if (_red) [self setNeedsLayout]; }
 - (void)simPlaceUIContextMenuCell {
   [super layoutSubviews];
   CGSize b = self.bounds.size;
@@ -436,8 +442,14 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   [UIView animateWithDuration:0.18 delay:0.04 options:0 animations:^{ v.list.alpha = 1; } completion:nil];
 }
 // The card lies over the control, with one side and the top or bottom in the same place.
+// The control, or the point that it names.
+- (CGRect)placeOf:(UIView *)control {
+  NSValue *p = [control isKindOfClass:[UIControl class]] ? [(UIControl *)control simMenuPointFor:nil] : nil;
+  if (!p) return [control convertRect:control.bounds toView:self.window];
+  return (CGRect){[control convertPoint:p.CGPointValue toView:self.window], CGSizeZero};
+}
 - (void)openOver:(UIView *)control reversible:(BOOL)reversible {
-  CGRect r = [control convertRect:control.bounds toView:self.window], a = self.area;
+  CGRect r = [self placeOf:control], a = self.area;
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMinY(r), above = CGRectGetMaxY(r) - CGRectGetMinY(a);
   BOOL down = below >= above;  // even where there is room below: measured on iOS 27.2
@@ -454,7 +466,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   self.frame = w.bounds;
   [w addSubview:self];
   if (Glass()) { [self openOver:control reversible:reversible]; return; }
-  CGRect r = [control convertRect:control.bounds toView:w], a = self.area;
+  CGRect r = [self placeOf:control], a = self.area;
   if (SIMIsPad()) { r = CGRectInset(r, 0, MAX(0, (r.size.height - 34.5) / 2)); a = CGRectInset(a, 24 - kEdge, 0); }  // from the title, however high the button is
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMaxY(r) - gap, above = CGRectGetMinY(r) - gap - CGRectGetMinY(a);

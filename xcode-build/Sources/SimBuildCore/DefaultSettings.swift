@@ -42,6 +42,7 @@ enum DefaultSettings {
             "SWIFT_OBJC_INTERFACE_HEADER_NAME": "$(SWIFT_MODULE_NAME)-Swift.h",
             "SWIFT_OPTIMIZATION_LEVEL": "-O",
             "SWIFT_VERSION": "5.0",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX": "YES",
             "TARGETED_DEVICE_FAMILY": "1,2",
             "USE_HEADERMAP": "YES",
             "USER": "simbuild",
