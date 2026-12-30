@@ -282,14 +282,7 @@ public enum SSLSessionState: Int32, Sendable {
   case closed
   case aborted
 }
-public enum tls_protocol_version_t: UInt16, Sendable {
-  case TLSv10 = 769
-  case TLSv11 = 770
-  case TLSv12 = 771
-  case TLSv13 = 772
-  case DTLSv10 = 65279
-  case DTLSv12 = 65277
-}
+public typealias tls_protocol_version_t = FoundationNetworking.tls_protocol_version_t
 public enum SSLProtocol: Int32, Sendable {
   case sslProtocolUnknown = 0
   case sslProtocol2 = 1
@@ -977,7 +970,6 @@ nonisolated(unsafe) public let kSecTransformPreviousErrorKey: CFString = "kSecTr
 nonisolated(unsafe) public let kSecTransformAbortOriginatorKey: CFString = "kSecTransformAbortOriginatorKey"
 public let errSecDskFull: OSStatus = -34
 public let errSecCoreFoundationUnknown: OSStatus = -4960
-public let errSecInternalError: OSStatus = -67671
 public let errSecDuplicateCallback: OSStatus = -25297
 public let errSecInvalidCallback: OSStatus = -25298
 public let errSecInvalidSearchRef: OSStatus = -25305

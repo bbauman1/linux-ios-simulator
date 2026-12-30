@@ -7,19 +7,20 @@ import Foundation
 /// trees. Settings come from the environment, because the arguments belong to the app:
 ///   SIM_FLOW, SIM_SCENARIO (index), SIM_OUT, SIM_SCHEME (light or dark), SIM_ASSETS (an .xcassets
 ///   folder, for apps whose bundle has no compiled Assets.simassets),
-///   SIM_DEVICE (iphone17 or iphone16, with -landscape for held sideways), SIM_IOS (18 or 27: the look of bars and alerts), SIM_LABEL (app name)
+///   SIM_DEVICE (iphone17, iphone16 or ipadpro11, with -landscape for held sideways), SIM_IOS (18 or 27: the look of bars and alerts), SIM_LABEL (app name)
 /// With SIM_FRAME_TIMES set to a number, it times that many frames of scrolling instead.
 /// With SIM_RECORD=60 and SIM_ANIMATION_TIMES=1, it prints how long the frames of each animation take instead of saving them.
 /// Under the viewer, which sets SIMLINK_SOCKET, the app runs live instead. See LiveHost.swift.
 @_cdecl("swiftui_sim_host_install")
 public func installHost() {
+    sr_fonts_prepare()
     MainActor.assumeIsolated { AppHost.run = { ProcessInfo.processInfo.environment["SIMLINK_SOCKET"] == nil ? FlowRunner(makeRootView: $0).run() : LiveHost(makeRootView: $0).run() } }
 }
 
 private struct Flow: Decodable {
     struct Scenario: Decodable { var args: [String]?, keyboard: Bool?; var steps: [Step] }
     struct Step: Decodable {
-        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, pinch: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, tapAt27: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, pinch: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
     var scenarios: [Scenario]
 }
@@ -69,7 +70,7 @@ private func isRightToLeft() -> Bool {
 @MainActor private final class FlowRunner {
     let makeRootView: () -> AnyView
     let environment = ProcessInfo.processInfo.environment
-    let isDark: Bool, size: CGSize, insets: EdgeInsets, scale: CGFloat = 3
+    let isDark: Bool, size: CGSize, insets: EdgeInsets, scale: CGFloat
     let text: RenderTextEngine, assets: AssetCatalog, drawing: Drawing
     var host: ViewHost!, statusBar: StatusBar!
     var failures = 0, held: CGPoint?
@@ -81,7 +82,10 @@ private func isRightToLeft() -> Bool {
         self.makeRootView = makeRootView
         isDark = appLook(isDark: environment["SIM_SCHEME"] == "dark")
         let device = environment["SIM_DEVICE"] ?? ""
-        if device == "iphone16-landscape" {
+        scale = device.hasPrefix("ipad") ? 2 : 3
+        if device.hasPrefix("ipadpro11") {
+            (size, insets) = (device.hasSuffix("-landscape") ? CGSize(width: 1210, height: 834) : CGSize(width: 834, height: 1210), environment["SIM_IOS"].flatMap { Int($0) } ?? 27 >= 26 ? EdgeInsets(top: 32, leading: 0, bottom: 20, trailing: 0) : EdgeInsets(top: 24, leading: 0, bottom: 25, trailing: 0))
+        } else if device == "iphone16-landscape" {
             (size, insets) = (CGSize(width: 852, height: 393), EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59))
         } else if device == "iphone17-landscape" {
             (size, insets) = (CGSize(width: 874, height: 402), EdgeInsets(top: 0, leading: 62, bottom: 20, trailing: 62))
@@ -114,6 +118,7 @@ private func isRightToLeft() -> Bool {
             steps = [Flow.Step(shot: "initial")]
         }
         // A script that uses the keyboard on the screen has it from the start.
+        host.showsTypingBar = true
         host.showsKeyboard = hasKeyboard || steps.contains { $0.keys != nil }
         for step in steps { perform(step) }
         exit(failures == 0 ? 0 : 1)
@@ -122,11 +127,14 @@ private func isRightToLeft() -> Bool {
         host?.close()
         animator = Animator()
         var values = launchValues(isDark: isDark)
-        if size.width > size.height { values.verticalSizeClass = .compact }
+        LiveHost.setSizeClasses(&values, size)
+        values.scenePhase = .inactive
         statusBar = StatusBar(size: size, insets: insets, version: values.systemVersion, isDark: isDark)
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) }, 
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = isRecording
+        _ = host.render()
+        host.enter(.active)
         settle(0.2)
     }
     /// Scrolls the middle of the screen up and down and prints how long each part of a frame takes, as the live host does them.
@@ -168,7 +176,10 @@ private func isRightToLeft() -> Bool {
         return step
     }
     private func perform(_ step: Flow.Step) {
-        let step = environment["SIM_MIRROR"] == nil ? step : mirrored(step)
+        var step = step
+        // With the look of iOS 27 the place may be another one, or none.
+        if let place = step.tapAt27, environment["SIM_IOS"].flatMap({ Int($0) }) ?? 18 >= 27 { step.tapAt = place.count == 2 ? place : nil }
+        if environment["SIM_MIRROR"] != nil { step = mirrored(step) }
         lastStep = step.tap ?? step.tapLabel ?? step.longPress ?? step.shot ?? "gesture"
         if let name = step.shot { save(name) }
         if let id = step.tap { check(host.tap(host.element(identifier: id)), "tap \(id)") }

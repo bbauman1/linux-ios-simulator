@@ -14,6 +14,8 @@ const step = z.strictObject({
   tapLabel: z.string(),
   longPress: z.string(),
   tapAt: z.tuple([z.number(), z.number()]),
+  /** instead of `tapAt` with the look of iOS 27; [] for no tap */
+  tapAt27: z.array(z.number()).max(2),
   swipe: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   /** from, to, and how many seconds the finger rests before it moves */
   drag: z.tuple([z.number(), z.number(), z.number(), z.number()]).or(z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()])),
@@ -39,9 +41,10 @@ const RTL_ARGS = ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirec
 /**
  * "{home}" in the app's command becomes the scenario's own empty folder.
  * With `rtl` the app runs from right to left, and fixed places are mirrored, as test-apps/scripts/capture.py does.
+ * With `landscape` the device lies on its side from the start.
  * Returns what went wrong, one line for each failed step. A failed step ends its scenario.
  */
-export async function play(file: string, out: string, app: string[], device: Device, dark: boolean, environment: Record<string, string> = {}, rtl = false): Promise<string[]> {
+export async function play(file: string, out: string, app: string[], device: Device, dark: boolean, environment: Record<string, string> = {}, rtl = false, landscape = false): Promise<string[]> {
   const parsed = flow.safeParse(JSON.parse(readFileSync(file, "utf8")));
   if (!parsed.success) return [`Cannot read the script: ${z.prettifyError(parsed.error).replaceAll("\n", " ")}`];
   const { scenarios } = parsed.data;
@@ -52,6 +55,7 @@ export async function play(file: string, out: string, app: string[], device: Dev
   for (const [index, { args, steps, keyboard }] of scenarios.entries()) {
     const home = mkdtempSync(join(tmpdir(), "simview-home-"));
     const sim = new Simulator([...app.map((part) => part.replace("{home}", home)), ...(rtl ? RTL_ARGS : []), ...args], device, dark, { SIM_HARDWARE_KEYBOARD: keyboard || hasKeys ? "0" : "1", ...environment, HOME: home, CFFIXED_USER_HOME: home });
+    sim.startsSideways = landscape;
     let current = "start";
     let clip = "";
     try {
@@ -60,7 +64,7 @@ export async function play(file: string, out: string, app: string[], device: Dev
       for (const s of steps) {
         current = JSON.stringify(s);
         await sim.settle();
-        await perform(sim, s, join(out, `${s.shot}-${dark ? "dark" : "light"}`), rtl);
+        await perform(sim, s, join(out, `${s.shot}-${dark ? "dark" : "light"}`), rtl, environment.SIM_IOS === "27");
         if (dark) continue; // the rest is only for light mode
         if (s.record) {
           clip = s.record;
@@ -124,7 +128,7 @@ async function tapKey(sim: Simulator, character: string): Promise<void> {
   await tap({ label });
 }
 
-async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rtl: boolean): Promise<void> {
+async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rtl: boolean, is27: boolean): Promise<void> {
   const at = (x: number, y: number): [number, number] => [rtl ? sim.state.device.width - x : x, y];
   if (s.tap !== undefined || s.tapLabel !== undefined) {
     const { element, frame } = await find(sim, { identifier: s.tap, label: s.tapLabel });
@@ -134,7 +138,8 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rt
     const { element, frame } = await find(sim, { identifier: s.longPress });
     await press(sim, tapPoint(element, frame), 1000);
   }
-  if (s.tapAt) await press(sim, at(...s.tapAt), 50);
+  const [x, y] = (is27 && s.tapAt27) || s.tapAt || [];
+  if (x !== undefined && y !== undefined) await press(sim, at(x, y), 50);
   if (s.swipe) {
     await drag(sim, capturedSwipe(at(s.swipe[0], s.swipe[1]), at(s.swipe[2], s.swipe[3])));
     await sleep(600);  // the capture tool returns about this long after the finger lifts, and lists keep moving meanwhile

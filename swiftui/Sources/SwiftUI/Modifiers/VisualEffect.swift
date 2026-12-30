@@ -38,8 +38,30 @@ private final class VisualEffectItem: UnaryItem {
 }
 
 /// Four rows of five numbers that make new red, green, blue and alpha from the old ones and 1.
-@_spi(Host) public struct ColorMatrix: Hashable, Sendable {
-    public var values: [Double]
+public struct ColorMatrix: Hashable, Sendable {
+    @_spi(Host) public var values: [Double]
+    /// Changes nothing.
+    public init() { values = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0] }
+    public var r1: Float { get { Float(values[0]) } set { values[0] = Double(newValue) } }
+    public var r2: Float { get { Float(values[1]) } set { values[1] = Double(newValue) } }
+    public var r3: Float { get { Float(values[2]) } set { values[2] = Double(newValue) } }
+    public var r4: Float { get { Float(values[3]) } set { values[3] = Double(newValue) } }
+    public var r5: Float { get { Float(values[4]) } set { values[4] = Double(newValue) } }
+    public var g1: Float { get { Float(values[5]) } set { values[5] = Double(newValue) } }
+    public var g2: Float { get { Float(values[6]) } set { values[6] = Double(newValue) } }
+    public var g3: Float { get { Float(values[7]) } set { values[7] = Double(newValue) } }
+    public var g4: Float { get { Float(values[8]) } set { values[8] = Double(newValue) } }
+    public var g5: Float { get { Float(values[9]) } set { values[9] = Double(newValue) } }
+    public var b1: Float { get { Float(values[10]) } set { values[10] = Double(newValue) } }
+    public var b2: Float { get { Float(values[11]) } set { values[11] = Double(newValue) } }
+    public var b3: Float { get { Float(values[12]) } set { values[12] = Double(newValue) } }
+    public var b4: Float { get { Float(values[13]) } set { values[13] = Double(newValue) } }
+    public var b5: Float { get { Float(values[14]) } set { values[14] = Double(newValue) } }
+    public var a1: Float { get { Float(values[15]) } set { values[15] = Double(newValue) } }
+    public var a2: Float { get { Float(values[16]) } set { values[16] = Double(newValue) } }
+    public var a3: Float { get { Float(values[17]) } set { values[17] = Double(newValue) } }
+    public var a4: Float { get { Float(values[18]) } set { values[18] = Double(newValue) } }
+    public var a5: Float { get { Float(values[19]) } set { values[19] = Double(newValue) } }
     init(_ values: [Double]) { self.values = values }
     private static func mixing(_ m: [Double], offset: Double = 0) -> Self { .init([m[0], m[1], m[2], 0, offset, m[3], m[4], m[5], 0, offset, m[6], m[7], m[8], 0, offset, 0, 0, 0, 1, 0]) }
     static func brightness(_ amount: Double) -> Self { mixing([1, 0, 0, 0, 1, 0, 0, 0, 1], offset: amount) }
@@ -105,10 +127,12 @@ private final class SafeAreaPaddingItem: UnaryItem {
         return CGSize(width: size.width + insets.width, height: size.height + insets.height)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        // Setting the safe area forgets the room for bars, which no padding must not do.
+        if insets == EdgeInsets() { return super.render(in: rect, p, context) }
         let inner = childRect(rect, p).offsetBy(dx: context.origin.x, dy: context.origin.y), safe = context.safeArea
         let (left, right) = isRightToLeft ? (insets.trailing, insets.leading) : (insets.leading, insets.trailing)
         var context = context
-        let minX = left > 0 ? max(safe.minX, inner.minX) : safe.minX, minY = insets.top > 0 ? max(safe.minY, inner.minY) : safe.minY
+        let minX = left > 0 ? max(safe.minX, inner.minX) : safe.minX, minY = insets.top > 0 ? max(safe.minY, inner.minY) : safe.minY + insets.top  // less than 0 takes back what one around it added
         context.safeArea = CGRect(x: minX, y: minY, width: max(0, (right > 0 ? min(safe.maxX, inner.maxX) : safe.maxX) - minX), height: max(0, (insets.bottom > 0 ? min(safe.maxY, inner.maxY) : safe.maxY) - minY))
         return super.render(in: rect, p, context)
     }

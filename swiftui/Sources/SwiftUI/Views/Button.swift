@@ -48,11 +48,17 @@ struct PressableButton<S: ButtonStyle>: View {
     let style: S, configuration: PrimitiveButtonStyleConfiguration
     @State private var isPressed = false
     @Environment(\.showsMenu) private var showsMenu
+    @Environment(\.isInBar) private var isInBar
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
-        PressStyleBody(box: StyleBox(style: style), configuration: .init(role: configuration.role, label: configuration.label, isPressed: isPressed || showsMenu))
+        // In the bars of iOS 18, destructive buttons aren't red.
+        PressStyleBody(box: StyleBox(style: style), configuration: .init(role: isInBar && !usesGlass && S.self == BorderlessLook.self ? nil : configuration.role, label: configuration.label, isPressed: isPressed || showsMenu))
+            .environment(\.isInButton, true)
             .buttonBehavior(configuration.action) { isPressed = $0 }
     }
 }
+private struct InButtonKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isInButton: Bool { get { self[InButtonKey.self] } set { self[InButtonKey.self] = newValue } } }
 private struct TriggerStyleBody<S: PrimitiveButtonStyle>: View {
     var box: StyleBox<S>
     /// The style around the one that draws, which `Button(configuration)` uses.
@@ -96,7 +102,7 @@ private struct BorderlessLook: ButtonStyle {
     /// A color that the app sets around the button wins over the tint.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
+            .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
             .opacity(configuration.isPressed ? 0.2 : 1)
     }
 }
@@ -111,6 +117,10 @@ public struct ButtonBorderShape: Equatable, Sendable {
     let kind: Kind
     public static let automatic = Self(kind: .automatic), capsule = Self(kind: .capsule), circle = Self(kind: .circle), roundedRectangle = Self(kind: .rounded(nil))
     public static func roundedRectangle(radius: CGFloat) -> Self { Self(kind: .rounded(radius)) }
+}
+extension Shape where Self == ButtonBorderShape {
+    /// The shape of the button that the view is in.
+    public static var buttonBorder: ButtonBorderShape { .automatic }
 }
 extension ButtonBorderShape: InsettableShape {
     public func path(in rect: CGRect) -> Path {
@@ -142,7 +152,7 @@ struct FilledButtonBody: View {
         let padding: (h: CGFloat, v: CGFloat, radius: CGFloat) = size == .large || size == .extraLarge ? (20, 15, 12) : size == .regular ? (12, 7, 7) : (10, 5, 14)
         // Next to glass, buttons are capsules.
         let shape = border.kind == .automatic || border.kind == .rounded(nil) ? (usesGlass && border.kind == .automatic ? .capsule : .roundedRectangle(radius: padding.radius)) : border
-        let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())
+        let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())
         let label = own ?? (isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(DisabledLabelStyle()))
         let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? tint : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
         configuration.label

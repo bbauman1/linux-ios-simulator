@@ -93,6 +93,7 @@ public protocol CHHapticPatternPlayer: AnyObject {
 public protocol CHHapticAdvancedPatternPlayer: CHHapticPatternPlayer {
     var loopEnabled: Bool { get set }
     var playbackRate: Float { get set }
+    var completionHandler: (Error?) -> Void { get set }
 }
 /// Making one fails, because there is nothing to play on. Not an NSObject, whose init() could not throw.
 public final class CHHapticEngine: @unchecked Sendable {

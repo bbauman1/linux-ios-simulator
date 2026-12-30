@@ -81,14 +81,14 @@ private struct Switch: View {
     @Environment(\.isEnabled) private var isEnabled
     @ViewBuilder var body: some View { if usesGlass { glass } else { plain } }
     private var glass: some View {
-        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.tertiary)).frame(width: 63, height: 28)
+        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green.steady) : AnyShapeStyle(Color.tertiary)).frame(width: 63, height: 28)
             .overlay(alignment: isOn ? .trailing : .leading) { GlassKnob(isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: 37, height: 24).padding(2) }
             .animation(.control, value: isOn)
             .dimmedAsOne(!isEnabled)
             .padding(.trailing, isInList && !isStacked ? -2 : 0)
     }
     private var plain: some View {
-        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.secondaryFill))
+        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green.steady) : AnyShapeStyle(Color.secondaryFill))
             .frame(width: 51, height: 31)
             .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2).shadow(radius: 2, y: 1) }
             .animation(.control, value: isOn)
@@ -290,7 +290,7 @@ struct ProgressBody: View {
     var body: some View {
         let value = configuration.fractionCompleted, text = value.map { "\(Int(($0 * 100).rounded()))%" }
         if !isCircular {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 configuration.label
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
@@ -303,12 +303,38 @@ struct ProgressBody: View {
                 configuration.currentValueLabel.font(.caption).foregroundStyle(Color.secondary)
             }
         } else {
-            VStack(spacing: 8) {
-                Circle().stroke(tint ?? AnyShapeStyle(Color.secondary), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [3, 4])).frame(width: 20, height: 20)
+            VStack {
+                Spinner()
                     .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator"; $0.value = text }
-                configuration.label
+                configuration.label.foregroundStyle(Color.secondary)
             }
         }
+    }
+}
+/// Eight spokes that light up one after the other, once around in a second. The numbers are those of UIKit's
+/// `UIActivityIndicatorView`, measured on iOS 18.
+struct Spinner: View {
+    @Environment(\.tint) private var tint
+    @Environment(\.controlSize) private var controlSize
+    var body: some View {
+        let isLarge = controlSize == .large || controlSize == .extraLarge, isSmall = controlSize == .small || controlSize == .mini, side: CGFloat = isLarge ? 37 : isSmall ? 14 : 20
+        // The large one is a little smaller than its frame, and not in the middle.
+        let radius: CGFloat = isLarge ? 17.5 : side / 2, shift: CGFloat = isLarge ? -1 : 0
+        ZStack {
+            Color.clear
+            ForEach(0..<8, id: \.self) { spoke in
+                Capsule().fill(tint ?? AnyShapeStyle(Color.adaptive(0x3C3C43, 0xEBEBF5, 0.6, 0.6))).frame(width: radius * 0.25, height: radius * 0.67)
+                    .offset(y: radius * -0.665).rotationEffect(.degrees(Double(spoke) * 45)).offset(x: shift, y: shift)
+                    .effect { $0.spoke = spoke; $0.opacity = Self.opacity(of: spoke) }
+            }
+        }
+        .frame(width: side, height: side)
+    }
+    /// The newest spoke fades until the next one lights up, down to what the oldest ones show. Without a time, as in pictures
+    /// for tests, it stands still.
+    nonisolated static func opacity(of spoke: Int, at time: Double? = nil) -> Double {
+        let turn = time.map { Int($0 * 32) & 31 } ?? 24
+        return max(0.283, 0.876 - 0.1475 * (Double((turn / 4 - spoke + 8) % 8) + Double(turn % 4) / 4))
     }
 }
 /// The progress through a range of time.
@@ -372,6 +398,8 @@ private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)
 private struct FocusKey: EnvironmentKey { static var defaultValue: Binding<Bool>? { nil } }
 extension EnvironmentValues {
     var submit: (() -> Void)? { get { self[SubmitKey.self] } set { self[SubmitKey.self] = newValue } }
+    /// Whether the view that `focused` stands on, or the nearest one around this, takes the keyboard's keys
+    public var isFocused: Bool { focusBinding?.wrappedValue ?? false }
     /// What `focused` says of the view inside
     @_spi(Host) public var focusBinding: Binding<Bool>? { get { self[FocusKey.self] } set { self[FocusKey.self] = newValue } }
 }
@@ -404,11 +432,18 @@ struct TextFieldBody: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.prominentTint) private var alertTint
+    @Environment(\.font) private var font
+    @Environment(\.self) private var environment
+    /// What the distance between lines has more than a line's height, for the sizes of the text styles.
+    private static func leading(font size: CGFloat) -> CGFloat { size < 15 ? 7 / 3 : size < 28 ? 5 / 3 : 1 / 3 }
     var body: some View {
         // Reading the text here subscribes this view to it.
         let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure, isMultiline: isMultiline)
-        // A text field is a little taller than its line. On iOS 27.2 it is at least 22 points, and large text gets less room.
-        let grows = usesGlass && !isMultiline, padded = field.padding(.vertical, grows ? 1 / 6 : 5 / 6).frame(minHeight: grows ? 22 : nil)
+        // A text field is a little taller than its line, but not around the dots of a password. On iOS 27.2 an empty one is at
+        // least 22 points. One that grows has the distance between lines of its text style.
+        let isEmpty = text.isEmpty, grows = usesGlass && !isMultiline && isEmpty
+        let around = grows ? 1 / 6 : isSecure && !isEmpty ? 0 : isMultiline ? Self.leading(font: (font ?? .body).resolve(in: environment).size) / 2 : 5 / 6
+        let padded = field.padding(.vertical, around).frame(minHeight: grows ? 22 : nil)
         if isInAlert, usesGlass {
             padded.padding(.horizontal, 15).frame(minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()).trait { $0.isTextInput = true }
                 .tint(alertTint.map { Color($0) })
@@ -418,7 +453,7 @@ struct TextFieldBody: View {
                 .background(Color.adaptive(0xFFFFFF, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 6)).trait { $0.isTextInput = true }
                 .environment(\.fieldMargins, EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
         } else if style.kind == .roundedBorder {
-            padded.padding(EdgeInsets(top: 6, leading: 7, bottom: 6, trailing: 7))
+            padded.padding(EdgeInsets(top: 6, leading: 7, bottom: 6, trailing: 7)).frame(minHeight: 34)
                 .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
                 .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: 5))
                 .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: 7, bottom: 6 + 5 / 6, trailing: 7))
@@ -438,7 +473,7 @@ final class TextInputNode: EvaluatingNode {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
                           submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
                           focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
-                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, usesGlass: self.env.usesGlass) }, geometry: TextGeometry())
+                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             input.keyHandlers = { [unowned self] in self.env.keyHandlers }
             // The first field of an alert is ready for typing.
@@ -634,6 +669,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
     @Environment(\.areControlsDimmed) private var areControlsDimmed
+    @Environment(\.isInBar) private var isInBar
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.buttonStyle) private var buttonStyle
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -655,6 +691,8 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
         }
     }
+    /// Outside of lists and bars it has the margins of a bordered button also without a border.
+    private var standsBare: Bool { !isInList && !isInBar && buttonStyle?.isBordered != true }
     /// Next to glass, a grey button with the choice has black text.
     private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @ViewBuilder private var control: some View {
@@ -712,11 +750,12 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                             Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
-                        .padding(.vertical, isInList && typeSize.isAccessibilitySize ? 14 : 0)
+                        .padding(.vertical, isInList ? (typeSize.isAccessibilitySize ? 14 : 0) : standsBare ? 7 : 0).padding(.horizontal, standsBare ? 12 : 0)
+                        .opacity(isOpen && standsBare ? 0.5 : 1)
                     }
-                    .environment(\.showsMenu, isOpen)
+                    .environment(\.showsMenu, isOpen && !standsBare)
                     .accessibilityTitle(isInList && !labelsAreHidden ? nil : label as? Text)
-                    .menu(isPresented: $isOpen, anchor: anchor) { options })
+                    .menu(isPresented: $isOpen, anchor: anchor) { options }.menuOrder(.fixed))
             }
         }
     }

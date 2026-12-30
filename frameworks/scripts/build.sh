@@ -72,7 +72,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  swift_module ObjectiveC Sources/ObjectiveC -swift-version 5 && [ ! -f "$out/ObjectiveC.swiftmodule" ] || mv "$out"/ObjectiveC.swift* "$out/objectivec/include/"
  # Macros run inside the compiler, which has swift-syntax loaded already. So the plugins name no folder, and Swift can be anywhere.
  host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
- for name in SwiftData CoreData TipKit FoundationModels; do
+ for name in SwiftData CoreData TipKit FoundationModels AppIntents; do
    [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $name "* ]] || continue
    swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -module-name ${name}Macros -emit-library -o "$out/plugins/lib${name}Macros.so" \
      -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
@@ -88,7 +88,7 @@ if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh
  swift_module JavaScriptCore Sources/JavaScriptCore -swift-version 5 -Xcc -fmodule-map-file=Sources/CJavaScript/module.modulemap "$objects/javascript.o" "$quickjs/libquickjs.a" -Xlinker --exclude-libs=ALL -lm) &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 (after FoundationAdditions; swift_module AppTrackingTransparency Sources/AppTrackingTransparency -swift-version 5) &
-for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork GameController; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &
@@ -109,7 +109,7 @@ clang++ -std=c++17 -O2 -fPIC -fsigned-char -fvisibility=hidden -Wno-unused-funct
 clang++ -std=c++17 -O2 -fPIC -fvisibility=hidden -c Sources/CMetal/numbers.cpp -o "$objects/numbers.o"
 wait "$compression"  # Metal unpacks files with it
 wait "$simd"         # and brings simd along
-(swift_module Spatial Sources/Spatial -swift-version 5; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
+swift_module Spatial Sources/Spatial -swift-version 5 &
 swift_module Metal Sources/Metal -swift-version 5 -import-underlying-module -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" "$objects/blocks.o" "$objects/numbers.o" -lstdc++ -ldl -lm
 (swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 -suppress-warnings
  swift_module MetalPerformanceShadersGraph Sources/MetalPerformanceShadersGraph -swift-version 5 -suppress-warnings) &
@@ -127,14 +127,14 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module ModelIO Sources/ModelIO -swift-version 5 -suppress-warnings
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module VideoToolbox Sources/VideoToolbox -swift-version 5
-   after FoundationAdditions; swift_module EventKit Sources/EventKit -swift-version 5
+   after FoundationAdditions; after CoreLocation; swift_module EventKit Sources/EventKit -swift-version 5
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
    swift_module CoreML Sources/CoreML -swift-version 6
    swift_module Vision Sources/Vision -swift-version 6; wait) &
 else
   echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText, ImageIO and CoreImage" >&2
 fi
-(after dnssd; swift_module Network Sources/Network -swift-version 6 -Xcc -fmodule-map-file=Sources/CNetwork/module.modulemap "$objects/network.o" "$objects/tls.o" -ldl; swift_module SystemConfiguration Sources/SystemConfiguration -swift-version 6) &
+(after dnssd; after Security; swift_module Network Sources/Network -swift-version 6 -Xcc -fmodule-map-file=Sources/CNetwork/module.modulemap "$objects/network.o" "$objects/tls.o" -ldl; swift_module SystemConfiguration Sources/SystemConfiguration -swift-version 6) &
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$crypto/include" -c Sources/CSecurity/security.c -o "$objects/security.o"
 swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=Sources/CSecurity/module.modulemap "$objects/security.o" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
@@ -146,7 +146,7 @@ swift_module Accessibility Sources/Accessibility -swift-version 5 &  # needs Cor
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &
-swift_module Intents Sources/Intents -swift-version 5 &
+(after CoreLocation; swift_module Intents Sources/Intents -swift-version 5) &
 swift_module AppleArchive Sources/AppleArchive -swift-version 6 -suppress-warnings -I "$out" -lCompression &
 swift_module FoundationModels Sources/FoundationModels -swift-version 5 &
 (after UserNotifications; after notify; swift_module ActivityKit Sources/ActivityKit -swift-version 5) &

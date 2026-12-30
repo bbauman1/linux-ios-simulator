@@ -94,10 +94,65 @@ public enum ToolSteps {
             }
         }
         try touch(stamp)
+        try replaceProcess(with: command)
+    }
+
+    private static func replaceProcess(with command: [String]) throws -> Never {
         var words: [UnsafeMutablePointer<CChar>?] = command.map { strdup($0) }
         words.append(nil)
         execvp(command[0], words)
         throw CocoaError(.executableNotLoadable, userInfo: [NSFilePathErrorKey: command[0]])
+    }
+
+    public static let autolinkVariable = "SIMBUILD_AUTOLINK_EXTRACT"
+
+    /// Links with swiftc. Every Swift object names the libraries it needs, and swiftc hands all those names to the linker, which then opens the
+    /// same library once for each object. An app with thousands of files runs into Linux's limit of 65,530 mapped files that way, and the linker
+    /// says "Cannot allocate memory". So simbuild takes the place of the tool that collects the names, and keeps each one once.
+    public static func link(_ command: [String]) throws -> Never {
+        let compiler = command.first ?? "swiftc"
+        let folders = compiler.contains("/") ? [compiler.deletingLastPathComponent] : (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
+        var places: [String] = []
+        if let folder = folders.first(where: { FileManager.default.isExecutableFile(atPath: $0.appending(path: compiler.lastPathComponent)) }) {
+            let real = URL(fileURLWithPath: folder.appending(path: compiler.lastPathComponent)).resolvingSymlinksInPath().path
+            places = [folder, real.deletingLastPathComponent]
+            // Swiftly puts itself in place of every tool, and refuses to be started by a tool that it started. Its swiftc says where the real one is.
+            if real.lastPathComponent == "swiftly" { places = [try resourceFolder(of: compiler).deletingLastPathComponent.deletingLastPathComponent.appending(path: "bin")] }
+        }
+        if let tool = places.map({ $0.appending(path: "swift-autolink-extract") }).first(where: FileManager.default.isExecutableFile(atPath:)) {
+            setenv(autolinkVariable, tool, 1)
+            setenv("SWIFT_DRIVER_SWIFT_AUTOLINK_EXTRACT_EXEC", try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), 1)
+        }
+        try replaceProcess(with: command)
+    }
+
+    /// `usr/lib/swift` of the toolchain.
+    private static func resourceFolder(of compiler: String) throws -> String {
+        struct Info: Decodable { struct Paths: Decodable { var runtimeResourcePath: String }; var paths: Paths }
+        return try JSONDecoder().decode(Info.self, from: Data(runProcess([compiler, "-print-target-info"]).output.utf8)).paths.runtimeResourcePath
+    }
+
+    public static func extractAutolink(with tool: String, _ arguments: [String]) throws -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return process.terminationStatus }
+        var words = arguments
+        if words.count == 1, words[0].hasPrefix("@") {   // Very long lists come in a file, one word on each line.
+            words = String(decoding: try read(String(words[0].dropFirst())), as: UTF8.self).split(separator: "\n").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\"'")) }
+        }
+        guard let option = words.lastIndex(of: "-o"), option + 1 < words.count else { return 0 }
+        var seen: Set<Substring> = []
+        let lines = String(decoding: try read(words[option + 1]), as: UTF8.self).split(separator: "\n").filter { !$0.hasPrefix("-l") || seen.insert($0).inserted }
+        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: URL(fileURLWithPath: words[option + 1]))
+        return 0
+    }
+
+    public static func convertLibrary(_ library: String, to output: String, support: String, clang: String, archiver: String) throws {
+        try FileManager.default.createDirectory(atPath: output.deletingLastPathComponent, withIntermediateDirectories: true)
+        try BinaryLibrary.convert(library, to: output, support: support, clang: clang, archiver: archiver)
     }
 
     /// A storyboard or XIB. The output always exists afterwards, because the build waits for it.
@@ -108,14 +163,14 @@ public enum ToolSteps {
         try Data((jsonText(compiled ?? .object(["version": .int(1)])) + "\n").utf8).write(to: URL(fileURLWithPath: output))
     }
 
-    public static func findTests(list: String, conditions: [String], ui: Bool = false, output: String) throws {
+    public static func findTests(list: String, conditions: [String], ui: Bool = false, host: String? = nil, output: String) throws {
         var scan = TestScan(conditions: Set(conditions))
         for path in splitWords(readText(list) ?? "") {
             guard let text = readText(path) else { continue }
             scan.add(rewritePlatformConditions(text) ?? text)
         }
         try FileManager.default.createDirectory(atPath: output.deletingLastPathComponent, withIntermediateDirectories: true)
-        try Data(TestScan.runner(scan.cases, usesSwiftTesting: scan.usesSwiftTesting && !ui, ui: ui).utf8).write(to: URL(fileURLWithPath: output))
+        try Data(TestScan.runner(scan.cases, usesSwiftTesting: scan.usesSwiftTesting && !ui, ui: ui, host: host).utf8).write(to: URL(fileURLWithPath: output))
     }
 
     public static func infoPlist(spec: String, output: String) throws {
@@ -157,13 +212,16 @@ public enum ToolSteps {
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "forResourcesWithExtension:"].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg"].contains { text.contains($0) }
             || text.contains("#Predicate") && text.contains(".evaluate(")
+            || text.contains(#/\bNS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#)
             || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#)
             // Foundation for Linux refuses this in async functions
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#)
+            // Another view for each version of iOS
+            || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // These bring UIKit along, and their delegates need it.
@@ -175,24 +233,32 @@ public enum ToolSteps {
     ///
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
-    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false,
+    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false,
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
         // Each file by itself, so they are spread over the cores.
         let made = Mutex<[Result<(String, String), Error>]>([])
-        DispatchQueue.concurrentPerform(iterations: keepConditions ? 0 : paths.count) { index in
+        DispatchQueue.concurrentPerform(iterations: paths.count) { index in
             let path = paths[index]
             guard let text = readText(path) else { return }
+            let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
+            func keep(_ rewritten: String) {
+                let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
+                made.withLock { $0.append(result) }
+            }
+            // The compiler answers most questions like one for iOS.
+            if keepConditions { return adaptForInterop(text).map(keep) ?? () }
             let shown = showDarwin(text)
-            let conditions = rewritePlatformConditions(shown ?? text) ?? shown
+            // The compiler can't answer this one by itself: see below.
+            let asDevice = hasCamera && isAboutCamera(text)
+            let conditions = rewritePlatformConditions(shown ?? text, answers: [("os", "iOS"), ("targetEnvironment", asDevice ? "none" : "simulator")]) ?? shown
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
-            let networking = (separateNetworking ? qualifyNetworking(imports ?? text) : nil) ?? imports
+            let combine = publishCombine(imports ?? text) ?? imports
+            let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
             let versions = rewriteVersionChecks(networking ?? text) ?? networking
             guard let rewritten = (hasUIKit ? importUIKit(versions ?? text) : nil) ?? versions else { return }
-            let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
-            let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
-            made.withLock { $0.append(result) }
+            keep(rewritten)
         }
         for result in made.withLock({ $0 }) {
             let (path, copy) = try result.get()
@@ -284,12 +350,18 @@ public enum ToolSteps {
         return changed ? lines.joined(separator: "\n") : nil
     }
 
+    /// The file that SIM_CAMERA names, which apps see through a stand-in camera.
+    static let cameraFile: String? = ProcessInfo.processInfo.environment["SIM_CAMERA"].flatMap { ["", "allow", "deny"].contains($0) ? nil : $0 }
+    /// Many apps leave their camera out of simulators with `#if targetEnvironment(simulator)`. While there is one, files that use a
+    /// camera are built as for a device.
+    static func isAboutCamera(_ text: String) -> Bool { text.contains("targetEnvironment(simulator)") && (text.contains("AVCapture") || text.contains("CVMetalTexture")) }
+
     /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has
     /// os_unfair_lock behind that question would lose the lock: we do have it, so the answer in such a file is yes.
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec"].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
@@ -297,6 +369,22 @@ public enum ToolSteps {
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+    }
+
+    /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
+    /// dependencies, needs Darwin, while code expects only one of them.
+    static func adaptForInterop(_ text: String) -> String? {
+        let linux = text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
+        let result = publishCombine(linux) ?? linux
+        return result == text ? nil : result
+    }
+
+    /// Apple's Dispatch and Foundation say that queues and run loops are Combine's schedulers. Here Combine does, so a file that uses
+    /// that in public code has to import Combine publicly too.
+    static func publishCombine(_ text: String) -> String? {
+        guard text.contains("import Combine"), text.contains(#/(?m)^\s*public import /#) else { return nil }
+        let result = text.replacing(#/(?m)^(\s*)import Combine\b/#) { "\($0.1)public import Combine" }
+        return result == text ? nil : result
     }
 
     /// On Linux `#available(iOS 26, *)` is always true. Checks for versions after the oldest one that tapsim shows also ask which

@@ -62,7 +62,7 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
   /// The first piece of media says what the track is like.
   fileprivate var first: AVAssetTrack? { parts.lazy.compactMap(\.track).first }
   /// Where the track is in the file that is made
-  override var stream: Int { asset?._tracks.firstIndex { $0 === self } ?? 0 }
+  override var stream: Int { asset?._tracks.filter { ($0 as? AVCompositionTrack)?.parts.isEmpty == false }.firstIndex { $0 === self } ?? 0 }  // tracks without parts aren't in it
   open override var trackID: CMPersistentTrackID { id }
   open override var mediaType: AVMediaType { kind }
   open override var naturalSize: CGSize { first?.naturalSize ?? .zero }
@@ -76,7 +76,7 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
   open override var formatDescriptions: [Any] { first?.formatDescriptions ?? [] }
   fileprivate var probed: Probe.Track {
     let f = first?.track, a = Int((atan2(Double(turn.b), Double(turn.a)) * 180 / .pi).rounded())
-    return Probe.Track(id: id, kind: kind, codec: f?.codec ?? "", size: naturalSize, turned: a % 90 == 0 ? (a + 360) % 360 : 0, rate: Double(nominalFrameRate), bits: f?.bits ?? 0, duration: timeRange.duration.seconds, language: language, channels: f?.channels ?? 0, sampleRate: f?.sampleRate ?? 0)
+    return Probe.Track(id: id, kind: kind, codec: f?.codec ?? "", size: naturalSize, turned: a % 90 == 0 ? (a + 360) % 360 : 0, rate: Double(nominalFrameRate), bits: f?.bits ?? 0, duration: timeRange.duration.seconds, language: language, channels: f?.channels ?? 0, sampleRate: f?.sampleRate ?? 0, noted: .hd)  // as the joined file is written
   }
   fileprivate var key: String { "\(kind.rawValue);" + parts.map(\.key).joined(separator: ";") }
   fileprivate func copied(_ a: AVComposition, mutable: Bool) -> AVCompositionTrack {
@@ -106,7 +106,7 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
     let k = d.seconds / r.duration.seconds, last = parts.lastIndex { $0.target.start >= r.start && $0.target.end <= r.end }
     var used = CMTime.zero
     for (i, p) in parts.enumerated() where p.target.start >= r.start && p.target.end <= r.end {
-      let long = i == last ? d - used : CMTimeMultiplyByFloat64(p.target.duration, multiplier: k)
+      let long = i == last && p.target.end == r.end ? d - used : CMTimeMultiplyByFloat64(p.target.duration, multiplier: k)
       used = used + long; parts[i] = p.moved(to: CMTimeRange(start: p.target.start, duration: long))
     }
     close()
@@ -128,13 +128,13 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
         guard n > 0 else { continue }
         if let from = p.from, let url = from.source.location(), let t = p.track, p.source.duration.seconds > 0 {
           a += ["-noautorotate", "-ss", String(p.source.start.seconds), "-t", String(p.source.duration.seconds)] + Media.source(url)
-          chains.append("[\(inputs):\(t.stream)]setpts=(PTS-STARTPTS)*\(p.length / p.source.duration.seconds),fps=\(rate),scale=\(w):\(h):force_original_aspect_ratio=decrease,pad=\(w):\(h):-1:-1,setsar=1,tpad=stop=-1:stop_mode=clone,trim=end_frame=\(n),setpts=N/(\(rate)*TB),format=yuv420p[p\(i)]")
+          chains.append("[\(inputs):\(t.stream)]setpts=(PTS-STARTPTS)*\(p.length / p.source.duration.seconds),fps=\(rate),scale=\(w):\(h):force_original_aspect_ratio=decrease\(t.track.colors.scale(to: .hd)),pad=\(w):\(h):-1:-1,setsar=1,tpad=stop=-1:stop_mode=clone,trim=end_frame=\(n),setpts=N/(\(rate)*TB),format=yuv420p[p\(i)]")
           inputs += 1
         } else { chains.append("color=black:s=\(w)x\(h):r=\(rate),trim=end_frame=\(n),setsar=1,format=yuv420p[p\(i)]") }
       }
       let names = chains.map { "[" + $0.components(separatedBy: "[").last! }
       guard !names.isEmpty else { return nil }
-      a += ["-filter_complex", chains.joined(separator: ";") + ";" + names.joined() + "concat=n=\(names.count):v=1:a=0[out]", "-map", "[out]", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-g", "15", "-bf", "0"]
+      a += ["-filter_complex", chains.joined(separator: ";") + ";" + names.joined() + "concat=n=\(names.count):v=1:a=0[out]", "-map", "[out]", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-g", "15", "-bf", "0"] + VideoColors.hd.arguments
     } else {
       let f = first?.track, rate = Int(f.map { $0.sampleRate > 0 ? $0.sampleRate : 44100 } ?? 44100), layout = f?.channels == 1 ? "mono" : "stereo"
       var samples = 0
@@ -158,7 +158,7 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
     }
     guard let (p, out) = Media.start("ffmpeg", a + ["file:" + to.path]) else { return nil }
     let file = Made(to)
-    _ = out.readDataToEndOfFile(); p.waitUntilExit()
+    _ = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0 else { return nil }
     made = (key, file); return file
   }
@@ -229,7 +229,7 @@ open class AVComposition: AVAsset, NSCopying, NSMutableCopying, @unchecked Senda
     for k in used.indices { a += ["-map", "\(k):0"] }
     guard let (p, out) = Media.start("ffmpeg", a + ["-c", "copy", "-video_track_timescale", "90000", "file:" + to.path]) else { return nil }
     let file = Made(to)
-    _ = out.readDataToEndOfFile(); p.waitUntilExit()
+    _ = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0 else { return nil }
     made = (key, file); return to
   }
@@ -242,7 +242,7 @@ open class AVComposition: AVAsset, NSCopying, NSMutableCopying, @unchecked Senda
     let to = FileManager.default.temporaryDirectory.appendingPathComponent("mix-" + UUID().uuidString + ".wav")
     guard let (p, out) = Media.start("ffmpeg", ["-v", "error", "-y"] + Media.source(url) + AVAudioMix.filters(mix, self, info, from: 0) + ["-c:a", "pcm_s16le", "file:" + to.path]) else { return nil }
     let file = Made(to)
-    _ = out.readDataToEndOfFile(); p.waitUntilExit()
+    _ = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0 else { return nil }
     mixed = (key, file); return to
   }

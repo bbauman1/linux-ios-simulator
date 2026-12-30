@@ -1,4 +1,5 @@
 #define _GNU_SOURCE  // dladdr
+#import <UIKit/UIGeometry.h>
 #import "CALayerPrivate.h"
 #import <pthread.h>
 #import <dlfcn.h>
@@ -115,6 +116,34 @@ G(BottomLeft) = @"bottomLeft"; G(BottomRight) = @"bottomRight";
 @implementation NSValue (CATransform3DAdditions)
 + (NSValue *)valueWithCATransform3D:(CATransform3D)t { return [NSValue valueWithBytes:&t objCType:@encode(CATransform3D)]; }
 - (CATransform3D)CATransform3DValue { CATransform3D t; [self getValue:&t]; return t; }
+// Core Animation lets key paths go on into a transform, a point, a size and a rectangle: "transform.scale.z", "center.x".
+- (id)simPart:(NSString *)p {
+  const char *type = self.objCType;
+  if ([self isKindOfClass:[NSNumber class]] || !type) return nil;
+  if (!strncmp(type, "{CGPoint", 8)) { CGPoint v = self.CGPointValue; return [p isEqual:@"x"] ? @(v.x) : [p isEqual:@"y"] ? @(v.y) : nil; }
+  if (!strncmp(type, "{CGSize", 7)) { CGSize v = self.CGSizeValue; return [p isEqual:@"width"] ? @(v.width) : [p isEqual:@"height"] ? @(v.height) : nil; }
+  if (!strncmp(type, "{CGRect", 7)) {
+    CGRect v = self.CGRectValue;
+    if ([p hasPrefix:@"origin"]) return p.length == 6 ? [NSValue valueWithCGPoint:v.origin] : [[NSValue valueWithCGPoint:v.origin] simPart:[p substringFromIndex:7]];
+    if ([p hasPrefix:@"size"]) return p.length == 4 ? [NSValue valueWithCGSize:v.size] : [[NSValue valueWithCGSize:v.size] simPart:[p substringFromIndex:5]];
+    return nil;
+  }
+  if (strncmp(type, "{CATransform3D", 14)) return nil;
+  CATransform3D t = self.CATransform3DValue;
+  if ([p isEqual:@"translation"]) return [NSValue valueWithCGSize:CGSizeMake(t.m41, t.m42)];
+  if ([p isEqual:@"translation.x"]) return @(t.m41);
+  if ([p isEqual:@"translation.y"]) return @(t.m42);
+  if ([p isEqual:@"translation.z"]) return @(t.m43);
+  if ([p isEqual:@"scale"] || [p isEqual:@"scale.x"]) return @(sqrt(t.m11 * t.m11 + t.m12 * t.m12 + t.m13 * t.m13));
+  if ([p isEqual:@"scale.y"]) return @(sqrt(t.m21 * t.m21 + t.m22 * t.m22 + t.m23 * t.m23));
+  if ([p isEqual:@"scale.z"]) return @(sqrt(t.m31 * t.m31 + t.m32 * t.m32 + t.m33 * t.m33));
+  if ([p isEqual:@"rotation"] || [p isEqual:@"rotation.z"]) return @(sr_transform_angle(&t.m11, 2));
+  if ([p isEqual:@"rotation.x"]) return @(sr_transform_angle(&t.m11, 0));
+  if ([p isEqual:@"rotation.y"]) return @(sr_transform_angle(&t.m11, 1));
+  return nil;
+}
+- (id)valueForKey:(NSString *)k { return [self simPart:k] ?: [super valueForKey:k]; }
+- (id)valueForKeyPath:(NSString *)p { return [self simPart:p] ?: [super valueForKeyPath:p]; }
 @end
 
 #pragma mark Layer
@@ -141,7 +170,7 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
-  BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear;
+  BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear, _ordered;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
 }
@@ -176,6 +205,25 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   CALayer *l = self;
   while (l->_superlayer) l = l->_superlayer;
   return l.simIsScreenRoot;
+}
+// Tells a tree's layers that they came on the screen or left it. As measured on iOS 27.2: at once, children first, hidden ones too, and
+// not while actions are off. Only layers that could have an answer are asked.
+- (void)simTellOrder:(BOOL)on {
+  const BOOL changed = _ordered != on;
+  _ordered = on;
+  if (_subs.count) for (CALayer *l in [_subs copy]) if (l->_superlayer == self) [l simTellOrder:on];
+  if (!changed || _ordered != on || CATransaction.disableActions) return;
+  static IMP plain, none, view; static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    plain = [CALayer instanceMethodForSelector:@selector(actionForKey:)];
+    none = [CALayer methodForSelector:@selector(defaultActionForKey:)];
+    view = [NSClassFromString(@"UIView") instanceMethodForSelector:@selector(actionForLayer:forKey:)];
+  });
+  NSObject *d = (NSObject *)self.delegate;
+  if (!self.actions && [self methodForSelector:@selector(actionForKey:)] == plain && [[self class] methodForSelector:@selector(defaultActionForKey:)] == none &&
+      (![d respondsToSelector:@selector(actionForLayer:forKey:)] || [d methodForSelector:@selector(actionForLayer:forKey:)] == view)) return;
+  NSString *key = on ? kCAOnOrderIn : kCAOnOrderOut;
+  [[self actionForKey:key] runActionForKey:key object:self arguments:nil];
 }
 - (void)simCancelTree {
   [self removeAllAnimations];
@@ -222,6 +270,31 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   [self simRun:a key:key begin:sr_layer_convert_time(_sr, now) + state.delay finite:!state.repeats states:states done:nil];
   sr_release(a);
 }
+// An animation starts with the frame that shows it first, as in Core Animation. What the app does between adding it and that frame can
+// take longer than the whole animation.
+static struct Fresh { SrAnimation *animation; SrLayer *layer; double added; } *gFresh;
+static int gFreshCount, gFreshRoom;
+BOOL SIMAnimationsStartExactly;
+static NSMutableArray<void (^)(double)> *gFreshClocks;
+void SIMWhenFreshAnimationsStart(void (^clock)(double)) {
+  const double added = SIMNow();
+  if (!gFreshClocks) gFreshClocks = [NSMutableArray new];
+  [gFreshClocks addObject:^(double now) { clock(now - added); }];
+}
+void SIMStartFreshAnimations(void) {
+  const double now = SIMNow();
+  if (gFreshClocks.count) {
+    NSArray<void (^)(double)> *clocks = gFreshClocks;
+    gFreshClocks = nil;
+    for (void (^clock)(double) in clocks) clock(now);
+  }
+  for (int i = 0; i < gFreshCount; i++) {
+    struct Fresh f = gFresh[i];
+    sr_animation_delay(f.animation, sr_layer_convert_time(f.layer, now) - sr_layer_convert_time(f.layer, f.added));
+    sr_release(f.animation); sr_release(f.layer);
+  }
+  gFreshCount = 0;
+}
 - (void)simRun:(SrAnimation *)a key:(const char *)key begin:(double)begin finite:(BOOL)finite states:(NSArray *)states done:(void (^)(BOOL))done {
   SIMRunning *r = [SIMRunning new];
   r->_states = states;
@@ -232,6 +305,9 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   if (r->_finite) SIMFiniteAnimations++;
   sr_animation_set_completion(a, AnimationDone, (__bridge_retained void *)r);
   sr_layer_add_animation(_sr, a, key, begin);
+  if (SIMAnimationsStartExactly || !NSThread.isMainThread) return;
+  if (gFreshCount == gFreshRoom) gFresh = realloc(gFresh, sizeof *gFresh * (size_t)(gFreshRoom = gFreshRoom * 2 + 16));
+  gFresh[gFreshCount++] = (struct Fresh){sr_retain(a), sr_retain(_sr), SIMNow()};
 }
 // A layer without a view animates every change by itself once it has been on screen, unless told not to.
 - (void)simSetAlone:(SrLayerProperty)prop from:(const double *)old to:(const double *)v count:(int32_t)n {
@@ -409,12 +485,14 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   NSParameterAssert(l && l != self);
   if (l->_superlayer == self && [_subs indexOfObjectIdenticalTo:l] < i) i--;
   CALayer *keep = l;
+  // Its animations go on if it only moves on the screen, for example when its order changes.
   [l removeFromSuperlayer];
   i = MIN(i, _subs.count);
   [_subs insertObject:keep atIndex:i];
   keep->_superlayer = self;
   sr_layer_insert(_sr, keep->_sr, (int32_t)i);
   [_simFilterSources hideIn:self];
+  if (keep->_ordered != self.simOnScreen) [keep simTellOrder:!keep->_ordered];
   // A layout that adds new layers each time would otherwise go on and on.
   if (!_isLayingOut) [self setNeedsLayout];
 }
@@ -442,10 +520,14 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   CALayer *parent = _superlayer;
   if (!parent) return;
   // Measured: a layer that is put somewhere else before the next frame goes on with its animations.
-  if (self.simOnScreen) SIMAfterLayout(^{ if (!self.simOnScreen) [self simCancelTree]; });
+  // One that is taken out of a tree that has just left the screen isn't reached from there any more.
+  static int leaving;
+  if ((leaving && NSThread.isMainThread) || self.simOnScreen) { leaving++; SIMAfterLayout(^{ leaving--; if (!self.simOnScreen) [self simCancelTree]; }); }
   _superlayer = nil;
   sr_layer_remove_from_parent(_sr);
-  [parent->_subs removeObjectIdenticalTo:self];
+  CALayer *me = self;
+  [parent->_subs removeObjectIdenticalTo:me];
+  if (me->_ordered) [me simTellOrder:NO];
 }
 
 #pragma mark Geometry
@@ -471,7 +553,11 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (BOOL)containsPoint:(CGPoint)p { return CGRectContainsPoint(self.bounds, p); }
 - (CALayer *)hitTest:(CGPoint)p {
   if (self.hidden) return nil;
-  CGPoint q = [self convertPoint:p fromLayer:_superlayer];
+  // A presentation layer has no superlayer of its own, so its model's place says how to get here, at this moment.
+  CALayer *place = _model ?: self, *parent = place->_superlayer;
+  SrPoint at = {p.x, p.y};
+  sr_layer_convert_point(parent ? parent->_sr : NULL, place->_sr, SIMPoint(p), _model ? SIMNow() : NAN, &at);
+  CGPoint q = CGPointMake(at.x, at.y);
   BOOL inside = [self containsPoint:q];
   if (!inside && self.masksToBounds) return nil;
   NSArray<CALayer *> *all = [(_model ?: self).sublayers sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(CALayer *a, CALayer *b) { return a.zPosition < b.zPosition ? NSOrderedAscending : a.zPosition > b.zPosition ? NSOrderedDescending : NSOrderedSame; }];
@@ -575,7 +661,9 @@ NSUInteger SIMLayoutStamp;
 }
 - (void)simLayoutTree {
   // A layout pass may dirty its own layer again; bound that so a bug can't hang.
-  for (int i = 0; _needsLayout && i < 100; i++) { _needsLayout = NO; _isLayingOut = YES; [self layoutSublayers]; _isLayingOut = NO; }
+  int i = 0;
+  for (; _needsLayout && i < 100; i++) { _needsLayout = NO; _isLayingOut = YES; [self layoutSublayers]; _isLayingOut = NO; }
+  if (i == 100 && getenv("SIM_FRAME_TIMES")) fprintf(stderr, "slow: the layout of %s asks for another one each time\n", object_getClassName(self.delegate ?: self));
   for (CALayer *l in [_subs copy]) [l simLayoutTree];
   [_mask simLayoutTree];  // outside the tree, but laid out and drawn with it
 }
@@ -606,6 +694,7 @@ NSUInteger SIMLayoutStamp;
   if ([d respondsToSelector:@selector(drawLayer:inContext:)]) [d drawLayer:self inContext:c];
 }
 - (void)renderInContext:(CGContextRef)c {
+  [self layoutIfNeeded];  // Apps draw views that were never on screen this way, and rely on their layout.
   [self simDisplayTree];
   SrImage *i = SIMCopyLayerImage(self);
   if (!i) return;

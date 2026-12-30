@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Adds Swift's CoreGraphics, QuartzCore and UIKit to an overlay made by build.sh.
-# usage: SWIFTC=path UIKIT_LIB=dir-with-libuikit overlay/build-uikit.sh OVERLAY_DIR
+# usage: SWIFTC=path UIKIT_LIB=dir-with-libuikit RENDERING=dir overlay/build-uikit.sh OVERLAY_DIR
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); root=$here/../..; out=$1; inc=$out/include
 rm -rf "$inc"/{UIKit,QuartzCore,CoreGraphics}; mkdir -p "$out/maps"
@@ -28,11 +28,20 @@ if [ -n "${C_CORE_FOUNDATION:-}" ]; then # see build.sh: CFData and the like are
 fi
 build CoreGraphics -suppress-warnings "${cg[@]}" \
   -Xcc -fmodule-map-file="$fw/Sources/CPDF/module.modulemap" -Xcc -fmodule-map-file="$root/rendering/include/module.modulemap" -Xfrontend -disable-autolink-library -Xfrontend simrender
+# UIKit brings Core Image, Image I/O, Core Text and notifications along, as on iOS.
+"$here/build-frameworks.py" "$out" uikit
 G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
 clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 \
   -D_NATIVE_OBJC_EXCEPTIONS -fconstant-string-class=NSConstantString -I"$root/uikit/include" -isystem "$G/include" \
   -c "$root/uikit-bridge/Sources/SimObjC/Flow.m" -o "$out/maps/Flow.o"
 # The framework classes that apps watch, such as AVPlayer, tell their watchers themselves. Observing.swift needs Combine.
 [ -e "$inc/Combine.swiftmodule" ] || build Combine -wmo -swift-version 5 -suppress-warnings $(find "$root/swiftui/Sources/Combine" -name "*.swift" | sort)
-sed 's/_SIMObject/NSObject/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
-build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames}.swift "$out/maps/Observing.swift" "$out/maps/Flow.o"
+build _CombineNames "$root/swiftui/Sources/_CombineNames/Names.swift" # what apps see without importing Combine
+sed 's/_SIMObject/NSObject/; s/_tellObserver(observer, path, object, change, context)/observer.observeValue(forKeyPath: path, of: object, change: change, context: context)/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
+# UIKit brings these along, and Core Image brings Image I/O.
+[ -z "${RENDERING:-}" ] || SWIFTC="$SWIFTC" UIKIT_LIB="$UIKIT_LIB" "$here/build-frameworks.py" "$out" CoreText IOSurface Compression Metal CoreVideo ImageIO CoreImage UserNotifications
+build Symbols -wmo -swift-version 5 -suppress-warnings "$fw"/Sources/Symbols/*.swift
+sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Traits.swift" > "$out/maps/Traits.swift"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames,SymbolEffects}.swift "$out"/maps/{Observing,Traits}.swift "$out/maps/Flow.o"
+# The compiler leaves a module's file alone when only the C headers behind it changed. Its date tells simbuild to build apps again.
+touch "$inc/UIKit.swiftmodule"

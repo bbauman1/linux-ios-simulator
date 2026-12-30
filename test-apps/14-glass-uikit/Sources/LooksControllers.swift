@@ -226,3 +226,74 @@ final class SearchBarsController: UIViewController {
         bar(580, "Cancel on teal", minimal: true) { $0.showsCancelButton = true; $0.text = "typed" }
     }
 }
+
+/// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
+final class FilledController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(white: 0.3, alpha: 1)
+        let fills: [(String, UIView?)] = [
+            ("Glass", nil), ("Thin material", UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))),
+            ("Material", UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))), ("Red", colored(.systemRed)),
+            ("Light red", colored(.systemRed.withAlphaComponent(0.3))),
+        ]
+        for (index, (title, fill)) in fills.enumerated() {
+            let glass = makeGlass(title, CGRect(x: 16, y: 80 + CGFloat(index) * 110, width: 370, height: 91), radius: 28)
+            if let fill {
+                fill.frame = glass.bounds
+                fill.layer.cornerRadius = 28
+                fill.clipsToBounds = true
+                glass.contentView.insertSubview(fill, at: 0)
+            }
+            view.addSubview(glass)
+        }
+    }
+
+    private func colored(_ color: UIColor) -> UIView {
+        let view = UIView()
+        view.backgroundColor = color
+        return view
+    }
+}
+
+/// Solid colors on glass, which iOS changes in some cases. The page is dark on the left and light on the right.
+final class SolidController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(white: 0.2, alpha: 1)
+        let light = UIView(frame: CGRect(x: 201, y: 0, width: 201, height: 874))
+        light.backgroundColor = UIColor(white: 0.9, alpha: 1)
+        view.addSubview(light)
+        let own = UIColor(red: 0.9, green: 0.2, blue: 0.25, alpha: 1)
+        let fills: [(String, UIColor)] = [
+            ("System red", .systemRed), ("Own red", own), ("Nearly opaque", .systemRed.withAlphaComponent(0.95)),
+            ("Blue", .systemBlue), ("Gray", .systemGray), ("White", .white),
+        ]
+        for (index, (title, color)) in fills.enumerated() {
+            let glass = makeGlass(title, frame(index), radius: 20)
+            glass.contentView.insertSubview(block(color, glass.bounds), at: 0)
+            view.addSubview(glass)
+        }
+        // Not the first view in the glass, but inside another one.
+        let nested = makeGlass("Nested", frame(6), radius: 20), holder = UIView(frame: nested.bounds)
+        holder.addSubview(block(.systemRed, nested.bounds))
+        nested.contentView.insertSubview(holder, at: 0)
+        view.addSubview(nested)
+        let small = makeGlass("", frame(7), radius: 20)
+        small.contentView.addSubview(block(.systemRed, CGRect(x: 40, y: 10, width: 60, height: 40), radius: 0))
+        small.contentView.addSubview(block(own, CGRect(x: 130, y: 10, width: 60, height: 40), radius: 0))
+        let label = UILabel(frame: CGRect(x: 220, y: 5, width: 120, height: 50))
+        (label.text, label.font, label.textColor) = ("Red", .systemFont(ofSize: 40, weight: .black), .systemRed)
+        small.contentView.addSubview(label)
+        view.addSubview(small)
+        view.addSubview(block(.systemRed, frame(8)))
+    }
+
+    private func frame(_ index: Int) -> CGRect { CGRect(x: 16, y: 70 + CGFloat(index) * 75, width: 370, height: 60) }
+    private func block(_ color: UIColor, _ frame: CGRect, radius: CGFloat = 20) -> UIView {
+        let view = UIView(frame: frame)
+        view.backgroundColor = color
+        view.layer.cornerRadius = radius
+        return view
+    }
+}

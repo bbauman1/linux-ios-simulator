@@ -68,6 +68,13 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(text("\(1) in \(2)"), "1 item in 2 boxes", "two plurals"); same(text("\("Ann") has \(1)"), "Ann has 1 item, 100%", "positions in a plural")
     same(text("100% sure"), "100% sure", "percent alone"); same(text("100% of \(4)"), "100% of 4", "percent with a value")
     same(LocalizedStringResource("Hi \("Ann")").key, "Hi %@", "key of a resource")
+    let elsewhere: Bundle? = nil
+    same(LocalizedStringResource(.init("Hi"), table: nil, bundle: elsewhere ?? .main, comment: nil).key, "Hi", "resource in a bundle")
+    same(String(localized: "\(UInt64(7), specifier: "%03llu") \(Float(1.5), specifier: "%.2f")"), "007 1.50", "numbers with a format of their own")
+    same(URLError(URLError.Code(rawValue: NSURLErrorTimedOut)).code, .timedOut, "code from a number"); same(URLError.Code(rawValue: 7), .unknown, "unknown code")
+    var before: NSString?
+    check(Scanner(string: "ab<c").scanUpTo("<", into: &before), "scan up to"); same(before, "ab", "text before")
+    let object: NSObject = NSString(string: "text"); same(String(format: "%@ %@", object, NSNumber(value: 3)), "text 3", "objects in a format")
     let bold = AttributedString(localized: "bold", bundle: bundle)
     same(String(bold.characters), "Bold move", "Markdown in a translation"); same(bold.runs.first?.inlinePresentationIntent, .stronglyEmphasized, "bold")
   }
@@ -130,7 +137,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), one = place.appendingPathComponent("a"), two = place.appendingPathComponent("b"); var isStale = true
     try! FileManager.default.createDirectory(at: place, withIntermediateDirectories: true); try! Data([1]).write(to: one); let bookmark = try! one.bookmarkData()
     check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == one.path && !isStale, "a bookmark"); try! FileManager.default.moveItem(at: one, to: two)
-    check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == two.path && isStale, "after a new name"); try! FileManager.default.removeItem(at: place)
+    check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == two.path && isStale, "after a new name")
+    func found() -> String? { try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path }
+    try! Data([2]).write(to: one); same(found(), two.path, "another file has the old name"); check(isStale, "and the bookmark is stale")
+    let handle = FileHandle(forWritingAtPath: two.path)!; handle.write(Data([3, 4])); try! handle.close(); same(found(), two.path, "after writing to it")
+    try! FileManager.default.removeItem(at: two); try! Data([5]).write(to: place.appendingPathComponent("c")); same(found(), one.path, "replaced by a new file"); check(isStale, "which is stale too")
+    try! FileManager.default.removeItem(at: place)
     check((try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)) == nil, "a file that is gone")
     let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.a")!
     check(FileManager.default.fileExists(atPath: group.path) && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "../x") == nil, "shared folder")
@@ -152,6 +164,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     let link = NSItemProvider(item: URL(string: "https://a.co"), typeIdentifier: UTType.url.identifier)
     same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
     check(wait { done in link.loadDataRepresentation(forTypeIdentifier: "public.png") { data, error in done(data == nil && error != nil) } } == true, "missing form")
+    struct Place: Codable, Equatable { var id = "a", floor: Int? = 2 }
+    let visit = NSUserActivity(activityType: "visit"); try? visit.setTypedPayload(Place())
+    check((try? visit.typedPayload(Place.self)) == Place() && visit.userInfo?["id"] as? String == "a" && (try? visit.setTypedPayload([1])) == nil, "a payload with a type")
+    let address = URL(string: "https://me@www.a.co:8080/b?c=d#e")!
+    same(address.formatted(), "https://www.a.co:8080/b", "an address as text"); same(URL(string: "https://a.co:443/b")!.formatted(), "https://a.co/b", "the usual port")
+    same(address.formatted(.url.scheme(.never).host(.omitSpecificSubdomains(["www"])).port(.never).query()), "a.co/b?c=d", "parts of an address")
     let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb); activity.webpageURL = URL(string: "https://a.co"); activity.addUserInfoEntries(from: ["a": 1]); same(activity.userInfo?["a"] as? Int, 1, "activity")
   }
 
@@ -214,6 +232,12 @@ let linked = AttributedString("né😀 see https://x.y ok"), place = NSRange(loc
 same(part.map { String(linked[$0].characters) }, "https://x.y", "a range of an attributed string"); same(part.map { NSRange($0, in: linked) }, place, "and back"); check(Range(NSRange(location: 90, length: 1), in: linked) == nil, "outside it")
 let session = URLSessionConfiguration.default; session.multipathServiceType = .handover; session.tlsMinimumSupportedProtocolVersion = .TLSv13
 same(session.multipathServiceType, .handover, "several paths"); same((session.copy() as! URLSessionConfiguration).tlsMinimumSupportedProtocolVersion, .TLSv13, "copied too"); same(URLSessionConfiguration.default.tlsMinimumSupportedProtocolVersion, .TLSv12, "the usual one")
+let later = URLSession(configuration: .background(withIdentifier: "x")); let slowly = try Slow(); let asked = later.dataTask(with: URL(string: "http://127.0.0.1:\(slowly.port)/")!); asked.resume(); let waiting = await later.allTasks
+same(waiting, [asked], "the tasks of a session"); later.invalidateAndCancel(); slowly.finish()
+same(URL(filePath: "/tmp/x")!.path, "/tmp/x", "a path that System reads")
+#if !SIM_OBJC_RUNTIME
+check(try URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0 > 0, "free space")
+#endif
 final class Tally: @unchecked Sendable { var count = 0, spin = OS_SPINLOCK_INIT, spun = 0 }
 let tally = Tally(); DispatchQueue.concurrentPerform(iterations: 8) { _ in for _ in 0..<2000 { objc_sync_enter(tally); objc_sync_enter(tally); tally.count += 1; objc_sync_exit(tally); objc_sync_exit(tally); OSSpinLockLock(&tally.spin); tally.spun += 1; OSSpinLockUnlock(&tally.spin) } }
 same(HTTPURLResponse().statusCode, 200, "an empty answer"); check(URLResponse().mimeType == nil, "an empty response"); same(tally.count, 16000, "synchronized"); same(tally.spun, 16000, "spinning"); same(objc_sync_exit(tally), -1, "not held")

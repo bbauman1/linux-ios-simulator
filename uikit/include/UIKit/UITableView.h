@@ -34,7 +34,20 @@ typedef NS_ENUM(NSInteger, UITableViewRowAnimation) {
 };
 UIKIT_EXTERN const CGFloat UITableViewAutomaticDimension;
 
+typedef NS_OPTIONS(NSUInteger, UITableViewCellStateMask) { UITableViewCellStateDefaultMask = 0, UITableViewCellStateShowingEditControlMask = 1 << 0, UITableViewCellStateShowingDeleteConfirmationMask = 1 << 1 };
+typedef NS_ENUM(NSInteger, UITableViewCellFocusStyle) { UITableViewCellFocusStyleDefault, UITableViewCellFocusStyleCustom };
+typedef NS_ENUM(NSInteger, UITableViewCellDragState) { UITableViewCellDragStateNone, UITableViewCellDragStateLifting, UITableViewCellDragStateDragging };
 @interface UITableViewCell : UIView
+/// Behind a row picked while several can be, in place of `selectedBackgroundView`.
+@property(nullable, nonatomic, strong) UIView *multipleSelectionBackgroundView;
+@property(nonatomic, readonly) BOOL showingDeleteConfirmation;
+/// Around editing, and around the buttons that a swipe shows.
+- (void)willTransitionToState:(UITableViewCellStateMask)state NS_SWIFT_NAME(willTransition(to:));
+- (void)didTransitionToState:(UITableViewCellStateMask)state NS_SWIFT_NAME(didTransition(to:));
+/// Kept, but nothing uses them: there is no focus on a phone, and nothing calls `dragStateDidChange:` yet.
+@property(nonatomic) UITableViewCellFocusStyle focusStyle;
+@property(nonatomic) BOOL userInteractionEnabledWhileDragging;
+- (void)dragStateDidChange:(UITableViewCellDragState)dragState;
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(nullable NSString *)identifier NS_DESIGNATED_INITIALIZER;
 @property(nonatomic, readonly, strong) UIView *contentView;
 @property(nullable, nonatomic, readonly, strong) UILabel *textLabel, *detailTextLabel;
@@ -165,7 +178,12 @@ typedef NS_ENUM(NSInteger, UITableViewRowActionStyle) { UITableViewRowActionStyl
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath;
 /// The menu that opens when a row is held.
 - (nullable UIContextMenuConfiguration *)tableView:(UITableView *)tableView contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath point:(CGPoint)point;
-- (nullable UITargetedPreview *)tableView:(UITableView *)tableView previewForHighlightingContextMenuWithConfiguration:(UIContextMenuConfiguration *)configuration;
+- (nullable UITargetedPreview *)tableView:(UITableView *)tableView previewForHighlightingContextMenuWithConfiguration:(UIContextMenuConfiguration *)configuration NS_SWIFT_NAME(tableView(_:previewForHighlightingContextMenuWithConfiguration:));
+- (void)tableView:(UITableView *)tableView willDisplayContextMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator NS_SWIFT_NAME(tableView(_:willDisplayContextMenu:animator:));
+- (void)tableView:(UITableView *)tableView willEndContextMenuInteractionWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator NS_SWIFT_NAME(tableView(_:willEndContextMenuInteraction:animator:));
+/// A tap on a row that is not being edited, after the row was selected.
+- (BOOL)tableView:(UITableView *)tableView canPerformPrimaryActionForRowAtIndexPath:(NSIndexPath *)indexPath;
+- (void)tableView:(UITableView *)tableView performPrimaryActionForRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)tableView:(UITableView *)tableView willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionCommitAnimating>)animator;
 - (void)tableView:(UITableView *)tableView didDeselectRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)tableView:(UITableView *)tableView accessoryButtonTappedForRowWithIndexPath:(NSIndexPath *)indexPath;
@@ -184,6 +202,8 @@ UIKIT_EXTERN NSString *const UITableViewIndexSearch;
 UIKIT_EXTERN NSNotificationName const UITableViewSelectionDidChangeNotification;
 
 @interface UITableView : UIScrollView
+/// Nil while the delegate has no menus.
+@property(nullable, nonatomic, readonly, strong) UIContextMenuInteraction *contextMenuInteraction;
 - (instancetype)initWithFrame:(CGRect)frame style:(UITableViewStyle)style NS_DESIGNATED_INITIALIZER;
 @property(nonatomic, readonly) UITableViewStyle style;
 @property(nullable, nonatomic, weak) id<UITableViewDataSource> dataSource;

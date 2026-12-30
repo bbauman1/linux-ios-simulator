@@ -21,6 +21,15 @@ extension stat {
   @_disfavoredOverload public var st_mode: UInt16 { get { UInt16(truncatingIfNeeded: _mode) } set { sim_set_st_mode(&self, UInt32(newValue)) } }
 }
 
+// Swift 6 allows these with Apple's headers, although they are variables there too.
+private nonisolated(unsafe) let input = Glibc.stdin!, output = Glibc.stdout!, errors = Glibc.stderr!
+public var stdin: UnsafeMutablePointer<FILE> { input }
+public var stdout: UnsafeMutablePointer<FILE> { output }
+public var stderr: UnsafeMutablePointer<FILE> { errors }
+
+/// No library here has Apple's header. MachO has this function with the header's type.
+@_disfavoredOverload public func _dyld_get_image_header(_ index: UInt32) -> UnsafeRawPointer? { nil }
+
 // MARK: Offsets
 @_disfavoredOverload @discardableResult public func lseek(_ fd: Int32, _ offset: Int64, _ from: Int32) -> Int64 { Int64(Glibc.lseek(fd, Int(offset), from)) }
 @_disfavoredOverload @discardableResult public func ftruncate(_ fd: Int32, _ size: Int64) -> Int32 { Glibc.ftruncate(fd, Int(size)) }
@@ -151,3 +160,7 @@ public typealias _File = UnsafeMutablePointer<FILE>
 @_disfavoredOverload public func feof(_ file: _File!) -> Int32 { Glibc.feof(file!) }
 @_disfavoredOverload @discardableResult public func fputs(_ text: UnsafePointer<CChar>!, _ file: _File!) -> Int32 { Glibc.fputs(text!, file!) }
 @_disfavoredOverload @discardableResult public func fgets(_ to: UnsafeMutablePointer<CChar>!, _ size: Int32, _ file: _File!) -> UnsafeMutablePointer<CChar>? { Glibc.fgets(to!, size, file!) }
+/// A plain number on Apple's systems, as `funopen` has it. Glibc's is a structure.
+public typealias fpos_t = Int64
+/// Opens a file only to watch it. Linux has no such mode, so it opens for reading.
+public let O_EVTONLY: Int32 = O_RDONLY

@@ -29,7 +29,6 @@ open class CSLocalizedString: NSObject, @unchecked Sendable {
   open func localizedString() -> String { _idle(); return "" }
 }
 extension CSSearchableIndex {
-  public func deleteAppEntities<Entity>(ofType: Entity.Type) async throws { throw _unavailable() }
   public func fetchData(forBundleIdentifier: String, itemIdentifier: String, contentType: UTType, completionHandler: @escaping (Data?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public func endBatch(withClientState: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endBatch(withClientState: withClientState, completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
   public func fetchLastClientState() async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in fetchLastClientState(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
@@ -523,86 +522,6 @@ open class CSIndexExtensionRequestHandler: NSObject, @unchecked Sendable {
 open class CSImportExtension: NSObject, @unchecked Sendable {
   open func update(_ a: CSSearchableItemAttributeSet, forFileAt: URL) throws { throw _unavailable() }
 }
-open class CSUserQuery: NSObject, @unchecked Sendable {
-  private var _responses: CSUserQuery.Responses?; open var responses: CSUserQuery.Responses { get { if let it = _responses { return it }; let it: CSUserQuery.Responses = CSUserQuery.Responses(); _responses = it; return it } set { _responses = newValue } }
-  private var _suggestions: CSUserQuery.Suggestions?; open var suggestions: CSUserQuery.Suggestions { get { if let it = _suggestions { return it }; let it: CSUserQuery.Suggestions = CSUserQuery.Suggestions(); _suggestions = it; return it } set { _suggestions = newValue } }
-  open var foundSuggestionsHandler: (([CSSuggestion]) -> Void)? = nil
-  open var foundSuggestionCount: Int = 0
-  public convenience init(userQueryString: String? = nil, userQueryContext: CSUserQueryContext? = nil) { self.init() }
-  public static func prepare() { _idle() }
-  public static func prepareProtectionClasses(_ a: [FileProtectionType]) { _idle() }
-  open func start() { _idle() }
-  open func cancel() { _idle() }
-  open func userEngaged(_ a: CSUserQuery.Item, visibleItems: [CSUserQuery.Item], interaction: CSUserQuery.UserInteractionKind) { _idle() }
-  open func userEngaged(_ a: CSUserQuery.Suggestion, visibleSuggestions: [CSUserQuery.Suggestion], interaction: CSUserQuery.UserInteractionKind) { _idle() }
-}
-extension CSUserQuery { public struct Responses: @unchecked Sendable {
-  init() {}
-} }
-extension CSUserQuery.Responses { public enum Response: Sendable {
-  case item(CSUserQuery.Item)
-  case suggestion(CSUserQuery.Suggestion)
-} }
-extension CSUserQuery.Responses { public struct Iterator: @unchecked Sendable {
-  init() {}
-} }
-extension CSUserQuery { public struct Suggestions: @unchecked Sendable {
-  init() {}
-} }
-extension CSUserQuery.Suggestions { public struct Iterator: @unchecked Sendable {
-  init() {}
-} }
-extension CSUserQuery { public struct Item: @unchecked Sendable {
-  init() {}
-} }
-extension CSUserQuery { public struct Suggestion: @unchecked Sendable {
-  private var _suggestion: CSSuggestion?; public var suggestion: CSSuggestion { get { _suggestion ?? CSSuggestion() } set { _suggestion = newValue } }
-  init() {}
-} }
-extension CSUserQuery { public enum UserInteractionKind: Int, Sendable {
-  case select
-  case focus
-  public static var `default`: CSUserQuery.UserInteractionKind { .select }
-} }
-open class CSUserQueryContext: NSObject, @unchecked Sendable {
-  open var maxResultCount: Int = 0
-  open var maxSuggestionCount: Int = 0
-  open var disableSemanticSearch: Bool = false
-  open var enableRankedResults: Bool = false
-  open var maxRankedResultCount: Int = 0
-  public convenience init(currentSuggestion: CSSuggestion? = nil) { self.init() }
-}
-extension CSSearchQuery { public struct Results: @unchecked Sendable {
-  init() {}
-} }
-extension CSSearchQuery.Results { public struct Item: @unchecked Sendable {
-  init() {}
-} }
-extension CSSearchQuery.Results { public struct Iterator: @unchecked Sendable {
-  init() {}
-} }
-open class CSSearchQueryContext: NSObject, @unchecked Sendable {
-  open var fetchAttributes: [String] = []
-  open var keyboardLanguage: String? = nil
-  open var sourceOptions: CSSearchQueryContext.SourceOptions = []
-  open var filterQueries: [String] = []
-}
-extension CSSearchQueryContext { public struct SourceOptions: OptionSet, @unchecked Sendable {
-  public let rawValue: UInt
-  public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let allowMail = SourceOptions(rawValue: 1 << 0)
-} }
-open class CSSuggestion: NSObject, @unchecked Sendable {
-  open var localizedAttributedSuggestion: AttributedString = AttributedString()
-  open var suggestionKind: CSSuggestion.SuggestionKind = .none
-  open func compare(_ a: CSSuggestion) -> ComparisonResult { _missing("compare") }
-  open func compare(byRank: CSSuggestion) -> ComparisonResult { _missing("compare") }
-}
-extension CSSuggestion { public enum SuggestionKind: Int, Sendable {
-  case none
-  case custom
-  case `default`
-} }
 extension CSIndexError {
   public static var indexUnavailableError: CSIndexError.Code { .indexUnavailableError }
   public static var indexingUnsupported: CSIndexError.Code { .indexingUnsupported }

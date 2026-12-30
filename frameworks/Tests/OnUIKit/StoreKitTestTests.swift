@@ -56,7 +56,7 @@ func throwing(_ body: () async throws -> Void) async -> String { do { try await 
 
     // A subscription renews by itself
     session.timeRate = .monthlyRenewalEveryThirtySeconds; let start = Date(); let bought = try await session.buyProduct(identifier: "club"); check(abs(bought.expirationDate!.timeIntervalSince(start) - 30) < 1, "a month takes 30 seconds")
-    var status = try await club.subscription!.status[0]; check(status.state == .subscribed && status.renewalInfo.unsafePayloadValue.willAutoRenew, "subscribed")
+    var status = try await club.subscription!.status[0]; check(status.state == .subscribed && status.renewalInfo.unsafePayloadValue.willAutoRenew, "subscribed"); same(status.renewalInfo.unsafePayloadValue.renewalPrice, club.price, "the next period's price"); same(status.renewalInfo.unsafePayloadValue.currencyCode, "USD", "its currency")
     try session.forceRenewalOfSubscription(productIdentifier: "club"); there = await eventually { await updates.ids.last == "club \(bought.id + 1)" }; check(there, "renewed")
     let renewed = session.allTransactions().last!; same(renewed.originalTransactionIdentifier, Int(bought.id), "the first one's number"); check(renewed.autoRenewingEnabled, "goes on")
     let latest = await Transaction.latest(for: "club"); same(latest?.unsafePayloadValue.reason, .renewal, "as a renewal")

@@ -424,7 +424,7 @@ extension CKContainer {
   public func accept(_ a: [CKShare.Metadata]) async throws -> [CKShare.Metadata : Result<CKShare, any Error>] { throw _unavailable() }
   public func accept(_ a: [CKShare.Metadata], completionHandler: @escaping (Result<[CKShare.Metadata : Result<CKShare, any Error>], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func allUserIdentitiesFromContacts() async throws -> [CKUserIdentity] { throw _unavailable() }
-  @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: @escaping (CKContainer) throws -> R) rethrows -> R { _missing("configuredWith") }
+  @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: (CKContainer) throws -> R) rethrows -> R { _missing("configuredWith") }
   @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: @escaping (CKContainer) async throws -> R) async rethrows -> R { _missing("configuredWith") }
   public func discoverUserIdentities(forEmailAddresses: [String], completionHandler: @escaping (Result<[String : CKUserIdentity], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func discoverUserIdentities(forPhoneNumbers: [String], completionHandler: @escaping (Result<[String : CKUserIdentity], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
@@ -463,7 +463,7 @@ extension CKContainer { public enum Application: Sendable {
 } }
 extension CKDatabase {
   @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: @escaping (CKDatabase) async throws -> R) async rethrows -> R { _missing("configuredWith") }
-  @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: @escaping (CKDatabase) throws -> R) rethrows -> R { _missing("configuredWith") }
+  @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: (CKDatabase) throws -> R) rethrows -> R { _missing("configuredWith") }
   public func records(matching: CKQuery, inZoneWith: CKRecordZone.ID? = nil) async throws -> [CKRecord] { throw _unavailable() }
   public func modifyRecords(saving: [CKRecord], deleting: [CKRecord.ID], savePolicy: CKModifyRecordsOperation.RecordSavePolicy, atomically: Bool, completionHandler: @escaping (Result<(saveResults: [CKRecord.ID : Result<CKRecord, any Error>], deleteResults: [CKRecord.ID : Result<Void, any Error>]), any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func recordZones(for a: [CKRecordZone.ID]) async throws -> [CKRecordZone.ID : Result<CKRecordZone, any Error>] { throw _unavailable() }

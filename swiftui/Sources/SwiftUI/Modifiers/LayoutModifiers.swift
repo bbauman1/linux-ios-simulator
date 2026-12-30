@@ -185,7 +185,7 @@ extension View {
     nonisolated public func alignmentGuide(_ guide: VerticalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { modifyItems { GuideItem($0, id: $1, env: $2, key: guide.key, value: computeValue) } }
     nonisolated public func layoutPriority(_ value: Double) -> some View { trait { $0.layoutPriority = value } }
     nonisolated public func zIndex(_ value: Double) -> some View { trait { $0.zIndex = value } }
-    nonisolated public func tag<V: Hashable>(_ tag: V) -> some View { trait { $0.tag = AnyHashable(tag) } }
+    nonisolated public func tag<V: Hashable>(_ tag: V) -> some View { EnvironmentModifierView(content: self, key: \EnvironmentValues.sidebarChosen, value: 0, isSame: { _ in false }, apply: { $0 = $0.choosing(tag) }).trait { $0.tag = AnyHashable(tag) } }
     nonisolated public func layoutValue<K: LayoutValueKey>(key: K.Type, value: K.Value) -> some View { trait { $0.layoutValues[ObjectIdentifier(key)] = value } }
 }
 
@@ -316,6 +316,21 @@ final class TouchAreaItem: BarRoomItem {
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         return [node]
     }
+}
+/// Leaves in its node how far bars and cutouts reach over the view, for one that takes care of that itself, such as a UIKit view.
+final class CoveredEdgesItem: UnaryItem {
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let place = rect.offsetBy(dx: context.origin.x, dy: context.origin.y), free = context.barArea
+        // A keyboard is no part of UIKit's safe area.
+        let bottom = max(free.maxY, context.withoutKeyboard?.maxY ?? free.maxY)
+        var node = RenderNode(id: id, frame: rect)
+        node.coveredEdges = EdgeInsets(top: max(0, free.minY - place.minY), leading: max(0, free.minX - place.minX), bottom: max(0, place.maxY - bottom), trailing: max(0, place.maxX - free.maxX))
+        node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        return [node]
+    }
+}
+@_spi(Host) extension View {
+    nonisolated public func _tellingCoveredEdges() -> some View { modifyItems { CoveredEdgesItem($0, id: $1, env: $2) } }
 }
 final class IgnoresSafeAreaItem: UnaryItem {
     let edges: Edge.Set, regions: SafeAreaRegions

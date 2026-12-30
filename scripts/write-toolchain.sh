@@ -5,6 +5,7 @@ set -euo pipefail
 sim=$(realpath "$1")
 fonts=$sim/fonts; [ -d "$fonts" ] || fonts=$sim/build/rendering/fonts
 headers=$(dirname "$sim")/xcode-build/runtime/umbrella-headers
+support=$(dirname "$sim")/xcode-build/runtime/compiled-libraries/support.c
 metal=$(dirname "$sim")/objc-frameworks/metal/metalc
 # modules/uikit has a copy of SwiftUI and the frameworks.
 cat > "$sim/toolchain.json" <<JSON
@@ -17,10 +18,11 @@ cat > "$sim/toolchain.json" <<JSON
   "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "CoreGraphics", "os_lock", "FoundationAdditions", "_CombineNames", "Security"],
   "foundationSources": ["$sim/modules/uikit/shadow/FoundationShadow.swift"],
   "headerSearchPaths": ["$headers", "$sim/modules/uikit"],
-  "linuxPackages": ["opencombine", "swift-log", "swift-numerics", "xctest-dynamic-overlay", "zipfoundation"],
+  "linuxPackages": ["grdb.swift", "opencombine", "swift-atomics", "swift-log", "swift-nio", "swift-nio-extras", "swift-nio-http2", "swift-nio-ssl", "swift-numerics", "swift-system", "xctest-dynamic-overlay", "zipfoundation"],
   "pluralStrings": false,
   "objcToolchain": "$sim/objc/toolchain.json",
   "fetchObjcToolchain": ["$(dirname "$sim")/scripts/get-objc-compiler.sh", "$sim"],
+  "xcodeGen": ["$(dirname "$sim")/scripts/get-xcodegen.sh", "$sim"],
   "runtimeLibraryPaths": ["$sim/foundation", "$sim/render/lib", "$sim/symbols/lib", "$sim/swift/usr/lib/swift/linux", "$sim/gnustep/lib"],
   "modulePathsWhenImported": {
     "Darwin": ["$sim/modules/uikit/darwin/include"], "MachO": ["$sim/modules/uikit/darwin/include"],
@@ -30,6 +32,7 @@ cat > "$sim/toolchain.json" <<JSON
     "-plugin-path", "$sim/modules/uikit/plugins", "-plugin-path", "$sim/modules/swiftui/plugins"],
   "sourceRewriter": ["$sim/modules/uikit/simrewrite", "--selectors", "$sim/modules/uikit/selectors.json"],
   "metalCompiler": ["env", "CLANG=$sim/swift/usr/bin/clang", "CLANGXX=$sim/swift/usr/bin/clang++", "python3", "-I", "$metal"],
+  "compiledLibrarySupport": "$support",
   "environment": {
     "TAPSIM_METALC": "$metal",
     "TAPSIM_CLANG": "$sim/swift/usr/bin/clang",

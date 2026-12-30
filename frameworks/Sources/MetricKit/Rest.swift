@@ -165,7 +165,7 @@ public struct CallStackTree: @unchecked Sendable {
   public var callStackPerThread: Bool = false
   public var binaryInfo: [UUID : CallStackTree.BinaryInfo] = [:]
   init() {}
-  public func forEachFrame(_ a: @escaping (CallStackFrame) throws -> Void) rethrows { _idle() }
+  public func forEachFrame(_ a: (CallStackFrame) throws -> Void) rethrows { _idle() }
 }
 public struct CallStackThread: @unchecked Sendable {
   private var _rootFrames: ContiguousArray<CallStackFrame>?; public var rootFrames: ContiguousArray<CallStackFrame> { get { _rootFrames ?? _missing() } set { _rootFrames = newValue } }
@@ -463,26 +463,6 @@ open class MXAppRunTimeMetric: NSObject, @unchecked Sendable {
   private var _cumulativeBackgroundTime: Measurement<UnitDuration>?; open var cumulativeBackgroundTime: Measurement<UnitDuration> { get { if let it = _cumulativeBackgroundTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeBackgroundTime = it; return it } set { _cumulativeBackgroundTime = newValue } }
   private var _cumulativeBackgroundAudioTime: Measurement<UnitDuration>?; open var cumulativeBackgroundAudioTime: Measurement<UnitDuration> { get { if let it = _cumulativeBackgroundAudioTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeBackgroundAudioTime = it; return it } set { _cumulativeBackgroundAudioTime = newValue } }
   private var _cumulativeBackgroundLocationTime: Measurement<UnitDuration>?; open var cumulativeBackgroundLocationTime: Measurement<UnitDuration> { get { if let it = _cumulativeBackgroundLocationTime { return it }; let it: Measurement<UnitDuration> = Measurement(value: 0, unit: .baseUnit()); _cumulativeBackgroundLocationTime = it; return it } set { _cumulativeBackgroundLocationTime = newValue } }
-}
-open class MXForegroundExitData: NSObject, @unchecked Sendable {
-  open var cumulativeNormalAppExitCount: Int = 0
-  open var cumulativeAbnormalExitCount: Int = 0
-  open var cumulativeAppWatchdogExitCount: Int = 0
-  open var cumulativeMemoryResourceLimitExitCount: Int = 0
-  open var cumulativeBadAccessExitCount: Int = 0
-  open var cumulativeIllegalInstructionExitCount: Int = 0
-}
-open class MXBackgroundExitData: NSObject, @unchecked Sendable {
-  open var cumulativeNormalAppExitCount: Int = 0
-  open var cumulativeAbnormalExitCount: Int = 0
-  open var cumulativeAppWatchdogExitCount: Int = 0
-  open var cumulativeCPUResourceLimitExitCount: Int = 0
-  open var cumulativeMemoryResourceLimitExitCount: Int = 0
-  open var cumulativeMemoryPressureExitCount: Int = 0
-  open var cumulativeSuspendedWithLockedFileExitCount: Int = 0
-  open var cumulativeBadAccessExitCount: Int = 0
-  open var cumulativeIllegalInstructionExitCount: Int = 0
-  open var cumulativeBackgroundTaskAssertionTimeoutExitCount: Int = 0
 }
 open class MXAnimationMetric: NSObject, @unchecked Sendable {
 }

@@ -1,5 +1,6 @@
 #import "UIKitPrivate.h"
 #import "SIMHostPrivate.h"
+#include <pthread.h>
 
 #pragma mark Device and screen
 
@@ -55,6 +56,10 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
 @implementation UIDropShadowView
 @end
 
+NSNotificationName const UIWindowDidBecomeVisibleNotification = @"UIWindowDidBecomeVisibleNotification";
+NSNotificationName const UIWindowDidBecomeHiddenNotification = @"UIWindowDidBecomeHiddenNotification";
+NSNotificationName const UIWindowDidBecomeKeyNotification = @"UIWindowDidBecomeKeyNotification";
+NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignKeyNotification";
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:UIScreen.mainScreen.bounds]; }
@@ -63,6 +68,8 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
     _screen = UIScreen.mainScreen;
     [super setHidden:YES];  // until shown
     [self simSetWindow:self];
+    UIWindowScene *own = UIApplication.sharedApplication.simOwnScene;
+    if (own) self.windowScene = own;
   }
   return self;
 }
@@ -96,6 +103,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
   [super setHidden:h];
   [UIApplication.sharedApplication simWindow:self visible:!h];
   if (!h) [self simInstallRoot];
+  [NSNotificationCenter.defaultCenter postNotificationName:h ? UIWindowDidBecomeHiddenNotification : UIWindowDidBecomeVisibleNotification object:self];
 }
 - (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
@@ -122,6 +130,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
       for (UIGestureRecognizer *g in v.gestureRecognizers) {
         id<UIGestureRecognizerDelegate> d = g.delegate;
         if (!g.enabled || ![g.allowedTouchTypes containsObject:@(t.type)]) continue;
+        if (![g shouldReceiveEvent:e] || ([d respondsToSelector:@selector(gestureRecognizer:shouldReceiveEvent:)] && ![d gestureRecognizer:g shouldReceiveEvent:e])) continue;
         if ([d respondsToSelector:@selector(gestureRecognizer:shouldReceiveTouch:)] && ![d gestureRecognizer:g shouldReceiveTouch:t]) continue;
         [gs addObject:g];
       }
@@ -166,7 +175,16 @@ UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSe
 @property(nonatomic, copy) UISceneConfiguration *configuration;
 @property(nonatomic) UIScene *scene;
 @end
-@implementation UISceneSession
+@implementation UISceneSession { NSString *_name; }
+- (NSString *)persistentIdentifier {
+  if (_name) return _name;
+  NSString *key = @"SIMSceneSession";
+  // A second window of the app gets a name of its own, which isn't kept.
+  for (UISceneSession *s in UIApplication.sharedApplication.openSessions) if (s != self && s->_name) return _name = NSUUID.UUID.UUIDString;
+  _name = [NSUserDefaults.standardUserDefaults stringForKey:key];
+  if (!_name) { _name = NSUUID.UUID.UUIDString; [NSUserDefaults.standardUserDefaults setObject:_name forKey:key]; }
+  return _name;
+}
 @end
 @implementation UIOpenURLContext
 @end
@@ -264,19 +282,25 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (instancetype)init { return [self initWithInterfaceOrientations:UIInterfaceOrientationMaskAllButUpsideDown]; }
 - (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)o { if ((self = [super init])) _interfaceOrientations = o; return self; }
 @end
-@implementation UIWindowSceneGeometry
-- (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
+@implementation UIWindowSceneGeometry { @package UIInterfaceOrientation _was; }
+- (UIInterfaceOrientation)interfaceOrientation { return _was ?: SIMOrientation(); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
+@implementation UISceneOpenExternalURLOptions
+@end
 @implementation UIScene
+- (void)openURL:(NSURL *)u options:(UISceneOpenExternalURLOptions *)o completionHandler:(void (^)(BOOL))done {
+  [UIApplication.sharedApplication openURL:u options:o.universalLinksOnly ? @{ UIApplicationOpenURLOptionUniversalLinksOnly : @YES } : @{} completionHandler:done];
+}
 - (NSString *)title { return _title ?: @""; }
 - (NSString *)subtitle { return _subtitle ?: @""; }
 - (UISceneSession *)session { return self.simSession; }
 - (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
 @end
 @implementation UIWindowScene
+- (BOOL)isFullScreen { return YES; }
 - (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
-- (UIWindowSceneGeometry *)effectiveGeometry { return [UIWindowSceneGeometry new]; }
+- (UIWindowSceneGeometry *)effectiveGeometry { UIWindowSceneGeometry *g = [UIWindowSceneGeometry new]; g->_was = SIMOrientation(); return g; }
 - (UITraitCollection *)traitCollection {
   UITraitCollection *t = self.screen.traitCollection;
   return SIMAnyOverrides ? [t simWith:SIMOverridesOf(self, NO).simValues] : t;
@@ -313,6 +337,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   __weak UIWindow *_key;
   id _delegateOwner;
   UISceneSession *_session;
+  BOOL _ownScene;  // the app knows nothing of scenes: it still has one, without a delegate
   NSInteger _ignoring;
   NSHashTable<UITouch *> *_ignored;  // touches that began meanwhile, until they end
 }
@@ -356,6 +381,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (void)requestSceneSessionDestruction:(UISceneSession *)s options:(UISceneDestructionRequestOptions *)o errorHandler:(void (^)(NSError *))h { if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(OneScene()); }); }
 - (void)requestSceneSessionRefresh:(UISceneSession *)s {}
 - (NSSet *)openSessions { NSMutableSet *a = [NSMutableSet new]; for (UIScene *s in self.connectedScenes) if (s.session) [a addObject:s.session]; return a; }
+- (void)beginReceivingRemoteControlEvents {}
+- (void)endReceivingRemoteControlEvents {}
+- (void)setMinimumBackgroundFetchInterval:(NSTimeInterval)i {}
 - (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirection { return SIMAppIsRightToLeft() ? UIUserInterfaceLayoutDirectionRightToLeft : UIUserInterfaceLayoutDirectionLeftToRight; }
 - (BOOL)isProtectedDataAvailable { return YES; }
 - (UIBackgroundRefreshStatus)backgroundRefreshStatus { return UIBackgroundRefreshStatusAvailable; }
@@ -368,19 +396,23 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
   if (v) {
+    if (!w.windowScene) w.windowScene = self.simOwnScene;
     [_visible addObject:w];
     [_simScreenLayer addSublayer:w.layer];
   } else {
     [w.layer removeFromSuperlayer];
     [_visible removeObjectIdenticalTo:w];
-    if (_key == w) _key = nil;
+    if (_key == w) [self simMakeKey:nil];
   }
 }
 - (void)simMakeKey:(UIWindow *)w {
   if (_key == w) return;
-  [_key resignKeyWindow];
+  UIWindow *old = _key;
+  [old resignKeyWindow];
   _key = w;
+  if (old) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidResignKeyNotification object:old];
   [w becomeKeyWindow];
+  if (w) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidBecomeKeyNotification object:w];
 }
 - (UIResponder *)nextResponder {
   id d = self.delegate;
@@ -417,6 +449,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   NSBundle *b = NSBundle.mainBundle;
   BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
   BOOL scenes = asks || [b objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
+  if (!scenes && !gLaunched) [self simMakeOwnScene];
   NSString *main = scenes ? nil : [b objectForInfoDictionaryKey:@"UIMainStoryboardFile"];
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
   if ([d respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) [d application:self willFinishLaunchingWithOptions:nil];
@@ -439,7 +472,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
       s.activationState = UISceneActivationStateForegroundActive;
       if ([s.delegate respondsToSelector:@selector(sceneDidBecomeActive:)]) [s.delegate sceneDidBecomeActive:s];
       Tell(UISceneDidActivateNotification, s);
-    } else if ([d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
+    }
+    if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
       [d applicationDidBecomeActive:self];
     }
     [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:self];
@@ -449,7 +483,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
     if ([s.delegate respondsToSelector:@selector(sceneWillResignActive:)]) [s.delegate sceneWillResignActive:s];
     Tell(UISceneWillDeactivateNotification, s);
     s.activationState = UISceneActivationStateForegroundInactive;
-  } else if ([d respondsToSelector:@selector(applicationWillResignActive:)]) {
+  }
+  if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationWillResignActive:)]) {
     [d applicationWillResignActive:self];
   }
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:self];
@@ -461,6 +496,21 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   w.rootViewController = [board instantiateInitialViewController];
   if ([delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
   return w;
+}
+- (UIWindowScene *)simOwnScene { return _ownScene ? (UIWindowScene *)_session.scene : nil; }
+- (void)simMakeOwnScene {
+  UISceneSession *session = [UISceneSession new];
+  session.role = UIWindowSceneSessionRoleApplication;
+  session.configuration = [UISceneConfiguration configurationWithName:nil sessionRole:session.role];
+  UIScene *scene = [UIWindowScene new];
+  scene.simSession = session;
+  scene.activationState = UISceneActivationStateForegroundInactive;
+  session.scene = scene;
+  _session = session;
+  _ownScene = YES;
+  // Measured on iOS 18.0: both come before the delegate hears of the launch.
+  Tell(UISceneWillConnectNotification, scene);
+  Tell(UISceneWillEnterForegroundNotification, scene);
 }
 - (void)simConnectScene:(id<UIApplicationDelegate>)d {
   UISceneConnectionOptions *o = [UISceneConnectionOptions new];
@@ -488,6 +538,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 #pragma mark Host
 
 static SrSurface *gSurface;
+// Held while a frame of the surface begins, because another thread goes on with animations while the main one is busy.
+static pthread_mutex_t gSurfaceLock = PTHREAD_MUTEX_INITIALIZER;
 static BOOL gHasNewPixels;  // a started frame that the status bar hasn't looked at
 static double gTime;
 static NSMutableDictionary<NSNumber *, UITouch *> *gTouches;
@@ -544,15 +596,18 @@ static void Turn(SIMDevice d) {
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:gApp.keyWindow from:nil to:nil animated:NO duration:0];
   for (UIViewController *vc in screens) {
     [vc willRotateToInterfaceOrientation:after duration:0];
+    if (vc.presentingViewController) [vc.presentationController viewWillTransitionToSize:size withTransitionCoordinator:k];
     [vc viewWillTransitionToSize:size withTransitionCoordinator:k];
   }
   // What rests at its top rests there afterwards too, also under a large title that was away.
   NSMutableArray<UIScrollView *> *resting = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) CollectResting(w, resting);
   gDevice = d;
+  pthread_mutex_lock(&gSurfaceLock);
   sr_drawing_wait();
   gHasNewPixels = NO;
   if (gSurface) { sr_release(gSurface); gSurface = NULL; }
+  pthread_mutex_unlock(&gSurfaceLock);
   [UIView performWithoutAnimation:^{
     gApp.simScreenLayer.bounds = UIScreen.mainScreen.bounds;
     for (UIWindow *w in gApp.simWindows) if (CGRectEqualToRect(w.frame, whole)) w.frame = UIScreen.mainScreen.bounds;
@@ -569,6 +624,10 @@ static void Turn(SIMDevice d) {
   [center postNotificationName:UIApplicationDidChangeStatusBarOrientationNotification object:gApp userInfo:@{UIApplicationStatusBarOrientationUserInfoKey : @(before)}];
   for (UIScene *s in gApp.connectedScenes) if ([s isKindOfClass:[UIWindowScene class]] && [s.delegate respondsToSelector:@selector(windowScene:didUpdateCoordinateSpace:interfaceOrientation:traitCollection:)])
     [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateCoordinateSpace:[[UIView alloc] initWithFrame:whole] interfaceOrientation:before traitCollection:traits];
+  UIWindowSceneGeometry *old = [UIWindowSceneGeometry new];
+  old->_was = before;
+  for (UIScene *s in gApp.connectedScenes) if ([s isKindOfClass:[UIWindowScene class]] && [s.delegate respondsToSelector:@selector(windowScene:didUpdateEffectiveGeometry:)])
+    [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateEffectiveGeometry:old];
 }
 static BOOL Allows(UIInterfaceOrientationMask m, BOOL sideways) { return (m & (sideways ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait)) != 0; }
 NSString *SIMHostTurn(SIMDevice d, BOOL byApp) {
@@ -609,8 +668,12 @@ extern void _dispatch_main_queue_callback_4CF(void *message);
 // Called once a frame after layout, for the Swift side's observers of properties. What they change is laid out in the same frame.
 static void (*gWatchers)(void);
 void SIMSetWatchers(void (*f)(void)) { gWatchers = f; }
+void SIMServeMainQueue(void) { @autoreleasepool { _dispatch_main_queue_callback_4CF(NULL); } }
 void SIMFrame(void) {
-  @autoreleasepool { _dispatch_main_queue_callback_4CF(NULL); }
+  SIMServeMainQueue();
+  SIMFrameWithoutMainQueue();
+}
+void SIMFrameWithoutMainQueue(void) {
   @autoreleasepool {
     double now = SIMNow();
     CALayer *root = gApp.simScreenLayer;
@@ -624,6 +687,7 @@ void SIMFrame(void) {
     SIMUpdateStatusBar(root);
     [root simDisplayTree];
     sr_layer_tick(root.srLayer, now);
+    SIMStartFreshAnimations();
   }
 }
 void SIMHostLaunchWith(id d, void (^f)(void)) { gDelegate = d; gLaunched = [f copy]; }
@@ -642,6 +706,7 @@ void SIMHostLaunch(NSString *delegate) {
 }
 void SIMHostAdvance(NSTimeInterval seconds) {
   int n = MAX(1, (int)round(seconds * 60));
+  SIMStartFreshAnimations();  // what was changed between two calls belongs to the time before
   for (int i = 0; i < n; i++) {
     gTime += 1 / 60.0;
     SIMSetClockOverride(gTime);
@@ -713,8 +778,12 @@ BOOL SIMRender(void) {
   sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   return YES;
 }
+_Atomic BOOL SIMDrawingFrame;
 BOOL SIMRenderStart(void *(*memory)(int32_t width, int32_t height), SrDone done, void *user) {
+  pthread_mutex_lock(&gSurfaceLock);
+  const BOOL fresh = !gSurface;
   SrSurface *s = SIMScreenSurface();
+  if (fresh) sr_surface_carry_on(s, 0, NULL, NULL);  // from now on the surface keeps what it needs for that
   CALayer *root = gApp.simScreenLayer;
   sr_drawing_wait();
   // The status bar follows the page of the frame before, because this one isn't drawn yet. It also looks at the last frame before
@@ -729,8 +798,25 @@ BOOL SIMRenderStart(void *(*memory)(int32_t width, int32_t height), SrDone done,
     else again = 0;
   }
   int32_t width = sr_surface_pixel_width(s);
+  SIMDrawingFrame = YES;
   sr_surface_set_pixels(s, memory(width, sr_surface_pixel_height(s)), (int64_t)width * 4);
-  return gHasNewPixels = sr_surface_render_start(s, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1), done, user);
+  gHasNewPixels = sr_surface_render_start(s, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1), done, user);
+  if (!gHasNewPixels) SIMDrawingFrame = NO;  // still with the lock, or it could be the next frame's
+  pthread_mutex_unlock(&gSurfaceLock);
+  return gHasNewPixels;
+}
+int SIMRenderCarryOn(BOOL (*ready)(void), void *(*memory)(int32_t width, int32_t height), SrDone done, void *user) {
+  pthread_mutex_lock(&gSurfaceLock);
+  int drew = -1;
+  if (gSurface && ready()) {
+    int32_t width = sr_surface_pixel_width(gSurface);
+    SIMDrawingFrame = YES;
+    sr_surface_set_pixels(gSurface, memory(width, sr_surface_pixel_height(gSurface)), (int64_t)width * 4);
+    drew = sr_surface_carry_on(gSurface, SIMNow(), done, user);
+    if (drew <= 0) SIMDrawingFrame = NO;
+  }
+  pthread_mutex_unlock(&gSurfaceLock);
+  return drew;
 }
 void SIMHostType(NSString *text) {
   if ([gApp.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)]) SIMHostSetHardwareKeyboard(YES);
@@ -786,7 +872,10 @@ void SIMHostKey(NSString *k) {
 }
 BOOL SIMHostWritePNG(NSString *path) { SIMRender(); return sr_surface_write_png(gSurface, path.fileSystemRepresentation); }
 
-static NSNumber *Rounded(CGFloat v) { return @(round(v * 1000) / 1000); }
+static BOOL gFull;
+// Tests compare the edges of neighbours. Multiples of 1/1024 add up without an error.
+static CGFloat Exact(CGFloat v) { return round(v * 1024) / 1024; }
+static NSNumber *Rounded(CGFloat v) { return @(gFull ? Exact(v) : round(v * 1000) / 1000); }
 // Apple's trees list siblings by where they are: rows from the top, then left
 // to right. Tops up to about 10 points apart count as one row.
 static BOOL Before(CGRect a, CGRect b) {
@@ -794,7 +883,6 @@ static BOOL Before(CGRect a, CGRect b) {
   return fabs(dy) > 10 ? dy < 0 : a.origin.x < b.origin.x;
 }
 // What UI tests see beyond the shared format: see PROTOCOL.md in viewer/. Only apps that a UI test started write it.
-static BOOL gFull;
 __attribute__((constructor)) static void AskFull(void) { const char *e = getenv("SIM_TEST_TREE"); gFull = e && *e == '1'; }
 static NSString *TypeOf(UIView *v) {
   static NSArray<NSArray *> *types;  // the first that fits
@@ -843,11 +931,61 @@ static void AddDetails(NSMutableDictionary *d, UIView *v, UIWindow *w, CGRect f)
   else if ([v isKindOfClass:[UIControl class]]) selected |= ((UIControl *)v).selected;
   if (selected) d[@"selected"] = @YES;
   if (v.accessibilityTraits & UIAccessibilityTraitNotEnabled) d[@"enabled"] = @NO;
+  if (d[@"label"] == NSNull.null && v.accessibilityLabel) d[@"label"] = v.accessibilityLabel;  // it has parts of its own too
   if (!Reaches(v, w, f)) d[@"hittable"] = @NO;
+  // The rest is what Apple's simulator was seen to report to tests.
+  if ([v isKindOfClass:[UISlider class]] && [d[@"value"] isEqual:[NSString stringWithFormat:@"%g", ((UISlider *)v).value]]) {
+    UISlider *s = (id)v;
+    float room = s.maximumValue - s.minimumValue;
+    d[@"value"] = [NSString stringWithFormat:@"%d%%", room > 0 ? (int)roundf((s.value - s.minimumValue) / room * 100) : 0];
+  } else if ([v isKindOfClass:[UIActivityIndicatorView class]]) {
+    BOOL turns = ((UIActivityIndicatorView *)v).animating;
+    if (!v.accessibilityLabel) d[@"label"] = turns ? @"In progress" : @"Progress halted";
+    if (!v.accessibilityValue) d[@"value"] = turns ? @"1" : @"0";
+  } else if ([v isKindOfClass:[UITabBar class]]) d[@"label"] = v.accessibilityLabel;
+  else if ([v isKindOfClass:[UINavigationBar class]]) {
+    // Without a title it goes by the class of the page: "MyApp.StartView" for a StartViewController.
+    UIResponder *n = v;
+    while (n && ![n isKindOfClass:[UINavigationController class]]) n = n.nextResponder;
+    if (![d[@"identifier"] isKindOfClass:[NSString class]] || ![d[@"identifier"] length]) {
+      UIViewController *top = ((UINavigationController *)n).topViewController;
+      NSString *name = top ? NSStringFromClass(top.class) : @"UINavigationBar";
+      d[@"identifier"] = [name hasSuffix:@"Controller"] ? [name substringToIndex:name.length - 10] : name;
+    }
+  }
+  else if ([v isKindOfClass:[UILabel class]] && v.userInteractionEnabled) {
+    for (UIGestureRecognizer *g in v.gestureRecognizers) if (g.enabled && [g isKindOfClass:[UITapGestureRecognizer class]]) d[@"type"] = @"button";
+  } else if ([v.superview isKindOfClass:[UITableViewCell class]] && [v.accessibilityLabel isEqual:@"chevron"]) d[@"enabled"] = @NO;
   if (said) {
     NSDictionary *more = [NSJSONSerialization JSONObjectWithData:[said dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
     if ([more isKindOfClass:[NSDictionary class]]) [d addEntriesFromDictionary:more];
   }
+}
+static NSDictionary *Element(UIView *v, UIWindow *w);
+// An element that is not in a window, moved to where it would be.
+static NSDictionary *Moved(NSDictionary *d, CGPoint by) {
+  NSMutableDictionary *m = [d mutableCopy];
+  NSArray<NSNumber *> *f = d[@"frame"];
+  m[@"frame"] = @[ Rounded(f[0].doubleValue + by.x), Rounded(f[1].doubleValue + by.y), f[2], f[3] ];
+  m[@"hittable"] = @NO;
+  [m removeObjectForKey:@"activationPoint"];
+  NSMutableArray *kids = [NSMutableArray new];
+  for (NSDictionary *k in d[@"children"]) [kids addObject:Moved(k, by)];
+  m[@"children"] = kids;
+  return m;
+}
+// Tests see all rows of a table, not only the ones on the screen. (A collection view tells only of the cells it has.)
+static void AddRows(NSMutableArray *kids, UITableView *t, UIWindow *w) {
+  NSUInteger before = kids.count;
+  [t simEachRowElsewhere:^(UITableViewCell *c, CGRect row) {
+    CGPoint o = [t convertPoint:row.origin toView:w];
+    [kids addObject:Moved(Element(c, (UIWindow *)c), o)];
+  }];
+  if (kids.count == before) return;
+  [kids sortWithOptions:NSSortStable usingComparator:^(NSDictionary *a, NSDictionary *b) {
+    CGFloat d = [a[@"frame"][1] doubleValue] - [b[@"frame"][1] doubleValue];
+    return fabs(d) < 1 ? NSOrderedSame : d < 0 ? NSOrderedAscending : NSOrderedDescending;
+  }];
 }
 static NSDictionary *Element(UIView *v, UIWindow *w) {
   NSMutableArray *kids = [NSMutableArray new];
@@ -864,8 +1002,12 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
       while (i > 0 && Before(r, [shown[i - 1] convertRect:shown[i - 1].bounds toView:w])) i--;
       [shown insertObject:s atIndex:i];
     }
-  for (UIView *s in shown) [kids addObject:Element(s, w)];
+  // The title under a tab's picture is the tab's own label, and no text for tests.
+  BOOL tab = gFull && [v isKindOfClass:NSClassFromString(@"_UITabBarButton")];
+  for (UIView *s in shown) if (!tab || ![s isKindOfClass:[UILabel class]]) [kids addObject:Element(s, w)];
+  if (gFull && [v isKindOfClass:[UITableView class]]) AddRows(kids, (UITableView *)v, w);
   CGRect f = [v convertRect:v.simAccessibilityRect toView:w];
+  if (gFull) f = CGRectMake(Exact(CGRectGetMinX(f)), Exact(CGRectGetMinY(f)), Exact(CGRectGetMaxX(f)) - Exact(CGRectGetMinX(f)), Exact(CGRectGetMaxY(f)) - Exact(CGRectGetMinY(f)));
   id none = [NSNull null];
   BOOL leaf = v.isAccessibilityElement;
   NSString *role = v.simAccessibilityRole;
@@ -941,3 +1083,5 @@ __attribute__((constructor)) void SIMReadTimeZone(void) {
     [NSTimeZone resetSystemTimeZone];
   }
 }
+
+const NSTimeInterval UIApplicationBackgroundFetchIntervalMinimum = 0, UIApplicationBackgroundFetchIntervalNever = DBL_MAX;

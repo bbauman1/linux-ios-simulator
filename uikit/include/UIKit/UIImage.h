@@ -117,7 +117,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (UIImage *)imageWithTraitCollection:(UITraitCollection *)traits;
 /// Only the light or dark style is looked at.
 - (void)registerImage:(UIImage *)image withTraitCollection:(UITraitCollection *)traits;
-- (void)unregisterImageWithTraitCollection:(UITraitCollection *)traits NS_SWIFT_NAME(unregister(with:));
+- (void)unregisterImageWithTraitCollection:(UITraitCollection *)traits NS_SWIFT_NAME(unregister(imageWith:));
 @end
 /// There is no photo library: the picture becomes a PNG file in the app's own Photos folder. The selector takes
 /// the image, an NSError and the context, as in image:didFinishSavingWithError:contextInfo:.
@@ -178,4 +178,22 @@ typedef NS_ENUM(NSInteger, UIGraphicsImageRendererFormatRange) { UIGraphicsImage
 @interface UIImage (UIImageRendererFormat)
 @property(nonatomic, readonly) UIGraphicsImageRendererFormat *imageRendererFormat;
 @end
+#ifndef __swift__  // Swift has these in its own way or doesn't need them.
+@class CIImage;
+typedef void (^UIGraphicsImageDrawingActions)(UIGraphicsImageRendererContext *context);
+@interface UIGraphicsImageRendererFormat (UIImageOlderNames)
+@property(nonatomic) BOOL prefersExtendedRange;
+@end
+@interface UIImage (UIImageForObjectiveC) <NSSecureCoding>
+/// Always nil: every image has its pixels.
+@property(nullable, nonatomic, readonly) CIImage *CIImage;
+@end
+@interface UIImage (UIImageFromCoreImage)
+/// In objc-frameworks/, with Core Image. Drawn at once, unlike Apple's, which waits until the image is shown.
++ (nullable UIImage *)imageWithCIImage:(CIImage *)image;
++ (nullable UIImage *)imageWithCIImage:(CIImage *)image scale:(CGFloat)scale orientation:(UIImageOrientation)orientation;
+- (nullable instancetype)initWithCIImage:(CIImage *)image;
+- (nullable instancetype)initWithCIImage:(CIImage *)image scale:(CGFloat)scale orientation:(UIImageOrientation)orientation;
+@end
+#endif
 NS_ASSUME_NONNULL_END

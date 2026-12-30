@@ -201,15 +201,16 @@ typedef NS_OPTIONS(NSUInteger, NSTextSelectionNavigationModifier) { NSTextSelect
 - (void)flushLayoutCache;
 /// Text runs from left to right here, so right is forward and left is backward.
 - (nullable NSTextSelection *)destinationSelectionForTextSelection:(NSTextSelection *)textSelection direction:(NSTextSelectionNavigationDirection)direction destination:(NSTextSelectionNavigationDestination)destination extending:(BOOL)extending confined:(BOOL)confined;
-- (NSArray<NSTextSelection *> *)textSelectionsInteractingAtPoint:(CGPoint)point inContainerAtLocation:(id<NSTextLocation>)containerLocation anchors:(NSArray<NSTextSelection *> *)anchors modifiers:(NSTextSelectionNavigationModifier)modifiers selecting:(BOOL)selecting bounds:(CGRect)bounds;
-- (NSTextSelection *)textSelectionForSelectionGranularity:(NSTextSelectionGranularity)selectionGranularity enclosingTextSelection:(NSTextSelection *)textSelection;
-- (nullable NSTextSelection *)textSelectionForSelectionGranularity:(NSTextSelectionGranularity)selectionGranularity enclosingPoint:(CGPoint)point inContainerAtLocation:(id<NSTextLocation>)location;
+- (NSArray<NSTextSelection *> *)textSelectionsInteractingAtPoint:(CGPoint)point inContainerAtLocation:(id<NSTextLocation>)containerLocation anchors:(NSArray<NSTextSelection *> *)anchors modifiers:(NSTextSelectionNavigationModifier)modifiers selecting:(BOOL)selecting bounds:(CGRect)bounds NS_SWIFT_NAME(textSelections(interactingAt:inContainerAt:anchors:modifiers:selecting:bounds:));
+- (NSTextSelection *)textSelectionForSelectionGranularity:(NSTextSelectionGranularity)selectionGranularity enclosingTextSelection:(NSTextSelection *)textSelection NS_SWIFT_NAME(textSelection(for:enclosing:));
+- (nullable NSTextSelection *)textSelectionForSelectionGranularity:(NSTextSelectionGranularity)selectionGranularity enclosingPoint:(CGPoint)point inContainerAtLocation:(id<NSTextLocation>)location NS_SWIFT_NAME(textSelection(for:enclosing:inContainerAt:));
 - (NSArray<NSTextRange *> *)deletionRangesForTextSelection:(NSTextSelection *)textSelection direction:(NSTextSelectionNavigationDirection)direction destination:(NSTextSelectionNavigationDestination)destination allowsDecomposition:(BOOL)allowsDecomposition;
 @end
 
 /// Makes the view for an attachment. The class is found by the attachment's file type.
 @interface NSTextAttachmentViewProvider : NSObject
-- (instancetype)initWithTextAttachment:(NSTextAttachment *)textAttachment parentView:(nullable UIView *)parentView textLayoutManager:(nullable NSTextLayoutManager *)textLayoutManager location:(id<NSTextLocation>)location;
+- (instancetype)initWithTextAttachment:(NSTextAttachment *)textAttachment parentView:(nullable UIView *)parentView textLayoutManager:(nullable NSTextLayoutManager *)textLayoutManager location:(id<NSTextLocation>)location NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @property(nullable, nonatomic, readonly, weak) NSTextAttachment *textAttachment;
 @property(nullable, nonatomic, readonly, weak) NSTextLayoutManager *textLayoutManager;
 @property(nonatomic, readonly, strong) id<NSTextLocation> location;
@@ -226,6 +227,6 @@ typedef NS_OPTIONS(NSUInteger, NSTextSelectionNavigationModifier) { NSTextSelect
 - (nullable UIImage *)imageForBounds:(CGRect)bounds attributes:(NSDictionary<NSAttributedStringKey, id> *)attributes location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer NS_SWIFT_NAME(image(for:attributes:location:textContainer:));
 @property(nonatomic) BOOL allowsTextAttachmentView;
 @property(nonatomic, readonly) BOOL usesTextAttachmentView;
-- (nullable NSTextAttachmentViewProvider *)viewProviderForParentView:(nullable UIView *)parentView location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer;
+- (nullable NSTextAttachmentViewProvider *)viewProviderForParentView:(nullable UIView *)parentView location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer NS_SWIFT_NAME(viewProvider(for:location:textContainer:));
 @end
 NS_ASSUME_NONNULL_END

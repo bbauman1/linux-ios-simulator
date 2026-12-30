@@ -40,6 +40,7 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         public mutating func appendInterpolation(_ value: CGFloat, specifier: String) { add(.double(Double(value)), specifier) }
         public mutating func appendInterpolation<T: BinaryInteger>(_ value: T, specifier: String) { add(T.isSigned ? .int(Int64(truncatingIfNeeded: value)) : .unsigned(UInt64(truncatingIfNeeded: value)), specifier) }
         public mutating func appendInterpolation(_ value: String, specifier: String) { add(.string(value), specifier) }
+        public mutating func appendInterpolation<T>(_ value: T, formatter: Formatter) { add(.string(formatter.string(for: value) ?? String(describing: value))) }
         public mutating func appendInterpolation(_ date: Date, style: Text.DateStyle) { add(.text(Text(date, style: style))) }
         @_disfavoredOverload
         public mutating func appendInterpolation<T>(_ value: T) { add(.string(String(describing: value))) }
@@ -238,14 +239,14 @@ extension Text {
             if intent.contains(.stronglyEmphasized) { result.append(.weight(.bold)) }
             if intent.contains(.emphasized) { result.append(.italic(true)) }
             if intent.contains(.code) { result.append(.design(.monospaced)) }
-            if intent.contains(.strikethrough) { result.append(.strikethrough(true)) }
+            if intent.contains(.strikethrough) { result.append(.strikethrough(.single)) }
         }
         #endif
         if let url = attributes[AttributeScopes.FoundationAttributes.LinkAttribute.self] { result += [.color(.init(style: AnyShapeStyle(TintShapeStyle()))), .link(url)] }
         if let color = attributes[Scope.ForegroundColorAttribute.self] { result.append(.color(.init(style: AnyShapeStyle(color)))) }
         if let color = attributes[Scope.BackgroundColorAttribute.self] { result.append(.background(color)) }
-        if attributes[Scope.UnderlineStyleAttribute.self] != nil { result.append(.underline(true)) }
-        if attributes[Scope.StrikethroughStyleAttribute.self] != nil { result.append(.strikethrough(true)) }
+        if let line = attributes[Scope.UnderlineStyleAttribute.self] { result.append(.underline(line)) }
+        if let line = attributes[Scope.StrikethroughStyleAttribute.self] { result.append(.strikethrough(line)) }
         if let kerning = attributes[Scope.KerningAttribute.self] ?? attributes[Scope.TrackingAttribute.self] { result.append(.kerning(kerning)) }
         if let offset = attributes[Scope.BaselineOffsetAttribute.self] { result.append(.baselineOffset(offset)) }
         return result

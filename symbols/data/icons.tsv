@@ -1946,6 +1946,7 @@ text.justify.leading	match	text-align-left	Phosphor Icons 2.1.1 (MIT)
 text.justify.left	match	text-align-left	Phosphor Icons 2.1.1 (MIT)
 text.justify.trailing	match	text-align-right	Phosphor Icons 2.1.1 (MIT)
 text.magnifyingglass	match	list-magnifying-glass	Phosphor Icons 2.1.1 (MIT)
+text.pad.header	match	writing_pad	this project
 text.page	match	page_text	this project
 text.page.badge.magnifyingglass	match	page_text, magnifying-glass	this project; Phosphor Icons 2.1.1 (MIT)
 text.page.fill	match	page_text	this project

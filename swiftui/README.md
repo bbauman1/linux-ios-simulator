@@ -44,6 +44,9 @@ into a lens that follows the finger, and so do the handles of sliders, switches 
 the panes after each step of an animation). `ToolbarSpacer` splits bar buttons, also in the bar at the bottom of a page (`.bottomBar`), and `tabBarMinimizeBehavior`,
 `tabViewBottomAccessory` and `Tab(role: .search)` give the tab bar that shrinks. With `tabViewSearchActivation(.searchTabSelection)`, the search tab gets its own button and the tab bar turns into the field. Not done yet: the effects of `glassEffectID` beyond a view's own identity.
 
+On `glassEffect`, fills, text and symbols in one of the system's colors, such as `.red`, change with what is behind the glass, as on
+iOS 27.2 (page `solid` of test app 14). An app's own colors, tints, gradients and colors with another opacity don't.
+
 Menus, context menus, sheets, detents, confirmation dialogs, popovers and alert text fields are measured on test apps 09 and 11:
 at most 2% of a screen's pixels differ visibly from iOS 27.2. Lists and forms have the roomier rows and sentence-case headers of iOS 26, and `searchable` a glass field:
 at the bottom of the screen or above the keyboard, or under the title in a tab, where it is gray until someone searches and folds away on scrolling;
@@ -52,6 +55,10 @@ in test apps 03, 04 and 05 at most 4% of a screen's pixels differ. Presentations
 without a GPU, take 7 to 11 ms for menus, 17 for submenus, 21 to 24 for context menus, 15 for sheets, 25 to 31 for sheets that
 change height, and 16 to 28 for alerts and dialogs (medians). To repeat it, run `scripts/run-app.sh` with
 `CONFIGURATION=release SIM_RECORD=60 SIM_ANIMATION_TIMES=1 SIM_IOS=27`.
+
+On an iPad (`--device ipad-pro-11`), split views with their floating columns, inspectors, sheets, popovers, the row of tabs at the
+top, menus in bars, lists and forms are fitted to Apple's iOS 18.0 pictures of test app 24, upright and light: usually 0.2 to 0.8% of
+a page's pixels differ visibly. Not compared yet: landscape, the sidebar of tabs, split screen sizes and the iOS 27 look.
 
 ## How it is put together
 
@@ -103,6 +110,8 @@ Tests with it need the renderer's `lib` folder in `LD_LIBRARY_PATH`.
 selects a word, and the edit menu cuts, copies and pastes. Keys come from a hardware keyboard through `ViewHost.type`, or from the
 keyboard drawn by `Views/Keyboard.swift` when `ViewHost.showsKeyboard` is on: in live runs until someone types on a
 hardware keyboard (the key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches), and in a `flow.json` scenario with a `keys` step. The page makes room for `ViewHost.keyboardFrame`.
+An iPad has keys of its own (`Views/PadKeyboard.swift`; measured; the pages of numbers and signs are from memory), and without the on-screen keyboard a small bar at the
+bottom, as Apple's simulator shows with a hardware keyboard (measured).
 
 ## Clean-room rule
 
@@ -119,10 +128,11 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 
 ## Known gaps
 
-- These compile and change nothing: pointer and hover effects,
-  `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
+- `menuOrder` only works in the iOS 27 look, where menus open upwards from low buttons.
+- These compile and change nothing: pointer and hover effects and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints, headings, rotors and custom content (`Modifiers/Accessibility.swift`, `AccessibilityRotors.swift`), and `writingDirection`.
 - `focusedValue` has a value only in commands and menus whose shortcut is pressed, and `focusedObject` never. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
+- Lines under and through text know solid, dotted and dashed. The two mixed patterns are drawn as dashes.
 - `ConcentricRectangle` follows shapes that the app names with `containerShape` and, with the iOS 27 look, the corners of the screen. Sheets don't count.
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
   (`Views/FilePickers.swift`).

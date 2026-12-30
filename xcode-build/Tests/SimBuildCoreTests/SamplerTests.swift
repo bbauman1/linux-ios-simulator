@@ -56,6 +56,30 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         }
     }
 
+    /// Otherwise the linker opens a library once for every object that uses it, and big apps reach Linux's limit of mapped files.
+    @Test func namesEachLibraryOnceToTheLinker() throws {
+        let folder = temporaryFolder(), tool = Bundle.main.bundlePath + "/simbuild"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let names = (0..<5).map { "File\($0)" }
+        for name in names { try Files.writeIfChanged("import Foundation\nfunc make\(name)() -> Date { Date() }", to: folder + "/\(name).swift") }
+        try Files.writeIfChanged("print(makeFile0() <= makeFile4())", to: folder + "/main.swift")
+        let compile = try runProcess(["swiftc", "-c", "-module-name", "Once"] + (names + ["main"]).map { folder + "/\($0).swift" }, directory: folder)
+        try #require(compile.status == 0, "\(compile.output)\(compile.errors)")
+        let objects = (names + ["main"]).map { folder + "/\($0).o" }
+        let link = try runProcess([tool, "tool", "link", "--", "swiftc", "-use-ld=lld", "-Xlinker", "--trace", "-o", folder + "/once"] + objects)
+        try #require(link.status == 0, "\(link.output)\(link.errors)")
+        #expect((link.output + link.errors).split(separator: "\n").filter { $0.hasSuffix("/libFoundation.so") }.count == 1)
+        #expect(try runProcess([folder + "/once"]).output == "true\n")
+
+        // Swiftly's folder holds links to itself. The tool beside its swiftc must not be used.
+        let real = try runProcess(["bash", "-c", "command -v swiftc"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        try Files.writeIfChanged("#!/bin/sh\ncase \"$0\" in *swiftc) exec '\(real)' \"$@\";; esac\necho 'Circular swiftly proxy invocation' >&2; exit 1\n", to: folder + "/bin/swiftly")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder + "/bin/swiftly")
+        for name in ["swiftc", "swift-autolink-extract"] { try FileManager.default.createSymbolicLink(atPath: folder + "/bin/" + name, withDestinationPath: "swiftly") }
+        let proxied = try runProcess([tool, "tool", "link", "--", folder + "/bin/swiftc", "-o", folder + "/twice"] + objects)
+        #expect(proxied.status == 0, "\(proxied.output)\(proxied.errors)")
+    }
+
     @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {
         let output = temporaryFolder()
         defer { try? FileManager.default.removeItem(atPath: output) }

@@ -93,11 +93,16 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
 
     @Test func filesWithAnUnfairLockSeeDarwin() {
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
+        #expect(ToolSteps.showDarwin("import OSLog\nvar info = mach_task_basic_info()") == "import Darwin; import OSLog\nvar info = mach_task_basic_info()")
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
         let choice = "#if canImport(Darwin)\nlet l = os_unfair_lock()\n#endif\n#if canImport(Glibc)\nlet other = 1\n#endif"
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
+        #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
+        #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
+        #expect(ToolSteps.publishCombine("public import Dispatch\n  import Combine\nimport CombineX") == "public import Dispatch\n  public import Combine\nimport CombineX")
+        #expect(ToolSteps.publishCombine("import Dispatch\nimport Combine") == nil)
     }
 
     @Test func versionChecksFollowTheSimulator() throws {
@@ -126,6 +131,24 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(result == "#if true    || false      \nlet a = \"os(iOS)\"\n  #elseif !true                        \n#endif")
         #expect(result?.count == source.count)
         #expect(ToolSteps.rewritePlatformConditions("#if DEBUG\nmacos(iOS)\n#endif") == nil)
+    }
+
+    /// With a stand-in camera, files that use one are built as for a device, and the others as before.
+    @Test func camerasAreForDevices() throws {
+        let folder = NSTemporaryDirectory() + "camera-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let condition = "#if targetEnvironment(simulator)\n#endif\n"
+        try Data((condition + "let a = AVCaptureSession()").utf8).write(to: URL(fileURLWithPath: folder + "/a.swift"))
+        try Data(condition.utf8).write(to: URL(fileURLWithPath: folder + "/b.swift"))
+        try Data("\(folder)/a.swift \(folder)/b.swift".utf8).write(to: URL(fileURLWithPath: folder + "/list"))
+        func answers(_ hasCamera: Bool) throws -> [String] {
+            try ToolSteps.prepareSources(list: folder + "/list", folder: folder + "/copies", overlay: folder + "/overlay", hasCamera: hasCamera)
+            return try FileManager.default.contentsOfDirectory(atPath: folder + "/copies").filter { $0.hasSuffix(".swift") }
+                .sorted { $0.suffix(7) < $1.suffix(7) }.map { try String(contentsOfFile: folder + "/copies/" + $0, encoding: .utf8).contains("#if true") ? "simulator" : "device" }
+        }
+        #expect(try answers(true) == ["device", "simulator"])
+        #expect(try answers(false) == ["simulator", "simulator"])
     }
 
     @Test func macOnlyScripts() {

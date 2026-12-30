@@ -36,6 +36,8 @@ extern BOOL SIMFrameWorkIsIdle(void);
 @end
 /// Sends a command up the responder chain, by default from the view controller in front.
 extern BOOL SIMSendCommand(UICommand *command, UIResponder *from);
+// A copy as the responder that would run it wants it shown, disabled when there is none.
+extern UICommand *SIMValidated(UICommand *command);
 /// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
 extern UIResponder *SIMKeyResponder(void);  // who gets keys first
 extern BOOL SIMPressKey(NSString *key, UIKeyModifierFlags flags);
@@ -55,6 +57,7 @@ extern void SIMEndTypingSteps(void);
 @property(nonatomic) BOOL used;
 - (instancetype)initWithText:(UIResponder<SIMUndoableText> *)text;
 - (void)willReplace:(NSRange)range with:(NSString *)string;
+- (void)keep:(NSString *)name;  // makes a step out of the text as it is now
 - (void)forget;  // the app set another text
 @end
 extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
@@ -86,11 +89,67 @@ extern void SIMSetGlass(UIView *view, SrGlass kind, UIColor *tint);
 /// Lets the light of the glass below through: for coloured labels, or (fill) the capsule that marks a selection.
 /// Call again when the traits change.
 extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
+/// How a colour mixes with the glass that the view lies on. SR_BLEND_NORMAL if it isn't one of the system's, or there is no glass.
+extern SrBlendMode SIMGlassBlend(UIView *view, UIColor *color);
 /// A CAFilter, which has its type as its name.
 extern id SIMFilter(NSString *type);
 /// Grows and lights up a view with interactive glass while a finger is on it.
 extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tint);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
+// The tabs of a wide window: names in a row at the top, or a list in a sidebar.
+@class UITabBarItem, UITab;
+extern UIColor *SIMListLine(void);  // between rows
+extern CGFloat SIMTopRow(void);
+#define SIMTopTabsRow SIMTopRow()
+@interface SIMTopTabs : UIView
+- (void)showItems:(NSArray<UITabBarItem *> *)items search:(UITabBarItem *)search;
+@property(nonatomic) UITabBarItem *selectedItem;
+@property(nonatomic, copy) void (^tapped)(UITabBarItem *item);
+@property(nonatomic, copy) dispatch_block_t toggle;  // opens the sidebar; nil without one
+@end
+@interface SIMTabSidebar : UIView
+@property(class, nonatomic, readonly) CGFloat width;
+@property(nonatomic) BOOL covers;  // lies over the page
+- (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected;
+@property(nonatomic, copy) void (^tapped)(UITab *tab);
+@property(nonatomic, copy) dispatch_block_t toggle;
+@end
+// The columns of a split view in a wide window.
+@class UISplitViewController;
+@interface SIMSplitColumns : UIView
+- (instancetype)initWithOwner:(UISplitViewController *)owner;
+- (void)put:(UIViewController *)vc in:(int)column;
+- (UIViewController *)simIn:(int)column;
+- (void)show:(int)column;
+- (void)hide:(int)column;
+- (void)next;
+- (BOOL)shows:(int)column;
+@property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
+@property(nonatomic, readonly) NSInteger mode, behavior;
+- (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
+@end
+/// Whether the view is in a column that lies over the last one. Lists are clear there, on the column's material.
+/// Of readableContentGuide at the usual text size.
+extern CGFloat SIMReadableWidth(void);
+extern UIColor *SIMSidebarColor(void);  // of iOS 27, beside a page
+extern void SIMSetSidebar(UIView *view, BOOL over);  // the same as a background, or see-through over a page
+UIColor *SIMSidebarHeaderColor(void);
+extern BOOL SIMInFloatingColumn(UIView *view);
+@interface SIMPanelShadow : UIView
+@property(nonatomic) CGFloat strength;  // 1 for a menu
+- (void)around:(UIBezierPath *)shape in:(CGRect)frame;
+- (void)green;  // of a card on iOS 27
+- (void)small;  // of a chosen row
+@end
+@interface UINavigationBar (SIMToggle)
+@property(nonatomic, copy) NSString *simToggleTitle;   // the button looks like one that goes back to this page
+@property(nonatomic) CGFloat simMargin;                // of titles and buttons; 0 for the usual one
+@property(nonatomic, copy) NSString *simToggleLabel;   // for VoiceOver
+@property(nonatomic) int simPanel;                     // the bar of a sidebar on iOS 27, beside the page (1) or over it (2)
+@property(nonatomic, copy) void (^simToggle)(void);  // shows and hides the columns of a split view
+@property(nonatomic) BOOL simTallRow;                  // as high as the row of the tabs, which are in a sidebar now
+@property(nonatomic) BOOL simUnderTabs;                // tabs are in the middle of its row, instead of the title
+@end
 @interface SIMGlassView : UIView
 - (instancetype)initWithKind:(SrGlass)kind;
 @property(nonatomic, readonly) SrGlass kind;
@@ -188,10 +247,18 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
+/// Whether `updateProperties` has run since it was last asked for.
+@property(nonatomic) BOOL simPropertiesSet;
 /// The contents of a sheet.
 @property(nonatomic) BOOL simElevated;
 /// How much of the background colour is left out, 0 to 1: a sheet that is not at full height shows its glass instead.
 @property(nonatomic) CGFloat simSheer;
+/// Whether the background colour changes with the glass below.
+@property(nonatomic, readonly) BOOL simChangesOnGlass;
+/// Looks again at which colours in here and further inside change with the glass below.
+- (void)simPaintOnGlass;
+/// The same for the view's own colours other than the background.
+- (void)simPaintColors;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
@@ -260,6 +327,8 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView () <SIMFrameClient>
+/// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
+@property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
 - (void)simStayInside;
 /// A navigation bar follows this scroll view.
@@ -285,6 +354,9 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 /// `count` of 8 spokes in a circle; turning ones fade away behind the one at `turn`.
 /// The eight spokes of a spinner, the first pointing up, each with its own alpha.
 void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, UIColor *color, double turned, const CGFloat alphas[_Nonnull 8]);
+@interface UISplitViewController ()
+- (void)simSetFromNib:(UIViewController *)vc column:(UISplitViewControllerColumn)c;
+@end
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
 - (BOOL)simHidesTabs:(UIViewController *)c;
@@ -345,6 +417,8 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (BOOL)simGapFrom:(NSIndexPath *)path;
 - (NSIndexPath *)simGapTo:(CGPoint)point;
 - (void)simGapClose;
+/// For UI tests: makes the cells of the rows that are not on the screen, one after the other, up to a thousand.
+- (void)simEachRowElsewhere:(void (^)(UITableViewCell *cell, CGRect row))block;
 /// Cells from a storyboard: dictionaries with header, footer, cells and heights.
 @property(nonatomic, copy) NSArray<NSDictionary *> *simStaticSections;
 - (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;
@@ -402,6 +476,7 @@ UIColor *SIMKeyboardColor(void);
 CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @interface UIListContentView ()
 @property(nonatomic, readonly) CGFloat simTextLeading;
+@property(nonatomic) BOOL simPicked;  // in a chosen row of a sidebar
 @end
 @interface UIContextualAction ()
 @property(nonatomic, copy) void (^simHandler)(UIContextualAction *, UIView *, void (^)(BOOL));
@@ -444,6 +519,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @end
 /// What the host's keyboard sends.
 @interface UIBackgroundConfiguration ()
+- (UIBackgroundConfiguration *)simInGroups:(BOOL)grouped;
 /// The custom view, or a view with the image.
 @property(nullable, nonatomic, readonly) UIView *simContent;
 @end
@@ -473,6 +549,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @end
 @interface UIColor ()
 @property(nonatomic, readonly) UIImage *simPattern;
+/// Whether this is one of the system's colours as it is, which change on glass.
+@property(nonatomic, readonly) BOOL simFollowsGlass;
 @end
 extern UIColor *SIMSelectionColor(UIView *view);
 /// Selection handles, holding to place the caret, and the edit menu of a text field or text view.
@@ -639,6 +717,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @end
 
 @interface UIApplication ()
+/// The scene of an app that knows nothing of scenes, or nil
+@property (nonatomic, readonly) UIWindowScene *simOwnScene;
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
 @property(nonatomic, weak) UIResponder *simFirstResponder;

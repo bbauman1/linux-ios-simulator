@@ -8,6 +8,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 typedef CGFloat UIWindowLevel NS_TYPED_EXTENSIBLE_ENUM;
 UIKIT_EXTERN const UIWindowLevel UIWindowLevelNormal, UIWindowLevelAlert, UIWindowLevelStatusBar;
+UIKIT_EXTERN NSNotificationName const UIWindowDidBecomeVisibleNotification, UIWindowDidBecomeHiddenNotification, UIWindowDidBecomeKeyNotification, UIWindowDidResignKeyNotification;
 @class UIWindowScene;
 @interface UIWindow : UIView
 - (instancetype)initWithWindowScene:(UIWindowScene *)windowScene;
@@ -16,12 +17,12 @@ UIKIT_EXTERN const UIWindowLevel UIWindowLevelNormal, UIWindowLevelAlert, UIWind
 @property(nonatomic, strong) UIScreen *screen;
 @property(nonatomic, readonly, getter=isKeyWindow) BOOL keyWindow;
 @property(nullable, nonatomic, strong) UIViewController *rootViewController;
+/// Windows that give NO never become the key window.
+@property(nonatomic, readonly) BOOL canBecomeKeyWindow NS_SWIFT_NAME(canBecomeKey);
 - (void)makeKeyWindow NS_SWIFT_NAME(makeKey());
 - (void)makeKeyAndVisible;
-/// Asked before the window becomes the key window.
-@property(nonatomic, readonly) BOOL canBecomeKeyWindow NS_SWIFT_NAME(canBecomeKey);
 - (void)becomeKeyWindow;
 - (void)resignKeyWindow;
-- (void)sendEvent:(UIEvent *)event;
+- (void)sendEvent:(UIEvent *)event NS_SWIFT_NAME(sendEvent(_:));
 @end
 NS_ASSUME_NONNULL_END

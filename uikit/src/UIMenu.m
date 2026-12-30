@@ -25,13 +25,16 @@
 - (void)setImage:(UIImage *)i { _image = i; }
 - (id)copyWithZone:(NSZone *)z {
   UIAction *a = [UIAction actionWithTitle:self.title image:self.image identifier:_identifier handler:self.simHandler];
-  a.attributes = _attributes; a.state = _state; a.subtitle = self.subtitle; a.discoverabilityTitle = _discoverabilityTitle;
+  a.attributes = _attributes; a.state = _state; a.subtitle = self.subtitle; a.discoverabilityTitle = _discoverabilityTitle; a.selectedImage = _selectedImage;
   return a;
 }
 - (void)performWithSender:(id)s target:(id)t { [self simPerformFrom:s]; }
 - (void)simPerformFrom:(id)s { self.sender = s; if (self.simHandler) self.simHandler(self); }
 @end
 
+@implementation UIMenuDisplayPreferences
+- (id)copyWithZone:(NSZone *)z { UIMenuDisplayPreferences *p = [UIMenuDisplayPreferences new]; p.maximumNumberOfTitleLines = _maximumNumberOfTitleLines; return p; }
+@end
 @implementation UIMenu
 + (instancetype)menuWithChildren:(NSArray *)c { return [self menuWithTitle:@"" image:nil identifier:nil options:0 children:c]; }
 + (instancetype)menuWithTitle:(NSString *)t children:(NSArray *)c { return [self menuWithTitle:t image:nil identifier:nil options:0 children:c]; }

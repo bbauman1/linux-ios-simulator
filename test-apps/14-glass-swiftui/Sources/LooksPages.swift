@@ -126,3 +126,76 @@ struct PressPage: View {
         Button {} label: { Text(title).frame(width: 120) }.buttonStyle(style).controlSize(.large)
     }
 }
+
+/// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
+struct FilledPage: View {
+    private let shape = RoundedRectangle(cornerRadius: 28)
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color(white: 0.3)
+            row("Glass").glassEffect(in: shape).offset(x: 16, y: 80)
+            row("Thin material").background(.ultraThinMaterial, in: shape).glassEffect(in: shape).offset(x: 16, y: 190)
+            row("Material").background(.regularMaterial, in: shape).glassEffect(in: shape).offset(x: 16, y: 300)
+            row("Red").background(.red, in: shape).glassEffect(in: shape).offset(x: 16, y: 410)
+            row("Light red").background(.red.opacity(0.3), in: shape).glassEffect(in: shape).offset(x: 16, y: 520)
+            row("Red, interactive").background(.red, in: shape).glassEffect(.regular.interactive(), in: shape).offset(x: 16, y: 630)
+            row("Only material").background(.ultraThinMaterial, in: shape).offset(x: 16, y: 740)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func row(_ title: String) -> some View { Text(title).frame(width: 370, height: 91) }
+}
+
+/// Menus whose button is part of a larger piece of glass: a low bar, a card and a panel.
+struct GlassMenusPage: View {
+    @State private var text = ""
+
+    var body: some View {
+        StripedPage {
+            HStack { menu("Bar"); TextField("Message", text: $text); Image(systemName: "arrow.up") }
+                .padding(.horizontal, 12).frame(width: 370, height: 51).glassEffect().offset(x: 16, y: 110)
+            HStack { menu("Card"); Spacer(); Text("Beside it") }
+                .padding(.horizontal, 20).frame(width: 370, height: 91).glassEffect(in: .rect(cornerRadius: 28)).offset(x: 16, y: 330)
+            VStack { menu("Panel"); Spacer(); Text("Below it") }
+                .padding(20).frame(width: 370, height: 240).glassEffect(in: .rect(cornerRadius: 34)).offset(x: 16, y: 560)
+        }
+    }
+
+    private func menu(_ title: String) -> some View {
+        Menu(title) { Button("First") {}; Button("Second") {} }
+    }
+}
+
+/// Solid colors on glass, which iOS changes in some cases. The page is dark on the left and light on the right.
+struct SolidPage: View {
+    private let shape = RoundedRectangle(cornerRadius: 20), own = Color(red: 0.9, green: 0.2, blue: 0.25)
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            HStack(spacing: 0) { Color(white: 0.2); Color(white: 0.9) }
+            Group {
+                row("System red").background(.red, in: shape).glassEffect(in: shape).offset(x: 16, y: 70)
+                row("Own red").background(own, in: shape).glassEffect(in: shape).offset(x: 16, y: 145)
+                row("Nearly opaque").background(.red.opacity(0.95), in: shape).glassEffect(in: shape).offset(x: 16, y: 220)
+                row("Blue").background(.blue, in: shape).glassEffect(in: shape).offset(x: 16, y: 295)
+                row("Gray").background(.gray, in: shape).glassEffect(in: shape).offset(x: 16, y: 370)
+                row("White").background(.white, in: shape).glassEffect(in: shape).offset(x: 16, y: 445)
+                row("Gradient").background(LinearGradient(colors: [.red, .blue], startPoint: .top, endPoint: .bottom), in: shape).glassEffect(in: shape).offset(x: 16, y: 520)
+            }
+            HStack(spacing: 30) {
+                Rectangle().fill(.red).frame(width: 60, height: 40)
+                Rectangle().fill(own).frame(width: 60, height: 40)
+                Text("Red").font(.system(size: 40, weight: .black)).foregroundStyle(.red)
+                Image(systemName: "square.fill").font(.system(size: 40)).foregroundStyle(.red)
+            }
+            .frame(width: 370, height: 60).glassEffect(in: shape).offset(x: 16, y: 595)
+            row("Red on clear glass").background(.red, in: shape).glassEffect(.clear, in: shape).offset(x: 16, y: 670)
+            row("Red without glass").background(.red, in: shape).offset(x: 16, y: 745)
+        }
+        .ignoresSafeArea()
+    }
+
+    private func row(_ title: String) -> some View { Text(title).frame(width: 370, height: 60) }
+}

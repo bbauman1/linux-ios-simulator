@@ -70,6 +70,7 @@ public struct Product: Identifiable, Hashable, Sendable {
     public struct PricingTerms: Hashable, Sendable {
       public struct CommitmentInfo: Hashable, Sendable { public let period: SubscriptionPeriod, price: Decimal, displayPrice: String }
       public let billingPlanType: BillingPlanType, billingPrice: Decimal, billingDisplayPrice: String, billingPeriod: SubscriptionPeriod, commitmentInfo: CommitmentInfo, subscriptionOffers: [SubscriptionOffer]
+      public subscript(offers type: SubscriptionOffer.OfferType) -> [SubscriptionOffer] { subscriptionOffers.filter { $0.type == type } }
     }
     public internal(set) var pricingTerms: [PricingTerms] = []
     public var winBackOffers: [SubscriptionOffer] { [] }
@@ -85,6 +86,11 @@ public struct Product: Identifiable, Hashable, Sendable {
       public struct ExpirationReason: RawRepresentable, Hashable, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
         public static let autoRenewDisabled = Self(rawValue: 1), billingError = Self(rawValue: 2), didNotConsentToPriceIncrease = Self(rawValue: 3), productUnavailable = Self(rawValue: 4), unknown = Self(rawValue: 5) }
       public enum PriceIncreaseStatus: Hashable, Sendable { case noIncreasePending, pending, agreed }
+      private var next: Product? { willAutoRenew ? Store.shared.product(autoRenewPreference ?? currentProductID) : nil }
+      /// What the next period costs. Nil when there is none.
+      public var renewalPrice: Decimal? { next?.price }
+      public var currency: Locale.Currency? { next?.locale.currency }
+      public var currencyCode: String? { currency?.identifier }
       public var expirationReason: ExpirationReason? { willAutoRenew ? nil : retrying ? .billingError : consent == .declined || consent == .pending ? .didNotConsentToPriceIncrease : .autoRenewDisabled }
       public var priceIncreaseStatus: PriceIncreaseStatus { switch consent { case .pending: .pending; case .agreed: .agreed; default: .noIncreasePending } }
       public var isInBillingRetry: Bool { retrying }
@@ -264,6 +270,7 @@ public struct Transaction: Identifiable, Hashable, Sendable {
   private static let launch = Date()
   private static var launchLeftovers: [Transaction] { Store.shared.all().filter { !$0.finished && $0.date < launch }.map(Transaction.init) }
   public static var currentEntitlements: Transactions { .init(first: entitled(), live: false) }
+  public static func currentEntitlements(for productID: String) -> Transactions { .init(first: entitled().filter { $0.productID == productID }, live: false) }
   private static func entitled() -> [Transaction] {
     var seen = Set<String>(); let grace = Store.shared.rules.grace ? Set(Store.shared.all().filter { $0.retrying == true }.map(\.id)) : []
     return Store.shared.all().reversed().map(Transaction.init).filter { item in
@@ -358,3 +365,6 @@ extension Product {
   /// For SubscriptionStoreView, which lives in a module of its own
   public static func simulatorSubscriptions(in groupID: String) -> [Product] { Store.shared.products.filter { $0.subscription?.subscriptionGroupID == groupID } }
 }
+
+extension Transaction: CustomDebugStringConvertible { public var debugDescription: String { String(decoding: jsonRepresentation, as: UTF8.self) } }
+extension Product.SubscriptionInfo.RenewalInfo: CustomDebugStringConvertible { public var debugDescription: String { String(decoding: jsonRepresentation, as: UTF8.self) } }

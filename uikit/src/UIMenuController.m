@@ -19,7 +19,7 @@ NSNotificationName const UIMenuControllerWillShowMenuNotification = @"UIMenuCont
   if (!all.count || !v.window) return;
   __weak UIMenuController *me = self;
   [self simPost:UIMenuControllerWillShowMenuNotification];
-  _menu = [SIMEditMenu showElements:all at:[v convertRect:r toView:nil] in:v arrow:UIEditMenuArrowDirectionAutomatic closed:^{ [me simPost:UIMenuControllerWillHideMenuNotification]; [me simPost:UIMenuControllerDidHideMenuNotification]; }];
+  _menu = [SIMEditMenu showElements:all at:[v convertRect:r toView:nil] in:v arrow:(UIEditMenuArrowDirection)_arrowDirection closed:^{ [me simPost:UIMenuControllerWillHideMenuNotification]; [me simPost:UIMenuControllerDidHideMenuNotification]; }];
   [self simPost:UIMenuControllerDidShowMenuNotification];
 }
 - (void)hideMenuFromView:(UIView *)v { if (_menu.view == v) [self hideMenu]; }

@@ -4,7 +4,32 @@ import Foundation
 @_spi(Host) import SwiftUI
 
 /// Runs on the engine's thread when a frame is drawn.
-private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(OpaquePointer(link)) }
+private func present(_ link: UnsafeMutableRawPointer?) {
+    lastDrawn = ProcessInfo.processInfo.systemUptime
+    _ = simlink_end_frame(OpaquePointer(link))
+}
+/// When the engine was done with the last frame. The main thread looks at it after waiting for that frame.
+nonisolated(unsafe) private var lastDrawn = 0.0
+
+/// With SIM_FRAME_TIMES set to a number, prints the same line as UIKit's host (SIMViewer.m) after every so many frames.
+@MainActor private struct FrameTimes {
+    private let every = min(max(ProcessInfo.processInfo.environment["SIM_FRAME_TIMES"].flatMap { Int($0) } ?? 0, 0), 1000)
+    private var frames: [[Double]] = []
+    var isOn: Bool { every > 0 }
+    /// `send` is how long the app still waited for the frame before, and `draw` how long the engine took for that.
+    mutating func add(layout: Double, draw: Double, send: Double) {
+        frames.append([layout, draw, send, layout + send].map { $0 * 1000 })
+        guard frames.count >= every else { return }
+        let sorted = (0..<4).map { part in frames.map { $0[part] }.sorted() }, n = frames.count
+        let values = sorted.map { $0[n / 2] } + [sorted[3][n * 95 / 100], sorted[3][n - 1]]
+        fputs(String(format: "%d frames, ms: layout %.1f, draw %.1f, send %.1f, whole %.1f, 95%% %.1f, slowest %.1f\n", n, values[0], values[1], values[2], values[3], values[4], values[5]), stderr)
+        frames = []
+    }
+}
+
+/// "stop" ends an app with a signal. The app first goes to the background, as when someone leaves it, because many save their work then.
+/// The signal comes through a pipe, which wakes the run loop. A second one ends an app that hangs.
+private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
 
 /// Runs an app live in the viewer: input comes from its socket, and frames, the accessibility
 /// tree and "now idle" replies go back. The protocol is in viewer/PROTOCOL.md.
@@ -14,12 +39,14 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
     private var host: ViewHost!, drawing: Drawing!, assets: AssetCatalog!
     private var size = CGSize.zero, scale: CGFloat = 3, isDark = false
     private let animator = Animator()
-    private var needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
+    private var hasStarted = false, needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
     private var needsSettling = false
     /// The last frame, which the engine may still be drawing. The status bar looks at it before the next one.
     private var started: (pixels: UnsafeMutableRawPointer, bytesPerRow: Int, movedPictures: UInt64?)?
     /// How often in a row a frame was only drawn again for the status bar.
     private var redraws = 0
+    /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since.
+    private var end = 0.0, loops = false
     private var statusBar: StatusBar!
 
     /// The finger that is down, and what to add to its times to get ours.
@@ -29,6 +56,7 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
     private var second: (id: Int64, place: CGPoint, start: CGSize, middle: CGPoint)?
     private var turn = 0.0  // of the second finger around the first, in radians
     private var lastFrame = 0.0
+    private var frameTimes = FrameTimes(), startedAt = 0.0, lastDraw = 0.0
 
     init(makeRootView: @escaping () -> AnyView) {
         self.makeRootView = makeRootView
@@ -44,12 +72,49 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         let input = DispatchSource.makeReadSource(fileDescriptor: simlink_fd(link), queue: .main)
         input.setEventHandler {}
         input.resume()
+        var before = sigaction(), stop: DispatchSourceRead?
+        if sigaction(SIGTERM, nil, &before) == 0, before.__sigaction_handler.sa_handler == nil, pipe(&stopPipe) == 0 {
+            var action = sigaction()
+            action.__sigaction_handler.sa_handler = { _ in var byte: UInt8 = 1; _ = write(stopPipe[1], &byte, 1) }
+            action.sa_flags = Int32(bitPattern: UInt32(SA_RESETHAND)) | SA_RESTART
+            sigaction(SIGTERM, &action, nil)
+            stop = DispatchSource.makeReadSource(fileDescriptor: stopPipe[0], queue: .main)
+            stop?.setEventHandler { MainActor.assumeIsolated { self.leave() } }
+            stop?.resume()
+        }
+        defer { stop?.cancel() }
+        var isInside = false
         while true {
             pass()
+            if host != nil, let guest = AppHost.guest {
+                AppHost.guest = nil
+                AppHost.pump = { [unowned self] in
+                    if isInside { return }
+                    isInside = true
+                    pass()
+                    isInside = false
+                }
+                guest()
+            }
             let wait = isBusy ? max(0, lastFrame + 1 / 60 - now()) : waitingForIdle.isEmpty ? 1 : 0
             _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: wait))
         }
     }
+    private func leave() {
+        sr_drawing_wait()
+        if host != nil {
+            goToBackground()
+            // Tasks that began just now may still save something.
+            let end = now() + 0.2
+            while now() < end { _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.02)); usleep(1000) }
+            UserDefaults.standard.synchronize()
+            // Suites of settings and the like, which the additions to Foundation write a little later than the app sets them.
+            if let save = dlsym(nil, "sim_save_defaults") { unsafeBitCast(save, to: (@convention(c) () -> Void).self)() }
+        }
+        fflush(nil)
+        _exit(0)
+    }
+    private func goToBackground() { host.enter(.inactive); host.enter(.background) }
     /// Whether Info.plist lists orientations for such a device, and only sideways ones.
     private func isLandscapeOnly(_ device: String) -> Bool {
         let info = Bundle.main.infoDictionary ?? [:], key = "UISupportedInterfaceOrientations"
@@ -79,14 +144,20 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
             if needsRender || host.needsUpdate {
                 needsRender = false
                 let tree = host.render(at: time)
+                // The app is in front once its first screen is there.
+                if !hasStarted { hasStarted = true; host.enter(.active) }
                 statusBar.update(host.statusBar)
                 animator.update(tree, animation: host.animation, at: time)
+                if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             }
             tree = animator.frame(at: time)
         }
         // The layout above went on while the last frame was drawn.
-        let barChanged = finishFrame()
-        if let tree { start(tree, isMoving: true) } else if barChanged || needsSettling {
+        let laidOut = now(), barChanged = finishFrame(), waited = now()
+        if let tree {
+            start(tree, isMoving: true)
+            if frameTimes.isOn { frameTimes.add(layout: laidOut - time + now() - waited, draw: lastDraw, send: waited - laidOut) }
+        } else if barChanged || needsSettling {
             // Pictures that moved were drawn near their places. Now that they rest, they get the exact ones.
             start(animator.frame(at: time), isMoving: false)
         }
@@ -94,7 +165,9 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         let due = lastFrame + 1 / 60
         lastFrame = due <= time && time < due + 1 / 60 ? due : time
         // Work that was queued on the main actor needs a turn of the run loop to show its effect.
-        if started == nil, !needsRender, !needsSettling, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
+        // Animations without an end draw in every pass.
+        let hasDrawn = started == nil || animator.isAnimating && time >= end
+        if hasDrawn, !needsRender, !needsSettling || animator.isAnimating, !host.needsUpdate || loops, !host.isAdvancing, time >= end { quietPasses += 1 } else { quietPasses = 0 }
         if quietPasses > 2 {
             for id in waitingForIdle { simlink_reply_ok(link, id) }
             waitingForIdle = []
@@ -105,6 +178,7 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         guard let last = started else { return false }
         sr_drawing_wait()
         started = nil
+        lastDraw = max(lastDrawn - startedAt, 0)
         needsSettling = last.movedPictures.map { sr_moved_picture_count() != $0 } ?? false
         // If the bar itself ever made it change back and forth, that ends here.
         if redraws < 3, statusBar.changes(with: last.pixels, bytesPerRow: last.bytesPerRow, scale: scale) { redraws += 1; return true }
@@ -117,6 +191,7 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         let gray = isDark ? 0.0 : 1.0, width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
         guard let pixels = simlink_begin_frame(link, Int32(width), Int32(height)) else { return }
         started = (pixels, width * 4, isMoving ? sr_moved_picture_count() : nil)
+        startedAt = now()
         drawing.start(tree, into: pixels, width: width, height: height, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw, done: present, user: UnsafeMutableRawPointer(link))
     }
 
@@ -135,6 +210,8 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         case SIMLINK_KEY:
             let key = String(cString: event.text)
             if key == "keyboard" { host.showsKeyboard.toggle(); simlink_reply_ok(link, id); break }
+            if key == "background" { goToBackground(); simlink_reply_ok(link, id); break }
+            if key == "foreground" { host.enter(.inactive); host.enter(.active); simlink_reply_ok(link, id); break }
             if host.isEditingText { host.showsKeyboard = false }
             if host.pressKey(key) { simlink_reply_ok(link, id) } else { simlink_reply_error(link, id, "nothing on this screen uses this key") }
         case SIMLINK_TREE:
@@ -177,10 +254,12 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
         Self.setSizeClasses(&values, size)
+        values.scenePhase = .inactive
         statusBar = StatusBar(size: size, insets: insets(event), version: values.systemVersion, isDark: isDark)
         host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
+        host.showsTypingBar = true
         // As in Apple's simulator and in our UIKit: until someone types on a hardware keyboard.
         host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_HARDWARE_KEYBOARD"] != "1"
         needsRender = true
@@ -188,7 +267,7 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
     private func insets(_ event: simlink_event) -> EdgeInsets {
         EdgeInsets(top: event.safe_top, leading: event.safe_left, bottom: event.safe_bottom, trailing: event.safe_right)
     }
-    private static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize) {
+    static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize) {
         let isPad = min(size.width, size.height) >= 700, isWide = size.width > size.height
         values.horizontalSizeClass = isPad || isWide && size.width > 900 ? .regular : .compact  // the largest iPhones are regular too
         values.verticalSizeClass = isWide && !isPad ? .compact : .regular

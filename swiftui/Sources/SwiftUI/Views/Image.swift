@@ -126,7 +126,7 @@ extension Image: PrimitiveView {
                 content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
                                                                         capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled)) } ?? .group
             case .named(let name):
-                natural = node.host.imageSize(name) ?? CGSize(width: 100, height: 100)
+                natural = node.host.imageSize(name) ?? .zero
                 content = .image(.named(name), ImageDrawing(label: image.label?.resolve(in: env).string, tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
                                                               capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled))
             }
@@ -149,8 +149,10 @@ public struct Label<Title: View, Icon: View>: View {
     @Environment(\.labelIconToTitleSpacing) private var iconSpacing
     @Environment(\.labelReservedIconWidth) private var iconWidth
     @Environment(\.isTabLabel) private var isTabLabel
+    @Environment(\.columnKind) private var column
     @Environment(\.hasLowBars) private var isLow
     @Environment(\.isInMenu) private var isInMenu
+    @Environment(\.isWideWindow) private var isWide
     @Environment(\.usesGlass) private var usesGlass
     public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
     public var body: some View {
@@ -169,13 +171,13 @@ public struct Label<Title: View, Icon: View>: View {
             }
         case .both where isInMenu && usesGlass:
             // The menu leaves room before the titles of all its rows.
-            title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: -44) }.trait { $0.menu.hasIcon = true }
+            title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: isWide ? -42 : -44) }.trait { $0.menu.hasIcon = true }
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.padding(.vertical, -6).accessibilityHidden(true) }
         case .both:
-            HStack(spacing: iconSpacing ?? (isInList ? 16 : 8)) {
+            HStack(spacing: iconSpacing ?? (!isInList ? 8 : column == .sidebar && !usesGlass ? 10.5 : 16)) {
                 Group { if isInList, usesGlass {
                     ListIconLayout { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())) }
-                } else if isInList { icon.foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28) } else { icon } }.accessibilityHidden(true).frame(width: iconWidth)
+                } else if isInList { icon.imageScale(column == .sidebar ? .large : .medium).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28).frame(height: column == .sidebar ? 20 : nil) } else { icon } }.accessibilityHidden(true).frame(width: iconWidth)
                 title
             }
         }

@@ -341,6 +341,7 @@ typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                // Draws nothing. Give it the lens's shape and put it right below what lies in the lens, such as the tinted tabs:
                // the lens then stretches those to its rim, and shows its surroundings in the rim as before.
                SR_GLASS_LENS_BELOW = 6 } SrGlass;
+typedef enum { SR_GLASS_WITH_LIGHT = 0, SR_GLASS_WITHOUT_LIGHT, SR_GLASS_ONLY_LIGHT } SrGlassLight;
 typedef struct {
     SrRect rect;
     double corner_radius;
@@ -357,6 +358,9 @@ typedef struct {
     bool dark;       // dark appearance (regular and frosted glass)
     SrColor tint;    // clear for none
     double spacing;  // shapes closer than about half of this flow together
+    // SwiftUI draws the light along the edge of glass over what lies in it. Where that reaches the edge, draw the glass
+    // with SR_GLASS_WITHOUT_LIGHT, then the contents, then the same shapes with SR_GLASS_ONLY_LIGHT.
+    SrGlassLight light;
 } SrGlassStyle;
 // Keep one cache for each piece of glass (or group that flows together) from frame to frame, or pass NULL: the picture is
 // the same, but slower to make.
@@ -377,6 +381,9 @@ SR_API int32_t sr_fonts_register_directory(const char *path);  // recursive
 // draw differently, get Japanese, Korean, traditional or simplified shapes (the default). It also decides how words are hyphenated.
 SR_API void sr_fonts_set_language(const char *bcp47);
 SR_API int32_t sr_fonts_register_data(const void *data, size_t length);
+// Looks through the installed fonts on another thread, which takes about 40 ms with many of them. The first use of a font does it
+// otherwise. For hosts, as early as possible.
+SR_API void sr_fonts_prepare(void);
 SR_API bool sr_font_family_exists(const char *family);
 SR_API void sr_fonts_visit_families(void (*visit)(void *user, const char *family), void *user);
 
@@ -407,7 +414,7 @@ typedef enum {  // = NSLineBreakMode
     SR_BREAK_TRUNCATE_HEAD = 3, SR_BREAK_TRUNCATE_TAIL = 4, SR_BREAK_TRUNCATE_MIDDLE = 5
 } SrLineBreak;
 typedef enum { SR_DIRECTION_NATURAL = 0, SR_DIRECTION_LTR = 1, SR_DIRECTION_RTL = 2 } SrTextDirection;
-enum { SR_LINE_NONE = 0, SR_LINE_SINGLE = 1, SR_LINE_DOUBLE = 2, SR_LINE_DOTTED = 3, SR_LINE_DASHED = 4 };
+enum { SR_LINE_NONE = 0, SR_LINE_SINGLE = 1, SR_LINE_DOUBLE = 2, SR_LINE_DOTTED = 3, SR_LINE_DASHED = 4, SR_LINE_DASH_DOT = 5, SR_LINE_DASH_DOT_DOT = 6 };
 
 typedef struct {
     const SrFont *font;        // NULL: system 17
@@ -622,6 +629,7 @@ typedef enum {
     // With 1, SR_COLOR_MATRIX changes what is behind the layer instead: it shows through the layer and its sublayers, as much as
     // they cover, and their own colours aren't drawn. Nothing is behind the parts of a group that is faded, blurred or masked.
     SR_COLOR_MATRIX_BEHIND, // 1: 0. Not animatable
+    SR_BACKGROUND_BLEND_MODE, // 1: SR_BLEND_NORMAL. How the background colour alone mixes with what is behind it
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
@@ -629,6 +637,10 @@ typedef enum {
     SR_KEY_ROTATION_X, SR_KEY_ROTATION_Y, SR_KEY_ROTATION_Z,   // transform.rotation.*
     SR_KEY_SCALE, SR_KEY_SCALE_X, SR_KEY_SCALE_Y,              // transform.scale.*
     SR_KEY_TRANSLATION_X, SR_KEY_TRANSLATION_Y,                // transform.translation.*
+    // The same parts of sublayerTransform, in the same order
+    SR_KEY_SUBLAYERS_ROTATION_X = 124, SR_KEY_SUBLAYERS_ROTATION_Y, SR_KEY_SUBLAYERS_ROTATION_Z,
+    SR_KEY_SUBLAYERS_SCALE, SR_KEY_SUBLAYERS_SCALE_X, SR_KEY_SUBLAYERS_SCALE_Y,
+    SR_KEY_SUBLAYERS_TRANSLATION_X, SR_KEY_SUBLAYERS_TRANSLATION_Y,
     SR_KEY_PATH = 200                                          // shape path (sr_animation_add_path)
 } SrLayerProperty;
 
@@ -639,6 +651,8 @@ typedef enum {
 } SrGravity;  // top is the top of the screen
 
 SR_API SrLayer *sr_layer_create(SrLayerKind);
+// How far a transform (16 numbers) turns around x, y or z (0, 1, 2), which is what the rotation keys replace.
+SR_API double sr_transform_angle(const double *transform, int axis);
 SR_API void sr_layer_set(SrLayer *, SrLayerProperty, const double *values, int32_t count);
 // Returns the property's component count and copies up to `capacity` of them.
 SR_API int32_t sr_layer_get(const SrLayer *, SrLayerProperty, double *out, int32_t capacity);
@@ -733,6 +747,9 @@ SR_API void sr_animation_set_completion(SrAnimation *, SrAnimationCompletion, vo
 // the layer or one above it has its own SR_SPEED, SR_TIME_OFFSET or SR_BEGIN_TIME. An animation belongs to
 // one layer; adding with a key already in use replaces that one. NULL key: anonymous.
 SR_API void sr_layer_add_animation(SrLayer *, SrAnimation *, const char *key, double begin_time);
+// Lets an animation that was added start later than it was told to. For hosts that, like Core Animation, count from the frame that
+// shows an animation first, not from when it was added. Before that frame is drawn.
+SR_API void sr_animation_delay(SrAnimation *, double seconds);
 SR_API void sr_layer_remove_animation(SrLayer *, const char *key);
 SR_API void sr_layer_remove_all_animations(SrLayer *);
 SR_API bool sr_layer_has_animation(const SrLayer *, const char *key);
@@ -752,6 +769,13 @@ SR_API bool sr_surface_render(SrSurface *, SrLayer *root, double time, SrColor b
 SR_API bool sr_surface_render_start(SrSurface *, SrLayer *root, double time, SrColor background, SrDone done, void *user);
 // Waits until everything that was started is drawn, and frees what that held. Call it on the thread that owns the layers.
 SR_API void sr_drawing_wait(void);
+// Goes on with the animations of the last frame while the app is busy, as Apple's render server does. The surface keeps a copy of
+// the tree as it was in its last sr_surface_render or sr_surface_render_start, and this draws that copy at a later time. It may be
+// called on any thread while others change layers, but never at the same moment as the other functions of this surface: use one
+// lock for all of them. False, and nothing is drawn, once nothing moves anymore, and in the first call, which turns this on: make
+// that one right after creating the surface. Completions are still called by sr_layer_tick only.
+// The copy belongs to the layers: when two surfaces show the same ones, both go on with what was rendered last in either.
+SR_API bool sr_surface_carry_on(SrSurface *, double time, SrDone done, void *user);
 // Pictures that move are drawn at the nearest quarter of a pixel, or whole pixel if they are enlarged a lot. This counts how
 // often that happened. If it went up while drawing the last frame before things come to rest, draw that frame once more, for
 // the exact places. sr_surface_render does so by itself, so keep calling it. For drawings that were started, ask after

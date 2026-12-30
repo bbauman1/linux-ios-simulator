@@ -34,12 +34,14 @@ SWIFT_MEMBERS = {"UIResponder": [
     "open var userActivity: NSUserActivity?",
     "open func restoreUserActivityState(_ activity: NSUserActivity) {}",
     "open func updateUserActivityState(_ activity: NSUserActivity) {}"]}
-SWIFT_PROTOCOLS = {"UIResponder": ["UIUserActivityRestoring"], "UIFont": ["NSSecureCoding"], "UIColor": ["NSSecureCoding"]}
+SWIFT_PROTOCOLS = {"UIResponder": ["UIUserActivityRestoring"], "UIFont": ["NSSecureCoding"], "UIColor": ["NSSecureCoding"], "UIFontDescriptor": ["NSSecureCoding"]}
 for name in ("UIFont", "UIColor"):  # Coding.swift has the values
     SWIFT_MEMBERS[name] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(self, coder) }",
         "public required convenience init?(coder: NSCoder) { guard let v = _decode%s(coder) else { return nil }; %s }"
         % (("Font", "self.init(descriptor: v.0, size: v.1)") if name == "UIFont" else
            ("Color", "let (l, d) = v; if l == d { self.init(red: l[0], green: l[1], blue: l[2], alpha: l[3]) } else { self.init(dynamicProvider: _dynamic(l, d)) }"))]
+SWIFT_MEMBERS["UIFontDescriptor"] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(UIFont(descriptor: self, size: 0), coder) }",
+    "public required convenience init?(coder: NSCoder) { guard let v = _decodeFont(coder) else { return nil }; self.init(fontAttributes: v.0.fontAttributes) }"]
 HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColorTransformer"}
 BY_HAND = {"_UICollectionViewDiffableDataSource", "_UITableViewDiffableDataSource"}  # only their properties and initializers are generated
 NAMED = {"init": "_sel_init", "initWithCollectionView:cellProvider:": "_sel_initCollection", "initWithTableView:cellProvider:": "_sel_initTable",
@@ -62,7 +64,6 @@ NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer"
 # A class that names a main actor protocol in its declaration belongs to the main actor as a whole. These are for any thread,
 # as in Apple's UIKit, so they adopt the protocol in an extension.
 ANY_THREAD = {"UIImage": {"UIAccessibilityIdentification"}}
-# Initializers inherited from the superclass that only forward to the class's own one.
 def mangled(name, module="UIKit"):
     """Swift writes a word that came before, also in the module's name, as a letter: UITableViewHeaderFooterView is 023UITableViewHeaderFooterC0."""
     def words(s):
@@ -83,6 +84,7 @@ def mangled(name, module="UIKit"):
     if not substituted: return f"{len(name)}{name}"
     return "0" + text + (f"{len(name) - at}{name[at:]}" if at < len(name) else "0")
 NEVER_NIL = {"UIStackView", "UIActivityIndicatorView"}  # the ones whose init(coder:) can't fail for Swift
+# Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView", "UITextView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
 # Methods that take a narrower type than the superclass's: for Swift another method of the same name, not an override.
@@ -93,8 +95,8 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
-CODER = {"UIView", "UIViewController", "UICollectionViewLayout"}
-ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem"]
+CODER = {"UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage"}
+ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 
 STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "UIFloatRange": "2", "UIPointerAccessoryPosition": "2", "UIPointerAccessory.Position": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",
            "CGAffineTransform": "6", "CATransform3D": "16"}
@@ -103,7 +105,7 @@ VALUES = {"NSString": ("String", "_string"), "NSIndexPath": ("IndexPath", "_inde
           "NSURL": ("URL", "_url"), "NSUUID": ("UUID", "_uuid"), "NSData": ("Data", "_data"), "NSTimeZone": ("TimeZone", "_timeZone"), "NSLocale": ("Locale", "_locale"),
           "NSCalendar": ("Calendar", "_calendar"), "NSBundle": ("Bundle", "_bundle"), "NSAttributedString": ("NSAttributedString", "_attributed"),
           "NSError": ("Error", "_error"), "CGColor": ("CGColor", "_colorFrom"), "CGPath": ("CGPath", "_cgPath"), "CGImage": ("CGImage", "_cgImage"),
-          "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSDateComponents": ("DateComponents", "_components"), "NSDateInterval": ("DateInterval", "_interval"), "NSRunLoop": ("RunLoop", "_runLoop"), "NSNumber": ("NSNumber", "_number")}
+          "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSDateComponents": ("DateComponents", "_components"), "NSDateInterval": ("DateInterval", "_interval"), "NSRunLoop": ("RunLoop", "_runLoop"), "NSNumber": ("NSNumber", "_number"), "NSValue": ("NSValue", "_value")}
 FOUNDATION_NAMES = {"NSAttributedStringKey": "NSAttributedString.Key", "NSNotificationName": "NSNotification.Name", "NSTimeInterval": "TimeInterval", "NSRunLoopMode": "RunLoop.Mode"}
 CG_ENUMS = {"CGBlendMode", "CGLineCap", "CGLineJoin"}
 
@@ -762,7 +764,7 @@ class Generator:
             plain = not d.convenience and d.inherited and not d.cls and (name, d.selector) not in CONVENIENCE and not d.failable
             (designated if plain else others).append(d)
         # Classes such as UIImage, whose initializers need values that can't be made up
-        if designated and name != "UIAccessibilityElement" and not all(p.type.default or p.type.swift == "String" for p in designated[0].params): designated, others = [], designated + others
+        if designated and name not in ("UIAccessibilityElement", "NSTextAttachmentViewProvider") and not all(p.type.default or p.type.swift == "String" for p in designated[0].params): designated, others = [], designated + others
         parent = next((self.designated[a] for a in chain if a in self.designated), [])
         taken = {signature(d) for d in inits if not (d.name == "init()" and name in FORWARD_INHERITED)}
         empty = Decl(); empty.name, empty.selector, empty.params, empty.root = "init()", "init", [], True
@@ -771,7 +773,7 @@ class Generator:
         if not designated:
             self.designated[name] = parent
             primary = parent[0]
-            if name in NEVER_NIL:  # with an init(coder:) of its own it inherits none
+            if name in NEVER_NIL or name in CODER:  # with an init(coder:) of its own it inherits none
                 for d in parent: self.designated_init(name, d, d, override=True)
         else:
             primary = designated[0]
@@ -840,6 +842,7 @@ class Generator:
         if t.default: return t.default
         if t.swift == "String": return '""'
         if t.swift == "Any": return "NSNull()"
+        if t.swift == "any NSTextLocation": return "_NoTextLocation()"
         raise SystemExit(f"no default for {t.swift}")
 
     def designated_init(self, name, d, up, override):
@@ -855,7 +858,8 @@ class Generator:
         for line in "\n".join(self.out).split("\n"):
             # A declaration starts in the first column. An attribute alone on a line belongs to the one after it.
             starts = line[:1] not in ("", " ", "}", ")", "]", "#", "/")
-            if starts and not (blocks and re.fullmatch(r"@[\w@() ,\"]+", blocks[-1][-1])): blocks.append([line])
+            # So does a class inside an extension.
+            if starts and not (blocks and (re.fullmatch(r"@[\w@() ,\"]+", blocks[-1][-1]) or re.fullmatch(r"extension [\w.]+ \{", blocks[-1][-1]))): blocks.append([line])
             elif blocks: blocks[-1].append(line)
         imports = [b[0] for b in blocks if b[0].startswith("import ")]
         blocks = ["\n".join(b) for b in blocks if not b[0].startswith("import ")]

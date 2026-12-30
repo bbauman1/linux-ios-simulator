@@ -110,7 +110,7 @@ import Testing
         let hashes = (information?["NSManagedObjectModel_VersionHashes"] as? [String: [String: Data]])?["Shop"]
         #expect(hashes?.keys.sorted() == ["Author", "Book"])
         #expect(hashes?["Book"]?.map { String(format: "%02x", $0) }.joined() == "5a4a353f70433517d52116b4b1791812fa113f2685bb7f5653d2f309b50d85fb")
-        #expect(readText(output + "/Shop.mom")?.contains("\"default\":0") == true, "NO is no whole number")
+        #expect(readText(output + "/Shop.mom")?.replacingOccurrences(of: " ", with: "").contains("\"default\":0") == true, "NO is no whole number")
     }
 
     @Test func reportsProblems() throws {

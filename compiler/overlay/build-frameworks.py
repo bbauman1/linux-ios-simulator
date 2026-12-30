@@ -4,7 +4,8 @@
 usage: SWIFTC=path UIKIT_LIB=dir RENDERING=dir overlay/build-frameworks.py OVERLAY_DIR [module...]
 Works out the order from the imports, builds four modules at a time (JOBS=n), and goes on past failures: a module that
 fails takes only the ones that import it along. Logs are in OVERLAY_DIR/tmp/frameworks. With module names, it builds those again.
-MACROS=dir says where the plugins with the macros of SwiftData, TipKit and FoundationModels are, if the compiler doesn't have them.
+build-uikit.sh calls it with the word uikit, for the modules that `import UIKit` brings along; they are left out afterwards.
+MACROS=dir says where the plugins with the macros of SwiftData, TipKit, FoundationModels and AppIntents are, if the compiler doesn't have them.
 """
 import concurrent.futures as cf, os, re, shlex, shutil, subprocess, sys
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here)); fw = root + '/frameworks'
@@ -74,10 +75,24 @@ def mapdata(): return [*cmap('_MapData'), cobject('mapdata', '_MapData/data.S', 
 def sameas(n):
     def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]
     return f
+def gameplay():
+    G = E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep'); d = here + '/GameplayKit'
+    shutil.copytree(d + '/include', inc + '/GameplayKit', dirs_exist_ok=True); shutil.copy(d + '/StateMachine.swift', tmp + '/GameplayKit/StateMachine.swift')
+    subprocess.run(['clang', '-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblocks', '-fexceptions', '-fobjc-exceptions', '-fobjc-arc', '-w', '-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-D_NATIVE_OBJC_EXCEPTIONS',
+                    '-isystem', G + '/include', '-c', d + '/StateMachine.m', '-o', tmp + '/GKState.o'], check=True)
+    return ['-import-underlying-module', tmp + '/GKState.o']
 def coremidi(): modules('CoreMIDITypes'); return []
+# Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
+# is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
+OBJC = {'SafariServices'}
+def header(n):
+    if n not in OBJC: return []
+    d = f'{inc}/{n}'; os.makedirs(d, exist_ok=True)
+    with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n  header "{n}.h"\n  export *\n  link "swift{n}"\n}}\n')
+    return ['-emit-objc-header-path', f'{d}/{n}.h']
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'simd': simd, 'Metal': metal,
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
            'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'), 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
@@ -89,6 +104,10 @@ def imports(n):
     text = '\n'.join(open(f).read() for f in swift_files(folder(n)))
     return set(re.findall(r'^\s*(?:@\S+\s+)*(?:public |internal )?import (?:class |struct |enum |func |protocol )?(\w+)', text, re.M)) & names - {n}
 needs = {n: imports(n) for n in names}
+with_uikit = {'CoreImage', 'CoreText', 'UserNotifications'}
+while more := set().union(*(needs[n] for n in with_uikit)) - with_uikit: with_uikit |= more
+if only == {'uikit'}: only = with_uikit
+elif not only: names -= with_uikit
 if not only: shutil.rmtree(tmp, ignore_errors=True)
 os.makedirs(tmp, exist_ok=True)
 if not only:   # C libraries that Swift code imports by name
@@ -104,14 +123,22 @@ def build(n):
     files = swift_files(d)
     for f in files:   # Our Foundation has all that stock Swift takes from these.
         s = open(f).read(); t = re.sub(r'^(\s*)(@_exported )?import (FoundationAdditions|FoundationNetworking)$', r'\1', s, flags=re.M)
-        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override').replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
+        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override')
+        t = re.sub(r'/\*(@(?:non)?objc\w*(?:\([\w:]*\))?)\*/', r'\1', t)
+        t = t.replace('@IBOutlet ', '')   # Marks properties for the rewriter. Their types are Swift's own.
+        t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
+        t = re.sub(r'@_specialize\(where T == \w+\) ?', '', t) # The compiler stops on some of these. The optimizer makes the versions that are called by itself.
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
         if t != s: open(f, 'w').write(t)
-    r = subprocess.run([E['SWIFTC'], *flags, E.get('OPT', '-O'), '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-library', '-emit-module',
+    common = [E['SWIFTC'], *flags, '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-module', '-enable-experimental-feature', 'SymbolLinkageMarkers']
+    r = subprocess.run([*common, E.get('OPT', '-O'), '-emit-library',
         '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-o', f'{out}/lib/libswift{n}.so', '-L', E['UIKIT_LIB'],
         '-Xfrontend', '-disable-cross-import-overlays', '-Xfrontend', '-validate-tbd-against-ir=none',   # As in release compilers: it trips over private helpers.
-        '-enable-experimental-feature', 'SymbolLinkageMarkers', *(['-plugin-path', E['MACROS']] if 'MACROS' in E else []),
-        *linked(extra), *files], stdout=log, stderr=log)
+        *(['-plugin-path', E['MACROS']] if 'MACROS' in E else []),
+        *header(n), *linked(extra), *files], stdout=log, stderr=log)
+    if r.returncode == 0 and n == 'MapKit':   # Apps see it without the word required, which Apple's doesn't ask for.
+        seen = subprocess.run([f'{fw}/scripts/mapkit-interface.sh', d + '-seen', *files], check=True, capture_output=True, text=True).stdout.split('\n')[:-1]
+        r = subprocess.run([*common, '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-Xfrontend', '-disable-cross-import-overlays', *linked(w for w in extra if not w.endswith(('.o', '.a'))), *seen], stdout=log, stderr=log)
     cross = f'{fw}/modules/{n}.swiftcrossimport'
     if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)
     return r.returncode == 0

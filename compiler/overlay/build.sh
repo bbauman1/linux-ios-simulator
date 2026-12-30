@@ -1,21 +1,27 @@
 #!/usr/bin/env bash
 # Builds the Swift halves of ObjectiveC and Foundation with our compiler.
-# usage: SWIFTC=path GNUSTEP_PREFIX=path [C_CORE_FOUNDATION=1] overlay/build.sh OUTPUT_DIR
+# usage: SWIFTC=path GNUSTEP_PREFIX=path [C_CORE_FOUNDATION=1] [OPTIMIZE=-Onone] overlay/build.sh OUTPUT_DIR
 # OUTPUT_DIR gets include/ (headers, module maps, .swiftmodule files) and lib/.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); out=$1; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
 mkdir -p "$out/lib"
 python3 -I "$here/make-foundation-headers.py" "$G/include" "$out/include"
+[ -z "${C_CORE_FOUNDATION:-}" ] || sed -i "1i #define SIM_C_CORE_FOUNDATION" "$out/include/Foundation/AppleNames.h"
 python3 -I "$here/foundation-names.py" "$out/include"
 cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/TargetConditionals.h" "$out/include/"
+cp -r "$here"/include/{sys,pthread} "$out/include/" # C headers that Apple has and Linux lacks or fills differently
 [ -z "${C_CORE_FOUNDATION:-}" ] || echo '#pragma once' > "$out/include/MacTypes.h" # see below: that Core Foundation brings Boolean and Apple's old number names itself
+# Foundation.h has it all; these make `import Foundation.NSObject` and the like compile.
+names=$(cd "$out/include/Foundation" && printf '  module %s {}\n' $(ls NS*.h | sed 's/\.h$//'))
+sed -i "/header \"Foundation\/Foundation.h\"/{n;r /dev/stdin
+}" "$out/include/module.modulemap" <<< "$names"
 "$here/flags.sh" "$out" > "$out/flags"
 rm -rf "$out/essentials"/Dispatch.swift* # where older versions of build-essentials.sh put it
 cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/"
 mapfile -t F < <(grep -v '^-lswift' "$out/flags") # the first two modules come before those libraries
 build() { # module sources...
   local m=$1; shift
-  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} -O -parse-as-library -emit-library -emit-module -module-name "$m" -Xfrontend -disable-autolink-library -Xfrontend os \
+  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} ${OPTIMIZE:--O} -parse-as-library -emit-library -emit-module -module-name "$m" -Xfrontend -disable-autolink-library -Xfrontend os \
     -module-link-name "swift$m" -emit-module-path "$out/include/$m.swiftmodule" \
     -o "$out/lib/libswift$m.so" "$@"
 }
@@ -36,6 +42,7 @@ for f in "$here/Foundation/transform.c" "$here/../../frameworks/Sources/CoreFoun
   clang -O2 -fPIC -fvisibility=hidden -I "${ICU_INCLUDE:-$(dirname "$SWIFTC")/../lib/swift}" -c "$f" -o "$out/$(basename "$f" .c).o"
 done
 clang -O2 -fPIC -c "$here/Foundation/main-loop.c" -o "$out/main-loop.o"
+clang -fPIC -c "$here/Foundation/forwarding.S" -o "$out/forwarding.o"
 # Darwin sits in a folder of its own, because packages that also support Linux ask whether it exists. What it contains is in
 # SimDarwin, which Foundation brings along: "import Foundation" is enough for the C library on Apple's systems.
 D=$here/../../frameworks inc=$out/include/SimDarwin
@@ -54,12 +61,9 @@ sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules
 build CoreFoundation "$here"/CoreFoundation/*.swift
 # NSItemProvider needs UTType, so Foundation holds the uniform types too, and the module of that name passes them on.
 A=$here/../../frameworks/Sources; mkdir -p "$out/tmp/types"; rm -f "$out"/tmp/types/*.swift
-for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{MeasurementStyle,StringComparators,Questions,Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable,Networking,WebSocket,Locks,Streams,NotificationSequence}.swift; do
+for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{MeasurementStyle,StringComparators,Questions,DiffableSnapshots,Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable,Networking,WebSocket,Locks,Streams,NotificationSequence,AttributedStrings,Bookmarks,CFunctions}.swift; do
   sed -E '/^(@_exported )?import (Foundation|CoreFoundation|UniformTypeIdentifiers|FoundationNetworking)$/d; s:/\*\?\*/:?:g; 1i import CoreFoundation' "$f" > "$out/tmp/types/Shared$(basename "$f")"
 done
-# With UIKit there are the C functions too, and those win.
-sed -n '1i import CoreFoundation
-s/^@inlinable public func CG/@_disfavoredOverload &/p' "$A/FoundationAdditions/CFunctions.swift" > "$out/tmp/types/SharedCFunctions.swift"
 # On Apple's systems, Foundation brings Core Foundation's types and functions along. Its run
 # loops are in Foundation/CFRunLoop.swift.
 # The others call the C part of swift-corelibs-foundation, which isn't here. Foundation/CFFunctions.swift has the most used ones.
@@ -83,12 +87,14 @@ else
     sed -n '/^\/\/ MARK: Notifications/,/^public func CFNotificationCenterGetTypeID/p' "$A/CoreFoundation/Sources.swift"
   } > "$out/tmp/types/CFOnlyTypes.swift"
 fi
+clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/AppleNames.m" -o "$out/names.o"
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/transform.o" "$out/breaks.o"
+  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/names.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o"
+touch "$out/include/Foundation.swiftmodule"  # also when only its headers changed, so that simbuild builds apps again
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
   '@_exported import struct Foundation.UTType' '@_exported import struct Foundation.UTTagClass' > "$out/tmp/UniformTypes.swift"
 build UniformTypeIdentifiers -import-underlying-module "$out/tmp/UniformTypes.swift"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
 SWIFTC=$(realpath "$out/swiftc-os") "$os/build.sh" "$out/include"
-mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o,main-loop.o,transform.o,breaks.o}
+mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o,main-loop.o,forwarding.o,names.o,transform.o,breaks.o}

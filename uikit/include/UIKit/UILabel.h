@@ -26,6 +26,9 @@ typedef NS_ENUM(NSInteger, UIBaselineAdjustment) { UIBaselineAdjustmentAlignBase
 @property(nonatomic) BOOL adjustsFontSizeToFitWidth;
 @property(nonatomic) CGFloat minimumScaleFactor;
 @property(nonatomic) UIBaselineAdjustment baselineAdjustment;
+/// Kept: text is never tightened, and breaks between any two words.
+@property(nonatomic) BOOL allowsDefaultTighteningForTruncation;
+@property(nonatomic) NSLineBreakStrategy lineBreakStrategy;
 - (CGRect)textRectForBounds:(CGRect)bounds limitedToNumberOfLines:(NSInteger)lines;
 - (void)drawTextInRect:(CGRect)rect;
 @end

@@ -668,7 +668,7 @@ extension USDPrim { public struct VariantSet: @unchecked Sendable {
   public func blockSelection() throws { throw _unavailable() }
   public func clearSelection() throws { throw _unavailable() }
   public func setSelection(_ a: String) throws { throw _unavailable() }
-  @discardableResult public func withEditTarget<R>(layer: USDLayer? = nil, _ b: @escaping (USDStage.EditTarget) throws -> R) rethrows -> R { _missing("withEditTarget") }
+  @discardableResult public func withEditTarget<R>(layer: USDLayer? = nil, _ b: (USDStage.EditTarget) throws -> R) rethrows -> R { _missing("withEditTarget") }
 } }
 extension USDPrim { public struct VariantSetCollection: @unchecked Sendable {
   public var names: [String] = []

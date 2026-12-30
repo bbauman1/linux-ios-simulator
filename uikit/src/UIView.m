@@ -17,6 +17,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
 }
 
 @implementation UIView {
+  UIEdgeInsets _layoutMargins;
   NSHashTable<UIView *> *_mirrored;
   CGFloat _mirrorSum;
   NSMutableArray<UIView *> *_subviews;
@@ -159,15 +160,28 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if ([self isKindOfClass:[UIScrollView class]]) return;  // its content does not sit under the bars
   for (UIView *v in [_subviews copy]) [v simSafeAreaChanged];
 }
-- (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = _layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
+// A page's margins, unless the app set others, are wider in a wide window, and in a card of 580 points but not in one of 400. Measured on an 11-inch iPad with iOS 18.0.
+- (UIEdgeInsets)layoutMargins {
+  if (self.simViewController && SIMIsPad() && UIEdgeInsetsEqualToEdgeInsets(_layoutMargins, UIEdgeInsetsMake(0, 16, 0, 16)) && (self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact || self.bounds.size.width >= 414)) return UIEdgeInsetsMake(0, 20, 0, 20);
+  return _layoutMargins;
+}
+- (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = self.layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
 - (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = self.simRTL ? UIEdgeInsetsMake(m.top, m.trailing, m.bottom, m.leading) : UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
 - (void)setLayoutMargins:(UIEdgeInsets)m {
+  UIViewController *page = self.simViewController;
+  if (page.viewRespectsSystemMinimumLayoutMargins) {
+    NSDirectionalEdgeInsets least = page.systemMinimumLayoutMargins;
+    m.left = MAX(m.left, least.leading); m.right = MAX(m.right, least.trailing);
+  }
   if (UIEdgeInsetsEqualToEdgeInsets(m, _layoutMargins)) return;
   _layoutMargins = m;
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
   [self layoutMarginsDidChange];
+  [self.simViewController viewLayoutMarginsDidChange];
 }
 - (void)layoutMarginsDidChange {}
+- (CGPoint)anchorPoint { return self.layer.anchorPoint; }
+- (void)setAnchorPoint:(CGPoint)p { self.layer.anchorPoint = p; }
 - (NSArray<UIView *> *)simAccessibilityChildren { return nil; }
 - (CGRect)simAccessibilityRect { return self.bounds; }
 - (void)safeAreaInsetsDidChange {}
@@ -224,6 +238,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   }
   [v simUpdateTraits];
   if (oldWindow != w) [v simSetWindow:w];
+  else if (w && SIMSystemVersion() >= 26) [v simPaintOnGlass];  // into glass, or out of it
   [v didMoveToSuperview];
   [self didAddSubview:v];
   if ([self simSubtreeUsesLayout:v]) [self simMarkLayoutDirty];
@@ -318,7 +333,7 @@ static __weak UIView *gWantsFocus;
     gWantsFocus = nil;
     [self becomeFirstResponder];
   });
-  if (w) SIMApplyAppearance(self, self.nextResponder);
+  if (w) { SIMApplyAppearance(self, self.nextResponder); [self simPaintBackground]; [self simPaintColors]; }
   if (!w && self.isFirstResponder) [self resignFirstResponder];
   [self didMoveToWindow];
   for (UIView *v in [_subviews copy]) [v simSetWindow:w];
@@ -364,6 +379,21 @@ static __weak UIView *gWantsFocus;
 
 #pragma mark Layout and drawing
 - (void)setNeedsLayout { [_layer setNeedsLayout]; }
+- (void)updateProperties {}
+- (void)setNeedsUpdateProperties { _simPropertiesSet = NO; [_layer setNeedsLayout]; }
+- (void)updatePropertiesIfNeeded {
+  for (int i = 0; i < 10 && !_simPropertiesSet; i++) {
+    _simPropertiesSet = YES;
+    [self.simViewController updateProperties];
+    [self updateProperties];
+  }
+  for (UIView *v in self.subviews) [v updatePropertiesIfNeeded];
+}
+- (void)updateTraitsIfNeeded {}
+- (CGRect)alignmentRectForFrame:(CGRect)f { return UIEdgeInsetsInsetRect(f, self.alignmentRectInsets); }
+- (CGRect)frameForAlignmentRect:(CGRect)r { UIEdgeInsets i = self.alignmentRectInsets; return UIEdgeInsetsInsetRect(r, UIEdgeInsetsMake(-i.top, -i.left, -i.bottom, -i.right)); }
+- (UIView *)viewForFirstBaselineLayout { return self; }
+- (UIView *)viewForLastBaselineLayout { return self; }
 // Layout can dirty more layout (a constraint changed in viewDidLayoutSubviews),
 // so repeat until it settles, within reason.
 - (void)layoutIfNeeded {
@@ -440,6 +470,11 @@ static __weak UIView *gWantsFocus;
   if (l != _layer) return;
   UIViewController *vc = self.simViewController;
   [self.traitCollection performAsCurrentTraitCollection:^{
+    for (int i = 0; i < 10 && !self->_simPropertiesSet; i++) {
+      self->_simPropertiesSet = YES;
+      [vc updateProperties];
+      [self updateProperties];
+    }
     [vc simWillLayout];
     [vc viewWillLayoutSubviews];
     [self simSolveIfNeeded];
@@ -504,6 +539,19 @@ static __weak UIView *gWantsFocus;
   UIColor *c = [_backgroundColor resolvedColorWithTraitCollection:self.traitCollection];
   if (_simSheer > 0) c = [c colorWithAlphaComponent:CGColorGetAlpha(c.CGColor) * (1 - _simSheer)];
   _layer.backgroundColor = c.CGColor;
+  [self simPaintBackground];
+}
+- (void)simPaintBackground {
+  SrBlendMode mode = _simSheer > 0 ? SR_BLEND_NORMAL : SIMGlassBlend(self, _backgroundColor);
+  if (mode == SR_BLEND_NORMAL && !_simChangesOnGlass) return;
+  _simChangesOnGlass = mode != SR_BLEND_NORMAL;
+  [_layer simSet:SR_BACKGROUND_BLEND_MODE number:mode];
+}
+- (void)simPaintColors {}
+- (void)simPaintOnGlass {
+  [self simPaintBackground];
+  [self simPaintColors];
+  for (UIView *v in _subviews) [v simPaintOnGlass];
 }
 - (void)setSimSheer:(CGFloat)s { if (s != _simSheer) { _simSheer = s; [self simPaint]; } }
 - (CGFloat)alpha { return _layer.opacity; }
@@ -583,6 +631,7 @@ static __weak UIView *gWantsFocus;
   BOOL resized = SIMSizeIndex(now.preferredContentSizeCategory) != (old ? SIMSizeIndex(old.preferredContentSizeCategory) : SIMSystemSizeIndex());
   [now performAsCurrentTraitCollection:^{
     [self simPaint];
+    [self simPaintColors];
     [self setNeedsDisplay];
     if (resized) [self simTextSizeChanged];
     [self.simViewController traitCollectionDidChange:old];

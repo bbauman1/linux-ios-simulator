@@ -2,7 +2,7 @@
 import Dispatch
 import Glibc
 
-// DNS service discovery in C. Services that the app registers are found by the same app. Host names are looked up with the system's resolver.
+// DNS service discovery in C. Services that the app registers are found by the same app. Host names and records are looked up with the system's resolver.
 // Nothing is announced on the network.
 
 public typealias DNSServiceRef = OpaquePointer
@@ -146,8 +146,16 @@ public func DNSServiceGetAddrInfo(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!
 public func DNSServiceQueryRecord(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ flags: DNSServiceFlags, _ interfaceIndex: UInt32, _ fullname: UnsafePointer<CChar>!, _ rrtype: UInt16, _ rrclass: UInt16,
   _ callBack: DNSServiceQueryRecordReply!, _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
   guard let host = text(fullname), let callBack else { return kDNSServiceErr_BadParam }; nonisolated(unsafe) let context = context
-  // The system's resolver only knows addresses
-  guard rrtype == kDNSServiceType_A || rrtype == kDNSServiceType_AAAA else { return kDNSServiceErr_Unsupported }
+  guard rrtype == kDNSServiceType_A || rrtype == kDNSServiceType_AAAA else {
+    return Center.shared.start(sdRef) { it, ref in
+      ask(host, Int32(rrclass), Int32(rrtype)) { records, code in
+        if records.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? kDNSServiceErr_NoSuchRecord : code, dotted(host), rrtype, rrclass, 0, nil, 0, context) } }
+        for (i, record) in records.enumerated() {
+          Center.shared.tell(it) { record.data.withUnsafeBytes { callBack(ref, kDNSServiceFlagsAdd | (i + 1 < records.count ? kDNSServiceFlagsMoreComing : 0), 0, 0, record.name, record.type, rrclass, UInt16($0.count), $0.baseAddress, record.life, context) } }
+        }
+      }
+    }
+  }
   let four = rrtype == kDNSServiceType_A
   return Center.shared.start(sdRef) { it, ref in
     look(host, four ? kDNSServiceProtocol_IPv4 : kDNSServiceProtocol_IPv6) { addresses, code in

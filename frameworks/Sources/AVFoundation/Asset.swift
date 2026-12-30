@@ -9,7 +9,7 @@ public struct AVMediaType: RawRepresentable, Hashable, Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
   public init(_ rawValue: String) { self.rawValue = rawValue }
-  public static let video = Self("vide"), audio = Self("soun"), text = Self("text"), subtitle = Self("sbtl"), closedCaption = Self("clcp"), metadata = Self("meta"), muxed = Self("muxx"), timecode = Self("tmcd"), depthData = Self("dpth"), haptic = Self("hapt")
+  public static let video = Self("vide"), audio = Self("soun"), text = Self("text"), subtitle = Self("sbtl"), closedCaption = Self("clcp"), metadata = Self("meta"), muxed = Self("muxx"), timecode = Self("tmcd"), depthData = Self("dpth"), metadataObject = Self("mobj"), haptic = Self("hapt")
 }
 public struct AVFileType: RawRepresentable, Hashable, Sendable {
   public let rawValue: String
@@ -27,9 +27,9 @@ public struct AVLayerVideoGravity: RawRepresentable, Hashable, Sendable {
 public let AVFoundationErrorDomain = "AVFoundationErrorDomain"
 public struct AVError: Error, CustomNSError, LocalizedError, Hashable, Sendable {
   public enum Code: Int, Sendable {
-    case unknown = -11800, outOfMemory = -11801, sessionNotRunning = -11803, deviceAlreadyUsedByAnotherSession = -11804, noDataCaptured = -11805, sessionConfigurationChanged = -11806, diskFull = -11807, failedToLoadMediaData = -11849, deviceWasDisconnected = -11808
+    case unknown = -11800, maximumDurationReached = -11810, maximumFileSizeReached = -11811, outOfMemory = -11801, sessionNotRunning = -11803, deviceAlreadyUsedByAnotherSession = -11804, noDataCaptured = -11805, sessionConfigurationChanged = -11806, diskFull = -11807, failedToLoadMediaData = -11849, deviceWasDisconnected = -11808
     case mediaServicesWereReset = -11819, exportFailed = -11820, decodeFailed = -11821, invalidSourceMedia = -11822, fileAlreadyExists = -11823, contentIsProtected = -11831, noImageAtTime = -11832, decoderNotFound = -11833, encoderNotFound = -11834
-    case contentIsNotAuthorized = -11835, applicationIsNotAuthorized = -11836, operationNotSupportedForAsset = -11838, serverIncorrectlyConfigured = -11850, applicationIsNotAuthorizedToUseDevice = -11852, fileFormatNotRecognized = -11828, operationCancelled = -11878, invalidVideoComposition = -11841, compositionTrackSegmentsNotContiguous = -11824
+    case contentIsNotAuthorized = -11835, applicationIsNotAuthorized = -11836, operationNotSupportedForAsset = -11838, serverIncorrectlyConfigured = -11850, torchLevelUnavailable = -11846, applicationIsNotAuthorizedToUseDevice = -11852, fileFormatNotRecognized = -11828, operationCancelled = -11878, invalidVideoComposition = -11841, compositionTrackSegmentsNotContiguous = -11824
   }
   public let code: Code
   public init(_ code: Code) { self.code = code }
@@ -151,7 +151,7 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   }
   open var formatDescriptions: [Any] {
     let types: [String: CMFormatDescription.MediaSubType] = ["h264": .h264, "hevc": .hevc, "mjpeg": .jpeg, "aac": .mpeg4AAC]
-    return [CMFormatDescription(_mediaType: track.kind == .video ? .video : .audio, subType: types[track.codec] ?? .init(rawValue: 0), dimensions: CMVideoDimensions(width: Int32(track.size.width), height: Int32(track.size.height)))]
+    return [CMFormatDescription(_mediaType: track.kind == .video ? .video : .audio, subType: types[track.codec] ?? .init(rawValue: 0), dimensions: CMVideoDimensions(width: Int32(track.size.width), height: Int32(track.size.height)), facts: track.noted.facts)]
   }
   open func hasMediaCharacteristic(_ c: AVMediaCharacteristic) -> Bool { c == .visual && mediaType == .video || c == .audible && mediaType == .audio || c == .legible && mediaType == .text }
 }
@@ -296,6 +296,8 @@ open class AVAssetResourceLoadingDataRequest: NSObject, @unchecked Sendable {
 }
 
 /// Pictures from a video
+public typealias AVAssetImageGeneratorCompletionHandler = AVAssetImageGenerator.CompletionHandler
+
 open class AVAssetImageGenerator: NSObject, @unchecked Sendable {
   public struct ApertureMode: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
     public static let cleanAperture = Self(rawValue: "CleanAperture"), productionAperture = Self(rawValue: "ProductionAperture"), encodedPixels = Self(rawValue: "EncodedPixels") }
@@ -316,12 +318,12 @@ open class AVAssetImageGenerator: NSObject, @unchecked Sendable {
     if videoComposition != nil {
       guard let c = composer else { throw AVError(.invalidVideoComposition) }
       let at = (at * c.rate + 1e-6).rounded(.down) / c.rate
-      guard let data = c.data(url, at: at), let image = try c.frame(data, at: at)?._picture(maximumSize) else { throw AVError(.noImageAtTime) }
+      guard let data = c.data(url, at: at), let image = try c.frame(data, at: at)?._picture(maximumSize, video.colors) else { throw AVError(.noImageAtTime) }
       actualTime?.pointee = CMTime(seconds: at, preferredTimescale: 600)
       return image
     }
     let (w, h) = Media.fit(info.shown, maximumSize)
-    guard let image = Media.frame(url, at: at, w, h) else { throw AVError(.noImageAtTime) }
+    guard let image = Media.frame(url, at: at, w, h, video.colors) else { throw AVError(.noImageAtTime) }
     actualTime?.pointee = CMTime(seconds: at, preferredTimescale: 600)
     return image
   }
@@ -411,7 +413,7 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
         }
         if info.video != nil, let s = Self.sizes.first(where: { $0.0 == presetName }) {
           let tall = info.shown.height > info.shown.width, (w, h) = Media.fit(info.shown, CGSize(width: tall ? s.2 : s.1, height: tall ? s.1 : s.2))
-          a += ["-vf", "scale=\(w):\(h)", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+          a += ["-vf", "scale=\(w):\(h)" + info.video!.colors.scale(to: .hd), "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"] + VideoColors.hd.arguments
         }
         let mix = presetName == AVAssetExportPresetAppleM4A ? [] : AVAudioMix.filters(audioMix, asset, info, from: start)
         a += mix + (mix.contains("-map") && info.video != nil ? ["-map", "0:v:0"] : [])
@@ -420,7 +422,7 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
       if shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
       a += ["-f", type == .mov ? "mov" : "mp4", "file:" + to.path]
       guard let (p, out) = Media.start("ffmpeg", a) else { throw AVError(.encoderNotFound) }
-      process = p; _ = out.readDataToEndOfFile(); p.waitUntilExit()
+      process = p; _ = out.readDataToEndOfFile(); p.finish()
       if status == .cancelled { try? FileManager.default.removeItem(at: to); throw AVError(.operationCancelled) }
       guard p.terminationStatus == 0 else { try? FileManager.default.removeItem(at: to); throw AVError(.exportFailed) }
       progress = 1; status = .completed
@@ -432,9 +434,29 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
     guard let (reader, frames) = Media.start("ffmpeg", c.arguments(url, from: start, length: length)) else { throw AVError(.decoderNotFound) }
     process = reader
     var encoder: (Process, FileHandle)?, pipe: Int32 = -1, n = 0, ok = true
-    defer { reader.terminate(); c.stop(); if pipe >= 0 { close(pipe) } }
+    // Reading, making frames and handing them to the encoder go on side by side, each a few frames ahead.
+    let read = Belt<Data>(3), made = Belt<(CVPixelBuffer, PixelKind, Int32)>(3), sending = DispatchGroup(), sent = _Sent(frames), count = c.bytes
+    Thread.detachNewThread { while let data = Media.read(sent.value, count), read.put(data) {}; read.end() }
+    sending.enter()
+    Thread.detachNewThread {
+      defer { sending.leave() }
+      while let (b, k, pipe) = made.take() {
+        let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b), count = k.bytes(w, h)
+        func all(_ p: UnsafeRawPointer) -> Bool {
+          var at = 0
+          while at < count { let sent = send(pipe, p + at, count - at, Int32(MSG_NOSIGNAL)); if sent > 0 { at += sent } else if sent == 0 || errno != EINTR { return false } }
+          return true
+        }
+        let ok: Bool
+        if !CVPixelBufferIsPlanar(b), CVPixelBufferGetBytesPerRow(b) * h == count {
+          CVPixelBufferLockBaseAddress(b, .readOnly); ok = CVPixelBufferGetBaseAddress(b).map { all($0) } ?? false; CVPixelBufferUnlockBaseAddress(b, .readOnly)
+        } else { let packed = UnsafeMutableRawPointer.allocate(byteCount: count, alignment: 64); k.copy(b, packed, into: false); ok = all(packed); packed.deallocate() }
+        if !ok { made.stop() }
+      }
+    }
+    defer { reader.terminate(); c.stop(); read.stop(); made.stop(); if pipe >= 0 { shutdown(pipe, Int32(SHUT_RDWR)); sending.wait(); close(pipe) } }
     do {
-      while status != .cancelled, let data = Media.read(frames, c.bytes) {
+      while status != .cancelled, let data = read.take() {
         guard let b = try c.frame(data, at: start + Double(n) / c.rate) else { throw AVError(.exportFailed) }
         guard let k = PixelKind.of(CVPixelBufferGetPixelFormatType(b)) else { throw AVError(.exportFailed) }
         let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b)
@@ -453,31 +475,31 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
             let mix = AVAudioMix.filters(audioMix, asset, info, from: start, input: 1)
             a += (mix.isEmpty ? ["-map", "1:a:0"] : mix) + ["-c:a", "aac", "-aac_coder", "fast"]
           }
-          a += ["-vf", "scale=\(W):\(H):in_range=\(k.full ? "full" : "limited"):out_range=limited", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+          // The file is BT.709 whatever went in.
+          let from = info.video!.colors, old = from.primaries == "SMPTE_C"
+          let tail = old ? from.scale() + ",format=yuv444p,colorspace=all=bt709:ispace=\(from.name):iprimaries=smpte170m:itrc=bt709:irange=tv" : from.scale(to: .hd)
+          a += ["-vf", "scale=\(W):\(H):in_range=\(k.full ? "full" : "limited"):out_range=limited" + tail, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"] + VideoColors.hd.arguments
           if shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
           a += ["-f", type == .mov ? "mov" : "mp4", "file:" + to.path]
           let other = FileHandle(fileDescriptor: ends[1], closeOnDealloc: true)
           encoder = Media.start("ffmpeg", a, input: other); try? other.close()
           guard encoder != nil else { throw AVError(.encoderNotFound) }
         }
-        var bytes = Data(count: k.bytes(w, h)); bytes.withUnsafeMutableBytes { k.copy(b, $0.baseAddress!, into: false) }
-        ok = bytes.withUnsafeBytes { p in
-          var at = 0
-          while at < p.count { let sent = send(pipe, p.baseAddress! + at, p.count - at, Int32(MSG_NOSIGNAL)); if sent > 0 { at += sent } else if sent == 0 || errno != EINTR { return false } }
-          return true
-        }
+        ok = made.put((b, k, pipe))
         guard ok else { break }
         n += 1
         if length.isFinite, length > 0 { progress = Float(min(0.99, Double(n) / c.rate / length)) }
       }
-      if pipe >= 0 { shutdown(pipe, Int32(SHUT_WR)) }
-      if let (p, out) = encoder { _ = out.readDataToEndOfFile(); p.waitUntilExit(); ok = ok && p.terminationStatus == 0 } else { ok = false }
+      if status == .cancelled { made.stop() } else { made.end() }
+      if pipe >= 0 { if status == .cancelled { shutdown(pipe, Int32(SHUT_RDWR)) }; sending.wait(); shutdown(pipe, Int32(SHUT_WR)) }
+      ok = ok && !made.stopped
+      if let (p, out) = encoder { _ = out.readDataToEndOfFile(); p.finish(); ok = ok && p.terminationStatus == 0 } else { ok = false }
       if status == .cancelled { throw AVError(.operationCancelled) }
       guard ok else { throw AVError(.exportFailed) }
       progress = 1; status = .completed
     } catch {
-      if pipe >= 0 { close(pipe); pipe = -1 }
-      encoder?.0.terminate(); encoder?.0.waitUntilExit()
+      made.stop(); if pipe >= 0 { shutdown(pipe, Int32(SHUT_RDWR)); sending.wait(); close(pipe); pipe = -1 }
+      encoder?.0.terminate(); encoder?.0.finish()
       if encoder != nil { try? FileManager.default.removeItem(at: to) }  // begun here: it didn't exist before
       throw error
     }

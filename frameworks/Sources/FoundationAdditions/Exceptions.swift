@@ -2,6 +2,7 @@
 import Foundation
 
 // Objective-C's exceptions. Swift can't catch one, on Apple's systems either, so raising one ends the app and says why.
+// Foundation on Linux has the name's type, but none of its values.
 extension NSExceptionName {
   public static let genericException = Self("NSGenericException"), rangeException = Self("NSRangeException"), invalidArgumentException = Self("NSInvalidArgumentException")
   public static let internalInconsistencyException = Self("NSInternalInconsistencyException"), mallocException = Self("NSMallocException")

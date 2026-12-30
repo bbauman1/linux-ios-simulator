@@ -86,6 +86,8 @@ Each of these has a test in `tests/main.m`:
 - `UIVisualEffectView` with `UIGlassEffect`, `UIGlassContainerEffect` and `UIBlurEffect`. `UIVibrancyEffect` colours the
   content like the label or fill it stands for, without mixing it with what is behind. `interactive` glass and
   glass buttons grow and light up under a finger, but don't stretch towards a finger that moves away
+- On glass, a background, label text or image tint in one of the system's colours, such as `systemRedColor`, changes with what is
+  behind, as on iOS 27.2. `systemGray2Color` to `systemGray6Color` don't: how they look there isn't measured
 - The iOS 27 look, measured on 27.2 and the default on the iPhone 17. `SIM_IOS=18` or `SIM_IOS=27` chooses for any device.
   - Glass tab bar with the lens that lifts under a finger, `UITab`, `UISearchTab`, `bottomAccessory` and `tabBarMinimizeBehavior`
   - Bar buttons that share a piece of glass, alerts, and the search field: under the title above a tab bar, otherwise at the bottom of the screen or above the keyboard
@@ -100,7 +102,11 @@ Each of these has a test in `tests/main.m`:
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
 - `preferredTransition`, with the zoom of iOS 18 for pushed and presented pages, which can be pulled back into the view they came
   from. Its motion is from memory of iOS, not measured, and `dimmingVisualEffect` is not shown
-- The "More" tab for a sixth page, tab groups, hidden tabs and `compactTabIdentifiers`. Tabs can't be rearranged, and there is no sidebar
+- The "More" tab for a sixth page, tab groups, hidden tabs and `compactTabIdentifiers`. Tabs can't be rearranged. On an iPad the tabs are a row at the top
+  that can become a sidebar, over an upright page and beside one on its side. Its Edit button does nothing
+- On an iPad: split views with two or three columns, beside or over the page, in the classic and the column styles, sidebar lists, sheets,
+  popovers, toolbars and the search field in the bar. Fitted to Apple's iOS 18.0 pictures of `24-pad-uikit`, upright and light: usually less than
+  1% of a page's pixels differ visibly. Landscape and the iOS 27 look are not compared yet
 - `UIFindInteraction` with find and replace in text views, `UIPasteControl`, `UIFontPickerViewController` (with this machine's fonts)
   and letters beside a collection view. The looks are from memory of iOS
 - Printed pages: `UIPrintPageRenderer` with formatters for HTML, text and views lays out and draws pages, which is how apps turn
@@ -130,6 +136,12 @@ Each of these has a test in `tests/main.m`:
   buttons and `UISpringLoadedInteraction`. Looks and times are from memory of iOS. `UIActivityItemsConfiguration`,
   `UIScreenshotService` and `UIEventAttribution` exist, but nothing outside the app asks for them
 - Menus and taps for links, attachments and tagged text (`UITextItem`), and list separators that the app sets per row
+- `updateProperties`, alignment rectangles, baselines of an app's own views, `anchorWithOffset(to:)`, stack views that space from line to
+  line, layout transitions and decoration animations of an app's own collection layouts, pasteboards with several items, pictures behind
+  text fields. Kept only: `preferredElementSize` and `displayPreferences` of menus (every item is a full row), title adjustments of bar
+  buttons, pointer and orientation lock, restoration activities
+- The old `beginAnimations` and `commitAnimations`, with delegates, repeats and flips (page curls fade), and constraints with the
+  system spacing of 8 points
 - Undo: every window has an undo manager, typing is undoable, and Command-Z works. `UIDocument` opens, saves and reverts files and
   folders and saves changes by itself (after 5 seconds, a guess). There is no `UIManagedDocument`, and shaking does nothing
 - Keys: `UIPress.key`, key commands with modifiers, and the standard editing commands. The host sends them as `cmd+shift+z`
@@ -147,6 +159,13 @@ Each of these has a test in `tests/main.m`:
   Holding one or pulling it down opens its picture and its actions; those looks are from memory of iOS, and typing an answer uses an alert.
   The rest is compared with Apple's iOS 18. The first request for permission shows iOS's question; `SIM_NOTIFICATIONS=allow` or `deny` answers it unseen
 - `prompt` above a page's title, compared with Apple's iOS 18, and popover bubbles that apps draw with `UIPopoverBackgroundView`
+- Titles with subtitles in navigation bars, small and large. Their sizes are not measured against Apple's yet.
+- Switches between tabs that an app animates itself, also under a finger, with the same animators as pushes.
+- Traits that an app defines, in Swift with both compilers.
+- Menus and key commands ask the responders to validate them, and are gray where nobody handles them.
+- Text fields and text views tell their delegates about several ranges at once (iOS 26), and change attributed text by range.
+- Popovers that turn into sheets ask their delegate to set the sheet up, and text storages post their notes about edits.
+- Long presses after taps and with several fingers, `shouldReceive(_:)`, window notifications, the main action of table rows, and what lists hear about their menus.
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.
   The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored
@@ -155,7 +174,7 @@ Each of these has a test in `tests/main.m`:
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
   attributes. Checked against the formulas, not against Apple's simulator. Snap speed, noise fields and the scale of
   `frictionTorque` are guesses
-- Margins that follow the safe area and the superview, or not, and a readable width of at most 672 points (from memory of iOS) on wide views
+- Margins that follow the safe area and the superview, or not, and a readable width of at most 672 points on wide views (664 on an 11-inch iPad, measured)
 - Whole weeks in `UICalendarView`
 - `UIActionSheet` and `UIUserNotificationSettings` for older apps. The settings are granted without a question. Tool tips and pointer
   accessories are kept but never shown
@@ -195,7 +214,8 @@ accessory and input views, `UIToolbar`, the keyboard notifications and `keyboard
 handles that drag, and holding to place the caret; the menu leaves out Apple's AutoFill, Look Up and Translate, and there is no
 magnifier. The emoji and dictation keys do nothing, the suggestion
 bar suggests nothing, letters don't pop up under the finger. On iOS 27 it is a piece of glass; how a held key looks there is a guess. Typing on a hardware keyboard
-hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches.
+hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches. An iPad has keys of its own, measured
+except for the pages of numbers and signs, and shows a small bar while a hardware keyboard is used.
 
 `06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ
 visibly, mostly in text and in the tab icons, which are not Apple's drawings.

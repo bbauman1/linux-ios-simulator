@@ -209,7 +209,11 @@ public struct AccessoryWidgetBackground: View {
 @freestanding(declaration) public macro Preview<W: Widget, A: ActivityAttributes>(_ name: String? = nil, as kind: ActivityPreviewViewKind, using attributes: A, widget: @escaping @MainActor () -> W, @PreviewActivityBuilder<A.ContentState> contentStates: @escaping @MainActor () -> [A.ContentState]) = #externalMacro(module: "SwiftUIMacros", type: "PreviewMacro")
 @MainActor @resultBuilder public enum PreviewActivityBuilder<State> { public static func buildBlock(_ states: State...) -> [State] { states } }
 public enum ActivityPreviewViewKind: Sendable { public enum DynamicIslandPreviewViewState: Sendable { case compact, expanded, minimal }; case content, dynamicIsland(DynamicIslandPreviewViewState) }
-public struct WidgetPreviewContext: Sendable { let family: WidgetFamily; public init(family: WidgetFamily) { self.family = family } }
+/// A preview at the size of a widget. Previews aren't shown here.
+public struct WidgetPreviewContext: PreviewContext, Sendable {
+  let family: WidgetFamily; public init(family: WidgetFamily) { self.family = family }
+  public subscript<Key: PreviewContextKey>(key: Key.Type) -> Key.Value { Key.defaultValue }
+}
 extension View { nonisolated public func previewContext(_ context: WidgetPreviewContext) -> some View { environment(\.widgetFamily, context.family) } }
 extension ActivityAttributes {
   @available(*, deprecated) @MainActor public func previewContext(_ state: ContentState, isStale: Bool = false, viewKind: ActivityPreviewViewKind) -> some View { EmptyView() }

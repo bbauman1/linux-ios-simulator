@@ -27,7 +27,7 @@ import UIKit
   }
   static func clip(_ folder: URL, _ name: String, _ color: String, _ pitch: Int, _ size: String) throws -> AVURLAsset {
     let to = folder.appendingPathComponent(name + ".mp4"), p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    p.arguments = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=\(color):size=\(size):rate=30:duration=2", "-f", "lavfi", "-i", "aevalsrc=0.25*sin(2*PI*\(pitch)*t):s=44100:d=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", to.path]
+    p.arguments = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=\(color):size=\(size):rate=30:duration=2", "-f", "lavfi", "-i", "aevalsrc=0.25*sin(2*PI*\(pitch)*t):s=44100:d=2", "-vf", "scale=out_color_matrix=bt709", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", to.path]
     try p.run(); p.waitUntilExit(); return AVURLAsset(url: to)
   }
   static func loudness(_ asset: AVAsset, _ mix: AVAudioMix? = nil) async throws -> [Float] {
@@ -95,5 +95,26 @@ import UIKit
     }
     let ok = seen.allSatisfy { t, r, g in let k = min(1, max(0, t - 1)); return abs(Double(r) - 255 * (1 - k)) < 20 && abs(Double(g) - 255 * k) < 20 }
     precondition(seen.count > 45 && ok, "\(seen)"); player.pause()
+
+    // A track without parts counts for the app, but it isn't in the file that the others are read from.
+    let sparse = AVMutableComposition(); _ = sparse.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+    let shown = sparse.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!; try shown.insertTimeRange(range(0, 1), of: reds, at: .zero)
+    let beside = try AVAssetReader(asset: sparse), frames = AVAssetReaderTrackOutput(track: shown, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]); beside.add(frames); precondition(beside.startReading())
+    var many = 0; while frames.copyNextSampleBuffer() != nil { many += 1 }
+    precondition(many == 30 && beside.status == .completed, "\(many) frames beside an empty track")
+    // A range that reaches past the last clip grows by the same share all over.
+    shown.scaleTimeRange(range(0, 2), toDuration: time(4)); precondition(shown.segments.last { !$0.isEmpty }!.timeMapping.target == range(0, 2), "\(shown.segments.map(\.timeMapping.target))")
+
+    // Sound that begins after the picture keeps its time.
+    let late = folder.appendingPathComponent("late.mp4"), p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    p.arguments = ["ffmpeg", "-v", "error", "-i", red.url.path, "-itsoffset", "0.5", "-i", blue.url.path, "-map", "0:v", "-map", "1:a", "-c", "copy", late.path]; try p.run(); p.waitUntilExit()
+    let lateAsset = AVURLAsset(url: late), listen = try AVAssetReader(asset: lateAsset), ears = AVAssetReaderTrackOutput(track: try await lateAsset.loadTracks(withMediaType: .audio)[0], outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM])
+    listen.add(ears); precondition(listen.startReading()); let begin = ears.copyNextSampleBuffer()!.presentationTimeStamp.seconds; precondition(abs(begin - 0.5) < 0.05, "late sound begins at \(begin)"); listen.cancelReading()
+
+    // A file that can't be read any more is a failure, not an end.
+    let gone = AVURLAsset(url: late), lost = try AVAssetReader(asset: gone), none = AVAssetReaderTrackOutput(track: try await gone.loadTracks(withMediaType: .video)[0], outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]); lost.add(none)
+    try FileManager.default.removeItem(at: late)
+    if lost.startReading() { precondition(none.copyNextSampleBuffer() == nil) }
+    precondition(lost.status == .failed && lost.error != nil, "a lost file: \(lost.status.rawValue)")
   }
 }

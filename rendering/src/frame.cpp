@@ -10,6 +10,7 @@
 #include "include/core/SkRRect.h"
 #include "include/core/SkRegion.h"
 #include "include/utils/SkNWayCanvas.h"
+#include "src/core/SkAnalyticEdge.h"
 #include "src/core/SkBlitter.h"
 #include "src/core/SkCanvasPriv.h"
 #include "src/core/SkImageFilter_Base.h"
@@ -29,6 +30,7 @@
 #define FILL_PATH _ZN6SkScan11AAAFillPathERK9SkPathRawP9SkBlitterRK7SkIRectS7_b
 #define JOIN(a, b) a##b
 #define NAME(a, b) JOIN(a, b)
+#define SET_LINE _ZN14SkAnalyticEdge7setLineERK7SkPointS2_
 extern "C" void NAME(__real_, FILL_PATH)(const SkPathRaw &, SkBlitter *, const SkIRect &, const SkIRect &, bool);
 
 namespace {
@@ -81,6 +83,70 @@ struct Shorter {
         return true;
     }
 };
+// Only what a strip can show of a shape. Skia sorts all of a shape's lines, and every strip would do so again. What lies above or
+// below the strip only has to stay there, so all points of it but the ends are left out.
+struct Near {
+    std::vector<SkPoint> points;
+    std::vector<SkPathVerb> verbs;
+    std::vector<float> conics;
+    SkPathRaw path;
+
+    bool make(const SkPathRaw &whole, const SkIRect &box, const SkIRect &clip) {
+        const float top = (float)clip.top() - 2, bottom = (float)clip.bottom() + 2;
+        // Narrow ones get a mask instead of rows.
+        if (whole.verbs().size() <= 64 || box.width() <= 32 || ((float)box.top() > top - 64 && (float)box.bottom() < bottom + 64)) return false;
+        points.reserve(whole.points().size()), verbs.reserve(whole.verbs().size());
+        SkPoint first = {0, 0}, last = {0, 0};
+        bool open = false, there = false;  // there: `last` is in the new path
+        auto begin = [&] {
+            if (!there) points.push_back(last), verbs.push_back(open ? SkPathVerb::kLine : SkPathVerb::kMove);
+            open = there = true;
+        };
+        auto away = [&](float high, float low) { return low <= top || high >= bottom; };
+        auto line = [&](SkPoint to) {
+            if (to == last) return;
+            if (away(std::min(last.y(), to.y()), std::max(last.y(), to.y()))) there = false;
+            else begin(), points.push_back(to), verbs.push_back(SkPathVerb::kLine);
+            last = to;
+        };
+        auto close = [&] {
+            line(first);
+            if (open) verbs.push_back(SkPathVerb::kClose);
+            open = there = false;
+        };
+        const SkPoint *p = whole.points().data();
+        const float *w = whole.conics().data();
+        for (const SkPathVerb v : whole.verbs()) {
+            int n = 0;
+            switch (v) {
+            case SkPathVerb::kMove: close(); first = last = *p++; continue;
+            case SkPathVerb::kLine: line(*p++); continue;
+            case SkPathVerb::kClose: close(); continue;
+            case SkPathVerb::kQuad: case SkPathVerb::kConic: n = 2; break;
+            case SkPathVerb::kCubic: n = 3; break;
+            }
+            float high = last.y(), low = high;
+            for (int i = 0; i < n; i++) high = std::min(high, p[i].y()), low = std::max(low, p[i].y());
+            if (away(high, low)) {
+                there = false;
+            } else {
+                begin();
+                points.insert(points.end(), p, p + n), verbs.push_back(v);
+                if (v == SkPathVerb::kConic) conics.push_back(*w);
+            }
+            if (v == SkPathVerb::kConic) w++;
+            last = p[n - 1], p += n;
+        }
+        close();
+        points.resize(whole.points().size(), last);  // Skia draws crossings another way when there are many points
+        path = whole;
+        path.fPoints = points, path.fVerbs = verbs, path.fConics = conics;
+        return true;
+    }
+};
+// The row where the edges of a shape begin at the earliest. Skia follows each long line from its top, row by row, also far above the
+// strip. This takes it to the place where it would be by then.
+thread_local int first_row = INT_MIN;
 class Repeating final : public SkBlitter {
 public:
     Repeating(SkBlitter *to, const Shorter &s, const SkIRect &clip, bool in_order) : to_(to), row_(s.row), more_(s.more), top_(std::max(s.row, clip.top())), bottom_(std::min(s.row + s.more + 1, clip.bottom())), in_order_(in_order) {}
@@ -123,23 +189,45 @@ private:
 };
 }  // namespace
 
+extern "C" bool NAME(__real_, SET_LINE)(SkAnalyticEdge *, const SkPoint &, const SkPoint &);
+extern "C" bool NAME(__wrap_, SET_LINE)(SkAnalyticEdge *e, const SkPoint &a, const SkPoint &b) {
+    if (!NAME(__real_, SET_LINE)(e, a, b)) return false;
+    if (first_row == INT_MIN) return true;
+    const SkFixed top = first_row * SK_Fixed1;
+    if (e->fUpperY >= top) return true;
+    if (e->fLowerY <= top) return false;
+    // To the next whole row at once, and then in whole steps
+    const SkFixed whole = (e->fUpperY + 0xffff) & ~0xffff;
+    e->fX = e->fUpperX = (SkFixed)(e->fUpperX + ((int64_t)e->fDX * (whole - e->fUpperY) >> 16) + (int64_t)e->fDX * ((top - whole) >> 16));
+    e->fY = e->fUpperY = top;
+    return true;
+}
+static void fill_near(const SkPathRaw &path, SkBlitter *blitter, const SkIRect &box, const SkIRect &clip, bool rows) {
+    if (Shorter shorter; !path.isKnownToBeConvex() && shorter.make(path, box)) {
+        Repeating all(blitter, shorter, clip, rows);
+        SkIRect part = box;
+        part.fBottom = std::min(box.bottom() - shorter.more, all.end(clip.bottom()));
+        first_row = clip.top() <= shorter.row ? clip.top() : clip.top() <= shorter.row + shorter.more ? shorter.row : clip.top() - shorter.more;
+        if (part.fBottom > part.fTop) NAME(__real_, FILL_PATH)(shorter.path, &all, part, part, rows);
+        return;
+    }
+    // Not on beyond the clip. Narrow ones get a mask, which would look at the size.
+    SkIRect part = box;
+    if (box.width() > 32) part.fBottom = std::min(box.bottom(), clip.bottom()), first_row = clip.top();
+    if (part.fBottom > part.fTop) NAME(__real_, FILL_PATH)(path, blitter, part, part, rows);
+}
 extern "C" void NAME(__wrap_, FILL_PATH)(const SkPathRaw &path, SkBlitter *blitter, const SkIRect &box, const SkIRect &clip, bool rows) {
     // Beyond about 8,000 pixels, Skia's edges lose their way unless it cuts the shape.
     const SkIRect most = SkIRect::MakeLTRB(-4000, -4000, 7000, 7000);
     if (path.isInverseFillType() || !most.contains(box)) { NAME(__real_, FILL_PATH)(path, blitter, box, clip, rows); return; }
     SkRectClipBlitter inside;
     if (!clip.contains(box)) inside.init(blitter, clip), blitter = &inside;
-    if (Shorter shorter; !path.isKnownToBeConvex() && shorter.make(path, box)) {
-        Repeating all(blitter, shorter, clip, rows);
-        SkIRect part = box;
-        part.fBottom = std::min(box.bottom() - shorter.more, all.end(clip.bottom()));
-        if (part.fBottom > part.fTop) NAME(__real_, FILL_PATH)(shorter.path, &all, part, part, rows);
-        return;
+    if (Near near; near.make(path, box, clip)) {
+        fill_near(near.path, blitter, box, clip, rows);
+    } else {
+        fill_near(path, blitter, box, clip, rows);
     }
-    // Not on beyond the clip. Narrow ones get a mask, which would look at the size.
-    SkIRect part = box;
-    if (box.width() > 32) part.fBottom = std::min(box.bottom(), clip.bottom());
-    if (part.fBottom > part.fTop) NAME(__real_, FILL_PATH)(path, blitter, part, part, rows);
+    first_row = INT_MIN;
 }
 
 // ---------------------------------------------------------------- threads
@@ -148,11 +236,12 @@ class Pool {
 public:
     static thread_local bool inside, yields;
     static Pool &shared() { static Pool &p = *new Pool; return p; }
-    // Several threads can each have a job at a time. From inside a job, `work` is done alone.
+    // Several threads can each have a job at a time. From inside a job or a step, `work` is done alone, unless the step may be `split`:
+    // then cores with nothing else to do join in. Nobody can wait in a circle, as such a step waits only for the parts of its own job.
     void run(int count, const std::function<void(int)> &work) {
-        if (count < 2 || threads_ == 0 || inside) { for (int i = 0; i < count; i++) work(i); return; }
+        if (count < 2 || threads_ == 0 || (inside && !splits)) { for (int i = 0; i < count; i++) work(i); return; }
         // One that can wait leaves most cores to the frames.
-        Job job{&work, count, yields ? std::max(1, threads_ / 3) : threads_};
+        Job job{&work, count, yields ? std::max(1, threads_ / 3) : threads_, splits};
         {
             std::lock_guard<std::mutex> hold(lock_);
             // Those that can't wait come first.
@@ -166,12 +255,85 @@ public:
         done_.wait(hold, [&] { return job.joined == 0; });
     }
 
+    // Things to do of which some wait for others. Each only for those that were added before it.
+    struct Steps {
+        struct Step { std::function<void()> work; bool split; std::vector<int> next; int waits = 0, rank = 0; };
+        std::vector<Step> all;
+        int add(std::function<void()> work, std::vector<int> after, bool split = false) {
+            const int i = (int)all.size();
+            std::sort(after.begin(), after.end());
+            after.erase(std::unique(after.begin(), after.end()), after.end());
+            all.push_back({std::move(work), split, {}, (int)after.size()});
+            for (int a : after) all[a].next.push_back(i);
+            return i;
+        }
+    };
+    // Each begins as soon as it can. First come those that the longest row of others waits for.
+    void run(Steps &steps) {
+        auto &all = steps.all;
+        for (int i = (int)all.size() - 1; i >= 0; i--) for (int n : all[i].next) all[i].rank = std::max(all[i].rank, all[n].rank + 1);
+        if (all.size() < 2 || threads_ == 0 || inside) {
+            for (auto &s : all) s.work();
+            return;
+        }
+        Graph g{&all, {}, 0, 0, yields ? std::max(1, threads_ / 3) : threads_};
+        for (int i = 0; i < (int)all.size(); i++) if (!all[i].waits) g.ready.push_back(i);
+        std::stable_sort(g.ready.begin(), g.ready.end(), [&](int a, int b) { return all[a].rank < all[b].rank; });
+        std::unique_lock<std::mutex> hold(lock_);
+        graphs_.push_back(&g);
+        wake_.notify_all();
+        for (;;) {
+            if (!g.ready.empty()) { step(g, hold); continue; }
+            if (g.done == (int)all.size()) break;
+            Job *part = nullptr;
+            for (Job *j : jobs_) if (j->of == &g && open(*j)) { part = j; break; }
+            if (part) join(*part, hold); else wake_.wait(hold);
+        }
+        std::erase(graphs_, &g);
+        done_.wait(hold, [&] { return g.joined == 0; });
+    }
+
 private:
+    struct Graph {
+        std::vector<Steps::Step> *all;
+        std::vector<int> ready;  // the last is next
+        int done, joined, most;
+    };
     struct Job {
         const std::function<void(int)> *work;
-        int count, most, joined = 0;
+        int count, most;
+        Graph *of;  // whose step this is a part of
+        int joined = 0;
         std::atomic<int> next{0};
     };
+    static bool open(const Job &j) { return j.next < j.count && j.joined < j.most; }
+    void step(Graph &g, std::unique_lock<std::mutex> &hold) {
+        auto &all = *g.all;
+        const int i = g.ready.back();
+        g.ready.pop_back();
+        hold.unlock();
+        {
+            const bool was = std::exchange(inside, true);
+            Graph *const before = std::exchange(splits, all[i].split ? &g : nullptr);
+            all[i].work();
+            inside = was, splits = before;
+        }
+        hold.lock();
+        size_t more = 0;
+        for (int n : all[i].next) if (--all[n].waits == 0) {
+            g.ready.insert(std::upper_bound(g.ready.begin(), g.ready.end(), n, [&](int a, int b) { return all[a].rank < all[b].rank; }), n);
+            more++;
+        }
+        if (++g.done == (int)all.size() || more > 1) wake_.notify_all();
+        else if (more && g.ready.size() > 1) wake_.notify_all();
+    }
+    void join(Job &job, std::unique_lock<std::mutex> &hold) {
+        job.joined++;
+        hold.unlock();
+        help(job);
+        hold.lock();
+        if (--job.joined == 0) done_.notify_all();
+    }
     Pool() {
         const int most = std::clamp((int)std::thread::hardware_concurrency(), 1, 8);
         for (int i = 1; i < most; i++) {
@@ -180,32 +342,36 @@ private:
                 std::unique_lock<std::mutex> hold(lock_);
                 for (;;) {
                     Job *job = nullptr;
+                    Graph *graph = nullptr;
                     wake_.wait(hold, [&] {
-                        for (Job *j : jobs_) if (j->next < j->count && j->joined < j->most) { job = j; return true; }
+                        for (Job *j : jobs_) if (open(*j)) { job = j; return true; }
+                        for (Graph *g : graphs_) if (!g->ready.empty() && g->joined < g->most) { graph = g; return true; }
                         return false;
                     });
-                    job->joined++;
-                    hold.unlock();
-                    help(*job);
-                    hold.lock();
-                    if (--job->joined == 0) done_.notify_all();
+                    if (job) { join(*job, hold); continue; }
+                    graph->joined++;
+                    step(*graph, hold);
+                    if (--graph->joined == 0) done_.notify_all();
                 }
             }).detach();
             threads_++;
         }
     }
     static void help(Job &job) {
-        const bool was = inside;
-        inside = true;
+        const bool was = std::exchange(inside, true);
+        Graph *const before = std::exchange(splits, nullptr);
         for (int i; (i = job.next.fetch_add(1)) < job.count;) (*job.work)(i);
-        inside = was;
+        inside = was, splits = before;
     }
+    static thread_local Graph *splits;  // set in a step that may share its work
+    std::vector<Graph *> graphs_;
     std::mutex lock_;
     std::condition_variable wake_, done_;
     std::vector<Job *> jobs_;
     int threads_ = 0;
 };
 thread_local bool Pool::inside = false, Pool::yields = false;
+thread_local Pool::Graph *Pool::splits = nullptr;
 
 // What one thread does alone. The parts of a parallel job count as that job.
 #define TRACE(name, ...) Trace name; if (Trace::limit() >= 0 && !Pool::inside) name.begin(__VA_ARGS__)
@@ -352,11 +518,12 @@ private:
 
 void in_parallel(int count, const std::function<void(int)> &work) { Pool::shared().run(count, work); }
 void sr_thread_yields(bool yields) { Pool::yields = yields; }
-void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key) {
+void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key, const void *cache) {
     auto d = sk_make_sp<LiveDrawable>();
     d->draw = std::move(draw);
     d->area = d->whole = area;
     d->key = key;
+    d->cache = cache;
     canvas->drawDrawable(d.get());
 }
 void draw_whole(SkCanvas *canvas, sk_sp<SkPicture> p) {
@@ -408,12 +575,53 @@ sk_sp<SkImage> solid_part(const sk_sp<SkImage> &image, const SkIRect &r) {
 }  // namespace
 
 // ----------------------------------------------------------------- canvas
+namespace {
+// erase: clears what this one leaves out, if there is a way. leaves: whether all of a rectangle in its coordinates stays, if that is known.
+struct Clip { SkM44 matrix; std::function<void(SkCanvas *)> apply, erase; std::function<bool(const SkRect &)> leaves; };
+// What a LiveDrawable draws on right now, as long as nothing has been saved or clipped since.
+struct Reading { const SkCanvas *canvas = nullptr; int saves = 0; const std::vector<Clip> *clips = nullptr; SkBitmap pixels; };
+thread_local const Reading *g_reading = nullptr;
+const Reading *reading(const SkCanvas *c) { return g_reading && g_reading->canvas == c && g_reading->saves == c->getSaveCount() ? g_reading : nullptr; }
+}  // namespace
+bool clip_leaves(SkCanvas *canvas, const SkIRect &r) {
+    const Reading *now = reading(canvas);
+    if (!now || !canvas->getDeviceClipBounds().contains(r)) return false;
+    for (const Clip &c : *now->clips) {
+        const SkMatrix m = c.matrix.asM33();
+        const auto back = m.invert();
+        if (!c.leaves || !m.isScaleTranslate() || !back || !c.leaves(back->mapRect(SkRect::Make(r.makeOutset(1, 1))))) return false;
+    }
+    return true;
+}
+void draw_clipped(SkCanvas *canvas, const SkImage *image, SkIPoint at, const SkPaint *paint) {
+    const auto draw = [&](SkCanvas *c) {
+        c->resetMatrix();
+        c->drawImage(image, (float)at.x(), (float)at.y(), SkSamplingOptions(), paint);
+    };
+    const Reading *now = reading(canvas);
+    SkIRect r = SkIRect::MakePtSize(at, image->dimensions());
+    if (!r.intersect(canvas->getDeviceClipBounds())) return;
+    constexpr int kRows = 64;
+    const int first = r.top() / kRows, count = (r.bottom() + kRows - 1) / kRows - first;
+    if (!now || count < 2 || (int64_t)r.width() * r.height() < 20000) {
+        SkAutoCanvasRestore back(canvas, true);
+        draw(canvas);
+        return;
+    }
+    in_parallel(count, [&](int i) {
+        SkCanvas c(now->pixels, canvas->getBaseProps());
+        c.clipIRect(SkIRect::MakeLTRB(r.left(), (first + i) * kRows, r.right(), (first + i + 1) * kRows));
+        for (const Clip &clip : *now->clips) c.setMatrix(clip.matrix), clip.apply(&c);
+        draw(&c);
+    });
+}
+
 class FrameCanvas final : public SkNWayCanvas {
 public:
     // `fresh`: the pixels from before don't count.
     // `own`: the surface is new, and nobody else has it.
     // `old`: with old contents, though it should be clear. Each strip clears its rows before it draws there for the first time.
-    explicit FrameCanvas(sk_sp<SkSurface> s, bool fresh = false, bool own = false, bool old = false) : SkNWayCanvas(s->width(), s->height()), surface_(std::move(s)), fresh_(fresh), untouched_(own), own_(own), old_(old ? (size_t)(surface_->height() + kStrip - 1) / kStrip : 0, true) { start(); }
+    explicit FrameCanvas(sk_sp<SkSurface> s, bool fresh = false, bool own = false, bool old = false) : SkNWayCanvas(s->width(), s->height()), surface_(std::move(s)), fresh_(fresh), untouched_(own), own_(own), old_(old ? (size_t)(surface_->height() + kStrip - 1) / kStrip : 0, true) { drawn_.list = true; start(); }
     // `whole`: not only what used() says is needed, if that is a small part.
     void flush(bool whole = true) {
         if (layers_) return;  // comes when the layer is complete
@@ -431,7 +639,6 @@ public:
 
 private:
     using Base = SkNWayCanvas;
-    struct Clip { SkM44 matrix; std::function<void(SkCanvas *)> apply, erase; };  // erase: clears what this one leaves out, if there is a way
     struct Level { SkM44 matrix; size_t clips; bool layer, fades = false; };
 
     // ---- the state, to go on with it on another canvas
@@ -440,8 +647,9 @@ private:
         auto clips = [&](size_t end) { for (; at < end; at++) { to->setMatrix(clips_[at].matrix); clips_[at].apply(to); } };
         if (levels) for (auto &l : levels_) { clips(l.clips); to->setMatrix(l.matrix); to->save(); }
         clips(clips_.size());
-        to->setMatrix(closing_ ? closing_->matrix : this->getLocalToDevice());
+        to->setMatrix(matrix_here());
     }
+    SkM44 matrix_here() const { return closing_ ? closing_->matrix : this->getLocalToDevice(); }
     void start() {
         SkCanvas *c = recorder_.beginRecording(SkRect::MakeIWH(surface_->width(), surface_->height()), &drawn_);
         replay(c, true);
@@ -468,14 +676,25 @@ private:
     // Strips have fixed places, so that the number of cores can't change a pixel.
     // They are low, so that layers in them stay in a core's own memory. Without layers, two are drawn at once.
     static constexpr int kStrip = 96;
-    struct Part { sk_sp<SkDrawable> calls; SkIRect area; bool layers; };
+    struct Part {
+        sk_sp<SkDrawable> calls;
+        SkIRect area;
+        bool layers;
+        std::shared_ptr<std::vector<SkRect>> each = nullptr;  // where each thing in it is drawn
+        bool touches(const SkIRect &r) const {
+            if (!SkIRect::Intersects(area, r)) return false;
+            if (!each) return true;
+            const SkRect in = SkRect::Make(r).makeOutset(1, 1);
+            return std::any_of(each->begin(), each->end(), [&](const SkRect &e) { return e.intersects(in); });
+        }
+    };
     void finish() {
         removeAll();
         TRACE(trace, "finish the recording");
         // As a drawable, because a picture would hold only the calls that a Prepared makes, not itself.
         sk_sp<SkDrawable> p = recorder_.finishRecordingAsDrawable();
         SkIRect area = drawn_.all->roundOut();
-        if (p && area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) waiting_.push_back({std::move(p), area, in_layers_}), touched(area);
+        if (p && area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) waiting_.push_back({std::move(p), area, in_layers_, drawn_.each}), touched(area);
         in_layers_ = false;
     }
     // What comes next hides all pixels here, so what waits needn't be drawn there.
@@ -507,8 +726,9 @@ private:
         return r.makeInset(1 / std::max(1e-6f, std::fabs(m.getScaleX())), 1 / std::max(1e-6f, std::fabs(m.getScaleY())));
     }
     // What is left of an area for one of the recordings that wait.
-    SkIRect uncovered(SkIRect r, size_t part) const {
-        for (const Cover &c : covers_) {
+    SkIRect uncovered(SkIRect r, size_t part, size_t covers) const {
+        for (size_t i = 0; i < covers; i++) {
+            const Cover &c = covers_[i];
             if (part >= c.before || !SkIRect::Intersects(c.area, r)) continue;
             const bool rows = c.area.top() <= r.top() && c.area.bottom() >= r.bottom(), columns = c.area.left() <= r.left() && c.area.right() >= r.right();
             if (rows && columns) return SkIRect::MakeEmpty();
@@ -520,11 +740,11 @@ private:
         return r;
     }
     bool is_old(int strip) const { return !old_.empty() && old_[strip]; }
-    void clear_strip(const SkPixmap &all, int strip) {
+    void clear_strip(const SkPixmap &all, int strip, size_t covers) {
         const int top = strip * kStrip, bottom = std::min(all.height(), top + kStrip);
         // Not what something solid fills next.
         SkIRect solid = SkIRect::MakeEmpty();
-        for (const Cover &c : covers_) if (c.area.top() <= top && c.area.bottom() >= bottom && c.area.width() > solid.width()) solid = c.area;
+        for (size_t i = 0; i < covers; i++) if (const SkIRect &a = covers_[i].area; a.top() <= top && a.bottom() >= bottom && a.width() > solid.width()) solid = a;
         for (int y = top; y < bottom; y++) {
             if (solid.left() > 0 || solid.isEmpty()) std::memset(all.writable_addr32(0, y), 0, (size_t)(solid.isEmpty() ? all.width() : solid.left()) * 4);
             if (!solid.isEmpty() && solid.right() < all.width()) std::memset(all.writable_addr32(solid.right(), y), 0, (size_t)(all.width() - solid.right()) * 4);
@@ -558,23 +778,67 @@ private:
         if (all.size() < 3) for (auto &s : all) draw(*s, true);
         else in_parallel((int)all.size(), [&](int i) { draw(*all[i], false); });
     }
-    // Draws all that waits in the strips with some of these rows. Each strip knows how far it is.
+    // Draws all that waits in the strips with some of these rows, and all that reads pixels. Each strip knows how far it is.
+    // A strip is drawn up to the next one that reads its pixels, waits for that, and goes on. Strips far from it needn't wait.
     // `clear`: also strips where nothing is drawn, if they hold old contents.
     void play(int top, int bottom, bool clear = true) {
-        const int first = std::max(0, top) / kStrip, last = (std::min(bottom, surface_->height()) + kStrip - 1) / kStrip;
-        played_.resize((surface_->height() + kStrip - 1) / kStrip);
-        auto rows = [](int strip, int count = 1) { return SkIRect::MakeLTRB(INT_MIN / 2, strip * kStrip, INT_MAX / 2, (strip + count) * kStrip); };
-        struct Rows { int first, count; bool layers; };
-        std::vector<Rows> strips;
+        const int count = (surface_->height() + kStrip - 1) / kStrip, first = std::max(0, top) / kStrip, last = (std::min(bottom, surface_->height()) + kStrip - 1) / kStrip;
+        played_.resize(count);
+        std::vector<Reader> readers = std::move(readers_);
+        readers_.clear();
+        // What a strip draws in one step. `covers`: how many of them count. Those that come after something that reads must not hide what it sees.
+        struct Rows { int first, count; size_t from, to, covers; };
+        std::vector<Rows> rows;
+        std::vector<std::pair<bool, int>> order;  // steps: whether it reads, and which one it is
+        std::vector<std::vector<int>> after;
+        auto within = [](int strip, int count = 1) { return SkIRect::MakeLTRB(INT_MIN / 2, strip * kStrip, INT_MAX / 2, (strip + count) * kStrip); };
+        struct State { size_t to; std::vector<int> before, readers; bool cleared = false; };  // the steps that drew up to `to`, and what has read there since
+        std::vector<State> state(count);
+        for (int i = 0; i < count; i++) state[i].to = played_[i];
         SkIRect all_drawn = SkIRect::MakeEmpty();
-        for (int i = first; i < last; i++) {
-            bool any = clear && is_old(i), layers = false;
-            for (size_t k = played_[i]; k < waiting_.size(); k++) if (SkIRect::Intersects(waiting_[k].area, rows(i))) any = true, layers |= waiting_[k].layers, all_drawn.join(waiting_[k].area);
-            if (!any) played_[i] = waiting_.size();
-            else if (i % 2 && !strips.empty() && strips.back().first == i - 1 && !layers && !strips.back().layers && played_[i - 1] == played_[i]) strips.back().count = 2;
-            else strips.push_back({i, 1, layers});
+        bool pair = false;  // whether the last step can take one more strip
+        auto go_on = [&](int i, size_t to, size_t covers, bool clear, bool alone) {
+            State &s = state[i];
+            if (to <= s.to && !(clear && is_old(i) && !s.cleared)) return;
+            bool any = clear && is_old(i) && !s.cleared, layers = false;
+            for (size_t k = s.to; k < to; k++) if (SkIRect::Intersects(waiting_[k].area, within(i))) any = true, layers |= waiting_[k].layers, all_drawn.join(waiting_[k].area);
+            s.before.insert(s.before.end(), s.readers.begin(), s.readers.end());
+            s.readers.clear();
+            if (any) {
+                s.cleared = true;
+                const bool plain = alone && !layers && s.before.empty();
+                if (plain && pair && i % 2 && rows.back().first == i - 1 && rows.back().count == 1 && rows.back().from == s.to) rows.back().count = 2;
+                else {
+                    order.push_back({false, (int)rows.size()});
+                    rows.push_back({i, 1, s.to, std::max(s.to, to), covers});
+                    after.push_back(std::move(s.before));
+                }
+                s.before = {(int)order.size() - 1};
+                pair = plain;
+            }
+            s.to = std::max(s.to, to);
+        };
+        std::stable_sort(readers.begin(), readers.end(), [](const Reader &a, const Reader &b) { return a.at < b.at; });
+        std::vector<int> step_of(readers.size());
+        for (size_t r = 0; r < readers.size(); r++) {
+            const Reader &reader = readers[r];
+            const size_t covers = (size_t)(std::find_if(covers_.begin(), covers_.end(), [&](const Cover &c) { return c.before >= reader.at; }) - covers_.begin());
+            std::vector<int> waits;
+            const int from = reader.area.top() / kStrip, to = (reader.area.bottom() - 1) / kStrip;
+            for (int i = from; i <= to; i++) {
+                go_on(i, reader.at, covers, true, false);
+                waits.insert(waits.end(), state[i].before.begin(), state[i].before.end());
+            }
+            for (size_t q = 0; q < r; q++) if (reader.meets(readers[q])) waits.push_back(step_of[q]);
+            step_of[r] = (int)order.size();
+            for (int i = from; i <= to; i++) state[i].readers.push_back(step_of[r]);
+            order.push_back({true, (int)r});
+            after.push_back(std::move(waits));
         }
-        if (strips.empty()) return;
+        pair = false;
+        for (int i = first; i < last; i++) go_on(i, waiting_.size(), covers_.size(), clear, true);
+        for (int i = 0; i < count; i++) played_[i] = state[i].to;
+        if (order.empty()) return;
         prepare();
         untouched_ = false;
         used_.join(all_drawn);
@@ -587,29 +851,50 @@ private:
         SkPixmap all;
         const bool in_strips = surface_->peekPixels(&all);
         const SkSurfaceProps props = surface_->props();
-        TRACE(trace, "%d strips, %d x %d", (int)strips.size(), all_drawn.width(), all_drawn.height());
+        SkBitmap pixels;
+        if (in_strips) pixels.installPixels(all);
+        TRACE(trace, "%d strips and %d that read, %d x %d", (int)rows.size(), (int)readers.size(), all_drawn.width(), all_drawn.height());
         auto draw = [&](const Rows &strip, SkCanvas *c) {
             const auto began = trace.on() ? Trace::Clock::now() : Trace::Clock::time_point();
-            for (int i = 0; i < strip.count; i++) if (is_old(strip.first + i)) clear_strip(all, strip.first + i);
+            for (int i = 0; i < strip.count; i++) if (is_old(strip.first + i)) clear_strip(all, strip.first + i, strip.covers);
             if (trace.on()) trace.clearing += (Trace::Clock::now() - began).count();
-            for (size_t k = played_[strip.first]; k < waiting_.size(); k++) {
+            for (size_t k = strip.from; k < strip.to; k++) {
                 SkIRect area = waiting_[k].area;
-                if (!area.intersect(rows(strip.first, strip.count)) || (area = uncovered(area, k)).isEmpty()) continue;
+                if (!area.intersect(within(strip.first, strip.count)) || (area = uncovered(area, k, strip.covers)).isEmpty()) continue;
                 SkAutoCanvasRestore back(c, true);
                 c->clipIRect(area);
                 waiting_[k].calls->draw(c);
             }
-            for (int i = 0; i < strip.count; i++) played_[strip.first + i] = waiting_.size();
             if (trace.on()) trace.work += (Trace::Clock::now() - began).count();
         };
-        if (in_strips) in_parallel((int)strips.size(), [&](int n) {
-            SkBitmap pixels;
-            pixels.installPixels(all);
-            Strip c(pixels, props);
-            draw(strips[n], &c);
-        });
-        else for (const Rows &strip : strips) draw(strip, surface_->getCanvas());
-        if (trace.on()) { char s[80]; std::snprintf(s, sizeof s, ", %.2f ms of work, %.2f to clear", trace.work / 1e6, trace.clearing / 1e6); trace.note(s); }
+        const bool exact = g_exact_pictures;
+        auto look = [&](const Reader &r) {
+            const auto began = trace.on() ? Trace::Clock::now() : Trace::Clock::time_point();
+            const bool was = std::exchange(g_exact_pictures, exact);
+            SkCanvas c(pixels, props);
+            for (const Clip &clip : r.clips) c.setMatrix(clip.matrix), clip.apply(&c);
+            c.setMatrix(r.matrix);
+            const Reading here{&c, c.getSaveCount(), &r.clips, pixels}, *before = std::exchange(g_reading, &here);
+            r.what->draw(&c);
+            g_reading = before;
+            g_exact_pictures = was;
+            if (trace.on()) trace.reading += (Trace::Clock::now() - began).count();
+        };
+        if (!in_strips) for (const Rows &strip : rows) draw(strip, surface_->getCanvas());  // then nothing waits that reads
+        else {
+            Pool::Steps steps;
+            for (size_t i = 0; i < order.size(); i++) {
+                const auto [reads, which] = order[i];
+                if (reads) steps.add([&look, &r = readers[which]] { look(r); }, std::move(after[i]), true);
+                else steps.add([&draw, &pixels, &props, &strip = rows[which]] { Strip c(pixels, props); draw(strip, &c); }, std::move(after[i]));
+            }
+            Pool::shared().run(steps);
+        }
+        if (trace.on()) {
+            char s[120];
+            std::snprintf(s, sizeof s, ", %.2f ms of work, %.2f to clear, %.2f to read", trace.work / 1e6, trace.clearing / 1e6, trace.reading / 1e6);
+            trace.note(s);
+        }
         if (Trace::with_calls() && trace.so_far() * 4 > Trace::limit()) for (auto &p : waiting_) trace.list_calls(p.calls.get(), surface_->width(), surface_->height());
     }
     // With the pixels in reach, and everything before it drawn. `area`: where it reads and draws, in pixels. Strips without a part of
@@ -630,6 +915,31 @@ private:
         draw(c);
         c->restoreToCount(count);
         c->restore();
+    }
+
+    // ---- what reads pixels
+    // It waits until the pixels are needed. By then, all that is drawn next to it is known, see `play`.
+    struct Reader {
+        sk_sp<LiveDrawable> what;
+        SkIRect area;  // that it reads and draws in
+        std::vector<Clip> clips;
+        SkM44 matrix;
+        size_t at;  // comes before this one of the recordings that wait
+        bool meets(const Reader &o) const { return SkIRect::Intersects(area, o.area) || (what->cache && what->cache == o.what->cache); }
+    };
+    void read_later(sk_sp<LiveDrawable> what, const SkM44 &matrix, const SkRect &exact) {
+        const SkRect outer = exact.makeOutset(2, 2);
+        SkIRect area = SkIRect::MakeWH(surface_->width(), surface_->height());
+        if (!outer.intersects(SkRect::Make(area)) || !area.intersect(outer.roundOut())) return;
+        finish();
+        Reader r{std::move(what), area, clips_, matrix, 0};
+        // As early as it can be: after the last recording that draws there, and after others that read there.
+        for (const Reader &o : readers_) if (r.meets(o)) r.at = std::max(r.at, o.at);
+        for (size_t k = waiting_.size(); k > r.at; k--) if (waiting_[k - 1].touches(area)) { r.at = k; break; }
+        readers_.push_back(std::move(r));
+        untouched_ = false;
+        used_.join(area), touched(area);
+        start();
     }
 
     // ---- a faded group with a backdrop further inside, which begins as a copy of what is behind it. It is drawn
@@ -684,11 +994,11 @@ private:
         start();
         return waiting_.empty();
     }
-    void take(sk_sp<SkSurface> pixels) {
-        surface_ = std::move(pixels);
-        old_.clear();
+    void take(FrameCanvas &from) {
+        surface_ = from.surface_;
+        old_ = std::move(from.old_);
         untouched_ = false;
-        used_ = SkIRect::MakeWH(surface_->width(), surface_->height());
+        used_ = from.used_;
         SkPictureRecorder erase;
         SkRTreeFactory bounds;
         SkCanvas *c = erase.beginRecording(SkRect::Make(used_), &bounds);
@@ -699,7 +1009,7 @@ private:
             c->restore();
         }
         finish();
-        if (!clips_.empty()) waiting_.push_back({erase.finishRecordingAsDrawable(), used_, false});
+        if (!clips_.empty() && !used_.isEmpty()) waiting_.push_back({erase.finishRecordingAsDrawable(), used_, false});
         start();
     }
 
@@ -726,7 +1036,14 @@ private:
         if (!own || !surface_->peekPixels(&from) || !own->peekPixels(&to)) return;
         if (SkIRect part = area; part.intersect(from.bounds())) {
             SkPixmap piece;
-            if (from.extractSubset(&piece, part)) piece.readPixels(to.info(), to.writable_addr(), to.rowBytes(), std::min(area.left() - part.left(), 0), std::min(area.top() - part.top(), 0));
+            if (from.extractSubset(&piece, part) && to.extractSubset(&to, part.makeOffset(-area.topLeft()))) {
+                constexpr int kRows = 64;
+                in_parallel((part.height() + kRows - 1) / kRows, [&](int i) {
+                    SkPixmap a, b;
+                    const SkIRect rows = SkIRect::MakeLTRB(0, i * kRows, part.width(), std::min(part.height(), (i + 1) * kRows));
+                    if (piece.extractSubset(&a, rows) && to.extractSubset(&b, rows)) a.readPixels(b);
+                });
+            }
         }
         FrameCanvas inside(own, false, false);
         inside.translate(-(float)area.left(), -(float)area.top());
@@ -738,8 +1055,11 @@ private:
         if (!shaded) return;
         SkPaint paint = outer_.paint;
         paint.setImageFilter(nullptr);
-        c->setMatrix(SkM44());
-        c->drawImage(shaded, (float)where.x(), (float)where.y(), SkSamplingOptions(), &paint);
+        SkBitmap pixels;
+        pixels.installPixels(from);
+        const Reading here{c, c->getSaveCount(), &clips_, pixels}, *before = std::exchange(g_reading, &here);
+        draw_clipped(c, shaded.get(), where, &paint);
+        g_reading = before;
     }
     void end_layer(const SkM44 &matrix, bool backdrop) {
         removeAll();
@@ -770,11 +1090,24 @@ private:
         const bool known = !(outer_.flags & SkCanvas::kInitWithPrevious_SaveLayerFlag) && (alone_ || soft || shader || varies) && contents_area(matrix, *contents_.all, &area, &needed, &most);
         if (known) {
             if (area.isEmpty() && !shader) return;
-            const SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};
+            SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};
             bool still = false;
             if (!shader && flat.isScaleTranslate()) {
                 TRACE(looking, "look for its picture");
-                if (auto what = fingerprint([&](SkCanvas *c) { content->draw(c); }, from)) kept = &kept_layer(*what);
+                const auto contents = [&](SkCanvas *c) { content->draw(c); };
+                if (auto what = fingerprint(contents, from)) {
+                    kept = &kept_layer(*what);
+                    if (!kept->image && !from.isZero()) {
+                        // The layer may move while what it shows stays in place, as a header does that follows the scrolling.
+                        const bool first = !kept->frame || kept->frame + 3 < frames_begun();
+                        KeptLayer *fixed = nullptr;
+                        if (auto there = fingerprint(contents, {0, 0}, &area)) fixed = &kept_layer(live_key({1}, *there));
+                        if (fixed && (first || fixed->image)) {
+                            kept->last = from, kept->frame = frames_begun();
+                            kept = fixed, from = {0, 0}, most = area;
+                        }
+                    }
+                }
             }
             if (kept) {
                 const uint64_t now = frames_begun();
@@ -820,8 +1153,8 @@ private:
                 FrameCanvas inside(own, false, true, old);
                 inside.translate(-(float)area.left(), -(float)area.top());
                 content->draw(&inside);
-                inside.flush(kept || take_it);
-                if (take_it) { take(inside.surface()); return; }
+                inside.flush(kept);
+                if (take_it) { take(inside); return; }
                 own = inside.surface();
                 image = own->makeImageSnapshot();
                 if (const SkIRect used = inside.used(); !kept && inside.is_small(used)) {
@@ -985,7 +1318,7 @@ private:
         end_layer(level.matrix, outer_.backdrop);
         closing_ = nullptr;
     }
-    void add(std::function<void(SkCanvas *)> apply, std::function<void(SkCanvas *)> erase = nullptr) { clips_.push_back({this->getLocalToDevice(), std::move(apply), std::move(erase)}); }
+    void add(std::function<void(SkCanvas *)> apply, std::function<void(SkCanvas *)> erase = nullptr, std::function<bool(const SkRect &)> leaves = nullptr) { clips_.push_back({this->getLocalToDevice(), std::move(apply), std::move(erase), std::move(leaves)}); }
     template <class Shape> void add_shape(void (SkCanvas::*clip)(const Shape &, SkClipOp, bool), const Shape &shape, SkClipOp op, bool soft) {
         add([=](SkCanvas *c) { (c->*clip)(shape, op, soft); }, [=](SkCanvas *c) {
             SkPaint clear;
@@ -1001,6 +1334,10 @@ private:
                 clear.setAntiAlias(soft);
                 c->drawPath(path, clear);
             }
+        }, [=](const SkRect &r) {
+            if (op != SkClipOp::kIntersect) return false;
+            if constexpr (std::is_same_v<Shape, SkPath>) return !shape.isInverseFillType() && shape.conservativelyContainsRect(r);
+            else return shape.contains(r);
         });
     }
     void onClipRect(const SkRect &r, SkClipOp op, ClipEdgeStyle e) override { add_shape(&SkCanvas::clipRect, r, op, e == kSoft_ClipEdgeStyle); Base::onClipRect(r, op, e); }
@@ -1066,6 +1403,11 @@ private:
                 if (m) m->mapRect(&area);
                 this->getTotalMatrix().mapRect(&area);
             }
+            SkPixmap pixels;
+            if (area != kAnywhere && surface_->peekPixels(&pixels)) {
+                read_later(sk_ref_sp((LiveDrawable *)d), m ? matrix_here() * SkM44(*m) : matrix_here(), area);
+                return;
+            }
             read([&](SkCanvas *c) { if (m) c->concat(*m); d->draw(c); }, area);
         }
     }
@@ -1074,6 +1416,7 @@ private:
     std::vector<Part> waiting_;   // recordings that some strips haven't drawn yet
     struct Cover { SkIRect area; size_t before; };
     std::vector<Cover> covers_;   // solid areas, and how many recordings come before each
+    std::vector<Reader> readers_;  // that wait to be drawn
     std::vector<size_t> played_;  // for each strip, how many of them it has
     SkPictureRecorder recorder_, layer_;
     KnownBounds drawn_, contents_;  // of recorder_ and layer_

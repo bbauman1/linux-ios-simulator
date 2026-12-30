@@ -5,7 +5,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface UILocalizedIndexedCollation : NSObject
 + (instancetype)currentCollation;
 @property(nonatomic, readonly) NSArray<NSString *> *sectionTitles, *sectionIndexTitles;
-- (NSInteger)sectionForSectionIndexTitleAtIndex:(NSInteger)indexTitleIndex;
+- (NSInteger)sectionForSectionIndexTitleAtIndex:(NSInteger)indexTitleIndex NS_SWIFT_NAME(section(forSectionIndexTitle:));
 - (NSInteger)sectionForObject:(id)object collationStringSelector:(SEL)selector;
 - (NSArray *)sortedArrayFromArray:(NSArray *)array collationStringSelector:(SEL)selector;
 @end

@@ -512,9 +512,6 @@ nonisolated(unsafe) public let kSCDynamicStorePropNetPrimaryService: CFString = 
 nonisolated(unsafe) public let kSCDynamicStorePropNetServiceIDs: CFString = "kSCDynamicStorePropNetServiceIDs"
 nonisolated(unsafe) public let kSCResvLink: CFString = "kSCResvLink"
 nonisolated(unsafe) public let kSCResvInactive: CFString = "kSCResvInactive"
-public func SCCopyLastError() -> CFError { _missing("SCCopyLastError") }
-public func SCError() -> Int32 { _idle(); return 0 }
-public func SCErrorString(_ a: Int32) -> UnsafePointer<CChar> { _missing("SCErrorString") }
 public let kSCStatusOK: Int = 0
 public let kSCStatusFailed: Int = 1001
 public let kSCStatusInvalidArgument: Int = 1002
@@ -535,7 +532,6 @@ public let kSCStatusMaxLink: Int = 3006
 public let kSCStatusReachabilityUnknown: Int = 4001
 public let kSCStatusConnectionNoService: Int = 0
 public let kSCStatusConnectionIgnore: Int = 0
-nonisolated(unsafe) public let kCFErrorDomainSystemConfiguration: CFString = "kCFErrorDomainSystemConfiguration"
 nonisolated(unsafe) public let kSCPropNetProxiesFTPUser: CFString = "kSCPropNetProxiesFTPUser"
 nonisolated(unsafe) public let kSCPropNetProxiesGopherUser: CFString = "kSCPropNetProxiesGopherUser"
 nonisolated(unsafe) public let kSCPropNetProxiesHTTPSUser: CFString = "kSCPropNetProxiesHTTPSUser"

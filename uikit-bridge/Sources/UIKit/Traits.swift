@@ -39,6 +39,9 @@ private func _keys(_ traits: [UITrait]) -> [String] { traits.map(_key) }
 enum _TraitValues {
     nonisolated(unsafe) static var values: [Any] = [], numbers: [AnyHashable: Int] = [:]
     static let lock = NSLock()
+    /// The app's own traits that have ever had a value.
+    nonisolated(unsafe) static var own: [String: UITrait] = [:]
+    static func saw(_ t: UITrait) { lock.lock(); own[t.identifier] = t; lock.unlock() }
     static func number(_ v: Any) -> Int {
         lock.lock(); defer { lock.unlock() }
         let hashable = v as? AnyHashable
@@ -73,11 +76,13 @@ extension UITraitOverrides: UIMutableTraits {
         "accessibilityContrast": \UITraitOverrides.accessibilityContrast, "legibilityWeight": \UITraitOverrides.legibilityWeight, "preferredContentSizeCategory": \UITraitOverrides.preferredContentSizeCategory]
     public subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value {
         get {
-            if let s = trait as? any _SystemTrait.Type { return self[keyPath: Self.paths[s._key]!] as! T.Value }
+            if let s = trait as? any _SystemTrait.Type { return Self.paths[s._key].flatMap { self[keyPath: $0] as? T.Value } ?? trait.defaultValue }
             return _TraitValues.value(simValue(forTrait: trait.identifier)) ?? trait.defaultValue
         }
         set {
             if let s = trait as? any _SystemTrait.Type, let p = Self.paths[s._key] as? ReferenceWritableKeyPath<UITraitOverrides, T.Value> { self[keyPath: p] = newValue; return }
+            if let s = trait as? any _SystemTrait.Type { if let n = (newValue as? any RawRepresentable)?.rawValue as? Int { simSetValue(NSNumber(value: n), forTrait: s._key) }; return }
+            _TraitValues.saw(trait)
             simSetValue(_TraitValues.number(newValue), forTrait: trait.identifier)
         }
     }
@@ -107,6 +112,21 @@ extension UITraitCollection {
     public subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value {
         if let s = trait as? any _SystemTrait.Type { return self[keyPath: Self.paths[s._key]!] as! T.Value }
         return _TraitValues.value(simValue(trait.identifier)) ?? trait.defaultValue
+    }
+}
+private let _systemTraits: [UITrait] = [
+    UITraitUserInterfaceStyle.self, UITraitUserInterfaceLevel.self, UITraitPreferredContentSizeCategory.self, UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitLayoutDirection.self,
+    UITraitDisplayScale.self, UITraitUserInterfaceIdiom.self, UITraitDisplayGamut.self, UITraitLegibilityWeight.self, UITraitAccessibilityContrast.self, UITraitForceTouchCapability.self,
+    UITraitActiveAppearance.self, UITraitSceneCaptureState.self, UITraitVerticalBarEdge.self]
+extension UITraitCollection {
+    public convenience init<T: UITraitDefinition>(_ trait: T.Type, value: T.Value) { self.init(mutations: { $0[trait] = value }) }
+    public func replacing<T: UITraitDefinition>(_ trait: T.Type, value: T.Value) -> UITraitCollection { modifyingTraits { $0[trait] = value } }
+    public func changedTraits(from traitCollection: UITraitCollection?) -> [UITrait] {
+        _TraitValues.lock.lock(); let own = _TraitValues.own.values.sorted { $0.identifier < $1.identifier }; _TraitValues.lock.unlock()
+        return (_systemTraits + own).filter { t in
+            let a = simValue(_key(t)) as? NSObject, b = traitCollection?.simValue(_key(t)) as? NSObject
+            return a != b
+        }
     }
 }
 @MainActor public protocol UITraitChangeObservable {}

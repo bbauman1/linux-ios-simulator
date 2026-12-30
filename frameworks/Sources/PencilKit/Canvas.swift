@@ -1,6 +1,6 @@
 import UIKit
 
-@MainActor public protocol PKCanvasViewDelegate: UIScrollViewDelegate {
+@preconcurrency @MainActor public protocol PKCanvasViewDelegate: UIScrollViewDelegate {
   func canvasViewDrawingDidChange(_ canvasView: PKCanvasView)
   func canvasViewDidFinishRendering(_ canvasView: PKCanvasView)
   func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView)
@@ -17,7 +17,7 @@ extension PKCanvasViewDelegate {
 public enum PKCanvasViewDrawingPolicy: UInt, Sendable { case `default`, anyInput, pencilOnly }
 
 /// One finger draws, two scroll. There is no Apple Pencil here, so `.pencilOnly` leaves only scrolling.
-@MainActor open class PKCanvasView: UIScrollView {
+@preconcurrency @MainActor open class PKCanvasView: UIScrollView {
   #if SIM_OBJC_RUNTIME   // The scroll view's delegate takes a PKCanvasViewDelegate too.
   private var listener: (any PKCanvasViewDelegate)? { delegate as? any PKCanvasViewDelegate }
   #else

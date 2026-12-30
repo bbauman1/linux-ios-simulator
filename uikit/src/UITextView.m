@@ -16,6 +16,11 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (void)drawRect:(CGRect)r { [_owner simDrawText]; }
 @end
 
+// Keeps the place of a placeholder in the text.
+@interface SIMPlaceholderRoom : NSTextAttachment
+@end
+@implementation SIMPlaceholderRoom
+@end
 @interface UITextPlaceholder () { @package __weak UITextView *_text; NSTextAttachment *_room; }
 @end
 @interface UITextView (SIMPlaceholder)
@@ -44,6 +49,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 @dynamic delegate;
 + (instancetype)textViewUsingTextLayoutManager:(BOOL)u { return [self new]; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithFrame:f textContainer:nil]; }
+- (instancetype)initWithCoder:(NSCoder *)c { return [super initWithCoder:c]; }
 - (instancetype)initWithFrame:(CGRect)f textContainer:(NSTextContainer *)c {
   if ((self = [super initWithFrame:f])) {
     _quiet = YES;
@@ -248,8 +254,36 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   [self placeAttachmentViews];
   [_marks update];
 }
+- (NSArray *)selectedRanges { return @[ [NSValue valueWithRange:_selection] ]; }
+- (void)setSelectedRanges:(NSArray<NSValue *> *)r { if (r.count) self.selectedRange = r[0].rangeValue; }
 - (NSRange)simWordRangeAt:(NSUInteger)i { return _storage.length ? [_layoutManager simWordAt:i] : NSMakeRange(0, 0); }
-- (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a { return [self.delegate respondsToSelector:@selector(textView:editMenuForTextInRange:suggestedActions:)] ? [self.delegate textView:self editMenuForTextInRange:r suggestedActions:a] : nil; }
+// The newer forms of these are for several ranges, of which there is only ever one here.
+- (BOOL)shouldChangeTextInRange:(UITextRange *)r replacementText:(NSString *)s {
+  id<UITextViewDelegate> d = self.delegate;
+  if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textView:shouldChangeTextInRanges:replacementText:)]) return [d textView:self shouldChangeTextInRanges:@[ [NSValue valueWithRange:r.simRange] ] replacementText:s];
+  return ![d respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementText:)] || [d textView:self shouldChangeTextInRange:r.simRange replacementText:s];
+}
+- (UIMenu *)editMenuForTextRange:(UITextRange *)r suggestedActions:(NSArray *)a { return nil; }
+- (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a {
+  id<UITextViewDelegate> d = self.delegate;
+  if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textView:editMenuForTextInRanges:suggestedActions:)]) return [d textView:self editMenuForTextInRanges:@[ [NSValue valueWithRange:r] ] suggestedActions:a];
+  if ([d respondsToSelector:@selector(textView:editMenuForTextInRange:suggestedActions:)]) return [d textView:self editMenuForTextInRange:r suggestedActions:a];
+  return [self editMenuForTextRange:SIMTextRange(r) suggestedActions:a];
+}
+- (void)willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textView:willPresentEditMenuWithAnimator:)]) [self.delegate textView:self willPresentEditMenuWithAnimator:a]; }
+- (void)willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textView:willDismissEditMenuWithAnimator:)]) [self.delegate textView:self willDismissEditMenuWithAnimator:a]; }
+- (NSAttributedString *)attributedTextInRange:(UITextRange *)r { return [_storage attributedSubstringFromRange:NSIntersectionRange(r.simRange, NSMakeRange(0, _storage.length))]; }
+- (void)replaceRange:(UITextRange *)r withAttributedText:(NSAttributedString *)t { [self simReplace:NSIntersectionRange(r.simRange, NSMakeRange(0, _storage.length)) with:t.string looks:t]; }
+- (void)insertAttributedText:(NSAttributedString *)t { [self simReplace:_selection with:t.string looks:t]; }
+- (UITextPosition *)positionWithinRange:(UITextRange *)r atCharacterOffset:(NSInteger)o { return o >= 0 && (NSUInteger)o <= r.simRange.length ? SIMPosition((NSInteger)r.simRange.location + o) : nil; }
+- (NSInteger)characterOffsetOfPosition:(UITextPosition *)p withinRange:(UITextRange *)r { return p->_at - (NSInteger)r.simRange.location; }
+- (id)interactionState { return @{ @"selection" : NSStringFromRange(_selection), @"editing" : @(self.isFirstResponder) }; }
+- (void)setInteractionState:(id)s {
+  if (![s isKindOfClass:[NSDictionary class]] || !s[@"selection"]) return;
+  if ([s[@"editing"] boolValue]) [self becomeFirstResponder];
+  NSRange r = NSRangeFromString(s[@"selection"]);
+  if (NSMaxRange(r) <= _storage.length) self.selectedTextRange = SIMTextRange(r);
+}
 - (void)simDrawText {
   CGContextTranslateCTM(UIGraphicsGetCurrentContext(), 0, 1);
   NSRange all = [_layoutManager glyphRangeForTextContainer:_container];
@@ -329,7 +363,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s looks:(NSAttributedString *)looks {
   _marked = NSMakeRange(0, 0);
   id<UITextViewDelegate> d = self.delegate;
-  if ([d respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementText:)] && ![d textView:self shouldChangeTextInRange:r replacementText:s]) return NO;
+  if (![self shouldChangeTextInRange:SIMTextRange(r) replacementText:s]) return NO;
   if (_editing && self.simRTL && s.length && r.length == _storage.length && !SIMKeyboardIsNumeric(_keyboardType)) {
     // Typed with the English keyboard, the new text runs from left to right.
     NSMutableParagraphStyle *p = [_typing[NSParagraphStyleAttributeName] mutableCopy] ?: [NSMutableParagraphStyle new];
@@ -348,8 +382,24 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
   return YES;
 }
-- (NSAttributedString *)simUndoText { return _storage; }
-- (NSRange)simUndoSelection { return _selection; }
+// Placeholders come and go without the user, so undoing must not bring one back.
+- (NSArray<NSValue *> *)simRooms {
+  NSMutableArray *all = [NSMutableArray new];
+  [_storage enumerateAttribute:NSAttachmentAttributeName inRange:NSMakeRange(0, _storage.length) options:0 usingBlock:^(id a, NSRange r, BOOL *stop) { if ([a isKindOfClass:[SIMPlaceholderRoom class]]) [all addObject:[NSValue valueWithRange:r]]; }];
+  return all;
+}
+- (NSAttributedString *)simUndoText {
+  NSArray<NSValue *> *rooms = self.simRooms;
+  if (!rooms.count) return _storage;
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithAttributedString:_storage];
+  for (NSValue *v in rooms.reverseObjectEnumerator) [s deleteCharactersInRange:v.rangeValue];
+  return s;
+}
+- (NSRange)simUndoSelection {
+  NSUInteger from = _selection.location, to = NSMaxRange(_selection), a = from, b = to;
+  for (NSValue *v in self.simRooms) { if (v.rangeValue.location < from) a--; if (v.rangeValue.location < to) b--; }
+  return NSMakeRange(a, b - a);
+}
 - (void)simSetUndoText:(NSAttributedString *)t selection:(NSRange)s {
   [_storage setAttributedString:t];
   _marked = NSMakeRange(0, 0);
@@ -463,7 +513,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (UITextPlaceholder *)insertTextPlaceholderWithSize:(CGSize)size {
   UITextPlaceholder *p = [UITextPlaceholder new];
   p->_text = self;
-  p->_room = [NSTextAttachment new];
+  p->_room = [SIMPlaceholderRoom new];
   p->_room.image = [UIImage new];
   p->_room.bounds = (CGRect){CGPointZero, size};
   NSMutableAttributedString *s = [[NSAttributedString attributedStringWithAttachment:p->_room] mutableCopy];
@@ -496,7 +546,43 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (void)paste:(id)s { NSString *t = UIPasteboard.generalPasteboard.string; if (t.length && _editing) [self insertText:t]; }
 - (void)selectAll:(id)s { self.selectedRange = NSMakeRange(0, _storage.length); if ([s isKindOfClass:[UICommand class]]) [_marks showMenu]; }
 - (void)select:(id)s { self.selectedRange = [self simWordRangeAt:_selection.location]; if ([s isKindOfClass:[UICommand class]]) [_marks showMenu]; }
+#pragma mark Styles
+// Each part of the selection keeps the rest of its look. With nothing selected, it is for what is typed next.
+- (void)simStyle:(NSString *)name with:(void (^)(NSMutableDictionary *))change {
+  if (!_selection.length) { change(_typing); return; }
+  if (!_undo) _undo = [[SIMTextUndo alloc] initWithText:(id)self];
+  _undo.used = YES;
+  [_undo keep:name];
+  NSRange all = _selection;
+  [_storage beginEditing];
+  [_storage enumerateAttributesInRange:all options:0 usingBlock:^(NSDictionary *a, NSRange r, BOOL *stop) {
+    NSMutableDictionary *b = [a mutableCopy];
+    change(b);
+    [self->_storage setAttributes:b range:r];
+  }];
+  [_storage endEditing];
+  _selection = all;
+  if ([(id)self.delegate respondsToSelector:@selector(textViewDidChange:)]) [(id)self.delegate textViewDidChange:self];
+  [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
+}
+- (NSDictionary *)simStyleNow { return _selection.length ? [_storage attributesAtIndex:_selection.location effectiveRange:NULL] : _typing; }
+- (void)simToggle:(UIFontDescriptorSymbolicTraits)t name:(NSString *)name {
+  BOOL on = !(((UIFont *)self.simStyleNow[NSFontAttributeName]).fontDescriptor.symbolicTraits & t);
+  [self simStyle:name with:^(NSMutableDictionary *a) {
+    UIFont *f = a[NSFontAttributeName] ?: [UIFont systemFontOfSize:12];
+    UIFontDescriptorSymbolicTraits now = f.fontDescriptor.symbolicTraits;
+    UIFontDescriptor *d = [f.fontDescriptor fontDescriptorWithSymbolicTraits:on ? now | t : now & ~t];
+    if (d) a[NSFontAttributeName] = [UIFont fontWithDescriptor:d size:f.pointSize];
+  }];
+}
+- (void)toggleBoldface:(id)s { [self simToggle:UIFontDescriptorTraitBold name:@"Bold"]; }
+- (void)toggleItalics:(id)s { [self simToggle:UIFontDescriptorTraitItalic name:@"Italic"]; }
+- (void)toggleUnderline:(id)s {
+  BOOL on = ![self.simStyleNow[NSUnderlineStyleAttributeName] integerValue];
+  [self simStyle:@"Underline" with:^(NSMutableDictionary *a) { if (on) a[NSUnderlineStyleAttributeName] = @(NSUnderlineStyleSingle); else [a removeObjectForKey:NSUnderlineStyleAttributeName]; }];
+}
 - (BOOL)canPerformAction:(SEL)a withSender:(id)s {
+  if (sel_isEqual(a, @selector(toggleBoldface:)) || sel_isEqual(a, @selector(toggleItalics:)) || sel_isEqual(a, @selector(toggleUnderline:))) return _editing && self.allowsEditingTextAttributes;
   if (sel_isEqual(a, @selector(copy:))) return _selection.length > 0 && !_secureTextEntry;
   if (sel_isEqual(a, @selector(cut:))) return _editing && _selection.length > 0 && !_secureTextEntry;
   if (sel_isEqual(a, @selector(paste:))) return _editing && UIPasteboard.generalPasteboard.hasStrings;

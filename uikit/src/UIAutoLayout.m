@@ -20,7 +20,7 @@ static Expr Plus(Expr a, Expr b, double k) {
 }
 typedef struct { Expr x, y, w, h; } Box;  // in the layout root's coordinates
 
-typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideSafeArea, GuideMargins, GuideScrollContent, GuideScrollFrame, GuideTop, GuideBottom, GuideKeyboard, GuideReadable };
+typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideOffset, GuideSafeArea, GuideMargins, GuideScrollContent, GuideScrollFrame, GuideTop, GuideBottom, GuideKeyboard, GuideReadable };
 @interface UILayoutGuide ()
 @property(nonatomic) GuideKind simKind;
 @property(nonatomic, weak) UIView *owningView;
@@ -64,6 +64,7 @@ static UIView *RootOf(UIView *v) { while (v.superview) v = v.superview; return v
   SIMSolver *_solver;
   NSMapTable *_boxes;    // view or guide -> NSValue of Box *
   NSMapTable *_content;  // scroll view -> Box * of its content area
+  NSMutableIndexSet *_tied;  // the variables that a constraint of the app's speaks of
   NSMutableArray<NSMutableData *> *_storage;
   NSHashTable<UIView *> *_named;  // the views that a constraint mentions
   UIView *_root;
@@ -75,6 +76,7 @@ static UIView *RootOf(UIView *v) { while (v.superview) v = v.superview; return v
     _solver = s;
     _root = root;
     _boxes = [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsObjectPointerPersonality valueOptions:NSPointerFunctionsStrongMemory capacity:32];
+    _tied = [NSMutableIndexSet new];
     _content = [[NSMapTable alloc] initWithKeyOptions:NSPointerFunctionsObjectPointerPersonality valueOptions:NSPointerFunctionsStrongMemory capacity:4];
     _safe = [NSMapTable strongToStrongObjectsMapTable];
     _margins = [NSMapTable strongToStrongObjectsMapTable];
@@ -159,12 +161,12 @@ static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView
     UILayoutGuide *g = item;
     UIView *v = g.owningView;
     switch (g.simKind) {
-      case GuidePlain: b = [self freeBox]; break;
+      case GuidePlain: case GuideOffset: b = [self freeBox]; break;
       case GuideSafeArea: b = Inset([self box:v], [self safe:v]); break;
       case GuideMargins: b = Inset([self box:v], [self margins:v]); break;
       case GuideReadable: {
         UIEdgeInsets i = [self margins:v];
-        CGFloat more = MAX(0, (v.bounds.size.width - i.left - i.right - 672) / 2);  // the width at the usual text size, from memory of iOS
+        CGFloat more = MAX(0, (v.bounds.size.width - i.left - i.right - SIMReadableWidth()) / 2);
         i.left += more; i.right += more;
         b = Inset([self box:v], i);
         break;
@@ -226,6 +228,16 @@ static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView
   UIView *o = ViewOf(other);
   BOOL inside = [item isKindOfClass:[UIScrollView class]] && o && (o != item || other != item) && [o isDescendantOfView:item];
   Box b = inside && !size ? [self content:item] : [self box:item];
+  // What stays in place while the content moves, such as the safe area, is somewhere else in the content after each step.
+  if ([item isKindOfClass:[UILayoutGuide class]] && !size && o) {
+    UILayoutGuide *g = item;
+    UIScrollView *s = (id)g.owningView;
+    if (g.simKind != GuidePlain && g.simKind != GuideScrollContent && [s isKindOfClass:[UIScrollView class]] && o != s && [o isDescendantOfView:s]) {
+      s.simHasPinned = YES;
+      CGPoint at = s.contentOffset;
+      b.x.c += at.x; b.y.c += at.y;
+    }
+  }
   if (a >= NSLayoutAttributeLeftMargin && [item isKindOfClass:[UIView class]]) b = Inset(b, [self margins:item]);
   UIView *v = [item isKindOfClass:[UIView class]] ? item : nil;
   if (flip) switch (a) {
@@ -257,6 +269,7 @@ static BOOL Directional(NSLayoutAttribute a) { return a == NSLayoutAttributeLead
   Expr e = [self attribute:c.firstAttribute of:c.firstItem other:c.secondItem flipped:flip];
   e = Plus(e, [self attribute:c.secondAttribute of:c.secondItem other:c.firstItem flipped:flip], -c.multiplier);
   e.c -= c.constant;
+  for (int i = 0; i < e.n; i++) if (e.t[i].coef != 0) [_tied addIndex:(NSUInteger)e.t[i].var];
   if (!SIMSolverAdd(_solver, e.t, e.n, e.c, (SIMRelation)c.relation, c.priority))
     fprintf(stderr, "[UIKit] Unable to simultaneously satisfy constraints. Ignoring %s\n", c.description.UTF8String);
 }
@@ -292,8 +305,11 @@ static void Collect(UIView *v, NSMutableArray *constraints, NSMutableArray<UIVie
   if (!d) return NO;
   Box b;
   [d getBytes:&b length:sizeof b];
-  *out = CGSizeMake([self value:b.w], [self value:b.h]);
-  return YES;
+  // Constraints to the left and top alone say nothing about the size: the app's own stays, along each axis.
+  BOOL w = [_tied containsIndex:(NSUInteger)b.w.t[0].var], h = [_tied containsIndex:(NSUInteger)b.h.t[0].var];
+  if (w) out->width = [self value:b.w];
+  if (h) out->height = [self value:b.h];
+  return w || h;
 }
 @end
 
@@ -314,8 +330,8 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
   return MarginsIn(self, self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? up.simEffectiveMargins : UIEdgeInsetsZero);
 }
 - (CGSize)simLayoutIntrinsicSize { return self.intrinsicContentSize; }
-- (CGFloat)simFirstBaseline { return 0; }
-- (CGFloat)simLastBaseline { return 0; }
+- (CGFloat)simFirstBaseline { UIView *v = self.viewForFirstBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : CGRectGetMinY([self convertRect:v.bounds fromView:v]) + v.simFirstBaseline; }
+- (CGFloat)simLastBaseline { UIView *v = self.viewForLastBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : self.bounds.size.height - CGRectGetMaxY([self convertRect:v.bounds fromView:v]) + v.simLastBaseline; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w { return NO; }
 
 static void UpdateConstraints(UIView *v) {
@@ -348,7 +364,7 @@ static void UpdateConstraints(UIView *v) {
         SIMLayoutState *s = v.simLayout;
         CGRect mine = [pass frameOf:v];
         for (UILayoutGuide *g in s->_guides) { CGRect f = [pass rectOf:g]; g.layoutFrame = CGRectOffset(f, -mine.origin.x, -mine.origin.y); }
-        CGSize content;
+        CGSize content = [v isKindOfClass:[UIScrollView class]] ? ((UIScrollView *)v).contentSize : CGSizeZero;
         if ([v isKindOfClass:[UIScrollView class]] && [pass contentSize:&content of:v]) ((UIScrollView *)v).contentSize = content;
         if (v == root || ![pass solves:v]) { s->_hasSolved = NO; continue; }
         // Round edges, not sizes, so neighbours still touch.
@@ -437,7 +453,22 @@ static void UpdateConstraints(UIView *v) {
 }
 @end
 static id Anchor(Class c, id item, NSLayoutAttribute a) { NSLayoutAnchor *x = [c new]; x->_item = item; x->_attribute = a; return x; }
+// The distance is the size of a guide between the two.
+static NSLayoutDimension *Between(NSLayoutAnchor *a, NSLayoutAnchor *b, BOOL side) {
+  UIView *v = ViewOf(a->_item), *w = ViewOf(b->_item), *up = v;
+  while (up && ![w isDescendantOfView:up]) up = up.superview;
+  if (!up) [NSException raise:NSGenericException format:@"The views of the two anchors have no parent in common"];
+  UILayoutGuide *g = [UILayoutGuide new];
+  g.simKind = GuideOffset;
+  [up addLayoutGuide:g];
+  NSLayoutAnchor *from = side ? (NSLayoutAnchor *)g.leftAnchor : (NSLayoutAnchor *)g.topAnchor, *to = side ? (NSLayoutAnchor *)g.rightAnchor : (NSLayoutAnchor *)g.bottomAnchor;
+  [NSLayoutConstraint activateConstraints:@[ [NSLayoutConstraint constraintWithItem:g attribute:from->_attribute relatedBy:NSLayoutRelationEqual toItem:a->_item attribute:a->_attribute multiplier:1 constant:0],
+                                             [NSLayoutConstraint constraintWithItem:g attribute:to->_attribute relatedBy:NSLayoutRelationEqual toItem:b->_item attribute:b->_attribute multiplier:1 constant:0] ]];
+  return side ? g.widthAnchor : g.heightAnchor;
+}
 @implementation NSLayoutAnchor
+- (id)item { return _item; }
+- (NSString *)name { return [NSString stringWithFormat:@"%@.%d", [_item class], (int)_attribute]; }
 - (NSLayoutConstraint *)to:(NSLayoutAnchor *)o rel:(NSLayoutRelation)r m:(CGFloat)m c:(CGFloat)c {
   return [NSLayoutConstraint constraintWithItem:_item attribute:_attribute relatedBy:r toItem:o ? o->_item : nil
                                       attribute:o ? o->_attribute : NSLayoutAttributeNotAnAttribute multiplier:m constant:c];
@@ -450,11 +481,13 @@ static id Anchor(Class c, id item, NSLayoutAttribute a) { NSLayoutAnchor *x = [c
 - (NSLayoutConstraint *)constraintLessThanOrEqualToAnchor:(NSLayoutAnchor *)a constant:(CGFloat)c { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:1 c:c]; }
 @end
 @implementation NSLayoutXAxisAnchor
+- (NSLayoutDimension *)anchorWithOffsetToAnchor:(NSLayoutXAxisAnchor *)o { return Between(self, o, YES); }
 - (NSLayoutConstraint *)constraintEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationEqual m:1 c:8 * m]; }
 - (NSLayoutConstraint *)constraintGreaterThanOrEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationGreaterThanOrEqual m:1 c:8 * m]; }
 - (NSLayoutConstraint *)constraintLessThanOrEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:1 c:8 * m]; }
 @end
 @implementation NSLayoutYAxisAnchor
+- (NSLayoutDimension *)anchorWithOffsetToAnchor:(NSLayoutYAxisAnchor *)o { return Between(self, o, NO); }
 - (NSLayoutConstraint *)constraintEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationEqual m:1 c:8 * m]; }
 - (NSLayoutConstraint *)constraintGreaterThanOrEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationGreaterThanOrEqual m:1 c:8 * m]; }
 - (NSLayoutConstraint *)constraintLessThanOrEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:1 c:8 * m]; }
@@ -467,6 +500,8 @@ static id Anchor(Class c, id item, NSLayoutAttribute a) { NSLayoutAnchor *x = [c
 - (NSLayoutConstraint *)constraintGreaterThanOrEqualToAnchor:(NSLayoutDimension *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationGreaterThanOrEqual m:m c:0]; }
 - (NSLayoutConstraint *)constraintLessThanOrEqualToAnchor:(NSLayoutDimension *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:m c:0]; }
 - (NSLayoutConstraint *)constraintEqualToAnchor:(NSLayoutDimension *)a multiplier:(CGFloat)m constant:(CGFloat)c { return [self to:a rel:NSLayoutRelationEqual m:m c:c]; }
+- (NSLayoutConstraint *)constraintGreaterThanOrEqualToAnchor:(NSLayoutDimension *)a multiplier:(CGFloat)m constant:(CGFloat)c { return [self to:a rel:NSLayoutRelationGreaterThanOrEqual m:m c:c]; }
+- (NSLayoutConstraint *)constraintLessThanOrEqualToAnchor:(NSLayoutDimension *)a multiplier:(CGFloat)m constant:(CGFloat)c { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:m c:c]; }
 @end
 
 #define X(name, attr) - (NSLayoutXAxisAnchor *)name { return Anchor([NSLayoutXAxisAnchor class], self, attr); }
@@ -523,6 +558,17 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   c->_holder = self;
   for (UIView *v in @[ ViewOf(c.firstItem) ?: self, ViewOf(c.secondItem) ?: self ]) v.simLayout->_used = YES;
   [self simMarkLayoutDirty];
+}
+- (NSArray *)constraintsAffectingLayoutForAxis:(UILayoutConstraintAxis)axis {
+  NSMutableArray *found = [NSMutableArray new];
+  for (UIView *v = self; v; v = v.superview) for (NSLayoutConstraint *c in v.constraints) {
+    if (!c.active || (c.firstItem != self && c.secondItem != self)) continue;
+    NSLayoutAttribute a = c.firstItem == self ? c.firstAttribute : c.secondAttribute;
+    BOOL up = a == NSLayoutAttributeTop || a == NSLayoutAttributeBottom || a == NSLayoutAttributeHeight || a == NSLayoutAttributeCenterY || a == NSLayoutAttributeFirstBaseline || a == NSLayoutAttributeLastBaseline
+        || a == NSLayoutAttributeTopMargin || a == NSLayoutAttributeBottomMargin || a == NSLayoutAttributeCenterYWithinMargins;
+    if (up == (axis == UILayoutConstraintAxisVertical)) [found addObject:c];
+  }
+  return found;
 }
 - (void)addConstraints:(NSArray *)cs { for (id c in cs) [self addConstraint:c]; }
 - (void)removeConstraint:(NSLayoutConstraint *)c {
@@ -611,6 +657,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 
 #pragma mark Stack view
 
+const CGFloat UIStackViewSpacingUseDefault = FLT_MAX, UIStackViewSpacingUseSystem = FLT_MIN;
 @implementation UIStackView {
   NSMutableArray<UIView *> *_arranged;
   NSMutableArray<NSLayoutConstraint *> *_mine;
@@ -618,6 +665,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   NSMapTable<UIView *, NSNumber *> *_custom;
   NSArray<NSNumber *> *_hiddenBefore;
 }
+- (instancetype)initWithCoder:(NSCoder *)c { return [super initWithCoder:c]; }  // never nil, as Swift apps expect
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _arranged = [NSMutableArray new]; _mine = [NSMutableArray new]; _gaps = [NSMutableArray new];
@@ -644,10 +692,11 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (void)setAxis:(UILayoutConstraintAxis)a { _axis = a; [self setNeedsUpdateConstraints]; }
 - (void)setDistribution:(UIStackViewDistribution)d { _distribution = d; [self setNeedsUpdateConstraints]; }
 - (void)setAlignment:(UIStackViewAlignment)a { _alignment = a; [self setNeedsUpdateConstraints]; }
+- (void)setBaselineRelativeArrangement:(BOOL)b { _baselineRelativeArrangement = b; [self setNeedsUpdateConstraints]; }
 - (void)setSpacing:(CGFloat)s { _spacing = s; [self setNeedsUpdateConstraints]; }
 - (void)setLayoutMarginsRelativeArrangement:(BOOL)m { _layoutMarginsRelativeArrangement = m; [self setNeedsUpdateConstraints]; }
 - (void)setCustomSpacing:(CGFloat)s afterView:(UIView *)v { [_custom setObject:@(s) forKey:v]; [self setNeedsUpdateConstraints]; }
-- (CGFloat)customSpacingAfterView:(UIView *)v { NSNumber *n = [_custom objectForKey:v]; return n ? n.doubleValue : CGFLOAT_MAX; }
+- (CGFloat)customSpacingAfterView:(UIView *)v { NSNumber *n = [_custom objectForKey:v]; return n ? n.doubleValue : UIStackViewSpacingUseDefault; }
 - (void)simSubviewHiddenChanged { [self setNeedsUpdateConstraints]; }
 
 - (void)add:(id)a attr:(NSLayoutAttribute)aa rel:(NSLayoutRelation)r to:(id)b attr:(NSLayoutAttribute)ba m:(CGFloat)m c:(CGFloat)c priority:(UILayoutPriority)p {
@@ -686,7 +735,8 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
     if (i == vs.count - 1) [self add:box attr:end rel:eq to:v attr:end m:1 c:0 priority:1000];
     if (i + 1 < vs.count) {
       UIView *next = vs[i + 1];
-      CGFloat custom = [self customSpacingAfterView:v], gap = custom == CGFLOAT_MAX ? _spacing : custom;
+      CGFloat custom = [self customSpacingAfterView:v], gap = custom >= FLT_MAX ? _spacing : custom;
+      if (gap == UIStackViewSpacingUseSystem) gap = 8;
       if (_distribution == UIStackViewDistributionEqualSpacing || _distribution == UIStackViewDistributionEqualCentering) {
         BOOL centers = _distribution == UIStackViewDistributionEqualCentering;
         UILayoutGuide *g = [UILayoutGuide new];
@@ -698,7 +748,8 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
         if (firstGap) [self add:g attr:size rel:eq to:firstGap attr:size m:1 c:0 priority:centers ? 149 : 1000];
         else firstGap = g;
       } else {
-        [self add:next attr:start rel:eq to:v attr:end m:1 c:gap priority:1000];
+        if (col && _baselineRelativeArrangement) [self add:next attr:NSLayoutAttributeFirstBaseline rel:eq to:v attr:NSLayoutAttributeLastBaseline m:1 c:gap priority:1000];
+        else [self add:next attr:start rel:eq to:v attr:end m:1 c:gap priority:1000];
       }
     }
     if (_distribution == UIStackViewDistributionFillEqually && i > 0) [self add:v attr:size rel:eq to:vs[0] attr:size m:1 c:0 priority:1000];

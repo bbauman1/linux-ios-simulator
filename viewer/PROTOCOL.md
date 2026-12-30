@@ -38,11 +38,23 @@ itself, on its own thread. Replies sent after a frame arrive after it.
 
 A picture that has no short form, such as a photo or a shader effect, may come through
 shared memory. `SIMLINK_FRAMES` names a file for it, which the app opens, gives its size
-and maps. The first page has two 32-bit words, and pictures go anywhere after it. Such a
+and maps. The first page has 32-bit words, and pictures go anywhere after it. Such a
 `frame` has no payload, but `shared`, where the whole rows of `rect` begin in the file, and
 `number`. The server copies them and writes that number to the first word. Until then the
 app leaves them alone. While the second word is not 1, a viewer is connected, and the app
 should send the short form.
+
+Copying whole pictures costs time that drawing needs, and mostly nobody looks at them. So while the lowest
+bit of the third word is set, too, the app leaves each picture where it is and sends a `frame` with `left`: true,
+its `number`, no payload, and in `rect` the whole rows that are new. The server reads the picture only for a
+screenshot or a viewer. For that, the fourth word has the bytes that each of the three places takes, and three words
+for each place follow: the number of its picture, which is 0 while the app draws there, its width and its height.
+If the number has changed after reading, the picture was not complete, and the server takes the newest again.
+
+The second bit of the third word asks for each picture at half the size, too, as a recording needs it: averages of
+2 x 2 pixels, `width` / 4 * 2 of them in a row (video needs even sizes). `half` says where it begins. The
+server writes the picture's `number` to the first word when it has read it, and until then the app leaves it alone.
+Once the second word is no longer 1, the next frame has the whole screen in the short form.
 
 ## Sound
 
@@ -125,5 +137,5 @@ An app that a UI test starts finds `SIM_TEST_TREE=1` in its environment. Its ele
 | `hittable` | `false` if a finger on it would touch something else |
 | `system` | `true` for a question that iOS asks, not the app, such as one for a permission |
 
-There are more elements too: bars, rows and the keyboard hold what is inside them, and a button holds its text. Without that
+Frames are multiples of 1/1024 point, so that the edges of neighbours compare as equal. There are more elements too: bars, rows and the keyboard hold what is inside them, and a button holds its text. Without that
 variable the tree stays short, because agents read it.

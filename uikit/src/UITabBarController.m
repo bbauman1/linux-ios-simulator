@@ -1,6 +1,7 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
 #import "SIMNib.h"
+#import "SIMTransition.h"
 #import "UIBarAppearancePrivate.h"
 
 // Measured on iOS 18.0 and 27.2 with test-apps/06-store-uikit.
@@ -29,7 +30,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 @property(nonatomic, weak) UITabBar *simBar;
 @end
 
-@implementation UITabBarItem
+@implementation UITabBarItem { NSMutableDictionary<NSNumber *, NSDictionary *> *_badgeLooks; }
 - (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i tag:(NSInteger)n { if ((self = [self init])) { self.title = t; self.image = i; self.tag = n; } return self; }
 - (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i selectedImage:(UIImage *)s { if ((self = [self initWithTitle:t image:i tag:0])) self.selectedImage = s; return self; }
 - (instancetype)initWithTabBarSystemItem:(UITabBarSystemItem)n tag:(NSInteger)tag {
@@ -50,6 +51,8 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 - (void)setBadgeValue:(NSString *)v { _badgeValue = [v copy]; [self simChanged]; }
 - (void)simAppearanceChanged { if ([_simBar respondsToSelector:@selector(simAppearanceChanged)]) [(id<SIMAppearanceOwner>)_simBar simAppearanceChanged]; }
 - (void)setImageInsets:(UIEdgeInsets)i { _imageInsets = i; [self simChanged]; }
+- (void)setBadgeTextAttributes:(NSDictionary *)a forState:(UIControlState)s { if (!_badgeLooks) _badgeLooks = [NSMutableDictionary new]; _badgeLooks[@(s)] = [a copy]; [self simChanged]; }
+- (NSDictionary *)badgeTextAttributesForState:(UIControlState)s { return _badgeLooks[@(s)]; }
 - (void)setBadgeColor:(UIColor *)c { _badgeColor = c; [self simChanged]; }
 - (void)setAccessibilityIdentifier:(NSString *)i { [super setAccessibilityIdentifier:i]; [self simChanged]; }
 - (void)setAccessibilityLabel:(NSString *)l { [super setAccessibilityLabel:l]; [self simChanged]; }
@@ -75,7 +78,7 @@ static void Appear(UIView *v, BOOL on) {
   a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
   [v.layer addAnimation:a forKey:@"simAppear"];
 }
-@implementation _UITabBarButton { @package BOOL _folded, _gone; UITabBarItem *_item; UIImageView *_icon; UILabel *_label, *_badge; UIView *_dot; }
+@implementation _UITabBarButton { @package BOOL _folded, _gone; UITabBarItem *_item; UIImageView *_icon, *_behind; UILabel *_label, *_badge; UIView *_dot; }
 - (instancetype)initWithItem:(UITabBarItem *)item {
   if ((self = [super initWithFrame:CGRectZero])) {
     _item = item;
@@ -118,8 +121,14 @@ static void Appear(UIView *v, BOOL on) {
   UIControlState state = !self.enabled ? UIControlStateDisabled : on ? UIControlStateSelected : UIControlStateNormal;
   UITabBarItemStateAppearance *part = [look simState:state];
   if (part.iconColor) _icon.tintColor = part.iconColor;
+  UITabBar *bar = (UITabBar *)self.superview;
+  UIImage *behind = Glass() || !on || ![bar isKindOfClass:[UITabBar class]] ? nil : bar.selectionIndicatorImage;
+  if (behind && !_behind) { _behind = [UIImageView new]; [self insertSubview:_behind atIndex:0]; }
+  if (_behind.image != behind) { _behind.image = behind; [self setNeedsLayout]; }
   _dot.backgroundColor = _item.badgeColor ?: part.badgeBackgroundColor ?: UIColor.systemRedColor;
-  _badge.textColor = part.badgeTextAttributes[NSForegroundColorAttributeName] ?: UIColor.whiteColor;
+  NSDictionary *number = [_item badgeTextAttributesForState:state] ?: [_item badgeTextAttributesForState:UIControlStateNormal] ?: part.badgeTextAttributes;
+  _badge.textColor = number[NSForegroundColorAttributeName] ?: UIColor.whiteColor;
+  _badge.font = number[NSFontAttributeName] ?: [UIFont systemFontOfSize:13];
   NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:[look simAttributesFor:state] ?: @{}];
   [a addEntriesFromDictionary:[_item simTitleAttributesFor:state in:self.superview] ?: @{}];
   if (a[NSFontAttributeName]) { _label.font = a[NSFontAttributeName]; [self setNeedsLayout]; }
@@ -128,6 +137,7 @@ static void Appear(UIView *v, BOOL on) {
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGSize i = _icon.intrinsicContentSize, t = _label.intrinsicContentSize;
+  if (_behind) { CGSize z = _behind.image.size; _behind.frame = CGRectMake((self.bounds.size.width - z.width) / 2, 0, z.width, z.height); }
   CGFloat mid = CGRectGetMidX(self.bounds), k = UIScreen.mainScreen.scale, y = _folded ? self.bounds.size.height / 2 : Glass() ? 20 : 18;
   // Each part fades by itself: a group with an opacity would hide the glass from the parts that blend with it.
   Appear(_icon, !_gone);
@@ -138,6 +148,7 @@ static void Appear(UIView *v, BOOL on) {
   _icon.frame = UIEdgeInsetsInsetRect(CGRectMake(x, round((y - i.height / 2) * k) / k, i.width, i.height), _item.imageInsets);
   t.width = MIN(t.width, self.bounds.size.width);
   _label.frame = CGRectMake(round((mid - t.width / 2) * k) / k, round(((Glass() ? 41 : 40.5) - t.height / 2) * k) / k, t.width, t.height);
+  if (!Low()) _label.frame = CGRectOffset(_label.frame, _item.titlePositionAdjustment.horizontal, _item.titlePositionAdjustment.vertical);
   if (Low()) {
     CGFloat all = i.width + (i.width > 0 && t.width > 0 ? 6 : 0) + t.width, at = mid - all / 2;
     _icon.frame = UIEdgeInsetsInsetRect(CGRectMake(round(at * k) / k, round((15 - i.height / 2) * k) / k, i.width, i.height), _item.landscapeImagePhoneInsets);
@@ -177,8 +188,11 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   CGFloat _step, _tab, _from, _start, _to;
   BOOL _down, _moving, _noButton;
 }
+- (void)setSelectionIndicatorImage:(UIImage *)i { _selectionIndicatorImage = i; [self simColors]; }
+- (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; } }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
+    _translucent = YES;
     _back = Glass() ? [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR] : [UIView new];
     _back.userInteractionEnabled = NO;
     if (!Glass()) [self addSubview:_back];
@@ -634,7 +648,17 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   else [in simTabsChanged];
 }
 @end
+@interface UITabBarControllerSidebar ()
+@property(nonatomic, weak) UITabBarController *simOwner;
+@property(nonatomic) BOOL simQuiet;  // hidden, without telling the owner
+@end
+@interface UITabBarController (SIMWide)
+- (void)simSidebar:(BOOL)on;
+@end
 @implementation UITabBarControllerSidebar
+- (BOOL)simQuiet { return _hidden; }
+- (void)setSimQuiet:(BOOL)h { _hidden = h; }
+- (void)setHidden:(BOOL)h { if (h == _hidden) return; _hidden = h; [_simOwner simSidebar:!h]; }
 @end
 @implementation UISearchTab
 - (void)setAutomaticallyActivatesSearch:(BOOL)a { if (a != _automaticallyActivatesSearch) { _automaticallyActivatesSearch = a; [self.tabBarController simTabsChanged]; } }
@@ -668,7 +692,8 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
-@implementation UITabBarController { UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; }
+@implementation UITabBarController { CGFloat _kept; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
+  UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
 @synthesize viewControllers = _viewControllers;
@@ -692,9 +717,77 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   [v addSubview:_container];
   [v addSubview:_tabBar];
   self.view = v;
+  if (SIMIsPad() && self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular) [self simMakeWide];
   [self simShow];
 }
-- (CGFloat)simBarHeight { return _tabBarHidden ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
+#pragma mark In a wide window
+- (void)simMakeWide {
+  __weak UITabBarController *me = self;
+  _top = [SIMTopTabs new];
+  _top.tapped = ^(UITabBarItem *i) { [me simTap:i]; };
+  [self.view addSubview:_top];
+  // Seen on iOS 18.0: automatic has the sidebar too, in an app with a group of tabs. Without one it is a guess.
+  BOOL groups = NO;
+  for (UITab *t in _tabs) groups |= [t isKindOfClass:[UITabGroup class]];
+  if (_mode == UITabBarControllerModeTabBar || (_mode != UITabBarControllerModeTabSidebar && !groups)) return;
+  (void)self.sidebar;
+  _shade = [UIControl new];
+  _shade.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:0 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.48 : 0.2]; }];
+  _shade.accessibilityLabel = @"dismiss popup"; _shade.accessibilityIdentifier = @"PopoverDismissRegion";
+  [_shade addTarget:self action:@selector(simCloseSidebar) forControlEvents:UIControlEventTouchUpInside];
+  [self.view addSubview:_shade];
+  _side = [SIMTabSidebar new];
+  _side.tapped = ^(UITab *t) { [me simPick:t]; };
+  _side.toggle = ^{ [me simCloseSidebar]; };
+  _top.toggle = ^{ me.sidebar.hidden = NO; };
+  [self.view addSubview:_side];
+}
+- (void)simCloseSidebar { self.sidebar.hidden = YES; }
+// Upright there is no room beside the page.
+- (BOOL)simCovers { CGSize z = self.view.bounds.size; return z.width < z.height; }
+- (BOOL)simSideShows { return _side && !_sidebar.hidden && !_tabBarHidden; }
+- (BOOL)simTopShows { return _top && !_tabBarHidden && !self.simSideShows; }
+- (void)simSidebar:(BOOL)on {
+  if (!_side) return;
+  [self simInsetAll];
+  [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ [self simPlaceWide]; [self->_container layoutIfNeeded]; } completion:nil];
+}
+- (void)simPick:(UITab *)t {
+  UITab *was = self.selectedTab;
+  if ([_delegate respondsToSelector:@selector(tabBarController:shouldSelectTab:)] && ![_delegate tabBarController:self shouldSelectTab:t]) return;
+  self.selectedTab = t;
+  if ([_delegate respondsToSelector:@selector(tabBarController:didSelectTab:previousTab:)]) [_delegate tabBarController:self didSelectTab:t previousTab:was];
+  if (self.simCovers) [self simCloseSidebar];
+}
+// On its side the sidebar is open at first, upright it isn't.
+- (void)simTurned {
+  int turn = self.simCovers ? 1 : 2;
+  if (!_side || turn == _turn) return;
+  _turn = turn;
+  _sidebar.simQuiet = turn == 1;
+  [self simInsetAll];
+}
+- (void)simPlaceWide {
+  if (!_top) return;
+  [self simTurned];
+  CGRect b = self.view.bounds;
+  CGFloat w = SIMTabSidebar.width, x = self.simSideShows ? w : 0;
+  BOOL rtl = self.view.simRTL;
+  // The page goes on behind the sidebar, and keeps its content beside it.
+  CGFloat beside = self.simCovers ? 0 : x;
+  _container.frame = b;
+  _container.simBarInsets = UIEdgeInsetsMake(0, rtl ? 0 : beside, 0, rtl ? beside : 0);
+  _side.covers = self.simCovers;
+  _shade.frame = b;
+  _shade.alpha = x && self.simCovers ? 1 : 0;
+  _shade.accessibilityElementsHidden = !_shade.alpha;
+  _top.frame = CGRectMake(0, self.view.safeAreaInsets.top, b.size.width, SIMTopTabsRow);
+  _top.alpha = self.simTopShows ? 1 : 0;
+  _side.accessibilityElementsHidden = !self.simSideShows;
+  _side.frame = CGRectMake(rtl ? b.size.width - x : x - w, 0, w, b.size.height);
+  _side.accessibilityElementsHidden = !x;
+}
+- (CGFloat)simBarHeight { return _tabBarHidden || _top ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
 - (CGFloat)simLargeHeight { return 0; }
 - (CGFloat)simSearchFold { return 0; }
 - (UINavigationController *)simNav { UIViewController *c = self.simFront; return [c isKindOfClass:[UINavigationController class]] ? (UINavigationController *)c : nil; }
@@ -725,7 +818,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (void)setCompactTabIdentifiers:(NSArray *)n { _compactTabIdentifiers = [n copy]; if (_tabs.count) [self simTabsChanged]; }
 - (UITab *)tabForIdentifier:(NSString *)n { for (UITab *t in _tabs) { UITab *f = [t simFind:n]; if (f) return f; } return nil; }
-- (UITabBarControllerSidebar *)sidebar { if (!_sidebar) { _sidebar = [UITabBarControllerSidebar new]; _sidebar.hidden = YES; } return _sidebar; }
+- (UITabBarControllerSidebar *)sidebar { if (!_sidebar) { _sidebar = [UITabBarControllerSidebar new]; _sidebar.hidden = YES; _sidebar.simOwner = self; } return _sidebar; }
 - (UITab *)simTabOf:(UIViewController *)c { for (UITab *t in self.simBarTabs) if (c && t.viewController == c) return t; return nil; }
 - (UITab *)selectedTab {
   UITab *t = [self simTabOf:self.selectedViewController];
@@ -924,13 +1017,20 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   if (!_inMore && [self simOverflows:_index]) { _inMore = YES; [self simPushMore:_viewControllers[_index] animated:NO]; }
   UIViewController *c = self.simFront;
   if (_more && c != _more) [_more.viewIfLoaded removeFromSuperview];
-  _tabBar.selectedItem = c.tabBarItem;
+  _tabBar.selectedItem = _top.selectedItem = c.tabBarItem;
+  if (_top) [_top showItems:_tabBar.items search:_tabBar.simSearchItem];
+  if (_side) [_side showTabs:_tabs selected:self.selectedTab];
   if (c.tabBarItem != _tabBar.simSearchItem) _last = c.tabBarItem;
   if (!self.viewIfLoaded) return;
+  dispatch_block_t end = _endSwitch;
+  if (end) end();
+  UIViewController *from = _inFront;
+  _inFront = c;
+  if (from != c && [self simSwitchFrom:from to:c]) return;
   for (UIViewController *o in _viewControllers) if (o != c && o != _lent) { [o.viewIfLoaded removeFromSuperview]; SIMScrollOf(o).simBarOwner = SIMScrollOf(o).simBarOwner == self ? nil : SIMScrollOf(o).simBarOwner; }
   if (c && c.view.superview != _container) {
     [self simInset:c];
-    c.view.frame = _container.bounds;
+    c.view.frame = [self simFrameFor:c];
     c.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [_container addSubview:c.view];
   }
@@ -938,10 +1038,72 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   [self simUpdateField:_starts];
   [self.view setNeedsLayout];
 }
+// The app's own animation between two tabs. The delegate is asked for taps and for changes in code alike.
+- (BOOL)simSwitchFrom:(UIViewController *)from to:(UIViewController *)to {
+  id<UITabBarControllerDelegate> d = _delegate;
+  if (!from || !to || from.viewIfLoaded.superview != _container || !self.view.window || !UIView.areAnimationsEnabled) return NO;
+  if (![d respondsToSelector:@selector(tabBarController:animationControllerForTransitionFromViewController:toViewController:)]) return NO;
+  id<UIViewControllerAnimatedTransitioning> own = [d tabBarController:self animationControllerForTransitionFromViewController:from toViewController:to];
+  if (!own) return NO;
+  SIMPageTransition *x = [SIMPageTransition new];
+  x.container = _container; x.from = from; x.to = to; x.simAnimator = own;
+  if ([d respondsToSelector:@selector(tabBarController:interactionControllerForAnimationController:)]) x.simInteractor = [d tabBarController:self interactionControllerForAnimationController:own];
+  NSTimeInterval time = [own transitionDuration:x];
+  from.simInTransition = to.simInTransition = YES;
+  [from simBeginDisappear:YES];
+  [self simInset:to];
+  to.view.frame = [self simFrameFor:to];
+  to.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [to simBeginAppear:YES];
+  SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:_container from:from to:to animated:YES duration:time];
+  x.simCoordinator = k;
+  UIScrollView *s = SIMScrollOf(from);
+  if (s.simBarOwner == self) s.simBarOwner = nil;
+  _container.userInteractionEnabled = NO;
+  __weak UITabBarController *me = self;
+  __block BOOL ended = NO;
+  _endSwitch = ^{
+    UITabBarController *t = me;
+    if (!t || ended) return;
+    ended = YES;
+    t->_endSwitch = nil;
+    BOOL undo = x.transitionWasCancelled;
+    UIViewController *stay = undo ? from : to, *go = undo ? to : from;
+    if (undo) { [to simBeginDisappear:YES]; [from simBeginAppear:YES]; }
+    [go.viewIfLoaded removeFromSuperview];
+    if (stay.view.superview != t->_container) [t->_container addSubview:stay.view];
+    stay.view.frame = [t simFrameFor:stay];
+    t->_container.userInteractionEnabled = YES;
+    if ([own respondsToSelector:@selector(animationEnded:)]) [own animationEnded:!undo];
+    from.simInTransition = to.simInTransition = NO;
+    [go simEndDisappear]; [stay simEndAppear];
+    NSUInteger back = [t->_viewControllers indexOfObjectIdenticalTo:from];
+    if (undo && back != NSNotFound) {
+      t->_index = back; t->_inFront = from;
+      t->_tabBar.selectedItem = t->_last = from.tabBarItem;
+      [t simUpdateField:NO];
+    }
+    [t simSettleBar];
+    [t.view setNeedsLayout];
+    [k end];
+  };
+  x.complete = ^(BOOL f) { UITabBarController *t = me; dispatch_block_t end = t && !ended ? t->_endSwitch : nil; if (end) end(); };
+  [self simUpdateField:_starts];
+  [self.view setNeedsLayout];
+  [x simStart:time alongside:^{ [k run]; }];
+  return YES;
+}
+// The height that a page leaves to the bar and the safe area under it: if the bar isn't translucent, or the page says so.
+- (CGFloat)simKeptFrom:(UIViewController *)c {
+  if ([c isKindOfClass:[UINavigationController class]] || !self.simBarHeight) return 0;
+  if ((c.edgesForExtendedLayout & UIRectEdgeBottom) && (_tabBar.translucent || c.extendedLayoutIncludesOpaqueBars)) return 0;
+  return self.simBarHeight + (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom);
+}
+- (CGRect)simFrameFor:(UIViewController *)c { return UIEdgeInsetsInsetRect(_container.bounds, UIEdgeInsetsMake(0, 0, [self simKeptFrom:c], 0)); }
 // A navigation controller gives each of its pages the bar's space by itself.
 - (void)simInset:(UIViewController *)c {
-  if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(0, 0, self.simBarHeight, 0);
-  else [c.viewIfLoaded setNeedsLayout];
+  if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(self.simTopShows || self.simSideShows ? SIMTopTabsRow : 0, 0, [self simKeptFrom:c] > 0 || (!_tabBar.translucent && c.extendedLayoutIncludesOpaqueBars) ? 0 : self.simBarHeight, 0);
+  else { ((UINavigationController *)c).navigationBar.simUnderTabs = self.simTopShows || (SIMSystemVersion() >= 26 && self.simSideShows && self.simCovers); ((UINavigationController *)c).navigationBar.simTallRow = _top && !_tabBarHidden; [c.viewIfLoaded setNeedsLayout]; }
 }
 - (void)simTap:(UITabBarItem *)i {
   UITab *was = self.selectedTab;
@@ -998,7 +1160,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _carrier = nil;
   if (_tabBar.superview != self.view) [self.view addSubview:_tabBar];
   UINavigationController *n = self.simNav;
-  _tabBar.hidden = _tabBarHidden || (n && [n simHidesTabs:n.simShown ?: n.topViewController]);
+  _tabBar.hidden = _tabBarHidden || _top || (n && [n simHidesTabs:n.simShown ?: n.topViewController]);
   [self simPlaceBar];
   [self simUpdateBackground];
 }
@@ -1015,7 +1177,14 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   [super viewDidLayoutSubviews];
   UIViewController *c = self.simFront;
   if (!self.simNav) { UIScrollView *s = SIMScrollOf(c); if (s && !s.simBarOwner) s.simBarOwner = self; }
+  CGFloat kept = [self simKeptFrom:c];
+  if ((kept != _kept || c != _keptBy) && !c.simInTransition) {
+    BOOL was = c == _keptBy && _kept > 0;
+    _kept = kept; _keptBy = c;
+    if ((was || kept > 0) && c.viewIfLoaded.superview == _container) { [self simInset:c]; c.view.frame = [self simFrameFor:c]; }
+  }
   [self simPlaceBar];
+  [self simPlaceWide];
   [self simUpdateBackground];
 }
 - (void)setTabBarHidden:(BOOL)h { [self setTabBarHidden:h animated:NO]; }
@@ -1029,6 +1198,11 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 
 @implementation UIViewController (UITabBarControllerItem)
 static char kItem;
+- (UITab *)tab {
+  UITabBarController *t = self.tabBarController;
+  for (UIViewController *c = self; c && t; c = c.parentViewController) { UITab *found = [t simTabOf:c]; if (found) return found; }
+  return nil;
+}
 - (UITabBarItem *)simTabItem { return objc_getAssociatedObject(self, &kItem); }
 - (UITabBarItem *)tabBarItem {
   UITabBarItem *i = self.simTabItem;

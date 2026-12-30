@@ -31,7 +31,8 @@ extension RenderNode {
                 place.clips = place.clips.map { old in old.flatMap { a in parts.map { a.intersection($0) } }.filter { $0.width >= Covers.least && $0.height >= Covers.least } } ?? parts
             }
         }
-        for index in children.indices.reversed() { children[index].leaveOutHidden(&covers, origin, place) }
+        // The engine finds what is hidden in a large drawing by itself, which costs less.
+        if !(isDrawing && children.count > 60) { for index in children.indices.reversed() { children[index].leaveOutHidden(&covers, origin, place) } }
         if let area = softEdge?.area, covers.hide(area.offsetBy(dx: origin.x, dy: origin.y), in: place) { softEdge = nil }
         switch content {
         case .glass(let glass):
@@ -39,7 +40,7 @@ extension RenderNode {
             let area = glass.shapes.reduce(CGRect.null) { $0.union($1.rect) }.insetBy(dx: -40, dy: -40)
             if covers.hide(area.offsetBy(dx: origin.x, dy: origin.y), in: place) { content = .group }
         case .shape(let path, .material, _): if covers.hide(path.boundingRect.offsetBy(dx: origin.x, dy: origin.y), in: place) { content = .group }
-        case .shape(let path, .color(let color), let drawing) where place.canCover && color.opacity == 1 && drawing.stroke == nil:
+        case .shape(let path, .color(let color), let drawing) where place.canCover && color.opacity == 1 && !color.followsGlass && drawing.stroke == nil:
             let box = path.boundingRect
             trim(box, covers, origin, place)  // first, or it would hide itself
             if box.width >= Covers.least, box.height >= Covers.least { for part in path.solidParts { covers.add(part.offsetBy(dx: origin.x, dy: origin.y), place) } }

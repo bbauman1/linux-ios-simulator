@@ -46,8 +46,13 @@ This is not a sandbox. The app can still read and write anything that you can.
 `simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
 takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
 
-The app's code and the tests go into one program, so `@testable import` works, but the app itself is not started: there is no
-running `UIApplication`. `Bundle.main` shows the app's files, plus the tests' own. Each run starts with an empty home folder.
+The app's code and the tests go into one program, so `@testable import` works. `Bundle.main` shows the app's files, plus the tests'
+own. Each run starts with an empty home folder.
+
+As in Xcode, tests with a `TEST_HOST` run inside their app: it starts, and once it is on screen the tests run on its main thread. That
+needs a simulator, which `./tapsim test <project>` provides. An app that doesn't start is reported, and its tests then run without it.
+With `simbuild test` alone, all unit tests run without the app, so there is no running `UIApplication`.
+
 XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. Tests written in Objective-C are
 not run.
 
@@ -61,6 +66,21 @@ in the folder that the last line names, beside the attachments that the tests ad
 SwiftPM fetches packages and reads their manifests. Manifests are compiled as if on macOS, where Xcode runs them, because some
 refuse to work on Linux or describe other targets there. One that only compiles as Linux is read that way.
 
+Build tool plugins of package targets run as they do with SwiftPM: the plugin is compiled for this machine and asked for its
+commands while the build is planned, and the programs that it uses are built first. Like macros, they are the package's own
+code, and nothing keeps them inside a sandbox. Prebuild commands run before every build.
+Plugins that an Xcode project names for the app itself run too; they see it as a package's target in the project's folder. Some
+packages only give out the plugin's program compiled, in an `.artifactbundle`. If it has none for Linux and comes from a release on
+GitHub, simbuild compiles the same version from its source, once, into `~/.cache/tapsim/build-tools`. Style checkers such as SwiftLint
+are left out with a warning.
+
+Some packages come with a library that is already compiled (`.binaryTarget`, an `.xcframework`). simbuild converts the part for
+Intel simulators to Linux's format during the build, on your machine, if it is a static library written in C or Rust. The machine
+code stays the same. Functions of Apple's system that take other values than Linux's go through
+`runtime/compiled-libraries/support.c`; `same-on-linux.txt` lists those that are called directly. If the library calls a system
+function that is in neither, the app stops and says which. Still missing, with a warning that says why: dynamic libraries,
+libraries with Objective-C or Swift in them, C++ that needs Apple's standard library, networking, and ARM processors.
+
 ## CocoaPods
 
 Run `pod install`, then build the `.xcworkspace` as usual. CocoaPods works on Linux; it needs Ruby, git and rsync.
@@ -73,7 +93,9 @@ simbuild run App.xcworkspace
 
 Pods can be static libraries or frameworks (`use_frameworks!`). CocoaPods copies frameworks and resources into the app with
 scripts that need a Mac, so simbuild does that itself from the lists that belong to those scripts. Pods that come as
-`.xcframework` files cannot run on Linux. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
+`.xcframework` files are not converted yet. Two parts of Firebase come that way: Firestore, for which simbuild asks Firebase's manifest for
+the source instead (it sets `FIREBASE_SOURCE_FIRESTORE`), and Analytics, for which the compiler for Objective-C has a stand-in that sends
+nothing. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
 Masonry works once our UIKit has the few names that it lacks.
 Swift that uses Objective-C pods, or the other way round, also needs a compiler with interop, see below.
 
@@ -147,6 +169,12 @@ toolchain that `objcToolchain` names instead, and says which file made it do so.
 file; it runs before each such build and should be quick when there is nothing to do. `./tapsim setup` points both at
 `scripts/get-objc-compiler.sh`. `--keep-toolchain` stays with the first toolchain, for apps that can do without that code.
 
+Packages that ask for newer Swift tools than the installed ones are read as if they asked for the installed ones. Those from the internet
+get a copy of their repository for that, in the build folder.
+
+A folder with a `project.yml` and no Xcode project is for XcodeGen. `xcodeGen` is a command that prints where that program is, and builds
+it the first time (`scripts/get-xcodegen.sh`). simbuild then runs `xcodegen generate` in the folder, as its developer would.
+
 `examples/interop-toolchain.json` uses the Swift compiler from `compiler/`, which has Objective-C interop, for targets that mix
 Swift and Objective-C. It expects the packaged compiler in `/opt/sim-swift`. `Fixtures/Mixed` is an example. That compiler's
 Foundation still misses common names, such as `NSLocalizedString`, `URLRequest` and `String(format:)`, so few apps build with it.
@@ -207,7 +235,7 @@ the build. These modules are compiled whole after a change, because one file's r
 ## Not done yet
 
 These are reported as warnings when a project uses them: generated Objective-C classes for Core Data,
-custom build rules, build tool plugins, `.embedInCode` resources and binary-only frameworks.
+custom build rules, and binary-only frameworks.
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
 script and `--scripts none` runs none.

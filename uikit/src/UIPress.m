@@ -69,3 +69,9 @@ BOOL SIMSendPress(NSString *k, UIKeyModifierFlags flags) {
 - (void)pressesEnded:(NSSet *)p withEvent:(UIPressesEvent *)e { [self.nextResponder pressesEnded:p withEvent:e]; }
 - (void)pressesCancelled:(NSSet *)p withEvent:(UIPressesEvent *)e { [self.nextResponder pressesCancelled:p withEvent:e]; }
 @end
+@implementation UIEvent (UIPress)
+- (UIKeyModifierFlags)modifierFlags { return 0; }
+@end
+@implementation UIGestureRecognizer (UIPress)
+- (UIKeyModifierFlags)modifierFlags { return 0; }
+@end

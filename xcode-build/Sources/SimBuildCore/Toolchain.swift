@@ -31,6 +31,8 @@ public struct Toolchain: Codable, Sendable {
     /// A program, and arguments for it, that makes a `default.metallib` from a target's `.metal` files:
     /// `<program> [-I <folder>] [-D <name>] -o <output> <files>`. Without it, shaders are left out.
     public var metalCompiler: [String] = []
+    /// The C file with system functions for libraries that were compiled for the iOS Simulator. Without it, they are left out.
+    public var compiledLibrarySupport = ""
     /// More module folders, by module name, for targets that import that module and for those that depend on them. Others
     /// must not find the module, because `canImport` would send code that supports Linux down its Apple branch.
     public var modulePathsWhenImported: [String: [String]] = [:]
@@ -59,6 +61,9 @@ public struct Toolchain: Codable, Sendable {
     public var objcToolchain = ""
     /// A program, and arguments for it, that makes that file when it isn't there.
     public var fetchObjcToolchain: [String] = []
+    /// A program, and arguments for it, that prints where XcodeGen is, after building it if necessary. It runs when a folder has a
+    /// `project.yml` and no Xcode project.
+    public var xcodeGen: [String] = []
 
     /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form, and
     /// the rules go into `.plurals` files instead.
@@ -79,12 +84,13 @@ public struct Toolchain: Codable, Sendable {
         try read(.objcFlags, \.objcFlags); try read(.linkFlags, \.linkFlags)
         try read(.implicitImports, \.implicitImports); try read(.pluralStrings, \.pluralStrings)
         try read(.foundationSources, \.foundationSources); try read(.sourceRewriter, \.sourceRewriter)
-        try read(.metalCompiler, \.metalCompiler)
+        try read(.metalCompiler, \.metalCompiler); try read(.compiledLibrarySupport, \.compiledLibrarySupport)
         try read(.modulePathsWhenImported, \.modulePathsWhenImported); try read(.linuxPackages, \.linuxPackages)
         try read(.moduleSearchPaths, \.moduleSearchPaths); try read(.frameworkSearchPaths, \.frameworkSearchPaths)
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
         try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
         try read(.objcToolchain, \.objcToolchain); try read(.fetchObjcToolchain, \.fetchObjcToolchain)
+        try read(.xcodeGen, \.xcodeGen)
         try read(.objcInterop, \.objcInterop); try read(.nativePlatformConditions, \.nativePlatformConditions)
     }
 
@@ -116,12 +122,16 @@ public struct Toolchain: Codable, Sendable {
         func located(_ value: String) -> String { value.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base) }
         toolchain.objcToolchain = located(toolchain.objcToolchain)
         toolchain.fetchObjcToolchain = toolchain.fetchObjcToolchain.map(located)
+        toolchain.xcodeGen = toolchain.xcodeGen.map(located)
         toolchain.sourceRewriter = toolchain.sourceRewriter.map {
             $0.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base)
         }
         if let program = toolchain.sourceRewriter.first { toolchain.sourceRewriter[0] = tool(program) }
         toolchain.metalCompiler = toolchain.metalCompiler.map { $0.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base) }
         if let program = toolchain.metalCompiler.first { toolchain.metalCompiler[0] = tool(program) }
+        if !toolchain.compiledLibrarySupport.isEmpty {
+            toolchain.compiledLibrarySupport = absolute(located(toolchain.compiledLibrarySupport), relativeTo: base)
+        }
         toolchain.foundationSources = toolchain.foundationSources.map { absolute($0, relativeTo: base) }
         toolchain.modulePathsWhenImported = toolchain.modulePathsWhenImported.mapValues { $0.map { absolute($0, relativeTo: base) } }
         toolchain.frameworkSearchPaths = toolchain.frameworkSearchPaths.map { absolute($0, relativeTo: base) }
@@ -135,18 +145,19 @@ public struct Toolchain: Codable, Sendable {
 
 public struct ProcessResult {
     public var status: Int32
+    public var data: Data
     public var output: String
     public var errors: String
 }
 
 @discardableResult
-public func runProcess(_ arguments: [String], directory: String? = nil) throws -> ProcessResult {
+public func runProcess(_ arguments: [String], directory: String? = nil, input: String? = nil) throws -> ProcessResult {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     process.arguments = arguments
     if let directory { process.currentDirectoryURL = URL(fileURLWithPath: directory) }
     let output = Pipe(), errors = Pipe()
-    process.standardInput = FileHandle.nullDevice
+    process.standardInput = input.flatMap(FileHandle.init(forReadingAtPath:)) ?? FileHandle.nullDevice
     process.standardOutput = output
     process.standardError = errors
     try process.run()
@@ -162,6 +173,6 @@ public func runProcess(_ arguments: [String], directory: String? = nil) throws -
     let outputData = output.fileHandleForReading.readDataToEndOfFile()
     group.wait()
     process.waitUntilExit()
-    return ProcessResult(status: process.terminationStatus, output: String(decoding: outputData, as: UTF8.self),
+    return ProcessResult(status: process.terminationStatus, data: outputData, output: String(decoding: outputData, as: UTF8.self),
                          errors: String(decoding: errorData, as: UTF8.self))
 }

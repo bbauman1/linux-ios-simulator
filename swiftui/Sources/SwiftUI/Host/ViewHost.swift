@@ -17,7 +17,13 @@ import Foundation
     /// Values the platform provides, such as the color scheme.
     public private(set) var environment: EnvironmentValues
     /// Whether the app wants to see the status bar, and how. Up to date after `render()`.
-    public private(set) var statusBar = StatusBarWish()
+    private var wantedStatusBar = StatusBarWish()
+    /// On iOS 27.2 the keyboard covers the bar for swiping home.
+    public var statusBar: StatusBarWish {
+        var bar = wantedStatusBar
+        if environment.usesGlass, editing.coveredHeight > 0 { bar.hidesHomeIndicator = true }
+        return bar
+    }
     /// The animation of the changes since the previous `render()`, if any.
     public private(set) var animation: Animation?
 
@@ -31,16 +37,22 @@ import Foundation
     private var afterLayout: [() -> Void] = []
     private var events: [LifecycleEvent] = []
     private var preferenceObservers: [ObjectIdentifier: WeakObserver] = [:]
-    private struct WeakObserver { weak var node: Node?; let check: () -> Void }
+    private struct WeakObserver { weak var node: Node?; let isEarly: Bool, check: () -> Void }
     private var pendingAnimation: Animation?
     /// Drawings since the last `render()` that came before a change with another animation.
     private var steps: [DrawingStep] = []
     /// Whether a state has changed, or views were placed, since the last step or `render()`.
     private var hasChanged = false, hasLaidOut = false
+    private var hasOwnChange = true
+    /// Whether the last `render()` only shows changes that go on for good, see `Transaction.isEndless`.
+    public private(set) var isOnlyLooping = false
     /// While the actions of views run in the middle of an update, when nothing is being evaluated or placed.
     private var isActing = false
     /// Changes without an animation that answer another change move along with it.
     private var mergesPlainChanges = false
+    /// Set by new views with `animation(_:value:)`. What their `onAppear` changes then starts from what they looked like before.
+    var hasNewAnimatedViews = false
+    private var isFirstChange = false
     /// The animation of the changes that are being applied.
     var currentAnimation: Animation? { pendingAnimation }
     /// Whether views with animatable data of their own run through the values in between. For hosts
@@ -65,6 +77,7 @@ import Foundation
     func drew(_ node: any DrawnNode) { if drawn.drew(node) { scheduleAfterLayout { [weak node] in node?.appear() } } }
     /// Whether text fields bring up a keyboard on the screen, as on a device without a hardware keyboard.
     public var showsKeyboard: Bool { get { editing.showsKeyboard } set { editing.showsKeyboard = newValue } }
+    public var showsTypingBar: Bool { get { editing.showsTypingBar } set { editing.showsTypingBar = newValue } }
     /// Whether a text field has focus.
     public var isEditingText: Bool { editing.input != nil }
     /// How much of the window a keyboard outside this host covers, from the bottom. The content makes room, and what
@@ -132,7 +145,7 @@ import Foundation
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in statusBar = $0 }, environment)
+        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }
@@ -167,6 +180,13 @@ import Foundation
     func waitForWindow(_ node: any DrawnNode) { if !outOfWindow.contains(where: { $0 === node }) { outOfWindow.append(node) } }
     func stopWaiting(_ node: any DrawnNode) { outOfWindow.removeAll { $0 === node } }
     /// Ends the views' lifetime: runs `onDisappear` and cancels tasks.
+    /// Tells the views that the app comes to the front, leaves it or goes to the background. What they do then, such as saving, is done on return.
+    public func enter(_ phase: ScenePhase) {
+        guard environment.scenePhase != phase else { return }
+        updateEnvironment { $0.scenePhase = phase }
+        update()
+        requestUpdate()
+    }
     public func close() {
         root.unmount()
         runAfterLayout()
@@ -179,14 +199,14 @@ import Foundation
     /// in `x = 1; withAnimation { x = 0 }` the view jumps to 1 and moves from there.
     func willChange(_ transaction: Transaction) {
         let new = transaction.disablesAnimations ? nil : transaction.animation
-        guard hasChanged || hasLaidOut, new != pendingAnimation, !(new == nil && mergesPlainChanges), !isRendering || isActing, steps.count < 200 else { return }
+        guard hasChanged || hasLaidOut, new != pendingAnimation || isFirstChange, !(new == nil && mergesPlainChanges), !isRendering || isActing, steps.count < 200 else { return }
         let wasRendering = isRendering, wasActing = isActing
         (isRendering, isActing) = (true, false)
         updateDirtyNodes()
         if needsLayout { layout() }
         (isRendering, isActing) = (wasRendering, wasActing)
         steps.append(DrawingStep(tree: tree, animation: pendingAnimation))
-        (pendingAnimation, hasChanged, hasLaidOut) = (nil, false, false)
+        (pendingAnimation, hasChanged, hasLaidOut, isFirstChange) = (nil, false, false, false)
         requestUpdate()
     }
     func nextNodeID() -> Int { lastNodeID += 1; return lastNodeID }
@@ -212,6 +232,7 @@ import Foundation
     /// Asks for another layout from inside one, because sizes turned out to be others than assumed.
     func measureAgain() { needsLayout = true }
     private func noteAnimation() {
+        if !Transaction.current.isEndless { hasOwnChange = true }
         if let animation = Transaction.current.animation, !Transaction.current.disablesAnimations { pendingAnimation = animation }
     }
     /// Runs `action` once the current update has been laid out.
@@ -224,8 +245,9 @@ import Foundation
         events.append(LifecycleEvent(node: node, id: node.id, kind: kind, action: action))
         requestUpdate()
     }
-    func observePreferences(_ node: Node, _ check: @escaping () -> Void) {
-        preferenceObservers[ObjectIdentifier(node)] = WeakObserver(node: node, check: check)
+    /// Early ones are looked at before `onAppear` and the like, whose animations then don't take in what follows from them.
+    func observePreferences(_ node: Node, isEarly: Bool, _ check: @escaping () -> Void) {
+        preferenceObservers[ObjectIdentifier(node)] = WeakObserver(node: node, isEarly: isEarly, check: check)
     }
     /// How often what sets a preference has changed, come or gone. Who looks a preference up in a large tree does so again only then.
     private var preferenceVersions: [ObjectIdentifier: Int] = [:], orderVersion = 0
@@ -259,6 +281,7 @@ import Foundation
         isUpdateRequested = false
         animation = pendingAnimation
         pendingAnimation = nil
+        (isOnlyLooping, hasOwnChange) = (!hasOwnChange, false)
         (hasChanged, hasLaidOut) = (false, false)
         drawingCount += 1
         guard !steps.isEmpty else { return tree }
@@ -279,6 +302,10 @@ import Foundation
         for _ in 0..<32 {
             updateDirtyNodes()
             if needsLayout { layout() }
+            (isActing, mergesPlainChanges) = (true, true)
+            for observer in preferenceObservers.values where observer.isEarly && observer.node?.isMounted == true { observer.check() }
+            (isActing, mergesPlainChanges) = (false, false)
+            if !dirty.isEmpty { continue }
             runAfterLayout()
             (isActing, mergesPlainChanges) = (true, true)
             for observer in preferenceObservers.values where observer.node?.isMounted == true { observer.check() }
@@ -330,7 +357,9 @@ import Foundation
         for action in actions { action() }
         runEvents(.change)
         mergesPlainChanges = false
+        (isFirstChange, hasNewAnimatedViews) = (hasNewAnimatedViews, false)
         runEvents(.appearance)
+        isFirstChange = false
         if dirty.isEmpty, !needsLayout { runEvents(.disappearance) }
     }
     private func runEvents(_ kind: LifecycleKind) {
@@ -381,7 +410,7 @@ import Foundation
         return false
     }
     @discardableResult public func longPress(at point: CGPoint) -> Bool {
-        guard let action = interactions(at: point).lazy.compactMap({ $0.interaction.isEnabled ? $0.interaction.onLongPress : nil }).first else { return false }
+        guard let action = interactions(at: point).lazy.compactMap({ $0.interaction.isEnabled ? $0.interaction.onLongPress : nil }).first else { return tap(at: point) }  // a button held down acts when the finger lifts
         action()
         update()
         return true
@@ -444,7 +473,7 @@ import Foundation
         }
         // What lies on top comes last. Hidden buttons count, because apps use them for this.
         func find(in node: RenderNode) -> Interaction? {
-            node.children.reversed().lazy.compactMap(find).first ?? (node.shortcut == wanted ? tap(in: node) : nil)
+            node.children.reversed().lazy.compactMap(find).first ?? (node.shortcut?.key == wanted.key && node.shortcut?.modifiers == wanted.modifiers ? tap(in: node) : nil)
         }
         // Closed menus come after everything on the screen. They are drawn just to find the button.
         func findInMenus(_ node: RenderNode, _ values: FocusedValues) -> Interaction? {
@@ -474,7 +503,10 @@ import Foundation
         if isFocused { editing.focus(text) } else if editing.input?.id == text.id { editing.focus(nil) }
     }
 
-    public func accessibilityElements() -> [AccessibilityElement] { update().accessibilityElements() }
+    public func accessibilityElements() -> [AccessibilityElement] {
+        let all = update().accessibilityElements()
+        return AccessibilityElement.isTested ? AccessibilityElement.forTests(all) : all
+    }
     /// The whole screen as the project's shared accessibility JSON describes it.
     public func accessibilityTree(label: String? = nil) -> AccessibilityElement {
         AccessibilityElement(role: "application", label: label, frame: [0, 0, size.width, size.height].map { Double($0) }, children: accessibilityElements())

@@ -157,6 +157,7 @@ public let errSecUnimplemented: OSStatus = -4
 public let errSecDiskFull: OSStatus = -34
 public let errSecIO: OSStatus = -36
 public let errSecInvalidValue: OSStatus = -67694
+public let errSecInternalError: OSStatus = -67671
 public let errSecOpWr: OSStatus = -49
 public let errSecParam: OSStatus = -50
 public let errSecWrPerm: OSStatus = -61
@@ -194,7 +195,7 @@ public let errSecNotTrusted: OSStatus = -67843
 public let errSecUnsupportedAlgorithm: OSStatus = -67738
 public let errSecInvalidKeyRef: OSStatus = -67712
 
-public func SecCopyErrorMessageString(_ status: OSStatus, _ reserved: UnsafeMutableRawPointer?) -> CFString? {
+@discardableResult public func SecCopyErrorMessageString(_ status: OSStatus, _ reserved: UnsafeMutableRawPointer?) -> CFString? {
     let text: String? = switch status {
     case errSecSuccess: "No error."
     case errSecUnimplemented: "Function or operation not implemented."

@@ -19,7 +19,7 @@ Apple's iOS Simulator.
 | 11 | `11-sheets-uikit`, `11-sheets-swiftui` | Sheet, sheet with three heights, full screen cover, alert, alert with a text field, action sheet, popover; closing by button and by dragging |
 | 12 | `12-text-uikit`, `12-text-swiftui` | Name, email, password and number keyboards, Return moving to the next field, a Done bar above the keyboard, text selection and edit menu, an editor that grows |
 | 13 | `13-grids-uikit`, `13-grids-swiftui` | `-page sections`: cards that snap sideways, grids, badges, pinned headers. `-page waterfall`: a custom layout. `-page outline`: a list with folders that open and close |
-| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so. `-page search`: search in an ordinary tab and in a search tab. `-page find`: search without a tab bar. `-page expand`: a search tab whose field belongs to the whole tab view (SwiftUI) or that starts the search itself (UIKit). In UIKit the field in a tab shows only after pulling down, as in `search-tab-field`. `-page toolbar`: a bar at the bottom whose items change, in `toolbar-animated` inside `withAnimation` (SwiftUI only). `-page flip`: glass over a flat gray that gets darker and then brighter with each tap, to show where glass turns dark and back; `flip-40-up` is on the way back. `-page turned`: turned, tilted, scaled and faded glass. `-page faded`: glass and buttons at four opacities. `-page accent -accent orange`: tints and controls in another accent (also green, pink, yellow). `-page press`: interactive glass on flat gray, with a finger held on each piece (`press-hold`) or moving away from it (`press-move`). `find-keyboard` and `expand-keyboard` need the on-screen keyboard, which typing in an earlier scenario hides, so capture them by themselves with `--shot`; the others need it hidden. In `-page expand` a tap turns the tab bar into a search field. SwiftUI does that only with `.tabViewSearchActivation(.searchTabSelection)` after `.searchable` |
+| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so. `-page search`: search in an ordinary tab and in a search tab. `-page find`: search without a tab bar. `-page expand`: a search tab whose field belongs to the whole tab view (SwiftUI) or that starts the search itself (UIKit). In UIKit the field in a tab shows only after pulling down, as in `search-tab-field`. `-page toolbar`: a bar at the bottom whose items change, in `toolbar-animated` inside `withAnimation` (SwiftUI only). `-page flip`: glass over a flat gray that gets darker and then brighter with each tap, to show where glass turns dark and back; `flip-40-up` is on the way back. `-page turned`: turned, tilted, scaled and faded glass. `-page faded`: glass and buttons at four opacities. `-page accent -accent orange`: tints and controls in another accent (also green, pink, yellow). `-page press`: interactive glass on flat gray, with a finger held on each piece (`press-hold`) or moving away from it (`press-move`). `-page filled`: glass whose content fills it with a material or a color. `-page solid`: solid colors on glass, over a dark and a light half. `-page glass-menus`: menus whose button is part of a bar, a card or a panel of glass (SwiftUI only). `find-keyboard` and `expand-keyboard` need the on-screen keyboard, which typing in an earlier scenario hides, so capture them by themselves with `--shot`; the others need it hidden. In `-page expand` a tap turns the tab bar into a search field. SwiftUI does that only with `.tabViewSearchActivation(.searchTabSelection)` after `.searchable` |
 | 15 | `15-charts-swiftui` | Swift Charts, `-page 0` to `4`: bars, lines, stacked and grouped bars, sectors, areas, a rule with a note, points, sideways scrolling, selection by touch, a grid of colors, months, percent labels. No UIKit pair, because Swift Charts is SwiftUI only. Captured on iOS 18.0 and 27.2 in a US time zone, where March 10, 2024 has 23 hours, so that day's marks are a little narrower |
 | 16 | `16-controls-swiftui` | What the other apps leave out, one `-page` each: `gauges`, `groups` (control groups, color well), `bar`, `bar-single`, `bar-group` and `bar-status` (toolbars at the bottom), `title-menu`, `suggestions` (under a search field). SwiftUI only |
 | 17 | `17-notices-uikit` | `-page banner`: a local notification shown over its own app, after the system's permission question. The system draws the banner, so it is in the picture but not in the accessibility tree. `-page prompt` and `prompt-large`: a line of text above the title in the bar (`navigationItem.prompt`). UIKit only, captured on iOS 18.0 |
@@ -28,13 +28,14 @@ Apple's iOS Simulator.
 | 21 | `21-metal-uikit` | Metal, one `-page` each: `cube` (an `MTKView` with textures, light and depth), `layer` (a `CAMetalLayer` of the app's own), `compute` (a kernel fills a texture), `particles` (points that add up). `-time 1.5` stops the clock |
 | 22 | `22-metal-swiftui` | Metal inside SwiftUI: `-page waves` (an `MTKView` that follows a slider and a switch, and a color effect from the same shader file) and `ring` (a see-through view that draws only when asked) |
 | 23 | `23-metal4-uikit` | A small game that draws and computes with Metal 4 only: argument tables, command allocators, `MTL4Compiler`, barriers. It plays itself until a finger moves the paddle; `-time 12` stops after that many seconds. Needs iOS 26. No reference pictures, because Apple's simulator has no Metal 4 |
+| 24 | `24-pad-swiftui`, `24-pad-uikit` | iPad only, one `-page` each: split views with two and three columns, tabs at the top and in a sidebar, sheets of every size, popovers, an inspector, margins, lists, forms and wide bars. The small gray lines say how large each column or card is, what of it is covered and its size classes, so the numbers are in the trees too. The top left button is tapped by position, because its label differs |
 | 25 | `25-effects-uikit`, `25-effects-swiftui` | Symbol effects, twelve per `-page`: `once` (bounce, wiggle, rotate, breathe, pulse), `loop` (variable color, scale, repeats), `change` (one symbol replacing another, appearing, disappearing) and `draw` (symbols drawn like a line, iOS 26). The bar at the top turns black when the effects start |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
 ## Reference output
 
-`<app>/reference/<device>/<shot>-<light|dark>.png` is the screenshot. The `.json` beside it is the accessibility tree in the
+`<app>/reference/<device>/<shot>-<light|dark>.png` is the screenshot. The `.json` beside it, on one line (`python3 -m json.tool <file>` shows it indented), is the accessibility tree in the
 shared format (contract 6 in `docs/plan.md`): `role`, `label`, `identifier`, `value`, `frame` [x, y, w, h] in screen points,
 `children`, plus `enabled: false` when disabled. `device.json` records the device, iOS build, Xcode build and fixed settings.
 
@@ -51,10 +52,11 @@ Simulator, arm64), from `scripts/dump_build_settings.py`. Personal paths and nam
 `symbols/scripts/measure.swift`. It contains no artwork. `symbols` lists width, height, baseline from the bottom and the four
 alignment insets of the `UIImage`; `swiftUI` lists width, height and baseline from the top of `Image(systemName:)`.
 
-Two devices, because iOS 26 and later draw system controls in a different style:
+The devices, two of each kind because iOS 26 and later draw system controls in a different style:
 
 - `iphone17-ios27.2`: 402 x 874 points at 3x
 - `iphone16-ios18.0`: 393 x 852 points at 3x
+- `ipadpro11-ios27.2` and `ipadpro11-ios18.0`: 834 x 1210 points at 2x, only for apps that ask for `ipad27` and `ipad18` in their `flow.json`
 
 Comparing against Linux output:
 
@@ -182,7 +184,7 @@ limits an app to those simulators. A scenario with `"keyboard": true` needs the 
 | Step | Value |
 | --- | --- |
 | `tap`, `tapLabel` | Accessibility identifier or label. If several match, prefer the control over plain text. A label also matches after a comma, as in `Copies: 1, Increment` |
-| `tapAt` | [x, y] in points |
+| `tapAt` | [x, y] in points. Beside it, `tapAt27` has another place for iOS 27, or `[]` for no tap there |
 | `swipe` | [x0, y0, x1, y1] in points |
 | `swipeLeft` | Identifier of a list row; a full swipe that triggers its delete action |
 | `type` | Text for the focused field; `\n` presses Return |
@@ -203,6 +205,8 @@ Needs Xcode 27.2, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and [AXe](ht
 ```sh
 xcrun simctl create "SimRef iPhone 17 iOS 27.2" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-2
 xcrun simctl create "SimRef iPhone 16 iOS 18.0" com.apple.CoreSimulator.SimDeviceType.iPhone-16 com.apple.CoreSimulator.SimRuntime.iOS-18-0
+xcrun simctl create "SimRef iPad Pro 11 iOS 27.2" "iPad Pro 11-inch (M5)" com.apple.CoreSimulator.SimRuntime.iOS-27-2
+xcrun simctl create "SimRef iPad Pro 11 iOS 18.0" "iPad Pro 11-inch (M4)" com.apple.CoreSimulator.SimRuntime.iOS-18-0
 scripts/capture.py --app 01-hello
 ```
 

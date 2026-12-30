@@ -13,6 +13,7 @@ Base (fetched, not vendored):
 ## Status (x86_64 Linux only)
 Works, each covered by a test that passes:
 - Swift classes that subclass `NSObject` or an app's own Objective-C class, with `@objc`, `dynamic`, `#selector`, target-action, `super` and `override`
+- Objective-C classes with a superclass written in Swift, as apps need for system classes that are in Swift here (`tests/heirs`). What they override or reach has to be `dynamic` or `final`, and a Swift class below them isn't possible.
 - `@objc` protocols with optional methods, categories (`extension NSString { @objc ... }`), generic subclasses
 - Bridging of strings, arrays, dictionaries, sets, numbers, closures and errors, both ways
 - Key-value observing and coding on Swift properties
@@ -29,6 +30,8 @@ Frameworks built separately with library evolution work, from their `.swiftinter
 
 - The modules of `../frameworks`, 196 of them, from the same sources that stock Swift builds (`overlay/build-frameworks.py`). All of their 91 test programs
   pass (`tests/frameworks.sh`), but for one that needs Apple's music service. `tests/swift.sh` runs Core Data's.
+- Stand-ins for libraries that exist only as binaries for Apple's systems (`overlay/build-stand-ins.sh`). So far that is Firebase Analytics. They lie
+  in a folder of their own, so only apps that import them see them.
 
 The runtime finds methods by name alone, as Apple's does. `tests/tools/clash.m` lists methods that hide another one of the same name but other types.
 

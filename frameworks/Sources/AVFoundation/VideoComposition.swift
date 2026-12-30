@@ -418,8 +418,11 @@ private final class Layering: NSObject, AVVideoCompositing, @unchecked Sendable 
         guard opacity > 0 else { continue }
         ctx.saveGState()
         ctx.concatenate(l.held.transform(at: t))
+        // Pixels that land on pixels, turned or not, need no smoothing.
+        let m = ctx.ctm, near = { (x: CGFloat) in abs(x - x.rounded()) < 1e-6 }
+        let exact = [m.a, m.b, m.c, m.d, m.tx, m.ty].allSatisfy(near) && abs(m.a) + abs(m.b) == 1 && abs(m.c) + abs(m.d) == 1
         if let crop = l.held.crop(at: t) { ctx.clip(to: crop.intersection(whole)) }
-        ctx.setAlpha(opacity); ctx.interpolationQuality = .high
+        ctx.setAlpha(opacity); ctx.interpolationQuality = exact ? .none : .high
         ctx.translateBy(x: 0, y: whole.height); ctx.scaleBy(x: 1, y: -1)
         ctx.draw(picture, in: whole)
         ctx.restoreGState()
@@ -438,7 +441,17 @@ extension CVPixelBuffer {
     f(ctx, CGSize(width: w, height: h)); ctx.flush(); return true
   }
   /// No larger than `most`
-  func _picture(_ most: CGSize) -> CGImage? {
+  func _picture(_ most: CGSize, _ colors: VideoColors) -> CGImage? { _picture(most).flatMap { Self._bright($0, colors) } }
+  /// In sRGB
+  private static func _bright(_ i: CGImage, _ colors: VideoColors) -> CGImage? {
+    var data = Data(count: i.width * i.height * 4); let w = i.width, h = i.height
+    let ok = data.withUnsafeMutableBytes { b in
+      guard i._simRead(into: b.baseAddress!, bytesPerRow: w * 4) else { return false }
+      colors.toSRGB(b.baseAddress!.assumingMemoryBound(to: UInt8.self), count: w * h, red: 0, blue: 2); return true
+    }
+    return ok ? Media.image(data, w, h) : i
+  }
+  private func _picture(_ most: CGSize) -> CGImage? {
     let whole = CGSize(width: CVPixelBufferGetWidth(self), height: CVPixelBufferGetHeight(self)), (w, h) = Media.fit(whole, most)
     guard let picture = _picture(), w < Int(whole.width) || h < Int(whole.height) else { return _picture() }
     guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return picture }
@@ -449,10 +462,7 @@ extension CVPixelBuffer {
     if CVPixelBufferGetPixelFormatType(self) == kCVPixelFormatType_32BGRA {
       CVPixelBufferLockBaseAddress(self, .readOnly); defer { CVPixelBufferUnlockBaseAddress(self, .readOnly) }
       guard let base = CVPixelBufferGetBaseAddress(self) else { return nil }
-      let row = CVPixelBufferGetBytesPerRow(self)
-      guard let provider = CGDataProvider(data: NSData(bytes: base, length: row * h)) else { return nil }
-      return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row, space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+      return CGImage._sim(bgrx: base, width: w, height: h, bytesPerRow: CVPixelBufferGetBytesPerRow(self))
     }
     return _simRGBA().flatMap { Media.image(Data($0), w, h) }
   }
@@ -470,7 +480,7 @@ final class Composer: @unchecked Sendable {
   private let lock = NSLock()  // one frame at a time, also when a player and an output both ask
   let upright: Bool, rate: Double
   /// The tracks that the frames come from, with their places in the file and their sizes
-  let parts: [(id: CMPersistentTrackID, stream: Int, w: Int, h: Int)]
+  let parts: [(id: CMPersistentTrackID, stream: Int, w: Int, h: Int, colors: VideoColors)]
   private let movie: AVComposition?, end: Double
   private let context: AVVideoCompositionRenderContext, tool: AVVideoCompositionCoreAnimationTool?
   private static func kind(_ a: [String: any Sendable]?) -> PixelKind {
@@ -484,8 +494,8 @@ final class Composer: @unchecked Sendable {
     upright = c.held.filter != nil
     movie = asset.source as? AVComposition; end = info.duration
     let all = asset._tracks.filter { $0.mediaType == .video && $0.naturalSize.width > 0 }, needed = Set(c.instructions.flatMap { i in i.requiredSourceTrackIDs?.compactMap { ($0 as? NSNumber)?.int32Value } ?? all.map(\.trackID) } + c.instructions.map(\.passthroughTrackID))
-    if upright { parts = all.prefix(1).map { ($0.trackID, $0.stream, Int(info.shown.width), Int(info.shown.height)) } }
-    else { let used = all.filter { needed.contains($0.trackID) }; parts = (used.isEmpty ? Array(all.prefix(1)) : used).map { ($0.trackID, $0.stream, Int($0.naturalSize.width), Int($0.naturalSize.height)) } }
+    if upright { parts = all.prefix(1).map { ($0.trackID, $0.stream, Int(info.shown.width), Int(info.shown.height), $0.track.colors) } }
+    else { let used = all.filter { needed.contains($0.trackID) }; parts = (used.isEmpty ? Array(all.prefix(1)) : used).map { ($0.trackID, $0.stream, Int($0.naturalSize.width), Int($0.naturalSize.height), $0.track.colors) } }
     rate = c.frameDuration.isNumeric && c.frameDuration > .zero ? 1 / c.frameDuration.seconds : video.rate > 0 ? video.rate : 30
     if let given { compositor = given }
     else if let f = c.held.filter { compositor = Filtering(f) }
@@ -503,8 +513,8 @@ final class Composer: @unchecked Sendable {
   func arguments(_ url: URL, from start: Double, length: Double = .infinity, frames: Int? = nil) -> [String] {
     let range = "out_range=\(kind.full ? "full" : "limited")", length = parts.count > 1 ? min(length, max(0.001, end - start)) : length
     var a = ["-v", "error"] + (upright ? [] : ["-noautorotate"]) + ["-ss", String(max(0, start))] + Media.source(url)
-    if parts.count == 1 { a += ["-map", "0:\(parts[0].stream)", "-vf", "fps=\(rate),scale=\(parts[0].w):\(parts[0].h):\(range)"] } else {
-      let one = parts.enumerated().map { i, p in "[0:\(p.stream)]fps=\(rate),scale=\(p.w):\(p.h):\(range),format=\(kind.name),pad=\(sheet.w):\(sheet.h):0:0,tpad=stop_duration=\(end + 1)[p\(i)]" }
+    if parts.count == 1 { a += ["-map", "0:\(parts[0].stream)", "-vf", "fps=\(rate),scale=\(parts[0].w):\(parts[0].h):\(range)" + parts[0].colors.scale()] } else {
+      let one = parts.enumerated().map { i, p in "[0:\(p.stream)]fps=\(rate),scale=\(p.w):\(p.h):\(range)\(p.colors.scale()),format=\(kind.name),pad=\(sheet.w):\(sheet.h):0:0,tpad=stop_duration=\(end + 1)[p\(i)]" }
       a += ["-filter_complex", one.joined(separator: ";") + ";" + parts.indices.map { "[p\($0)]" }.joined() + "vstack=inputs=\(parts.count)[out]", "-map", "[out]"]
     }
     if let frames { a += ["-frames:v", String(frames)] }
@@ -513,19 +523,19 @@ final class Composer: @unchecked Sendable {
   /// One frame's bytes
   func data(_ url: URL, at seconds: Double) -> Data? {
     guard let (p, out) = Media.start("ffmpeg", arguments(url, from: seconds, frames: 1)) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    let data = out.readDataToEndOfFile(); p.finish()
     return data.count == bytes ? data : nil
   }
   private func sources(_ data: Data, _ t: Double) -> [CMPersistentTrackID: CVPixelBuffer] {
     var all: [CMPersistentTrackID: CVPixelBuffer] = [:]
     for (i, p) in parts.enumerated() where movie?.shows(p.id, at: t) ?? true {
-      if parts.count == 1 { all[p.id] = kind.buffer(data, p.w, p.h); continue }
+      if parts.count == 1 { all[p.id] = kind.buffer(data, p.w, p.h, p.colors); continue }
       var part = Data(capacity: kind.bytes(p.w, p.h)), at = 0
       for ((row, rows), (wide, high)) in zip(kind.planes(p.w, p.h), kind.planes(sheet.w, sheet.h)) {
         for y in 0..<rows { let from = at + (i * high + y) * wide; part.append(data[from..<from + row]) }
         at += wide * high * parts.count
       }
-      all[p.id] = kind.buffer(part, p.w, p.h)
+      all[p.id] = kind.buffer(part, p.w, p.h, p.colors)
     }
     return all
   }

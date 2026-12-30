@@ -4,6 +4,7 @@ extension UIAction {
   public convenience init(title: String = "", image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
                           attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping UIAction.Handler) {
     self.init(title: title, image: image, identifier: identifier, handler: handler)
+    if let discoverabilityTitle { self.discoverabilityTitle = discoverabilityTitle }
     if !attributes.isEmpty { self.attributes = attributes }
     if state != .off { self.state = state }
   }
@@ -120,6 +121,8 @@ extension UIWindow.Level: @retroactive Comparable {
   public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
   public static func + (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue + b) }
   public static func - (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue - b) }
+  public static func += (a: inout Self, b: CGFloat) { a = a + b }
+  public static func -= (a: inout Self, b: CGFloat) { a = a - b }
 }
 extension UIFontDescriptor.FeatureKey {
   public static let type = featureIdentifier, selector = typeIdentifier
@@ -129,4 +132,12 @@ extension NSValue {
 }
 extension CAFrameRateRange: @retroactive Equatable {
   public static func == (a: Self, b: Self) -> Bool { a.minimum == b.minimum && a.maximum == b.maximum && a.preferred == b.preferred }
+}
+// UTType is a Swift structure, so these can't come from the header.
+extension UIDocumentPickerViewController {
+  public convenience init(forOpeningContentTypes types: [UTType], asCopy: Bool) { self.init(documentTypes: types.map(\.identifier), in: asCopy ? .import : .open) }
+  public convenience init(forOpeningContentTypes types: [UTType]) { self.init(forOpeningContentTypes: types, asCopy: false) }
+}
+extension UIViewControllerTransitionCoordinator {
+    @discardableResult public func animate(alongsideTransition animation: ((any UIViewControllerTransitionCoordinatorContext) -> Void)?) -> Bool { animate(alongsideTransition: animation, completion: nil) }
 }

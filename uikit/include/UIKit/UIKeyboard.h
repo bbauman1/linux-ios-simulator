@@ -13,8 +13,8 @@ UIKIT_EXTERN NSString *const UIKeyboardAnimationDurationUserInfoKey, *const UIKe
 @interface UITrackingLayoutGuide : UILayoutGuide
 - (void)setConstraints:(NSArray<NSLayoutConstraint *> *)trackedConstraints activeWhenNearEdge:(NSDirectionalRectEdge)edge;
 - (void)setConstraints:(NSArray<NSLayoutConstraint *> *)trackedConstraints activeWhenAwayFromEdge:(NSDirectionalRectEdge)edge;
-- (NSArray<NSLayoutConstraint *> *)constraintsActiveWhenNearEdge:(NSDirectionalRectEdge)edge;
-- (NSArray<NSLayoutConstraint *> *)constraintsActiveWhenAwayFromEdge:(NSDirectionalRectEdge)edge;
+- (NSArray<NSLayoutConstraint *> *)constraintsActiveWhenNearEdge:(NSDirectionalRectEdge)edge NS_SWIFT_NAME(constraints(activeWhenNearEdge:));
+- (NSArray<NSLayoutConstraint *> *)constraintsActiveWhenAwayFromEdge:(NSDirectionalRectEdge)edge NS_SWIFT_NAME(constraints(activeWhenAwayFrom:));
 - (void)removeAllTrackedConstraints;
 @end
 /// The room the keyboard takes in its view. Without a keyboard it is the bottom of the safe area.

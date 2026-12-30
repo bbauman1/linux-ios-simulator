@@ -167,6 +167,8 @@
 }
 - (void)simTick:(NSTimeInterval)now {}
 - (void)reset {}
+- (BOOL)shouldReceiveEvent:(UIEvent *)e { return YES; }
+- (void)ignoreTouch:(UITouch *)t forEvent:(UIEvent *)e { [_simTouches removeObjectIdenticalTo:t]; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {}
@@ -330,17 +332,18 @@ static const NSTimeInterval kSwipeTime = 0.5;
 
 #pragma mark Long press
 
-@implementation UILongPressGestureRecognizer { CGPoint _start; NSTimeInterval _downAt; }
+@implementation UILongPressGestureRecognizer { CGPoint _start; NSTimeInterval _downAt, _upAt; NSUInteger _taps; BOOL _down; }
 - (instancetype)initWithTarget:(id)t action:(SEL)a {
-  if ((self = [super initWithTarget:t action:a])) { _minimumPressDuration = 0.5; _allowableMovement = 10; }
+  if ((self = [super initWithTarget:t action:a])) { _minimumPressDuration = 0.5; _allowableMovement = 10; _numberOfTouchesRequired = 1; }
   return self;
 }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {
   if (self.state != UIGestureRecognizerStatePossible) { for (UITouch *x in t) [self.simTouches removeObjectIdenticalTo:x]; return; }  // once it runs, other fingers don't matter
-  if (self.numberOfTouches > 1) { self.state = UIGestureRecognizerStateFailed; return; }
+  if (self.numberOfTouches > _numberOfTouchesRequired) { self.state = UIGestureRecognizerStateFailed; return; }
   _start = [self locationInView:nil];
   _downAt = self.simNow;
-  if (_minimumPressDuration <= 0) self.state = UIGestureRecognizerStateBegan;
+  _down = self.numberOfTouches == _numberOfTouchesRequired;
+  if (_down && _taps >= _numberOfTapsRequired && _minimumPressDuration <= 0) self.state = UIGestureRecognizerStateBegan;
 }
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {
   if (self.state != UIGestureRecognizerStatePossible) { self.state = UIGestureRecognizerStateChanged; return; }
@@ -348,10 +351,19 @@ static const NSTimeInterval kSwipeTime = 0.5;
   if (hypot(p.x - _start.x, p.y - _start.y) > _allowableMovement) self.state = UIGestureRecognizerStateFailed;
 }
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {
-  self.state = self.state == UIGestureRecognizerStatePossible ? UIGestureRecognizerStateFailed : UIGestureRecognizerStateEnded;
+  if (self.state != UIGestureRecognizerStatePossible) { self.state = UIGestureRecognizerStateEnded; return; }
+  if (_taps >= _numberOfTapsRequired || self.simNow - _downAt > kTapMaxDuration) { self.state = UIGestureRecognizerStateFailed; return; }
+  if (self.numberOfTouches > t.count) return;  // other fingers of this tap are still down
+  if (!_down) { self.state = UIGestureRecognizerStateFailed; return; }
+  _down = NO;
+  _taps++;
+  _upAt = self.simNow;
 }
+- (void)reset { [super reset]; _taps = 0; _down = NO; }
 - (void)simTick:(NSTimeInterval)now {
-  if (self.state == UIGestureRecognizerStatePossible && now - _downAt >= _minimumPressDuration) self.state = UIGestureRecognizerStateBegan;
+  if (self.state != UIGestureRecognizerStatePossible) return;
+  if (_down && _taps >= _numberOfTapsRequired) { if (now - _downAt >= _minimumPressDuration) self.state = UIGestureRecognizerStateBegan; }
+  else if (_taps && !self.numberOfTouches && now - _upAt > kMultiTapGap) self.state = UIGestureRecognizerStateFailed;
 }
 @end
 

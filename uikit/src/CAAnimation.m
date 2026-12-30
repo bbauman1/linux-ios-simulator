@@ -98,8 +98,8 @@ void SIMSpringFor(double duration, double bounce, double *stiffness, double *dam
 - (id)copyWithZone:(NSZone *)z { CAAnimationGroup *a = [super copyWithZone:z]; a.animations = [[NSArray alloc] initWithArray:_animations ?: @[] copyItems:YES]; return a; }
 @end
 @implementation CATransition
-- (instancetype)init { if ((self = [super init])) _type = kCATransitionFade; return self; }
-- (id)copyWithZone:(NSZone *)z { CATransition *a = [super copyWithZone:z]; a.type = _type; a.subtype = _subtype; return a; }
+- (instancetype)init { if ((self = [super init])) { _type = kCATransitionFade; _endProgress = 1; } return self; }
+- (id)copyWithZone:(NSZone *)z { CATransition *a = [super copyWithZone:z]; a.type = _type; a.subtype = _subtype; a.startProgress = _startProgress; a.endProgress = _endProgress; return a; }
 @end
 
 #pragma mark Key paths and values
@@ -117,6 +117,11 @@ static const struct { const char *name; SIMKey key; } kKeys[] = {
   {"transform.rotation.x", {SR_KEY_ROTATION_X, 1, -1}}, {"transform.rotation.y", {SR_KEY_ROTATION_Y, 1, -1}},
   {"transform.scale", {SR_KEY_SCALE, 1, -1}}, {"transform.scale.x", {SR_KEY_SCALE_X, 1, -1}}, {"transform.scale.y", {SR_KEY_SCALE_Y, 1, -1}},
   {"transform.translation.x", {SR_KEY_TRANSLATION_X, 1, -1}}, {"transform.translation.y", {SR_KEY_TRANSLATION_Y, 1, -1}},
+  {"sublayerTransform.rotation", {SR_KEY_SUBLAYERS_ROTATION_Z, 1, -1}}, {"sublayerTransform.rotation.z", {SR_KEY_SUBLAYERS_ROTATION_Z, 1, -1}},
+  {"sublayerTransform.rotation.x", {SR_KEY_SUBLAYERS_ROTATION_X, 1, -1}}, {"sublayerTransform.rotation.y", {SR_KEY_SUBLAYERS_ROTATION_Y, 1, -1}},
+  {"sublayerTransform.scale", {SR_KEY_SUBLAYERS_SCALE, 1, -1}}, {"sublayerTransform.scale.x", {SR_KEY_SUBLAYERS_SCALE_X, 1, -1}},
+  {"sublayerTransform.scale.y", {SR_KEY_SUBLAYERS_SCALE_Y, 1, -1}}, {"sublayerTransform.translation.x", {SR_KEY_SUBLAYERS_TRANSLATION_X, 1, -1}},
+  {"sublayerTransform.translation.y", {SR_KEY_SUBLAYERS_TRANSLATION_Y, 1, -1}},
   {"opacity", {SR_OPACITY, 1, -1}}, {"hidden", {SR_HIDDEN, 1, -1}}, {"backgroundColor", {SR_BACKGROUND_COLOR, 4, -1}},
   {"cornerRadius", {SR_CORNER_RADIUS, 1, -1}}, {"borderWidth", {SR_BORDER_WIDTH, 1, -1}}, {"borderColor", {SR_BORDER_COLOR, 4, -1}},
   {"shadowColor", {SR_SHADOW_COLOR, 4, -1}}, {"shadowOpacity", {SR_SHADOW_OPACITY, 1, -1}}, {"shadowRadius", {SR_SHADOW_RADIUS, 1, -1}},
@@ -158,7 +163,9 @@ static SrLayerProperty Whole(SrLayerProperty k) {
   switch ((int)k) {
     case SR_KEY_POSITION_X: case SR_KEY_POSITION_Y: return SR_POSITION;
     case SR_KEY_BOUNDS_ORIGIN: case SR_KEY_BOUNDS_SIZE: return SR_BOUNDS;
-    default: return k >= SR_KEY_ROTATION_X && k <= SR_KEY_TRANSLATION_Y ? SR_TRANSFORM : k;
+    default:
+      if (k >= SR_KEY_SUBLAYERS_ROTATION_X && k <= SR_KEY_SUBLAYERS_TRANSLATION_Y) return SR_SUBLAYER_TRANSFORM;
+      return k >= SR_KEY_ROTATION_X && k <= SR_KEY_TRANSLATION_Y ? SR_TRANSFORM : k;
   }
 }
 // The value now: on screen if `time` isn't NAN, else the model's.
@@ -166,6 +173,7 @@ static int Current(SrLayer *l, SrLayerProperty k, double time, double *out) {
   double v[kMax] = {0};
   int n = isnan(time) ? sr_layer_get(l, Whole(k), v, kMax) : sr_layer_get_presentation(l, Whole(k), time, v, kMax);
   if (n > kMax) return 0;
+  if (Whole(k) == SR_SUBLAYER_TRANSFORM && k != SR_SUBLAYER_TRANSFORM) k -= SR_KEY_SUBLAYERS_ROTATION_X - SR_KEY_ROTATION_X;
 #define ONE(x) out[0] = (x); return 1
 #define TWO(x, y) out[0] = (x); out[1] = (y); return 2
   switch ((int)k) {
@@ -173,9 +181,9 @@ static int Current(SrLayer *l, SrLayerProperty k, double time, double *out) {
     case SR_KEY_POSITION_Y: ONE(v[1]);
     case SR_KEY_BOUNDS_ORIGIN: TWO(v[0], v[1]);
     case SR_KEY_BOUNDS_SIZE: TWO(v[2], v[3]);
-    case SR_KEY_ROTATION_X: ONE(atan2(v[6], v[10]));
-    case SR_KEY_ROTATION_Y: ONE(atan2(-v[2], hypot(v[0], v[1])));
-    case SR_KEY_ROTATION_Z: ONE(atan2(v[1], v[0]));
+    case SR_KEY_ROTATION_X: ONE(sr_transform_angle(v, 0));
+    case SR_KEY_ROTATION_Y: ONE(sr_transform_angle(v, 1));
+    case SR_KEY_ROTATION_Z: ONE(sr_transform_angle(v, 2));
     case SR_KEY_SCALE: case SR_KEY_SCALE_X: ONE(sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
     case SR_KEY_SCALE_Y: ONE(sqrt(v[4] * v[4] + v[5] * v[5] + v[6] * v[6]));
     case SR_KEY_TRANSLATION_X: ONE(v[12]);
@@ -303,7 +311,7 @@ static SrFillMode Fill(NSString *m) {
 static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval inherited, SrLayerProperty as) {
   SrLayer *l = layer.srLayer;
   SIMKey k;
-  if (!KeyNamed(PathOf(p), &k) && !FilterKey(layer, PathOf(p), &k)) { NSLog(@"Core Animation: can't animate \"%@\"", p.keyPath); return NULL; }
+  if (!KeyNamed(PathOf(p), &k) && !FilterKey(layer, PathOf(p), &k)) return NULL;  // one of the app's own, see simPutOwnInto:
   CFTimeInterval d = DurationOf(p, inherited);
   double shown[kMax] = {0}, model[kMax] = {0};
   int n = 0;
@@ -707,6 +715,7 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
   if (!self.simRecords) self.simRecords = [NSMutableDictionary new];
   self.simRecords[key] = r;
   double begin = anim.beginTime != 0 ? anim.beginTime : sr_layer_convert_time(self.srLayer, SIMNow());
+  SIMAnimationsStartExactly = anim.beginTime != 0;
   if ([anim isKindOfClass:[CAAnimationGroup class]]) {
     [self simAddGroup:(id)anim into:r key:key begin:begin];
   } else if ([anim isKindOfClass:[CAPropertyAnimation class]]) {
@@ -740,6 +749,7 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
     [self simStart:a part:0 of:r key:key begin:begin];
     sr_release(a);
   }
+  SIMAnimationsStartExactly = NO;
   r->_left--;
   if (!r->_parts.count) { [self.simRecords removeObjectForKey:key]; return; }
   __weak CALayer *weak = self;
@@ -805,6 +815,20 @@ static BOOL ViewKey(CALayer *l, NSString *name, char *out, SIMKey *k) {
 }
 
 #pragma mark Values by key path
+static double RowLength(const CATransform3D *t, int row) { const CGFloat *m = &t->m11 + row * 4; return sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]); }
+static BOOL SIMSetTransformPart(CATransform3D *t, NSString *part, id v) {
+  if ([part isEqual:@"translation"] && [v isKindOfClass:[NSValue class]] && ![v isKindOfClass:[NSNumber class]]) { CGSize s = [v CGSizeValue]; t->m41 = s.width; t->m42 = s.height; return YES; }
+  if (![v isKindOfClass:[NSNumber class]]) return NO;
+  const double x = [v doubleValue];
+  if ([part isEqual:@"translation.x"]) t->m41 = x;
+  else if ([part isEqual:@"translation.y"]) t->m42 = x;
+  else if ([part isEqual:@"translation.z"]) t->m43 = x;
+  else if ([part isEqual:@"scale.z"]) {
+    const double old = RowLength(t, 2);
+    if (old > 1e-9) { t->m31 *= x / old; t->m32 *= x / old; t->m33 *= x / old; } else t->m33 = x;
+  } else return NO;
+  return YES;
+}
 // `transform.scale`, `position.x` and the like are not properties, but read and write as if they were.
 - (id)valueForKeyPath:(NSString *)p {
   SIMKey k;
@@ -825,7 +849,16 @@ static BOOL ViewKey(CALayer *l, NSString *name, char *out, SIMKey *k) {
   if ([p hasPrefix:@"filters."]) return;  // no filter of that name
   double whole[kMax], old[kMax], x[kMax];
   int c = 0;
-  if ([p rangeOfString:@"."].length == 0 || !KeyNamed(p, &k)) { [super setValue:v forKeyPath:p]; return; }
+  if ([p rangeOfString:@"."].length == 0 || !KeyNamed(p, &k)) {
+    // The rest of a transform's parts, which nothing animates
+    NSRange dot = [p rangeOfString:@"."];
+    NSString *whole = dot.length ? [p substringToIndex:dot.location] : nil, *part = dot.length ? [p substringFromIndex:NSMaxRange(dot)] : nil;
+    CATransform3D t;
+    if (![@[ @"transform", @"sublayerTransform", @"instanceTransform" ] containsObject:whole ?: @""] || ![self respondsToSelector:NSSelectorFromString(whole)] ||
+        !SIMSetTransformPart((t = [[self valueForKey:whole] CATransform3DValue], &t), part, v)) { [super setValue:v forKeyPath:p]; return; }
+    [self setValue:[NSValue valueWithCATransform3D:t] forKey:whole];
+    return;
+  }
   Current(self.srLayer, k.key, NAN, old);
   if (!Value(v, k, old, x, &c)) [NSException raise:NSInvalidArgumentException format:@"%@ is not a value for %@", v, p];
   // Let the renderer replace that part, as an animation of it would.
@@ -892,7 +925,9 @@ void SIMTransitionLayer(CALayer *layer, SIMTransitionKind kind, SIMAnimationStat
     // Outside the tree that apps see, above the layer's siblings.
     sr_layer_insert(parent.srLayer, stage.srLayer, -1);
 
-    SrAnimation *gone = sr_animation_create(SR_OPACITY, state.duration);
+    // Until a delay is over, the picture before stands still.
+    double wait = MAX(0, state.delay), all = wait + state.duration;
+    SrAnimation *gone = sr_animation_create(SR_OPACITY, all);
     double zero = 0;
     sr_animation_add_keyframe(gone, 0, &zero, 1); sr_animation_add_keyframe(gone, 1, &zero, 1);
     [layer simRun:gone key:"transition" begin:sr_layer_convert_time(layer.srLayer, SIMNow()) finite:YES states:@[ state ] done:^(BOOL f) {
@@ -929,9 +964,11 @@ void SIMTransitionLayer(CALayer *layer, SIMTransitionKind kind, SIMAnimationStat
       BOOL across = kind == SIMTransitionFlipFromLeft || kind == SIMTransitionFlipFromRight;
       double turn = kind == SIMTransitionFlipFromLeft || kind == SIMTransitionFlipFromBottom ? M_PI : -M_PI;
       for (CALayer *l in @[ old, new ]) {
-        SrAnimation *a = sr_animation_create(across ? SR_KEY_ROTATION_Y : SR_KEY_ROTATION_X, state.duration);
+        SrAnimation *a = sr_animation_create(across ? SR_KEY_ROTATION_Y : SR_KEY_ROTATION_X, all);
         double v0 = l == old ? 0 : -turn, v1 = l == old ? turn : 0;
-        sr_animation_add_keyframe(a, 0, &v0, 1); sr_animation_add_keyframe(a, 1, &v1, 1);
+        sr_animation_add_keyframe(a, 0, &v0, 1);
+        if (wait > 0) sr_animation_add_keyframe(a, wait / all, &v0, 1);
+        sr_animation_add_keyframe(a, 1, &v1, 1);
         sr_animation_set_timing(a, -1, state.c1x, state.c1y, state.c2x, state.c2y);
         [l simRun:a key:"flip" begin:sr_layer_convert_time(l.srLayer, SIMNow()) finite:YES states:@[] done:nil];
         sr_release(a);

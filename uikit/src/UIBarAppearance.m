@@ -80,7 +80,7 @@ KEEP(UIImage *, setBackgroundImage, _backgroundImage, v)
 @synthesize backIndicatorImage = _backIndicatorImage, backIndicatorTransitionMaskImage = _backIndicatorTransitionMaskImage;
 - (instancetype)initWithIdiom:(UIUserInterfaceIdiom)i {
   if ((self = [super initWithIdiom:i])) {
-    _titleTextAttributes = _largeTitleTextAttributes = @{};
+    _titleTextAttributes = _largeTitleTextAttributes = _subtitleTextAttributes = _largeSubtitleTextAttributes = @{};
     self.buttonAppearance = [UIBarButtonItemAppearance new]; self.backButtonAppearance = [UIBarButtonItemAppearance new];
     self.doneButtonAppearance = [[UIBarButtonItemAppearance alloc] initWithStyle:UIBarButtonItemStyleDone];
   }
@@ -90,12 +90,15 @@ KEEP(UIImage *, setBackgroundImage, _backgroundImage, v)
   [super simTake:b];
   if (![b isKindOfClass:[UINavigationBarAppearance class]]) return;
   UINavigationBarAppearance *a = (id)b;
-  _titleTextAttributes = a->_titleTextAttributes; _largeTitleTextAttributes = a->_largeTitleTextAttributes; _titlePositionAdjustment = a->_titlePositionAdjustment;
+  _titleTextAttributes = a->_titleTextAttributes; _largeTitleTextAttributes = a->_largeTitleTextAttributes;
+  _subtitleTextAttributes = a->_subtitleTextAttributes; _largeSubtitleTextAttributes = a->_largeSubtitleTextAttributes; _titlePositionAdjustment = a->_titlePositionAdjustment;
   self.buttonAppearance = a->_buttonAppearance; self.doneButtonAppearance = a->_doneButtonAppearance; self.backButtonAppearance = a->_backButtonAppearance;
   _backIndicatorImage = a->_backIndicatorImage; _backIndicatorTransitionMaskImage = a->_backIndicatorTransitionMaskImage;
 }
 KEEP(NSDictionary *, setTitleTextAttributes, _titleTextAttributes, [v copy] ?: @{})
 KEEP(NSDictionary *, setLargeTitleTextAttributes, _largeTitleTextAttributes, [v copy] ?: @{})
+KEEP(NSDictionary *, setSubtitleTextAttributes, _subtitleTextAttributes, [v copy] ?: @{})
+KEEP(NSDictionary *, setLargeSubtitleTextAttributes, _largeSubtitleTextAttributes, [v copy] ?: @{})
 PART(UIBarButtonItemAppearance, buttonAppearance, setButtonAppearance, _buttonAppearance)
 PART(UIBarButtonItemAppearance, doneButtonAppearance, setDoneButtonAppearance, _doneButtonAppearance)
 PART(UIBarButtonItemAppearance, backButtonAppearance, setBackButtonAppearance, _backButtonAppearance)

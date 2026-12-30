@@ -74,6 +74,16 @@ func _ns(_ n: NSNumber) -> _P {
     default: return so_number_int(n.int64Value)
     }
 }
+func _ns(_ v: NSValue) -> _P { _any(v) ?? so_null() }
+func _value(_ p: _P) -> NSValue {
+    switch _fromAny(p) {
+    case let v as NSValue: return v
+    case let v as CGRect: return NSValue(rect: v)
+    case let v as CGSize: return NSValue(size: v)
+    case let v as CGPoint: return NSValue(point: v)
+    default: return NSNumber(value: 0)
+    }
+}
 func _ns(_ e: Error) -> _P { let n = e as NSError; return so_error(_ns(n.domain), n.code, _ns(n.localizedDescription)) }
 func _error(_ p: _P) -> Error { NSError(domain: _string(so_error_domain(p)), code: so_error_code(p), userInfo: [NSLocalizedDescriptionKey: _string(so_error_message(p))]) }
 
@@ -106,8 +116,16 @@ func _ns(_ c: CGPath) -> _P { so_cgpath(c._simCopy) }
 func _cgPath(_ p: _P) -> CGPath { CGPath._sim(copying: so_cgpath_sr(p)!) }
 func _ns(_ i: CGImage) -> _P { so_cgimage(i._simRetained) }
 func _cgImage(_ p: _P) -> CGImage { CGImage._sim(retaining: so_cgimage_sr(p)!) }
-func _ns(_ c: CGContext) -> _P { c._simOwner! }
-func _cgContext(_ p: _P) -> CGContext { _contexts.swift(for: p) }
+func _ns(_ c: CGContext) -> _P {
+    if let owner = c._simOwner { return owner }
+    // A bitmap that the app made itself. UIKit's object for it keeps it alive.
+    c._simDrawnElsewhere = true
+    return so_cgcontext(c._simLive, Double(c.height), Unmanaged.passRetained(c).toOpaque()) { Unmanaged<CGContext>.fromOpaque($0!).release() }
+}
+func _cgContext(_ p: _P) -> CGContext {
+    if let own = so_cgcontext_swift(p) { return Unmanaged<CGContext>.fromOpaque(own).takeUnretainedValue() }
+    return _contexts.swift(for: p)
+}
 /// Apps write `renderer.cgContext.addRect(r)` and then `renderer.cgContext.fillPath()`. The path is kept in the Swift object, so both calls need the same one.
 final class _Contexts: @unchecked Sendable {
     private let lock = NSLock()
@@ -143,6 +161,7 @@ func _any(_ v: Any?) -> _P? {
     case let v as CGFloat: return so_number_double(Double(v))
     case let v as Float: return so_number_double(Double(v))
     case let v as any BinaryInteger: return so_number_int(Int64(truncatingIfNeeded: v))
+    case let v as NSValue where v._numbers != nil: return so_value(v._numbers!, Int32(v._numbers!.count))
     case let v as NSAttributedString: return _ns(v)
     case let v as IndexPath: return _ns(v)
     case let v as Date: return _ns(v)
@@ -156,13 +175,14 @@ func _any(_ v: Any?) -> _P? {
     case let v as CGPath: return _ns(v)
     case let v as CGImage: return _ns(v)
     case is NSNull: return so_null()
-    case let v as CATransform3D: return withUnsafeBytes(of: v) { so_transform_value($0.baseAddress!.assumingMemoryBound(to: Double.self)) }
-    case let v as NSValue where _transform(v) != nil: return _any(_transform(v)!)
+    case let v as CATransform3D: return _geometry(v, 16, withUnsafeBytes(of: v) { Array($0.bindMemory(to: Double.self)) })
+    case let v as CGAffineTransform: return _geometry(v, 6, withUnsafeBytes(of: v) { Array($0.bindMemory(to: Double.self)) })
     case let v as CGRect: return _geometry(v, 4, [v.origin.x, v.origin.y, v.width, v.height])
     case let v as CGSize: return _geometry(v, 3, [v.width, v.height])
     case let v as CGPoint: return _geometry(v, 2, [v.x, v.y])
     case let v as NSValue where !(v is NSNumber):
         let type = String(cString: v.objCType)
+        if type.contains("Range") { return so_geometry_value(5, [Double(v.rangeValue.location), Double(v.rangeValue.length)]) }
         if type.contains("Rect") { return so_geometry_value(4, [v.rectValue.origin.x, v.rectValue.origin.y, v.rectValue.width, v.rectValue.height]) }
         if type.contains("Size") { return so_geometry_value(3, [v.sizeValue.width, v.sizeValue.height]) }
         if type.contains("Point") { return so_geometry_value(2, [v.pointValue.x, v.pointValue.y]) }
@@ -216,15 +236,15 @@ func _fromAny(_ p: _P?) -> Any? {
     case SO_BOX: return Unmanaged<_Box>.fromOpaque(so_box_context(p)).takeUnretainedValue().value
     case SO_NULL: return NSNull()
     case SO_VALUE:
-        var n = [Double](repeating: 0, count: 4)
+        var n = [Double](repeating: 0, count: 16)
         switch so_value_geometry(p, &n) {
+        case 5: return NSValue(range: NSRange(location: Int(n[0]), length: Int(n[1])))
         case 4: return NSValue(rect: CGRect(x: n[0], y: n[1], width: n[2], height: n[3]))
         case 3: return NSValue(size: CGSize(width: n[0], height: n[1]))
         case 2: return NSValue(point: CGPoint(x: n[0], y: n[1]))
-        default:
-            var t = CATransform3D()
-            let isTransform = withUnsafeMutableBytes(of: &t) { so_value_transform(p, $0.baseAddress!.assumingMemoryBound(to: Double.self)) }
-            return isTransform ? t : _values[so_object_class(p)]?(p) ?? _wrap(p)
+        case 16: return n.withUnsafeBytes { NSValue(caTransform3D: $0.load(as: CATransform3D.self)) }
+        case 6: return n.withUnsafeBytes { NSValue(cgAffineTransform: $0.load(as: CGAffineTransform.self)) }
+        default: return _values[so_object_class(p)]?(p) ?? _wrap(p)
         }
     case SO_NSERROR: return _error(p)
     case SO_TIME_ZONE: return _timeZone(p)
@@ -309,3 +329,6 @@ extension NSIndexPath {
   public var row: Int { index(atPosition: 1) }
   public var item: Int { index(atPosition: 1) }
 }
+
+/// Stands for a place in a text where an inherited initializer has none.
+final class _NoTextLocation: NSObject, NSTextLocation { func compare(_ location: any NSTextLocation) -> ComparisonResult { .orderedSame } }

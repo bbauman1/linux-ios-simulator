@@ -27,11 +27,11 @@ NSNotificationName const UIApplicationDidChangeStatusBarOrientationNotification 
 NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
 @implementation UIViewController (UIContainerEdges)
 - (BOOL)extendedLayoutIncludesOpaqueBars { return [objc_getAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars)) boolValue]; }
-- (void)setExtendedLayoutIncludesOpaqueBars:(BOOL)v { objc_setAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)setExtendedLayoutIncludesOpaqueBars:(BOOL)v { objc_setAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [(self.navigationController ?: self.tabBarController).viewIfLoaded setNeedsLayout]; }
 - (BOOL)automaticallyAdjustsScrollViewInsets { return [objc_getAssociatedObject(self, @selector(automaticallyAdjustsScrollViewInsets)) ?: @YES boolValue]; }
 - (void)setAutomaticallyAdjustsScrollViewInsets:(BOOL)v { objc_setAssociatedObject(self, @selector(automaticallyAdjustsScrollViewInsets), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (UIRectEdge)edgesForExtendedLayout { return [objc_getAssociatedObject(self, @selector(edgesForExtendedLayout)) ?: @(UIRectEdgeAll) unsignedIntegerValue]; }
-- (void)setEdgesForExtendedLayout:(UIRectEdge)v { objc_setAssociatedObject(self, @selector(edgesForExtendedLayout), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)setEdgesForExtendedLayout:(UIRectEdge)v { objc_setAssociatedObject(self, @selector(edgesForExtendedLayout), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }  // counts from the next layout on
 @end
 @implementation UIApplication (UIOrientation)
 - (void)setStatusBarStyle:(UIStatusBarStyle)s animated:(BOOL)a { SIMSetAppStatusBar(s, SIMOwnStatusBarHidden()); }
@@ -42,4 +42,17 @@ NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
 - (CGRect)statusBarFrame { return CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, SIMAppStatusBarHidden() ? 0 : SIMStatusBarHeight()); }
 - (UIStatusBarStyle)statusBarStyle { return SIMAppStatusBarStyle(); }
 - (BOOL)isStatusBarHidden { return SIMAppStatusBarHidden(); }
+@end
+// These two ask their delegate, not their pages.
+@implementation UINavigationController (UIOrientation)
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+  id<UINavigationControllerDelegate> d = self.delegate;
+  return [d respondsToSelector:@selector(navigationControllerSupportedInterfaceOrientations:)] ? [d navigationControllerSupportedInterfaceOrientations:self] : [super supportedInterfaceOrientations];
+}
+@end
+@implementation UITabBarController (UIOrientation)
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
+  id<UITabBarControllerDelegate> d = self.delegate;
+  return [d respondsToSelector:@selector(tabBarControllerSupportedInterfaceOrientations:)] ? [d tabBarControllerSupportedInterfaceOrientations:self] : [super supportedInterfaceOrientations];
+}
 @end

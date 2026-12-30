@@ -29,12 +29,12 @@ typedef NS_ENUM(NSUInteger, UIDocumentPickerMode) { UIDocumentPickerModeImport, 
 @class UIDocumentInteractionController;
 @protocol UIDocumentInteractionControllerDelegate <NSObject>
 @optional
-- (UIViewController *)documentInteractionControllerViewControllerForPreview:(UIDocumentInteractionController *)controller;
-- (CGRect)documentInteractionControllerRectForPreview:(UIDocumentInteractionController *)controller;
-- (nullable UIView *)documentInteractionControllerViewForPreview:(UIDocumentInteractionController *)controller;
+- (UIViewController *)documentInteractionControllerViewControllerForPreview:(UIDocumentInteractionController *)controller NS_SWIFT_NAME(documentInteractionControllerViewControllerForPreview(_:));
+- (CGRect)documentInteractionControllerRectForPreview:(UIDocumentInteractionController *)controller NS_SWIFT_NAME(documentInteractionControllerRectForPreview(_:));
+- (nullable UIView *)documentInteractionControllerViewForPreview:(UIDocumentInteractionController *)controller NS_SWIFT_NAME(documentInteractionControllerViewForPreview(_:));
 - (void)documentInteractionControllerWillBeginPreview:(UIDocumentInteractionController *)controller;
 - (void)documentInteractionControllerDidEndPreview:(UIDocumentInteractionController *)controller;
-- (void)documentInteractionControllerDidDismissOpenInMenu:(UIDocumentInteractionController *)controller;
+- (void)documentInteractionControllerDidDismissOpenInMenu:(UIDocumentInteractionController *)controller NS_SWIFT_NAME(documentInteractionControllerDidDismissOpenInMenu(_:));
 - (void)documentInteractionControllerDidDismissOptionsMenu:(UIDocumentInteractionController *)controller;
 - (void)documentInteractionController:(UIDocumentInteractionController *)controller willBeginSendingToApplication:(nullable NSString *)application;
 - (void)documentInteractionController:(UIDocumentInteractionController *)controller didEndSendingToApplication:(nullable NSString *)application;

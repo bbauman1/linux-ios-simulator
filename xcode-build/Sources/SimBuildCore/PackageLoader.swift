@@ -48,6 +48,9 @@ final class PackageLoader {
     private var products: [String: [Product]] = [:]
     private var pending: [(target: BuildTarget, package: String, dependency: [String: Any])] = []
     private var identityByName: [String: String] = [:]
+    private var pluginProducts: [String: [Product]] = [:]
+    private var pluginTools: [(plugin: String, package: String, dependency: [String: Any])] = []
+    private var pluginUses: [(target: BuildTarget, package: String, use: [String: Any])] = []
 
     init(graph: BuildGraph, options: LoadOptions) {
         self.graph = graph
@@ -68,7 +71,10 @@ final class PackageLoader {
         var directories: [(identity: String, path: String)] = []
         for path in local {
             guard Files.exists(path.appending(path: "Package.swift")) else {
-                graph.diagnostics.error("local package has no Package.swift", path: path)
+                // A clone without --recursive leaves the folders of submodules empty.
+                let isEmpty = (try? FileManager.default.contentsOfDirectory(atPath: path))?.isEmpty == true
+                graph.diagnostics.error("local package has no Package.swift" + (isEmpty
+                    ? ". Its folder is empty: if it is a git submodule, run `git submodule update --init --recursive`" : ""), path: path)
                 continue
             }
             directories.append((packageIdentity(path), path))
@@ -90,6 +96,8 @@ final class PackageLoader {
             addPackage(manifest.identity, at: manifest.path, manifest.json, includeTests: own.contains(manifest.path))
         }
         for entry in pending { connect(entry.target, package: entry.package, entry.dependency) }
+        for entry in pluginTools { connectTool(entry.plugin, package: entry.package, entry.dependency) }
+        for entry in pluginUses { connectPlugin(entry.target, package: entry.package, entry.use) }
     }
 
     /// Targets behind a product, for a project that uses it.
@@ -188,7 +196,7 @@ final class PackageLoader {
         if let pins, let data = FileManager.default.contents(atPath: pins) {
             // SwiftPM rewrites its own copy, so the comparison is with the last one taken.
             pinsChanged = try Files.writeIfChanged(data, to: directory.appending(path: "Xcode.resolved"))
-            if pinsChanged { try Files.writeIfChanged(data, to: directory.appending(path: "Package.resolved")) }
+            if pinsChanged { try Files.writeIfChanged(mirrors?.adapt(data) ?? data, to: directory.appending(path: "Package.resolved")) }
         }
         return try resolve(package: directory, scratch: directory.appending(path: ".build"), changed: changed || pinsChanged)
     }
@@ -197,13 +205,22 @@ final class PackageLoader {
         let state = scratch.appending(path: "workspace-state.json")
         let manifest = scratch.appending(path: "simbuild-manifest.swift")
         let manifestChanged = try FileManager.default.contents(atPath: package.appending(path: "Package.swift"))
-            .map { try Files.writeIfChanged($0, to: manifest) } ?? true
+            .map { try Files.writeIfChanged($0 + Data("\n// FIREBASE_SOURCE_FIRESTORE".utf8), to: manifest) } ?? true
         let incomplete = scratch.appending(path: "simbuild-incomplete")
         if changed || manifestChanged || options.updatePackages { try? FileManager.default.removeItem(atPath: incomplete) }
         if Files.exists(incomplete) { return checkouts(in: scratch) }
         if changed || manifestChanged || !Files.exists(state) || options.updatePackages {
-            let result = try runProcess(try swiftPackage + ["--package-path", package,
-                                         "--scratch-path", scratch, "resolve"])
+            var result: ProcessResult
+            // Revisions of our copies must not end up in a package of the user's.
+            let own = package.appending(path: "Package.resolved"), before = FileManager.default.contents(atPath: own)
+            defer {
+                if package != options.locations.packages, mirrors?.arguments.isEmpty == false, FileManager.default.contents(atPath: own) != before {
+                    if let before { try? before.write(to: URL(fileURLWithPath: own)) } else { try? FileManager.default.removeItem(atPath: own) }
+                }
+            }
+            repeat {
+                result = try runProcess(try swiftPackage + (mirrors?.arguments ?? []) + ["--package-path", package, "--scratch-path", scratch, "resolve"])
+            } while try result.status != 0 && useMirrors(for: result.errors, package: package, scratch: scratch)
             guard result.status == 0 else {
                 // Binary downloads come last and cannot run on Linux anyway, so carry on when they fail.
                 let failures = result.errors.split(separator: "\n").filter { $0.contains("error:") && !$0.hasSuffix("fatalError") }
@@ -234,6 +251,20 @@ final class PackageLoader {
         }
     }
 
+    private var mirrors: PackageMirrors? {
+        (try? installedTools()).flatMap { $0 }.map { PackageMirrors(folder: options.locations.packages.appending(path: "older-tools/mirrors"), installed: $0) }
+    }
+    private func useMirrors(for errors: String, package: String, scratch: String) throws -> Bool {
+        guard let mirrors else { return false }
+        let refused = try mirrors.add(PackageMirrors.suspects(in: errors), scratch: scratch)
+        guard !refused.isEmpty else { return false }
+        graph.diagnostics.warn("\(refused.joined(separator: ", ")) asks for newer Swift tools; reading it with \(mirrors.installed.major).\(mirrors.installed.minor)")
+        // Only a file of our own is changed.
+        let pins = package.appending(path: "Package.resolved")
+        if package == options.locations.packages, let data = FileManager.default.contents(atPath: pins) { try Files.writeIfChanged(mirrors.adapt(data), to: pins) }
+        return true
+    }
+
     /// The packages that were fetched before SwiftPM gave up.
     private func checkouts(in scratch: String) -> [(identity: String, path: String)] {
         let folder = scratch.appending(path: "checkouts")
@@ -245,7 +276,8 @@ final class PackageLoader {
     /// `swift package`, with manifests compiled by `ToolSteps.compileManifest`.
     private var swiftPackage: [String] {
         get throws {
-            let command = [options.toolchain.hostSwift, "package"]
+            // Firestore comes as a binary for Apple's systems, or as source when its manifest sees this.
+            let command = ["FIREBASE_SOURCE_FIRESTORE=1", options.toolchain.hostSwift, "package"]
             guard let tool = options.tool else { return command }
             let script = options.locations.packages.appending(path: "compile-manifest")
             let words = [tool, "tool", "compile-manifest", "--compiler", options.toolchain.hostSwiftc].map(shellQuote).joined(separator: " ")
@@ -277,6 +309,7 @@ final class PackageLoader {
         let manager = FileManager.default
         var key = Data(options.toolchain.hostSwift.utf8)
         if options.tool != nil { key.append(Data("macOS".utf8)) }
+        key.append(Data("FIREBASE_SOURCE_FIRESTORE".utf8))
         for name in ((try? manager.contentsOfDirectory(atPath: path)) ?? []).sorted()
         where name.hasPrefix("Package") && name.hasSuffix(".swift") {
             key.append(manager.contents(atPath: path.appending(path: name)) ?? Data())
@@ -307,13 +340,17 @@ final class PackageLoader {
         for product in json["products"] as? [[String: Any]] ?? [] {
             guard let name = product["name"] as? String else { continue }
             let kind = (product["type"] as? [String: Any])?.keys.first ?? "library"
-            if kind == "plugin" { continue }
             let targets = (product["targets"] as? [String] ?? []).map { targetID(identity, $0) }
-            products[name, default: []].append(Product(package: identity, kind: kind, targets: targets))
+            let entry = Product(package: identity, kind: kind, targets: targets)
+            if kind == "plugin" { pluginProducts[name, default: []].append(entry) } else { products[name, default: []].append(entry) }
         }
         for target in json["targets"] as? [[String: Any]] ?? [] where includeTests || target["type"] as? String != "test" {
-            addTarget(target, identity: identity, packageName: packageName, directory: directory, package: json, traits: traits)
+            if target["type"] as? String == "plugin" { addPlugin(target, identity: identity, directory: directory, package: json) }
+            else { addTarget(target, identity: identity, packageName: packageName, directory: directory, package: json, traits: traits) }
         }
+        let own = Set((json["targets"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }.map { targetID(identity, $0) })
+        graph.packages[identity] = PackageSummary(identity: identity, name: packageName, directory: directory, toolsVersion: Self.toolsVersion(json),
+                                                  targets: graph.order.filter(own.contains))
     }
 
     private func enabledTraits(_ json: [String: Any]) -> Set<String> {
@@ -357,7 +394,7 @@ final class PackageLoader {
         default: return
         }
 
-        let toolsVersion = (package["toolsVersion"] as? [String: Any])?["_version"] as? String ?? "5.0"
+        let toolsVersion = Self.toolsVersion(package)
         let languages = package["swiftLanguageVersions"] as? [String] ?? []
         let major = Int(toolsVersion.split(separator: ".").first ?? "5") ?? 5
         let language = languages.filter { ["4", "4.2", "5", "6"].contains($0) }.max() ?? (major >= 6 ? "6" : "5")
@@ -431,29 +468,54 @@ final class PackageLoader {
         target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
                                            defaultLocalization: package["defaultLocalization"] as? String)
         if kind == .binary {
-            if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
-            graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
+            // Some have a stand-in among the toolchain's modules.
+            if options.toolchain.modulePathsWhenImported[name] != nil {}
+            else if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
+            else {
+                // SwiftPM puts what it downloads beside the folder with the packages.
+                let folder = directory.deletingLastPathComponent.deletingLastPathComponent
+                    .appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
+                let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
+                target.prebuiltLibraries = names.filter { ["xcframework", "artifactbundle"].contains($0.pathExtension) }.prefix(1).map { folder.appending(path: $0) }
+                target.binaryAddress = json["url"] as? String
+            }
         } else if kind != .systemLibrary {
             addFiles(json, root: root, toolsVersion: toolsVersion, to: target)
         }
         graph.add(target)
-        if !(json["pluginUsages"] as? [Any] ?? []).isEmpty {
-            // The usual one compiles the target's shaders, which SwiftPM's command line leaves alone. simbuild does that by itself.
-            let shaders = target.sources.contains { fileRole($0.path) == .metal } ? [] : Files.walk(directory, skip: { _ in false }).filter { fileRole($0) == .metal }
-            if shaders.isEmpty || kind == .binary {
-                graph.diagnostics.warn("package target '\(name)' uses a build tool plugin, which is not run", path: directory)
-            } else {
-                target.sources += shaders.map { SourceFile(path: directory.appending(path: $0)) }
-                let known = Set(target.headers.map(\.path))
-                for path in Files.walk(directory, skip: { _ in false }) where fileRole(path) == .header && !known.contains(directory.appending(path: path)) {
-                    target.headers.append(HeaderFile(path: directory.appending(path: path), visibility: .project))
-                }
+        let uses = json["pluginUsages"] as? [[String: Any]] ?? []
+        // The usual reason for a plugin in a package with Metal is to compile the shaders, which SwiftPM's command line leaves alone.
+        // It needs Apple's tools, and simbuild does that by itself.
+        let shaders = uses.isEmpty || kind == .binary || target.sources.contains { fileRole($0.path) == .metal } ? []
+            : Files.walk(root, skip: { _ in false }).filter { fileRole($0) == .metal }
+        if shaders.isEmpty {
+            for use in uses { pluginUses.append((target, identity, use)) }
+        } else {
+            target.sources += shaders.map { SourceFile(path: root.appending(path: $0)) }
+            let known = Set(target.headers.map(\.path))
+            for path in Files.walk(root, skip: { _ in false }) where fileRole(path) == .header && !known.contains(root.appending(path: path)) {
+                target.headers.append(HeaderFile(path: root.appending(path: path), visibility: .project))
             }
         }
         for dependency in json["dependencies"] as? [[String: Any]] ?? [] {
             guard let list = dependency.values.first as? [Any], applies(list.last, to: identity, traits: traits) else { continue }
             pending.append((target, identity, dependency))
         }
+    }
+
+    private static func toolsVersion(_ package: [String: Any]) -> String {
+        (package["toolsVersion"] as? [String: Any])?["_version"] as? String ?? "5.0"
+    }
+
+    private func addPlugin(_ json: [String: Any], identity: String, directory: String, package: [String: Any]) {
+        guard let name = json["name"] as? String, (json["pluginCapability"] as? [String: Any])?.keys.contains("buildTool") == true else { return }
+        let root = absolute(json["path"] as? String ?? "Plugins/" + name, relativeTo: directory)
+        let excluded = (json["exclude"] as? [String] ?? []).map(standardize)
+        let sources = Files.walk(root, skip: { path in excluded.contains { path == $0 || path.hasPrefix($0 + "/") } }).filter { $0.pathExtension == "swift" }
+        guard !sources.isEmpty else { return }
+        let id = targetID(identity, name)
+        graph.plugins[id] = BuildToolPlugin(id: id, name: name, sources: sources.map { root.appending(path: $0) }, toolsVersion: Self.toolsVersion(package))
+        for dependency in json["dependencies"] as? [[String: Any]] ?? [] { pluginTools.append((id, identity, dependency)) }
     }
 
     private func settingQuote(_ word: String) -> String {
@@ -495,18 +557,22 @@ final class PackageLoader {
             guard let path = resource["path"] as? String else { continue }
             let rule = (resource["rule"] as? [String: Any])?.keys.first ?? "process"
             if rule == "embedInCode" {
-                graph.diagnostics.warn("resource '\(path)' is embedded in code, which is not supported yet", path: root)
-                continue
+                let full = absolute(path, relativeTo: root)
+                target.embedded += Files.isDirectory(full) ? Files.walk(full).map { full.appending(path: $0) } : [full]
             }
             if rule == "copy" {
                 target.resources.append(ResourceFile(path: absolute(path, relativeTo: root), verbatim: true))
             }
-            rules.append((standardize(path), rule == "copy"))
+            if rule != "embedInCode" { target.namesResources = true }
+            rules.append((standardize(path), rule != "process"))
         }
 
         var publicFiles: [String] = []
         for path in Files.walk(root, skip: { path in excluded.contains { inside(path, $0) } }) {
             let full = root.appending(path: path)
+            defer {
+                if ![target.sources.last?.path, target.headers.last?.path, target.resources.last?.path].contains(full) { target.otherFiles.append(full) }
+            }
             let role = fileRole(path)
             let rule = rules.filter { inside(path, $0.path) }.max { $0.path.count < $1.path.count }
             if rule?.copy == true { continue }
@@ -544,14 +610,56 @@ final class PackageLoader {
             if graph.targets[ownTarget] != nil { target.addDependency(ownTarget, link: true) }
             return
         }
-        let wanted = key == "product" && list.count > 1 ? (list[1] as? String)?.lowercased() : nil
-        guard let candidates = products[name] else {
+        guard let product = find(name, in: products, package: key == "product" && list.count > 1 ? list[1] as? String : nil) else {
             graph.diagnostics.warn("\(target.id) needs package product '\(name)', which was not found")
             return
         }
-        let identity = wanted.flatMap { identityByName[$0] } ?? wanted
-        let product = candidates.first { $0.package == identity } ?? candidates[0]
         for id in product.targets where graph.targets[id] != nil { target.addDependency(id, link: true) }
+    }
+
+    private func find(_ name: String, in products: [String: [Product]], package: String?) -> Product? {
+        let wanted = package?.lowercased()
+        let identity = wanted.flatMap { identityByName[$0] } ?? wanted
+        return products[name].map { list in list.first { $0.package == identity } ?? list[0] }
+    }
+
+    /// Notes a program that a plugin can ask for.
+    private func connectTool(_ plugin: String, package: String, _ dependency: [String: Any]) {
+        guard let (key, value) = dependency.first, let list = value as? [Any], let name = list.first as? String else { return }
+        let own = targetID(package, name)
+        let target = key != "product" && graph.targets[own] != nil ? own
+            : find(name, in: products, package: key == "product" && list.count > 1 ? list[1] as? String : nil)?.targets
+                .first { [.commandLineTool, .binary].contains(graph.targets[$0]?.kind) }
+        if let target { graph.plugins[plugin]?.tools.append((name, target)) }
+    }
+
+    private func connectPlugin(_ target: BuildTarget, package: String, _ use: [String: Any]) {
+        guard let (_, value) = use.first, let list = value as? [Any], let name = list.first as? String else { return }
+        let from = list.count > 1 ? list[1] as? String : nil
+        connect(target, from == nil ? [targetID(package, name)] : find(name, in: pluginProducts, package: from)?.targets ?? [], name)
+    }
+
+    func connectPlugin(_ target: BuildTarget, named name: String, package: String?) {
+        connect(target, find(name, in: pluginProducts, package: package)?.targets ?? [], name)
+    }
+
+    private func connect(_ target: BuildTarget, _ ids: [String], _ name: String) {
+        func skipped(_ reason: String) {
+            graph.diagnostics.warn("\(target.package == nil ? "" : "package ")target '\(target.name)' uses a build tool plugin, which is not run: \(reason)", path: target.container)
+        }
+        guard !ids.isEmpty else { return skipped("\(name) was not found") }
+        for id in ids {
+            guard let plugin = graph.plugins[id] else { skipped("\(name) was not found"); continue }
+            if let checker = plugin.tools.first(where: { graph.targets[$0.target]?.kind == .binary && BuildToolProgram.isChecker($0.name) }) {
+                skipped("\(name) only checks the code, with \(checker.name)")
+                continue
+            }
+            target.plugins.append(id)
+            for tool in plugin.tools where !target.dependencies.contains(where: { $0.id == tool.target && $0.host }) && tool.target != target.id
+                && graph.targets[tool.target]?.kind != .binary {
+                target.dependencies.append(TargetDependency(id: tool.target, link: false, host: true))
+            }
+        }
     }
 }
 

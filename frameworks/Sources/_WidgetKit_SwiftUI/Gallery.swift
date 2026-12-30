@@ -99,7 +99,8 @@ struct WidgetView: View {
       if Task.isCancelled { return }
       waiting = false; guard !views.isEmpty else { return }
       var i = Self.current(views.map(\.0)); shown = [views[i].1]
-      while i + 1 < views.count { await Self.wait(views[i + 1].0); if Task.isCancelled { return }; i += 1; shown = [views[i].1] }
+      let until = if case .after(let date) = next { max(date, Date() + 5) } else { Date.distantFuture }   // Entries later than a reload never show.
+      while i + 1 < views.count, views[i + 1].0 < until { await Self.wait(views[i + 1].0); if Task.isCancelled { return }; i += 1; shown = [views[i].1] }
       // iOS gives a widget a few dozen new timelines a day. Here it waits five seconds at least.
       switch next { case .never: return; case .end: await Self.wait(max(views[i].0, Date() + 5)); case .after(let date): await Self.wait(max(date, Date() + 5)) }
     }

@@ -19,11 +19,17 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, strong, nullable) SIMCapture *simCapture;
 @property(nonatomic, strong, nullable) id<UIViewControllerAnimatedTransitioning> simAnimator;
 @property(nonatomic, strong, nullable) id<UIViewControllerInteractiveTransitioning> simInteractor;
+@property(nonatomic) UIEdgeInsets fromKept, toKept;  // what the pages leave free for bars
 @property(nonatomic, weak) SIMTransitionCoordinator *simCoordinator;
 @property(nonatomic, copy, nullable) void (^complete)(BOOL finished);
 /// Runs the app's animator, by itself or under the interaction controller, with `alongside` next to it.
 /// Forgets an earlier cancelled run.
 - (void)simReset;
 - (void)simStart:(NSTimeInterval)duration alongside:(void (^)(void))alongside;
+@end
+// A push, a pop or a switch of tabs by the app's own animator. The pages' views are loose in the container meanwhile.
+@interface SIMPageTransition : SIMTransitionContext
+@property(nonatomic) UIView *container;
+@property(nonatomic) UIViewController *from, *to;
 @end
 NS_ASSUME_NONNULL_END

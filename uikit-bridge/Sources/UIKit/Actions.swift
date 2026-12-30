@@ -27,6 +27,13 @@ func _run(_ o: AnyObject, _ name: String, _ arguments: [Any?]) -> Any? { _action
 func _perform(_ o: AnyObject, _ s: Selector, _ arguments: [Any?]) -> Any? {
     if let f = _action(o, s.description) { return f(o, arguments) }
     let p = _object(o)
+    var s = s
+    // Swift's isHidden is set by setHidden:, which #selector(setter: view.isHidden) can't know when the source is rewritten.
+    if !so_responds(p, s.p), s.description.hasPrefix("setIs") { s = Selector("set" + s.description.dropFirst(5)) }
+    if arguments.count == 1, so_takes_bool(p, s.p) {
+        unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, Bool) -> Void).self)(p, s.p, (arguments[0] as? Bool) ?? (arguments[0] as? NSNumber)?.boolValue ?? (arguments[0] != nil))
+        return nil
+    }
     guard so_responds(p, s.p) else { fatalError("\(type(of: o)) has no method \(s) that can be called by name. Is it marked @objc?") }
     let a = arguments.map(_any) + [nil, nil]
     let r = unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?, _P?) -> Void).self)
@@ -53,6 +60,7 @@ public struct _SIMArguments {
         let v = i < a.count ? a[i] : nil
         if let t = v as? T { return t }
         if let n = v as? Double, let t = CGFloat(n) as? T ?? Int(exactly: n) as? T { return t }  // Storyboards write every number as a Double
+        if let n = v as? NSNumber, let t = CGFloat(truncating: n) as? T ?? n.doubleValue as? T ?? n.floatValue as? T { return t }  // A whole number for a fraction
         if let v { fatalError("The method expects \(T.self) and got \(type(of: v)): \(v)") }
         guard let none = Optional<Any>.none as? T else { fatalError("The method expects \(T.self) and got nil") }
         return none
@@ -67,7 +75,10 @@ extension NSObject {
 extension UIApplication {
     /// Libraries that may be part of an app extension ask for the shared application by name.
     public static func value(forKey key: String) -> Any? { ["sharedApplication", "shared"].contains(key) ? shared : nil }
+    public static func value(forKeyPath key: String) -> Any? { value(forKey: key) }
 }
+/// Objective-C answers with an NSNumber, which Swift turns into any number type that can hold the value. A Double only turns into itself.
+private func _number(_ value: Any?) -> Any? { value.map { $0 is Double || $0 is Int || $0 is Bool ? $0 as? NSNumber ?? $0 : $0 } }
 /// The source rewriter turns function pointer types that take an object and a selector into closures.
 public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
     let plain: (AnyObject, Selector) -> Void = { _ = _perform($0, $1, []) }
@@ -82,6 +93,10 @@ public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
 
 // MARK: Foundation methods that take a selector. Swift's Foundation for Linux leaves them out.
 
+extension NSObjectProtocol {
+    /// For objects that are known only by a protocol.
+    @_disfavoredOverload public func responds(to s: Selector!) -> Bool { (self as? NSObject)?.responds(to: s) ?? false }
+}
 extension NSObjectProtocol where Self: NSObject {
     @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }
     @discardableResult public func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [a])) }
@@ -102,7 +117,7 @@ extension NSObjectProtocol where Self: NSObject {
         nonisolated(unsafe) let me = self, a = a
         if wait, Thread.isMainThread { _ = _perform(me, s, [a]) } else if wait { DispatchQueue.main.sync { _ = _perform(me, s, [a]) } } else { DispatchQueue.main.async { _ = _perform(me, s, [a]) } }
     }
-    public func responds(to s: Selector!) -> Bool { _action(self, s.description) != nil || so_responds(_object(self), s.p) }
+    public func responds(to s: Selector!) -> Bool { _action(self, s.description) != nil || so_responds(_object(self), s.p) || s.description.hasPrefix("setIs") && so_responds(_object(self), Selector("set" + s.description.dropFirst(5)).p) }
 }
 extension _SIMObject {
     /// The class's own methods without arguments that return an object, such as `sharedApplication`.
@@ -119,11 +134,7 @@ extension NSObjectProtocol where Self: NSObject {
         guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(key)\" by its name here") }
         _perform(self, Selector("setValue:forKey:"), [value, key])
     }
-    public func value(forKey key: String) -> Any? {
-        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
-        let s = Selector("valueForKey:"), p = _object(self)
-        return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key)))
-    }
+    /// Layers know paths into their values, such as `transform.scale`.
     public func setValue(_ value: Any?, forKeyPath path: String) {
         guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(path)\" by its name here") }
         _perform(self, Selector("setValue:forKeyPath:"), [value, path])
@@ -131,7 +142,12 @@ extension NSObjectProtocol where Self: NSObject {
     public func value(forKeyPath path: String) -> Any? {
         guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(path)\" by its name here") }
         let s = Selector("valueForKeyPath:"), p = _object(self)
-        return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path)))
+        return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path))))
+    }
+    public func value(forKey key: String) -> Any? {
+        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
+        let s = Selector("valueForKey:"), p = _object(self)
+        return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key))))
     }
 }
 extension NSObject {
