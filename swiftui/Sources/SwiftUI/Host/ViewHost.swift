@@ -76,7 +76,7 @@ import Foundation
     /// What the focused text field asks of such a keyboard, or nil without a focused field.
     public var wantedKeyboard: WantedKeyboard? {
         guard let wanted = editing.input?.traits() else { return nil }
-        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization)
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty)
     }
     /// The window's part under the keyboard and the buttons above it. Empty while there is none.
     public var keyboardFrame: CGRect {
@@ -97,6 +97,7 @@ import Foundation
     /// The focused view, where it isn't a text field.
     var keyFocus: KeyFocus?
     var coasting: Coasting?
+    var scrollBars = ScrollBars()
     var matchedFrames = MatchedFrames()
     /// Where the views are that a screen can grow out of, and their corners.
     var zoomSources: [MatchKey: (place: CGRect, radius: CGFloat)] = [:]
