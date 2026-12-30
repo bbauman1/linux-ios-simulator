@@ -23,8 +23,8 @@ public struct BuiltProduct: Codable, Sendable {
     public var moduleName: String
     /// The app whose code these unit tests use, or that these UI tests start.
     public var hostApp: String?
-    /// An extension with widgets, which can be run by itself.
-    public var isForWidgets: Bool?
+    /// An extension that can be run by itself: one with widgets, or one for the share sheet.
+    public var showsItself: Bool?
 }
 
 public struct BuildPlan: Codable, Sendable {

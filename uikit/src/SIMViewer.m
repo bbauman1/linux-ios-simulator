@@ -1,4 +1,5 @@
 #import "SIMHostPrivate.h"
+#include <signal.h>
 #include <pthread.h>
 #include <sys/prctl.h>
 #include <unistd.h>
@@ -82,6 +83,10 @@ static void *CarryOn(void *link) {
 }
 static void AskToTurn(BOOL landscape) { simlink_ask_to_turn(gLink, landscape); }
 
+// "stop" sends this. The app first goes to the background, as when someone leaves it, because many apps save their work then. A second
+// one ends an app that hangs.
+static volatile sig_atomic_t gStopped;
+static void Stop(int s) { gStopped = 1; }
 static NSString *gPrincipal, *gDelegate;
 static BOOL started;
 static double frameStart;
@@ -141,12 +146,23 @@ static BOOL Turn(void) {
         if (e.request_id) simlink_reply_ok(link, e.request_id);
         break;
       }
+      case SIMLINK_OPEN_URL: {
+        NSString *problem = started ? SIMHostOpenLink(e.text ? @(e.text) : @"") : @"the app has not started";
+        if (problem) simlink_reply_error(link, e.request_id, problem.UTF8String); else simlink_reply_ok(link, e.request_id);
+        break;
+      }
       case SIMLINK_IDLE: [waiting addObject:@(e.request_id)]; break;
       default:
         if (e.request_id && !simlink_serve(link, &e)) simlink_reply_error(link, e.request_id, "not supported by UIKit yet");
     }
   }
   if (more < 0) { sr_drawing_wait(); return NO; }
+  if (gStopped) {
+    sr_drawing_wait();
+    if (started) SIMHostLeave();
+    fflush(NULL);
+    _exit(0);
+  }
   if (started) {
     double t0 = SIMNow();
     // What a tap starts, such as a switch that slides, is shown before the blocks it left on the main queue, which can take long.
@@ -193,6 +209,8 @@ BOOL SIMPump(void) {
 int SIMRunWithViewer(NSString *principal, NSString *delegate) {
   simlink *link = gLink = simlink_connect(NULL);
   if (!link) { fprintf(stderr, "Could not connect to the viewer.\n"); return 1; }
+  struct sigaction stop = {.sa_handler = Stop, .sa_flags = SA_RESETHAND | SA_RESTART}, old;
+  if (!sigaction(SIGTERM, NULL, &old) && old.sa_handler == SIG_DFL) sigaction(SIGTERM, &stop, NULL);
   SIMAskToTurn = AskToTurn;
   gPrincipal = principal; gDelegate = delegate;
   pthread_t animations;

@@ -4,6 +4,10 @@
 #import <UIKit/UIImage.h>
 #import <UIKit/UIBezierPath.h>
 NS_ASSUME_NONNULL_BEGIN
+typedef NSString *UIAccessibilityTextualContext NS_TYPED_ENUM;
+UIKIT_EXTERN UIAccessibilityTextualContext const UIAccessibilityTextualContextWordProcessing, UIAccessibilityTextualContextNarrative,
+    UIAccessibilityTextualContextMessaging, UIAccessibilityTextualContextSpreadsheet, UIAccessibilityTextualContextFileSystem,
+    UIAccessibilityTextualContextSourceCode, UIAccessibilityTextualContextConsole;
 typedef uint32_t UIAccessibilityNotifications NS_TYPED_ENUM;
 UIKIT_EXTERN const UIAccessibilityNotifications UIAccessibilityScreenChangedNotification, UIAccessibilityLayoutChangedNotification,
     UIAccessibilityAnnouncementNotification, UIAccessibilityPageScrolledNotification;
@@ -96,6 +100,7 @@ UIKIT_EXTERN NSString *const UIAccessibilityCustomActionCategoryEdit;
 /// The middle of the frame unless one is set.
 @property(nonatomic) CGPoint accessibilityActivationPoint;
 @property(nullable, nonatomic, copy) NSString *accessibilityLanguage;
+@property(nullable, nonatomic, copy) UIAccessibilityTextualContext accessibilityTextualContext;
 @property(nonatomic) BOOL accessibilityElementsHidden, shouldGroupAccessibilityChildren, accessibilityIgnoresInvertColors, accessibilityRespondsToUserInteraction;
 @property(nonatomic) UIAccessibilityNavigationStyle accessibilityNavigationStyle;
 @property(nonatomic) UIAccessibilityContainerType accessibilityContainerType;

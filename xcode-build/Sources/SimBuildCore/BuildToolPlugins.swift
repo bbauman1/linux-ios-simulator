@@ -65,13 +65,19 @@ struct PluginRunner {
     }
 
     /// The folder of SwiftPM's PackagePlugin library, which is part of the toolchain.
-    private static func library(for compiler: String) throws -> String {
+    static func library(for compiler: String) throws -> String {
         var path = compiler
         if !path.hasPrefix("/") { path = try runProcess(["sh", "-c", "command -v \"$1\"", "sh", compiler]).output.trimmed }
         // `swiftc` is a link, and the toolchain's folder can be one too.
         let real = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
         for program in [path, real] {
             let library = program.deletingLastPathComponent.deletingLastPathComponent.appending(path: "lib/swift/pm/PluginAPI")
+            if Files.exists(library.appending(path: "libPackagePlugin.so")) { return library }
+        }
+        // Swiftly's `swiftc` is a program that starts the one of the chosen toolchain, which knows where it is itself.
+        if let answer = try? runProcess([path, "-print-target-info"]), let json = try? JSONSerialization.jsonObject(with: answer.data) as? [String: Any],
+           let resources = (json["paths"] as? [String: Any])?["runtimeResourcePath"] as? String {
+            let library = resources.appending(path: "pm/PluginAPI")
             if Files.exists(library.appending(path: "libPackagePlugin.so")) { return library }
         }
         throw SimBuildError("this Swift toolchain has no PackagePlugin library")

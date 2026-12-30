@@ -32,6 +32,8 @@ typedef enum {
     SIMLINK_OPEN_URL,      /* text: the URL */
     SIMLINK_TURN,          /* the device was turned, or the app gets another part of an iPad's screen: width, height, safe_*, by_app. Answer with simlink_reply_ok
                               if the app turned too, else with simlink_reply_error and why not */
+    SIMLINK_SHORTCUTS,     /* which shortcuts the app has: leave it to simlink_serve */
+    SIMLINK_SHORTCUT,      /* text: which one to run, as JSON: leave it to simlink_serve */
     SIMLINK_UNKNOWN        /* a newer request: answer with simlink_reply_error */
 } simlink_event_type;
 
@@ -76,7 +78,7 @@ int simlink_ask_to_turn(simlink *link, int landscape);
  * Call it until it returns 0, because one read can bring several events. */
 int simlink_next(simlink *link, simlink_event *event);
 
-/* Hands SIMLINK_LOCATION and SIMLINK_PUSH to the CoreLocation and UserNotifications
+/* Hands SIMLINK_LOCATION, SIMLINK_PUSH and SIMLINK_SHORTCUT(S) to the CoreLocation, UserNotifications and AppIntents
  * that the app has loaded, and replies. 0 for other events, which it leaves alone. */
 int simlink_serve(simlink *link, const simlink_event *event);
 
