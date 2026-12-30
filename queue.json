@@ -118,6 +118,13 @@
    "sha": "ad8a33fe2c0edd1984ac5aa736b8af340f04ab34",
    "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
    "since": 1798649677.9050047
+  },
+  {
+   "pr": 463,
+   "branch": "mapkit/review-fixes",
+   "sha": "22fea1cfdb43aa6ad5444bab2c4036848f19129e",
+   "title": "Cancelled map snapshots free their memory, and bookmarks find the right file",
+   "since": 1798649924.861211
   }
  ],
  "refused": {
