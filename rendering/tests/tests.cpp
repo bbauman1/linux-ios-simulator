@@ -2993,6 +2993,41 @@ static void drawn_later() {
     CHECK(!sr_context_create_later_on(nullptr, w, h, w * 4, 2));
     for (void *o : {(void *)x, (void *)y, (void *)later, (void *)plain, (void *)a.root, (void *)b.root, (void *)dot}) sr_release(o);
 }
+// Strips leave out the lines of a shape that are far from them, and begin long lines late. That may not move an edge.
+static void long_shapes() {
+    const int w = 500, h = 1500;
+    uint32_t seed = 5;
+    auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
+    int far = 0, drawn = 0;
+    for (int scene = 0; scene < 24; scene++) {
+        SrPath *path = sr_path_create();
+        const int many = scene % 3 == 0 ? 3 : scene % 3 == 1 ? 60 : 1500;
+        const double step = many == 1500 ? 60 : 900;
+        double x = any(0, 500), y = any(0, 1500);
+        for (int i = 0; i < many; i++) {
+            if (i % 50 == 0) sr_path_move(path, x, y);
+            const double nx = std::clamp(x + any(-step, step), -50., 550.), ny = std::clamp(y + any(-step, step), -200., 1700.);
+            if (scene % 2 && i % 4 == 3) sr_path_quad(path, any(0, 500), any(ny, y), nx, ny); else sr_path_line(path, nx, ny);
+            if (i % 50 == 49 && scene % 4 < 2) sr_path_close(path);
+            x = nx, y = ny;
+        }
+        std::vector<uint8_t> pixels[2];
+        for (int direct = 0; direct < 2; direct++) {
+            pixels[direct].resize(w * h * 4);
+            SrContext *c = direct ? sr_context_create_bitmap_on(pixels[1].data(), w, h, w * 4, SR_PIXELS_RGBA, 1) : sr_context_create_frame_on(pixels[0].data(), w, h, w * 4, 1);
+            sr_context_set_fill_color(c, sr_rgba(0, 0, 1, 1));
+            sr_context_set_stroke_color(c, sr_rgba(1, 0, 0, 0.5));
+            sr_context_set_line_width(c, 1 + scene % 5);
+            sr_context_draw_path(c, path, scene % 6 == 5 && many < 1500 ? SR_DRAW_FILL | SR_DRAW_EVEN_ODD : scene % 6 == 4 ? SR_DRAW_FILL : SR_DRAW_STROKE);
+            sr_context_flush(c);
+            sr_release(c);
+        }
+        for (size_t i = 0; i < pixels[0].size(); i++) far += std::abs(pixels[0][i] - pixels[1][i]) > 8, drawn += pixels[1][i] > 0;
+        sr_release(path);
+    }
+    std::printf("long shapes: %d of 72 million values are more than 8 levels from the usual way\n", far);
+    CHECK(far < 2000 && drawn > 1000000);  // Skia has two ways, for shapes with few and with many edges per row
+}
 // A surface that can carry on draws from its own copy of the layers. Whatever happens to them, it has to look like a surface that draws
 // the layers themselves.
 static void carried_on() {
@@ -3718,6 +3753,7 @@ int main() {
     backdrop_in_a_fade();
     drawn_later();
     carried_on();
+    long_shapes();
     gradient_rows();
     sliding_glass();
     shared_backgrounds();

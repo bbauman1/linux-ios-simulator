@@ -10,6 +10,7 @@
 #include "include/core/SkRRect.h"
 #include "include/core/SkRegion.h"
 #include "include/utils/SkNWayCanvas.h"
+#include "src/core/SkAnalyticEdge.h"
 #include "src/core/SkBlitter.h"
 #include "src/core/SkCanvasPriv.h"
 #include "src/core/SkImageFilter_Base.h"
@@ -29,6 +30,7 @@
 #define FILL_PATH _ZN6SkScan11AAAFillPathERK9SkPathRawP9SkBlitterRK7SkIRectS7_b
 #define JOIN(a, b) a##b
 #define NAME(a, b) JOIN(a, b)
+#define SET_LINE _ZN14SkAnalyticEdge7setLineERK7SkPointS2_
 extern "C" void NAME(__real_, FILL_PATH)(const SkPathRaw &, SkBlitter *, const SkIRect &, const SkIRect &, bool);
 
 namespace {
@@ -81,6 +83,70 @@ struct Shorter {
         return true;
     }
 };
+// Only what a strip can show of a shape. Skia sorts all of a shape's lines, and every strip would do so again. What lies above or
+// below the strip only has to stay there, so all points of it but the ends are left out.
+struct Near {
+    std::vector<SkPoint> points;
+    std::vector<SkPathVerb> verbs;
+    std::vector<float> conics;
+    SkPathRaw path;
+
+    bool make(const SkPathRaw &whole, const SkIRect &box, const SkIRect &clip) {
+        const float top = (float)clip.top() - 2, bottom = (float)clip.bottom() + 2;
+        // Narrow ones get a mask instead of rows.
+        if (whole.verbs().size() <= 64 || box.width() <= 32 || ((float)box.top() > top - 64 && (float)box.bottom() < bottom + 64)) return false;
+        points.reserve(whole.points().size()), verbs.reserve(whole.verbs().size());
+        SkPoint first = {0, 0}, last = {0, 0};
+        bool open = false, there = false;  // there: `last` is in the new path
+        auto begin = [&] {
+            if (!there) points.push_back(last), verbs.push_back(open ? SkPathVerb::kLine : SkPathVerb::kMove);
+            open = there = true;
+        };
+        auto away = [&](float high, float low) { return low <= top || high >= bottom; };
+        auto line = [&](SkPoint to) {
+            if (to == last) return;
+            if (away(std::min(last.y(), to.y()), std::max(last.y(), to.y()))) there = false;
+            else begin(), points.push_back(to), verbs.push_back(SkPathVerb::kLine);
+            last = to;
+        };
+        auto close = [&] {
+            line(first);
+            if (open) verbs.push_back(SkPathVerb::kClose);
+            open = there = false;
+        };
+        const SkPoint *p = whole.points().data();
+        const float *w = whole.conics().data();
+        for (const SkPathVerb v : whole.verbs()) {
+            int n = 0;
+            switch (v) {
+            case SkPathVerb::kMove: close(); first = last = *p++; continue;
+            case SkPathVerb::kLine: line(*p++); continue;
+            case SkPathVerb::kClose: close(); continue;
+            case SkPathVerb::kQuad: case SkPathVerb::kConic: n = 2; break;
+            case SkPathVerb::kCubic: n = 3; break;
+            }
+            float high = last.y(), low = high;
+            for (int i = 0; i < n; i++) high = std::min(high, p[i].y()), low = std::max(low, p[i].y());
+            if (away(high, low)) {
+                there = false;
+            } else {
+                begin();
+                points.insert(points.end(), p, p + n), verbs.push_back(v);
+                if (v == SkPathVerb::kConic) conics.push_back(*w);
+            }
+            if (v == SkPathVerb::kConic) w++;
+            last = p[n - 1], p += n;
+        }
+        close();
+        points.resize(whole.points().size(), last);  // Skia draws crossings another way when there are many points
+        path = whole;
+        path.fPoints = points, path.fVerbs = verbs, path.fConics = conics;
+        return true;
+    }
+};
+// The row where the edges of a shape begin at the earliest. Skia follows each long line from its top, row by row, also far above the
+// strip. This takes it to the place where it would be by then.
+thread_local int first_row = INT_MIN;
 class Repeating final : public SkBlitter {
 public:
     Repeating(SkBlitter *to, const Shorter &s, const SkIRect &clip, bool in_order) : to_(to), row_(s.row), more_(s.more), top_(std::max(s.row, clip.top())), bottom_(std::min(s.row + s.more + 1, clip.bottom())), in_order_(in_order) {}
@@ -123,23 +189,45 @@ private:
 };
 }  // namespace
 
+extern "C" bool NAME(__real_, SET_LINE)(SkAnalyticEdge *, const SkPoint &, const SkPoint &);
+extern "C" bool NAME(__wrap_, SET_LINE)(SkAnalyticEdge *e, const SkPoint &a, const SkPoint &b) {
+    if (!NAME(__real_, SET_LINE)(e, a, b)) return false;
+    if (first_row == INT_MIN) return true;
+    const SkFixed top = first_row * SK_Fixed1;
+    if (e->fUpperY >= top) return true;
+    if (e->fLowerY <= top) return false;
+    // To the next whole row at once, and then in whole steps
+    const SkFixed whole = (e->fUpperY + 0xffff) & ~0xffff;
+    e->fX = e->fUpperX = (SkFixed)(e->fUpperX + ((int64_t)e->fDX * (whole - e->fUpperY) >> 16) + (int64_t)e->fDX * ((top - whole) >> 16));
+    e->fY = e->fUpperY = top;
+    return true;
+}
+static void fill_near(const SkPathRaw &path, SkBlitter *blitter, const SkIRect &box, const SkIRect &clip, bool rows) {
+    if (Shorter shorter; !path.isKnownToBeConvex() && shorter.make(path, box)) {
+        Repeating all(blitter, shorter, clip, rows);
+        SkIRect part = box;
+        part.fBottom = std::min(box.bottom() - shorter.more, all.end(clip.bottom()));
+        first_row = clip.top() <= shorter.row ? clip.top() : clip.top() <= shorter.row + shorter.more ? shorter.row : clip.top() - shorter.more;
+        if (part.fBottom > part.fTop) NAME(__real_, FILL_PATH)(shorter.path, &all, part, part, rows);
+        return;
+    }
+    // Not on beyond the clip. Narrow ones get a mask, which would look at the size.
+    SkIRect part = box;
+    if (box.width() > 32) part.fBottom = std::min(box.bottom(), clip.bottom()), first_row = clip.top();
+    if (part.fBottom > part.fTop) NAME(__real_, FILL_PATH)(path, blitter, part, part, rows);
+}
 extern "C" void NAME(__wrap_, FILL_PATH)(const SkPathRaw &path, SkBlitter *blitter, const SkIRect &box, const SkIRect &clip, bool rows) {
     // Beyond about 8,000 pixels, Skia's edges lose their way unless it cuts the shape.
     const SkIRect most = SkIRect::MakeLTRB(-4000, -4000, 7000, 7000);
     if (path.isInverseFillType() || !most.contains(box)) { NAME(__real_, FILL_PATH)(path, blitter, box, clip, rows); return; }
     SkRectClipBlitter inside;
     if (!clip.contains(box)) inside.init(blitter, clip), blitter = &inside;
-    if (Shorter shorter; !path.isKnownToBeConvex() && shorter.make(path, box)) {
-        Repeating all(blitter, shorter, clip, rows);
-        SkIRect part = box;
-        part.fBottom = std::min(box.bottom() - shorter.more, all.end(clip.bottom()));
-        if (part.fBottom > part.fTop) NAME(__real_, FILL_PATH)(shorter.path, &all, part, part, rows);
-        return;
+    if (Near near; near.make(path, box, clip)) {
+        fill_near(near.path, blitter, box, clip, rows);
+    } else {
+        fill_near(path, blitter, box, clip, rows);
     }
-    // Not on beyond the clip. Narrow ones get a mask, which would look at the size.
-    SkIRect part = box;
-    if (box.width() > 32) part.fBottom = std::min(box.bottom(), clip.bottom());
-    if (part.fBottom > part.fTop) NAME(__real_, FILL_PATH)(path, blitter, part, part, rows);
+    first_row = INT_MIN;
 }
 
 // ---------------------------------------------------------------- threads
