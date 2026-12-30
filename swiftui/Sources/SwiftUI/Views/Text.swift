@@ -109,7 +109,7 @@ public struct Text: View, Equatable, Sendable {
         return formatter.string(from: date)
     }
     func resolve(in env: EnvironmentValues) -> ResolvedText {
-        let runs = runs(env, outer: []).filter { !$0.string.isEmpty }, emptyFont = (env.font ?? .body).resolve(in: env)
+        let runs = runs(env, outer: env.textModifiers).filter { !$0.string.isEmpty }, emptyFont = (env.font ?? .body).resolve(in: env)
         let largest = runs.map(\.font).max { $0.size < $1.size } ?? emptyFont
         var text = ResolvedText(runs: runs, emptyFont: emptyFont,
                      alignment: env.multilineTextAlignment, truncation: env.truncationMode, lineLimit: env.lineLimit,
@@ -117,6 +117,20 @@ public struct Text: View, Equatable, Sendable {
         text.minimumLines = env.minimumLines
         return text
     }
+}
+private struct TextModifiersKey: EnvironmentKey { static var defaultValue: [Text.Modifier] { [] } }
+extension EnvironmentValues { var textModifiers: [Text.Modifier] { get { self[TextModifiersKey.self] } set { self[TextModifiersKey.self] = newValue } } }
+extension View {
+    /// For every text inside. What a text says itself wins.
+    private func texts(_ modifier: Text.Modifier) -> some View { transformEnvironment(\.textModifiers) { $0.append(modifier) } }
+    public func italic(_ isActive: Bool = true) -> some View { texts(.italic(isActive)) }
+    public func underline(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.underline(isActive)) }
+    public func strikethrough(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.strikethrough(isActive)) }
+    public func kerning(_ kerning: CGFloat) -> some View { texts(.kerning(kerning)) }
+    public func tracking(_ tracking: CGFloat) -> some View { texts(.kerning(tracking)) }
+    public func baselineOffset(_ offset: CGFloat) -> some View { texts(.baselineOffset(offset)) }
+    public func monospacedDigit() -> some View { texts(.monospacedDigit) }
+    public func monospaced(_ isActive: Bool = true) -> some View { texts(.design(isActive ? .monospaced : .default)) }
 }
 private struct OrphanKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var avoidsOrphans: Bool { get { self[OrphanKey.self] } set { self[OrphanKey.self] = newValue } } }

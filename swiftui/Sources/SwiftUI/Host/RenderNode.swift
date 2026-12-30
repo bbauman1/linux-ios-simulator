@@ -75,6 +75,9 @@ import Foundation
     public var transforms: [RenderTransform] = []
     public var shadow: ShadowEffect?
     public var blurRadius: CGFloat = 0
+    public var colors: ColorMatrix?
+    /// How it mixes with what is behind it.
+    public var blendMode: BlendMode?
     /// How it mixes with the glass it sits on.
     public var glassBlend: GlassBlend?
     /// Draws the glass of everything inside as one piece below the rest. Pieces closer than about half of this flow together.

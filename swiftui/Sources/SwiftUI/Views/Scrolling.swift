@@ -22,7 +22,7 @@ struct ScrollContainer<Content: View>: View, PrimitiveView {
 final class ScrollNode<Content: View>: EvaluatingNode {
     private var child: Node?
     var offset = CGPoint.zero, stretch = CGSize.zero
-    private let paging = PageState(), container = ContainerSize()
+    private let paging = PageState(), container = ContainerSize(), memory = ScrollMemory()
     private var contentEnv: (source: Int, env: EnvironmentValues)?
     private var page: Int?
     private var refreshing: Task<Void, Never>?
@@ -41,6 +41,9 @@ final class ScrollNode<Content: View>: EvaluatingNode {
         if contentEnv?.source != env.id {
             var new = env
             new.containerSize = container
+            if env.scrollObserver != nil || env.scrollPlacement != nil || env.scrollAnchors != ScrollAnchors() { new.scrollSettings = ScrollSettings() }
+            if !env.isScrollEnabled { new.isScrollEnabled = true }
+            if env.scrollPlacement != nil { memory.places.outer = env.scrollPlaces; new.scrollPlaces = memory.places }
             contentEnv = (env.id, new)
         }
         let env = contentEnv!.env
@@ -81,17 +84,17 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             guard stretch != $0 else { return }
             stretch = $0
             invalidate()
-        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [unowned self] in refresh() }, container: container)]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [unowned self] in refresh() }, container: container, memory: memory)]
     }
 }
 final class ScrollItem: UnaryItem {
     let axes: Axis.Set, offset: () -> CGPoint, setOffset: (CGPoint) -> Void, env: EnvironmentValues
     let behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets
     let stretch: CGSize, setStretch: (CGSize) -> Void
-    let container: ContainerSize
+    let container: ContainerSize, memory: ScrollMemory
     let paging: PageState, page: (index: Int, set: (Int) -> Void)?, refresh: (() -> Void)?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Void)?, container: ContainerSize) {
-        self.container = container
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Void)?, container: ContainerSize, memory: ScrollMemory) {
+        (self.container, self.memory) = (container, memory)
         (self.paging, self.page, self.refresh) = (paging, page, refresh)
         (self.stretch, self.setStretch) = (stretch, setStretch)
         (self.axes, self.offset, self.setOffset, self.env) = (axes, offset, setOffset, env)
@@ -120,6 +123,8 @@ final class ScrollItem: UnaryItem {
             current.x = CGFloat(page.index) * rect.width
             context.host.scheduleAfterLayout { [setOffset, current] in setOffset(current) }
         }
+        let asked = place(from: current, limit, rect.size, context.host)
+        if let asked { current = asked }
         let position = CGPoint(x: min(max(current.x, 0), limit.x), y: min(max(current.y, 0), limit.y))
         let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { abs(context.origin.y + rect.maxY - $0.contentBottom) < 1 ? $0 : nil } : nil
         if let bar { bar.found = position.y < limit.y - 0.5 }
@@ -134,8 +139,11 @@ final class ScrollItem: UnaryItem {
         let origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
         interaction.scrollAxes = axes
         (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
+        // Content that fits doesn't move at all, if the app wants that.
+        let isStill = !env.isScrollEnabled || (!axes.contains(.vertical) || env.verticalScrollBounceBehavior == .basedOnSize && limit.y == 0) && (!axes.contains(.horizontal) || env.horizontalScrollBounceBehavior == .basedOnSize && limit.x == 0)
+        let placement = env.scrollPlacement, observer = env.scrollObserver, memory = memory
         interaction.settlesOnTargets = behavior != nil
-        interaction.onRefresh = refresh
+        if !isStill { interaction.onRefresh = refresh }
         interaction.dismissesKeyboard = env.scrollDismissesKeyboard != .never
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
@@ -164,10 +172,15 @@ final class ScrollItem: UnaryItem {
             if isEnd, isUnderTitle, title?.isLarge.current == true, y > 0, y < TitleCollapse.height { y = y < TitleCollapse.height / 2 ? 0 : TitleCollapse.height }
             bar?.scrolled(by: min(max(y, 0), limit.y) - position.y)
             setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
+            if !memory.isDragged, let geometry = memory.geometry { observer?.report(.idle, .interacting, geometry) }
+            if isEnd, let geometry = memory.geometry { observer?.report(.interacting, .idle, geometry) }
+            memory.isDragged = !isEnd
+            placement?.link.change { $0.isPositionedByUser = true }
         }
+        if isStill { (interaction.onScroll, interaction.onStretch) = (nil, nil) }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(element: .containChildren, role: "scrollView")
-        let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height)
+        let start = CGPoint(x: isRightToLeft && axes.contains(.horizontal) ? rect.maxX - content.width + position.x : rect.minX - position.x, y: rect.minY - position.y + collapsed) + CGPoint(x: stretch.width, y: stretch.height) + aligned(content, in: rect.size)
         var inner = context.moved(by: area.origin)
         inner.viewport = ScrollViewport(visible: CGRect(x: origin.x, y: origin.y + collapsed, width: rect.width, height: rect.height - collapsed), position: position, limit: limit, axes: axes, move: setOffset)
         if axes.contains(.vertical) {
@@ -176,7 +189,73 @@ final class ScrollItem: UnaryItem {
             inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
         }
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
+        report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
         return [node]
+    }
+}
+extension ScrollItem {
+    /// Where the app wants the content now, if that is not where it already is.
+    private func place(from now: CGPoint, _ limit: CGPoint, _ size: CGSize, _ host: ViewHost) -> CGPoint? {
+        guard size.width > 0, size.height > 0 else { return nil }
+        let old = memory.limit, anchors = env.scrollAnchors, placement = env.scrollPlacement
+        memory.limit = limit
+        var new = now, transaction = Transaction()
+        func edge(_ edge: Edge) {
+            switch edge {
+            case .top: new.y = 0
+            case .bottom: new.y = limit.y
+            case .leading: new.x = 0
+            case .trailing: new.x = limit.x
+            }
+        }
+        if old == nil, let anchor = anchors.initial { new = CGPoint(x: limit.x * anchor.x, y: limit.y * anchor.y) }
+        if let old, let anchor = anchors.sizeChanges {
+            // Content that grows keeps the end in view that was in view before.
+            if abs(now.y - old.y * anchor.y) < 1 { new.y = limit.y * anchor.y }
+            if abs(now.x - old.x * anchor.x) < 1 { new.x = limit.x * anchor.x }
+        }
+        if let request = placement?.position.request {
+            let isNew = request != memory.request
+            memory.request = request
+            if isNew, old != nil { transaction = request.transaction }
+            switch request.target {
+            case .edge(let target): if isNew || placement?.position.isPositionedByUser == false { edge(target) }
+            case .x(let x): if isNew { new.x = x }
+            case .y(let y): if isNew { new.y = y }
+            case .point(let point): if isNew { new = point }
+            case .id(let id, let anchor): if isNew { withTransaction(transaction) { memory.places.host = host; memory.places.scroll(to: id, anchor ?? placement?.anchor) } }
+            }
+        }
+        new = CGPoint(x: axes.contains(.horizontal) ? min(max(new.x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(new.y, 0), limit.y) : 0)
+        guard new != now else { return nil }
+        // The first layout starts there. Later the content moves, so that an animation can show it.
+        host.scheduleAfterLayout { [setOffset, transaction] in withTransaction(transaction) { setOffset(new) } }
+        return transaction.animation == nil ? new : nil
+    }
+    private func aligned(_ content: CGSize, in size: CGSize) -> CGPoint {
+        guard let anchor = env.scrollAnchors.alignment else { return .zero }
+        return CGPoint(x: axes.contains(.horizontal) ? max(0, size.width - content.width) * anchor.x : 0, y: axes.contains(.vertical) ? max(0, size.height - content.height) * anchor.y : 0)
+    }
+    private func report(_ position: CGPoint, _ content: CGSize, _ rect: CGRect, _ area: CGRect, _ viewport: ScrollViewport, _ host: ViewHost) {
+        if let observer = env.scrollObserver {
+            let insets = EdgeInsets(top: rect.minY - area.minY, leading: rect.minX - area.minX, bottom: area.maxY - rect.maxY, trailing: area.maxX - rect.maxX)
+            let new = ScrollGeometry(contentOffset: CGPoint(x: position.x - insets.leading, y: position.y - insets.top), contentSize: content, contentInsets: insets, containerSize: area.size)
+            if new != memory.geometry {
+                memory.geometry = new
+                host.scheduleAfterLayout { observer.report(new) }
+            }
+        }
+        if let placement = env.scrollPlacement, memory.seen != nil && memory.seen != position {
+            // The view at the anchor, or the first one that shows.
+            let anchor = placement.anchor ?? .topLeading, visible = viewport.visible
+            let point = CGPoint(x: visible.minX + visible.width * anchor.x, y: visible.minY + visible.height * anchor.y)
+            func distance(_ r: CGRect) -> CGFloat { abs(r.minX + r.width * anchor.x - point.x) + abs(r.minY + r.height * anchor.y - point.y) }
+            let shown = memory.places.places.filter { $0.value.viewport === viewport && $0.value.rect.intersects(visible) }
+            if let id = shown.min(by: { distance($0.value.rect) < distance($1.value.rect) })?.key {
+                host.scheduleAfterLayout { placement.link.change { $0.visible = .init(id: id) } }
+            }
+        }
+        memory.seen = position
     }
 }
 extension View {
@@ -188,7 +267,6 @@ extension View {
     }
     /// Each child of the layout is a place where scrolling can stop.
     public func scrollTargetLayout(isEnabled: Bool = true) -> some View { modifyItems { isEnabled ? ScrollTargetItem($0, id: $1, env: $2) : $0 } }
-    public func scrollDisabled(_ disabled: Bool) -> some View { self }
 }
 public struct ScrollIndicatorVisibility: Equatable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), visible = Self(name: "visible"), hidden = Self(name: "hidden"), never = Self(name: "never") }
 
