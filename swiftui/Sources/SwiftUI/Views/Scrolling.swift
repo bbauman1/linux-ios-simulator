@@ -78,6 +78,33 @@ final class ScrollNode<Content: View>: EvaluatingNode {
         super.willUnmount()
         refreshing?.cancel()
     }
+    /// On the way to `offset`, when the app scrolls far with an animation.
+    private var glide: AnimatedValue?
+    private var shownOffset: CGPoint { glide.map { $0.current(offset) as! CGPoint } ?? offset }
+    private func move(to new: CGPoint) {
+        guard offset != new else { return }
+        let transaction = Transaction.current, animation = transaction.disablesAnimations ? nil : transaction.animation, page = container.size.current ?? .zero
+        // Over a short way what was in view and what comes into view move together. Over more than a page, there would be a gap between
+        // the two, so the content is laid out at each place on the way, as under a finger.
+        if host.playsAnimatedValues, let animation, glide != nil || abs(new.x - offset.x) > page.width || abs(new.y - offset.y) > page.height {
+            let glide = glide ?? AnimatedValue.make(for: new)
+            glide?.change(from: offset, to: new, animation)
+            (self.glide, offset) = (glide, new)
+            host.play(self)
+            withTransaction(Transaction()) { host.layoutAgain() }
+        } else {
+            (glide, offset) = (nil, new)
+            host.layoutAgain()
+        }
+    }
+    override func startAnimation(at time: Double) { glide?.start(at: time) }
+    override func advanceAnimation(to time: Double) -> Bool {
+        guard let glide, isMounted else { return false }
+        glide.advance(to: time)
+        if glide.isOver { self.glide = nil }
+        withTransaction(Transaction()) { host.layoutAgain() }
+        return self.glide != nil
+    }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         guard let content = child?.singleItem() else { return [] }
@@ -87,11 +114,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             memory.flashes = env.scrollFlash
             host.scrollBars.flash(host.itemID(id, 0))
         }
-        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in offset }, setOffset: { [unowned self] in
-            guard offset != $0 else { return }
-            offset = $0
-            host.layoutAgain()
-        }, stretch: { [unowned self] in stretch }, setStretch: { [unowned self] in
+        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in shownOffset }, setOffset: { [unowned self] in move(to: $0) }, stretch: { [unowned self] in stretch }, setStretch: { [unowned self] in
             guard stretch != $0 else { return }
             stretch = $0
             host.layoutAgain()
