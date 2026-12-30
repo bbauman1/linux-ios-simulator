@@ -27,11 +27,11 @@ NSNotificationName const UIApplicationDidChangeStatusBarOrientationNotification 
 NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
 @implementation UIViewController (UIContainerEdges)
 - (BOOL)extendedLayoutIncludesOpaqueBars { return [objc_getAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars)) boolValue]; }
-- (void)setExtendedLayoutIncludesOpaqueBars:(BOOL)v { objc_setAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)setExtendedLayoutIncludesOpaqueBars:(BOOL)v { objc_setAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [(self.navigationController ?: self.tabBarController).viewIfLoaded setNeedsLayout]; }
 - (BOOL)automaticallyAdjustsScrollViewInsets { return [objc_getAssociatedObject(self, @selector(automaticallyAdjustsScrollViewInsets)) ?: @YES boolValue]; }
 - (void)setAutomaticallyAdjustsScrollViewInsets:(BOOL)v { objc_setAssociatedObject(self, @selector(automaticallyAdjustsScrollViewInsets), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (UIRectEdge)edgesForExtendedLayout { return [objc_getAssociatedObject(self, @selector(edgesForExtendedLayout)) ?: @(UIRectEdgeAll) unsignedIntegerValue]; }
-- (void)setEdgesForExtendedLayout:(UIRectEdge)v { objc_setAssociatedObject(self, @selector(edgesForExtendedLayout), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)setEdgesForExtendedLayout:(UIRectEdge)v { objc_setAssociatedObject(self, @selector(edgesForExtendedLayout), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [(self.navigationController ?: self.tabBarController).viewIfLoaded setNeedsLayout]; }
 @end
 @implementation UIApplication (UIOrientation)
 - (void)setStatusBarStyle:(UIStatusBarStyle)s animated:(BOOL)a { SIMSetAppStatusBar(s, SIMOwnStatusBarHidden()); }

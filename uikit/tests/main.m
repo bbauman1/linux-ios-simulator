@@ -2242,6 +2242,38 @@ static void TestBarsAndCommands(void) {
   for (int i = 0; i < 5 && !answered; i++) { SIMHostAdvance(0.1); [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
   CHECK(!scene || answered == 2, "links from a scene: %d", answered);
 }
+// Pages start below bars that aren't translucent.
+static void TestSolidBars(void) {
+  UIViewController *was = gWindow.rootViewController;
+  UIViewController *page = [UIViewController new], *next = [UIViewController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  gWindow.rootViewController = n; [gWindow layoutIfNeeded];
+  CGFloat high = gWindow.bounds.size.height, top = page.view.safeAreaInsets.top, low = page.view.safeAreaInsets.bottom;
+  CHECK(page.view.frame.origin.y == 0 && page.view.bounds.size.height == high && top > 90, "under a translucent bar: %g", top);
+  n.navigationBar.translucent = NO; [gWindow layoutIfNeeded];
+  CHECK(fabs(page.view.frame.origin.y - top) < 0.01 && page.view.bounds.size.height - high + top < 0.01 && page.view.safeAreaInsets.top == 0 && page.view.safeAreaInsets.bottom == low, "below a solid bar: %g %g", page.view.frame.origin.y, page.view.safeAreaInsets.top);
+  page.extendedLayoutIncludesOpaqueBars = YES; [gWindow layoutIfNeeded];
+  CHECK(page.view.frame.origin.y == 0 && page.view.safeAreaInsets.top == top, "under it by its own wish");
+  [n pushViewController:next animated:NO]; [gWindow layoutIfNeeded];
+  CHECK(fabs(next.view.frame.origin.y - top) < 0.01 && next.view.safeAreaInsets.top == 0, "a pushed page: %g", next.view.frame.origin.y);
+  n.navigationBar.translucent = YES; next.edgesForExtendedLayout = UIRectEdgeNone; [gWindow layoutIfNeeded];
+  CHECK(fabs(next.view.frame.origin.y - top) < 0.01, "no edge under bars");
+  [n setNavigationBarHidden:YES animated:NO]; [gWindow layoutIfNeeded];
+  CHECK(next.view.frame.origin.y == 0, "without a bar: %g", next.view.frame.origin.y);
+  UITableViewController *list = [UITableViewController new];
+  n = [[UINavigationController alloc] initWithRootViewController:list]; n.navigationBar.translucent = NO;
+  UITabBarController *tabs = [UITabBarController new]; UIViewController *plain = [UIViewController new];
+  tabs.viewControllers = @[ n, plain ]; tabs.tabBar.translucent = NO;
+  gWindow.rootViewController = tabs; [gWindow layoutIfNeeded];
+  CGFloat bar = tabs.tabBar.frame.origin.y;
+  CHECK(list.tableView.contentOffset.y == 0 && list.tableView.adjustedContentInset.top == 0 && fabs(list.tableView.frame.origin.y - top) < 0.01, "a list: %g", list.tableView.contentOffset.y);
+  CHECK(CGRectGetMaxY(list.view.frame) == bar, "above a solid tab bar: %g %g", CGRectGetMaxY(list.view.frame), bar);
+  tabs.selectedIndex = 1; [gWindow layoutIfNeeded];
+  CHECK(plain.view.frame.size.height == bar && plain.view.safeAreaInsets.bottom == 0, "a page without navigation: %g %g", plain.view.frame.size.height, bar);
+  tabs.tabBar.translucent = YES; [gWindow layoutIfNeeded];
+  CHECK(plain.view.frame.size.height == high && plain.view.safeAreaInsets.bottom == high - bar, "translucent again: %g", plain.view.safeAreaInsets.bottom);
+  gWindow.rootViewController = was; [gWindow layoutIfNeeded];
+}
 @interface SIMRangesDelegate : NSObject <UITextFieldDelegate, UITextViewDelegate>
 @property(nonatomic) int many, one, shown, closed;
 @end
@@ -9250,6 +9282,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "pdf")) TestPDF(dir);
         if (!strcmp(argv[3], "textdrag")) TestTextDragging(dir);
         if (!strcmp(argv[3], "small")) TestSmallServices();
+        if (!strcmp(argv[3], "solid")) TestSolidBars();
         if (!strcmp(argv[3], "rtl")) TestRightToLeft(dir);
         if (!strcmp(argv[3], "textkit2")) TestTextKit2(dir);
         if (!strcmp(argv[3], "ownname")) TestOwnAnimationName();
@@ -9293,7 +9326,7 @@ int main(int argc, char **argv) {
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
-    TestTextDragging(dir); TestSmallServices();
+    TestTextDragging(dir); TestSmallServices(); TestSolidBars();
     TestPDF(dir);
     TestTextKit2(dir);
     TestOwnAnimationName();

@@ -598,6 +598,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   sr_layer_set(layer.srLayer, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
 }
 @implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; }
+- (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; } }
 // For bars that an app places by itself. A navigation controller sets the frame of its own.
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44 + self.simPrompt); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44 + self.simPrompt); }
@@ -977,7 +978,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @end
 @implementation UINavigationTransitionView
 @end
-@interface UIViewControllerWrapperView : UIView
+@interface UIViewControllerWrapperView : UIView { @package UIEdgeInsets _kept; }
 @end
 @implementation UIViewControllerWrapperView
 @end
@@ -1085,7 +1086,26 @@ static const CGFloat kToolbar = 44;
   v.frame = w.bounds;
   v.autoresizingMask = w.autoresizingMask;
   [w addSubview:v];
+  [self simFit:c in:w];
   return w;
+}
+// A page starts below a bar that isn't translucent, and below any bar if it says that it doesn't extend there.
+// What its view then doesn't cover is no longer in its safe area.
+- (UIEdgeInsets)simKeptFrom:(UIViewController *)c in:(UIViewControllerWrapperView *)w {
+  UIEdgeInsets kept = UIEdgeInsetsZero, safe = self.view.window ? self.view.safeAreaInsets : SIMScreenSafeArea();
+  BOOL opaque = !c.extendedLayoutIncludesOpaqueBars; UIRectEdge edges = c.edgesForExtendedLayout;
+  if (!_navigationBarHidden && w.simBarInsets.top > 0 && (!(edges & UIRectEdgeTop) || (opaque && !_navigationBar.translucent))) kept.top = safe.top + w.simBarInsets.top;
+  BOOL tools = !_toolbarHidden, tabs = self.tabBarController.simBarHeight > 0;
+  BOOL solid = (tools && !_toolbar.translucent) || (tabs && !self.tabBarController.tabBar.translucent);
+  if ((tools || tabs) && w.simBarInsets.bottom > 0 && (!(edges & UIRectEdgeBottom) || (opaque && solid))) kept.bottom = safe.bottom + w.simBarInsets.bottom;
+  return kept;
+}
+- (void)simFit:(UIViewController *)c in:(UIViewControllerWrapperView *)w {
+  if (!w || c.viewIfLoaded.superview != w) return;
+  UIEdgeInsets kept = [self simKeptFrom:c in:w];
+  if (UIEdgeInsetsEqualToEdgeInsets(kept, w->_kept)) return;
+  w->_kept = kept;
+  c.view.frame = UIEdgeInsetsInsetRect(w.bounds, kept);
 }
 - (void)simShowTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
   UIViewController *to = _stack.lastObject, *from = _shown;
@@ -1155,7 +1175,7 @@ static const CGFloat kToolbar = 44;
       [(undo ? to : from).view removeFromSuperview];
       UIViewControllerWrapperView *stay = undo ? old : now;
       UIView *v = (undo ? from : to).view;
-      v.frame = stay.bounds;
+      v.frame = UIEdgeInsetsInsetRect(stay.bounds, stay->_kept);
       [stay addSubview:v];
       stay.frame = n->_container.bounds;
       [n->_container addSubview:stay];
@@ -1178,9 +1198,16 @@ static const CGFloat kToolbar = 44;
   _finish = done;
   _container.userInteractionEnabled = NO;
   if (x) {
-    from.view.simBarInsets = old.simBarInsets;
-    to.view.simBarInsets = now.simBarInsets;
-    from.view.frame = _container.bounds;
+    // While both lie in the container themselves, each has the bars' space that its view covers.
+    UIEdgeInsets a = old.simBarInsets, b = now.simBarInsets, ka = old->_kept, kb = now->_kept;
+    if (ka.top > 0) a.top = 0;
+    if (ka.bottom > 0) a.bottom = 0;
+    if (kb.top > 0) b.top = 0;
+    if (kb.bottom > 0) b.bottom = 0;
+    from.view.simBarInsets = a;
+    to.view.simBarInsets = b;
+    from.view.frame = UIEdgeInsetsInsetRect(_container.bounds, ka);
+    x.fromKept = ka; x.toKept = kb;
     [_container addSubview:from.view];
     [old removeFromSuperview];
     x.complete = ^(BOOL f) { done(); };
@@ -1237,7 +1264,9 @@ static const CGFloat kToolbar = 44;
   top -= lift;
   // Measured on iOS 18.0: in a sheet, 6 points of space above and below the items.
   _navigationBar.simPad = !Glass() && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated ? 6 : 0;
-  CGFloat fixed = _navigationBar.simFixedHeight, h = _navigationBarHidden ? 0 : fixed, title = self.simLargeHeight, large = title + self.simSearchFold, shown = title, y = s ? s.contentOffset.y : 0;
+  CGFloat fixed = _navigationBar.simFixedHeight, h = _navigationBarHidden ? 0 : fixed, title = self.simLargeHeight, large = title + self.simSearchFold, shown = title;
+  // Counted from the top of the wrapper, also when the page starts below the bar.
+  CGFloat y = s ? s.contentOffset.y - (s.contentOffset.y != 0 ? _wrapper->_kept.top : 0) : 0;
   // A scroll view that has been placed keeps its position; a new one starts at its top.
   BOOL placed = s && y != 0;
   if (placed) shown = MAX(0, -y - top - h);
@@ -1246,6 +1275,7 @@ static const CGFloat kToolbar = 44;
   s.simTopSlack = large - extra;
   _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, [self simBottomFor:_shown] + (_navigationBar.simSearchFloats && !self.tabBarController ? kFloatingSearch : 0), 0);
   if (_shown) objc_setAssociatedObject(_shown, @selector(simWrap:), [NSValue valueWithUIEdgeInsets:_wrapper.simBarInsets], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  [self simFit:_shown in:_wrapper];
   // Out of sight below the screen when the page has none, so that it slides.
   BOOL tools = !_toolbarHidden && ![self simHidesTabs:_shown];
   CGFloat under = (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom) + (tools ? self.tabBarController.simBarHeight : 0);
@@ -1433,6 +1463,7 @@ static const CGFloat kToolbar = 44;
   _UIBarBackground *_back; UIView *_line; NSArray<UIView *> *_views; NSArray<NSArray<UIView *> *> *_groups;
   NSMutableArray<SIMGlassView *> *_groupGlass;
 }
+- (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; } }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _translucent = YES;
