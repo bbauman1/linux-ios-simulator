@@ -60,7 +60,8 @@ own=("$here"/Foundation/{,corelibs/}*.swift)
 if [ -n "${C_CORE_FOUNDATION:-}" ]; then
   mapfile -t own < <(printf '%s\n' "${own[@]}" | grep -v '/CFRunLoop\.swift$')
 else
-  for f in "$A"/CoreFoundation/[!R]*.swift; do
+  for f in "$A"/CoreFoundation/*.swift; do
+    case $f in */RunLoop.swift|*/ObjectiveCPointer.swift) continue;; esac # CFRunLoop.swift is our own, and the pointer type is for compilers without Objective-C
     sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
   done
 fi
