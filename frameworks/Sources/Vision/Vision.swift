@@ -85,25 +85,6 @@ open class VNRectangleObservation: VNDetectedObjectObservation, @unchecked Senda
   public convenience init(requestRevision: Int, topLeft: CGPoint, topRight: CGPoint, bottomRight: CGPoint, bottomLeft: CGPoint) { self.init(_corners: [topLeft, topRight, bottomRight, bottomLeft]); madeBy = requestRevision }
   public convenience init(requestRevision: Int, topLeft: CGPoint, bottomLeft: CGPoint, bottomRight: CGPoint, topRight: CGPoint) { self.init(_corners: [topLeft, topRight, bottomRight, bottomLeft]); madeBy = requestRevision }
 }
-open class VNFaceObservation: VNDetectedObjectObservation, @unchecked Sendable {
-  private var turned: (roll: NSNumber?, yaw: NSNumber?, pitch: NSNumber?) = (nil, nil, nil)
-  open var roll: NSNumber? { turned.roll }; open var yaw: NSNumber? { turned.yaw }; open var pitch: NSNumber? { turned.pitch }
-  open var faceCaptureQuality: Float? { nil }; open var landmarks: VNFaceLandmarks2D? { nil }
-  public convenience init(requestRevision: Int, boundingBox: CGRect, roll: NSNumber?, yaw: NSNumber?, pitch: NSNumber?) { self.init(_box: boundingBox); madeBy = requestRevision; turned = (roll, yaw, pitch) }
-  public convenience init(requestRevision: Int, boundingBox: CGRect, roll: NSNumber?, yaw: NSNumber?) { self.init(requestRevision: requestRevision, boundingBox: boundingBox, roll: roll, yaw: yaw, pitch: nil) }
-}
-open class VNFaceLandmarks: NSObject, VNRequestRevisionProviding, @unchecked Sendable { open var confidence: VNConfidence { 0 }; open var requestRevision: Int { 3 }; override init() { super.init() } }
-open class VNFaceLandmarks2D: VNFaceLandmarks, @unchecked Sendable {
-  open var allPoints: VNFaceLandmarkRegion2D? { nil }; open var faceContour: VNFaceLandmarkRegion2D? { nil }; open var medianLine: VNFaceLandmarkRegion2D? { nil }
-  open var leftEye: VNFaceLandmarkRegion2D? { nil }; open var rightEye: VNFaceLandmarkRegion2D? { nil }; open var leftEyebrow: VNFaceLandmarkRegion2D? { nil }; open var rightEyebrow: VNFaceLandmarkRegion2D? { nil }
-  open var nose: VNFaceLandmarkRegion2D? { nil }; open var noseCrest: VNFaceLandmarkRegion2D? { nil }; open var outerLips: VNFaceLandmarkRegion2D? { nil }; open var innerLips: VNFaceLandmarkRegion2D? { nil }
-  open var leftPupil: VNFaceLandmarkRegion2D? { nil }; open var rightPupil: VNFaceLandmarkRegion2D? { nil }
-}
-open class VNFaceLandmarkRegion: NSObject, VNRequestRevisionProviding, @unchecked Sendable { open var pointCount: Int { 0 }; open var requestRevision: Int { 3 }; override init() { super.init() } }
-open class VNFaceLandmarkRegion2D: VNFaceLandmarkRegion, @unchecked Sendable {
-  open var normalizedPoints: [CGPoint] { [] }; open var precisionEstimatesPerPoint: [NSNumber]? { nil }; open var pointsClassification: VNPointsClassification { .disconnected }
-  open func pointsInImage(imageSize: CGSize) -> [CGPoint] { [] }
-}
 open class VNTextObservation: VNRectangleObservation, @unchecked Sendable { var characters: [VNRectangleObservation]?; open var characterBoxes: [VNRectangleObservation]? { characters } }
 open class VNClassificationObservation: VNObservation, @unchecked Sendable {
   private let name: String
@@ -409,15 +390,17 @@ open class VNDetectHorizonRequest: VNImageBasedRequest, @unchecked Sendable {
 extension VNDetectHorizonRequest { public var results: [VNHorizonObservation]? { found as? [VNHorizonObservation] } }
 
 // Faces, people and animals
-open class VNDetectFaceRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open override class var supportedRevisions: IndexSet { [2, 3] } }
 extension VNDetectFaceRectanglesRequest { public var results: [VNFaceObservation]? { found as? [VNFaceObservation] } }
 open class VNDetectFaceLandmarksRequest: VNImageBasedRequest, VNFaceObservationAccepting, @unchecked Sendable {
   open override class var supportedRevisions: IndexSet { [2, 3] }
   open var inputFaceObservations: [VNFaceObservation]?, constellation = VNRequestFaceLandmarksConstellation.constellationNotDefined
+  override func work(_ picture: _Picture, _ region: CGRect, _ moment: _Moment) -> [VNObservation]? { faces(picture, region, known: inputFaceObservations, landmarks: true) }
   open class func revision(_ revision: Int, supportsConstellation constellation: VNRequestFaceLandmarksConstellation) -> Bool { revision == 3 || constellation != .constellation76Points }
 }
 extension VNDetectFaceLandmarksRequest { public var results: [VNFaceObservation]? { found as? [VNFaceObservation] } }
-open class VNDetectFaceCaptureQualityRequest: VNImageBasedRequest, VNFaceObservationAccepting, @unchecked Sendable { open override class var supportedRevisions: IndexSet { [2, 3] }; open var inputFaceObservations: [VNFaceObservation]? }
+open class VNDetectFaceCaptureQualityRequest: VNImageBasedRequest, VNFaceObservationAccepting, @unchecked Sendable { open override class var supportedRevisions: IndexSet { [2, 3] }; open var inputFaceObservations: [VNFaceObservation]?
+  override func work(_ picture: _Picture, _ region: CGRect, _ moment: _Moment) -> [VNObservation]? { faces(picture, region, known: inputFaceObservations, quality: true) }
+}
 extension VNDetectFaceCaptureQualityRequest { public var results: [VNFaceObservation]? { found as? [VNFaceObservation] } }
 open class VNDetectHumanRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open override class var supportedRevisions: IndexSet { [1, 2] }; open var upperBodyOnly = true }
 extension VNDetectHumanRectanglesRequest { public var results: [VNHumanObservation]? { found as? [VNHumanObservation] } }

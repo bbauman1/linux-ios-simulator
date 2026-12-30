@@ -234,15 +234,24 @@ public struct RecognizedObjectObservation: _Found, BoundingBoxProviding, Sendabl
   public init(_ o: VNRecognizedObjectObservation) { _basics = _Basics(o); boundingBox = NormalizedRect(normalizedRect: o.boundingBox); labels = o.labels.map { ClassificationObservation($0) } }
 }
 public struct FaceObservation: _Found, BoundingBoxProviding, Sendable {
-  var _basics: _Basics; public let boundingBox: NormalizedRect; private let turn: [Double]
-  public init(_ o: VNFaceObservation) { _basics = _Basics(o); boundingBox = NormalizedRect(normalizedRect: o.boundingBox); turn = [o.roll, o.yaw, o.pitch].map { $0?.doubleValue ?? 0 } }
-  public init(boundingBox: NormalizedRect, revision: DetectFaceRectanglesRequest.Revision? = nil) { _basics = _Basics(); self.boundingBox = boundingBox; turn = [0, 0, 0] }
+  var _basics: _Basics; public let boundingBox: NormalizedRect; private let turn: [Double]; public let landmarks: Landmarks2D?, captureQuality: CaptureQuality?
+  public init(_ o: VNFaceObservation) { _basics = _Basics(o); boundingBox = NormalizedRect(normalizedRect: o.boundingBox); turn = [o.roll, o.yaw, o.pitch].map { $0?.doubleValue ?? 0 }; landmarks = o.landmarks.flatMap { Landmarks2D($0) }; captureQuality = o.faceCaptureQuality.map { CaptureQuality(score: $0, originatingRequestDescriptor: nil) } }
+  var _old: VNFaceObservation { VNFaceObservation(requestRevision: 3, boundingBox: boundingBox.cgRect, roll: NSNumber(value: turn[0]), yaw: NSNumber(value: turn[1]), pitch: NSNumber(value: turn[2])) }
+  public init(boundingBox: NormalizedRect, revision: DetectFaceRectanglesRequest.Revision? = nil) { _basics = _Basics(); self.boundingBox = boundingBox; turn = [0, 0, 0]; landmarks = nil; captureQuality = nil }
   public var roll: Measurement<UnitAngle> { Measurement(value: turn[0], unit: .radians) }; public var yaw: Measurement<UnitAngle> { Measurement(value: turn[1], unit: .radians) }; public var pitch: Measurement<UnitAngle> { Measurement(value: turn[2], unit: .radians) }
-  public var landmarks: Landmarks2D? { nil }; public var captureQuality: CaptureQuality? { nil }
   public struct CaptureQuality: Codable, Hashable, Sendable { public let score: Float, originatingRequestDescriptor: RequestDescriptor? }
   public struct Landmarks2D: Codable, Hashable, Sendable {
     public let allPoints: Region, faceContour: Region, medianLine: Region, leftEye: Region, rightEye: Region, leftEyebrow: Region, rightEyebrow: Region, nose: Region, noseCrest: Region, outerLips: Region, innerLips: Region, leftPupil: Region, rightPupil: Region
     public let originatingRequestDescriptor: RequestDescriptor?
+    init?(_ o: VNFaceLandmarks2D) {
+      func r(_ a: VNFaceLandmarkRegion2D?) -> Region? {
+        a.map { Region(points: $0.normalizedPoints.map { NormalizedPoint(x: $0.x, y: $0.y) }, pointsClassification: $0.pointsClassification == .closedPath ? .closedPath : $0.pointsClassification == .openPath ? .openPath : .disconnected, precisionEstimatesPerPoint: nil, originatingRequestDescriptor: nil) }
+      }
+      guard let all = r(o.allPoints), let contour = r(o.faceContour), let median = r(o.medianLine), let le = r(o.leftEye), let re = r(o.rightEye), let lb = r(o.leftEyebrow), let rb = r(o.rightEyebrow), let nose = r(o.nose),
+        let crest = r(o.noseCrest), let outer = r(o.outerLips), let inner = r(o.innerLips), let lp = r(o.leftPupil), let rp = r(o.rightPupil) else { return nil }
+      (allPoints, faceContour, medianLine, leftEye, rightEye, leftEyebrow, rightEyebrow) = (all, contour, median, le, re, lb, rb)
+      (self.nose, noseCrest, outerLips, innerLips, leftPupil, rightPupil, originatingRequestDescriptor) = (nose, crest, outer, inner, lp, rp, nil)
+    }
     public struct Region: Codable, Hashable, Sendable {
       public let points: [NormalizedPoint], pointsClassification: PointsClassification, precisionEstimatesPerPoint: [Float]?, originatingRequestDescriptor: RequestDescriptor?
       public func pointsInImageCoordinates(_ size: CGSize, origin: CoordinateOrigin = .lowerLeft) -> [CGPoint] { points.map { $0.toImageCoordinates(size, origin: origin) } }
@@ -632,7 +641,7 @@ public struct DetectFaceLandmarksRequest: ImageProcessingRequest, _Bridge, Senda
   public var inputFaceObservations: [FaceObservation]?
   public init(_ revision: Revision? = nil) { self.revision = revision ?? .revision4 }
   func _work(_ picture: _Picture, _ time: CMTime?, from still: _Picture?) throws -> Result {
-    let r = VNDetectFaceLandmarksRequest()
+    let r = VNDetectFaceLandmarksRequest(); r.inputFaceObservations = inputFaceObservations?.map(\._old)
     let all: [VNFaceObservation] = try _run(r, regionOfInterest, picture, time); return all.map { FaceObservation($0)._from(descriptor) }
   }
   func _made(_ result: Result) -> VisionResult { .detectFaceLandmarks(self, result) }
@@ -647,7 +656,7 @@ public struct DetectFaceCaptureQualityRequest: ImageProcessingRequest, _Bridge, 
   public var inputFaceObservations: [FaceObservation]?
   public init(_ revision: Revision? = nil) { self.revision = revision ?? .revision3 }
   func _work(_ picture: _Picture, _ time: CMTime?, from still: _Picture?) throws -> Result {
-    let r = VNDetectFaceCaptureQualityRequest()
+    let r = VNDetectFaceCaptureQualityRequest(); r.inputFaceObservations = inputFaceObservations?.map(\._old)
     let all: [VNFaceObservation] = try _run(r, regionOfInterest, picture, time); return all.map { FaceObservation($0)._from(descriptor) }
   }
   func _made(_ result: Result) -> VisionResult { .detectFaceCaptureQuality(self, result) }
