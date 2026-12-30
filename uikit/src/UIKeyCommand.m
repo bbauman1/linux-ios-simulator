@@ -51,26 +51,26 @@ static UIViewController *Front(UIViewController *c) {
     c = next;
   }
 }
-static UIResponder *Start(void) {
+UIResponder *SIMKeyResponder(void) {
   UIApplication *app = UIApplication.sharedApplication;
   return app.simFirstResponder ?: Front(app.keyWindow.rootViewController) ?: app.keyWindow ?: app;
 }
 BOOL SIMSendCommand(UICommand *c, UIResponder *from) {
-  id target = [from ?: Start() targetForAction:c.action withSender:c];
+  id target = [from ?: SIMKeyResponder() targetForAction:c.action withSender:c];
   if (target) SIMPerform(target, c.action, c, nil);
   return target != nil;
 }
-BOOL SIMPressKey(NSString *k) {
+BOOL SIMPressKey(NSString *k, UIKeyModifierFlags flags) {
   static NSDictionary *names;
   if (!names) names = @{@"up" : UIKeyInputUpArrow, @"down" : UIKeyInputDownArrow, @"left" : UIKeyInputLeftArrow, @"right" : UIKeyInputRightArrow, @"escape" : UIKeyInputEscape,
                         @"pageup" : UIKeyInputPageUp, @"pagedown" : UIKeyInputPageDown, @"home" : UIKeyInputHome, @"end" : UIKeyInputEnd, @"delete" : UIKeyInputDelete, @"return" : @"\r", @"tab" : @"\t"};
   NSString *input = names[k] ?: k;
-  UIResponder *start = Start();
+  UIResponder *start = SIMKeyResponder();
   UIKeyCommand *hit = nil;
   BOOL (^match)(UIMenuElement *) = ^BOOL(UIMenuElement *e) {
     if (![e isKindOfClass:[UIKeyCommand class]]) return NO;
     UIKeyCommand *c = (UIKeyCommand *)e;
-    return !c.modifierFlags && !(c.attributes & UIMenuElementAttributesDisabled) && ([c.input caseInsensitiveCompare:input] == NSOrderedSame || ([k isEqualToString:@"return"] && [c.input isEqualToString:@"\n"]));
+    return (c.modifierFlags & ~UIKeyModifierAlphaShift) == flags && !(c.attributes & UIMenuElementAttributesDisabled) && ([c.input caseInsensitiveCompare:input] == NSOrderedSame || ([k isEqualToString:@"return"] && [c.input isEqualToString:@"\n"]));
   };
   UIResponder *from = start;
   for (UIResponder *r = start; r && !hit; r = r.nextResponder)

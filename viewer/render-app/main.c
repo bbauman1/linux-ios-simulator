@@ -97,7 +97,7 @@ int main(void) {
         fprintf(stderr, "Could not connect. Start this app through the viewer.\n");
         return 1;
     }
-    simlink_hello(link, "Renderer", "dev.linuxsim.renderer");
+    simlink_hello(link, "Renderer", "dev.linuxsim.renderer", 0);
     SrSurface *surface = NULL;
     SrLayer *pressed = NULL;
     int64_t idle[64];

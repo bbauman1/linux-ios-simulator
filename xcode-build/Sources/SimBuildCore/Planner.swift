@@ -71,6 +71,13 @@ public final class Planner {
 
     public func plan(targets roots: [String]) throws -> BuildPlan {
         leaveOutWhatCannotStart(roots)
+        // Asked for by name, or all there is: building only its packages would look like success.
+        let foreign = roots.filter { graph.targets[$0]?.kind == .unsupported }
+        for id in foreign {
+            let message = "\(id) can't be built, because it isn't made for iOS or is of a kind simbuild doesn't know"
+            if foreign.count == roots.count { diagnostics.error(message) } else { diagnostics.warn(message) }
+        }
+        let roots = roots.filter { !foreign.contains($0) }
         for target in try graph.closure(of: roots) {
             if target.kind == .macro || target.kind == .unsupported { continue }
             try planOnce(target, host: false)
