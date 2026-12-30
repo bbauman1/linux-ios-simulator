@@ -157,7 +157,7 @@ import Foundation
             values.verticalSizeClass = .compact
             if size.width > 900 { values.horizontalSizeClass = .regular }  // the largest iPhones
         }
-        statusBar = StatusBar(size: size, safeTop: insets.top, version: values.systemVersion, isDark: isDark)
+        statusBar = StatusBar(size: size, insets: insets, version: values.systemVersion, isDark: isDark)
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true

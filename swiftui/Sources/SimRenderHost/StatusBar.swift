@@ -3,14 +3,14 @@ import Foundation
 @_implementationOnly import SimStatusBar
 @_spi(Host) import SwiftUI
 
-/// The time, signal and battery over an app that has the whole screen.
+/// The time, signal and battery, and the bar for swiping home, over an app that has the whole screen.
 @MainActor final class StatusBar {
-    private let width: CGFloat, safeTop: CGFloat, version: Int, fits: Bool
+    private let width: CGFloat, height: CGFloat, safeTop: CGFloat, safeBottom: CGFloat, version: Int, fits: Bool
     /// Whether the contents are light.
-    private var isLight: Bool
+    private var isLight: Bool, isHomeLight: Bool
     private var wish = StatusBarWish()
-    init(size: CGSize, safeTop: CGFloat, version: Int, isDark: Bool) {
-        (width, self.safeTop, self.version, isLight) = (size.width, safeTop, version, isDark)
+    init(size: CGSize, insets: EdgeInsets, version: Int, isDark: Bool) {
+        (width, height, safeTop, safeBottom, self.version, isLight, isHomeLight) = (size.width, size.height, insets.top, insets.bottom, version, isDark, isDark)
         // A phone on its side has no status bar.
         fits = safeTop > 0 && (size.height > size.width || min(size.width, size.height) >= 700)
     }
@@ -20,12 +20,19 @@ import Foundation
     }
     func draw(in context: OpaquePointer) {
         if fits, !wish.isHidden { sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), isLight) }
+        if !wish.hidesHomeIndicator { sim_home_indicator_draw(context, Double(width), Double(height), Double(safeBottom), Int32(version), isHomeLight) }
     }
     /// Looks at a finished frame. True if it needs drawing again, because the contents don't stand out from the page.
     func changes(with pixels: UnsafeRawPointer, bytesPerRow: Int, scale: CGFloat) -> Bool {
-        guard fits, !wish.isHidden, wish.scheme == nil else { return false }
+        var changes = false
+        if safeBottom > 0, version < 27, !wish.hidesHomeIndicator {
+            let new = sim_home_indicator_wants_light(pixels, Int64(bytesPerRow), Double(scale), Double(width), Double(height), isHomeLight)
+            changes = new != isHomeLight
+            isHomeLight = new
+        }
+        guard fits, !wish.isHidden, wish.scheme == nil else { return changes }
         let new = sim_status_bar_wants_light(pixels, Int64(bytesPerRow), Double(scale), Double(width), Double(safeTop), isLight)
         defer { isLight = new }
-        return new != isLight
+        return changes || new != isLight
     }
 }
