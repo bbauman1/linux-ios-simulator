@@ -595,6 +595,72 @@ def split_all(ts):
     return parts
 
 
+def opened(text):
+    """Takes away the namespaces that hold shaders or function constants, whose places are found by name.
+    Returns the text and the full names, which an app still asks for: normalBlend is metalpetal::normalBlend."""
+    ts, blocks, stack, i = tokens(text), [], [], 0
+    while i < len(ts):
+        t = ts[i]
+        if t == "namespace" and (i == 0 or ts[solid(ts, i - 1, -1)] != "using"):
+            k = solid(ts, i + 1)
+            while k < len(ts) and ts[k] not in ("{", ";", "="):
+                k += 1
+            if k < len(ts) and ts[k] == "{":
+                block = {"from": i, "open": k, "close": closing(ts, k), "name": join(w for w in ts[i + 1:k] if not blank(w)).replace(" ", ""), "up": stack[-1] if stack else None, "own": [], "holds": False}
+                blocks.append(block)
+                stack.append(block)
+                i = k + 1
+                continue
+        while stack and i >= stack[-1]["close"]:
+            stack.pop()
+        if t in ("{", "("):
+            i = closing(ts, i)
+        elif t == "[[" and stack:
+            end = closing(ts, i)
+            inside = [w for w in ts[i:end] if not blank(w)]
+            if "function_constant" in inside:
+                stack[-1]["own"].append(ts[solid(ts, i - 1, -1)])
+            if {"function_constant", "vertex", "fragment", "kernel", "stitchable"} & set(inside):
+                stack[-1]["holds"] = True
+                if "function_constant" not in inside:
+                    after = next((k for k in range(end, len(ts)) if ts[k] == "("), None)
+                    stack[-1]["own"] += [ts[solid(ts, after - 1, -1)]] if after else []
+            i = end
+        elif t in KEEP_STAGE and stack:
+            after = next((k for k in range(i, len(ts)) if ts[k] == "("), None)
+            stack[-1]["holds"] = True
+            stack[-1]["own"] += [ts[solid(ts, after - 1, -1)]] if after else []
+        i += 1
+    names, scoped, gone = set(), {}, set()
+
+    def path(block):
+        return (path(block["up"]) if block["up"] else []) + ([block["name"]] if block["name"] else [])
+    for b in blocks:
+        while b and b["holds"]:
+            names.add("::".join(path(b)))
+            b = b["up"]
+            if b:
+                b["holds"] = True
+    if not names:
+        return text, {}
+    for b in blocks:
+        if "::".join(path(b)) in names:
+            scoped.update({n: "::".join(path(b) + [n]) for n in b["own"]})
+            gone |= set(range(b["from"], b["open"] + 1)) | {b["close"]}
+    words = {w for n in names for w in n.split("::") if w}
+    i = 0
+    while i < len(ts):
+        if ts[i] == "using" and ts[solid(ts, i + 1)] == "namespace":
+            end = next(k for k in range(i, len(ts)) if ts[k] == ";")
+            if set(w for w in ts[solid(ts, i + 1) + 1:end] if not blank(w)) <= words | {"::"}:
+                gone |= set(range(i, end + 1))
+                i = end
+        elif ts[i] in words and i not in gone and solid(ts, i + 1) < len(ts) and ts[solid(ts, i + 1)] == "::":
+            gone |= {i, solid(ts, i + 1)}
+        i += 1
+    return "".join("" if k in gone and not t.startswith("#") and "\n" not in t else t for k, t in enumerate(ts)), scoped
+
+
 def one_of_two(text):
     """Leaves out functions that exist again with float where they have half: half is a float here, so both would be the same."""
     ts, seen, drop = tokens(text), {}, []
@@ -675,6 +741,7 @@ class Library:
         self.structs, self.functions, self.constants, self.effects = {}, [], [], {}
         self.shaders, self.kernels, self.stays = {}, {}, {}
         self.plain, self.stored, self.templates, self.computed, self.notes = plain, set(), {}, [], {}
+        self.scoped = {}
 
     def survey(self, ts):
         """Finds the structs that buffers hold: a half in them has 16 bits. Elsewhere it is a float."""
@@ -1010,7 +1077,7 @@ class Library:
                 raise Problem(f"{name}: {p}")
             out.append(text)
             if row:
-                table.append(row.replace(f'{{"{symbol}"', f'{{"{name}"', 1))
+                table.append(row.replace(f'{{"{symbol}"', f'{{"{self.scoped.get(name, name)}"', 1))
         out.append('extern "C" __attribute__((visibility("default"))) const TMFunction *tapsim_metal_functions(uint32_t version, uint32_t *count) {\n'
                    f"  static const TMFunction all[] = {{\n    {', '.join(table)}\n  }};\n"
                    f"  *count = version == TMVersion ? {len(table)} : 0;\n  return all;\n}}\n")
@@ -1096,7 +1163,7 @@ class Library:
                 if place in ("buffer", "threadgroup") and kind.count("*") > 1:
                     what += " *"
             rows.append(f'{{{dict(buffer=0, threadgroup=1, texture=2, sampler=3)[place]}, (uint32_t){number(found[place])}, tm_field<{what}>("{name or ""}")}}')
-        constants = [f'{{"{n}", (uint32_t)tm_kind<{k}>::type, (uint32_t){i}}}' for i, k, n in self.constants]
+        constants = [f'{{"{self.scoped.get(n, n)}", (uint32_t)tm_kind<{k}>::type, (uint32_t){i}}}' for i, k, n in self.constants]
         offsets = {k: f"(int32_t)offsetof({result}, {f})" for _, f, _, at in self.structs.get(result, []) for k in at if k in ("render_target_array_index", "viewport_array_index")}
 
         def table(kind, name, rows):
@@ -1127,6 +1194,8 @@ class Library:
         elif "texture" in found:
             k = number(found["texture"])
             arg = f"tm_textures_argument{{a->textures + {k}}}" if many else f"tm_texture_argument{{a->textures[{k}]}}"
+        elif "amplification_id" in found or "amplification_count" in found:  # the device draws each vertex for one view only
+            arg = "0" if "amplification_id" in found else "1"
         elif "sampler" in found:
             k = number(found["sampler"])
             arg = f"tm_samplers_argument{{a->samplers + {k}}}" if many else f"sampler(a->samplers[{k}] ? *a->samplers[{k}] : TMSampler{{}})"
@@ -1386,6 +1455,8 @@ class Library:
                 i = closing(ts, i)
                 if opened == "{" and ts[solid(ts, i + 1)] if i + 1 < len(ts) and solid(ts, i + 1) < len(ts) else opened == "{":
                     head = [t for t in ts[start:i] if not blank(t)]
+                    if head[0] == "template" and head[1] == "<":
+                        head = head[angle(head, 1) + 1:]
                     if not ({"struct", "enum", "class", "union", "typedef", "="} & set(head[:head.index("{")])):
                         out.append(self.piece(ts[start:i + 1]))
                         start = i + 1
@@ -1408,6 +1479,8 @@ class Library:
             if "enum" in kinds:
                 names |= {t for t in words if re.match(r"[A-Za-z_]", t)} - {"enum", "class", "uint", "int"}
             return names, text
+        if words[:2] == ["template", "<"]:
+            words = words[angle(words, 1) + 1:]
         end = min((words.index(t) for t in ("(", "=", "[", ";") if t in words), default=1)
         return {words[end - 1]}, text
 
@@ -1864,15 +1937,14 @@ def truths(text):
             out.append("".join(ts[i:end + 1]))
             i = end + 1
             continue
-        if t == "<" and re.match(r"[A-Za-z_]", ts[before]):
-            # vec<float, 2> and other brackets
-            k, deep = i, 0
-            while k < len(ts) and (deep or k == i) and (blank(ts[k]) or re.match(r"\w", ts[k]) or ts[k] in ("<", ">", ">>", ",", "::", "*", "&", "+", "-")):
-                deep += {"<": 1, ">": -1, ">>": -2}.get(ts[k], 0)
-                k += 1
-            if deep <= 0 and k > i and (before == i - 1 or ts[before] in ("vec", "array", "static_cast", "as_type", "tm_make", "tm_vec") or re.match("texture|depth", ts[before])):
-                out.append("".join(ts[i:k]))
-                i = k
+        if t == "<":
+            end = brackets(ts, i)
+            if end is not None:
+                out.append("".join(ts[i:end + 1]))
+                while nots and nots[-1] <= end:
+                    out.append(")")
+                    nots.pop()
+                i = end + 1
                 continue
         if t in COMPARE and not (plain and plain[-1]):
             out.append(f"{t} {COMPARE[t]} {t}")
@@ -1899,6 +1971,19 @@ def truths(text):
     return "".join(out)
 
 
+def brackets(ts, i):
+    """Where vec<float, 2> and the like end, or None if the < at i compares."""
+    before = solid(ts, i - 1, -1)
+    if not re.match(r"[A-Za-z_]", ts[before]):
+        return None
+    k, deep = i, 0
+    while k < len(ts) and (deep or k == i) and (blank(ts[k]) or re.match(r"\w", ts[k]) or ts[k] in ("<", ">", ">>", ",", "::", "*", "&", "+", "-")):
+        deep += {"<": 1, ">": -1, ">>": -2}.get(ts[k], 0)
+        k += 1
+    known = ts[before] in ("vec", "array", "static_cast", "as_type", "tm_make", "tm_vec") or re.match("texture|depth", ts[before])
+    return k - 1 if deep <= 0 and k > i and (before == i - 1 or known) else None
+
+
 def operand(ts, k):
     """Where the value that starts at k ends, with its signs in front and what follows it: .x, ->x, [i], (a), ::name, <T>(a)"""
     while k < len(ts) and ts[k] in ("-", "+", "!", "~", "++", "--", "*", "&"):
@@ -1916,8 +2001,8 @@ def operand(ts, k):
             end = closing(ts, k)
         elif ts[k] in ("++", "--"):
             end = k
-        elif ts[k] == "<" and ts[end] in ("vec", "static_cast", "as_type", "tm_make"):
-            end = angle(ts, k)
+        elif ts[k] == "<" and brackets(ts, k) is not None:
+            end = brackets(ts, k)
         else:
             return end
 
@@ -2059,7 +2144,12 @@ def compile_file(path, args, folder, index):
         whole = one_of_two(pre.stdout)
     except (Problem, ValueError, IndexError, StopIteration):
         whole = pre.stdout
+    # ::Name means the file's own names, which stand in a namespace here.
+    whole = re.sub(r"(?<![\w>:\]\)])::(?=[A-Za-z_])", "", whole)
+    whole = re.sub(r"\bmetal\s*::\s*(?=(?:packed_)?(?:float|half|int|uint|short|ushort|char|uchar|long|ulong|bool)(?:[234](?:x[234])?)?\b)", "", whole)
+    whole, scoped = opened(whole)
     library = Library()
+    library.scoped = scoped
     library.find_bodies(whole)
     text = truths(library.rewrite(whole, path))
     body = ('#include "tapsim_metal_runtime.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'

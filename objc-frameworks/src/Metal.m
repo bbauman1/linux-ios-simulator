@@ -104,20 +104,38 @@ CFTypeID IOSurfaceGetTypeID(void) { return TypeSurface; }
   return d;
 }
 @end
-@interface MTLFunctionConstantValues () { @public NSMutableDictionary<NSNumber *, NSData *> *_values; }
+@interface MTLFunctionConstantValues () { @public NSMutableDictionary<NSNumber *, NSData *> *_values; NSMutableDictionary<NSString *, NSData *> *_named; }
 @end
+// How many numbers a constant has, and how large each is.
+static size_t ConstantSize(MTLDataType t, size_t *each) {
+  static const struct { int first, last, size; } kinds[] = {{3, 6, 4}, {16, 19, 2}, {29, 36, 4}, {37, 44, 2}, {45, 56, 1}, {81, 88, 8}};  // each has its vectors of one to four in turn
+  for (int k = 0; k < 6; k++) if ((int)t >= kinds[k].first && (int)t <= kinds[k].last) { *each = kinds[k].size; return ((int)t - kinds[k].first) % 4 + 1; }
+  *each = 4; return 1;
+}
+static NSData *ConstantData(const void *v, MTLDataType t) {
+  uint8_t copy[32] = {0};
+  size_t each, n = ConstantSize(t, &each);
+  if (t >= MTLDataTypeHalf && t <= MTLDataTypeHalf4) {  // `half` is a float in compiled shaders
+    for (size_t i = 0; i < n; i++) {
+      uint16_t h; memcpy(&h, (const char *)v + i * 2, 2);
+      const int e = h >> 10 & 31, m = h & 1023;
+      const float f = (h & 0x8000 ? -1 : 1) * (e == 31 ? (m ? NAN : INFINITY) : e ? ldexpf(1024 + m, e - 25) : ldexpf(m, -24));
+      memcpy(copy + i * 4, &f, 4);
+    }
+  } else memcpy(copy, v, n * each);
+  return [NSData dataWithBytes:copy length:sizeof copy];
+}
 @implementation MTLFunctionConstantValues
 - (void)setConstantValue:(const void *)v type:(MTLDataType)t atIndex:(NSUInteger)i {
-  uint8_t copy[16] = {0};
-  NSUInteger first = t >= MTLDataTypeUInt ? MTLDataTypeUInt : t >= MTLDataTypeInt ? MTLDataTypeInt : MTLDataTypeFloat;
-  size_t n = t == MTLDataTypeBool ? 1 : MIN(16, (t - first + 1) * 4);
-  memcpy(copy, v, n);
   if (!_values) _values = [NSMutableDictionary dictionary];
-  _values[@(i)] = [NSData dataWithBytes:copy length:sizeof copy];
+  _values[@(i)] = ConstantData(v, t);
 }
-- (void)setConstantValue:(const void *)v type:(MTLDataType)t withName:(NSString *)n { NSLog(@"tapsim: Metal function constants are set by index only, so %@ is ignored", n); }
-- (void)reset { _values = nil; }
-- (id)copyWithZone:(NSZone *)z { MTLFunctionConstantValues *v = [MTLFunctionConstantValues new]; v->_values = [_values mutableCopy]; return v; }
+- (void)setConstantValue:(const void *)v type:(MTLDataType)t withName:(NSString *)n {
+  if (!_named) _named = [NSMutableDictionary dictionary];
+  _named[n] = ConstantData(v, t);
+}
+- (void)reset { _values = nil; _named = nil; }
+- (id)copyWithZone:(NSZone *)z { MTLFunctionConstantValues *v = [MTLFunctionConstantValues new]; v->_values = [_values mutableCopy]; v->_named = [_named mutableCopy]; return v; }
 @end
 @implementation MTLCompileOptions
 - (id)copyWithZone:(NSZone *)z { MTLCompileOptions *o = [MTLCompileOptions new]; o->_fastMathEnabled = _fastMathEnabled; o->_preprocessorMacros = _preprocessorMacros; return o; }
@@ -410,7 +428,16 @@ RESOURCE
 }
 - (id<MTLFunction>)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)v error:(NSError **)e {
   SIMMTLFunction *f = (SIMMTLFunction *)[self newFunctionWithName:name];
-  if (f) f->_constants = [v copy]; else if (e) *e = Missing([NSString stringWithFormat:@"There is no function named %@.", name]);
+  const TMReflection *more = f && f->_f ? f->_f->more : NULL;
+  if (f) f->_constants = [v copy];
+  if (more && v->_named.count) {
+    if (!f->_constants->_values) f->_constants->_values = [NSMutableDictionary dictionary];
+    for (uint32_t i = 0; i < more->constantCount; i++) {
+      NSData *d = v->_named[@(more->constants[i].name)];
+      if (d) f->_constants->_values[@(more->constants[i].index)] = d;
+    }
+  }
+  if (!f && e) *e = Missing([NSString stringWithFormat:@"There is no function named %@.", name]);
   return f;
 }
 @end

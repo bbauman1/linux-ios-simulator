@@ -128,6 +128,17 @@ template <class E, int N, int... K> struct Ref {
 template <class E> struct V<E, 2> { union { E v[2]; struct { E x, y; }; struct { E r, g; }; }; TM_BODY(2) TM_IN V(const E &a, const E &b) { x = a, y = b; } };
 template <class E> struct V<E, 3> { union { E v[3]; struct { E x, y, z; }; struct { E r, g, b; }; }; TM_BODY(3) TM_IN V(const E &a, const E &b, const E &c) { x = a, y = b, z = c; } };
 template <class E> struct V<E, 4> { union { E v[4]; struct { E x, y, z, w; }; struct { E r, g, b, a; }; }; TM_BODY(4) TM_IN V(const E &a, const E &b, const E &c, const E &d) { x = a, y = b, z = c, w = d; } };
+template <class A, bool = of<A>::any != 0> struct part { typedef A T; static constexpr int N = 1; };
+template <class A> struct part<A, true> { typedef typename of<A>::E T; static constexpr int N = of<A>::N; };
+#define TM_PART part
+#define TM_VEC V
+#define TM_FLOATING(A) (of<A>::any && part<A>::N == 1 && __is_same(typename part<A>::T, F))
+#define TM_INTEGRAL(A) (__is_integral(A) || (of<A>::any && part<A>::N == 1 && !__is_same(typename part<A>::T, F)))
+#include "tapsim_metal_traits.h"
+#undef TM_PART
+#undef TM_VEC
+#undef TM_FLOATING
+#undef TM_INTEGRAL
 
 #define TM_WHEN(...) class = typename only<(__VA_ARGS__)>::type
 #define TM_OP(OP, LEAST) \

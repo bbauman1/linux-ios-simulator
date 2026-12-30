@@ -605,9 +605,13 @@ int main(void) {
     id<MTLLibrary> casts = [device newLibraryWithSource:@"\
 #include <metal_stdlib>\n\
 #include <TargetConditionals.h>\n\
+#include <metal_type_traits>\n\
 #if !TARGET_OS_SIMULATOR || TARGET_OS_OSX\n\
 #error The simulator has its own switches\n\
 #endif\n\
+struct Seen { metal::float4 position [[position]]; metal::float2 uv; };\n\
+typedef ::Seen Same;\n\
+vertex ::Seen seen(uint id [[vertex_id]], ushort view [[amplification_id]], ushort views [[amplification_count]], constant metal::float4x4 *all [[buffer(0)]]) { Same o; o.position = all[view] * ::metal::float4(id, 0, 0, views); o.uv = metal::float2(0.5); return o; }\n\
 using namespace metal;\n\
 static float2 twice(float2);\n\
 static float2 twice(float2 v) { return v * 2; }\n\
@@ -617,14 +621,38 @@ kernel void casts(device float *o [[buffer(0)]], uint i [[thread_position_in_gri
   int2 whole = (int2)p, m = -(int2)s.a[1].yx; uint2 u = static_cast<uint2>(twice(p)); ushort2 q = (ushort2)(int2)p; float2 f = (float2)q / 2.0, g = (float2)twice((float2)whole).yx;\n\
   float v[12] = {float(whole.x), float(whole.y), float(m.x), float(m.y), float(u.x), float(u.y), f.x, f.y, g.x, g.y, ((float3)2.0).z, float((p > (float2)whole).x)};\n\
   for (int k = 0; k < 12; k++) o[i * 12 + k] = v[k]; }\n\
+namespace outer { constant float more [[function_constant(0)]]; constant short2 pair [[function_constant(5)]]; constant half tenth [[function_constant(6)]]; static float mod(float a, float b) { return a - b * floor(a / b); }\n\
+namespace inner { constant float two = 2; kernel void apart(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) { o[i] = outer::mod(i, inner::two) + more + pair.y * 100 + tenth; } } }\n\
 template <typename T, int N> static vec<T, N> smaller(vec<T, N> a, vec<T, N> b) { return select(a, b, b<a && a>0); }\n\
+template <typename T, typename E = typename enable_if<is_floating_point<typename make_scalar<T>::type>::value>::type> static T rest(T x, T y) { return x - y * floor(x / y); }\n\
+template <typename T> static enable_if_t<is_integral_v<T>, float> kind(T) { return 1; }\n\
+template <typename T> static enable_if_t<is_floating_point_v<T>, float> kind(T) { return 2; }\n\
 kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n\
   float2 p = float2(i) + float2(5.5, 9.75), q = p - 1; bool2 b = p > q, whole = bool2(0.5, 0); bool2 on = true; int n = 3; bool one = n > 2 && p.x > 100 || !whole.y;\n\
   float2 v = smaller<float, 2>(p, q); for (int k = 0; k < 3 && v.x > 0; k++) v -= float2(v > 2);\n\
-  float r[12] = {float2(p >= q).y, float(b.x + b.y), float2(whole).x, float2(on).y, float(one), v.x, v.y, float((ushort2(p) == 5).x), float2(!(p < 3) == bool2(true)).x, float3(bool3(p > 7, true)).x, float2(p > q && p < 3 || p != q).y, dot(float2(!b), float2(1))};\n\
+  float r[12] = {rest(p, float2(4)).y - fmod(p.y, 4) + kind(i) * (is_same_v<float2, make_vector_t<float, 2>> ? kind(p.x) - 1 : 0), float(b.x + b.y), float2(whole).x, float2(on).y, float(one), v.x, v.y, float((ushort2(p) == 5).x), float2(!(p < 3) == bool2(true)).x, float3(bool3(p > 7, true)).x, float2(p > q && p < 3 || p != q).y, dot(float2(!b), float2(1))};\n\
   for (int k = 0; k < 12; k++) o[i * 12 + k] = r[k]; }\n" options:nil error:&problem];
     if (!casts) printf("%s\n", problem.localizedDescription.UTF8String);
-    CHECK(casts != nil);
+    CHECK(casts != nil && [casts newFunctionWithName:@"seen"]);
+    {
+      // Functions and function constants in a namespace have it in their names.
+      MTLFunctionConstantValues *v = [MTLFunctionConstantValues new];
+      const float more = 10;
+      [v setConstantValue:&more type:MTLDataTypeFloat withName:@"outer::more"];
+      const int16_t pair[2] = {7, -3};
+      const uint16_t half = 0x3800;  // 0.5
+      [v setConstantValue:pair type:MTLDataTypeShort2 withName:@"outer::pair"]; [v setConstantValue:&half type:MTLDataTypeHalf atIndex:6];
+      id<MTLFunction> f = [casts newFunctionWithName:@"outer::inner::apart" constantValues:v error:&problem];
+      CHECK(f && ![casts newFunctionWithName:@"apart"]);
+      id<MTLBuffer> out = [device newBufferWithLength:20 * 4 options:0];
+      id<MTLCommandBuffer> b = [queue commandBuffer];
+      id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+      [e setComputePipelineState:[device newComputePipelineStateWithFunction:f error:NULL]];
+      [e setBuffer:out offset:0 atIndex:0];
+      [e dispatchThreads:MTLSizeMake(20, 1, 1) threadsPerThreadgroup:MTLSizeMake(20, 1, 1)];
+      [e endEncoding]; [b commit]; [b waitUntilCompleted];
+      CHECK(((float *)out.contents)[4] == -289.5f && ((float *)out.contents)[19] == -288.5f);
+    }
     int wrong = 0;
     for (int part = 0; part < 2; part++) {
       id<MTLBuffer> out = [device newBufferWithLength:20 * 12 * 4 options:0];

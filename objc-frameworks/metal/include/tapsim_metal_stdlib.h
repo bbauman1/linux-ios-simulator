@@ -525,6 +525,15 @@ static float4 tm_sample(const TMTexture *t, const TMSampler &s, float2 at, float
 #include "tapsim_metal_textures.h"
 #include "tapsim_metal_more.h"
 template <class A, class B> inline auto divide(const A &a, const B &b) { return a / b; }
+#define TM_PART tm_traits
+#define TM_VEC vec
+#define TM_FLOATING(T) __is_floating_point(T)
+#define TM_INTEGRAL(T) __is_integral(T)
+#include "tapsim_metal_traits.h"
+#undef TM_PART
+#undef TM_VEC
+#undef TM_FLOATING
+#undef TM_INTEGRAL
 namespace fast { using namespace metal; }
 namespace precise { using namespace metal; }
 }  // namespace metal
