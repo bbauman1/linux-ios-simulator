@@ -104,7 +104,9 @@
    "sha": "92fa0656d4e09224316e1f94b425bcb8fe6f2681",
    "title": "Compiled libraries that projects and pods link",
    "body": "simbuild now converts compiled libraries (`.xcframework`) that an Xcode project links or that a CocoaPods pod brings. Before, only those of Swift packages worked, and the others stopped the build when it was linked. What cannot be converted, such as dynamic libraries, still gives a warning that says why.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798664858.8726137
+   "since": 1798664858.8726137,
+   "ok": "92fa0656d4e09224316e1f94b425bcb8fe6f2681",
+   "on": "b0fb1d052c326e29aa76b304422c4148d6e8f46d"
   },
   {
    "pr": 482,
@@ -122,8 +124,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798665031.0354548,
-  "beat": 1798665031.0354548
+  "since": 1798665039.1280816,
+  "beat": 1798665039.128082
  },
  "limit": 8,
  "runs": [
@@ -244,18 +246,6 @@
    ],
    "since": 1798664852.899719,
    "beat": 1798664960.3815856
-  },
-  {
-   "by": "d06fb5df",
-   "kind": "check",
-   "prs": [
-    1000018
-   ],
-   "shas": [
-    "92fa0656d4e09224316e1f94b425bcb8fe6f2681"
-   ],
-   "since": 1798664894.0371263,
-   "beat": 1798665003.0191998
   },
   {
    "by": "838c91ca",
