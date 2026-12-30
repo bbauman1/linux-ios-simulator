@@ -15,9 +15,7 @@
    "since": 1798629059.2089806
   }
  ],
- "refused": {
-  "366": "setup or the test apps fail on your branch together with main at c2d5cdc. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 21 s\nBuilt frameworks in 90 s\nBuilt foundation in 156 s\nCould not build swiftui. The end of /tmp/hv/.sim/merge/.sim/logs/swiftui.log:\nwarning: save unknown driver flag -disable-implicit-concurrency-module-import as additional swift-frontend flag\nSwiftUI/Layout/LazyRows.swift:198:90: error: value of type 'ViewSpacing' has no member 'textLeading'\n196 |         }\n197 |         let old = plan.heights[line], assumed = (plan.spacings.first { $0 != nil } ?? nil) ?? ViewSpacing()\n198 |         let hasOtherSpace = layout.lineSpacing == nil && (assumed.isFlexibleGap, assumed.textLeading) != (spacing.isFlexibleGap, spacing.textLeading)\n    |                                                                                          `- error: value of type 'ViewSpacing' has no member 'textLeading'\n199 |         let isWider = size[cross] > plan.fullWidth + 0.001\n200 |         (plan.isKnown[line], plan.heights[line], plan.spacings[line]) = (true, size[axis], spacing)\n\nSwiftUI/Layout/LazyRows.swift:198:138: error: value of type 'ViewSpacing' has no member 'textLeading'\n196 |         }\n197 |         let old = plan.heights[line], assumed = (plan.spacings.first { $0 != nil } ?? nil) ?? ViewSpacing()\n198 |         let hasOtherSpace = layout.lineSpacing == nil && (assumed.isFlexibleGap, assumed.textLeading) != (spacing.isFlexibleGap, spacing.textLeading)\n    |                                                                                                                                          `- error: value of type 'ViewSpacing' has no member 'textLeading'\n199 |         let isWider = size[cross] > plan.fullWidth + 0.001\n200 |         (plan.isKnown[line], plan.heights[line], plan.spacings[line]) = (true, size[axis], spacing)"
- },
+ "refused": {},
  "test": null,
  "limit": null
 }
