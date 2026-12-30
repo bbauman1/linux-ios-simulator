@@ -2695,6 +2695,80 @@ static void anchors_in_front() {
     CHECK(sr_layer_convert_point(l, root, {50, 50}, NAN, &q)); NEAR(q.x, 70, 1e-3); NEAR(q.y, 50, 1e-3);
     sr_release(root);
 }
+// Pages over pages: what something solid hides isn't drawn, and a page in a round clip isn't copied. Neither may show.
+static void covered() {
+    const int w = 600, h = 900;
+    uint32_t seed = 7;
+    auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
+    int most = 0;
+    for (int scene = 0; scene < 60; scene++) {
+        std::vector<uint8_t> pixels[2];
+        const uint32_t start = seed = 7919 * (scene + 1);
+        for (int direct = 0; direct < 2; direct++) {
+            seed = start;
+            pixels[direct].resize(w * h * 4);
+            SrContext *c = direct ? sr_context_create_bitmap_on(pixels[1].data(), w, h, w * 4, SR_PIXELS_RGBA, 2) : sr_context_create_bitmap(w, h, 2);
+            auto color = [&](double solid) { return sr_rgba(any(0, 1), any(0, 1), any(0, 1), any(0, 1) < solid ? 1 : .5); };
+            auto place = [&] {  // often the whole width or height, sometimes between pixels
+                const double x = any(0, 1) < .4 ? 0 : any(-40, 200), y = any(0, 1) < .4 ? 0 : any(-40, 300);
+                const SrRect r = sr_rect(x, y, any(0, 1) < .4 ? 400 : any(80, 300), any(0, 1) < .4 ? 500 : any(100, 450));
+                return any(0, 1) < .5 ? sr_rect(std::round(r.origin.x), std::round(r.origin.y), std::round(r.size.width), std::round(r.size.height)) : r;
+            };
+            for (int step = 0; step < 7; step++) {
+                sr_context_save(c);
+                if (any(0, 1) < .2) sr_context_clip_rect(c, place());
+                const SrRect r = place();
+                const int kind = (int)any(0, 5);
+                SrPath *round = sr_path_create(), *plain = sr_path_create();
+                const double corner = any(5, 60);
+                sr_path_add_rounded_rect(round, r, corner, corner);
+                sr_path_add_rect(plain, r);
+                sr_context_set_fill_color(c, color(.7));
+                if (kind == 0) sr_context_fill_rect(c, r);
+                if (kind == 1) sr_context_set_blend_mode(c, any(0, 1) < .3 ? SR_BLEND_COPY : SR_BLEND_NORMAL), sr_context_draw_path(c, plain, SR_DRAW_FILL);
+                if (kind == 2) {  // an outline, blurred
+                    sr_context_begin_filter_layer(c, any(1, 9), nullptr);
+                    sr_context_set_stroke_color(c, color(1));
+                    sr_context_draw_path(c, round, SR_DRAW_STROKE);
+                    sr_context_end_layer(c);
+                }
+                if (kind >= 3) {  // a page with round corners and a shadow, with a bar that blurs what is behind it
+                    sr_context_set_shadow(c, {any(-9, 9), any(-9, 9)}, any(2, 30), {0, 0, 0, .5});
+                    sr_context_begin_layer(c);
+                    sr_context_set_shadow(c, {0, 0}, 0, {0, 0, 0, 0});
+                    sr_context_clip_path(c, round, false);
+                    if (kind == 4) sr_context_begin_layer(c);
+                    sr_context_fill_rect(c, r);
+                    SrMaterial thin = sr_material_system(SR_MATERIAL_THIN, false);
+                    SrPath *bar = sr_path_create();
+                    sr_path_add_rect(bar, sr_rect(0, any(0, 300), 300, 60));
+                    sr_context_fill_material(c, bar, false, &thin, 1);
+                    sr_release(bar);
+                    sr_context_set_fill_color(c, color(.7));
+                    sr_context_fill_rect(c, place());
+                    if (kind == 4) sr_context_end_layer(c);
+                    sr_context_end_layer(c);
+                }
+                sr_release(round);
+                sr_release(plain);
+                sr_context_restore(c);
+            }
+            if (!direct) {
+                SrImage *i = sr_context_copy_image(c);
+                sr_image_read_rgba(i, pixels[0].data(), w * 4, true);
+                sr_release(i);
+            }
+            sr_release(c);
+        }
+        // A few pixels of a smoothed corner over a shadow come out differently, since the direct way draws both in one go.
+        int other = 0;
+        for (size_t i = 0; i < pixels[0].size(); i++) other += std::abs(pixels[0][i] - pixels[1][i]) > 4;
+        most = std::max(most, other);
+        if (other > 500) std::printf("covered: scene %d has %d other values\n", scene, other);
+        CHECK(other <= 500);
+    }
+    std::printf("covered: at most %d of %d values differ by more than 4\n", most, w * h * 4);
+}
 // Frames on memory that the caller gives, with rows that are longer than the picture and rubbish in it from before.
 static void own_memory() {
     const SrColor white = sr_rgba(1, 1, 1, 1);
@@ -2746,7 +2820,7 @@ static void own_memory() {
 int main() {
     display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
