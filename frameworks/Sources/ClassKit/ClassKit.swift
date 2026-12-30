@@ -20,6 +20,11 @@ open class CLSDataStore: NSObject, @unchecked Sendable {
   open func remove(_ a: CLSContext) {  }
   open func save(completion: (((any Error)?) -> Void)? = nil) { completion?(nil) }  // nothing is sent: no school manages this device
   open func checkIsAssignedDocument(_ a: URL, completion: @escaping (Bool, (any Error)?) -> Void) { completion(false, _unavailable()) }
+  open func fetchActivity(for a: URL) async throws -> CLSActivity { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CLSActivity, any Error>) in fetchActivity(for: a, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func contexts(matchingIdentifierPath: [String]) async throws -> [CLSContext] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLSContext], any Error>) in contexts(matchingIdentifierPath: matchingIdentifierPath, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  open func contexts(matching: NSPredicate) async throws -> [CLSContext] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLSContext], any Error>) in contexts(matching: matching, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  open func save() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in save(completion: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  @discardableResult open func checkIsAssignedDocument(_ a: URL) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in checkIsAssignedDocument(a, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 public protocol CLSDataStoreDelegate: NSObjectProtocol {
   func createContext(forIdentifier: String, parentContext: CLSContext, parentIdentifierPath: [String]) -> CLSContext?
@@ -69,6 +74,7 @@ open class CLSContext: NSObject, @unchecked Sendable {
   open func descendant(matchingIdentifierPath: [String], completion: @escaping (CLSContext?, (any Error)?) -> Void) { completion(nil, _unavailable()) }
   open func addNavigationChildContext(_ a: CLSContext) {  }
   open func removeNavigationChildContext(_ a: CLSContext) {  }
+  open func descendant(matchingIdentifierPath: [String]) async throws -> CLSContext { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CLSContext, any Error>) in descendant(matchingIdentifierPath: matchingIdentifierPath, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class CLSObject: NSObject, @unchecked Sendable {
   open var dateCreated: Date = Date(timeIntervalSince1970: 0)

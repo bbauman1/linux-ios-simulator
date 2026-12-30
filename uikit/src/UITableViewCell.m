@@ -47,16 +47,25 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (BOOL)isAccessibilityElement { return YES; }
 @end
+static NSString *SIMNamed(NSString *does, UITableViewCell *c) { NSString *t = SIMFirstText(c.contentView); return t.length ? [NSString stringWithFormat:@"%@ %@", does, t] : does; }
 @interface UITableViewCellEditControl : UIControl
 @end
 @implementation UITableViewCellEditControl
 - (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (NSString *)accessibilityLabel {
+  UITableViewCell *c = (id)self.superview;
+  if (c.simPicks) return c.selected ? @"Selected" : @"Not selected";
+  return SIMNamed(c.simEditStyle == UITableViewCellEditingStyleInsert ? @"Insert" : @"Remove", c);
+}
 @end
 // The three lines at the end of a row that can be moved.
 @interface UITableViewCellReorderControl : UIView
 @property(nonatomic, copy) void (^moved)(UITouch *touch);
 @end
 @implementation UITableViewCellReorderControl
+- (NSString *)accessibilityLabel { return SIMNamed(@"Reorder", (id)self.superview); }
+- (CGRect)simAccessibilityRect { return CGRectMake(7.5, 0, 27, self.bounds.size.height); }
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
@@ -64,7 +73,8 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
 - (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
 @end
-static const CGFloat kEditIndent = 38, kReorder = 42;
+static const CGFloat kEditIndent = 40, kReorder = 42;  // the indent, and where the controls are, measured on iOS 18
+static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline].pointSize weight:UIFontWeightSemibold]; }
 @interface UITableViewCellContentView : UIView
 @end
 @implementation UITableViewCellContentView
@@ -86,7 +96,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 }
 @end
 
-@implementation UITableViewCell { BOOL _wrapped;
+@implementation UITableViewCell { BOOL _wrapped, _stale; UIView *_plate;
   UITableViewCellStyle _style;
   UILabel *_text, *_detail; UIImageView *_image;
   UIView<UIContentView> *_content;
@@ -109,6 +119,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 - (instancetype)initWithStyle:(UITableViewCellStyle)s reuseIdentifier:(NSString *)i {
   if ((self = [super initWithFrame:CGRectMake(0, 0, 320, 44)])) {
     _style = s;
+    _stale = _automaticallyUpdatesContentConfiguration = _automaticallyUpdatesBackgroundConfiguration = YES;
     _reuseIdentifier = [i copy];
     _selectionStyle = UITableViewCellSelectionStyleDefault;
     _shouldIndentWhileEditing = _showsReorderControl = YES;
@@ -131,13 +142,14 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   }
   return self;
 }
-- (void)prepareForReuse { self.simSwipe = 0; self.simActions = nil; [self setHighlighted:NO animated:NO]; [self setSelected:NO animated:NO]; if (_editing) [self setEditing:NO animated:NO]; }
+- (void)prepareForReuse { self.simSwipe = 0; self.simActions = nil; [self setHighlighted:NO animated:NO]; [self setSelected:NO animated:NO]; if (_editing) [self setEditing:NO animated:NO]; _stale = YES; }
 
 #pragma mark Editing
 - (UITableViewCellEditingStyle)editingStyle { return _simEditStyle; }
 - (void)setEditing:(BOOL)e { [self setEditing:e animated:NO]; }
 // The table has the animation; what is new here fades in along with it.
 - (void)setEditing:(BOOL)e animated:(BOOL)a {
+  if (e != _editing) [self setNeedsUpdateConfiguration];
   _editing = e;
   BOOL control = e && (_simPicks || _simEditStyle != UITableViewCellEditingStyleNone), grip = e && _simMoves && _showsReorderControl;
   __weak UITableViewCell *me = self;
@@ -171,12 +183,10 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 - (void)simShowControl {
   if (!_control) return;
   BOOL insert = _simEditStyle == UITableViewCellEditingStyleInsert;
-  UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:20];
+  UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:22];
   _controlImage.image = [UIImage systemImageNamed:_simPicks ? (_selected ? @"checkmark.circle.fill" : @"circle") : insert ? @"plus.circle.fill" : @"minus.circle.fill"];
   _controlImage.preferredSymbolConfiguration = c;
   _controlImage.tintColor = _simPicks ? (_selected ? nil : UIColor.tertiaryLabelColor) : insert ? UIColor.systemGreenColor : UIColor.systemRedColor;
-  _control.accessibilityLabel = _simPicks ? (_selected ? @"Selected" : @"Not selected") : insert ? @"Insert" : @"Remove";
-  _grip.accessibilityLabel = _text.text.length ? [@"Reorder " stringByAppendingString:_text.text] : @"Reorder";
   [_controlImage sizeToFit];
 }
 - (void)simEditTapped { [self.simTable simEditTapped:self]; }
@@ -184,9 +194,9 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 - (CGFloat)simGripWidth { return _editing && _simMoves && _showsReorderControl ? kReorder : 0; }
 - (void)simPlaceEditing:(CGFloat)dx {
   CGFloat h = self.bounds.size.height, w = self.bounds.size.width - _simEdges.left - _simEdges.right;
-  _control.frame = CGRectMake(dx + 9, 0, 44, h);
+  _control.frame = CGRectMake(dx + 10, 0, 44, h);
   _controlImage.center = CGPointMake(22, h / 2);
-  _grip.frame = CGRectMake(w - kReorder - 8 + dx, 0, kReorder, h);
+  _grip.frame = CGRectMake(w - kReorder / 2 - 33.5 + dx, 0, kReorder, h);
   _grip.subviews.firstObject.center = CGPointMake(kReorder / 2, h / 2);
 }
 - (void)setEditingAccessoryType:(UITableViewCellAccessoryType)t { _editingAccessoryType = t; [self simMakeAccessory]; }
@@ -235,6 +245,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 }
 - (id<UIContentConfiguration>)contentConfiguration { return _content.configuration; }
 - (void)setContentConfiguration:(id<UIContentConfiguration>)c {
+  if (_automaticallyUpdatesContentConfiguration) c = SIMUpdatedContent(c, self.configurationState);
   _content = SIMInstallContent(_content, c, _contentView);
   [_text removeFromSuperview]; [_detail removeFromSuperview]; [_image removeFromSuperview];
   _text = _detail = nil; _image = nil;
@@ -297,6 +308,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   if (_detail.numberOfLines == 1) _detail.numberOfLines = 0;
 }
 - (CGFloat)simHeightForWidth:(CGFloat)w {
+  [self simUpdateConfiguration];
   [self simWrap];
   CGFloat least = Now() ? 52 : 44, cw = [self simContentWidth:w], h = 0;
   if (_content) h = SIMFitHeight(_content, cw);
@@ -315,8 +327,10 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 - (void)setSimSeparatorHidden:(BOOL)h { _simSeparatorHidden = h; _separator.hidden = h; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITableViewCell]; }]; }
 - (void)simPlaceUITableViewCell {
+  [self simUpdateConfiguration];
   [super layoutSubviews];
   CGRect b = self.bounds;
+  SIMPlaceBackground(_plate, _backgroundConfiguration, CGRectOffset(b, -_simSwipe, 0));
   CGFloat w = b.size.width, h = b.size.height, dx = -_simSwipe, k = UIScreen.mainScreen.scale;
 #define PX(v) (round((v) * k) / k)
   _backgroundView.frame = CGRectOffset(b, dx, 0);
@@ -378,15 +392,51 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 #undef PX
 }
 
+#pragma mark State
+- (UICellConfigurationState *)configurationState {
+  UICellConfigurationState *s = [[UICellConfigurationState alloc] initWithTraitCollection:self.traitCollection];
+  s.selected = _selected; s.highlighted = _highlighted; s.editing = _editing; s.swiped = _simSwipe != 0; s.disabled = !self.userInteractionEnabled;
+  return s;
+}
+- (void)setConfigurationUpdateHandler:(void (^)(__kindof UITableViewCell *, UICellConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
+- (void)setNeedsUpdateConfiguration { _stale = YES; [self setNeedsLayout]; }
+- (void)simUpdateConfiguration {
+  if (!_stale) return;
+  _stale = NO;
+  [self updateConfigurationUsingState:self.configurationState];
+}
+- (void)updateConfigurationUsingState:(UICellConfigurationState *)s {
+  if (_content && _automaticallyUpdatesContentConfiguration) { id was = _content.configuration, now = SIMUpdatedContent(was, s); if (now != was) self.contentConfiguration = now; }
+  if (_backgroundConfiguration && _automaticallyUpdatesBackgroundConfiguration) self.backgroundConfiguration = _backgroundConfiguration;
+  if (_configurationUpdateHandler) _configurationUpdateHandler(self, s);
+}
+- (UIBackgroundConfiguration *)defaultBackgroundConfiguration {
+  return self.simTable.style == UITableViewStylePlain ? [UIBackgroundConfiguration listPlainCellConfiguration] : [UIBackgroundConfiguration listGroupedCellConfiguration];
+}
+- (void)setBackgroundConfiguration:(UIBackgroundConfiguration *)c {
+  if (c && !_backgroundConfiguration) { self.backgroundColor = nil; self.backgroundView = nil; self.selectedBackgroundView = nil; }
+  if (c && _automaticallyUpdatesBackgroundConfiguration) {
+    UICellConfigurationState *s = self.configurationState;
+    if (_selectionStyle == UITableViewCellSelectionStyleNone) s.selected = s.highlighted = NO;
+    c = [c updatedConfigurationForState:s];
+  }
+  _backgroundConfiguration = [c copy];
+  _plate = SIMInstallBackground(_plate, _backgroundConfiguration, self);
+  _system.hidden = _plate != nil;
+  [self simShowSelection:NO];
+  [self setNeedsLayout];
+}
+
 #pragma mark Selection
 - (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
 - (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; [self simShowSelection:NO]; }
 - (void)setSelected:(BOOL)s { [self setSelected:s animated:NO]; }
 - (void)setHighlighted:(BOOL)h { [self setHighlighted:h animated:NO]; }
-- (void)setSelected:(BOOL)s animated:(BOOL)a { _selected = s; if (_simPicks) [self simShowControl]; [self simShowSelection:a]; }
-- (void)setHighlighted:(BOOL)h animated:(BOOL)a { _highlighted = h; [self simShowSelection:a]; }
+- (void)setSelected:(BOOL)s animated:(BOOL)a { if (s != _selected) [self setNeedsUpdateConfiguration]; _selected = s; if (_simPicks) [self simShowControl]; [self simShowSelection:a]; }
+- (void)setHighlighted:(BOOL)h animated:(BOOL)a { if (h != _highlighted) [self setNeedsUpdateConfiguration]; _highlighted = h; [self simShowSelection:a]; }
 - (void)simShowSelection:(BOOL)animated {
-  BOOL on = (_selected || _highlighted) && _selectionStyle != UITableViewCellSelectionStyleNone;
+  // A background configuration shows by itself that the cell is selected.
+  BOOL on = (_selected || _highlighted) && _selectionStyle != UITableViewCellSelectionStyleNone && !_backgroundConfiguration;
   UIView *v = _selectedBackgroundView ?: _defaultSelected;
   if (on && !v) {
     v = _defaultSelected = [UIView new];
@@ -437,11 +487,12 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: @""; }
 @end
 
-@implementation UITableViewHeaderFooterView { UIView<UIContentView> *_content; UILabel *_label; }
+@implementation UITableViewHeaderFooterView { UIView<UIContentView> *_content; UILabel *_label; UIView *_plate; BOOL _stale; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithReuseIdentifier:nil]; }
 - (instancetype)initWithReuseIdentifier:(NSString *)i {
   if ((self = [super initWithFrame:CGRectMake(0, 0, 320, 28)])) {
     _reuseIdentifier = [i copy];
+    _stale = _automaticallyUpdatesContentConfiguration = _automaticallyUpdatesBackgroundConfiguration = YES;
     _contentView = [[UIView alloc] initWithFrame:self.bounds];
     _contentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _contentView.layoutMargins = UIEdgeInsetsMake(4, Margin(), 4, Margin());
@@ -449,7 +500,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   }
   return self;
 }
-- (void)prepareForReuse {}
+- (void)prepareForReuse { _stale = YES; }
 - (void)setSimReuse:(NSString *)i { _reuseIdentifier = [i copy]; }
 - (NSString *)simReuse { return _reuseIdentifier; }
 - (NSString *)simAccessibilityRole { return self.isAccessibilityElement ? @"heading" : @"group"; }
@@ -469,13 +520,44 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 }
 - (UIListContentConfiguration *)defaultContentConfiguration {
   UIListContentConfiguration *c = _simGrouped ? [UIListContentConfiguration groupedHeaderConfiguration] : [UIListContentConfiguration plainHeaderConfiguration];
+  if (!_simGrouped && !Now()) c.textProperties.font = HeaderFont();
   if (_simGrouped) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; UIEdgeInsets e = HeaderExtra(c.textProperties.font); m.top += e.top; m.bottom += e.bottom; c.directionalLayoutMargins = m; }
   if (_simTextMargin > 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = _simTextMargin; c.directionalLayoutMargins = m; }
   return c;
 }
 - (id<UIContentConfiguration>)contentConfiguration { return _content.configuration; }
-- (void)setContentConfiguration:(id<UIContentConfiguration>)c { _content = SIMInstallContent(_content, c, _contentView); }
+- (void)setContentConfiguration:(id<UIContentConfiguration>)c {
+  if (_automaticallyUpdatesContentConfiguration) c = SIMUpdatedContent(c, self.configurationState);
+  _content = SIMInstallContent(_content, c, _contentView);
+}
+- (UIViewConfigurationState *)configurationState {
+  UIViewConfigurationState *s = [[UIViewConfigurationState alloc] initWithTraitCollection:self.traitCollection];
+  s.disabled = !self.userInteractionEnabled;
+  return s;
+}
+- (void)setConfigurationUpdateHandler:(void (^)(__kindof UITableViewHeaderFooterView *, UIViewConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
+- (void)setNeedsUpdateConfiguration { _stale = YES; [self setNeedsLayout]; }
+- (void)simUpdateConfiguration {
+  if (!_stale) return;
+  _stale = NO;
+  [self updateConfigurationUsingState:self.configurationState];
+}
+- (void)updateConfigurationUsingState:(UIViewConfigurationState *)s {
+  if (_content && _automaticallyUpdatesContentConfiguration) { id was = _content.configuration, now = SIMUpdatedContent(was, s); if (now != was) self.contentConfiguration = now; }
+  if (_backgroundConfiguration && _automaticallyUpdatesBackgroundConfiguration) self.backgroundConfiguration = _backgroundConfiguration;
+  if (_configurationUpdateHandler) _configurationUpdateHandler(self, s);
+}
+- (UIBackgroundConfiguration *)defaultBackgroundConfiguration { return [UIBackgroundConfiguration listHeaderConfiguration]; }
+- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
+- (void)setBackgroundConfiguration:(UIBackgroundConfiguration *)c {
+  if (c && !_backgroundConfiguration) { self.backgroundColor = nil; self.backgroundView = nil; }
+  if (c && _automaticallyUpdatesBackgroundConfiguration) c = [c updatedConfigurationForState:self.configurationState];
+  _backgroundConfiguration = [c copy];
+  _plate = SIMInstallBackground(_plate, _backgroundConfiguration, self);
+  [self setNeedsLayout];
+}
 - (CGFloat)simHeightForWidth:(CGFloat)w {
+  [self simUpdateConfiguration];
   if (_content) return MAX(28, SIMFitHeight(_content, w));
   if (_label) return MAX(28, _label.intrinsicContentSize.height + 8);
   return _contentView.subviews.count ? SIMFitHeight(_contentView, w) : 28;
@@ -488,7 +570,10 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   _contentView.frame = CGRectMake(e.left, 0, MAX(0, b.size.width - e.left - e.right), b.size.height);
 }
 - (void)simPlaceUITableViewHeaderFooterView {
+  [self simUpdateConfiguration];
   [super layoutSubviews];
+  _backgroundView.frame = self.bounds;
+  SIMPlaceBackground(_plate, _backgroundConfiguration, self.bounds);
   CGSize s = _label.intrinsicContentSize;
   CGRect b = _contentView.bounds;
   _label.frame = CGRectMake(Margin(), (b.size.height - s.height) / 2, MAX(0, b.size.width - 32), s.height);

@@ -386,8 +386,8 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (CGRect)contentsCenter { double v[4] = {0, 0, 1, 1}; sr_layer_get(_sr, SR_CONTENTS_CENTER, v, 4); return CGRectMake(v[0], v[1], v[2], v[3]); }
 - (void)setContentsCenter:(CGRect)r { double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; sr_layer_set(_sr, SR_CONTENTS_CENTER, v, 4); }
 - (CALayerContentsFilter)magnificationFilter { return [self simNumber:SR_CONTENTS_FILTER] == SR_FILTER_NONE ? kCAFilterNearest : kCAFilterLinear; }
-- (void)setMagnificationFilter:(CALayerContentsFilter)f { sr_layer_set_number(_sr, SR_CONTENTS_FILTER, [f isEqualToString:kCAFilterNearest] ? SR_FILTER_NONE : SR_FILTER_LINEAR); }
-// Trilinear is drawn as linear, but reads back as it was set.
+- (void)setMagnificationFilter:(CALayerContentsFilter)f { sr_layer_set_number(_sr, SR_CONTENTS_FILTER, [f isEqualToString:kCAFilterNearest] ? SR_FILTER_NONE : [f isEqualToString:kCAFilterTrilinear] ? SR_FILTER_HIGH : SR_FILTER_LINEAR); }
+// One filter for both directions. When a picture grows, trilinear is the same as linear.
 - (CALayerContentsFilter)minificationFilter { return _trilinear ? kCAFilterTrilinear : self.magnificationFilter; }
 - (void)setMinificationFilter:(CALayerContentsFilter)f { self.magnificationFilter = f; _trilinear = [f isEqualToString:kCAFilterTrilinear]; }
 - (BOOL)isDoubleSided { return [self simNumber:SR_DOUBLE_SIDED] != 0; }

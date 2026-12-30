@@ -1,6 +1,7 @@
 @_exported import AVFoundation
 @_exported import CoreMedia
 @_exported import Foundation
+import FoundationAdditions
 
 // Nothing here understands speech. SIM_SPEECH="some words" is what a listener hears, word by word; without it speech recognition is not available.
 
@@ -89,9 +90,14 @@ open class SFSpeechRecognitionTask: NSObject, @unchecked Sendable {
 open class SFSpeechRecognizer: NSObject, @unchecked Sendable {
   private static let key = "simulator.SpeechAsked"
   open class func supportedLocales() -> Set<Locale> { Set(["en-US", "en-GB", "de-DE", "fr-FR", "es-ES", "it-IT", "ja-JP", "ko-KR", "pt-BR", "zh-CN"].map(Locale.init(identifier:))) }
-  /// SIM_SPEECH=deny refuses.
-  open class func authorizationStatus() -> SFSpeechRecognizerAuthorizationStatus { !UserDefaults.standard.bool(forKey: key) ? .notDetermined : said == "deny" ? .denied : .authorized }
-  open class func requestAuthorization(_ handler: @escaping @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void) { UserDefaults.standard.set(true, forKey: key); DispatchQueue.global().async { handler(authorizationStatus()) } }
+  /// The user is asked once. With SIM_SPEECH the answer is yes without a question, and with SIM_SPEECH=deny no.
+  private static let refusedKey = "simulator.SpeechRefused"
+  open class func authorizationStatus() -> SFSpeechRecognizerAuthorizationStatus { !UserDefaults.standard.bool(forKey: key) ? .notDetermined : said.map { $0 == "deny" } ?? UserDefaults.standard.bool(forKey: refusedKey) ? .denied : .authorized }
+  open class func requestAuthorization(_ handler: @escaping @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void) { 
+    let finish: @Sendable () -> Void = { UserDefaults.standard.set(true, forKey: key); DispatchQueue.global().async { handler(authorizationStatus()) } }
+    if said != nil || UserDefaults.standard.bool(forKey: key) { return finish() }
+    simulatorAsk(forAccessTo: "speech", purposes: ["NSSpeechRecognitionUsageDescription"], title: "“\(simulatorAppName)” Would Like to Access Speech Recognition") { UserDefaults.standard.set(!$0, forKey: refusedKey); finish() }
+  }
   public let locale: Locale
   open weak var delegate: (any SFSpeechRecognizerDelegate)?
   open var defaultTaskHint = SFSpeechRecognitionTaskHint.unspecified, queue = OperationQueue.main

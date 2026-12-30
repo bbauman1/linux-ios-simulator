@@ -46,6 +46,7 @@ open class PHASEAssetRegistry: NSObject, @unchecked Sendable {
   open func registerSoundEventAsset(rootNode: PHASESoundEventNodeDefinition, identifier: String? = nil) throws -> PHASESoundEventNodeAsset { throw _unavailable() }
   open func asset(forIdentifier: String) -> PHASEAsset? { nil }
   open func registerGlobalMetaParameter(metaParameterDefinition: PHASEMetaParameterDefinition) throws -> PHASEGlobalMetaParameterAsset { throw _unavailable() }
+  @discardableResult open func unregisterAsset(identifier: String) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in unregisterAsset(identifier: identifier, completion: { x in done.resume(returning: x) }) } }
 }
 public enum PHASENormalizationMode: Int, Sendable {
   case dynamic
@@ -152,6 +153,11 @@ open class PHASESoundEvent: NSObject, @unchecked Sendable {
   open func resume(at: AVAudioTime? = nil) {  }
   open func seek(to: Double, resumeAt: AVAudioTime, completion: ((PHASESoundEvent.SeekHandlerReason) -> Void)? = nil) { completion?(.seekSuccessful) }
   open func start(at: AVAudioTime? = nil, completion: ((PHASESoundEvent.StartHandlerReason) -> Void)? = nil) { completion?(.finishedPlaying) }
+  open func prepare() async -> PHASESoundEvent.PrepareHandlerReason { await withCheckedContinuation { (done: CheckedContinuation<PHASESoundEvent.PrepareHandlerReason, Never>) in prepare(completion: { x in done.resume(returning: x) }) } }
+  open func start() async -> PHASESoundEvent.StartHandlerReason { await withCheckedContinuation { (done: CheckedContinuation<PHASESoundEvent.StartHandlerReason, Never>) in start(completion: { x in done.resume(returning: x) }) } }
+  open func seek(to: Double) async -> PHASESoundEvent.SeekHandlerReason { await withCheckedContinuation { (done: CheckedContinuation<PHASESoundEvent.SeekHandlerReason, Never>) in seek(to: to, completion: { x in done.resume(returning: x) }) } }
+  open func seek(to: Double, resumeAt: AVAudioTime) async -> PHASESoundEvent.SeekHandlerReason { await withCheckedContinuation { (done: CheckedContinuation<PHASESoundEvent.SeekHandlerReason, Never>) in seek(to: to, resumeAt: resumeAt, completion: { x in done.resume(returning: x) }) } }
+  open func start(at: AVAudioTime? = nil) async -> PHASESoundEvent.StartHandlerReason { await withCheckedContinuation { (done: CheckedContinuation<PHASESoundEvent.StartHandlerReason, Never>) in start(at: at, completion: { x in done.resume(returning: x) }) } }
 }
 extension PHASESoundEvent { public enum PrepareHandlerReason: Int, Sendable {
   case prepared
@@ -222,6 +228,8 @@ open class PHASEPushStreamNode: PHASEStreamNode, @unchecked Sendable {
   open func scheduleBuffer(buffer: AVAudioPCMBuffer, time: AVAudioTime? = nil, options: PHASEPushStreamBufferOptions = []) {  }
   open func scheduleBuffer(buffer: AVAudioPCMBuffer, time: AVAudioTime? = nil, options: PHASEPushStreamBufferOptions = [], completionCallbackType: PHASEPushStreamCompletionCallbackCondition, completionHandler: @escaping (PHASEPushStreamCompletionCallbackCondition) -> Void) { completionHandler(.dataRendered) }
   open func scheduleBuffer(buffer: AVAudioPCMBuffer, completionCallbackType: PHASEPushStreamCompletionCallbackCondition, completionHandler: @escaping (PHASEPushStreamCompletionCallbackCondition) -> Void) { completionHandler(.dataRendered) }
+  open func scheduleBuffer(buffer: AVAudioPCMBuffer, time: AVAudioTime? = nil, options: PHASEPushStreamBufferOptions = [], completionCallbackType: PHASEPushStreamCompletionCallbackCondition) async -> PHASEPushStreamCompletionCallbackCondition { await withCheckedContinuation { (done: CheckedContinuation<PHASEPushStreamCompletionCallbackCondition, Never>) in scheduleBuffer(buffer: buffer, time: time, options: options, completionCallbackType: completionCallbackType, completionHandler: { x in done.resume(returning: x) }) } }
+  open func scheduleBuffer(buffer: AVAudioPCMBuffer, completionCallbackType: PHASEPushStreamCompletionCallbackCondition) async -> PHASEPushStreamCompletionCallbackCondition { await withCheckedContinuation { (done: CheckedContinuation<PHASEPushStreamCompletionCallbackCondition, Never>) in scheduleBuffer(buffer: buffer, completionCallbackType: completionCallbackType, completionHandler: { x in done.resume(returning: x) }) } }
 }
 public enum PHASEPushStreamCompletionCallbackCondition: Int, Sendable {
   case dataRendered

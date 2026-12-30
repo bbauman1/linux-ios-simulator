@@ -25,8 +25,9 @@ Apple's iOS Simulator.
 | 17 | `17-notices-uikit` | `-page banner`: a local notification shown over its own app, after the system's permission question. The system draws the banner, so it is in the picture but not in the accessibility tree. `-page prompt` and `prompt-large`: a line of text above the title in the bar (`navigationItem.prompt`). UIKit only, captured on iOS 18.0 |
 | 18 | `18-details-swiftui` | Small rules measured one by one, one `-page` each: `wrap` and `wrap-widths` (when a last line gets a second word), `shadows`, `symbols` and `symbols-large` (the room symbols take), `palette`, `disabled`, `apple-buttons` (Sign in with Apple), and content under bars: `inset`, `edge-bar`, `edge-hard`, `edge-top` (the last three need iOS 26). SwiftUI only |
 | 19 | `19-states-uikit` | Looks and states that the other apps leave out, one `-page` each: `editing`, `editing-grouped` and `select` (tables being edited), `index` (letters at the edge), `drag` (picking up a row), `refresh`, `refresh-title`, `refresh-40` and `refresh-80` (pull to refresh; the numbers hold the list that many points down), `dots` (page controls), `search` and `tokens`, `empty`, `empty-buttons`, `loading` and `no-results` (pages with nothing on them), `lists` (bullets and numbers in a text view), `controls` (progress, spinners, disabled controls). UIKit only, made for iOS 18.0 |
-| 21 | `21-metal-uikit` | Metal, one `-page` each: `cube` (an `MTKView` with textures, light and depth), `layer` (a `CAMetalLayer` of the app's own), `compute` (a kernel fills a texture), `particles` (points that add up). `-time 1.5` stops the clock. No reference pictures yet |
-| 22 | `22-metal-swiftui` | Metal inside SwiftUI: `-page waves` (an `MTKView` that follows a slider and a switch, and a color effect from the same shader file) and `ring` (a see-through view that draws only when asked). No reference pictures yet |
+| 21 | `21-metal-uikit` | Metal, one `-page` each: `cube` (an `MTKView` with textures, light and depth), `layer` (a `CAMetalLayer` of the app's own), `compute` (a kernel fills a texture), `particles` (points that add up). `-time 1.5` stops the clock |
+| 22 | `22-metal-swiftui` | Metal inside SwiftUI: `-page waves` (an `MTKView` that follows a slider and a switch, and a color effect from the same shader file) and `ring` (a see-through view that draws only when asked) |
+| 23 | `23-metal4-uikit` | A small game that draws and computes with Metal 4 only: argument tables, command allocators, `MTL4Compiler`, barriers. It plays itself until a finger moves the paddle; `-time 12` stops after that many seconds. Needs iOS 26. No reference pictures, because Apple's simulator has no Metal 4 |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
@@ -100,6 +101,10 @@ does not exist, on purpose.
 - `<page>-<part>.png`: screenshots. Files ending in `-ja` ran with Japanese as the app's language.
 - `page-<page>.json`: the part and frame of each sample, in points.
 - `text-probe.json`: size, line breaks, line widths and baselines of each sample.
+
+`metal-probe` writes down numbers from Metal, Metal Performance Shaders, Core Image, Core Video and Model I/O on iOS 18.0.
+`scripts/capture_metal.sh` writes `metal-probe/reference/iphone16-ios18.0/<section>.json`, and names sections that stop the app in
+`stopped.txt`. `scripts/compare_metal.py <reference folder> <Documents folder>` compares them with what the app wrote elsewhere.
 
 ## Calendars
 

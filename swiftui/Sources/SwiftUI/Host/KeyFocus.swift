@@ -62,6 +62,29 @@ final class KeyFocusNode<Content: View>: EvaluatingNode {
     }
     override func makeItems() -> [LayoutItem] { child?.items ?? [] }
 }
+extension KeyPress {
+    init?(_ name: String) {
+        // The plus key itself is the last part of "command++".
+        var parts = name.hasSuffix("+") ? name.dropLast().split(separator: "+").map(String.init) + ["+"] : name.split(separator: "+").map(String.init)
+        guard let last = parts.popLast() else { return nil }
+        var modifiers: EventModifiers = []
+        for part in parts {
+            switch part.lowercased() {
+            case "command", "cmd": modifiers.insert(.command)
+            case "shift": modifiers.insert(.shift)
+            case "option", "alt": modifiers.insert(.option)
+            case "control", "ctrl": modifiers.insert(.control)
+            default: return nil
+            }
+        }
+        let named: [String: KeyEquivalent] = ["return": .return, "enter": .return, "delete": .delete, "tab": .tab, "escape": .escape, "space": .space,
+                                              "up": .upArrow, "down": .downArrow, "left": .leftArrow, "right": .rightArrow]
+        guard let key = named[last.lowercased()] ?? (last.count == 1 ? KeyEquivalent(Character(last.lowercased())) : nil) else { return nil }
+        if last.count == 1, last != last.lowercased() { modifiers.insert(.shift) }
+        let isShifted = modifiers.contains(.shift) && key.character.isLetter
+        self.init(key: key, characters: isShifted ? key.character.uppercased() : String(key.character), modifiers: modifiers, phase: .down)
+    }
+}
 extension ViewHost {
     func focusKeys(_ new: KeyFocus?) {
         guard keyFocus !== new else { return }
@@ -74,7 +97,9 @@ extension ViewHost {
     /// Offers a key to the focused view, and then to those around it.
     func press(_ character: Character, _ handlers: [KeyHandler]) -> Bool {
         let key = KeyEquivalent(character == "\n" ? "\r" : character)
-        let press = KeyPress(key: key, characters: String(key.character), modifiers: character.isUppercase ? .shift : [], phase: .down)
-        return handlers.reversed().contains { $0.phases.contains(.down) && $0.takes(press) && $0.action(press) == .handled }
+        return perform(KeyPress(key: key, characters: String(key.character), modifiers: character.isUppercase ? .shift : [], phase: .down), handlers)
+    }
+    func perform(_ press: KeyPress, _ handlers: [KeyHandler]) -> Bool {
+        handlers.reversed().contains { $0.phases.contains(.down) && $0.takes(press) && $0.action(press) == .handled }
     }
 }

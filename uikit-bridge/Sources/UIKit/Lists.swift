@@ -8,8 +8,34 @@ let _values: [_P: (_P) -> Any] = Dictionary(uniqueKeysWithValues: _generatedValu
 // MARK: Content configurations
 
 public protocol UIConfigurationState { var traitCollection: UITraitCollection { get } }
-extension UICellConfigurationState: UIConfigurationState {}
+extension UICellConfigurationState: UIConfigurationState {
+    public typealias DragState = UICellConfigurationDragState
+    public typealias DropState = UICellConfigurationDropState
+    /// The app's own states. Objective-C keeps a number for each value.
+    public subscript(key: UIConfigurationStateCustomKey) -> AnyHashable? {
+        get { _TraitValues.value(_ref.customState(forKey: key)) }
+        set { _own(); _ref.setCustomState(newValue.map { _TraitValues.number($0) }, forKey: key) }
+    }
+}
+extension UIViewConfigurationState: UIConfigurationState {
+    public subscript(key: UIConfigurationStateCustomKey) -> AnyHashable? {
+        get { _TraitValues.value(_ref.customState(forKey: key)) }
+        set { _own(); _ref.setCustomState(newValue.map { _TraitValues.number($0) }, forKey: key) }
+    }
+}
 extension UIContentUnavailableConfigurationState: UIConfigurationState {}
+extension UIBackgroundConfiguration {
+    public func updated(for state: any UIConfigurationState) -> Self {
+        let on = (state as? UICellConfigurationState).map { $0.isSelected || $0.isHighlighted } ?? (state as? UIViewConfigurationState).map { $0.isSelected || $0.isHighlighted }
+        return _ref.simUpdated(whenOn: on ?? false)
+    }
+    public var backgroundColorTransformer: UIConfigurationColorTransformer? {
+        get { _ref.backgroundColorTransformer.map { .init($0) } } set { _own(); _ref.backgroundColorTransformer = newValue?.transform }
+    }
+    public var strokeColorTransformer: UIConfigurationColorTransformer? {
+        get { _ref.strokeColorTransformer.map { .init($0) } } set { _own(); _ref.strokeColorTransformer = newValue?.transform }
+    }
+}
 
 public protocol UIContentConfiguration {
     @MainActor func makeContentView() -> any UIView & UIContentView
@@ -28,12 +54,19 @@ final class _ContentBox: _SIMObject, _UIContentConfiguration, @unchecked Sendabl
     static let prepared: Void = {  // it never changes, so a copy is the same object
         let copy: @convention(c) (_P, _P, _P?) -> _P? = { o, _, _ in so_retain(o) }
         so_add_method(_classes.objc(for: _ContentBox.self), so_sel("copyWithZone:"), unsafeBitCast(copy, to: _P.self), "@@:^v", nil)
+        // Cells ask for the look in their new state.
+        let update: @convention(c) (_P, _P, _P?) -> _P? = { o, _, s in
+            guard let s, let box = _w(_ContentBox.self, o), let state = _values[so_object_class(s)]?(s) as? any UIConfigurationState else { return so_autorelease(so_retain(o)) }
+            return so_autorelease(so_retain(_content(box.value.updated(for: state))))
+        }
+        so_add_method(_classes.objc(for: _ContentBox.self), so_sel("updatedConfigurationForState:"), unsafeBitCast(update, to: _P.self), "@@:@", nil)
     }()
 }
 func _content(_ c: any UIContentConfiguration) -> _P {
     if let v = c as? any _SIMValue { return v._pointer }
     _ = _ContentBox.prepared
-    return so_autorelease(so_retain(_ContentBox(c)._o))
+    let box = _ContentBox(c)
+    return withExtendedLifetime(box) { so_autorelease(so_retain(box._o)) }  // nothing else keeps the box until here
 }
 func _contentValue(_ p: _P) -> any UIContentConfiguration {
     if let make = _values[so_object_class(p)] { return make(p) as! any UIContentConfiguration }

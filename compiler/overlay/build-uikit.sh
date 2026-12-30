@@ -31,4 +31,4 @@ clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGN
 sed 's/_SIMObject/NSObject/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
 # UIKit brings the functions of Core Text along.
 [ -z "${RENDERING:-}" ] || SWIFTC="$SWIFTC" UIKIT_LIB="$UIKIT_LIB" "$here/build-frameworks.py" "$out" CoreText
-build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,SmallNames}.swift "$out/maps/Observing.swift" "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames}.swift "$out/maps/Observing.swift" "$out/maps/Flow.o"

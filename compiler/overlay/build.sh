@@ -6,6 +6,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); out=$1; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
 mkdir -p "$out/lib"
 python3 -I "$here/make-foundation-headers.py" "$G/include" "$out/include"
+[ -z "${C_CORE_FOUNDATION:-}" ] || sed -i "1i #define SIM_C_CORE_FOUNDATION" "$out/include/Foundation/AppleNames.h"
 python3 -I "$here/foundation-names.py" "$out/include"
 cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/TargetConditionals.h" "$out/include/"
 "$here/flags.sh" "$out" > "$out/flags"

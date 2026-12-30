@@ -15,9 +15,9 @@ static UIColor *Pair(UIColor *light, UIColor *dark) {
 }
 static void Shadow(UIView *v, CGFloat alpha, CGFloat radius, CGFloat y) { v.layer.shadowOpacity = alpha; v.layer.shadowRadius = radius; v.layer.shadowOffset = CGSizeMake(0, y); }
 
-static NSString *FirstText(UIView *v) {
+NSString *SIMFirstText(UIView *v) {
   if ([v isKindOfClass:[UILabel class]] && ((UILabel *)v).text.length) return ((UILabel *)v).text;
-  for (UIView *s in v.subviews) { NSString *t = FirstText(s); if (t) return t; }
+  for (UIView *s in v.subviews) { NSString *t = SIMFirstText(s); if (t) return t; }
   return nil;
 }
 
@@ -109,7 +109,7 @@ static NSString *FirstText(UIView *v) {
   if (super.accessibilityLabel) return super.accessibilityLabel;
   UIView *c = self.superview;
   while (c && ![c isKindOfClass:[UITableViewCell class]]) c = c.superview;
-  return c ? FirstText(((UITableViewCell *)c).contentView) : nil;
+  return c ? SIMFirstText(((UITableViewCell *)c).contentView) : nil;
 }
 - (NSString *)accessibilityValue { return _on ? @"1" : @"0"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
@@ -231,7 +231,7 @@ static NSString *FirstText(UIView *v) {
   _high.hidden = self.currentMaximumTrackImage != nil;
   [self setNeedsLayout];
 }
-- (void)setEnabled:(BOOL)e { [super setEnabled:e]; if (_images) [self simShowImages]; }
+- (void)setEnabled:(BOOL)e { [super setEnabled:e]; self.alpha = e ? 1 : 0.5; if (_images) [self simShowImages]; }
 - (void)setThumbImage:(UIImage *)i forState:(UIControlState)s { [self simSet:i kind:1000 for:s]; }
 - (void)setMinimumTrackImage:(UIImage *)i forState:(UIControlState)s { [self simSet:i kind:2000 for:s]; }
 - (void)setMaximumTrackImage:(UIImage *)i forState:(UIControlState)s { [self simSet:i kind:3000 for:s]; }
@@ -284,7 +284,10 @@ static NSString *FirstText(UIView *v) {
   _least.frame = [self minimumValueImageRectForBounds:b];
   _most.frame = [self maximumValueImageRectForBounds:b];
 }
-- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, Now() ? 34 : 33); }
+// On iOS 18 it takes 33 points in a row, but only 30 in a column of a stack view. Both measured.
+- (UIEdgeInsets)alignmentRectInsets { UIView *s = self.superview; return !Now() && [s isKindOfClass:[UIStackView class]] && ((UIStackView *)s).axis == UILayoutConstraintAxisVertical ? UIEdgeInsetsMake(5.0 / 3, 0, 4.0 / 3, 0) : UIEdgeInsetsZero; }
+- (CGSize)intrinsicContentSize { UIEdgeInsets i = self.alignmentRectInsets; return CGSizeMake(UIViewNoIntrinsicMetric, (Now() ? 34 : 33) - i.top - i.bottom); }
+- (void)didMoveToSuperview { [super didMoveToSuperview]; [self invalidateIntrinsicContentSize]; }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, Now() ? 34 : 33); }
 - (BOOL)beginTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
   CGPoint p = [t locationInView:self];
@@ -325,7 +328,7 @@ static NSString *FirstText(UIView *v) {
 - (NSArray *)simAccessibilityChildren { return @[]; }
 - (void)simStateChanged {
   [super simStateChanged];
-  _glyph.tintColor = self.enabled ? UIColor.labelColor : Now() ? UIColor.tertiaryLabelColor : UIColor.secondaryLabelColor;
+  _glyph.tintColor = self.enabled ? UIColor.labelColor : Now() ? UIColor.tertiaryLabelColor : [UIColor.labelColor colorWithAlphaComponent:0.5];
   self.backgroundColor = self.highlighted ? UIColor.tertiarySystemFillColor : nil;
 }
 @end
@@ -359,7 +362,8 @@ static NSString *FirstText(UIView *v) {
   _minus.accessibilityIdentifier = i ? [i stringByAppendingString:@"-Decrement"] : nil;
   _plus.accessibilityIdentifier = i ? [i stringByAppendingString:@"-Increment"] : nil;
 }
-- (void)simUpdate { _minus.enabled = self.enabled && (_wraps || _value > _minimumValue); _plus.enabled = self.enabled && (_wraps || _value < _maximumValue); [_minus simStateChanged]; [_plus simStateChanged]; }
+// All of it fades when it is off, and the sides keep the looks of their limits.
+- (void)simUpdate { self.alpha = self.enabled ? 1 : 0.5; _minus.enabled = (_wraps || _value > _minimumValue); _plus.enabled = (_wraps || _value < _maximumValue); [_minus simStateChanged]; [_plus simStateChanged]; }
 - (void)simStateChanged { [super simStateChanged]; [self simUpdate]; }
 - (void)setValue:(double)v { _value = MAX(_minimumValue, MIN(_maximumValue, v)); [self simUpdate]; }
 - (void)setMinimumValue:(double)v { _minimumValue = v; _maximumValue = MAX(v, _maximumValue); self.value = _value; }
@@ -460,7 +464,6 @@ static NSString *FirstText(UIView *v) {
 - (void)setSelectedSegmentTintColor:(UIColor *)c {
   _selectedSegmentTintColor = c;
   _pill->_plain.backgroundColor = c ?: Pair(UIColor.whiteColor, [UIColor colorWithRed:0.85 green:0.85 blue:0.89 alpha:1 / 3.0]);
-  if (!c && !Now()) _pill->_plain.backgroundColor = Pair(UIColor.whiteColor, [UIColor colorWithRed:105 / 255.0 green:105 / 255.0 blue:112 / 255.0 alpha:1]);
 }
 - (NSUInteger)numberOfSegments { return _segments.count; }
 - (void)simInsertSegment:(UISegment *)s at:(NSUInteger)i {
@@ -553,6 +556,7 @@ static NSString *FirstText(UIView *v) {
 - (UIImage *)backgroundImageForState:(UIControlState)s barMetrics:(UIBarMetrics)m { return _backs[@(s)]; }
 - (void)setDividerImage:(UIImage *)m forLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r barMetrics:(UIBarMetrics)metrics { _noLines = m && m.size.width * m.size.height <= 1; [self setNeedsLayout]; }
 - (NSString *)titleForSegmentAtIndex:(NSUInteger)i { return _segments[i].label.text; }
+- (void)setEnabled:(BOOL)e { [super setEnabled:e]; self.alpha = e ? 1 : 0.5; }
 - (void)setEnabled:(BOOL)e forSegmentAtIndex:(NSUInteger)i { _segments[i].off = !e; [_segments[i] simUpdate]; }
 - (BOOL)isEnabledForSegmentAtIndex:(NSUInteger)i { return !_segments[i].off; }
 - (void)setSelectedSegmentIndex:(NSInteger)i {
@@ -682,7 +686,7 @@ static NSString *FirstText(UIView *v) {
   }
   return self;
 }
-- (instancetype)initWithProgressViewStyle:(UIProgressViewStyle)s { if ((self = [self initWithFrame:CGRectMake(0, 0, 150, 4)])) _progressViewStyle = s; return self; }
+- (instancetype)initWithProgressViewStyle:(UIProgressViewStyle)s { if ((self = [self initWithFrame:CGRectMake(0, 0, 150, 4)])) self.progressViewStyle = s; return self; }
 - (void)tintColorDidChange {
   [super tintColorDidChange];
   _track.backgroundColor = _trackTintColor ?: Now() ? Pair([UIColor colorWithWhite:0 alpha:0.1], [UIColor colorWithWhite:1 alpha:0.1]) : UIColor.systemFillColor;
@@ -709,8 +713,12 @@ static NSString *FirstText(UIView *v) {
   [self setNeedsLayout];
   if (a && self.window) [UIView animateWithDuration:0.25 animations:^{ [self layoutIfNeeded]; }];
 }
-- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 4); }
-- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 4); }
+// The one for bars is thinner, and what follows it is a point closer (iOS 18).
+- (BOOL)simThin { return _progressViewStyle == UIProgressViewStyleBar && !Now(); }
+- (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, self.simThin ? 1 : 0, 0); }
+- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, self.simThin ? 5.0 / 3 : 4); }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, self.simThin ? 8.0 / 3 : 4); }
+- (void)setProgressViewStyle:(UIProgressViewStyle)s { _progressViewStyle = s; _track.hidden = self.simThin; [self invalidateIntrinsicContentSize]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIProgressView]; }]; }
 - (void)simPlaceUIProgressView {
   [super layoutSubviews];
@@ -718,26 +726,31 @@ static NSString *FirstText(UIView *v) {
   _track.frame = b;
   _fill.frame = CGRectMake(0, 0, b.size.width * _progress, b.size.height);
 }
-- (CGRect)simAccessibilityRect { CGRect b = self.bounds; return CGRectMake(0, (b.size.height - 24) / 2, b.size.width, 24); }
+- (CGRect)simAccessibilityRect { CGRect b = self.bounds; return CGRectMake(0, -10, b.size.width, b.size.height + 20); }
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: @"Progress"; }
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: [NSString stringWithFormat:@"%d%%", (int)roundf(_progress * 100)]; }
 @end
 
-void SIMDrawSpokes(CGContextRef c, CGFloat R, UIColor *color, int turn, int count, BOOL turning) {
-  CGContextSetLineWidth(c, R * 0.22);
+void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, UIColor *color, double turned, const CGFloat alphas[8]) {
+  CGContextSetLineWidth(c, width);
   CGContextSetLineCap(c, kCGLineCapRound);
-  for (int i = 0; i < count; i++) {
-    double a = i * M_PI / 4;
-    [[color colorWithAlphaComponent:turning ? 0.25 + 0.75 * ((i - turn + 15) % 8) / 7.0 : 1] setStroke];
-    CGContextMoveToPoint(c, sin(a) * R * 0.5, -cos(a) * R * 0.5);
-    CGContextAddLineToPoint(c, sin(a) * R * 0.88, -cos(a) * R * 0.88);
+  CGFloat own = 1;
+  if (![color getRed:NULL green:NULL blue:NULL alpha:&own]) own = 1;
+  for (int i = 0; i < 8; i++) {
+    if (alphas[i] <= 0) continue;
+    double a = i * M_PI / 4 + turned;
+    [[color colorWithAlphaComponent:own * alphas[i]] setStroke];
+    CGContextMoveToPoint(c, sin(a) * (inner + width / 2), -cos(a) * (inner + width / 2));
+    CGContextAddLineToPoint(c, sin(a) * (outer - width / 2), -cos(a) * (outer - width / 2));
     CGContextStrokePath(c);
   }
 }
 @interface UIActivityIndicatorView () <SIMFrameClient>
 @end
-@implementation UIActivityIndicatorView { int _turn; }
+// Measured on iOS 18: the newest spoke fades until the next one lights up, down to what the oldest four show.
+static const CGFloat kNewest = 0.876, kOldest = 0.283, kFade = 0.1475;
+@implementation UIActivityIndicatorView { int _turn; }  // in quarters of a spoke
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) { _activityIndicatorViewStyle = UIActivityIndicatorViewStyleMedium; _hidesWhenStopped = YES; self.opaque = NO; self.hidden = YES; }
   return self;
@@ -753,7 +766,7 @@ void SIMDrawSpokes(CGContextRef c, CGFloat R, UIColor *color, int turn, int coun
 - (BOOL)simNeverSettles { return YES; }
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
   if (!_animating || !self.window) return NO;
-  int t = (int)(now * 8) & 7;
+  int t = (int)(now * 32) & 31;
   if (t != _turn) { _turn = t; [self setNeedsDisplay]; }
   return YES;
 }
@@ -763,9 +776,13 @@ void SIMDrawSpokes(CGContextRef c, CGFloat R, UIColor *color, int turn, int coun
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
 - (void)drawRect:(CGRect)r {
   CGContextRef c = UIGraphicsGetCurrentContext();
-  CGFloat R = MIN(self.bounds.size.width, self.bounds.size.height) / 2;
-  CGContextTranslateCTM(c, CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
-  SIMDrawSpokes(c, R, self.color, _animating ? _turn : 7, 8, YES);
+  CGFloat side = MIN(self.bounds.size.width, self.bounds.size.height), R = side / 2, off = 0;
+  if (side == 37) { R = 17.5; off = -1; }  // the large one's picture is a little smaller, and not in the middle
+  CGFloat alphas[8];
+  int newest = _animating ? _turn / 4 : 6;
+  for (int i = 0; i < 8; i++) alphas[i] = MAX(kOldest, kNewest - kFade * ((newest - i + 8) % 8 + (_animating ? _turn % 4 / 4.0 : 0)));
+  CGContextTranslateCTM(c, CGRectGetMidX(self.bounds) + off, CGRectGetMidY(self.bounds) + off);
+  SIMDrawSpokes(c, 0.33 * R, R, 0.25 * R, self.color, 0, alphas);
 }
 @end
 

@@ -108,7 +108,10 @@ private:
     void onClipShader(sk_sp<SkShader> s, SkClipOp op) override { timed("clip to shader", [&] { Base::onClipShader(s, op); }); }
     // Unpacked.
     void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override { SkCanvas::onDrawPicture(p, m, paint); }
-    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { d->draw(this, m); }
+    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override {
+        if (d->getTypeName() && !std::strcmp(d->getTypeName(), "SrPrepared")) { const SkRect r = d->getBounds(); timed("finished shadow or blur" + about(&r, nullptr), [&] { Base::onDrawDrawable(d, m); }); }
+        else d->draw(this, m);
+    }
 
     SkCanvas *to_;
     std::map<int, std::string> layers_;
@@ -127,12 +130,12 @@ void Trace::begin(const char *format, ...) {
     on_ = true, what_ = std::string((size_t)++depth * 2, ' ') + s, at_ = lines.size(), began_ = Clock::now();
 }
 double Trace::so_far() const { return on_ ? since(began_) - extra_ : 0; }
-void Trace::list_calls(const SkPicture *p, int width, int height) {
+void Trace::list_calls(SkDrawable *p, int width, int height) {
     const auto t = Clock::now();
     auto s = SkSurfaces::Raster(SkImageInfo::MakeN32Premul(width, height));
     if (!s) return;
     Timing timing(s->getCanvas());
-    p->playback(&timing);
+    p->draw(&timing);
     std::vector<std::pair<std::string, Timing::Total>> all(timing.calls.begin(), timing.calls.end());
     std::sort(all.begin(), all.end(), [](auto &a, auto &b) { return a.second.ms > b.second.ms; });
     double sum = 0;

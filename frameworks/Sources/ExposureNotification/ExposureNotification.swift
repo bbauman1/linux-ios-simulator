@@ -25,6 +25,13 @@ open class ENManager: NSObject, @unchecked Sendable {
   open func requestPreAuthorizedDiagnosisKeys(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func preAuthorizeDiagnosisKeys(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func invalidate() {  }
+  open func activate() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in activate(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func setExposureNotificationEnabled(_ a: Bool) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in setExposureNotificationEnabled(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  @discardableResult open func getUserTraveled() async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in getUserTraveled(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  open func getDiagnosisKeys() async throws -> [ENTemporaryExposureKey] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[ENTemporaryExposureKey], any Error>) in getDiagnosisKeys(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func getTestDiagnosisKeys() async throws -> [ENTemporaryExposureKey] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[ENTemporaryExposureKey], any Error>) in getTestDiagnosisKeys(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func requestPreAuthorizedDiagnosisKeys() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in requestPreAuthorizedDiagnosisKeys(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func preAuthorizeDiagnosisKeys() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in preAuthorizeDiagnosisKeys(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public typealias ENActivityHandler = (ENActivityFlags) -> Void
 public struct ENActivityFlags: OptionSet, @unchecked Sendable {
