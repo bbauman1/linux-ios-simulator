@@ -35,15 +35,6 @@
    "sha": "e011c92b222b41c2a28eeafe3b59d7353340cbc6",
    "title": "Metal: eight pixels at once in shaders of larger engines",
    "since": 1798654298.1730375
-  },
-  {
-   "pr": 479,
-   "branch": "viewer/queue-tidy",
-   "sha": "6e2b2f23dc5ae3bac5fe89876ac2a47333180cae",
-   "title": "Don't test the same group twice in the merge queue",
-   "since": 1798654403.4784985,
-   "ok": "6e2b2f23dc5ae3bac5fe89876ac2a47333180cae",
-   "on": "1427b9cfbd5f404c299893cfd7bca75b989eed61"
   }
  ],
  "refused": {
@@ -186,6 +177,7 @@
   435,
   461,
   467,
-  469
+  469,
+  479
  ]
 }
