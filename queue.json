@@ -71,6 +71,14 @@
    "since": 1798662375.2431974,
    "ok": "4f2e70f33bbd8805fbba7ecbceff8356c68a6002",
    "on": "2356c8b6d82199aa6d38084aadd31e89c4cb3a50"
+  },
+  {
+   "pr": 1000004,
+   "branch": "xcode-build/quick-plan",
+   "sha": "f403cff611365d5ade8bdaa7734228b25a9b661f",
+   "title": "Plan large apps in a sixth of the time",
+   "body": "Building an app again after a small change first plans the whole build. For an app with 13 packages (about 1,900 lines of build.ninja, 490 steps) that took 3.4 s, before anything compiled, and `tapsim run` plans twice.\n\n- Questions about a source file (does it name Core Text, Metal, UIKit, and what does it import) are now answered from source-notes.json, as the others already were, so only changed files are read.\n- Words are quoted and escaped for ninja byte by byte.\n\nPlanning now takes 0.6 s, and the plan is the same, compared line by line for that app. The first plan takes as long as before. Tests: all 98 of xcode-build pass, one is new.",
+   "since": 1798663040.5472577
   }
  ],
  "refused": {
@@ -79,8 +87,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663000.5808744,
-  "beat": 1798663000.5808744
+  "since": 1798663042.5744374,
+  "beat": 1798663042.5744374
  },
  "limit": 8,
  "runs": [
@@ -279,7 +287,7 @@
   507,
   1000002
  ],
- "last": 1000003,
+ "last": 1000004,
  "pulls": {
   "1000002": 509
  }
