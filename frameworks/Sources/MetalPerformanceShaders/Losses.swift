@@ -2,12 +2,13 @@ import Foundation
 import Metal
 
 // How far a network's results are from what they should be, and the gradients of that. The documentation names the
-// losses without their formulas, so these are the usual ones.
+// losses without their formulas; these follow what Apple's simulator gives (test-apps/metal-probe, section train-losses).
 
 public enum MPSCNNLossType: UInt32, Sendable { case meanAbsoluteError = 0, meanSquaredError, softMaxCrossEntropy, sigmoidCrossEntropy, categoricalCrossEntropy, hinge, huber, cosineDistance, log, kullbackLeiblerDivergence, count }
 public enum MPSCNNReductionType: Int32, Sendable { case none = 0, sum, mean, sumByNonZeroWeights, count }
 open class MPSCNNLossDescriptor: NSObject, NSCopying {
-  open var lossType: MPSCNNLossType, reductionType: MPSCNNReductionType, weight: Float = 1, labelSmoothing: Float = 0, numberOfClasses = 1, epsilon: Float = 1e-7, delta: Float = 1, reduceAcrossBatch = false
+  open var lossType: MPSCNNLossType, reductionType: MPSCNNReductionType, weight: Float = 1, labelSmoothing: Float = 0, epsilon: Float = 1e-7, delta: Float = 1, reduceAcrossBatch = false
+  open var numberOfClasses = 1 { didSet { if numberOfClasses != 1, lossType != .softMaxCrossEntropy { fatalError("MPSCNNLossDescriptor: numberOfClasses is only for softMaxCrossEntropy") } } }
   public init(type lossType: MPSCNNLossType, reductionType: MPSCNNReductionType) { self.lossType = lossType; self.reductionType = reductionType }
   open func copy(with zone: NSZone? = nil) -> Any { let d = MPSCNNLossDescriptor(type: lossType, reductionType: reductionType); (d.weight, d.labelSmoothing, d.numberOfClasses, d.epsilon, d.delta, d.reduceAcrossBatch) = (weight, labelSmoothing, numberOfClasses, epsilon, delta, reduceAcrossBatch); return d }
 }
@@ -24,11 +25,11 @@ struct Loss: Sendable {
     case .meanSquaredError: let d = y - t; return (d * d, 2 * d, -2 * d)
     case .sigmoidCrossEntropy: return (max(y, 0) - y * t + Foundation.log(1 + exp(-abs(y))), 1 / (1 + exp(-y)) - t, -y)
     case .categoricalCrossEntropy: return (-t * Foundation.log(y), -t / y, -Foundation.log(y))
-    case .hinge: let far = 1 - t * y; return far > 0 ? (far, -t, -y) : (0, 0, 0)
+    case .hinge: let side = 2 * t - 1, far = 1 - side * y; return far > 0 ? (far, -side, -2 * y) : (0, 0, 0)
     case .huber: let d = y - t; if abs(d) <= delta { return (0.5 * d * d, d, -d) }; let s: Float = d > 0 ? delta : -delta; return (delta * abs(d) - 0.5 * delta * delta, s, -s)
-    case .cosineDistance: return (-y * t, -t, -y)
+    case .cosineDistance: return (y * t, -t, -y)
     case .log: let a = y + epsilon, b = 1 - y + epsilon; return (-(t * Foundation.log(a) + (1 - t) * Foundation.log(b)), (1 - t) / b - t / a, Foundation.log(b) - Foundation.log(a))
-    case .kullbackLeiblerDivergence: return t > 0 ? (t * (Foundation.log(t) - y), -t, Foundation.log(t) + 1 - y) : (0, 0, 0)
+    case .kullbackLeiblerDivergence: let far = Foundation.log(t / y); return (t * far, -t / y, far + 1) // no number where the label is 0, as with Apple
     case .softMaxCrossEntropy, .count: return (0, 0, 0)
     }
   }
@@ -38,17 +39,18 @@ struct Loss: Sendable {
     let n = y.channels; var o = Found(loss: .like(y), prediction: .like(y), label: .like(y))
     func share(_ i: Int) -> Float { guard let w, !w.data.isEmpty else { return much }; if w.data.count == y.data.count { return w.data[i] * much }; let p = i / n; return w.data[w.data.count == y.width * y.height ? p : i % w.data.count] * much }
     for p in 0..<y.width * y.height {
-      var most: Float = -.infinity, sum: Float = 0, whole: Float = 0
-      if type == .softMaxCrossEntropy { for c in 0..<n { most = max(most, y.data[p * n + c]); whole += soft(t.data[p * n + c]) }; for c in 0..<n { sum += exp(y.data[p * n + c] - most) } }
+      var most: Float = -.infinity, sum: Float = 0
+      if type == .softMaxCrossEntropy { for c in 0..<n { most = max(most, y.data[p * n + c]) }; for c in 0..<n { sum += exp(y.data[p * n + c] - most) } }
       for c in 0..<n {
-        let i = p * n + c, k = share(i), v = y.data[i], want = soft(t.data[i]); if k != 0 { o.used += 1 }
-        if type == .softMaxCrossEntropy { let l = v - most - Foundation.log(sum); (o.loss.data[i], o.prediction.data[i], o.label.data[i]) = (-want * l * k, (exp(l) * whole - want) * k, -l * k); continue }
+        let i = p * n + c, k = share(i), v = y.data[i], want = soft(t.data[i]); if k != 0, w != nil || type != .softMaxCrossEntropy || c == 0 { o.used += 1 }
+        if type == .softMaxCrossEntropy { let l = v - most - Foundation.log(sum); (o.loss.data[i], o.prediction.data[i], o.label.data[i]) = (-want * l * k, (exp(l) - want) * k, -l * k); continue }
         let r = one(v, want); (o.loss.data[i], o.prediction.data[i], o.label.data[i]) = (r.loss * k, r.prediction * k, r.label * k)
       }
-      if type == .cosineDistance { o.loss.data[p * n] += share(p * n) }
     }
     return o
   }
+  /// Softmax gives one loss for a pixel, the others one for a number.
+  func places(_ f: Found) -> Int { type == .softMaxCrossEntropy ? f.loss.width * f.loss.height : f.loss.data.count }
   /// What the sum of all losses is divided by
   func divisor(_ count: Int, _ used: Int) -> Float { switch reduction { case .mean: Float(max(1, count)); case .sumByNonZeroWeights: Float(max(1, used)); default: 1 } }
   /// Losses and gradients of a batch, reduced as the settings say. `write` gets the loss, both gradients and the index.
@@ -56,10 +58,10 @@ struct Loss: Sendable {
     reduce(y.indices.map { i in all(Tensor(y[i], 0), Tensor(t[i], 0), w.map { Tensor($0[i], 0) }, much[i]) }, write)
   }
   func reduce(_ found: [Found], _ write: (Int, Tensor, Tensor, Tensor) -> Void) {
-    let count = found.reduce(0) { $0 + $1.loss.data.count }, used = found.reduce(0) { $0 + $1.used }, sum = found.reduce(Float(0)) { $1.loss.data.reduce($0, +) }
+    let count = found.reduce(0) { $0 + places($1) }, used = found.reduce(0) { $0 + $1.used }, sum = found.reduce(Float(0)) { $1.loss.data.reduce($0, +) }
     for (i, f) in found.enumerated() {
       if reduction == .none || reduction == .count { write(i, f.loss, f.prediction, f.label); continue }
-      let by = 1 / (wholeBatch ? divisor(count, used) : divisor(f.loss.data.count, f.used)), one = Tensor(1, 1, 1, data: [(wholeBatch ? sum : f.loss.data.reduce(0, +)) * by])
+      let by = 1 / (wholeBatch ? divisor(count, used) : divisor(places(f), f.used)), all = wholeBatch ? (i == 0 ? sum : 0) : f.loss.data.reduce(0, +), one = Tensor(1, 1, 1, data: [type == .cosineDistance && !(wholeBatch && i > 0) ? 1 - all * by : all * by])
       if by == 1 { write(i, one, f.prediction, f.label) } else { write(i, one, f.prediction.map { v, _ in v * by }, f.label.map { v, _ in v * by }) }
     }
   }

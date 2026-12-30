@@ -66,7 +66,7 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   private let own: Bool
   /// How a view was cut and turned. As Apple's, a view gives the lengths of the array it belongs to; its descriptor knows its own.
   private var view: (base: MPSNDArray, d: MPSNDArrayDescriptor)?
-  fileprivate init(_ b: any MTLBuffer, _ offset: Int, _ t: MPSDataType, _ sizes: [Int], _ strides: [Int], _ parent: MPSNDArray?, own: Bool) { device = b.device; data = b; self.offset = offset; dataType = t; self.sizes = sizes; self.strides = strides; self.parent = parent; self.own = own }
+  init(_ b: any MTLBuffer, _ offset: Int, _ t: MPSDataType, _ sizes: [Int], _ strides: [Int], _ parent: MPSNDArray?, own: Bool) { device = b.device; data = b; self.offset = offset; dataType = t; self.sizes = sizes; self.strides = strides; self.parent = parent; self.own = own }
   /// Rows start at multiples of 16 bytes, unless the descriptor asks for packed ones.
   public init(device: any MTLDevice, descriptor d: MPSNDArrayDescriptor) {
     self.device = device; dataType = d.dataType; sizes = d.sizes.isEmpty ? [1] : d.sizes; strides = packed(sizes, dataType.bytes, rows: d.preferPackedRows ? 1 : 16); offset = 0; own = true; tight = d.preferPackedRows

@@ -70,7 +70,7 @@ final class Run {
 open class MPSCNNConvolutionNode: MPSNNFilterNode {
   let weights: any MPSCNNConvolutionDataSource
   open var accumulatorPrecision = MPSNNConvolutionAccumulatorPrecisionOption.float
-  open var trainingStyle = MPSNNTrainingStyle.updateDeviceCPU { didSet { styled = true } }
+  open var trainingStyle = MPSNNTrainingStyle.updateDeviceGPU { didSet { styled = true } }
   /// Whether the app chose how to train
   var styled = false
   open var convolutionGradientState: MPSCNNConvolutionGradientStateNode? { resultState as? MPSCNNConvolutionGradientStateNode }
@@ -138,7 +138,7 @@ public final class MPSCNNBatchNormalizationNode: MPSNNFilterNode {
   public init(source: MPSNNImageNode, dataSource: any MPSCNNBatchNormalizationDataSource) { data = dataSource; super.init(sources: [source]) }
   /// By default, a network that is being trained uses the mean and variance of each batch.
   public var flags = MPSCNNBatchNormalizationFlags.Default
-  public var trainingStyle = MPSNNTrainingStyle.updateDeviceCPU { didSet { styled = true } }
+  public var trainingStyle = MPSNNTrainingStyle.updateDeviceGPU { didSet { styled = true } }
   var styled = false
   override func way(back g: MPSNNImageNode) -> [MPSNNGradientFilterNode] { [MPSCNNBatchNormalizationGradientNode(sourceGradient: g, sourceImage: sources[0], gradientState: gradientState)] }
   override func step(_ d: any MTLDevice) -> Step {
@@ -153,7 +153,7 @@ public final class MPSCNNBatchNormalizationNode: MPSNNFilterNode {
 public final class MPSCNNInstanceNormalizationNode: MPSNNFilterNode {
   let data: any MPSCNNInstanceNormalizationDataSource
   public init(source: MPSNNImageNode, dataSource: any MPSCNNInstanceNormalizationDataSource) { data = dataSource; super.init(sources: [source]) }
-  public var trainingStyle = MPSNNTrainingStyle.updateDeviceCPU { didSet { styled = true } }
+  public var trainingStyle = MPSNNTrainingStyle.updateDeviceGPU { didSet { styled = true } }
   var styled = false
   override func way(back g: MPSNNImageNode) -> [MPSNNGradientFilterNode] { [MPSCNNInstanceNormalizationGradientNode(sourceGradient: g, sourceImage: sources[0], gradientState: gradientState)] }
   override func step(_ d: any MTLDevice) -> Step { kernel(MPSCNNInstanceNormalization(device: d, dataSource: data)) }

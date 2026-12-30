@@ -350,16 +350,19 @@ public final class MPSCNNPoolingL2NormGradient: MPSCNNPoolingGradient {
 
 // MARK: Soft maximum and normalization
 
+/// The source image has to be the layer's result, as with Apple. A network passes the layer's source and says so.
 public final class MPSCNNSoftMaxGradient: MPSCNNGradientKernel {
+  var fromSource = false
   override func back(_ t: MPSState) -> Back {
-    { g, s, f in let y = soft(moved(s, f), log: false), n = s.channels
+    let given = !fromSource; return { g, s, f in let y = given ? moved(s, f) : soft(moved(s, f), log: false), n = s.channels
       return unmoved(Tensor(g.width, g.height, n) { r, to in for x in 0..<g.width { var sum: Float = 0; for c in 0..<n { sum += g[x, r, c] * y[x, r, c] }; for c in 0..<n { to[x * n + c] = y[x, r, c] * (g[x, r, c] - sum) } } }, s, f)
     }
   }
 }
 public final class MPSCNNLogSoftMaxGradient: MPSCNNGradientKernel {
+  var fromSource = false
   override func back(_ t: MPSState) -> Back {
-    { g, s, f in let y = soft(moved(s, f), log: false), n = s.channels
+    let given = !fromSource; return { g, s, f in let y = given ? moved(s, f).map { v, _ in exp(v) } : soft(moved(s, f), log: false), n = s.channels
       return unmoved(Tensor(g.width, g.height, n) { r, to in for x in 0..<g.width { var sum: Float = 0; for c in 0..<n { sum += g[x, r, c] }; for c in 0..<n { to[x * n + c] = g[x, r, c] - y[x, r, c] * sum } } }, s, f)
     }
   }

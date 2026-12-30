@@ -80,7 +80,7 @@ public final class MPSCNNDropoutNode: MPSNNFilterNode {
 public final class MPSCNNGroupNormalizationNode: MPSNNFilterNode {
   let data: any MPSCNNGroupNormalizationDataSource
   public init(source: MPSNNImageNode, dataSource: any MPSCNNGroupNormalizationDataSource) { data = dataSource; super.init(sources: [source]) }
-  public var trainingStyle = MPSNNTrainingStyle.updateDeviceCPU { didSet { styled = true } }
+  public var trainingStyle = MPSNNTrainingStyle.updateDeviceGPU { didSet { styled = true } }
   var styled = false
   override func way(back g: MPSNNImageNode) -> [MPSNNGradientFilterNode] { [MPSCNNGroupNormalizationGradientNode(sourceGradient: g, sourceImage: sources[0], gradientState: gradientState)] }
   override func step(_ d: any MTLDevice) -> Step { kernel(MPSCNNGroupNormalization(device: d, dataSource: data)) }

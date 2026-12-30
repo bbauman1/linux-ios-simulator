@@ -74,7 +74,7 @@ open class MPSCNNConvolutionGradientNode: MPSNNGradientFilterNode, MPSNNTrainabl
   let weights: any MPSCNNConvolutionDataSource
   private var chosen: MPSNNTrainingStyle?
   /// The style of the layer itself, unless it is set here
-  open var trainingStyle: MPSNNTrainingStyle { get { chosen ?? (state?.maker as? MPSCNNConvolutionNode)?.trainingStyle ?? .updateDeviceCPU } set { chosen = newValue } }
+  open var trainingStyle: MPSNNTrainingStyle { get { chosen ?? (state?.maker as? MPSCNNConvolutionNode)?.trainingStyle ?? .updateDeviceGPU } set { chosen = newValue } }
   init(_ g: MPSNNImageNode, _ s: MPSNNImageNode, weights t: MPSNNStateNode, _ w: (any MPSCNNConvolutionDataSource)?) { weights = w ?? (t.maker as! MPSCNNConvolutionNode).weights; super.init(g, s, t) }
   public convenience init(sourceGradient g: MPSNNImageNode, sourceImage s: MPSNNImageNode, convolutionGradientState t: MPSCNNConvolutionGradientStateNode, weights: (any MPSCNNConvolutionDataSource)?) { self.init(g, s, weights: t, weights) }
   override func back(_ d: any MTLDevice) -> MPSCNNGradientKernel { MPSCNNConvolutionGradient(device: d, weights: weights) }
@@ -153,11 +153,11 @@ public final class MPSCNNDilatedPoolingMaxGradientNode: MPSCNNPoolingGradientNod
 }
 public final class MPSCNNSoftMaxGradientNode: MPSNNGradientFilterNode {
   public init(sourceGradient g: MPSNNImageNode, sourceImage s: MPSNNImageNode, gradientState t: MPSNNGradientStateNode) { super.init(g, s, t) }
-  override func back(_ d: any MTLDevice) -> MPSCNNGradientKernel { MPSCNNSoftMaxGradient(device: d) }
+  override func back(_ d: any MTLDevice) -> MPSCNNGradientKernel { let k = MPSCNNSoftMaxGradient(device: d); k.fromSource = true; return k }
 }
 public final class MPSCNNLogSoftMaxGradientNode: MPSNNGradientFilterNode {
   public init(sourceGradient g: MPSNNImageNode, sourceImage s: MPSNNImageNode, gradientState t: MPSNNGradientStateNode) { super.init(g, s, t) }
-  override func back(_ d: any MTLDevice) -> MPSCNNGradientKernel { MPSCNNLogSoftMaxGradient(device: d) }
+  override func back(_ d: any MTLDevice) -> MPSCNNGradientKernel { let k = MPSCNNLogSoftMaxGradient(device: d); k.fromSource = true; return k }
 }
 public final class MPSCNNCrossChannelNormalizationGradientNode: MPSNNGradientFilterNode {
   public let kernelSize: Int

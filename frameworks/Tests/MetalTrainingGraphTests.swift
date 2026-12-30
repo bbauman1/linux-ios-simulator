@@ -50,17 +50,19 @@ private final class Normal: NSObject, MPSCNNBatchNormalizationDataSource {
 
 /// One loss for made-up results and labels, both ways of asking for it
 private func losses() {
-  let y: [Float] = [0.3, 0.9, 0.55, 0.12, 0.7, 0.45], t: [Float] = [0, 1, 0.5, 0.25, 0.6, 0.15], size = MTLSize(width: 2, height: 1, depth: 3)
+  let y: [Float] = [0.3, 0.9, 0.55, 0.12, 0.7, 0.45], some: [Float] = [0, 1, 0.5, 0.25, 0.6, 0.15], shares: [Float] = [0.2, 0.5, 0.3, 0.25, 0.6, 0.15], size = MTLSize(width: 2, height: 1, depth: 3)
+  // Softmax wants labels that add up to 1, and the divergence none that are 0.
+  func labels(_ type: MPSCNNLossType) -> [Float] { type == .softMaxCrossEntropy || type == .kullbackLeiblerDivergence ? shares : some }
   func loss(_ type: MPSCNNLossType, _ y: [Float], _ how: MPSCNNReductionType = .sum) -> (loss: Float, slope: [Float]) {
-    let d = MPSCNNLossDescriptor(type: type, reductionType: how); d.weight = 1.5; d.delta = 0.2; d.numberOfClasses = 3
-    let l = MPSCNNLossLabels(device: device, labelsDescriptor: MPSCNNLossDataDescriptor(data: data(t), layout: .HeightxWidthxFeatureChannels, size: size)!), k = MPSCNNLoss(device: device, lossDescriptor: d); k.destinationImageAllocator = MPSImage.defaultAllocator()
+    let d = MPSCNNLossDescriptor(type: type, reductionType: how); d.weight = 1.5; d.delta = 0.2; if type == .softMaxCrossEntropy { d.numberOfClasses = 3 }
+    let l = MPSCNNLossLabels(device: device, labelsDescriptor: MPSCNNLossDataDescriptor(data: data(labels(type)), layout: .HeightxWidthxFeatureChannels, size: size)!), k = MPSCNNLoss(device: device, lossDescriptor: d); k.destinationImageAllocator = MPSImage.defaultAllocator()
     var o: MPSImage!; run { o = k.encode(commandBuffer: $0, sourceImage: image(y, 2, 1, 3), labels: l) }; return (numbers(l.lossImage())[0], numbers(o))
   }
   for (type, name) in [(MPSCNNLossType.meanAbsoluteError, "absolute"), (.meanSquaredError, "squared"), (.softMaxCrossEntropy, "softmax"), (.sigmoidCrossEntropy, "sigmoid"), (.categoricalCrossEntropy, "categories"), (.hinge, "hinge"), (.huber, "huber"), (.cosineDistance, "cosine"), (.log, "log"), (.kullbackLeiblerDivergence, "divergence")] {
     let real = y.indices.map { i in var a = y, b = y; a[i] += 0.004; b[i] -= 0.004; return (loss(type, a).loss - loss(type, b).loss) / 0.008 }; check(near(loss(type, y).slope, real, 0.02), "loss: \(name): \(loss(type, y).slope) \(real)")
-    let d = MPSCNNLossDescriptor(type: type, reductionType: .sum); d.weight = 1.5; d.delta = 0.2; d.numberOfClasses = 3
+    let d = MPSCNNLossDescriptor(type: type, reductionType: .sum); d.weight = 1.5; d.delta = 0.2; if type == .softMaxCrossEntropy { d.numberOfClasses = 3 }
     let there = MPSNNForwardLoss(device: device, lossDescriptor: d), back = MPSNNLossGradient(device: device, lossDescriptor: d); there.destinationImageAllocator = MPSImage.defaultAllocator(); back.destinationImageAllocator = MPSImage.defaultAllocator(); var o: [MPSImage] = [], g: [MPSImage] = []
-    run { o = there.encodeBatch(commandBuffer: $0, sourceImages: [image(y, 2, 1, 3)], labels: [image(t, 2, 1, 3)], weights: nil, outStates: nil, isTemporary: false); g = back.encodeBatch(commandBuffer: $0, sourceGradients: [image([2], 1, 1, 1)], sourceImages: [image(y, 2, 1, 3)], labels: [image(t, 2, 1, 3)], weights: nil, sourceStates: nil) }
+    run { o = there.encodeBatch(commandBuffer: $0, sourceImages: [image(y, 2, 1, 3)], labels: [image(labels(type), 2, 1, 3)], weights: nil, outStates: nil, isTemporary: false); g = back.encodeBatch(commandBuffer: $0, sourceGradients: [image([2], 1, 1, 1)], sourceImages: [image(y, 2, 1, 3)], labels: [image(labels(type), 2, 1, 3)], weights: nil, sourceStates: nil) }
     check(near(numbers(o[0]), [loss(type, y).loss]) && near(numbers(g[0]), loss(type, y).slope.map { $0 * 2 }), "loss as two kernels: \(name)")
   }
   check(abs(loss(.meanSquaredError, y, .mean).loss * 6 - loss(.meanSquaredError, y).loss) < 1e-4, "the mean of a loss")
