@@ -112,6 +112,13 @@
    "sha": "69b24270b2ebd9e68eb4e577dcd1cfd4cdda56ae",
    "title": "Glass in the iOS 27 look: light over what fills it, menus that take a bar's place or open upwards",
    "since": 1798651929.4694755
+  },
+  {
+   "pr": 471,
+   "branch": "compiler/interop",
+   "sha": "87e64f676e26cc33ec9a4ffe6d50a1fe5c90ed15",
+   "title": "Check that shared code builds with the Objective-C compiler",
+   "since": 1798651968.298641
   }
  ],
  "refused": {
