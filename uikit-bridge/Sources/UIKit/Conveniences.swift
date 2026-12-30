@@ -72,11 +72,6 @@ extension UISheetPresentationController.Detent {
 }
 extension UISheetPresentationController {
     public static var automaticDimension: CGFloat { UISheetPresentationControllerAutomaticDimension }
-    /// Nil keeps the system's radius.
-    public var preferredCornerRadius: CGFloat? {
-        get { __preferredCornerRadius == Self.automaticDimension ? nil : __preferredCornerRadius }
-        set { __preferredCornerRadius = newValue ?? Self.automaticDimension }
-    }
 }
 
 // UITableView.appearance() and the like. UIKit answers with a stand-in that records what is set on it.
