@@ -63,7 +63,7 @@ import Foundation
         var presence = Presence()
         /// What a covered node looked like, while it is still moving away.
         var snapshot: Snapshot?
-        var isLeftOut = false
+        var isLeftOut = false, isSpoke = false
         var symbol: SymbolState?, symbolMoves = false
         mutating func updateSymbol(_ node: RenderNode, at time: Double) {
             guard case .image = node.content else { if symbol != nil { (symbol, symbolMoves) = (nil, false) }; return }
@@ -123,7 +123,7 @@ import Foundation
                 }
                 // Rows that come near the screen again are not new.
                 if wasCovered || node.covered != nil || record.isLeftOut { childrenInPlace = false }
-                record.isLeftOut = node.isLeftOut
+                (record.isLeftOut, record.isSpoke) = (node.isLeftOut, node.spoke != nil)
                 records[node.id] = record
             } else if let start = node.cameFrom {
                 var before = numbers
@@ -144,7 +144,7 @@ import Foundation
                     record.presence.move(to: 0, from: from, animation, time)
                 }
                 if let parts = node.covered { record.presence = Presence(target: 1, parts: parts) }
-                record.isLeftOut = node.isLeftOut
+                (record.isLeftOut, record.isSpoke) = (node.isLeftOut, node.spoke != nil)
                 childrenInPlace = !isAllNew
                 if let animation = current, let start = twins.starts[node.id] {
                     // The same content goes on from how the old view looks. Other content grows out of its place.
@@ -201,7 +201,7 @@ import Foundation
         return isAnimating ? present(tree, time) : tree
     }
     /// Whether the drawing will still change by itself, as of the last call with a time.
-    public var isAnimating: Bool { !ghosts.isEmpty || records.values.contains { !$0.motions.isEmpty || !$0.presence.motions.isEmpty || $0.symbolMoves } }
+    public var isAnimating: Bool { !ghosts.isEmpty || records.values.contains { !$0.motions.isEmpty || !$0.presence.motions.isEmpty || $0.symbolMoves || $0.isSpoke } }
     /// When the last animation that ends will have ended.
     public var end: Double {
         let motions = records.values.flatMap { $0.motions + $0.presence.motions } + ghosts.values.joined().flatMap(\.presence.motions)
@@ -267,7 +267,7 @@ import Foundation
 
     private func add(_ node: RenderNode, _ time: Double) {
         let (numbers, shape) = NodeNumbers.read(node)
-        var record = Record(numbers: numbers, shape: shape, presence: Presence(target: node.covered == nil ? 0 : 1, parts: node.covered ?? []), isLeftOut: node.isLeftOut)
+        var record = Record(numbers: numbers, shape: shape, presence: Presence(target: node.covered == nil ? 0 : 1, parts: node.covered ?? []), isLeftOut: node.isLeftOut, isSpoke: node.spoke != nil)
         record.updateSymbol(node, at: time)
         records[node.id] = record
         node.children.forEach { add($0, time) }
@@ -385,11 +385,21 @@ import Foundation
             if let record, record.symbolMoves { record.symbol!.show(&result, at: time) }
             result.mask = node.mask?.map { present($0, time) }
             let leaving = ghosts[node.id] ?? []
-            func gone(_ id: Int?) -> [RenderNode] { leaving.filter { $0.after == id }.map { move($0.node, $0.presence, time) } }
+            func gone(_ id: Int?) -> [RenderNode] { leaving.filter { $0.after == id }.map { move(spun($0.node, time), $0.presence, time) } }
             result.children = leaving.isEmpty ? node.children.map { present($0, time) } : gone(nil) + node.children.flatMap { [present($0, time)] + gone($0.id) }
         }
+        if let spoke = node.spoke { result.opacity *= Spinner.opacity(of: spoke, at: time) / Spinner.opacity(of: spoke) }
         if applyingPresence, let presence = record?.presence, !presence.motions.isEmpty { return move(result, presence, time) }
         return result
+    }
+    /// A spinner goes on turning while it fades away.
+    private func spun(_ node: RenderNode, _ time: Double) -> RenderNode {
+        func hasSpoke(_ node: RenderNode) -> Bool { node.spoke != nil || node.children.contains(where: hasSpoke) }
+        guard hasSpoke(node) else { return node }
+        var node = node
+        if let spoke = node.spoke { node.opacity *= Spinner.opacity(of: spoke, at: time) / Spinner.opacity(of: spoke) }
+        node.children = node.children.map { spun($0, time) }
+        return node
     }
     private func move(_ node: RenderNode, _ presence: Presence, _ time: Double) -> RenderNode {
         var node = node
