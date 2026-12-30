@@ -134,8 +134,8 @@ class Runner:
             f = self.find("AXUniqueId", value)["frame"]
             self.axe("tap", "-x", round(f["x"] + f["width"] / 2, 1), "-y", round(f["y"] + f["height"] / 2, 1), "--hold", 1)
         elif kind == "drag":
-            x0, y0, x1, y1 = value
-            self.axe("drag", "--start-x", self.x(x0), "--start-y", y0, "--end-x", self.x(x1), "--end-y", y1, "--duration", "1", "--hold", "0.2")
+            (x0, y0, x1, y1), rest = value[:4], value[4] if len(value) > 4 else 0.2
+            self.axe("drag", "--start-x", self.x(x0), "--start-y", y0, "--end-x", self.x(x1), "--end-y", y1, "--duration", "1", "--hold", rest)
         elif kind == "record":  # a clip of the steps up to "stopRecord"; light appearance only
             if mode == "light" and not self.still:
                 path = out / f"{value}-light.mp4"

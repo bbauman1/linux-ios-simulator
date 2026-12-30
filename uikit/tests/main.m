@@ -115,6 +115,15 @@ static void TestStatusBar(NSString *dir) {
   [page dismissViewControllerAnimated:NO completion:nil];
   SIMHostAdvance(0.5);
   CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  // A page that fills the screen decides on top of a sheet too.
+  BarPage *sheet = [BarPage new];
+  sheet.modalPresentationStyle = UIModalPresentationPageSheet;
+  [page presentViewController:sheet animated:NO completion:nil];
+  [sheet presentViewController:front animated:NO completion:nil];
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  [page dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(0.5);
+  CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
   // In a navigation controller the bar's style decides, and the page whether it hides.
   BarPage *inner = [BarPage new];
   inner.style = UIStatusBarStyleLightContent;
@@ -4456,6 +4465,12 @@ static void TestSeparators(NSString *dir) {
 - (NSArray *)keyCommands { return @[ [UIKeyCommand keyCommandWithInput:@"s" modifierFlags:UIKeyModifierCommand action:@selector(save)], [UIKeyCommand keyCommandWithInput:@"j" modifierFlags:0 action:@selector(save)] ]; }
 - (void)save { [log addObject:@"save"]; }
 @end
+// A folder of this run's own, because two runs go on at the same time.
+static NSString *Scratch(void) {
+  NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"uikit-tests-%d", getpid()]];
+  [NSFileManager.defaultManager createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:NULL];
+  return d;
+}
 static BOOL Finishes(void (^start)(void (^)(BOOL))) {
   __block int got = -1;
   start(^(BOOL ok) { got = ok; });
@@ -4464,7 +4479,7 @@ static BOOL Finishes(void (^start)(void (^)(BOOL))) {
   return got == 1;
 }
 static void TestDocuments(void) {
-  NSURL *u = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"simnote.txt"]];
+  NSURL *u = [NSURL fileURLWithPath:[Scratch() stringByAppendingPathComponent:@"simnote.txt"]];
   [NSFileManager.defaultManager removeItemAtPath:u.path error:NULL];
   Notes *d = [[Notes alloc] initWithFileURL:u];
   CHECK(d.documentState == UIDocumentStateClosed && [d.localizedName isEqualToString:@"simnote"] && [d.fileType isEqualToString:@"public.plain-text"]);
@@ -4878,6 +4893,247 @@ static void TestBanners(NSString *dir) {
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
   CHECK([tapped isEqual:@"a"]);
 }
+extern void SIMShowQuestion(NSString *, NSString *, NSString *, NSString *, void (^)(BOOL));
+static void TestQuestions(NSString *dir) {
+  UIView *root = FreshRoot();
+  root.backgroundColor = UIColor.whiteColor;
+  UIApplication *app = UIApplication.sharedApplication;
+  UIWindow *key = app.keyWindow;
+  NSUInteger windows = app.windows.count;
+  NSMutableString *log = [NSMutableString new];
+  id a = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:nil usingBlock:^(NSNotification *n) { [log appendString:@"off "]; }];
+  id b = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *n) { [log appendString:@"on "]; }];
+  NSString *message = @"Notifications may include alerts, sounds, and icon badges. These can be configured in Settings.";
+  SIMShowQuestion(@"“NoticesUIKit” Would Like to Send You Notifications", message, @"Don’t Allow", @"Allow", ^(BOOL yes) { [log appendFormat:@"first %d ", yes]; });
+  SIMShowQuestion(@"Second", @"", @"No", @"Yes", ^(BOOL yes) { [log appendFormat:@"second %d ", yes]; });
+  SIMHostAdvance(1);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"question.png"]);
+  CHECK(app.keyWindow == key);
+  CHECK(app.windows.count == windows);
+  CHECK(app.applicationState == UIApplicationStateInactive);
+  CHECK(SIMHostFindElement(@"Second") == nil);
+  SIMHostTap(Center(@"Allow"));
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Second") != nil);
+  SIMHostTap(Center(@"No"));
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Second") == nil);
+  CHECK(app.applicationState == UIApplicationStateActive);
+  CHECK([log isEqual:@"off first 1 on second 0 "]);
+  [NSNotificationCenter.defaultCenter removeObserver:a];
+  [NSNotificationCenter.defaultCenter removeObserver:b];
+}
+static int gLocal;
+@interface LocalDelegate : NSObject <UIApplicationDelegate>
+@end
+@implementation LocalDelegate
+- (void)application:(UIApplication *)a didReceiveLocalNotification:(UILocalNotification *)n { gLocal++; }
+@end
+static void TestTextExtras(void) {
+  UIView *root = FreshRoot();
+  UIColor *red = UIColor.redColor;
+  for (int k = 0; k < 2; k++) {
+    UIView<UITextInput> *t = k ? (id)[UITextView new] : (id)[UITextField new];
+    t.frame = CGRectMake(20, 100, 300, 60);
+    [root addSubview:t];
+    [t becomeFirstResponder];
+    [t insertText:@"ab"];
+    NSAttributedString *mark = [[NSAttributedString alloc] initWithString:@"cde" attributes:@{ NSForegroundColorAttributeName : red }];
+    [t setAttributedMarkedText:mark selectedRange:NSMakeRange(1, 0)];
+    CHECK([[t textInRange:t.markedTextRange] isEqual:@"cde"]);
+    NSDictionary *inside = [t textStylingAtPosition:[t positionFromPosition:t.beginningOfDocument offset:3] inDirection:UITextStorageDirectionForward];
+    NSDictionary *before = [t textStylingAtPosition:[t positionFromPosition:t.beginningOfDocument offset:2] inDirection:UITextStorageDirectionBackward];
+    CHECK([inside[NSForegroundColorAttributeName] isEqual:red]);
+    CHECK(inside[NSFontAttributeName] != nil);
+    CHECK(![before[NSForegroundColorAttributeName] isEqual:red]);
+    CHECK(t.textInputView == t);
+    [t unmarkText];
+    if (!k) {
+      UITextField *f = (UITextField *)t;
+      f.typingAttributes = @{ NSForegroundColorAttributeName : red, NSFontAttributeName : f.font };
+      [f insertText:@"Z"];
+      NSUInteger z = [f.text rangeOfString:@"Z"].location;
+      CHECK([[f.attributedText attribute:NSForegroundColorAttributeName atIndex:z effectiveRange:NULL] isEqual:red]);
+      [f resignFirstResponder];
+      CHECK(f.typingAttributes == nil);
+    }
+    [t removeFromSuperview];
+  }
+  // Attributes put right.
+  NSTextAttachment *a = [NSTextAttachment new];
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:@"x\uFFFCy\nsecond" attributes:@{ NSAttachmentAttributeName : a }];
+  NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+  p.firstLineHeadIndent = 7;
+  [s addAttribute:NSParagraphStyleAttributeName value:p range:NSMakeRange(0, 1)];
+  [s fixAttributesInRange:NSMakeRange(0, s.length)];
+  CHECK([s attribute:NSAttachmentAttributeName atIndex:0 effectiveRange:NULL] == nil);
+  CHECK([s attribute:NSAttachmentAttributeName atIndex:1 effectiveRange:NULL] == a);
+  CHECK([s attribute:NSAttachmentAttributeName atIndex:6 effectiveRange:NULL] == nil);
+  CHECK([s attribute:NSParagraphStyleAttributeName atIndex:2 effectiveRange:NULL] != nil);
+  CHECK([s attribute:NSParagraphStyleAttributeName atIndex:5 effectiveRange:NULL] == nil);
+  // Undo with a block.
+  NSUndoManager *u = [NSUndoManager new];
+  NSMutableArray *list = [@[ @"one" ] mutableCopy];
+  [u registerUndoWithTarget:list handler:^(NSMutableArray *l) { [l removeAllObjects]; }];
+  [u undo];
+  CHECK(list.count == 0);
+  // A gesture that hears of pencils only.
+  __block int taps = 0;
+  UIView *pad = [[UIView alloc] initWithFrame:CGRectMake(20, 300, 100, 100)];
+  UITapGestureRecognizer *g = [UITapGestureRecognizer new];
+  [pad addGestureRecognizer:g];
+  [root addSubview:pad];
+  UIButton *under = [UIButton buttonWithType:UIButtonTypeSystem primaryAction:[UIAction actionWithHandler:^(UIAction *x) { taps++; }]];
+  under.frame = pad.bounds;
+  [pad addSubview:under];
+  SIMHostAdvance(0.1);
+  g.allowedTouchTypes = @[ @(UITouchTypePencil) ];
+  SIMHostTap(CGPointMake(70, 350));
+  CHECK(taps == 1);
+  // The old notifications.
+  UIApplication *app = UIApplication.sharedApplication;
+  id<UIApplicationDelegate> was = app.delegate;
+  LocalDelegate *d = [LocalDelegate new];
+  app.delegate = d;
+  UILocalNotification *n = [UILocalNotification new];
+  n.alertBody = @"Tea";
+  n.fireDate = [NSDate dateWithTimeIntervalSinceNow:3600];
+  [app scheduleLocalNotification:n];
+  CHECK(app.scheduledLocalNotifications.count == 1);
+  CHECK([app.scheduledLocalNotifications[0] isEqual:n]);
+  [app cancelLocalNotification:n];
+  CHECK(app.scheduledLocalNotifications.count == 0);
+  n.fireDate = [NSDate dateWithTimeIntervalSinceNow:0.05];
+  [app scheduleLocalNotification:n];
+  [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
+  CHECK(gLocal == 1);
+  CHECK(app.scheduledLocalNotifications.count == 0);
+  app.delegate = was;
+  CHECK([[UIMenu menuWithTitle:@"T" subtitle:@"S" image:nil identifier:nil options:0 children:@[]].subtitle isEqual:@"S"]);
+}
+static uint32_t PixelOf(CGImageRef i, size_t x, size_t y) {
+  uint32_t v = 0;
+  NSData *d = CGDataProviderCopyNSData(CGImageGetDataProvider(i));
+  memcpy(&v, (const char *)d.bytes + (y * CGImageGetWidth(i) + x) * 4, 4);
+  return v;
+}
+static void TestCorners(void) {
+  UIView *root = gWindow.rootViewController.view;
+  UIView *card = Block(root, 100, 200, 100), *in = Block(card, 25, 25, 30);
+  card.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:24]];
+  in.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius containerConcentricRadiusWithMinimum:4]];
+  SIMHostAdvance(0.05);
+  NEAR(card.layer.cornerRadius, 24, 0.01);
+  NEAR([in effectiveRadiusForCorner:UIRectCornerTopLeft], 14, 0.01);
+  NEAR([in effectiveRadiusForCorner:UIRectCornerBottomRight], 4, 0.01);
+  CHECK(in.layer.maskedCorners == 15);
+  in.center = CGPointMake(20, 20);  // 5 from both sides
+  SIMHostAdvance(0.05);
+  NEAR(in.layer.cornerRadius, 15, 0.01);  // 24 - 5, but no more than half its size
+  in.cornerConfiguration = nil;
+  CHECK(in.layer.cornerRadius == 0 && [in.cornerConfiguration isEqual:[UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:0]]]);
+  // Near the corner of the screen
+  UIView *low = Block(root, 58, root.bounds.size.height - 58, 100);
+  low.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius containerConcentricRadius]];
+  SIMHostAdvance(0.05);
+  CGFloat near = [low effectiveRadiusForCorner:UIRectCornerBottomLeft];
+  CHECK(near == (UIScreen.mainScreen.bounds.size.width == 402 ? 50 : 47), "%g", near);
+  CHECK([low effectiveRadiusForCorner:UIRectCornerTopRight] == 0);
+  [card removeFromSuperview]; [low removeFromSuperview];
+}
+static void TestVibrancy(void) {
+  UIView *root = FreshRoot();
+  root.backgroundColor = UIColor.blueColor;
+  UIBlurEffect *dark = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterialDark];
+  UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:[UIVibrancyEffect effectForBlurEffect:dark]];
+  v.frame = CGRectMake(100, 100, 100, 100);
+  Block(v.contentView, 50, 50, 40).backgroundColor = UIColor.redColor;
+  [root addSubview:v];
+  uint32_t (^at)(int, int) = ^(int x, int y) {
+    SIMHostAdvance(0.05);
+    UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = 1;
+    UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithSize:root.bounds.size format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) { [root.layer renderInContext:c.CGContext]; }];
+    return PixelOf(i.CGImage, (size_t)x, (size_t)y) & 0xFFFFFF;
+  };
+  CHECK(at(150, 150) == 0xFFFFFF && at(110, 110) == 0xFF0000, "%06x %06x", at(150, 150), at(110, 110));
+  v.effect = [UIVibrancyEffect effectForBlurEffect:dark style:UIVibrancyEffectStyleSecondaryLabel];
+  uint32_t faint = at(150, 150);
+  CHECK((faint & 0xFF) > 100 && (faint & 0xFF) < 180, "%06x", faint);  // part white, over blue
+  v.effect = nil;
+  CHECK((at(150, 150) & 0xFF) == 0xFF && at(150, 150) != 0xFFFFFF);
+}
+static void TestDrawingExtras(void) {
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB(), gray = CGColorSpaceCreateDeviceGray();
+  uint32_t red[4] = {0xff0000ff, 0xff0000ff, 0xff0000ff, 0xff0000ff};
+  uint8_t half[4] = {255, 0, 128, 255};
+  CGDataProviderRef p = CGDataProviderCreateWithNSData([NSData dataWithBytes:red length:16]), q = CGDataProviderCreateWithNSData([NSData dataWithBytes:half length:4]);
+  CGImageRef picture = CGImageCreate(2, 2, 8, 32, 8, rgb, kCGImageAlphaPremultipliedLast, p, NULL, false, kCGRenderingIntentDefault);
+  CGImageRef shade = CGImageCreate(2, 2, 8, 8, 2, gray, kCGImageAlphaNone, q, NULL, false, kCGRenderingIntentDefault);
+  CGImageRef mask = CGImageMaskCreate(2, 2, 8, 8, 2, q, NULL, false);
+  CHECK(CGImageIsMask(mask));
+  CHECK(!CGImageIsMask(picture));
+  CGImageRef a = CGImageCreateWithMask(picture, shade), b = CGImageCreateWithMask(picture, mask);
+  // White of a gray image shows; a mask paints where it is 0.
+  CHECK(PixelOf(a, 0, 0) == 0xff0000ff);
+  CHECK(PixelOf(a, 1, 0) == 0);
+  CHECK(PixelOf(a, 0, 1) >> 24 == 128);
+  CHECK(PixelOf(b, 0, 0) == 0);
+  CHECK(PixelOf(b, 1, 0) == 0xff0000ff);
+  // Drawing a mask fills its part with the fill colour, and tiles cover the clip.
+  CGContextRef c = CGBitmapContextCreate(NULL, 8, 8, 8, 32, rgb, kCGImageAlphaPremultipliedLast);
+  CGContextSetRGBFillColor(c, 0, 1, 0, 1);
+  CGContextDrawImage(c, CGRectMake(0, 0, 8, 8), mask);
+  CGImageRef drawn = CGBitmapContextCreateImage(c);
+  CHECK(PixelOf(drawn, 7, 0) == 0xff00ff00);
+  CHECK(PixelOf(drawn, 0, 0) == 0);
+  CGContextClearRect(c, CGRectMake(0, 0, 8, 8));
+  CGContextClipToRect(c, CGRectMake(1, 1, 6, 6));
+  CGContextDrawTiledImage(c, CGRectMake(3, 3, 2, 2), picture);
+  CGImageRef tiled = CGBitmapContextCreateImage(c);
+  CHECK(PixelOf(tiled, 1, 1) == 0xff0000ff);
+  CHECK(PixelOf(tiled, 6, 6) == 0xff0000ff);
+  CHECK(PixelOf(tiled, 0, 0) == 0);
+  CHECK(PixelOf(tiled, 7, 3) == 0);
+  // Files.
+  UIImage *u = [UIImage imageWithCGImage:picture];
+  CGDataProviderRef png = CGDataProviderCreateWithNSData(UIImagePNGRepresentation(u)), jpg = CGDataProviderCreateWithNSData(UIImageJPEGRepresentation(u, 1));
+  CGImageRef x = CGImageCreateWithPNGDataProvider(png, NULL, false, kCGRenderingIntentDefault), y = CGImageCreateWithJPEGDataProvider(jpg, NULL, false, kCGRenderingIntentDefault);
+  CHECK(x && PixelOf(x, 1, 1) == 0xff0000ff);
+  CHECK(y && CGImageGetWidth(y) == 2);
+  CHECK(CGImageCreateWithPNGDataProvider(jpg, NULL, false, kCGRenderingIntentDefault) == NULL);
+  CGImageRelease(x); CGImageRelease(y); CGImageRelease(drawn); CGImageRelease(tiled); CGImageRelease(a); CGImageRelease(b); CGImageRelease(mask); CGImageRelease(shade); CGImageRelease(picture);
+  CGDataProviderRelease(p); CGDataProviderRelease(q); CGDataProviderRelease(png); CGDataProviderRelease(jpg); CGContextRelease(c);
+  CGColorSpaceRelease(rgb); CGColorSpaceRelease(gray);
+  // A blur that changes.
+  UIView *root = FreshRoot(), *v = [[UIView alloc] initWithFrame:CGRectMake(100, 100, 100, 100)];
+  v.backgroundColor = UIColor.redColor;
+  [root addSubview:v];
+  id blur = [NSClassFromString(@"CAFilter") performSelector:NSSelectorFromString(@"filterWithType:") withObject:@"gaussianBlur"];
+  [blur setValue:@0 forKey:@"inputRadius"];
+  v.layer.filters = @[ blur ];
+  [v.layer setValue:@12 forKeyPath:@"filters.gaussianBlur.inputRadius"];
+  CHECK([[v.layer valueForKeyPath:@"filters.gaussianBlur.inputRadius"] doubleValue] == 12);
+  double r = 0;
+  sr_layer_get(v.layer.srLayer, SR_BLUR_RADIUS, &r, 1);
+  CHECK(r == 12);
+  CABasicAnimation *an = [CABasicAnimation animationWithKeyPath:@"filters.gaussianBlur.inputRadius"];
+  an.fromValue = @0; an.toValue = @20; an.duration = 1;
+  [v.layer addAnimation:an forKey:@"blur"];
+  SIMHostAdvance(0.5);
+  sr_layer_get_presentation(v.layer.srLayer, SR_BLUR_RADIUS, CACurrentMediaTime(), &r, 1);
+  CHECK(r > 2 && r < 18);
+  // Corners of a glass view.
+  UIVisualEffectView *e = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleRegular]];
+  e.frame = CGRectMake(20, 300, 100, 100);
+  e.cornerConfiguration = [UICornerConfiguration configurationWithTopLeftRadius:[UICornerRadius fixedRadius:20] topRightRadius:nil bottomLeftRadius:nil bottomRightRadius:[UICornerRadius fixedRadius:20]];
+  [root addSubview:e];
+  SIMHostAdvance(0.1);
+  CHECK(e.layer.cornerRadius == 20);
+  CHECK(e.layer.maskedCorners == (kCALayerMinXMinYCorner | kCALayerMaxXMaxYCorner));
+  root.layer.geometryFlipped = YES;
+  CHECK(e.layer.contentsAreFlipped);
+  root.layer.geometryFlipped = NO;
+}
 static void TestLayerKinds(NSString *dir) {
   UIView *root = FreshRoot();
   NSArray *modes = @[ kCATruncationNone, kCATruncationEnd, kCATruncationMiddle, kCATruncationStart ];
@@ -5100,6 +5356,26 @@ static void TestServices(NSString *dir) {
   CHECK(p.currentPage == 1);
   SIMHostAdvance(3);
   CHECK(p.currentPage == 2 && !t.isRunning);
+  // Sliding along the dots, a tap, waiting for the app, and upright.
+  p.progress = nil;
+  p.numberOfPages = 5;
+  p.currentPage = 0;
+  SIMHostAdvance(0.1);
+  CGPoint first = [p convertPoint:CGPointMake(100 - 36, 13) toView:nil];
+  SIMHostTouch(UITouchPhaseBegan, 1, first); SIMHostAdvance(0.05);
+  SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(first.x + 40, first.y)); SIMHostAdvance(0.05);
+  CHECK(p.interactionState == UIPageControlInteractionStateContinuous && p.currentPage == 2, "%ld", (long)p.currentPage);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(first.x + 40, first.y)); SIMHostAdvance(0.05);
+  CHECK(p.interactionState == UIPageControlInteractionStateNone && p.currentPage == 2);
+  p.defersCurrentPageDisplay = YES;
+  SIMHostTap(CGPointMake(first.x + 80, first.y));
+  CHECK(p.currentPage == 3);
+  [p updateCurrentPageDisplay];
+  p.backgroundStyle = UIPageControlBackgroundStyleProminent;
+  [p setIndicatorImage:[UIImage systemImageNamed:@"heart.fill"] forPage:0];
+  CHECK([p indicatorImageForPage:0] && ![p indicatorImageForPage:1]);
+  p.direction = UIPageControlDirectionTopToBottom;
+  CHECK(p.intrinsicContentSize.height > p.intrinsicContentSize.width);
 
   CHECK(!UIPrintInteractionController.isPrintingAvailable && ![UIReferenceLibraryViewController dictionaryHasDefinitionForTerm:@"tree"]);
   CHECK([[UITextChecker new] rangeOfMisspelledWordInString:@"teh" range:NSMakeRange(0, 3) startingAt:0 wrap:NO language:@"en"].location == NSNotFound);
@@ -5471,7 +5747,7 @@ static void TestOwnText(NSString *dir) {
   SIMHostAdvance(0.8);
 
   NSFileManager *m = NSFileManager.defaultManager;
-  w.made = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"Fresh note.txt"]];
+  w.made = [NSURL fileURLWithPath:[Scratch() stringByAppendingPathComponent:@"Fresh note.txt"]];
   [@"hi" writeToURL:w.made atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   UIDocumentBrowserViewController *b = [[UIDocumentBrowserViewController alloc] initForOpeningContentTypes:nil];
   b.delegate = w;
@@ -6236,6 +6512,7 @@ static void Asked(BOOL landscape) { gAsked = landscape; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return _only ?: UIInterfaceOrientationMaskAllButUpsideDown; }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { [super viewWillTransitionToSize:s withTransitionCoordinator:c]; _told = s; }
 @end
+extern UIWindow *SIMKeyboardWindow(void), *SIMBannerWindow(void);
 static void TestTurning(NSString *dir) {
   SIMDevice up = SIMDeviceIPhone17, side = {874, 402, 3, {20, 62, 20, 62}};
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -6300,6 +6577,52 @@ static void TestTurning(NSString *dir) {
   CHECK(CGRectEqualToRect([sheet.view convertRect:sheet.view.bounds toView:nil], before));
   [n dismissViewControllerAnimated:NO completion:nil];
   SIMHostAdvance(0.1);
+  // The keyboard, a banner and an open menu.
+  UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 200, 40)];
+  [t.view addSubview:field];
+  [field becomeFirstResponder];
+  SIMShowBanner(@"t", @"Turning", @"", @"This one is centered.", ^(NSString *i) {});
+  SIMHostAdvance(1);
+  UIWindow *keys = SIMKeyboardWindow();
+  CGRect tallKeys = keys.subviews[0].frame;
+  __block CGRect said = CGRectZero;
+  id moved = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardDidChangeFrameNotification object:nil queue:nil usingBlock:^(NSNotification *x) { said = [x.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue]; }];
+  CHECK(!SIMHostTurn(side, NO));
+  SIMHostAdvance(0.1);
+  CGRect low = keys.subviews[0].frame, b = SIMBannerWindow().subviews.lastObject.frame;
+  CHECK(low.size.width == 874 && CGRectGetMaxY(low) == 402 && low.size.height < 240, "%s", NSStringFromCGRect(low).UTF8String);
+  CHECK(CGRectEqualToRect(said, low));
+  CHECK(AtAbout(CGRectGetMidX(b), 437), "%s", NSStringFromCGRect(b).UTF8String);
+  CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"turned-keyboard.png"]));
+  CHECK(!SIMHostTurn(up, NO));
+  SIMHostAdvance(0.1);
+  CHECK(CGRectEqualToRect(keys.subviews[0].frame, tallKeys), "%s", NSStringFromCGRect(keys.subviews[0].frame).UTF8String);
+  [NSNotificationCenter.defaultCenter removeObserver:moved];
+  [field resignFirstResponder];
+  [field removeFromSuperview];
+  UIButton *menu = [UIButton buttonWithType:UIButtonTypeSystem];
+  [menu setTitle:@"Menu" forState:UIControlStateNormal];
+  menu.frame = CGRectMake(20, 200, 100, 40);
+  menu.menu = [UIMenu menuWithChildren:@[ [UIAction actionWithTitle:@"One" image:nil identifier:nil handler:^(UIAction *a) {}] ]];
+  menu.showsMenuAsPrimaryAction = YES;
+  [t.view addSubview:menu];
+  SIMHostAdvance(1);
+  CGPoint at = [menu convertPoint:CGPointMake(50, 20) toView:nil];
+  UIView *hit = [w hitTest:at withEvent:nil];
+  CHECK(hit == menu, "%@ %s", hit, NSStringFromCGPoint(at).UTF8String);
+  SIMHostTap(at);
+  SIMHostAdvance(0.6);
+  Class card = NSClassFromString(@"_UIContextMenuContainerView");
+  BOOL (^open)(void) = ^{ for (UIView *v in w.subviews) if ([v isKindOfClass:card]) return YES; return NO; };
+  CHECK(open());
+  CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"turned-menu.png"]));
+  CHECK(!SIMHostTurn(side, NO));
+  [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  SIMHostAdvance(0.5);
+  CHECK(!open());
+  CHECK(!SIMHostTurn(up, NO));
+  [menu removeFromSuperview];
+  SIMHostAdvance(0.1);
   CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"turned-back.png"]));
   SIMAskToTurn = NULL;
   [NSNotificationCenter.defaultCenter removeObserver:seen];
@@ -6360,7 +6683,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "documents")) TestDocuments();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
-        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestPromptAndBubble(dir); }
+        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir); }
         if (!strcmp(argv[3], "lists")) { TestTextLists(); TestListMarkers(dir); }
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "statusbar")) TestStatusBar(dir);
@@ -6400,7 +6723,7 @@ int main(int argc, char **argv) {
     TestControlMenus();
     TestLayerKinds(dir);
     TestStatusBar(dir);
-    TestBanners(dir); TestPromptAndBubble(dir);
+    TestTextExtras(); TestCorners(); TestVibrancy(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once

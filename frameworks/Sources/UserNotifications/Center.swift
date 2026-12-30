@@ -1,4 +1,5 @@
 import Dispatch
+import FoundationAdditions
 @_exported import Foundation
 
 open class UNNotificationSettings: NSObject, @unchecked Sendable {
@@ -67,16 +68,28 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
   open weak var delegate: (any UNUserNotificationCenterDelegate)? { get { lock.withLock { watcher } } set { lock.withLock { watcher = newValue } } }
   open var supportsContentExtensions: Bool { false }
 
-  // MARK: Permission. Asking is answered with yes, unless SIM_NOTIFICATIONS is "deny".
+  // MARK: Permission. The user is asked once. With SIM_NOTIFICATIONS "allow" or "deny" that is the answer, without a question.
+  private static let refusedKey = "simulator.UNAuthorizationRefused"
   private var settings: UNNotificationSettings {
     guard let options = UserDefaults.standard.object(forKey: Self.key) as? Int else { return UNNotificationSettings(.notDetermined, []) }
     let asked = UNAuthorizationOptions(rawValue: UInt(options))
     return UNNotificationSettings(denied ? .denied : asked.contains(.provisional) ? .provisional : .authorized, asked)
   }
-  private var denied: Bool { ProcessInfo.processInfo.environment["SIM_NOTIFICATIONS"] == "deny" }
+  private var fixed: String? { ProcessInfo.processInfo.environment["SIM_NOTIFICATIONS"] }
+  private var denied: Bool { fixed.map { $0 == "deny" } ?? UserDefaults.standard.bool(forKey: Self.refusedKey) }
   open func requestAuthorization(options: UNAuthorizationOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) {
-    UserDefaults.standard.set(Int(options.rawValue), forKey: Self.key)
-    queue.async { completionHandler(!self.denied, self.denied ? UNError(.notificationsNotAllowed) : nil) }
+    let finish: @Sendable () -> Void = {
+      if !self.denied || self.fixed != nil { UserDefaults.standard.set(Int(options.rawValue), forKey: Self.key) }
+      self.queue.async { completionHandler(!self.denied, self.fixed == "deny" ? UNError(.notificationsNotAllowed) : nil) }
+    }
+    // Provisional permission is given without a question, and a decision stands until the app is installed again.
+    if fixed != nil || options.contains(.provisional) || settings.authorizationStatus == .authorized || settings.authorizationStatus == .denied { return finish() }
+    simulatorAsk(identifier: "notifications", title: "“\(simulatorAppName)” Would Like to Send You Notifications",
+                 message: "Notifications may include alerts, sounds, and icon badges. These can be configured in Settings.") { allowed in
+      UserDefaults.standard.set(!allowed, forKey: Self.refusedKey)
+      UserDefaults.standard.set(Int(options.rawValue), forKey: Self.key)
+      finish()
+    }
   }
   @discardableResult
   open func requestAuthorization(options: UNAuthorizationOptions = []) async throws -> Bool {

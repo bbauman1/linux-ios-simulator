@@ -1,0 +1,270 @@
+{
+ "role": "application",
+ "label": "StatesUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Dots",
+           "value": null,
+           "frame": [
+            0,
+            53.667,
+            393,
+            44
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "Dots",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              178,
+              65.333,
+              37.333,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  20,
+                  117.667,
+                  353,
+                  394.333
+                 ],
+                 "children": [
+                  {
+                   "role": "slider",
+                   "label": null,
+                   "identifier": "dots-3-0",
+                   "value": "page 1 of 3",
+                   "frame": [
+                    160,
+                    117.667,
+                    73,
+                    30.667
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "slider",
+                   "label": null,
+                   "identifier": "dots-5-2",
+                   "value": "page 3 of 5",
+                   "frame": [
+                    142.333,
+                    163.333,
+                    108.333,
+                    30.667
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "slider",
+                   "label": null,
+                   "identifier": "dots-12-5",
+                   "value": "page 6 of 12",
+                   "frame": [
+                    116.0,
+                    209,
+                    161.333,
+                    30.667
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "slider",
+                   "label": null,
+                   "identifier": "dots-20-0",
+                   "value": "page 1 of 20",
+                   "frame": [
+                    116.0,
+                    254.667,
+                    161.333,
+                    30.667
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "slider",
+                   "label": null,
+                   "identifier": "dots-20-10",
+                   "value": "page 11 of 20",
+                   "frame": [
+                    116.0,
+                    300.333,
+                    161.333,
+                    30.667
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "slider",
+                   "label": null,
+                   "identifier": "dots-20-19",
+                   "value": "page 20 of 20",
+                   "frame": [
+                    116.0,
+                    346,
+                    161.333,
+                    30.667
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "slider",
+                   "label": null,
+                   "identifier": "prominent",
+                   "value": "page 2 of 5",
+                   "frame": [
+                    142.333,
+                    391.667,
+                    108.333,
+                    30.667
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "slider",
+                   "label": null,
+                   "identifier": "colored",
+                   "value": "page 2 of 5",
+                   "frame": [
+                    142.333,
+                    437.333,
+                    108.333,
+                    30.667
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "slider",
+                   "label": null,
+                   "identifier": "pictures",
+                   "value": "page 2 of 5",
+                   "frame": [
+                    133.667,
+                    483,
+                    126.0,
+                    34
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
