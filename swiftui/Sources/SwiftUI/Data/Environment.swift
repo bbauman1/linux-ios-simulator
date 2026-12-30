@@ -214,6 +214,9 @@ final class EnvironmentNode<Content: View>: Node {
     private var derived: EnvironmentValues?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
+        child = reconcile(child, apart { take(view, env) }, derived!)
+    }
+    private func take(_ view: any View, _ env: EnvironmentValues) -> any View {
         let old = self.view as! EnvironmentModifierView<Content>?
         let oldID = self.env.id
         super.update(view, env)
@@ -225,7 +228,7 @@ final class EnvironmentNode<Content: View>: Node {
             new.apply(&next)
             derived = next
         }
-        child = reconcile(child, new.content, derived!)
+        return new.content
     }
 }
 
