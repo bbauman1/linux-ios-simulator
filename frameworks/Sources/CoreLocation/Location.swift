@@ -129,6 +129,9 @@ open class CLBeaconRegion: CLRegion, @unchecked Sendable {
   public let uuid: UUID, major: NSNumber?, minor: NSNumber?
   public init(uuid: UUID, identifier: String) { self.uuid = uuid; major = nil; minor = nil; super.init(identifier: identifier) }
   public init(uuid: UUID, major: CLBeaconMajorValue, minor: CLBeaconMinorValue, identifier: String) { self.uuid = uuid; self.major = major as NSNumber; self.minor = minor as NSNumber; super.init(identifier: identifier) }
+  public convenience init(proximityUUID: UUID, identifier: String) { self.init(uuid: proximityUUID, identifier: identifier) }
+  public convenience init(proximityUUID: UUID, major: CLBeaconMajorValue, minor: CLBeaconMinorValue, identifier: String) { self.init(uuid: proximityUUID, major: major, minor: minor, identifier: identifier) }
+  public var proximityUUID: UUID { uuid }
 }
 public final class CLBeaconIdentityConstraint: NSObject, @unchecked Sendable { public let uuid: UUID; public init(uuid: UUID) { self.uuid = uuid } }
 public final class CLBeacon: NSObject, @unchecked Sendable {

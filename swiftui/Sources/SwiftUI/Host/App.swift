@@ -52,6 +52,8 @@ extension Scene {
     public func environment<T: AnyObject & Observable>(_ object: T?) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environment(object)) } }
     public func environmentObject<T: ObservableObject>(_ object: T) -> some Scene { EnvironmentScene(base: self) { AnyView($0.environmentObject(object)) } }
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (V, V) -> Void) -> some Scene { EnvironmentScene(base: self) { AnyView($0.onChange(of: value, initial: initial, action)) } }
+    public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some Scene { onChange(of: value, initial: initial) { _, _ in action() } }
+    public func onChange<V: Equatable>(of value: V, perform action: @escaping (_ newValue: V) -> Void) -> some Scene { onChange(of: value) { _, new in action(new) } }
 }
 @MainActor private func windowView<S: Scene>(of scene: S) -> AnyView {
     (scene as? any WindowScene)?.rootView ?? windowView(of: scene.body)
