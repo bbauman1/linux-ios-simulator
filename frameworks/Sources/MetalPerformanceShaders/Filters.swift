@@ -32,15 +32,19 @@ private func bell(_ sigma: Float, _ r: Int) -> [Float] {
   let all = w.reduce(0, +); return w.map { Float($0 / all) }
 }
 /// Blurs averages of a few pixels, and draws lines between the results. The averages and the lines blur a little too, which is taken off.
+/// Averages weigh closer pixels more, or a small spot would jump from one to the next as it moves.
 private func wide(_ sigma: Float) -> Work {
-  let f = max(2, Int(sigma / 4)), small = Float(f * f), lost = (small - 1) / 12 + small / 6, narrow = ((sigma * sigma - lost) / small).squareRoot()
-  let r = Int((3.5 * narrow).rounded(.up)), w = bell(narrow, r), pad = (r + 2) * f
+  let f = max(2, Int(sigma / 4)), small = Float(f * f), lost = small / 3, narrow = ((sigma * sigma - lost) / small).squareRoot()
+  let r = Int((3.5 * narrow).rounded(.up)), w = bell(narrow, r), pad = (r + 3) * f
   return { s, j in twice(s, j, pad, pad) { from, to, n, _ in
     let count = n / f + 3
     withUnsafeTemporaryAllocation(of: SIMD4<Float>.self, capacity: 2 * count + 2 * r) { t in
-      // Average k covers the pixels from k * f on; the first one needed is -1.
       let a = t.baseAddress! + r + 1, b = t.baseAddress! + count + 2 * r + 1
-      for k in (-1 - r)..<(count - 1 + r) { var sum = SIMD4<Float>.zero; for i in 0..<f where k * f + i < n + pad { sum += from[k * f + i] }; a[k] = sum / Float(f) }
+      // The middle of average k is at (k + 0.5) * f, and it reaches f to both sides; the first one needed is -1.
+      withUnsafeTemporaryAllocation(of: Float.self, capacity: 2 * f) { slope in
+        for i in 0..<2 * f { slope[i] = max(0, 1 - abs(Float(i - f / 2) + 0.5 - Float(f) / 2) / Float(f)) / Float(f) }
+        for k in (-1 - r)..<(count - 1 + r) { let first = k * f - f / 2; var sum = SIMD4<Float>.zero; for i in 0..<2 * f where first + i < n + pad { sum += from[first + i] * slope[i] }; a[k] = sum }
+      }
       for k in -1..<count - 1 { var sum = SIMD4<Float>.zero; for i in -r...r { sum += a[k + i] * w[i + r] }; b[k] = sum }
       for i in 0..<n { let c = (Float(i) + 0.5) / Float(f) - 0.5, k = c.rounded(.down), p = c - k; to[i] = b[Int(k)] * (1 - p) + b[Int(k) + 1] * p }
     }
