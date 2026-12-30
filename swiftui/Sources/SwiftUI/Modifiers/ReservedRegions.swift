@@ -17,19 +17,3 @@ public struct ReservedRegion: Identifiable, Sendable {
 extension GeometryProxy {
     public func reservedRegions(kind: ReservedRegion.Kind, options: ReservedRegion.QueryOptions = [], layoutDirectionBehavior: LayoutDirectionBehavior = .mirrors) -> [ReservedRegion] { [] }
 }
-
-/// The hinge of a device that folds. None of the devices here does.
-public struct DeviceHinge: Hashable, Sendable {
-    public struct Status: Hashable, Sendable {
-        let name: String
-        public static let closed = Self(name: "closed"), partiallyOpen = Self(name: "partiallyOpen"), fullyOpen = Self(name: "fullyOpen")
-    }
-    public let angle: Angle, status: Status
-}
-public struct DeviceHingeContext: Hashable, Sendable { public let hinge: DeviceHinge? }
-extension View {
-    /// Called once, with no hinge.
-    nonisolated public func onHingeChange(isEnabled: Bool = true, _ action: @escaping (DeviceHingeContext, DeviceHingeContext) -> Void) -> some View {
-        onChange(of: isEnabled, initial: true) { old, new in if new, old == new { action(.init(hinge: nil), .init(hinge: nil)) } }
-    }
-}

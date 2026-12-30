@@ -141,8 +141,10 @@ extension View {
             return value
         }
     }
-    /// Search and the button for the sidebar are only left out where the page itself doesn't add them.
-    nonisolated public func toolbar(removing defaultItemKind: ToolbarDefaultItemKind?) -> some View { transformPreference(BarKey.self) { if defaultItemKind == .title { $0.hidesTitle = true } } }
+    /// Leaves out something that the system adds by itself. A search field stays where the page itself has one.
+    nonisolated public func toolbar(removing defaultItemKind: ToolbarDefaultItemKind?) -> some View {
+        transformPreference(BarKey.self) { if defaultItemKind == .title { $0.hidesTitle = true } else if defaultItemKind == .sidebarToggle { $0.hidesSplitToggle = true } }
+    }
     nonisolated public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View {
         toolbarEntries(content()._entries.list)
     }
