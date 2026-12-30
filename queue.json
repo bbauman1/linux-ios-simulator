@@ -38,7 +38,7 @@
   {
    "pr": 451,
    "branch": "symbols/effects",
-   "sha": "a2be7946267161ca6dd1683f9a1d66b226b3592e",
+   "sha": "8a8ea3832c9cd062640eed07c8a8f594a2e22f09",
    "title": "Symbol effects move the parts of an icon, timed like iOS",
    "since": 1798647457.324744
   },
