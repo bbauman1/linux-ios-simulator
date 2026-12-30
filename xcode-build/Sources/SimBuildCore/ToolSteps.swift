@@ -233,7 +233,7 @@ public enum ToolSteps {
     ///
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
-    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false,
+    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false,
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
@@ -250,7 +250,9 @@ public enum ToolSteps {
             // The compiler answers most questions like one for iOS.
             if keepConditions { return adaptForInterop(text).map(keep) ?? () }
             let shown = showDarwin(text)
-            let conditions = rewritePlatformConditions(shown ?? text) ?? shown
+            // The compiler can't answer this one by itself: see below.
+            let asDevice = hasCamera && isAboutCamera(text)
+            let conditions = rewritePlatformConditions(shown ?? text, answers: [("os", "iOS"), ("targetEnvironment", asDevice ? "none" : "simulator")]) ?? shown
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
@@ -347,6 +349,12 @@ public enum ToolSteps {
         }
         return changed ? lines.joined(separator: "\n") : nil
     }
+
+    /// The file that SIM_CAMERA names, which apps see through a stand-in camera.
+    static let cameraFile: String? = ProcessInfo.processInfo.environment["SIM_CAMERA"].flatMap { ["", "allow", "deny"].contains($0) ? nil : $0 }
+    /// Many apps leave their camera out of simulators with `#if targetEnvironment(simulator)`. While there is one, files that use a
+    /// camera are built as for a device.
+    static func isAboutCamera(_ text: String) -> Bool { text.contains("targetEnvironment(simulator)") && (text.contains("AVCapture") || text.contains("CVMetalTexture")) }
 
     /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has
     /// os_unfair_lock behind that question would lose the lock: we do have it, so the answer in such a file is yes.
@@ -510,7 +518,7 @@ public enum ToolSteps {
 
     // MARK: Files
 
-    private static func jsonString(_ text: String) -> String {
+    static func jsonString(_ text: String) -> String {
         "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 

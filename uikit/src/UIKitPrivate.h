@@ -717,6 +717,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @end
 
 @interface UIApplication ()
+/// The scene of an app that knows nothing of scenes, or nil
+@property (nonatomic, readonly) UIWindowScene *simOwnScene;
 - (void)simWindow:(UIWindow *)window visible:(BOOL)visible;
 - (void)simMakeKey:(UIWindow *)window;
 @property(nonatomic, weak) UIResponder *simFirstResponder;
@@ -741,6 +743,7 @@ extern CGRect SIMWindowBounds(void);
 extern void SIMAdaptPresentations(UIViewController *_Nullable below);
 extern void SIMUnshrink(UIViewController *_Nullable below);
 extern UIInterfaceOrientation SIMOrientation(void);
+extern UIInterfaceOrientation SIMSceneOrientation(void);  // ahead of the windows while the device turns
 extern UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical);
 
 @interface UIView (SIMAnimate)

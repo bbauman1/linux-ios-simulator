@@ -1,11 +1,11 @@
 import Foundation
 
+#if !SIM_OBJC_RUNTIME  // Otherwise compiler/overlay/CoreDataRequests.h has these.
 public enum NSPersistentStoreRequestType: UInt, Sendable { case fetchRequestType = 1, saveRequestType, batchInsertRequestType = 5, batchUpdateRequestType, batchDeleteRequestType }
 open class NSPersistentStoreRequest: NSObject {
   open var affectedStores: [NSPersistentStore]?
   open var requestType: NSPersistentStoreRequestType { .fetchRequestType }
 }
-open class NSPersistentStoreResult: NSObject {}
 public struct NSFetchRequestResultType: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let managedObjectResultType = Self([]), managedObjectIDResultType = Self(rawValue: 1), dictionaryResultType = Self(rawValue: 2), countResultType = Self(rawValue: 4) }
 
@@ -32,6 +32,8 @@ open class NSFetchRequest<ResultType>: _NSFetchRequestBase, NSCopying, @unchecke
     return try context.fetch(self)
   }
 }
+#endif
+open class NSPersistentStoreResult: NSObject {}
 
 public enum NSBatchDeleteRequestResultType: UInt, Sendable { case resultTypeStatusOnly = 0, resultTypeObjectIDs, resultTypeCount }
 public enum NSBatchUpdateRequestResultType: UInt, Sendable { case statusOnlyResultType = 0, updatedObjectIDsResultType, updatedObjectsCountResultType }
