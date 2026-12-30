@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -55,6 +56,13 @@ SR_CLONES void write_over(uint32_t *__restrict to, const uint32_t *__restrict to
         uint32_t even = (d & 0xff00ff) * keep + 0x800080, odd = (d >> 8 & 0xff00ff) * keep + 0x800080;
         even = (even + (even >> 8 & 0xff00ff)) >> 8 & 0xff00ff, odd = (odd + (odd >> 8 & 0xff00ff)) & 0xff00ff00;
         to[x] = s + (even | odd);
+    }
+}
+// The same with the sums of Skia's own way to put a picture over another
+SR_CLONES void blend_over(uint32_t *__restrict to, const uint32_t *__restrict top, int n) {
+    for (int x = 0; x < n; x++) {
+        const uint32_t s = top[x], d = to[x], keep = 256 - (s >> 24);
+        to[x] = s + (((d & 0xff00ff) * keep >> 8 & 0xff00ff) | ((d >> 8 & 0xff00ff) * keep & 0xff00ff00));
     }
 }
 
@@ -157,6 +165,20 @@ public:
         });
     }
     bool empty() const { return small_.empty(); }
+    // The columns of row y outside of which all pixels round to clear ones
+    std::pair<int, int> seen(int y) const {
+        int cy, first = w_, last = -1;
+        float ty;
+        spot(y, top_, y_.cell, h_, cy, ty);
+        const float *a = &small_[((size_t)(n_ - 1) * h_ + cy) * w_];  // the alpha
+        for (int i = 0; i < 2; i++, a += w_) {
+            for (int x = 0; x < first; x++) if (a[x] >= 0.49f) first = x;
+            for (int x = w_ - 1; x > last; x--) if (a[x] >= 0.49f) last = x;
+        }
+        // A cell reaches to the middle of the next one. The first and the last go on to the edges of what was asked for.
+        if (first > last) return {0, 0};
+        return {first == 0 ? INT_MIN : left_ + (first - 1) * x_.cell, last == w_ - 1 ? INT_MAX : left_ + (last + 2) * x_.cell};
+    }
     // Where columns fall between cells
     void place(int left, int n, std::vector<int> &at, std::vector<float> &t) const {
         at.resize(n), t.resize(n);
@@ -208,53 +230,85 @@ struct Mapped {
         return soft;
     }
 };
-// Pixels in `r` of a picture at `at` over its shadow, or of the picture blurred.
-bool put_together(const SkBitmap &in, SkIPoint at, const Mapped &m, const Blurred &soft, const std::optional<SkColor4f> &shade, SkIRect r, SkBitmap *result) {
-    SkBitmap out;
-    if (!out.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return false;
-    const SkIRect source = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height()), from = r.makeOffset(-m.offset.x(), -m.offset.y());
-    const int w = r.width();
-    std::vector<float> between, values((size_t)w * 4), t;
-    std::vector<int> columns;
-    std::array<float, 4> color{};
-    if (shade) {
-        const SkPMColor4f c = shade->premul();
-        color = in.colorType() == kRGBA_8888_SkColorType ? std::array{c.fR, c.fG, c.fB, c.fA} : std::array{c.fB, c.fG, c.fR, c.fA};
-        for (float &v : color) v = std::clamp(v, 0.f, 1.f);
+// A picture over its shadow, or a picture blurred, row by row.
+class Together {
+public:
+    // The picture is at `at`. `r` is what is asked for.
+    Together(const SkBitmap &in, SkIPoint at, const Mapped &m, const Blurred &soft, const std::optional<SkColor4f> &shade, SkIRect r)
+        : in_(in), soft_(soft), r_(r), source_(SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height())), from_(r.makeOffset(-m.offset.x(), -m.offset.y())),
+          shade_(shade.has_value()), values_((size_t)r.width() * 4) {
+        if (shade) {
+            const SkPMColor4f c = shade->premul();
+            color_ = in.colorType() == kRGBA_8888_SkColorType ? std::array{c.fR, c.fG, c.fB, c.fA} : std::array{c.fB, c.fG, c.fR, c.fA};
+            for (float &v : color_) v = std::clamp(v, 0.f, 1.f);
+        }
+        if (!soft.empty()) soft.place(from_.left(), r.width(), columns_, t_);
+        left_ = std::max(r.left(), source_.left()), right_ = std::min(r.right(), source_.right());
     }
-    if (!soft.empty()) soft.place(from.left(), w, columns, t);
-    const int left = std::max(r.left(), source.left()), right = std::min(r.right(), source.right());
-    for (int y = 0; y < r.height(); y++) {
-        uint32_t *to = out.getAddr32(0, y);
-        const int line = r.top() + y;
-        const bool covered = shade && line >= source.top() && line < source.bottom() && left < right;
-        const uint32_t *over = covered ? in.getAddr32(left - source.left(), line - source.top()) : nullptr;
+    // Row y of `r`, counted from its top. Outside of the columns that it returns, which count from the left of `r`, it is clear.
+    // They are left as they are, or cleared if `whole`.
+    std::pair<int, int> row(int y, uint32_t *to, bool whole) {
+        const int w = r_.width(), line = r_.top() + y;
+        const uint32_t *over = nullptr;
         // Under solid pixels, the shadow doesn't matter. Most often they are one piece in the middle.
-        int a = 0, b = covered ? right - left : 0;
-        while (a < b && over[a] >> 24 != 255) a++;
-        while (b > a && over[b - 1] >> 24 != 255) b--;
-        uint32_t all = ~0u;
-        for (int x = a; x < b; x++) all &= over[x];
-        if (a == b || all >> 24 != 255) a = b = 0;
-        const int first = left - r.left() + a, last = left - r.left() + b;
-        auto under = [&](int from_x, int n) {
-            if (n <= 0) return;
-            if (soft.empty()) { std::fill_n(to + from_x, n, 0u); return; }
-            soft.row(from.top() + y, from_x, n, columns, t, between, values.data());
-            if (shade) write_shadow(to + from_x, values.data(), color.data(), n);
-            else write_blurred(to + from_x, values.data(), n);
+        int left = left_ - r_.left(), n = 0, a = 0, b = 0;
+        if (shade_ && line >= source_.top() && line < source_.bottom() && left_ < right_) {
+            over = in_.getAddr32(left_ - source_.left(), line - source_.top());
+            n = right_ - left_;
+            while (n > 0 && over[n - 1] == 0) n--;
+            while (n > 0 && *over == 0) over++, left++, n--;
+            b = n;
+            while (a < b && over[a] >> 24 != 255) a++;
+            while (b > a && over[b - 1] >> 24 != 255) b--;
+            uint32_t all = ~0u;
+            for (int x = a; x < b; x++) all &= over[x];
+            if (all >> 24 != 255) a = b = 0;
+        }
+        // Where there is something
+        int first = left, last = left + n;
+        std::pair<int, int> shadow = {0, 0};
+        if (!soft_.empty()) {
+            auto [from, end] = soft_.seen(from_.top() + y);
+            shadow = {std::clamp(from, from_.left(), from_.right()) - from_.left(), std::clamp(end, from_.left(), from_.right()) - from_.left()};
+        }
+        if (shadow.first < shadow.second) first = n ? std::min(first, shadow.first) : shadow.first, last = n ? std::max(last, shadow.second) : shadow.second;
+        if (whole) std::fill_n(to, w, 0u);
+        else std::fill(to + first, to + last, 0u);
+        auto under = [&](int x, int end) {
+            x = std::max(x, shadow.first), end = std::min(end, shadow.second);
+            if (x >= end) return;
+            soft_.row(from_.top() + y, x, end - x, columns_, t_, between_, values_.data());
+            if (shade_) write_shadow(to + x, values_.data(), color_.data(), end - x);
+            else write_blurred(to + x, values_.data(), end - x);
         };
         if (a == b) {
             under(0, w);
-            if (covered) write_over(to + left - r.left(), over, right - left);
+            if (n) write_over(to + left, over, n);
         } else {
-            under(0, first);
-            under(last, w - last);
-            std::copy(over + a, over + b, to + first);
-            write_over(to + left - r.left(), over, a);
-            write_over(to + last, over + b, right - left - b);
+            under(0, left + a);
+            under(left + b, w);
+            std::copy(over + a, over + b, to + left + a);
+            write_over(to + left, over, a);
+            write_over(to + left + b, over + b, n - b);
         }
+        return {first, last};
     }
+
+private:
+    const SkBitmap &in_;
+    const Blurred &soft_;
+    SkIRect r_, source_, from_;
+    bool shade_;
+    int left_, right_;
+    std::array<float, 4> color_{};
+    std::vector<float> between_, values_, t_;
+    std::vector<int> columns_;
+};
+bool put_together(const SkBitmap &in, SkIPoint at, const Mapped &m, const Blurred &soft, const std::optional<SkColor4f> &shade, SkIRect r, SkBitmap *result) {
+    SkBitmap out;
+    if (!out.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return false;
+    Together rows(in, at, m, soft, shade, r);
+    for (int y = 0; y < r.height(); y++) rows.row(y, out.getAddr32(0, y), true);
     out.setImmutable();
     *result = out;
     return true;
@@ -329,6 +383,28 @@ public:
         : SkImageFilter_Base(nullptr, 0), image_(std::move(image)), in_(in), at_(at), m_(m), color_(color), area_(area),
           soft_(in, at, area.makeOffset(-m.offset.x(), -m.offset.y()), m.sx, m.sy, color ? 1 : 4) {}
     SkRect computeFastBounds(const SkRect &) const override { return SkRect::Make(area_); }
+    // Straight into the canvas's pixels, without a layer and a picture in between. False if that isn't possible.
+    bool draw(SkCanvas *c, SkIRect r) const {
+        SkImageInfo info;
+        size_t stride;
+        SkIPoint corner;
+        if (!c->isClipRect()) return false;
+        const SkMatrix m = c->getLocalToDeviceAs3x3();
+        auto *pixels = (uint8_t *)c->accessTopLayerPixels(&info, &stride, &corner);
+        if (!pixels || info.colorType() != in_.colorType() || !m.isTranslate() || !SkScalarIsInt(m.getTranslateX()) || !SkScalarIsInt(m.getTranslateY())) return false;
+        const SkIPoint o = {(int)m.getTranslateX(), (int)m.getTranslateY()};
+        // `corner` is the layer's place on the canvas, and so is the clip.
+        SkIRect clip = c->getDeviceClipBounds();
+        if (!clip.intersect(SkIRect::MakeXYWH(corner.x(), corner.y(), info.width(), info.height()))) return true;
+        if (!r.intersect(area_) || !r.intersect(clip.makeOffset(-o))) return true;
+        Together rows(in_, at_, m_, soft_, color_, r);
+        std::vector<uint32_t> row(r.width());
+        for (int y = 0; y < r.height(); y++) {
+            const auto [from, end] = rows.row(y, row.data(), false);
+            blend_over((uint32_t *)(pixels + (size_t)(r.top() + y + o.y() - corner.y()) * stride) + (r.left() + o.x() - corner.x()) + from, row.data() + from, end - from);
+        }
+        return true;
+    }
 
 private:
     using Box = skif::LayerSpace<SkIRect>;
@@ -519,6 +595,7 @@ sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk
     if (!seen.intersect(mapped.spread(SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height()), soft->color_.has_value()))) seen.setEmpty();
     return sk_make_sp<PreparedFilter>(std::move(image), in, at, mapped, soft->color_, seen);
 }
+bool draw_prepared(SkCanvas *c, const SkImageFilter *f, SkIRect r) { return static_cast<const PreparedFilter *>(f)->draw(c, r); }
 bool is_soft(const SkImageFilter *f) { return f && f->getTypeName() && !std::strcmp(f->getTypeName(), "SrSoftFilter") && !f->getInput(0); }
 std::array<float, 9> soft_numbers(const SkImageFilter *f) {
     auto *s = static_cast<const SoftFilter *>(f);

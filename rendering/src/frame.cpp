@@ -110,6 +110,16 @@ struct Whole final : SkDrawable {
     sk_sp<SkPicture> onMakePictureSnapshot() override { return picture; }
 };
 bool is_whole(SkDrawable *d) { return d->getTypeName() && !std::strcmp(d->getTypeName(), "SrWhole"); }
+// Something soft that is worked out already
+struct Prepared final : SkDrawable {
+    sk_sp<SkImageFilter> filter;
+    SkIRect area;
+    SkPaint paint;
+    const char *getTypeName() const override { return "SrPrepared"; }
+    SkRect onGetBounds() override { return SkRect::Make(area); }
+    void onDraw(SkCanvas *c) override { if (!draw_prepared(c, filter.get(), area)) c->drawRect(SkRect::Make(area), paint); }
+};
+bool is_prepared(SkDrawable *d) { return d->getTypeName() && !std::strcmp(d->getTypeName(), "SrPrepared"); }
 
 // The filter for shaders uses all cores itself, and works on the whole area at once.
 bool has_shader(const SkImageFilter *f) {
@@ -133,7 +143,7 @@ public:
 
 private:
     SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { found |= needs_all(rec) || blurs(rec); return SkNWayCanvas::getSaveLayerStrategy(rec); }
-    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { if (is_whole(d)) found |= in(((Whole *)d)->picture.get()); else found = true; }
+    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { if (is_whole(d)) found |= in(((Whole *)d)->picture.get()); else found |= !is_prepared(d); }
     void onDrawPicture(const SkPicture *p, const SkMatrix *, const SkPaint *) override { p->playback(this); }
     void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &, const SkSamplingOptions &s, const SkPaint *, SrcRectConstraint) override { images |= is_whole_image(i, from, s); }
     void onDrawRect(const SkRect &r, const SkPaint &p) override { images |= is_large_gradient(p, SkRect::MakeWH(1e4f, 1e4f)) && !r.isEmpty(); }
@@ -236,9 +246,10 @@ public:
     void flush() {
         if (layers_) return;  // comes when the layer is complete
         removeAll();
-        sk_sp<SkPicture> p;
-        { TRACE(finish, "finish the recording"); p = recorder_.finishRecordingAsPicture(); }
-        if (p) play(p);
+        // As a drawable, because a picture would hold only the calls that a Prepared makes, not itself.
+        sk_sp<SkDrawable> p;
+        { TRACE(finish, "finish the recording"); p = recorder_.finishRecordingAsDrawable(); }
+        if (p) play(p.get(), *drawn_.all);
         start();
     }
     bool in_layer() const { return layers_ > 0; }
@@ -257,16 +268,15 @@ private:
         to->setMatrix(closing_ ? closing_->matrix : this->getLocalToDevice());
     }
     void start() {
-        SkRTreeFactory bounds;
-        SkCanvas *c = recorder_.beginRecording(SkRect::MakeIWH(surface_->width(), surface_->height()), &bounds);
+        SkCanvas *c = recorder_.beginRecording(SkRect::MakeIWH(surface_->width(), surface_->height()), &drawn_);
         replay(c, true);
         addCanvas(c);
     }
     void push(bool layer) { levels_.push_back({this->getLocalToDevice(), clips_.size(), layer}); }
 
     // ---- playing
-    void play(const sk_sp<SkPicture> &p) {
-        SkIRect area = p->cullRect().roundOut();
+    void play(SkDrawable *p, const SkRect &drawn) {
+        SkIRect area = drawn.roundOut();
         if (!area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) return;
         {
         TRACE(pixels, "new pixels");
@@ -278,16 +288,16 @@ private:
         // Strips have fixed places, so that the number of cores can't change a pixel.
         constexpr int kStrip = 192;
         const int first = area.top() / kStrip, last = (area.bottom() - 1) / kStrip;
-        if (first == last || !surface_->peekPixels(&all)) { surface_->getCanvas()->drawPicture(p); return; }
+        if (first == last || !surface_->peekPixels(&all)) { p->draw(surface_->getCanvas()); return; }
         const SkSurfaceProps props = surface_->props();
-        TRACE(trace, "%d calls in %d strips, %d x %d", p->approximateOpCount(true), last - first + 1, area.width(), area.height());
+        TRACE(trace, "%d strips, %d x %d", last - first + 1, area.width(), area.height());
         in_parallel(last - first + 1, [&](int i) {
             auto strip = SkSurfaces::WrapPixels(all, &props);
             SkCanvas *c = strip->getCanvas();
             c->clipRect(SkRect::MakeLTRB((float)area.left(), (float)((first + i) * kStrip), (float)area.right(), (float)((first + i + 1) * kStrip)));
-            p->playback(c);
+            p->draw(c);
         });
-        if (Trace::with_calls() && trace.so_far() * 4 > Trace::limit()) trace.list_calls(p.get(), surface_->width(), surface_->height());
+        if (Trace::with_calls() && trace.so_far() * 4 > Trace::limit()) trace.list_calls(p, surface_->width(), surface_->height());
     }
     // With all pixels in reach, and everything before it drawn.
     void read(const std::function<void(SkCanvas *)> &draw) {
@@ -406,7 +416,13 @@ private:
                 paint.setImageFilter(done);
                 c->setMatrix(SkM44());
                 const SkIRect all = done->computeFastBounds({}).roundOut();
-                auto part = [&](SkIRect r) { if (r.intersect(all)) c->drawRect(SkRect::Make(r), paint); };
+                auto part = [&](SkIRect r) {
+                    if (!r.intersect(all)) return;
+                    if (!paint.isSrcOver() || paint.getAlpha() != 255 || paint.getColorFilter()) { c->drawRect(SkRect::Make(r), paint); return; }
+                    auto d = sk_make_sp<Prepared>();
+                    d->filter = done, d->area = r, d->paint = paint;
+                    c->drawDrawable(d.get());
+                };
                 if (!SkIRect::Intersects(middle, all)) { part(all); return; }
                 part(SkIRect::MakeLTRB(all.left(), all.top(), all.right(), middle.top()));
                 part(SkIRect::MakeLTRB(all.left(), middle.top(), middle.left(), middle.bottom()));
@@ -431,6 +447,12 @@ private:
             c->restore();
         };
         if ((outer_.needs_all && !shaded) || (alone_ && !image && !shaded)) { read(draw); return; }
+        if (done) {
+            main->save();
+            draw(main);
+            main->restore();
+            return;
+        }
         SkPictureRecorder all;
         SkRTreeFactory bounds;
         draw(all.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &bounds));
@@ -522,6 +544,8 @@ private:
         if (is_whole(d)) {
             if (layers_) alone_ |= Search::in(((Whole *)d)->picture.get());
             Base::onDrawDrawable(d, m);
+        } else if (is_prepared(d)) {
+            Base::onDrawDrawable(d, m);
         } else if (!layers_ && d->getTypeName() && !std::strcmp(d->getTypeName(), "SkRecordedDrawable")) {
             d->draw(this, m);  // a recording with something that reads pixels in it
         } else if (layers_) {
@@ -534,7 +558,7 @@ private:
 
     sk_sp<SkSurface> surface_;
     SkPictureRecorder recorder_, layer_;
-    KnownBounds contents_;  // of layer_
+    KnownBounds drawn_, contents_;  // of recorder_ and layer_
     std::vector<Clip> clips_;
     std::vector<Level> levels_;
     int layers_ = 0;

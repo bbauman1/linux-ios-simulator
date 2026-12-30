@@ -2210,6 +2210,39 @@ static void plus_darker() {
     CHECK(is(p.at(15, 20), 142, 0, 0)); CHECK(is(p.at(25, 20), 127, 59, 48)); CHECK(is(p.at(5, 20), 255, 59, 48));
     sr_release(root);
 }
+static void direct_shadows() {
+    // A soft shadow or blur goes straight into the picture's pixels. Under a round clip it goes through a layer. Both look the same.
+    // `kind` 0: a solid card, 1: a frame, 2: a half clear card, 3: a blurred layer. All of them cross strips and the screen's edge.
+    for (int kind = 0; kind < 4; kind++) for (int clear = 0; clear < 2; clear++) {
+        Pixels got[2];
+        for (int round = 0; round < 2; round++) {
+            SrLayer *root = box({{0, 0}, {300, 500}}, none), *group = box({{0, 0}, {300, 500}}, clear ? none : SrColor{.8, .9, 1, 1}, root);
+            if (round) sr_layer_set_number(group, SR_CORNER_RADIUS, 12), sr_layer_set_number(group, SR_MASKS_TO_BOUNDS, 1);
+            for (int i = 0; i < 5; i++) box({{0, i * 100.}, {300, 30}}, {i / 5., .3, 1 - i / 5., .7}, group);
+            SrLayer *card = box({{-30, 60}, {250, 400}}, kind == 1 ? none : SrColor{.9, .5, .2, kind == 2 ? .5 : 1}, group);
+            sr_layer_set_number(card, SR_CORNER_RADIUS, 30);
+            if (kind == 1) sr_layer_set_number(card, SR_BORDER_WIDTH, 2);
+            if (kind == 3) sr_layer_set_number(card, SR_BLUR_RADIUS, 14);
+            else sr_layer_set_number(card, SR_SHADOW_OPACITY, .6), sr_layer_set_number(card, SR_SHADOW_RADIUS, 18);
+            box({{40, 40}, {60, 200}}, {.1, .6, .3, 1}, card);
+            SrSurface *s = sr_surface_create(300, 500, 3);
+            sr_surface_render(s, root, 0, none);
+            SrImage *copy = sr_surface_copy_image(s);
+            got[round] = read(copy);
+            sr_release(copy); sr_release(s); sr_release(root);
+        }
+        int worst = 0, apart = 0;  // on the card's round corners, a few smoothed pixels differ more
+        for (int y = 0; y < got[0].h; y++) for (int x = 0; x < got[0].w; x++) {
+            const int dx = std::min(x, got[0].w - 1 - x), dy = std::min(y, got[0].h - 1 - y);
+            if (dx < 40 && dy < 40) continue;  // the clip's corners
+            int most = 0;
+            for (int c = 0; c < 4; c++) most = std::max(most, std::abs(got[0].at(x, y)[c] - got[1].at(x, y)[c]));
+            worst = std::max(worst, most), apart += most > 2;
+        }
+        if (worst > 8 || apart > 20) printf("direct_shadows kind %d clear %d: %d, %d pixels\n", kind, clear, worst, apart);
+        CHECK(worst <= 8 && apart <= 20);
+    }
+}
 static void kept_layers() {
     // A page with glass, a material and a shadow slides: its finished picture is moved along. Once the page rests, it looks like
     // one that has never moved. `kind` 0: solid, 1: only a frame, 2: a recorded page with a masked material.
@@ -2384,7 +2417,7 @@ static void anchors_in_front() {
 }
 int main() {
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front();
+    plus_darker(); direct_shadows(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
