@@ -247,4 +247,10 @@ import Testing
             #expect(host.labels.contains("Row 2 dark") && count.rows > before)
         }
     }
+    @Test func textsTakeAFormatter() {
+        let days = DateFormatter(); days.dateFormat = "yyyy-MM-dd"; days.timeZone = TimeZone(identifier: "UTC")
+        let percent = NumberFormatter(); percent.numberStyle = .percent; percent.locale = Locale(identifier: "en_US")
+        let host = phone(VStack { Text(Date(timeIntervalSince1970: 0), formatter: days); Text(NSNumber(value: 0.5), formatter: percent) })
+        #expect(host.frame(label: "1970-01-01") != nil && host.frame(label: "50%") != nil)
+    }
 }
