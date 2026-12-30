@@ -34,6 +34,13 @@
    "sha": "6614f0b0eb8156899632d22a1e7463dfb0dcbd69",
    "title": "Draw frames straight into the memory that the viewer reads",
    "since": 1798631162.5289059
+  },
+  {
+   "pr": 378,
+   "branch": "rendering/engine",
+   "sha": "bb9296a352a49435ac444e5704d8abe2cad8144a",
+   "title": "Draw frames on the engine's own thread, and blurs in something that fades",
+   "since": 1798631167.1133652
   }
  ],
  "refused": {},
