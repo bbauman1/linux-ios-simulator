@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000067,
+   "branch": "glass/speed",
+   "sha": "0fcb957fd7eccc81883f03be8e86fd2eb5373e2d",
+   "title": "SwiftUI: glass flows between the pieces of a container, shapes in Swift 6 apps, background extension",
+   "body": "In a `GlassEffectContainer`, glass now flows the way it does on iOS 27.2. Until now a row of buttons that opened simply faded in.\n\n- **Rows that open**: new glass comes out of the piece next to it, stays joined to it by a neck, lets go and overshoots a little. It goes back the same way. The piece it comes out of swells for a moment.\n- **`glassEffectID`**: a view that takes the place of another with the same ID in the same namespace turns into it, as one shape. What was on it moves along and blurs away. Before, the ID did nothing.\n- **Pieces further away than the container's spacing** fade in where they stand.\n- Glass inside a `clipShape` that cuts nothing off can merge with its neighbours.\n- With the default animation, glass moves on Apple's livelier spring. An animation that the app chooses is used as it is.\n- **Search field**: the gray field that folds away while scrolling is 42 points tall until someone searches, and 44 afterwards. Ours was always 44, so everything below sat 2 points too low.\n\nThe new page `-page flow` in `14-glass-swiftui` shows all four cases, with captures of Apple's simulator. The clip was compared frame by frame. The stills differ in 1.0 and 1.5% of the pixels, and the pages with search went from over 5% to about 1.3%. Drawing a frame takes 7 to 13 ms while the glass flows (iPhone 17, four cores, release build).\n\nKnown differences: in a row of `.glass` buttons, Apple's second button leaves the first one a little later than ours, and a symbol that changes on a button changes at once.\n\nAlso in this change, found with an open source app that shows the iOS 26 features:\n\n- **Custom shapes and geometry effects** compile in apps whose code belongs to the main actor by default and that use Swift 6, as new Xcode projects do. Before, every `struct X: Shape` failed there. `scripts/isolation-check.swift` holds what must compile in that mode; `embedded-check.sh` checks it.\n- **`safeAreaInset(edge: .leading)`** and `.trailing`, and the same for `safeAreaBar`.\n- **`backgroundExtensionEffect`** mirrors and blurs a view into the safe area around it, also in a scroll view under a title bar. The strength of the blur is not measured yet. Test pages for it and for the section index are in `14-glass-swiftui`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798673863.857557
+  },
+  {
    "pr": 475,
    "branch": "apps/untried-swiftui",
    "sha": "639127805c3377952c060ad44df30b8b53c51138",
@@ -53,8 +61,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798673844.6043382,
-  "beat": 1798673844.6043382
+  "since": 1798673866.468961,
+  "beat": 1798673866.4689612
  },
  "limit": 8,
  "runs": [
@@ -322,7 +330,7 @@
   1000055,
   1000044
  ],
- "last": 1000066,
+ "last": 1000067,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
@@ -368,7 +376,6 @@
  "clashed": [
   "ipad/look-27",
   "uikit/core",
-  "frameworks/system-modules",
-  "glass/speed"
+  "frameworks/system-modules"
  ]
 }
