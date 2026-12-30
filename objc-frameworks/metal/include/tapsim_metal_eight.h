@@ -1,4 +1,4 @@
-// Runs SwiftUI's shader effects eight pixels at a time. Once in every library that has any; metalc adds it.
+// Runs SwiftUI's shader effects and fragment functions eight pixels at a time. Once in every library that has any; metalc adds it.
 #pragma once
 #include "tapsim_shader.h"
 typedef void (*TMEight)(const TMEffectSpan *, volatile int *, float *);  // goes on from pixel *done, and counts there
@@ -29,4 +29,51 @@ extern "C" void tm_rows(TMEight f, TMOrdinary one, const TMEffectSpan *s, float 
   const int rest = done;
   if (s->count >= 8 && missed < 4) { done = s->count - 8; if (together(f, s, &done, out)) return; }
   ordinary(rest, s->count - rest);
+}
+
+typedef void (*TMEightFragments)(const TMArguments *, const TMSpan *, volatile int *, float *, uint8_t *, bool quads);
+typedef void (*TMOrdinaryFragments)(const TMArguments *, const TMSpan *, float *, float *, uint8_t *);
+__attribute__((noinline)) static bool together(TMEightFragments f, const TMArguments *a, const TMSpan *s, volatile int *done, float *colors, uint8_t *live, bool quads) {
+  if (__builtin_setjmp(tm_back)) return false;
+  f(a, s, done, colors, live, quads);
+  return true;
+}
+// The same for a row of a triangle, which has at most 128 pixels
+extern "C" void tm_fragments(TMEightFragments f, TMOrdinaryFragments one, const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live, bool quads) {
+  auto ordinary = [&](int i, int n) {
+    uint8_t only[128] = {};
+    __builtin_memcpy(only + i, live + i, n);
+    one(a, s, colors, depths, only);
+    __builtin_memcpy(live + i, only + i, n);
+  };
+  volatile int done = 0;
+  int last = -64, missed = 0;
+  while (done + 8 <= s->count && !together(f, a, s, &done, colors, live, quads)) {
+    const int i = done;
+    missed = i - last < 32 ? missed + 1 : 0;
+    const int n = missed < 4 ? 8 : s->count - i;
+    ordinary(i, n);
+    last = i + n, done = i + n;
+  }
+  if (done >= s->count) return;
+  const int rest = done;
+  if (s->count >= 8 && missed < 4) { done = s->count - 8; if (together(f, a, s, &done, colors, live, quads)) return; }
+  ordinary(rest, s->count - rest);
+}
+
+typedef void (*TMEightThreads)(const TMArguments *, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *);
+__attribute__((noinline)) static bool together(TMEightThreads f, const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *done) {
+  if (__builtin_setjmp(tm_back)) return false;
+  f(a, group, size, groups, threads, p, at, count, done);
+  return true;
+}
+// One row of a threadgroup, whose first thread is number `first`. Returns how many threads have run: the rest, less than eight, is left.
+extern "C" uint32_t tm_threads8(TMEightThreads f, void (*one)(void *, uint32_t), void *context, const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t first, uint32_t count) {
+  volatile int done = 0;
+  while (done + 8 <= (int)count && !together(f, a, group, size, groups, threads, p, at, count, &done)) {
+    const int i = done;
+    for (int k = 0; k < 8; k++) one(context, first + i + k);
+    done = i + 8;
+  }
+  return done;
 }
