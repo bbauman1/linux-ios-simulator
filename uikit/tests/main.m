@@ -5108,6 +5108,146 @@ static BOOL Finishes(void (^start)(void (^)(BOOL))) {
 @implementation Runs
 - (void)go:(id)s { got = s; }
 @end
+@interface UICalendarView (Test)
+- (void)simTap:(NSDate *)d;
+- (BOOL)simCan:(NSDate *)d;
+- (NSDateComponents *)simFind:(NSDate *)d;
+@end
+@interface Weeks : NSObject <UICalendarSelectionWeekOfYearDelegate> { @public NSDateComponents *got; int calls; } @end
+@implementation Weeks
+- (void)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)s didSelectWeekOfYear:(NSDateComponents *)w { got = w; calls++; }
+- (BOOL)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)s canSelectWeekOfYear:(NSDateComponents *)w { return w.weekOfYear != 2; }
+@end
+@interface OldSheets : NSObject <UIActionSheetDelegate>
+@end
+@implementation OldSheets { @public NSInteger clicked, gone; }
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)i { clicked = i; }
+- (void)actionSheet:(UIActionSheet *)s didDismissWithButtonIndex:(NSInteger)i { gone = i; }
+@end
+static void TestOlderNames(void) {
+  UIView *root = FreshRoot();
+  OldSheets *d = [OldSheets new];
+  d->clicked = d->gone = -1;
+  UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"Photo" delegate:d cancelButtonTitle:@"Cancel" destructiveButtonTitle:@"Delete" otherButtonTitles:@"Share", @"Copy", nil];
+  CHECK(s.numberOfButtons == 4 && s.destructiveButtonIndex == 0 && s.firstOtherButtonIndex == 1 && s.cancelButtonIndex == 3);
+  [s showInView:root];
+  SIMHostAdvance(1);
+  CHECK(s.visible);
+  SIMHostTap(Center(@"Copy"));
+  SIMHostAdvance(1);
+  CHECK(d->clicked == 2 && d->gone == 2 && !s.visible);
+  UIMutableUserNotificationAction *a = [UIMutableUserNotificationAction new];
+  a.identifier = @"yes"; a.title = @"Yes"; a.destructive = YES;
+  UIMutableUserNotificationCategory *c = [UIMutableUserNotificationCategory new];
+  c.identifier = @"ask"; [c setActions:@[ a ] forContext:UIUserNotificationActionContextDefault];
+  a.title = @"No";  // the category has its own copy
+  [UIApplication.sharedApplication registerUserNotificationSettings:[UIUserNotificationSettings settingsForTypes:UIUserNotificationTypeAlert categories:[NSSet setWithObject:c]]];
+  UIUserNotificationSettings *now = UIApplication.sharedApplication.currentUserNotificationSettings;
+  UIUserNotificationAction *kept = [now.categories.anyObject actionsForContext:UIUserNotificationActionContextDefault].firstObject;
+  CHECK(now.types == UIUserNotificationTypeAlert && [kept.title isEqual:@"Yes"] && kept.destructive);
+  UIButton *b = [UIButton new];
+  b.toolTip = @"Help";
+  CHECK([b.toolTipInteraction.defaultToolTip isEqual:@"Help"] && b.interactions.count == 1);
+  b.toolTip = nil;
+  CHECK(!b.toolTipInteraction);
+  // Wide views keep their text readable.
+  UIView *wide = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 1000, 100)], *in = [UIView new];
+  wide.insetsLayoutMarginsFromSafeArea = NO; wide.layoutMargins = UIEdgeInsetsMake(8, 20, 8, 20);
+  [root addSubview:wide]; [wide addSubview:in];
+  in.translatesAutoresizingMaskIntoConstraints = NO;
+  UILayoutGuide *g = [wide layoutGuideForLayoutRegion:[UIViewLayoutRegion readableContentLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisNone]];
+  CHECK(g == wide.readableContentGuide);
+  [NSLayoutConstraint activateConstraints:@[ [in.leadingAnchor constraintEqualToAnchor:g.leadingAnchor], [in.trailingAnchor constraintEqualToAnchor:g.trailingAnchor], [in.topAnchor constraintEqualToAnchor:g.topAnchor], [in.bottomAnchor constraintEqualToAnchor:g.bottomAnchor] ]];
+  [wide layoutIfNeeded];
+  NEAR(in.frame.origin.x, 164, 0.01); NEAR(in.frame.size.width, 672, 0.01); NEAR(in.frame.size.height, 84, 0.01);
+  NEAR([wide edgeInsetsForLayoutRegion:[UIViewLayoutRegion marginsLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisNone]].left, 20, 0.001);
+  // A view that reaches into its superview's margins can keep them.
+  UIView *inner = [[UIView alloc] initWithFrame:CGRectMake(5, 0, 995, 100)];
+  inner.insetsLayoutMarginsFromSafeArea = NO; inner.layoutMargins = UIEdgeInsetsZero;
+  [wide addSubview:inner];
+  UIViewLayoutRegion *margins = [UIViewLayoutRegion marginsLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisNone];
+  NEAR([inner edgeInsetsForLayoutRegion:margins].left, 0, 0.001);
+  inner.preservesSuperviewLayoutMargins = YES;
+  CHECK(UIEdgeInsetsEqualToEdgeInsets([inner edgeInsetsForLayoutRegion:margins], UIEdgeInsetsMake(8, 15, 8, 20)));
+}
+static void TestSliding(void) {
+  UIView *root = FreshRoot(), *a = Block(root, 100, 100, 100);
+  UIDynamicAnimator *m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  UIAttachmentBehavior *rail = [UIAttachmentBehavior slidingAttachmentWithItem:a attachmentAnchor:a.center axisOfTranslation:CGVectorMake(0, 2)];
+  CHECK(rail.attachedBehaviorType == UIAttachmentBehaviorTypeAnchor && UIFloatRangeIsInfinite(rail.attachmentRange));
+  CGPoint from = a.center;
+  rail.attachmentRange = UIFloatRangeMake(-50, 120);
+  UIPushBehavior *side = [[UIPushBehavior alloc] initWithItems:@[ a ] mode:UIPushBehaviorModeContinuous];
+  side.pushDirection = CGVectorMake(3, 0); [side setTargetOffsetFromCenter:UIOffsetMake(0, 20) forItem:a];
+  __block CGFloat off = 0, turned = 0;
+  rail.action = ^{ off = MAX(off, fabs(a.center.x - from.x)); turned = MAX(turned, fabs(atan2(a.transform.b, a.transform.a))); };
+  [m addBehavior:rail]; [m addBehavior:side]; [m addBehavior:[[UIGravityBehavior alloc] initWithItems:@[ a ]]];
+  SIMHostAdvance(0.3);
+  CHECK(a.center.y > from.y + 20);  // it falls along the rail
+  SIMHostAdvance(2);
+  CHECK(off < 2 && turned < 0.05);
+  NEAR(a.center.y, from.y + 120, 2);
+  [m removeAllBehaviors];
+}
+// Fonts that iOS has and this machine doesn't keep the name they were asked for.
+static void TestFontNames(void) {
+  UIFont *g = [UIFont fontWithName:@"Georgia" size:18];
+  CHECK([g.fontName isEqual:@"Georgia"]);
+  CHECK([[g fontWithSize:20].fontName isEqual:@"Georgia"] && [g fontWithSize:20].pointSize == 20);
+  CHECK([[UIFont fontWithDescriptor:g.fontDescriptor size:0].fontName isEqual:@"Georgia"]);
+  CHECK([[UIFontDescriptor fontDescriptorWithName:@"Georgia" size:9].postscriptName isEqual:@"Georgia"]);
+  UIFont *bold = [UIFont fontWithDescriptor:[g.fontDescriptor fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] size:0];
+  CHECK((bold.fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold) && ![bold.fontName isEqual:@"Georgia"]);
+  UIFont *other = [UIFont fontWithDescriptor:[g.fontDescriptor fontDescriptorWithFamily:@"Menlo"] size:0];
+  CHECK(![other.fontName isEqual:@"Georgia"]);
+}
+static void TestWeeks(void) {
+  UICalendarView *v = [[UICalendarView alloc] initWithFrame:CGRectMake(0, 0, 320, 400)];
+  NSCalendar *c = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
+  c.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0]; c.firstWeekday = 2; c.minimumDaysInFirstWeek = 4;
+  v.calendar = c; v.timeZone = c.timeZone;
+  Weeks *w = [Weeks new];
+  UICalendarSelectionWeekOfYear *s = [[UICalendarSelectionWeekOfYear alloc] initWithDelegate:w];
+  v.selectionBehavior = s;
+  NSDate *(^day)(NSInteger, NSInteger, NSInteger) = ^NSDate *(NSInteger y, NSInteger m, NSInteger d) { NSDateComponents *p = [NSDateComponents new]; p.year = y; p.month = m; p.day = d; return [c dateFromComponents:p]; };
+  [v simTap:day(2025, 12, 30)];  // week 1 of 2026 runs from 29 December to 4 January
+  CHECK(w->calls == 1 && w->got.weekOfYear == 1 && w->got.yearForWeekOfYear == 2026, "%@", w->got);
+  CHECK([v simFind:day(2025, 12, 29)] && [v simFind:day(2026, 1, 4)] && ![v simFind:day(2025, 12, 28)] && ![v simFind:day(2026, 1, 5)]);
+  [v simTap:day(2026, 1, 2)];
+  CHECK(w->calls == 1 && ![v simCan:day(2026, 1, 6)] && [v simCan:day(2026, 1, 13)]);
+  s.selectedWeekOfYear = nil;
+  CHECK(![v simFind:day(2026, 1, 1)]);
+}
+// The usual way to make a picture as wide as its text.
+@interface WidePicture : NSTextAttachment { @public CGRect line; NSUInteger index; __weak NSTextContainer *box; } @end
+@implementation WidePicture
+- (CGRect)attachmentBoundsForTextContainer:(NSTextContainer *)c proposedLineFragment:(CGRect)r glyphPosition:(CGPoint)p characterIndex:(NSUInteger)i {
+  line = r; index = i; box = c;
+  return CGRectMake(0, 0, r.size.width - 2 * c.lineFragmentPadding, (r.size.width - 2 * c.lineFragmentPadding) / 2);
+}
+@end
+static void TestWidePictures(void) {
+  WidePicture *a = [WidePicture new];
+  a.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(400, 200)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.redColor setFill]; [c fillRect:CGRectMake(0, 0, 400, 200)]; }];
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:@"ab\n" attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:17]}];
+  [s appendAttributedString:[NSAttributedString attributedStringWithAttachment:a]];
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, 210, 400)];
+  t.attributedText = s;
+  [t layoutIfNeeded];
+  CGRect r = [t.layoutManager boundingRectForGlyphRange:NSMakeRange(3, 1) inTextContainer:t.textContainer];
+  CHECK(a->line.size.width == 210 && a->index == 3 && a->box == t.textContainer && fabs(r.size.width - 200) < 0.5 && r.size.height >= 100, "%@ %@ %lu", NSStringFromCGRect(a->line), NSStringFromCGRect(r), (unsigned long)a->index);
+  t.frame = CGRectMake(0, 0, 110, 400);
+  [t layoutIfNeeded];
+  r = [t.layoutManager boundingRectForGlyphRange:NSMakeRange(3, 1) inTextContainer:t.textContainer];
+  CHECK(fabs(r.size.width - 100) < 0.5, "%@", NSStringFromCGRect(r));
+  UILabel *l = [UILabel new];
+  l.numberOfLines = 0; l.attributedText = s;
+  CGSize z = [l sizeThatFits:CGSizeMake(120, 1000)];
+  CHECK(a->line.size.width == 120 && z.height > 75 && z.height < 95 && z.width <= 120.5, "%@", NSStringFromCGSize(z));
+  t.textContainer.exclusionPaths = @[ [UIBezierPath bezierPathWithRect:CGRectMake(80, 0, 30, 10)] ];  // lines one by one
+  [t.layoutManager ensureLayoutForTextContainer:t.textContainer];
+  CHECK(a->index == 3 && a->box == t.textContainer, "%lu", (unsigned long)a->index);
+}
 static void TestRareNames(void) {
   UIMutableApplicationShortcutItem *m = [[UIMutableApplicationShortcutItem alloc] initWithType:@"new" localizedTitle:@"New"];
   UIApplicationShortcutItem *was = [m copy];
@@ -7665,6 +7805,11 @@ int main(int argc, char **argv) {
     TestDrawingState();
     TestSeparators(dir);
     TestRareNames();
+    TestFontNames();
+    TestOlderNames();
+    TestSliding();
+    TestWeeks();
+    TestWidePictures();
     TestPrinting();
     TestDocuments();
     TestTicksAndBadges(dir);

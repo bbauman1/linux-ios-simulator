@@ -283,6 +283,15 @@ private struct Resizing: View {
         #expect(host.element(label: "Home page") != nil)
     }
     /// Measured on iOS 27.2: with a menu open, the bar above the keyboard is 27 points lower and the letters are small.
+    @Test func slidersTurnGrayBehindAlertsAndTextDoesNot() throws {
+        var env = EnvironmentValues()
+        env.systemVersion = 27
+        let blue = TintShapeStyle().paint(in: env)
+        #expect(ControlTintShapeStyle().paint(in: env) == blue)
+        env.areControlsDimmed = true
+        #expect(ControlTintShapeStyle().paint(in: env) == .color(Color.adaptive(0x999999, 0x7B7B7B).resolve(in: env)))
+        #expect(TintShapeStyle().paint(in: env) == blue)
+    }
     @Test func menusLowerTheKeyboard() throws {
         struct V: View {
             @State private var text = ""

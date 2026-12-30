@@ -155,6 +155,8 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     case color(Color.Resolved)
     case linear([Stop], UnitPoint, UnitPoint)
     case radial([Stop], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat)
+    /// The radii are parts of the width and the height.
+    case elliptical([Stop], center: UnitPoint, start: CGSize, end: CGSize)
     case angular([Stop], center: UnitPoint, start: Double, end: Double)
     /// The blurred backdrop. The first value is the thickness, 0 ultra thin to 4 ultra thick, 5 for bars, or 6 for
     /// content under the bars of iOS 26 and later. The color is
@@ -186,6 +188,7 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
         switch self {
         case .linear(let s, let a, let b): return .linear(more(s), a, b)
         case .radial(let s, let c, let a, let b): return .radial(more(s), center: c, startRadius: a, endRadius: b)
+        case .elliptical(let s, let c, let a, let b): return .elliptical(more(s), center: c, start: a, end: b)
         case .angular(let s, let c, let a, let b): return .angular(more(s), center: c, start: a, end: b)
         default: return self
         }
@@ -223,6 +226,9 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
         switch self {
         case .linear(let s, let a, let b): return .linear(s, move(a), move(b))
         case .radial(let s, let c, let a, let b): return .radial(s, center: move(c), startRadius: a, endRadius: b)
+        case .elliptical(let s, let c, let a, let b):
+            let (w, h) = (old.width / max(new.width, 0.001), old.height / max(new.height, 0.001))
+            return .elliptical(s, center: move(c), start: CGSize(width: a.width * w, height: a.height * h), end: CGSize(width: b.width * w, height: b.height * h))
         case .angular(let s, let c, let a, let b): return .angular(s, center: move(c), start: a, end: b)
         default: return self
         }
@@ -234,6 +240,7 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
         case .color(let c): return .color(fade(c))
         case .linear(let s, let a, let b): return .linear(fade(s), a, b)
         case .radial(let s, let c, let a, let b): return .radial(fade(s), center: c, startRadius: a, endRadius: b)
+        case .elliptical(let s, let c, let a, let b): return .elliptical(fade(s), center: c, start: a, end: b)
         case .angular(let s, let c, let a, let b): return .angular(fade(s), center: c, start: a, end: b)
         case .material(let level, let c): return .material(level, fade(c))
         case .mesh(var mesh):
@@ -303,6 +310,12 @@ public struct ForegroundStyle: PaintableStyle {
 }
 private struct TintDimmedKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isTintDimmed: Bool { get { self[TintDimmedKey.self] } set { self[TintDimmedKey.self] = newValue } } }
+private struct ControlsDimmedKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var areControlsDimmed: Bool { get { self[ControlsDimmedKey.self] } set { self[ControlsDimmedKey.self] = newValue } } }
+/// The tint of sliders and progress bars. In the iOS 27 look only these turn gray behind sheets and alerts, and text keeps its colour.
+struct ControlTintShapeStyle: PaintableStyle {
+    func paint(in env: EnvironmentValues) -> Paint { env.usesGlass && env.areControlsDimmed ? .color(Color.adaptive(0x999999, 0x7B7B7B).resolve(in: env)) : TintShapeStyle().paint(in: env) }
+}
 /// The tint, which turns gray behind sheets and alerts.
 public struct TintShapeStyle: PaintableStyle {
     public init() {}
@@ -357,7 +370,7 @@ extension EnvironmentValues {
         // A filled shape is the third layer, even where there are only two. A badge is in front of the rest.
         let isFilled = [".circle.fill", ".square.fill", ".rectangle.fill"].contains(where: name.hasSuffix), hasBadge = !isFilled && name.contains(".badge")
         func layers(_ colors: [Paint]) -> [Paint] { [colors[0], colors[min(isFilled ? 2 : 1, colors.count - 1)]] }
-        if let leveled = style as? LeveledStyles, mode ?? .palette == .palette { return layers(leveled.styles.map { $0.paint(in: self) }) }
+        if let leveled = style as? LeveledStyles, mode ?? .palette == .palette { return layers(leveled.styles.map { $0.paint(in: withoutForeground) }) }
         switch mode {
         case .hierarchical?: return layers([paint, paint.opacity(0.5), paint.opacity(0.25)])
         case .palette?: return [paint, paint]
@@ -471,6 +484,21 @@ public struct RadialGradient: PaintableStyle, View, PrimitiveView {
     nonisolated public init(stops: [Gradient.Stop], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) { self.init(gradient: Gradient(stops: stops), center: center, startRadius: startRadius, endRadius: endRadius) }
     nonisolated func paint(in env: EnvironmentValues) -> Paint { .radial(gradient.resolve(env), center: center, startRadius: startRadius, endRadius: endRadius) }
     func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! RadialGradient } }
+}
+/// A radial gradient that is stretched to the shape of its view.
+public struct EllipticalGradient: PaintableStyle, View, PrimitiveView {
+    public typealias Body = Never
+    let gradient: Gradient, center: UnitPoint, start: CGFloat, end: CGFloat
+    nonisolated public init(gradient: Gradient, center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) { (self.gradient, self.center, start, end) = (gradient, center, startRadiusFraction, endRadiusFraction) }
+    nonisolated public init(colors: [Color], center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) { self.init(gradient: Gradient(colors: colors), center: center, startRadiusFraction: startRadiusFraction, endRadiusFraction: endRadiusFraction) }
+    nonisolated public init(stops: [Gradient.Stop], center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) { self.init(gradient: Gradient(stops: stops), center: center, startRadiusFraction: startRadiusFraction, endRadiusFraction: endRadiusFraction) }
+    nonisolated func paint(in env: EnvironmentValues) -> Paint { .elliptical(gradient.resolve(env), center: center, start: CGSize(width: start, height: start), end: CGSize(width: end, height: end)) }
+    func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! EllipticalGradient } }
+}
+extension ShapeStyle where Self == EllipticalGradient {
+    public static func ellipticalGradient(_ gradient: Gradient, center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) -> Self { Self(gradient: gradient, center: center, startRadiusFraction: startRadiusFraction, endRadiusFraction: endRadiusFraction) }
+    public static func ellipticalGradient(colors: [Color], center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) -> Self { Self(colors: colors, center: center, startRadiusFraction: startRadiusFraction, endRadiusFraction: endRadiusFraction) }
+    public static func ellipticalGradient(stops: [Gradient.Stop], center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) -> Self { Self(stops: stops, center: center, startRadiusFraction: startRadiusFraction, endRadiusFraction: endRadiusFraction) }
 }
 public struct AngularGradient: PaintableStyle, View, PrimitiveView {
     public typealias Body = Never
