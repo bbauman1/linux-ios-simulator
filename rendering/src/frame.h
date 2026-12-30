@@ -20,6 +20,8 @@ private:
     int drawn_ = 0;
 };
 
+// Times a frame for SIMRENDER_TRACE until it is let go.
+std::shared_ptr<void> trace_frame(int width, int height);
 // Draws something that reads the pixels behind it, on a frame's canvas or in a recording.
 void draw_reading(SkCanvas *, std::function<void(SkCanvas *)>);
 // Draws a recording into a layer of a frame's canvas. What is outside the clip stays, since a blur can bring it into sight.

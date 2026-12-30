@@ -730,6 +730,7 @@ bool sr_surface_render(SrSurface *s, SrLayer *root, double time, SrColor backgro
     bool animating = root && tree_animating(root, true);
     if (s->version == version && s->last_root == root && s->background == sk(background) &&
         ((!animating && !s->animating) || s->last_time == time)) return false;
+    auto trace = trace_frame(s->surface->width(), s->surface->height());
     auto frame = Frame::make(s->surface);
     SkCanvas *c = frame->canvas();
     c->clear(sk(background));

@@ -154,6 +154,68 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     case mesh(Mesh)
     case shader(ResolvedShader, opacity: Double)
 
+    /// The same with colors that blend evenly to the eye. Apple does this for gradients on text and symbols, and not on shapes.
+    public var perceptual: Paint {
+        func more(_ stops: [Stop]) -> [Stop] {
+            guard var last = stops.first else { return stops }
+            var result = [last]
+            for stop in stops.dropFirst() {
+                if stop.location > last.location, stop.color != last.color {
+                    let a = Oklab(last.color), b = Oklab(stop.color)
+                    for step in 1..<16 {
+                        let t = Double(step) / 16
+                        result.append(Stop(color: Oklab(a, b, t).color, location: last.location + (stop.location - last.location) * CGFloat(t)))
+                    }
+                }
+                result.append(stop)
+                last = stop
+            }
+            return result
+        }
+        switch self {
+        case .linear(let s, let a, let b): return .linear(more(s), a, b)
+        case .radial(let s, let c, let a, let b): return .radial(more(s), center: c, startRadius: a, endRadius: b)
+        case .angular(let s, let c, let a, let b): return .angular(more(s), center: c, start: a, end: b)
+        default: return self
+        }
+    }
+    /// Björn Ottosson's color space, https://bottosson.github.io/posts/oklab/.
+    private struct Oklab {
+        var l: Double, a: Double, b: Double, opacity: Double
+        init(_ c: Color.Resolved) {
+            func linear(_ v: Float) -> Double { let v = Double(v); return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            let (r, g, b) = (linear(c.red), linear(c.green), linear(c.blue))
+            let x = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), y = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), z = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+            l = 0.2104542553 * x + 0.7936177850 * y - 0.0040720468 * z
+            a = 1.9779984951 * x - 2.4285922050 * y + 0.4505937099 * z
+            self.b = 0.0259040371 * x + 0.7827717662 * y - 0.8086757660 * z
+            opacity = Double(c.opacity)
+        }
+        /// Between two colors. A clearer one counts less.
+        init(_ p: Oklab, _ q: Oklab, _ t: Double) {
+            opacity = p.opacity + (q.opacity - p.opacity) * t
+            let u = opacity > 0 ? q.opacity * t / opacity : t
+            (l, a, b) = (p.l + (q.l - p.l) * u, p.a + (q.a - p.a) * u, p.b + (q.b - p.b) * u)
+        }
+        var color: Color.Resolved {
+            func encoded(_ v: Double) -> Float { let v = min(max(v, 0), 1); return Float(v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055) }
+            let x = pow(l + 0.3963377774 * a + 0.2158037573 * b, 3), y = pow(l - 0.1055613458 * a - 0.0638541728 * b, 3), z = pow(l - 0.0894841775 * a - 1.2914855480 * b, 3)
+            return Color.Resolved(red: encoded(4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z), green: encoded(-1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z),
+                                  blue: encoded(-0.0041960863 * x - 0.7034186147 * y + 1.7076147010 * z), opacity: Float(opacity))
+        }
+    }
+    /// Unit points that count in one box, for another box.
+    func moved(from old: CGRect, to new: CGRect) -> Paint {
+        func move(_ p: UnitPoint) -> UnitPoint {
+            UnitPoint(x: (old.minX + p.x * old.width - new.minX) / max(new.width, 0.001), y: (old.minY + p.y * old.height - new.minY) / max(new.height, 0.001))
+        }
+        switch self {
+        case .linear(let s, let a, let b): return .linear(s, move(a), move(b))
+        case .radial(let s, let c, let a, let b): return .radial(s, center: move(c), startRadius: a, endRadius: b)
+        case .angular(let s, let c, let a, let b): return .angular(s, center: move(c), start: a, end: b)
+        default: return self
+        }
+    }
     public func opacity(_ value: Double) -> Paint {
         func fade(_ c: Color.Resolved) -> Color.Resolved { var c = c; c.opacity *= Float(value); return c }
         func fade(_ s: [Stop]) -> [Stop] { s.map { Stop(color: fade($0.color), location: $0.location) } }

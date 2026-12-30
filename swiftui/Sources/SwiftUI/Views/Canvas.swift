@@ -282,13 +282,19 @@ import Foundation
     public func resolveSymbol<ID: Hashable>(id: ID) -> ResolvedSymbol? { symbols[AnyHashable(id)].map { ResolvedSymbol(item: $0) } }
     public func resolve(_ shading: Shading) -> Shading { shading }
 
+    /// The paint for text or an image, which counts in its frame. The matrix comes later, with everything else.
+    private func paint(_ shading: Shading, within frame: CGRect) -> Paint? {
+        var plain = self
+        plain.matrix = (1, 0, 0, 1, 0, 0)
+        return plain.paint(shading, for: frame).map { $0.moved(from: $1, to: frame) }
+    }
     private func frame(_ size: CGSize, _ point: CGPoint, _ anchor: UnitPoint) -> CGRect { CGRect(x: point.x - size.width * anchor.x, y: point.y - size.height * anchor.y, width: size.width, height: size.height) }
     public func draw(_ text: ResolvedText, in rect: CGRect) {
         var string = text.text
-        if text.isShaded, let (paint, _) = paint(text.shading, for: rect) { for index in string.runs.indices { string.runs[index].paint = paint } }
         // Text starts at the top and ends with the last line that fits.
-        let size = text.metrics(rect.size).size
-        addMapped([RenderNode(id: 0, frame: CGRect(x: rect.minX, y: rect.minY, width: max(rect.width, size.width), height: size.height), content: .text(string))])
+        let size = text.metrics(rect.size).size, frame = CGRect(x: rect.minX, y: rect.minY, width: max(rect.width, size.width), height: size.height)
+        if text.isShaded, let paint = paint(text.shading, within: frame) { for index in string.runs.indices { string.runs[index].paint = paint } }
+        addMapped([RenderNode(id: 0, frame: frame, content: .text(string))])
     }
     public func draw(_ text: ResolvedText, at point: CGPoint, anchor: UnitPoint = .center) { draw(text, in: frame(text.engine.measure(text.text, in: .unspecified).size, point, anchor)) }
     public func draw(_ text: Text, in rect: CGRect) { draw(resolve(text), in: rect) }
@@ -296,7 +302,7 @@ import Foundation
     public func draw(_ image: ResolvedImage, in rect: CGRect, style: FillStyle = FillStyle()) {
         guard let content = image.image else { return }
         var drawing = content.drawing
-        if drawing.tint != nil, let shading = image.shading, let (paint, _) = paint(shading, for: rect) { drawing.tint = paint }
+        if drawing.tint != nil, let shading = image.shading, let paint = paint(shading, within: rect) { drawing.tint = paint }
         addMapped([RenderNode(id: 0, frame: rect, content: .image(content.source, drawing))])
     }
     public func draw(_ image: ResolvedImage, at point: CGPoint, anchor: UnitPoint = .center) { draw(image, in: frame(image.size, point, anchor)) }

@@ -361,7 +361,7 @@ import Foundation
         sr_context_save(context)
         sr_context_set_blend_mode(context, SR_BLEND_SOURCE_ATOP)
         sr_context_begin_layer(context)
-        gradient(paint, size, context)
+        gradient(paint.perceptual, size, context)
         sr_context_end_layer(context)
         sr_context_restore(context)
         sr_context_end_layer(context)
