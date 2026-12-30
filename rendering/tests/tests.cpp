@@ -2682,7 +2682,6 @@ static void soft_edges() {
         });
         const int above = got.at(200, 296)[0], below = got.at(200, 303)[0];
         std::printf("glass across a soft edge, frame %d, down %d: %d %d\n", frame, down, above, below);
-        for (int y = 100; y < 500; y += 12) std::printf("%d ", got.at(200, y)[0]); std::printf("DBG\n");
         CHECK(std::abs(above - below) <= 1); CHECK(above > 85);
         CHECK(is(got.at(10, down ? 590 : 10), 77, 77, 77, 255, 1));  // the page itself stays
     }
