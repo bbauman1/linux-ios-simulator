@@ -1,6 +1,5 @@
 // Samples shown and played on time: AVSampleBufferDisplayLayer, the renderers and their synchronizer.
 #import <AVFoundation/AVFoundation.h>
-#import <CoreImage/CoreImage.h>
 #import <VideoToolbox/VideoToolbox.h>
 NSNotificationName const AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification = @"AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification",
   AVSampleBufferDisplayLayerFailedToDecodeNotification = @"AVSampleBufferDisplayLayerFailedToDecodeNotification", AVSampleBufferDisplayLayerRequiresFlushToResumeDecodingDidChangeNotification = @"AVSampleBufferDisplayLayerRequiresFlushToResumeDecodingDidChangeNotification",
@@ -67,12 +66,15 @@ static CMTimebaseRef NewTimebase(void) { CMTimebaseRef t = NULL; CMTimebaseCreat
 - (void)clear { @synchronized(self) { [_samples removeAllObjects]; } }
 @end
 
+@interface AVSampleBufferDisplayLayer ()
+- (void)simShow:(id)picture;
+@end
 @interface AVSampleBufferVideoRenderer ()
 @property(nonatomic, readonly) SIMSampleQueue *samples;
-@property(nonatomic, weak) CALayer *layer;
+@property(nonatomic, weak) AVSampleBufferDisplayLayer *layer;
 @property(nonatomic, strong) id own;  // the timebase it has when nobody else gives it one
 @end
-@implementation AVSampleBufferVideoRenderer
+@implementation AVSampleBufferVideoRenderer { id _session; }
 - (instancetype)init {
   if (!(self = [super init])) return nil;
   _samples = [SIMSampleQueue new];
@@ -87,24 +89,59 @@ static CMTimebaseRef NewTimebase(void) { CMTimebaseRef t = NULL; CMTimebaseCreat
   CGImageRef image = NULL;
   VTCreateCGImageFromCVPixelBuffer(picture, NULL, &image);
   id contents = (__bridge_transfer id)image;
-  dispatch_async(dispatch_get_main_queue(), ^{ self.layer.contents = contents; });
+  dispatch_async(dispatch_get_main_queue(), ^{ [self.layer simShow:contents]; });
 }
 - (CMTimebaseRef)timebase { return _samples.timebase ?: (__bridge CMTimebaseRef)_own; }
 - (AVQueuedSampleBufferRenderingStatus)status { return AVQueuedSampleBufferRenderingStatusRendering; }
 - (NSError *)error { return nil; }
 - (BOOL)requiresFlushToResumeDecoding { return NO; }
 - (BOOL)isReadyForMoreMediaData { return _samples.ready; }
-- (void)enqueueSampleBuffer:(CMSampleBufferRef)b { [_samples add:b]; }
-- (void)flush { [_samples clear]; }
+- (void)enqueueSampleBuffer:(CMSampleBufferRef)b { if (CMSampleBufferGetImageBuffer(b)) [_samples add:b]; else [self decode:b]; }
+// Compressed samples become pictures at once, and wait as those.
+- (void)decode:(CMSampleBufferRef)b {
+  CMFormatDescriptionRef format = CMSampleBufferGetFormatDescription(b);
+  if (!format || !CMSampleBufferGetDataBuffer(b)) return;
+  @synchronized(self) {
+    VTDecompressionSessionRef s = (__bridge VTDecompressionSessionRef)_session;
+    if (!s || !VTDecompressionSessionCanAcceptFormatDescription(s, format)) {
+      if (s) VTDecompressionSessionFinishDelayedFrames(s);
+      _session = nil;
+      VTDecompressionSessionCreate(NULL, format, NULL, (__bridge CFDictionaryRef)@{(__bridge id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA)}, NULL, &s);
+      if (!s) return;
+      _session = (__bridge_transfer id)s;
+    }
+    NSDictionary *first = [(__bridge NSArray *)CMSampleBufferGetSampleAttachmentsArray(b, false) firstObject];
+    const BOOL now = [first[(__bridge id)kCMSampleAttachmentKey_DisplayImmediately] boolValue], hidden = [first[(__bridge id)kCMSampleAttachmentKey_DoNotDisplay] boolValue];
+    SIMSampleQueue *queue = _samples;
+    VTDecompressionSessionDecodeFrameWithOutputHandler(s, b, 0, NULL, ^(OSStatus r, VTDecodeInfoFlags f, CVImageBufferRef image, CMTime at, CMTime length) {
+      if (!image || hidden) return;
+      CMVideoFormatDescriptionRef shape = NULL; CMSampleBufferRef ready = NULL;
+      const CMSampleTimingInfo t = {length, at, kCMTimeInvalid};
+      CMVideoFormatDescriptionCreateForImageBuffer(NULL, image, &shape);
+      CMSampleBufferCreateReadyWithImageBuffer(NULL, image, shape, &t, &ready);
+      if (now) [(__bridge NSMutableDictionary *)CFArrayGetValueAtIndex(CMSampleBufferGetSampleAttachmentsArray(ready, true), 0) setObject:@YES forKey:(__bridge id)kCMSampleAttachmentKey_DisplayImmediately];
+      [queue add:ready];
+      CFRelease(ready); CFRelease(shape);
+    });
+  }
+}
+- (void)flush { @synchronized(self) { _session = nil; } [_samples clear]; }
 - (void)flushWithRemovalOfDisplayedImage:(BOOL)remove completionHandler:(void (^)(void))done {
-  [_samples clear];
-  dispatch_async(dispatch_get_main_queue(), ^{ if (remove) self.layer.contents = nil; if (done) done(); });
+  [self flush];
+  dispatch_async(dispatch_get_main_queue(), ^{ if (remove) [self.layer simShow:nil]; if (done) done(); });
 }
 - (void)requestMediaDataWhenReadyOnQueue:(dispatch_queue_t)q usingBlock:(void (^)(void))b { [_samples want:b on:q]; }
 - (void)stopRequestingMediaData { [_samples stop]; }
 @end
 @implementation AVSampleBufferDisplayLayer { AVSampleBufferVideoRenderer *_renderer; }
-@synthesize videoGravity = _gravity;
+@synthesize videoGravity = _gravity, readyForDisplay = _shows;
+// Apps keep a still picture on top until the layer says that it has one of its own.
+- (void)simShow:(id)picture {
+  self.contents = picture;
+  if (_shows == (picture != nil)) return;
+  _shows = picture != nil;
+  [NSNotificationCenter.defaultCenter postNotificationName:AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification object:self];
+}
 - (AVSampleBufferVideoRenderer *)sampleBufferRenderer { @synchronized(self) { if (!_renderer) _renderer = [AVSampleBufferVideoRenderer new], _renderer.layer = self; return _renderer; } }
 - (AVLayerVideoGravity)videoGravity { return _gravity ?: AVLayerVideoGravityResizeAspect; }
 - (void)setVideoGravity:(AVLayerVideoGravity)g {
@@ -120,7 +157,7 @@ static CMTimebaseRef NewTimebase(void) { CMTimebaseRef t = NULL; CMTimebaseCreat
 - (BOOL)isReadyForMoreMediaData { return self.sampleBufferRenderer.readyForMoreMediaData; }
 - (void)enqueueSampleBuffer:(CMSampleBufferRef)b { [self.sampleBufferRenderer enqueueSampleBuffer:b]; }
 - (void)flush { [self.sampleBufferRenderer flush]; }
-- (void)flushAndRemoveImage { [self.sampleBufferRenderer flush]; self.contents = nil; }
+- (void)flushAndRemoveImage { [self.sampleBufferRenderer flush]; [self simShow:nil]; }
 - (void)requestMediaDataWhenReadyOnQueue:(dispatch_queue_t)q usingBlock:(void (^)(void))b { [self.sampleBufferRenderer requestMediaDataWhenReadyOnQueue:q usingBlock:b]; }
 - (void)stopRequestingMediaData { [self.sampleBufferRenderer stopRequestingMediaData]; }
 @end
@@ -172,8 +209,8 @@ static SIMSampleQueue *Queue(id r) { return [r isKindOfClass:AVSampleBufferDispl
 @end
 
 Boolean VTIsHardwareDecodeSupported(CMVideoCodecType c) { return false; }
+extern CGImageRef SIMPixelBufferImage(CVPixelBufferRef b) CF_RETURNS_RETAINED;  // in CoreImage.m
 OSStatus VTCreateCGImageFromCVPixelBuffer(CVPixelBufferRef b, CFDictionaryRef o, CGImageRef *out) {
-  CIImage *i = [CIImage imageWithCVPixelBuffer:b];
-  *out = i ? [CIContext.context createCGImage:i fromRect:i.extent] : NULL;
+  *out = b ? SIMPixelBufferImage(b) : NULL;
   return *out ? noErr : -12902;
 }

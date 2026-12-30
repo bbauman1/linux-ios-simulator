@@ -475,6 +475,8 @@ typedef NS_ENUM(NSInteger, AVQueuedSampleBufferRenderingStatus) { AVQueuedSample
 @property(nonatomic, readonly) BOOL requiresFlushToResumeDecoding;
 @property(nonatomic) BOOL preventsDisplaySleepDuringVideoPlayback, preventsCapture;
 - (void)flushAndRemoveImage;
+/// Whether it has a picture to show. AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification tells when that changes.
+@property(nonatomic, readonly, getter=isReadyForDisplay) BOOL readyForDisplay;
 @end
 FOUNDATION_EXPORT NSNotificationName const AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification, AVSampleBufferDisplayLayerFailedToDecodeNotification,
     AVSampleBufferDisplayLayerRequiresFlushToResumeDecodingDidChangeNotification, AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification;

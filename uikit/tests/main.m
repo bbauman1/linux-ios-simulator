@@ -1699,6 +1699,7 @@ static void TestZoom(void) {
   CHECK(text.isFirstResponder);
   [page removeFromSuperview];
 }
+static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;
   [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
@@ -1738,10 +1739,29 @@ static void TestSmallNames(void) {
   e.emitterPosition = CGPointMake(200, 400); e.emitterCells = @[cell];
   [c.view.layer addSublayer:e];
   for (int i = 0; i < 120; i++) SIMHostAdvance(1.0 / 60);
-  CHECK(labs((long)e.sublayers.count - 50) <= 3, "%lu particles", (unsigned long)e.sublayers.count);
-  CHECK(((CALayer *)e.sublayers.firstObject).position.y != ((CALayer *)e.sublayers.lastObject).position.y);
+  long (^born)(void) = ^{ return [[e valueForKey:@"simParticleCount"] longValue]; };
+  CHECK(labs(born() - 50) <= 3, "%ld particles", born());
+  UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithBounds:c.view.bounds] imageWithActions:^(UIGraphicsImageRendererContext *x) { [c.view.layer renderInContext:x.CGContext]; }]; };
+  const int px = UIScreen.mainScreen.scale;
+  int (^green)(UIImage *, CGRect) = ^(UIImage *i, CGRect r) { int n = 0; for (int y = CGRectGetMinY(r); y < CGRectGetMaxY(r); y += 2) for (int x = CGRectGetMinX(r); x < CGRectGetMaxX(r); x += 2) n += PixelAt(i, x * px, y * px, 1) > 0.3 && PixelAt(i, x * px, y * px, 0) < 0.2 && PixelAt(i, x * px, y * px, 3) > 0.3; return n; };
+  CHECK(green(shot(), CGRectMake(120, 320, 160, 200)) > 10);
+  // By name: a cell's value, and particles that fade in over their life, between two rectangles
+  cell.name = @"dust"; [e setValue:@400 forKeyPath:@"emitterCells.dust.birthRate"]; CHECK(cell.birthRate == 400);
+  [cell setValue:@"point" forKey:@"particleType"]; CHECK([[cell valueForKey:@"particleType"] isEqual:@"point"]);
+  id fade = [NSClassFromString(@"CAEmitterBehavior") performSelector:NSSelectorFromString(@"behaviorWithType:") withObject:@"valueOverLife"];
+  [fade setValue:@"fade" forKey:@"name"]; [fade setValue:@"color.alpha" forKey:@"keyPath"]; [fade setValue:@[@0, @0] forKey:@"values"];
+  cell.velocity = 0; cell.yAcceleration = 0; cell.lifetime = 0.5;
+  e.emitterShape = @"rectangles";
+  [e setValue:@[[NSValue valueWithCGRect:CGRectMake(20, 100, 60, 20)], [NSValue valueWithCGRect:CGRectMake(300, 600, 60, 20)]] forKey:@"emitterRects"];
+  [e setValue:@[fade] forKey:@"emitterBehaviors"];
+  for (int i = 0; i < 80; i++) SIMHostAdvance(1.0 / 60);
+  CHECK(born() > 150 && !green(shot(), c.view.bounds));
+  [e setValue:@NO forKeyPath:@"emitterBehaviors.fade.enabled"];
+  SIMHostAdvance(1.0 / 60);
+  UIImage *two = shot();
+  CHECK(green(two, CGRectMake(10, 90, 80, 40)) > 10 && green(two, CGRectMake(290, 590, 80, 40)) > 10 && !green(two, CGRectMake(120, 300, 150, 200)));
   e.birthRate = 0; for (int i = 0; i < 80; i++) SIMHostAdvance(1.0 / 60);
-  CHECK(!e.sublayers.count, "%lu left", (unsigned long)e.sublayers.count);
+  CHECK(!born() && !green(shot(), c.view.bounds), "%ld left", born());
 }
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
@@ -3926,6 +3946,19 @@ static void TestDrawingState(void) {
   CGImageRef painted = CGBitmapContextCreateImage(own);
   look = [UIImage imageWithCGImage:painted];
   NEAR(PixelAt(look, 0, 0, 0), 0, 0.02); NEAR(PixelAt(look, 0, 0, 1), 0.5, 0.01); NEAR(PixelAt(look, 0, 0, 2), 1, 0.01);
+  // A large picture takes a shorter way there and back
+  UIGraphicsImageRenderer *paint = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(300, 200)];
+  UIImage *large = [paint imageWithActions:^(UIGraphicsImageRendererContext *x) { [[UIColor colorWithRed:0.9 green:0.3 blue:0.1 alpha:1] setFill]; [x fillRect:CGRectMake(0, 0, 150, 200)]; [[UIColor colorWithRed:0.2 green:0.6 blue:0.9 alpha:0.5] setFill]; [x fillRect:CGRectMake(150, 0, 150, 200)]; }];
+  const size_t across = 300 * large.scale, down = 200 * large.scale;
+  CGContextRef big = CGBitmapContextCreate(NULL, across, down, 8, across * 4, p3, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+  CGContextDrawImage(big, CGRectMake(0, 0, across, down), large.CGImage);
+  CGImageRef there = CGBitmapContextCreateImage(big);
+  look = [UIImage imageWithCGImage:there];
+  const uint8_t *kept = CGBitmapContextGetData(big);
+  CHECK(kept[2] < 224 && kept[1] > 80);  // red is less, green more in P3 numbers
+  NEAR(PixelAt(look, 20, 20, 0), 0.9, 0.01); NEAR(PixelAt(look, 20, 20, 1), 0.3, 0.01); NEAR(PixelAt(look, 20, 20, 2), 0.1, 0.01);
+  NEAR(PixelAt(look, across - 20, 20, 0), 0.1, 0.01); NEAR(PixelAt(look, across - 20, 20, 2), 0.45, 0.01); NEAR(PixelAt(look, across - 20, 20, 3), 0.5, 0.01);
+  CGImageRelease(there); CGContextRelease(big);
   CGFloat ones[] = {1, 1, 1, 1};
   CGColorRef white = CGColorCreate(p3, ones);
   NEAR(CGColorGetComponents(white)[0], 1, 0.001); NEAR(CGColorGetComponents(white)[2], 1, 0.001);
@@ -6748,6 +6781,82 @@ static void TestLayerContents(void) {
   source.layer.name = @"source";
   [backdrop addSublayer:source.layer]; [backdrop addSublayer:other.layer];
   NEAR(Read(source, SR_HIDDEN), 1, 0); NEAR(Read(other, SR_HIDDEN), 0, 0);
+  backdrop.filters = nil;
+  NEAR(Read(source, SR_HIDDEN), 0, 0);
+  [variable setValue:@8 forKey:@"inputRadius"]; [backdrop setValue:@0.5 forKey:@"scale"]; backdrop.filters = @[variable];
+  NEAR(Read(other, SR_HIDDEN), 0, 0); double wide = 0; sr_layer_get(backdrop.srLayer, SR_BACKDROP_BLUR_RADIUS, &wide, 1); NEAR(wide, 16, 0);
+  [backdrop setValue:@1 forKey:@"scale"]; sr_layer_get(backdrop.srLayer, SR_BACKDROP_BLUR_RADIUS, &wide, 1); NEAR(wide, 8, 0);
+  backdrop.filters = nil;
+  // A scroll view's own layers don't show up among the sublayers, so an index from there fits insertSubview:atIndex:.
+  UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  scroll.contentSize = CGSizeMake(100, 900); [scroll layoutIfNeeded]; [scroll flashScrollIndicators];
+  UIView *one = [UIView new], *two = [UIView new], *between = [UIView new];
+  [scroll addSubview:one]; [scroll addSubview:two];
+  CHECK(scroll.layer.sublayers.count == 2 && [scroll.layer.sublayers indexOfObjectIdenticalTo:two.layer] == 1);
+  [scroll insertSubview:between atIndex:1];
+  NSArray *order = @[ one, between, two ]; CHECK([scroll.subviews isEqual:order] && scroll.layer.sublayers[1] == between.layer);
+  CALayer *bare = [CALayer layer]; [scroll.layer insertSublayer:bare atIndex:1];
+  CHECK(scroll.layer.sublayers[1] == bare && scroll.layer.sublayers[2] == between.layer);
+  // Fonts of iOS that other fonts stand in for are found by their exact names.
+  UIFont *menlo = [UIFont fontWithName:@"Menlo-Bold" size:14];
+  CHECK([menlo.fontName isEqual:@"Menlo-Bold"] && [@"iiii" sizeWithAttributes:@{NSFontAttributeName : menlo}].width == [@"WWWW" sizeWithAttributes:@{NSFontAttributeName : menlo}].width);
+  CHECK([UIFont fontWithName:@"HelveticaNeue-Light" size:14] && [UIFont fontWithName:@"TimesNewRomanPSMT" size:14] && ![UIFont fontWithName:@"NoSuchFont-Bold" size:14]);
+  // A variable blur is as wide as the alpha of a named sublayer says: stripes stay sharp on the left and go grey on the right.
+  UIView *stripes = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 40)];
+  for (int i = 0; i < 50; i += 2) { UIView *s = [[UIView alloc] initWithFrame:CGRectMake(2 * i, 0, 2, 40)]; s.backgroundColor = UIColor.blackColor; [stripes addSubview:s]; }
+  UIImageView *half = [[UIImageView alloc] initWithFrame:CGRectMake(50, 0, 50, 40)];
+  half.layer.name = @"source";
+  [variable setValue:@8 forKey:@"inputRadius"];
+  stripes.layer.filters = @[variable];
+  [stripes addSubview:half];
+  half.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(4, 4)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.whiteColor setFill]; UIRectFill(CGRectMake(0, 0, 4, 4)); }];
+  UIImage *part = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(100, 40)] imageWithActions:^(UIGraphicsImageRendererContext *x) { UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 40)]; [page addSubview:stripes]; [page.layer renderInContext:x.CGContext]; }];
+  const int per = UIScreen.mainScreen.scale;
+  NEAR(PixelAt(part, 21 * per, 20 * per, 3), 1, 0.05); NEAR(PixelAt(part, 23 * per, 20 * per, 3), 0, 0.05);
+  NEAR(PixelAt(part, 77 * per, 20 * per, 3), 0.5, 0.08); NEAR(PixelAt(part, 79 * per, 20 * per, 3), 0.5, 0.08);
+  // Inverted, then without colour: the order counts behind a layer too
+  id grey = filter(@"colorSaturate"); [grey setValue:@0 forKey:@"inputAmount"];
+  backdrop.filters = @[ grey ];
+  NEAR(Read(other, SR_BACKDROP_SATURATION), 1, 0);
+  double sat = 1; sr_layer_get(backdrop.srLayer, SR_BACKDROP_SATURATION, &sat, 1); NEAR(sat, 0, 0);
+  backdrop.filters = @[ filter(@"colorInvert"), grey ];
+  sr_layer_get(backdrop.srLayer, SR_BACKDROP_SATURATION, &sat, 1); NEAR(sat, 1, 0);
+  sr_layer_get(backdrop.srLayer, SR_BACKDROP_COLOR_MATRIX, m, 20); NEAR(m[0], -0.2126, 1e-6); NEAR(m[4], 1, 1e-6);
+  // A blend filter that is turned off does nothing.
+  id cut = filter(@"destOut");
+  other.layer.compositingFilter = cut; NEAR(Read(other, SR_BLEND_MODE), SR_BLEND_CUT_SIBLINGS, 0);
+  cut = filter(@"destOut"); [cut setValue:@NO forKey:@"enabled"];
+  other.layer.compositingFilter = cut; NEAR(Read(other, SR_BLEND_MODE), SR_BLEND_NORMAL, 0);
+  // Filters also move in a group with a curve of its own.
+  v.layer.filters = @[blur];
+  CABasicAnimation *sharpen = [CABasicAnimation animationWithKeyPath:@"filters.gaussianBlur.inputRadius"];
+  sharpen.fromValue = @0; sharpen.toValue = @40; sharpen.duration = 0.5;
+  CAAnimationGroup *both = [CAAnimationGroup animation];
+  both.animations = @[sharpen]; both.duration = 1; both.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn];
+  [v.layer addAnimation:both forKey:@"both"];
+  SIMHostAdvance(0.3);
+  double radius = 0; sr_layer_get_presentation(v.layer.srLayer, SR_BLUR_RADIUS, CACurrentMediaTime(), &radius, 1);
+  CHECK(radius > 1 && radius < 39 && fabs(radius - 6) > 0.01, "%f", radius);
+  [v.layer removeAllAnimations];
+  // A picture of scale 1 keeps its size in points; one tinted with a clear colour can't be seen.
+  UIGraphicsImageRendererFormat *plain = [UIGraphicsImageRendererFormat new]; plain.scale = 1;
+  UIImage *dot = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(30, 30) format:plain] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.redColor setFill]; [c fillRect:CGRectMake(0, 0, 30, 30)]; }];
+  UIImageView *middle = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 60, 60)];
+  middle.contentMode = UIViewContentModeCenter; middle.image = dot;
+  for (UIView *s in root.subviews) [s removeFromSuperview];
+  [root addSubview:middle];
+  shown = shot();
+  NEAR(PixelAt(shown, 17 * px, 30 * px, 3), 1, 0.02); NEAR(PixelAt(shown, 43 * px, 30 * px, 3), 1, 0.02); NEAR(PixelAt(shown, 12 * px, 30 * px, 1), PixelAt(shown, 100 * px, 100 * px, 1), 0.02);
+  middle.image = [dot imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+  [middle.layer setValue:(id)UIColor.clearColor.CGColor forKey:@"contentsMultiplyColor"];
+  shown = shot();
+  for (int k = 0; k < 4; k++) NEAR(PixelAt(shown, 30 * px, 30 * px, k), PixelAt(shown, 100 * px, 100 * px, k), 0.02);
+  // The caret of an empty, right-aligned text view beside an excluded area
+  UITextView *beside = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
+  beside.textContainerInset = UIEdgeInsetsZero; beside.textAlignment = NSTextAlignmentRight;
+  const CGFloat before = [beside caretRectForPosition:beside.beginningOfDocument].origin.x;
+  beside.textContainer.exclusionPaths = @[ [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, 50, 100)] ];
+  NEAR([beside caretRectForPosition:beside.beginningOfDocument].origin.x, before, 0.5);
 }
 // An iPhone 16 on its side: content keeps clear of the sides, which backgrounds run under.
 @interface SidewaysTable : UITableViewController <UISearchResultsUpdating> @end

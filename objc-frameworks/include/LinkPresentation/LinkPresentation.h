@@ -11,9 +11,11 @@ typedef NS_ERROR_ENUM(LPErrorDomain, LPErrorCode) {
 @property(nullable, nonatomic, retain) NSURL *originalURL;
 @property(nullable, nonatomic, retain) NSURL *URL;
 @property(nullable, nonatomic, copy) NSString *title;
+#ifndef __swift__  // Swift has an NSItemProvider of its own
 @property(nullable, nonatomic, retain) NSItemProvider *iconProvider;
 @property(nullable, nonatomic, retain) NSItemProvider *imageProvider;
 @property(nullable, nonatomic, retain) NSItemProvider *videoProvider;
+#endif
 @property(nullable, nonatomic, retain) NSURL *remoteVideoURL;
 @end
 @interface LPMetadataProvider : NSObject

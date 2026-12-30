@@ -246,7 +246,7 @@ struct Renderer {
     void draw_contents(const SrLayer *l, const Presentation &p, float alpha) {
         SrColor tint = p.color(SR_CONTENTS_TINT);
         SrColor times = p.color(SR_CONTENTS_MULTIPLY);
-        if (tint.r == 1 && tint.g == 1 && tint.b == 1 && tint.a == 1) std::swap(tint, times);  // the same in one step
+        if (tint.r == 1 && tint.g == 1 && tint.b == 1 && tint.a == 1 && !clear(times)) std::swap(tint, times);  // the same in one step
         SkPaint paint;
         paint.setAntiAlias(true);
         paint.setAlphaf(alpha);
