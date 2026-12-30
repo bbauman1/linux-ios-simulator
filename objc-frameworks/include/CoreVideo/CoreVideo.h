@@ -23,7 +23,7 @@ CF_EXPORT const CFStringRef kCVPixelBufferPixelFormatTypeKey, kCVPixelBufferWidt
     kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, kCVImageBufferColorPrimaries_ITU_R_2020, kCVImageBufferColorPrimaries_P3_D65, kCVImageBufferTransferFunctionKey,
     kCVImageBufferTransferFunction_ITU_R_709_2, kCVImageBufferTransferFunction_ITU_R_2100_HLG, kCVBufferPropagatedAttachmentsKey, kCVMetalTextureUsage;
 typedef struct { uint32_t version; int32_t videoTimeScale; int64_t videoTime; uint64_t hostTime; double rateScalar; int64_t videoRefreshPeriod; uint64_t flags, reserved; } CVTimeStamp;
-typedef void (*CVPixelBufferReleaseBytesCallback)(void *info, const void *base);
+typedef void (*CVPixelBufferReleaseBytesCallback)(void *_Nullable info, const void *_Nullable base);
 
 #pragma clang arc_cf_code_audited begin
 CF_EXPORT CVReturn CVPixelBufferCreate(CFAllocatorRef _Nullable a, size_t width, size_t height, OSType format, CFDictionaryRef _Nullable attributes, CF_RETURNS_RETAINED CVPixelBufferRef _Nullable *_Nonnull out);

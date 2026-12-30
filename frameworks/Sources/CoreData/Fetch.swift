@@ -78,7 +78,8 @@ extension NSAsynchronousFetchRequest: AsynchronousFetch {
 }
 
 /// Many objects that answer like one, with a list for each name. count:, sum: and the like get that list.
-private final class Group: NSObject, _KeyValueReadable {
+private final class Group: NSObject, _KeyValueGroup {
+  var _members: [Any] { objects }
   let objects: [NSManagedObject]; init(_ objects: [NSManagedObject]) { self.objects = objects }
   /*override*/ func value(forKey key: String) -> Any? { objects.compactMap { $0.value(forKey: key) } }
 }

@@ -28,6 +28,9 @@ public struct Toolchain: Codable, Sendable {
     /// A program, and arguments for it, that changes Swift code which the compiler cannot read, such as `@objc` without interop.
     /// It runs once for each module that needs it. README.md says how it is called.
     public var sourceRewriter: [String] = []
+    /// A program, and arguments for it, that makes a `default.metallib` from a target's `.metal` files:
+    /// `<program> [-I <folder>] [-D <name>] -o <output> <files>`. Without it, shaders are left out.
+    public var metalCompiler: [String] = []
     /// More module folders, by module name, for targets that import that module and for those that depend on them. Others
     /// must not find the module, because `canImport` would send code that supports Linux down its Apple branch.
     public var modulePathsWhenImported: [String: [String]] = [:]
@@ -70,6 +73,7 @@ public struct Toolchain: Codable, Sendable {
         try read(.objcFlags, \.objcFlags); try read(.linkFlags, \.linkFlags)
         try read(.implicitImports, \.implicitImports); try read(.pluralStrings, \.pluralStrings)
         try read(.foundationSources, \.foundationSources); try read(.sourceRewriter, \.sourceRewriter)
+        try read(.metalCompiler, \.metalCompiler)
         try read(.modulePathsWhenImported, \.modulePathsWhenImported); try read(.linuxPackages, \.linuxPackages)
         try read(.moduleSearchPaths, \.moduleSearchPaths); try read(.frameworkSearchPaths, \.frameworkSearchPaths)
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
@@ -106,6 +110,8 @@ public struct Toolchain: Codable, Sendable {
             $0.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base)
         }
         if let program = toolchain.sourceRewriter.first { toolchain.sourceRewriter[0] = tool(program) }
+        toolchain.metalCompiler = toolchain.metalCompiler.map { $0.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base) }
+        if let program = toolchain.metalCompiler.first { toolchain.metalCompiler[0] = tool(program) }
         toolchain.foundationSources = toolchain.foundationSources.map { absolute($0, relativeTo: base) }
         toolchain.modulePathsWhenImported = toolchain.modulePathsWhenImported.mapValues { $0.map { absolute($0, relativeTo: base) } }
         toolchain.frameworkSearchPaths = toolchain.frameworkSearchPaths.map { absolute($0, relativeTo: base) }
