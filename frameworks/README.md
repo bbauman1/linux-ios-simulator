@@ -23,7 +23,7 @@ for another compiler.
 | LinkPresentation | `LPMetadataProvider` (title, picture and icon of a page), `LPLinkMetadata`, `LPLinkView` in one layout | Layouts for videos and music |
 | CoreSpotlight | The index is kept in the app's folder, `CSSearchQuery` finds an app's own items with simple queries | A search page that shows them |
 | CoreMotion | Every type. As in Apple's simulator, no sensor is available | |
-| Vision | The older `VN` types. Barcode requests read QR codes; the others end without results, and standard error says so | Recognizing anything else, the newer Swift API |
+| Vision | The older `VN` types. Barcode requests read QR codes, EAN, UPC-E, Code 128, Code 39 and Interleaved 2 of 5; the others end without results, and standard error says so | Recognizing anything else, the newer Swift API |
 | Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets, TLS for connections through the system's OpenSSL 3 | Proxies (`ProxyConfiguration` is kept, not used), TLS for listeners and UDP (such a connection fails, it never sends in the clear), client certificates, Bonjour, WebSocket and custom framers, choosing an interface, TCP fast open |
 | System | All of Apple's open source swift-system but `io_uring`, and the conversions between `FilePath` and `URL` | Mach ports |
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
