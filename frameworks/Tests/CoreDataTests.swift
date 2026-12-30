@@ -71,9 +71,19 @@ final class Watcher: NSFetchedResultsControllerDelegate {
 
   static func main() async throws {
     try? FileManager.default.removeItem(at: folder)
-    try basics(); try relationships(); try fetching(); try merging(); try await queues(); try controller(); try migration(); try validation()
+    try basics(); try await observing(); try relationships(); try fetching(); try merging(); try await queues(); try controller(); try migration(); try validation()
     check(NSManagedObject.description().hasSuffix("NSManagedObject"), "a class's name")
     finish("CoreData")
+  }
+
+  static func observing() async throws {
+    let (container, _) = container(), context = container.viewContext, author = Author(context: context); author.name = "a"
+    nonisolated(unsafe) var seen: [String?] = [], old: [String?] = []
+    let watch = author.observe(\.name, options: [.initial, .old, .new]) { _, change in seen.append(change.newValue ?? nil); old.append(change.oldValue ?? nil) }
+    author.name = "b"; author.rating = 3; author.name = "b"
+    same(seen, ["a", "b"], "a change is told once, after it happened"); same(old, [nil, "a"], "old values"); author.name = "a"; try context.save()
+    author.name = "c"; context.rollback(); try await Task.sleep(nanoseconds: 50_000_000); same(seen.last, "a", "a rollback is told")
+    let count = seen.count; watch.invalidate(); author.name = "d"; same(seen.count, count, "no longer watched")
   }
 
   static func basics() throws {

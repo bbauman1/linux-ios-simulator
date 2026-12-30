@@ -28,9 +28,12 @@ public struct InfoPlistSpec: Codable {
                                              "UISupportedInterfaceOrientations~ipad", "UIRequiredDeviceCapabilities"]
 
     /// Whether an extension brings widgets, Live Activities or controls.
-    var isForWidgets: Bool {
-        guard let source, let data = FileManager.default.contents(atPath: source), let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return false }
-        return (info["NSExtension"] as? [String: Any])?["NSExtensionPointIdentifier"] as? String == "com.apple.widgetkit-extension"
+    var isForWidgets: Bool { extensionPoint == "com.apple.widgetkit-extension" }
+    /// Whether an extension is for the share sheet: something to share with, or an action.
+    var isForSharing: Bool { ["com.apple.share-services", "com.apple.ui-services", "com.apple.services"].contains(extensionPoint) }
+    private var extensionPoint: String? {
+        guard let source, let data = FileManager.default.contents(atPath: source), let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return nil }
+        return (info["NSExtension"] as? [String: Any])?["NSExtensionPointIdentifier"] as? String
     }
 
     init(target: BuildTarget, catalogs: [String] = []) {

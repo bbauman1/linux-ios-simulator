@@ -388,11 +388,18 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 @end
 /// Shows `menu` next to `from` and calls back with what was picked. `title` is the control's text, which the rows line up with.
 @class _UIContextMenuContainerView;
+@interface UIControl (SIMMenus)
+- (NSValue *)simMenuPointFor:(UIContextMenuConfiguration *)c;
+@end
+@interface UIContextMenuConfiguration (SIMMenus)
+@property(nonatomic, readonly) UIMenu *simMenu;
+@end
 _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect title, BOOL reversible, void (^chosen)(UIAction *action), void (^closing)(void));
 @interface UIContextMenuInteraction ()
 - (void)simStandFor:(UIView *)view;  // without a gesture of its own
 /// A menu that its control opened: tells the delegate, here and when it closes.
 - (void)simOpened:(_UIContextMenuContainerView *)menu;
+- (void)simOpened:(_UIContextMenuContainerView *)menu configuration:(UIContextMenuConfiguration *)configuration;  // the control's own
 - (void)simClosed;
 @end
 @interface UIMenu ()
@@ -612,6 +619,7 @@ extern void SIMFollowKeyboard(id view);
 extern UIWindow *SIMKeyboardWindow(void);
 /// The first responder wants another keyboard than before.
 extern void SIMReloadKeyboard(void);
+extern void SIMDropBarOf(UIResponder *owner);  // its page leaves
 /// Notification banners: the window above everything, and what shows one. `answer` gets the identifier of a tapped one.
 extern UIWindow *SIMBannerWindow(void);
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *identifier, NSString *action, NSString *text));
@@ -720,6 +728,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @interface UIControl ()
 - (void)simStateChanged;
 @property(nonatomic, readonly) BOOL simPrimaryOnTap;
+- (void)simPrimary:(UIAction *)action;
+- (void)simValueChanged;  // by the person, not by the app
 @end
 
 @interface UIApplication ()
@@ -731,6 +741,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;
 - (void)simSetActive:(BOOL)active;
+- (void)simSetInBackground:(BOOL)away;
+@property(nonatomic, readonly) BOOL simHasTasks;
 @property(nonatomic, readonly) CALayer *simScreenLayer;
 @end
 

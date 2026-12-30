@@ -186,6 +186,11 @@ typedef NS_ENUM(NSInteger, UITableViewRowActionStyle) { UITableViewRowActionStyl
 - (void)tableView:(UITableView *)tableView performPrimaryActionForRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)tableView:(UITableView *)tableView willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionCommitAnimating>)animator;
 - (void)tableView:(UITableView *)tableView didDeselectRowAtIndexPath:(NSIndexPath *)indexPath;
+/// Whether two fingers that move over the list, or one over the circles while it is edited, select rows. Usually the app starts
+/// editing in the second method. The list doesn't scroll by itself meanwhile.
+- (BOOL)tableView:(UITableView *)tableView shouldBeginMultipleSelectionInteractionAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(tableView(_:shouldBeginMultipleSelectionInteractionAt:));
+- (void)tableView:(UITableView *)tableView didBeginMultipleSelectionInteractionAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(tableView(_:didBeginMultipleSelectionInteractionAt:));
+- (void)tableViewDidEndMultipleSelectionInteraction:(UITableView *)tableView NS_SWIFT_NAME(tableViewDidEndMultipleSelectionInteraction(_:));
 - (void)tableView:(UITableView *)tableView accessoryButtonTappedForRowWithIndexPath:(NSIndexPath *)indexPath;
 - (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath;
 - (BOOL)tableView:(UITableView *)tableView shouldIndentWhileEditingRowAtIndexPath:(NSIndexPath *)indexPath;
