@@ -388,6 +388,23 @@ static id Anchor(Class c, id item, NSLayoutAttribute a) { NSLayoutAnchor *x = [c
 ANCHORS
 @end
 
+// The one tracking guide is the keyboard's, which never floats: it touches every edge but the top, always.
+@implementation UITrackingLayoutGuide { NSMutableDictionary<NSNumber *, NSArray *> *_near, *_away; }
+static BOOL AtEdge(NSDirectionalRectEdge e) { return !(e & NSDirectionalRectEdgeTop); }
+- (void)simSet:(NSArray<NSLayoutConstraint *> *)c in:(NSMutableDictionary *)d edge:(NSDirectionalRectEdge)e on:(BOOL)on {
+  for (NSLayoutConstraint *old in d[@(e)]) if (![c containsObject:old]) old.active = NO;
+  d[@(e)] = [c copy];
+  for (NSLayoutConstraint *n in c) n.active = on;
+}
+- (void)setConstraints:(NSArray *)c activeWhenNearEdge:(NSDirectionalRectEdge)e { if (!_near) _near = [NSMutableDictionary new]; [self simSet:c in:_near edge:e on:AtEdge(e)]; }
+- (void)setConstraints:(NSArray *)c activeWhenAwayFromEdge:(NSDirectionalRectEdge)e { if (!_away) _away = [NSMutableDictionary new]; [self simSet:c in:_away edge:e on:!AtEdge(e)]; }
+- (NSArray *)constraintsActiveWhenNearEdge:(NSDirectionalRectEdge)e { return _near[@(e)] ?: @[]; }
+- (NSArray *)constraintsActiveWhenAwayFromEdge:(NSDirectionalRectEdge)e { return _away[@(e)] ?: @[]; }
+- (void)removeAllTrackedConstraints {
+  for (NSDictionary *d in @[ _near ?: @{}, _away ?: @{} ]) for (NSArray *a in d.allValues) for (NSLayoutConstraint *c in a) c.active = NO;
+  _near = _away = nil;
+}
+@end
 @implementation UIKeyboardLayoutGuide
 - (instancetype)init { if ((self = [super init])) _usesBottomSafeArea = YES; return self; }
 - (void)setUsesBottomSafeArea:(BOOL)u { _usesBottomSafeArea = u; [self.owningView setNeedsLayout]; }
@@ -428,6 +445,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (void)setContentCompressionResistancePriority:(UILayoutPriority)p forAxis:(UILayoutConstraintAxis)a { self.simLayout->_compression[a] = p; [self simMarkLayoutDirty]; }
 - (void)updateConstraints {}
 - (void)setNeedsUpdateConstraints { self.simLayout->_needsUpdate = YES; [self simMarkLayoutDirty]; }
+- (BOOL)needsUpdateConstraints { SIMLayoutState *s = self.simLayoutIfLoaded; return s && s->_needsUpdate; }
 - (void)updateConstraintsIfNeeded {
   SIMLayoutState *s = self.simLayoutIfLoaded;
   if (s && s->_needsUpdate) { s->_needsUpdate = NO; [self updateConstraints]; }
