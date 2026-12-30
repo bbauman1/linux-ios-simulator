@@ -85,22 +85,6 @@
    "ok": "d6272e6974a52ef72873c843798e22d546ca74e0"
   },
   {
-   "pr": 472,
-   "branch": "swiftui/merge",
-   "sha": "9588ec3737eceff1577f385fe99a23d815ceb9b2",
-   "title": "Loading spinners that turn, colored lines under text, and sources that watch files",
-   "since": 1798652247.2694595,
-   "ok": "9588ec3737eceff1577f385fe99a23d815ceb9b2"
-  },
-  {
-   "pr": 473,
-   "branch": "viewer/queue-steps",
-   "sha": "b60605e610c1fbe45b3d13bf75ae1efc71a2ba13",
-   "title": "Run the Objective-C compiler's check beside the test apps in the merge queue",
-   "since": 1798652976.5789833,
-   "ok": "b60605e610c1fbe45b3d13bf75ae1efc71a2ba13"
-  },
-  {
    "pr": 453,
    "branch": "rendering/engine",
    "sha": "8627ef1e5a9037232e644b8b34a83eb537b08d0f",
@@ -350,6 +334,9 @@
  "landed": [
   468,
   431,
-  449
+  449,
+  449,
+  472,
+  473
  ]
 }
