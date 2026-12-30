@@ -101,6 +101,8 @@ extension View {
                     shape.fill(Color.white).effect { $0.opacity = GlassReaction.light($0.frame.size, isTinted: isTinted).added }.blendMode(.plusLighter)
                 }
             }
+            // Keeps its size when it is empty, or the light would move while it fades out.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.easeOut(duration: isTouched ? 0.08 : 0.45), value: isTouched)
             .allowsHitTesting(false).accessibilityHidden(true)
         }

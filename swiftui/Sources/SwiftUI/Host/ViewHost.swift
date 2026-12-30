@@ -53,7 +53,7 @@ import Foundation
 
     /// How many drawings `render()` has handed out.
     private(set) var drawingCount = 0
-    private var tree: RenderNode
+    private(set) var tree: RenderNode
     private var root: RootNode!
     private(set) var editing: TextEditing!
     private var drawn = DrawnContent()
@@ -352,8 +352,8 @@ import Foundation
             guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }
             guard interaction.isEnabled else { return true }
             if let text = interaction.text, let place = place(of: interaction) { editing.tap(text, at: CGPoint(x: point.x - place.x, y: point.y - place.y), count: 1) }
-            if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
             interaction.onPress?(true)
+            if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
             update()
             interaction.onPress?(false)
             interaction.onTap?()
@@ -431,7 +431,15 @@ import Foundation
         func find(in node: RenderNode) -> Interaction? {
             node.children.reversed().lazy.compactMap(find).first ?? (node.shortcut == wanted ? tap(in: node) : nil)
         }
-        guard let found = find(in: update()), found.isEnabled else { return false }
+        // Closed menus come after everything on the screen. They are drawn just to find the button.
+        func findInMenus(_ node: RenderNode, _ values: FocusedValues) -> Interaction? {
+            if let drawn = node.keyExtras?.menu?(self, values) {
+                for node in drawn { if let found = find(in: node) ?? findInMenus(node, values) { return found } }
+            }
+            return node.children.reversed().lazy.compactMap { findInMenus($0, values) }.first
+        }
+        let tree = update()
+        guard let found = find(in: tree) ?? findInMenus(tree, focusedValues(in: tree)), found.isEnabled else { return false }
         found.onTap?()
         update()
         return true

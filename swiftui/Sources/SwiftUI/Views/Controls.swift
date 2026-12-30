@@ -97,6 +97,10 @@ extension Toggle where Label == Text {
 public struct Slider<Label: View>: View {
     let fraction: Binding<Double>, label: Label
     private var ends: (low: AnyView, high: AnyView)?
+    let editing: (Bool) -> Void
+    /// Where the ticks are and where the filled part starts, as fractions.
+    var ticks: [Double] = [], neutral = 0.0
+    @State private var edit = SliderEdit()
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.sliderThumbVisibility) private var thumb
@@ -107,10 +111,9 @@ public struct Slider<Label: View>: View {
         fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
             var raw = min(max(new, 0), 1) * span
             if let step { raw = (raw / Double(step)).rounded() * Double(step) }
-            onEditingChanged(true)
             value.wrappedValue = V(low + min(raw, span))
-            onEditingChanged(false)
         })
+        editing = onEditingChanged
     }
     public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
                                                           @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
@@ -125,25 +128,28 @@ public struct Slider<Label: View>: View {
         if let ends { HStack(spacing: 8) { ends.low; track; ends.high } } else { track }
     }
     @ViewBuilder private var track: some View {
-        let fraction = fraction, current = min(max(fraction.wrappedValue, 0), 1)
+        let fraction = fraction, current = min(max(fraction.wrappedValue, 0), 1), edit = edit, editing = editing
         GeometryReader { proxy in
             let knob: CGFloat = usesGlass ? 37 : 27, x = current * (proxy.size.width - knob)
             if thumb == .hidden {
                 ZStack(alignment: .leading) {
                     Capsule().fill(usesGlass ? Color.primary.opacity(0.1) : Color.fill)
-                    Capsule().fill(.tint).frame(width: current * proxy.size.width)
+                    filled(to: current * proxy.size.width, of: proxy.size.width)
+                    tickMarks(proxy.size.width, knob: 0)
                 }
                 .frame(height: usesGlass ? 6 : 4).frame(height: proxy.size.height)
             } else if usesGlass {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(0.1)).frame(height: 6)
-                    Capsule().fill(ControlTintShapeStyle()).frame(width: x + knob / 2, height: 6)
+                    filled(to: x + knob / 2, of: proxy.size.width).frame(height: 6)
+                    tickMarks(proxy.size.width, knob: knob)
                     GlassKnob(hasShadow: true, isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: knob, height: 24).offset(x: x)
                 }
                 .frame(height: proxy.size.height)
             } else { ZStack(alignment: .leading) {
                 Capsule().fill(Color.fill).frame(height: 4)
-                Capsule().fill(.tint).frame(width: x + 13.5, height: 4)
+                filled(to: x + 13.5, of: proxy.size.width).frame(height: 4)
+                tickMarks(proxy.size.width, knob: knob)
                 Circle().fill(.white).frame(width: 27, height: 27).shadow(radius: 3, y: 1).offset(x: x)
             }
             .frame(height: proxy.size.height) }
@@ -151,7 +157,16 @@ public struct Slider<Label: View>: View {
         .frame(height: 31)
         .dimmedAsOne(!isEnabled)
         .contentShape(Rectangle())
-        .interactive { $0.onSlide = { fraction.wrappedValue = $0 }; $0.onPress = { isPressed = $0 } }
+        .interactive {
+            $0.onPress = { isPressed = $0; if edit.isOn != $0 { edit.isOn = $0; editing($0) } }
+            $0.onSlide = { new in
+                // A quick touch may move the handle without a press.
+                let isAlone = !edit.isOn
+                if isAlone { editing(true) }
+                fraction.wrappedValue = new
+                if isAlone { editing(false) }
+            }
+        }
         .accessible {
             $0.element = .ignoreChildren
             $0.role = "slider"
@@ -160,6 +175,18 @@ public struct Slider<Label: View>: View {
         .compactInList(isRoomy: true)
     }
 }
+extension Slider {
+    @ViewBuilder fileprivate func filled(to end: CGFloat, of width: CGFloat) -> some View {
+        let start = neutral * width, shape = Capsule().frame(width: abs(end - start)).offset(x: min(start, end))
+        if usesGlass { shape.foregroundStyle(ControlTintShapeStyle()) } else { shape.foregroundStyle(.tint) }
+    }
+    /// Dots below the track. Their size and place are guesses.
+    @ViewBuilder fileprivate func tickMarks(_ width: CGFloat, knob: CGFloat) -> some View {
+        ForEach(ticks, id: \.self) { Circle().fill(Color.secondary).frame(width: 3, height: 3).offset(x: knob / 2 + $0 * (width - knob) - 1.5, y: 9) }
+    }
+}
+/// Whether a finger holds the slider.
+private final class SliderEdit { var isOn = false }
 extension Slider where Label == EmptyView {
     public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
         self.init(value: value, in: bounds, step: step, label: { EmptyView() }, onEditingChanged: onEditingChanged)

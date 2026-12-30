@@ -75,6 +75,8 @@ if(SIMRENDER_LIBRARY)
   add_executable(metal_shader_tests tests/metal_shaders.m)
   target_link_libraries(metal_shader_tests Metal)
   add_test(NAME metal_shaders COMMAND metal_shader_tests)
+  add_test(NAME metal_two_files COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/metal/metalc ${CMAKE_CURRENT_SOURCE_DIR}/tests/two_files/flip.metal
+           ${CMAKE_CURRENT_SOURCE_DIR}/tests/two_files/callers.metal -o ${CMAKE_CURRENT_BINARY_DIR}/two_files.metallib)
   add_executable(imageio_tests tests/imageio.m)
   target_link_libraries(imageio_tests ImageIO)
   add_test(NAME imageio COMMAND imageio_tests)

@@ -35,7 +35,7 @@ typedef struct {
     double baseline;         // from the bottom edge up to the text baseline; UIImage.baselineOffsetFromBottom
     SimSymbolMatch match;
     int32_t layer_count;     // 2 for names ending in .circle, .square and so on (the shape is behind), for names with a badge
-                             // or a slash (in front), and for some with a variable value. person.3.sequence has 3, others 1
+                             // or a slash (in front), and for most icons with a mark or several parts. A few have 3, others 1
     int32_t variable_steps;  // how many parts a variable value turns on one by one, or 0 if it changes nothing
     bool nonzero;            // fill with the nonzero rule: an app's own symbol
     struct {                 // private
@@ -61,6 +61,7 @@ typedef void (*SimSymbolVisitor)(void *user, int32_t element, const SimSymbolPoi
 // SIM_SYMBOL_BADGE_SIGN is only the sign on a badge, such as the plus: a hole in layer 0, which multicolour icons fill
 // with white. Nothing is visited for a badge without a sign, such as a dot or a key, or without a badge.
 enum { SIM_SYMBOL_BADGE_SIGN = -2 };
+// A screen (`iphone`, `tv`) is only in its layer, not in the whole icon (layer -1).
 SIM_SYMBOL_API void sim_symbol_visit(const SimSymbol *, int32_t layer, SimSymbolVisitor, void *user);
 
 // A variable value from 0 to 1, as in Image(systemName: "wifi", variableValue: 0.5). Afterwards sim_symbol_visit leaves out the
