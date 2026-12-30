@@ -7,6 +7,16 @@ class StateLocationBase: @unchecked Sendable {
     @MainActor func removeDependent(_ node: EvaluatingNode) { dependents[ObjectIdentifier(node)] = nil }
     @MainActor func invalidateDependents() { for entry in dependents.values { entry.node?.invalidate() } }
 
+    /// Tells the hosts that show this state, before it changes. See `ViewHost.willChange`.
+    @MainActor func announceChange(_ transaction: Transaction) {
+        var told: [ViewHost] = []
+        for entry in dependents.values {
+            guard let host = entry.node?.host, !told.contains(where: { $0 === host }) else { continue }
+            told.append(host)
+            host.willChange(transaction)
+        }
+    }
+
     func recordRead() {
         guard MainQueue.isCurrent else { return }
         MainActor.assumeIsolated { StateTracking.current?.addDependency(self) }
@@ -23,6 +33,7 @@ final class StateLocation<Value>: StateLocationBase, @unchecked Sendable {
         return current
     }
     func set(_ newValue: Value, transaction: Transaction) {
+        if MainQueue.isCurrent { MainActor.assumeIsolated { if !valuesMatch(current, newValue) { announceChange(transaction) } } }
         let old = lock.withLock { () -> Value in
             defer { value = newValue }
             return value

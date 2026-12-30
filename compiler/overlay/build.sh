@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the Swift halves of ObjectiveC and Foundation with our compiler.
-# usage: SWIFTC=path GNUSTEP_PREFIX=path overlay/build.sh OUTPUT_DIR
+# usage: SWIFTC=path GNUSTEP_PREFIX=path [C_CORE_FOUNDATION=1] overlay/build.sh OUTPUT_DIR
 # OUTPUT_DIR gets include/ (headers, module maps, .swiftmodule files) and lib/.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); out=$1; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}
@@ -9,6 +9,7 @@ python3 -I "$here/make-foundation-headers.py" "$G/include" "$out/include"
 [ -z "${C_CORE_FOUNDATION:-}" ] || sed -i "1i #define SIM_C_CORE_FOUNDATION" "$out/include/Foundation/AppleNames.h"
 python3 -I "$here/foundation-names.py" "$out/include"
 cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/TargetConditionals.h" "$out/include/"
+[ -z "${C_CORE_FOUNDATION:-}" ] || echo '#pragma once' > "$out/include/MacTypes.h" # see below: that Core Foundation brings Boolean and Apple's old number names itself
 "$here/flags.sh" "$out" > "$out/flags"
 rm -rf "$out/essentials"/Dispatch.swift* # where older versions of build-essentials.sh put it
 cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/"
@@ -54,12 +55,21 @@ for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{Questions
 done
 # On Apple's systems, Foundation brings Core Foundation's types and functions along. Its run
 # loops are in Foundation/CFRunLoop.swift.
-for f in "$A"/CoreFoundation/[!R]*.swift; do
-  case $f in */ObjectiveCPointer.swift|*/Calendars.swift) continue;; esac # The compiler has the real pointer. The calendar functions use what only stock Swift's NSCalendar has.
-  sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
-done
+# With C_CORE_FOUNDATION=1 they are left out, for apps that use a Core Foundation in C, such as the one in ../../objc-frameworks:
+# there CFData is a type of its own, and next to an alias of the same name neither could be used.
+own=("$here"/Foundation/{,corelibs/}*.swift)
+if [ -n "${C_CORE_FOUNDATION:-}" ]; then
+  mapfile -t own < <(printf '%s\n' "${own[@]}" | grep -v '/CF[A-Z][A-Za-z]*\.swift$')
+else
+  for f in "$A"/CoreFoundation/*.swift; do
+    # CFRunLoop.swift is our own, the pointer type is for compilers without Objective-C, and the others call the Core Foundation
+    # inside stock Swift's Foundation. CFBasics.swift has the few names from them that are needed here.
+    case $(basename "$f" .swift) in RunLoop|ObjectiveCPointer|Calendars|Calls|Collections|Objects|SocketStreams|Sources) continue;; esac
+    sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
+  done
+fi
 clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/AppleNames.m" -o "$out/names.o"
-build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "$here"/Foundation/{,corelibs/}*.swift  "$out"/tmp/types/*.swift \
+build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
   "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/names.o" "$out/localized.o" "$out/lock.o"
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
