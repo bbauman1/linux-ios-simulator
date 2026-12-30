@@ -192,3 +192,12 @@ typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #define __nonnull _Nonnull
 #define __nullable _Nullable
 #define __null_unspecified _Null_unspecified
+
+#if !defined(__swift__) && defined(__x86_64__)
+#include <objc/runtime.h>
+// forwarding.S. A method with this implementation always goes to -forwardInvocation:.
+FOUNDATION_EXPORT id _objc_msgForward(id receiver, SEL selector, ...);
+FOUNDATION_EXPORT void _objc_msgForward_stret(id receiver, SEL selector, ...);
+FOUNDATION_EXPORT id objc_msgSendSuper(struct objc_super *super, SEL selector, ...);
+FOUNDATION_EXPORT void objc_msgSendSuper_stret(struct objc_super *super, SEL selector, ...);
+#endif

@@ -41,6 +41,7 @@ for f in "$here/Foundation/transform.c" "$here/../../frameworks/Sources/CoreFoun
   clang -O2 -fPIC -fvisibility=hidden -I "${ICU_INCLUDE:-$(dirname "$SWIFTC")/../lib/swift}" -c "$f" -o "$out/$(basename "$f" .c).o"
 done
 clang -O2 -fPIC -c "$here/Foundation/main-loop.c" -o "$out/main-loop.o"
+clang -fPIC -c "$here/Foundation/forwarding.S" -o "$out/forwarding.o"
 # Darwin sits in a folder of its own, because packages that also support Linux ask whether it exists. What it contains is in
 # SimDarwin, which Foundation brings along: "import Foundation" is enough for the C library on Apple's systems.
 D=$here/../../frameworks inc=$out/include/SimDarwin
@@ -90,11 +91,11 @@ else
 fi
 clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/AppleNames.m" -o "$out/names.o"
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/names.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/transform.o" "$out/breaks.o"
+  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/names.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o"
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
   '@_exported import struct Foundation.UTType' '@_exported import struct Foundation.UTTagClass' > "$out/tmp/UniformTypes.swift"
 build UniformTypeIdentifiers -import-underlying-module "$out/tmp/UniformTypes.swift"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
 SWIFTC=$(realpath "$out/swiftc-os") "$os/build.sh" "$out/include"
-mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o,main-loop.o,names.o,transform.o,breaks.o}
+mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o,main-loop.o,forwarding.o,names.o,transform.o,breaks.o}
