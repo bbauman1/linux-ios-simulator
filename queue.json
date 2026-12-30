@@ -11,17 +11,6 @@
    "on": "b0fb1d052c326e29aa76b304422c4148d6e8f46d"
   },
   {
-   "pr": 1000011,
-   "branch": "uikit-bridge/quick-start",
-   "sha": "3ea8dac1d887713e1a1cc35cd8535c1d4f387a8a",
-   "title": "Start apps with many classes seconds sooner",
-   "body": "At launch, every class of the app and its packages gets an Objective-C counterpart, and was asked with `is` whether it conforms to each of UIKit's 168 delegate protocols. Swift answers \"no\" only after looking through every conformance of every loaded library.\n\nNow one pass over the compiler's own list of conformances (Conformances.swift) finds which protocols a class can have, and Swift is only asked about those. Libraries that load later are noticed.\n\nAn app with 13 packages, from its process to its first picture, in turns on a busy four-core machine: 8.7 and 8.8 s before, 1.2 and 1.9 s now.\n\nNew test conformances.swift: conformances in an extension, of a superclass, with a condition, and through a protocol of the app. The bridge's other tests give the same results as before; web.swift needs example.org, which my machine can't reach, and objc-calls.swift fails with the old library too.",
-   "since": 1798663975.3822834,
-   "ok": "3ea8dac1d887713e1a1cc35cd8535c1d4f387a8a",
-   "on": "0a6d0a4827d6b183cee00f94725f288e3b90c8c4",
-   "pull": 523
-  },
-  {
    "pr": 475,
    "branch": "apps/untried-swiftui",
    "sha": "814566d5b16f0907a17dcfc2df065a901e1f3bf6",
@@ -32,28 +21,6 @@
    "on": "0a6d0a4827d6b183cee00f94725f288e3b90c8c4"
   },
   {
-   "pr": 1000012,
-   "branch": "mixed-apps/stand-ins",
-   "sha": "5ef6c3dcca313bef2f975063cba65e22ad45e9bf",
-   "title": "Objective-C code can use Core Data, WebKit, CoreLocation and notifications",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nObjective-C code can use the frameworks that tapsim has in Swift. Large apps that mix both languages need this; Wikipedia is the first one it is for.\n\n**Core Data from Objective-C**\n- Entities, contexts, fetch requests and stores have Apple's Objective-C names. An app's own subclasses of `NSManagedObject` may be written in either language.\n- Apple's settings for a fetch request have the types that Apple gives them.\n\n**Other frameworks from Objective-C**\n- CoreLocation, WebKit and UserNotifications: classes, structures, option sets, constants and delegates with optional methods. Objective-C classes can inherit from `WKWebView`.\n- `NSUserActivity` has its values in Objective-C, and both languages use the same class.\n- Swift can make objects of an Objective-C class that inherits from `WKWebView`.\n- ImageIO, Core Text and MobileCoreServices come from `objc-frameworks/`, also where Swift reads a header that mentions them.\n- WebKit no longer loads twice, in Swift and in Objective-C, when an app links the media frameworks.\n\n**Building projects**\n- A package library that exists only as an xcframework that can't be converted gets a stand-in: sources with the library's names that do nothing. simbuild warns about each one.\n\n**Fixes that don't need Objective-C**\n- WebKit: addresses with an app's own scheme also load inside pages that are https. A web view's copy of its configuration keeps every setting.\n- UIKit: `preferredSearchBarPlacement`, the ready-made pictures of `UIImage`, `openURL(_:)` for old apps.\n- PassKit's buttons in SwiftUI.\n\n**Tests**: `compiler/tests/swift.sh` has two new parts, Core Data in both languages and the Swift frameworks from Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798664064.0511672,
-   "ok": "5ef6c3dcca313bef2f975063cba65e22ad45e9bf",
-   "on": "01eb9663e1d17d5070900dc00d88cb0b7dd54bd7",
-   "pull": 524
-  },
-  {
-   "pr": 1000014,
-   "branch": "viewer/errors-last",
-   "sha": "3e8bc12a3b310b2aeaca897823e439ee65e63407",
-   "title": "Setup shows the first errors of a failed build",
-   "body": "When a part doesn't build, setup printed the last 25 lines of its log. Several files are compiled at once, so these were often only warnings, and the merge queue passed exactly that on: two refusals this evening showed no error at all. The first errors now follow after the end of the log.",
-   "since": 1798664335.597137,
-   "ok": "3e8bc12a3b310b2aeaca897823e439ee65e63407",
-   "on": "01eb9663e1d17d5070900dc00d88cb0b7dd54bd7",
-   "pull": 525
-  },
-  {
    "pr": 504,
    "branch": "metal/camera",
    "sha": "0167cc33f6dcbea6748da7085c546ff2909c62b5",
@@ -62,17 +29,6 @@
    "since": 1798664618.869273,
    "ok": "0167cc33f6dcbea6748da7085c546ff2909c62b5",
    "on": "01eb9663e1d17d5070900dc00d88cb0b7dd54bd7"
-  },
-  {
-   "pr": 1000018,
-   "branch": "xcode-build/libraries",
-   "sha": "92fa0656d4e09224316e1f94b425bcb8fe6f2681",
-   "title": "Compiled libraries that projects and pods link",
-   "body": "simbuild now converts compiled libraries (`.xcframework`) that an Xcode project links or that a CocoaPods pod brings. Before, only those of Swift packages worked, and the others stopped the build when it was linked. What cannot be converted, such as dynamic libraries, still gives a warning that says why.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798664858.8726137,
-   "ok": "92fa0656d4e09224316e1f94b425bcb8fe6f2681",
-   "on": "b0fb1d052c326e29aa76b304422c4148d6e8f46d",
-   "pull": 522
   },
   {
    "pr": 1000019,
@@ -422,7 +378,15 @@
   1000006,
   1000013,
   506,
-  1000015
+  1000015,
+  1000006,
+  1000013,
+  506,
+  1000015,
+  1000018,
+  1000011,
+  1000012,
+  1000014
  ],
  "last": 1000024,
  "pulls": {
