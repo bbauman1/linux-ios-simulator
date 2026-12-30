@@ -1,5 +1,6 @@
 // Image files with one or more frames: what kind they are, their frames, smaller copies, and writing GIFs.
 #include "internal.h"
+#include "heif.h"
 
 #include "include/codec/SkCodec.h"
 #include "include/codec/SkEncodedImageFormat.h"
@@ -263,7 +264,8 @@ void write_frame(std::vector<uint8_t> &out, const SkBitmap &b, double seconds, b
 }  // namespace
 
 struct SrImageFile : SrObject {
-    std::unique_ptr<SkCodec> codec;  // not for GIF
+    std::unique_ptr<SkCodec> codec;  // PNG, JPEG, WebP
+    std::unique_ptr<HeifFile> heif;
     Gif gif;
     std::vector<SkCodec::FrameInfo> frames;
     SrImageFormat format = SR_IMAGE_PNG;
@@ -289,6 +291,11 @@ SrImageFile *sr_image_file_open(const void *data, size_t length) {
         f->format = SR_IMAGE_GIF, f->complete = f->gif.complete;
         return f.release();
     }
+    if (HeifFile::is_heif(data, length)) {
+        if (!(f->heif = HeifFile::open(data, length))) return nullptr;
+        f->format = f->heif->avif ? SR_IMAGE_AVIF : SR_IMAGE_HEIC, f->complete = true;
+        return f.release();
+    }
     f->codec = open_codec(data, length);
     if (!f->codec) return nullptr;
     auto kind = f->codec->getEncodedFormat();
@@ -301,22 +308,24 @@ SrImageFormat sr_image_file_format(const SrImageFile *f) { return f ? f->format 
 bool sr_image_file_is_complete(const SrImageFile *f) { return f && f->complete; }
 int32_t sr_image_file_frame_count(const SrImageFile *f) {
     if (!f) return 0;
+    if (f->heif) return 1;
     return f->codec ? std::max<int32_t>(1, (int32_t)f->frames.size()) : (int32_t)f->gif.frames.size();
 }
-int32_t sr_image_file_width(const SrImageFile *f) { return !f ? 0 : f->codec ? f->codec->dimensions().width() : f->gif.w; }
-int32_t sr_image_file_height(const SrImageFile *f) { return !f ? 0 : f->codec ? f->codec->dimensions().height() : f->gif.h; }
-int32_t sr_image_file_orientation(const SrImageFile *f) { return !f ? 0 : f->codec ? (int32_t)f->codec->getOrigin() : 1; }
+int32_t sr_image_file_width(const SrImageFile *f) { return !f ? 0 : f->heif ? f->heif->width : f->codec ? f->codec->dimensions().width() : f->gif.w; }
+int32_t sr_image_file_height(const SrImageFile *f) { return !f ? 0 : f->heif ? f->heif->height : f->codec ? f->codec->dimensions().height() : f->gif.h; }
+int32_t sr_image_file_orientation(const SrImageFile *f) { return !f ? 0 : f->heif ? f->heif->orientation : f->codec ? (int32_t)f->codec->getOrigin() : 1; }
 bool sr_image_file_has_alpha(const SrImageFile *f) {
     if (!f) return false;
+    if (f->heif) return f->heif->alpha;
     if (f->codec) return f->codec->getInfo().alphaType() != kOpaque_SkAlphaType;
     return std::any_of(f->gif.frames.begin(), f->gif.frames.end(), [](const GifFrame &g) { return g.transparent >= 0; });
 }
 double sr_image_file_frame_duration(const SrImageFile *f, int32_t i) {
-    if (i < 0 || i >= sr_image_file_frame_count(f)) return 0;
+    if (i < 0 || i >= sr_image_file_frame_count(f) || f->heif) return 0;
     return f->codec ? ((size_t)i < f->frames.size() ? f->frames[i].fDuration / 1000.0 : 0) : f->gif.frames[i].delay / 100.0;
 }
 int32_t sr_image_file_loop_count(const SrImageFile *f) {
-    if (!f) return -1;
+    if (!f || f->heif) return -1;
     if (!f->codec) return f->gif.loops;
     if (f->frames.size() < 2) return -1;
     int n = f->codec->getRepetitionCount();
@@ -348,7 +357,9 @@ SrImage *sr_image_file_copy_frame(SrImageFile *f, int32_t i, int32_t max_size) {
     if ((int64_t)w * h > kMaxPixels) return nullptr;
     double shrink = max_size > 0 && std::max(w, h) > max_size ? (double)max_size / std::max(w, h) : 1;
     SkBitmap b;
-    if (f->codec) {
+    if (f->heif) {
+        if (!b.tryAllocPixels(rgba(w, h)) || !f->heif->decode(b)) return nullptr;
+    } else if (f->codec) {
         // JPEG can skip most of the work for a small copy.
         SkISize size = shrink < 1 ? f->codec->getScaledDimensions((float)shrink) : f->codec->dimensions();
         if (std::max(size.width(), size.height()) < max_size) size = f->codec->dimensions();

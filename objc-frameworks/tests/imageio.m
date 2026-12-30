@@ -1,6 +1,7 @@
 // ImageIO: reading and writing files, properties, thumbnails and files that are still loading.
 #import <SIMFoundation.h>
 #import <UIKit/UIKit.h>
+#import "../../rendering/tests/heic.h"
 #import <ImageIO/ImageIO.h>
 static int checks, failures;
 #define CHECK(c) do { checks++; if (!(c)) { failures++; printf("imageio.m:%d: %s\n", __LINE__, #c); } } while (0)
@@ -72,6 +73,17 @@ int main(void) {
     CHECK(CGImageGetWidth(i) == 5 && CGImageGetHeight(i) == 10 && Near(Pixel(i, 4, 5), 0x0000FFFF) && Near(Pixel(i, 0, 5), 0xFFFFFFFF));  // the top goes right
     CGImageRelease(i);
     CFRelease(s);
+
+    // HEIC, from a phone held upright
+    NSData *heic = [NSData dataWithBytes:kTurnedHeic length:sizeof kTurnedHeic];
+    s = CGImageSourceCreateWithData(CF(CFDataRef, heic), NULL);
+    CHECK([(__bridge NSString *)CGImageSourceGetType(s) isEqualToString:@"public.heic"] && [Properties(s, 0)[K(kCGImagePropertyOrientation)] intValue] == 6);
+    i = CGImageSourceCreateThumbnailAtIndex(s, 0, CF(CFDictionaryRef, up));
+    CHECK(CGImageGetWidth(i) == 8 && CGImageGetHeight(i) == 10 && Near(Pixel(i, 1, 1), 0x0000FFFF) && Near(Pixel(i, 6, 1), 0xFF0000FF));
+    CGImageRelease(i);
+    CFRelease(s);
+    UIImage *photo = [UIImage imageWithData:heic];
+    CHECK(photo.imageOrientation == UIImageOrientationRight && photo.size.width == 48 && photo.size.height == 64);
 
     // GIF
     NSDictionary *(^wait)(double) = ^(double t) { return @{K(kCGImagePropertyGIFDictionary) : @{K(kCGImagePropertyGIFDelayTime) : @(t)}}; };

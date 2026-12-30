@@ -7,7 +7,7 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 | Core Foundation | Strings, arrays, dictionaries, data, numbers, allocators, run loops and their observers, text transforms. Every CF object is the Foundation object itself, so casting between them is free |
 | OpenGL ES 2 and 3, EAGL, GLKit's `GLKView` | Work, drawn on the CPU by Mesa |
 | Core Text | Fonts, descriptors, lines, runs, run delegates, typesetters, truncated and justified lines, frames and paragraph styles. A `CTFont` is a `UIFont`. Frames fill the bounding box of their path; vertical text and fonts made from a `CGFont` are missing |
-| ImageIO | Reads PNG, JPEG, WebP and GIF, also while they load, with thumbnails, orientation and animation delays. Writes PNG, JPEG and GIF. HEIC, TIFF and animated PNG are missing |
+| ImageIO | Reads PNG, JPEG, WebP, GIF, HEIC and AVIF, also while they load (not HEIC and AVIF), with thumbnails, orientation and animation delays. Writes PNG, JPEG and GIF. Writing HEIC, TIFF and animated PNG are missing |
 | Metal, MetalKit, MetalPerformanceShaders, IOSurface | Runs on the CPU: textures, buffers, copies, vertex, fragment and compute shaders, depth, stencil, blending, multisampling, mipmaps, `CAMetalLayer`, `MTKView`, `MTKTextureLoader`. Shaders need compiling first, see below. Missing: array, cube and 3D textures in shaders, tessellation, argument buffers, indirect drawing. The filters of MetalPerformanceShaders copy the picture unchanged, and histograms stay empty |
 | Core Media | Times, time ranges, and samples that hold a picture. Samples with sound or encoded data are missing |
 | CFNetwork, sockets on run loops | Host names and `CFSocket`'s read callback work. `CFStream` pairs can't be made, so TLS through `CFStream` or Secure Transport fails with an error |
@@ -22,7 +22,9 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 | Photos, PhotosUI | An empty library that can be read but not changed |
 | UniformTypeIdentifiers | 25 common types |
 | Core Motion, Core Telephony, Vision, MediaPlayer, QuickLook, VideoToolbox | The names apps use most. No sensors, nothing found, empty views |
-| WebKit | Type names only |
+| WebKit | Settings, scripts, cookies and delegates. There is no web engine: loading a page asks the delegate as usual and then reports an error, and so does running a script |
+| CloudKit | Containers, databases and records. Every request reports that no iCloud account is signed in |
+| LinkPresentation | A link view with title and host. Nothing is fetched: a request for a page's details ends with an error |
 
 Build and test, after `./tapsim setup` and `apt-get install libssl-dev libicu-dev libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri libgbm1`:
 
@@ -30,7 +32,7 @@ Build and test, after `./tapsim setup` and `apt-get install libssl-dev libicu-de
       -DGNUSTEP_PREFIX=$PWD/.sim/gnustep -DSIMRENDER_LIBRARY=$PWD/.sim/render/lib/libsimrender.so
     ninja -C build && build/objc_frameworks_tests && build/xctest_tests && build/coretext_tests && build/imageio_tests && build/media_tests && build/metal_tests && build/metal_shader_tests
 
-The rows from Core Media and Core Video down to VideoToolbox, except ImageIO, are in one library, `MediaFrameworks`.
+The rows from Core Media and Core Video down to LinkPresentation, except ImageIO, are in one library, `MediaFrameworks`.
 
 Compile an app with `-include SIMFoundation.h` and `-I build/include` first, which has GNUstep's dictionary headers with Apple's key types. It brings what Apple's `<Foundation/Foundation.h>` brings and GNUstep's
 doesn't. Nothing in `setup` builds this folder yet.
