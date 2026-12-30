@@ -236,6 +236,7 @@ open class CNAssetSpatialAudioInfo: NSObject, @unchecked Sendable {
   open func audioMix(effectIntensity: Float32, renderingStyle: CNSpatialAudioRenderingStyle) -> AVAudioMix { _missing("audioMix") }
   public static func assetContainsSpatialAudio(asset: AVAsset) async -> Bool { false }
   public static func checkIfContainsSpatialAudio(asset: AVAsset, completionHandler: @escaping (Bool) -> Void) { completionHandler(false) }
+  @discardableResult public static func checkIfContainsSpatialAudio(asset: AVAsset) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in checkIfContainsSpatialAudio(asset: asset, completionHandler: { x in done.resume(returning: x) }) } }
 }
 open class CNImageRenderingSession: NSObject, @unchecked Sendable {
   private var _configuration: CNImageRenderingSessionConfiguration?; open var configuration: CNImageRenderingSessionConfiguration { get { if let it = _configuration { return it }; let it: CNImageRenderingSessionConfiguration = CNImageRenderingSessionConfiguration(); _configuration = it; return it } set { _configuration = newValue } }

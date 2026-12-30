@@ -10,6 +10,7 @@ open class NFCNDEFReaderSession: NFCReaderSession, @unchecked Sendable {
   public convenience init(delegate: any NFCNDEFReaderSessionDelegate, queue: DispatchQueue? = nil, invalidateAfterFirstRead: Bool) { self.init(); self.delegate = delegate; sessionQueue = queue ?? .main }
   open func connect(to: any NFCNDEFTag, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func restartPolling() {  }
+  open func connect(to: any NFCNDEFTag) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in connect(to: to, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public protocol NFCNDEFReaderSessionDelegate: NSObjectProtocol {
   func readerSessionDidBecomeActive(_ a: NFCNDEFReaderSession)

@@ -28,6 +28,13 @@ private final class Questions: @unchecked Sendable {
 public func simulatorAsk(identifier: String, title: String, message: String, refuse: String = "Don’t Allow", allow: String = "Allow", answer: @escaping @Sendable (Bool) -> Void) {
   Questions.shared.ask(identifier, [title, message, refuse, allow], answer)
 }
+/// Asks for access to something private. `purposes` are the Info.plist keys that explain why, the first one found is shown.
+/// iOS stops an app without one; here the app goes on, and its output says so.
+public func simulatorAsk(forAccessTo thing: String, purposes: [String], title: String, refuse: String = "Don’t Allow", allow: String = "Allow", answer: @escaping @Sendable (Bool) -> Void) {
+  let purpose = purposes.lazy.compactMap { Bundle.main.object(forInfoDictionaryKey: $0) as? String }.first { !$0.isEmpty }
+  if purpose == nil { FileHandle.standardError.write(Data("tapsim: iOS would stop this app here, because its Info.plist has no \(purposes.first ?? "purpose").\n".utf8)) }
+  simulatorAsk(identifier: thing, title: title, message: purpose ?? "", refuse: refuse, allow: allow, answer: answer)
+}
 /// The app's name as the system's questions give it.
 public var simulatorAppName: String {
   let info = Bundle.main.infoDictionary

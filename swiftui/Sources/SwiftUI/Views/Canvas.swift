@@ -151,7 +151,7 @@ import Foundation
         recording.nodes += nodes
     }
     /// Adds a drawing in the context's own coordinates.
-    private func addMapped(_ nodes: [RenderNode]) {
+    func addMapped(_ nodes: [RenderNode]) {
         let m = matrix
         if (m.a, m.b, m.c, m.d) == (1, 0, 0, 1) { add(nodes.map { var node = $0; node.frame.origin.x += m.tx; node.frame.origin.y += m.ty; return node }); return }
         add([wrap(nodes) { $0.transforms = [.matrix([m.a, m.b, 0, m.c, m.d, 0, m.tx, m.ty, 1].map { Double($0) })] }])
@@ -378,17 +378,20 @@ final class CanvasItem: LayoutItem {
         if isOpaque { node.children.insert(RenderNode(id: 0, frame: node.bounds, content: .shape(Path(node.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: 1)), .init())), at: 0) }
         // Drawings change at once, and each has its own place among the others.
         var count = 0
-        func number(_ node: inout RenderNode) {
-            count += 1
-            node.id = context.host.itemID(id, count)
-            for index in node.children.indices { number(&node.children[index]) }
-            if node.mask != nil { for index in node.mask!.indices { number(&node.mask![index]) } }
-        }
-        for index in node.children.indices { number(&node.children[index]) }
+        GraphicsContext.number(&node.children) { count += 1; return context.host.itemID(id, count) }
         node.animation = .use(nil)
         // Blend modes see only what the canvas has drawn itself.
         if recording.blends { node.compositing = .group }
         node.accessibility = AccessibilityProperties(isHidden: true)
         return [node]
+    }
+}
+extension GraphicsContext {
+    static func number(_ nodes: inout [RenderNode], _ next: () -> Int) {
+        for index in nodes.indices {
+            nodes[index].id = next()
+            number(&nodes[index].children, next)
+            if nodes[index].mask != nil { number(&nodes[index].mask!, next) }
+        }
     }
 }
