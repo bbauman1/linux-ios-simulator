@@ -5051,6 +5051,18 @@ static BOOL Finishes(void (^start)(void (^)(BOOL))) {
 - (void)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)s didSelectWeekOfYear:(NSDateComponents *)w { got = w; calls++; }
 - (BOOL)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)s canSelectWeekOfYear:(NSDateComponents *)w { return w.weekOfYear != 2; }
 @end
+// Fonts that iOS has and this machine doesn't keep the name they were asked for.
+static void TestFontNames(void) {
+  UIFont *g = [UIFont fontWithName:@"Georgia" size:18];
+  CHECK([g.fontName isEqual:@"Georgia"]);
+  CHECK([[g fontWithSize:20].fontName isEqual:@"Georgia"] && [g fontWithSize:20].pointSize == 20);
+  CHECK([[UIFont fontWithDescriptor:g.fontDescriptor size:0].fontName isEqual:@"Georgia"]);
+  CHECK([[UIFontDescriptor fontDescriptorWithName:@"Georgia" size:9].postscriptName isEqual:@"Georgia"]);
+  UIFont *bold = [UIFont fontWithDescriptor:[g.fontDescriptor fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] size:0];
+  CHECK((bold.fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold) && ![bold.fontName isEqual:@"Georgia"]);
+  UIFont *other = [UIFont fontWithDescriptor:[g.fontDescriptor fontDescriptorWithFamily:@"Menlo"] size:0];
+  CHECK(![other.fontName isEqual:@"Georgia"]);
+}
 static void TestWeeks(void) {
   UICalendarView *v = [[UICalendarView alloc] initWithFrame:CGRectMake(0, 0, 320, 400)];
   NSCalendar *c = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
@@ -7644,6 +7656,7 @@ int main(int argc, char **argv) {
     TestDrawingState();
     TestSeparators(dir);
     TestRareNames();
+    TestFontNames();
     TestWeeks();
     TestWidePictures();
     TestPrinting();
