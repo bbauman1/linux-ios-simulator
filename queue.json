@@ -113,6 +113,14 @@
    "title": "Build more open source apps unedited",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nOpen source apps that nobody had tried here before were built unedited, and what stopped them is fixed.\n\n- **Core ML.** `MLTensor` and `MLShapedArray` calculate on the CPU, and a model can take and give tensors.\n- **What Apple's modules bring along.** Files that import only SwiftUI, or nothing, see UIKit's names where they would on Apple's systems. `<stdint.h>` brings `size_t` and `NULL`. Packages that ask `canImport(Darwin)` get the same answer in all files, which GRDB needs.\n- **Colors and views.** Named colors are equal to themselves, and a view that is replaced while on screen appears properly.\n- **Swift 5 apps.** Blocks of timers, notifications, operation queues and run loops that touch the main actor are warnings, as with Apple's Foundation, not errors.\n- **Vision's Swift requests**, such as `RecognizeTextRequest` and `DetectBarcodesRequest`.\n- **SwiftUI.** `reservedRegions` (always empty here), `toolbar(removing: .title)`, toolbar items with ids, row insets by edge, `lineHeight` (its sizes are guesses) and menus with a symbol.\n- **Language.** Apps start in the phone's language. Linux's Foundation always takes the first one in the bundle, so apps made in Japanese or Chinese came up in that, or without texts.\n- **Build settings.** Regular expressions between slashes work as in Xcode, `anyAppleOS` is known in version checks, and long expressions get more steps before the compiler gives up.\n- **App start.** A window counts as the key window while its first pages load, and scenes can keep activities to restore.\n- **Shapes** and drawn images can be made off the main thread.\n- **C++.** Projects that set `SWIFT_OBJC_INTEROP_MODE = objcxx` build with C++ interoperability.\n- **Names** in Foundation (searches by metadata, interface flags, error codes from numbers), file versions, class functions of the Objective-C runtime (which make nothing), MusicKit, FinanceKit, Core Haptics, AVKit, Security, UIKit and string catalogs.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
    "since": 1798668218.493742
+  },
+  {
+   "pr": 1000037,
+   "branch": "metal/simd-shared",
+   "sha": "e523fab0c87a30c0bc75dca5294a3a26462e88e3",
+   "title": "Long arithmetic compiles in apps that import Metal or simd",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\n`simd` had a plus, minus and scaling operator for each of its matrix types, and `import Metal`, `import CoreVideo` and others bring `simd` along. An expression such as `exp(-Float(x * x) / (2 * s * s))` in a closure then took 4 to 6 seconds to type-check, or was refused as too complex.\n\nThe matrix and quaternion types now share one operator each, in `simd/Shared.swift`: the same expression takes 0.7 to 1.1 seconds. The 4 x 4 matrices keep their own as well, because those run faster in debug builds. The versions of `sin`, `exp` and 43 others for vectors are second choice for the compiler now. Without that, `Float(sin(Double(k * 4410 + $0) * 441 * 2 * .pi / 44100) * 0.5)` was still refused; it takes less than 0.03 seconds.\n\nTests: `SimdTests` has both the operators and two such expressions.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
+   "since": 1798668242.9900723
   }
  ],
  "refused": {
@@ -123,8 +131,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798668239.940073,
-  "beat": 1798668239.940073
+  "since": 1798668245.5308142,
+  "beat": 1798668245.5308144
  },
  "limit": 8,
  "runs": [
@@ -414,7 +422,7 @@
   1000026,
   1000029
  ],
- "last": 1000036,
+ "last": 1000037,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
