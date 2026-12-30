@@ -85,4 +85,11 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @property(nonatomic, readonly) NSArray<UIWindow *> *windows;
 @property(nullable, nonatomic, readonly) UIWindow *keyWindow;
 @end
+@interface UISceneActivationRequestOptions : NSObject
+@property(nullable, nonatomic, strong) UIScene *requestingScene;
+@end
+@interface UISceneDestructionRequestOptions : NSObject
+@end
+@interface UIWindowSceneActivationRequestOptions : UISceneActivationRequestOptions
+@end
 NS_ASSUME_NONNULL_END
