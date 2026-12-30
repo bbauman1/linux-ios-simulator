@@ -94,7 +94,7 @@
   {
    "pr": 464,
    "branch": "frameworks/release-names",
-   "sha": "e9eaa0e0bc10cdbfbf42b3ed0f753c87c1d3eb17",
+   "sha": "87346f325debbfc3d4b9ae2d38843b0879eb9540",
    "title": "Names that open source packages miss in StoreKit, Security, haptics and MusicKit",
    "since": 1798649999.7174327
   },
