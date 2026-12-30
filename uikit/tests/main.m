@@ -4381,6 +4381,185 @@ static void TestOwnAnimationName(void) {
   [v removeFromSuperview];
 }
 
+// PDF files: pages of their own sizes, colours, a link and a destination. pdftoppm and pdfinfo can check the file by hand.
+static void TestPDF(NSString *dir) {
+  UIGraphicsPDFRendererFormat *f = [UIGraphicsPDFRendererFormat new];
+  f.documentInfo = @{@"kCGPDFContextTitle" : @"Café plan", @"kCGPDFContextAuthor" : @"A"};
+  UIGraphicsPDFRenderer *r = [[UIGraphicsPDFRenderer alloc] initWithBounds:CGRectMake(0, 0, 200, 300) format:f];
+  CGContextRef before = UIGraphicsGetCurrentContext();
+  __block CGRect second = CGRectZero;
+  NSData *d = [r PDFDataWithActions:^(UIGraphicsPDFRendererContext *c) {
+    [c beginPage];
+    [UIColor.redColor setFill];
+    [c fillRect:CGRectMake(0, 0, 100, 50)];
+    [@"Hello" drawAtPoint:CGPointMake(20, 100) withAttributes:@{NSFontAttributeName : [UIFont systemFontOfSize:30]}];
+    [c setURL:[NSURL URLWithString:@"https://example.com/a?b=(1)"] forRect:CGRectMake(20, 100, 80, 40)];
+    [c setDestinationWithName:@"end" forRect:CGRectMake(0, 0, 100, 50)];
+    [c beginPageWithBounds:CGRectMake(10, 10, 400, 100) pageInfo:@{}];
+    second = c.pdfContextBounds;
+    [UIColor.blueColor setFill];
+    [c fillRect:CGRectMake(10, 10, 40, 40)];
+    [c addDestinationWithName:@"end" atPoint:CGPointMake(10, 60)];
+  }];
+  CHECK(UIGraphicsGetCurrentContext() == before && CGRectEqualToRect(second, CGRectMake(10, 10, 400, 100)));
+  NSString *text = [[NSString alloc] initWithData:d encoding:NSISOLatin1StringEncoding];
+  CHECK([text hasPrefix:@"%PDF-1.4"] && [text hasSuffix:@"%%EOF\n"] && [text containsString:@"/Count 2"] && [text containsString:@"/FlateDecode"]);
+  CHECK([text containsString:@"/MediaBox [0 0 200.000 300.000]"] && [text containsString:@"/MediaBox [0 0 400.000 100.000]"]);
+  CHECK([text containsString:@"/Rect [20.000 160.000 100.000 200.000]"] && [text containsString:@"/XYZ 0.000 50.000 null"]);
+  [d writeToFile:[dir stringByAppendingPathComponent:@"pages.pdf"] atomically:YES];
+  // The table at the end says where each object is.
+  NSUInteger table = [text substringFromIndex:[text rangeOfString:@"startxref\n"].location + 10].integerValue;
+  CHECK([[text substringFromIndex:table] hasPrefix:@"xref\n0 10\n"]);
+  for (int n = 1; n < 10; n++) {
+    NSUInteger at = [text substringWithRange:NSMakeRange(table + 10 + 20 * n, 10)].integerValue;
+    CHECK(([[text substringFromIndex:at] hasPrefix:[NSString stringWithFormat:@"%d 0 obj", n]]));
+  }
+  // The functions, with the default page size.
+  NSMutableData *m = [NSMutableData new];
+  UIGraphicsBeginPDFContextToData(m, CGRectZero, nil);
+  UIGraphicsBeginPDFPageWithInfo(CGRectMake(0, 0, 50, 50), nil);
+  UIRectFill(CGRectMake(0, 0, 10, 10));
+  UIGraphicsBeginPDFPage();
+  CHECK(CGRectEqualToRect(UIGraphicsGetPDFContextBounds(), CGRectMake(0, 0, 612, 792)));
+  UIGraphicsEndPDFContext();
+  CHECK(m.length > 500 && UIGraphicsGetCurrentContext() == before);
+  UIGraphicsEndPDFContext();
+}
+
+// TextKit 2: ranges, paragraphs, fragments, lines, segments, moves of the selection, and views in the text.
+@interface TK2Fragment : NSTextLayoutFragment
+@end
+@implementation TK2Fragment
+@end
+@interface TK2Provider : NSTextAttachmentViewProvider
+@end
+@implementation TK2Provider
+- (void)loadView { UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 30)]; v.backgroundColor = UIColor.greenColor; self.view = v; }
+@end
+@interface TK2Delegate : NSObject <NSTextLayoutManagerDelegate, NSTextContentStorageDelegate, NSTextViewportLayoutControllerDelegate>
+@property(nonatomic) int surfaces;
+@property(nonatomic) BOOL red;
+@end
+@implementation TK2Delegate
+- (NSTextLayoutFragment *)textLayoutManager:(NSTextLayoutManager *)m textLayoutFragmentForLocation:(id<NSTextLocation>)l inTextElement:(NSTextElement *)e { return [[TK2Fragment alloc] initWithTextElement:e range:e.elementRange]; }
+- (NSTextParagraph *)textContentStorage:(NSTextContentStorage *)s textParagraphWithRange:(NSRange)r {
+  if (!_red || r.location) return nil;
+  NSMutableAttributedString *t = [[s.textStorage attributedSubstringFromRange:r] mutableCopy];
+  [t addAttribute:NSFontAttributeName value:[UIFont systemFontOfSize:40] range:NSMakeRange(0, r.length)];
+  return [[NSTextParagraph alloc] initWithAttributedString:t];
+}
+- (CGRect)viewportBoundsForTextViewportLayoutController:(NSTextViewportLayoutController *)c { return CGRectMake(0, 0, 200, 25); }
+- (void)textViewportLayoutController:(NSTextViewportLayoutController *)c configureRenderingSurfaceForTextLayoutFragment:(NSTextLayoutFragment *)f { _surfaces++; }
+@end
+static void TestTextKit2(NSString *dir) {
+  NSTextContentStorage *content = [NSTextContentStorage new];
+  NSTextLayoutManager *m = [NSTextLayoutManager new];
+  NSTextContainer *box = [[NSTextContainer alloc] initWithSize:CGSizeMake(200, 0)];
+  m.textContainer = box;
+  [content addTextLayoutManager:m];
+  CHECK(m.textContentManager == content && box.textLayoutManager == m && content.primaryTextLayoutManager == m);
+  NSDictionary *font = @{NSFontAttributeName : [UIFont systemFontOfSize:17]};
+  content.attributedString = [[NSAttributedString alloc] initWithString:@"One two.\nThis paragraph is long enough to need several lines here.\nLast" attributes:font];
+  NSUInteger n = content.textStorage.length;
+  CHECK([content offsetFromLocation:content.documentRange.location toLocation:content.documentRange.endLocation] == (NSInteger)n);
+  NSMutableArray<NSTextLayoutFragment *> *all = [NSMutableArray new];
+  [m enumerateTextLayoutFragmentsFromLocation:nil options:NSTextLayoutFragmentEnumerationOptionsEnsuresLayout usingBlock:^(NSTextLayoutFragment *f) { [all addObject:f]; return YES; }];
+  CHECK(all.count == 3 && all[0].textLineFragments.count == 1 && all[1].textLineFragments.count >= 2 && all[2].textLineFragments.count == 1);
+  NEAR(CGRectGetMaxY(all[0].layoutFragmentFrame), all[1].layoutFragmentFrame.origin.y, 0.01);
+  NEAR(all[1].textLineFragments[1].typographicBounds.origin.y, CGRectGetMaxY(all[1].textLineFragments[0].typographicBounds), 1);
+  NEAR(all[0].layoutFragmentFrame.origin.x, 5, 0.01);
+  NEAR(m.usageBoundsForTextContainer.size.height, CGRectGetMaxY(all[2].layoutFragmentFrame), 0.01);
+  NSTextParagraph *first = (NSTextParagraph *)all[0].textElement;
+  CHECK([first.attributedString.string isEqualToString:@"One two.\n"] && [content offsetFromLocation:first.paragraphContentRange.location toLocation:first.paragraphContentRange.endLocation] == 8);
+  CHECK([m textLayoutFragmentForPosition:CGPointMake(10, all[1].layoutFragmentFrame.origin.y + 3)] == all[1]);
+  NSTextLineFragment *line = all[1].textLineFragments[1];
+  NSInteger start = (NSInteger)line.characterRange.location;
+  NEAR([line locationForCharacterAtIndex:start].x, 0, 0.01);
+  CGPoint third = [line locationForCharacterAtIndex:start + 3];
+  CHECK(third.x > 5 && [line characterIndexForPoint:CGPointMake(third.x + 1, 5)] == start + 3);
+  // Segments: one for each line that a range touches.
+  id<NSTextLocation> doc = content.documentRange.location;
+  NSTextRange *(^range)(NSInteger, NSInteger) = ^(NSInteger a, NSInteger b) { return [[NSTextRange alloc] initWithLocation:[content locationFromLocation:doc withOffset:a] endLocation:[content locationFromLocation:doc withOffset:b]]; };
+  CHECK(range(5, 2) == nil && [range(2, 5) containsLocation:range(4, 4).location] && ![range(2, 5) containsLocation:range(5, 5).location]);
+  CHECK([[range(2, 5) textRangeByIntersectingWithTextRange:range(4, 9)] isEqual:range(4, 5)] && [[range(2, 5) textRangeByFormingUnionWithTextRange:range(4, 9)] isEqual:range(2, 9)]);
+  __block int segments = 0;
+  __block CGRect wide = CGRectZero;
+  [m enumerateTextSegmentsInRange:range(4, 12) type:NSTextLayoutManagerSegmentTypeSelection options:0 usingBlock:^(NSTextRange *r, CGRect f, CGFloat base, NSTextContainer *c) { if (!segments++) wide = f; return YES; }];
+  CHECK(segments == 2);
+  NEAR(CGRectGetMaxX(wide), 195, 0.01);
+  // The selection moves by characters, words, lines and paragraphs.
+  NSTextSelectionNavigation *go = m.textSelectionNavigation;
+  NSTextSelection *at = [[NSTextSelection alloc] initWithLocation:doc affinity:NSTextSelectionAffinityDownstream];
+  NSTextSelection *(^move)(NSTextSelection *, NSTextSelectionNavigationDirection, NSTextSelectionNavigationDestination, BOOL) = ^(NSTextSelection *s, NSTextSelectionNavigationDirection d, NSTextSelectionNavigationDestination to, BOOL e) { return [go destinationSelectionForTextSelection:s direction:d destination:to extending:e confined:NO]; };
+  at = move(at, NSTextSelectionNavigationDirectionForward, NSTextSelectionNavigationDestinationWord, YES);
+  CHECK([at.textRanges[0] isEqual:range(0, 3)]);
+  at = move(at, NSTextSelectionNavigationDirectionForward, NSTextSelectionNavigationDestinationCharacter, NO);
+  CHECK([at.textRanges[0] isEqual:range(3, 3)]);
+  at = move(at, NSTextSelectionNavigationDirectionForward, NSTextSelectionNavigationDestinationLine, NO);
+  CHECK([at.textRanges[0] isEqual:range(8, 8)]);
+  at = move(at, NSTextSelectionNavigationDirectionBackward, NSTextSelectionNavigationDestinationCharacter, YES);
+  at = move(at, NSTextSelectionNavigationDirectionBackward, NSTextSelectionNavigationDestinationCharacter, YES);
+  CHECK([at.textRanges[0] isEqual:range(6, 8)]);
+  at = move(at, NSTextSelectionNavigationDirectionForward, NSTextSelectionNavigationDestinationCharacter, YES);
+  CHECK([at.textRanges[0] isEqual:range(7, 8)]);
+  at = move([[NSTextSelection alloc] initWithLocation:doc affinity:NSTextSelectionAffinityDownstream], NSTextSelectionNavigationDirectionDown, NSTextSelectionNavigationDestinationCharacter, NO);
+  CHECK([at.textRanges[0] isEqual:range(9, 9)]);
+  CHECK(([[go deletionRangesForTextSelection:at direction:NSTextSelectionNavigationDirectionBackward destination:NSTextSelectionNavigationDestinationCharacter allowsDecomposition:NO] isEqual:@[ range(8, 9) ]]));
+  NSTextSelection *word = [go textSelectionForSelectionGranularity:NSTextSelectionGranularityWord enclosingPoint:CGPointMake(50, 5) inContainerAtLocation:doc];
+  CHECK([word.textRanges[0] isEqual:range(4, 7)]);
+  // Delegates: another class of fragment, another look for a paragraph, and only what is in the viewport.
+  TK2Delegate *d = [TK2Delegate new];
+  m.delegate = d; content.delegate = d; d.red = YES;
+  m.textViewportLayoutController.delegate = d;
+  double was = m.usageBoundsForTextContainer.size.height;
+  __block int edits = 0;
+  [content performEditingTransactionUsingBlock:^{ edits++; CHECK(content.hasEditingTransaction); [content.textStorage replaceCharactersInRange:NSMakeRange(n, 0) withString:@"!"]; }];
+  CHECK(edits == 1 && m.usageBoundsForTextContainer.size.height > was + 15 && [[m textLayoutFragmentForLocation:doc] isKindOfClass:TK2Fragment.class]);
+  [m.textViewportLayoutController layoutViewport];
+  CHECK(d.surfaces == 1 && [m.textViewportLayoutController.viewportRange isEqual:range(0, 9)]);
+  d.red = NO;
+  [m invalidateLayoutForRange:content.documentRange];
+  // Drawing, with a colour that only this layout has, and an attachment that is a view.
+  [NSTextAttachment registerTextAttachmentViewProviderClass:TK2Provider.class forFileType:@"test.box"];
+  NSTextAttachment *a = [[NSTextAttachment alloc] initWithData:nil ofType:@"test.box"];
+  [content performEditingTransactionUsingBlock:^{ [content.textStorage appendAttributedString:[NSAttributedString attributedStringWithAttachment:a]]; }];
+  [m addRenderingAttribute:NSForegroundColorAttributeName value:UIColor.redColor forTextRange:range(4, 7)];
+  CHECK(![content.textStorage attribute:NSForegroundColorAttributeName atIndex:4 effectiveRange:NULL]);
+  NSTextLayoutFragment *last = [m textLayoutFragmentForLocation:range((NSInteger)n + 1, (NSInteger)n + 1).location];
+  CHECK(last.textAttachmentViewProviders.count == 1 && last.textAttachmentViewProviders[0].view.bounds.size.width == 40);
+  CGRect place = [last frameForTextAttachmentAtLocation:range((NSInteger)n + 1, (NSInteger)n + 1).location];
+  CHECK(place.size.width == 40 && place.size.height == 30 && place.origin.x > 20);
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new];
+  f.scale = 2;
+  UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 160) format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.whiteColor setFill]; [c fillRect:CGRectMake(0, 0, 200, 160)];
+    [m enumerateTextLayoutFragmentsFromLocation:nil options:0 usingBlock:^(NSTextLayoutFragment *x) {
+      [x drawAtPoint:x.layoutFragmentFrame.origin inContext:c.CGContext];
+      return YES;
+    }];
+    [UIColor.greenColor setFill]; [c fillRect:CGRectOffset(place, last.layoutFragmentFrame.origin.x, last.layoutFragmentFrame.origin.y)];
+  }];
+  [UIImagePNGRepresentation(i) writeToFile:[dir stringByAppendingPathComponent:@"textkit2.png"] atomically:YES];
+  // A text view shows the same kind of attachment, and takes the view away with it.
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 300, 200)];
+  NSMutableAttributedString *t = [[NSMutableAttributedString alloc] initWithString:@"A box: " attributes:font];
+  [t appendAttributedString:[NSAttributedString attributedStringWithAttachment:a]];
+  v.attributedText = t;
+  [gWindow.rootViewController.view addSubview:v];
+  SIMHostAdvance(0.1);
+  UIView *(^green)(void) = ^UIView * { for (UIView *x in v.subviews) if ([x.backgroundColor isEqual:UIColor.greenColor]) return x; return nil; };
+  CHECK(green() && green().frame.size.width == 40 && green().frame.origin.x > 40 && v.contentSize.height > 45);
+  double x = green().frame.origin.x;
+  WriteOutput(dir, @"textkit2-view");
+  [v.textStorage replaceCharactersInRange:NSMakeRange(0, 2) withString:@""];
+  SIMHostAdvance(0.1);
+  CHECK(green().frame.origin.x < x - 5);
+  v.text = @"None";
+  SIMHostAdvance(0.1);
+  CHECK(!green());
+  [v removeFromSuperview];
+}
+
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -4576,6 +4755,8 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "pages")) TestPages(dir);
         if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
+        if (!strcmp(argv[3], "pdf")) TestPDF(dir);
+        if (!strcmp(argv[3], "textkit2")) TestTextKit2(dir);
         if (!strcmp(argv[3], "ownname")) TestOwnAnimationName();
         if (!strcmp(argv[3], "owntext")) TestOwnText(dir);
         if (!strcmp(argv[3], "finding")) TestFinding(dir);
@@ -4598,6 +4779,8 @@ int main(int argc, char **argv) {
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
+    TestPDF(dir);
+    TestTextKit2(dir);
     TestOwnAnimationName();
     TestTraits(); TestImageFiles(); TestListEditing(dir);
     TestDynamics();

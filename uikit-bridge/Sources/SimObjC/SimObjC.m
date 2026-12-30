@@ -354,6 +354,18 @@ void *so_cgimage(void *i) { return [[[SIMCGImage alloc] initTaking:i] autoreleas
 so_ref so_cgimage_sr(void *i) { return SIMImage(i); }
 so_ref so_cgcontext_sr(void *c) { return SIMContext(c); }
 
+// Stands for the data that a PDF is written to: Swift's NSMutableData is a class of its own.
+@interface SOPDFTarget : NSObject { @public void *data; void (*done)(void *, const void *, long); }
+@end
+@implementation SOPDFTarget
+- (void)setData:(NSData *)d { done(data, d.bytes, (long)d.length); }
+@end
+void so_begin_pdf(void *data, void (*done)(void *data, const void *bytes, long length), SO4 r, void *info) {
+  SOPDFTarget *t = [[SOPDFTarget new] autorelease];
+  t->data = data; t->done = done;
+  UIGraphicsBeginPDFContextToData((NSMutableData *)t, *(CGRect *)&r, (id)info);
+}
+
 #pragma mark Host
 
 @interface SOFrameClient : NSObject <SIMFrameClient> { @public void (*frame)(void); }
