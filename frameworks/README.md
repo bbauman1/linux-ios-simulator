@@ -62,13 +62,13 @@ for another compiler.
 | VisionKit | Both scanners say that they are not supported, as in Apple's simulator | Live Text |
 | CoreBluetooth | Managers report `.unsupported`, as in Apple's simulator | Everything after that |
 | WatchConnectivity | A session that activates without a paired watch | Messages: they fail with `deviceNotPaired` |
-| AppTrackingTransparency, AdSupport | The answer to the question is yes, or no with `SIM_TRACKING=deny`. The identifier is all zeros, as in Apple's simulator | |
+| AppTrackingTransparency, AdSupport | The user is asked, or `SIM_TRACKING=allow|deny` answers. The identifier is all zeros, as in Apple's simulator | |
 | CoreTelephony, MetricKit | A device without a SIM card; reports that never come | |
 | PassKit | The types of a payment request | Paying: `canMakePayments()` is false. Reading passes, and the buttons and views |
 | WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
 | Accelerate | vDSP with its Fourier and cosine transforms and filters, vForce, BLAS and the common LAPACK solvers for real numbers; vImage: scaling, turning, blending, filters, histograms, conversions, video to RGB, and pictures to and from Core Graphics. On one core | Complex, banded and packed matrices, sparse solvers, quadrature, BNNS; vImage's `PixelBuffer` types, shears, perspective, 10 and 12 bit video |
 | MusicKit | Songs, albums, artists, playlists and the rest from the JSON of Apple Music's API, `with(_:)`, search, suggestions, charts, recommendations, recently played and lookups with the app's own developer token, `ArtworkImage`. Access is denied and there is no subscription; `SIM_MUSIC=authorized` turns both on | Sound: a player keeps its queue, state and time, silently. The library is empty, filters are ignored |
-| CoreLocation | The device is at `SIM_LOCATION=<latitude>,<longitude>` until `tapsim set_location` moves it; without a place, access is denied when the app asks. Entering and leaving round regions. Distances follow the shape of the Earth. `CLGeocoder` finds places, addresses and cities, see [below](#places) | Headings, beacons, speed and course |
+| CoreLocation | The device is at `SIM_LOCATION=<latitude>,<longitude>` until `tapsim set_location` moves it; without a place it is unknown. Entering and leaving round regions, `CLMonitor`, service sessions. Distances follow the shape of the Earth. `CLGeocoder` finds places, addresses and cities, see [below](#places) | Headings, beacons, speed and course |
 | MapKit | Real maps, drawn here from open data in light, dark, muted, satellite-like and tilted styles, see [below](#maps). `MKMapView` with annotations, clusters, callouts, dragging, shapes, geodesic lines, gradients, tile overlays, gestures, cameras, limits, tracking, compass and scale; `MKMapSnapshotter`; `MKGeoJSONDecoder`; SwiftUI's `Map` with markers, shapes, camera positions, styles, controls and scopes, and the forms before iOS 17. `MKLocalSearch` and its completer, `MKDirections` by car, bicycle and on foot with steps, `MKMapItemRequest`, the geocoding requests and addresses of iOS 26, see [below](#places). Tapping places that the map itself shows. Built with UIKit, by `scripts/build-overlays.sh` | Satellite pictures (plain colors show instead), Look Around, traffic, public transport, opening Apple's Maps app, cards with a place's details. SwiftUI's `Map` tilts with its button but not with two fingers |
 | simd | Vectors, matrices and quaternions of `Float` and `Double`, and `simd/simd.h` for C headers that shaders and Swift share | Half precision, noise and packed types |
 | CoreHaptics | Says that the device has no haptics, as the iOS simulator does; making an engine throws | Playing anything |
@@ -182,15 +182,19 @@ for another compiler.
 - **Photos.** `_PhotosCore` has what Photos and PhotosUI share: one folder that stands for the device's library. It is the folder in
   `SIM_PHOTOS`, with folders inside it, and `add` saves into it. Without it, eight drawn pictures go into `Photos` in the app's home folder.
   `UIImagePickerController` and `UIImageWriteToSavedPhotosAlbum` use the same folder. Folders in it are albums; favorites and albums that the app makes
-  are noted in `.tapsim-photos.json` there. Asking for access says yes, or what `SIM_PHOTOS_ACCESS=deny|limited` says.
+  are noted in `.tapsim-photos.json` there. `SIM_PHOTOS_ACCESS=allow|deny|limited` answers the question for access.
 - **FileWrapper and counted words.** `FileWrapper` holds files, folders and links. `startAccessingSecurityScopedResource` always allows.
   `_Inflection` gives the English form in `^[3 song](inflect: true)`; SwiftUI's `Text` uses it, and other languages keep the word as it is.
 - **Settings for FoundationAdditions.** `SIM_THERMAL_STATE=fair|serious|critical`, `SIM_LOW_POWER_MODE=1`, and
   `SIMULATOR_SHARED_CONTAINERS`, a folder for app groups that several apps share. Posting `SimulatorMemoryPressure` to the default
   notification center, with 1, 2 or 4 under "event", sets off memory pressure sources.
+- **Permission.** The first time an app asks for location, contacts, calendars, reminders, photos, the camera, tracking, speech or notifications,
+  the system's question appears, with the reason from the app's Info.plist. The answer stays until the app is removed. The settings here answer
+  without a question; `SIM_LOCATION` with a place means yes and `SIM_LOCATION=deny` no, and `SIM_CAMERA=allow|deny` answers for the camera.
+  Apps made only of SwiftUI can't show the question yet, and there the answer is yes.
 - **Speech.** `SIM_SPEECH="open the door"` is what a listener hears, one word each fifth of a second once the app sends sound.
   `SIM_SPEECH=deny` refuses permission.
-- **Calendars.** `SIM_CALENDAR=deny|write-only` changes the answer to the question for access.
+- **Calendars.** `SIM_CALENDAR=allow|deny|write-only` answers the question for access.
 - **Health.** `SIM_HEALTH=deny` refuses what an app asks to write. As on a phone, the app isn't told what it may not read.
 - **iCloud.** `SIM_ICLOUD=1` signs in to a stand-in that keeps its records in the app's `Library/Caches/CloudKit`, and
   `SIM_ICLOUD=<folder>` keeps them there, so that they outlive the app. Without it there is no account, as in a new simulator.
@@ -200,7 +204,7 @@ for another compiler.
   changes how a purchase ends. The first request for notifications asks the user, as on iOS; `SIM_NOTIFICATIONS=allow` or `deny` answers it without a question. `SIM_BIOMETRY=face|touch|none|unenrolled` and
   `SIM_AUTHENTICATION=succeed|fail|cancel|fallback` answer `LAContext`.
 - **Contacts** live in a vCard file in the app's home folder. `SIMULATOR_CONTACTS` names a `.vcf` file to start with; otherwise there
-  are none. `SIM_CONTACTS=deny|limited` changes the answer to the question for access.
+  are none. `SIM_CONTACTS=allow|deny|limited` answers the question for access.
 - **Locale.** Linux Foundation always says `en_001`, which gives "18 Mar 2025". `scripts/build-foundation.sh out` builds one of its
   libraries again from the same source with `patches/swift-foundation-locale.patch`. Apps that find that copy first start in `en_US`, or in what
   `-AppleLocale` and `-AppleLanguages` or `SIM_LOCALE` and `SIM_LANGUAGES` (separated by commas) say. `./sim setup` does this.

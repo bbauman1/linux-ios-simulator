@@ -28,13 +28,15 @@ c_module CommonCrypto -I "$crypto/include" $hidden "$crypto/libCCryptoBoringSSL.
 c_module CPDF -I "$pdfium/include" -I Sources/CPDF -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 
 swift_module() {  # name, source folders separated by colons, extra flags
-  [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]] || return 0
+  if [ "${ONLY:-}" ] && [[ " $ONLY " != *" $1 "* ]]; then touch "$objects/ended-$1"; return 0; fi
   local name=$1 dirs; IFS=: read -ra dirs <<< "$2"; shift 2
   local files=(); while IFS= read -r -d '' f; do files+=("$f"); done < <(find "${dirs[@]}" -name '*.swift' -print0 | sort -z)
   # Bash forgets the status of a job that ends before it is waited for, so a module that fails leaves its name behind.
   swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
-    -emit-module-path "$out/$name.swiftmodule" -o "$out/lib$name.so" -I "$out" -L "$out" -Xlinker -rpath -Xlinker '$ORIGIN' "$@" "${files[@]}" || { echo "$name" >> "$objects/failed"; return 1; }
+    -emit-module-path "$out/$name.swiftmodule" -o "$out/lib$name.so" -I "$out" -L "$out" -Xlinker -rpath -Xlinker '$ORIGIN' "$@" "${files[@]}" || { echo "$name" >> "$objects/failed"; touch "$objects/ended-$name"; return 1; }
+  touch "$objects/ended-$name"
 }
+after() { until [ -e "$objects/ended-$1" ]; do sleep 0.2; done; }  # waits for a module that another job builds
 swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -suppress-warnings @"$crypto/swift-flags" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCryptoSupport.a" "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Compression/compression.c -o "$objects/compression.o"
@@ -79,7 +81,8 @@ if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh
 (quickjs=$(scripts/quickjs.sh); clang -O2 -fPIC -Wall -fvisibility=hidden -I "$quickjs" -c Sources/CJavaScript/javascript.c -o "$objects/javascript.o"
  swift_module JavaScriptCore Sources/JavaScriptCore -swift-version 5 -Xcc -fmodule-map-file=Sources/CJavaScript/module.modulemap "$objects/javascript.o" "$quickjs/libquickjs.a" -Xlinker --exclude-libs=ALL -lm) &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
-for name in AppTrackingTransparency AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork GameController; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+(after FoundationAdditions; swift_module AppTrackingTransparency Sources/AppTrackingTransparency -swift-version 5) &
+for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork GameController; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &
@@ -88,6 +91,7 @@ for name in WidgetKit Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do 
 # The world map, the cities and the reader of map servers, for CoreLocation and MapKit
 clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 (swift_module _MapData Sources/_MapData -swift-version 6 -suppress-warnings -Xcc -fmodule-map-file=Sources/_MapData/module.modulemap "$objects/mapdata.o" -lz
+ after FoundationAdditions  # which asks for permission
  for name in CoreLocation Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
 for name in StoreKit BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
@@ -111,7 +115,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module ModelIO Sources/ModelIO -swift-version 5 -suppress-warnings
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module VideoToolbox Sources/VideoToolbox -swift-version 5
-   swift_module EventKit Sources/EventKit -swift-version 5
+   after FoundationAdditions; swift_module EventKit Sources/EventKit -swift-version 5
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
    swift_module CoreML Sources/CoreML -swift-version 6
    swift_module Vision Sources/Vision -swift-version 6; wait) &
@@ -131,7 +135,7 @@ swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &
 swift_module Intents Sources/Intents -swift-version 5 &
 swift_module FoundationModels Sources/FoundationModels -swift-version 5 &
-swift_module ActivityKit Sources/ActivityKit -swift-version 5 &
+(after UserNotifications; swift_module ActivityKit Sources/ActivityKit -swift-version 5) &
 swift_module HealthKit Sources/HealthKit -swift-version 5 &
 swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swift-version 5 &
 for job in $(jobs -p); do wait "$job"; done

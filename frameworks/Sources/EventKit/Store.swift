@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 
 extension Notification.Name { public static let EKEventStoreChanged = Notification.Name("EKEventStoreChangedNotification") }
 
@@ -42,15 +43,23 @@ open class EKEventStore: NSObject, @unchecked Sendable {
   private var waiting: [() throws -> Void] = []
   open var eventStoreIdentifier: String { "local" }
 
-  // MARK: Access. SIM_CALENDAR is deny or write-only to change the answer.
+  // MARK: Access. The user is asked once. With SIM_CALENDAR "allow", "deny" or "write-only" that is the answer, without a question.
   open class func authorizationStatus(for entityType: EKEntityType) -> EKAuthorizationStatus { Book.shared.read { $0.access["\(entityType.rawValue)"] }.flatMap(EKAuthorizationStatus.init) ?? .notDetermined }
   private func ask(_ type: EKEntityType, writing: Bool, _ done: @escaping @Sendable (Bool, (any Error)?) -> Void) {
-    if Self.authorizationStatus(for: type) == .notDetermined || !writing && Self.authorizationStatus(for: type) == .writeOnly {
-      let wish = ProcessInfo.processInfo.environment["SIM_CALENDAR"]
-      let answer: EKAuthorizationStatus = wish == "deny" ? .denied : writing || wish == "write-only" ? .writeOnly : .fullAccess
-      try? Book.shared.change { $0.access["\(type.rawValue)"] = answer.rawValue }
+    let before = Self.authorizationStatus(for: type)
+    let finish: @Sendable (EKAuthorizationStatus?) -> Void = { answer in
+      if let answer { try? Book.shared.change { $0.access["\(type.rawValue)"] = answer.rawValue } }
+      let now = Self.authorizationStatus(for: type); DispatchQueue.global().async { done(now == .fullAccess || writing && now == .writeOnly, nil) }
     }
-    let now = Self.authorizationStatus(for: type); DispatchQueue.global().async { done(now == .fullAccess || writing && now == .writeOnly, nil) }
+    guard before == .notDetermined || !writing && before == .writeOnly else { return finish(nil) }
+    if let wish = ProcessInfo.processInfo.environment["SIM_CALENDAR"] { return finish(wish == "deny" ? .denied : writing || wish == "write-only" ? .writeOnly : .fullAccess) }
+    let app = "“\(simulatorAppName)” Would Like "
+    let (thing, purposes, title, allow) = type == .reminder
+      ? ("reminders", ["NSRemindersFullAccessUsageDescription", "NSRemindersUsageDescription"], app + "to Access Your Reminders", "Allow Full Access")
+      : writing ? ("calendar-writing", ["NSCalendarsWriteOnlyAccessUsageDescription", "NSCalendarsUsageDescription"], app + "to Add to Your Calendar", "Allow")
+      : ("calendar", ["NSCalendarsFullAccessUsageDescription", "NSCalendarsUsageDescription"], app + "Full Access to Your Calendar", "Allow Full Access")
+    // Who may already add events and is refused the rest keeps what it had.
+    simulatorAsk(forAccessTo: thing, purposes: purposes, title: title, allow: allow) { finish($0 ? (writing ? .writeOnly : .fullAccess) : before == .writeOnly ? nil : .denied) }
   }
   open func requestFullAccessToEvents(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { ask(.event, writing: false, completion) }
   open func requestWriteOnlyAccessToEvents(completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { ask(.event, writing: true, completion) }
