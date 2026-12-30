@@ -53,7 +53,7 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
   open class func current() -> UNUserNotificationCenter { shared }
 
   private let lock = NSLock(), queue = DispatchQueue(label: "UNUserNotificationCenter")
-  private var pending: [(request: UNNotificationRequest, timer: DispatchWorkItem)] = [], delivered: [UNNotification] = [], categories: Set<UNNotificationCategory> = []
+  private var pending: [(request: UNNotificationRequest, timer: DispatchWorkItem)] = [], delivered: [UNNotification] = [], banner: UNNotification?, categories: Set<UNNotificationCategory> = []
   private weak var watcher: (any UNUserNotificationCenterDelegate)?
   private static let key = "simulator.UNAuthorizationOptions"
 
@@ -120,7 +120,7 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
       guard !options.isEmpty else { return }
       if !options.isDisjoint(with: [.list, .alert]) { self.lock.withLock { self.delivered.removeAll { $0.request.identifier == request.identifier }; self.delivered.append(notification) } }
       if options.contains(.badge), let badge = request.content.badge { UserDefaults.standard.set(badge.intValue, forKey: "simulator.badge") }
-      if !options.isDisjoint(with: [.banner, .alert]) { NotificationCenter.default.post(name: .init("SimulatorNotificationPresented"), object: notification); Banner.show(notification) }
+      if !options.isDisjoint(with: [.banner, .alert]) { self.lock.withLock { self.banner = notification }; NotificationCenter.default.post(name: .init("SimulatorNotificationPresented"), object: notification); Banner.show(notification) }
     }
     DispatchQueue.main.async { self.delegate?.userNotificationCenter(self, willPresent: notification, withCompletionHandler: show) }
   }
@@ -142,7 +142,11 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
     }
   }
   func tap(_ id: String, _ action: String, _ text: String?) {
-    guard let notification = lock.withLock({ () -> UNNotification? in delivered.firstIndex { $0.request.identifier == id }.map { delivered.remove(at: $0) } }) else { return }
+    // A banner can be tapped also when it isn't kept in the list.
+    guard let notification = lock.withLock({ () -> UNNotification? in
+      let shown = banner?.request.identifier == id ? banner : nil; if shown != nil { banner = nil }
+      return delivered.firstIndex { $0.request.identifier == id }.map { delivered.remove(at: $0) } ?? shown
+    }) else { return }
     if action == UNNotificationDismissActionIdentifier {
       let wanted = lock.withLock { categories.first { $0.identifier == notification.request.content.categoryIdentifier }?.options.contains(.customDismissAction) ?? false }
       if !wanted { return }

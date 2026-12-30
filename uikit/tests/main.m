@@ -1467,6 +1467,7 @@ static void TestScrollDistance(void) {
   for (t = 0; v.decelerating && t < 4; t += 1 / 60.0) { SIMHostAdvance(1 / 60.0); most = MAX(most, v.contentOffset.y - end); }
   CHECK(most > 5 && most < 13 && v.contentOffset.y == end, "%g %g", most, t);
 }
+extern int SIMSystemVersion(void);
 static void TestGrids(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"grids"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -1478,6 +1479,22 @@ static void TestGrids(NSString *root) {
   Both(dir, @"sections-next-card");
   SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 300), 1); SIMHostAdvance(1);
   Both(dir, @"sections-pinned-header");
+  // A pinned header is see-through only while it has the system background.
+  if (SIMSystemVersion() >= 26) {
+    UIView *header = nil;
+    NSMutableArray<UIView *> *views = [NSMutableArray arrayWithObject:gWindow];
+    while (views.count && !header) {
+      UIView *v = views.lastObject;
+      [views removeLastObject];
+      if ([v isKindOfClass:UICollectionReusableView.class] && [v.backgroundColor isEqual:UIColor.systemBackgroundColor] && CGColorGetAlpha(v.layer.backgroundColor) == 0) header = v;
+      [views addObjectsFromArray:v.subviews];
+    }
+    CHECK(header != nil);
+    header.backgroundColor = UIColor.redColor;
+    NEAR(CGColorGetAlpha(header.layer.backgroundColor), 1, 1e-9);
+    header.backgroundColor = UIColor.systemBackgroundColor;
+    NEAR(CGColorGetAlpha(header.layer.backgroundColor), 0, 1e-9);
+  }
   UP; UP; UP; UP; SIMHostAdvance(1.5);
   Both(dir, @"sections-bottom");
   OPEN_GRID([GridWaterfallController new]);
@@ -2629,7 +2646,6 @@ static void TestAcross(void) {
   v.contentOffset = CGPointMake(550, 0); SIMHostAdvance(0.1);
   CHECK([v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:2]] && ![v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]]);
 }
-extern int SIMSystemVersion(void);
 // On iOS 27 a header with the system background shows a little of what is behind it, only while it is pinned.
 static void TestPinnedHeader(void) {
   UIView *root = FreshRoot();

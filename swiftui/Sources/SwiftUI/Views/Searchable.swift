@@ -134,7 +134,7 @@ struct SearchField: View {
         .padding(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 14 + 1 / 3))
         .opacity(1 - min((fold ?? 0) / 9, 1))
         .frame(height: max(height - (fold ?? 0), 0))
-        .glassEffect(fold == nil && look != .tabBar ? .regular : .identity)
+        .glassEffect(fold == nil && look != .tabBar ? .bar : .identity)
         .background { if fold != nil { Capsule().fill(Color.tertiaryFill) } }
     }
     private var plain: some View {

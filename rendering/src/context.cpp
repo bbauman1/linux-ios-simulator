@@ -140,10 +140,22 @@ static sk_sp<SkBlender> glass_blender(int m) {
             "  half a = s.a + d.a * (1 - s.a);"
             "  return half4(clamp(s.rgb * color + d.rgb * (1 - scale * s.a) + (luma * dot(d.rgb, half3(0.2126, 0.7152, 0.0722)) - drop) * s.a, 0, a), a);"
             "}"));
+        // Coloured labels: in dark they gain the light behind that has their own colour, in light they lose what the light
+        // behind lacks of the opposite colour. Fitted to the selected tabs of test app 14 on iOS 27.2 (one accent, blue),
+        // within 1 level of 255 on average.
+        auto [tint, wrong] = SkRuntimeEffect::MakeForBlender(SkString(
+            "uniform half dark;"
+            "half4 main(half4 s, half4 d) {"
+            "  half a = s.a + d.a * (1 - s.a);"
+            "  half3 c = s.rgb / max(s.a, 0.001);"
+            "  half3 t = dark > 0 ? c + 0.372 * dot(d.rgb, c) : c - (0.116 + 0.133 * c) * dot(1 - d.rgb, 1 - c);"
+            "  return half4(clamp(clamp(t, 0, 1) * s.a + d.rgb * (1 - s.a), 0, a), a);"
+            "}"));
         std::array<sk_sp<SkBlender>, 6> out;
-        static const float k[6][4] = {{1, 0.7f, 0.3f, 0}, {1, 0.4f, 0, 0}, {0, -0.194f, 0.191f, -0.074f}, {0, -0.196f, 0.068f, -0.328f},
+        static const float k[6][4] = {{0, 0, 0, 0}, {1, 0, 0, 0}, {0, -0.194f, 0.191f, -0.074f}, {0, -0.196f, 0.068f, -0.328f},
                                       {0, 0, 0.4f, 0}, {0.33f, 0, 0, 0}};
-        for (int i = 0; effect && i < 6; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
+        for (int i = 0; tint && i < 2; i++) out[i] = tint->makeBlender(SkData::MakeWithCopy(k[i], sizeof(float)));
+        for (int i = 2; effect && i < 6; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
         return out;
     }();
     return all[m - SR_BLEND_GLASS_TINT_LIGHT];
@@ -216,12 +228,15 @@ public:
             if (exact.scaled) return exact.scaled;
             if (!still) {
                 auto quarter = [](float v) { return std::min(std::round(v * 4) / 4, 0.75f); };
+                const Key exactly = key;
                 key.x = quarter(key.x), key.y = quarter(key.y);
+                const bool shifted = !(key == exactly);
                 const bool before = seen(key);
                 Entry &near = entries.front();
                 near.frame = now;
-                if (near.scaled) return near.scaled;
+                if (near.scaled) { g_moved_pictures += shifted; return near.scaled; }
                 if (!before) { trim(); return nullptr; }
+                g_moved_pictures += shifted;
             }
         }
         const int w = (int)std::ceil(key.x + key.w), h = (int)std::ceil(key.y + key.h);
@@ -300,6 +315,7 @@ public:
             }
         }
         if (!e.part.pixels || !SkIRect::Intersects(e.part.area, want)) { at = exact; return {}; }
+        g_moved_pictures += at != exact;
         return Part{e.part.area.makeOffset(left, top), e.part.pixels};
     }
 
@@ -335,6 +351,8 @@ SkSamplingOptions ready_to_scale(const SkImage *image, const SkRect &d, const Sk
 }
 }  // namespace
 
+std::atomic<uint64_t> g_moved_pictures{0};
+uint64_t sr_moved_picture_count(void) { return g_moved_pictures; }
 void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels) {
     static ScaledImages &cache = *new ScaledImages;
     const SkMatrix m = canvas->getTotalMatrix();
@@ -438,7 +456,7 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *colors, const double *l
 }
 
 void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
-               const SkSamplingOptions &smp, const SkPaint &paint, bool tiled) {
+               const SkSamplingOptions &smp, const SkPaint &paint, bool tiled, bool in_pixels) {
     double l = std::max(0.0, caps[0]), t = std::max(0.0, caps[1]), r = std::max(0.0, caps[2]), b = std::max(0.0, caps[3]);
     double fx = l + r > dst.width() && l + r > 0 ? dst.width() / (l + r) : 1;
     double fy = t + b > dst.height() && t + b > 0 ? dst.height() / (t + b) : 1;
@@ -448,6 +466,7 @@ void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const do
     float dy[4] = {dst.fTop, (float)(dst.fTop + t * fy), (float)(dst.fBottom - b * fy), dst.fBottom};
     SkPaint p = paint;
     p.setAntiAlias(false);  // antialiased inner edges would leave seams
+    if (l + t + r + b == 0 && !tiled && src == SkRect::Make(img->bounds())) { draw_image(canvas, img, dst, smp, p, in_pixels); return; }
     for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
         SkRect s = {sx[x], sy[y], sx[x + 1], sy[y + 1]}, d = {dx[x], dy[y], dx[x + 1], dy[y + 1]};
         if (s.isEmpty() || d.isEmpty()) continue;
@@ -787,13 +806,13 @@ void sr_context_draw_image_nine(SrContext *c, const SrImage *i, double top, doub
     NEED_CANVAS();
     if (!i) return;
     double caps[4] = {left, top, right, bottom};
-    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint());
+    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), false, !c->recorder);
 }
 void sr_context_draw_image_nine_tiled(SrContext *c, const SrImage *i, double top, double left, double bottom, double right, SrRect r) {
     NEED_CANVAS();
     if (!i) return;
     double caps[4] = {left, top, right, bottom};
-    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), true);
+    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), true, !c->recorder);
 }
 void sr_context_draw_picture(SrContext *c, const SrPicture *p) {
     NEED_CANVAS();
@@ -856,7 +875,7 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
         for (const SrGlassShape &g : given) {
             SkRect r = m.mapRect(sk(g.rect));
             if (r.isEmpty()) continue;
-            list.push_back({r, (float)g.corner_radius * scale, (float)(g.bottom_radius > 0 ? g.bottom_radius : g.corner_radius) * scale});
+            list.push_back({r, (float)g.corner_radius * scale, (float)(g.bottom_radius > 0 ? g.bottom_radius : g.corner_radius) * scale, false, g.corner_curve == SR_CORNER_CONTINUOUS});
             if (g.arrow_side > 0 && g.arrow_height > 0) {
                 const SkPoint at = m.mapPoint({(float)(g.rect.origin.x + g.arrow_at), (float)(g.rect.origin.y + g.arrow_at)});
                 list.push_back(glass_arrow(r, g.arrow_side, at, (float)g.arrow_height, scale));

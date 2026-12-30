@@ -66,6 +66,7 @@ struct BarKey: PreferenceKey {
         value.bottomBackground = value.bottomBackground ?? next.bottomBackground
         if value.bottomVisibility == .automatic { value.bottomVisibility = next.bottomVisibility }
         value.search = value.search ?? next.search
+        value.titleMenu = value.titleMenu ?? next.titleMenu
         value.suggestions = value.suggestions ?? next.suggestions
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped

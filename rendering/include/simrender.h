@@ -304,6 +304,9 @@ typedef struct {
     double bottom_radius;  // of the bottom corners, when they differ. For square ones use a tiny number.
     int32_t arrow_side;    // a popover's arrow: 1 above, 2 below, 4 left, 8 right of the rectangle
     double arrow_at, arrow_height;  // its middle along that side, in the rectangle's coordinates, and how far it sticks out
+    // Matters only for capsules that are wider than high: SR_CORNER_CONTINUOUS eases their ends into the long sides, as in the
+    // bars of iOS 27. SwiftUI's glassEffect(in: .capsule) has plain round ends. For a layer, SR_CORNER_CURVE says it.
+    SrCornerCurve corner_curve;
 } SrGlassShape;
 typedef struct {
     SrGlass kind;
@@ -677,6 +680,10 @@ SR_API SrSurface *sr_surface_create(double width, double height, double scale);
 // Draws the tree and returns true, or returns false and leaves the pixels when
 // nothing has changed since the last frame. `root` is positioned in points.
 SR_API bool sr_surface_render(SrSurface *, SrLayer *root, double time, SrColor background);
+// Pictures that move are drawn at the nearest quarter of a pixel, or whole pixel if they are enlarged a lot. This counts how
+// often that happened. If it went up while drawing the last frame before things come to rest, draw that frame once more, for
+// the exact places. sr_surface_render does so by itself, so keep calling it.
+SR_API uint64_t sr_moved_picture_count(void);
 SR_API int32_t sr_surface_pixel_width(const SrSurface *);
 SR_API int32_t sr_surface_pixel_height(const SrSurface *);
 // Premultiplied RGBA, valid until the next render. For streaming.

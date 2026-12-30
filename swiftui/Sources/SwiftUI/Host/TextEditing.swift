@@ -89,6 +89,7 @@ struct KeyboardTraits: Hashable {
         guard input?.id != new?.id else { return }
         let old = input
         input = new
+        if new != nil { host.focusKeys(nil) }
         old?.focusChanged(false)
         focusedID.set(new?.id, transaction: .current)
         selection.set(nil, transaction: .current)

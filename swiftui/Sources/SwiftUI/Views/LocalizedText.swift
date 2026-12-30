@@ -221,11 +221,16 @@ extension AttributeScopes {
     }
 }
 extension AttributeDynamicLookup {
+    // UIKit has attributes of the same names, which win where both are imported and the type doesn't tell.
+    @_disfavoredOverload
     public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.SwiftUIAttributes, T>) -> T { self[T.self] }
 }
 extension Text {
-    static func modifiers(_ attributes: AttributeContainer, _ env: EnvironmentValues) -> [Modifier] {
+    /// Set where UIKit is there too: turns its attributes, such as a `UIColor`, into those of SwiftUI.
+    @_spi(Host) nonisolated(unsafe) public static var translateAttributes: ((AttributeContainer) -> AttributeContainer)?
+    static func modifiers(_ given: AttributeContainer, _ env: EnvironmentValues) -> [Modifier] {
         typealias Scope = AttributeScopes.SwiftUIAttributes
+        let attributes = translateAttributes?(given) ?? given
         var result: [Modifier] = []
         if let font = attributes[Scope.FontAttribute.self] { result.append(.font(font)) }
         #if canImport(FoundationAdditions)

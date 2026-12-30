@@ -2,8 +2,10 @@ import Foundation
 
 extension View {
     nonisolated public func swipeActions<T: View>(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> T) -> some View {
-        SwipeActionsView(content: self, actions: content(), edge: edge, allowsFullSwipe: allowsFullSwipe)
+        SwipeActionsRow(content: SwipeActionsView(content: self, actions: content(), edge: edge, allowsFullSwipe: allowsFullSwipe))
     }
+    /// Lets `swipeActions` work on the rows inside, outside of a `List`. New in iOS 27.
+    nonisolated public func swipeActionsContainer() -> some View { environment(\.movesRowsAside, true) }
 }
 /// The buttons that a list row has on one side.
 struct RowActions {
@@ -81,5 +83,96 @@ final class SwipeActionsNode<Content: View, Actions: View>: Node {
         }
         let context = RenderContext(host: host, container: .zero, safeArea: .zero)
         action((actions?.items ?? []).flatMap { $0.render(in: .zero, .zero, context) })?()
+    }
+}
+
+private struct MovesRowsAsideKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { fileprivate var movesRowsAside: Bool { get { self[MovesRowsAsideKey.self] } set { self[MovesRowsAsideKey.self] = newValue } } }
+/// The outermost `swipeActions` of a row makes it movable, with the buttons of all of them. Rows of a list are moved by the list.
+private struct SwipeActionsRow<Content: View>: View {
+    let content: Content
+    @Environment(\.movesRowsAside) private var movesRowsAside
+    @Environment(\.isInList) private var isInList
+    var body: some View {
+        if movesRowsAside, !isInList {
+            ChildrenReader(content.environment(\.movesRowsAside, false)) { children in ForEach(children) { LooseRow(row: $0) } }
+        } else { content }
+    }
+}
+private struct LooseRow: View {
+    let row: ChildView
+    @State private var swipe = RowSwipe()
+    @Environment(\.layoutDirection) private var direction
+    var body: some View {
+        let aside = RowSwiping(swipe: $swipe, traits: row.traits, direction: direction)
+        row.movedAside(aside).modifyItems { [aside] in LooseRowItem($0, id: $1, env: $2, aside: aside) }
+    }
+}
+private final class LooseRowItem: UnaryItem {
+    let aside: RowSwiping
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, aside: RowSwiping) { self.aside = aside; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var node = RenderNode(id: id, frame: rect)
+        node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        node.contentShape = Path(node.bounds)
+        if aside.shift != 0 { node.clip = Path(node.bounds) }
+        let interaction = Interaction()
+        interaction.swipe = (aside.moveAside(rect.width, id, context.host), { [aside] side in MainActor.assumeIsolated { aside.canMove(side) } })
+        node.interaction = interaction
+        return [node]
+    }
+}
+/// Moves a row aside with the finger, to show the buttons beside it.
+@MainActor struct RowSwiping {
+    let swipe: Binding<RowSwipe>, traits: ItemTraits, direction: LayoutDirection
+    var hasActions: Bool { !actions(.leading).isEmpty || !actions(.trailing).isEmpty }
+    /// How far the content has moved, to the right.
+    var shift: CGFloat { let swipe = swipe.wrappedValue; return swipe.shown == 0 ? 0 : edge(1) == swipe.edge ? swipe.shown : -swipe.shown }
+    func canMove(_ side: CGFloat) -> Bool { !actions(edge(side)).isEmpty || swipe.wrappedValue.shown > 0 }
+    func finish() { swipe.wrappedValue.start = 0; close() }
+    /// The buttons on one side. A row that can be deleted has a button for it, unless it brings its own.
+    func actions(_ edge: HorizontalEdge) -> [RowActions] {
+        let own = traits.swipeActions.filter { $0.edge == edge }
+        guard own.isEmpty, edge == .trailing, let delete = traits.delete else { return own }
+        return [RowActions(edge: edge, allowsFullSwipe: true, buttons: AnyView(Button("Delete", role: .destructive, action: delete)), performFirst: delete)]
+    }
+    /// On iOS 18 a full swipe stops at the buttons in right-to-left layouts.
+    private var takesFullSwipes: Bool { direction == .leftToRight }
+    private func edge(_ side: CGFloat) -> HorizontalEdge { (side > 0) == (direction == .leftToRight) ? .leading : .trailing }
+    private func close() { withAnimation(.smooth(duration: 0.3)) { swipe.wrappedValue.shown = 0 } }
+    func moveAside(_ width: CGFloat, _ id: Int, _ host: ViewHost) -> DragHandler {
+        func side() -> CGFloat { edge(1) == swipe.wrappedValue.edge ? 1 : -1 }
+        return DragHandler(minimumDistance: 10, changed: { drag, _ in
+            if host.openRow?.node != id { host.closeRow(); swipe.wrappedValue.start = 0; host.openRow = (id, close) }
+            let place = (swipe.wrappedValue.start == 0 ? 0 : swipe.wrappedValue.start * side()) + drag.location.x - drag.start.x, edge = edge(place), own = actions(edge)
+            if swipe.wrappedValue.start == 0 { swipe.wrappedValue.edge = own.isEmpty ? swipe.wrappedValue.edge : edge }
+            guard swipe.wrappedValue.edge == edge, !own.isEmpty else { swipe.wrappedValue.shown = 0; return }
+            // Past its buttons, a row that takes no full swipe follows more slowly.
+            let limit = swipe.wrappedValue.natural > 0 ? swipe.wrappedValue.natural : width, isFree = own[0].allowsFullSwipe && takesFullSwipes
+            swipe.wrappedValue.shown = min(isFree || abs(place) <= limit ? abs(place) : limit + (abs(place) - limit) * 0.25, width)
+        }, ended: { drag, _ in
+            let own = actions(swipe.wrappedValue.edge), speed = drag.velocity.width * side()
+            if let first = own.first, first.allowsFullSwipe, takesFullSwipes, swipe.wrappedValue.shown > max(width * 0.5, swipe.wrappedValue.natural + 20) {
+                host.openRow = nil
+                withAnimation { first.performFirst(); swipe.wrappedValue.shown = 0 }
+                swipe.wrappedValue.start = 0
+            } else if swipe.wrappedValue.shown + speed * 0.1 > swipe.wrappedValue.natural / 2, swipe.wrappedValue.shown > 0 {
+                withAnimation(.smooth(duration: 0.3)) { swipe.wrappedValue.shown = swipe.wrappedValue.natural }
+                swipe.wrappedValue.start = swipe.wrappedValue.natural
+            } else { host.closeRow(); swipe.wrappedValue.start = 0 }
+        }, cancelled: { host.closeRow(); swipe.wrappedValue.start = 0 })
+    }
+}
+extension View {
+    fileprivate func strip(_ aside: RowSwiping, _ swipe: RowSwipe) -> some View {
+        overlay(alignment: swipe.edge == .leading ? .leading : .trailing) {
+            if swipe.shown > 0 {
+                RowActionStrip(actions: aside.actions(swipe.edge), width: swipe.shown, measured: { aside.swipe.wrappedValue.natural = $0 }, close: aside.finish)
+            }
+        }
+    }
+    func movedAside(_ aside: RowSwiping) -> some View {
+        let swipe = aside.swipe.wrappedValue
+        return offset(x: swipe.edge == .leading ? swipe.shown : -swipe.shown).strip(aside, swipe)
     }
 }
