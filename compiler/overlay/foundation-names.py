@@ -104,14 +104,15 @@ isValidJSONObject: isValidJSONObject(_:)''',
 removeCharactersInString: removeCharacters(in:)|formIntersectionWithCharacterSet: formIntersection(with:)|formUnionWithCharacterSet: formUnion(with:)''',
 'NSDateFormatter': 'localizedStringFromDate:dateStyle:timeStyle: localizedString(from:dateStyle:timeStyle:)',
 'NSDirectoryEnumerator': 'fileAttributes __fileAttributes()',
-'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)'}
+'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)',
+'NSTimer': 'scheduledTimerWithTimeInterval:target:selector:userInfo:repeats: scheduledTimer(timeInterval:target:selector:userInfo:repeats:)'}
 SETS = '''controlCharacterSet controlCharacters|whitespaceCharacterSet whitespaces|whitespaceAndNewlineCharacterSet whitespacesAndNewlines
 decimalDigitCharacterSet decimalDigits|letterCharacterSet letters|lowercaseLetterCharacterSet lowercaseLetters|uppercaseLetterCharacterSet uppercaseLetters
 nonBaseCharacterSet nonBaseCharacters|alphanumericCharacterSet alphanumerics|decomposableCharacterSet decomposables|illegalCharacterSet illegalCharacters
 punctuationCharacterSet punctuationCharacters|capitalizedLetterCharacterSet capitalizedLetters|symbolCharacterSet symbols|newlineCharacterSet newlines
 URLFragmentAllowedCharacterSet urlFragmentAllowed|URLHostAllowedCharacterSet urlHostAllowed|URLPasswordAllowedCharacterSet urlPasswordAllowed
 URLPathAllowedCharacterSet urlPathAllowed|URLQueryAllowedCharacterSet urlQueryAllowed|URLUserAllowedCharacterSet urlUserAllowed'''
-CLASS_LEVEL = {'backgroundSessionConfigurationWithIdentifier:', 'sharedCookieStorageForGroupContainerIdentifier:', 'localizedStringFromDate:dateStyle:timeStyle:', 'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
+CLASS_LEVEL = {'scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:', 'backgroundSessionConfigurationWithIdentifier:', 'sharedCookieStorageForGroupContainerIdentifier:', 'localizedStringFromDate:dateStyle:timeStyle:', 'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
 
 SET = 'Object Bool Double Float Integer'.split()
 def write_methods(f, c):

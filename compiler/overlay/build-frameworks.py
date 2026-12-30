@@ -4,6 +4,7 @@
 usage: SWIFTC=path UIKIT_LIB=dir RENDERING=dir overlay/build-frameworks.py OVERLAY_DIR [module...]
 Works out the order from the imports, builds four modules at a time (JOBS=n), and goes on past failures: a module that
 fails takes only the ones that import it along. Logs are in OVERLAY_DIR/tmp/frameworks. With module names, it builds those again.
+build-uikit.sh calls it with the word uikit, for the modules that `import UIKit` brings along; they are left out afterwards.
 MACROS=dir says where the plugins with the macros of SwiftData, TipKit and FoundationModels are, if the compiler doesn't have them.
 """
 import concurrent.futures as cf, os, re, shlex, shutil, subprocess, sys
@@ -83,6 +84,10 @@ def imports(n):
     text = '\n'.join(open(f).read() for f in swift_files(folder(n)))
     return set(re.findall(r'^\s*(?:@\S+\s+)*(?:public |internal )?import (?:class |struct |enum |func |protocol )?(\w+)', text, re.M)) & names - {n}
 needs = {n: imports(n) for n in names}
+with_uikit = {'CoreImage', 'CoreText', 'UserNotifications'}
+while more := set().union(*(needs[n] for n in with_uikit)) - with_uikit: with_uikit |= more
+if only == {'uikit'}: only = with_uikit
+elif not only: names -= with_uikit
 if not only: shutil.rmtree(tmp, ignore_errors=True)
 os.makedirs(tmp, exist_ok=True)
 if not only:   # C libraries that Swift code imports by name

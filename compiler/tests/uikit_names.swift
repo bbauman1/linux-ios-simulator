@@ -170,5 +170,9 @@ actor Shrinker {
 }
 nonisolated func pixels(_ image: UIImage) -> CGFloat { image.size.width * image.scale }
 check(pixels(small.image { _ in }) == 4, "pictures off the main actor")
+// `import UIKit` brings Image I/O, Core Text, uniform types and notifications along
+let png = small.pngData { _ in } as CFData, source = CGImageSourceCreateWithData(png, nil)!
+check(CGImageSourceGetType(source) as String? == UTType.png.identifier && CGImageSourceGetCount(source) == 1, "Image I/O without importing it")
+check(CTFontGetSize(CTFontCreateWithName("Helvetica" as CFString, 12, nil)) == 12 && UNMutableNotificationContent().title.isEmpty, "Core Text and notifications without importing them")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)

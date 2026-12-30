@@ -115,4 +115,16 @@ let shared = HTTPCookieStorage.shared
 shared.setCookie(HTTPCookie(properties: [.name: "x", .value: "9", .domain: ".example.com", .path: "/", .expires: Date() + 1000])!)
 check(shared.cookies(for: URL(string: "http://www.example.com/")!)?.count == 1 && shared.cookies(for: URL(string: "http://example.com")!)?.count == 1 && shared.cookies(for: URL(string: "http://badexample.com/")!)?.isEmpty == true, "domains")
 shared.removeCookies(since: Date() - 5); check(shared.cookies?.contains { $0.name == "x" } == false, "removed")
+
+// Names that a feed reader uses
+extension DateFormatter { static let shared = { let f = DateFormatter(); f.dateFormat = "yyyy"; f.timeZone = TimeZone(identifier: "UTC"); return f }() }
+func shares<T: Sendable>(_ value: T) -> T { value }
+check(shares(DateFormatter.shared).string(from: Date(timeIntervalSince1970: 0)) == "1970" && shares(Bundle.main) === Bundle.main && shares(NSLock()).try(), "shared between tasks")
+let code: FourCharCode = "abcd".utf8.reduce(0) { $0 << 8 | FourCharCode($1) }
+check(code == 0x61626364 && OSType(code) == code, "four letter codes")
+final class Ticker: NSObject { var ticks = 0; @objc func tick(_ timer: Timer) { ticks += 1; if ticks == 3 { timer.invalidate() } } }
+let ticker = Ticker()
+let timer = Timer.scheduledTimer(timeInterval: 0.01, target: ticker, selector: #selector(Ticker.tick(_:)), userInfo: nil, repeats: true)
+RunLoop.current.run(until: Date() + 0.2)
+check(ticker.ticks == 3 && !timer.isValid, "a timer with a target: \(ticker.ticks)")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)
