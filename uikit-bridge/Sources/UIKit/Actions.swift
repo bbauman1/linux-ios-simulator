@@ -111,10 +111,6 @@ extension _SIMObject {
         guard responds(to: s) else { fatalError("\(self) has no class method \(s.description) that can be called by name") }
         return _result(_fromAny(unsafeBitCast(_metaFramework(_class(self), s.p), to: (@convention(c) (_P, _P) -> _P?).self)(_class(self), s.p)))
     }
-    @discardableResult public class func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! {
-        guard responds(to: s) else { fatalError("\(self) has no class method \(s.description) that can be called by name") }
-        return _result(_fromAny(unsafeBitCast(_metaFramework(_class(self), s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(_class(self), s.p, _any(a))))
-    }
     public class func responds(to s: Selector!) -> Bool { so_responds(_class(self), s.p) }
     public class func instancesRespond(to s: Selector!) -> Bool { so_instances_respond(_class(self), s.p) }
 }
@@ -124,9 +120,9 @@ extension CALayer {
 }
 extension NSObject {
     /// The app's own classes have no table of their class methods, so only UIKit's can be called like this.
-    @_disfavoredOverload @discardableResult public class func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! {
-        guard let type = self as? _SIMObject.Type else { fatalError("\(self) has no class method \(s.description) that can be called by name") }
-        return type.perform(s, with: a)
+    @discardableResult public class func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! {
+        guard let type = self as? _SIMObject.Type, type.responds(to: s) else { fatalError("\(self) has no class method \(s.description) that can be called by name") }
+        return _result(_fromAny(unsafeBitCast(_metaFramework(_class(type), s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(_class(type), s.p, _any(a))))
     }
     public class func cancelPreviousPerformRequests(withTarget target: Any) { _Delayed.cancel { $0.target === target as AnyObject } }
     public class func cancelPreviousPerformRequests(withTarget target: Any, selector: Selector, object: Any?) { _Delayed.cancel { $0.target === target as AnyObject && $0.selector == selector } }
