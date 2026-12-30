@@ -21,7 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, copy) NSArray<__kindof UIView *> *passthroughViews;
 @property(nullable, nonatomic, copy) UIColor *backgroundColor;
 @property(nonatomic) UIEdgeInsets popoverLayoutMargins;
-/// Kept, but the system's bubble is always drawn.
+/// A subclass of UIPopoverBackgroundView.
 @property(nullable, nonatomic, strong) Class popoverBackgroundViewClass;
 - (void)presentPopoverFromRect:(CGRect)rect inView:(UIView *)view permittedArrowDirections:(UIPopoverArrowDirection)arrowDirections animated:(BOOL)animated;
 - (void)presentPopoverFromBarButtonItem:(UIBarButtonItem *)item permittedArrowDirections:(UIPopoverArrowDirection)arrowDirections animated:(BOOL)animated;
