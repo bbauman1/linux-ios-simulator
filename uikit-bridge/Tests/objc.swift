@@ -36,6 +36,16 @@ final class Full: NSObject, Watcher {
 }
 final class Empty: NSObject, Watcher { func needed() {} }
 
+// A private class in a generic type stays private: its initializer takes another private type
+struct Pipe<Value> {
+    final class Stage<Next> {
+        private typealias Made = (Value) -> Next
+        private final class Inner: NSObject { let made: Made; init(made: @escaping Made) { self.made = made } }
+        private final class Other<T>: NSObject { let made: Made; init(made: @escaping Made) { self.made = made } }
+        func run(_ v: Value, _ f: @escaping (Value) -> Next) -> [Next] { [Inner(made: f).made(v), Other<Int>(made: f).made(v)] }
+    }
+}
+
 class Card: UIView { let id = 4 }
 extension Card {
     override var description: String { "card \(id) " + (super.description.isEmpty ? "" : "ok") }
@@ -96,6 +106,7 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check((make() as NSError).code, 3)
         check(ProcessInfo().processName.isEmpty, false)
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
+        check(Pipe<Int>.Stage<String>().run(4) { "\($0)" }, ["4", "4"])
         print("objc: passed")
     }
 }

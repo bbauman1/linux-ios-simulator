@@ -24,6 +24,7 @@ CATransform3D CATransform3DInvert(CATransform3D t) {
   return out;
 }
 
+void SIMApplyFilters(CALayer *layer, NSArray *filters);  // CAFilter.m
 @implementation CALayer (CALayerDefaults)
 + (id)defaultValueForKey:(NSString *)key {
   static NSDictionary *d; static dispatch_once_t once;
@@ -40,7 +41,8 @@ CATransform3D CATransform3DInvert(CATransform3D t) {
 #define KEPT(type, get, set, policy) \
   - (type)get { return objc_getAssociatedObject(self, @selector(get)); } \
   - (void)set:(type)v { objc_setAssociatedObject(self, @selector(get), v, policy); }
-KEPT(NSArray *, filters, setFilters, OBJC_ASSOCIATION_COPY_NONATOMIC)
+KEPT(NSArray *, filters, simKeepFilters, OBJC_ASSOCIATION_COPY_NONATOMIC)
+- (void)setFilters:(NSArray *)f { [self simKeepFilters:f]; SIMApplyFilters(self, f); }
 KEPT(NSArray *, backgroundFilters, setBackgroundFilters, OBJC_ASSOCIATION_COPY_NONATOMIC)
 KEPT(id, compositingFilter, setCompositingFilter, OBJC_ASSOCIATION_RETAIN_NONATOMIC)
 @end

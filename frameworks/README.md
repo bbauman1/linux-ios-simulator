@@ -19,6 +19,7 @@ for another compiler.
 | CommonCrypto | MD5, SHA-1, SHA-2, HMAC, PBKDF2, random; AES, DES, 3DES (ECB, CBC, CTR, OFB) and RC4 | CAST, RC2, Blowfish, CFB, and XTS return `kCCUnimplemented`. No MD2 or MD4 |
 | CryptoKit | Everything in swift-crypto 5.4.0 | `SecureEnclave.isAvailable` is false and its keys are not declared |
 | Security | Keychain items, certificates, trust, RSA and EC keys, PKCS #12, random | Identities in the keychain, Secure Enclave keys, revocation, encryption with EC keys |
+| PDFKit | `PDFDocument` (reading, changing the pages, writing, search, outline), `PDFPage`, `PDFSelection`, `PDFAnnotation` (links, notes, highlights, ink, shapes, an app's own drawing), `PDFView` in every display mode, `PDFThumbnailView` | Filling in forms, handles for a selection, writing an outline or attributes that the app sets, passwords for new files |
 | LinkPresentation | `LPMetadataProvider` (title, picture and icon of a page), `LPLinkMetadata`, `LPLinkView` in one layout | Layouts for videos and music |
 | CoreSpotlight | The index is kept in the app's folder, `CSSearchQuery` finds an app's own items with simple queries | A search page that shows them |
 | CoreMotion | Every type. As in Apple's simulator, no sensor is available | |
@@ -28,7 +29,7 @@ for another compiler.
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
 | CoreTransferable | `Transferable`, the Codable, Data, File and Proxy representations, `NSItemProvider` loading | Encoders other than JSON, history between apps. `AttributedString` travels as plain text |
 | Compression | The C API, `InputFilter` and `OutputFilter`, with zlib, and with Brotli and LZMA if the system has their libraries | LZFSE and LZ4 return an error |
-| CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB, patterns, image masks, `CGLayer`, `CGFont` and glyphs | PDF (its contexts are nil), 16-bit and float pixels |
+| CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB, patterns, image masks, `CGLayer`, `CGFont` and glyphs, `CGPDFDocument` and drawing its pages, read by PDFium | Writing PDF (its contexts are nil), a PDF's dictionaries and streams, 16-bit and float pixels |
 | ImageIO | Reading PNG, JPEG, animated GIF and WebP, Windows bitmaps and icons, also while they load; thumbnails, orientation; writing PNG, JPEG and animated GIF | HEIC, animated PNG, metadata other than size, orientation and animation |
 | Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
 | FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, nested lists and tables in Markdown, iCloud |

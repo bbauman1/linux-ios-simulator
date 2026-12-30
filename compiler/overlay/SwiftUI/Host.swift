@@ -1,0 +1,73 @@
+// What uikit-bridge/Sources/SwiftUIHosting, which joins SwiftUI and UIKit, needs from UIKit. With stock Swift, it gets the same
+// from uikit-bridge/Sources/UIKit/Hosting.swift.
+import ObjectiveC
+import UIKit
+import Glibc
+
+// These are C functions of uikit/ that only take pointers, so calling them as Swift ones is the same.
+@_silgen_name("SIMAddFrameClient") private func addFrameClient(_ client: AnyObject)
+@_silgen_name("SIMHostLaunchWith") private func launchWith(_ delegate: AnyObject, _ launched: @convention(block) () -> Void)
+@_silgen_name("SOPlayFlow") private func playFlow(_ delegate: NSString) -> Int32
+@_silgen_name("SIMContext") private func renderer(of c: CGContext) -> UnsafeMutableRawPointer
+
+/// Something that wants a call before each frame.
+@MainActor protocol _SIMFrameClient: AnyObject { func _frame(at time: Double) }
+@MainActor enum _SIMFrames {
+  private struct Entry { weak var client: (any _SIMFrameClient)? }
+  private static var clients: [Entry] = []
+  private static var source: Source?
+  private final class Source: NSObject {
+    @objc func simFrameAtTime(_ now: Double) -> Bool { MainActor.assumeIsolated { _SIMFrames.run() }; return true }
+    /// It runs for good, and is not a reason to wait.
+    @objc func simNeverSettles() -> Bool { true }
+  }
+  static func add(_ c: any _SIMFrameClient) {
+    if source == nil { source = Source(); addFrameClient(source!) }
+    if !clients.contains(where: { $0.client === c }) { clients.append(Entry(client: c)) }
+  }
+  private static func run() {
+    clients.removeAll { $0.client == nil }
+    for c in clients { c.client?._frame(at: UIKit.CACurrentMediaTime()) }
+  }
+}
+
+/// A view that stands for an element of the accessibility tree and that nobody sees.
+protocol _SIMAccessibilityRole: UIView { var _role: String { get } }
+private func add(_ name: String, _ types: String, to view: UIView, _ block: Any) {
+  _ = class_addMethod(type(of: view), Selector(name), imp_implementationWithBlock(block), types)
+}
+@MainActor func _simUseRole(_ v: any _SIMAccessibilityRole) {
+  let role: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMAccessibilityRole)?._role).map { $0 as NSString } } }
+  add("simAccessibilityRole", "@@:", to: v, role)
+}
+/// A view that tells the keyboard which text is before its cursor, so that shift goes on and off by itself.
+protocol _SIMTypedText: UIView { var _textBeforeCaret: String { get } }
+@MainActor func _simUseTypedText(_ v: any _SIMTypedText) {
+  let text: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMTypedText)?._textBeforeCaret).map { $0 as NSString } } }
+  add("simBeforeCaret", "@@:", to: v, text)
+}
+/// For views that take typed text, but show a keyboard of their own if any.
+@MainActor func _simKeepKeyboardAway(_ v: UIView) {
+  let no: @convention(block) (AnyObject) -> Bool = { _ in false }
+  add("simWantsKeyboard", "C@:", to: v, no)
+}
+/// Moves a view that something other than UIKit lays out. A new place can mean another safe area, as at the end of a sheet's slide.
+@MainActor func _simPlace(_ v: UIView, _ frame: CGRect) {
+  let before = v.safeAreaInsets
+  v.frame = frame
+  if v.safeAreaInsets != before { _ = v.perform(Selector("simSafeAreaChanged")) }
+}
+/// Asked when `c`, or a view controller inside it, is to be dismissed and UIKit has not presented anything from it.
+@MainActor func _simDismissOutside(_ c: UIViewController, _ run: @escaping () -> Bool) {
+  let block: @convention(block) () -> Bool = run
+  objc_setAssociatedObject(c, unsafeBitCast(Selector("simDismissOutside"), to: UnsafeRawPointer.self), block, .OBJC_ASSOCIATION_COPY_NONATOMIC)
+}
+/// Starts UIKit with a delegate that exists already. `launched` runs once the app and its scene are ready, before they become active.
+@MainActor func _simStart(delegate: AnyObject, launched: @escaping () -> Void) -> Int32 {
+  launchWith(delegate, launched)
+  let name = NSStringFromClass(type(of: delegate))
+  return getenv("SIM_FLOW") != nil ? playFlow(name as NSString) : UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, name)
+}
+func _new<T: NSObject>(_ type: T.Type) -> AnyObject { type.init() }
+extension UIFont { var _simRef: UnsafeMutableRawPointer { perform(Selector("srFont"))!.toOpaque() } }
+extension CGContext { var _simLive: UnsafeMutableRawPointer { renderer(of: self) } }

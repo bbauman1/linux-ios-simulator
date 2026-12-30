@@ -3990,6 +3990,213 @@ static void TestPlaceholders(NSString *dir) {
   CHECK([c numberOfItemsInSection:0] == 6 && !c.hasUncommittedUpdates && at == 2, "%d", (int)at);
   CHECK([[c cellForItemAtIndexPath:AT(2, 0)].backgroundColor isEqual:[c cellForItemAtIndexPath:AT(0, 0)].backgroundColor]);
 }
+// Links, attachments and tags in a text view: what a tap does, and the menu of one that is held.
+@interface Linker : NSObject <UITextViewDelegate> { @public NSMutableArray *log; BOOL own; }
+@end
+@implementation Linker
+- (UIAction *)textView:(UITextView *)v primaryActionForTextItem:(UITextItem *)i defaultAction:(UIAction *)a {
+  if (!log) log = [NSMutableArray new];
+  NSString *x = i.link.absoluteString ?: i.tagIdentifier ?: @"picture";
+  [log addObject:[NSString stringWithFormat:@"%d %@ %d+%d", (int)i.contentType, x, (int)i.range.location, (int)i.range.length]];
+  return [UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(UIAction *b) { [self->log addObject:@"ran"]; }];
+}
+- (UITextItemMenuConfiguration *)textView:(UITextView *)v menuConfigurationForTextItem:(UITextItem *)i defaultMenu:(UIMenu *)m {
+  if (i.contentType == UITextItemContentTypeTag) return nil;
+  if (!own) return [UITextItemMenuConfiguration configurationWithMenu:m];
+  return [UITextItemMenuConfiguration configurationWithPreview:nil menu:[UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Mine" image:nil identifier:nil handler:^(UIAction *b) { [self->log addObject:@"mine"]; }] ]]];
+}
+- (void)textView:(UITextView *)v textItemMenuWillDisplayForTextItem:(UITextItem *)i animator:(id)a { [log addObject:@"shows"]; }
+- (void)textView:(UITextView *)v textItemMenuWillEndForTextItem:(UITextItem *)i animator:(id)a { [log addObject:@"ends"]; }
+@end
+static CGPoint CenterOf(NSString *name) { NSArray *f = SIMHostFindElement(name)[@"frame"]; return f.count == 4 ? CGPointMake([f[0] doubleValue] + [f[2] doubleValue] / 2, [f[1] doubleValue] + [f[3] doubleValue] / 2) : CGPointZero; }
+static CGPoint MiddleOf(UITextView *v, NSRange r) {
+  CGRect b = [v.layoutManager boundingRectForGlyphRange:r inTextContainer:v.textContainer];
+  return [v convertPoint:CGPointMake(CGRectGetMidX(b) + v.textContainerInset.left, CGRectGetMidY(b) + v.textContainerInset.top) toView:nil];
+}
+static void TestTextItems(NSString *dir) {
+  UIView *root = FreshRoot();
+  Linker *d = [Linker new]; d->log = [NSMutableArray new];
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 150, 340, 200)];
+  UIFont *f = [UIFont systemFontOfSize:20];
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:@"Read the manual, or ask the team for help." attributes:@{NSFontAttributeName : f}];
+  [s addAttribute:NSLinkAttributeName value:[NSURL URLWithString:@"https://example.com/manual"] range:NSMakeRange(9, 6)];
+  [s addAttribute:UITextItemTagAttributeName value:@"team" range:NSMakeRange(28, 4)];
+  v.editable = NO; v.attributedText = s; v.delegate = d;
+  [root addSubview:v]; SIMHostAdvance(0.1);
+  NSUInteger most = v.interactions.count;
+  SIMHostTap(MiddleOf(v, NSMakeRange(9, 6))); SIMHostAdvance(0.5);
+  SIMHostTap(MiddleOf(v, NSMakeRange(28, 4))); SIMHostAdvance(0.5);
+  SIMHostTap(MiddleOf(v, NSMakeRange(0, 4))); SIMHostAdvance(0.5);
+  NSArray *want = @[ @"0 https://example.com/manual 9+6", @"ran", @"2 team 28+4", @"ran" ];
+  CHECK([d->log isEqual:want], "%@", d->log);
+  // Held, the link lifts and shows its menu.
+  [d->log removeAllObjects];
+  CGPoint p = MiddleOf(v, NSMakeRange(9, 6));
+  SIMHostTouch(UITouchPhaseBegan, 1, p); SIMHostAdvance(1); SIMHostTouch(UITouchPhaseEnded, 1, p); SIMHostAdvance(0.6);
+  WriteOutput(dir, @"link-menu");
+  CHECK([d->log isEqual:@[ @"shows" ]] && SIMHostFindElement(@"Copy Link") && SIMHostFindElement(@"Open Link"), "%@", d->log);
+  SIMHostTap(CenterOf(@"Copy Link")); SIMHostAdvance(1);
+  CHECK([UIPasteboard.generalPasteboard.URL.absoluteString isEqual:@"https://example.com/manual"]);
+  want = @[ @"shows", @"ends" ];
+  CHECK([d->log isEqual:want] && v.selectedRange.length == 0, "%@", d->log);
+  NSUInteger parts = v.subviews.count;
+  d->own = YES;
+  SIMHostTouch(UITouchPhaseBegan, 1, p); SIMHostAdvance(1); SIMHostTouch(UITouchPhaseEnded, 1, p); SIMHostAdvance(0.6);
+  CHECK(SIMHostFindElement(@"Mine") && !SIMHostFindElement(@"Copy Link"));
+  SIMHostTap(CenterOf(@"Mine")); SIMHostAdvance(1);
+  CHECK([d->log.lastObject isEqual:@"mine"] || [d->log containsObject:@"mine"], "%@", d->log);
+  CHECK(v.subviews.count == parts);
+  // Text that is edited has no such items.
+  v.editable = YES;
+  CHECK(v.interactions.count == most - 1);
+}
+// Which separators a list shows, where they start and in which colour.
+@interface Lines : NSObject <UICollectionViewDataSource> @end
+@implementation Lines
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 5; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewListCell *x = [c dequeueReusableCellWithReuseIdentifier:@"r" forIndexPath:p];
+  UIListContentConfiguration *k = x.defaultContentConfiguration; k.text = [NSString stringWithFormat:@"Row %d", (int)p.item]; x.contentConfiguration = k;
+  if (p.item == 4) [x.separatorLayoutGuide.leadingAnchor constraintEqualToAnchor:x.leadingAnchor constant:100].active = YES;
+  return x;
+}
+@end
+static void TestSeparators(NSString *dir) {
+  UIView *root = FreshRoot();
+  UICollectionLayoutListConfiguration *k = [[UICollectionLayoutListConfiguration alloc] initWithAppearance:UICollectionLayoutListAppearancePlain];
+  UIListSeparatorConfiguration *q = k.separatorConfiguration;
+  CHECK(q.bottomSeparatorVisibility == UIListSeparatorVisibilityAutomatic && q.topSeparatorInsets.leading == UIListSeparatorAutomaticInsets.leading);
+  q.color = UIColor.systemRedColor; k.separatorConfiguration = q;
+  k.itemSeparatorHandler = ^(NSIndexPath *p, UIListSeparatorConfiguration *c) {
+    if (p.item == 0) c.topSeparatorVisibility = UIListSeparatorVisibilityVisible;
+    if (p.item == 1) c.bottomSeparatorVisibility = UIListSeparatorVisibilityHidden;
+    if (p.item == 2) c.bottomSeparatorInsets = NSDirectionalEdgeInsetsMake(0, 60, 0, 40);
+    return c;
+  };
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, root.bounds.size.width, 400) collectionViewLayout:[UICollectionViewCompositionalLayout layoutWithListConfiguration:[k copy]]];
+  [c registerClass:[UICollectionViewListCell class] forCellWithReuseIdentifier:@"r"];
+  Lines *l = [Lines new]; c.dataSource = l;
+  [root addSubview:c]; SIMHostAdvance(0.2);
+  WriteOutput(dir, @"separators");
+  UIView *(^line)(int, BOOL) = ^UIView *(int i, BOOL top) {
+    UIView *x = [c cellForItemAtIndexPath:AT(i, 0)];
+    for (UIView *s in x.subviews) if (!s.hidden && s.frame.size.height <= 1 && s.frame.size.height > 0 && (s.frame.origin.y < 5) == top) return s;
+    return nil;
+  };
+  CGFloat w = c.bounds.size.width;
+  CHECK(line(0, YES) && line(0, NO) && !line(1, YES) && !line(1, NO) && [line(0, NO).backgroundColor isEqual:UIColor.systemRedColor]);
+  NEAR(line(2, NO).frame.origin.x, 60, 0.1); NEAR(CGRectGetMaxX(line(2, NO).frame), w - 40, 0.1);
+  NEAR(line(3, NO).frame.origin.x, 16, 5);
+  NEAR(line(4, NO).frame.origin.x, 100, 0.1); NEAR(CGRectGetMaxX(line(4, NO).frame), w, 0.1);
+}
+@interface Notes : UIDocument { @public NSString *text; int errors; }
+@end
+@implementation Notes
+- (id)contentsForType:(NSString *)t error:(NSError **)e { return [text dataUsingEncoding:NSUTF8StringEncoding]; }
+- (BOOL)loadFromContents:(id)c ofType:(NSString *)t error:(NSError **)e { text = [[NSString alloc] initWithData:c encoding:NSUTF8StringEncoding]; return YES; }
+- (void)handleError:(NSError *)e userInteractionPermitted:(BOOL)p { errors++; }
+- (void)change:(NSString *)t { [self.undoManager registerUndoWithTarget:self selector:@selector(change:) object:text]; text = t; }
+@end
+@interface KeyPage : UIViewController { @public NSMutableArray *log; }
+@end
+@implementation KeyPage
+- (void)pressesBegan:(NSSet *)ps withEvent:(UIPressesEvent *)e { for (UIPress *p in ps) [log addObject:[NSString stringWithFormat:@"%ld%@", (long)p.key.keyCode, p.key.characters]]; [super pressesBegan:ps withEvent:e]; }
+- (void)pressesEnded:(NSSet *)ps withEvent:(UIPressesEvent *)e { [log addObject:@"up"]; [super pressesEnded:ps withEvent:e]; }
+- (NSArray *)keyCommands { return @[ [UIKeyCommand keyCommandWithInput:@"s" modifierFlags:UIKeyModifierCommand action:@selector(save)], [UIKeyCommand keyCommandWithInput:@"j" modifierFlags:0 action:@selector(save)] ]; }
+- (void)save { [log addObject:@"save"]; }
+@end
+static BOOL Finishes(void (^start)(void (^)(BOOL))) {
+  __block int got = -1;
+  start(^(BOOL ok) { got = ok; });
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow:3];
+  while (got < 0 && end.timeIntervalSinceNow > 0) { SIMHostAdvance(0); usleep(2000); }
+  return got == 1;
+}
+static void TestDocuments(void) {
+  NSURL *u = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"simnote.txt"]];
+  [NSFileManager.defaultManager removeItemAtPath:u.path error:NULL];
+  Notes *d = [[Notes alloc] initWithFileURL:u];
+  CHECK(d.documentState == UIDocumentStateClosed && [d.localizedName isEqualToString:@"simnote"] && [d.fileType isEqualToString:@"public.plain-text"]);
+  BOOL opened = Finishes(^(void (^done)(BOOL)) { [d openWithCompletionHandler:done]; });
+  CHECK(!opened && d->errors == 1);
+  d->text = @"one";
+  BOOL made = Finishes(^(void (^done)(BOOL)) { [d saveToURL:u forSaveOperation:UIDocumentSaveForCreating completionHandler:done]; });
+  CHECK(made && d.documentState == UIDocumentStateNormal);
+  [d change:@"two"];
+  SIMHostAdvance(0.05);
+  if (d.undoManager.groupingLevel) [d.undoManager endUndoGrouping];
+  CHECK(d.hasUnsavedChanges);
+  BOOL closed = Finishes(^(void (^done)(BOOL)) { [d closeWithCompletionHandler:done]; });
+  CHECK(closed && !d.hasUnsavedChanges && d.documentState == UIDocumentStateClosed);
+  Notes *n = [[Notes alloc] initWithFileURL:u];
+  opened = Finishes(^(void (^done)(BOOL)) { [n openWithCompletionHandler:done]; });
+  CHECK(opened && [n->text isEqualToString:@"two"] && n.fileModificationDate);
+
+  // Keys, and undo in texts
+  UIWindow *w = FreshRoot().window;
+  KeyPage *p = [KeyPage new];
+  p->log = [NSMutableArray new];
+  [w.undoManager removeAllActions];  // of texts in the tests before
+  w.rootViewController = p;
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 300, 100)];
+  [p.view addSubview:t];
+  SIMHostAdvance(0.1);
+  SIMHostKey(@"shift+a"); SIMHostKey(@"cmd+s"); SIMHostType(@"j"); SIMHostKey(@"up");
+  CHECK([[p->log componentsJoinedByString:@" "] isEqualToString:([NSString stringWithFormat:@"4A up save save 82%@ up", UIKeyInputUpArrow])]);
+  [t becomeFirstResponder];
+  SIMHostType(@"One two");
+  SIMHostAdvance(0.05);
+  SIMHostKey(@"delete"); SIMHostAdvance(0.05); SIMHostKey(@"delete");
+  CHECK([t.text isEqualToString:@"One t"] && t.undoManager == w.undoManager);
+  SIMHostKey(@"cmd+z");
+  CHECK([t.text isEqualToString:@"One tw"]);
+  SIMHostKey(@"cmd+z"); SIMHostKey(@"cmd+z");
+  CHECK(t.text.length == 0 && !w.undoManager.canUndo);
+  SIMHostKey(@"cmd+shift+z");
+  CHECK([t.text isEqualToString:@"One two"]);
+  t.text = @"New";
+  CHECK(!w.undoManager.canUndo && !w.undoManager.canRedo);
+  SIMHostAdvance(0.05);
+  SIMHostKey(@"cmd+a"); SIMHostType(@"x");
+  CHECK([t.text isEqualToString:@"X"]);
+  SIMHostKey(@"cmd+z");
+  CHECK([t.text isEqualToString:@"New"]);
+  [t resignFirstResponder];
+}
+static void TestTicksAndBadges(NSString *dir) {
+  UIView *root = FreshRoot();
+  UISlider *s = [[UISlider alloc] initWithFrame:CGRectMake(40, 200, 300, 33)];
+  UISliderTrackConfiguration *c = [UISliderTrackConfiguration configurationWithNumberOfTicks:5];
+  c.allowsTickValuesOnly = YES; c.neutralValue = 0.5; c.maximumEnabledValue = 0.8;
+  s.trackConfiguration = c;
+  s.value = 0.5;
+  [root addSubview:s];
+  UISlider *named = [[UISlider alloc] initWithFrame:CGRectMake(40, 280, 300, 33)];
+  named.trackConfiguration = [UISliderTrackConfiguration configurationWithTicks:@[ [UISliderTick tickWithPosition:0 title:@"Slow" image:nil], [UISliderTick tickWithPosition:1 title:@"Fast" image:nil] ]];
+  named.sliderStyle = UISliderStyleThumbless;
+  named.value = 0.3;
+  [root addSubview:named];
+  UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 60, 393, 44)];
+  UINavigationItem *item = [[UINavigationItem alloc] initWithTitle:@"Badges"];
+  UIBarButtonItem *a = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"bell"] style:UIBarButtonItemStylePlain target:nil action:nil];
+  UIBarButtonItem *b = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"tray"] style:UIBarButtonItemStylePlain target:nil action:nil];
+  item.rightBarButtonItems = @[ a, b ];
+  bar.items = @[ item ];
+  [root addSubview:bar];
+  SIMHostAdvance(0.1);
+  a.badge = [UIBarButtonItemBadge badgeWithCount:12];
+  b.badge = [UIBarButtonItemBadge indicatorBadge];
+  SIMHostAdvance(0.1);
+  WriteOutput(dir, @"ticks-badges");
+  SIMHostSwipe(CGPointMake(190, 216), CGPointMake(255, 216), 0.3);
+  NEAR(s.value, 0.75, 0.001);
+  SIMHostSwipe(CGPointMake(259, 216), CGPointMake(380, 216), 0.3);
+  NEAR(s.value, 0.75, 0.001);
+  SIMHostSwipe(CGPointMake(259, 216), CGPointMake(200, 216), 0.3);
+  NEAR(s.value, 0.5, 0.001);
+  SIMHostSwipe(CGPointMake(100, 296), CGPointMake(160, 296), 0.3);
+  CHECK(named.value > 0.45 && named.value < 0.6);
+}
 // The smaller classes around the app: files, status bar, frame link, keyboards of the app's own.
 @interface PlainPage : UIViewController
 @end
@@ -5036,6 +5243,37 @@ static void TestNewSearch(NSString *dir) {
   SIMHostSetHardwareKeyboard(YES);
   FreshRoot();
 }
+static void TestLayerContents(void) {
+  UIView *root = FreshRoot(), *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
+  [root addSubview:v];
+  UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10, 10)];
+  __block size_t width = 0, row = 0; __block void *data = NULL;
+  UIImage *image = [r imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    width = CGBitmapContextGetWidth(c.CGContext); row = CGBitmapContextGetBytesPerRow(c.CGContext); data = CGBitmapContextGetData(c.CGContext);
+    [UIColor.redColor setFill]; [c fillRect:CGRectMake(0, 0, 10, 10)];
+  }];
+  CHECK(width == 10 * UIScreen.mainScreen.scale && row >= width * 4 && data);
+  CHECK(CGRectEqualToRect(v.layer.contentsRect, CGRectMake(0, 0, 1, 1)) && CGRectEqualToRect(v.layer.contentsCenter, CGRectMake(0, 0, 1, 1)));
+  v.layer.contents = (__bridge id)image.CGImage;
+  v.layer.contentsCenter = CGRectMake(0.4, 0.4, 0.2, 0.2);
+  CHECK(CGRectEqualToRect(v.layer.contentsCenter, CGRectMake(0.4, 0.4, 0.2, 0.2)));
+  // Filters, made by name because no header has them.
+  id blur = [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:@"gaussianBlur"];
+  [blur setValue:@6 forKey:@"inputRadius"];
+  v.layer.filters = @[blur];
+  NEAR(Read(v, SR_BLUR_RADIUS), 6, 0);
+  v.layer.filters = nil;
+  NEAR(Read(v, SR_BLUR_RADIUS), 0, 0);
+  // A sublayer that a backdrop's filter takes as its input isn't drawn.
+  CALayer *backdrop = [NSClassFromString(@"CABackdropLayer") layer];
+  id variable = [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:@"variableBlur"];
+  [variable setValue:@"source" forKey:@"inputSourceSublayerName"];
+  backdrop.filters = @[variable];
+  UIView *source = [UIView new], *other = [UIView new];
+  source.layer.name = @"source";
+  [backdrop addSublayer:source.layer]; [backdrop addSublayer:other.layer];
+  NEAR(Read(source, SR_HIDDEN), 1, 0); NEAR(Read(other, SR_HIDDEN), 0, 0);
+}
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -5069,6 +5307,10 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
         if (!strcmp(argv[3], "places")) TestPlaceholders(dir);
+        if (!strcmp(argv[3], "links")) TestTextItems(dir);
+        if (!strcmp(argv[3], "lines")) TestSeparators(dir);
+        if (!strcmp(argv[3], "documents")) TestDocuments();
+        if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -5083,7 +5325,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
@@ -5095,6 +5337,10 @@ int main(int argc, char **argv) {
     TestDynamics();
     TestDragging(dir);
     TestPlaceholders(dir);
+    TestTextItems(dir);
+    TestSeparators(dir);
+    TestDocuments();
+    TestTicksAndBadges(dir);
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);
@@ -5136,6 +5382,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
+    TestLayerContents();
     TestGlass(dir);
     TestNewSearch(dir);
     printf("%d checks, %d failed\n", gChecks, gFailures);

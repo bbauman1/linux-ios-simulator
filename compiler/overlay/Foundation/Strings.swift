@@ -56,3 +56,15 @@ extension NSString {
 extension NSMutableString {
   public func appendFormat(_ format: NSString, _ values: any CVarArg...) { append(String(format: format as String, arguments: values)) }
 }
+
+// Swift doesn't see Objective-C methods that take any number of arguments.
+extension NSString {
+  public convenience init(format: NSString, _ arguments: any CVarArg...) { self.init(string: withVaList(arguments) { NSString(format: format as String, arguments: $0) as String }) }
+  public convenience init(format: NSString, locale: Locale?, _ arguments: any CVarArg...) {
+    self.init(string: withVaList(arguments) { NSString(format: format as String, locale: locale, arguments: $0) as String })
+  }
+  public func appendingFormat(_ format: NSString, _ arguments: any CVarArg...) -> NSString { appending(withVaList(arguments) { NSString(format: format as String, arguments: $0) as String }) as NSString }
+  public class func localizedStringWithFormat(_ format: NSString, _ arguments: any CVarArg...) -> Self { self.init(string: withVaList(arguments) { NSString(format: format as String, locale: Locale.current, arguments: $0) as String }) }
+  public var localizedUppercase: String { (self as String).uppercased(with: .current) }
+  public var localizedLowercase: String { (self as String).lowercased(with: .current) }
+}

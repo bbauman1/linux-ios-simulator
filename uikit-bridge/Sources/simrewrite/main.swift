@@ -86,6 +86,11 @@ func condition(_ n: some SyntaxProtocol) -> String {
 }
 func swiftName(_ base: String, _ labels: [String]) -> String { base + "(" + labels.map { $0 + ":" }.joined() + ")" }
 
+/// Whether a type is generic, or stands in one that is. A table can't name such a type.
+func isInGeneric(_ path: [String], _ types: [String: TypeInfo]) -> Bool {
+    path.indices.contains { types[path[...$0].joined(separator: ".")]?.isGeneric ?? false }
+}
+
 /// First pass: what every type in the module declares.
 final class Collector: SyntaxVisitor {
     var types: [String: TypeInfo] = [:]
@@ -201,7 +206,7 @@ final class Rewriter: SyntaxVisitor {
         // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), labels(i.signature.parameterClause) == ["entity", "insertInto"] { edits.append((range(n), "required")) }
         // The table at the end of the file has to name the class
-        if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1 { edits.append((range(n), "fileprivate")) }
+        if n.name.text == "private", n.detail == nil, !path.isEmpty, !isInGeneric(path, module), let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], !t.isGeneric, c.genericParameterClause == nil, t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1 { edits.append((range(n), "fileprivate")) }
         return .visitChildren
     }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
@@ -425,7 +430,7 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String)
     for (name, t) in types.sorted(by: { $0.key < $1.key }) {
         let whole = all[name]
         let isClass = whole?.isClass ?? false
-        guard !(whole?.isGeneric ?? false), isClass && (whole!.inherits || !t.actions.isEmpty) || (!isClass && whole?.names == t.names && !t.actions.isEmpty && whole?.isClass != true) else { continue }
+        guard !isInGeneric(name.split(separator: ".").map(String.init), all), isClass && (whole!.inherits || !t.actions.isEmpty) || (!isClass && whole?.names == t.names && !t.actions.isEmpty && whole?.isClass != true) else { continue }
         let f = "_simObjC_\(id)_\(calls.count)"
         func when(_ condition: String, _ line: String) -> String { condition.isEmpty ? line + "\n" : "#if \(condition)\n\(line)\n#endif\n" }
         // One statement for each method: the compiler takes too long over a long list of closures

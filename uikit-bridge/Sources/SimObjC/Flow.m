@@ -33,6 +33,8 @@ int SOPlayFlow(NSString *delegate) {
   [NSFileManager.defaultManager createDirectoryAtPath:out withIntermediateDirectories:YES attributes:nil error:NULL];
   NSDictionary *flow = [NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:Setting("SIM_FLOW", @"")] options:0 error:NULL];
   NSArray *steps = flow[@"scenarios"][[Setting("SIM_SCENARIO", @"0") intValue]][@"steps"];
+  // SwiftUI draws a keyboard of its own, when asked.
+  for (NSDictionary *step in steps) if (step[@"keys"]) setenv("SIM_KEYBOARD", "1", 0);
   SIMHostLaunch(delegate);
   SIMHostAdvance(1);
   Wait(0.1);
@@ -50,8 +52,23 @@ int SOPlayFlow(NSString *delegate) {
         else SIMHostTap(p);
       } else if ([key isEqual:@"tapAt"]) {
         SIMHostTap(CGPointMake([v[0] doubleValue], [v[1] doubleValue]));
-      } else if ([key isEqual:@"swipe"] || [key isEqual:@"drag"]) {
+      } else if ([key isEqual:@"drag"]) {
+        // A slow drag that rests before it lets go, so nothing coasts. The same as in swiftui/Sources/SimRenderHost/FlowRunner.swift.
+        CGPoint a = CGPointMake([v[0] doubleValue], [v[1] doubleValue]), b = CGPointMake([v[2] doubleValue], [v[3] doubleValue]);
+        SIMHostTouch(UITouchPhaseBegan, 0, a);
+        for (int i = 1; i <= 30; i++) { SIMHostAdvance(0); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(a.x + (b.x - a.x) * i / 30, a.y + (b.y - a.y) * i / 30)); }
+        SIMHostAdvance(0.3);
+        SIMHostTouch(UITouchPhaseMoved, 0, b);
+        SIMHostTouch(UITouchPhaseEnded, 0, b);
+        SIMHostAdvance(0);
+      } else if ([key isEqual:@"swipe"]) {
         SIMHostSwipe(CGPointMake([v[0] doubleValue], [v[1] doubleValue]), CGPointMake([v[2] doubleValue], [v[3] doubleValue]), 0.25);
+      } else if ([key isEqual:@"keys"]) {
+        // As from the on-screen keyboard, which stays.
+        id<UIKeyInput> input = [(id)UIApplication.sharedApplication valueForKey:@"simFirstResponder"];
+        if (![input respondsToSelector:@selector(insertText:)]) { printf("FAILED keys: nothing takes text\n"); failures++; continue; }
+        NSString *text = v;
+        for (NSUInteger c = 0; c < text.length; c++) { [input insertText:[text substringWithRange:NSMakeRange(c, 1)]]; SIMHostAdvance(1 / 30.0); }
       } else if ([key isEqual:@"type"]) {
         SIMHostType(v);
       } else if ([key isEqual:@"wait"]) {

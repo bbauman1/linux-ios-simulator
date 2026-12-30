@@ -23,7 +23,7 @@ Positions are screen points from the top left. Frame rectangles are pixels.
 
 | `type` | Fields |
 | --- | --- |
-| `hello` | `protocol` (1), `name`, `bundleId`. Must come first. |
+| `hello` | `protocol` (1), `name`, `bundleId`. Must come first. `landscapePhone` and `landscapePad` (optional) are true if the app only runs sideways on those devices, by its Info.plist. |
 | `frame` | `width`, `height` of the whole screen in pixels, and what changed since the last frame: `shift`, `moved` and `rects` (see below). `rect` [x, y, w, h] is around all of it. The payload is the pixels of `rects`, one after the other, as tightly packed, opaque RGBA8. The first frame, and the first after a size change, covers the whole screen. |
 | `reply` | `id` of the request. `error` (a string) if it failed. `tree` for a tree request. |
 
@@ -41,7 +41,7 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 
 | `type` | Reply? | Fields |
 | --- | --- | --- |
-| `configure` | no | `width`, `height` (points), `scale`, `safeTop`, `safeBottom`, `dark`. Follows `hello`; draw nothing before it. |
+| `configure` | no | `width`, `height` (points), `scale`, `safeTop`, `safeBottom`, `safeLeft`, `safeRight`, `dark`. Width and height are already swapped for an app that only runs sideways. Follows `hello`; draw nothing before it. |
 | `touch` | no | `phase` (`began`, `moved`, `ended`, `cancelled`), `touchId`, `x`, `y`, `time` in ms |
 | `text` | yes | `text` to insert. Error if nothing has keyboard focus. |
 | `key` | yes | `key`: `return`, `delete`, `tab`, `escape`, `up`, `down`, `left`, `right` |

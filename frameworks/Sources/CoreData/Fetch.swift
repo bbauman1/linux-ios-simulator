@@ -81,7 +81,7 @@ extension NSAsynchronousFetchRequest: AsynchronousFetch {
 private final class Group: NSObject, _KeyValueGroup {
   var _members: [Any] { objects }
   let objects: [NSManagedObject]; init(_ objects: [NSManagedObject]) { self.objects = objects }
-  func value(forKey key: String) -> Any? { objects.compactMap { $0.value(forKey: key) } }
+  /*override*/ func value(forKey key: String) -> Any? { objects.compactMap { $0.value(forKey: key) } }
 }
 extension NSManagedObjectContext {
   /// Rows of names and values, with groups and sums.
@@ -91,7 +91,7 @@ extension NSManagedObjectContext {
       let value = path.contains(".") ? object.value(forKeyPath: path) : object.value(forKey: path)
       return (value as? NSManagedObject)?.objectID ?? value
     }
-    func isSum(_ expression: FoundationAdditions.NSExpression) -> Bool { expression.expressionType == .function && (["count:", "sum:", "min:", "max:", "average:"].contains(expression.function) || (expression.arguments ?? []).contains(where: isSum)) }
+    func isSum(_ expression: _PredicateExpression) -> Bool { expression.expressionType == .function && (["count:", "sum:", "min:", "max:", "average:"].contains(expression.function) || (expression.arguments ?? []).contains(where: isSum)) }
     let wanted = request.propertiesToFetch ?? entity.attributesByName.keys.sorted(), expressions = wanted.compactMap { $0 as? NSExpressionDescription }
     let keys = request.propertiesToGroupBy.map { $0.map(path) }
     var groups: [[NSManagedObject]] = []
