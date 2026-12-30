@@ -165,7 +165,7 @@ phase, xcconfig files and an Xcode 16 synchronized folder. `Fixtures/Pods` has t
 
 `sourceRewriter` in the toolchain file names a program that changes Swift code before it is compiled, as in
 `"sourceRewriter": ["../tools/rewrite", "--names", "$(TOOLCHAIN_FILE_DIR)/names.json"]`. It exists for code that stock Swift cannot compile on Linux, such as `@objc`
-and `#selector`. simbuild runs it once for each Swift module that mentions UIKit, `@objc`, `#selector`, `#keyPath`, `@IB…` or
+and `#selector`. simbuild runs it once for each Swift module that mentions UIKit, `@objc`, `#selector`, `#keyPath`, `@IB…`, `@Model` or
 `@NSManaged`, and adds these arguments:
 
 | Argument | Meaning |
