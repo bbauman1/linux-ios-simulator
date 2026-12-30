@@ -132,6 +132,8 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   nonisolated(unsafe) private static var complaints = Set<String>()
   private static func complain(_ text: String) { if complaints.insert(text).inserted { FileHandle.standardError.write(Data("CoreData: \(text)\n".utf8)) } }
   open /*override*/ func setValue(_ value: Any?, forKey key: String) {
+    // "Date" finds setDate: as "date" does.
+    let key = entity.propertiesByName[key] != nil ? key : key.prefix(1).lowercased() + key.dropFirst()
     guard entity.propertiesByName[key] != nil else { fatalError("[<\(type(of: self))> setValue:forUndefinedKey:]: the entity \(entity.name ?? "") is not key value coding-compliant for the key \"\(key)\".") }
     assign(kept(value, key), key)
   }

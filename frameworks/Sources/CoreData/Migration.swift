@@ -52,9 +52,10 @@ open class NSMappingModel: NSObject, @unchecked Sendable {
   /// The mapping model of these bundles, or of the app, that leads from one version to the other.
   public convenience init?(from bundles: [Bundle]?, forSourceModel source: NSManagedObjectModel?, destinationModel destination: NSManagedObjectModel?) {
     guard let from = source?.fileName, let to = destination?.fileName else { return nil }
-    for bundle in bundles ?? _allBundles() { for url in bundle.urls(forResourcesWithExtension: "cdm", subdirectory: nil) ?? [] {
-      if let found = NSMappingModel(contentsOf: url as URL), found.versions?.from == from, found.versions?.to == to { self.init(contentsOf: url as URL); return }
-    } }
+    var urls = (bundles ?? _allBundles()).flatMap { ($0.urls(forResourcesWithExtension: "cdm", subdirectory: nil) ?? []).map { $0 as URL } }
+    // Beside the models too, for those in a package's bundle.
+    if bundles == nil { for folder in [destination?.folder, source?.folder] { if let folder { urls += ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "cdm" } } } }
+    for url in urls { if let found = NSMappingModel(contentsOf: url), found.versions?.from == from, found.versions?.to == to { self.init(contentsOf: url); return } }
     return nil
   }
 

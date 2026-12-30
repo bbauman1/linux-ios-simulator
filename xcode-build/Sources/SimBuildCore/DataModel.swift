@@ -206,6 +206,7 @@ struct DataModel {
         guard let raw = node.attributes[prefix + "ValueString"] else { return nil }
         switch type {
         case "Integer 16", "Integer 32", "Integer 64": return Int(raw).map { .int($0) } ?? Double(raw).flatMap { Int(exactly: $0.rounded()) }.map { .int($0) }
+            ?? (prefix == "default" && !raw.isEmpty ? .int(0) : nil) // such as NO, left from an attribute that was a Boolean
         case "Double", "Float": return Double(raw).map { .double($0) }
         case "Boolean": return .bool(["YES", "1", "TRUE"].contains(raw.uppercased()))
         case "String" where prefix != "default": return Int(raw).map { .int($0) }
@@ -369,18 +370,45 @@ extension ToolSteps {
         try Files.writeIfChanged(JSONSerialization.data(withJSONObject: MappingModel(path, moduleName: moduleName).compiled, options: .sortedKeys), to: output)
     }
 
+    /// The `versionHash` that our Core Data finds for each entity of a compiled model, see `fingerprint` in
+    /// frameworks/Sources/CoreData/Model.swift. Apps look them up in `VersionInfo.plist` to find the versions of a model.
+    static func versionHashes(_ model: String) -> [String: Data] {
+        func list(_ value: Any?) -> [[String: Any]] { value as? [[String: Any]] ?? [] }
+        let types = ["Integer 16": 100, "Integer 32": 200, "Integer 64": 300, "Decimal": 400, "Double": 500, "Float": 600, "String": 700, "Boolean": 800,
+                     "Date": 900, "Binary": 1000, "UUID": 1100, "URI": 1200, "Transformable": 1800, "Composite": 2100]
+        let json = (try? JSONSerialization.jsonObject(with: Data(model.utf8))) as? [String: Any] ?? [:], entities = list(json["entities"])
+        func fingerprints(_ entity: [String: Any]) -> [String] {
+            func common(_ node: [String: Any]) -> String {
+                "\(node["name"] as? String ?? "")|\(node["optional"] as? Bool ?? false)|\(node["transient"] as? Bool ?? false)|\(node["versionHashModifier"] as? String ?? "")"
+            }
+            let parent = entities.first { $0["name"] as? String == entity["parent"] as? String && entity["parent"] != nil }
+            return (parent.map(fingerprints) ?? []) + list(entity["attributes"]).map { common($0) + "|\(types[$0["type"] as? String ?? ""] ?? 0)" }
+                + list(entity["relationships"]).map {
+                    common($0) + "|\($0["destination"] as? String ?? "")|\($0["inverse"] as? String ?? "")|\($0["toMany"] as? Bool == true)|\($0["ordered"] as? Bool ?? false)"
+                }
+                + list(entity["fetchedProperties"]).map(common)
+        }
+        return Dictionary(entities.map { entity in
+            let name = entity["name"] as? String ?? ""
+            return (name, sha256(Data((name + fingerprints(entity).sorted().joined(separator: ";")).utf8)))
+        }) { $1 }
+    }
+
     /// Writes `Model.momd`, or `Model.mom` for a model without versions.
     public static func dataModel(_ path: String, moduleName: String, output: String, stamp: String) throws {
         let versions = try DataModel.versions(path)
         var written: Set<String> = []
         var failed = false
+        var hashes: [String: [String: Data]] = [:]
         func write(_ version: String, to file: String) throws {
             let model = try DataModel(version)
             for diagnostic in model.diagnostics {
                 print(diagnostic.description)
                 if diagnostic.severity == .error { failed = true }
             }
-            try Files.writeIfChanged(jsonText(model.compiled(moduleName: moduleName)) + "\n", to: file)
+            let text = try jsonText(model.compiled(moduleName: moduleName))
+            try Files.writeIfChanged(text + "\n", to: file)
+            hashes[file.lastPathComponent.deletingPathExtension] = versionHashes(text)
             written.insert(file.lastPathComponent)
         }
         if path.pathExtension == "xcdatamodel" {
@@ -389,8 +417,9 @@ extension ToolSteps {
             for version in versions.all {
                 try write(version, to: output.appending(path: version.lastPathComponent.deletingPathExtension + ".mom"))
             }
-            let information = ["NSManagedObjectModel_CurrentVersionName": versions.current.lastPathComponent.deletingPathExtension]
-            try Files.writeIfChanged(PropertyListSerialization.data(fromPropertyList: information, format: .xml, options: 0),
+            let information: [String: Any] = ["NSManagedObjectModel_CurrentVersionName": versions.current.lastPathComponent.deletingPathExtension,
+                                              "NSManagedObjectModel_VersionHashes": hashes]
+            try Files.writeIfChanged(PropertyListSerialization.data(fromPropertyList: information, format: .binary, options: 0),
                                      to: output.appending(path: "VersionInfo.plist"))
             written.insert("VersionInfo.plist")
             for name in try FileManager.default.contentsOfDirectory(atPath: output) where !written.contains(name) {

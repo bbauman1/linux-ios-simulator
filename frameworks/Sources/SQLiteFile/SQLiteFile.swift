@@ -10,6 +10,10 @@ class SQLiteFile: @unchecked Sendable {
   private var db: OpaquePointer?, statements: [String: OpaquePointer] = [:], depth = 0
   init(_ path: String, readOnly: Bool = false) throws {
     self.path = path
+    // SQLite reads on after damage to the file's first page while the log beside it still holds that page. Core Data doesn't.
+    if let start = FileHandle(forReadingAtPath: path)?.readData(ofLength: 16), !start.isEmpty, start != Data("SQLite format 3\0".utf8) {
+      throw NSError(domain: "NSSQLiteErrorDomain", code: Int(SQLITE_NOTADB), userInfo: [NSLocalizedDescriptionKey: "file is not a database", NSFilePathErrorKey: path])
+    }
     let flags = readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
     guard sqlite3_open_v2(path, &db, flags | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { let error = problem(path); sqlite3_close(db); db = nil; throw error }
     sqlite3_busy_timeout(db, 5000)

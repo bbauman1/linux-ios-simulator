@@ -587,3 +587,8 @@ extension NSNumber: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { 
 extension NSDate: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded(self) } }
 extension NSArray: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded("\(self)" as NSString) } }
 extension NSSet: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded("\(self)" as NSString) } }
+
+extension NSPredicate {
+  /// `NSPredicate()`: everything fits. Linux Foundation hides the plain initializer, and an extension can't bring it back under its own name.
+  @_disfavoredOverload public convenience init(_nothing: Void = ()) { self.init(value: true) }
+}
