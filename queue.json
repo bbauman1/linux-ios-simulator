@@ -27,6 +27,13 @@
    "sha": "f0952dc16793692cb349d31714ec0efb7c632d6b",
    "title": "Right to left like Apple's, dragging text and drop placeholders",
    "since": 1798601882.5233166
+  },
+  {
+   "pr": 231,
+   "branch": "glass/bottom-bar",
+   "sha": "1b9f4804ef8c31712d3efab4f17e366a0089d02c",
+   "title": "Glass keyboard, search tab, edit menu and bottom toolbar for iOS 27",
+   "since": 1798601882.5587146
   }
  ],
  "refused": {},
