@@ -15,6 +15,7 @@ import contextlib, json, os, pathlib, re, shutil, signal, subprocess, sys, tempf
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TREE = ROOT / ".sim/merge"
 QUEUE = "merge-queue"
+QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit")  # of outside-apps.txt
 POLL, BEAT, DEAD, PATIENCE = 20, 90, 300, 60  # seconds
 ME = uuid.uuid4().hex[:8]
 
