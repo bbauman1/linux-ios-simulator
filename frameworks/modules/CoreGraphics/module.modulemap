@@ -14,7 +14,7 @@ module CoreGraphics [system] {
   module CGGradient {}
   module CGImage {}
   module CGLayer {}
-  module CGPath {}
+  module CGPath { header "PathElement.h" export * }
   module CGPattern {}
   module CGPDFContext {}
   module CGPDFDocument {}

@@ -113,6 +113,8 @@ public final class BuildTarget {
 
     public var sources: [SourceFile] = []
     public var headers: [HeaderFile] = []
+    /// Headers that the project only shows. As in Xcode, every target finds them by name.
+    public var projectHeaders: [String] = []
     public var resources: [ResourceFile] = []
     public var copyPhases: [CopyPhase] = []
     public var scripts: [ScriptPhase] = []

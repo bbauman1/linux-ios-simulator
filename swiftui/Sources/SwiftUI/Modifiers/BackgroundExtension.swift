@@ -5,7 +5,7 @@ private final class BackgroundExtensionItem: UnaryItem {
     static let blur: CGFloat = 20
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let nodes = super.render(in: rect, p, context)
-        let area = rect.offsetBy(dx: context.origin.x, dy: context.origin.y), all = context.container, safe = context.safeArea
+        let area = rect.offsetBy(dx: context.origin.x, dy: context.origin.y), all = context.container, safe = context.areaBetweenBars ?? context.safeArea
         guard rect.width > 1, rect.height > 1 else { return nodes }
         // Only edges that reach the safe area's edge are extended, and no further than the view is large.
         func room(_ isAtEdge: Bool, _ room: CGFloat, _ size: CGFloat) -> CGFloat { isAtEdge && room > 0.5 ? min(room, size) : 0 }
