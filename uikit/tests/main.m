@@ -2140,6 +2140,13 @@ static void TestSmallNames(void) {
   CHECK(green(two, CGRectMake(10, 90, 80, 40)) > 10 && green(two, CGRectMake(290, 590, 80, 40)) > 10 && !green(two, CGRectMake(120, 300, 150, 200)));
   e.birthRate = 0; for (int i = 0; i < 80; i++) SIMHostAdvance(1.0 / 60);
   CHECK(!born() && !green(shot(), c.view.bounds), "%ld left", born());
+  // Snow: from a line, a longitude of .pi is down
+  cell.birthRate = 100; cell.lifetime = 2; cell.velocity = 200; cell.emissionLongitude = M_PI; cell.emissionRange = 0; e.birthRate = 1;
+  e.emitterShape = kCAEmitterLayerLine; e.emitterPosition = CGPointMake(200, 300); e.emitterSize = CGSizeMake(200, 1);
+  for (int i = 0; i < 90; i++) SIMHostAdvance(1.0 / 60);
+  UIImage *snow = shot();
+  CHECK(green(snow, CGRectMake(90, 400, 220, 180)) > 10 && !green(snow, CGRectMake(0, 0, 390, 290)) && !green(snow, CGRectMake(320, 290, 70, 300)));
+  [e removeFromSuperlayer];
 }
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
