@@ -93,7 +93,7 @@
   {
    "pr": 484,
    "branch": "glass/speed",
-   "sha": "b91b590b7b611017ba957d5ffd7d7d9412ba0fd0",
+   "sha": "bc042a154e808d979a78b191e5e26d46e0e9c377",
    "title": "System colors change with the glass below them, and a faster blur behind bars",
    "since": 1798655071.331687
   },
