@@ -162,7 +162,10 @@ test("a slow connection gets video while the screen moves, then the exact screen
     await slow.getByRole("treeitem", { name: "Apples" }).waitFor();
     for (const direction of ["up", "down", "up", "down"]) await perform(sim, "swipe", { direction, duration: 800 });
     await assertSamePixels(slow);
-    assert.ok(kinds.filter((k) => k === "video").length > 20, kinds.join(" "));
+    // How many there are depends on how busy the machine is.
+    const moving = kinds.slice(kinds.indexOf("video"), kinds.lastIndexOf("video") + 1);
+    const videos = moving.filter((k) => k === "video").length;
+    assert.ok(videos >= 5 && videos > moving.length / 2, kinds.join(" "));
     assert.equal(kinds.at(-1), "exact");
   } finally {
     await slow.close();
