@@ -8,7 +8,7 @@ permissions: { contents: write }
 jobs:
   package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 100
     # A failed run would send an email each time. Nothing is published then, and the run still shows which step failed.
     continue-on-error: true
     steps:

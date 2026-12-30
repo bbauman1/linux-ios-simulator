@@ -22,7 +22,7 @@ const problems: string[] = [];
 
 before(async () => {
   if (!executablePath) return;
-  sim = await startFake();
+  sim = await startFake("iphone-17", { FAKE_SOUND: "1" });
   server = await serve(sim);
   browser = await chromium.launch({ executablePath });
   page = await browser.newPage({ viewport: { width: 1200, height: 860 } });
@@ -73,6 +73,48 @@ test("a click is a touch", options, async () => {
   await page.mouse.click(...await at(200, 200));
   await perform(sim, "wait_for", { label: "29 left" });
   await assertSamePixels();
+});
+
+test("sound is heard, without gaps, until it is muted", options, async () => {
+  // Notes what the page plays, and when.
+  const listener = await browser.newPage();
+  listener.on("pageerror", (e) => problems.push(e.message));
+  await listener.addInitScript(() => {
+    const played: object[] = (globalThis as any).played = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (at = 0) {
+      const samples = this.buffer!.getChannelData(0);
+      played.push({ at, late: at < this.context.currentTime, length: samples.length, first: samples[0], last: samples.at(-1) });
+      start.call(this, at);
+    };
+    const createGain = AudioContext.prototype.createGain;
+    AudioContext.prototype.createGain = function () { return (globalThis as any).volume = createGain.call(this); };
+  });
+  await listener.goto(server.viewerUrl);
+  await listener.getByRole("treeitem", { name: "Apples" }).waitFor();
+  await listener.locator("#app-name").click();
+  await perform(sim, "tap", { label: "Coffee" }); // starts the page's sound
+  await listener.waitForTimeout(1300);
+  await listener.evaluate(() => { (globalThis as any).played.length = 0; });
+  await perform(sim, "tap", { label: "Coffee" });
+  await listener.waitForTimeout(1300);
+  type Block = { at: number; late: boolean; length: number; first: number; last: number };
+  const played: Block[] = await listener.evaluate(() => (globalThis as any).played);
+  assert.ok(Math.abs(played.reduce((sum, { length }) => sum + length, 0) - 48_000) < 1000);
+  for (const [i, block] of played.entries()) {
+    assert.ok(!block.late, `block ${i} came too late`);
+    const before = played[i - 1];
+    if (!before) continue;
+    assert.ok(Math.abs(before.at + before.length / 48_000 - block.at) < 1e-6, `there is a gap before block ${i}`);
+    assert.ok(Math.abs(before.last - block.first) < 0.03); // as far as this tone moves in one step
+  }
+  const volume = () => listener.evaluate(() => (globalThis as any).volume.gain.value);
+  assert.equal(await volume(), 1);
+  await listener.getByRole("button", { name: "Mute" }).click();
+  await listener.getByRole("button", { name: "Unmute" }).waitFor();
+  await listener.waitForTimeout(100);
+  assert.equal(await volume(), 0);
+  await listener.close();
 });
 
 test("typing goes to the app, including fast typing", options, async () => {

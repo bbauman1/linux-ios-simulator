@@ -1,0 +1,68 @@
+import AVFoundation
+import AudioToolbox
+import SceneKit
+import SpriteKit
+
+/// Moves the simulator's clock.
+let clock = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Double) -> Void).self)
+
+final class Ends: NSObject, AVAudioPlayerDelegate {
+  var ended: [Bool] = []
+  func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) { ended.append(flag) }
+}
+
+@main struct SoundTests {
+  @MainActor static func main() {
+    let ear = Ear(), a = Ear.file("a.wav", 500, 0.5), b = Ear.file("b.wav", 800, 3), c = Ear.file("c.wav", 1300, 0.4)
+    /// Does something, lets time pass, and gives back what was heard meanwhile.
+    func hear(_ seconds: Double, _ what: () -> Void = {}) -> Ear.Heard {
+      let start = Ear.now; what()
+      while Ear.now < start + Int64(seconds * 1e9) { clock(1.0 / 60); RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.0 / 60)) }
+      let end = Ear.now; usleep(80_000); return ear.heard(start, end)
+    }
+    func near(_ a: Double, _ b: Double, _ by: Double, _ what: String, line: Int = #line) { check(abs(a - b) <= by, "\(what): \(a), not \(b)", line: line) }
+
+    // AVAudioPlayer
+    let ends = Ends(), player = try! AVAudioPlayer(contentsOf: a); player.delegate = ends; near(player.duration, 0.5, 0.01, "length")
+    var heard = hear(0.9) { check(player.prepareToPlay() && player.play(), "plays") }
+    near(heard.seconds, 0.5, 0.06, "the whole file"); check(heard.tone(500) > 0.2, "its tone"); same(ends.ended, [true], "end"); check(!player.isPlaying, "stopped")
+    player.numberOfLoops = 1; heard = hear(1.3) { player.play() }; near(heard.seconds, 1, 0.06, "twice"); same(ends.ended.count, 2, "one end")
+    let long = try! AVAudioPlayer(contentsOf: b); long.volume = 0.5; long.pan = -1; long.isMeteringEnabled = true
+    heard = hear(0.5) { long.play() }; near(heard.tone(800, from: 0.2), 0.25, 0.03, "half as loud"); check(heard.tone(800, right: true, from: 0.2) < 0.01, "only on the left")
+    long.updateMeters(); near(Double(long.peakPower(forChannel: 0)), -6, 7, "level")
+    near(long.currentTime, 0.5, 0.15, "place"); heard = hear(0.3) { long.pause() }; near(heard.seconds, 0, 0.06, "paused")
+    long.pan = 0; heard = hear(0.4) { long.play() }; check(long.currentTime > 0.7 && heard.tone(800, right: true, from: 0.1) > 0.1, "goes on"); long.stop()
+
+    // System sounds
+    var id = SystemSoundID(0), done = 0; same(AudioServicesCreateSystemSoundID(c as CFURL, &id), 0, "made")
+    heard = hear(0.8) { AudioServicesPlaySystemSoundWithCompletion(id) { DispatchQueue.main.async { done += 1 } } }; near(heard.seconds, 0.4, 0.06, "sound"); check(heard.tone(1300) > 0.15, "tone"); same(done, 1, "told")
+    heard = hear(0.5) { AudioServicesPlaySystemSound(1104) }; check(heard.seconds > 0.01, "a key's tick")
+
+    // AVPlayer
+    let item = AVPlayerItem(url: b), film = AVPlayer(playerItem: item)
+    heard = hear(1.2) { film.play() }; check(heard.tone(800, from: 0.7) > 0.4, "AVPlayer")
+    heard = hear(0.4) { film.isMuted = true }; check(heard.tone(800, from: 0.1) < 0.01, "muted")
+    heard = hear(0.4) { film.isMuted = false; film.volume = 0.5 }; near(heard.tone(800, from: 0.1), 0.25, 0.03, "volume")
+    heard = hear(0.4) { film.pause() }; check(heard.tone(800, from: 0.1) < 0.01, "paused film")
+
+    // SpriteKit
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 400)), view = SKView(frame: window.bounds); window.addSubview(view); window.isHidden = false
+    let scene = SKScene(size: CGSize(width: 100, height: 200)); view.presentScene(scene); var after = 0
+    heard = hear(0.9) { scene.run(.sequence([.playSoundFileNamed(c.path, waitForCompletion: true), .run { after += 1 }])) }
+    near(heard.seconds, 0.4, 0.06, "action"); same(after, 1, "waited")
+    let music = SKAudioNode(url: a); heard = hear(1.5) { scene.addChild(music) }; check(heard.tone(500, from: 0.3, to: 1.3) > 0.35, "music repeats")
+    heard = hear(0.6) { music.run(.changeVolume(to: 0.2, duration: 0)) }; near(heard.tone(500, from: 0.2), 0.1, 0.03, "quieter")
+    heard = hear(0.6) { view.isPaused = true }; check(heard.tone(500, from: 0.3) < 0.01, "scene stands still")
+    heard = hear(0.6) { view.isPaused = false }; check(heard.tone(500, from: 0.3) > 0.05, "and runs again")
+    heard = hear(0.6) { music.run(.stop()) }; check(heard.tone(500, from: 0.3) < 0.01, "stopped"); view.presentScene(nil)
+
+    // SceneKit
+    let node = SCNNode(), source = SCNAudioSource(url: c)!; source.volume = 0.5; source.load(); var over = 0
+    let voice = SCNAudioPlayer(source: source); voice.didFinishPlayback = { over += 1 }
+    heard = hear(0.8) { node.addAudioPlayer(voice); same(node.audioPlayers.count, 1, "one player") }
+    near(heard.tone(1300, to: 0.4), 0.25, 0.06, "SceneKit"); same(over, 1, "over"); same(node.audioPlayers.count, 0, "gone")
+    source.loops = true; heard = hear(1) { node.addAudioPlayer(SCNAudioPlayer(source: source)) }; check(heard.tone(1300, from: 0.5) > 0.2, "repeats")
+    heard = hear(0.3) { node.removeAllAudioPlayers() }; check(heard.tone(1300, from: 0.1) < 0.01, "removed")
+    finish("Sound")
+  }
+}
