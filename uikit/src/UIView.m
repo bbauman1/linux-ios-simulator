@@ -69,11 +69,11 @@ SIM_FOCUS(@[])
 
 #pragma mark Geometry
 - (CGRect)frame { return _layer.frame; }
-- (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; }
+- (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; SIMMovedCorners(self); }
 - (CGRect)bounds { return _layer.bounds; }
 - (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; }
 - (CGPoint)center { return _layer.position; }
-- (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; }
+- (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; SIMMovedCorners(self); }
 - (CGAffineTransform)transform { return _layer.affineTransform; }
 - (CATransform3D)transform3D { return _layer.transform; }
 - (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
@@ -415,6 +415,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
     [vc simWillLayout];
     [vc viewWillLayoutSubviews];
     [self simSolveIfNeeded];
+    SIMRoundCorners(self);
     [self layoutSubviews];
     [vc simPlaceUnavailable];
     [vc viewDidLayoutSubviews];
@@ -658,8 +659,10 @@ const UIAccessibilityTraits UIAccessibilityTraitNone = 0, UIAccessibilityTraitBu
     UIAccessibilityTraitSelected = 1 << 3, UIAccessibilityTraitPlaysSound = 1 << 4, UIAccessibilityTraitKeyboardKey = 1 << 5, UIAccessibilityTraitStaticText = 1 << 6,
     UIAccessibilityTraitSummaryElement = 1 << 7, UIAccessibilityTraitNotEnabled = 1 << 8, UIAccessibilityTraitUpdatesFrequently = 1 << 9, UIAccessibilityTraitSearchField = 1 << 10,
     UIAccessibilityTraitStartsMediaSession = 1 << 11, UIAccessibilityTraitAdjustable = 1 << 12, UIAccessibilityTraitAllowsDirectInteraction = 1 << 13,
-    UIAccessibilityTraitCausesPageTurn = 1 << 14, UIAccessibilityTraitTabBar = 1 << 15, UIAccessibilityTraitHeader = 1 << 16;
+    UIAccessibilityTraitCausesPageTurn = 1 << 14, UIAccessibilityTraitTabBar = 1 << 15, UIAccessibilityTraitHeader = 1 << 16, UIAccessibilityTraitToggleButton = 1ull << 53;
 @implementation NSObject (UIAccessibility)
+- (UIAccessibilityExpandedStatus)accessibilityExpandedStatus { return [objc_getAssociatedObject(self, @selector(accessibilityExpandedStatus)) integerValue]; }
+- (void)setAccessibilityExpandedStatus:(UIAccessibilityExpandedStatus)s { objc_setAssociatedObject(self, @selector(accessibilityExpandedStatus), @(s), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (UIAccessibilityTraits)accessibilityTraits { return [objc_getAssociatedObject(self, @selector(accessibilityTraits)) unsignedLongLongValue]; }
 - (void)setAccessibilityTraits:(UIAccessibilityTraits)t { objc_setAssociatedObject(self, @selector(accessibilityTraits), @(t), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 #define ASSOCIATED(type, get, set) \

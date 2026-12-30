@@ -79,8 +79,19 @@ static UIView *Panel(UIView *into, CGFloat radius) {
 - (instancetype)init { if ((self = [super init])) { _actions = [NSMutableArray new]; _fields = [NSMutableArray new]; } return self; }
 - (NSArray *)actions { return [_actions copy]; }
 - (NSArray *)textFields { return _fields.count ? [_fields copy] : nil; }
-- (void)setMessage:(NSString *)m { _message = [m copy]; _messageLabel.text = m; [self.viewIfLoaded setNeedsLayout]; }
-- (void)setTitle:(NSString *)t { [super setTitle:t]; _titleLabel.text = t; [self.viewIfLoaded setNeedsLayout]; }
+- (void)setMessage:(NSString *)m { _message = [m copy]; _messageLabel.text = m; [self simSpace]; [self.viewIfLoaded setNeedsLayout]; }
+- (void)setTitle:(NSString *)t { [super setTitle:t]; _titleLabel.text = t; [self simSpace]; [self.viewIfLoaded setNeedsLayout]; }
+// Lines stand 22 and 16 points apart in an alert on iOS 18, measured with test-apps/17-notices-uikit.
+- (void)simSpace {
+  if (self.simGlass || _preferredStyle != UIAlertControllerStyleAlert) return;
+  for (UILabel *l in @[ _titleLabel ?: (id)NSNull.null, _messageLabel ?: (id)NSNull.null ]) {
+    if (![l isKindOfClass:[UILabel class]] || !l.text.length) continue;
+    NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+    p.alignment = NSTextAlignmentCenter;
+    p.lineSpacing = l == _titleLabel ? 2 : 0.5;
+    l.attributedText = [[NSAttributedString alloc] initWithString:l.text attributes:@{ NSFontAttributeName : l.font, NSForegroundColorAttributeName : l.textColor, NSParagraphStyleAttributeName : p }];
+  }
+}
 - (void)addAction:(UIAlertAction *)a {
   if (a.style == UIAlertActionStyleCancel) for (UIAlertAction *b in _actions) if (b.style == UIAlertActionStyleCancel) [NSException raise:NSInternalInconsistencyException format:@"UIAlertController can only have one action with a style of UIAlertActionStyleCancel"];
   [_actions addObject:a];
@@ -130,6 +141,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     _messageLabel.attributedText = [[NSAttributedString alloc] initWithString:t attributes:@{ NSFontAttributeName : _messageLabel.font, NSForegroundColorAttributeName : c, NSParagraphStyleAttributeName : p }];
     _messageLabel.accessibilityLabel = _message;
   }
+  [self simSpace];
   for (UITextField *f in _fields) [_panel addSubview:f];
   _buttons = [NSMutableArray new]; _lines = [NSMutableArray new];
   // Cancel goes last in a list and first in a pair.

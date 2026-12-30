@@ -313,7 +313,8 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   _typing = d;
 }
 - (SIMTextDrag *)simTextDrag { return _marks.drags; }
-- (BOOL)simReplace:(NSRange)r with:(NSString *)s {
+- (BOOL)simReplace:(NSRange)r with:(NSString *)s { return [self simReplace:r with:s looks:nil]; }
+- (BOOL)simReplace:(NSRange)r with:(NSString *)s looks:(NSAttributedString *)looks {
   _marked = NSMakeRange(0, 0);
   id<UITextViewDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementText:)] && ![d textView:self shouldChangeTextInRange:r replacementText:s]) return NO;
@@ -325,7 +326,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   if (!_undo) _undo = [[SIMTextUndo alloc] initWithText:(id)self];
   [_undo willReplace:r with:s];
   NSDictionary *typing = [_typing copy];
-  [_storage replaceCharactersInRange:r withAttributedString:[[NSAttributedString alloc] initWithString:s attributes:typing]];
+  [_storage replaceCharactersInRange:r withAttributedString:SIMStyled(s, typing, looks)];
   _selection = NSMakeRange(r.location + s.length, 0);
   _upDownX = -1;
   [self simTextChanged];
@@ -352,10 +353,14 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (void)insertText:(NSString *)t { if (_marked.length) { _selection = _marked; _marked = NSMakeRange(0, 0); } [self simReplace:_selection with:t]; }
 - (void)simType:(NSString *)t { if (_editing) [self insertText:SIMCapitalizeTyped(t, [_storage.string substringToIndex:_selection.location], _autocapitalizationType)]; }
 - (UITextRange *)markedTextRange { return _marked.length ? SIMTextRange(_marked) : nil; }
-- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r {
+- (NSDictionary *)textStylingAtPosition:(UITextPosition *)p inDirection:(UITextStorageDirection)d { return SIMStyling(_storage, _typing, p, d); }
+- (UIView *)textInputView { return self; }
+- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r { [self simMark:t looks:nil selectedRange:r]; }
+- (void)setAttributedMarkedText:(NSAttributedString *)t selectedRange:(NSRange)r { [self simMark:t.string looks:t selectedRange:r]; }
+- (void)simMark:(NSString *)t looks:(NSAttributedString *)looks selectedRange:(NSRange)r {
   NSRange old = _marked.length ? _marked : _selection;
   _marked = NSMakeRange(0, 0);
-  if (![self simReplace:old with:t ?: @""]) return;
+  if (![self simReplace:old with:t ?: @"" looks:looks]) return;
   _marked = NSMakeRange(old.location, t.length);
   self.selectedRange = NSMakeRange(old.location + MIN(r.location, t.length), MIN(r.length, t.length - MIN(r.location, t.length)));
 }
@@ -424,6 +429,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   CGFloat x = _textContainerInset.left + pad, y = _textContainerInset.top - 1;  // measured on iOS 18.0: a point above the line, and two thirds below
   if (!_storage.length) {
     CGFloat room = self.bounds.size.width - _textContainerInset.left - _textContainerInset.right - 2 * pad;
+    x += _layoutManager.extraLineFragmentRect.origin.x;  // a container can move its lines
     if (_textAlignment == NSTextAlignmentCenter) x += room / 2; else if (_textAlignment == NSTextAlignmentRight) x += room - 2;
     return CGRectMake(x, y, 2, h + 5.0 / 3);
   }

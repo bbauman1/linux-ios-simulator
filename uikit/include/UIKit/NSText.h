@@ -52,11 +52,25 @@ typedef NSString *NSTextTabOptionKey NS_TYPED_ENUM;
 @property(nonatomic, readonly) CGFloat location;
 @property(nonatomic, readonly) NSDictionary<NSTextTabOptionKey, id> *options;
 @end
-typedef NSString *NSTextListMarkerFormat NS_TYPED_EXTENSIBLE_ENUM;
-UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerBox, NSTextListMarkerCheck, NSTextListMarkerCircle, NSTextListMarkerDiamond, NSTextListMarkerDisc, NSTextListMarkerHyphen, NSTextListMarkerSquare;
-UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerLowercaseHexadecimal, NSTextListMarkerUppercaseHexadecimal, NSTextListMarkerOctal, NSTextListMarkerLowercaseAlpha, NSTextListMarkerUppercaseAlpha;
-UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerLowercaseLatin, NSTextListMarkerUppercaseLatin, NSTextListMarkerLowercaseRoman, NSTextListMarkerUppercaseRoman, NSTextListMarkerDecimal;
-typedef NS_OPTIONS(NSUInteger, NSTextListOptions) { NSTextListPrependEnclosingMarker = 1 };
+typedef NSString *NSTextListMarkerFormat NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSTextList.MarkerFormat);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerBox NS_SWIFT_NAME(box);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerCheck NS_SWIFT_NAME(check);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerCircle NS_SWIFT_NAME(circle);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerDiamond NS_SWIFT_NAME(diamond);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerDisc NS_SWIFT_NAME(disc);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerHyphen NS_SWIFT_NAME(hyphen);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerSquare NS_SWIFT_NAME(square);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerLowercaseHexadecimal NS_SWIFT_NAME(lowercaseHexadecimal);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerUppercaseHexadecimal NS_SWIFT_NAME(uppercaseHexadecimal);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerOctal NS_SWIFT_NAME(octal);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerLowercaseAlpha NS_SWIFT_NAME(lowercaseAlpha);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerUppercaseAlpha NS_SWIFT_NAME(uppercaseAlpha);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerLowercaseLatin NS_SWIFT_NAME(lowercaseLatin);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerUppercaseLatin NS_SWIFT_NAME(uppercaseLatin);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerLowercaseRoman NS_SWIFT_NAME(lowercaseRoman);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerUppercaseRoman NS_SWIFT_NAME(uppercaseRoman);
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerDecimal NS_SWIFT_NAME(decimal);
+typedef NS_OPTIONS(NSUInteger, NSTextListOptions) { NSTextListPrependEnclosingMarker = 1 } NS_SWIFT_NAME(NSTextList.Options);
 /// How the paragraphs of a list are marked. Markers are given to the app, not drawn.
 @interface NSTextList : NSObject <NSCopying>
 - (instancetype)initWithMarkerFormat:(NSTextListMarkerFormat)markerFormat options:(NSUInteger)options;
