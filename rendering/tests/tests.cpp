@@ -2896,6 +2896,31 @@ static void gradient_rows() {
         CHECK(far <= 20 && drawn > 1000);
     }
 }
+// Glass on a page that slides goes from pixel to pixel, and rests at its exact place.
+static void sliding_glass() {
+    const SrColor white = sr_rgba(1, 1, 1, 1);
+    SrLayer *root[2], *bar[2];
+    for (int k = 0; k < 2; k++) {
+        root[k] = box(sr_rect(0, 0, 300, 300), white);
+        for (int i = 0; i < 6; i++) box(sr_rect(i * 50, 0, 25, 300), sr_rgba(i / 6.0, 0.4, 1 - i / 6.0, 1), root[k]);
+        bar[k] = glass(sr_rect(30, 90, 200, 60), 30, SR_GLASS_REGULAR, root[k]);
+    }
+    SrSurface *slides = sr_surface_create(300, 300, 3), *rests = sr_surface_create(300, 300, 3);
+    double x = 30;
+    for (int i = 0; i < 6; i++) {
+        sr_layer_set_frame(bar[0], sr_rect(x += 3.37, 90, 200, 60));
+        const uint64_t moved = sr_moved_picture_count();
+        CHECK(sr_surface_render(slides, root[0], 0, white));
+        CHECK(i == 0 || sr_moved_picture_count() > moved);
+    }
+    CHECK(sr_surface_render(slides, root[0], 0, white));  // to its exact place
+    CHECK(!sr_surface_render(slides, root[0], 0, white));
+    sr_layer_set_frame(bar[1], sr_rect(x, 90, 200, 60));
+    sr_surface_render(rests, root[1], 0, white);
+    SrImage *a = sr_surface_copy_image(slides), *b = sr_surface_copy_image(rests);
+    CHECK(read(a).v == read(b).v);
+    for (void *o : {(void *)a, (void *)b, (void *)slides, (void *)rests, (void *)root[0], (void *)root[1]}) sr_release(o);
+}
 static void own_memory() {
     const SrColor white = sr_rgba(1, 1, 1, 1);
     const int w = 600, h = 800, stride = w * 4 + 64;
@@ -2971,7 +2996,7 @@ static void backdrop_in_a_fade() {
 int main() {
     display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
