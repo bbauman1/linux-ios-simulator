@@ -3339,6 +3339,7 @@ static void reading_in_round_clips() {
             SrPath *page = sr_path_create();
             sr_path_add_rounded_rect(page, sr_rect(20, 20, 560, 860), 60, 60);
             if (slanted) sr_path_move(page, 300, 890), sr_path_line(page, 340, 860), sr_path_line(page, 260, 860), sr_path_close(page);
+            if (slanted) sr_context_clip_rect(c, sr_rect(0, 0, 100, 100)), sr_context_reset_clip(c);
             sr_context_clip_path(c, page, false);
             sr_release(page);
             const auto glass = [&](SrRect r, double alpha) {
@@ -3353,7 +3354,7 @@ static void reading_in_round_clips() {
             for (SrRect r : {sr_rect(150, 540, 200, 180), sr_rect(0, 760, 500, 140)}) {
                 SrPath *path = sr_path_create();
                 sr_path_add_rect(path, r);
-                sr_context_fill_material(c, path, false, &m, 1);
+                sr_context_fill_material(c, path, false, &m, 0.6);
                 sr_release(path);
             }
             sr_context_flush(c);
