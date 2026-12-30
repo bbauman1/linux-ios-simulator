@@ -95,6 +95,13 @@
    "sha": "b91b590b7b611017ba957d5ffd7d7d9412ba0fd0",
    "title": "System colors change with the glass below them, and a faster blur behind bars",
    "since": 1798655071.331687
+  },
+  {
+   "pr": 466,
+   "branch": "mixed-apps/netnewswire",
+   "sha": "ba0f504891de5e47b00d7ca8e09780060911183a",
+   "title": "Open NetNewsWire: storyboards, web pages, settings and names for large Swift and Objective-C apps",
+   "since": 1798655299.3114858
   }
  ],
  "refused": {
