@@ -36,7 +36,7 @@ Known gaps:
 ## Pieces
 - `patches/000*.patch`: the Swift fork, on the base above. `patches/libobjc2-swift-subclasses.patch`: libobjc2 v2.3 at the tag. It copies Swift's
   method table into the hidden subclasses used for observing, and fixes a lookup bug in `class_setSuperclass`.
-  `patches/gnustep-base-home-and-run-loop.patch`: GNUstep Base with an app's home folder taken from `HOME`, and timers in the common run loop
+  `patches/gnustep-base-home-and-run-loop.patch`: GNUstep Base with JSON written as Apple writes it, an app's home folder taken from `HOME`, and timers in the common run loop
   modes. Configure GNUstep Base with libcurl, or `URLSession` is missing.
 - `overlay/build-essentials.sh SOURCES OUT`: swift-foundation (release/6.3 at `d72ae913dc24`, with `patches/swift-foundation.patch` and `../frameworks/patches/swift-foundation-locale.patch`) and Dispatch. Slow, needed once, runs before `build.sh`.
 - `overlay/build.sh OUT`: the Swift modules ObjectiveC, CoreFoundation, Foundation, os and Darwin over GNUstep. `overlay/build-uikit.sh OUT` adds CoreGraphics and UIKit.

@@ -26,7 +26,9 @@ public class MusicPlayer: @unchecked Sendable {
       public let title: String, subtitle: String?, artwork: Artwork?
       public var isTransient: Bool { item == nil }
       let duration: TimeInterval?
-      public init(_ playableMusicItem: some PlayableMusicItem) {
+      public var startTime: TimeInterval?, endTime: TimeInterval?
+      public init(_ playableMusicItem: some PlayableMusicItem, startTime: TimeInterval? = nil, endTime: TimeInterval? = nil) {
+        self.startTime = startTime; self.endTime = endTime
         id = UUID().uuidString
         switch playableMusicItem {
         case let song as Song: (item, title, subtitle, artwork, duration) = (.song(song), song.title, song.artistName, song.artwork, song.duration)
@@ -43,6 +45,8 @@ public class MusicPlayer: @unchecked Sendable {
     }
     public enum EntryInsertionPosition: Hashable, Sendable { case afterCurrentEntry, tail }
     public let objectWillChange = ObservableObjectPublisher()
+    /// Nothing keeps a history here.
+    public var affectsListeningHistory = true
     var all: [Entry] { willSet { objectWillChange.send() } }
     public var currentEntry: Entry? { willSet { objectWillChange.send() } }
 
@@ -52,6 +56,7 @@ public class MusicPlayer: @unchecked Sendable {
       all = items.map { Entry($0) }
       currentEntry = start.flatMap { start in items.firstIndex { $0.id == start.id } }.map { all[$0] } ?? all.first
     }
+    public required init<Entries: Sequence>(_ entries: Entries, startingAt start: Entry? = nil) where Entries.Element == Entry { all = Array(entries); currentEntry = start ?? all.first }
     /// The tracks have to be loaded already, or the queue holds the album itself.
     public convenience init(album: Album, startingAt track: Track) { if let tracks = album.tracks { self.init(for: tracks, startingAt: track) } else { self.init(for: [track]) } }
     public convenience init(playlist: Playlist, startingAt entry: Playlist.Entry) { if let tracks = playlist.tracks { self.init(for: tracks, startingAt: entry.item) } else { self.init(for: [entry.item]) } }
@@ -68,7 +73,7 @@ public class MusicPlayer: @unchecked Sendable {
   private var played: TimeInterval = 0, since: Date?
   var current: Queue = []
   public var playbackTime: TimeInterval {
-    get { min(played + (since.map { Date().timeIntervalSince($0) } ?? 0), current.currentEntry?.duration ?? .infinity) }
+    get { min(played + (since.map { Date().timeIntervalSince($0) } ?? 0), current.currentEntry.flatMap { $0.endTime ?? $0.duration } ?? .infinity) }
     set { played = newValue; if since != nil { since = Date() } }
   }
   public private(set) var isPreparedToPlay = false

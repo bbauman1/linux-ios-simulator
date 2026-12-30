@@ -198,4 +198,39 @@ private struct Resizing: View {
         env.systemVersion = 27
         #expect(Color.blue.resolve(in: env).green == Float(136) / 255)
     }
+    @Test func theSearchFieldIsGlass() {
+        struct Fruit: View {
+            @State private var query = ""
+            var body: some View {
+                NavigationStack { List { Text(query.isEmpty ? "all" : query) }.listStyle(.plain).navigationTitle("Fruit").searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always)) }
+            }
+        }
+        let host = glassPhone(Fruit())
+        let field = panes(host.render()).flatMap(\.shapes).map(\.rect)
+        #expect(field.count == 1 && field[0].height == 44 && field[0].width == 370)
+        #expect(host.tap(host.control(label: "Search"))); host.render()
+        // The field makes room for a round button that ends the search.
+        let row = panes(host.render()).flatMap(\.shapes).map(\.rect).filter { $0.height == 44 }.sorted { $0.minX < $1.minX }
+        #expect(row.count == 2 && row[1].width == 44)
+        #expect(host.element(label: "Close") != nil)
+    }
+    @Test func rowsAreTallerInTheNewLook() {
+        struct Rows: View {
+            var body: some View { List { ForEach(0..<3) { Text("Row \($0)") } }.listStyle(.plain) }
+        }
+        func step(_ host: ViewHost) -> Double {
+            host.render()
+            guard let a = host.element(label: "Row 0"), let b = host.element(label: "Row 1") else { return 0 }
+            return b.frame[1] - a.frame[1]
+        }
+        #expect(abs(step(glassPhone(Rows())) - 52) < 0.7)
+        #expect(abs(step(phone(Rows(), ios: 18)) - 44) < 0.7)
+    }
+    @Test func largeValuesGoBelowTheirTitles() {
+        func height(_ size: DynamicTypeSize) -> Double {
+            let host = glassPhone(LabeledContent("Network", value: "Home").accessibilityIdentifier("row").dynamicTypeSize(size)); host.render()
+            return host.element(identifier: "row")?.frame[3] ?? 0
+        }
+        #expect(height(.accessibility1) > 1.8 * height(.large))
+    }
 }
