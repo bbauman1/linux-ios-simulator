@@ -69,6 +69,13 @@
    "sha": "a897f0103c32a80760cac9d958e15d2b3aab2cab",
    "title": "Satellite pictures and faster maps in MapKit",
    "since": 1798623883.2740464
+  },
+  {
+   "pr": 352,
+   "branch": "rendering/engine",
+   "sha": "fa4037742020d18a4695c8028c543cdf6f0e04bd",
+   "title": "Faster moving pages: fewer layers and copies, and pictures scaled as iOS does",
+   "since": 1798624171.0653267
   }
  ],
  "refused": {},
