@@ -3,6 +3,9 @@ import Foundation
 @_implementationOnly import SimRender
 @_spi(Host) import SwiftUI
 
+/// Runs on the engine's thread when a frame is drawn.
+private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(OpaquePointer(link)) }
+
 /// Runs an app live in the viewer: input comes from its socket, and frames, the accessibility
 /// tree and "now idle" replies go back. The protocol is in viewer/PROTOCOL.md.
 @MainActor final class LiveHost {
@@ -13,6 +16,10 @@ import Foundation
     private let animator = Animator()
     private var needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
     private var needsSettling = false
+    /// The last frame, which the engine may still be drawing. The status bar looks at it before the next one.
+    private var started: (pixels: UnsafeMutableRawPointer, bytesPerRow: Int, movedPictures: UInt64?)?
+    /// How often in a row a frame was only drawn again for the status bar.
+    private var redraws = 0
     private var statusBar: StatusBar!
 
     /// The finger that is down, and what to add to its times to get ours.
@@ -51,21 +58,23 @@ import Foundation
     }
     private func now() -> Double { ProcessInfo.processInfo.systemUptime }
     /// Whether another frame is due without any new input. Endless animations count too.
-    private var isBusy: Bool { needsRender || needsSettling || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating }
+    private var isBusy: Bool { needsRender || needsSettling || started != nil || host?.needsUpdate == true || host?.isAdvancing == true || animator.isAnimating }
 
     private func pass() {
         var event = simlink_event()
         while true {
             let result = simlink_next(link, &event)
-            if result < 0 { exit(0) }
+            if result < 0 { sr_drawing_wait(); exit(0) }
             if result == 0 { break }
             quietPasses = 0
+            if event.request_id != 0 { sr_drawing_wait() }  // an answer comes after the frames before it
             handle(event)
         }
         guard host != nil else { return }
         let time = now()
         guard time - lastFrame >= 1 / 60 || !waitingForIdle.isEmpty && !isBusy else { return }
         host.advance(to: time)
+        var tree: RenderNode?
         if needsRender || host.needsUpdate || animator.isAnimating {
             if needsRender || host.needsUpdate {
                 needsRender = false
@@ -73,33 +82,42 @@ import Foundation
                 statusBar.update(host.statusBar)
                 animator.update(tree, animation: host.animation, at: time)
             }
-            let moved = sr_moved_picture_count()
-            present(animator.frame(at: time))
-            needsSettling = sr_moved_picture_count() != moved
-        } else if needsSettling {
+            tree = animator.frame(at: time)
+        }
+        // The layout above went on while the last frame was drawn.
+        let barChanged = finishFrame()
+        if let tree { start(tree, isMoving: true) } else if barChanged || needsSettling {
             // Pictures that moved were drawn near their places. Now that they rest, they get the exact ones.
-            needsSettling = false
-            present(animator.frame(at: time))
+            start(animator.frame(at: time), isMoving: false)
         }
         // Frames start 1/60 s apart, not that long after a late one. After a pause the count starts again.
         let due = lastFrame + 1 / 60
         lastFrame = due <= time && time < due + 1 / 60 ? due : time
         // Work that was queued on the main actor needs a turn of the run loop to show its effect.
-        if !needsRender, !needsSettling, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
+        if started == nil, !needsRender, !needsSettling, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
         if quietPasses > 2 {
             for id in waitingForIdle { simlink_reply_ok(link, id) }
             waitingForIdle = []
         }
     }
-    private func present(_ tree: RenderNode) {
-        let gray = isDark ? 0.0 : 1.0
-        let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
-        // Straight into the memory that the viewer reads.
+    /// Waits for the last frame and looks at it. True if the status bar has to change on what it shows.
+    private func finishFrame() -> Bool {
+        guard let last = started else { return false }
+        sr_drawing_wait()
+        started = nil
+        needsSettling = last.movedPictures.map { sr_moved_picture_count() != $0 } ?? false
+        // If the bar itself ever made it change back and forth, that ends here.
+        if redraws < 3, statusBar.changes(with: last.pixels, bytesPerRow: last.bytesPerRow, scale: scale) { redraws += 1; return true }
+        redraws = 0
+        return false
+    }
+    /// Starts drawing straight into the memory that the viewer reads.
+    private func start(_ tree: RenderNode, isMoving: Bool) {
+        needsSettling = false
+        let gray = isDark ? 0.0 : 1.0, width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
         guard let pixels = simlink_begin_frame(link, Int32(width), Int32(height)) else { return }
-        func draw() { drawing.draw(tree, into: pixels, width: width, height: height, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw) }
-        draw()
-        if statusBar.changes(with: pixels, bytesPerRow: width * 4, scale: scale) { draw() }
-        _ = simlink_end_frame(link)
+        started = (pixels, width * 4, isMoving ? sr_moved_picture_count() : nil)
+        drawing.start(tree, into: pixels, width: width, height: height, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw, done: present, user: UnsafeMutableRawPointer(link))
     }
 
     // MARK: Events
@@ -128,6 +146,8 @@ import Foundation
                 simlink_reply_error(link, id, "this app only runs \(isLandscape ? "upright" : "sideways"), by UISupportedInterfaceOrientations in Info.plist")
                 return
             }
+            sr_drawing_wait()
+            started = nil  // that one had the old size
             size = CGSize(width: event.width, height: event.height)
             host.size = size
             host.safeAreaInsets = insets(event)
