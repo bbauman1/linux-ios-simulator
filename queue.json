@@ -1,14 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 468,
-   "branch": "viewer/parallel-queue",
-   "sha": "3eb30784c0f793a1bfa78c8e30b05e6835a28329",
-   "title": "Test pull requests on every machine that waits, several groups at once",
-   "since": 1798651138.7088356,
-   "ok": "3eb30784c0f793a1bfa78c8e30b05e6835a28329"
-  },
-  {
    "pr": 435,
    "branch": "metal/measured",
    "sha": "83dbd3e8f35ee3f3ebe25c1cf54794f213147466",
@@ -149,5 +141,8 @@
    "beat": 1798652378.5625272
   }
  ],
- "failed": []
+ "failed": [],
+ "landed": [
+  468
+ ]
 }
