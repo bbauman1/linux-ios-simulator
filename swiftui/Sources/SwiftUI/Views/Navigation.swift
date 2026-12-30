@@ -1217,6 +1217,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         }
         // The keyboard covers the tab bar, and only the pages make room for it.
         .ignoresSafeArea(.keyboard)
+        .modifyItems { BarRoomItem($0, id: $1, env: $2) }
         .onPreferenceChange(TabBarHiddenKey.self) { isBarHidden = $0 }
         .observePreference(TabBarLookKey.self) { look = $0 }
         .observePreference(TabItemKey.self) { labels = $0 }

@@ -76,6 +76,17 @@ import Testing
         host.tap(host.element(label: "Rename"))
         #expect(host.labels == ["Renamed"])
     }
+    @Test func aContextMenuLiftsTheWholeListRow() {
+        let host = phone(List { HStack { Text("Hold").contextMenu { Button("Rename") {} } }; Text("Other") }, ios: 18)
+        let frame = host.frame(label: "Hold")!
+        // Holding the far end of the row works too.
+        #expect(host.longPress(at: CGPoint(x: 340, y: frame[1] + 5)))
+        func lifted(_ node: RenderNode) -> [RenderNode] { (node.shadow != nil && !node.allowsHitTesting ? [node] : []) + node.children.flatMap(lifted) }
+        let found = lifted(host.render())
+        #expect(found.count == 1 && found[0].frame.width > 340 && found[0].frame.height >= 44 && found[0].clip != nil)
+        host.tap(host.element(label: "Rename"))
+        #expect(host.labels.contains("Other") && !host.labels.contains("Rename"))
+    }
     @Test func contextMenuShowsAPreviewOfTheAppsOwn() {
         let host = phone(Text("Hold").contextMenu { Button("Rename") {} } preview: { Color.red.frame(width: 200, height: 120) })
         let frame = host.frame(label: "Hold")!

@@ -655,8 +655,19 @@ private final class RowItem: UnaryItem {
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var node = RenderNode(id: id, frame: rect)
-        node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        let menus = RowMenus()
+        var inner = context.moved(by: rect.origin)
+        inner.rowMenus = menus
+        node.children = base.render(in: node.bounds, p, inner)
         node.contentShape = Path(node.bounds)
+        for (anchor, isLifted) in menus.found {
+            var picture = node
+            picture.frame.origin = .zero
+            if isLifted { node.opacity = 0 }
+            anchor.preview = [picture]
+            anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
+            anchor.rowShape = RoundedRectangle(cornerRadius: cardRadius ?? 10).path(in: node.bounds)
+        }
         func rowAction(_ nodes: [RenderNode]) -> Interaction? {
             for node in nodes {
                 if let role = node.accessibility?.role, role == "tabGroup" || role == "stepper" { continue }
@@ -671,6 +682,7 @@ private final class RowItem: UnaryItem {
         interaction.onTap = action?.onTap
         if let choose, isEditing || action == nil { interaction.onTap = { choose() } }
         if !isEditing { interaction.onDelete = delete }
+        if !isEditing, rowDrop?.move == nil { interaction.onLongPress = menus.found.first?.anchor.open }
         if let swipe { interaction.swipe = (swipe(rect.width, id, context.host), { [canMove] side in MainActor.assumeIsolated { canMove(side) } }) }
         if let cardRadius { node.clip = RoundedRectangle(cornerRadius: cardRadius).path(in: node.bounds) } else if shift != 0 { node.clip = Path(node.bounds) }
         if let rowDrop {
