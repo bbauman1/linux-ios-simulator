@@ -1,0 +1,765 @@
+{
+ "role": "application",
+ "label": "ChartsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              78,
+              370,
+              200
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "0 to 5",
+               "identifier": null,
+               "value": "varies between 0 and 7.2, 5 values",
+               "frame": [
+                16,
+                78,
+                43.5,
+                182
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "5 to 10",
+               "identifier": null,
+               "value": "varies between 8.4 and 10, 5 values",
+               "frame": [
+                59.5,
+                78,
+                43.5,
+                182
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "10 to 15",
+               "identifier": null,
+               "value": "varies between 9.1 and 3.3, 5 values",
+               "frame": [
+                103,
+                78,
+                43.5,
+                182
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "15 to 20",
+               "identifier": null,
+               "value": "varies between 1.4 and -6.1, 5 values",
+               "frame": [
+                146.5,
+                78,
+                43.5,
+                182
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "20 to 25",
+               "identifier": null,
+               "value": "varies between -7.6 and -10, 5 values",
+               "frame": [
+                190,
+                78,
+                43.5,
+                182
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "25 to 30",
+               "identifier": null,
+               "value": "varies between -9.6 and -4.6, 5 values",
+               "frame": [
+                233.5,
+                78,
+                43.5,
+                182
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "30 to 35",
+               "identifier": null,
+               "value": "varies between -2.8 and 4.9, 5 values",
+               "frame": [
+                277,
+                78,
+                43.5,
+                182
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "35 to 40",
+               "identifier": null,
+               "value": "varies between 6.6 and 10, 5 values",
+               "frame": [
+                320.5,
+                78,
+                43.5,
+                182
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              294,
+              370,
+              200
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "Mar 4, 2024 at 12 AM to Mar 5, 2024 at 12 AM",
+               "identifier": null,
+               "value": "40 to 80, 2 Cities",
+               "frame": [
+                16,
+                311.333,
+                49.725,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 5, 2024 at 12 AM to Mar 6, 2024 at 12 AM",
+               "identifier": null,
+               "value": "62 to 71, 2 Cities",
+               "frame": [
+                65.725,
+                311.333,
+                49.725,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 6, 2024 at 12 AM to Mar 7, 2024 at 12 AM",
+               "identifier": null,
+               "value": "55 to 95, 2 Cities",
+               "frame": [
+                115.449,
+                311.333,
+                49.725,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 7, 2024 at 12 AM to Mar 8, 2024 at 12 AM",
+               "identifier": null,
+               "value": "80 to 60, 2 Cities",
+               "frame": [
+                165.174,
+                311.333,
+                49.725,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 8, 2024 at 12 AM to Mar 9, 2024 at 12 AM",
+               "identifier": null,
+               "value": "71 to 40, 2 Cities",
+               "frame": [
+                214.898,
+                311.333,
+                49.725,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 9, 2024 at 12 AM to Mar 10, 2024 at 12 AM",
+               "identifier": null,
+               "value": "95 to 62, 2 Cities",
+               "frame": [
+                264.623,
+                311.333,
+                49.725,
+                164.68
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Mar 10, 2024 at 12 AM to Mar 11, 2024 at 12 AM",
+               "identifier": null,
+               "value": "60 to 55, 2 Cities",
+               "frame": [
+                314.347,
+                311.333,
+                47.653,
+                164.68
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "staticText",
+             "label": "Rome",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              29,
+              294,
+              29.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Oslo",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              79.667,
+              294,
+              24,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "scrollView",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              510,
+              358,
+              162
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                16,
+                510,
+                1297.667,
+                162
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  -60,
+                  460,
+                  1449.667,
+                  280
+                 ],
+                 "children": [
+                  {
+                   "role": "genericElement",
+                   "label": "n0",
+                   "identifier": null,
+                   "value": "1",
+                   "frame": [
+                    16,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n1",
+                   "identifier": null,
+                   "value": "2",
+                   "frame": [
+                    59.258,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n2",
+                   "identifier": null,
+                   "value": "3",
+                   "frame": [
+                    102.517,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n3",
+                   "identifier": null,
+                   "value": "4",
+                   "frame": [
+                    145.775,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n4",
+                   "identifier": null,
+                   "value": "5",
+                   "frame": [
+                    189.033,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n5",
+                   "identifier": null,
+                   "value": "6",
+                   "frame": [
+                    232.292,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n6",
+                   "identifier": null,
+                   "value": "7",
+                   "frame": [
+                    275.55,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n7",
+                   "identifier": null,
+                   "value": "1",
+                   "frame": [
+                    318.808,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n8",
+                   "identifier": null,
+                   "value": "2",
+                   "frame": [
+                    362.067,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n9",
+                   "identifier": null,
+                   "value": "3",
+                   "frame": [
+                    405.325,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n10",
+                   "identifier": null,
+                   "value": "4",
+                   "frame": [
+                    448.583,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n11",
+                   "identifier": null,
+                   "value": "5",
+                   "frame": [
+                    491.842,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n12",
+                   "identifier": null,
+                   "value": "6",
+                   "frame": [
+                    535.1,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n13",
+                   "identifier": null,
+                   "value": "7",
+                   "frame": [
+                    578.358,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n14",
+                   "identifier": null,
+                   "value": "1",
+                   "frame": [
+                    621.617,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n15",
+                   "identifier": null,
+                   "value": "2",
+                   "frame": [
+                    664.875,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n16",
+                   "identifier": null,
+                   "value": "3",
+                   "frame": [
+                    708.133,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n17",
+                   "identifier": null,
+                   "value": "4",
+                   "frame": [
+                    751.392,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n18",
+                   "identifier": null,
+                   "value": "5",
+                   "frame": [
+                    794.65,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n19",
+                   "identifier": null,
+                   "value": "6",
+                   "frame": [
+                    837.908,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n20",
+                   "identifier": null,
+                   "value": "7",
+                   "frame": [
+                    881.167,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n21",
+                   "identifier": null,
+                   "value": "1",
+                   "frame": [
+                    924.425,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n22",
+                   "identifier": null,
+                   "value": "2",
+                   "frame": [
+                    967.683,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n23",
+                   "identifier": null,
+                   "value": "3",
+                   "frame": [
+                    1010.942,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n24",
+                   "identifier": null,
+                   "value": "4",
+                   "frame": [
+                    1054.2,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n25",
+                   "identifier": null,
+                   "value": "5",
+                   "frame": [
+                    1097.458,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n26",
+                   "identifier": null,
+                   "value": "6",
+                   "frame": [
+                    1140.717,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n27",
+                   "identifier": null,
+                   "value": "7",
+                   "frame": [
+                    1183.975,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n28",
+                   "identifier": null,
+                   "value": "1",
+                   "frame": [
+                    1227.233,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "genericElement",
+                   "label": "n29",
+                   "identifier": null,
+                   "value": "2",
+                   "frame": [
+                    1270.492,
+                    510,
+                    43.258,
+                    162
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
