@@ -73,7 +73,6 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private func makeHost() -> ViewHost {
         isMade = true
         _ = TextAttributes.install  // before the host, which reads its views when it is made
-        BridgedValues.install
         var values = surrounding ?? environmentAround() ?? EnvironmentValues()
         values._uiHost = reference
         fill(&values)
@@ -154,7 +153,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private func readTraits() {
         let dark = traitCollection.userInterfaceStyle == .dark
         if dark != isDark { isDark = dark; needsRender = true }
-        if isMade { host.updateEnvironment { fill(&$0); if BridgedValues.areUsed { $0.outsideChanged() } } }
+        if isMade { host.updateEnvironment(fill) }
     }
     override func didMoveToWindow() { super.didMoveToWindow(); if isMade { host.isInWindow = window != nil }; if window != nil { readTraits(); setNeedsLayout() } }
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); setNeedsLayout() }
