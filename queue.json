@@ -34,6 +34,13 @@
    "sha": "eda49f58aa550d7ef5cdfcdaf8213026e156aac9",
    "title": "Training with Metal Performance Shaders, and MPSGraph as measured on Apple's simulator",
    "since": 1798634715.4735339
+  },
+  {
+   "pr": 396,
+   "branch": "symbols/values-and-slashes",
+   "sha": "6f818564d9b77477357b3ecc24a564978f09af03",
+   "title": "Icons: 236 more names, including older ones that apps still use",
+   "since": 1798634794.1651711
   }
  ],
  "refused": {},
