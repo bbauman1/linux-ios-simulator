@@ -9,14 +9,6 @@
    "since": 1798663689.5052297
   },
   {
-   "pr": 1000009,
-   "branch": "mixed-apps/stand-ins",
-   "sha": "bda382711f284a94173c8bf5423bc30f07a9aed7",
-   "title": "Objective-C code can use Core Data, WebKit, CoreLocation and notifications",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nObjective-C code can use the frameworks that tapsim has in Swift. Large apps that mix both languages need this; Wikipedia is the first one it is for.\n\n**Core Data from Objective-C**\n- Entities, contexts, fetch requests and stores have Apple's Objective-C names. An app's own subclasses of `NSManagedObject` may be written in either language.\n- Apple's settings for a fetch request have the types that Apple gives them.\n\n**Other frameworks from Objective-C**\n- CoreLocation, WebKit and UserNotifications: classes, structures, option sets, constants and delegates with optional methods. Objective-C classes can inherit from `WKWebView`.\n- `NSUserActivity` has its values in Objective-C, and both languages use the same class.\n- Swift can make objects of an Objective-C class that inherits from `WKWebView`.\n- ImageIO, Core Text and MobileCoreServices come from `objc-frameworks/`, also where Swift reads a header that mentions them.\n- WebKit no longer loads twice, in Swift and in Objective-C, when an app links the media frameworks.\n\n**Building projects**\n- A package library that exists only as an xcframework that can't be converted gets a stand-in: sources with the library's names that do nothing. simbuild warns about each one.\n\n**Fixes that don't need Objective-C**\n- WebKit: addresses with an app's own scheme also load inside pages that are https. A web view's copy of its configuration keeps every setting.\n- UIKit: `preferredSearchBarPlacement`, the ready-made pictures of `UIImage`, `openURL(_:)` for old apps.\n- PassKit's buttons in SwiftUI.\n\n**Tests**: `compiler/tests/swift.sh` has two new parts, Core Data in both languages and the Swift frameworks from Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798663520.8840935
-  },
-  {
    "pr": 504,
    "branch": "metal/camera",
    "sha": "6281fd889af66fdd244bbc98f9c3b110094896cd",
@@ -88,13 +80,14 @@
  "refused": {
   "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed.",
   "506": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000001": "it conflicts with main in frameworks/Sources/Accessibility/Accessibility.swift, frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again"
+  "1000001": "it conflicts with main in frameworks/Sources/Accessibility/Accessibility.swift, frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
+  "1000009": "setup or the test apps fail on your branch together with main at 0a6d0a4. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 5 s\nCould not build frameworks. The end of /home/claude/tapsim/.sim/merge/.sim/logs/frameworks.log:\n174 |     return drawn(NSAttributedString(string: text, attributes: [.init(\"NSFont\"): font, .init(\"CTForegroundColor\"): CGColor(red: 1, green: 1, blue: 1, alpha: 1)]), scale: CGFloat(f.number(\"inputScaleFactor\")), padding: CGFloat(f.number(\"inputPadding\")))\n175 |   }\n\nSources/CoreImage/Processor.swift:52:11: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '(any MTLCommandQueue)?', consider removing it\n 50 |   private(set) lazy var commands: (any MTLCommandBuffer)? = { asked = true; return Sheet.queue?.makeCommandBuffer() }()\n 51 |   private var asked = false\n 52 |   private nonisolated(unsafe) static let queue = MTLCreateSystemDefaultDevice()?.makeCommandQueue()\n    |           `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '(any MTLCommandQueue)?', consider removing it\n 53 |   func run() { if asked, let commands { if commands.status.rawValue < MTLCommandBufferStatus.committed.rawValue { commands.commit() }; commands.waitUntilCompleted() } }\n 54 |   var pixels: Pixels { Pixels(area) { [self] x, y in format.read(memory + (area.y + area.height - 1 - y) * bytesPerRow + (x - area.x) * format.size) } }\nSources/CoreImage/Processor.swift:52:11: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '(any MTLCommandQueue)?', consider removing it\n 50 |   private(set) lazy var commands: (any MTLCommandBuffer)? = { asked = true; return Sheet.queue?.makeCommandBuffer() }()\n 51 |   private var asked = false\n 52 |   private nonisolated(unsafe) static let queue = MTLCreateSystemDefaultDevice()?.makeCommandQueue()\n    |           `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type '(any MTLCommandQueue)?', consider removing it\n 53 |   func run() { if asked, let commands { if commands.status.rawValue < MTLCommandBufferStatus.committed.rawValue { commands.commit() }; commands.waitUntilCompleted() } }\n 54 |   var pixels: Pixels { Pixels(area) { [self] x, y in format.read(memory + (area.y + area.height - 1 - y) * bytesPerRow + (x - area.x) * format.size) } }\nSources/CoreML/Constraints.swift:64:5: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CVPixelBuffer' (aka 'CVBuffer'), consider removing it\n62 |     for size in shape.dropFirst().dropLast().reversed() { strides.append(step); step *= size.intValue }\n63 |     if shape.count > 1 { strides.append(step) }\n64 |     nonisolated(unsafe) let held = pixelBuffer\n   |     `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CVPixelBuffer' (aka 'CVBuffer'), consider removing it\n65 |     try! self.init(dataPointer: CVPixelBufferGetBaseAddress(pixelBuffer)!, shape: shape, dataType: .float16, strides: strides.reversed().map { NSNumber(value: $0) }) { _ in CVPixelBufferUnlockBaseAddress(held, []) }\n66 |     picture = held\nThese modules did not build: PassKit \nBuilt simbuild in 177 s"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663707.388963,
-  "beat": 1798663707.3889632
+  "since": 1798663711.6687717,
+  "beat": 1798663711.6687717
  },
  "limit": 8,
  "runs": [
@@ -181,18 +174,6 @@
    ],
    "since": 1798663514.8587189,
    "beat": 1798663624.0343573
-  },
-  {
-   "by": "335af3a9",
-   "kind": "check",
-   "prs": [
-    1000009
-   ],
-   "shas": [
-    "bda382711f284a94173c8bf5423bc30f07a9aed7"
-   ],
-   "since": 1798663525.5791523,
-   "beat": 1798663632.5071456
   },
   {
    "by": "b693bccc",
