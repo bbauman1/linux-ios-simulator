@@ -19,6 +19,7 @@ import SwiftUI
             case "edge-top": EdgePage(kind: "top")
             case "edge-soft": EdgeSoftPage()
             case "limits": LimitsPage()
+            case "order": OrderPage()
             case "behind": BehindPage(kind: "fixed")
             case "behind-filled": BehindPage(kind: "filled")
             case "accent": AccentPage()
@@ -375,5 +376,46 @@ struct TablesPage: View {
             }
             .tableStyle(.inset)
         }
+    }
+}
+
+// MARK: In which order appearances, changes and disappearances run
+
+struct OrderPage: View {
+    @Observable final class Model { var filter = "home" }
+    @MainActor static var log: [String] = []
+    static func note(_ text: String) { if log.count < 60 { log.append(text) } }
+    struct Inner: View {
+        @Binding var filter: String
+        @State private var model = Model()
+        var body: some View {
+            VStack {
+                Color.red.onAppear { OrderPage.note("first child appears") }.onDisappear { OrderPage.note("first child goes") }
+                Color.blue.onAppear { OrderPage.note("second child appears") }.onDisappear { OrderPage.note("second child goes") }
+            }
+            .task { OrderPage.note("inner task") }
+            .onAppear { OrderPage.note("inner appears, \(filter)"); model.filter = filter }
+            .onDisappear { OrderPage.note("inner goes") }
+            .onChange(of: filter) { old, new in OrderPage.note("filter \(old) > \(new)"); model.filter = new }
+            .onChange(of: model.filter) { old, new in OrderPage.note("model \(old) > \(new)"); if filter != new, OrderPage.log.count < 60 { filter = new } }
+        }
+    }
+    struct Watched: View {
+        let account: Int, name: String
+        var body: some View { Color.green.onChange(of: account) { OrderPage.note("\(name) sees the change") } }
+    }
+    @State private var filter = "trending"
+    @State private var account = 0
+    @State private var shown: [String] = []
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack { Watched(account: account, name: "before"); Inner(filter: $filter).id(account); Watched(account: account, name: "after") }.frame(height: 20)
+                .onChange(of: account) { Self.note("account changed"); filter = "home" }
+                .onAppear { Self.note("outer appears") }
+            HStack { Button("Change") { Self.note("-- a new account"); account = 1 }.accessibilityIdentifier("change"); Button("Show") { shown = Self.log }.accessibilityIdentifier("show") }
+            ForEach(Array(shown.enumerated()), id: \.offset) { Text("\($0 + 1). \($1)").font(.system(size: 11)) }
+            Spacer()
+        }
+        .padding(.horizontal)
     }
 }
