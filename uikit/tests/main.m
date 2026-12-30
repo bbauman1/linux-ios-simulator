@@ -4647,6 +4647,73 @@ static void TestRightToLeft(NSString *dir) {
   SIMHostSetRightToLeft(NO);
   FreshRoot();
 }
+static void TestSmallServices(void) {
+  UIView *root = FreshRoot();
+  Dragger *d = [Dragger new];
+  UIView *a = Block(root, 100, 200, 80);
+  a.userInteractionEnabled = YES; [a addInteraction:[[UIDragInteraction alloc] initWithDelegate:d]];
+  __block int pressed = 0, opened = 0;
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  b.frame = CGRectMake(200, 480, 160, 60); [b setTitle:@"Folder" forState:UIControlStateNormal];
+  [b addAction:[UIAction actionWithHandler:^(UIAction *x) { pressed++; }] forControlEvents:UIControlEventTouchUpInside];
+  b.springLoaded = YES; [root addSubview:b];
+  CHECK(b.springLoaded && b.interactions.count == 1);
+  UIView *c = Block(root, 100, 600, 80);
+  c.userInteractionEnabled = YES;
+  __block CGPoint where = CGPointZero;
+  [c addInteraction:[[UISpringLoadedInteraction alloc] initWithActivationHandler:^(UISpringLoadedInteraction *i, id<UISpringLoadedInteractionContext> x) { opened++; where = [x locationInView:i.view]; }]];
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, 200)); SIMHostAdvance(0.8);
+  SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, 400)); SIMHostAdvance(0.1);
+  SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(280, 510)); SIMHostAdvance(0.5);
+  CHECK(pressed == 0);  // not yet
+  SIMHostAdvance(1.5);
+  CHECK(pressed == 1, "%d", pressed);  // and only once
+  SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(110, 600)); SIMHostAdvance(1.5);
+  CHECK(opened == 1 && where.x == 50 && pressed == 1, "%d %f", opened, where.x);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(110, 600)); SIMHostAdvance(0.6);
+  b.springLoaded = NO;
+  CHECK(!b.interactions.count);
+  UIActivityItemsConfiguration *k = [[UIActivityItemsConfiguration alloc] initWithSimItems:@[ @"Text" ]];
+  k.metadataProvider = ^id(UIActivityItemsConfigurationMetadataKey key) { return [key isEqual:UIActivityItemsConfigurationMetadataKeyTitle] ? @"Mine" : nil; };
+  root.activityItemsConfiguration = k;
+  UIActivityViewController *v = [[UIActivityViewController alloc] initWithActivityItemsConfiguration:root.activityItemsConfiguration];
+  CHECK([v.title isEqual:@"Mine"] && k.supportedInteractions.count == 2);
+  CHECK(CGSizeEqualToSize(UIScreen.mainScreen.currentMode.size, UIScreen.mainScreen.nativeBounds.size) && UIScreen.mainScreen.availableModes.count == 1);
+  UIEventAttributionView *over = [[UIEventAttributionView alloc] initWithFrame:b.frame];
+  [root addSubview:over];
+  CHECK([root hitTest:b.center withEvent:nil] == b);
+}
+static void TestTextDragging(NSString *dir) {
+  UIView *root = FreshRoot();
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(20, 120, 340, 120)];
+  t.font = [UIFont systemFontOfSize:20]; t.text = @"wonderful days and nights"; [root addSubview:t];
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 300, 340, 40)];
+  f.borderStyle = UITextBorderStyleRoundedRect; f.text = @"Hello"; [root addSubview:f];
+  SIMHostAdvance(0.2);
+  [t becomeFirstResponder]; SIMHostAdvance(0.6);
+  t.selectedRange = NSMakeRange(0, 15); SIMHostAdvance(0.2);
+  CGPoint (^at)(NSInteger) = ^CGPoint(NSInteger i) { CGRect r = [t caretRectForPosition:[t positionFromPosition:t.beginningOfDocument offset:i]]; return [t convertPoint:CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r)) toView:nil]; };
+  CHECK(t.textDragInteraction.enabled && !t.textDragActive && t.textDropInteraction.view == t);
+  // Within the view it moves.
+  __weak UITextView *wt = t;
+  Carried(at(7), at(19), ^{ CHECK(wt.textDragActive && wt.textDropActive); WriteOutput(dir, @"text-drag"); });
+  CHECK([t.text isEqual:@"and wonderful days nights"], "%@", t.text);
+  CHECK(NSEqualRanges(t.selectedRange, NSMakeRange(4, 15)) && !t.textDragActive);
+  // Into another it is copied.
+  CGRect box = [f convertRect:f.bounds toView:nil];
+  Carried(at(11), CGPointMake(CGRectGetMaxX(box) - 20, CGRectGetMidY(box)), nil);
+  CHECK([f.text isEqual:@"Hellowonderful days "] && [t.text isEqual:@"and wonderful days nights"], "%@ | %@", f.text, t.text);
+  CHECK(f.isFirstResponder);
+  // Not into itself, not when it is off, and not into text that can't be edited.
+  [t becomeFirstResponder]; t.selectedRange = NSMakeRange(0, 19); SIMHostAdvance(0.5);
+  Carried(at(9), at(14), nil);
+  CHECK([t.text isEqual:@"and wonderful days nights"], "%@", t.text);
+  f.enabled = NO;
+  Carried(at(9), CGPointMake(CGRectGetMaxX(box) - 20, CGRectGetMidY(box)), nil);
+  CHECK([f.text isEqual:@"Hellowonderful days "], "%@", f.text);
+  [root removeFromSuperview];
+  FreshRoot();
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -4843,6 +4910,8 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
         if (!strcmp(argv[3], "pdf")) TestPDF(dir);
+        if (!strcmp(argv[3], "textdrag")) TestTextDragging(dir);
+        if (!strcmp(argv[3], "small")) TestSmallServices();
         if (!strcmp(argv[3], "rtl")) TestRightToLeft(dir);
         if (!strcmp(argv[3], "textkit2")) TestTextKit2(dir);
         if (!strcmp(argv[3], "ownname")) TestOwnAnimationName();
@@ -4868,6 +4937,7 @@ int main(int argc, char **argv) {
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
+    TestTextDragging(dir); TestSmallServices();
     TestPDF(dir);
     TestTextKit2(dir);
     TestOwnAnimationName();

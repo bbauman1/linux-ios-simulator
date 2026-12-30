@@ -26,8 +26,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface UIDragItem : NSObject
 /// An NSItemProvider, which is a Swift class here.
-- (instancetype)initWithItemProvider:(id)itemProvider NS_SWIFT_NAME(init(simProvider:));
-@property(nonatomic, readonly) id itemProvider NS_SWIFT_NAME(simProvider);
+- (instancetype)initWithItemProvider:(nullable id)itemProvider NS_SWIFT_NAME(init(simProvider:));
+/// Nil only for text that comes from a text view, until Swift makes one.
+@property(nullable, nonatomic, readonly) id itemProvider NS_SWIFT_NAME(simProvider);
 @property(nullable, nonatomic, strong) id localObject;
 /// Asked once the view moves. Nil keeps the lifted look.
 @property(nullable, nonatomic, copy) UIDragPreview *_Nullable (^previewProvider)(void);
