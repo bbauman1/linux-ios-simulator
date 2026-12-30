@@ -1,15 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 484,
-   "branch": "glass/speed",
-   "sha": "bc042a154e808d979a78b191e5e26d46e0e9c377",
-   "title": "System colors change with the glass below them, and a faster blur behind bars",
-   "since": 1798655071.331687,
-   "ok": "bc042a154e808d979a78b191e5e26d46e0e9c377",
-   "on": "301b43e1572f1969ffff2765739c58caa2e5f3a8"
-  },
-  {
    "pr": 486,
    "branch": "telegram/key-paths",
    "sha": "1349e4e47a094f1cb81b70df435bcea6524c2518",
@@ -54,7 +45,8 @@
   "480": "it conflicts with main in uikit/src/SIMViewer.m. Merge origin/main into your branch, commit, and run this again",
   "482": "it conflicts with main in uikit/src/SIMViewer.m, uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
   "460": "it conflicts with main in uikit/tests/main.m, xcode-build/Sources/SimBuildCore/PackageLoader.swift, xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again",
-  "426": "it conflicts with main in compiler/overlay/build-frameworks.py, frameworks/Sources/simd/Double.swift, xcode-build/Sources/simbuild/SimBuild.swift. Merge origin/main into your branch, commit, and run this again"
+  "426": "it conflicts with main in compiler/overlay/build-frameworks.py, frameworks/Sources/simd/Double.swift, xcode-build/Sources/simbuild/SimBuild.swift. Merge origin/main into your branch, commit, and run this again",
+  "484": "it conflicts with main in swiftui/Sources/SimRenderHost/StatusBar.swift, uikit/src/UILabel.m. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "several machines",
@@ -111,17 +103,17 @@
    "by": "d247747f",
    "kind": "train",
    "prs": [
-    484,
-    474,
     488
    ],
    "shas": [
-    "bc042a154e808d979a78b191e5e26d46e0e9c377",
-    "75d4964c6bb29c2d21967a6b2f98d7092b052895",
     "f1e3e30d6caa7b7611cd54699dce913818c2ad99"
    ],
    "since": 1798656962.7039607,
-   "beat": 1798656962.7039607
+   "beat": 1798656962.7039607,
+   "clashing": [
+    484,
+    474
+   ]
   },
   {
    "by": "bc917c66",
