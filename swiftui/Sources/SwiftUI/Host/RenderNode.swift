@@ -185,6 +185,8 @@ struct DrawingStep {
         case .named(let name): spaces[name] ?? origin
         }
     }
+    /// Stands for a gesture recognizer of UIKit, which gets the touches itself.
+    var recognizer: AnyObject?
     public var onPress: ((Bool) -> Void)?
     /// Whether a finger that came down here is still on the screen. It only watches, whoever else takes the touch. Scrolling ends it.
     var onTouch: ((Bool) -> Void)?
