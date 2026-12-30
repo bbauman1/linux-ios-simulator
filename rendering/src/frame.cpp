@@ -245,11 +245,10 @@ public:
     explicit FrameCanvas(sk_sp<SkSurface> s, bool fresh = false) : SkNWayCanvas(s->width(), s->height()), surface_(std::move(s)), fresh_(fresh) { start(); }
     void flush() {
         if (layers_) return;  // comes when the layer is complete
-        removeAll();
-        // As a drawable, because a picture would hold only the calls that a Prepared makes, not itself.
-        sk_sp<SkDrawable> p;
-        { TRACE(finish, "finish the recording"); p = recorder_.finishRecordingAsDrawable(); }
-        if (p) play(p.get(), *drawn_.all);
+        finish();
+        play(0, surface_->height());
+        waiting_.clear();
+        std::fill(played_.begin(), played_.end(), 0);
         start();
     }
     bool in_layer() const { return layers_ > 0; }
@@ -275,34 +274,71 @@ private:
     void push(bool layer) { levels_.push_back({this->getLocalToDevice(), clips_.size(), layer}); }
 
     // ---- playing
-    void play(SkDrawable *p, const SkRect &drawn) {
-        SkIRect area = drawn.roundOut();
-        if (!area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) return;
+    // Strips have fixed places, so that the number of cores can't change a pixel.
+    static constexpr int kStrip = 192;
+    struct Part { sk_sp<SkDrawable> calls; SkIRect area; };
+    void finish() {
+        removeAll();
+        TRACE(trace, "finish the recording");
+        // As a drawable, because a picture would hold only the calls that a Prepared makes, not itself.
+        sk_sp<SkDrawable> p = recorder_.finishRecordingAsDrawable();
+        SkIRect area = drawn_.all->roundOut();
+        if (p && area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) waiting_.push_back({std::move(p), area});
+    }
+    // Draws all that waits in the strips with some of these rows. Each strip knows how far it is.
+    void play(int top, int bottom) {
+        const int first = std::max(0, top) / kStrip, last = (std::min(bottom, surface_->height()) + kStrip - 1) / kStrip;
+        played_.resize((surface_->height() + kStrip - 1) / kStrip);
+        auto rows = [](int strip) { return SkIRect::MakeLTRB(INT_MIN / 2, strip * kStrip, INT_MAX / 2, (strip + 1) * kStrip); };
+        std::vector<int> strips;
+        SkIRect all_drawn = SkIRect::MakeEmpty();
+        for (int i = first; i < last; i++) {
+            bool any = false;
+            for (size_t k = played_[i]; k < waiting_.size(); k++) if (SkIRect::Intersects(waiting_[k].area, rows(i))) any = true, all_drawn.join(waiting_[k].area);
+            if (any) strips.push_back(i); else played_[i] = waiting_.size();
+        }
+        if (strips.empty()) return;
         {
-        TRACE(pixels, "new pixels");
-        // Images taken before keep their pixels, and the surface gets others.
-        surface_->notifyContentWillChange(fresh_ ? SkSurface::kDiscard_ContentChangeMode : SkSurface::kRetain_ContentChangeMode);
-        fresh_ = false;
+            TRACE(pixels, "new pixels");
+            // Images taken before keep their pixels, and the surface gets others.
+            surface_->notifyContentWillChange(fresh_ ? SkSurface::kDiscard_ContentChangeMode : SkSurface::kRetain_ContentChangeMode);
+            fresh_ = false;
         }
         SkPixmap all;
-        // Strips have fixed places, so that the number of cores can't change a pixel.
-        constexpr int kStrip = 192;
-        const int first = area.top() / kStrip, last = (area.bottom() - 1) / kStrip;
-        if (first == last || !surface_->peekPixels(&all)) { p->draw(surface_->getCanvas()); return; }
+        const bool in_strips = surface_->peekPixels(&all);
         const SkSurfaceProps props = surface_->props();
-        TRACE(trace, "%d strips, %d x %d", last - first + 1, area.width(), area.height());
-        in_parallel(last - first + 1, [&](int i) {
+        TRACE(trace, "%d strips, %d x %d", (int)strips.size(), all_drawn.width(), all_drawn.height());
+        in_parallel(in_strips ? (int)strips.size() : 0, [&](int n) {
+            const int i = strips[n];
             auto strip = SkSurfaces::WrapPixels(all, &props);
             SkCanvas *c = strip->getCanvas();
-            c->clipRect(SkRect::MakeLTRB((float)area.left(), (float)((first + i) * kStrip), (float)area.right(), (float)((first + i + 1) * kStrip)));
-            p->draw(c);
+            for (size_t &k = played_[i]; k < waiting_.size(); k++) {
+                SkIRect area = waiting_[k].area;
+                if (!area.intersect(rows(i))) continue;
+                SkAutoCanvasRestore back(c, true);
+                c->clipIRect(area);
+                waiting_[k].calls->draw(c);
+            }
         });
-        if (Trace::with_calls() && trace.so_far() * 4 > Trace::limit()) trace.list_calls(p, surface_->width(), surface_->height());
+        if (!in_strips) {
+            for (const int i : strips) for (size_t &k = played_[i]; k < waiting_.size(); k++) {
+                SkIRect area = waiting_[k].area;
+                if (!area.intersect(rows(i))) continue;
+                SkAutoCanvasRestore back(surface_->getCanvas(), true);
+                surface_->getCanvas()->clipIRect(area);
+                waiting_[k].calls->draw(surface_->getCanvas());
+            }
+        }
+        if (Trace::with_calls() && trace.so_far() * 4 > Trace::limit()) for (auto &p : waiting_) trace.list_calls(p.calls.get(), surface_->width(), surface_->height());
     }
-    // With all pixels in reach, and everything before it drawn.
-    void read(const std::function<void(SkCanvas *)> &draw) {
+    // With the pixels in reach, and everything before it drawn. `area`: where it reads and draws, in pixels. Strips without a part of
+    // it wait, so that they can draw more at once: going through all of the memory again and again takes most of the time.
+    void read(const std::function<void(SkCanvas *)> &draw, const SkRect &area = kAnywhere) {
         TRACE(trace, "alone");
-        flush();
+        finish();
+        const SkRect rows = area.makeOutset(2, 2);
+        play((int)std::floor(std::max(rows.fTop, -10.f)), (int)std::ceil(std::min(rows.fBottom, (float)surface_->height())));
+        start();
         TRACE(own, "only that");
         SkCanvas *c = surface_->getCanvas();
         c->save();
@@ -552,11 +588,18 @@ private:
             alone_ = true;
             Base::onDrawDrawable(d, m);
         } else {
-            read([&](SkCanvas *c) { if (m) c->concat(*m); d->draw(c); });
+            SkRect area = d->getTypeName() && !std::strcmp(d->getTypeName(), "SrLive") ? d->getBounds() : kAnywhere;
+            if (area != kAnywhere) {
+                if (m) m->mapRect(&area);
+                this->getTotalMatrix().mapRect(&area);
+            }
+            read([&](SkCanvas *c) { if (m) c->concat(*m); d->draw(c); }, area);
         }
     }
 
     sk_sp<SkSurface> surface_;
+    std::vector<Part> waiting_;   // recordings that some strips haven't drawn yet
+    std::vector<size_t> played_;  // for each strip, how many of them it has
     SkPictureRecorder recorder_, layer_;
     KnownBounds drawn_, contents_;  // of recorder_ and layer_
     std::vector<Clip> clips_;
