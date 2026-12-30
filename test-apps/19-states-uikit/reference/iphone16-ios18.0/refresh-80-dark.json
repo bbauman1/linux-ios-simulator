@@ -1,0 +1,1401 @@
+{
+ "role": "application",
+ "label": "StatesUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Inbox",
+           "value": null,
+           "frame": [
+            0,
+            53.667,
+            393,
+            44
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "Inbox",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              174.667,
+              65.333,
+              43.667,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "scrollView",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  97.667,
+                  393,
+                  60.0
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    97.667,
+                    393,
+                    60.0
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      146.5,
+                      77.667,
+                      100,
+                      100.0
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        146.5,
+                        77.667,
+                        100,
+                        100.0
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          194.833,
+                          112.667,
+                          3.667,
+                          10
+                         ],
+                         "children": []
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 1",
+                 "value": "",
+                 "frame": [
+                  0,
+                  177.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    177.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    177.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      177.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 1",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    189.667,
+                    80.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    221.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 2",
+                 "value": "",
+                 "frame": [
+                  0,
+                  222.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    222.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      222.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 2",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    234.0,
+                    83,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    266.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 3",
+                 "value": "",
+                 "frame": [
+                  0,
+                  266.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    266.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      266.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 3",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    278.333,
+                    83.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    310.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 4",
+                 "value": "",
+                 "frame": [
+                  0,
+                  310.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    310.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      310.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 4",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    322.667,
+                    83.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    354.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 5",
+                 "value": "",
+                 "frame": [
+                  0,
+                  355.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    355.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      355.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 5",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    367.0,
+                    83.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    399.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 6",
+                 "value": "",
+                 "frame": [
+                  0,
+                  399.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    399.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      399.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 6",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    411.333,
+                    83.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    443.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 7",
+                 "value": "",
+                 "frame": [
+                  0,
+                  443.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    443.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      443.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 7",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    455.667,
+                    82.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    487.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 8",
+                 "value": "",
+                 "frame": [
+                  0,
+                  488.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    488.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      488.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 8",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    500.0,
+                    83.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    532.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 9",
+                 "value": "",
+                 "frame": [
+                  0,
+                  532.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    532.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      532.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 9",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    544.333,
+                    83.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    576.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 10",
+                 "value": "",
+                 "frame": [
+                  0,
+                  576.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    576.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      576.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 10",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    588.667,
+                    91,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    620.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 11",
+                 "value": "",
+                 "frame": [
+                  0,
+                  621.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    621.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      621.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 11",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    633.0,
+                    88,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    665.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 12",
+                 "value": "",
+                 "frame": [
+                  0,
+                  665.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    665.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      665.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 12",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20.0,
+                    677.333,
+                    90.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    709.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 13",
+                 "value": "",
+                 "frame": [
+                  0,
+                  709.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    709.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      709.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 13",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20.0,
+                    721.667,
+                    90.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    753.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 14",
+                 "value": "",
+                 "frame": [
+                  0,
+                  754.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    754.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      754.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 14",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    766.0,
+                    91,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    798.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 15",
+                 "value": "",
+                 "frame": [
+                  0,
+                  798.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    798.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      798.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 15",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20.0,
+                    810.333,
+                    90.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    842.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Message 16",
+                 "value": "",
+                 "frame": [
+                  0,
+                  842.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    842.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      842.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Message 16",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    854.667,
+                    91,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    886.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 2 pages",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  360,
+                  97.667,
+                  30,
+                  705
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    387,
+                    100.667,
+                    3,
+                    505.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  49.333,
+                  819,
+                  294.333,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    52.333,
+                    846,
+                    288.333,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 2 pages",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  360,
+                  97.667,
+                  30,
+                  705
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    387,
+                    100.667,
+                    3,
+                    505.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  49.333,
+                  819,
+                  294.333,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    52.333,
+                    846,
+                    288.333,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

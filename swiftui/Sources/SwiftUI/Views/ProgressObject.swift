@@ -9,7 +9,7 @@ extension Color: CustomStringConvertible {
         if let name = Self.names[self] { return name }
         return switch provider {
         case .opacity(let base, let opacity): "\(Int((opacity * 100).rounded()))% \(base)"
-        case .named(let name): "NamedColor(name: \"\(name)\", bundle: nil)"
+        case .named(let name): "NamedColor(name: \"\(BundledName.split(name).name)\", bundle: nil)"
         case .accent: "accentColor"
         default: "\(provider)"
         }

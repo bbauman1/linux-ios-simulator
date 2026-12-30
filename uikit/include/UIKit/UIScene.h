@@ -3,7 +3,7 @@
 #import <UIKit/UIOrientation.h>
 @protocol UICoordinateSpace;
 NS_ASSUME_NONNULL_BEGIN
-@class NSUserActivity, UIApplicationShortcutItem, UITraitCollection, UIWindowScene, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
+@class NSUserActivity, UIApplicationShortcutItem, UITraitCollection, UIWindowScene, UIWindowSceneWindowingControlStyle, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
 UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication;
 typedef NS_ENUM(NSInteger, UISceneActivationState) {
@@ -67,6 +67,7 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @optional
 @property(nullable, nonatomic, strong) UIWindow *window;
 - (void)windowScene:(UIWindowScene *)windowScene didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousCoordinateSpace interfaceOrientation:(UIInterfaceOrientation)previousInterfaceOrientation traitCollection:(UITraitCollection *)previousTraitCollection;
+- (UIWindowSceneWindowingControlStyle *)preferredWindowingControlStyleForScene:(UIWindowScene *)windowScene NS_SWIFT_NAME(preferredWindowingControlStyle(for:));
 @end
 /// What an app asks its window's shape to be.
 @interface UIWindowSceneGeometryPreferences : NSObject
@@ -78,6 +79,10 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @end
 @interface UIWindowSceneGeometry : NSObject <NSCopying>
 @property(nonatomic, readonly) UIInterfaceOrientation interfaceOrientation;
+@end
+/// How the buttons that close and move a window look. There are none here, so it is only kept.
+@interface UIWindowSceneWindowingControlStyle : NSObject
+@property(class, nonatomic, readonly) UIWindowSceneWindowingControlStyle *automaticStyle NS_SWIFT_NAME(automatic), *unifiedStyle NS_SWIFT_NAME(unified), *minimalStyle NS_SWIFT_NAME(minimal);
 @end
 @interface UIWindowScene : UIScene
 /// The screen stays upright.

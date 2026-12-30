@@ -1,6 +1,6 @@
 // The parts of UITextInput that text fields and text views share. Included inside both implementations.
 // Text runs left to right here, so left is backward.
-@synthesize inputDelegate = _inputDelegate, tokenizer = _tokenizer;
+@synthesize inputDelegate = _inputDelegate, tokenizer = _tokenizer, selectionAffinity = _selectionAffinity;
 - (id<UITextInputTokenizer>)tokenizer { return _tokenizer ?: (_tokenizer = [[UITextInputStringTokenizer alloc] initWithTextInput:self]); }
 - (UITextPosition *)closestPositionToPoint:(CGPoint)p withinRange:(UITextRange *)r {
   NSInteger at = [self closestPositionToPoint:p]->_at;

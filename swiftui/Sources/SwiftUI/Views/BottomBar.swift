@@ -12,7 +12,7 @@ struct BottomBar: View {
         let content = bar.get(), entries = Array(content.items.filter { $0.placement.side == .bottom }.enumerated())
         if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
             ChildrenReader(ForEach(entries, id: \.offset) { _, entry in
-                if !entry.isSpacer { entry.content.environment(\.font, usesGlass ? .body.weight(.medium) : nil) }
+                if !entry.isSpacer { entry.barContent.environment(\.font, usesGlass ? .body.weight(.medium) : nil) }
                 else if usesGlass, entry.isFlexible { Spacer(minLength: 0) }
                 else { Color.clear.frame(width: 0, height: 0).trait { $0.splitsBarGlass = true } }
             }.environment(\.stackAxis, .horizontal)) { children in
@@ -20,7 +20,7 @@ struct BottomBar: View {
             }
             .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
             .environment(\.barButtonSize, 48)
-            .environment(\.leavesGlassToBar, true)
+            .environment(\.leavesGlassToBar, usesGlass)
             .imageScale(.large)
             .transformEnvironment(\.tint) { if usesGlass { $0 = AnyShapeStyle(Color.primary) } }
             .environment(\.prominentTint, tintColor)
@@ -32,6 +32,7 @@ struct BottomBar: View {
         for child in children {
             if child.traits.isSpacer { close(); part += 1 }
             else if child.traits.splitsBarGlass { close() }
+            else if child.traits.hasNoGlass { close(); pieces.append(BarPiece(part: part, children: [child], isBare: true)) }
             else if child.traits.drawsOwnGlass { close(); pieces.append(BarPiece(part: part, children: [child], ownGlass: child.traits.barGlass ?? .bar)) }
             else { run.append(child) }
         }
@@ -65,7 +66,7 @@ struct BottomBar: View {
 /// Items that share one piece of glass, or a button with a glass style of its own.
 private struct BarPiece {
     let part: Int, children: [ChildView]
-    var ownGlass: Glass?
+    var ownGlass: Glass?, isBare = false
 }
 private struct BarPart: LayoutValueKey { static var defaultValue: Int { 0 } }
 private struct LeavesGlassKey: EnvironmentKey { static var defaultValue: Bool { false } }
@@ -79,11 +80,13 @@ private struct BarPieceView: View {
     var body: some View {
         // As on iOS 27.2, old items are gone at once and new ones come out of a blur.
         let change = AnyTransition.parts(insertion: [.opacity, .blur(8)], removal: []).animation(.easeOut(duration: 0.2))
+        if piece.isBare { ForEach(piece.children, id: \.id) { $0.transition(change) } } else {
         HStack(spacing: 30) { ForEach(piece.children, id: \.id) { $0.transition(change) } }
             .padding(.horizontal, piece.ownGlass == nil ? SharedBarGlass.padding(piece.children, size: size) : 0)
             .frame(minWidth: size, minHeight: size).fixedSize()
             .glassEffect(piece.ownGlass ?? .bar, in: piece.ownGlass == nil ? AnyShape(Capsule()) : AnyShape(ButtonBorderShape.capsule))
             .opacity(piece.children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
+        }
     }
 }
 /// The parts between flexible spaces: one is centered, the first and the last are at the ends, and one between them is in the

@@ -215,6 +215,8 @@ CG_EXTERN void CGContextFillEllipseInRect(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextStrokeEllipseInRect(CGContextRef c, CGRect r);
 /// Draws as Core Graphics does: upside down in a UIKit context. UIImage's drawInRect: is upright.
 CG_EXTERN void CGContextDrawImage(CGContextRef c, CGRect r, CGImageRef _Nullable image);
+/// Repeats the image over the whole clip area, with one copy at `r`.
+CG_EXTERN void CGContextDrawTiledImage(CGContextRef c, CGRect r, CGImageRef _Nullable image);
 
 #pragma clang arc_cf_code_audited end
 NS_ASSUME_NONNULL_END
