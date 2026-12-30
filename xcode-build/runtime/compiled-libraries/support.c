@@ -48,8 +48,9 @@ static int to_linux(int error) {
 }
 
 int *apple___error(void) {
-    static __thread int shown, original;
-    if (errno != original) { original = errno; shown = to_apple(errno); }
+    // The caller may write here too, so this is the only copy: Linux's number moves over, and the next failure sets it again.
+    static __thread int shown;
+    if (errno) { shown = to_apple(errno); errno = 0; }
     return &shown;
 }
 int apple_strerror_r(int error, char *buffer, size_t size) { return to_apple(__xpg_strerror_r(to_linux(error), buffer, size)); }
