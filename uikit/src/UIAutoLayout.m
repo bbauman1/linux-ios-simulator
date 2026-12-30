@@ -450,8 +450,14 @@ static id Anchor(Class c, id item, NSLayoutAttribute a) { NSLayoutAnchor *x = [c
 - (NSLayoutConstraint *)constraintLessThanOrEqualToAnchor:(NSLayoutAnchor *)a constant:(CGFloat)c { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:1 c:c]; }
 @end
 @implementation NSLayoutXAxisAnchor
+- (NSLayoutConstraint *)constraintEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationEqual m:1 c:8 * m]; }
+- (NSLayoutConstraint *)constraintGreaterThanOrEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationGreaterThanOrEqual m:1 c:8 * m]; }
+- (NSLayoutConstraint *)constraintLessThanOrEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:1 c:8 * m]; }
 @end
 @implementation NSLayoutYAxisAnchor
+- (NSLayoutConstraint *)constraintEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationEqual m:1 c:8 * m]; }
+- (NSLayoutConstraint *)constraintGreaterThanOrEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationGreaterThanOrEqual m:1 c:8 * m]; }
+- (NSLayoutConstraint *)constraintLessThanOrEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:1 c:8 * m]; }
 @end
 @implementation NSLayoutDimension
 - (NSLayoutConstraint *)constraintEqualToConstant:(CGFloat)c { return [self to:nil rel:NSLayoutRelationEqual m:1 c:c]; }
@@ -536,7 +542,10 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (BOOL)needsUpdateConstraints { SIMLayoutState *s = self.simLayoutIfLoaded; return s && s->_needsUpdate; }
 - (void)updateConstraintsIfNeeded {
   SIMLayoutState *s = self.simLayoutIfLoaded;
-  if (s && s->_needsUpdate) { s->_needsUpdate = NO; [self updateConstraints]; }
+  if (!s || !s->_needsUpdate) return;
+  s->_needsUpdate = NO;
+  UIViewController *c = self.simViewController;
+  if (c) [c updateViewConstraints]; else [self updateConstraints];
 }
 - (NSArray *)layoutGuides {
   return [self.simLayout->_guides filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(UILayoutGuide *g, id b) { return g.simKind == GuidePlain; }]];

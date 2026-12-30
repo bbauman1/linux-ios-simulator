@@ -335,3 +335,44 @@ uint32_t _dyld_image_count(void) { pthread_once(&images_once, find_images); retu
 const char *_dyld_get_image_name(uint32_t index) { return index < _dyld_image_count() ? images[index].name : NULL; }
 const struct mach_header *_dyld_get_image_header(uint32_t index) { return index < _dyld_image_count() ? images[index].header : NULL; }
 intptr_t _dyld_get_image_vmaddr_slide(uint32_t index) { return index < _dyld_image_count() ? images[index].slide : 0; }
+
+// MARK: funopen
+typedef struct {
+  void *cookie;
+  int (*read)(void *, char *, int);
+  int (*write)(void *, const char *, int);
+  int64_t (*seek)(void *, int64_t, int);
+  int (*close)(void *);
+} Functions;
+static ssize_t stream_read(void *c, char *bytes, size_t size) {
+  Functions *f = c;
+  return f->read(f->cookie, bytes, size > INT_MAX ? INT_MAX : (int)size);
+}
+static ssize_t stream_write(void *c, const char *bytes, size_t size) {
+  Functions *f = c;
+  int done = f->write(f->cookie, bytes, size > INT_MAX ? INT_MAX : (int)size);
+  return done < 0 ? 0 : done;  // Linux's streams take 0 for a failure
+}
+static int stream_seek(void *c, off64_t *offset, int from) {
+  Functions *f = c;
+  int64_t at = f->seek(f->cookie, *offset, from);
+  if (at < 0) return -1;
+  *offset = at;
+  return 0;
+}
+static int stream_close(void *c) {
+  Functions *f = c;
+  int result = f->close ? f->close(f->cookie) : 0;
+  free(f);
+  return result;
+}
+FILE *funopen(const void *cookie, int (*read)(void *, char *, int), int (*write)(void *, const char *, int), int64_t (*seek)(void *, int64_t, int), int (*close)(void *)) {
+  if (!read && !write) { errno = EINVAL; return NULL; }
+  Functions *f = malloc(sizeof *f);
+  if (!f) return NULL;
+  *f = (Functions){(void *)cookie, read, write, seek, close};
+  cookie_io_functions_t functions = {read ? stream_read : NULL, write ? stream_write : NULL, seek ? stream_seek : NULL, stream_close};
+  FILE *file = fopencookie(f, read && write ? "r+" : write ? "w" : "r", functions);
+  if (!file) free(f);
+  return file;
+}

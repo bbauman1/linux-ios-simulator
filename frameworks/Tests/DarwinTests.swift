@@ -5,6 +5,7 @@ import Foundation
 import FoundationAdditions
 import MachO
 
+final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
 @main struct Main {
   static func text(_ name: String) -> String? {
     var size = 0
@@ -88,6 +89,25 @@ import MachO
     var executable = [CChar](repeating: 0, count: 4096), length = UInt32(4096)
     same(_NSGetExecutablePath(&executable, &length), 0, "executable path")
     check(String(cString: executable).hasSuffix("/test"), "executable path")
+
+    // A stream over functions
+    let store = Memory(), cookie = Unmanaged.passUnretained(store).toOpaque()
+    let stream = funopen(cookie, { c, to, count in
+      let m = Unmanaged<Memory>.fromOpaque(c!).takeUnretainedValue(), n = min(Int(count), m.bytes.count - m.at)
+      for i in 0..<n { to![i] = m.bytes[m.at + i] }
+      m.at += n; return Int32(n)
+    }, { c, from, count in
+      let m = Unmanaged<Memory>.fromOpaque(c!).takeUnretainedValue()
+      m.bytes.replaceSubrange(m.at..<min(m.bytes.count, m.at + Int(count)), with: UnsafeBufferPointer(start: from, count: Int(count)))
+      m.at += Int(count); return count
+    }, { c, offset, from in
+      let m = Unmanaged<Memory>.fromOpaque(c!).takeUnretainedValue()
+      m.at = Int(offset) + (from == SEEK_SET ? 0 : from == SEEK_CUR ? m.at : m.bytes.count)
+      return fpos_t(m.at)
+    }, { c in Unmanaged<Memory>.fromOpaque(c!).takeUnretainedValue().closed = true; return 0 })!
+    fputs("hello", stream); fseek(stream, 1, SEEK_SET)
+    same(fgetc(stream), Int32(UInt8(ascii: "e")), "a stream over functions"); fclose(stream)
+    check(store.closed && store.bytes.count == 5, "closing it")
 
     // Threads, atomics, the rest
     same(pthread_main_np(), 1, "main thread")

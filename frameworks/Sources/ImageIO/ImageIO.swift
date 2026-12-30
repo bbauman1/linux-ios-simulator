@@ -2,7 +2,7 @@
 import Foundation
 @_implementationOnly import SimRender
 
-private func text(_ s: String) -> CFString { s as NSString }
+func text(_ s: String) -> CFString { s as NSString }
 /// A number out of a dictionary of options. On Linux a CGFloat in there doesn't turn into an NSNumber by itself.
 private func number(_ value: Any?) -> Double? { (value as? NSNumber)?.doubleValue ?? value as? Double ?? (value as? CGFloat).map { Double($0) } ?? (value as? Int).map { Double($0) } ?? (value as? Float).map { Double($0) } }
 nonisolated(unsafe) public let kCGImageSourceTypeIdentifierHint = text("kCGImageSourceTypeIdentifierHint")
