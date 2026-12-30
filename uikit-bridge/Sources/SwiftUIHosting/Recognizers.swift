@@ -56,11 +56,25 @@ extension View {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
     func _acted() { act() }
 }
+/// Takes a place away when the view is gone. A class of its own, because our compiler crashes on an isolated deinit in a generic class.
+@MainActor private final class PlaceRemover {
+    let place: RecognizerPlace
+    init(_ place: RecognizerPlace) { self.place = place }
+    isolated deinit {
+        place.act = {}
+        place.host?.recognizerCount -= 1
+        // The views inside belong to other gesture recognizers, which put them in their places at the next touch.
+        for v in place.subviews { v.removeFromSuperview() }
+        place.removeFromSuperview()
+    }
+}
 /// Lives as long as the view is in the tree.
 @MainActor private final class RecognizerKeeper<R: UIGestureRecognizerRepresentable> {
     private var made: (place: RecognizerPlace, recognizer: R.UIGestureRecognizerType, context: R.Context)?
+    private var remover: PlaceRemover?
     func update(_ representable: R, _ host: HostView?) -> RecognizerPlace {
         let now = made ?? make(representable, host)
+        if made == nil { remover = PlaceRemover(now.place) }
         made = now
         now.place.act = { [recognizer = now.recognizer, context = now.context] in representable.handleUIGestureRecognizerAction(recognizer, context: context) }
         representable.updateUIGestureRecognizer(now.recognizer, context: now.context)
@@ -76,14 +90,6 @@ extension View {
         place.addGestureRecognizer(recognizer)
         host?.recognizerCount += 1
         return (place, recognizer, context)
-    }
-    isolated deinit {
-        guard let place = made?.place else { return }
-        place.act = {}
-        place.host?.recognizerCount -= 1
-        // The views inside belong to other gesture recognizers, which put them in their places at the next touch.
-        for v in place.subviews { v.removeFromSuperview() }
-        place.removeFromSuperview()
     }
 }
 private struct RecognizerView<Content: View, R: UIGestureRecognizerRepresentable>: View {
