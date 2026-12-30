@@ -325,6 +325,10 @@ private:
         m.mapRect(r).roundIn(&whole);
         cover(whole, this->getDeviceClipBounds());
     }
+    SkRect inset_pixels(const SkRect &r) const {  // by one
+        const SkMatrix m = this->getLocalToDeviceAs3x3();
+        return r.makeInset(1 / std::max(1e-6f, std::fabs(m.getScaleX())), 1 / std::max(1e-6f, std::fabs(m.getScaleY())));
+    }
     // What is left of an area for one of the recordings that wait.
     SkIRect uncovered(SkIRect r, size_t part) const {
         for (const Cover &c : covers_) {
@@ -712,6 +716,8 @@ private:
     // From a recording, which doesn't know its pixels, so draw_image comes only now.
     void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &r, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override {
         const SkIRect screen = SkIRect::MakeWH(surface_->width(), surface_->height());
+        // While it moves, an image can be drawn up to a pixel away.
+        if (!in_draw_image && i->isOpaque()) cover(this->getLocalToDeviceAs3x3().isScaleTranslate() ? inset_pixels(r) : SkRect::MakeEmpty(), p ? *p : SkPaint());
         if (!in_draw_image && is_whole_image(i, from, s)) draw_image(this, i, r, s, p ? *p : SkPaint(), true, &screen);
         else Base::onDrawImageRect2(i, from, r, s, p, c);
     }
