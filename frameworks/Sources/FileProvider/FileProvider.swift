@@ -1,5 +1,5 @@
 // The names of Apple's FileProvider, as its public documentation lists them. Nothing here does anything by itself:
-// what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
+// apart from the manager (Manager.swift), because extensions of apps do not run on Linux yet.
 @_exported import Foundation
 import FoundationNetworking
 @_exported import CoreGraphics
@@ -335,8 +335,8 @@ extension NSFileProviderEnumerationObserver {
 public struct NSFileProviderPage: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: Data
   public init(rawValue: Data) { self.rawValue = rawValue }
-  public static var initialPageSortedByName: NSData { _missing() }
-  public static var initialPageSortedByDate: NSData { _missing() }
+  public static let initialPageSortedByName = NSData(data: Data("NSFileProviderInitialPageSortedByName".utf8))
+  public static let initialPageSortedByDate = NSData(data: Data("NSFileProviderInitialPageSortedByDate".utf8))
   public init(_ rawValue: Data) { self.rawValue = rawValue }
 }
 public protocol NSFileProviderChangeObserver: NSObjectProtocol {
@@ -357,67 +357,6 @@ public struct NSFileProviderSyncAnchor: RawRepresentable, Hashable, @unchecked S
   public let rawValue: Data
   public init(rawValue: Data) { self.rawValue = rawValue }
   public init(_ rawValue: Data) { self.rawValue = rawValue }
-}
-open class NSFileProviderManager: NSObject, @unchecked Sendable {
-  public static let `default`: NSFileProviderManager = NSFileProviderManager()
-  open var documentStorageURL: URL = URL(fileURLWithPath: "/")
-  open var providerIdentifier: String = ""
-  public convenience init?(for a: NSFileProviderDomain) { self.init() }
-  public convenience init?(forDomain: NSFileProviderDomain) { self.init() }
-  open func getUserVisibleURL(for a: NSFileProviderItemIdentifier, completionHandler: @escaping (URL?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
-  public static func getIdentifierForUserVisibleFile(at: URL, completionHandler: @escaping (NSFileProviderItemIdentifier?, NSFileProviderDomainIdentifier?, (any Error)?) -> Void) { completionHandler(nil, nil, _unavailable()) }
-  open func reimportItems(below: NSFileProviderItemIdentifier, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func evictItem(identifier: NSFileProviderItemIdentifier, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func requestDownloadForItem(withIdentifier: NSFileProviderItemIdentifier, requestedRange: NSRange? = nil) async throws { throw _unavailable() }
-  open func requestDownloadForItem(withIdentifier: NSFileProviderItemIdentifier, requestedRange: NSRange? = nil, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func requestModification(of: NSFileProviderItemFields, forItemWithIdentifier: NSFileProviderItemIdentifier, options: NSFileProviderModifyItemOptions = [], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func enumeratorForMaterializedItems() -> any NSFileProviderEnumerator { _missing("enumeratorForMaterializedItems") }
-  open func enumeratorForPendingItems() -> any NSFileProviderPendingSetEnumerator { _missing("enumeratorForPendingItems") }
-  public static func placeholderURL(for a: URL) -> URL { URL(fileURLWithPath: "/") }
-  public static func writePlaceholder(at: URL, withMetadata: NSFileProviderItem) throws { throw _unavailable() }
-  open func register(_ a: URLSessionTask, forItemWithIdentifier: NSFileProviderItemIdentifier, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func signalEnumerator(for a: NSFileProviderItemIdentifier, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func waitForChanges(below: NSFileProviderItemIdentifier, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func globalProgress(for a: Progress.FileOperationKind) -> Progress { Progress(totalUnitCount: 0) }
-  public static func `import`(_ a: NSFileProviderDomain, fromDirectoryAt: URL, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  public static func add(_ a: NSFileProviderDomain, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  public static func getDomainsWithCompletionHandler(_ a: @escaping ([NSFileProviderDomain], (any Error)?) -> Void) { a([], _unavailable()) }
-  public static func remove(_ a: NSFileProviderDomain, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  public static func remove(_ a: NSFileProviderDomain, mode: NSFileProviderManager.DomainRemovalMode, completionHandler: @escaping (URL?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
-  public static func removeAllDomains(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func disconnect(reason: String, options: NSFileProviderManager.DisconnectionOptions = [], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func reconnect(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func waitForStabilization(completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func temporaryDirectoryURL() throws -> URL { throw _unavailable() }
-  open func claimKnownFolders(_ a: NSFileProviderKnownFolderLocations, localizedReason: String, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func releaseKnownFolders(_ a: NSFileProviderKnownFolders, localizedReason: String, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func stateDirectoryURL() throws -> URL { throw _unavailable() }
-  public static func checkDomainsCanBeStoredOnVolume(at: URL) throws -> NSFileProviderManager.EligibilityResult { throw _unavailable() }
-  open func listAvailableTestingOperations() throws -> [any NSFileProviderTestingOperation] { throw _unavailable() }
-  open func run(_ a: [any NSFileProviderTestingOperation]) throws -> [AnyHashable : any Error] { throw _unavailable() }
-  open func signalErrorResolved(_ a: any Error, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func requestDiagnosticCollection(for a: NSFileProviderItemIdentifier, errorReason: any Error, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func getUserVisibleURL(for a: NSFileProviderItemIdentifier) async throws -> URL { try await withCheckedThrowingContinuation { (done: CheckedContinuation<URL, any Error>) in getUserVisibleURL(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
-  public static func getIdentifierForUserVisibleFile(at: URL) async throws -> (NSFileProviderItemIdentifier, NSFileProviderDomainIdentifier) { try await withCheckedThrowingContinuation { (done: CheckedContinuation<(NSFileProviderItemIdentifier, NSFileProviderDomainIdentifier), any Error>) in getIdentifierForUserVisibleFile(at: at, completionHandler: { x, y, error in if let error { done.resume(throwing: error) } else { done.resume(returning: (x!, y!)) } }) } }
-  open func reimportItems(below: NSFileProviderItemIdentifier) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in reimportItems(below: below, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func evictItem(identifier: NSFileProviderItemIdentifier) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in evictItem(identifier: identifier, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func requestModification(of: NSFileProviderItemFields, forItemWithIdentifier: NSFileProviderItemIdentifier, options: NSFileProviderModifyItemOptions = []) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in requestModification(of: of, forItemWithIdentifier: forItemWithIdentifier, options: options, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func register(_ a: URLSessionTask, forItemWithIdentifier: NSFileProviderItemIdentifier) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in register(a, forItemWithIdentifier: forItemWithIdentifier, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func signalEnumerator(for a: NSFileProviderItemIdentifier) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in signalEnumerator(for: a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func waitForChanges(below: NSFileProviderItemIdentifier) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in waitForChanges(below: below, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  public static func `import`(_ a: NSFileProviderDomain, fromDirectoryAt: URL) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in `import`(a, fromDirectoryAt: fromDirectoryAt, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  public static func add(_ a: NSFileProviderDomain) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in add(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  public static func getDomainsWithCompletionHandler() async throws -> [NSFileProviderDomain] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[NSFileProviderDomain], any Error>) in getDomainsWithCompletionHandler({ x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
-  public static func remove(_ a: NSFileProviderDomain) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in remove(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  public static func remove(_ a: NSFileProviderDomain, mode: NSFileProviderManager.DomainRemovalMode) async throws -> URL { try await withCheckedThrowingContinuation { (done: CheckedContinuation<URL, any Error>) in remove(a, mode: mode, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
-  public static func removeAllDomains() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeAllDomains(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func disconnect(reason: String, options: NSFileProviderManager.DisconnectionOptions = []) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in disconnect(reason: reason, options: options, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func reconnect() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in reconnect(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func waitForStabilization() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in waitForStabilization(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func claimKnownFolders(_ a: NSFileProviderKnownFolderLocations, localizedReason: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in claimKnownFolders(a, localizedReason: localizedReason, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func releaseKnownFolders(_ a: NSFileProviderKnownFolders, localizedReason: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in releaseKnownFolders(a, localizedReason: localizedReason, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func signalErrorResolved(_ a: any Error) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in signalErrorResolved(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
-  open func requestDiagnosticCollection(for a: NSFileProviderItemIdentifier, errorReason: any Error) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in requestDiagnosticCollection(for: a, errorReason: errorReason, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 extension NSFileProviderManager { public enum DomainRemovalMode: Int, Sendable {
   case removeAll
@@ -513,7 +452,7 @@ extension NSFileProviderItemProtocol {
   public var capabilities: NSFileProviderItemCapabilities { [] }
   public var childItemCount: NSNumber? { nil }
   public var documentSize: NSNumber? { nil }
-  public var contentPolicy: NSFileProviderContentPolicy { .downloadEagerlyAndKeepDownloaded }
+  public var contentPolicy: NSFileProviderContentPolicy { .inherited }
   public var isTrashed: Bool { false }
   public var symlinkTargetPath: String? { nil }
   public var contentModificationDate: Date? { nil }
@@ -569,7 +508,8 @@ public struct NSFileProviderItemCapabilities: OptionSet, @unchecked Sendable {
   public static let allowsAll = NSFileProviderItemCapabilities(rawValue: 63)
 }
 public struct NSFileProviderTypeAndCreator: @unchecked Sendable {
-  public init() {  }
+  public var type: UInt32, creator: UInt32
+  public init(type: UInt32 = 0, creator: UInt32 = 0) { self.type = type; self.creator = creator }
 }
 public protocol NSFileProviderSearching {
   func searchEnumerator(for a: NSFileProviderStringSearchRequest) -> any NSFileProviderSearchEnumerator
@@ -621,7 +561,7 @@ open class NSFileProviderDomain: NSObject, @unchecked Sendable {
   open var backingStoreIdentity: Data? = nil
   open var pathRelativeToDocumentStorage: String = ""
   open var isHidden: Bool = false
-  open var userEnabled: Bool = false
+  open var userEnabled: Bool = true
   open var isDisconnected: Bool = false
   open var supportsSyncingTrash: Bool = false
   open var userInfo: [AnyHashable : Any]? = nil
@@ -631,8 +571,8 @@ open class NSFileProviderDomain: NSObject, @unchecked Sendable {
   open var supportsStringSearchRequest: Bool = false
   open var testingModes: NSFileProviderDomain.TestingModes = []
   public convenience init(identifier: NSFileProviderDomainIdentifier, displayName: String, pathRelativeToDocumentStorage: String) { self.init(); self.identifier = identifier; self.displayName = displayName; self.pathRelativeToDocumentStorage = pathRelativeToDocumentStorage }
-  public convenience init(identifier: NSFileProviderDomainIdentifier, displayName: String) { self.init(); self.identifier = identifier; self.displayName = displayName }
-  public convenience init(displayName: String, userInfo: [AnyHashable : Any], volumeURL: URL? = nil) { self.init(); self.displayName = displayName; self.userInfo = userInfo }
+  public convenience init(identifier: NSFileProviderDomainIdentifier, displayName: String) { self.init(); self.identifier = identifier; self.displayName = displayName; isReplicated = true }
+  public convenience init(displayName: String, userInfo: [AnyHashable : Any], volumeURL: URL? = nil) { self.init(); identifier = NSFileProviderDomainIdentifier(UUID().uuidString); isReplicated = true; self.displayName = displayName; self.userInfo = userInfo }
 }
 public struct NSFileProviderDomainIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -655,7 +595,7 @@ public struct NSFileProviderError: CustomNSError, Hashable, Sendable {
   public static var insufficientQuota: NSFileProviderError.Code { .insufficientQuota }
   public static var noSuchItem: NSFileProviderError.Code { .noSuchItem }
   public static var notAuthenticated: NSFileProviderError.Code { .notAuthenticated }
-  public static var pageExpired: NSFileProviderError.Code { .pageExpired }
+  public static var pageExpired: NSFileProviderError.Code { .syncAnchorExpired }
   public static var serverUnreachable: NSFileProviderError.Code { .serverUnreachable }
   public static var syncAnchorExpired: NSFileProviderError.Code { .syncAnchorExpired }
   public static var directoryNotEmpty: NSFileProviderError.Code { .directoryNotEmpty }
@@ -677,30 +617,30 @@ public struct NSFileProviderError: CustomNSError, Hashable, Sendable {
   public static var localVersionConflictingWithServer: NSFileProviderError.Code { .localVersionConflictingWithServer }
 }
 extension NSFileProviderError { public enum Code: Int, Sendable {
-  case filenameCollision
-  case insufficientQuota
-  case noSuchItem
-  case notAuthenticated
-  case serverUnreachable
-  case syncAnchorExpired
-  case directoryNotEmpty
-  case providerNotFound
-  case providerTranslocated
-  case olderExtensionVersionRunning
-  case newerExtensionVersionFound
-  case nonEvictable
-  case nonEvictableChildren
-  case unsyncedEdits
-  case cannotSynchronize
-  case deletionRejected
-  case versionNoLongerAvailable
-  case domainDisabled
-  case excludedFromSync
-  case applicationExtensionNotFound
-  case providerDomainNotFound
-  case providerDomainTemporarilyUnavailable
-  case localVersionConflictingWithServer
-  public static var pageExpired: NSFileProviderError.Code { .filenameCollision }
+  case filenameCollision = -1001
+  case insufficientQuota = -1003
+  case noSuchItem = -1005
+  case notAuthenticated = -1000
+  case serverUnreachable = -1004
+  case syncAnchorExpired = -1002
+  case directoryNotEmpty = -1007
+  case providerNotFound = -2001
+  case providerTranslocated = -2002
+  case olderExtensionVersionRunning = -2003
+  case newerExtensionVersionFound = -2004
+  case nonEvictable = -2008
+  case nonEvictableChildren = -2006
+  case unsyncedEdits = -2007
+  case cannotSynchronize = -2005
+  case deletionRejected = -1006
+  case versionNoLongerAvailable = -2009
+  case domainDisabled = -2011
+  case excludedFromSync = -2010
+  case applicationExtensionNotFound = -2014
+  case providerDomainNotFound = -2013
+  case providerDomainTemporarilyUnavailable = -2012
+  case localVersionConflictingWithServer = -2015
+  public static var pageExpired: NSFileProviderError.Code { .syncAnchorExpired }
 } }
 public struct NSFileProviderUserInfoKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
