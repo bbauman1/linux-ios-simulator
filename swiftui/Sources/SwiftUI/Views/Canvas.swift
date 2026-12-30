@@ -353,7 +353,7 @@ private final class CanvasNode<Symbols: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, (view as! Canvas<Symbols>).symbols, env)
+        child = reconcile(child, apart { (view as! Canvas<Symbols>).symbols }, env)
     }
     override func makeItems() -> [LayoutItem] {
         let canvas = view as! Canvas<Symbols>

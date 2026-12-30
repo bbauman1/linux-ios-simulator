@@ -64,23 +64,23 @@ private final class VisibilityNode<Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let view = view as! VisibilityView<Content>
+        let (content, kind): (any View, VisibilityView<Content>.Kind) = apart { let view = view as! VisibilityView<Content>; return (view.content, view.kind) }
         if scope == nil {
             var isOn = true, holdsTabs = false
-            switch view.kind {
+            switch kind {
             case .tabs: holdsTabs = true
             case .tab: isOn = env.visibility?.holdsTabs != true  // the tab view says which one is chosen
             case .screen(let isShown): isOn = isShown
             }
             scope = VisibilityScope(node: self, parent: env.visibility, holdsTabs: holdsTabs, isOn: isOn)
         }
-        if case .screen(let isShown) = view.kind { scope?.show(isShown) }
+        if case .screen(let isShown) = kind { scope?.show(isShown) }
         if outer?.id != env.id {
             outer = env
             inner = env
             inner.visibility = scope
         }
-        child = reconcile(child, view.content, inner)
+        child = reconcile(child, content, inner)
     }
     override func makeItems() -> [LayoutItem] {
         guard case .tab = (view as! VisibilityView<Content>).kind else { return super.makeItems() }

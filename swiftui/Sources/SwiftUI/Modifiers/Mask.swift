@@ -10,9 +10,9 @@ final class MaskNode<Content: View, Mask: View>: Node {
     override var children: [Node] { [content, mask].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let view = view as! MaskView<Content, Mask>
-        content = reconcile(content, view.content, env)
-        mask = reconcile(mask, view.mask, env)
+        let views: (any View, any View) = apart { let view = view as! MaskView<Content, Mask>; return (view.content, view.mask) }
+        content = reconcile(content, views.0, env)
+        mask = reconcile(mask, views.1, env)
     }
     override func makeItems() -> [LayoutItem] {
         let mask = mask?.singleItem()

@@ -37,6 +37,10 @@ final class ScrollNode<Content: View>: EvaluatingNode {
         updateContent()
     }
     private func updateContent() {
+        let (content, inner) = apart { makeContent() }
+        child = reconcile(child, content, inner)
+    }
+    private func makeContent() -> (any View, EnvironmentValues) {
         let view = view as! ScrollContainer<Content>
         // Made again only when it changes, because every new environment makes the content look for changes.
         if contentEnv?.source != env.id {
@@ -52,10 +56,9 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             // Only the outermost scroll view refreshes.
             var inner = env
             inner.refresh = nil
-            child = reconcile(child, RefreshableContent(content: view.content, isRefreshing: refreshing != nil), inner)
-        } else {
-            child = reconcile(child, view.content, env)
+            return (RefreshableContent(content: view.content, isRefreshing: refreshing != nil), inner)
         }
+        return (view.content, env)
     }
     private func refresh() {
         guard refreshing == nil, let action = env.refresh else { return }

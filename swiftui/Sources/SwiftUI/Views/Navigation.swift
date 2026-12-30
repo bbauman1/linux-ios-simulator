@@ -463,7 +463,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, (view as! PreferenceReporter<Content, K>).content, env)
+        child = reconcile(child, apart { (view as! PreferenceReporter<Content, K>).content }, env)
         host.observePreferences(self) { [unowned self] in
             // Items are rebuilt whenever something below changed, so equal ones settle it cheaply.
             let new = child?.items ?? []

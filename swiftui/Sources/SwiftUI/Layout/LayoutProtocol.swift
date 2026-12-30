@@ -143,16 +143,16 @@ final class LayoutNode<L: Layout, Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let view = view as! LayoutView<L, Content>
+        let (content, orientation): (any View, Axis?) = apart { let view = view as! LayoutView<L, Content>; return (view.content, (view.layout as? AnyLayout)?.orientation) }
         var childEnv = env
-        childEnv.stackAxis = (view.layout as? AnyLayout)?.orientation ?? L.layoutProperties.stackOrientation
+        childEnv.stackAxis = orientation ?? L.layoutProperties.stackOrientation
         // Reuse the previous child environment while nothing changed, to keep its identity.
         if let known = childEnvironment, known.parent == env.id, known.axis == childEnv.stackAxis {
             childEnv = known.env
         } else {
             childEnvironment = (env.id, childEnv.stackAxis, childEnv)
         }
-        child = reconcile(child, view.content, childEnv)
+        child = reconcile(child, content, childEnv)
     }
     private var childEnvironment: (parent: Int, axis: Axis?, env: EnvironmentValues)?
     override func makeItems() -> [LayoutItem] {

@@ -205,9 +205,9 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
     override var children: [Node] { [content, decoration].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let view = view as! DecorationView<Content, Decoration>
-        content = reconcile(content, view.content, env)
-        decoration = reconcile(decoration, view.decoration, env)
+        let views: (any View, any View) = apart { let view = view as! DecorationView<Content, Decoration>; return (view.content, view.decoration) }
+        content = reconcile(content, views.0, env)
+        decoration = reconcile(decoration, views.1, env)
     }
     override func makeItems() -> [LayoutItem] {
         let view = view as! DecorationView<Content, Decoration>

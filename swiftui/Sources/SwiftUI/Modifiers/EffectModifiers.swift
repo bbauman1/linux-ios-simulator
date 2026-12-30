@@ -159,11 +159,14 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
         if let active, active.drawing == host.drawingCount { .use(active.animation) } else { .inherited }
     }
     override func update(_ view: any View, _ env: EnvironmentValues) {
-        let old = self.view as! AnimatedView<Content, V>?
-        super.update(view, env)
-        let view = view as! AnimatedView<Content, V>
-        if let old, old.value != view.value { active = (view.animation, host.drawingCount) }
-        child = reconcile(child, view.content, env)
+        let content: any View = apart {
+            let old = self.view as! AnimatedView<Content, V>?
+            super.update(view, env)
+            let view = view as! AnimatedView<Content, V>
+            if let old, old.value != view.value { active = (view.animation, host.drawingCount) }
+            return view.content
+        }
+        child = reconcile(child, content, env)
     }
     override func makeItems() -> [LayoutItem] {
         super.makeItems().map {

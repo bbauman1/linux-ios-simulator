@@ -25,11 +25,14 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     private var current: LifecycleView<Content, V> { view as! LifecycleView<Content, V> }
 
     override func update(_ view: any View, _ env: EnvironmentValues) {
-        let old = self.view as! LifecycleView<Content, V>?
+        let old = self.view
         super.update(view, env)
+        child = reconcile(child, apart { current.content }, env)
+        schedule(after: old)
+    }
+    private func schedule(after old: (any View)?) {
         let new = current
-        child = reconcile(child, new.content, env)
-        if let old {
+        if let old = old as! LifecycleView<Content, V>? {
             guard old.value != new.value else { return }
             host.schedule(.change, of: self) { [weak self] in
                 guard self?.isMounted == true else { return }
@@ -123,8 +126,8 @@ final class ReceiveNode<Content: View, P: Publisher>: Node where P.Failure == Ne
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
+        child = reconcile(child, apart { (view as! ReceiveView<Content, P>).content }, env)
         let view = view as! ReceiveView<Content, P>
-        child = reconcile(child, view.content, env)
         // Subscribe once. The latest action is looked up for each value.
         if subscription == nil {
             subscription = view.publisher.sink { [weak self] value in
@@ -145,14 +148,17 @@ final class IdentifiedNode<Content: View, ID: Hashable>: Node {
     private var child: Node?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
-        let old = self.view as! IdentifiedView<Content, ID>?
-        super.update(view, env)
-        let view = view as! IdentifiedView<Content, ID>
-        if let old, old.id != view.id {
-            child?.unmount()
-            child = nil
+        let content: any View = apart {
+            let old = self.view as! IdentifiedView<Content, ID>?
+            super.update(view, env)
+            let view = view as! IdentifiedView<Content, ID>
+            if let old, old.id != view.id {
+                child?.unmount()
+                child = nil
+            }
+            return view.content
         }
-        child = reconcile(child, view.content, env)
+        child = reconcile(child, content, env)
     }
     override func makeItems() -> [LayoutItem] {
         let items = super.makeItems(), key = AnyHashable((view as! IdentifiedView<Content, ID>).id)
@@ -187,11 +193,15 @@ final class PreferenceNode<Content: View, K: PreferenceKey>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     private var current: PreferenceView<Content, K> { view as! PreferenceView<Content, K> }
     override func update(_ view: any View, _ env: EnvironmentValues) {
-        let old = (self.view as! PreferenceView<Content, K>?)?.transform
-        super.update(view, env)
-        if old.map({ !valuesMatch($0, current.transform) }) ?? true { revision = host.nextNodeID() }
-        child = reconcile(child, current.content, env)
-        guard current.observe != nil else { return }
+        let (content, observes): (any View, Bool) = apart {
+            let old = (self.view as! PreferenceView<Content, K>?)?.transform
+            super.update(view, env)
+            let new = current
+            if old.map({ !valuesMatch($0, new.transform) }) ?? true { revision = host.nextNodeID() }
+            return (new.content, new.observe != nil)
+        }
+        child = reconcile(child, content, env)
+        guard observes else { return }
         host.observePreferences(self) { [unowned self] in
             let value = child?.preference(K.self) ?? K.defaultValue
             if let last, current.isSame?(last, value) == true { return }

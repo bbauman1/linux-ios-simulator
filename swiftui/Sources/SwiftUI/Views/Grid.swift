@@ -28,7 +28,7 @@ final class GridRowNode<Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, (view as! GridRow<Content>).content, env)
+        child = reconcile(child, apart { (view as! GridRow<Content>).content }, env)
     }
     override func makeItems() -> [LayoutItem] {
         let alignment = (view as! GridRow<Content>).alignment
