@@ -2259,7 +2259,7 @@ static void TestSolidBars(void) {
   page.edgesForExtendedLayout = UIRectEdgeAll;
   [n pushViewController:next animated:NO]; [gWindow layoutIfNeeded];
   CHECK(fabs(next.view.frame.origin.y - top) < 0.01 && next.view.safeAreaInsets.top == 0, "a pushed page: %g", next.view.frame.origin.y);
-  n.navigationBar.translucent = YES; next.edgesForExtendedLayout = UIRectEdgeNone; [gWindow layoutIfNeeded];
+  next.edgesForExtendedLayout = UIRectEdgeNone; n.navigationBar.translucent = YES; [gWindow layoutIfNeeded];
   CHECK(fabs(next.view.frame.origin.y - top) < 0.01, "no edge under bars");
   [n setNavigationBarHidden:YES animated:NO]; [gWindow layoutIfNeeded];
   CHECK(next.view.frame.origin.y == 0, "without a bar: %g", next.view.frame.origin.y);
