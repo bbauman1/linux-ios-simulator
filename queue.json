@@ -75,6 +75,14 @@
    "title": "iPad: the iOS 27 look in the test apps and in narrow windows",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nThe iPhone test apps on an iPad with the iOS 27 look, and narrow windows there, compared with Apple's iOS 27.2 simulator.\n\n- **Narrow windows:** the three window buttons with the bar buttons moved beside them, no status bar, 20 point margins, the wider tab bar with Search last, and split views whose sidebar lies over the page when the detail would be under 400 points. In UIKit and SwiftUI.\n- **Under tabs at the top:** the page fades and blurs only behind the status bar, titles that differ from the tab get a row of their own.\n- **Sheets, large text, date pop-ups:** sizes and places as measured. No home bar on iOS 27, since Apple's fades out after the app opens.\n- **Renderer:** a masked layer with a blurred backdrop now mixes with the page behind it. It drew nothing before, also in apps that mask their own blurs.\n- **Flows:** a step can set the window's width (`\"window\": 504`). The comparison leaves out the gray around Apple's narrow windows.\n- One UIKit check expected a 44 point toolbar. It is 49 since the bars were measured, and the check runs only in the `iphone16` mode, which the queue doesn't use.\n\n**Checked:** renderer tests, 486 SwiftUI tests, 2,440 UIKit checks, and iPad windows on both looks. On the iPad the test apps are within 2.3% of Apple's pictures on iOS 27 and 3.2% on iOS 18 (large text is the furthest off). The iPad pages are within 2.7%, apart from one scrolled list that stops at another row. UIKit's iPhone screens are unchanged except for large text, which got closer to Apple's.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)",
    "since": 1798669951.1461008
+  },
+  {
+   "pr": 1000048,
+   "branch": "glass/speed",
+   "sha": "fdbec391f4e65cbdb8fd3362122396f66c9c5ae9",
+   "title": "Large light glass takes on bright parts of the page along its rim",
+   "body": "In light mode, large Liquid Glass on iOS 27.2 is bright along its rim where the page further in is bright, even when a dark stripe lies right behind the rim. Ours showed the dark stripe there.\n\n- The glass now reads its wide blur bent inwards along the rim, as far as the bevel bends the sharp picture, and adds up to 0.4 of the difference where that is brighter. Where it is darker, nothing changes. Under a tint it counts only as far as the tint lets the glass through. Dark glass, menus and small glass stay as they were.\n- On the pages with a large panel over stripes, the pixels that changed were 15.7 to 23.0 levels away from Apple's on average and are now 10.0 to 13.5. The glass probe's mean error goes from 2.13 to 2.12.\n- One page got slightly worse: along the upper rim of large glass over a page of two flat colors, 0.7% of the screen, 8.3 to 9.3 levels.\n- No measurable change in the time a frame takes.\n- New test: `glass_rim`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798670094.678155
   }
  ],
  "refused": {
@@ -86,8 +94,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798670093.7541234,
-  "beat": 1798670093.7541237
+  "since": 1798670097.2876363,
+  "beat": 1798670097.2876365
  },
  "limit": 8,
  "runs": [
@@ -376,7 +384,7 @@
   1000039,
   1000040
  ],
- "last": 1000047,
+ "last": 1000048,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
