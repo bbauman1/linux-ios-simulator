@@ -44,7 +44,7 @@ final class RenderTextEngine: TextEngine {
         return new
     }
     /// A single word on the last line of a paragraph takes the word before it along, unless the line above gets much shorter
-    /// than the last one. That limit is an estimate: iOS moves words at 75% of its width, and leaves them at 57%.
+    /// than the last one. The limit lies between 57% and 59% of its width on iOS.
     private func pushingWordsDown(_ text: ResolvedText, _ layout: OpaquePointer) -> ResolvedText? {
         let string = text.runs.map(\.string).joined() as NSString, count = sr_text_layout_line_count(layout), space = 0x20 as unichar, newline = 0x0A as unichar
         var breaks: [Int] = [], above = SrTextLine(), line = SrTextLine()
@@ -63,7 +63,7 @@ final class RenderTextEngine: TextEngine {
             guard place > first else { continue }
             func width(_ index: Int) -> Double { filled(sr_text_layout_caret(layout, Int64(index)).origin.x, above.rect) }
             let left = width(place), last = width(start - 1) - left + line.rect.size.width
-            guard left >= last * 0.66 else { continue }
+            guard left >= last * 0.58 else { continue }
             breaks.append(place)
         }
         if breaks.isEmpty { return nil }

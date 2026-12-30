@@ -581,7 +581,10 @@ import Foundation
             }
             // Resizable symbols stretch to their frame.
             let room = sim_symbol_layout(&symbol, Double(request.font.size)), width = symbol.width - room.left - room.right
-            if width > 0, symbol.height > 0 {
+            if drawing.fillsFrame, room.ink_width > 0, room.ink_height > 0 {
+                sr_context_scale(context, Double(rect.width) / room.ink_width, Double(rect.height) / room.ink_height)
+                sr_context_translate(context, -room.ink_x, -room.ink_y)
+            } else if width > 0, symbol.height > 0 {
                 sr_context_scale(context, Double(rect.width) / width, Double(rect.height) / symbol.height)
                 sr_context_translate(context, -room.left, 0)
             }

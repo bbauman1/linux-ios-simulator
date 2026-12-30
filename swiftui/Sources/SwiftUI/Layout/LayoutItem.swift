@@ -9,6 +9,8 @@ struct ItemTraits {
     var layoutPriority = 0.0
     var zIndex = 0.0
     var isSpacer = false
+    /// The ends of a stack that a spacer takes up. Like the spacer itself, they need no gap to their neighbours.
+    var spacerEdges: Edge.Set = []
     /// Set for text: its extra space between lines, which also separates stacked texts.
     var textLeading: CGFloat?
     var tag: AnyHashable?

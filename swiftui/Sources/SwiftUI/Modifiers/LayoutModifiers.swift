@@ -47,20 +47,15 @@ final class FlexibleFrameItem: UnaryItem {
         traits.isSpacer = false
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize {
-        var offer = ProposedViewSize(width: width.offer(p.width), height: height.offer(p.height))
-        // Without a proposal, a child that goes past a limit is asked again to keep to it.
-        if offer.width == nil, width.minimum != nil || width.maximum != nil {
-            let child = base.size(offer).width, kept = width.offer(child)
-            if let kept, abs(kept - child) > 0.01 { offer.width = kept }
-        }
-        if offer.height == nil, height.minimum != nil || height.maximum != nil {
-            let child = base.size(offer).height, kept = height.offer(child)
-            if let kept, abs(kept - child) > 0.01 { offer.height = kept }
-        }
+        // A child that measured itself without a proposal is drawn with the size that its limits left it. Measured on iOS.
+        var offer = measured(p)
+        if offer.width == nil, width.maximum != nil || width.minimum != nil { offer.width = size(p).width }
+        if offer.height == nil, height.maximum != nil || height.minimum != nil { offer.height = size(p).height }
         return offer
     }
+    private func measured(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: width.offer(p.width), height: height.offer(p.height)) }
     override func computeSize(_ p: ProposedViewSize) -> CGSize {
-        let child = base.size(childProposal(p))
+        let child = base.size(measured(p))
         return CGSize(width: width.resolve(p.width, child: child.width), height: height.resolve(p.height, child: child.height))
     }
     override func childOrigin(_ p: ProposedViewSize) -> CGPoint { alignedOrigin(p, alignment) }
@@ -86,6 +81,7 @@ final class PaddingItem: UnaryItem {
         self.insets = insets
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.spacerEdges = []
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { p.inset(by: insets) }
     override func computeSize(_ p: ProposedViewSize) -> CGSize {
