@@ -97,7 +97,7 @@
   {
    "pr": 1000016,
    "branch": "uikit-bridge/objc-compiler",
-   "sha": "34f4c22745360b4ca4852b5e271dcd651c5eb6e2",
+   "sha": "3502225931023d05994fd849e3ee3c2cba52fee0",
    "title": "Firebase from its source, Text with a formatter, and the first app for the Objective-C package of releases",
    "body": "More of what apps with Objective-C need, and the first app in the list that turns on their ready-made package in releases.\n\n- **Firebase builds from its source.** C++ next to Objective-C++ sees `__APPLE__`, as its authors expect. Plain C and C++ can include our Core Foundation, which now has `CFStringGetBytes`. The macros of Apple's `sys/cdefs.h`, such as `__deprecated_msg`, are there for Swift's view of a header too. `visionOS` in `@available` no longer stops an older Clang.\n- **Firebase Crashlytics has a stand-in**, like Firebase Analytics. It reads crashes from Apple's kernel and Apple's kind of executables, so its source can't work on Linux. Reports go nowhere, and the app's log says so once.\n- **`Text(_:formatter:)`** was missing in SwiftUI, for every app. The compiler answered with \"unable to type-check this expression in reasonable time\".\n- `NSData` with reading and writing options, `debugDescription` and `NSFileProtectionKey` in Objective-C, GameKit's older identity signature.\n- SwiftUI's host and AVFoundation compile again with the compiler that knows Objective-C (`CGContext.flush`). This is the probable reason why the last release had no package for these apps.\n- An Objective-C file that only has functions now also switches to that compiler.\n- `scripts/outside-apps-objc.txt` has its first app, RxSwift-MVVM-iOS. With an entry there, a release publishes the second package once that app works in it.\n\nTested: the way of a release, locally: setup, `get-objc-compiler.sh` with the published compiler (all framework modules compiled), both packages, install in a bare Ubuntu 24.04. There the RxSwift app builds from its unedited source in 54 seconds, unpacking the compiler included. simbuild's tests pass. A Firebase app compiles on the development machine up to its last screen; its complete build on the clean machine was still running when this was opened.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798664549.815058
@@ -110,8 +110,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798664600.963019,
-  "beat": 1798664600.9630194
+  "since": 1798664608.000798,
+  "beat": 1798664608.000798
  },
  "limit": 8,
  "runs": [
