@@ -166,8 +166,6 @@ extension View {
 
     nonisolated public func padding(_ insets: EdgeInsets) -> some View { modifyItems { PaddingItem($0, id: $1, env: $2, insets: insets) } }
     nonisolated public func padding(_ edges: Edge.Set = .all, _ length: CGFloat? = nil) -> some View { padding(EdgeInsets(edges, length ?? 16)) }
-    /// The space that a phone keeps beside its screens' content.
-    nonisolated public func scenePadding(_ edges: Edge.Set = .all) -> some View { padding(edges) }
     nonisolated public func padding(_ length: CGFloat) -> some View { padding(EdgeInsets(.all, length)) }
     nonisolated public func offset(_ offset: CGSize) -> some View { modifyItems { OffsetItem($0, id: $1, env: $2, offset: offset) } }
     nonisolated public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some View { offset(CGSize(width: x, height: y)) }

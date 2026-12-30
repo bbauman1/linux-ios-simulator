@@ -417,8 +417,7 @@ public struct Material: PaintableStyle {
     }
 }
 
-/// As a style by itself, a gradient goes from top to bottom.
-public struct Gradient: PaintableStyle, Hashable, Sendable {
+public struct Gradient: Hashable, Sendable {
     public struct Stop: Hashable, Sendable {
         public var color: Color, location: CGFloat
         public init(color: Color, location: CGFloat) { (self.color, self.location) = (color, location) }
@@ -443,7 +442,6 @@ public struct Gradient: PaintableStyle, Hashable, Sendable {
         return result
     }
 }
-extension Gradient { func paint(in env: EnvironmentValues) -> Paint { .linear(resolve(env), .top, .bottom) } }
 public struct AnyGradient: PaintableStyle, Hashable {
     let gradient: Gradient
     public init(_ gradient: Gradient) { self.gradient = gradient }

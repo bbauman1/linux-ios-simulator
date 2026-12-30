@@ -211,11 +211,6 @@ public struct GeometryProxy: Equatable {
         case .named(let name): return CGRect(origin: origin - (spaces[name] ?? .zero), size: size)
         }
     }
-    /// The view that has this space, such as the scroll view around, in the coordinates of this one. Nil if there is none.
-    public func bounds(of space: NamedCoordinateSpace) -> CGRect? {
-        guard let start = spaces[space.name], let size = spaceSizes[space.name] else { return nil }
-        return CGRect(origin: start - origin, size: size)
-    }
     public func frame(in space: some CoordinateSpaceProtocol) -> CGRect { frame(in: space.coordinateSpace) }
     /// Where the named view or the scroll view around this one is, in the coordinates of this view. Without such a view it is nil.
     public func bounds(of space: NamedCoordinateSpace) -> CGRect? {
