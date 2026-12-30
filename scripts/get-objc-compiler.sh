@@ -33,7 +33,7 @@ if [ ! -e "$root/compiler/overlay/build-uikit.sh" ]; then
     work=$(mktemp -d "$to/new.XXXXXX"); package=${local:-$work/$file}
     if [ -z "$local" ]; then
       curl -fsSL --retry 3 "$releases/$release/$file.sha256" -o "$work/sum" || {
-        say "The release $release of tapsim has no compiler for Objective-C, or is no longer there. Install the newest tapsim and try again:"
+        say "The release $release of tapsim has no compiler for Objective-C, or is no longer there. Install the newest tapsim, which builds your apps anew, and try again:"
         say "  curl -fsSL https://github.com/${TAPSIM_REPO:-bbauman1/tapsim}/releases/latest/download/install.sh | bash"
         say "Apps that are all Swift work without it."; exit 1; }
       fetch "$releases/$release/$file" "$package" || exit 1
@@ -47,8 +47,8 @@ if [ ! -e "$root/compiler/overlay/build-uikit.sh" ]; then
         (error) => { if (error) { console.error(error.message); process.exit(1); } });' "$package" | tar -xf - -C "$work"
     [ "$(cat "$work/objc/VERSION")" = "$release" ] || { say "This package is for tapsim $(cat "$work/objc/VERSION"), and this is $release"; exit 1; }
     # VERSION goes last, so that nothing half done counts when this is stopped.
-    rm -rf "$to/VERSION" "$to/sim-swift" "$to/frameworks" "$to/toolchain.json"
-    mv "$work/objc/sim-swift" "$work/objc/frameworks" "$to/"; mv "$work/objc/VERSION" "$to/VERSION"
+    rm -rf "$to/VERSION" "$to/sim-swift" "$to"/{frameworks,licenses,changes,THIRD_PARTY.md,toolchain.json}
+    mv "$work"/objc/{sim-swift,frameworks,licenses,changes,THIRD_PARTY.md} "$to/"; mv "$work/objc/VERSION" "$to/VERSION"
   fi
 else
   want=$sha256; [ -z "$local" ] || want=$(sha256sum < "$local" | cut -d' ' -f1)

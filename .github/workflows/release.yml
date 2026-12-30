@@ -8,7 +8,7 @@ permissions: { contents: write }
 jobs:
   package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 140
+    timeout-minutes: 175
     # A failed run would send an email each time. Nothing is published then, and the run still shows which step failed.
     continue-on-error: true
     steps:
@@ -49,12 +49,6 @@ jobs:
         if: steps.new.outputs.yes
       - run: sudo apt-get install -y -q patchelf zstd
         if: steps.new.outputs.yes
-      # The second package, for apps with Objective-C. The first one must not wait for it, or miss a release because of it.
-      - name: Compile the frameworks for apps with Objective-C
-        if: steps.new.outputs.yes
-        timeout-minutes: 40
-        continue-on-error: true
-        run: scripts/get-objc-compiler.sh "$PWD/.sim"
       - run: scripts/package.sh dist "$(date -u +%Y.%m.%d)-$(git rev-parse --short=7 HEAD)"
         if: steps.new.outputs.yes
       # GNUstep Base is LGPL, so its source goes next to the package.
@@ -69,7 +63,32 @@ jobs:
           clean 'bash /repo/install.sh; /repo/scripts/try-package.sh /repo/test-apps/03-contacts-swiftui /repo/test-apps/03-contacts-uikit; /repo/scripts/try-outside-apps.sh --build'
           docker network disconnect bridge clean  # see try-outside-apps.sh
           clean '/repo/scripts/try-outside-apps.sh --open'
-          docker rm -f clean
+      # The second package, for apps with Objective-C. If anything about it fails, the first one is published alone.
+      - name: Compile everything for apps with Objective-C
+        id: objc
+        if: steps.new.outputs.yes
+        timeout-minutes: 40
+        continue-on-error: true
+        run: |
+          scripts/get-objc-compiler.sh "$PWD/.sim"
+          scripts/package.sh --objc dist "$(tar --zstd -xOf dist/tapsim-linux-x86_64.tar.zst tapsim/VERSION)"
+      - name: Try that on the clean Ubuntu
+        id: tried
+        if: steps.new.outputs.yes && steps.objc.outcome == 'success'
+        timeout-minutes: 30
+        continue-on-error: true
+        run: |
+          apps() { docker exec -e TAPSIM_OBJC_COMPILER=/repo/dist/tapsim-objc-linux-x86_64.tar.zst -e OUTSIDE_LIST=outside-apps-objc.txt clean \
+            bash -ec "export PATH=/node/bin:\$PATH; /repo/scripts/try-outside-apps.sh $1"; }
+          docker network connect bridge clean
+          apps --build
+          docker network disconnect bridge clean
+          apps --open
+      - name: Leave out the second package if it doesn't work
+        if: steps.new.outputs.yes && steps.tried.outcome != 'success'
+        run: |
+          rm -f dist/tapsim-objc-*
+          echo '::warning::This release has no package for apps with Objective-C, because that failed. The steps above show where.'
       - name: Publish
         if: steps.new.outputs.yes
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -77,5 +96,5 @@ jobs:
           tag=$(tar --zstd -xOf dist/tapsim-linux-x86_64.tar.zst tapsim/VERSION)
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest --title "tapsim $tag" \
             --notes "Built from ${GITHUB_SHA::7}. To install, see the README. The GNUstep archive is the source of a library in the package, for its license."
-          # Keep the last five of these. Releases with other names, such as those of the compiler, stay.
-          gh release list --limit 100 --json tagName --jq '[.[].tagName | select(test("^20[0-9]{2}[.]"))][5:][]' | while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
+          # Keep the last 20 of these, about five days: an install fetches its second package when it first needs it. Releases with other names, such as those of the compiler, stay.
+          gh release list --limit 100 --json tagName --jq '[.[].tagName | select(test("^20[0-9]{2}[.]"))][20:][]' | while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
