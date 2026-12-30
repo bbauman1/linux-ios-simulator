@@ -83,6 +83,14 @@
    "title": "Leave an app and come back",
    "body": "`tapsim background` leaves the app as the home gesture does, and `tapsim foreground` comes back. The viewer has a Home button for it, and shows that the app is in the background, with a button to return. Meanwhile touches are refused with a hint, and opening a link brings the app back first.\n\nTried with real apps: scenePhase in SwiftUI goes through inactive to background and back in that order, for views and for the App, and a UIKit app comes back with its screen. UIKit's part is in PR 482.",
    "since": 1798666274.6616764
+  },
+  {
+   "pr": 1000025,
+   "branch": "xcode-build/libraries",
+   "sha": "fc2284dcf2c3bf1f780517b290c2fe2cb9060d33",
+   "title": "Plugins with Swift from Swiftly, and bar buttons without a menu",
+   "body": "Two small fixes that let more open source apps build:\n\n- Build tool plugins also work when `swiftc` is a launcher, as with Swiftly. simbuild then asks it where its toolchain is.\n- `UIBarButtonItem(title:image:target:action:)` works without a menu, as in Apple's declaration, on both Swift routes.\n\nTests: `PluginTests.findsTheToolchainBehindALauncher` and a line in `member-names.swift`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798666526.3220022
   }
  ],
  "refused": {
@@ -93,8 +101,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798666523.1940446,
-  "beat": 1798666523.1940446
+  "since": 1798666529.7458992,
+  "beat": 1798666529.7458994
  },
  "limit": 8,
  "runs": [
@@ -373,7 +381,7 @@
   1000012,
   1000014
  ],
- "last": 1000024,
+ "last": 1000025,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
