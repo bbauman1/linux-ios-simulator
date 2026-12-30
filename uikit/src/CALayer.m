@@ -177,24 +177,24 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   while (l->_superlayer) l = l->_superlayer;
   return l.simIsScreenRoot;
 }
-// Tells a tree's layers that they came on the screen or left it. Only those are asked that could have an answer.
+// Tells a tree's layers that they came on the screen or left it. As measured on iOS 27.2: at once, children first, hidden ones too, and
+// not while actions are off. Only layers that could have an answer are asked.
 - (void)simTellOrder:(BOOL)on {
-  if (_ordered != on) {
-    _ordered = on;
-    static IMP plain, none, view; static dispatch_once_t once;
-    dispatch_once(&once, ^{
-      plain = [CALayer instanceMethodForSelector:@selector(actionForKey:)];
-      none = [CALayer methodForSelector:@selector(defaultActionForKey:)];
-      view = [NSClassFromString(@"UIView") instanceMethodForSelector:@selector(actionForLayer:forKey:)];
-    });
-    NSObject *d = (NSObject *)self.delegate;
-    if (self.actions || [self methodForSelector:@selector(actionForKey:)] != plain || [[self class] methodForSelector:@selector(defaultActionForKey:)] != none ||
-        ([d respondsToSelector:@selector(actionForLayer:forKey:)] && [d methodForSelector:@selector(actionForLayer:forKey:)] != view)) {
-      NSString *key = on ? kCAOnOrderIn : kCAOnOrderOut;
-      [[self actionForKey:key] runActionForKey:key object:self arguments:nil];
-    }
-  }
-  if (_subs.count) for (CALayer *l in [_subs copy]) if (l->_superlayer == self) [l simTellOrder:_ordered];
+  const BOOL changed = _ordered != on;
+  _ordered = on;
+  if (_subs.count) for (CALayer *l in [_subs copy]) if (l->_superlayer == self) [l simTellOrder:on];
+  if (!changed || _ordered != on || CATransaction.disableActions) return;
+  static IMP plain, none, view; static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    plain = [CALayer instanceMethodForSelector:@selector(actionForKey:)];
+    none = [CALayer methodForSelector:@selector(defaultActionForKey:)];
+    view = [NSClassFromString(@"UIView") instanceMethodForSelector:@selector(actionForLayer:forKey:)];
+  });
+  NSObject *d = (NSObject *)self.delegate;
+  if (!self.actions && [self methodForSelector:@selector(actionForKey:)] == plain && [[self class] methodForSelector:@selector(defaultActionForKey:)] == none &&
+      (![d respondsToSelector:@selector(actionForLayer:forKey:)] || [d methodForSelector:@selector(actionForLayer:forKey:)] == view)) return;
+  NSString *key = on ? kCAOnOrderIn : kCAOnOrderOut;
+  [[self actionForKey:key] runActionForKey:key object:self arguments:nil];
 }
 - (void)simCancelTree {
   [self removeAllAnimations];

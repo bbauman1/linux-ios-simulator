@@ -2773,7 +2773,14 @@ static void TestReplacedAnimations(void) {
 }
 @interface OrderedLayer : CALayer @property NSMutableArray *log; @end
 @implementation OrderedLayer
-- (id<CAAction>)actionForKey:(NSString *)e { if ([e hasPrefix:@"onOrder"]) [_log addObject:e]; return [super actionForKey:e]; }
+- (id<CAAction>)actionForKey:(NSString *)e { if ([e hasPrefix:@"onOrder"]) [_log addObject:self.name ? [NSString stringWithFormat:@"%@ %@", self.name, e] : e]; return [super actionForKey:e]; }
+@end
+@interface OrderedView : UIView @property NSMutableArray *log; @end
+@implementation OrderedView
+- (id<CAAction>)actionForLayer:(CALayer *)l forKey:(NSString *)e {
+  if ([e hasPrefix:@"onOrder"]) [_log addObject:[NSString stringWithFormat:@"%@ %d", e, self.window != nil]];
+  return [super actionForLayer:l forKey:e];
+}
 @end
 // Layers hear when they come on the screen and when they leave it, also as part of a tree.
 static void TestOrderActions(void) {
@@ -2789,6 +2796,24 @@ static void TestOrderActions(void) {
   CHECK(([l.log isEqual:@[ kCAOnOrderIn, kCAOnOrderOut ]]), "%@", l.log);
   [holder removeFromSuperlayer]; [holder addSublayer:l];
   CHECK(l.log.count == 2, "%@", l.log);
+  // Children first, out and then in for a move, and nothing while actions are off.
+  OrderedLayer *top = [OrderedLayer layer], *low = [OrderedLayer layer]; NSMutableArray *log = top.log = low.log = [NSMutableArray new];
+  top.name = @"top"; low.name = @"low"; [top addSublayer:low];
+  top.hidden = YES;
+  [w.layer addSublayer:top];
+  CHECK(([log isEqual:@[ @"low onOrderIn", @"top onOrderIn" ]]), "%@", log);
+  [log removeAllObjects];
+  CALayer *other = [CALayer layer]; [w.layer addSublayer:other]; [other addSublayer:top];
+  CHECK(([log isEqual:@[ @"low onOrderOut", @"top onOrderOut", @"low onOrderIn", @"top onOrderIn" ]]), "%@", log);
+  [top removeFromSuperlayer]; [log removeAllObjects];
+  [CATransaction begin]; [CATransaction setDisableActions:YES]; [other addSublayer:top]; [CATransaction commit];
+  CHECK(!log.count, "%@", log);
+  [top removeFromSuperlayer];
+  CHECK(([log isEqual:@[ @"low onOrderOut", @"top onOrderOut" ]]), "%@", log);
+  // A view is told out while it still has its window, and in before it has one.
+  OrderedView *ordered = [OrderedView new]; ordered.log = [NSMutableArray new];
+  [w addSubview:ordered]; [ordered removeFromSuperview];
+  CHECK(([ordered.log isEqual:@[ @"onOrderIn 0", @"onOrderOut 1" ]]), "%@", ordered.log);
   // The action it gets runs.
   CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"]; a.fromValue = @0; a.duration = 0.3;
   l.actions = @{kCAOnOrderIn : a};
