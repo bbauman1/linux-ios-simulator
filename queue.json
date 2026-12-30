@@ -20,6 +20,13 @@
    "sha": "b5be3a7db22b33c820243ff1d35e39109e897d28",
    "title": "Soft edges under bars of any height, and disabled glass buttons",
    "since": 1798631121.0063365
+  },
+  {
+   "pr": 371,
+   "branch": "xcode-build/spritekit",
+   "sha": "5ea39cfdff93363edf0c1d406ebcaa07d13d00fd",
+   "title": "Names, fixes and project files for 92 more open source projects",
+   "since": 1798631145.557562
   }
  ],
  "refused": {},
