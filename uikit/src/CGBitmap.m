@@ -7,7 +7,7 @@ static void Release(const void *p) { if (p) { id o = (__bridge_transfer id)p; (v
 
 #pragma mark Colour spaces
 
-@interface SIMCGColorSpace : NSObject { @public CGColorSpaceModel _model; bool _p3; NSString *_name; id _base; }
+@interface SIMCGColorSpace : NSObject { @public CGColorSpaceModel _model; bool _p3; NSString *_name; id _base, _more; size_t _count; void (^_toSRGB)(const CGFloat *, CGFloat *); }
 @end
 @implementation SIMCGColorSpace
 SIM_TYPE_ID(SIMTypeColorSpace)
@@ -32,6 +32,12 @@ CGColorSpaceRef CGColorSpaceCreatePattern(CGColorSpaceRef base) {
   if (base) ((SIMCGColorSpace *)Retain(s))->_base = Retain(base);
   return s;
 }
+CGColorSpaceRef SIMColorSpaceCreate(CGColorSpaceModel m, size_t count, NSString *name, id more, void (^toSRGB)(const CGFloat *, CGFloat *)) {
+  SIMCGColorSpace *s = [SIMCGColorSpace new];
+  s->_model = m; s->_count = count; s->_name = [name copy]; s->_more = more; s->_toSRGB = [toSRGB copy];
+  return REF(CGColorSpaceRef, s);
+}
+id SIMColorSpaceGetMore(CGColorSpaceRef s) { return s ? ((SIMCGColorSpace *)Retain(s))->_more : nil; }
 CGColorSpaceRef CGColorSpaceGetBaseColorSpace(CGColorSpaceRef s) { return s ? (__bridge CGColorSpaceRef)((SIMCGColorSpace *)Retain(s))->_base : NULL; }
 NSString *CGColorSpaceGetName(CGColorSpaceRef s) { return s ? ((SIMCGColorSpace *)Retain(s))->_name : nil; }
 CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef s) { return s ? REF(CGColorSpaceRef, Retain(s)) : NULL; }
@@ -47,10 +53,13 @@ static CGColorRef FromP3(const CGFloat *k) {
 }
 size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef s) {
   if (!s) return 0;
+  if (((SIMCGColorSpace *)Retain(s))->_count) return ((SIMCGColorSpace *)Retain(s))->_count;
   return CGColorSpaceGetModel(s) == kCGColorSpaceModelMonochrome ? 1 : 3;
 }
 CGColorRef CGColorCreate(CGColorSpaceRef s, const CGFloat *k) {
   if (!s || !k) return NULL;
+  void (^toSRGB)(const CGFloat *, CGFloat *) = ((SIMCGColorSpace *)Retain(s))->_toSRGB;
+  if (toSRGB) { CGFloat out[4] = {0, 0, 0, 1}; toSRGB(k, out); return CGColorCreateSRGB(out[0], out[1], out[2], out[3]); }
   return CGColorSpaceGetModel(s) == kCGColorSpaceModelMonochrome ? CGColorCreateSRGB(k[0], k[0], k[0], k[1]) : IsP3(s) ? FromP3(k) : CGColorCreateSRGB(k[0], k[1], k[2], k[3]);
 }
 static CGColorSpaceRef RGB(void) {

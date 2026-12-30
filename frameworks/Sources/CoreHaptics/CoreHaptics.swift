@@ -82,6 +82,21 @@ public final class CHHapticPattern: NSObject {
     public let duration: TimeInterval
     public init(events: [CHHapticEvent], parameters: [CHHapticDynamicParameter]) throws { duration = events.map { $0.relativeTime + $0.duration }.max() ?? 0 }
     public init(events: [CHHapticEvent], parameterCurves: [CHHapticParameterCurve]) throws { duration = events.map { $0.relativeTime + $0.duration }.max() ?? 0 }
+    public init(dictionary: [Key: Any]) throws {
+        guard let pattern = dictionary[.pattern] as? [[Key: Any]] else { throw CHHapticError(.invalidPatternDictionary) }
+        let number = { (value: Any?) in (value as? NSNumber)?.doubleValue ?? value as? Double ?? 0 }
+        duration = pattern.compactMap { $0[.event] as? [Key: Any] }.map { number($0[.time]) + number($0[.eventDuration]) }.max() ?? 0
+    }
+    /// From an AHAP file.
+    public convenience init(contentsOf url: URL) throws {
+        func keyed(_ value: Any) -> Any {
+            if let all = value as? [String: Any] { return Dictionary(uniqueKeysWithValues: all.map { (Key(rawValue: $0.key), keyed($0.value)) }) }
+            return (value as? [Any])?.map(keyed) ?? value
+        }
+        guard let file = keyed(try JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [Key: Any] else { throw CHHapticError(.invalidPatternData) }
+        let pattern = (file[.pattern] as? [Any])?.compactMap { $0 as? [Key: Any] }
+        try self.init(dictionary: file.merging(pattern.map { [.pattern: $0] } ?? [:]) { $1 })
+    }
 }
 public let CHHapticTimeImmediate: TimeInterval = 0
 public protocol CHHapticPatternPlayer: AnyObject {

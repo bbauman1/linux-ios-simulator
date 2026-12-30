@@ -57,6 +57,10 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   if ((self = [super initWithFrame:f])) { _targets = [NSMutableArray new]; _enabled = YES; }
   return self;
 }
+- (instancetype)initWithFrame:(CGRect)f primaryAction:(UIAction *)a { if ((self = [self initWithFrame:f])) [self simPrimary:a]; return self; }
+- (void)simPrimary:(UIAction *)a { if (a) [self addAction:a forControlEvents:UIControlEventPrimaryActionTriggered]; }
+// What a control with a value does first of all is change it.
+- (void)simValueChanged { [self sendActionsForControlEvents:UIControlEventValueChanged]; [self sendActionsForControlEvents:UIControlEventPrimaryActionTriggered]; }
 - (UIControlState)state {
   return (_highlighted ? UIControlStateHighlighted : 0) | (_enabled ? 0 : UIControlStateDisabled) | (_selected ? UIControlStateSelected : 0);
 }

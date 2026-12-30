@@ -27,6 +27,10 @@ typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideOffset, GuideSafeArea, GuideM
 @property(nonatomic) CGRect layoutFrame;
 @end
 
+@interface UIView (SIMGuideFrames)
+- (CGRect)simGuideFrame:(GuideKind)kind or:(CGRect)solved;
+@end
+
 @interface NSLayoutConstraint () {
   SIM_SWIFT_HALF
  @public
@@ -530,6 +534,8 @@ static NSLayoutDimension *Between(NSLayoutAnchor *a, NSLayoutAnchor *b, BOOL sid
   Y(bottomAnchor, NSLayoutAttributeBottom) Y(centerYAnchor, NSLayoutAttributeCenterY) D(widthAnchor, NSLayoutAttributeWidth) D(heightAnchor, NSLayoutAttributeHeight)
 
 @implementation UILayoutGuide { SIM_SWIFT_HALF }
+// The view's own guides follow its size and insets right away, also in the first viewWillLayoutSubviews.
+- (CGRect)layoutFrame { UIView *v = _owningView; return v ? [v simGuideFrame:_simKind or:_layoutFrame] : _layoutFrame; }
 - (instancetype)init { if ((self = [super init])) _identifier = @""; return self; }
 ANCHORS
 @end
@@ -625,6 +631,21 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   [s->_guides addObject:g];
   return g;
 }
+@end
+@implementation UIView (SIMGuideFrames)
+- (CGRect)simGuideFrame:(GuideKind)k or:(CGRect)solved {
+  UIEdgeInsets i;
+  switch (k) {
+    case GuideSafeArea: i = self.safeAreaInsets; break;
+    case GuideMargins: case GuideReadable: i = self.simEffectiveMargins; break;
+    default: return solved;
+  }
+  CGRect b = self.bounds;
+  if (k == GuideReadable) { CGFloat more = MAX(0, (b.size.width - i.left - i.right - SIMReadableWidth()) / 2); i.left += more; i.right += more; }
+  return CGRectMake(b.origin.x + i.left, b.origin.y + i.top, MAX(0, b.size.width - i.left - i.right), MAX(0, b.size.height - i.top - i.bottom));
+}
+@end
+@implementation UIView (SIMGuides)
 - (UILayoutGuide *)safeAreaLayoutGuide { return [self simGuide:GuideSafeArea name:@"UIViewSafeAreaLayoutGuide"]; }
 - (UIKeyboardLayoutGuide *)keyboardLayoutGuide { SIMFollowKeyboard(self); return (UIKeyboardLayoutGuide *)[self simGuide:GuideKeyboard name:@"UIKeyboardLayoutGuide"]; }
 - (UILayoutGuide *)layoutMarginsGuide { return [self simGuide:GuideMargins name:@"UIViewLayoutMarginsGuide"]; }

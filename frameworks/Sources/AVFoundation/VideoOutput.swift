@@ -63,7 +63,7 @@ open class AVPlayerItemVideoOutput: AVPlayerItemOutput, @unchecked Sendable {
     } else {
       // As stored: an app turns the picture itself, with the track's preferredTransform.
       let (w, h) = size ?? (Int(video.size.width), Int(video.size.height)), kind = self.kind
-      frames = Frames(url, from: start, w, h, rate: video.rate > 0 ? video.rate : 30, kind, turned: false) { data, _ in kind.buffer(data, w, h) }
+      frames = Frames(url, from: start, w, h, rate: video.rate > 0 ? video.rate : 30, kind, video.colors, turned: false) { data, _ in kind.buffer(data, w, h, video.colors) }
     }
     if flushed, let held { let d = _Sent(held); (queue ?? .main).async { d.value.outputSequenceWasFlushed(self) } }
     return frames

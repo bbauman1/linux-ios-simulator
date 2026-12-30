@@ -26,6 +26,9 @@ typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
   UIControlContentVerticalAlignmentCenter, UIControlContentVerticalAlignmentTop, UIControlContentVerticalAlignmentBottom, UIControlContentVerticalAlignmentFill,
 };
 @interface UIControl : UIView <UIContextMenuInteractionDelegate>
+- (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
+/// The action runs when a button is tapped, and when the person changes the value of another control.
+- (instancetype)initWithFrame:(CGRect)frame primaryAction:(nullable UIAction *)action;
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @property(nonatomic, getter=isSelected) BOOL selected;
 @property(nonatomic, getter=isHighlighted) BOOL highlighted;
