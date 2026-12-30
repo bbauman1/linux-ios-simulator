@@ -27,7 +27,7 @@ open class PHPhotoLibrary: NSObject, @unchecked Sendable {
   private static let only = PHPhotoLibrary()
   open class func shared() -> PHPhotoLibrary { only }
 }
-public struct PHPickerCapabilities: OptionSet, Sendable {
+public struct PHPickerCapabilities: OptionSet, Hashable, Sendable {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let search = Self(rawValue: 1), stagingArea = Self(rawValue: 2), collectionNavigation = Self(rawValue: 4), selectionActions = Self(rawValue: 8), sensitivityAnalysisIntervention = Self(rawValue: 16)

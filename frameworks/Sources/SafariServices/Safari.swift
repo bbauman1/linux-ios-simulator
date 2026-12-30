@@ -1,6 +1,8 @@
 import Foundation
 @_exported import UIKit
-// Safari's page inside an app. There is no web browser here, so the page shows its address instead of its content.
+import FoundationNetworking
+import WebKit
+// Safari's page inside an app: a web view between Safari's bars. Without a browser on the computer, the web view says so.
 
 @MainActor @preconcurrency public protocol SFSafariViewControllerDelegate: NSObjectProtocol {
   func safariViewControllerDidFinish(_ controller: SFSafariViewController)
@@ -43,7 +45,23 @@ extension SFSafariViewControllerDelegate {
   open var preferredControlTintColor: UIColor? { didSet { color() } }
   open var dismissButtonStyle = DismissButtonStyle.done { didSet { if isViewLoaded { fill() } } }
   private let url: URL
-  private let bar = UINavigationBar(), item = UINavigationItem(), tools = UIToolbar(), note = UILabel()
+  private let bar = UINavigationBar(), item = UINavigationItem(), tools = UIToolbar(), web = WKWebView(), listener = Listener()
+  private let back = UIBarButtonItem(image: UIImage(systemName: "chevron.backward"), style: .plain, target: nil, action: nil), forward = UIBarButtonItem(image: UIImage(systemName: "chevron.forward"), style: .plain, target: nil, action: nil)
+  private var watches: [NSKeyValueObservation] = []
+  private final class Listener: NSObject, WKNavigationDelegate, WKUIDelegate {
+    weak var page: SFSafariViewController?
+    func webView(_ webView: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!) { if let page, !page.hasLoaded, let u = webView.url { page.delegate?.safariViewController(page, initialLoadDidRedirectTo: u) } }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { page?.loaded(true) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { page?.loaded(false) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { page?.loaded(false) }
+    // Links to a new window open in the same page, and those for other apps leave this one
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { webView.load(navigationAction.request); return nil }
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+      let u = navigationAction.request.url, isWeb = ["http", "https", "about", "data", "blob"].contains(u?.scheme?.lowercased() ?? "about")
+      if !isWeb, let u { UIApplication.shared.open(u) }
+      decisionHandler(isWeb ? .allow : .cancel)
+    }
+  }
 
   public init(url: URL, configuration: Configuration) {
     // Apple's stops the app here too
@@ -65,48 +83,65 @@ extension SFSafariViewControllerDelegate {
     super.viewDidLoad()
     view.backgroundColor = .systemBackground
     bar.items = [item]
-    note.text = "Web pages are not shown in this simulator.\n\n\(url.absoluteString)"
-    note.numberOfLines = 0; note.textAlignment = .center; note.textColor = .secondaryLabel; note.font = .preferredFont(forTextStyle: .body)
+    listener.page = self; web.navigationDelegate = listener; web.uiDelegate = listener
+    web.allowsBackForwardNavigationGestures = true
     let guide = view.safeAreaLayoutGuide
-    for v in [note, bar, tools] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
+    for v in [web, bar, tools] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
     NSLayoutConstraint.activate([
       bar.topAnchor.constraint(equalTo: guide.topAnchor), bar.leadingAnchor.constraint(equalTo: view.leadingAnchor), bar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       tools.bottomAnchor.constraint(equalTo: guide.bottomAnchor), tools.leadingAnchor.constraint(equalTo: view.leadingAnchor), tools.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-      note.centerYAnchor.constraint(equalTo: guide.centerYAnchor), note.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 32), note.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -32),
+web.topAnchor.constraint(equalTo: bar.bottomAnchor), web.bottomAnchor.constraint(equalTo: tools.topAnchor), web.leadingAnchor.constraint(equalTo: view.leadingAnchor), web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
     ])
     let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"), style: .plain, target: self, action: #selector(share))
     let browser = UIBarButtonItem(image: UIImage(systemName: "safari"), style: .plain, target: self, action: #selector(openInBrowser))
-    let back = UIBarButtonItem(image: UIImage(systemName: "chevron.backward"), style: .plain, target: nil, action: nil), forward = UIBarButtonItem(image: UIImage(systemName: "chevron.forward"), style: .plain, target: nil, action: nil)
     share.accessibilityLabel = "Share"; browser.accessibilityLabel = "Open in Safari"; back.accessibilityLabel = "Back"; forward.accessibilityLabel = "Forward"
+    back.target = self; back.action = #selector(goBack); forward.target = self; forward.action = #selector(goForward)
     back.isEnabled = false; forward.isEnabled = false
+    watches = [
+      web.observe(\.canGoBack) { [weak self] w, _ in MainActor.assumeIsolated { self?.back.isEnabled = w.canGoBack } },
+      web.observe(\.canGoForward) { [weak self] w, _ in MainActor.assumeIsolated { self?.forward.isEnabled = w.canGoForward } },
+      web.observe(\.url) { [weak self] _, _ in MainActor.assumeIsolated { self?.fillTitle() } },
+    ]
     tools.items = [back, .flexibleSpace(), forward, .flexibleSpace(), share, .flexibleSpace(), browser]
     fill(); color()
   }
   private func fill() {
-    item.title = url.host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 }
+    fillTitle()
+    let again = UIBarButtonItem(barButtonSystemItem: .refresh, target: self, action: #selector(reload)); again.accessibilityLabel = "Reload"
+    item.rightBarButtonItem = again
     item.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: dismissButtonStyle == .done ? .done : dismissButtonStyle == .close ? .close : .cancel, target: self, action: #selector(finish))
   }
+  private var current: URL { web.url ?? url }
+  private func fillTitle() { item.title = current.host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } }
   private func color() {
     guard isViewLoaded else { return }
     bar.barTintColor = preferredBarTintColor; tools.barTintColor = preferredBarTintColor
     bar.tintColor = preferredControlTintColor; tools.tintColor = preferredControlTintColor
   }
-  private var hasLoaded = false
+  private var hasStarted = false, hasLoaded = false
   open override func viewDidAppear(_ animated: Bool) {
     super.viewDidAppear(animated)
+    guard !hasStarted else { return }
+    hasStarted = true
+    web.load(URLRequest(url: url))
+  }
+  private func loaded(_ ok: Bool) {
     guard !hasLoaded else { return }
     hasLoaded = true
-    delegate?.safariViewController(self, didCompleteInitialLoad: false)
+    delegate?.safariViewController(self, didCompleteInitialLoad: ok)
   }
   @objc private func finish() {
     let delegate = delegate
     if let nav = navigationController, nav.viewControllers.first !== self { nav.popViewController(animated: true) } else { dismiss(animated: true) }
     delegate?.safariViewControllerDidFinish(self)
   }
-  @objc private func openInBrowser() { delegate?.safariViewControllerWillOpenInBrowser(self); UIApplication.shared.open(url) }
+  @objc private func openInBrowser() { delegate?.safariViewControllerWillOpenInBrowser(self); UIApplication.shared.open(current) }
+  @objc private func goBack() { web.goBack() }
+  @objc private func goForward() { web.goForward() }
+  @objc private func reload() { web.reload() }
   @objc private func share() {
-    let sheet = UIActivityViewController(activityItems: [url], applicationActivities: delegate?.safariViewController(self, activityItemsFor: url, title: nil))
-    sheet.excludedActivityTypes = delegate?.safariViewController(self, excludedActivityTypesFor: url, title: nil)
+    let sheet = UIActivityViewController(activityItems: [current], applicationActivities: delegate?.safariViewController(self, activityItemsFor: current, title: web.title))
+    sheet.excludedActivityTypes = delegate?.safariViewController(self, excludedActivityTypesFor: current, title: web.title)
     present(sheet, animated: true)
   }
 }

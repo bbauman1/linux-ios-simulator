@@ -46,7 +46,7 @@ The install downloads about 230 MB and usually takes about a minute. Run the sam
 
 Some do. We tried nine open source apps without changing them, and five build and open. A small app that uses common parts of
 SwiftUI or UIKit has the best chance. If something is missing, the build lists it, and you can leave that code out for tapsim only.
-Apps that mix Swift with Objective-C, or that use WebKit, maps, the camera or prebuilt binary frameworks, don't work.
+Apps that mix Swift with Objective-C, or that use maps, the camera or prebuilt binary frameworks, don't work.
 Widgets and other extensions are skipped. [What works](#what-works) has more.
 
 ## Use

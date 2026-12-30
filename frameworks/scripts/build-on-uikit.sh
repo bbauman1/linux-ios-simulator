@@ -18,12 +18,15 @@ module() {  # name, extra flags
     -Xfrontend -disable-cross-import-overlays "$@" "${files[@]}"
 }
 # In order: a module comes after the ones that it imports. A file that needs SwiftUI and UIKit together imports _SwiftUI_UIKit itself.
+module WebKit
 module SafariServices
 module QuickLook
 module MessageUI
 module QuartzCore
 module AVFoundation
 module AVKit
+module Photos
+module PhotosUI
 module MediaPlayer
 module AuthenticationServices
 module LinkPresentation
