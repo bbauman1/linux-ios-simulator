@@ -53,6 +53,10 @@ without a GPU, take 7 to 11 ms for menus, 17 for submenus, 21 to 24 for context 
 change height, and 16 to 28 for alerts and dialogs (medians). To repeat it, run `scripts/run-app.sh` with
 `CONFIGURATION=release SIM_RECORD=60 SIM_ANIMATION_TIMES=1 SIM_IOS=27`.
 
+On an iPad (`--device ipad-pro-11`), split views with their floating columns, inspectors, sheets, popovers, the row of tabs at the
+top, menus in bars, lists and forms are fitted to Apple's iOS 18.0 pictures of test app 24, upright and light: usually 0.2 to 0.8% of
+a page's pixels differ visibly. Not compared yet: landscape, the sidebar of tabs, split screen sizes and the iOS 27 look.
+
 ## How it is put together
 
 | Folder in `Sources/` | Contents |

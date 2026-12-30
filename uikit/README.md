@@ -100,7 +100,11 @@ Each of these has a test in `tests/main.m`:
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
 - `preferredTransition`, with the zoom of iOS 18 for pushed and presented pages, which can be pulled back into the view they came
   from. Its motion is from memory of iOS, not measured, and `dimmingVisualEffect` is not shown
-- The "More" tab for a sixth page, tab groups, hidden tabs and `compactTabIdentifiers`. Tabs can't be rearranged, and there is no sidebar
+- The "More" tab for a sixth page, tab groups, hidden tabs and `compactTabIdentifiers`. Tabs can't be rearranged. On an iPad the tabs are a row at the top
+  that can become a sidebar, whose look is a guess
+- On an iPad: split views with two or three columns, beside or over the page, in the classic and the column styles, sidebar lists, sheets,
+  popovers, toolbars and the search field in the bar. Fitted to Apple's iOS 18.0 pictures of `24-pad-uikit`, upright and light: usually less than
+  1% of a page's pixels differ visibly. Landscape and the iOS 27 look are not compared yet
 - `UIFindInteraction` with find and replace in text views, `UIPasteControl`, `UIFontPickerViewController` (with this machine's fonts)
   and letters beside a collection view. The looks are from memory of iOS
 - Printed pages: `UIPrintPageRenderer` with formatters for HTML, text and views lays out and draws pages, which is how apps turn
@@ -154,7 +158,7 @@ Each of these has a test in `tests/main.m`:
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
   attributes. Checked against the formulas, not against Apple's simulator. Snap speed, noise fields and the scale of
   `frictionTorque` are guesses
-- Margins that follow the safe area and the superview, or not, and a readable width of at most 672 points (from memory of iOS) on wide views
+- Margins that follow the safe area and the superview, or not, and a readable width of at most 672 points on wide views (664 on an 11-inch iPad, measured)
 - Whole weeks in `UICalendarView`
 - `UIActionSheet` and `UIUserNotificationSettings` for older apps. The settings are granted without a question. Tool tips and pointer
   accessories are kept but never shown
