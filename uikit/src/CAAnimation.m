@@ -303,7 +303,7 @@ static SrFillMode Fill(NSString *m) {
 static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval inherited, SrLayerProperty as) {
   SrLayer *l = layer.srLayer;
   SIMKey k;
-  if (!KeyNamed(PathOf(p), &k) && !FilterKey(layer, PathOf(p), &k)) { NSLog(@"Core Animation: can't animate \"%@\"", p.keyPath); return NULL; }
+  if (!KeyNamed(PathOf(p), &k) && !FilterKey(layer, PathOf(p), &k)) return NULL;  // one of the app's own, see simPutOwnInto:
   CFTimeInterval d = DurationOf(p, inherited);
   double shown[kMax] = {0}, model[kMax] = {0};
   int n = 0;
