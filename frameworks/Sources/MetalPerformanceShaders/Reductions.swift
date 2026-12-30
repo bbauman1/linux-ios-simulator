@@ -75,6 +75,7 @@ extension Tensor { func inside(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 &&
 /// Adds pixels and channels around the source, as `edgeMode` says.
 public final class MPSNNPad: MPSCNNKernel {
   public var paddingSizeBefore: MPSImageCoordinate, paddingSizeAfter: MPSImageCoordinate, fillValue: Float = 0
+  override func note(_ t: MPSNNGradientState, _ s: MPSImage, _ d: MPSImage) { super.note(t, s, d); let a = paddingSizeBefore; t.offsets = [MPSOffset(x: a.x, y: a.y, z: a.channel)] }
   private let fills: [Float]
   public init(device: any MTLDevice, paddingSizeBefore: MPSImageCoordinate, paddingSizeAfter: MPSImageCoordinate, fillValueArray d: Data?) {
     self.paddingSizeBefore = paddingSizeBefore; self.paddingSizeAfter = paddingSizeAfter
@@ -192,13 +193,20 @@ public final class MPSNNGramMatrixCalculation: MPSCNNKernel {
 public final class MPSCNNDropout: MPSCNNKernel {
   public let keepProbability: Float, seed: Int, maskStrideInPixels: MTLSize
   private var runs: UInt64 = 0
+  override func newState() -> MPSNNGradientState { MPSCNNDropoutGradientState(resources: nil) }
+  override func note(_ t: MPSNNGradientState, _ s: MPSImage, _ d: MPSImage) { super.note(t, s, d); (t as? MPSCNNDropoutGradientState)?.chance = chance(max(1, runs)) }
+  /// Says which numbers stay in a run.
+  private func chance(_ run: UInt64) -> @Sendable (Int, Int, Int) -> Bool {
+    let start = UInt64(bitPattern: Int64(seed)) &* 0x9e37_79b9_7f4a_7c15 &+ run, keep = keepProbability, step = (max(1, maskStrideInPixels.width), max(1, maskStrideInPixels.height), max(1, maskStrideInPixels.depth))
+    return { x, y, c in
+      var h = start; for k in [x / step.0, y / step.1, c / step.2] { h = (h ^ UInt64(k)) &* 0xbf58_476d_1ce4_e5b9; h ^= h >> 29 }; h = h &* 0x94d0_49bb_1331_11eb; h ^= h >> 32
+      return Float(h & 0xff_ffff) / 0x1p24 < keep
+    }
+  }
   public init(device: any MTLDevice, keepProbability: Float, seed: Int, maskStrideInPixels: MTLSize) { self.keepProbability = keepProbability; self.seed = seed; self.maskStrideInPixels = maskStrideInPixels; super.init(device: device) }
   override var layer: Layer {
-    runs += 1; let start = UInt64(bitPattern: Int64(seed)) &* 0x9e37_79b9_7f4a_7c15 &+ runs, keep = keepProbability, step = (max(1, maskStrideInPixels.width), max(1, maskStrideInPixels.height), max(1, maskStrideInPixels.depth))
-    return { s, f in Tensor(f.width, f.height, s.channels) { y, to in for x in 0..<f.width where s.inside(x + f.x, y + f.y) { for c in 0..<s.channels {
-      var h = start; for k in [x / step.0, y / step.1, c / step.2] { h = (h ^ UInt64(k)) &* 0xbf58_476d_1ce4_e5b9; h ^= h >> 29 }; h = h &* 0x94d0_49bb_1331_11eb; h ^= h >> 32
-      if Float(h & 0xff_ffff) / 0x1p24 < keep { to[x * s.channels + c] = s[x + f.x, y + f.y, c] / keep }
-    } } } }
+    runs += 1; let stays = chance(runs), keep = keepProbability
+    return { s, f in Tensor(f.width, f.height, s.channels) { y, to in for x in 0..<f.width where s.inside(x + f.x, y + f.y) { for c in 0..<s.channels where stays(x, y, c) { to[x * s.channels + c] = s[x + f.x, y + f.y, c] / keep } } } }
   }
 }
 public protocol MPSCNNGroupNormalizationDataSource: NSObjectProtocol {
@@ -208,21 +216,31 @@ public protocol MPSCNNGroupNormalizationDataSource: NSObjectProtocol {
   func beta() -> UnsafeMutablePointer<Float>?
   func label() -> String?
   func epsilon() -> Float
+  func updateGammaAndBeta(withGroupNormalizationStateBatch groupNormalizationStateBatch: [MPSCNNGroupNormalizationGradientState]) -> Bool
+  func updateGammaAndBeta(with commandBuffer: any MTLCommandBuffer, groupNormalizationStateBatch: [MPSCNNGroupNormalizationGradientState]) -> MPSCNNNormalizationGammaAndBetaState?
 }
-extension MPSCNNGroupNormalizationDataSource { public func epsilon() -> Float { .ulpOfOne } }
+extension MPSCNNGroupNormalizationDataSource {
+  public func epsilon() -> Float { .ulpOfOne }
+  public func updateGammaAndBeta(withGroupNormalizationStateBatch groupNormalizationStateBatch: [MPSCNNGroupNormalizationGradientState]) -> Bool { false }
+  public func updateGammaAndBeta(with commandBuffer: any MTLCommandBuffer, groupNormalizationStateBatch: [MPSCNNGroupNormalizationGradientState]) -> MPSCNNNormalizationGammaAndBetaState? { nil }
+}
 /// Every group of channels gets the mean 0 and the spread 1, in each picture by itself.
 public final class MPSCNNGroupNormalization: MPSCNNKernel {
   public private(set) var dataSource: any MPSCNNGroupNormalizationDataSource
   public var epsilon: Float
-  private var gamma: [Float] = [], beta: [Float] = []
+  let box = NormalBox()
+  public func reloadGammaAndBeta(with b: any MTLCommandBuffer, gammaAndBetaState t: MPSCNNNormalizationGammaAndBetaState) { t.load(b, box) }
+  override func newState() -> MPSNNGradientState { MPSCNNGroupNormalizationGradientState(self) }
+  override public func resultState(sourceImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSCNNGroupNormalizationGradientState? { super.resultState(sourceImage: s, sourceStates: sourceStates, destinationImage: d) as? MPSCNNGroupNormalizationGradientState }
+  override public func temporaryResultState(commandBuffer: any MTLCommandBuffer, sourceImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSCNNGroupNormalizationGradientState? { super.temporaryResultState(commandBuffer: commandBuffer, sourceImage: s, sourceStates: sourceStates, destinationImage: d) as? MPSCNNGroupNormalizationGradientState }
   public init(device: any MTLDevice, dataSource s: any MPSCNNGroupNormalizationDataSource) { dataSource = s; epsilon = s.epsilon(); super.init(device: device); reloadGammaAndBetaFromDataSource() }
   public func reloadGammaAndBetaFromDataSource() {
     let n = dataSource.numberOfFeatureChannels; func all(_ p: UnsafeMutablePointer<Float>?, _ other: Float) -> [Float] { p.map { Array(UnsafeBufferPointer(start: $0, count: n)) } ?? Array(repeating: other, count: n) }
-    gamma = all(dataSource.gamma(), 1); beta = all(dataSource.beta(), 0)
+    box.gamma = all(dataSource.gamma(), 1); box.beta = all(dataSource.beta(), 0)
   }
   override var layer: Layer {
-    let g = gamma, b = beta, e = epsilon, groups = max(1, dataSource.numberOfGroups)
-    return { s, f in
+    let box = box, e = epsilon, groups = max(1, dataSource.numberOfGroups)
+    return { s, f in let g = box.gamma, b = box.beta
       let n = s.channels, size = max(1, n / groups), all = (n + size - 1) / size; var mean = [Float](repeating: 0, count: all), spread = mean, count = mean
       for i in 0..<s.data.count { mean[i % n / size] += s.data[i]; count[i % n / size] += 1 }
       for k in 0..<all { mean[k] /= max(1, count[k]) }

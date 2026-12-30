@@ -662,9 +662,10 @@ import Foundation
             } else { for part in symbol.parts { draw(part.path, drawing.layers[min(part.level, drawing.layers.count - 1)]) } }
         case .system(let request):
             var symbol = Symbols.lookup(request)
-            func outline(_ layer: Int32) -> OpaquePointer {
+            if let value = request.value { sim_symbol_set_value(&symbol, value) }
+            func outline(_ layer: Int32, isOff: Bool = false) -> OpaquePointer {
               let path = sr_path_create()!
-              sim_symbol_visit(&symbol, layer, { path, element, p in
+              (isOff ? sim_symbol_visit_off : sim_symbol_visit)(&symbol, layer, { path, element, p in
                 let path = OpaquePointer(path)
                 switch element {
                 case 0: sr_path_move(path, p![0].x, p![0].y)
@@ -688,10 +689,16 @@ import Foundation
             // The layer behind comes first.
             let count = drawing.layers.isEmpty ? 1 : Int(symbol.layer_count)
             for layer in (0..<count).reversed() {
-                let path = outline(count == 1 ? -1 : Int32(layer)), paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(layer, drawing.layers.count - 1)]
-                sr_context_set_fill_color(context, paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1))
-                sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
-                sr_release(UnsafeMutableRawPointer(path))
+                let paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(layer, drawing.layers.count - 1)]
+                var color = paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1)
+                // The parts that a variable value leaves off stay visible faintly.
+                for isOff in request.value != nil && symbol.variable_steps > 0 ? [false, true] : [false] {
+                    let path = outline(count == 1 ? -1 : Int32(layer), isOff: isOff)
+                    if isOff { color.a *= SIM_SYMBOL_OFF_OPACITY }
+                    sr_context_set_fill_color(context, color)
+                    sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
+                    sr_release(UnsafeMutableRawPointer(path))
+                }
             }
             if drawing.hasWhiteSign, !drawing.layers.isEmpty {
                 let path = outline(Int32(SIM_SYMBOL_BADGE_SIGN))

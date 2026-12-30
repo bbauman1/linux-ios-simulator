@@ -1,4 +1,7 @@
 import Foundation
+#if SIM_OBJC_RUNTIME
+@_exported import SimDarwin  // As on Apple's systems, where simd brings the C math functions along
+#endif
 
 // Functions for vectors of any size. The vectors themselves are Swift's own SIMD types.
 

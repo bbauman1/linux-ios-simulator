@@ -32,12 +32,12 @@ public struct FileDocumentReadConfiguration { public let contentType: UTType, fi
 public struct FileDocumentWriteConfiguration { public let contentType: UTType, existingFile: FileWrapper? }
 
 /// The name for a new file, with the ending of its type.
-private func fileName(_ name: String?, _ type: UTType) -> String {
+func fileName(_ name: String?, _ type: UTType) -> String {
     let name = name.flatMap { $0.isEmpty ? nil : $0 } ?? "Untitled"
     guard let ending = type.preferredFilenameExtension, UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: type) != true else { return name }
     return name + "." + ending
 }
-private struct FileEntry: Identifiable {
+struct FileEntry: Identifiable {
     let url: URL, isFolder: Bool, size: Int, date: Date?
     var id: String { url.path }
     var type: UTType? { isFolder ? .folder : UTType(filenameExtension: url.pathExtension) }
@@ -60,16 +60,18 @@ private struct FileEntry: Identifiable {
     }
 }
 /// What the panel is for. `finish` gets nothing when it is cancelled.
-private struct FilePanel: View {
-    enum Purpose { case open(types: [UTType], isMultiple: Bool), save(name: String), move }
+struct FilePanel: View {
+    enum Purpose { case open(types: [UTType], isMultiple: Bool), save(name: String), move, /** In an app for documents, which starts with its files. */ browse(types: [UTType]) }
     let purpose: Purpose, finish: ([URL]?) -> Void
     var body: some View { NavigationStack { FileFolder(folder: FileEntry.root, title: "On My iPhone", purpose: purpose, finish: finish) } }
 }
-private struct FileFolder: View {
+struct FileFolder: View {
     let folder: URL, title: String, purpose: FilePanel.Purpose, finish: ([URL]?) -> Void
     @State private var chosen: Set<String> = []
     private func isChoice(_ entry: FileEntry) -> Bool {
-        guard case .open(let types, _) = purpose, let type = entry.type else { return false }
+        let types: [UTType]
+        switch purpose { case .open(let all, _), .browse(let all): types = all; default: return false }
+        guard let type = entry.type else { return false }
         return types.contains { type.conforms(to: $0) }
     }
     private var isMultiple: Bool { if case .open(_, let many) = purpose { return many }; return false }
@@ -107,14 +109,14 @@ private struct FileFolder: View {
         .navigationTitle(Text(verbatim: title))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { finish(nil) } }
+            if case .browse = purpose {} else { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { finish(nil) } } }
             ToolbarItem(placement: .confirmationAction) {
                 switch purpose {
                 case .save(let name): Button("Save") { finish([folder.appendingPathComponent(name)]) }
                 case .move: Button("Move") { finish([folder]) }
                 case .open where isMultiple || picksFolders:
                     Button("Open") { finish(chosen.isEmpty ? [folder] : chosen.sorted().map { URL(fileURLWithPath: $0) }) }.disabled(chosen.isEmpty && !picksFolders)
-                case .open: EmptyView()
+                case .open, .browse: EmptyView()
                 }
             }
         }

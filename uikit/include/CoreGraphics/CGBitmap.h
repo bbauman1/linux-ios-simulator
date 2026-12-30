@@ -161,5 +161,39 @@ CG_EXTERN CGGradientRef _Nullable CGGradientRetain(CGGradientRef _Nullable g);
 CG_EXTERN void CGGradientRelease(CGGradientRef _Nullable g);
 CG_EXTERN void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint start, CGPoint end, CGGradientDrawingOptions options);
 CG_EXTERN void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint c0, CGFloat r0, CGPoint c1, CGFloat r1, CGGradientDrawingOptions options);
+
+#pragma mark Patterns and layers
+
+typedef struct SIM_BRIDGED CGPattern *CGPatternRef;
+typedef NS_ENUM(int32_t, CGPatternTiling) { kCGPatternTilingNoDistortion, kCGPatternTilingConstantSpacingMinimalDistortion, kCGPatternTilingConstantSpacing };
+typedef void (*CGPatternDrawPatternCallback)(void *_Nullable info, CGContextRef c);
+typedef void (*CGPatternReleaseInfoCallback)(void *_Nullable info);
+struct CGPatternCallbacks { unsigned int version; CGPatternDrawPatternCallback _Nullable drawPattern; CGPatternReleaseInfoCallback _Nullable releaseInfo; };
+typedef struct CGPatternCallbacks CGPatternCallbacks;
+CG_EXTERN unsigned long CGPatternGetTypeID(void);
+/// The spacing is always exact, whatever the tiling asks for.
+CG_EXTERN CGPatternRef _Nullable CGPatternCreate(void *_Nullable info, CGRect bounds, CGAffineTransform matrix, CGFloat xStep, CGFloat yStep, CGPatternTiling tiling, bool isColored,
+                                                 const CGPatternCallbacks *callbacks);
+CG_EXTERN CGPatternRef _Nullable CGPatternRetain(CGPatternRef _Nullable p);
+CG_EXTERN void CGPatternRelease(CGPatternRef _Nullable p);
+CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreatePattern(CGColorSpaceRef _Nullable base);
+CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceGetBaseColorSpace(CGColorSpaceRef _Nullable s);
+CG_EXTERN void CGContextSetFillColorSpace(CGContextRef c, CGColorSpaceRef _Nullable s);
+CG_EXTERN void CGContextSetStrokeColorSpace(CGContextRef c, CGColorSpaceRef _Nullable s);
+CG_EXTERN void CGContextSetFillColor(CGContextRef c, const CGFloat *_Nullable components);
+CG_EXTERN void CGContextSetStrokeColor(CGContextRef c, const CGFloat *_Nullable components);
+CG_EXTERN void CGContextSetFillPattern(CGContextRef c, CGPatternRef p, const CGFloat *components);
+CG_EXTERN void CGContextSetStrokePattern(CGContextRef c, CGPatternRef p, const CGFloat *components);
+CG_EXTERN void CGContextSetPatternPhase(CGContextRef c, CGSize phase);
+
+typedef struct SIM_BRIDGED CGLayer *CGLayerRef;
+CG_EXTERN unsigned long CGLayerGetTypeID(void);
+CG_EXTERN CGLayerRef _Nullable CGLayerCreateWithContext(CGContextRef c, CGSize size, NSDictionary *_Nullable auxiliaryInfo);
+CG_EXTERN CGLayerRef _Nullable CGLayerRetain(CGLayerRef _Nullable l);
+CG_EXTERN void CGLayerRelease(CGLayerRef _Nullable l);
+CG_EXTERN CGSize CGLayerGetSize(CGLayerRef l);
+CG_EXTERN CGContextRef _Nullable CGLayerGetContext(CGLayerRef l);
+CG_EXTERN void CGContextDrawLayerInRect(CGContextRef c, CGRect r, CGLayerRef l);
+CG_EXTERN void CGContextDrawLayerAtPoint(CGContextRef c, CGPoint p, CGLayerRef l);
 #pragma clang arc_cf_code_audited end
 NS_ASSUME_NONNULL_END

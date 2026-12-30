@@ -32,7 +32,7 @@ extension Data: _FoundationValue, @retroactive _ObjectiveCBridgeable {
   }
   public init?(_bridging source: NSData) {
     let n = Int(source.length)
-    if n == 0 { self.init() } else { self.init(bytes: source.bytes!, count: n) }
+    if n == 0 { self.init() } else { self.init(bytes: source.bytes, count: n) }
   }
   public init(referencing source: NSData) { self.init(_bridging: source)! }
   public static func _fromNil() -> Data { Data() }
@@ -155,10 +155,10 @@ extension Calendar: _FoundationValue, @retroactive _ObjectiveCBridgeable {
     return c
   }
   public init?(_bridging s: NSCalendar) {
-    let name = s.calendarIdentifier
+    let name = s.__calendarIdentifier
     self.init(identifier: Self.names.first { $0.1 == name }?.0 ?? .gregorian)
     locale = s.locale
-    if let zone = s.timeZone { timeZone = zone }
+    timeZone = s.timeZone
     firstWeekday = Int(s.firstWeekday); minimumDaysInFirstWeek = Int(s.minimumDaysInFirstWeek)
   }
 }

@@ -36,6 +36,7 @@ Not tested yet: frameworks built by other people, threads under load, arm64.
 
 Known gaps:
 - Foundation here is GNUstep's classes with swift-foundation's value types on top. `PersonNameComponents` isn't there as a Swift value yet.
+- Core Foundation has about 220 of its most used functions (`overlay/Foundation/CFFunctions.swift`). Its collections hold objects only. Sockets, streams and run loop sources are missing.
 - Bridging a collection copies it. Apple's doesn't.
 - Key-value observing or associated objects on a dispatch queue would break it. Dispatch sources for processes and Mach ports don't exist.
 - `os(iOS)` and `targetEnvironment(simulator)` are true only with `-Xfrontend -simulate-ios`. `os(Linux)` is false then.
