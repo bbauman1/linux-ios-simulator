@@ -14,7 +14,7 @@ import SimObjC
     }
 }
 /// A view that stands for an element of the accessibility tree and that nobody sees.
-public protocol _SIMAccessibilityRole: UIView { var _role: String { get } }
+public protocol _SIMAccessibilityRole: UIView { var _role: String { get }; /** Where a tap works, in the view's coordinates, if that isn't its middle */ var _activation: CGPoint? { get } }
 nonisolated(unsafe) private var _withRole: Set<_P> = []
 /// Moves a view that something other than UIKit lays out. A new place can mean another safe area, as at the end of a sheet's slide.
 @MainActor public func _simPlace(_ v: UIView, _ frame: CGRect) {
@@ -54,6 +54,8 @@ private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyTyp
     guard _withRole.insert(c).inserted else { return }
     let role: @convention(c) (_P, _P) -> _P? = { o, _ in (_live(o) as? any _SIMAccessibilityRole).map { v in _ns(MainActor.assumeIsolated { v._role }) } }
     so_add_method(c, so_sel("simAccessibilityRole"), unsafeBitCast(role, to: _P.self), "@@:", nil)
+    let point: @convention(c) (_P, _P) -> _P? = { o, _ in (_live(o) as? any _SIMAccessibilityRole).flatMap { v in MainActor.assumeIsolated { v._activation.map { _ns("{\($0.x), \($0.y)}") } } } }
+    so_add_method(c, so_sel("simActivation"), unsafeBitCast(point, to: _P.self), "@@:", nil)
 }
 @MainActor private var _launched: (() -> Void)?
 /// Starts UIKit with a delegate that exists already. `launched` runs once the app and its scene are ready, before they become active.
