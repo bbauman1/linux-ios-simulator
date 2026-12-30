@@ -94,6 +94,7 @@ public final class MPSNDArrayQuantizedMatrixMultiplication: MPSNDArrayMatrixMult
 
 public enum MPSCNNBinaryConvolutionFlags: UInt, Sendable { case none = 0, useBetaScaling }
 public enum MPSCNNBinaryConvolutionType: UInt, Sendable { case binaryWeights = 0, XNOR, AND }
+/// `scaleValue` changes nothing, as measured on Apple's simulator, and `useBetaScaling` only counts where the source turns into bits.
 /// Weights are bits: the source channels of a pixel fill whole 32-bit words, the first channel in the lowest bit. A bit stands
 /// for 1 or -1, and with `AND` for 1 or 0. `XNOR` and `AND` turn the source into bits too, after its scale and bias.
 open class MPSCNNBinaryConvolution: MPSCNNKernel {
@@ -101,7 +102,7 @@ open class MPSCNNBinaryConvolution: MPSCNNKernel {
   open var inputFeatureChannels: Int { descriptor.inputFeatureChannels }
   open var outputFeatureChannels: Int { descriptor.outputFeatureChannels }
   init(_ device: any MTLDevice, _ s: any MPSCNNConvolutionDataSource, _ ob: UnsafePointer<Float>?, _ os: UnsafePointer<Float>?, _ ib: UnsafePointer<Float>?, _ i: UnsafePointer<Float>?, _ scale: Float, _ t: MPSCNNBinaryConvolutionType, _ f: MPSCNNBinaryConvolutionFlags) {
-    let d = s.descriptor().copy() as! MPSCNNConvolutionDescriptor, ins = d.inputFeatureChannels, words = (ins + 31) / 32; descriptor = d; type = t; self.scale = scale; beta = f == .useBetaScaling
+    let d = s.descriptor().copy() as! MPSCNNConvolutionDescriptor, ins = d.inputFeatureChannels, words = (ins + 31) / 32; descriptor = d; type = t; self.scale = scale; beta = f == .useBetaScaling && t != .binaryWeights
     guard s.load() else { fatalError("the weights of \(s.label() ?? "\(Swift.type(of: s))") can't be loaded") }
     let p = UnsafeRawPointer(s.weights()), pixels = d.outputFeatureChannels * d.kernelHeight * d.kernelWidth, no: Float = t == .AND ? 0 : -1
     bits = (0..<pixels * ins).map { k in p.loadUnaligned(fromByteOffset: (k / ins * words + k % ins / 32) * 4, as: UInt32.self) >> UInt32(k % ins % 32) & 1 == 1 ? 1 : no }
@@ -117,10 +118,10 @@ open class MPSCNNBinaryConvolution: MPSCNNKernel {
     let sum = bits.withUnsafeBufferPointer { MPSCNNConvolution(device: device, convolutionDescriptor: d, kernelWeights: $0.baseAddress!, biasTerms: nil, flags: .none).convolve(neuron: false) }
     let ones = [Float](repeating: 1 / Float(bits.count / d.outputFeatureChannels), count: bits.count / d.outputFeatureChannels), one = d.copy() as! MPSCNNConvolutionDescriptor; one.outputFeatureChannels = 1
     let mean = ones.withUnsafeBufferPointer { MPSCNNConvolution(device: device, convolutionDescriptor: one, kernelWeights: $0.baseAddress!, biasTerms: nil, flags: .none).convolve(neuron: false) }
-    let bend = descriptor.neuronType() == .none ? nil : descriptor.fusedNeuronDescriptor.function, bias = outBias, times = outScale, ib = inBias, i = inScale, scale = scale, sign = type != .binaryWeights, no: Float = type == .AND ? 0 : -1, beta = beta
+    let bend = descriptor.neuronType() == .none ? nil : descriptor.fusedNeuronDescriptor.function, bias = outBias, times = outScale, ib = inBias, i = inScale, sign = type != .binaryWeights, no: Float = type == .AND ? 0 : -1, beta = beta
     return { s, f in
       let moved = ib == nil && i == nil ? s : s.map { v, c in v * (i?[c] ?? 1) + (ib?[c] ?? 0) }, r = sum(sign ? moved.map { v, _ in v >= 0 ? 1 : no } : moved, f), size = beta ? mean(moved.map { v, _ in abs(v) }, f) : nil, n = r.channels
-      return Tensor(r.width, r.height, n) { y, to in for x in 0..<r.width { for c in 0..<n { let v = r[x, y, c] * scale * (times?[c] ?? 1) * (size?[x, y, 0] ?? 1) + (bias?[c] ?? 0); to[x * n + c] = bend.map { $0(v, c) } ?? v } } }
+      return Tensor(r.width, r.height, n) { y, to in for x in 0..<r.width { for c in 0..<n { let v = r[x, y, c] * (times?[c] ?? 1) * (size?[x, y, 0] ?? 1) + (bias?[c] ?? 0); to[x * n + c] = bend.map { $0(v, c) } ?? v } } }
     }
   }
 }

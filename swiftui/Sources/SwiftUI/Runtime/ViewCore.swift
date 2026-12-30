@@ -44,7 +44,7 @@ final class TupleNode<T>: Node {
     override var children: [Node] { nodes }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        for (index, child) in (view as! TupleView<T>).views.enumerated() {
+        for (index, child) in apart({ (view as! TupleView<T>).views }).enumerated() {
             let node = reconcile(index < nodes.count ? nodes[index] : nil, child, env)
             if index < nodes.count { nodes[index] = node } else { nodes.append(node) }
         }
@@ -63,7 +63,7 @@ final class OptionalNode<Wrapped: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        if let wrapped = view as! Wrapped? {
+        if let wrapped = apart({ (view as! Wrapped?).map { $0 as any View } }) {
             child = reconcile(child, wrapped, env)
         } else {
             child?.unmount()
@@ -94,10 +94,13 @@ final class ConditionalNode<A: View, B: View>: Node {
             }
             child = reconcile(child, content, env)
         }
-        switch (view as! _ConditionalContent<A, B>).storage {
-        case .first(let content): show(content, first: true)
-        case .second(let content): show(content, first: false)
+        let (content, first): (any View, Bool) = apart {
+            switch (view as! _ConditionalContent<A, B>).storage {
+            case .first(let content): (content, true)
+            case .second(let content): (content, false)
+            }
         }
+        show(content, first: first)
     }
 }
 
@@ -139,7 +142,7 @@ final class ProxyNode: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, content(view), env)
+        child = reconcile(child, apart { content(view) }, env)
     }
 }
 
