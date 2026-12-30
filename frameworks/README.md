@@ -65,7 +65,7 @@ for another compiler.
 | AppTrackingTransparency, AdSupport | The answer to the question is yes, or no with `SIM_TRACKING=deny`. The identifier is all zeros, as in Apple's simulator | |
 | CoreTelephony, MetricKit | A device without a SIM card; reports that never come | |
 | PassKit | The types of a payment request | Paying: `canMakePayments()` is false. Reading passes, and the buttons and views |
-| WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
+| WidgetKit | `WidgetCenter`, timelines and families; widgets, Live Activities, Dynamic Island and controls compile as apps declare them | Showing them |
 | Accelerate | The common vector arithmetic of vDSP, box and tent blur, channel order and half floats of vImage. Plain loops, not tuned for speed | Everything else: FFT, BLAS, vForce, image scaling and conversion |
 | MusicKit | Songs, albums, artists, playlists and the rest from the JSON of Apple Music's API, `with(_:)`, search, suggestions, charts, recommendations, recently played and lookups with the app's own developer token, `ArtworkImage`. Access is denied and there is no subscription; `SIM_MUSIC=authorized` turns both on | Sound: a player keeps its queue, state and time, silently. The library is empty, filters are ignored |
 | CoreLocation | The device is at `SIM_LOCATION=<latitude>,<longitude>` until `tapsim set_location` moves it; without a place, access is denied when the app asks. Entering and leaving round regions. Distances follow the shape of the Earth. `CLGeocoder` finds places, addresses and cities, see [below](#places) | Headings, beacons, speed and course |
