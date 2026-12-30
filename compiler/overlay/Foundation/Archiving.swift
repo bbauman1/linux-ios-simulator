@@ -4,14 +4,61 @@ extension NSKeyedUnarchiver {
     guard data.starts(with: Array("bplist".utf8)) || data.starts(with: Array("<?xml".utf8)) else { throw CocoaError(.fileReadCorruptFile) }
     self.init(forReadingWith: data); requiresSecureCoding = true
   }
-  public class func unarchivedObject<T: NSObject & NSCoding>(ofClass type: T.Type, from data: Data) throws -> T? { try __unarchivedObject(of: type, from: data) as? T }
+  /// GNUstep's own versions of these ignore the classes and give no errors.
+  public class func unarchivedObject<T: NSObject & NSCoding>(ofClass type: T.Type, from data: Data) throws -> T? { try unarchivedObject(ofClasses: [type], from: data) as? T }
   public class func unarchivedObject(ofClasses classes: [AnyClass], from data: Data) throws -> Any? {
-    let all = NSMutableSet(); for type in classes { all.add(type) }
-    return try __unarchivedObject(ofClasses: all, from: data)
+    let reader = try NSKeyedUnarchiver(forReadingFrom: data); defer { reader.finishDecoding() }
+    guard let object = reader.decodeObject(forKey: NSKeyedArchiveRootObjectKey) else { return nil }
+    // Whoever asks for a list names the classes of what is in it too. Only the outermost object is checked here.
+    guard classes.contains(where: { (object as AnyObject).isKind(of: $0) }) else {
+      throw CocoaError(.coderReadCorrupt, userInfo: [NSDebugDescriptionErrorKey: "value for key '\(NSKeyedArchiveRootObjectKey)' was of unexpected class '\(type(of: object))'"])
+    }
+    return object
   }
   public class func unarchiveTopLevelObjectWithData(_ data: Data) throws -> Any? {
     let reader = try NSKeyedUnarchiver(forReadingFrom: data); reader.requiresSecureCoding = false
     defer { reader.finishDecoding() }
     return reader.decodeObject(forKey: "root")
   }
+}
+
+extension NSCoder {
+  public func decodeObject<T: NSObject & NSCoding>(of type: T.Type, forKey key: String) -> T? { (decodeObject(of: type as AnyClass, forKey: key) as AnyObject?) as? T }
+  public func decodeObject(of types: [AnyClass]?, forKey key: String) -> Any? { decodeObject(forKey: key).flatMap { object in types?.contains { (object as AnyObject).isKind(of: $0) } ?? true ? object : nil } }
+}
+
+/// The name under which the outermost object is stored
+public let NSKeyedArchiveRootObjectKey = "root"
+
+extension NSKeyedArchiver {
+  private static let store = AssociatedKey()
+  public convenience init(requiringSecureCoding: Bool) {
+    let data = NSMutableData()
+    self.init(forWritingWith: data); requiresSecureCoding = requiringSecureCoding
+    objc_setAssociatedObject(self, Self.store.address, data, .OBJC_ASSOCIATION_RETAIN)
+  }
+  /// What was archived. Asking for it ends the archive.
+  public var encodedData: Data {
+    guard let data = objc_getAssociatedObject(self, Self.store.address) as? NSMutableData else { return Data() }
+    if data.length == 0 { finishEncoding() }
+    return data as Data
+  }
+  public class func archivedData(withRootObject object: Any, requiringSecureCoding: Bool) throws -> Data {
+    if requiringSecureCoding, let kind = type(of: object as AnyObject) as? any NSCoding.Type, (kind as? any NSSecureCoding.Type)?.supportsSecureCoding == false {
+      throw CocoaError(.coderInvalidValue, userInfo: [NSDebugDescriptionErrorKey: "This decoder will only decode classes that adopt NSSecureCoding. Class '\(kind)' does not adopt it."])
+    }
+    let writer = NSKeyedArchiver(requiringSecureCoding: requiringSecureCoding)
+    writer.encode(object, forKey: NSKeyedArchiveRootObjectKey); writer.finishEncoding()
+    return writer.encodedData
+  }
+}
+private struct AssociatedKey: @unchecked Sendable { let address = UnsafeRawPointer(UnsafeMutablePointer<UInt8>.allocate(capacity: 1)) }
+public let NSDebugDescriptionErrorKey = "NSDebugDescription"
+extension CocoaError.Code {
+  public static let coderReadCorrupt = Self(rawValue: 4864), coderValueNotFound = Self(rawValue: 4865), coderInvalidValue = Self(rawValue: 4866)
+}
+extension CocoaError {
+  public static var coderReadCorrupt: Code { .coderReadCorrupt }
+  public static var coderValueNotFound: Code { .coderValueNotFound }
+  public static var coderInvalidValue: Code { .coderInvalidValue }
 }

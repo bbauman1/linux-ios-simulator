@@ -5,10 +5,14 @@ set -euo pipefail
 ov=$(realpath "$1"); cd "$(dirname "$0")"; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}; O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
 mapfile -t F < "$ov/flags"; export LD_LIBRARY_PATH=$SWIFT_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; }; }
-for t in interop_basic interop_foundation interop_apps interop_files; do
+for t in interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates; do
   echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O "$t.swift" -o "$O/$t"; "$O/$t"
 done
-for t in interop_async interop_dispatch interop_memory interop_values; do
+if [ -n "${UIKIT_LIB:-}" ]; then
+  echo "== interop_structs"; libs=$UIKIT_LIB:${RENDERING:-}/lib:${SYMBOLS:-}/lib
+  quiet "$SWIFTC" "${F[@]}" -O interop_structs.swift -L "$UIKIT_LIB" -lUIKit -Xlinker -rpath-link -Xlinker "$libs:$ov/lib:$G/lib" -o "$O/structs"; LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/structs"
+fi
+for t in interop_first_use interop_async interop_dispatch interop_memory interop_values; do
   echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O -parse-as-library "$t.swift" -o "$O/$t"; "$O/$t"
 done
 echo "== mixed Swift and Objective-C"
