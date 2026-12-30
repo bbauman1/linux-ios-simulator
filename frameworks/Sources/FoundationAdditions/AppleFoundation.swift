@@ -67,3 +67,9 @@ extension UserDefaults {
   public func value(forKey key: String) -> Any? { object(forKey: key) }
   public func setValue(_ value: Any?, forKey key: String) { if let value { set(value, forKey: key) } else { removeObject(forKey: key) } }
 }
+
+/// The bytes of an instance, without what it points to. Apple's Foundation brings the functions of the Objective-C runtime along.
+public func class_getInstanceSize(_ cls: AnyClass?) -> Int {
+  // Where Swift's own record of a class has it on Linux: after two pointers and two 32-bit numbers
+  cls.map { Int(unsafeBitCast($0, to: UnsafeRawPointer.self).load(fromByteOffset: 24, as: UInt32.self)) } ?? 0
+}
