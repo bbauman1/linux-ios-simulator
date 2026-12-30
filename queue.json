@@ -1,46 +1,11 @@
 {
  "waiting": [
   {
-   "pr": 228,
-   "branch": "frameworks/system-modules",
-   "sha": "a812f7944b957c3811ea396925c94b2315dd9ac0",
-   "title": "Frameworks: PDFKit, PDF in Core Graphics, and GameplayKit opponents",
-   "since": 1798601793.2572231
-  },
-  {
-   "pr": 229,
-   "branch": "uikit-bridge/core",
-   "sha": "110197fd969cc2364c574b7e3c505aabca0b7635",
-   "title": "Show web pages, and add the photo library and its picker",
-   "since": 1798601823.462495
-  },
-  {
-   "pr": 230,
-   "branch": "uikit/core",
-   "sha": "f0952dc16793692cb349d31714ec0efb7c632d6b",
-   "title": "Right to left like Apple's, dragging text and drop placeholders",
-   "since": 1798601882.5233166
-  },
-  {
    "pr": 231,
    "branch": "glass/bottom-bar",
    "sha": "1b9f4804ef8c31712d3efab4f17e366a0089d02c",
    "title": "Glass keyboard, search tab, edit menu and bottom toolbar for iOS 27",
    "since": 1798601882.5587146
-  },
-  {
-   "pr": 232,
-   "branch": "swiftui/merge",
-   "sha": "491480767b23032a2ce527663f232112c1fdc55a",
-   "title": "Add right-to-left layouts, pinching, gauges, custom containers and a share sheet",
-   "since": 1798602114.674829
-  },
-  {
-   "pr": 233,
-   "branch": "rendering/engine",
-   "sha": "c03e5dd3182ee81277aa624d1a8619fbbf897f74",
-   "title": "Draw groups with glass, shadows and masks faster, and find slow frames",
-   "since": 1798602145.195161
   },
   {
    "pr": 234,
@@ -57,19 +22,10 @@
    "since": 1798602683.71858
   }
  ],
- "refused": {},
- "test": {
-  "by": "2ae336e5",
-  "prs": [
-   228,
-   229,
-   230,
-   231,
-   232,
-   233
-  ],
-  "since": 1798602291.6037455,
-  "beat": 1798602938.0963542
+ "refused": {
+  "228": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "229": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
