@@ -538,7 +538,7 @@ final class Rewriter: SyntaxVisitor {
             }
         }
         let key = path.joined(separator: ".")
-        guard isHidden, module[key]?.names.contains(swiftName("init", names)) != true else { return }
+        guard isHidden, !names.isEmpty, module[key]?.names.contains(swiftName("init", names)) != true else { return }
         let shown = condition(n), text = "\(attributes)extension \(key) { @_disfavoredOverload init(\(given.joined(separator: ", "))) { \(set.joined(separator: "; ")) } }\n"
         defaults += shown.isEmpty ? text : "#if \(shown)\n\(text)#endif\n"
     }

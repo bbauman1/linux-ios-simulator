@@ -64,6 +64,8 @@ import Testing
 @Suite struct NeedsRewriterTests {
     @Test(arguments: [("import UIKit", true), ("import SwiftUI\nlet pad = UIDevice.current", true), ("@objc func tap() {}", true),
                       ("import Foundation\nextension Item { override var description: String { \"\" } }", true),
+                      ("struct Row {\n  let id: Int\n  private var open = false\n}", true), ("struct Row {\n  let id: Int\n  private var open: Bool?\n}", true),
+                      ("struct Row {\n  private let id: Int\n  private var open: Bool { true }\n}", false),
                       ("import SwiftUI\nstruct V: View { let myUIName = 1 }", false)])
     func sources(text: String, expected: Bool) { #expect(ToolSteps.needsRewriter(text) == expected) }
 }
