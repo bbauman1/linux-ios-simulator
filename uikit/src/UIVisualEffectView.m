@@ -55,9 +55,16 @@ void SIMBlendOnGlass(UIView *v, BOOL on, BOOL fill) {
 + (instancetype)containerConcentricRadiusWithMinimum:(CGFloat)m { return [self fixedRadius:m]; }
 @end
 @implementation UICornerConfiguration { @package BOOL _capsule; CGFloat _most; UICornerRadius *_all; }
+- (instancetype)init { if ((self = [super init])) _simCorners = 15; return self; }
 + (instancetype)capsuleConfiguration { return [self capsuleConfigurationWithMaximumRadius:CGFLOAT_MAX]; }
 + (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)m { UICornerConfiguration *c = [self new]; c->_capsule = YES; c->_most = m; return c; }
 + (instancetype)configurationWithUniformRadius:(UICornerRadius *)r { UICornerConfiguration *c = [self new]; c->_all = r; return c; }
++ (instancetype)configurationWithTopLeftRadius:(UICornerRadius *)a topRightRadius:(UICornerRadius *)b bottomLeftRadius:(UICornerRadius *)c bottomRightRadius:(UICornerRadius *)d {
+  CGFloat r[4] = {a.simRadius, b.simRadius, c.simRadius, d.simRadius}, most = MAX(MAX(r[0], r[1]), MAX(r[2], r[3]));
+  UICornerConfiguration *k = [self configurationWithUniformRadius:[UICornerRadius fixedRadius:most]];
+  if (most > 0) k->_simCorners = (r[0] > 0 ? kCALayerMinXMinYCorner : 0) | (r[1] > 0 ? kCALayerMaxXMinYCorner : 0) | (r[2] > 0 ? kCALayerMinXMaxYCorner : 0) | (r[3] > 0 ? kCALayerMaxXMaxYCorner : 0);
+  return k;
+}
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (CGFloat)simRadiusFor:(CGSize)s { CGFloat half = MIN(s.width, s.height) / 2; return _capsule ? MIN(half, _most) : MIN(half, _all.simRadius); }
 @end
@@ -111,7 +118,7 @@ static char kCorners;
   [super layoutSubviews];
   CGRect b = self.bounds;
   _back.frame = b;
-  if (self.cornerConfiguration) self.layer.cornerRadius = [self.cornerConfiguration simRadiusFor:b.size];
+  if (self.cornerConfiguration) { self.layer.cornerRadius = [self.cornerConfiguration simRadiusFor:b.size]; self.layer.maskedCorners = self.cornerConfiguration.simCorners; }
   CALayer *l = self.layer, *k = _back.layer;
   BOOL glass = [_effect isKindOfClass:[UIGlassEffect class]];
   k.cornerRadius = l.cornerRadius > 0 || !glass ? l.cornerRadius : MIN(b.size.width, b.size.height) / 2;

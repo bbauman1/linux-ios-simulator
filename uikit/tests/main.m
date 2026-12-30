@@ -4923,6 +4923,84 @@ static void TestTextExtras(void) {
   app.delegate = was;
   CHECK([[UIMenu menuWithTitle:@"T" subtitle:@"S" image:nil identifier:nil options:0 children:@[]].subtitle isEqual:@"S"]);
 }
+static uint32_t PixelOf(CGImageRef i, size_t x, size_t y) {
+  uint32_t v = 0;
+  NSData *d = CGDataProviderCopyNSData(CGImageGetDataProvider(i));
+  memcpy(&v, (const char *)d.bytes + (y * CGImageGetWidth(i) + x) * 4, 4);
+  return v;
+}
+static void TestDrawingExtras(void) {
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB(), gray = CGColorSpaceCreateDeviceGray();
+  uint32_t red[4] = {0xff0000ff, 0xff0000ff, 0xff0000ff, 0xff0000ff};
+  uint8_t half[4] = {255, 0, 128, 255};
+  CGDataProviderRef p = CGDataProviderCreateWithNSData([NSData dataWithBytes:red length:16]), q = CGDataProviderCreateWithNSData([NSData dataWithBytes:half length:4]);
+  CGImageRef picture = CGImageCreate(2, 2, 8, 32, 8, rgb, kCGImageAlphaPremultipliedLast, p, NULL, false, kCGRenderingIntentDefault);
+  CGImageRef shade = CGImageCreate(2, 2, 8, 8, 2, gray, kCGImageAlphaNone, q, NULL, false, kCGRenderingIntentDefault);
+  CGImageRef mask = CGImageMaskCreate(2, 2, 8, 8, 2, q, NULL, false);
+  CHECK(CGImageIsMask(mask));
+  CHECK(!CGImageIsMask(picture));
+  CGImageRef a = CGImageCreateWithMask(picture, shade), b = CGImageCreateWithMask(picture, mask);
+  // White of a gray image shows; a mask paints where it is 0.
+  CHECK(PixelOf(a, 0, 0) == 0xff0000ff);
+  CHECK(PixelOf(a, 1, 0) == 0);
+  CHECK(PixelOf(a, 0, 1) >> 24 == 128);
+  CHECK(PixelOf(b, 0, 0) == 0);
+  CHECK(PixelOf(b, 1, 0) == 0xff0000ff);
+  // Drawing a mask fills its part with the fill colour, and tiles cover the clip.
+  CGContextRef c = CGBitmapContextCreate(NULL, 8, 8, 8, 32, rgb, kCGImageAlphaPremultipliedLast);
+  CGContextSetRGBFillColor(c, 0, 1, 0, 1);
+  CGContextDrawImage(c, CGRectMake(0, 0, 8, 8), mask);
+  CGImageRef drawn = CGBitmapContextCreateImage(c);
+  CHECK(PixelOf(drawn, 7, 0) == 0xff00ff00);
+  CHECK(PixelOf(drawn, 0, 0) == 0);
+  CGContextClearRect(c, CGRectMake(0, 0, 8, 8));
+  CGContextClipToRect(c, CGRectMake(1, 1, 6, 6));
+  CGContextDrawTiledImage(c, CGRectMake(3, 3, 2, 2), picture);
+  CGImageRef tiled = CGBitmapContextCreateImage(c);
+  CHECK(PixelOf(tiled, 1, 1) == 0xff0000ff);
+  CHECK(PixelOf(tiled, 6, 6) == 0xff0000ff);
+  CHECK(PixelOf(tiled, 0, 0) == 0);
+  CHECK(PixelOf(tiled, 7, 3) == 0);
+  // Files.
+  UIImage *u = [UIImage imageWithCGImage:picture];
+  CGDataProviderRef png = CGDataProviderCreateWithNSData(UIImagePNGRepresentation(u)), jpg = CGDataProviderCreateWithNSData(UIImageJPEGRepresentation(u, 1));
+  CGImageRef x = CGImageCreateWithPNGDataProvider(png, NULL, false, kCGRenderingIntentDefault), y = CGImageCreateWithJPEGDataProvider(jpg, NULL, false, kCGRenderingIntentDefault);
+  CHECK(x && PixelOf(x, 1, 1) == 0xff0000ff);
+  CHECK(y && CGImageGetWidth(y) == 2);
+  CHECK(CGImageCreateWithPNGDataProvider(jpg, NULL, false, kCGRenderingIntentDefault) == NULL);
+  CGImageRelease(x); CGImageRelease(y); CGImageRelease(drawn); CGImageRelease(tiled); CGImageRelease(a); CGImageRelease(b); CGImageRelease(mask); CGImageRelease(shade); CGImageRelease(picture);
+  CGDataProviderRelease(p); CGDataProviderRelease(q); CGDataProviderRelease(png); CGDataProviderRelease(jpg); CGContextRelease(c);
+  CGColorSpaceRelease(rgb); CGColorSpaceRelease(gray);
+  // A blur that changes.
+  UIView *root = FreshRoot(), *v = [[UIView alloc] initWithFrame:CGRectMake(100, 100, 100, 100)];
+  v.backgroundColor = UIColor.redColor;
+  [root addSubview:v];
+  id blur = [NSClassFromString(@"CAFilter") performSelector:NSSelectorFromString(@"filterWithType:") withObject:@"gaussianBlur"];
+  [blur setValue:@0 forKey:@"inputRadius"];
+  v.layer.filters = @[ blur ];
+  [v.layer setValue:@12 forKeyPath:@"filters.gaussianBlur.inputRadius"];
+  CHECK([[v.layer valueForKeyPath:@"filters.gaussianBlur.inputRadius"] doubleValue] == 12);
+  double r = 0;
+  sr_layer_get(v.layer.srLayer, SR_BLUR_RADIUS, &r, 1);
+  CHECK(r == 12);
+  CABasicAnimation *an = [CABasicAnimation animationWithKeyPath:@"filters.gaussianBlur.inputRadius"];
+  an.fromValue = @0; an.toValue = @20; an.duration = 1;
+  [v.layer addAnimation:an forKey:@"blur"];
+  SIMHostAdvance(0.5);
+  sr_layer_get_presentation(v.layer.srLayer, SR_BLUR_RADIUS, CACurrentMediaTime(), &r, 1);
+  CHECK(r > 2 && r < 18);
+  // Corners of a glass view.
+  UIVisualEffectView *e = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleRegular]];
+  e.frame = CGRectMake(20, 300, 100, 100);
+  e.cornerConfiguration = [UICornerConfiguration configurationWithTopLeftRadius:[UICornerRadius fixedRadius:20] topRightRadius:nil bottomLeftRadius:nil bottomRightRadius:[UICornerRadius fixedRadius:20]];
+  [root addSubview:e];
+  SIMHostAdvance(0.1);
+  CHECK(e.layer.cornerRadius == 20);
+  CHECK(e.layer.maskedCorners == (kCALayerMinXMinYCorner | kCALayerMaxXMaxYCorner));
+  root.layer.geometryFlipped = YES;
+  CHECK(e.layer.contentsAreFlipped);
+  root.layer.geometryFlipped = NO;
+}
 static void TestLayerKinds(NSString *dir) {
   UIView *root = FreshRoot();
   NSArray *modes = @[ kCATruncationNone, kCATruncationEnd, kCATruncationMiddle, kCATruncationStart ];
@@ -6489,7 +6567,7 @@ int main(int argc, char **argv) {
     TestControlMenus();
     TestLayerKinds(dir);
     TestStatusBar(dir);
-    TestTextExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
+    TestTextExtras(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once

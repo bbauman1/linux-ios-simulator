@@ -330,8 +330,22 @@ void CGContextStrokeEllipseInRect(CGContextRef c, CGRect r) { DrawEllipse(c, r, 
 void CGContextDrawImage(CGContextRef c, CGRect r, CGImageRef i) {
   if (!i) return;
   CGContextSaveGState(c);
+  if (CGImageIsMask(i)) {
+    CGContextClipToMask(c, r, i);
+    CGContextFillRect(c, r);
+    CGContextRestoreGState(c);
+    return;
+  }
   CGContextTranslateCTM(c, 0, 2 * r.origin.y + r.size.height);
   CGContextScaleCTM(c, 1, -1);
   sr_context_draw_image(C(c), SIMImage(i), SIMRect(r));
   CGContextRestoreGState(c);
+}
+void CGContextDrawTiledImage(CGContextRef c, CGRect r, CGImageRef i) {
+  r = CGRectStandardize(r);
+  CGRect clip = CGContextGetClipBoundingBox(c);
+  if (!i || r.size.width <= 0 || r.size.height <= 0 || CGRectIsEmpty(clip) || CGRectIsInfinite(clip)) return;
+  long x0 = (long)floor((CGRectGetMinX(clip) - r.origin.x) / r.size.width), x1 = (long)ceil((CGRectGetMaxX(clip) - r.origin.x) / r.size.width);
+  long y0 = (long)floor((CGRectGetMinY(clip) - r.origin.y) / r.size.height), y1 = (long)ceil((CGRectGetMaxY(clip) - r.origin.y) / r.size.height);
+  for (long y = y0; y < y1; y++) for (long x = x0; x < x1; x++) CGContextDrawImage(c, CGRectOffset(r, x * r.size.width, y * r.size.height), i);
 }

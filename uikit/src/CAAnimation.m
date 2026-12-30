@@ -128,6 +128,8 @@ static const struct { const char *name; SIMKey key; } kKeys[] = {
 enum { kMax = 64 };
 static BOOL KeyNamed(NSString *path, SIMKey *out) {
   const char *s = path.UTF8String;
+  // The renderer blurs a layer by one number, whatever name the filter has.
+  if ([path hasPrefix:@"filters."] && [path hasSuffix:@".inputRadius"]) { *out = (SIMKey){SR_BLUR_RADIUS, 1, -1}; return YES; }
   for (size_t i = 0; s && i < sizeof kKeys / sizeof *kKeys; i++) if (!strcmp(kKeys[i].name, s)) { *out = kKeys[i].key; return YES; }
   return NO;
 }
@@ -284,6 +286,7 @@ static SrFillMode Fill(NSString *m) {
 static SrAnimation *Build(CAPropertyAnimation *p, SrLayer *l, CFTimeInterval inherited) {
   SIMKey k;
   if (!KeyNamed(PathOf(p), &k)) { NSLog(@"Core Animation: can't animate \"%@\"", p.keyPath); return NULL; }
+  if (k.key == SR_BLUR_RADIUS && [(__bridge id)sr_layer_get_user_data(l) isKindOfClass:NSClassFromString(@"CABackdropLayer")]) k.key = SR_BACKDROP_BLUR_RADIUS;
   CFTimeInterval d = DurationOf(p, inherited);
   double shown[kMax] = {0}, model[kMax] = {0};
   int n = 0;
@@ -532,6 +535,7 @@ static BOOL ViewKey(CALayer *l, NSString *name, char *out, SIMKey *k) {
 // `transform.scale`, `position.x` and the like are not properties, but read and write as if they were.
 - (id)valueForKeyPath:(NSString *)p {
   SIMKey k;
+  if ([p hasPrefix:@"filters."]) { NSString *input = nil; id f = [self simFilterAt:p input:&input]; return f ? [f valueForKey:input] : nil; }
   if ([p rangeOfString:@"."].length == 0 || !KeyNamed(p, &k)) return [super valueForKeyPath:p];
   double v[kMax];
   int n = Current(self.srLayer, k.key, NAN, v);
@@ -542,6 +546,17 @@ static BOOL ViewKey(CALayer *l, NSString *name, char *out, SIMKey *k) {
   SIMKey k;
   double whole[kMax], old[kMax], x[kMax];
   int c = 0;
+  if ([p hasPrefix:@"filters."]) {
+    NSString *input = nil;
+    id f = [self simFilterAt:p input:&input];
+    if (!f) return;
+    NSMutableArray *all = [self.filters mutableCopy];
+    id changed = [f copy];
+    [changed setValue:v forKey:input];
+    all[[all indexOfObjectIdenticalTo:f]] = changed;
+    self.filters = all;
+    return;
+  }
   if ([p rangeOfString:@"."].length == 0 || !KeyNamed(p, &k)) { [super setValue:v forKeyPath:p]; return; }
   Current(self.srLayer, k.key, NAN, old);
   if (!Value(v, k, old, x, &c)) [NSException raise:NSInvalidArgumentException format:@"%@ is not a value for %@", v, p];

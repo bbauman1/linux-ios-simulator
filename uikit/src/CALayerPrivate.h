@@ -60,3 +60,6 @@ typedef NS_ENUM(int, SIMTransitionKind) {
 /// Goes from a picture of the layer before `changes` to one after it.
 extern void SIMTransitionLayer(CALayer *_Nonnull layer, SIMTransitionKind kind, SIMAnimationState *_Nonnull state, void (^_Nonnull changes)(void));
 extern void SIMRunTransition(CALayer *_Nonnull layer, CATransition *_Nonnull t);
+@interface CALayer (SIMFilterPath)
+- (nullable id)simFilterAt:(NSString *_Nonnull)path input:(NSString *_Nullable __autoreleasing *_Nullable)input;
+@end

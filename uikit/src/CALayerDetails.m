@@ -43,6 +43,19 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters);  // CAFilter.m
   - (void)set:(type)v { objc_setAssociatedObject(self, @selector(get), v, policy); }
 KEPT(NSArray *, filters, simKeepFilters, OBJC_ASSOCIATION_COPY_NONATOMIC)
 - (void)setFilters:(NSArray *)f { [self simKeepFilters:f]; SIMApplyFilters(self, f); }
+- (CGFloat)anchorPointZ { return [objc_getAssociatedObject(self, @selector(anchorPointZ)) doubleValue]; }
+- (void)setAnchorPointZ:(CGFloat)z { objc_setAssociatedObject(self, @selector(anchorPointZ), @(z), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (BOOL)isGeometryFlipped { return objc_getAssociatedObject(self, @selector(isGeometryFlipped)) != nil; }
+- (void)setGeometryFlipped:(BOOL)f { objc_setAssociatedObject(self, @selector(isGeometryFlipped), f ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (BOOL)contentsAreFlipped { BOOL f = NO; for (CALayer *l = self; l; l = l.superlayer) f ^= l.geometryFlipped; return f; }
+/// The filter that "filters.<name>.<input>" speaks of.
+- (id)simFilterAt:(NSString *)path input:(NSString **)input {
+  NSArray *parts = [path componentsSeparatedByString:@"."];
+  if (parts.count != 3 || ![parts[0] isEqual:@"filters"]) return nil;
+  if (input) *input = parts[2];
+  for (id f in self.filters) if ([[f valueForKey:@"name"] isEqual:parts[1]]) return f;
+  return nil;
+}
 KEPT(NSArray *, backgroundFilters, setBackgroundFilters, OBJC_ASSOCIATION_COPY_NONATOMIC)
 KEPT(id, compositingFilter, setCompositingFilter, OBJC_ASSOCIATION_RETAIN_NONATOMIC)
 @end

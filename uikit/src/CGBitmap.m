@@ -139,6 +139,61 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX || f == SR_PIXELS_GRAY;
   return i;
 }
+static CGImageRef Encoded(CGDataProviderRef provider, const char *magic, size_t n) {
+  if (!provider) return NULL;
+  SIMCGDataProvider *p = Retain(provider);
+  return p->_size > n && !memcmp(p->_bytes, magic, n) ? Image(sr_image_create_encoded(p->_bytes, p->_size, 1)) : NULL;
+}
+CGImageRef CGImageCreateWithJPEGDataProvider(CGDataProviderRef p, const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) {
+  CGImageRef i = Encoded(p, "\xff\xd8\xff", 3);
+  if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = YES;
+  return i;
+}
+CGImageRef CGImageCreateWithPNGDataProvider(CGDataProviderRef p, const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) { return Encoded(p, "\x89PNG", 4); }
+CGImageRef CGImageMaskCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGDataProviderRef provider, const CGFloat *decode, bool interpolate) {
+  if (!provider || !w || !h || w > 32767 || h > 32767 || bpc != bpp || (bpp != 8 && bpp != 1)) return NULL;
+  SIMCGDataProvider *p = Retain(provider);
+  size_t line = (w * bpp + 7) / 8;
+  if (stride < line || p->_size < stride * (h - 1) + line) return NULL;
+  bool ones = decode && decode[0] > decode[1];  // ones paint
+  uint8_t *rgba = malloc(w * h * 4), *out = rgba;
+  for (size_t y = 0; y < h; y++) {
+    const uint8_t *in = (const uint8_t *)p->_bytes + y * stride;
+    for (size_t x = 0; x < w; x++, out += 4) {
+      uint8_t v = bpp == 8 ? in[x] : in[x / 8] >> (7 - x % 8) & 1 ? 255 : 0;
+      out[0] = out[1] = out[2] = out[3] = ones ? v : 255 - v;  // clipping looks at the alpha
+    }
+  }
+  CGImageRef i = Image(sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, true, 1));
+  free(rgba);
+  if (i) ((__bridge SIMCGImage *)(void *)i)->_mask = YES;
+  return i;
+}
+bool CGImageIsMask(CGImageRef i) { return i && ((__bridge SIMCGImage *)(void *)i)->_mask; }
+CGImageRef CGImageCreateWithMask(CGImageRef i, CGImageRef mask) {
+  if (!i || !mask) return NULL;
+  size_t w = CGImageGetWidth(i), h = CGImageGetHeight(i), mw = CGImageGetWidth(mask), mh = CGImageGetHeight(mask);
+  uint8_t *px = malloc(w * h * 4), *m = malloc(mw * mh * 4);
+  CGImageRef made = NULL;
+  if (sr_image_read_rgba(SIMImage(i), px, (int64_t)w * 4, true) && sr_image_read_rgba(SIMImage(mask), m, (int64_t)mw * 4, true)) {
+    for (size_t y = 0; y < h; y++) {
+      // A mask of another size is stretched, mixed from the four pixels around.
+      double my = MAX(0, MIN((y + 0.5) * mh / h - 0.5, mh - 1.0));
+      size_t y0 = (size_t)my, y1 = MIN(y0 + 1, mh - 1);
+      for (size_t x = 0; x < w; x++) {
+        double mx = MAX(0, MIN((x + 0.5) * mw / w - 0.5, mw - 1.0)), fx = mx - floor(mx), fy = my - y0;
+        size_t x0 = (size_t)mx, x1 = MIN(x0 + 1, mw - 1);
+#define GRAY(a, b) (0.2126 * m[((b) * mw + (a)) * 4] + 0.7152 * m[((b) * mw + (a)) * 4 + 1] + 0.0722 * m[((b) * mw + (a)) * 4 + 2])
+        double g = ((GRAY(x0, y0) * (1 - fx) + GRAY(x1, y0) * fx) * (1 - fy) + (GRAY(x0, y1) * (1 - fx) + GRAY(x1, y1) * fx) * fy) / 255;
+        uint8_t *q = px + (y * w + x) * 4;
+        for (int k = 0; k < 4; k++) q[k] = (uint8_t)(q[k] * g + 0.5);
+      }
+    }
+    made = Image(sr_image_create_rgba(px, (int32_t)w, (int32_t)h, (int64_t)w * 4, true, 1));
+  }
+  free(px); free(m);
+  return made;
+}
 CGColorSpaceRef CGColorSpaceCreateExtended(CGColorSpaceRef s) { return CGColorSpaceRetain(s); }
 bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef s) { return false; }
 CGImageRef CGImageCreateCopyWithColorSpace(CGImageRef i, CGColorSpaceRef s) { return i && s && CGColorSpaceGetModel(CGImageGetColorSpace(i)) == CGColorSpaceGetModel(s) ? CGImageRetain(i) : NULL; }

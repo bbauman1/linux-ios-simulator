@@ -46,6 +46,9 @@ typedef NS_ENUM(NSInteger, UIGlassEffectStyle) { UIGlassEffectStyleRegular, UIGl
 + (instancetype)capsuleConfiguration;
 + (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)radius;
 + (instancetype)configurationWithUniformRadius:(UICornerRadius *)radius;
+/// A layer has one radius here: corners get the largest of the four or none.
++ (instancetype)configurationWithTopLeftRadius:(nullable UICornerRadius *)topLeft topRightRadius:(nullable UICornerRadius *)topRight bottomLeftRadius:(nullable UICornerRadius *)bottomLeft bottomRightRadius:(nullable UICornerRadius *)bottomRight NS_SWIFT_NAME(corners(topLeftRadius:topRightRadius:bottomLeftRadius:bottomRightRadius:));
+@property(nonatomic, readonly) CACornerMask simCorners;
 - (CGFloat)simRadiusFor:(CGSize)size;
 @end
 @interface UIView (UICornerConfiguration)
