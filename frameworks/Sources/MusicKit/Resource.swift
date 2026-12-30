@@ -159,6 +159,7 @@ public struct MusicItemCollection<MusicItemType: MusicItem>: Sendable, RandomAcc
 }
 extension MusicItemCollection: Equatable where MusicItemType: Equatable {}
 extension MusicItemCollection: Hashable where MusicItemType: Hashable {}
+extension MusicItemCollection: CustomDebugStringConvertible { public var debugDescription: String { description } }
 extension MusicItemCollection: CustomStringConvertible { public var description: String { "MusicItemCollection<\(MusicItemType.self)>(\(items))" } }
 extension MusicItemCollection: Decodable where MusicItemType: Decodable {
   private enum Keys: String, CodingKey { case data, next, attributes }

@@ -34,7 +34,8 @@ extension Notification.Name {
 }
 
 /// Linux Foundation has no autoreleased objects, so this only runs the closure.
-public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result { try body() }
+// UIKit has one that really empties a pool, which goes first.
+@_disfavoredOverload public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows -> Result { try body() }
 
 // MARK: Memory pressure
 public protocol DispatchSourceMemoryPressure: DispatchSourceProtocol {}
