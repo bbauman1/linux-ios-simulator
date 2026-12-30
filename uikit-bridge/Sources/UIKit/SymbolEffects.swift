@@ -1,5 +1,5 @@
-// Effects for symbols in image views. They move the whole symbol, whichever of its layers they ask for.
-// How far and how fast are estimates, the same as in SwiftUI here.
+// Effects for symbols in image views. How the parts of a symbol move is in symbols/src/effects.c, measured from Apple's simulator;
+// uikit/src/SIMSymbolMotions.m plays it.
 @_exported import Symbols
 
 public struct UISymbolEffectCompletionContext {
@@ -10,101 +10,84 @@ public struct UISymbolEffectCompletionContext {
 }
 public typealias UISymbolEffectCompletion = @MainActor (UISymbolEffectCompletionContext) -> Void
 
-extension UIImageView {
-    private func key(_ kind: SymbolEffectConfiguration.Kind) -> String { "symbol.\(kind)" }
-    private func animate(_ path: String, _ name: String, duration: Double, count: Float, value: (Double) -> Double) {
-        let steps = 24, animation = CAKeyframeAnimation(keyPath: path)
-        animation.values = (0...steps).map { NSNumber(value: value(Double($0) / Double(steps))) }
-        animation.duration = duration
-        animation.repeatCount = count
-        layer.add(animation, forKey: name + "." + path)
+extension SymbolEffectConfiguration {
+    /// The numbers of SimSymbolEffectKind in symbols/.
+    fileprivate var number: Int {
+        switch kind {
+        case .appear, .automatic, .replace: 0
+        case .disappear: 1
+        case .bounce: 2
+        case .breathe: 3
+        case .pulse: 4
+        case .rotate: 5
+        case .scale: 6
+        case .wiggle: 7
+        case .variableColor: 8
+        case .drawOn: 9
+        case .drawOff: 10
+        }
     }
-    /// Goes to a look and keeps it for as long as the effect stays.
-    private func hold(_ path: String, _ name: String, from: Double, to: Double, animated: Bool) {
-        let animation = CABasicAnimation(keyPath: path)
-        animation.fromValue = NSNumber(value: from); animation.toValue = NSNumber(value: to)
-        animation.duration = animated ? 0.35 : 0.001
-        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        animation.fillMode = .forwards
-        animation.isRemovedOnCompletion = false
-        layer.add(animation, forKey: name + "." + path)
+    /// What `simAddSymbolEffect` takes. `lasts`: it goes on until it is removed, if the options don't say how often it plays.
+    fileprivate func numbers(_ options: SymbolEffectOptions, lasts: Bool) -> [NSNumber] {
+        var way = 0, angle = 0.0
+        switch direction {
+        case .up: way = 1
+        case .down: way = 2
+        case .left, .backward: way = 3
+        case .right, .forward: way = 4
+        case .clockwise: way = 5
+        case .counterClockwise: way = 6
+        case .angle(let degrees): way = 7; angle = degrees
+        case nil: break
+        }
+        let scope = layers == .wholeSymbol ? 1 : layers == .individually ? 2 : 0
+        var count = lasts || options.repeats == true ? 0 : 1, delay = -1.0
+        if let behavior = options.behavior {
+            count = behavior.count ?? 0
+            // Without a pause, except that a turn has its own way to go on.
+            delay = behavior.delay ?? (behavior.isPeriodic || kind == .rotate ? -1 : 0)
+        }
+        if options.repeats == false { count = 1 }
+        return [way, scope, angle, max(options.speed, 0.01), count, delay, style == .plain ? 1 : 0, style == .cumulative ? 1 : 0,
+                reverses == true ? 1 : 0, hidesInactive == true ? 1 : 0].map { (x: Double) in NSNumber(value: x) }
     }
-    private func drop(_ name: String) { for path in ["transform.scale", "transform.rotation.z", "transform.translation.x", "transform.translation.y", "opacity"] { layer.removeAnimation(forKey: name + "." + path) } }
+}
 
-    private func play(_ effect: any SymbolEffect, _ options: SymbolEffectOptions, lasts: Bool, animated: Bool, _ completion: UISymbolEffectCompletion?) {
-        let e = effect.configuration, name = key(e.kind), pi = Double.pi
-        CATransaction.begin()
-        if let completion {
-            CATransaction.setCompletionBlock { [weak self] in MainActor.assumeIsolated { completion(.init(isFinished: true, sender: self, effect: effect, contentTransition: nil)) } }
-        }
-        defer { CATransaction.commit() }
-        drop(name)
-        let speed = max(options.speed, 0.01)
-        let times: Float = options.repeats == false ? 1 : options.behavior.map { $0.count.map(Float.init) ?? .infinity } ?? (lasts || options.repeats == true ? .infinity : 1)
-        switch e.kind {
-        case .appear, .drawOn:
-            drop(key(.disappear)); drop(key(.drawOff))
-            hold("transform.scale", name, from: 0.5, to: 1, animated: animated); hold("opacity", name, from: 0, to: Double(layer.opacity), animated: animated)
-        case .disappear, .drawOff:
-            drop(key(.appear)); drop(key(.drawOn))
-            hold("transform.scale", name, from: 1, to: 0.5, animated: animated); hold("opacity", name, from: Double(layer.opacity), to: 0, animated: animated)
-        case .scale: hold("transform.scale", name, from: 1, to: e.direction == .down ? 0.8 : 1.2, animated: animated)
-        case _ where !animated: break
-        case .bounce: animate("transform.scale", name, duration: 0.6 / speed, count: times) { 1 + (e.direction == .down ? -0.15 : 0.2) * sin($0 * 2 * pi) * (1 - $0) }
-        case .breathe:
-            animate("transform.scale", name, duration: 1.4 / speed, count: times) { 1 + 0.1 * sin($0 * pi) }
-            if e.style == .pulse { animate("opacity", name, duration: 1.4 / speed, count: times) { 1 - 0.4 * sin($0 * pi) } }
-        case .pulse, .variableColor: animate("opacity", name, duration: 1.4 / speed, count: times) { 1 - 0.65 * sin($0 * pi) }
-        case .rotate: animate("transform.rotation.z", name, duration: 1.2 / speed, count: times) { 2 * pi * $0 * (e.direction == .counterClockwise ? -1 : 1) }
-        case .wiggle:
-            let swing = { (t: Double) in sin(t * 4 * pi) * (1 - t) }
-            switch e.direction {
-            case .up, .down: animate("transform.translation.y", name, duration: 0.6 / speed, count: times) { 3 * swing($0) }
-            case .left, .right, .forward, .backward: animate("transform.translation.x", name, duration: 0.6 / speed, count: times) { 3 * swing($0) }
-            default: animate("transform.rotation.z", name, duration: 0.6 / speed, count: times) { 12 * pi / 180 * swing($0) }
-            }
-        case .replace, .automatic: break
-        }
+extension UIImageView {
+    private func play(_ effect: any SymbolEffect, _ options: SymbolEffectOptions, lasts: Bool, _ animated: Bool, _ completion: UISymbolEffectCompletion?) {
+        let e = effect.configuration
+        simAddSymbolEffect(e.number, numbers: e.numbers(options, lasts: lasts), animated: animated, completion: told(completion, effect))
+    }
+    private func told(_ completion: UISymbolEffectCompletion?, _ effect: (any SymbolEffect)?, _ transition: (any SymbolEffect & ContentTransitionSymbolEffect)? = nil) -> ((Bool) -> Void)? {
+        guard let completion else { return nil }
+        return { [weak self] finished in MainActor.assumeIsolated { completion(.init(isFinished: finished, sender: self, effect: effect, contentTransition: transition)) } }
     }
 
     public func addSymbolEffect<T: DiscreteSymbolEffect & SymbolEffect>(_ effect: T, options: SymbolEffectOptions = .default, animated: Bool = true, completion: UISymbolEffectCompletion? = nil) {
-        play(effect, options, lasts: false, animated: animated, completion)
+        play(effect, options, lasts: false, animated, completion)
     }
     public func addSymbolEffect<T: IndefiniteSymbolEffect & SymbolEffect>(_ effect: T, options: SymbolEffectOptions = .default, animated: Bool = true, completion: UISymbolEffectCompletion? = nil) {
-        play(effect, options, lasts: true, animated: animated, completion)
+        play(effect, options, lasts: true, animated, completion)
     }
-    /// Effects of both kinds go on until they are removed, but a bounce, a wiggle and a turn play once unless told to repeat.
+    /// Effects of both kinds go on until they are removed, but a bounce and a wiggle play once unless told to repeat.
     public func addSymbolEffect<T: DiscreteSymbolEffect & IndefiniteSymbolEffect & SymbolEffect>(_ effect: T, options: SymbolEffectOptions = .default, animated: Bool = true, completion: UISymbolEffectCompletion? = nil) {
         let kind = effect.configuration.kind
-        play(effect, options, lasts: kind != .bounce && kind != .wiggle && kind != .rotate, animated: animated, completion)
+        play(effect, options, lasts: kind != .bounce && kind != .wiggle, animated, completion)
     }
     private func remove(_ effect: any SymbolEffect, _ animated: Bool, _ completion: UISymbolEffectCompletion?) {
-        let kind = effect.configuration.kind, name = key(kind)
-        let held = layer.animation(forKey: name + ".transform.scale") != nil
-        drop(name)
-        if animated, held, kind == .disappear || kind == .drawOff || kind == .scale {
-            let small = kind == .scale ? (effect.configuration.direction == .down ? 0.8 : 1.2) : 0.5
-            animate("transform.scale", name, duration: 0.35, count: 1) { small + (1 - small) * $0 }
-            if kind != .scale { animate("opacity", name, duration: 0.35, count: 1) { $0 } }
-        }
-        completion?(.init(isFinished: true, sender: self, effect: effect, contentTransition: nil))
+        simRemoveSymbolEffect(effect.configuration.number, animated: animated, completion: told(completion, effect))
     }
     public func removeSymbolEffect<T: DiscreteSymbolEffect & SymbolEffect>(ofType effect: T, options: SymbolEffectOptions = .default, animated: Bool = true, completion: UISymbolEffectCompletion? = nil) { remove(effect, animated, completion) }
     public func removeSymbolEffect<T: IndefiniteSymbolEffect & SymbolEffect>(ofType effect: T, options: SymbolEffectOptions = .default, animated: Bool = true, completion: UISymbolEffectCompletion? = nil) { remove(effect, animated, completion) }
     public func removeSymbolEffect<T: DiscreteSymbolEffect & IndefiniteSymbolEffect & SymbolEffect>(ofType effect: T, options: SymbolEffectOptions = .default, animated: Bool = true, completion: UISymbolEffectCompletion? = nil) { remove(effect, animated, completion) }
     public func removeAllSymbolEffects(options: SymbolEffectOptions = .default, animated: Bool = true) {
-        for kind: SymbolEffectConfiguration.Kind in [.appear, .disappear, .bounce, .breathe, .pulse, .rotate, .scale, .wiggle, .variableColor, .drawOn, .drawOff] { drop(key(kind)) }
+        simRemoveSymbolEffect(-1, animated: animated, completion: nil)
     }
-    /// The new symbol fades and grows in where the old one was.
+    /// The new symbol comes in where the old one was. What two symbols such as `bell` and `bell.slash` have in common stays.
     public func setSymbolImage<T: ContentTransitionSymbolEffect & SymbolEffect>(_ image: UIImage, contentTransition: T, options: SymbolEffectOptions = .default, completion: UISymbolEffectCompletion? = nil) {
-        self.image = image
-        CATransaction.begin()
-        if let completion {
-            CATransaction.setCompletionBlock { [weak self] in MainActor.assumeIsolated { completion(.init(isFinished: true, sender: self, effect: nil, contentTransition: contentTransition)) } }
-        }
-        let duration = 0.3 / max(options.speed, 0.01)
-        animate("transform.scale", key(.replace), duration: duration, count: 1) { 0.6 + 0.4 * $0 }
-        animate("opacity", key(.replace), duration: duration, count: 1) { $0 }
-        CATransaction.commit()
+        let e = contentTransition.configuration
+        // Asking for a direction asks for all of the symbol to change.
+        let magic = e.isMagic == true || (e.style == nil && e.layers != .wholeSymbol)
+        simReplaceSymbol(with: image, style: e.style == .upUp ? 1 : e.style == .offUp ? 2 : 0, magic: magic, speed: max(options.speed, 0.01), completion: told(completion, nil, contentTransition))
     }
 }

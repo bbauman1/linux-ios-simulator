@@ -1,5 +1,6 @@
 #import "UIKitPrivate.h"
 #import "SIMOwnSymbol.h"
+#import "SIMSymbolMotions.h"
 #include <dlfcn.h>
 #if SIM_HAS_SYMBOLS
 #include "simsymbols_simrender.h"
@@ -313,23 +314,31 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 + (UIImage *)systemImageNamed:(NSString *)n compatibleWithTraitCollection:(UITraitCollection *)t { return [self systemImageNamed:n withConfiguration:nil]; }
 + (UIImage *)systemImageNamed:(NSString *)n variableValue:(double)v withConfiguration:(UIImageConfiguration *)c { return [self simSymbolNamed:n value:&v withConfiguration:c]; }
 + (UIImage *)systemImageNamed:(NSString *)n withConfiguration:(UIImageConfiguration *)c { return [self simSymbolNamed:n value:NULL withConfiguration:c]; }
+#if SIM_HAS_SYMBOLS
+// Arrows named after a direction of reading turn around with it.
+static NSString *Turned(NSString *n) {
+  if (!SIMAppIsRightToLeft() || !([n hasPrefix:@"chevron."] || [n hasPrefix:@"arrow"])) return n;
+  NSMutableArray *parts = [[n componentsSeparatedByString:@"."] mutableCopy];
+  for (NSUInteger i = 0; i < parts.count; i++) {
+    if ([parts[i] isEqual:@"forward"]) parts[i] = @"backward";
+    else if ([parts[i] isEqual:@"backward"]) parts[i] = @"forward";
+  }
+  return [parts componentsJoinedByString:@"."];
+}
+static SimSymbolMatch Find(NSString *n, double size, NSInteger weight, NSInteger scale, SimSymbol *s) {
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ sim_symbols_set_ios_version(SIMSystemVersion()); });
+  return sim_symbol_lookup(n.UTF8String, size > 0 ? size : 17, (int)weight, scale > 0 ? (SimSymbolScale)scale : SIM_SYMBOL_MEDIUM, s);
+}
+#endif
 // The value, from 0 to 1, fades the parts of symbols such as wifi that are above it.
 + (UIImage *)simSymbolNamed:(NSString *)n value:(const double *)value withConfiguration:(UIImageConfiguration *)c {
 #if SIM_HAS_SYMBOLS
   if (!n.length) return nil;
   UIImageSymbolConfiguration *k = [c isKindOfClass:[UIImageSymbolConfiguration class]] ? (id)c : nil;
   SimSymbol s;
-  NSString *asked = n;
-  // Arrows named after a direction of reading turn around with it.
-  if (SIMAppIsRightToLeft() && ([n hasPrefix:@"chevron."] || [n hasPrefix:@"arrow"])) {
-    NSMutableArray *parts = [[n componentsSeparatedByString:@"."] mutableCopy];
-    for (NSUInteger i = 0; i < parts.count; i++) {
-      if ([parts[i] isEqual:@"forward"]) parts[i] = @"backward";
-      else if ([parts[i] isEqual:@"backward"]) parts[i] = @"forward";
-    }
-    asked = [parts componentsJoinedByString:@"."];
-  }
-  if (sim_symbol_lookup(asked.UTF8String, k && k->_size > 0 ? k->_size : 17, k ? (int)k->_weight : 0, k && k->_scale > 0 ? (SimSymbolScale)k->_scale : SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MISSING) {
+  NSString *asked = Turned(n);
+  if (Find(asked, k ? k->_size : 0, k ? k->_weight : 0, k ? k->_scale : 0, &s) == SIM_SYMBOL_MISSING) {
     static NSMutableSet *logged;
     if (!logged) logged = [NSMutableSet new];
     if (![logged containsObject:n]) { [logged addObject:n]; NSLog(@"[UIKit] No symbol named \"%@\"", n); }
@@ -357,6 +366,18 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 #endif
 }
 - (BOOL)isSymbolImage { return _symbol != nil; }
+- (NSString *)simSymbolName { return _isOwnSymbol ? nil : _symbol; }
+#if SIM_HAS_SYMBOLS
+- (int)simSymbol:(SimSymbol *)s paints:(SrColor *)paints {
+  UIImageSymbolConfiguration *k = _config;
+  // An app's own symbol moves as one piece, like a square of its size.
+  Find(_isOwnSymbol ? @"square.fill" : Turned(_symbol), k ? k->_size : 0, k ? k->_weight : 0, k ? k->_scale : 0, s);
+  if (_hasValue) sim_symbol_set_value(s, _value);
+  int n = k ? (int)MIN(3, k->_colors.count) : 0;
+  for (int x = 0; x < n; x++) paints[x] = SIMColor(k->_colors[x].CGColor);
+  return n;
+}
+#endif
 - (BOOL)isHighDynamicRange { return NO; }
 - (UIImageConfiguration *)configuration { return _config; }
 - (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
@@ -371,7 +392,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 #if SIM_HAS_SYMBOLS
   NSString *n = _symbol && !_isOwnSymbol ? [_symbol stringByAppendingString:@".fill"] : nil;
   SimSymbol s;
-  if (!n || sim_symbol_lookup(n.UTF8String, 17, 0, SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MISSING) return self;
+  if (!n || Find(n, 17, 0, 0, &s) == SIM_SYMBOL_MISSING) return self;
   UIImage *i = [UIImage simSymbolNamed:n value:_hasValue ? &_value : NULL withConfiguration:_config];
   i->_renderingMode = _renderingMode; i->_tint = _tint;
   return i;
@@ -641,7 +662,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 
 @interface UIImageView () <SIMFrameClient>
 @end
-@implementation UIImageView { UIImage *_frame; NSTimeInterval _since; BOOL _running, _registered, _tinted; }
+@implementation UIImageView { SIMSymbolMotions *_motions; UIImage *_frame; NSTimeInterval _since; BOOL _running, _registered, _tinted; }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) self.userInteractionEnabled = NO; return self; }
 - (instancetype)initWithImage:(UIImage *)i { return [self initWithImage:i highlightedImage:nil]; }
 - (instancetype)initWithImage:(UIImage *)i highlightedImage:(UIImage *)h {
@@ -701,6 +722,10 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   }
   sr_layer_set(s, SR_CONTENTS_CENTER, center, 4);
   sr_layer_set_number(s, SR_CONTENTS_TILED, i.simResizable && i.resizingMode == UIImageResizingModeTile);
+  if (_motions) {
+    _motions.image = i; _motions.tint = tint; _motions.mirrored = seen.imageOrientation == UIImageOrientationUpMirrored;
+    if ([_motions drawIn:self]) l.contents = nil;
+  }
 }
 - (CGSize)intrinsicContentSize {
   if (!_image) return CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric);
@@ -725,10 +750,15 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   [self simRegister];
 }
 - (void)stopAnimating { _running = NO; _frame = nil; [self simShowImage]; }
-- (void)simRegister { if (_running && !_registered && self.window) { _registered = YES; SIMAddFrameClient(self); } }
+- (void)simRegister { if ((_running || _motions.moves) && !_registered && self.window) { _registered = YES; SIMAddFrameClient(self); } }
 - (void)didMoveToWindow { [super didMoveToWindow]; [self simRegister]; }
-- (BOOL)simNeverSettles { return YES; }
+- (BOOL)simNeverSettles { return _running || _motions.endless; }
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
+  if (_motions && self.window) {
+    BOOL moves = [_motions runTo:now];
+    if (_motions.empty) { _motions = nil; [self simShowImage]; } else [_motions drawIn:self];
+    if (!_running) { _registered = moves; return moves; }
+  }
   NSArray<UIImage *> *f = self.simFrames;
   if (!_running || !self.window || !f.count) { _registered = NO; return NO; }
   if (!_since) _since = now;
@@ -737,6 +767,27 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   UIImage *next = f[MIN(f.count - 1, (NSUInteger)(fmod(t, all) / all * f.count))];
   if (next != _frame) { _frame = next; [self simShowImage]; }
   return YES;
+}
+
+#pragma mark Symbol effects
+- (void)layoutSubviews { [super layoutSubviews]; if (_motions) [_motions drawIn:self]; }
+- (SIMSymbolMotions *)simMotions { return _motions ?: (_motions = [SIMSymbolMotions new]); }
+- (void)simAddSymbolEffect:(NSInteger)kind numbers:(NSArray<NSNumber *> *)n animated:(BOOL)animated completion:(void (^)(BOOL))done {
+  if (!_image.symbolImage) { if (done) done(NO); return; }
+  [self.simMotions add:kind numbers:n animated:animated completion:done];
+  [self simShowImage]; [self simRegister];
+}
+- (void)simRemoveSymbolEffect:(NSInteger)kind animated:(BOOL)animated completion:(void (^)(BOOL))done {
+  if (![_motions remove:kind animated:animated completion:done]) { if (done) done(YES); }
+  if (_motions.empty) _motions = nil;
+  [self simShowImage]; [self simRegister];
+}
+- (void)simReplaceSymbolWith:(UIImage *)i style:(NSInteger)style magic:(BOOL)magic speed:(double)speed completion:(void (^)(BOOL))done {
+  UIImage *old = _motions.image ?: [[self simConfigured:_image] simImageForTraits:self.traitCollection];
+  if (!_image.symbolImage || !i.symbolImage || !self.window) { self.image = i; if (done) done(YES); return; }
+  [self.simMotions replace:old style:style magic:magic speed:speed completion:done];
+  self.image = i;
+  [self simRegister];
 }
 @end
 
