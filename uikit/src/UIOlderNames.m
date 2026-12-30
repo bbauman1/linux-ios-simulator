@@ -1,0 +1,138 @@
+// Layout regions, and what apps used before UserNotifications and UIAlertController.
+#import "UIKitPrivate.h"
+
+const UIFloatRange UIFloatRangeZero = {0, 0}, UIFloatRangeInfinite = {-INFINITY, INFINITY};
+BOOL UIFloatRangeIsInfinite(UIFloatRange r) { return r.minimum == -INFINITY && r.maximum == INFINITY; }
+
+@implementation UIViewLayoutRegion { @package int _kind; }
+static UIViewLayoutRegion *LayoutRegion(int kind) { UIViewLayoutRegion *r = [UIViewLayoutRegion new]; r->_kind = kind; return r; }
++ (instancetype)safeAreaLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)a { return LayoutRegion(0); }
++ (instancetype)marginsLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)a { return LayoutRegion(1); }
++ (instancetype)readableContentLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)a { return LayoutRegion(2); }
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
+@implementation UIView (UIViewLayoutRegion)
+- (UILayoutGuide *)layoutGuideForLayoutRegion:(UIViewLayoutRegion *)r { return r->_kind == 0 ? self.safeAreaLayoutGuide : r->_kind == 1 ? self.layoutMarginsGuide : self.readableContentGuide; }
+- (UIEdgeInsets)edgeInsetsForLayoutRegion:(UIViewLayoutRegion *)r {
+  if (r->_kind == 0) return self.safeAreaInsets;
+  UIEdgeInsets i = self.simEffectiveMargins;
+  CGFloat more = r->_kind == 2 ? MAX(0, (self.bounds.size.width - i.left - i.right - 672) / 2) : 0;
+  return UIEdgeInsetsMake(i.top, i.left + more, i.bottom, i.right + more);
+}
+- (NSDirectionalEdgeInsets)directionalEdgeInsetsForLayoutRegion:(UIViewLayoutRegion *)r {
+  UIEdgeInsets i = [self edgeInsetsForLayoutRegion:r];
+  BOOL turned = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+  return NSDirectionalEdgeInsetsMake(i.top, turned ? i.right : i.left, i.bottom, turned ? i.left : i.right);
+}
+@end
+
+#pragma mark Notification settings
+@interface UIUserNotificationAction () { @package NSString *_identifier, *_title; UIUserNotificationActivationMode _activationMode; BOOL _authenticationRequired, _destructive; }
+@end
+@implementation UIUserNotificationAction
+- (id)simCopyAs:(Class)c {
+  UIUserNotificationAction *a = [c new];
+  a->_identifier = _identifier; a->_title = _title; a->_activationMode = _activationMode; a->_authenticationRequired = _authenticationRequired; a->_destructive = _destructive;
+  return a;
+}
+- (id)copyWithZone:(NSZone *)z { return [self simCopyAs:[UIUserNotificationAction class]]; }
+- (id)mutableCopyWithZone:(NSZone *)z { return [self simCopyAs:[UIMutableUserNotificationAction class]]; }
+@end
+@implementation UIMutableUserNotificationAction
+@dynamic identifier, title, activationMode, authenticationRequired, destructive;
+- (void)setIdentifier:(NSString *)i { _identifier = [i copy]; }
+- (void)setTitle:(NSString *)t { _title = [t copy]; }
+- (void)setActivationMode:(UIUserNotificationActivationMode)m { _activationMode = m; }
+- (void)setAuthenticationRequired:(BOOL)r { _authenticationRequired = r; }
+- (void)setDestructive:(BOOL)d { _destructive = d; }
+@end
+@interface UIUserNotificationCategory () { @package NSString *_identifier; NSDictionary<NSNumber *, NSArray *> *_actions; }
+@end
+@implementation UIUserNotificationCategory
+- (NSArray *)actionsForContext:(UIUserNotificationActionContext)c { return _actions[@(c)]; }
+- (id)simCopyAs:(Class)k { UIUserNotificationCategory *c = [k new]; c->_identifier = _identifier; c->_actions = _actions; return c; }
+- (id)copyWithZone:(NSZone *)z { return [self simCopyAs:[UIUserNotificationCategory class]]; }
+- (id)mutableCopyWithZone:(NSZone *)z { return [self simCopyAs:[UIMutableUserNotificationCategory class]]; }
+@end
+@implementation UIMutableUserNotificationCategory
+@dynamic identifier;
+- (void)setIdentifier:(NSString *)i { _identifier = [i copy]; }
+- (void)setActions:(NSArray *)a forContext:(UIUserNotificationActionContext)c {
+  NSMutableDictionary *d = [NSMutableDictionary dictionaryWithDictionary:_actions ?: @{}];
+  if (a) d[@(c)] = [[NSArray alloc] initWithArray:a copyItems:YES]; else [d removeObjectForKey:@(c)];
+  _actions = d;
+}
+@end
+@implementation UIUserNotificationSettings
++ (instancetype)settingsForTypes:(UIUserNotificationType)t categories:(NSSet *)c { UIUserNotificationSettings *s = [self new]; s->_types = t; s->_categories = [c copy]; return s; }
+@end
+@implementation UIApplication (UIUserNotificationSettings)
+static UIUserNotificationSettings *gSettings;
+- (UIUserNotificationSettings *)currentUserNotificationSettings { return gSettings ?: [UIUserNotificationSettings settingsForTypes:UIUserNotificationTypeNone categories:nil]; }
+- (void)registerUserNotificationSettings:(UIUserNotificationSettings *)s {
+  gSettings = s;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    id<UIApplicationDelegate> d = self.delegate;
+    if ([d respondsToSelector:@selector(application:didRegisterUserNotificationSettings:)]) [d application:self didRegisterUserNotificationSettings:s];
+  });
+}
+@end
+
+#pragma mark Action sheets
+@implementation UIActionSheet { NSMutableArray<NSString *> *_buttons; UIAlertController *_shown; NSInteger _firstOther; }
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) { _buttons = [NSMutableArray new]; _cancelButtonIndex = _destructiveButtonIndex = _firstOther = -1; _title = @""; }
+  return self;
+}
+- (instancetype)initWithTitle:(NSString *)t delegate:(id<UIActionSheetDelegate>)d cancelButtonTitle:(NSString *)c destructiveButtonTitle:(NSString *)r otherButtonTitles:(NSString *)o, ... {
+  if ((self = [self initWithFrame:CGRectZero])) {
+    _title = [t copy] ?: @""; _delegate = d;
+    if (r) _destructiveButtonIndex = [self addButtonWithTitle:r];
+    if (o) _firstOther = (NSInteger)_buttons.count;
+    va_list list;
+    va_start(list, o);
+    for (NSString *b = o; b; b = va_arg(list, NSString *)) [self addButtonWithTitle:b];
+    va_end(list);
+    if (c) _cancelButtonIndex = [self addButtonWithTitle:c];
+  }
+  return self;
+}
+- (NSInteger)addButtonWithTitle:(NSString *)t { [_buttons addObject:t ?: @""]; return (NSInteger)_buttons.count - 1; }
+- (NSString *)buttonTitleAtIndex:(NSInteger)i { return i >= 0 && i < (NSInteger)_buttons.count ? _buttons[(NSUInteger)i] : nil; }
+- (NSInteger)numberOfButtons { return (NSInteger)_buttons.count; }
+- (NSInteger)firstOtherButtonIndex { return _firstOther; }
+- (BOOL)isVisible { return _shown != nil; }
+- (void)showInView:(UIView *)v { [self showFromRect:CGRectNull inView:v animated:YES]; }
+- (void)showFromRect:(CGRect)r inView:(UIView *)v animated:(BOOL)animated {
+  UIViewController *top = (v.window ?: UIApplication.sharedApplication.keyWindow).rootViewController;
+  while (top.presentedViewController) top = top.presentedViewController;
+  if (!top || _shown) return;
+  UIAlertController *a = [UIAlertController alertControllerWithTitle:_title.length ? _title : nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+  [_buttons enumerateObjectsUsingBlock:^(NSString *t, NSUInteger i, BOOL *stop) {
+    UIAlertActionStyle style = (NSInteger)i == self->_cancelButtonIndex ? UIAlertActionStyleCancel : (NSInteger)i == self->_destructiveButtonIndex ? UIAlertActionStyleDestructive : UIAlertActionStyleDefault;
+    [a addAction:[UIAlertAction actionWithTitle:t style:style handler:^(UIAlertAction *x) { [self simClicked:(NSInteger)i]; }]];  // holds the sheet while it is up
+  }];
+  a.popoverPresentationController.sourceView = v;
+  if (!CGRectIsNull(r)) a.popoverPresentationController.sourceRect = r;
+  _shown = a;
+  id<UIActionSheetDelegate> d = _delegate;
+  if ([d respondsToSelector:@selector(willPresentActionSheet:)]) [d willPresentActionSheet:self];
+  [top presentViewController:a animated:animated completion:^{ if ([d respondsToSelector:@selector(didPresentActionSheet:)]) [d didPresentActionSheet:self]; }];
+}
+- (void)simClicked:(NSInteger)i {
+  id<UIActionSheetDelegate> d = _delegate;
+  if ([d respondsToSelector:@selector(actionSheet:clickedButtonAtIndex:)]) [d actionSheet:self clickedButtonAtIndex:i];
+  [self simGone:i];
+}
+- (void)simGone:(NSInteger)i {
+  _shown = nil;
+  id<UIActionSheetDelegate> d = _delegate;
+  if ([d respondsToSelector:@selector(actionSheet:willDismissWithButtonIndex:)]) [d actionSheet:self willDismissWithButtonIndex:i];
+  if ([d respondsToSelector:@selector(actionSheet:didDismissWithButtonIndex:)]) [d actionSheet:self didDismissWithButtonIndex:i];
+}
+- (void)dismissWithClickedButtonIndex:(NSInteger)i animated:(BOOL)a {
+  if (!_shown) return;
+  [_shown.presentingViewController dismissViewControllerAnimated:a completion:nil];
+  [self simGone:i];
+}
+@end

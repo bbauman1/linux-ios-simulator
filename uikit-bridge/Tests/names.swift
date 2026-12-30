@@ -139,7 +139,27 @@ final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
     wide.image = page
     page2.attributedText = NSAttributedString(attachment: wide); page2.layoutIfNeeded()
     check(wide.seen == 210)
-    print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
+    final class Gauge: UIView {
+  @Invalidating(.layout, .display) var level = 0
+  var laid = 0
+  override func layoutSubviews() { super.layoutSubviews(); laid += 1 }
+}
+let gauge = Gauge(frame: CGRect(x: 0, y: 0, width: 50, height: 50))
+gauge.layoutIfNeeded()
+let laid = gauge.laid
+gauge.level = 0; gauge.layoutIfNeeded()
+check(gauge.laid == laid, "invalidating")
+gauge.level = 4; gauge.layoutIfNeeded()
+check(gauge.laid == laid + 1 && gauge.level == 4, "invalidating")
+let rail = UIAttachmentBehavior.slidingAttachment(with: gauge, attachmentAnchor: gauge.center, axisOfTranslation: CGVector(dx: 1, dy: 0))
+rail.attachmentRange = UIFloatRange(minimum: -5, maximum: 5)
+check(rail.attachmentRange.maximum == 5 && UIFloatRange.infinite.isInfinite, "physics and regions")
+let region = gauge.layoutGuide(for: .margins(cornerAdaptation: .horizontal))
+check(region === gauge.layoutMarginsGuide && gauge.edgeInsets(for: .safeArea()).top == 0, "physics and regions")
+let help = UIButton(); help.toolTip = "Help"
+let pointer = UIPointerStyle.system(); pointer.accessories = [.arrow(.top)]
+check(help.toolTipInteraction?.defaultToolTip == "Help" && pointer.accessories[0].position == .top, "tool tips")
+print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
     exit(bad == 0 ? 0 : 1)
   }
 }

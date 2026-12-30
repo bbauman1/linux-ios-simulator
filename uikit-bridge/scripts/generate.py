@@ -14,7 +14,7 @@ from sourcekit import module_info
 MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
 SKIP = set("""UIConfigurationState UITextPasteItem UITextPasteDelegate UITextPasteConfigurationSupporting UIPasteConfigurationSupporting UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitUserInterfaceIdiom UITraitDisplayGamut UIActivityItemProvider UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast UITraitForceTouchCapability UITraitActiveAppearance UITraitSceneCaptureState
-UIEdgeInsets NSDirectionalEdgeInsets UIOffset NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
+UIEdgeInsets NSDirectionalEdgeInsets UIOffset UIFloatRange UIPointerAccessoryPosition NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
 UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIDocument UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
 STRUCT_CLASSES = """UIButton.Configuration UIListContentConfiguration UIListContentConfiguration.TextProperties UIListContentConfiguration.ImageProperties
@@ -73,7 +73,7 @@ MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._und
 CODER = {"UIView", "UIViewController"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem"]
 
-STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",
+STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "UIFloatRange": "2", "UIPointerAccessoryPosition": "2", "UIPointerAccessory.Position": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",
            "CGAffineTransform": "6", "CATransform3D": "16"}
 SCALARS = {"Int": "q", "UInt": "Q", "Int32": "i", "UInt32": "I", "Int64": "q", "UInt64": "Q", "Float": "f", "Double": "d"}
 VALUES = {"NSString": ("String", "_string"), "NSIndexPath": ("IndexPath", "_indexPath"), "NSIndexSet": ("IndexSet", "_indexSet"), "NSDate": ("Date", "_date"),

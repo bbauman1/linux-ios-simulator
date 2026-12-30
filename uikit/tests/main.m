@@ -5051,6 +5051,77 @@ static BOOL Finishes(void (^start)(void (^)(BOOL))) {
 - (void)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)s didSelectWeekOfYear:(NSDateComponents *)w { got = w; calls++; }
 - (BOOL)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)s canSelectWeekOfYear:(NSDateComponents *)w { return w.weekOfYear != 2; }
 @end
+@interface OldSheets : NSObject <UIActionSheetDelegate>
+@end
+@implementation OldSheets { @public NSInteger clicked, gone; }
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)i { clicked = i; }
+- (void)actionSheet:(UIActionSheet *)s didDismissWithButtonIndex:(NSInteger)i { gone = i; }
+@end
+static void TestOlderNames(void) {
+  UIView *root = FreshRoot();
+  OldSheets *d = [OldSheets new];
+  d->clicked = d->gone = -1;
+  UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"Photo" delegate:d cancelButtonTitle:@"Cancel" destructiveButtonTitle:@"Delete" otherButtonTitles:@"Share", @"Copy", nil];
+  CHECK(s.numberOfButtons == 4 && s.destructiveButtonIndex == 0 && s.firstOtherButtonIndex == 1 && s.cancelButtonIndex == 3);
+  [s showInView:root];
+  SIMHostAdvance(1);
+  CHECK(s.visible);
+  SIMHostTap(Center(@"Copy"));
+  SIMHostAdvance(1);
+  CHECK(d->clicked == 2 && d->gone == 2 && !s.visible);
+  UIMutableUserNotificationAction *a = [UIMutableUserNotificationAction new];
+  a.identifier = @"yes"; a.title = @"Yes"; a.destructive = YES;
+  UIMutableUserNotificationCategory *c = [UIMutableUserNotificationCategory new];
+  c.identifier = @"ask"; [c setActions:@[ a ] forContext:UIUserNotificationActionContextDefault];
+  a.title = @"No";  // the category has its own copy
+  [UIApplication.sharedApplication registerUserNotificationSettings:[UIUserNotificationSettings settingsForTypes:UIUserNotificationTypeAlert categories:[NSSet setWithObject:c]]];
+  UIUserNotificationSettings *now = UIApplication.sharedApplication.currentUserNotificationSettings;
+  UIUserNotificationAction *kept = [now.categories.anyObject actionsForContext:UIUserNotificationActionContextDefault].firstObject;
+  CHECK(now.types == UIUserNotificationTypeAlert && [kept.title isEqual:@"Yes"] && kept.destructive);
+  UIButton *b = [UIButton new];
+  b.toolTip = @"Help";
+  CHECK([b.toolTipInteraction.defaultToolTip isEqual:@"Help"] && b.interactions.count == 1);
+  b.toolTip = nil;
+  CHECK(!b.toolTipInteraction);
+  // Wide views keep their text readable.
+  UIView *wide = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 1000, 100)], *in = [UIView new];
+  wide.insetsLayoutMarginsFromSafeArea = NO; wide.layoutMargins = UIEdgeInsetsMake(8, 20, 8, 20);
+  [root addSubview:wide]; [wide addSubview:in];
+  in.translatesAutoresizingMaskIntoConstraints = NO;
+  UILayoutGuide *g = [wide layoutGuideForLayoutRegion:[UIViewLayoutRegion readableContentLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisNone]];
+  CHECK(g == wide.readableContentGuide);
+  [NSLayoutConstraint activateConstraints:@[ [in.leadingAnchor constraintEqualToAnchor:g.leadingAnchor], [in.trailingAnchor constraintEqualToAnchor:g.trailingAnchor], [in.topAnchor constraintEqualToAnchor:g.topAnchor], [in.bottomAnchor constraintEqualToAnchor:g.bottomAnchor] ]];
+  [wide layoutIfNeeded];
+  NEAR(in.frame.origin.x, 164, 0.01); NEAR(in.frame.size.width, 672, 0.01); NEAR(in.frame.size.height, 84, 0.01);
+  NEAR([wide edgeInsetsForLayoutRegion:[UIViewLayoutRegion marginsLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisNone]].left, 20, 0.001);
+  // A view that reaches into its superview's margins can keep them.
+  UIView *inner = [[UIView alloc] initWithFrame:CGRectMake(5, 0, 995, 100)];
+  inner.insetsLayoutMarginsFromSafeArea = NO; inner.layoutMargins = UIEdgeInsetsZero;
+  [wide addSubview:inner];
+  UIViewLayoutRegion *margins = [UIViewLayoutRegion marginsLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisNone];
+  NEAR([inner edgeInsetsForLayoutRegion:margins].left, 0, 0.001);
+  inner.preservesSuperviewLayoutMargins = YES;
+  CHECK(UIEdgeInsetsEqualToEdgeInsets([inner edgeInsetsForLayoutRegion:margins], UIEdgeInsetsMake(8, 15, 8, 20)));
+}
+static void TestSliding(void) {
+  UIView *root = FreshRoot(), *a = Block(root, 100, 100, 100);
+  UIDynamicAnimator *m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  UIAttachmentBehavior *rail = [UIAttachmentBehavior slidingAttachmentWithItem:a attachmentAnchor:a.center axisOfTranslation:CGVectorMake(0, 2)];
+  CHECK(rail.attachedBehaviorType == UIAttachmentBehaviorTypeAnchor && UIFloatRangeIsInfinite(rail.attachmentRange));
+  CGPoint from = a.center;
+  rail.attachmentRange = UIFloatRangeMake(-50, 120);
+  UIPushBehavior *side = [[UIPushBehavior alloc] initWithItems:@[ a ] mode:UIPushBehaviorModeContinuous];
+  side.pushDirection = CGVectorMake(3, 0); [side setTargetOffsetFromCenter:UIOffsetMake(0, 20) forItem:a];
+  __block CGFloat off = 0, turned = 0;
+  rail.action = ^{ off = MAX(off, fabs(a.center.x - from.x)); turned = MAX(turned, fabs(atan2(a.transform.b, a.transform.a))); };
+  [m addBehavior:rail]; [m addBehavior:side]; [m addBehavior:[[UIGravityBehavior alloc] initWithItems:@[ a ]]];
+  SIMHostAdvance(0.3);
+  CHECK(a.center.y > from.y + 20);  // it falls along the rail
+  SIMHostAdvance(2);
+  CHECK(off < 2 && turned < 0.05);
+  NEAR(a.center.y, from.y + 120, 2);
+  [m removeAllBehaviors];
+}
 // Fonts that iOS has and this machine doesn't keep the name they were asked for.
 static void TestFontNames(void) {
   UIFont *g = [UIFont fontWithName:@"Georgia" size:18];
@@ -7657,6 +7728,8 @@ int main(int argc, char **argv) {
     TestSeparators(dir);
     TestRareNames();
     TestFontNames();
+    TestOlderNames();
+    TestSliding();
     TestWeeks();
     TestWidePictures();
     TestPrinting();

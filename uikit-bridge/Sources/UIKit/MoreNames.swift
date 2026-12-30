@@ -75,3 +75,56 @@ extension UIConfigurationColorTransformer {
     public static let preferredTint = UIConfigurationColorTransformer { _ in .tintColor }
     public static let monochromeTint = UIConfigurationColorTransformer { _ in .tintColor }
 }
+
+extension UIViewLayoutRegion {
+    public class func safeArea() -> UIViewLayoutRegion { safeArea(cornerAdaptation: .none) }
+    public class func margins() -> UIViewLayoutRegion { margins(cornerAdaptation: .none) }
+    public class func readableContent() -> UIViewLayoutRegion { readableContent(cornerAdaptation: .none) }
+}
+
+/// What `@Invalidating` does to a view after a change.
+public protocol UIViewInvalidating { @MainActor func invalidate(view: UIView) }
+extension UIView {
+    public enum Invalidations {
+        public struct Display: UIViewInvalidating, Sendable { public init() {}; public func invalidate(view: UIView) { view.setNeedsDisplay() } }
+        public struct Layout: UIViewInvalidating, Sendable { public init() {}; public func invalidate(view: UIView) { view.setNeedsLayout() } }
+        public struct Constraints: UIViewInvalidating, Sendable { public init() {}; public func invalidate(view: UIView) { view.setNeedsUpdateConstraints() } }
+        public struct IntrinsicContentSize: UIViewInvalidating, Sendable { public init() {}; public func invalidate(view: UIView) { view.invalidateIntrinsicContentSize() } }
+        public struct Configuration: UIViewInvalidating, Sendable {
+            public init() {}
+            public func invalidate(view: UIView) {
+                if let v = view as? UIButton { v.setNeedsUpdateConfiguration() } else if let v = view as? UITableViewCell { v.setNeedsUpdateConfiguration() }
+                else if let v = view as? UICollectionViewCell { v.setNeedsUpdateConfiguration() } else if let v = view as? UITableViewHeaderFooterView { v.setNeedsUpdateConfiguration() }
+            }
+        }
+        public struct Tuple<First: UIViewInvalidating, Second: UIViewInvalidating>: UIViewInvalidating {
+            let first: First, second: Second
+            public init(_ first: First, _ second: Second) { self.first = first; self.second = second }
+            public func invalidate(view: UIView) { first.invalidate(view: view); second.invalidate(view: view) }
+        }
+    }
+    /// A property of a view that asks for a new layout, a new drawing and so on when its value changes.
+    @propertyWrapper public struct Invalidating<Value: Equatable, InvalidationType: UIViewInvalidating> {
+        var value: Value
+        let what: InvalidationType
+        public init(wrappedValue: Value, _ invalidation: InvalidationType) { value = wrappedValue; what = invalidation }
+        public init<A: UIViewInvalidating, B: UIViewInvalidating>(wrappedValue: Value, _ a: A, _ b: B) where InvalidationType == Invalidations.Tuple<A, B> { value = wrappedValue; what = .init(a, b) }
+        public init<A: UIViewInvalidating, B: UIViewInvalidating, C: UIViewInvalidating>(wrappedValue: Value, _ a: A, _ b: B, _ c: C) where InvalidationType == Invalidations.Tuple<Invalidations.Tuple<A, B>, C> {
+            value = wrappedValue; what = .init(.init(a, b), c)
+        }
+        @available(*, unavailable, message: "@Invalidating is only available on properties of views") public var wrappedValue: Value { get { fatalError() } set { fatalError() } }
+        @MainActor public static subscript<Owner: UIView>(_enclosingInstance view: Owner, wrapped wrapped: ReferenceWritableKeyPath<Owner, Value>, storage storage: ReferenceWritableKeyPath<Owner, Self>) -> Value {
+            get { view[keyPath: storage].value }
+            set {
+                guard view[keyPath: storage].value != newValue else { return }
+                view[keyPath: storage].value = newValue
+                view[keyPath: storage].what.invalidate(view: view)
+            }
+        }
+    }
+}
+extension UIViewInvalidating where Self == UIView.Invalidations.Display { public static var display: Self { .init() } }
+extension UIViewInvalidating where Self == UIView.Invalidations.Layout { public static var layout: Self { .init() } }
+extension UIViewInvalidating where Self == UIView.Invalidations.Constraints { public static var constraints: Self { .init() } }
+extension UIViewInvalidating where Self == UIView.Invalidations.IntrinsicContentSize { public static var intrinsicContentSize: Self { .init() } }
+extension UIViewInvalidating where Self == UIView.Invalidations.Configuration { public static var configuration: Self { .init() } }
