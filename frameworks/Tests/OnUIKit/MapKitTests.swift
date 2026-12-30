@@ -125,6 +125,10 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
     own.delegate = nil; soon("room for the marker") { own.layoutIfNeeded(); own.view(for: pin)?.isHidden = true; return !hasRome() }
     let before = own.view(for: pin)!.center.x; pin.coordinate.longitude += 0.05; check(own.view(for: pin)!.center.x > before + 3, "the marker moves along"); pin.coordinate.longitude -= 0.0499
     soon("not for one that travels") { own.layoutIfNeeded(); own.view(for: pin)?.isHidden = true; return hasRome() }
+    if let marker = own.view(for: pin) as? MKMarkerAnnotationView {
+      check(RoundMarker.isUsed == (UIDevice.current.systemVersion.hasPrefix("2")), "round since iOS 26"); same(marker.bounds.height, RoundMarker.isUsed ? 35 : 33, "its height"); same(marker.centerOffset.y, -marker.bounds.height / 2, "the place is at its point")
+      let colors = RoundMarker.colors(.init(red: 0.5, green: 0.5, blue: 0.5, alpha: 1), dark: false); check(pixel(UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { _ in colors[0].setFill(); UIRectFill(CGRect(x: 0, y: 0, width: 40, height: 40)) }, 5, 5)[0] > 140, "lighter at the top")
+    }
     own.removeAnnotation(pin); soon("and back again") { own.layoutIfNeeded(); return hasRome() }
     finish("MapKitTests")
   }

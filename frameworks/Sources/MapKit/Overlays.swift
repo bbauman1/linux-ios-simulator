@@ -469,6 +469,28 @@ private final class Halo: UIView {
     for i in 0..<8 { let a = Double(i) * .pi / 4; words?.draw(with: box.offsetBy(dx: 1.4 * cos(a), dy: 1.4 * sin(a)), options: [.usesLineFragmentOrigin], context: nil) }
   }
 }
+/// Markers since iOS 26: a disc in a rim with a small point, larger than the balloon and with a soft shadow. The place is at the point.
+@_spi(SwiftUI) public enum RoundMarker {
+  @MainActor public static let isUsed = (Int(UIDevice.current.systemVersion.prefix { $0 != "." }) ?? 0) >= 26
+  /// Above the place: the rim is 31 wide, the disc 26.7.
+  public static let middle = -19.0, rim = 15.5, disc = 13.35, titleGap = 5.0
+  /// The rim and its point, with the place at `tip`.
+  public static func outline(tip: CGPoint) -> CGPath {
+    let path = CGMutablePath()
+    func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: tip.x + x, y: tip.y + y) }
+    path.addEllipse(in: CGRect(x: tip.x - rim, y: tip.y + middle - rim, width: 2 * rim, height: 2 * rim))
+    path.move(to: at(9.2, -6.5)); path.addQuadCurve(to: tip, control: at(2, -4.2)); path.addQuadCurve(to: at(-9.2, -6.5), control: at(-2, -4.2)); path.closeSubpath()
+    return path
+  }
+  /// The colors of the disc from top to bottom: lighter and darker than the tint. Without a tint it is a red that leans to pink.
+  @MainActor public static func colors(_ tint: UIColor?, dark: Bool) -> [UIColor] {
+    guard let tint else { return dark ? [UIColor(red: 0.96, green: 0.57, blue: 0.59, alpha: 1), UIColor(red: 0.7, green: 0.25, blue: 0.32, alpha: 1)] : [UIColor(red: 0.98, green: 0.41, blue: 0.63, alpha: 1), UIColor(red: 0.84, green: 0.07, blue: 0.19, alpha: 1)] }
+    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+    tint.resolvedColor(with: UITraitCollection(userInterfaceStyle: dark ? .dark : .light)).getRed(&r, green: &g, blue: &b, alpha: &a)
+    return [UIColor(red: r * 0.72 + 0.28, green: g * 0.72 + 0.28, blue: b * 0.72 + 0.28, alpha: a), UIColor(red: r * 0.83, green: g * 0.83, blue: b * 0.83, alpha: a)]
+  }
+  @MainActor public static func rimColor(dark: Bool) -> UIColor { dark ? UIColor(red: 0.15, green: 0.18, blue: 0.23, alpha: 1) : .white }
+}
 @MainActor open class MKMarkerAnnotationView: MKAnnotationView {
   open var markerTintColor: UIColor? { didSet { setNeedsDisplay() } }
   open var glyphTintColor: UIColor? { didSet { setNeedsDisplay() } }
@@ -478,8 +500,9 @@ private final class Halo: UIView {
   open var titleVisibility = MKFeatureVisibility.adaptive, subtitleVisibility = MKFeatureVisibility.adaptive
   public required init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
     super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-    bounds = CGRect(x: 0, y: 0, width: 32, height: 33)
-    centerOffset = CGPoint(x: 0, y: -16.5)
+    let height = RoundMarker.isUsed ? 35.0 : 33
+    bounds = CGRect(x: 0, y: 0, width: 32, height: height)
+    centerOffset = CGPoint(x: 0, y: -height / 2)
     backgroundColor = .clear; isOpaque = false; clipsToBounds = false
   }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
@@ -503,7 +526,7 @@ private final class Halo: UIView {
     // Groups say how many more there are, and the others show their second line when they are selected.
     let more = subtitleVisibility != .hidden && (subtitleVisibility == .visible || isSelected || annotation is MKClusterAnnotation) ? annotation?.details ?? "" : ""
     let size = write(more.isEmpty ? text : text + "\n" + more)
-    return CGRect(x: bounds.midX - size.width / 2, y: bounds.maxY - 1, width: size.width, height: size.height)
+    return CGRect(x: bounds.midX - size.width / 2, y: bounds.maxY + (RoundMarker.isUsed ? RoundMarker.titleGap : -1), width: size.width, height: size.height)
   }
   private static func words(_ text: String, halo: Bool) -> NSAttributedString {
     let paragraph = NSMutableParagraphStyle(); paragraph.alignment = .center
@@ -511,8 +534,42 @@ private final class Halo: UIView {
     if halo { attributes[.foregroundColor] = UIColor.systemBackground }
     return NSAttributedString(string: text, attributes: attributes)
   }
+  /// The round marker's shadow and the dot below a bubble reach over the edges, so they have a view of their own.
+  private lazy var face = Face(self)
+  open override func setNeedsDisplay() { super.setNeedsDisplay(); if RoundMarker.isUsed { face.setNeedsDisplay() } }
+  private final class Face: UIView {
+    private weak var marker: MKMarkerAnnotationView?
+    static let edge = 10.0
+    init(_ marker: MKMarkerAnnotationView) {
+      self.marker = marker; super.init(frame: .zero)
+      backgroundColor = .clear; isOpaque = false; contentMode = .redraw; isUserInteractionEnabled = false; isAccessibilityElement = false
+    }
+    required init?(coder: NSCoder) { nil }
+    override func draw(_ rect: CGRect) { marker?.drawRound(tip: CGPoint(x: bounds.midX, y: bounds.maxY - Self.edge)) }
+  }
+  private func drawRound(tip: CGPoint) {
+    guard let context = UIGraphicsGetCurrentContext() else { return }
+    let dark = traitCollection.userInterfaceStyle == .dark, colors = RoundMarker.colors(markerTintColor, dark: dark), rim = RoundMarker.rimColor(dark: dark)
+    func disc(_ radius: Double, _ y: Double) -> CGRect { CGRect(x: tip.x - radius, y: tip.y + y - radius, width: 2 * radius, height: 2 * radius) }
+    if isDot { rim.setFill(); UIBezierPath(ovalIn: disc(5, 0)).fill(); colors[1].setFill(); UIBezierPath(ovalIn: disc(3, 0)).fill(); return }
+    context.saveGState()
+    context.setShadow(offset: CGSize(width: 0, height: 5), blur: 9, color: UIColor(red: 0.3, green: 0.1, blue: 0.1, alpha: 0.4).cgColor)
+    context.setFillColor(rim.cgColor); context.addPath(RoundMarker.outline(tip: tip)); context.fillPath()
+    context.restoreGState()
+    let box = disc(RoundMarker.disc, RoundMarker.middle)
+    context.saveGState(); context.addEllipse(in: box); context.clip()
+    if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors.map(\.cgColor) as CFArray, locations: [0, 1]) {
+      context.drawLinearGradient(gradient, start: CGPoint(x: tip.x, y: box.minY), end: CGPoint(x: tip.x, y: box.maxY), options: [])
+    }
+    context.restoreGState()
+    drawGlyph(middle: CGPoint(x: tip.x, y: box.midY), pin: CGRect(x: tip.x - 4.5, y: tip.y - 27, width: 9, height: 18))
+  }
   open override func layoutSubviews() {
     super.layoutSubviews()
+    if RoundMarker.isUsed {
+      if face.superview == nil { insertSubview(face, at: 0) }
+      let frame = bounds.insetBy(dx: -Face.edge, dy: -Face.edge); if face.frame != frame { face.frame = frame }
+    }
     if title.superview == nil { title.numberOfLines = 2; title.isAccessibilityElement = false; addSubview(halo); addSubview(title) }
     let frame = titleFrame
     for label in [halo, title] as [UIView] { label.isHidden = frame == nil || !(titleHasRoom || titleVisibility == .visible || isSelected) }
@@ -527,23 +584,28 @@ private final class Halo: UIView {
     setNeedsLayout()
   }
   open override func prepareForReuse() { super.prepareForReuse(); transform = .identity }
+  open override func traitCollectionDidChange(_ previous: UITraitCollection?) { super.traitCollectionDidChange(previous); setNeedsDisplay() }
   open override func draw(_ rect: CGRect) {
+    guard !RoundMarker.isUsed else { return }
     (markerTintColor ?? .systemRed).setFill()
     if isDot { return UIBezierPath(ovalIn: CGRect(x: 12.5, y: 25.5, width: 7, height: 7)).fill() }
     let balloon = UIBezierPath(ovalIn: CGRect(x: 2, y: 0, width: 28, height: 28))
     balloon.move(to: CGPoint(x: 23, y: 24)); balloon.addLine(to: CGPoint(x: 16, y: 33)); balloon.addLine(to: CGPoint(x: 9, y: 24)); balloon.close()
     balloon.fill()
+    drawGlyph(middle: CGPoint(x: 16, y: 14), pin: CGRect(x: 11, y: 4, width: 10, height: 20))
+  }
+  private func drawGlyph(middle: CGPoint, pin: CGRect) {
     let tint = glyphTintColor ?? .white
     let glyphText = glyphText ?? (glyphImage == nil ? (annotation as? MKClusterAnnotation).map { "\($0.memberAnnotations.count)" } : nil)
     if let glyphText {
       let text = NSAttributedString(string: glyphText, attributes: [.font: UIFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: tint]), size = text.size()
-      text.draw(at: CGPoint(x: 16 - size.width / 2, y: 14 - size.height / 2))
+      text.draw(at: CGPoint(x: middle.x - size.width / 2, y: middle.y - size.height / 2))
     } else if glyphImage == nil {
       tint.setFill()
-      drawPin(in: CGRect(x: 11, y: 4, width: 10, height: 20))
+      drawPin(in: pin)
     } else if let image = glyphImage {
       let scale = min(16 / max(image.size.width, 1), 16 / max(image.size.height, 1)), size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-      image.withTintColor(tint, renderingMode: .alwaysOriginal).draw(in: CGRect(x: 16 - size.width / 2, y: 14 - size.height / 2, width: size.width, height: size.height))
+      image.withTintColor(tint, renderingMode: .alwaysOriginal).draw(in: CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height))
     }
   }
 }
