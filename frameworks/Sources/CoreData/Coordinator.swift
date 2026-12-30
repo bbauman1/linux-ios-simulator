@@ -39,6 +39,7 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
   private let lock = NSRecursiveLock(), queue = DispatchQueue(label: "NSPersistentStoreCoordinator")
   private struct Weak { weak var context: NSManagedObjectContext? }
   private var contexts: [Weak] = []
+  public override convenience init() { self.init(managedObjectModel: NSManagedObjectModel()) }
   public init(managedObjectModel model: NSManagedObjectModel) { managedObjectModel = model; super.init(); model.use() }
   open func perform(_ block: @escaping () -> Void) { queue.async(execute: block) }
   public func performAndWait<T>(_ block: () throws -> T) rethrows -> T { try lock.withLock(block) }
@@ -59,6 +60,7 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
     guard url != nil || inMemory && type == NSInMemoryStoreType else { throw failure(NSPersistentStoreOpenError, "The store needs a URL.") }
     let entities = managedObjectModel.entities(forConfigurationName: configurationName)
     guard let entities else { fatalError("Unsupported configuration name: there is no configuration \(configurationName ?? "") in the model") }
+    if !inMemory, on(NSMigratePersistentStoresAutomaticallyOption) || options?[NSPersistentStoreStagedMigrationManagerOptionKey] != nil { try migrateByHand(url!, type: type, configuration: configurationName, options: options) }
     let file: SQLiteFile
     do { file = try SQLiteFile(inMemory ? ":memory:" : url!.standardizedFileURL.path, readOnly: on(NSReadOnlyPersistentStoreOption) && !inMemory) } catch { throw failure(NSPersistentStoreOpenError, "The file couldn’t be opened.", [NSUnderlyingErrorKey: error, NSFilePathErrorKey: url?.path ?? ""]) }
     let store = NSPersistentStore(file, type, configurationName, url, options, on(NSReadOnlyPersistentStoreOption))
@@ -73,8 +75,9 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
   }
   @discardableResult
   open func addPersistentStore(type: NSPersistentStore.StoreType, configuration: String? = nil, at url: URL, options: [AnyHashable: Any]? = nil) throws -> NSPersistentStore { try addPersistentStore(ofType: type.rawValue, configurationName: configuration, at: url, options: options) }
+  /// A description without a place means a store that is gone with the app.
   open func addPersistentStore(with description: NSPersistentStoreDescription, completionHandler: @escaping (NSPersistentStoreDescription, (any Error)?) -> Void) {
-    let work = { do { try self.addPersistentStore(ofType: description.type, configurationName: description.configuration, at: description.url, options: description.allOptions); completionHandler(description, nil) } catch { completionHandler(description, error) } }
+    let work = { do { try self.addPersistentStore(ofType: description.type, configurationName: description.configuration, at: description.url ?? URL(fileURLWithPath: "/dev/null"), options: description.allOptions); completionHandler(description, nil) } catch { completionHandler(description, error) } }
     if description.shouldAddStoreAsynchronously { queue.async(execute: work) } else { work() }
   }
   open func remove(_ store: NSPersistentStore) throws { lock.withLock { persistentStores.removeAll { $0 === store } }; NotificationCenter.default.post(name: .NSPersistentStoreCoordinatorStoresDidChange, object: self, userInfo: ["removed": [store]]) }
@@ -85,7 +88,8 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
   open func setMetadata(_ metadata: [String: Any]?, for store: NSPersistentStore) { store.metadata = metadata ?? [:]; StoreLayout.setMetadata(store.file, metadata ?? [:]) }
   private static func metadata(_ file: SQLiteFile, _ type: String) -> [String: Any] {
     let own = StoreLayout.metadata(file, "app").flatMap { try? PropertyListSerialization.propertyList(from: Data($0.utf8), format: nil) } as? [String: Any] ?? [:]
-    let hashes = (StoreLayout.metadata(file, "hashes").flatMap { try? JSONDecoder().decode([String: Data].self, from: Data($0.utf8)) }) ?? [:]
+    let hashes = ((StoreLayout.metadata(file, "hashes").flatMap { try? JSONDecoder().decode([String: Data].self, from: Data($0.utf8)) }) ?? [:])
+      .mapValues { $0.count == 32 && $0.contains { $0 > 127 } ? $0 : sha256($0) } // written in full until December 2026
     return own.merging([NSStoreTypeKey: type, NSStoreUUIDKey: StoreLayout.metadata(file, "uuid") ?? "", NSStoreModelVersionHashesKey: hashes]) { $1 }
   }
   open class func metadataForPersistentStore(ofType type: String, at url: URL, options: [AnyHashable: Any]? = nil) throws -> [String: Any] {
@@ -95,7 +99,8 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
   open class func metadataForPersistentStore(type: NSPersistentStore.StoreType, at url: URL, options: [AnyHashable: Any]? = nil) throws -> [String: Any] { try metadataForPersistentStore(ofType: type.rawValue, at: url, options: options) }
   open func destroyPersistentStore(at url: URL, ofType type: String, options: [AnyHashable: Any]? = nil) throws {
     guard type != NSInMemoryStoreType, FileManager.default.fileExists(atPath: url.path) else { return }
-    let file = try SQLiteFile(url.path); try StoreLayout.clear(file)
+    guard let file = try? SQLiteFile(url.path) else { for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: url.path + end) }; return } // damaged
+    try StoreLayout.clear(file)
   }
   open func destroyPersistentStore(at url: URL, type: NSPersistentStore.StoreType, options: [AnyHashable: Any]? = nil) throws { try destroyPersistentStore(at: url, ofType: type.rawValue, options: options) }
   open func replacePersistentStore(at url: URL, destinationOptions: [AnyHashable: Any]? = nil, withPersistentStoreFrom source: URL, sourceOptions: [AnyHashable: Any]? = nil, ofType type: String) throws {

@@ -3,7 +3,7 @@ import Foundation
 public let CKErrorDomain = "CKErrorDomain"
 public let CKPartialErrorsByItemIDKey = "CKPartialErrors"
 public let CKErrorRetryAfterKey = "CKRetryAfter"
-public let CKErrorUserDidResetEncryptedDataKey = "CKErrorUserDidResetEncryptedData"
+public let CKErrorUserDidResetEncryptedDataKey = "CKUserDidResetEncryptedData"
 public let CKRecordChangedErrorAncestorRecordKey = "AncestorRecord"
 public let CKRecordChangedErrorServerRecordKey = "ServerRecord"
 public let CKRecordChangedErrorClientRecordKey = "ClientRecord"

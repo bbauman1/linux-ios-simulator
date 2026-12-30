@@ -40,6 +40,7 @@ open class GKComponentSystem<ComponentType: GKComponent>: NSObject {
 
     public override init() { componentClass = ComponentType.self; super.init() }
     public init(componentClass cls: AnyClass) { componentClass = cls; super.init() }
+    open func classForGenericArgument(at index: Int) -> AnyClass { ComponentType.self }
     open subscript(index: Int) -> ComponentType { components[index] }
 
     private func fits(_ component: GKComponent) -> Bool { type(of: component) == componentClass }

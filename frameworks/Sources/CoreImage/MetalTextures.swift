@@ -12,7 +12,10 @@ extension CIImage {
         [UInt8](unsafeUninitializedCapacity: w * h * 4) { to, n in for y in 0..<h { memcpy(to.baseAddress! + (h - 1 - y) * w * 4, from + y * row, w * 4) }; n = w * h * 4 }
       } ?? .init(repeating: 0, count: w * h * 4)
     }
+    texture = t as AnyObject
   }
+  /// The texture that the picture was made of.
+  public var metalTexture: (any MTLTexture)? { texture as? any MTLTexture }
 }
 extension CIContext {
   public convenience init(mtlDevice: any MTLDevice, options: [CIContextOption: Any]? = nil) { self.init(options: options) }

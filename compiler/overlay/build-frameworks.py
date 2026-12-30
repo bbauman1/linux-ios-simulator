@@ -35,7 +35,10 @@ def cryptokit():
 def security():
     crypto = script('crypto')
     return [*cmap('CSecurity'), cobject('security', 'CSecurity/security.c', '-fvisibility=hidden', '-I', crypto + '/include'), *hide(), crypto + '/libCCryptoBoringSSL.a', '-lstdc++']
-def compression(): modules('Compression'); link = f'{out}/lib/libCompression.so'; os.path.lexists(link) or os.symlink('libswiftCompression.so', link); return ['-import-underlying-module', cobject('compression', 'Compression/compression.c', '-I', fw + '/modules'), '-lz', '-ldl']
+def compression():
+    modules('Compression'); link = f'{out}/lib/libCompression.so'; os.path.lexists(link) or os.symlink('libswiftCompression.so', link)
+    return ['-import-underlying-module', cobject('compression', 'Compression/compression.c', '-I', fw + '/modules'), cobject('blocks', 'Compression/blocks.c', '-fvisibility=hidden', '-Wno-sign-compare'),
+    *(cobject(f, f'Compression/lzfse/{f}.c', '-fvisibility=hidden', '-w') for f in ('lzfse_decode_base', 'lzfse_encode', 'lzfse_encode_base', 'lzfse_fse', 'lzvn_decode_base', 'lzvn_encode_base')), '-lz', '-ldl']
 def network(): return [*cmap('CNetwork'), *(cobject(p, f'CNetwork/{p}.c', '-fvisibility=hidden') for p in ('network', 'tls')), '-ldl']
 def javascript():
     q = script('quickjs')

@@ -7,6 +7,7 @@ private final class Questions: @unchecked Sendable {
   private let lock = NSLock()
   private var show: Show?, waiting: [String: [@Sendable (Bool) -> Void]] = [:]
 
+  var ready: Bool { lock.withLock { show != nil } }
   func listen(_ handler: Show?) { lock.withLock { show = handler } }
   func ask(_ identifier: String, _ texts: [String], _ answer: @escaping @Sendable (Bool) -> Void) {
     let (handler, first): (Show?, Bool) = lock.withLock {
@@ -28,6 +29,8 @@ private final class Questions: @unchecked Sendable {
 public func simulatorAsk(identifier: String, title: String, message: String, refuse: String = "Don’t Allow", allow: String = "Allow", answer: @escaping @Sendable (Bool) -> Void) {
   Questions.shared.ask(identifier, [title, message, refuse, allow], answer)
 }
+/// Whether there is something on screen that can show a question.
+public var simulatorCanAsk: Bool { Questions.shared.ready }
 /// Asks for access to something private. `purposes` are the Info.plist keys that explain why, the first one found is shown.
 /// iOS stops an app without one; here the app goes on, and its output says so.
 public func simulatorAsk(forAccessTo thing: String, purposes: [String], title: String, refuse: String = "Don’t Allow", allow: String = "Allow", answer: @escaping @Sendable (Bool) -> Void) {

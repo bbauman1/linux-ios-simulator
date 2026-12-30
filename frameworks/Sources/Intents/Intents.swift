@@ -60,6 +60,8 @@ open class INPerson: NSObject, @unchecked Sendable {
 }
 
 open class INIntent: NSObject, @unchecked Sendable {
+  /// Required, so that a widget can make the intent that its provider names.
+  public required override init() {}
   open var identifier: String? { nil }
   open var intentDescription: String? { nil }
   open var suggestedInvocationPhrase: String?
@@ -89,6 +91,7 @@ open class INFile: NSObject, @unchecked Sendable {
   public init(fileURL: URL, filename: String?, typeIdentifier: String?) { data = (try? Data(contentsOf: fileURL)) ?? Data(); self.filename = filename ?? fileURL.lastPathComponent; self.fileURL = fileURL; self.typeIdentifier = typeIdentifier }
 }
 open class INSendMessageIntent: INIntent, @unchecked Sendable {
+  public required init() { fatalError("INSendMessageIntent needs its parameters") }
   public let recipients: [INPerson]?, outgoingMessageType: INOutgoingMessageType, content: String?, speakableGroupName: INSpeakableString?, conversationIdentifier: String?, serviceName: String?, sender: INPerson?, attachments: [INSendMessageAttachment]?
   open var donationMetadata: INIntentDonationMetadata?
   public init(recipients: [INPerson]?, outgoingMessageType: INOutgoingMessageType, content: String?, speakableGroupName: INSpeakableString?, conversationIdentifier: String?, serviceName: String?, sender: INPerson?, attachments: [INSendMessageAttachment]?) {
@@ -106,16 +109,20 @@ open class INSendMessageIntentResponse: INIntentResponse, @unchecked Sendable {
 }
 open class INCallRecord: NSObject, @unchecked Sendable {}
 open class INStartCallIntent: INIntent, @unchecked Sendable {
+  public required init() { fatalError("INStartCallIntent needs its parameters") }
   public let audioRoute: INCallAudioRoute, destinationType: INCallDestinationType, contacts: [INPerson]?, recordTypeForRedialing: Int, callCapability: INCallCapability
   public init(audioRoute: INCallAudioRoute, destinationType: INCallDestinationType, contacts: [INPerson]?, recordTypeForRedialing: Int = 0, callCapability: INCallCapability) {
     self.audioRoute = audioRoute; self.destinationType = destinationType; self.contacts = contacts; self.recordTypeForRedialing = recordTypeForRedialing; self.callCapability = callCapability
   }
 }
 open class INStartAudioCallIntent: INIntent, @unchecked Sendable {
+  public required init() { fatalError("INStartAudioCallIntent needs its parameters") }
   public let destinationType: INCallDestinationType, contacts: [INPerson]?
   public init(destinationType: INCallDestinationType = .unknown, contacts: [INPerson]?) { self.destinationType = destinationType; self.contacts = contacts }
 }
-open class INStartVideoCallIntent: INIntent, @unchecked Sendable { public let contacts: [INPerson]?; public init(contacts: [INPerson]?) { self.contacts = contacts } }
+open class INStartVideoCallIntent: INIntent, @unchecked Sendable {
+  public required init() { fatalError("INStartVideoCallIntent needs its parameters") }
+  public let contacts: [INPerson]?; public init(contacts: [INPerson]?) { self.contacts = contacts } }
 
 /// Only an extension's base class: extensions don't run here.
 open class INExtension: NSObject, @unchecked Sendable { public override init() {}; open func handler(for intent: INIntent) -> Any { self } }

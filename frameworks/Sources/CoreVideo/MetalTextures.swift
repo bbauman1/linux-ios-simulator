@@ -17,7 +17,7 @@ public typealias CVMetalTexture = CVImageBuffer
 
 public nonisolated(unsafe) let kCVMetalTextureUsage = "MetalTextureUsage" as CFString
 public nonisolated(unsafe) let kCVMetalTextureStorageMode = "MetalTextureStorageMode" as CFString
-public nonisolated(unsafe) let kCVMetalTextureCacheMaximumTextureAgeKey = "CVMetalTextureCacheMaximumTextureAge" as CFString
+public nonisolated(unsafe) let kCVMetalTextureCacheMaximumTextureAgeKey = "MaximumMetalTextureAge" as CFString
 
 private func usage(_ d: CFDictionary?) -> MTLTextureUsage? {
   ((d?.object(forKey: kCVMetalTextureUsage) as? NSNumber)?.uintValue ?? d?.object(forKey: kCVMetalTextureUsage) as? UInt).map { MTLTextureUsage(rawValue: numericCast($0)) }

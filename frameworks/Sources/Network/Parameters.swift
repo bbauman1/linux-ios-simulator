@@ -17,9 +17,9 @@ public enum NWError: Error, Hashable, Sendable, CustomDebugStringConvertible, Lo
 }
 
 open class NWProtocolOptions: @unchecked Sendable { init() {} }
-open class NWProtocolMetadata: @unchecked Sendable { init() {} }
+open class NWProtocolMetadata: @unchecked Sendable { var definition: NWProtocolDefinition?; init() {} }
 open class NWProtocolDefinition: @unchecked Sendable { public let name: String; init(_ name: String) { self.name = name } }
-public class NWProtocol: @unchecked Sendable {}
+open class NWProtocol: @unchecked Sendable {}
 
 public final class NWProtocolTCP: NWProtocol, @unchecked Sendable {
     public static let definition = NWProtocolDefinition("tcp")
@@ -70,6 +70,9 @@ public final class NWParameters: @unchecked Sendable, CustomDebugStringConvertib
     public var serviceClass = ServiceClass.bestEffort, multipathServiceType = MultipathServiceType.disabled, expiredDNSBehavior = ExpiredDNSBehavior.systemDefault
     var usesTLS = false
     var tlsOptions: SecProtocolOptions? { usesTLS ? (defaultProtocolStack.applicationProtocols.lazy.compactMap { $0 as? NWProtocolTLS.Options }.first ?? NWProtocolTLS.Options()).securityProtocolOptions : nil }
+
+    /// The protocols on top of TLS, the one closest to the app first
+    var framing: [NWProtocolOptions] { defaultProtocolStack.applicationProtocols.filter { $0 is NWProtocolWebSocket.Options || $0 is NWProtocolFramer.Options } }
 
     public init() { defaultProtocolStack.transportProtocol = NWProtocolTCP.Options() }
     public init(tls: NWProtocolTLS.Options?, tcp: NWProtocolTCP.Options = NWProtocolTCP.Options()) {

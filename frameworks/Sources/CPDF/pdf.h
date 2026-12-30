@@ -58,6 +58,8 @@ int sim_pdf_annot_quads(sim_pdf_annot *);
 bool sim_pdf_annot_quad(sim_pdf_annot *, int index, double out[8]);
 void sim_pdf_annot_add_quad(sim_pdf_annot *, const double[8]);
 void sim_pdf_annot_add_stroke(sim_pdf_annot *, const double *xy, int points);
+int sim_pdf_annot_strokes(sim_pdf_annot *);
+int sim_pdf_annot_stroke(sim_pdf_annot *, int index, double *xy, int points);  // how many points there are
 void sim_pdf_annot_set_width(sim_pdf_annot *, double);
 double sim_pdf_annot_width(sim_pdf_annot *);
 /// A link's target: the page, or -1 and an address in UTF-8

@@ -3,7 +3,7 @@ import Foundation
 public typealias FFTRadix = Int32
 public typealias FFTDirection = Int32
 public let FFT_FORWARD = 1, FFT_INVERSE = -1, FFT_RADIX2 = 0, FFT_RADIX3 = 1, FFT_RADIX5 = 2, kFFTDirection_Forward = 1, kFFTDirection_Inverse = -1, kFFTRadix2 = 0, kFFTRadix3 = 1, kFFTRadix5 = 2
-public let vDSP_HALF_WINDOW = 1, vDSP_HANN_DENORM = 0, vDSP_HANN_NORM = 2, vDSP_Version0 = 1056, vDSP_Version1 = 0
+public let vDSP_HALF_WINDOW = 1, vDSP_HANN_DENORM = 0, vDSP_HANN_NORM = 2, vDSP_Version0 = 1155, vDSP_Version1 = 0
 public typealias FFTSetup = OpaquePointer
 public typealias FFTSetupD = OpaquePointer
 public typealias vDSP_DFT_Setup = OpaquePointer

@@ -284,7 +284,16 @@ struct Run: ParsableCommand {
 
     func run() throws {
         let (plan, folder, toolchain) = try options.build(quiet: true)
-        let apps = plan.products.filter { $0.kind == .application }
+        var apps = plan.products.filter { $0.kind == .application }
+        // --target can name an app's widgets. They run with the app's home folder: its identifier is the first part of theirs.
+        if apps.isEmpty {
+            apps = plan.products.filter { $0.kind == .appExtension && $0.isForWidgets == true }.map {
+                var widgets = $0
+                widgets.kind = .application
+                widgets.bundleIdentifier = $0.bundleIdentifier.split(separator: ".").dropLast().joined(separator: ".")
+                return widgets
+            }
+        }
         guard apps.count == 1, let app = apps.first else {
             throw ValidationError(apps.isEmpty ? "there is no app to run" : "choose one app with --target")
         }
@@ -367,7 +376,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -434,6 +443,14 @@ struct Tool: ParsableCommand {
         @Option var stamp: String
         @Argument var path: String
         func run() throws { try ToolSteps.dataModel(path, moduleName: module, output: output, stamp: stamp) }
+    }
+
+    struct MappingModel: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "mapping-model")
+        @Option var module: String
+        @Option var output: String
+        @Argument var path: String
+        func run() throws { try ToolSteps.mappingModel(path, moduleName: module, output: output) }
     }
 
     struct DataModelClasses: ParsableCommand {

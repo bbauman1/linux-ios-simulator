@@ -48,16 +48,22 @@ var unmanaged: Bool {
 }
 
 public struct CIImageOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-  public static let applyOrientationProperty = Self(rawValue: "kCIImageApplyOrientationProperty"), colorSpace = Self(rawValue: "kCIImageColorSpace"), properties = Self(rawValue: "kCIImageProperties") }
+  public static let applyOrientationProperty = Self(rawValue: "kCIImageApplyOrientationProperty"), colorSpace = Self(rawValue: "CIImageColorSpace"), properties = Self(rawValue: "CIImageProperties")
+  // Pictures have 8 bits per color here, and are kept once drawn, so these change nothing
+  public static let cacheImmediately = Self(rawValue: "kCIImageCacheImmediately"), toneMapHDRtoSDR = Self(rawValue: "kCIImageToneMapHDRtoSDR"), expandToHDR = Self(rawValue: "kCIImageExpandToHDR") }
 public struct CIFormat: RawRepresentable, Hashable, Sendable { public let rawValue: Int32; public init(rawValue: Int32) { self.rawValue = rawValue }
-  public static let ARGB8 = Self(rawValue: 1), BGRA8 = Self(rawValue: 2), RGBA8 = Self(rawValue: 3), RGBAh = Self(rawValue: 4), RGBAf = Self(rawValue: 5), ABGR8 = Self(rawValue: 6), R8 = Self(rawValue: 7), Rh = Self(rawValue: 8), Rf = Self(rawValue: 9)
-  public static let RG8 = Self(rawValue: 10), RGh = Self(rawValue: 11), RGf = Self(rawValue: 12), A8 = Self(rawValue: 13), L8 = Self(rawValue: 14), R16 = Self(rawValue: 15), RGBA16 = Self(rawValue: 16) }
+  public static let ARGB8 = Self(rawValue: 265), BGRA8 = Self(rawValue: 266), RGBA8 = Self(rawValue: 264), RGBAh = Self(rawValue: 2056), RGBAf = Self(rawValue: 2312), ABGR8 = Self(rawValue: 267), R8 = Self(rawValue: 261), Rh = Self(rawValue: 2053), Rf = Self(rawValue: 2309)
+  public static let RG8 = Self(rawValue: 262), RGh = Self(rawValue: 2054), RGf = Self(rawValue: 2310), A8 = Self(rawValue: 257), L8 = Self(rawValue: 259), R16 = Self(rawValue: 1797), RGBA16 = Self(rawValue: 1800)
+  public static let A16 = Self(rawValue: 1793), Ah = Self(rawValue: 2049), Af = Self(rawValue: 2305), L16 = Self(rawValue: 1795), Lh = Self(rawValue: 2051), Lf = Self(rawValue: 2307), LA8 = Self(rawValue: 260), LA16 = Self(rawValue: 1796), LAh = Self(rawValue: 2052), LAf = Self(rawValue: 2308), RG16 = Self(rawValue: 1798) }
 
 public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
+  /// Growing keeps the pixels as squares, as with codes
+  var keepsSquares = false
   public let extent: CGRect
   let render: (Area) -> Pixels
   public private(set) var cgImage: CGImage?
   public internal(set) var pixelBuffer: CVPixelBuffer?
+  var texture: AnyObject?
   public private(set) var properties: [String: Any] = [:]
   public var url: URL? { nil }
   public var colorSpace: CGColorSpace? { cgImage?.colorSpace }
@@ -117,14 +123,31 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
       let dx = Int(matrix.tx), dy = Int(matrix.ty)
       return CIImage(extent.isInfinite ? extent : extent.applying(matrix)) { area in let all = render(.init(x: area.x - dx, y: area.y - dy, width: area.width, height: area.height)); return Pixels(area) { all.at($0 - dx, $1 - dy) } }
     }
+    if keepsSquares {
+      let back = matrix.inverted()
+      return CIImage(extent.isInfinite ? extent : extent.applying(matrix)) { area in
+        let all = render(Area(CGRect(x: area.x, y: area.y, width: area.width, height: area.height).applying(back).insetBy(dx: -1, dy: -1)))
+        return Pixels(area) { x, y in let p = CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5).applying(back); return all.at(Int(p.x.rounded(.down)), Int(p.y.rounded(.down))) }
+      }
+    }
     let back = matrix.inverted(), a = Float(back.a), b = Float(back.b), c = Float(back.c), d = Float(back.d), tx = Float(back.tx), ty = Float(back.ty)
     // Going down in size, every pixel is the mean of several places, or thin lines would be lost.
     let shrink = max((back.a * back.a + back.b * back.b).squareRoot(), (back.c * back.c + back.d * back.d).squareRoot()), steps = min(max(Int(shrink.rounded(.up)), 1), 8)
     return CIImage(extent.isInfinite ? extent : extent.applying(matrix)) { area in
       let source = CGRect(x: area.x, y: area.y, width: area.width, height: area.height).applying(back).insetBy(dx: -1, dy: -1)
       let all = render(Area(extent.isInfinite ? source : source.intersection(extent.insetBy(dx: -1, dy: -1))))
+      // Upright pictures go on with their last pixels up to the edge.
+      let flat = !extent.isInfinite && matrix.b == 0 && matrix.c == 0, x0 = Float(extent.minX) + 0.5, x1 = max(Float(extent.maxX) - 0.5, x0), y0 = Float(extent.minY) + 0.5, y1 = max(Float(extent.maxY) - 0.5, y0)
+      let inside = Area(extent.isInfinite ? .infinite : extent.applying(matrix))
       return Pixels(area) { x, y in
         var sum = SIMD4<Float>.zero
+        if flat { if x < inside.x || y < inside.y || x >= inside.x + inside.width || y >= inside.y + inside.height { return sum }
+          for i in 0..<steps { for j in 0..<steps {
+            let u = a * (Float(x) + (Float(i) + 0.5) / Float(steps)) + tx, v = d * (Float(y) + (Float(j) + 0.5) / Float(steps)) + ty
+            sum += all.near(min(max(u, x0), x1), min(max(v, y0), y1))
+          } }
+          return sum / Float(steps * steps)
+        }
         for i in 0..<steps { for j in 0..<steps {
           let u = Float(x) + (Float(i) + 0.5) / Float(steps), v = Float(y) + (Float(j) + 0.5) / Float(steps)
           sum += all.near(a * u + c * v + tx, b * u + d * v + ty)
@@ -134,7 +157,7 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
     }
   }
   public func transformed(by matrix: CGAffineTransform, highQualityDownsample: Bool) -> CIImage { transformed(by: matrix) }
-  public func samplingNearest() -> CIImage { self }
+  public func samplingNearest() -> CIImage { let other = CIImage(extent, render); other.keepsSquares = true; return other }
   public func samplingLinear() -> CIImage { self }
   public func oriented(_ orientation: CGImagePropertyOrientation) -> CIImage { transformed(by: orientationTransform(for: orientation)) }
   public func oriented(forExifOrientation orientation: Int32) -> CIImage { oriented(CGImagePropertyOrientation(rawValue: UInt32(orientation)) ?? .up) }
@@ -246,6 +269,10 @@ public final class CIColor: NSObject, @unchecked Sendable {
   public static let black = CIColor(red: 0, green: 0, blue: 0), white = CIColor(red: 1, green: 1, blue: 1), clear = CIColor(red: 0, green: 0, blue: 0, alpha: 0), gray = CIColor(red: 0.5, green: 0.5, blue: 0.5)
   public static let red = CIColor(red: 1, green: 0, blue: 0), green = CIColor(red: 0, green: 1, blue: 0), blue = CIColor(red: 0, green: 0, blue: 1), yellow = CIColor(red: 1, green: 1, blue: 0), cyan = CIColor(red: 0, green: 1, blue: 1), magenta = CIColor(red: 1, green: 0, blue: 1)
   public var numberOfComponents: Int { 4 }
+  /// Red, green, blue and alpha, for as long as the color lives
+  public private(set) lazy var components: UnsafePointer<CGFloat> = { let all = UnsafeMutablePointer<CGFloat>.allocate(capacity: 4); all.initialize(from: [red, green, blue, alpha], count: 4); made = all; return UnsafePointer(all) }()
+  private var made: UnsafeMutablePointer<CGFloat>?
+  deinit { made?.deallocate() }
   public var colorSpace: CGColorSpace { CGColorSpace(name: CGColorSpace.sRGB)! }
   var light: SIMD4<Float> { .init(linear(Float(red)), linear(Float(green)), linear(Float(blue)), Float(alpha)) }
   var premultiplied: SIMD4<Float> { var v = light * Float(alpha); v.w = Float(alpha); return v }
@@ -273,8 +300,8 @@ public final class CIVector: NSObject, @unchecked Sendable {
 }
 
 public struct CIContextOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-  public static let useSoftwareRenderer = Self(rawValue: "kCIContextUseSoftwareRenderer"), priorityRequestLow = Self(rawValue: "kCIContextPriorityRequestLow"), workingColorSpace = Self(rawValue: "kCIContextWorkingColorSpace"), outputColorSpace = Self(rawValue: "kCIContextOutputColorSpace")
-  public static let workingFormat = Self(rawValue: "kCIContextWorkingFormat"), cacheIntermediates = Self(rawValue: "kCIContextCacheIntermediates"), highQualityDownsample = Self(rawValue: "kCIContextHighQualityDownsample"), allowLowPower = Self(rawValue: "kCIContextAllowLowPower"), name = Self(rawValue: "kCIContextName") }
+  public static let useSoftwareRenderer = Self(rawValue: "software_renderer"), priorityRequestLow = Self(rawValue: "priority_request_low"), workingColorSpace = Self(rawValue: "working_color_space"), outputColorSpace = Self(rawValue: "output_color_space")
+  public static let workingFormat = Self(rawValue: "working_format"), cacheIntermediates = Self(rawValue: "kCIContextCacheIntermediates"), highQualityDownsample = Self(rawValue: "high_quality_downsample"), allowLowPower = Self(rawValue: "kCIContextAllowLowPower"), name = Self(rawValue: "kCIContextName"), outputPremultiplied = Self(rawValue: "output_premultiplied"), memoryLimit = Self(rawValue: "kCIContextMemoryLimit") }
 public struct CIImageRepresentationOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue } }
 /// Draws on the processor.
 public final class CIContext: NSObject, @unchecked Sendable {
@@ -305,11 +332,12 @@ public final class CIContext: NSObject, @unchecked Sendable {
   public func createCGImage(_ image: CIImage, from rect: CGRect, format: CIFormat, colorSpace: CGColorSpace?) -> CGImage? { createCGImage(image, from: rect) }
   public func draw(_ image: CIImage, in rect: CGRect, from source: CGRect) { if let target, let made = createCGImage(image, from: source) { target.draw(made, in: rect) } }
   public func render(_ image: CIImage, toBitmap data: UnsafeMutableRawPointer, rowBytes: Int, bounds: CGRect, format: CIFormat, colorSpace: CGColorSpace?) {
-    let plain = plain || plainOutput && colorSpace == nil
+    let plain = plain || plainOutput && colorSpace == nil, name = (colorSpace?.name as String?)?.lowercased() ?? "", linear = name.contains("linear"), wide = name.contains("extended")
     write(pixels(image, Area(bounds)), to: data, rowBytes: rowBytes, format: format) { one in
-      if plain { return one }
+      if plain || linear && wide { return one }
       let a = min(max(one.w, 0), 1); if a == 0 { return .zero }
-      func channel(_ c: Int) -> Float { encoded(min(max(one[c] / a, 0), 1)) * a }
+      // A space with "extended" in its name keeps what is darker than black and brighter than white.
+      func channel(_ c: Int) -> Float { let v = one[c] / a, w = wide ? v : min(max(v, 0), 1); return (linear ? w : w < 0 ? -encoded(-w) : encoded(w)) * a }
       return .init(channel(0), channel(1), channel(2), a)
     }
   }

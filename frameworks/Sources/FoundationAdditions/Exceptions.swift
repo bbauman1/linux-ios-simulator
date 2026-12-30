@@ -1,10 +1,8 @@
+#if !SIM_OBJC_RUNTIME
 import Foundation
 
 // Objective-C's exceptions. Swift can't catch one, on Apple's systems either, so raising one ends the app and says why.
-public struct NSExceptionName: RawRepresentable, Hashable, Sendable {
-  public let rawValue: String
-  public init(rawValue: String) { self.rawValue = rawValue }
-  public init(_ rawValue: String) { self.rawValue = rawValue }
+extension NSExceptionName {
   public static let genericException = Self("NSGenericException"), rangeException = Self("NSRangeException"), invalidArgumentException = Self("NSInvalidArgumentException")
   public static let internalInconsistencyException = Self("NSInternalInconsistencyException"), mallocException = Self("NSMallocException")
   public static let objectInaccessibleException = Self("NSObjectInaccessibleException"), objectNotAvailableException = Self("NSObjectNotAvailableException")
@@ -35,3 +33,4 @@ private let handler = Handler()
 public func NSGetUncaughtExceptionHandler() -> (@Sendable (NSException) -> Void)? { handler.withLock { $0 } }
 /// Crash reporters set one. It runs for exceptions that Swift code raises, not for UIKit's own.
 public func NSSetUncaughtExceptionHandler(_ new: (@Sendable (NSException) -> Void)?) { handler.withLock { $0 = new } }
+#endif

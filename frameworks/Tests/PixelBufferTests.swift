@@ -85,6 +85,10 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int) -> Bool { a.count == b.count &&
     same(tune!.duration.seconds, 100.0 / 8000, "duration"); same(CMSampleBufferGetTotalSampleSize(tune!), 400, "size"); let one = tune!.singleSampleBuffers()[10]; same(one.presentationTimeStamp.seconds, 10.0 / 8000, "a sample's time"); same(try? one.dataBuffer!.dataBytes(), Data([20, 0, 21, 0]), "a sample's bytes")
     same(try? tune!.withAudioBufferList { list, _ in Int(list[0].mData!.assumingMemoryBound(to: Int16.self)[5]) + list.count * 1000 }, 1005, "as a buffer list")
 
+    // The older matrix, there and back
+    let older = made(16, 8, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange), red = (0..<128).flatMap { _ in [255, 0, 0, 255] as [UInt8] }; CVBufferSetAttachment(older, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_601_4, .shouldPropagate)
+    older._simFill(rgba: red, rowBytes: 64); CVPixelBufferLockBaseAddress(older, .readOnly); same(CVPixelBufferGetBaseAddressOfPlane(older, 0)!.load(as: UInt8.self), 76, "BT.601 brightness of red"); CVPixelBufferUnlockBaseAddress(older, .readOnly); check(near(older._simRGBA()!, red, 4), "BT.601 and back")
+
     // An H.264 stream's own facts: 1280 × 720
     let facts: [UInt8] = [0x67, 0x64, 0x00, 0x1F, 0xAC, 0xD9, 0x40, 0x50, 0x05, 0xBB, 0x01, 0x10, 0x00, 0x00, 0x03, 0x00, 0x10, 0x00, 0x00, 0x03, 0x03, 0xC0, 0xF1, 0x83, 0x19, 0x60]
     let stream = try? CMFormatDescription(h264ParameterSets: [Data(facts), Data([0x68, 0xEB, 0xE3, 0xCB, 0x22, 0xC0])]); same(stream?.dimensions.width, 1280, "H.264 width"); same(stream?.dimensions.height, 720, "H.264 height")

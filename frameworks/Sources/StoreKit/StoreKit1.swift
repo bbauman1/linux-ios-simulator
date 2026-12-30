@@ -86,6 +86,7 @@ open class SKPaymentDiscount: NSObject, @unchecked Sendable {
 open class SKPayment: NSObject, @unchecked Sendable {
   open fileprivate(set) var productIdentifier: String, quantity = 1, applicationUsername: String?, simulatesAskToBuyInSandbox = false, paymentDiscount: SKPaymentDiscount?, requestData: Data?
   public init(product: SKProduct) { productIdentifier = product.productIdentifier }
+  public override init() { productIdentifier = "" }
   fileprivate init(_ id: String, _ quantity: Int) { productIdentifier = id; self.quantity = quantity }
 }
 open class SKMutablePayment: SKPayment, @unchecked Sendable {
@@ -168,7 +169,15 @@ open class SKPaymentQueue: NSObject, @unchecked Sendable {
   private var observers: [any SKPaymentTransactionObserver] = [], waiting: [SKPaymentTransaction] = []
   open var transactions: [SKPaymentTransaction] { lock.withLock { waiting } }
   open var transactionObservers: [any SKPaymentTransactionObserver] { lock.withLock { observers } }
-  open func add(_ observer: any SKPaymentTransactionObserver) { lock.withLock { observers.append(observer) } }
+  open func add(_ observer: any SKPaymentTransactionObserver) { _ = Self.listening; lock.withLock { observers.append(observer) } }
+  /// Purchases of a test session that didn't start here: renewals, approvals, purchases that the test makes.
+  private static let listening: Void = Store.shared.outside.append { purchase, there in
+    let queue = SKPaymentQueue.default(), id = "\(purchase.id)", known = queue.lock.withLock { queue.waiting.first { $0.transactionIdentifier == id } }
+    let transaction = known ?? SKPaymentTransaction(SKPayment(purchase.productID, purchase.quantity)); transaction.transactionIdentifier = id; transaction.transactionDate = purchase.date
+    if purchase.id != purchase.originalID { let first = SKPaymentTransaction(transaction.payment); first.transactionState = .purchased; first.transactionIdentifier = "\(purchase.originalID)"; first.transactionDate = purchase.originalDate; transaction.original = first }
+    if known == nil { queue.lock.withLock { queue.waiting.append(transaction) } }
+    queue.update(transaction, there ? .purchased : .failed, error: there ? nil : SKError(.paymentCancelled))
+  }
   open func remove(_ observer: any SKPaymentTransactionObserver) { lock.withLock { observers.removeAll { $0 === observer } } }
   private func tell(_ body: @escaping @Sendable (SKPaymentQueue, any SKPaymentTransactionObserver) -> Void) { DispatchQueue.main.async { for observer in self.transactionObservers { body(self, observer) } } }
   private func update(_ transaction: SKPaymentTransaction, _ state: SKPaymentTransactionState, error: (any Error)? = nil) {
@@ -182,6 +191,12 @@ open class SKPaymentQueue: NSObject, @unchecked Sendable {
     lock.withLock { waiting.append(transaction) }
     update(transaction, .purchasing)
     guard let product = Store.shared.product(payment.productIdentifier) else { return update(transaction, .failed, error: SKError(.storeProductNotAvailable)) }
+    let rules = Store.shared.rules
+    if rules.active {
+      if let code = rules.failure { return update(transaction, .failed, error: SKError(code)) }
+      if rules.asks { transaction.transactionIdentifier = "\(Store.shared.purchase(product, quantity: payment.quantity, token: nil, asking: true).id)"; return update(transaction, .deferred) }
+      if rules.interrupts { _ = Store.shared.purchase(product, quantity: payment.quantity, token: nil, issue: true); return update(transaction, .failed, error: SKError(.unknown)) }
+    }
     switch ProcessInfo.processInfo.environment["SIM_STOREKIT_PURCHASE"] {
     case "cancel": update(transaction, .failed, error: SKError(.paymentCancelled))
     case "pending": update(transaction, .deferred)
@@ -226,4 +241,4 @@ open class SKAdNetwork: NSObject {
 }
 
 /// Apple's sheets with a product page. Loading one fails, because there is no App Store.
-public let SKStoreProductParameterITunesItemIdentifier = "id", SKStoreProductParameterProductIdentifier = "productIdentifier", SKStoreProductParameterAffiliateToken = "at", SKStoreProductParameterCampaignToken = "ct"
+public let SKStoreProductParameterITunesItemIdentifier = "id", SKStoreProductParameterProductIdentifier = "offerName", SKStoreProductParameterAffiliateToken = "at", SKStoreProductParameterCampaignToken = "ct"

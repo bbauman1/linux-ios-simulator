@@ -85,6 +85,18 @@ extension View {
     /// Resting a finger on a text then offers to copy all of it, as on iPhone.
     nonisolated public func textSelection<S: TextSelectability>(_ selectability: S) -> some View { environment(\.isTextSelectable, S.allowsSelection) }
 }
+/// A widget's background goes behind its margins too, so the widget's frame collects it.
+@_spi(Host) public struct WidgetBackgroundKey: PreferenceKey {
+    public static var defaultValue: AnyView? { nil }
+    public static func reduce(value: inout AnyView?, nextValue: () -> AnyView?) { value = value ?? nextValue() }
+}
+private struct CollectedKey: EnvironmentKey { static var defaultValue: Bool { false } }
+private struct LuminanceKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    @_spi(Host) public var containerBackgroundsAreCollected: Bool { get { self[CollectedKey.self] } set { self[CollectedKey.self] = newValue } }
+    /// Whether the screen is dimmed, as with an always-on display. Never, unless an app sets it.
+    public var isLuminanceReduced: Bool { get { self[LuminanceKey.self] } set { self[LuminanceKey.self] = newValue } }
+}
 
 // MARK: - Windows, of which there is only one
 

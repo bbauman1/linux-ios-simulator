@@ -18,6 +18,9 @@ fragment float4 one(V in [[stage_in]], constant float4 &c [[buffer(0)]]) { retur
 fragment float4 where_(V in [[stage_in]]) { return float4(in.uv, in.position.xy); }\n\
 fragment float4 flatly(V in [[stage_in]], bool front [[front_facing]]) { return float4(in.flatColor.xy, front ? 1 : 0, 1); }\n\
 fragment float4 slope(V in [[stage_in]]) { float x = in.position.x; return float4(dfdx(x * x), dfdy(in.position.y * 3.0), fwidth(x + in.position.y), 1); }\n\
+constant bool seldomly [[function_constant(3)]];\n\
+fragment float4 seldom(V in [[stage_in]]) { float x = in.position.x; if (seldomly && x > 4) return float4(fwidth(x * x), dfdy(in.position.y * 3.0), 0, 1); return float4(x, in.position.y, 0, 1); }\n\
+kernel void deep(depth2d_array<float> a [[texture(0)]], device float4 *out [[buffer(0)]]) { constexpr sampler s(filter::linear), c(compare_func::less); out[0] = a.gather(s, float2(0.5), 1); out[1] = a.gather_compare(c, float2(0.5), 1, 0.25); }\n\
 fragment half4 holes(V in [[stage_in]]) { if (int(in.position.x) % 2 == 0) discard_fragment(); return half4(1.0h); }\n\
 fragment float4 pictures(V in [[stage_in]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { constexpr sampler near(filter::nearest, address::repeat); return float4(t.sample(s, in.uv).rg, t.sample(near, in.uv + 1.0).rg); }\n\
 fragment float4 dots(V in [[stage_in]], float2 at [[point_coord]]) { return float4(at, 0, 1); }\n\
@@ -166,7 +169,7 @@ int main(void) {
     NSError *error = nil;
     library = [device newLibraryWithSource:Source options:nil error:&error];
     if (!library) { printf("%s\n", error.localizedDescription.UTF8String); return 1; }
-    CHECK(library.functionNames.count == 13 && ![library newFunctionWithName:@"nothing"]);
+    CHECK(library.functionNames.count == 15 && ![library newFunctionWithName:@"nothing"]);
     error = nil;
     CHECK(![device newLibraryWithSource:@"fragment float4 f() { return wrong; }" options:nil error:&error] && [error.localizedDescription containsString:@"wrong"]);
     const In square[4] = {{{-1, -1}, 0, 1}, {{1, -1}, 0, 1}, {{-1, 1}, 0, 1}, {{1, 1}, 0, 1}};
@@ -218,6 +221,36 @@ int main(void) {
     Draw(t, Pipeline(@"place", @"slope"), square, 4, nil, nil);
     Pixel(t, 4, 3, c); CHECK(c[0] == 5.5f * 5.5f - 4.5f * 4.5f && c[1] == 3 && c[2] == 2);
     Pixel(t, 5, 2, c); CHECK(c[0] == 5.5f * 5.5f - 4.5f * 4.5f && c[1] == 3);
+    // Asked for by some pixels only, or by none
+    for (int some = 0; some < 2; some++) {
+      MTLFunctionConstantValues *k = [MTLFunctionConstantValues new];
+      BOOL yes = some; [k setConstantValue:&yes type:MTLDataTypeBool atIndex:3];
+      MTLRenderPipelineDescriptor *d = Pipeline(@"place", @"slope");
+      d.fragmentFunction = [library newFunctionWithName:@"seldom" constantValues:k error:NULL];
+      t = Target(Wide, 8, 8, 1);
+      Draw(t, d, square, 4, nil, nil);
+      for (int x = 0; x < 8; x++) {
+        const float l = (x & ~1) + .5f, r = l + 1;
+        Pixel(t, x, 3, c);
+        CHECK(some && x >= 4 ? c[0] == r * r - l * l && c[1] == 3 : c[0] == x + .5f && c[1] == 3.5f);
+      }
+    }
+    {
+      MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float width:2 height:2 mipmapped:NO];
+      d.textureType = MTLTextureType2DArray; d.arrayLength = 2; d.usage = MTLTextureUsageShaderRead;
+      id<MTLTexture> depths = [device newTextureWithDescriptor:d];
+      const float z[4] = {.1f, .2f, .3f, .4f};
+      [depths replaceRegion:MTLRegionMake2D(0, 0, 2, 2) mipmapLevel:0 slice:1 withBytes:z bytesPerRow:8 bytesPerImage:16];
+      id<MTLBuffer> four = [device newBufferWithLength:32 options:0];
+      id<MTLCommandBuffer> b = [queue commandBuffer];
+      id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+      [e setComputePipelineState:[device newComputePipelineStateWithFunction:[library newFunctionWithName:@"deep"] error:NULL]];
+      [e setTexture:depths atIndex:0]; [e setBuffer:four offset:0 atIndex:0];
+      [e dispatchThreads:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+      const float *g = four.contents;
+      CHECK(g[0] == .3f && g[1] == .4f && g[2] == .2f && g[3] == .1f);  // lower left, lower right, upper right, upper left
+      CHECK(g[4] == 1 && g[5] == 1 && g[6] == 0 && g[7] == 0);          // 0.25 is less than the two below
+    }
 
     // Discarding, flat values, facing, instances
     t = Target(MTLPixelFormatBGRA8Unorm, 8, 8, 1);

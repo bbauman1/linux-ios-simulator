@@ -27,6 +27,12 @@ public struct InfoPlistSpec: Codable {
     private static let lists: Set<String> = ["UISupportedInterfaceOrientations", "UISupportedInterfaceOrientations~iphone",
                                              "UISupportedInterfaceOrientations~ipad", "UIRequiredDeviceCapabilities"]
 
+    /// Whether an extension brings widgets, Live Activities or controls.
+    var isForWidgets: Bool {
+        guard let source, let data = FileManager.default.contents(atPath: source), let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return false }
+        return (info["NSExtension"] as? [String: Any])?["NSExtensionPointIdentifier"] as? String == "com.apple.widgetkit-extension"
+    }
+
     init(target: BuildTarget, catalogs: [String] = []) {
         let scope = target.settings
         let file = scope.string("INFOPLIST_FILE")

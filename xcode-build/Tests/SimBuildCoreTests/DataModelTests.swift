@@ -97,6 +97,22 @@ import Testing
         #expect(try files() == ["Shop 2.mom", "VersionInfo.plist"])
     }
 
+    /// Apps look up the versions of a model in VersionInfo.plist. frameworks/Tests/CoreDataMigrationTests.swift has the same number.
+    @Test func listsTheHashOfEveryEntity() throws {
+        let path = try model(["Shop": """
+        <entity name="Author"><relationship name="books" toMany="YES" destinationEntity="Book" inverseName="author" inverseEntity="Book"/></entity>
+        <entity name="Book"><attribute name="title" optional="YES" attributeType="String"/>
+        <attribute name="pages" attributeType="Integer 64" defaultValueString="NO"/>
+        <relationship name="author" optional="YES" maxCount="1" destinationEntity="Author" inverseName="books" inverseEntity="Author"/></entity>
+        """], current: "Shop"), output = path + "/../Shop.momd"
+        try ToolSteps.dataModel(path, moduleName: "App", output: output, stamp: path + "/../stamp")
+        let information = try PropertyListSerialization.propertyList(from: Data(contentsOf: URL(fileURLWithPath: output + "/VersionInfo.plist")), format: nil) as? [String: Any]
+        let hashes = (information?["NSManagedObjectModel_VersionHashes"] as? [String: [String: Data]])?["Shop"]
+        #expect(hashes?.keys.sorted() == ["Author", "Book"])
+        #expect(hashes?["Book"]?.map { String(format: "%02x", $0) }.joined() == "5a4a353f70433517d52116b4b1791812fa113f2685bb7f5653d2f309b50d85fb")
+        #expect(readText(output + "/Shop.mom")?.contains("\"default\":0") == true, "NO is no whole number")
+    }
+
     @Test func reportsProblems() throws {
         let model = try DataModel(DataModel.versions(model(["Shop": """
         <entity name="A" parentEntity="B" shiny="YES"><relationship name="x" destinationEntity="C"/></entity>

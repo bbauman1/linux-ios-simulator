@@ -4,7 +4,7 @@ import Metal
 // Pictures with any number of channels, which networks work on. Four channels share a slice of a texture array.
 
 public enum MPSImageFeatureChannelFormat: UInt, Sendable {
-  case none, unorm8, unorm16, float16, float32, count
+  case none = 0, unorm8 = 1, unorm16 = 2, float16 = 3, float32 = 4, count = 6
   var bytes: Int { switch self { case .unorm8: 1; case .unorm16, .float16: 2; case .float32: 4; default: 0 } }
   func format(_ channels: Int) -> MTLPixelFormat {
     let k = channels == 1 ? 0 : channels == 2 ? 1 : 2
@@ -193,7 +193,7 @@ public struct MPSNNPaddingMethod: OptionSet, Sendable {
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let centered = Self([]), alignTopLeft = Self(rawValue: 1), alignBottomRight = Self(rawValue: 2), align_reserved = Self(rawValue: 3), alignMask = Self(rawValue: 3)
   public static let topLeft = Self([]), addRemainderToTopLeft = Self([]), addRemainderToTopRight = Self(rawValue: 1 << 2), addRemainderToBottomLeft = Self(rawValue: 2 << 2), addRemainderToBottomRight = Self(rawValue: 3 << 2), addRemainderToMask = Self(rawValue: 3 << 2)
-  public static let validOnly = Self([]), sizeSame = Self(rawValue: 1 << 4), sizeFull = Self(rawValue: 2 << 4), size_reserved = Self(rawValue: 3 << 4), sizeMask = Self(rawValue: 3 << 4)
+  public static let validOnly = Self([]), sizeSame = Self(rawValue: 1 << 4), sizeFull = Self(rawValue: 2 << 4), size_reserved = Self(rawValue: 3 << 4), sizeMask = Self(rawValue: 2032)
   public static let customAllowForNodeFusion = Self(rawValue: 1 << 13), customWhitelistForNodeFusion = Self(rawValue: 1 << 13), custom = Self(rawValue: 1 << 14), excludeEdges = Self(rawValue: 1 << 15)
 }
 public protocol MPSNNPadding: NSObjectProtocol {

@@ -148,6 +148,9 @@ enum Operand {
 
 // MARK: Expressions
 /// Foundation's NSExpression has no initializers on Linux. FoundationShadow.swift puts this one in its place.
+/// Objects whose methods an expression can call with FUNCTION(object, "name:", …)
+public protocol _AnswersExpressions { func _answer(_ name: String, _ values: [Any?]) -> Any? }
+
 open class NSExpression: NSObject, @unchecked Sendable {
   public typealias ExpressionType = Foundation.NSExpression.ExpressionType
   indirect enum Node {
@@ -188,7 +191,9 @@ open class NSExpression: NSObject, @unchecked Sendable {
     case .list(let items): return items.map { $0.value(object, variables) ?? NSNull() }
     case .subquery(let list, let name, let predicate): return (KeyValue.items(list.value(object, variables)) ?? []).filter { item in var inner = variables; inner[name] = item; return predicate.evaluate(with: item, substitutionVariables: inner) }
     case .block(let work, let arguments): return KeyValue.unwrap(work(object, arguments, nil))
-    case .function(let name, let arguments): return call(name.hasSuffix(":") ? String(name.dropLast()) : name, arguments.map { $0.value(object, variables) })
+    case .function(let name, let arguments):
+      if let target = arguments.first?.value(object, variables) as? any _AnswersExpressions { return target._answer(name, arguments.dropFirst().map { $0.value(object, variables) }) }
+      return call(name.hasSuffix(":") ? String(name.dropLast()) : name, arguments.map { $0.value(object, variables) })
     }
   }
   private func call(_ name: String, _ values: [Any?]) -> Any? {
@@ -384,6 +389,10 @@ struct PredicateParser {
       if c.isLetter || c == "_" || c == "@" || c == "#" {
         var name = c == "#" ? "" : "\(c)"; i += 1
         while i < text.count, isName(text[i]) { name.append(text[i]); i += 1 }
+        // Functions carry the colons of their method: uppercase:(name), add:to:(1, 2)
+        var end = i, more = ""
+        while end < text.count, isName(text[end]) || text[end] == ":" { more.append(text[end]); end += 1 }
+        if more.hasSuffix(":"), end < text.count, text[end] == "(" { name += more; i = end }
         tokens.append(.word(name)); continue
       }
       let pair = i + 1 < text.count ? String([c, text[i + 1]]) : ""
@@ -577,3 +586,8 @@ extension NSNumber: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { 
 extension NSDate: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded(self) } }
 extension NSArray: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded("\(self)" as NSString) } }
 extension NSSet: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded("\(self)" as NSString) } }
+
+extension NSPredicate {
+  /// `NSPredicate()`: everything fits. Linux Foundation hides the plain initializer, and an extension can't bring it back under its own name.
+  @_disfavoredOverload public convenience init(_nothing: Void = ()) { self.init(value: true) }
+}

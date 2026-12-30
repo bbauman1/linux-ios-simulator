@@ -1,8 +1,24 @@
 @_exported import Foundation
 @_exported import UserNotifications
 import FoundationAdditions
+import notify
 
-// Live Activities live only in memory. Nothing shows them, because there is no lock screen and no Dynamic Island here.
+// The app keeps its Live Activities in Library/ActivityKit of its home folder, so that they outlive it, as on iOS, and so that its widgets can show them.
+// There is no lock screen and no Dynamic Island here.
+public struct _StoredActivity<Attributes: ActivityAttributes>: Codable {
+  public var id: String, attributes: Attributes, state: Attributes.ContentState, stale: Date?, score: Double
+  static var folder: URL { URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/ActivityKit/\(Attributes.self)") }
+  var file: URL { Self.folder.appendingPathComponent(id + ".json") }
+  public static func all(of type: Attributes.Type) -> [_StoredActivity] {
+    let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+    return files.filter { $0.pathExtension == "json" }.sorted { ($0.lastPathComponent) < ($1.lastPathComponent) }.compactMap { try? JSONDecoder().decode(_StoredActivity.self, from: Data(contentsOf: $0)) }
+  }
+  func write() {
+    try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+    try? JSONEncoder().encode(self).write(to: file, options: .atomic); _ = notify_post("tapsim.activities")
+  }
+  func remove() { try? FileManager.default.removeItem(at: file); _ = notify_post("tapsim.activities") }
+}
 
 public protocol ActivityAttributes: Decodable, Encodable { associatedtype ContentState: Decodable, Encodable, Hashable }
 public struct ActivityContent<State: Codable & Hashable>: Sendable where State: Sendable {
@@ -40,23 +56,30 @@ public final class ActivityAuthorizationInfo: @unchecked Sendable {
 private final class All: @unchecked Sendable {
   static let shared = All()
   let lock = NSLock()
-  var activities: [AnyObject] = []
+  var activities: [AnyObject] = [], read: Set<String> = []
 }
 public final class Activity<Attributes: ActivityAttributes>: Identifiable, @unchecked Sendable where Attributes.ContentState: Sendable {
   public typealias ContentState = Attributes.ContentState
-  public let id = UUID().uuidString, attributes: Attributes
+  public let id: String, attributes: Attributes
   private let lock = NSLock()
   private var now: ActivityContent<ContentState>, state = ActivityState.active
   private var contentStreams: [AsyncStream<ActivityContent<ContentState>>.Continuation] = [], stateStreams: [AsyncStream<ActivityState>.Continuation] = []
 
-  private init(_ attributes: Attributes, _ content: ActivityContent<ContentState>) { self.attributes = attributes; now = content }
-  public static var activities: [Activity<Attributes>] { All.shared.lock.withLock { All.shared.activities.compactMap { $0 as? Activity<Attributes> } } }
+  private init(_ attributes: Attributes, _ content: ActivityContent<ContentState>, _ id: String = UUID().uuidString) { self.attributes = attributes; now = content; self.id = id }
+  private var stored: _StoredActivity<Attributes> { let it = content; return .init(id: id, attributes: attributes, state: it.state, stale: it.staleDate, score: it.relevanceScore) }
+  public static var activities: [Activity<Attributes>] {
+    All.shared.lock.withLock {
+      // Those that an earlier start of the app left
+      if All.shared.read.insert("\(Attributes.self)").inserted { All.shared.activities += _StoredActivity.all(of: Attributes.self).map { Activity($0.attributes, ActivityContent(state: $0.state, staleDate: $0.stale, relevanceScore: $0.score), $0.id) } }
+      return All.shared.activities.compactMap { $0 as? Activity<Attributes> }
+    }
+  }
   @discardableResult
   public static func request(attributes: Attributes, content: ActivityContent<ContentState>, pushType: PushType? = nil) throws -> Activity<Attributes> {
     let size = try JSONEncoder().encode(attributes).count + JSONEncoder().encode(content.state).count
     if size > 4096 { throw ActivityAuthorizationError.attributesTooLarge }
     let new = Activity(attributes, content)
-    All.shared.lock.withLock { All.shared.activities.append(new) }
+    _ = activities; All.shared.lock.withLock { All.shared.activities.append(new) }; new.stored.write()
     return new
   }
   @discardableResult
@@ -89,13 +112,14 @@ public final class Activity<Attributes: ActivityAttributes>: Identifiable, @unch
     await end(contentState.map { ActivityContent(state: $0, staleDate: nil) }, dismissalPolicy: dismissalPolicy)
   }
   private func dismiss() {
-    change(nil, .dismissed)
+    change(nil, .dismissed); stored.remove()
     All.shared.lock.withLock { All.shared.activities.removeAll { $0 === self } }
     lock.withLock { contentStreams.forEach { $0.finish() }; stateStreams.forEach { $0.finish() }; contentStreams = []; stateStreams = [] }
   }
   private func change(_ content: ActivityContent<ContentState>?, _ next: ActivityState?) {
+    var changed = false; defer { if changed { stored.write() } }
     lock.withLock {
-      guard state == .active || next == .dismissed else { return }
+      guard state == .active || next == .dismissed else { return }; changed = content != nil
       if let content { now = content; for stream in contentStreams { stream.yield(content) } }
       if let next, next != state { state = next; for stream in stateStreams { stream.yield(next) } }
     }

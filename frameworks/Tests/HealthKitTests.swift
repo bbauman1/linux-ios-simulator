@@ -13,6 +13,7 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
     // Units
     near(HKQuantity(unit: .pound(), doubleValue: 150).doubleValue(for: .gramUnit(with: .kilo)), 68.0388555, "pounds")
     near(HKQuantity(unit: .degreeFahrenheit(), doubleValue: 98.6).doubleValue(for: .degreeCelsius()), 37, "degrees")
+    near(HKQuantity(unit: HKUnit(from: "1/s"), doubleValue: 1).doubleValue(for: HKUnit(from: "1/min")), 60, "one over a time"); check(HKUnit(from: "1").isNull(), "no unit")
     let perMinute = HKUnit(from: "count/min"); same(perMinute, HKUnit.count().unitDivided(by: .minute()), "per minute")
     near(HKQuantity(unit: perMinute, doubleValue: 90).doubleValue(for: HKUnit(from: "count/s")), 1.5, "heart beats"); near(HKQuantity(unit: .hertz(), doubleValue: 1).doubleValue(for: perMinute), 60, "hertz")
     near(HKQuantity(unit: HKUnit(from: "mL/(kg*min)"), doubleValue: 42).doubleValue(for: HKUnit(from: "L/(kg*min)")), 0.042, "oxygen")
@@ -83,6 +84,10 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
     try await Task.sleep(for: .milliseconds(50)); same(seen.lock.withLock { seen.calls }, calls, "stopped")
     var updates = HKAnchoredObjectQueryDescriptor(predicates: [.quantitySample(type: steps)], anchor: next.newAnchor).results(for: store).makeAsyncIterator(); same(try await updates.next()?.addedSamples.count, 0, "nothing new")
     try await store.save(walk(7, 1, 2)); same(try await updates.next()?.addedSamples.count, 1, "an update")
+    // Two questions, one of them asked twice, in steps of one sample
+    let both: [HKSamplePredicate<HKSample>] = [.sample(type: steps), .sample(type: sleep), .sample(type: steps)], whole = try await HKAnchoredObjectQueryDescriptor(predicates: both, anchor: nil).result(for: store).addedSamples.map(\.uuid)
+    var place: HKQueryAnchor?, single: [UUID] = []; for _ in 0..<50 { let part = try await HKAnchoredObjectQueryDescriptor(predicates: both, anchor: place, limit: 1).result(for: store); check(part.addedSamples.count <= 1, "one at a time"); single += part.addedSamples.map(\.uuid); place = part.newAnchor }
+    check(whole.count > 3 && Set(whole).count == whole.count, "each once"); same(single, whole, "nothing left out, nothing twice")
 
     // Workouts
     let plan = HKWorkoutConfiguration(); plan.activityType = .running
@@ -93,7 +98,7 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
     same(run.duration, 2700, "without the pause"); near(run.totalDistance?.doubleValue(for: .mile()), 3, "distance"); near(run.statistics(for: energy)?.sumQuantity()?.doubleValue(for: .kilocalorie()), 200, "energy")
     let runs = try await HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForWorkouts(with: .running))], sortDescriptors: []).result(for: store); same(runs, [run], "the run")
     same(try await HKSampleQueryDescriptor(predicates: [.quantitySample(type: energy, predicate: HKQuery.predicateForObjects(from: run))], sortDescriptors: []).result(for: store).count, 1, "its samples")
-    check((try? store.dateOfBirthComponents()) == nil, "no birthday"); same(try store.biologicalSex().biologicalSex, .notSet, "not set")
+    check((try? store.dateOfBirthComponents()) == nil, "no birthday"); check((try? store.biologicalSex()) == nil, "not allowed yet")
     // What a later start of the app reads
     if true { let again = Process(); again.executableURL = URL(filePath: CommandLine.arguments[0]); var more = ProcessInfo.processInfo.environment; more["LATER"] = "1"; again.environment = more; try again.run(); again.waitUntilExit(); same(again.terminationStatus, 0, "a later run") }
     let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: URL.libraryDirectory.appending(path: "Health/store.json"))) as? [String: Any]; same((saved?["samples"] as? [Any])?.count, 12, "kept")

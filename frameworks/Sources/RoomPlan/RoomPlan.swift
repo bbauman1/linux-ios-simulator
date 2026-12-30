@@ -28,7 +28,7 @@ open class RoomCaptureSession: NSObject, @unchecked Sendable {
   public static var isSupported: Bool { false }
   open weak var delegate: (any RoomCaptureSessionDelegate)? = nil
   private var _arSession: ARSession?; open var arSession: ARSession { get { _arSession ?? _missing() } set { _arSession = newValue } }
-  public convenience init(arSession: ARSession? = nil) { self.init() }
+  public convenience init(arSession: ARSession? = nil) { self.init(); if let arSession { self.arSession = arSession } }
   open func run(configuration: RoomCaptureSession.Configuration) {  }
   open func stop() {  }
   open func stop(pauseARSession: Bool) {  }
