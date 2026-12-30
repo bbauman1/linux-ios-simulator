@@ -564,6 +564,26 @@ final class Rewriter: SyntaxVisitor {
         guard r.dependOnVersion else { return }
         for v in r.values { edits.append((range(v).lowerBound..<range(v).lowerBound, "AnyView(")); edits.append((range(v).upperBound..<range(v).upperBound, ")")) }
     }
+    /// A cache with `func object<T: AnyObject>(…) -> T` that its neighbors ask for an MTLTexture. A protocol of
+    /// Objective-C counts as a class there and one of Swift doesn't, so the function is written once more for the protocol.
+    private func copyForMetal(_ n: FunctionDeclSyntax) {
+        guard !path.isEmpty, n.body != nil, !isOverride(n.modifiers), n.genericWhereClause == nil, let clause = n.genericParameterClause, clause.parameters.count == 1,
+              let one = clause.parameters.first, one.inheritedType?.trimmedDescription == "AnyObject", let members = n.parent?.parent?.as(MemberBlockItemListSyntax.self) else { return }
+        let name = one.name.text, whole = n.trimmedDescription
+        if whole.contains("#selector") || whole.contains("Unmanaged") || whole.contains("@objc") { return }
+        var wanted = Set<String>()
+        for case let f? in members.map({ $0.decl.as(FunctionDeclSyntax.self) }) where f.id != n.id && f.body?.description.contains("\(n.name.text)(") == true {
+            for t in f.signature.tokens(viewMode: .sourceAccurate) where ["MTLTexture", "MTLBuffer", "MTLSamplerState", "MTLHeap", "MTLLibrary", "MTLFunction", "MTLComputePipelineState", "MTLRenderPipelineState", "MTLDepthStencilState"].contains(t.text) { wanted.insert(t.text) }
+        }
+        for type in wanted.sorted() {
+            var text = ""
+            for t in n.tokens(viewMode: .sourceAccurate) {
+                if t.position >= clause.position, t.endPosition <= clause.endPosition { continue }
+                text += t.leadingTrivia.description + (t.text == name ? "(any \(type))" : t.text) + t.trailingTrivia.description
+            }
+            defaults += "extension \(path.joined(separator: ".")) {\n\(text)\n}\n"
+        }
+    }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         eraseByVersion(n.signature.returnClause?.type, n.body?.statements)
         if extensionAround(n) == nil || !isOverride(n.modifiers) { takeBothFonts(n.name.text, n.signature, n.body) }
@@ -605,6 +625,7 @@ final class Rewriter: SyntaxVisitor {
         if n.name.text == "<", n.signature.parameterClause.parameters.map({ $0.type.trimmedDescription }) == ["NSNumber", "NSNumber"], n.parent?.parent?.parent?.is(SourceFileSyntax.self) == true {
             edits.append((range(n.name), "_simIsLess"))
         }
+        copyForMetal(n)
         let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
         return fill(n, n.attributes, n.modifiers, "func \(n.name.trimmedDescription)\(n.signature.trimmedDescription)", r != "Void" && r != "()" ? "_simMissing(); return _simNothing()" : "")
     }

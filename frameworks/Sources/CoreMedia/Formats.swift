@@ -61,21 +61,21 @@ public typealias CMAudioFormatDescription = CMFormatDescription
 public typealias CMTextFormatDescription = CMFormatDescription
 public typealias CMMetadataFormatDescription = CMFormatDescription
 
-public func CMFormatDescriptionCreate(allocator: CFAllocator?, mediaType: CMMediaType, mediaSubType: FourCharCode, extensions: CFDictionary?, formatDescriptionOut out: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus { out.pointee = CMFormatDescription(_mediaType: .init(rawValue: mediaType), subType: .init(rawValue: mediaSubType), facts: named(extensions)); return 0 }
+@discardableResult public func CMFormatDescriptionCreate(allocator: CFAllocator?, mediaType: CMMediaType, mediaSubType: FourCharCode, extensions: CFDictionary?, formatDescriptionOut out: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus { out.pointee = CMFormatDescription(_mediaType: .init(rawValue: mediaType), subType: .init(rawValue: mediaSubType), facts: named(extensions)); return 0 }
 private func named(_ d: CFDictionary?) -> [String: AnyObject] { var r: [String: AnyObject] = [:]; for (k, v) in d ?? [:] { if let k = k as? String { r[k] = v as AnyObject } }; return r }
-public func CMVideoFormatDescriptionCreate(allocator: CFAllocator?, codecType: CMVideoCodecType, width: Int32, height: Int32, extensions: CFDictionary?, formatDescriptionOut out: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus {
+@discardableResult public func CMVideoFormatDescriptionCreate(allocator: CFAllocator?, codecType: CMVideoCodecType, width: Int32, height: Int32, extensions: CFDictionary?, formatDescriptionOut out: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus {
   out.pointee = CMFormatDescription(_mediaType: .video, subType: .init(rawValue: codecType), dimensions: .init(width: width, height: height), facts: named(extensions)); return 0
 }
-public func CMVideoFormatDescriptionCreateForImageBuffer(allocator: CFAllocator?, imageBuffer: CVImageBuffer, formatDescriptionOut out: UnsafeMutablePointer<CMVideoFormatDescription?>) -> OSStatus { out.pointee = CMFormatDescription(imageBuffer); return 0 }
+@discardableResult public func CMVideoFormatDescriptionCreateForImageBuffer(allocator: CFAllocator?, imageBuffer: CVImageBuffer, formatDescriptionOut out: UnsafeMutablePointer<CMVideoFormatDescription?>) -> OSStatus { out.pointee = CMFormatDescription(imageBuffer); return 0 }
 public func CMAudioFormatDescriptionCreate(allocator: CFAllocator?, asbd: UnsafePointer<AudioStreamBasicDescription>, layoutSize: Int, layout: UnsafeRawPointer?, magicCookieSize: Int, magicCookie: UnsafeRawPointer?, extensions: CFDictionary?, formatDescriptionOut out: UnsafeMutablePointer<CMAudioFormatDescription?>) -> OSStatus {
   out.pointee = CMFormatDescription(_mediaType: .audio, subType: .init(rawValue: asbd.pointee.mFormatID), sound: asbd.pointee, cookie: magicCookie.map { Data(bytes: $0, count: magicCookieSize) }, facts: named(extensions)); return 0
 }
 private func sets(_ count: Int, _ p: UnsafePointer<UnsafePointer<UInt8>>, _ sizes: UnsafePointer<Int>) -> [Data] { (0..<count).map { Data(bytes: p[$0], count: sizes[$0]) } }
-public func CMVideoFormatDescriptionCreateFromH264ParameterSets(allocator: CFAllocator?, parameterSetCount: Int, parameterSetPointers: UnsafePointer<UnsafePointer<UInt8>>, parameterSetSizes: UnsafePointer<Int>, nalUnitHeaderLength: Int32, formatDescriptionOut out: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus {
+@discardableResult public func CMVideoFormatDescriptionCreateFromH264ParameterSets(allocator: CFAllocator?, parameterSetCount: Int, parameterSetPointers: UnsafePointer<UnsafePointer<UInt8>>, parameterSetSizes: UnsafePointer<Int>, nalUnitHeaderLength: Int32, formatDescriptionOut out: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus {
   guard let d = try? CMFormatDescription(h264ParameterSets: sets(parameterSetCount, parameterSetPointers, parameterSetSizes), nalUnitHeaderLength: Int(nalUnitHeaderLength)) else { return kCMFormatDescriptionError_InvalidParameter }
   out.pointee = d; return 0
 }
-public func CMVideoFormatDescriptionGetH264ParameterSetAtIndex(_ d: CMFormatDescription, parameterSetIndex i: Int, parameterSetPointerOut: UnsafeMutablePointer<UnsafePointer<UInt8>?>?, parameterSetSizeOut: UnsafeMutablePointer<Int>?, parameterSetCountOut: UnsafeMutablePointer<Int>?, nalUnitHeaderLengthOut: UnsafeMutablePointer<Int32>?) -> OSStatus {
+@discardableResult public func CMVideoFormatDescriptionGetH264ParameterSetAtIndex(_ d: CMFormatDescription, parameterSetIndex i: Int, parameterSetPointerOut: UnsafeMutablePointer<UnsafePointer<UInt8>?>?, parameterSetSizeOut: UnsafeMutablePointer<Int>?, parameterSetCountOut: UnsafeMutablePointer<Int>?, nalUnitHeaderLengthOut: UnsafeMutablePointer<Int32>?) -> OSStatus {
   guard d.mediaSubType == .h264, !d.parameterSets.isEmpty else { return kCMFormatDescriptionError_InvalidParameter }
   parameterSetCountOut?.pointee = d.parameterSets.count; nalUnitHeaderLengthOut?.pointee = d.lengthSize
   guard d.parameterSets.indices.contains(i) else { return parameterSetPointerOut == nil && parameterSetSizeOut == nil ? 0 : kCMFormatDescriptionError_InvalidParameter }
