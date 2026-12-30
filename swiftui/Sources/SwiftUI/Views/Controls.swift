@@ -318,10 +318,13 @@ struct Spinner: View {
     @Environment(\.controlSize) private var controlSize
     var body: some View {
         let isLarge = controlSize == .large || controlSize == .extraLarge, side: CGFloat = isLarge ? 37 : 20
+        // The large one is a little smaller than its frame, and not in the middle.
+        let radius: CGFloat = isLarge ? 17.5 : 10, shift: CGFloat = isLarge ? -1 : 0
         ZStack {
+            Color.clear
             ForEach(0..<8, id: \.self) { spoke in
-                // The large one is a little smaller than its frame, and not in the middle.
-                Spoke(index: spoke, radius: isLarge ? 17.5 : 10, shift: isLarge ? -1 : 0).fill(tint ?? AnyShapeStyle(Color.gray))
+                Capsule().fill(tint ?? AnyShapeStyle(Color.gray)).frame(width: radius * 0.25, height: radius * 0.67)
+                    .offset(y: radius * -0.665).rotationEffect(.degrees(Double(spoke) * 45)).offset(x: shift, y: shift)
                     .effect { $0.spoke = spoke; $0.opacity = Self.opacity(of: spoke) }
             }
         }
@@ -332,14 +335,6 @@ struct Spinner: View {
     nonisolated static func opacity(of spoke: Int, at time: Double? = nil) -> Double {
         let turn = time.map { Int($0 * 32) & 31 } ?? 24
         return max(0.283, 0.876 - 0.1475 * (Double((turn / 4 - spoke + 8) % 8) + Double(turn % 4) / 4))
-    }
-}
-private struct Spoke: Shape {
-    let index: Int, radius: CGFloat, shift: CGFloat
-    func path(in rect: CGRect) -> Path {
-        let width = radius * 0.25, inner = radius * 0.33
-        return Path(roundedRect: CGRect(x: -width / 2, y: -radius, width: width, height: radius - inner), cornerRadius: width / 2)
-            .applying(CGAffineTransform(translationX: rect.midX + shift, y: rect.midY + shift).rotated(by: Double(index) * .pi / 4))
     }
 }
 /// The progress through a range of time.
