@@ -63,15 +63,13 @@ final class SimSharingPage: UIViewController {
         let made: AnyObject?
         if let board = about?["NSExtensionMainStoryboard"] as? String {
             made = UIStoryboard(name: board, bundle: nil).instantiateInitialViewController()
-        } else if let type = name.flatMap(NSClassFromString) as? UIViewController.Type {
-            made = type.init(nibName: nil, bundle: nil)
-        } else { made = (name.flatMap(NSClassFromString) as? NSObject.Type)?.init() }
+        } else { made = name.flatMap(NSClassFromString).map(_new) }
         if let page = made as? UIViewController {
             _SIMExtension.contexts = [ObjectIdentifier(page): context]
             (page as? any NSExtensionRequestHandling)?.beginRequest(with: context)
             // Apple's own sheet for text draws a card over the app. Others fill a sheet.
             var type: AnyClass? = Swift.type(of: page), isCard = false
-            while let t = type { if NSStringFromClass(t) == "Social.SLComposeServiceViewController" { isCard = true }; type = t.superclass() }
+            while let t = type { if NSStringFromClass(t) == "Social.SLComposeServiceViewController" { isCard = true }; type = _getSuperclass(t) }
             page.modalPresentationStyle = isCard ? .overFullScreen : .pageSheet
             present(page, animated: true)
         } else if let action = made as? any NSExtensionRequestHandling {
