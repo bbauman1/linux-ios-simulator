@@ -57,6 +57,7 @@ NSString *const UIAccessibilityFocusedElementKey = @"UIAccessibilityFocusedEleme
 
 #pragma mark What VoiceOver would read
 
+NSString *const UIAccessibilityCustomActionCategoryEdit = @"UIAccessibilityCustomActionCategoryEdit";
 @implementation UIAccessibilityCustomAction
 // Each initializer stands on its own, so a subclass that overrides only the one it uses still works.
 static UIAccessibilityCustomAction *FillAction(UIAccessibilityCustomAction *a, NSString *name, UIImage *image, id target, SEL selector, UIAccessibilityCustomActionHandler handler) {
@@ -71,6 +72,9 @@ static UIAccessibilityCustomAction *FillAction(UIAccessibilityCustomAction *a, N
   if ((self = FillAction([super init], n.string, nil, t, s, nil))) _attributedName = [n copy];
   return self;
 }
+- (instancetype)initWithAttributedName:(NSAttributedString *)n actionHandler:(UIAccessibilityCustomActionHandler)h { if ((self = FillAction([super init], n.string, nil, nil, NULL, h))) _attributedName = [n copy]; return self; }
+- (instancetype)initWithAttributedName:(NSAttributedString *)n image:(UIImage *)i target:(id)t selector:(SEL)s { if ((self = FillAction([super init], n.string, i, t, s, nil))) _attributedName = [n copy]; return self; }
+- (instancetype)initWithAttributedName:(NSAttributedString *)n image:(UIImage *)i actionHandler:(UIAccessibilityCustomActionHandler)h { if ((self = FillAction([super init], n.string, i, nil, NULL, h))) _attributedName = [n copy]; return self; }
 - (void)setName:(NSString *)n { _name = [n copy]; _attributedName = [[NSAttributedString alloc] initWithString:n ?: @""]; }
 - (void)setAttributedName:(NSAttributedString *)n { _attributedName = [n copy]; _name = [n.string copy]; }
 @end
@@ -139,7 +143,12 @@ KEPT_NUMBER(UIAccessibilityContainerType, accessibilityContainerType, setAccessi
 @implementation UIAccessibilityCustomRotorSearchPredicate
 @end
 @implementation UIAccessibilityCustomRotor
+@synthesize name = _name, attributedName = _attributedName;
 - (instancetype)initWithName:(NSString *)n itemSearchBlock:(UIAccessibilityCustomRotorSearch)b { if ((self = [super init])) { _name = [n copy]; _itemSearchBlock = [b copy]; } return self; }
+- (instancetype)initWithAttributedName:(NSAttributedString *)n itemSearchBlock:(UIAccessibilityCustomRotorSearch)b { if ((self = [self initWithName:n.string itemSearchBlock:b])) _attributedName = [n copy]; return self; }
+- (NSAttributedString *)attributedName { return _attributedName ?: [[NSAttributedString alloc] initWithString:_name ?: @""]; }
+- (void)setAttributedName:(NSAttributedString *)n { _attributedName = [n copy]; _name = [n.string copy]; }
+- (void)setName:(NSString *)n { _name = [n copy]; _attributedName = nil; }
 - (instancetype)initWithSystemType:(UIAccessibilityCustomSystemRotorType)t itemSearchBlock:(UIAccessibilityCustomRotorSearch)b { if ((self = [self initWithName:@"" itemSearchBlock:b])) _systemRotorType = t; return self; }
 @end
 @implementation NSObject (UIAccessibilityCustomRotor)

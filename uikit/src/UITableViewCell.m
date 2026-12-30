@@ -150,7 +150,9 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 // The table has the animation; what is new here fades in along with it.
 - (void)setEditing:(BOOL)e animated:(BOOL)a {
   if (e != _editing) [self setNeedsUpdateConfiguration];
+  UITableViewCellStateMask was = self.simState;
   _editing = e;
+  [self simStateFrom:was];
   BOOL control = e && (_simPicks || _simEditStyle != UITableViewCellEditingStyleNone), grip = e && _simMoves && _showsReorderControl;
   __weak UITableViewCell *me = self;
   if (control && !_control) {
@@ -339,7 +341,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   CGFloat w = b.size.width, h = b.size.height, dx = -_simSwipe, k = UIScreen.mainScreen.scale;
 #define PX(v) (round((v) * k) / k)
   _backgroundView.frame = CGRectOffset(b, dx, 0);
-  UIView *sel = _selectedBackgroundView ?: _defaultSelected;
+  UIView *sel = self.simSelectedView ?: _defaultSelected;
   sel.frame = CGRectOffset(b, dx, 0);
   _system.frame = CGRectOffset(b, dx, 0);
   // The backgrounds and the end of the line reach the edges, everything else stays clear of them.
@@ -434,6 +436,9 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 
 #pragma mark Selection
 - (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
+// Picking several rows can have a look of its own.
+- (UIView *)simSelectedView { return self.simPicks && _editing && _multipleSelectionBackgroundView ? _multipleSelectionBackgroundView : _selectedBackgroundView; }
+- (void)setMultipleSelectionBackgroundView:(UIView *)v { [_multipleSelectionBackgroundView removeFromSuperview]; _multipleSelectionBackgroundView = v; [self simShowSelection:NO]; }
 - (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; [self simShowSelection:NO]; }
 - (void)setSelected:(BOOL)s { [self setSelected:s animated:NO]; }
 - (void)setHighlighted:(BOOL)h { [self setHighlighted:h animated:NO]; }
@@ -442,7 +447,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (void)simShowSelection:(BOOL)animated {
   // A background configuration shows by itself that the cell is selected.
   BOOL on = (_selected || _highlighted) && _selectionStyle != UITableViewCellSelectionStyleNone && !_backgroundConfiguration;
-  UIView *v = _selectedBackgroundView ?: _defaultSelected;
+  UIView *v = self.simSelectedView ?: _defaultSelected;
   if (on && !v) {
     v = _defaultSelected = [UIView new];
     v.backgroundColor = UIColor.systemGray4Color;
@@ -473,7 +478,25 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   _pull = [[UISwipeActionPullView alloc] initWithActions:a perform:^(UIContextualAction *x, UIView *source) { [me.simTable simPerform:x from:source]; }];
   [self insertSubview:_pull atIndex:0];
 }
-- (void)setSimSwipe:(CGFloat)s { _simSwipe = s; [self setNeedsLayout]; [self layoutIfNeeded]; }
+- (void)setSimSwipe:(CGFloat)s {
+  UITableViewCellStateMask was = self.simState;
+  _simSwipe = s;
+  [self simStateFrom:was];
+  [self setNeedsLayout];
+  [self layoutIfNeeded];
+}
+- (BOOL)showingDeleteConfirmation { return _simSwipe > 0; }
+- (UITableViewCellStateMask)simState { return (_editing ? UITableViewCellStateShowingEditControlMask : 0) | (_simSwipe > 0 ? UITableViewCellStateShowingDeleteConfirmationMask : 0); }
+- (void)simStateFrom:(UITableViewCellStateMask)was {
+  UITableViewCellStateMask now = self.simState;
+  if (was == now) return;
+  [self willTransitionToState:now];
+  // After the animation, if there is one around this.
+  [UIView animateWithDuration:0 animations:^{} completion:^(BOOL f) { [self didTransitionToState:now]; }];
+}
+- (void)willTransitionToState:(UITableViewCellStateMask)s {}
+- (void)didTransitionToState:(UITableViewCellStateMask)s {}
+- (void)dragStateDidChange:(UITableViewCellDragState)s {}
 // The content's own views show up directly in the cell.
 - (NSArray *)simAccessibilityChildren {
   NSMutableArray *a = [NSMutableArray arrayWithObjects:_topSeparator, _system, nil];

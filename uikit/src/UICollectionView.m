@@ -79,6 +79,7 @@
   NSMutableDictionary<NSNumber *, _UICollectionViewOrthogonalScrollView *> *_scrollers;
   NSMutableSet<NSIndexPath *> *_selected;
   NSIndexPath *_pressed, *_making;
+  CGSize _placedSize;
   NSIndexPath *_dragFrom, *_dragTo; CGPoint _dragAt; CGFloat _dragLast; BOOL _gapOnly;  // the item being moved
   NSMutableSet<NSIndexPath *> *_ahead; CGPoint _lastAt; BOOL _backward;  // items told to the prefetcher
   NSMutableDictionary<NSNumber *, NSNumber *> *_movesS;
@@ -132,10 +133,17 @@
 - (void)cancelInteractiveTransition { [self simEndInteractive:NO]; }
 - (void)setCollectionViewLayout:(UICollectionViewLayout *)l animated:(BOOL)a {
   if (l == _collectionViewLayout) return;
-  [_collectionViewLayout simAttach:nil];
+  UICollectionViewLayout *was = _collectionViewLayout;
+  NSArray<UICollectionReusableView *> *shown = was ? [(NSArray *)_cells.allValues arrayByAddingObjectsFromArray:_others.allValues] : @[];
+  [was prepareForTransitionToLayout:l];
+  [was simAttach:nil];
   _collectionViewLayout = l;
   [l simAttach:self];
-  if (a && self.window) { _updating = YES; [UIView animateWithDuration:0.3 animations:^{ [self simPlace]; }]; _updating = NO; }
+  if (was) [l prepareForTransitionFromLayout:was];
+  for (UICollectionReusableView *v in shown) [v willTransitionFromLayout:was toLayout:l];
+  void (^after)(BOOL) = ^(BOOL f) { for (UICollectionReusableView *v in shown) [v didTransitionFromLayout:was toLayout:l]; };
+  if (a && self.window) { _updating = YES; [UIView animateWithDuration:0.3 animations:^{ [self simPlace]; [was finalizeLayoutTransition]; [l finalizeLayoutTransition]; } completion:after]; _updating = NO; }
+  else if (was) { [was finalizeLayoutTransition]; [l finalizeLayoutTransition]; after(YES); }
   [self setNeedsLayout];
 }
 - (void)setDataSource:(id<UICollectionViewDataSource>)d { _dataSource = d; [self reloadData]; }
@@ -145,6 +153,8 @@
     [self addInteraction:_held = [[UIContextMenuInteraction alloc] initWithDelegate:(id)self]];
   [_collectionViewLayout invalidateLayout];
 }
+- (UIContextMenuInteraction *)contextMenuInteraction { return _held; }
+- (NSIndexPath *)indexPathForSupplementaryView:(UICollectionReusableView *)v { NSArray *k = [_others allKeysForObject:v].firstObject; return k && !_collectionViewLayout.simDecorations[k[0]] ? k[1] : nil; }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
   id<UICollectionViewDelegate> d = self.simAsked;
   _heldItem = [self indexPathForItemAtPoint:p];
@@ -153,7 +163,17 @@
 }
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i configuration:(UIContextMenuConfiguration *)c highlightPreviewForItemWithIdentifier:(id)n {
   UIView *cell = _heldItem ? [self cellForItemAtIndexPath:_heldItem] : nil;
-  return cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
+  id<UICollectionViewDelegate> d = self.simAsked;
+  UITargetedPreview *p = _heldItem && [d respondsToSelector:@selector(collectionView:contextMenuConfiguration:highlightPreviewForItemAtIndexPath:)] ? [d collectionView:self contextMenuConfiguration:c highlightPreviewForItemAtIndexPath:_heldItem] : nil;
+  return p ?: cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UICollectionViewDelegate> d = self.simAsked;
+  if ([d respondsToSelector:@selector(collectionView:willDisplayContextMenuWithConfiguration:animator:)]) [d collectionView:self willDisplayContextMenuWithConfiguration:c animator:a];
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willEndForConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UICollectionViewDelegate> d = self.simAsked;
+  if ([d respondsToSelector:@selector(collectionView:willEndContextMenuInteractionWithConfiguration:animator:)]) [d collectionView:self willEndContextMenuInteractionWithConfiguration:c animator:a];
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
   id<UICollectionViewDelegate> d = self.simAsked;
@@ -266,9 +286,16 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   [super layoutSubviews];
   if (self.bounds.size.width <= 0) return;
   [self simPlaceIndex];
-  if (_updating || SIMAnimationState.current) { [self simPlace]; return; }
-  [UIView performWithoutAnimation:^{ [self simPlace]; }];
-  [self simPrefetch];
+  CGSize was = _placedSize, now = self.bounds.size;
+  BOOL resized = was.width > 0 && !CGSizeEqualToSize(was, now);
+  _placedSize = now;
+  // A new frame doesn't come through `setBounds:`.
+  if (resized && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:self.bounds]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:self.bounds]];
+  if (resized) [_collectionViewLayout prepareForAnimatedBoundsChange:(CGRect){self.bounds.origin, was}];
+  BOOL moves = _updating || SIMAnimationState.current;
+  if (moves) [self simPlace]; else [UIView performWithoutAnimation:^{ [self simPlace]; }];
+  if (resized) [_collectionViewLayout finalizeAnimatedBoundsChange];
+  if (!moves) [self simPrefetch];
 }
 - (void)setBounds:(CGRect)b {
   if (_collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
@@ -335,6 +362,7 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
   if (v.alpha != a.alpha) v.alpha = a.alpha;
   if (a.hidden || v.simHiddenByLayout) v.hidden = v.simHiddenByLayout = a.hidden;  // apps hide views themselves too
   v.layer.zPosition = a.zIndex;
+  v.simOrder = a.zIndex;
   SIMListRow r = a.simRow;
   if (r.on) { v.simSeparator = a.simSeparator; v.simRow = r; }
   [v applyLayoutAttributes:a];
@@ -382,7 +410,8 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
   UICollectionViewLayout *l = _collectionViewLayout;
   _backgroundView.frame = self.bounds;
   NSMutableSet *fresh = [NSMutableSet new], *keepCells = nil, *keepOthers = nil;
-  BOOL again = YES;
+  SEL sized = @selector(shouldInvalidateLayoutForPreferredLayoutAttributes:withOriginalAttributes:);
+  BOOL again = YES, asks = [l methodForSelector:sized] != [UICollectionViewLayout instanceMethodForSelector:sized];
   for (int round = 0; again && round < 40; round++) {
     again = NO;
     [self simSizeContent];
@@ -404,12 +433,18 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
           v.alpha = 1;
           [self simApply:a to:v];
           if (cell || a.zIndex < 0) [into insertSubview:v atIndex:into == self && self->_backgroundView ? 1 : 0]; else [into addSubview:v];
+          // NSIntegerMax and the number before it are the same to a layer, so the views have to be in order.
+          if (a.zIndex >= 1LL << 53)
+            for (UICollectionReusableView *o in into.subviews) if (o != v && [o isKindOfClass:[UICollectionReusableView class]] && o.simOrder > a.zIndex) { [into insertSubview:v belowSubview:o]; break; }
         }];
       }
       if (new || a.simSelfWidth || a.simSelfHeight) {
         if (new || v.simNeedsMeasure) {
           v.simNeedsMeasure = NO;
-          UICollectionViewLayoutAttributes *want = [v preferredLayoutAttributesFittingAttributes:[place copy]];
+          UICollectionViewLayoutAttributes *ask = [place copy];
+          // A layout of the app's own that asks for sizes gets what the cell's constraints need.
+          if (asks && !ask.simSelfWidth && !ask.simSelfHeight && [v isKindOfClass:[UICollectionViewCell class]] && ((UICollectionViewCell *)v).contentView.constraints.count) ask.simSelfWidth = ask.simSelfHeight = YES;
+          UICollectionViewLayoutAttributes *want = [v preferredLayoutAttributesFittingAttributes:ask];
           if ([l simTake:want for:place]) { again = YES; continue; }
         }
       }
@@ -429,8 +464,8 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
   if (_updating) for (UICollectionReusableView *v in fresh) {
     NSIndexPath *p = [v isKindOfClass:[UICollectionViewCell class]] ? [self indexPathForCell:(UICollectionViewCell *)v] : nil;
     NSArray *key = p ? nil : [_others allKeysForObject:v].firstObject;
-    UICollectionViewLayoutAttributes *from = p ? [l initialLayoutAttributesForAppearingItemAtIndexPath:p] : key ? [l initialLayoutAttributesForAppearingSupplementaryElementOfKind:key[0] atIndexPath:key[1]] : nil;
-    UICollectionViewLayoutAttributes *to = p ? [l layoutAttributesForItemAtIndexPath:p] : from ? [l layoutAttributesForSupplementaryViewOfKind:key[0] atIndexPath:key[1]] : nil;
+    UICollectionViewLayoutAttributes *from = p ? [l initialLayoutAttributesForAppearingItemAtIndexPath:p] : key && l.simDecorations[key[0]] ? [l initialLayoutAttributesForAppearingDecorationElementOfKind:key[0] atIndexPath:key[1]] : key ? [l initialLayoutAttributesForAppearingSupplementaryElementOfKind:key[0] atIndexPath:key[1]] : nil;
+    UICollectionViewLayoutAttributes *to = p ? [l layoutAttributesForItemAtIndexPath:p] : from && l.simDecorations[key[0]] ? [l layoutAttributesForDecorationViewOfKind:key[0] atIndexPath:key[1]] : from ? [l layoutAttributesForSupplementaryViewOfKind:key[0] atIndexPath:key[1]] : nil;
     CGFloat shown = v.alpha;
     [UIView performWithoutAnimation:^{ if (from) [self simApply:from to:v]; v.alpha = from ? from.alpha : 0; }];
     if (from && to) [self simApply:to to:v];
@@ -832,7 +867,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
     if (self.bounds.size.width > 0 && self.window) [self simPlace];
     for (UICollectionReusableView *v in leaving) {
       id at = [places objectForKey:v];
-      UICollectionViewLayoutAttributes *e = [at isKindOfClass:[NSIndexPath class]] ? [l finalLayoutAttributesForDisappearingItemAtIndexPath:at] : at ? [l finalLayoutAttributesForDisappearingSupplementaryElementOfKind:at[0] atIndexPath:at[1]] : nil;
+      UICollectionViewLayoutAttributes *e = [at isKindOfClass:[NSIndexPath class]] ? [l finalLayoutAttributesForDisappearingItemAtIndexPath:at] : at && l.simDecorations[at[0]] ? [l finalLayoutAttributesForDisappearingDecorationElementOfKind:at[0] atIndexPath:at[1]] : at ? [l finalLayoutAttributesForDisappearingSupplementaryElementOfKind:at[0] atIndexPath:at[1]] : nil;
       if (e) [self simApply:e to:v]; else v.alpha = 0;
     }
     if (told) [l finalizeCollectionViewUpdates];

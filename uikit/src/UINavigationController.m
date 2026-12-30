@@ -34,6 +34,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 - (void)simStyleTitles;
 @property(nonatomic, readonly) UINavigationBarAppearance *simLook;
 - (void)simReload;
+@property(nonatomic, readonly) CGFloat simLargeSub;
 @property(nonatomic) CGFloat simLarge;         // points of large title showing, more than its usual height when pulled
 @property(nonatomic, readonly) CGFloat simRow;
 @property(nonatomic) CGFloat simPad;           // space above and below the items, in a sheet
@@ -90,7 +91,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 + (instancetype)indicatorBadge { return [self new]; }
 - (id)copyWithZone:(NSZone *)z { UIBarButtonItemBadge *b = [UIBarButtonItemBadge badgeWithString:_stringValue]; b.foregroundColor = _foregroundColor; b.backgroundColor = _backgroundColor; b.font = _font; return b; }
 @end
-@implementation UIBarButtonItem
+@implementation UIBarButtonItem { BOOL _simAlone; }
 - (instancetype)initWithTitle:(NSString *)t style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {
   if ((self = [self init])) { self.title = t; _style = s; _target = g; _action = a; }
   return self;
@@ -139,6 +140,11 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
   return self;
 }
 - (instancetype)initWithCustomView:(UIView *)v { if ((self = [self init])) _customView = v; return self; }
+- (instancetype)initWithImage:(UIImage *)i landscapeImagePhone:(UIImage *)l style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a { if ((self = [self initWithImage:i style:s target:g action:a])) self.landscapeImagePhone = l; return self; }
+- (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i target:(id)g action:(SEL)a menu:(UIMenu *)m {
+  if ((self = [self initWithTitle:t style:UIBarButtonItemStylePlain target:g action:a])) { self.image = i; _menu = [m copy]; }
+  return self;
+}
 - (instancetype)initWithTitle:(NSString *)t menu:(UIMenu *)m { if ((self = [self initWithTitle:t style:UIBarButtonItemStylePlain target:nil action:NULL])) _menu = [m copy]; return self; }
 - (instancetype)initWithImage:(UIImage *)i menu:(UIMenu *)m { if ((self = [self initWithImage:i style:UIBarButtonItemStylePlain target:nil action:NULL])) _menu = [m copy]; return self; }
 - (instancetype)initWithPrimaryAction:(UIAction *)a menu:(UIMenu *)m { if ((self = [self initWithPrimaryAction:a])) _menu = [m copy]; return self; }
@@ -146,19 +152,39 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 + (instancetype)flexibleSpaceItem { return [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:NULL]; }
 + (instancetype)fixedSpaceItemOfWidth:(CGFloat)w { UIBarButtonItem *i = [[self alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFixedSpace target:nil action:NULL]; i.width = w; return i; }
 - (void)simChanged { [_simItem.simBar simReload]; [_simToolbar simReload]; }
-- (UIBarButtonItemGroup *)creatingFixedGroup { return [UIBarButtonItemGroup fixedGroupWithRepresentativeItem:nil items:@[ self ]]; }
-- (UIBarButtonItemGroup *)creatingMovableGroupWithCustomizationIdentifier:(NSString *)n { return [UIBarButtonItemGroup movableGroupWithCustomizationIdentifier:n representativeItem:nil items:@[ self ]]; }
-- (UIBarButtonItemGroup *)creatingOptionalGroupWithCustomizationIdentifier:(NSString *)n inDefaultCustomization:(BOOL)in { return [UIBarButtonItemGroup optionalGroupWithCustomizationIdentifier:n inDefaultCustomization:in representativeItem:nil items:@[ self ]]; }
 + (instancetype)fixedSpaceItem { return [self fixedSpaceItemOfWidth:0]; }
 #define SETTER(type, set, ivar, value) - (void)set:(type)v { ivar = value; [self simChanged]; }
 SETTER(UIBarButtonItemBadge *, setBadge, _badge, [v copy])
 SETTER(UIBarButtonItemStyle, setStyle, _style, v)
+- (BOOL)sharesBackground { return !_simAlone; }
+- (void)setSharesBackground:(BOOL)s { _simAlone = !s; [self simChanged]; }
+SETTER(BOOL, setHidesSharedBackground, _hidesSharedBackground, v)
 SETTER(UIView *, setCustomView, _customView, v)
 SETTER(UIMenu *, setMenu, _menu, [v copy])
 SETTER(BOOL, setHidden, _hidden, v)
 SETTER(CGFloat, setWidth, _width, v)
 SETTER(UIColor *, setTintColor, _tintColor, v)
 - (void)setAccessibilityIdentifier:(NSString *)i { [super setAccessibilityIdentifier:i]; [self simChanged]; }
+#define LOOK(name) [NSString stringWithFormat:@name " %d %d", (int)s, (int)m]
+- (void)simKeep:(id)v as:(NSString *)k {
+  NSMutableDictionary *d = objc_getAssociatedObject(self, @selector(simKeep:as:));
+  if (!d) objc_setAssociatedObject(self, @selector(simKeep:as:), d = [NSMutableDictionary new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  d[k] = v;
+}
+- (id)simKept:(NSString *)k { return ((NSDictionary *)objc_getAssociatedObject(self, @selector(simKeep:as:)))[k]; }
+- (void)setBackgroundImage:(UIImage *)i forState:(UIControlState)s barMetrics:(UIBarMetrics)m { [self simKeep:i as:LOOK("back")]; }
+- (UIImage *)backgroundImageForState:(UIControlState)s barMetrics:(UIBarMetrics)m { return [self simKept:LOOK("back")]; }
+- (void)setBackButtonBackgroundImage:(UIImage *)i forState:(UIControlState)s barMetrics:(UIBarMetrics)m { [self simKeep:i as:LOOK("button")]; }
+- (UIImage *)backButtonBackgroundImageForState:(UIControlState)s barMetrics:(UIBarMetrics)m { return [self simKept:LOOK("button")]; }
+- (void)setTitlePositionAdjustment:(UIOffset)o forBarMetrics:(UIBarMetrics)m { int s = 0; [self simKeep:[NSValue valueWithUIOffset:o] as:LOOK("title")]; }
+- (UIOffset)titlePositionAdjustmentForBarMetrics:(UIBarMetrics)m { int s = 0; return [[self simKept:LOOK("title")] UIOffsetValue]; }
+- (void)setBackButtonTitlePositionAdjustment:(UIOffset)o forBarMetrics:(UIBarMetrics)m { int s = 0; [self simKeep:[NSValue valueWithUIOffset:o] as:LOOK("backtitle")]; }
+- (UIOffset)backButtonTitlePositionAdjustmentForBarMetrics:(UIBarMetrics)m { int s = 0; return [[self simKept:LOOK("backtitle")] UIOffsetValue]; }
+- (void)setBackgroundVerticalPositionAdjustment:(CGFloat)a forBarMetrics:(UIBarMetrics)m { int s = 0; [self simKeep:@(a) as:LOOK("rise")]; }
+- (CGFloat)backgroundVerticalPositionAdjustmentForBarMetrics:(UIBarMetrics)m { int s = 0; return [[self simKept:LOOK("rise")] doubleValue]; }
+- (UIBarButtonItemGroup *)creatingFixedGroup { return [UIBarButtonItemGroup fixedGroupWithRepresentativeItem:nil items:@[ self ]]; }
+- (UIBarButtonItemGroup *)creatingMovableGroupWithCustomizationIdentifier:(NSString *)n { return [UIBarButtonItemGroup movableGroupWithCustomizationIdentifier:n representativeItem:nil items:@[ self ]]; }
+- (UIBarButtonItemGroup *)creatingOptionalGroupWithCustomizationIdentifier:(NSString *)n inDefaultCustomization:(BOOL)d { return [UIBarButtonItemGroup optionalGroupWithCustomizationIdentifier:n inDefaultCustomization:d representativeItem:nil items:@[ self ]]; }
 @end
 
 const CGFloat UINavigationControllerHideShowBarDuration = 0.2;
@@ -203,6 +229,14 @@ SETTER(NSString *, setTitle, _title, [v copy])
 SETTER(NSString *, setBackButtonTitle, _backButtonTitle, [v copy])
 SETTER(NSString *, setPrompt, _prompt, [v copy])
 SETTER(UIView *, setTitleView, _titleView, v)
+SETTER(NSString *, setLargeTitle, _largeTitle, [v copy])
+SETTER(NSString *, setSubtitle, _subtitle, [v copy])
+SETTER(NSString *, setLargeSubtitle, _largeSubtitle, [v copy])
+SETTER(UIView *, setSubtitleView, _subtitleView, v)
+SETTER(UIView *, setLargeSubtitleView, _largeSubtitleView, v)
+SETTER(NSAttributedString *, setAttributedTitle, _attributedTitle, [v copy])
+SETTER(NSAttributedString *, setAttributedSubtitle, _attributedSubtitle, [v copy])
+SETTER(NSAttributedString *, setLargeAttributedSubtitle, _largeAttributedSubtitle, [v copy])
 SETTER(id<UINavigationItemRenameDelegate>, setRenameDelegate, _renameDelegate, v)
 SETTER(UIDocumentProperties *, setDocumentProperties, _documentProperties, v)
 - (void)setTitleMenuProvider:(UIMenu *(^)(NSArray<UIMenuElement *> *))p { _titleMenuProvider = [p copy]; [self simChanged]; }
@@ -294,9 +328,9 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   return self;
 }
 - (BOOL)simBack { return _back; }
-- (BOOL)simShares { return !_apart && _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor; }
-- (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g || _hidesGlass; }
-- (void)setHidesGlass:(BOOL)h { _hidesGlass = h; _glass.hidden = h || _grouped; }
+- (BOOL)simShares { return !_apart && _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor && _item.sharesBackground && !_item.hidesSharedBackground; }
+- (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g || _hidesGlass || _item.hidesSharedBackground; }
+- (void)setHidesGlass:(BOOL)h { _hidesGlass = h; _glass.hidden = h || _grouped || _item.hidesSharedBackground; }
 // The title and the image, which fade by themselves: glass can't.
 - (void)simFade:(CGFloat)a { _label.alpha = _image.alpha = a; }
 - (void)simOpenMenu {
@@ -455,9 +489,15 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
 // The parts that belong to one navigation item; a push cross-fades two of them.
 @interface _UINavigationBarContentView : UIView
 @end
+static CGSize SubSize(UIView *v, CGFloat room) {
+  CGSize s = [v isKindOfClass:[UILabel class]] ? v.intrinsicContentSize : v.bounds.size;
+  if (CGSizeEqualToSize(s, CGSizeZero)) s = [v sizeThatFits:CGSizeMake(room, 44)];
+  return CGSizeMake(MIN(s.width, room), s.height);
+}
 @implementation _UINavigationBarContentView {
   @package
   UILabel *_title, *_large;
+  UIView *_sub, *_largeSub;  // the small text under each
   UIView *_largeClip, *_titleView;
   _UINavigationBarTitleControl *_opener;
   UITextField *_rename;
@@ -512,20 +552,26 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
   if (_titleView && CGSizeEqualToSize(t, CGSizeZero)) t = [_titleView sizeThatFits:CGSizeMake(w - l - r, 44)];
   CGFloat arrow = _opener ? kTitleArrow : 0;
   t.width += arrow;
+  CGSize u = _sub ? SubSize(_sub, MAX(0, w - l - r - 8)) : CGSizeZero;
+  CGFloat own = t.width;
+  t.width = MAX(t.width, u.width);  // the two are placed as one
   BOOL blocked = Glass() && !_titleView && ((w - t.width) / 2 < l || (w + t.width) / 2 > w - r);
   l += 4; r += 4;
-  t.width = MIN(t.width, MAX(0, w - l - r));
+  t.width = MIN(t.width, MAX(0, w - l - r)); own = MIN(own, t.width);
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
   // iOS 27 moves a title that can't be centred to the leading side.
   if (blocked) x = _lefts.count ? l : m;
-  if (_leads) x = _lefts.count ? l : _panel ? 16 : m;
-  CGRect place = CGRectMake(round(x * k) / k, floor(((Glass() ? 44 : h) - t.height) / 2 * k) / k, t.width, t.height);
+  if (_leads) { x = _lefts.count ? l : _panel ? 16 : m; blocked = YES; }
+  CGRect place = CGRectMake(round((x + (blocked ? 0 : (t.width - own) / 2)) * k) / k, floor(((Glass() ? 44 : h) - t.height - u.height) / 2 * k) / k, own, t.height);
+  _sub.frame = CGRectMake(PxRound(x + (blocked ? 0 : (t.width - u.width) / 2)), CGRectGetMaxY(place), MIN(u.width, t.width), u.height);
   if (_rename) { CGFloat fw = MIN(MAX(0, w - 2 * MAX(l, r)), 280); _rename.frame = CGRectMake(PxRound((w - fw) / 2), PxRound(((Glass() ? 44 : h) - 30) / 2), fw, 30); }
-  (_titleView ?: _title).frame = CGRectMake(place.origin.x, place.origin.y, MAX(0, t.width - arrow), t.height);
+  (_titleView ?: _title).frame = CGRectMake(place.origin.x, place.origin.y, MAX(0, own - arrow), t.height);
   CGFloat row = MAX(h, _row), shown = self.bounds.size.height - row;
   _largeClip.frame = CGRectMake(0, row, w, MAX(0, shown));
   CGSize g = _large.intrinsicContentSize;
-  _large.frame = CGRectMake(m, shown - LargeBottom() - g.height, MIN(g.width, w - 2 * m), g.height);
+  CGSize gu = _largeSub ? SubSize(_largeSub, w - 2 * m) : CGSizeZero;
+  _large.frame = CGRectMake(m, shown - LargeBottom() - g.height - gu.height, MIN(g.width, w - 2 * m), g.height);
+  _largeSub.frame = CGRectMake(m, CGRectGetMaxY(_large.frame), gu.width, gu.height);
   if (_opener) {
     // On the title that shows.
     if (_large && _title.alpha == 0) {
@@ -536,7 +582,7 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
     _opener.frame = place;
     _opener.text = place.size.width - arrow;
   }
-  if (_large) [_largeClip simMirrorParts:@[ _large ]];
+  if (_large) [_largeClip simMirrorParts:_largeSub ? @[ _large, _largeSub ] : @[ _large ]];
 }
 // A little narrower than elsewhere, when it is only a symbol.
 - (CGSize)simMiddle:(UIView *)v { CGSize s = [v sizeThatFits:CGSizeZero]; if (s.width < 44) s.width = 39; return s; }
@@ -583,10 +629,10 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   [_content layoutIfNeeded];
   NSMutableArray *a = [NSMutableArray new];
   for (UIView *v in _content->_lefts) [a addObject:v];
-  if (_simLarge < 10) { UIView *t = _content->_titleView ?: _content->_title; if (t) [a addObject:t]; }
+  if (_simLarge < 10) { UIView *t = _content->_titleView ?: _content->_title; if (t) [a addObject:t]; if (_content->_sub) [a addObject:_content->_sub]; }
   for (UIView *v in _content->_middles) [a addObject:v];
   for (UIView *v in _content->_rights) [a addObject:v];
-  if (_simLarge >= 10 && _content->_large) [a addObject:_content->_large];
+  if (_simLarge >= 10 && _content->_large) { [a addObject:_content->_large]; if (_content->_largeSub) [a addObject:_content->_largeSub]; }
   if (_search.superview == self) [a addObjectsFromArray:_search.simAccessibilityChildren];
   if (_prompt && !_prompt.hidden) [a insertObject:_prompt atIndex:0];
   return a;
@@ -681,13 +727,16 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 // Titles and buttons in the colours for now, which can change when content goes under the bar.
 - (void)simStyleTitles {
   UINavigationBarAppearance *a = self.simLook;
-  UIColor *plain = _barStyle != UIBarStyleDefault ? UIColor.whiteColor : UIColor.labelColor;
+  __block UIColor *plain = _barStyle != UIBarStyleDefault ? UIColor.whiteColor : UIColor.labelColor;
   void (^style)(UILabel *, NSDictionary *, NSDictionary *, UIFont *) = ^(UILabel *l, NSDictionary *old, NSDictionary *new, UIFont *font) {
     l.font = new[NSFontAttributeName] ?: old[NSFontAttributeName] ?: font;
     l.textColor = new[NSForegroundColorAttributeName] ?: old[NSForegroundColorAttributeName] ?: plain;
   };
   if (_content->_title) style(_content->_title, _titleTextAttributes, a.titleTextAttributes, [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]);
   if (_content->_large) style(_content->_large, _largeTitleTextAttributes, a.largeTitleTextAttributes, LargeFont());
+  plain = _barStyle != UIBarStyleDefault ? [UIColor colorWithWhite:1 alpha:0.6] : UIColor.secondaryLabelColor;
+  if ([_content->_sub isKindOfClass:[UILabel class]]) style((UILabel *)_content->_sub, nil, a.subtitleTextAttributes, [UIFont systemFontOfSize:12]);
+  if ([_content->_largeSub isKindOfClass:[UILabel class]]) style((UILabel *)_content->_largeSub, nil, a.largeSubtitleTextAttributes, [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]);
   for (UIView *v in [_content->_lefts ?: @[] arrayByAddingObjectsFromArray:_content->_rights ?: @[]]) if ([v isKindOfClass:[_UIButtonBarButton class]]) [(_UIButtonBarButton *)v simStateChanged];
 }
 - (void)setSimShowsBackground:(BOOL)s { if (s != _simShowsBackground) { _simShowsBackground = s; [self simBackground]; if (SIMBarLook(self, self.topItem, YES) || SIMBarLook(self, self.topItem, NO)) [self simStyleTitles]; } }
@@ -718,7 +767,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   return YES;
 }
 - (void)setSimLarge:(CGFloat)l { _simLarge = l; [self simPlaceTitles]; [self setNeedsLayout]; }
-- (void)simPlaceTitles { _content->_title.alpha = self.simUnderTabs ? 0 : _content->_titleView || _simLarge < 10 ? 1 : 0; }
+- (void)simPlaceTitles { _content->_title.alpha = _content->_sub.alpha = self.simUnderTabs ? 0 : _content->_titleView || _simLarge < 10 ? 1 : 0; }
 // The row of the tabs is taller than a bar, and the buttons stay at its top.
 - (CGFloat)simRow { return BarHeight() + ((self.simUnderTabs || self.simTallRow) && !Glass() ? SIMTopTabsRow - BarHeight() : 0); }
 - (BOOL)simTallRow { return [objc_getAssociatedObject(self, @selector(simTallRow)) boolValue]; }
@@ -735,6 +784,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 - (void)setSimPanel:(int)p { if (p == self.simPanel) return; objc_setAssociatedObject(self, @selector(simPanel), @(p), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self simReload]; }
 - (CGFloat)simMargin { return [objc_getAssociatedObject(self, @selector(simMargin)) doubleValue]; }
 - (void)setSimMargin:(CGFloat)m { if (m == self.simMargin) return; objc_setAssociatedObject(self, @selector(simMargin), @(m), OBJC_ASSOCIATION_RETAIN_NONATOMIC); _content->_margin = m; [_content setNeedsLayout]; }
+// What the text under the large title adds to the bar.
+- (CGFloat)simLargeSub { UIView *v = [self simWantsLarge] ? _content->_largeSub : nil; return v ? SubSize(v, self.bounds.size.width).height : 0; }
 - (void)simReload { [self simShow:_items direction:0 animated:NO]; [_simOwner.viewIfLoaded setNeedsLayout]; }
 
 - (UIView *)simViewFor:(UIBarButtonItem *)b {
@@ -742,7 +793,16 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   if (b.simSpace && Glass()) return [[_UIBarButtonSpace alloc] initWithFrame:CGRectMake(0, 0, b.simSpace == 2 ? b.width : 0, 1)];
   if (b.simSpace == 2) return [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.width, 1)];
   if (b.customView) { if (CGSizeEqualToSize(b.customView.bounds.size, CGSizeZero)) [b.customView sizeToFit]; return b.customView; }
-  return [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:b.image back:NO];
+  _UIButtonBarButton *v = [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:Low() && b.landscapeImagePhone ? b.landscapeImagePhone : b.image back:NO];
+  if (b.hidesSharedBackground) v.hidesGlass = NO;  // looks at the item
+  return v;
+}
+static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
+  if (view) return view;
+  if (!styled.length && !plain.length) return nil;
+  UILabel *l = [UILabel new];
+  if (styled) l.attributedText = styled; else l.text = plain;
+  return l;
 }
 - (_UINavigationBarContentView *)simBuild {
   UINavigationItem *top = self.topItem, *under = self.backItem;
@@ -795,15 +855,19 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   c->_lefts = l; c->_rights = r; c->_titleView = top.titleView;
   if (!top.titleView) {
     c->_title = [_UINavigationBarTitle new];
-    c->_title.text = top.title;
+    if (top.attributedTitle) c->_title.attributedText = top.attributedTitle; else c->_title.text = top.title;
     [c addSubview:c->_title];
+    c->_sub = Sub(top.subtitleView, top.attributedSubtitle, top.subtitle);
+    if (c->_sub) [c addSubview:c->_sub];
   } else [c addSubview:top.titleView];
   if ([self simWantsLarge]) {
     c->_largeClip = [UIView new];
     c->_largeClip.clipsToBounds = YES;
     c->_large = [_UINavigationBarTitle new];
-    c->_large.text = top.title;
+    c->_large.text = top.largeTitle ?: top.title ?: top.attributedTitle.string;
     [c->_largeClip addSubview:c->_large];
+    c->_largeSub = Sub(top.largeSubtitleView, top.largeAttributedSubtitle ?: (top.largeSubtitle ? nil : top.attributedSubtitle), top.largeSubtitle ?: top.subtitle);
+    if (c->_largeSub) [c->_largeClip addSubview:c->_largeSub];
     [c addSubview:c->_largeClip];
   }
   if (!top.titleView && (top.titleMenuProvider || top.documentProperties || top.renameDelegate)) {
@@ -858,7 +922,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   f.accessibilityLabel = @"Title";
   f.delegate = self;
   [_content addSubview:f];
-  _content->_title.hidden = _content->_opener.hidden = _content->_largeClip.hidden = YES;
+  _content->_title.hidden = _content->_sub.hidden = _content->_opener.hidden = _content->_largeClip.hidden = YES;
   [_content setNeedsLayout]; [_content layoutIfNeeded];
   [f becomeFirstResponder];
   r = NSIntersectionRange(r, NSMakeRange(0, t.length));
@@ -906,13 +970,13 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     self->_content.frame = CGRectMake(e.left, self->_simPad + self.simPrompt, self.bounds.size.width - e.left - e.right, self.simRow + self->_simLarge);
     [self->_content layoutIfNeeded];
     self->_content.alpha = 0;
-    self->_content->_title.transform = self->_content->_large.transform = CGAffineTransformMakeTranslation(dx, 0);
+    self->_content->_title.transform = self->_content->_sub.transform = self->_content->_largeSub.transform = self->_content->_large.transform = CGAffineTransformMakeTranslation(dx, 0);
   }];
   old.userInteractionEnabled = NO;
   [UIView animateWithDuration:kPushTime animations:^{
     self->_content.alpha = 1; old.alpha = 0;
-    self->_content->_title.transform = self->_content->_large.transform = CGAffineTransformIdentity;
-    old->_title.transform = old->_large.transform = CGAffineTransformMakeTranslation(-dx, 0);
+    self->_content->_title.transform = self->_content->_sub.transform = self->_content->_largeSub.transform = self->_content->_large.transform = CGAffineTransformIdentity;
+    old->_title.transform = old->_sub.transform = old->_largeSub.transform = old->_large.transform = CGAffineTransformMakeTranslation(-dx, 0);
   } completion:^(BOOL f) { [old removeFromSuperview]; }];
 }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUINavigationBar]; }]; }
@@ -980,19 +1044,6 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 
 @interface UINavigationController (SIMGestures) <UIGestureRecognizerDelegate>
 @end
-// A push or pop by the app's own animator. The pages' views are loose in the container meanwhile.
-@interface SIMNavigationTransition : SIMTransitionContext
-@property(nonatomic) UIView *container;
-@property(nonatomic) UIViewController *from, *to;
-@end
-@implementation SIMNavigationTransition
-- (UIView *)containerView { return _container; }
-- (UIViewController *)viewControllerForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewControllerKey] ? _from : [k isEqual:UITransitionContextToViewControllerKey] ? _to : nil; }
-- (UIView *)viewForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewKey] ? _from.view : [k isEqual:UITransitionContextToViewKey] ? _to.view : nil; }
-- (CGRect)initialFrameForViewController:(UIViewController *)vc { return vc == _from ? _container.bounds : CGRectZero; }
-- (CGRect)finalFrameForViewController:(UIViewController *)vc { return vc == _to ? _container.bounds : CGRectZero; }
-@end
-
 static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
 @implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
@@ -1111,20 +1162,20 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
   a = a && from && to && self.view.window && UIView.areAnimationsEnabled;
   id<UINavigationControllerDelegate> del = self.delegate;
   if (to && [del respondsToSelector:@selector(navigationController:willShowViewController:animated:)]) [del navigationController:self willShowViewController:to animated:a];
-  SIMNavigationTransition *x = nil;
+  SIMPageTransition *x = nil;
   NSArray *before = _settled;
   _settled = [_stack copy];
   if (a && !_under && [del respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) {
     id<UIViewControllerAnimatedTransitioning> own = [del navigationController:self animationControllerForOperation:d < 0 ? UINavigationControllerOperationPop : UINavigationControllerOperationPush fromViewController:from toViewController:to];
     if (own) {
-      x = [SIMNavigationTransition new];
+      x = [SIMPageTransition new];
       x.container = _container; x.from = from; x.to = to; x.simAnimator = own;
       if ([del respondsToSelector:@selector(navigationController:interactionControllerForAnimationController:)]) x.simInteractor = [del navigationController:self interactionControllerForAnimationController:own];
     }
   }
   SIMZoom *zoom = a && !_under && !x ? [SIMZoom zoomFor:d < 0 ? from : to] : nil;
   if (zoom) {
-    x = [SIMNavigationTransition new];
+    x = [SIMPageTransition new];
     x.container = _container; x.from = from; x.to = to; x.simAnimator = zoom; x.simInteractor = zoom.interactor;
   }
   NSTimeInterval time = x ? [x.simAnimator transitionDuration:x] : kPushTime;
@@ -1228,7 +1279,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
 }
 
 #pragma mark Bar layout
-- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && !_navigationBar.simSearching ? LargeHeight() : 0; }
+- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && !_navigationBar.simSearching ? LargeHeight() + _navigationBar.simLargeSub : 0; }
 - (CGFloat)simSearchFold { return !_navigationBarHidden && _navigationBar.simSearchFolds ? SearchHeight() : 0; }
 - (void)simLayoutBarFor:(UIScrollView *)s fresh:(BOOL)fresh {
   if (!_wrapper) return;
