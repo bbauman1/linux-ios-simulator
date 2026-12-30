@@ -48,6 +48,13 @@
    "sha": "3bf558849faa3b2078fcb27d39262a136d2ea180",
    "title": "Audio Toolbox, Core Foundation, Accelerate, RealityKit, GameKit, permission questions and more",
    "since": 1798623369.334159
+  },
+  {
+   "pr": 347,
+   "branch": "metal/surfaces",
+   "sha": "3d308beea2bb3f47d08cf5b38d45b646e0e9d45c",
+   "title": "Share picture memory between Metal and Core Video, and fix Core Image kernels that run Metal",
+   "since": 1798623408.7594998
   }
  ],
  "refused": {},
