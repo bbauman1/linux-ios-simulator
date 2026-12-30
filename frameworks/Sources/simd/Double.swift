@@ -581,9 +581,9 @@ private func slerp(_ a: simd_quatd, _ b: simd_quatd, _ t: Double) -> simd_quatd 
 @inlinable public func simd_abs(_ a: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: -a, where: a .< 0) }
 @inlinable public func simd_abs(_ a: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: -a, where: a .< 0) }
 @inlinable public func simd_abs(_ a: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: -a, where: a .< 0) }
-@inlinable public func abs(_ a: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: -a, where: a .< 0) }
-@inlinable public func abs(_ a: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: -a, where: a .< 0) }
-@inlinable public func abs(_ a: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: -a, where: a .< 0) }
+@_disfavoredOverload @inlinable public func abs(_ a: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: -a, where: a .< 0) }
+@_disfavoredOverload @inlinable public func abs(_ a: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: -a, where: a .< 0) }
+@_disfavoredOverload @inlinable public func abs(_ a: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: -a, where: a .< 0) }
 @inlinable public func simd_sign(_ a: SIMD2<Double>) -> SIMD2<Double> { SIMD2<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
 @inlinable public func simd_sign(_ a: SIMD3<Double>) -> SIMD3<Double> { SIMD3<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
 @inlinable public func simd_sign(_ a: SIMD4<Double>) -> SIMD4<Double> { SIMD4<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
@@ -593,15 +593,15 @@ private func slerp(_ a: simd_quatd, _ b: simd_quatd, _ t: Double) -> simd_quatd 
 @inlinable public func simd_min(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .< a) }
 @inlinable public func simd_min(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .< a) }
 @inlinable public func simd_min(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .< a) }
-@inlinable public func min(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .< a) }
-@inlinable public func min(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .< a) }
-@inlinable public func min(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .< a) }
+@_disfavoredOverload @inlinable public func min(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .< a) }
+@_disfavoredOverload @inlinable public func min(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .< a) }
+@_disfavoredOverload @inlinable public func min(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .< a) }
 @inlinable public func simd_max(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .> a) }
 @inlinable public func simd_max(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .> a) }
 @inlinable public func simd_max(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .> a) }
-@inlinable public func max(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .> a) }
-@inlinable public func max(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .> a) }
-@inlinable public func max(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .> a) }
+@_disfavoredOverload @inlinable public func max(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .> a) }
+@_disfavoredOverload @inlinable public func max(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .> a) }
+@_disfavoredOverload @inlinable public func max(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .> a) }
 @inlinable public func simd_clamp(_ a: SIMD2<Double>, _ low: SIMD2<Double>, _ high: SIMD2<Double>) -> SIMD2<Double> { simd_min(simd_max(a, low), high) }
 @inlinable public func simd_clamp(_ a: SIMD3<Double>, _ low: SIMD3<Double>, _ high: SIMD3<Double>) -> SIMD3<Double> { simd_min(simd_max(a, low), high) }
 @inlinable public func simd_clamp(_ a: SIMD4<Double>, _ low: SIMD4<Double>, _ high: SIMD4<Double>) -> SIMD4<Double> { simd_min(simd_max(a, low), high) }
