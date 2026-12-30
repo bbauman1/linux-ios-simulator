@@ -158,6 +158,7 @@ public struct NavigationStack<Data, Root: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tabBarEdge) private var tabBarEdge
     @Environment(\.outerSearch) private var outerSearch
+    @Environment(\.hasSmallTitles) private var hasSmallTitles
     @Environment(\.isInSearchTab) private var isInSearchTab
     @State private var store = NavigationStore()
 
@@ -213,6 +214,8 @@ public struct NavigationStack<Data, Root: View>: View {
         // In a column of a split view, this bar takes the place of the column's own.
         .transformPreference(BarKey.self) { if column?.holdsStack == true { $0.isHidden = true } }
         .observePreference(DestinationKey.self) { [store] in store.update($0) }
+        // A stack around this one has a bar of its own, which stays empty.
+        .transformPreference(BarKey.self) { [isAlone = column == nil] in if isAlone { $0 = BarContent() } }
     }
     /// A screen moves aside a little and gets darker under the next one.
     private static var behind: [TransitionPart] { [.window(.leading, 0.3), .dim(0.1)] }
@@ -224,13 +227,13 @@ public struct NavigationStack<Data, Root: View>: View {
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title)
                 .environment(\.outerSearch, nil)
-                .observePreference(BarKey.self) { [outerSearch, column] in
+                .observePreference(BarKey.self) { [outerSearch, column, hasSmallTitles] in
                     var content = $0
                     if id == 0, column == nil, content.search == nil { content.search = outerSearch?.content }
                     bar.set(content, transaction: .current)
                     title.hasFixedSearch.set(content.search?.placement.isAlwaysShown == true, transaction: .current)
                     title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) } == true, transaction: .current)
-                    title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil), transaction: .current)
+                    title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil) && !hasSmallTitles, transaction: .current)
                 }
                 // Outside of what is observed, since the list has settings for the bar of its own.
                 .overlay { SuggestionList(bar: bar, title: title).modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) } }
@@ -380,18 +383,19 @@ private struct NavigationBarHost: View {
     let bar: StateLocation<BarContent>, title: TitleCollapse, previous: StateLocation<BarContent>?, floats: (SearchContent) -> Bool, back: @MainActor () -> Void
     @Environment(\.isInSheet) private var isInSheet
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.hasSmallTitles) private var hasSmallTitles
     var body: some View {
-        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil, isLarge = title.isLarge.get() && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
+        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil, isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
         let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), TitleCollapse.searchHeight) : 0, floats = content.search.map(floats) ?? false
         if !content.isHidden, !(floats && isSearching) {
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0))
-            NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), TitleCollapse.height) : 0, fold: fold, floats: floats, backTitle: previous?.get().title, back: back)
+            NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), TitleCollapse.height) : 0, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Material.scrollEdge) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
-                .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders { Color.primary.opacity(0.1).frame(height: 1 / 3) } } else { Divider() } } }
+                .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
                 .barScheme(isOverContent ? content.scheme : nil)
                 .transformPreference(StatusBarKey.self) { if isOverContent, let scheme = content.scheme { $0.scheme = scheme } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
-                .padding(.top, isInSheet || usesGlass ? 0 : -5 - 1 / 3)
+                .padding(.top, isInSheet || usesGlass || hasSmallTitles ? 0 : -5 - 1 / 3)
         } else if !content.isHidden, let search = content.search, let scopes = content.scopes {
             // The field is at the bottom, and the choice stays at the top.
             ScopeBar(scopes: scopes, search: search).padding(.top, 8)
@@ -1073,6 +1077,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var look = TabBarLook()
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tabPages) private var pages
+    @Environment(\.hasLowBars) private var isLow
     @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
     @Environment(\.tabSearchActivation) private var searchActivation
     public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { (self.selection, self.content) = (selection, content()) }
@@ -1109,14 +1114,14 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).contentShape(Rectangle())
-                                .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: 3) } }
+                                .frame(maxWidth: isLow ? 302 : .infinity, maxHeight: .infinity, alignment: isLow ? .center : .top).contentShape(Rectangle())
+                                .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: isLow ? 2 : 3) } }
                         }
                         .buttonStyle(.plain)
                         .accessibilityValue(item.badge ?? Text(verbatim: ""))
                     }
                 }
-                .frame(height: 49)
+                .padding(.bottom, isLow ? 2 : 0).frame(maxWidth: .infinity).frame(height: isLow ? 32 : 49)
                 .modifier(TabBarBackground(edge: edge, style: look.background, visibility: look.visibility, scheme: look.scheme)).zIndex(1) }
             }
         }
@@ -1151,7 +1156,7 @@ struct TabBarBackground: ViewModifier {
     var style: AnyShapeStyle?, visibility = Visibility.automatic, scheme: ColorScheme?
     func body(content: Content) -> some View {
         let isOver = visibility == .visible || visibility == .automatic && edge.isOverContent.get()
-        content.background(isOver ? style ?? AnyShapeStyle(Material.bar) : AnyShapeStyle(Color.clear)).overlay(alignment: .top) { if isOver { Divider() } }
+        content.background(isOver ? style ?? AnyShapeStyle(Material.bar) : AnyShapeStyle(Color.clear)).overlay(alignment: .top) { if isOver { Divider().ignoresSafeArea(edges: .horizontal) } }
             .barScheme(isOver ? scheme : nil)
     }
 }
@@ -1175,11 +1180,14 @@ struct TabLabel: View {
     let content: AnyView
     var iconOnly = false
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.hasLowBars) private var isLow
     var body: some View {
         // A picture and a text on their own go where those of a `Label` go, whatever their order.
         ChildrenReader(content) { children in
             if children.count > 1, let icon = children.first(where: \.traits.isImage) {
-                if iconOnly { icon } else {
+                if iconOnly { icon } else if isLow {
+                    HStack(spacing: 5) { icon.accessibilityHidden(true); if let title = children.first(where: { !$0.traits.isImage }) { title } }
+                } else {
                     ZStack(alignment: .top) {
                         icon.frame(height: usesGlass ? 48 : 38).accessibilityHidden(true)
                         if let title = children.first(where: { !$0.traits.isImage }) { title.padding(.top, usesGlass ? 39 + 1 / 3 : 36) }
@@ -1187,7 +1195,7 @@ struct TabLabel: View {
                 }
             } else { ZStack(alignment: iconOnly ? .center : .top) { ForEach(children) { $0 } } }
         }
-        .environment(\.isTabLabel, true).font(iconOnly ? .system(size: 18, weight: .medium) : .system(size: 10, weight: .medium))
+        .environment(\.isTabLabel, true).font(iconOnly ? .system(size: 18, weight: .medium) : isLow ? .system(size: 13) : .system(size: 10, weight: .medium))
     }
 }
 /// The items of a tab are read one by one, also from inside a stack.
@@ -1195,6 +1203,11 @@ private protocol StackedContent { var stacked: AnyView { get } }
 extension VStack: StackedContent { nonisolated fileprivate var stacked: AnyView { AnyView(content) } }
 extension HStack: StackedContent { nonisolated fileprivate var stacked: AnyView { AnyView(content) } }
 private struct TabLabelKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    /// On a phone held sideways, titles are always small. Before iOS 26, tab bars are lower too, with labels beside the icons.
+    var hasSmallTitles: Bool { verticalSizeClass == .compact }
+    var hasLowBars: Bool { hasSmallTitles && !usesGlass }
+}
 extension EnvironmentValues { var isTabLabel: Bool { get { self[TabLabelKey.self] } set { self[TabLabelKey.self] = newValue } } }
 
 // MARK: - Screens and covers from state
@@ -1237,4 +1250,9 @@ extension ToolbarContent {
             return ToolbarEntry(placement: entry.placement, content: AnyView(entry.content.matchedTransitionSource(id: id, in: namespace)))
         }))
     }
+}
+
+private extension Text {
+    /// A screen with an empty title has a plain "Back" button after it.
+    var isBlank: Bool { resolve(in: EnvironmentValues()).string.allSatisfy(\.isWhitespace) }
 }

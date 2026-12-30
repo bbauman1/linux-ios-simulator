@@ -601,6 +601,11 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @end
 
 extern UIEdgeInsets SIMScreenSafeArea(void);
+extern CGFloat SIMStatusBarHeight(void);  // as apps are told; a little less than the safe area under a Dynamic Island
+/// Turning. The device can be held sideways while the app stays upright.
+extern BOOL SIMHeldSideways(void);
+extern void SIMTurnIfNeeded(void);
+extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
 extern BOOL SIMIsPad(void);
 extern UIInterfaceOrientation SIMOrientation(void);
 extern UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical);

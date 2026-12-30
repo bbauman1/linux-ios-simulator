@@ -1,0 +1,344 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "button",
+             "label": "Change",
+             "identifier": "change",
+             "value": null,
+             "frame": [
+              16,
+              84,
+              59,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Show",
+             "identifier": "show",
+             "value": null,
+             "frame": [
+              83,
+              84,
+              42,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "1. outer appears",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              106.333,
+              84.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "2. second child appears",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              121.667,
+              125,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "3. first child appears",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              137.0,
+              107.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "4. inner task",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              152.333,
+              65,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "5. inner appears, trending",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              167.667,
+              135,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "6. model home > trending",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              183.0,
+              135,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "7. -- a new account",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              198.333,
+              101.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "8. account changed",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              213.667,
+              104,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "9. after sees the change",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              229.0,
+              127.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "10. before sees the change",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              244.333,
+              141.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "11. second child appears",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              259.667,
+              128.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "12. first child appears",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              275.0,
+              112.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "13. inner task",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              290.333,
+              70,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "14. inner appears, home",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              305.667,
+              125.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "15. filter trending > home",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              321.0,
+              132,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "16. second child goes",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              336.333,
+              113.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "17. first child goes",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              351.667,
+              94.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "18. inner goes",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              367.0,
+              73.667,
+              13.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

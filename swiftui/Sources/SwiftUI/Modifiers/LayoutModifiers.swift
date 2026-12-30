@@ -46,9 +46,16 @@ final class FlexibleFrameItem: UnaryItem {
         super.init(base, id: id, env: env)
         traits.isSpacer = false
     }
-    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: width.offer(p.width), height: height.offer(p.height)) }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize {
+        // A child that measured itself without a proposal is drawn with the size that its limits left it. Measured on iOS.
+        var offer = measured(p)
+        if offer.width == nil, width.maximum != nil || width.minimum != nil { offer.width = size(p).width }
+        if offer.height == nil, height.maximum != nil || height.minimum != nil { offer.height = size(p).height }
+        return offer
+    }
+    private func measured(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: width.offer(p.width), height: height.offer(p.height)) }
     override func computeSize(_ p: ProposedViewSize) -> CGSize {
-        let child = base.size(childProposal(p))
+        let child = base.size(measured(p))
         return CGSize(width: width.resolve(p.width, child: child.width), height: height.resolve(p.height, child: child.height))
     }
     override func childOrigin(_ p: ProposedViewSize) -> CGPoint { alignedOrigin(p, alignment) }
@@ -74,6 +81,7 @@ final class PaddingItem: UnaryItem {
         self.insets = insets
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        traits.spacerEdges = []
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { p.inset(by: insets) }
     override func computeSize(_ p: ProposedViewSize) -> CGSize {
@@ -200,7 +208,7 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
     override func makeItems() -> [LayoutItem] {
         let view = view as! DecorationView<Content, Decoration>
         let decoration = decoration?.singleItem(alignment: view.alignment)
-        return (content?.items ?? []).map {
+        return (content?.items ?? []).wrapped { [host, id, env] in
             DecorationItem($0, id: host.itemID(id, $0.id), env: env, decoration: decoration, alignment: view.alignment, isBehind: view.isBehind, ignoredEdges: view.ignoredEdges)
         }
     }
@@ -246,6 +254,7 @@ extension View {
     nonisolated public func background<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { DecorationView(content: self, decoration: content(), alignment: alignment, isBehind: true) }
     @_disfavoredOverload
     nonisolated public func background<V: View>(_ background: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: background, alignment: alignment, isBehind: true) }
+    nonisolated public func background(ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View { background(BackgroundStyle(), ignoresSafeAreaEdges: edges) }
     nonisolated public func background<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
         DecorationView(content: self, decoration: StyledShape(shape: Rectangle(), style: style, fill: FillStyle()), alignment: .center, isBehind: true, ignoredEdges: edges)
     }

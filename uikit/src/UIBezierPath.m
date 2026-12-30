@@ -1,5 +1,13 @@
 #import "UIKitPrivate.h"
 
+typedef struct { CGPathElementType kind; CGPoint p[3]; } SIMStep;
+static void CollectStep(void *info, const CGPathElement *e) {
+  SIMStep s = {e->type, {CGPointZero, CGPointZero, CGPointZero}};
+  int n = e->type == kCGPathElementAddCurveToPoint ? 3 : e->type == kCGPathElementAddQuadCurveToPoint ? 2 : e->type == kCGPathElementCloseSubpath ? 0 : 1;
+  for (int i = 0; i < n; i++) s.p[i] = e->points[i];
+  [(__bridge NSMutableData *)info appendBytes:&s length:sizeof s];
+}
+static CGPoint StepEnd(const SIMStep *s) { return s->p[s->kind == kCGPathElementAddCurveToPoint ? 2 : s->kind == kCGPathElementAddQuadCurveToPoint ? 1 : 0]; }
 @implementation UIBezierPath { CGMutablePathRef _p; NSArray<NSNumber *> *_dash; CGFloat _dashPhase; }
 - (instancetype)init { return [self initTaking:CGPathCreateMutable()]; }
 - (instancetype)initTaking:(CGMutablePathRef)p {
@@ -11,6 +19,32 @@
   UIBezierPath *b = [[UIBezierPath alloc] initTaking:CGPathCreateMutableCopy(_p)];
   b->_lineWidth = _lineWidth; b->_miterLimit = _miterLimit; b->_lineCapStyle = _lineCapStyle; b->_lineJoinStyle = _lineJoinStyle;
   b->_usesEvenOddFillRule = _usesEvenOddFillRule; b->_dash = _dash; b->_dashPhase = _dashPhase;
+  return b;
+}
+- (UIBezierPath *)bezierPathByReversingPath {
+  NSMutableData *d = [NSMutableData new];
+  CGPathApply(_p, (__bridge void *)d, CollectStep);
+  const SIMStep *s = d.bytes;
+  NSInteger n = d.length / sizeof *s;
+  UIBezierPath *b = [self copy];
+  [b removeAllPoints];
+  for (NSInteger end = n; end > 0;) {  // subpaths from the last to the first
+    NSInteger from = end - 1;
+    while (from > 0 && s[from].kind != kCGPathElementMoveToPoint) from--;
+    BOOL closed = s[end - 1].kind == kCGPathElementCloseSubpath;
+    NSInteger last = closed ? end - 2 : end - 1;
+    if (last >= from) {
+      [b moveToPoint:StepEnd(&s[last])];
+      for (NSInteger i = last; i > from; i--) {
+        CGPoint to = StepEnd(&s[i - 1]);
+        if (s[i].kind == kCGPathElementAddCurveToPoint) [b addCurveToPoint:to controlPoint1:s[i].p[1] controlPoint2:s[i].p[0]];
+        else if (s[i].kind == kCGPathElementAddQuadCurveToPoint) [b addQuadCurveToPoint:to controlPoint:s[i].p[0]];
+        else [b addLineToPoint:to];
+      }
+      if (closed) [b closePath];
+    }
+    end = from;
+  }
   return b;
 }
 + (instancetype)bezierPath { return [self new]; }

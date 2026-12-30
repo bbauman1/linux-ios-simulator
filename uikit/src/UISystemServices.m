@@ -20,7 +20,7 @@
 - (UIViewController *)simPage:(SEL)child { return SIMStatusBarPage(_scene.keyWindow ?: _scene.windows.firstObject, child); }
 - (UIStatusBarStyle)statusBarStyle { return [self simPage:@selector(childViewControllerForStatusBarStyle)].preferredStatusBarStyle; }
 - (BOOL)isStatusBarHidden { return [self simPage:@selector(childViewControllerForStatusBarHidden)].prefersStatusBarHidden; }
-- (CGRect)statusBarFrame { return self.isStatusBarHidden ? CGRectZero : CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, SIMScreenSafeArea().top); }
+- (CGRect)statusBarFrame { return self.isStatusBarHidden ? CGRectZero : CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, SIMStatusBarHeight()); }
 @end
 @implementation UIWindowScene (UIStatusBarManager)
 - (UIStatusBarManager *)statusBarManager {
@@ -107,6 +107,10 @@
 @end
 
 #pragma mark Paste
+@implementation UIDictationPhrase
+@end
+@implementation UIConversationContext
+@end
 @implementation UIPasteConfiguration
 - (instancetype)init { return [self initWithAcceptableTypeIdentifiers:@[]]; }
 - (instancetype)initWithAcceptableTypeIdentifiers:(NSArray *)a { if ((self = [super init])) _acceptableTypeIdentifiers = [a copy]; return self; }

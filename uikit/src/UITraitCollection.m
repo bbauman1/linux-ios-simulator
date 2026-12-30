@@ -7,7 +7,8 @@
 @interface UITraitCollection () { NSDictionary<NSString *, id> *_set; BOOL _full; }
 @end
 @implementation UITraitCollection
-static UITraitCollection *gCurrent;
+static UITraitCollection *Current(void) { return SIMThreadStack(SIMStackTraits).lastObject; }
+static void SetCurrent(UITraitCollection *t) { [SIMThreadStack(SIMStackTraits) setArray:t ? @[ t ] : @[]]; }
 - (instancetype)init { if ((self = [super init])) { _userInterfaceLevel = UIUserInterfaceLevelUnspecified; _preferredContentSizeCategory = UIContentSizeCategoryUnspecified; } return self; }
 + (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up { return [self simStyle:s elevated:up size:SIMSystemSizeIndex()]; }
 + (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up size:(NSInteger)size {
@@ -85,12 +86,12 @@ ONLY(traitCollectionWithLegibilityWeight, UILegibilityWeight, legibilityWeight, 
   return [self simWith:m.simValues];
 }
 
-+ (UITraitCollection *)currentTraitCollection { return gCurrent ?: [self simStyle:SIMSystemStyle() elevated:NO]; }
-+ (void)setCurrentTraitCollection:(UITraitCollection *)t { gCurrent = t; }
++ (UITraitCollection *)currentTraitCollection { return Current() ?: [self simStyle:SIMSystemStyle() elevated:NO]; }
++ (void)setCurrentTraitCollection:(UITraitCollection *)t { SetCurrent(t); }
 - (void)performAsCurrentTraitCollection:(void (NS_NOESCAPE ^)(void))actions {
-  UITraitCollection *old = gCurrent;
-  gCurrent = self;
-  @try { actions(); } @finally { gCurrent = old; }
+  UITraitCollection *old = Current();
+  SetCurrent(self);
+  @try { actions(); } @finally { SetCurrent(old); }
 }
 - (id)copyWithZone:(NSZone *)z { return self; }
 #define GET(type, name, number, system, none) - (type)name { NSNumber *v = _set[@#name]; return v ? (type)v.number : _full ? system : none; }
@@ -99,7 +100,7 @@ GET(UIUserInterfaceSizeClass, horizontalSizeClass, integerValue, SIMSizeClass(NO
 GET(UIUserInterfaceSizeClass, verticalSizeClass, integerValue, SIMSizeClass(YES), UIUserInterfaceSizeClassUnspecified)
 GET(CGFloat, displayScale, doubleValue, UIScreen.mainScreen.scale, 0)
 GET(UITraitEnvironmentLayoutDirection, layoutDirection, integerValue, (UITraitEnvironmentLayoutDirection)UIApplication.sharedApplication.userInterfaceLayoutDirection, UITraitEnvironmentLayoutDirectionUnspecified)
-GET(UIDisplayGamut, displayGamut, integerValue, UIDisplayGamutSRGB, UIDisplayGamutUnspecified)
+GET(UIDisplayGamut, displayGamut, integerValue, UIDisplayGamutP3, UIDisplayGamutUnspecified)
 GET(UIForceTouchCapability, forceTouchCapability, integerValue, UIForceTouchCapabilityUnavailable, UIForceTouchCapabilityUnknown)
 GET(UIAccessibilityContrast, accessibilityContrast, integerValue, UIAccessibilityContrastNormal, UIAccessibilityContrastUnspecified)
 GET(UILegibilityWeight, legibilityWeight, integerValue, UILegibilityWeightRegular, UILegibilityWeightUnspecified)

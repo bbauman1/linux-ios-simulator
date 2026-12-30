@@ -99,15 +99,16 @@ extension Image: PrimitiveView {
                 let filled = name + ".fill", usesFilled = env.isTabLabel && !name.hasSuffix(".fill") && node.host.hasSymbol(filled)
                 let request = SymbolRequest(name: env.directed(usesFilled ? filled : name), font: resolved, scale: env.isTabLabel ? 3 : env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2)
                 if let metrics = node.host.symbolMetrics(request) {
-                    natural = metrics.size
-                    outline = metrics.outline
+                    let ink = image.isResizable ? metrics.outline : nil
+                    natural = ink.map { CGSize(width: $0.width * metrics.size.width, height: $0.height * metrics.size.height) } ?? metrics.size
+                    outline = ink == nil ? metrics.outline : nil
                     if env.isInList, !env.usesGlass, !image.isResizable { reach = min(max((natural.height - 22) / 2, 0), 2) }
                     baseline = metrics.baseline - reach
                 } else {
                     let side = (resolved.size * 1.2 * [0.8, 1, 1.28][request.scale - 1]).rounded()
                     natural = CGSize(width: side, height: side)
                 }
-                content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env), outline: outline, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name)))
+                content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env), outline: outline, fillsFrame: image.isResizable, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name)))
             case .pixels(let pixels, let scale, let label):
                 natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
                 content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
@@ -130,7 +131,10 @@ public struct Label<Title: View, Icon: View>: View {
     let title: Title, icon: Icon
     @Environment(\.labelStyle) private var style
     @Environment(\.isInList) private var isInList
+    @Environment(\.appForeground) private var own
+    @Environment(\.listItemTint) private var itemTint
     @Environment(\.isTabLabel) private var isTabLabel
+    @Environment(\.hasLowBars) private var isLow
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.usesGlass) private var usesGlass
     public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
@@ -141,6 +145,8 @@ public struct Label<Title: View, Icon: View>: View {
         switch style.kind {
         case .iconOnly: if let title = title as? Text { icon.accessibilityLabel(title) } else { icon }
         case .titleOnly: title
+        case .both where isTabLabel && isLow:
+            HStack(spacing: 6) { icon.font(.system(size: 13, weight: .medium)).imageScale(.large).padding(.vertical, -6).accessibilityHidden(true); title }
         case .both where isTabLabel:
             ZStack(alignment: .top) {
                 icon.font(.system(size: 18, weight: .medium)).imageScale(.large).frame(height: usesGlass ? 48 : 38).accessibilityHidden(true)
@@ -152,7 +158,7 @@ public struct Label<Title: View, Icon: View>: View {
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.padding(.vertical, -6).accessibilityHidden(true) }
         case .both:
             HStack(spacing: isInList ? 16 : 8) {
-                Group { if isInList { icon.foregroundStyle(.tint).frame(width: 28) } else { icon } }.accessibilityHidden(true)
+                Group { if isInList { icon.foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28) } else { icon } }.accessibilityHidden(true)
                 title
             }
         }

@@ -1,7 +1,9 @@
+import Combine
 @_spi(SwiftUI) import MapKit
 import SwiftUI
+import UIKit
 
-// `Map`, drawn with SwiftUI. There are no map pictures, so it shows lines of latitude and longitude under the app's own content.
+// `Map`: MapKit's picture of the ground, and the app's own content as SwiftUI views on it.
 
 // MARK: Where the map looks
 
@@ -11,20 +13,19 @@ public struct MapCamera: Hashable, Sendable {
     self.centerCoordinate = centerCoordinate; self.distance = distance; self.heading = heading; self.pitch = pitch
   }
   public init(_ camera: MKMapCamera) { self.init(centerCoordinate: camera.centerCoordinate, distance: camera.centerCoordinateDistance, heading: camera.heading, pitch: camera.pitch) }
-  init(_ rect: MKMapRect) {
-    let center = MKMapPoint(x: rect.midX, y: rect.midY).coordinate
-    self.init(centerCoordinate: center, distance: rect.height * MKMetersPerMapPointAtLatitude(center.latitude) * 1.86)
-  }
-  var rect: MKMapRect { MKCoordinateRegion(center: centerCoordinate, latitudinalMeters: distance / 1.86, longitudinalMeters: distance / 1.86).mapRect }
+  init(_ seen: Projection) { self.init(centerCoordinate: seen.center.coordinate, distance: seen.meters, heading: seen.heading, pitch: seen.pitch) }
+  init(_ rect: MKMapRect, in size: CGSize) { self.init(Projection(rect, in: size.height > 0 ? size : CGSize(width: 1, height: 1))) }
   public static func == (a: Self, b: Self) -> Bool {
     a.centerCoordinate.latitude == b.centerCoordinate.latitude && a.centerCoordinate.longitude == b.centerCoordinate.longitude
       && a.distance == b.distance && a.heading == b.heading && a.pitch == b.pitch
   }
-  public func hash(into hasher: inout Hasher) { hasher.combine(centerCoordinate.latitude); hasher.combine(centerCoordinate.longitude); hasher.combine(distance) }
+  public func hash(into hasher: inout Hasher) { hasher.combine(centerCoordinate.latitude); hasher.combine(centerCoordinate.longitude); hasher.combine(distance); hasher.combine(heading); hasher.combine(pitch) }
 }
 
 public struct MapCameraPosition: Equatable, @unchecked Sendable {
-  indirect enum Kind { case automatic, region(MKCoordinateRegion), rect(MKMapRect), camera(MapCamera), item(MKMapItem), user(follows: Bool, fallback: MapCameraPosition) }
+  indirect enum Kind { case automatic, region(MKCoordinateRegion), rect(MKMapRect), camera(MapCamera), item(MKMapItem)
+    /// Where fingers moved the map. An app only learns that they did, as with Apple.
+    case moved(MKCoordinateRegion), user(follows: Bool, fallback: MapCameraPosition) }
   var kind = Kind.automatic
   public var positionedByUser = false
   public static var automatic: Self { .init() }
@@ -41,21 +42,10 @@ public struct MapCameraPosition: Equatable, @unchecked Sendable {
   public var followsUserLocation: Bool { if case .user = kind { true } else { false } }
   public var followsUserHeading: Bool { if case .user(let follows, _) = kind { follows } else { false } }
 
-  /// The part of the world to show. Nil means: whatever the content needs.
-  var target: MKMapRect? {
-    switch kind {
-    case .automatic: nil
-    case .region(let region): region.mapRect
-    case .rect(let rect): rect
-    case .camera(let camera): camera.rect
-    case .item(let item): .around([item.placemark.coordinate])
-    case .user(_, let fallback): CLLocationManager().location.map { .around([$0.coordinate]) } ?? fallback.target
-    }
-  }
   public static func == (a: Self, b: Self) -> Bool {
     guard a.positionedByUser == b.positionedByUser else { return false }
     switch (a.kind, b.kind) {
-    case (.automatic, .automatic): return true
+    case (.automatic, .automatic), (.moved, .moved): return true
     case (.region(let x), .region(let y)): return x.mapRect == y.mapRect
     case (.rect(let x), .rect(let y)): return x == y
     case (.camera(let x), .camera(let y)): return x == y
@@ -72,126 +62,333 @@ public struct MapInteractionModes: OptionSet, Sendable {
   public static let pan = Self(rawValue: 1), zoom = Self(rawValue: 2), pitch = Self(rawValue: 4), rotate = Self(rawValue: 8), all: Self = [.pan, .zoom, .pitch, .rotate]
 }
 public struct MapCameraBounds: Sendable {
-  let limits: MKMapRect?
-  public init(centerCoordinateBounds: MKCoordinateRegion, minimumDistance: Double? = nil, maximumDistance: Double? = nil) { limits = centerCoordinateBounds.mapRect }
-  public init(centerCoordinateBounds: MKMapRect, minimumDistance: Double? = nil, maximumDistance: Double? = nil) { limits = centerCoordinateBounds }
-  public init(minimumDistance: Double? = nil, maximumDistance: Double? = nil) { limits = nil }
-  func holding(_ rect: MKMapRect) -> MKMapRect {
-    guard let limits, !limits.isNull else { return rect }
-    let x = min(max(rect.midX, limits.minX), limits.maxX), y = min(max(rect.midY, limits.minY), limits.maxY)
-    return rect.offsetBy(dx: x - rect.midX, dy: y - rect.midY)
+  let limits: MKMapRect?, nearest: Double?, farthest: Double?
+  public init(centerCoordinateBounds: MKCoordinateRegion, minimumDistance: Double? = nil, maximumDistance: Double? = nil) { self.init(centerCoordinateBounds: centerCoordinateBounds.mapRect, minimumDistance: minimumDistance, maximumDistance: maximumDistance) }
+  public init(centerCoordinateBounds: MKMapRect, minimumDistance: Double? = nil, maximumDistance: Double? = nil) { limits = centerCoordinateBounds.isNull ? nil : centerCoordinateBounds; nearest = minimumDistance; farthest = maximumDistance }
+  public init(minimumDistance: Double? = nil, maximumDistance: Double? = nil) { limits = nil; nearest = minimumDistance; farthest = maximumDistance }
+  func holding(_ seen: Projection) -> Projection {
+    var seen = seen
+    let meters = seen.meters
+    if let nearest, meters < nearest { seen.scale *= nearest / meters }
+    if let farthest, meters > farthest { seen.scale *= farthest / meters }
+    if let limits { seen.center.x = min(max(seen.center.x, limits.minX), limits.maxX); seen.center.y = min(max(seen.center.y, limits.minY), limits.maxY) }
+    return seen
   }
 }
 
 // MARK: The map
 
-public struct Map<Content: View>: View {
-  private let position: Binding<MapCameraPosition>?, initial: MapCameraPosition
-  private let modes: MapInteractionModes, bounds: MapCameraBounds?, marks: [_MapMark]
-  private let selected: AnyHashable?, select: ((AnyHashable?) -> Void)?
-  /// Where the person moved the map, when the app doesn't keep that itself.
-  @State private var moved: MKMapRect?
-  @State private var dragStart: MKMapRect?
-  @Environment(\.colorScheme) private var colorScheme
-  @Environment(\.mapLook) private var look
+/// What a map keeps while it is on the screen. Controls and proxies ask it too.
+@MainActor final class MapModel: ObservableObject {
+  let objectWillChange = ObservableObjectPublisher()
+  /// Where the map is going, and where it was last drawn.
+  private(set) var goal: Projection?
+  var shown: Projection?, insets = EdgeInsets()
+  private(set) var turn = 0.0, isMoved = false
+  let feed = PictureFeed()
+  var location: CLLocation?, ground: Image?, names: Image?, drawn: Picture?
+  private var position: MapCameraPosition?, content = MKMapRect.null, wrote: MKCoordinateRegion?, there: CLLocation?, locations: Locations?, isWaiting = false, changes = 0
+  var write: ((MapCameraPosition) -> Void)?, bounds: MapCameraBounds?, tell: ((Projection, Bool) -> Void)?
 
-  init(position: Binding<MapCameraPosition>?, initial: MapCameraPosition, bounds: MapCameraBounds?, modes: MapInteractionModes, selected: AnyHashable? = nil, select: ((AnyHashable?) -> Void)? = nil, marks: [_MapMark]) {
-    self.position = position; self.initial = initial; self.bounds = bounds; self.modes = modes; self.selected = selected; self.select = select; self.marks = marks
+  init() { feed.onChange = { [weak self] in self?.pictureCame() } }
+  private static var scoped: [Namespace.ID: MapModel] = [:]
+  static func of(_ scope: Namespace.ID?) -> MapModel {
+    guard let scope else { return MapModel() }
+    if let model = scoped[scope] { return model }
+    let model = MapModel(); scoped[scope] = model; return model
   }
 
-  private var wanted: MKMapRect {
-    let position = position?.wrappedValue ?? initial
-    if let moved, self.position == nil { return moved }
-    if let target = position.target { return target }
-    let all = marks.reduce(MKMapRect.null) { $0.union($1.bounds) }
-    guard !all.isNull else { return MKCoordinateRegion(center: .init(latitude: 39.5, longitude: -98.35), span: .init(latitudeDelta: 50, longitudeDelta: 60)).mapRect }
-    return .around([all.origin.coordinate, MKMapPoint(x: all.maxX, y: all.maxY).coordinate])
+  private final class Locations: NSObject, CLLocationManagerDelegate {
+    let manager = CLLocationManager(), found: (CLLocation?) -> Void
+    init(_ found: @escaping (CLLocation?) -> Void) { self.found = found; super.init(); manager.delegate = self; manager.startUpdatingLocation() }
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) { found(manager.location) }
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) { found(locations.last) }
   }
-  private func move(to rect: MKMapRect) {
-    let rect = bounds?.holding(rect) ?? rect
-    moved = rect
-    if let position {
-      var new = MapCameraPosition.region(MKCoordinateRegion(rect))
-      new.positionedByUser = true
-      position.wrappedValue = new
+  func locate() {
+    guard locations == nil else { return }
+    location = CLLocationManager().location
+    locations = Locations { [weak self] place in MainActor.assumeIsolated { guard let self, let place else { return }; self.location = place; self.changed() } }
+  }
+  /// Views are told once per turn of the run loop, and never while they are being made.
+  func changed() {
+    guard !isWaiting else { return }
+    isWaiting = true
+    DispatchQueue.main.async { MainActor.assumeIsolated { self.isWaiting = false; self.objectWillChange.send() } }
+  }
+  private func pictureCame() {
+    guard let picture = feed.picture, picture !== drawn else { return }
+    drawn = picture
+    ground = Image(decorative: picture.ground, scale: picture.scene.pixels); names = picture.names.map { Image(decorative: $0, scale: picture.scene.pixels) }
+    changed()
+  }
+
+  private func target(_ position: MapCameraPosition, _ size: CGSize) -> Projection? {
+    func fit(_ rect: MKMapRect) -> Projection { .fitting(rect, in: size, top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing) }
+    switch position.kind {
+    case .automatic:
+      if content.isNull { return fit(MKCoordinateRegion(center: .init(latitude: 39.5, longitude: -98.35), span: .init(latitudeDelta: 50, longitudeDelta: 60)).mapRect) }
+      return fit(.around([content.origin.coordinate, MKMapPoint(x: content.maxX, y: content.maxY).coordinate]))
+    case .region(let region), .moved(let region): return fit(Projection.rect(around: region))
+    case .rect(let rect): return fit(rect)
+    case .camera(let camera): return Projection(lookingAt: camera.centerCoordinate, from: camera.distance, in: size, heading: camera.heading, pitch: camera.pitch).inside(top: insets.top, left: insets.leading, bottom: insets.bottom, right: insets.trailing)
+    case .item(let item): return fit(.around([item.placemark.coordinate]))
+    case .user(_, let fallback): locate(); return location.map { fit(.around([$0.coordinate])) } ?? target(fallback, size)
     }
   }
-  private func tell(_ rect: MKMapRect, ended: Bool) {
-    guard let (continuous, action) = look.onChange, continuous || ended else { return }
-    action(.init(camera: .init(rect), region: .init(rect), rect: rect))
+  /// Where the map should be now. It stays where it is until the app asks for something new.
+  func aim(_ new: MapCameraPosition, _ marks: [_MapMark], _ size: CGSize) -> Projection {
+    var bounds = MKMapRect.null
+    for mark in marks { bounds = bounds.union(mark.bounds) }
+    var isNew = goal == nil || new != position
+    if isNew, case .moved = new.kind, goal != nil { isNew = false }
+    if isNew, let wrote, case .region(let region) = new.kind, region.mapRect == wrote.mapRect { isNew = false }
+    if isNew { isMoved = false }
+    if !isMoved {
+      if case .automatic = new.kind, bounds != content { isNew = true }
+      if new.followsUserLocation, location?.coordinate.latitude != there?.coordinate.latitude || location?.coordinate.longitude != there?.coordinate.longitude { isNew = true }
+    }
+    position = new; content = bounds
+    if !isNew, let goal {
+      if goal.size == size { return goal }
+      if isMoved { set(Projection(center: goal.center, scale: goal.scale, size: size, heading: goal.heading, pitch: goal.pitch)); return self.goal! }
+    }
+    let next = target(new, size)!
+    there = location
+    set(self.bounds?.holding(next) ?? next)
+    return goal!
   }
+  private func set(_ new: Projection) {
+    // The short way round
+    turn += remainder(new.heading - turn, 360)
+    goal = new
+  }
+  /// Moved by a finger or a control.
+  func move(to new: Projection) {
+    let new = bounds?.holding(new) ?? new
+    set(new); isMoved = true
+    let region = inner(new).region
+    wrote = region
+    write?(.init(kind: .moved(region), positionedByUser: true))
+    objectWillChange.send()
+  }
+  /// Without what bars cover.
+  func inner(_ seen: Projection) -> Projection {
+    var new = seen
+    new.size = CGSize(width: max(seen.size.width - insets.leading - insets.trailing, 1), height: max(seen.size.height - insets.top - insets.bottom, 1)); new.eye = seen.eye
+    new.center = seen.mapPoint(CGPoint(x: insets.leading + new.size.width / 2, y: insets.top + new.size.height / 2))
+    return new
+  }
+  func noticed(_ seen: Projection) {
+    tell?(inner(seen), false)
+    changes += 1
+    let change = changes
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { MainActor.assumeIsolated { if change == self.changes { self.tell?(self.inner(seen), true) } } }
+  }
+}
 
+public struct Map<Content: View>: View {
+  let position: Binding<MapCameraPosition>?, initial: MapCameraPosition
+  let modes: MapInteractionModes, bounds: MapCameraBounds?, marks: [_MapMark]
+  let selected: AnyHashable?, select: ((AnyHashable?) -> Void)?, takesFeatures: Bool
+  /// The older kind of map stays inside the safe area.
+  var isOld = false
+  @StateObject private var model: MapModel
+  @Environment(\.mapLook) private var look
+  @Environment(\.mapFeatureIsDisabled) private var isDisabled
+
+  init(position: Binding<MapCameraPosition>?, initial: MapCameraPosition, bounds: MapCameraBounds?, modes: MapInteractionModes, scope: Namespace.ID? = nil, selected: AnyHashable? = nil, select: ((AnyHashable?) -> Void)? = nil, takesFeatures: Bool = false, marks: [_MapMark]) {
+    self.position = position; self.initial = initial; self.bounds = bounds; self.modes = modes; self.selected = selected; self.select = select; self.takesFeatures = takesFeatures; self.marks = marks
+    _model = StateObject(wrappedValue: MapModel.of(scope))
+  }
   public var body: some View {
     GeometryReader { geometry in
-      let projection = Projection(wanted, in: geometry.size)
-      ZStack(alignment: .topLeading) {
-        ground(projection)
-          .onTapGesture { if selected != nil { select?(nil) } }
-        ForEach(shapes) { item in
-          let path = item.path(projection)
-          ZStack {
-            if item.closed { path.fill(item.mark.fill ?? AnyShapeStyle(Color.blue.opacity(0.3))) }
-            if let stroke = item.mark.stroke ?? (item.closed ? nil : item.mark.fill ?? AnyShapeStyle(Color.blue)) { path.stroke(stroke, style: item.closed || item.mark.stroke != nil ? item.mark.strokeStyle : StrokeStyle(lineWidth: 3)) }
-          }
-          .allowsHitTesting(false)
-        }
-        ForEach(pins) { pin in
-          view(pin).position(projection.point(pin.place))
-        }
+      let edges = isOld ? EdgeInsets() : geometry.safeAreaInsets
+      let size = CGSize(width: geometry.size.width + edges.leading + edges.trailing, height: geometry.size.height + edges.top + edges.bottom)
+      if geometry.size.width > 0, geometry.size.height > 0 {
+        let goal = prepare(size, edges)
+        MapStage(numbers: .init(goal, model.turn), size: size, insets: edges, modes: modes, marks: marks, selected: selected, select: select, takesFeatures: takesFeatures, model: model)
+          .frame(width: size.width, height: size.height)
+          .offset(x: -edges.leading, y: -edges.top)
       }
-      .frame(width: geometry.size.width, height: geometry.size.height)
-      .overlay(alignment: .topTrailing) { look.controls.padding(8) }
-      .clipped()
-      .contentShape(Rectangle())
-      .gesture(DragGesture().onChanged { drag in
-        let start = dragStart ?? projection.rect
-        if dragStart == nil { dragStart = start }
-        let rect = Projection(start, in: geometry.size).moved(by: drag.translation)
-        move(to: rect); tell(rect, ended: false)
-      }.onEnded { _ in
-        dragStart = nil
-        tell(moved ?? projection.rect, ended: true)
-      }, isEnabled: modes.contains(.pan))
-      .onAppear { look.link?.projection = projection; tell(projection.rect, ended: true) }
-      .onChange(of: projection.rect) { look.link?.projection = projection }
     }
   }
+  private func prepare(_ size: CGSize, _ edges: EdgeInsets) -> Projection {
+    model.insets = edges; model.bounds = bounds
+    model.write = position.map { position in { position.wrappedValue = $0 } }
+    model.tell = look.onChange.map { change in { seen, ended in if ended != change.0 { change.1(.init(camera: .init(seen), region: seen.region, rect: seen.bounds)) } } }
+    look.link?.model = model
+    return model.aim(position?.wrappedValue ?? initial, marks, size)
+  }
+}
 
-  private func ground(_ projection: Projection) -> some View {
-    Canvas { context, size in
-      let land = MapLook.land(dark: colorScheme == .dark, look.style.type), line = MapLook.line(dark: colorScheme == .dark, look.style.type), grid = projection.grid()
-      context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: land.0, green: land.1, blue: land.2)))
-      let lines = Path { path in
-        for x in grid.vertical { path.addRect(CGRect(x: x, y: 0, width: 1, height: size.height)) }
-        for y in grid.horizontal { path.addRect(CGRect(x: 0, y: y, width: size.width, height: 1)) }
+/// What SwiftUI animates when the camera moves.
+struct MapNumbers: VectorArithmetic {
+  var x = 0.0, y = 0.0, level = 0.0, heading = 0.0, pitch = 0.0
+  init(_ seen: Projection, _ turn: Double) { x = seen.center.x; y = seen.center.y; level = log2(seen.scale); heading = turn; pitch = seen.pitch }
+  private init(_ x: Double, _ y: Double, _ level: Double, _ heading: Double, _ pitch: Double) { self.x = x; self.y = y; self.level = level; self.heading = heading; self.pitch = pitch }
+  static let zero = Self(0, 0, 0, 0, 0)
+  static func + (a: Self, b: Self) -> Self { .init(a.x + b.x, a.y + b.y, a.level + b.level, a.heading + b.heading, a.pitch + b.pitch) }
+  static func - (a: Self, b: Self) -> Self { .init(a.x - b.x, a.y - b.y, a.level - b.level, a.heading - b.heading, a.pitch - b.pitch) }
+  mutating func scale(by k: Double) { x *= k; y *= k; level *= k; heading *= k; pitch *= k }
+  var magnitudeSquared: Double { x * x + y * y + level * level + heading * heading + pitch * pitch }
+  func projection(_ size: CGSize) -> Projection { .init(center: .init(x: x, y: y), scale: pow(2, level), size: size, heading: heading, pitch: pitch) }
+}
+
+struct MapStage: View, Animatable {
+  var numbers: MapNumbers
+  let size: CGSize, insets: EdgeInsets, modes: MapInteractionModes, marks: [_MapMark], selected: AnyHashable?, select: ((AnyHashable?) -> Void)?, takesFeatures: Bool
+  @ObservedObject var model: MapModel
+  @State private var start: Projection?
+  @State private var pinched: Projection?
+  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.displayScale) private var pixels
+  @Environment(\.mapLook) private var look
+  @Environment(\.mapFeatureIsDisabled) private var isDisabled
+  nonisolated var animatableData: MapNumbers { get { numbers } set { numbers = newValue } }
+
+  init(numbers: MapNumbers, size: CGSize, insets: EdgeInsets, modes: MapInteractionModes, marks: [_MapMark], selected: AnyHashable?, select: ((AnyHashable?) -> Void)?, takesFeatures: Bool, model: MapModel) {
+    self.numbers = numbers; self.size = size; self.insets = insets; self.modes = modes; self.marks = marks; self.selected = selected; self.select = select; self.takesFeatures = takesFeatures; self.model = model
+  }
+
+  var body: some View {
+    let projection = show()
+    ZStack(alignment: .topLeading) {
+      ZStack {
+        Color(red: colorScheme == .dark ? 0.15 : 0.97, green: colorScheme == .dark ? 0.16 : 0.96, blue: colorScheme == .dark ? 0.18 : 0.93)
+        layer(model.ground, projection)
+        ForEach(shapes(.aboveRoads)) { outline($0, projection) }
+        layer(model.names, projection)
+        ForEach(shapes(.aboveLabels)) { outline($0, projection) }
       }
-      context.fill(lines, with: .color(Color(red: line.0, green: line.1, blue: line.2)))
+      .frame(width: size.width, height: size.height)
+      .contentShape(Rectangle())
+      .modifier(SelectingFeature(action: select.map { select in { p in
+        let spot = takesFeatures ? model.feed.spot(at: p, in: projection) : nil, feature = spot.map(MapFeature.init).flatMap { isDisabled($0) ? nil : $0 }
+        if feature != nil || selected != nil { select(feature.map { AnyHashable($0) }) }
+      } }))
+      let pins = pins, titled = titled(pins, projection)
+      ForEach(pins) { pin in view(pin, hasTitle: titled.contains(pin.id)).position(projection.point(pin.place)) }
     }
+    .frame(width: size.width, height: size.height)
+    .overlay(alignment: .bottomLeading) {
+      Text(verbatim: model.drawn?.credit ?? "").font(.system(size: 8.5)).foregroundStyle(isDark ? Color.white.opacity(0.6) : Color.black.opacity(0.45)).lineLimit(1)
+        .padding(.leading, insets.leading + 8).padding(.bottom, max(insets.bottom, 4)).allowsHitTesting(false)
+    }
+    .overlay(alignment: .topTrailing) { look.controls.environment(\.mapModel, model).padding(8).padding(.top, insets.top).padding(.trailing, insets.trailing) }
+    .clipped()
+    .contentShape(Rectangle())
+    .gesture(DragGesture(minimumDistance: 4).onChanged { drag in
+      let base = start ?? model.shown ?? projection
+      if start == nil { start = base }
+      model.move(to: base.dragged(from: drag.startLocation, to: drag.location))
+    }.onEnded { drag in
+      let base = start ?? projection, dx = drag.predictedEndLocation.x - drag.location.x, dy = drag.predictedEndLocation.y - drag.location.y, way = hypot(dx, dy)
+      start = nil
+      if way > 20 {
+        let less = min(1, 280 / way), end = CGPoint(x: drag.location.x + dx * less, y: drag.location.y + dy * less)
+         withAnimation(.easeOut(duration: 0.6)) { model.move(to: base.dragged(from: drag.startLocation, to: end)) }
+      }
+    }, isEnabled: modes.contains(.pan))
+    .simultaneousGesture(SimultaneousGesture(MagnifyGesture(), RotateGesture()).onChanged { both in
+      let base = pinched ?? model.shown ?? projection, place = both.first?.startLocation ?? both.second?.startLocation ?? .zero
+      if pinched == nil { pinched = base; start = nil }
+      model.move(to: base.zoomed(by: modes.contains(.zoom) ? both.first?.magnification ?? 1 : 1, turnedBy: modes.contains(.rotate) ? -(both.second?.rotation.degrees ?? 0) : 0, at: place))
+    }.onEnded { _ in pinched = nil }, isEnabled: modes.contains(.zoom) || modes.contains(.rotate))
+    .onAppear { model.noticed(projection) }
+    .onChange(of: projection) { _, new in model.noticed(new) }
+    .accessibilityElement(children: .contain)
+  }
+  private var isDark: Bool { colorScheme == .dark || look.style.type != .standard }
+  /// Asks for a picture of what shows now.
+  private func show() -> Projection {
+    let projection = numbers.projection(size), style = look.style
+    model.shown = projection
+    if marks.contains(where: { if case .user = $0.kind { true } else { false } }) { model.locate() }
+    model.feed.want(MKMapView.scene(projection, pixels: pixels, dark: colorScheme == .dark, type: style.type == .standard && style.isMuted ? .mutedStandard : style.type, buildings: true, places: true, filter: style.filter))
+    return projection
+  }
+  @ViewBuilder private func layer(_ image: Image?, _ projection: Projection) -> some View {
+    if let image, let old = model.drawn?.scene.projection {
+      let move = projection.transform(from: old), c = CGPoint(x: old.size.width / 2, y: old.size.height / 2)
+      image.transformEffect(CGAffineTransform(translationX: -c.x, y: -c.y).concatenating(move).concatenating(CGAffineTransform(translationX: c.x, y: c.y)))
+        .frame(width: size.width, height: size.height).allowsHitTesting(false)
+    }
+  }
+  private func outline(_ item: Outline, _ projection: Projection) -> some View {
+    let path = item.path(projection)
+    return ZStack {
+      if item.closed { path.fill(item.mark.fill ?? AnyShapeStyle(Color.blue.opacity(0.3)), style: FillStyle(eoFill: true)) }
+      if let stroke = item.mark.stroke ?? (item.closed ? nil : item.mark.fill ?? AnyShapeStyle(Color.blue)) { path.stroke(stroke, style: item.closed || item.mark.stroke != nil ? item.mark.strokeStyle : StrokeStyle(lineWidth: 3)) }
+    }
+    .allowsHitTesting(false)
   }
 
   private struct Pin: Identifiable { let id: AnyHashable, mark: _MapMark, place: CLLocationCoordinate2D, anchor: UnitPoint, content: AnyView }
   private struct Outline: Identifiable { let id: AnyHashable, mark: _MapMark, closed: Bool, path: (Projection) -> Path }
-  private var pins: [Pin] { marks.compactMap { if case .view(let place, let anchor, let content) = $0.kind { Pin(id: $0.id, mark: $0, place: place, anchor: anchor, content: content) } else { nil } } }
-  private var shapes: [Outline] { marks.compactMap { if case .shape(_, let closed, let path) = $0.kind { Outline(id: $0.id, mark: $0, closed: closed, path: path) } else { nil } } }
+  private var pins: [Pin] {
+    let chosen = selected?.base as? MapFeature
+    return (marks + (chosen.map(Self.marks) ?? [])).compactMap {
+      switch $0.kind {
+      case .view(let place, let anchor, let content): Pin(id: $0.id, mark: $0, place: place, anchor: anchor, content: content)
+      case .user(let anchor, let content): model.location.map { [mark = $0] in Pin(id: mark.id, mark: mark, place: $0.coordinate, anchor: anchor, content: content) }
+      case .shape: nil
+      }
+    }
+  }
+  /// The balloon over a place of the map that was tapped.
+  private static func marks(_ feature: MapFeature) -> [_MapMark] {
+    Marker(coordinate: feature.coordinate) { feature.image ?? Image(systemName: "mappin") }._marks.map { var mark = $0; mark.id = AnyHashable(feature); mark.title = feature.title.map { Text(verbatim: $0) }; mark.tag = AnyHashable(feature); mark.tint = feature.backgroundColor ?? .red; return mark }
+  }
+  private func shapes(_ level: MKOverlayLevel) -> [Outline] { marks.compactMap { if $0.level == level, case .shape(_, let closed, let path) = $0.kind { Outline(id: $0.id, mark: $0, closed: closed, path: path) } else { nil } } }
 
+  private static var rooms: [String: CGSize] = [:]
+  /// On up to two lines
+  private static func room(_ words: String) -> CGSize {
+    if let known = rooms[words] { return known }
+    let size = NSAttributedString(string: words, attributes: [.font: UIFont.systemFont(ofSize: 11, weight: .semibold)]).boundingRect(with: CGSize(width: 120, height: 30), options: [.usesLineFragmentOrigin], context: nil).size
+    if rooms.count > 5000 { rooms = [:] }
+    rooms[words] = CGSize(width: size.width.rounded(.up), height: min(size.height.rounded(.up), 28))
+    return rooms[words]!
+  }
+  /// The pins whose titles have room. The selected one comes first, then those further down, which stand in front.
+  private func titled(_ pins: [Pin], _ projection: Projection) -> Set<AnyHashable> {
+    let whole = CGRect(origin: .zero, size: size).insetBy(dx: -60, dy: -60)
+    let seen = pins.map { ($0, projection.point($0.place)) }.filter { whole.contains($0.1) }
+    let balloons = seen.map { pin, p in pin.anchor == .bottom ? CGRect(x: p.x - 12, y: p.y - 32, width: 24, height: 28) : CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8) }
+    var taken: [CGRect] = [], result: Set<AnyHashable> = []
+    func isChosen(_ pin: Pin) -> Bool { pin.mark.tag != nil && pin.mark.tag == selected }
+    for i in seen.indices.sorted(by: { isChosen(seen[$0].0) != isChosen(seen[$1].0) ? isChosen(seen[$0].0) : seen[$0].1.y > seen[$1].1.y }) {
+      let (pin, p) = seen[i]
+      guard pin.mark.title != nil, !pin.mark.hidesTitle else { continue }
+      let room = Self.room(pin.mark.words), box = CGRect(x: p.x - room.width / 2, y: p.y + 2, width: room.width, height: room.height)
+      guard isChosen(pin) || !taken.contains(where: { $0.intersects(box) }) && !balloons.indices.contains(where: { $0 != i && balloons[$0].intersects(box) }) else { continue }
+      taken.append(box); result.insert(pin.id)
+    }
+    return result
+  }
   /// The content hangs on a point without a size, so that its anchor lies on the place whatever its size is.
-  private func view(_ pin: Pin) -> some View {
+  private func view(_ pin: Pin, hasTitle: Bool) -> some View {
     let anchor = Alignment(horizontal: pin.anchor.x < 0.25 ? .leading : pin.anchor.x > 0.75 ? .trailing : .center,
                            vertical: pin.anchor.y < 0.25 ? .top : pin.anchor.y > 0.75 ? .bottom : .center)
-    let tag = pin.mark.tag
+    let tag = pin.mark.tag, halo = isDark ? Color.black.opacity(0.7) : Color.white
     return Color.clear.frame(width: 0, height: 0).overlay(alignment: anchor) {
       pin.content
         .environment(\.markColor, pin.mark.tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(Color.red))
         .environment(\.markIsSelected, tag != nil && tag == selected)
         .overlay(alignment: .bottom) {
-          if let title = pin.mark.title, !pin.mark.hidesTitle {
-            title.font(.system(size: 11, weight: .semibold)).multilineTextAlignment(.center).fixedSize().frame(height: 0, alignment: .top).offset(y: 2).allowsHitTesting(false)
+          if let title = pin.mark.title, hasTitle {
+            title.font(.system(size: 11, weight: .semibold)).foregroundStyle(isDark ? Color.white : Color.black).shadow(color: halo, radius: 1).shadow(color: halo, radius: 1)
+              .multilineTextAlignment(.center).lineLimit(2).frame(width: pin.mark.words.isEmpty ? nil : Self.room(pin.mark.words).width + 2).fixedSize().frame(height: 0, alignment: .top).offset(y: 2).allowsHitTesting(false)
           }
         }
         .fixedSize()
         .modifier(Selecting(action: tag == nil ? nil : select.map { select in { select(tag) } }))
     }
   }
+}
+private struct SelectingFeature: ViewModifier {
+  let action: ((CGPoint) -> Void)?
+  func body(content: Content) -> some View { if let action { content.contentShape(Rectangle()).onTapGesture(coordinateSpace: .local) { action($0) } } else { content } }
 }
 private struct Selecting: ViewModifier {
   let action: (() -> Void)?
@@ -200,28 +397,28 @@ private struct Selecting: ViewModifier {
 
 extension Map where Content == EmptyView {
   public init(initialPosition: MapCameraPosition = .automatic, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, scope: Namespace.ID? = nil) {
-    self.init(position: nil, initial: initialPosition, bounds: bounds, modes: interactionModes, marks: [])
+    self.init(position: nil, initial: initialPosition, bounds: bounds, modes: interactionModes, scope: scope, marks: [])
   }
   public init<C: MapContent>(initialPosition: MapCameraPosition = .automatic, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, scope: Namespace.ID? = nil,
                              @MapContentBuilder content: () -> C) {
-    self.init(position: nil, initial: initialPosition, bounds: bounds, modes: interactionModes, marks: content()._marks)
+    self.init(position: nil, initial: initialPosition, bounds: bounds, modes: interactionModes, scope: scope, marks: content()._marks)
   }
   public init<V: Hashable, C: MapContent>(initialPosition: MapCameraPosition = .automatic, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, selection: Binding<V?>,
                                           scope: Namespace.ID? = nil, @MapContentBuilder content: () -> C) {
-    self.init(position: nil, initial: initialPosition, bounds: bounds, modes: interactionModes, selected: selection.wrappedValue.map { AnyHashable($0) },
-              select: { selection.wrappedValue = $0?.base as? V }, marks: content()._marks)
+    self.init(position: nil, initial: initialPosition, bounds: bounds, modes: interactionModes, scope: scope, selected: selection.wrappedValue.map(_key),
+              select: { selection.wrappedValue = $0.flatMap(_value) }, takesFeatures: V.self == MapFeature.self || V.self is any _FeatureSelecting.Type, marks: content()._marks)
   }
   public init(position: Binding<MapCameraPosition>, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, scope: Namespace.ID? = nil) {
-    self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, marks: [])
+    self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, scope: scope, marks: [])
   }
   public init<C: MapContent>(position: Binding<MapCameraPosition>, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, scope: Namespace.ID? = nil,
                              @MapContentBuilder content: () -> C) {
-    self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, marks: content()._marks)
+    self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, scope: scope, marks: content()._marks)
   }
   public init<V: Hashable, C: MapContent>(position: Binding<MapCameraPosition>, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, selection: Binding<V?>,
                                           scope: Namespace.ID? = nil, @MapContentBuilder content: () -> C) {
-    self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, selected: selection.wrappedValue.map { AnyHashable($0) },
-              select: { selection.wrappedValue = $0?.base as? V }, marks: content()._marks)
+    self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, scope: scope, selected: selection.wrappedValue.map(_key),
+              select: { selection.wrappedValue = $0.flatMap(_value) }, takesFeatures: V.self == MapFeature.self || V.self is any _FeatureSelecting.Type, marks: content()._marks)
   }
 }
 
@@ -246,12 +443,13 @@ public struct MapAnnotation<Content: View>: MapAnnotationProtocol {
 extension Map where Content == EmptyView {
   private init(_ position: Binding<MapCameraPosition>, _ modes: MapInteractionModes, _ showsUser: Bool, _ marks: [_MapMark]) {
     self.init(position: position, initial: .automatic, bounds: nil, modes: modes, marks: marks + (showsUser ? UserAnnotation()._marks : []))
+    isOld = true
   }
   private static func position(_ region: Binding<MKCoordinateRegion>) -> Binding<MapCameraPosition> {
-    .init(get: { .region(region.wrappedValue) }, set: { if let new = $0.region { region.wrappedValue = new } })
+    .init(get: { .region(region.wrappedValue) }, set: { if case .moved(let new) = $0.kind { region.wrappedValue = new } })
   }
   private static func position(_ rect: Binding<MKMapRect>) -> Binding<MapCameraPosition> {
-    .init(get: { .rect(rect.wrappedValue) }, set: { if let new = $0.region { rect.wrappedValue = new.mapRect } })
+    .init(get: { .rect(rect.wrappedValue) }, set: { if case .moved(let new) = $0.kind { rect.wrappedValue = new.mapRect } })
   }
   private static func marks<Items: RandomAccessCollection, A: MapAnnotationProtocol>(_ items: Items, _ content: (Items.Element) -> A) -> [_MapMark] where Items.Element: Identifiable {
     items.flatMap { item in content(item)._marks.map { var mark = $0; mark.id = AnyHashable(item.id); return mark } }
@@ -277,24 +475,25 @@ extension Map where Content == EmptyView {
 public struct MapStyle: Sendable {
   public enum Elevation: Sendable { case automatic, flat, realistic }
   public enum StandardEmphasis: Sendable { case automatic, muted }
-  var type = MKMapType.standard
+  var type = MKMapType.standard, isMuted = false, filter: MKPointOfInterestFilter?
   public static var standard: Self { .init() }
   public static var imagery: Self { .init(type: .satellite) }
   public static var hybrid: Self { .init(type: .hybrid) }
-  public static func standard(elevation: Elevation = .automatic, emphasis: StandardEmphasis = .automatic, pointsOfInterest: PointOfInterestCategories = .all, showsTraffic: Bool = false) -> Self { .standard }
+  public static func standard(elevation: Elevation = .automatic, emphasis: StandardEmphasis = .automatic, pointsOfInterest: PointOfInterestCategories = .all, showsTraffic: Bool = false) -> Self { .init(isMuted: emphasis == .muted, filter: pointsOfInterest.filter) }
   public static func imagery(elevation: Elevation = .automatic) -> Self { .imagery }
-  public static func hybrid(elevation: Elevation = .automatic, pointsOfInterest: PointOfInterestCategories = .all, showsTraffic: Bool = false) -> Self { .hybrid }
+  public static func hybrid(elevation: Elevation = .automatic, pointsOfInterest: PointOfInterestCategories = .all, showsTraffic: Bool = false) -> Self { .init(type: .hybrid, filter: pointsOfInterest.filter) }
 }
 public struct PointOfInterestCategories: Sendable {
-  public static let all = Self(), excludingAll = Self()
-  public static func including(_ categories: [MKPointOfInterestCategory]) -> Self { .init() }
-  public static func excluding(_ categories: [MKPointOfInterestCategory]) -> Self { .init() }
+  var filter: MKPointOfInterestFilter?
+  public static let all = Self(), excludingAll = Self(filter: .excludingAll)
+  public static func including(_ categories: [MKPointOfInterestCategory]) -> Self { .init(filter: .init(including: categories)) }
+  public static func excluding(_ categories: [MKPointOfInterestCategory]) -> Self { .init(filter: .init(excluding: categories)) }
 }
 public struct MapCameraUpdateContext: Sendable { public let camera: MapCamera, region: MKCoordinateRegion, rect: MKMapRect }
 public enum MapCameraUpdateFrequency: Sendable { case continuous, onEnd }
 
 struct MapSurroundings {
-  var style = MapStyle.standard, controls = AnyView(EmptyView()), onChange: (Bool, (MapCameraUpdateContext) -> Void)?, link: MapLink?
+  var style = MapStyle.standard, controls = AnyView(MapCompass()), onChange: (Bool, (MapCameraUpdateContext) -> Void)?, link: MapLink?
 }
 private struct MapLookKey: EnvironmentKey { static var defaultValue: MapSurroundings { MainActor.assumeIsolated { .init() } } }
 extension EnvironmentValues { var mapLook: MapSurroundings { get { self[MapLookKey.self] } set { self[MapLookKey.self] = newValue } } }
@@ -309,38 +508,115 @@ extension View {
     transformEnvironment(\.mapLook) { $0.onChange = (frequency == .continuous, action) }
   }
   public func onMapCameraChange(frequency: MapCameraUpdateFrequency = .onEnd, _ action: @escaping () -> Void) -> some View { onMapCameraChange(frequency: frequency) { _ in action() } }
-  public func mapScope(_ scope: Namespace.ID) -> some View { self }
+  /// Controls outside of a map find it by its scope.
+  public func mapScope(_ scope: Namespace.ID) -> some View { environment(\.mapModel, MapModel.of(scope)) }
   public func lookAroundViewer(isPresented: Binding<Bool>, initialScene: MKLookAroundScene?, allowsNavigation: Bool = true, showsRoadLabels: Bool = true, pointsOfInterest: PointOfInterestCategories = .all, onDismiss: (() -> Void)? = nil) -> some View { self }
 }
 
-/// Apple shows the compass only while the map is turned, and the scale only while it zooms. Neither happens here.
-public struct MapCompass: View { public init(scope: Namespace.ID? = nil) {}; public var body: some View { EmptyView() } }
-public struct MapScaleView: View { public init(anchorEdge: HorizontalEdge = .leading, scope: Namespace.ID? = nil) {}; public var body: some View { EmptyView() } }
-public struct MapPitchToggle: View { public init(scope: Namespace.ID? = nil) {}; public var body: some View { EmptyView() } }
+private struct MapModelKey: EnvironmentKey { static var defaultValue: MapModel? { nil } }
+extension EnvironmentValues { var mapModel: MapModel? { get { self[MapModelKey.self] } set { self[MapModelKey.self] = newValue } } }
+/// A control, with the map that it belongs to.
+private struct Controlling<Control: View>: View {
+  let scope: Namespace.ID?, control: (MapModel, Projection) -> Control
+  init(scope: Namespace.ID?, @ViewBuilder control: @escaping (MapModel, Projection) -> Control) { self.scope = scope; self.control = control }
+  @Environment(\.mapModel) private var around
+  private struct Watching: View {
+    @ObservedObject var model: MapModel
+    let control: (MapModel, Projection) -> Control
+    var body: some View { if let seen = model.goal { control(model, seen) } }
+  }
+  var body: some View { if let model = scope.map({ MapModel.of($0) }) ?? around { Watching(model: model, control: control) } }
+}
+private struct ControlLook: ViewModifier {
+  @Environment(\.colorScheme) private var colorScheme
+  func body(content: Content) -> some View {
+    content.foregroundStyle(Color.accentColor).frame(width: 44, height: 44)
+      .background(Color(white: colorScheme == .dark ? 0.17 : 1).opacity(0.93), in: RoundedRectangle(cornerRadius: 8)).shadow(color: .black.opacity(0.12), radius: 4)
+  }
+}
+/// Shows once the map is turned. A tap turns it back.
+public struct MapCompass: View {
+  let scope: Namespace.ID?
+  @Environment(\.colorScheme) private var colorScheme
+  public init(scope: Namespace.ID? = nil) { self.scope = scope }
+  public var body: some View {
+    Controlling(scope: scope) { model, seen in
+      if seen.heading != 0 {
+        Button { withAnimation { var new = seen; new.set(heading: 0, pitch: new.pitch); model.move(to: new) } } label: {
+          ZStack {
+            Circle().fill(Color(white: colorScheme == .dark ? 0.17 : 1).opacity(0.93)).shadow(color: .black.opacity(0.12), radius: 4)
+            Path { $0.addLines([CGPoint(x: 20, y: 3), CGPoint(x: 25, y: 11), CGPoint(x: 15, y: 11)]); $0.closeSubpath() }.fill(Color.red)
+            Text(verbatim: "N").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.primary)
+          }
+          .frame(width: 40, height: 40).rotationEffect(.degrees(-model.turn))
+        }
+        .buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Compass"))
+      }
+    }
+  }
+}
+public struct MapScaleView: View {
+  let scope: Namespace.ID?, edge: HorizontalEdge
+  public init(anchorEdge: HorizontalEdge = .leading, scope: Namespace.ID? = nil) { self.scope = scope; edge = anchorEdge }
+  public var body: some View {
+    Controlling(scope: scope) { _, seen in
+      let bar = scaleBar(seen, most: 90)
+      VStack(alignment: edge == .leading ? .leading : .trailing, spacing: 2) {
+        Text(verbatim: bar.text).font(.system(size: 10, weight: .medium))
+        Rectangle().fill(Color.primary).frame(width: bar.width, height: 3)
+      }
+    }
+  }
+}
+/// Leans the map back, and lays it flat again.
+public struct MapPitchToggle: View {
+  let scope: Namespace.ID?
+  public init(scope: Namespace.ID? = nil) { self.scope = scope }
+  public var body: some View {
+    Controlling(scope: scope) { model, seen in
+      Button { withAnimation { var new = seen; new.set(heading: new.heading, pitch: new.pitch > 0 ? 0 : 55); model.move(to: new) } } label: {
+        Text(verbatim: seen.pitch > 0 ? "2D" : "3D").font(.system(size: 16, weight: .medium)).modifier(ControlLook())
+      }
+      .buttonStyle(.plain)
+    }
+  }
+}
 public struct MapPitchSlider: View { public init(scope: Namespace.ID? = nil) {}; public var body: some View { EmptyView() } }
 public struct MapZoomStepper: View { public init(scope: Namespace.ID? = nil) {}; public var body: some View { EmptyView() } }
 public struct MapUserLocationButton: View {
-  public init(scope: Namespace.ID? = nil) {}
+  let scope: Namespace.ID?
+  public init(scope: Namespace.ID? = nil) { self.scope = scope }
   public var body: some View {
-    Image(systemName: "location").font(.system(size: 17)).foregroundStyle(Color.accentColor).frame(width: 44, height: 44)
-      .background(Color(white: 1).opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
+    Controlling(scope: scope) { model, seen in
+      Button {
+        model.locate()
+        if let place = model.location { withAnimation { model.move(to: Projection.fitting(.around([place.coordinate]), in: seen.size, top: model.insets.top, left: 0, bottom: model.insets.bottom, right: 0)) } }
+      } label: { Image(systemName: "location").font(.system(size: 17)).modifier(ControlLook()) }
+      .buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Tracking"))
+    }
   }
 }
 
 /// Lets a proxy ask the map around it, or inside it, about places.
-final class MapLink { var projection: Projection? }
-public struct MapProxy {
+final class MapLink { weak var model: MapModel? }
+@MainActor public struct MapProxy {
   let link: MapLink, frame: (CoordinateSpace) -> CGRect
+  /// The map can begin outside of the proxy's own frame, below a bar.
+  private func origin(_ space: some CoordinateSpaceProtocol) -> CGPoint {
+    let origin = space.coordinateSpace == .local ? .zero : frame(space.coordinateSpace).origin, insets = link.model?.insets ?? EdgeInsets()
+    return CGPoint(x: origin.x - insets.leading, y: origin.y - insets.top)
+  }
   public func convert(_ point: CGPoint, from space: some CoordinateSpaceProtocol) -> CLLocationCoordinate2D? {
-    let origin = frame(space.coordinateSpace).origin
-    return link.projection?.coordinate(CGPoint(x: point.x - origin.x, y: point.y - origin.y))
+    let origin = origin(space)
+    return (link.model?.shown ?? link.model?.goal)?.coordinate(CGPoint(x: point.x - origin.x, y: point.y - origin.y))
   }
   public func convert(_ coordinate: CLLocationCoordinate2D, to space: some CoordinateSpaceProtocol) -> CGPoint? {
-    let origin = frame(space.coordinateSpace).origin
-    return link.projection.map { let p = $0.point(coordinate); return CGPoint(x: p.x + origin.x, y: p.y + origin.y) }
+    let origin = origin(space)
+    return (link.model?.shown ?? link.model?.goal).map { let p = $0.point(coordinate); return CGPoint(x: p.x + origin.x, y: p.y + origin.y) }
   }
-  public func camera(framing region: MKCoordinateRegion) -> MapCamera? { .init(region.mapRect) }
-  public func camera(framing rect: MKMapRect) -> MapCamera? { .init(rect) }
+  public func camera(framing region: MKCoordinateRegion) -> MapCamera? { camera(framing: region.mapRect) }
+  public func camera(framing rect: MKMapRect) -> MapCamera? { link.model?.goal.map { .init(rect, in: $0.size) } }
+  public func camera(framing item: MKMapItem, allowPitch: Bool = true) -> MapCamera? { camera(framing: MKMapRect.around([item.placemark.coordinate])) }
 }
 public struct MapReader<Content: View>: View {
   private let content: (MapProxy) -> Content

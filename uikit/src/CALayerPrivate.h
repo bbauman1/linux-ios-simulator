@@ -5,6 +5,15 @@
 
 /// Goes up whenever a layer becomes dirty, to notice layout that causes more.
 extern NSUInteger SIMLayoutStamp;
+@interface CALayer (SIMFilters)
+- (void)simKeepFilters:(NSArray *)f;  // stores them without drawing them
+@end
+@interface CABackdropLayer : CALayer
+@property(nonatomic) CGFloat scale;
+@property(nonatomic, copy) NSString *groupName;
+@property(nonatomic, readonly) BOOL simOwnFilters;  // set by the app, which ends the system's material
+- (void)simOfferFilters;                            // those of a blur effect, for apps that pick some of them
+@end
 /// Running animations that will end by themselves.
 extern NSInteger SIMFiniteAnimations;
 
@@ -15,6 +24,8 @@ extern NSInteger SIMFiniteAnimations;
 @interface CALayer ()
 /// Set on layers that belong to views: they animate only as part of a UIView animation, never by themselves.
 @property(nonatomic) BOOL simFollowsViews;
+/// A layer that UIKit adds to a view's for itself, and that apps' indexes don't count.
+@property(nonatomic) BOOL simInternal;
 /// Animations added with addAnimation:forKey:, by key.
 @property(nonatomic, strong) NSMutableDictionary *simRecords;
 /// Adds to the renderer's layer. `begin` is on the layer's clock.

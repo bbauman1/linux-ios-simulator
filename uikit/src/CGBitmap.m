@@ -7,30 +7,39 @@ static void Release(const void *p) { if (p) { id o = (__bridge_transfer id)p; (v
 
 #pragma mark Colour spaces
 
-@interface SIMCGColorSpace : NSObject { @public CGColorSpaceModel _model; }
+@interface SIMCGColorSpace : NSObject { @public CGColorSpaceModel _model; bool _p3; }
 @end
 @implementation SIMCGColorSpace
 SIM_TYPE_ID(SIMTypeColorSpace)
 @end
 static CGColorSpaceRef Space(CGColorSpaceModel m) { SIMCGColorSpace *s = [SIMCGColorSpace new]; s->_model = m; return REF(CGColorSpaceRef, s); }
-NSString *const kCGColorSpaceSRGB = @"kCGColorSpaceSRGB", *const kCGColorSpaceExtendedSRGB = @"kCGColorSpaceExtendedSRGB",
+NSString *const kCGColorSpaceSRGB = @"kCGColorSpaceSRGB", *const kCGColorSpaceExtendedSRGB = @"kCGColorSpaceExtendedSRGB", *const kCGColorSpaceExtendedLinearSRGB = @"kCGColorSpaceExtendedLinearSRGB",
          *const kCGColorSpaceDisplayP3 = @"kCGColorSpaceDisplayP3", *const kCGColorSpaceGenericGrayGamma2_2 = @"kCGColorSpaceGenericGrayGamma2_2";
 CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void) { return Space(kCGColorSpaceModelRGB); }
 CGColorSpaceRef CGColorSpaceCreateDeviceGray(void) { return Space(kCGColorSpaceModelMonochrome); }
 CGColorSpaceRef CGColorSpaceCreateWithName(NSString *n) {
-  if ([@[ kCGColorSpaceSRGB, kCGColorSpaceExtendedSRGB, kCGColorSpaceDisplayP3 ] containsObject:n]) return Space(kCGColorSpaceModelRGB);
+  if ([n isEqualToString:kCGColorSpaceDisplayP3]) { SIMCGColorSpace *s = [SIMCGColorSpace new]; s->_model = kCGColorSpaceModelRGB; s->_p3 = true; return REF(CGColorSpaceRef, s); }
+  if ([@[ kCGColorSpaceSRGB, kCGColorSpaceExtendedSRGB ] containsObject:n]) return Space(kCGColorSpaceModelRGB);
   return [n isEqualToString:kCGColorSpaceGenericGrayGamma2_2] ? Space(kCGColorSpaceModelMonochrome) : NULL;
 }
 CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef s) { return s ? REF(CGColorSpaceRef, Retain(s)) : NULL; }
 void CGColorSpaceRelease(CGColorSpaceRef s) { Release(s); }
 CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef s) { return s ? ((SIMCGColorSpace *)Retain(s))->_model : kCGColorSpaceModelUnknown; }
+static bool IsP3(CGColorSpaceRef s) { return s && ((SIMCGColorSpace *)Retain(s))->_p3; }
+static double ToLight(double v) { double a = fabs(v); return copysign(a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4), v); }
+static double Encoded(double v) { double a = fabs(v); return copysign(a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1 / 2.4) - 0.055, v); }
+/// Display P3 to extended sRGB: the greens and reds that sRGB can't hold come out below 0 or above 1.
+static CGColorRef FromP3(const CGFloat *k) {
+  double r = ToLight(k[0]), g = ToLight(k[1]), b = ToLight(k[2]);
+  return CGColorCreateSRGB(Encoded(1.2249402 * r - 0.2249402 * g), Encoded(-0.0420570 * r + 1.0420570 * g), Encoded(-0.0196376 * r - 0.0786361 * g + 1.0982736 * b), k[3]);
+}
 size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef s) {
   if (!s) return 0;
   return CGColorSpaceGetModel(s) == kCGColorSpaceModelMonochrome ? 1 : 3;
 }
 CGColorRef CGColorCreate(CGColorSpaceRef s, const CGFloat *k) {
   if (!s || !k) return NULL;
-  return CGColorSpaceGetModel(s) == kCGColorSpaceModelMonochrome ? CGColorCreateSRGB(k[0], k[0], k[0], k[1]) : CGColorCreateSRGB(k[0], k[1], k[2], k[3]);
+  return CGColorSpaceGetModel(s) == kCGColorSpaceModelMonochrome ? CGColorCreateSRGB(k[0], k[0], k[0], k[1]) : IsP3(s) ? FromP3(k) : CGColorCreateSRGB(k[0], k[1], k[2], k[3]);
 }
 static CGColorSpaceRef RGB(void) {
   static CGColorSpaceRef rgb; static dispatch_once_t once;
@@ -134,11 +143,16 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
       default: out[0] = in[x * 4 + 2]; out[1] = in[x * 4 + 1]; out[2] = in[x * 4]; out[3] = f == SR_PIXELS_BGRX ? 255 : in[x * 4 + 3];
     }
   }
-  CGImageRef i = Image(sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, !straight, 1));
+  SrImage *made = sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, !straight, 1);
   free(rgba);
+  if (IsP3(s) && f <= SR_PIXELS_BGRX) { SrImage *p3 = made; made = sr_image_copy_from_display_p3(p3); sr_release(p3); }
+  CGImageRef i = Image(made);
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX || f == SR_PIXELS_GRAY;
   return i;
 }
+CGColorSpaceRef CGColorSpaceCreateExtended(CGColorSpaceRef s) { return CGColorSpaceRetain(s); }
+bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef s) { return false; }
+CGImageRef CGImageCreateCopyWithColorSpace(CGImageRef i, CGColorSpaceRef s) { return i && s && CGColorSpaceGetModel(CGImageGetColorSpace(i)) == CGColorSpaceGetModel(s) ? IsP3(s) ? Image(sr_image_copy_from_display_p3(SIMImage(i))) : CGImageRetain(i) : NULL; }
 CGImageRef CGImageCreateCopy(CGImageRef i) { return CGImageRetain(i); }  // images don't change
 CGImageRef CGImageCreateWithImageInRect(CGImageRef i, CGRect r) {
   if (!i) return NULL;
@@ -197,7 +211,7 @@ CGContextRef CGBitmapContextCreateWithData(void *data, size_t w, size_t h, size_
   if (!stride && !data) stride = (w * bpp / 8 + 63) & ~(size_t)63;
   if (stride < w * bpp / 8) return NULL;
   void *pixels = data ?: calloc(h, stride);
-  SrContext *sr = pixels ? sr_context_create_bitmap_on(pixels, (int32_t)w, (int32_t)h, (int64_t)stride, f, 1) : NULL;
+  SrContext *sr = pixels ? sr_context_create_bitmap_on(pixels, (int32_t)w, (int32_t)h, (int64_t)stride, IsP3(s) ? f | SR_PIXELS_DISPLAY_P3 : f, 1) : NULL;
   if (!sr) { if (!data) free(pixels); return NULL; }
   sr_context_translate(sr, 0, (double)h);
   sr_context_scale(sr, 1, -1);
@@ -302,10 +316,17 @@ CGPathRef CGPathCreateCopyBySymmetricDifferenceOfPath(CGPathRef p, CGPathRef q, 
 @end
 static CGGradientRef Gradient(size_t n, const CGFloat *at, SrColor (^color)(size_t)) {
   if (!n) return NULL;
+  if (n == 1) return Gradient(2, NULL, ^(size_t i) { return color(0); });  // one colour all the way
   SIMCGGradient *g = [SIMCGGradient new];
   g->_n = (int32_t)n; g->_colors = malloc(n * sizeof(SrColor));
   for (size_t i = 0; i < n; i++) g->_colors[i] = color(i);
   if (at) { g->_at = malloc(n * sizeof(double)); for (size_t i = 0; i < n; i++) g->_at[i] = at[i]; }
+  // The stops may come in any order; the renderer wants them ascending.
+  for (size_t i = 1; at && i < n; i++)
+    for (size_t k = i; k && g->_at[k] < g->_at[k - 1]; k--) {
+      double t = g->_at[k]; g->_at[k] = g->_at[k - 1]; g->_at[k - 1] = t;
+      SrColor c = g->_colors[k]; g->_colors[k] = g->_colors[k - 1]; g->_colors[k - 1] = c;
+    }
   return REF(CGGradientRef, g);
 }
 CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef s, NSArray *colors, const CGFloat *at) {

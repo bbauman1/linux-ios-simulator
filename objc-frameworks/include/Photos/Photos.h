@@ -146,6 +146,16 @@ typedef NSUInteger PHContentEditingInputRequestID;
 @property(nonatomic, copy, nullable) NSString *originalFilename, *uniformTypeIdentifier;
 @property(nonatomic) BOOL shouldMoveFile;
 @end
+/// Albums can't be made or changed: the library here is read-only for them, so the requests do nothing.
+@interface PHAssetCollectionChangeRequest : NSObject
++ (instancetype)creationRequestForAssetCollectionWithTitle:(NSString *)title NS_SWIFT_NAME(creationRequestForAssetCollection(withTitle:));
++ (nullable instancetype)changeRequestForAssetCollection:(PHAssetCollection *)assetCollection NS_SWIFT_NAME(init(for:));
++ (void)deleteAssetCollections:(id<NSFastEnumeration>)assetCollections;
+@property(nonatomic, copy) NSString *title;
+@property(nonatomic, readonly, strong) PHObjectPlaceholder *placeholderForCreatedAssetCollection;
+- (void)addAssets:(id<NSFastEnumeration>)assets;
+- (void)removeAssets:(id<NSFastEnumeration>)assets;
+@end
 @interface PHAssetCreationRequest : PHAssetChangeRequest
 + (instancetype)creationRequestForAsset;
 - (void)addResourceWithType:(PHAssetResourceType)type fileURL:(NSURL *)fileURL options:(nullable PHAssetResourceCreationOptions *)options;

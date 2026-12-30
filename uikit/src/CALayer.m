@@ -1,4 +1,7 @@
+#define _GNU_SOURCE  // dladdr
 #import "CALayerPrivate.h"
+#import <pthread.h>
+#import <dlfcn.h>
 #include <time.h>
 
 #pragma mark Clock
@@ -16,7 +19,20 @@ CFTimeInterval CACurrentMediaTime(void) { return SIMNow(); }
 #pragma mark Animation state
 
 // NSNull marks a stretch where animation is disabled. Main thread only.
-static NSMutableArray *gStates;
+static pthread_key_t gStacks;
+static void DropStacks(void *stacks) { (void)(__bridge_transfer id)stacks; }
+NSMutableArray *SIMThreadStack(SIMStackKind kind) {
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ pthread_key_create(&gStacks, DropStacks); });
+  void *all = pthread_getspecific(gStacks);
+  if (!all) {
+    NSMutableArray *made = [NSMutableArray new];
+    for (int i = 0; i < SIMStackCount; i++) [made addObject:[NSMutableArray new]];
+    pthread_setspecific(gStacks, all = (__bridge_retained void *)made);
+  }
+  return ((__bridge NSArray *)all)[kind];
+}
+#define gStates SIMThreadStack(SIMStackAnimations)
 
 @implementation SIMAnimationState
 + (SIMAnimationState *)current {
@@ -24,7 +40,6 @@ static NSMutableArray *gStates;
   return top == (id)[NSNull null] ? nil : top;
 }
 + (void)push:(SIMAnimationState *)state {
-  if (!gStates) gStates = [NSMutableArray new];
   [gStates addObject:state ?: (id)[NSNull null]];
 }
 + (void)pop { [gStates removeLastObject]; }
@@ -370,7 +385,7 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)setDoubleSided:(BOOL)d { sr_layer_set_number(_sr, SR_DOUBLE_SIDED, d); }
 - (CGSize)shadowOffset { double v[2] = {0}; sr_layer_get(_sr, SR_SHADOW_OFFSET, v, 2); return CGSizeMake(v[0], v[1]); }
 - (void)setShadowOffset:(CGSize)s { double v[2] = {s.width, s.height}; [self simSet:SR_SHADOW_OFFSET values:v count:2]; }
-- (void)setMask:(CALayer *)m { _mask = m; sr_layer_set_mask(_sr, m ? m->_sr : NULL); }
+- (void)setMask:(CALayer *)m { _mask = m; SIMLayoutStamp++; sr_layer_set_mask(_sr, m ? m->_sr : NULL); }
 - (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
 
 #pragma mark Tree
@@ -395,6 +410,12 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)insertSublayer:(CALayer *)l below:(CALayer *)s {
   NSUInteger i = s ? [_subs indexOfObjectIdenticalTo:s] : 0;
   [self simInsert:l at:i == NSNotFound ? 0 : i];
+}
+- (void)replaceSublayer:(CALayer *)old with:(CALayer *)l {
+  NSUInteger i = [_subs indexOfObjectIdenticalTo:old];
+  if (i == NSNotFound || old == l) return;
+  [old removeFromSuperlayer];
+  if (l) [self simInsert:l at:i];
 }
 - (void)insertSublayer:(CALayer *)l above:(CALayer *)s {
   NSUInteger i = s ? [_subs indexOfObjectIdenticalTo:s] : NSNotFound;
@@ -431,8 +452,21 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (CGRect)convertRect:(CGRect)r toLayer:(CALayer *)l { return ConvertRect(r, ^(CGPoint p) { return [self convertPoint:p toLayer:l]; }); }
 - (BOOL)containsPoint:(CGPoint)p { return CGRectContainsPoint(self.bounds, p); }
 
+// Subclasses in apps needn't have a plain init, and one in Swift that lacks it stops the app. So this runs the init of the
+// closest class of ours.
+static id OwnInit(CALayer *l) {
+  static void *ours; Dl_info at;
+  if (!ours && dladdr((void *)OwnInit, &at)) ours = at.dli_fbase;
+  IMP init = NULL;
+  for (Class k = object_getClass(l); k; k = class_getSuperclass(k)) {
+    init = class_getMethodImplementation(k, @selector(init));
+    if (dladdr((void *)init, &at) && at.dli_fbase == ours) break;
+  }
+  typedef id (*Init)(id __attribute__((ns_consumed)), SEL) __attribute__((ns_returns_retained));
+  return ((Init)init)(l, @selector(init));
+}
 - (instancetype)initWithLayer:(id)other {
-  if ((self = [self init]) && [other isKindOfClass:[CALayer class]]) _extra = [((CALayer *)other)->_extra mutableCopy];
+  if ((self = OwnInit(self)) && [other isKindOfClass:[CALayer class]]) _extra = [((CALayer *)other)->_extra mutableCopy];
   return self;
 }
 - (instancetype)presentationLayer {
@@ -472,7 +506,12 @@ static double Unconvert(CALayer *l, double t) {
 #pragma mark Other values
 // Layers hold any value under any key.
 - (id)valueForUndefinedKey:(NSString *)k { return _extra[k]; }
-- (void)setValue:(id)v forUndefinedKey:(NSString *)k { if (!_extra) _extra = [NSMutableDictionary new]; [_extra setValue:v forKey:k]; }
+- (void)setValue:(id)v forUndefinedKey:(NSString *)k {
+  if (!_extra) _extra = [NSMutableDictionary new];
+  [_extra setValue:v forKey:k];
+  // Has no property on iOS either: apps recolour text and pictures with it through key-value coding.
+  if ([k isEqualToString:@"contentsMultiplyColor"]) { SrColor c = v && v != NSNull.null ? SIMColor((__bridge CGColorRef)v) : (SrColor){1, 1, 1, 1}; [self simSet:SR_CONTENTS_MULTIPLY values:&c.r count:4]; }
+}
 
 #pragma mark Layout and display
 - (CGSize)preferredFrameSize { return self.bounds.size; }
@@ -493,6 +532,7 @@ NSUInteger SIMLayoutStamp;
   // A layout pass may dirty its own layer again; bound that so a bug can't hang.
   for (int i = 0; _needsLayout && i < 100; i++) { _needsLayout = NO; [self layoutSublayers]; }
   for (CALayer *l in [_subs copy]) [l simLayoutTree];
+  [_mask simLayoutTree];  // outside the tree, but laid out and drawn with it
 }
 - (void)setNeedsDisplay { _needsDisplay = YES; }
 - (BOOL)needsDisplay { return _needsDisplay; }
@@ -501,6 +541,7 @@ NSUInteger SIMLayoutStamp;
   _shown = YES;
   [self displayIfNeeded];
   for (CALayer *l in [_subs copy]) [l simDisplayTree];
+  [_mask simDisplayTree];
 }
 - (void)display {
   id<CALayerDelegate> d = self.delegate;

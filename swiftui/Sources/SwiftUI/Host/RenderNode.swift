@@ -24,6 +24,8 @@ import Foundation
     public var isTiled = false
     /// The part of the picture that accessibility reports, as fractions of its size.
     var outline: CGRect?
+    /// A symbol's drawn part reaches the edges, without the room that symbols otherwise have around them.
+    public var fillsFrame = false
     /// The colors of a symbol's layers, front first. Empty for all of it in `tint`.
     public var layers: [Paint] = []
 }
@@ -121,6 +123,8 @@ import Foundation
     public var covered: [TransitionPart]?
     /// Set on a row that is too far from the visible part to be drawn.
     var isLeftOut = false
+    /// Where it was before, when it was too far away to be drawn.
+    var cameFrom: CGPoint?
     /// Draws the node's shape in states between two others.
     public var morph: ShapeMorph?
     public var children: [RenderNode] = []

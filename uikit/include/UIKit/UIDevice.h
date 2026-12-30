@@ -30,13 +30,18 @@ typedef NS_ENUM(NSInteger, UIDeviceBatteryState) { UIDeviceBatteryStateUnknown, 
 UIKIT_EXTERN NSNotificationName const UIDeviceOrientationDidChangeNotification, UIDeviceBatteryStateDidChangeNotification,
     UIDeviceBatteryLevelDidChangeNotification, UIDeviceProximityStateDidChangeNotification;
 
+UIKIT_EXTERN NSNotificationName const UIScreenCapturedDidChangeNotification;
 UIKIT_EXTERN NSNotificationName const UIScreenBrightnessDidChangeNotification;
 @interface UIScreen (UIScreenDetails)
+/// A picture of everything on the screen, every window with it.
+- (UIView *)snapshotViewAfterScreenUpdates:(BOOL)afterUpdates;
 @property(nonatomic, readonly) UITraitCollection *traitCollection;
 /// In pixels.
 @property(nonatomic, readonly) CGRect nativeBounds;
 @property(nonatomic, readonly) CGFloat nativeScale;
 @property(nonatomic, readonly) NSInteger maximumFramesPerSecond;
 @property(nonatomic) CGFloat brightness;
+/// Nothing records or mirrors the screen in a way that apps are told about.
+@property(nonatomic, readonly, getter=isCaptured) BOOL captured;
 @end
 NS_ASSUME_NONNULL_END

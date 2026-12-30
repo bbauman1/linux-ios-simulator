@@ -9,7 +9,7 @@ K(AVVideoProfileLevelH264HighAutoLevel) K(AVVideoProfileLevelH264MainAutoLevel) 
 K(AVVideoH264EntropyModeCAVLC) K(AVVideoPixelAspectRatioKey) K(AVVideoPixelAspectRatioHorizontalSpacingKey) K(AVVideoPixelAspectRatioVerticalSpacingKey) K(AVVideoCleanApertureKey)
 K(AVVideoCleanApertureWidthKey) K(AVVideoCleanApertureHeightKey) K(AVVideoCleanApertureHorizontalOffsetKey) K(AVVideoCleanApertureVerticalOffsetKey) K(AVVideoColorPropertiesKey)
 K(AVVideoColorPrimariesKey) K(AVVideoColorPrimaries_ITU_R_709_2) K(AVVideoTransferFunctionKey) K(AVVideoTransferFunction_ITU_R_709_2) K(AVVideoYCbCrMatrixKey) K(AVVideoYCbCrMatrix_ITU_R_709_2)
-K(AVVideoYCbCrMatrix_ITU_R_601_4) K(AVFormatIDKey) K(AVSampleRateKey) K(AVNumberOfChannelsKey) K(AVEncoderBitRateKey) K(AVEncoderAudioQualityKey) K(AVChannelLayoutKey) K(AVLinearPCMBitDepthKey)
+K(AVVideoYCbCrMatrix_ITU_R_601_4) K(AVFormatIDKey) K(AVSampleRateKey) K(AVNumberOfChannelsKey) K(AVEncoderBitRateKey) K(AVEncoderBitRatePerChannelKey) K(AVEncoderAudioQualityKey) K(AVChannelLayoutKey) K(AVLinearPCMBitDepthKey)
 K(AVLinearPCMIsBigEndianKey) K(AVLinearPCMIsFloatKey) K(AVLinearPCMIsNonInterleaved) K(AVAudioTimePitchAlgorithmSpectral) K(AVAudioTimePitchAlgorithmTimeDomain)
 K(AVAudioTimePitchAlgorithmVarispeed) K(AVFoundationErrorDomain) K(AVURLAssetPreferPreciseDurationAndTimingKey) K(AVURLAssetReferenceRestrictionsKey) K(AVAssetExportPresetPassthrough)
 K(AVAssetExportPresetHighestQuality) K(AVAssetExportPresetMediumQuality) K(AVAssetExportPresetLowQuality) K(AVAssetExportPresetAppleM4A) K(AVPlayerItemDidPlayToEndTimeNotification)
@@ -17,7 +17,7 @@ K(AVPlayerItemFailedToPlayToEndTimeNotification) K(AVPlayerItemPlaybackStalledNo
 K(AVAudioSessionCategorySoloAmbient) K(AVAudioSessionCategoryPlayback) K(AVAudioSessionCategoryRecord) K(AVAudioSessionCategoryPlayAndRecord) K(AVAudioSessionModeDefault)
 K(AVAudioSessionModeVoiceChat) K(AVAudioSessionModeVideoRecording) K(AVAudioSessionModeMoviePlayback) K(AVAudioSessionInterruptionNotification) K(AVAudioSessionRouteChangeNotification)
 K(AVAudioSessionInterruptionTypeKey) K(AVAudioSessionRouteChangeReasonKey) K(AVCaptureSessionPresetPhoto) K(AVCaptureSessionPresetHigh) K(AVCaptureSessionPresetMedium)
-K(AVCaptureSessionPresetLow) K(AVCaptureSessionPreset640x480) K(AVCaptureSessionPreset1280x720) K(AVCaptureSessionPreset1920x1080) K(AVCaptureSessionPresetInputPriority)
+K(AVCaptureSessionPresetLow) K(AVCaptureSessionPreset640x480) K(AVCaptureSessionPreset1280x720) K(AVCaptureSessionPreset1920x1080) K(AVCaptureSessionPreset3840x2160) K(AVCaptureSessionPresetInputPriority)
 K(AVCaptureDeviceTypeBuiltInWideAngleCamera) K(AVCaptureDeviceTypeBuiltInUltraWideCamera) K(AVCaptureDeviceTypeBuiltInTelephotoCamera) K(AVCaptureDeviceTypeBuiltInDualCamera)
 K(AVCaptureDeviceTypeBuiltInDualWideCamera) K(AVCaptureDeviceTypeBuiltInTripleCamera) K(AVCaptureDeviceTypeBuiltInTrueDepthCamera) K(AVMetadataObjectTypeQRCode) K(AVMetadataObjectTypeEAN13Code)
 K(AVMetadataObjectTypeFace) K(AVCaptureSessionRuntimeErrorNotification) K(AVCaptureSessionDidStartRunningNotification) K(AVCaptureSessionDidStopRunningNotification)
@@ -76,6 +76,8 @@ LOADING SAME
 - (CGAffineTransform)preferredTransform { return CGAffineTransformIdentity; }
 - (NSArray *)tracks { return @[]; }
 - (NSArray *)commonMetadata { return @[]; }
+- (NSArray *)availableMetadataFormats { return @[]; }
+- (NSArray *)metadataForFormat:(AVMetadataFormat)f { return @[]; }
 - (NSArray *)metadata { return @[]; }
 - (NSArray *)tracksWithMediaType:(AVMediaType)type {
   NSMutableArray *found = [NSMutableArray new];
@@ -118,8 +120,42 @@ LOADING SAME
 - (NSArray *)segments { return @[]; }
 - (BOOL)hasMediaCharacteristic:(NSString *)c { return NO; }
 @end
+AVMetadataKeySpace const AVMetadataKeySpaceCommon = @"comn", AVMetadataKeySpaceQuickTimeMetadata = @"mdta", AVMetadataKeySpaceQuickTimeUserData = @"udta", AVMetadataKeySpaceiTunes = @"itsk", AVMetadataKeySpaceID3 = @"org.id3";
+AVMetadataKey const AVMetadataCommonKeyTitle = @"title", AVMetadataCommonKeyArtist = @"artist", AVMetadataCommonKeyArtwork = @"artwork", AVMetadataCommonKeyAlbumName = @"albumName",
+  AVMetadataQuickTimeMetadataKeyContentIdentifier = @"com.apple.quicktime.content.identifier";
+AVMetadataFormat const AVMetadataFormatID3Metadata = @"org.id3", AVMetadataFormatiTunesMetadata = @"com.apple.itunes", AVMetadataFormatQuickTimeUserData = @"com.apple.quicktime.udta";
 @implementation AVMetadataItem
-SAME
++ (NSArray *)metadataItemsFromArray:(NSArray<AVMetadataItem *> *)items withKey:(id)key keySpace:(AVMetadataKeySpace)space {
+  NSMutableArray *found = [NSMutableArray new];
+  for (AVMetadataItem *i in items) {
+    id k = [space isEqual:AVMetadataKeySpaceCommon] ? i.commonKey : (id)i.key;
+    if ((!key || [k isEqual:key]) && (!space || [space isEqual:AVMetadataKeySpaceCommon] || [i.keySpace isEqual:space])) [found addObject:i];
+  }
+  return found;
+}
++ (NSArray *)metadataItemsFromArray:(NSArray<AVMetadataItem *> *)items filteredByIdentifier:(AVMetadataIdentifier)identifier {
+  NSMutableArray *found = [NSMutableArray new];
+  for (AVMetadataItem *i in items) if ([i.identifier isEqual:identifier]) [found addObject:i];
+  return found;
+}
+- (NSString *)stringValue { return [(id)_value isKindOfClass:[NSString class]] ? (id)_value : [(id)_value isKindOfClass:[NSNumber class]] ? [(id)_value stringValue] : _stringValue; }
+- (id)fill:(AVMetadataItem *)i {
+  i->_identifier = [_identifier copy]; i->_commonKey = [_commonKey copy]; i->_keySpace = [_keySpace copy]; i->_stringValue = [_stringValue copy]; i->_dataType = [_dataType copy];
+  i->_extendedLanguageTag = [_extendedLanguageTag copy]; i->_key = [(id)_key copy]; i->_value = [(id)_value copy];
+  return i;
+}
+- (id)copyWithZone:(NSZone *)z { return [self fill:[AVMetadataItem new]]; }
+- (id)mutableCopyWithZone:(NSZone *)z { return [self fill:[AVMutableMetadataItem new]]; }
+@end
+@implementation AVMutableMetadataItem
+@dynamic identifier, dataType, extendedLanguageTag, key, value, keySpace;
++ (instancetype)metadataItem { return [self new]; }
+- (void)setIdentifier:(AVMetadataIdentifier)v { _identifier = [v copy]; }
+- (void)setDataType:(NSString *)v { _dataType = [v copy]; }
+- (void)setExtendedLanguageTag:(NSString *)v { _extendedLanguageTag = [v copy]; }
+- (void)setKey:(id<NSObject, NSCopying>)v { _key = [(id)v copy]; }
+- (void)setValue:(id<NSObject, NSCopying>)v { _value = [(id)v copy]; }
+- (void)setKeySpace:(AVMetadataKeySpace)v { _keySpace = [v copy]; }
 @end
 @implementation AVAssetImageGenerator
 + (instancetype)assetImageGeneratorWithAsset:(AVAsset *)a { return [[self alloc] initWithAsset:a]; }
@@ -266,8 +302,44 @@ SAME
 + (instancetype)videoComposition { return [self new]; }
 - (id)copyWithZone:(NSZone *)z { return [self mutableCopyWithZone:z]; }
 @end
+@interface AVAudioMixInputParameters () { @protected CMPersistentTrackID _trackID; AVAudioTimePitchAlgorithm _audioTimePitchAlgorithm; NSArray<NSArray *> *_ramps; }
+@end
+@implementation AVAudioMixInputParameters
+@synthesize trackID = _trackID, audioTimePitchAlgorithm = _audioTimePitchAlgorithm;
+- (id)fill:(AVAudioMixInputParameters *)p { p->_trackID = _trackID, p->_audioTimePitchAlgorithm = [_audioTimePitchAlgorithm copy], p->_ramps = _ramps; return p; }
+- (id)copyWithZone:(NSZone *)z { return [self fill:[AVAudioMixInputParameters new]]; }
+- (id)mutableCopyWithZone:(NSZone *)z { return [self fill:[AVMutableAudioMixInputParameters new]]; }
+/// The last ramp that begins at or before the time. Before all of them the volume is 1.
+- (BOOL)getVolumeRampForTime:(CMTime)t startVolume:(float *)a endVolume:(float *)b timeRange:(CMTimeRange *)range {
+  NSArray *found = nil;
+  for (NSArray *r in _ramps) if (CMTimeCompare([r[2] CMTimeRangeValue].start, t) <= 0 && (!found || CMTimeCompare([r[2] CMTimeRangeValue].start, [found[2] CMTimeRangeValue].start) >= 0)) found = r;
+  if (!found) return NO;
+  if (a) *a = [found[0] floatValue];
+  if (b) *b = [found[1] floatValue];
+  if (range) *range = [found[2] CMTimeRangeValue];
+  return YES;
+}
+@end
+@implementation AVMutableAudioMixInputParameters
+@dynamic trackID, audioTimePitchAlgorithm;
++ (instancetype)audioMixInputParameters { return [self new]; }
++ (instancetype)audioMixInputParametersWithTrack:(AVAssetTrack *)t { AVMutableAudioMixInputParameters *p = [self new]; p.trackID = t.trackID; return p; }
+- (void)setTrackID:(CMPersistentTrackID)i { _trackID = i; }
+- (void)setAudioTimePitchAlgorithm:(AVAudioTimePitchAlgorithm)a { _audioTimePitchAlgorithm = [a copy]; }
+- (void)setVolume:(float)v atTime:(CMTime)t { [self setVolumeRampFromStartVolume:v toEndVolume:v timeRange:CMTimeRangeMake(t, kCMTimeZero)]; }
+- (void)setVolumeRampFromStartVolume:(float)a toEndVolume:(float)b timeRange:(CMTimeRange)r { _ramps = [_ramps ?: @[] arrayByAddingObject:@[@(a), @(b), [NSValue valueWithCMTimeRange:r]]]; }
+@end
+@interface AVAudioMix () { @protected NSArray *_inputParameters; }
+@end
 @implementation AVAudioMix
-SAME
+- (NSArray *)inputParameters { return _inputParameters ?: @[]; }
+- (id)copyWithZone:(NSZone *)z { AVAudioMix *m = [AVAudioMix new]; m->_inputParameters = _inputParameters; return m; }
+- (id)mutableCopyWithZone:(NSZone *)z { AVMutableAudioMix *m = [AVMutableAudioMix new]; m.inputParameters = _inputParameters; return m; }
+@end
+@implementation AVMutableAudioMix
+@dynamic inputParameters;
++ (instancetype)audioMix { return [self new]; }
+- (void)setInputParameters:(NSArray *)p { _inputParameters = [[NSArray alloc] initWithArray:p ?: @[] copyItems:YES]; }
 @end
 
 // MARK: Reading, writing, exporting
@@ -406,6 +478,11 @@ SAME
 - (void)cancelPendingSeeks {}
 @end
 @implementation AVPlayer
+static void Keep(CMClockRef *at, CMClockRef c) { if (c) CFRetain(c); if (*at) CFRelease(*at); *at = c; }
+- (void)setSourceClock:(CMClockRef)c { Keep(&_sourceClock, c); }
+- (void)setMasterClock:(CMClockRef)c { Keep(&_masterClock, c); }
+- (void)dealloc { Keep(&_sourceClock, NULL); Keep(&_masterClock, NULL); }
+- (void)setRate:(float)r time:(CMTime)t atHostTime:(CMTime)h { self.rate = r; }
 + (instancetype)playerWithURL:(NSURL *)u { return [[self alloc] initWithURL:u]; }
 + (instancetype)playerWithPlayerItem:(AVPlayerItem *)i { return [[self alloc] initWithPlayerItem:i]; }
 - (instancetype)init { return [self initWithPlayerItem:nil]; }
@@ -433,6 +510,44 @@ SAME
 - (id)addBoundaryTimeObserverForTimes:(NSArray *)t queue:(dispatch_queue_t)q usingBlock:(void (^)(void))b { return [b copy]; }
 - (void)removeTimeObserver:(id)o {}
 @end
+@implementation AVQueuePlayer { NSMutableArray<AVPlayerItem *> *_queue; }
++ (instancetype)queuePlayerWithItems:(NSArray *)i { return [[self alloc] initWithItems:i]; }
+- (instancetype)initWithPlayerItem:(AVPlayerItem *)i {
+  if ((self = [super initWithPlayerItem:i])) _queue = [NSMutableArray arrayWithObjects:i, nil];
+  return self;
+}
+- (instancetype)initWithItems:(NSArray *)i {
+  if ((self = [self initWithPlayerItem:i.firstObject])) _queue = [i mutableCopy];
+  return self;
+}
+- (NSArray *)items { return [_queue copy]; }
+- (void)replaceCurrentItemWithPlayerItem:(AVPlayerItem *)i {
+  if (_queue.count) [_queue removeObjectAtIndex:0];
+  if (i) [_queue insertObject:i atIndex:0];
+  [super replaceCurrentItemWithPlayerItem:i];
+}
+- (void)first { if (self.currentItem != _queue.firstObject) [super replaceCurrentItemWithPlayerItem:_queue.firstObject]; }
+- (void)advanceToNextItem { if (_queue.count) [_queue removeObjectAtIndex:0]; [self first]; }
+- (BOOL)canInsertItem:(AVPlayerItem *)i afterItem:(AVPlayerItem *)a { return ![_queue containsObject:i] && (!a || [_queue containsObject:a]); }
+- (void)insertItem:(AVPlayerItem *)i afterItem:(AVPlayerItem *)a {
+  if (![self canInsertItem:i afterItem:a]) return;
+  [_queue insertObject:i atIndex:a ? [_queue indexOfObject:a] + 1 : _queue.count];
+  [self first];
+}
+- (void)removeItem:(AVPlayerItem *)i { [_queue removeObject:i]; [self first]; }
+- (void)removeAllItems { [_queue removeAllObjects]; [self first]; }
+@end
+@implementation AVPlayerLooper
++ (instancetype)playerLooperWithPlayer:(AVQueuePlayer *)p templateItem:(AVPlayerItem *)i { return [[self alloc] initWithPlayer:p templateItem:i timeRange:kCMTimeRangeInvalid]; }
+- (instancetype)initWithPlayer:(AVQueuePlayer *)p templateItem:(AVPlayerItem *)i timeRange:(CMTimeRange)r {
+  if ((self = [super init])) {
+    _loopingPlayerItems = @[i];
+    if (!p.currentItem) [p insertItem:i afterItem:nil];
+  }
+  return self;
+}
+- (void)disableLooping {}
+@end
 @implementation AVPlayerLayer
 @synthesize videoGravity = _gravity;
 + (instancetype)playerLayerWithPlayer:(AVPlayer *)p {
@@ -456,6 +571,7 @@ SAME
 - (instancetype)initWithOutput:(AVAudioSessionPortDescription *)o { if (self = [super init]) _outputs = @[o], _inputs = @[]; return self; }
 @end
 @implementation AVAudioSession { BOOL _toSpeaker; }
+- (BOOL)setAllowHapticsAndSystemSoundsDuringRecording:(BOOL)a error:(NSError **)e { _allowHapticsAndSystemSoundsDuringRecording = a; return YES; }
 + (AVAudioSession *)sharedInstance {
   static AVAudioSession *s;
   static dispatch_once_t once;
@@ -537,10 +653,18 @@ const float AVSpeechUtteranceMinimumSpeechRate = 0, AVSpeechUtteranceMaximumSpee
 @end
 @implementation AVCaptureDeviceFormat
 - (NSArray *)videoSupportedFrameRateRanges { return @[]; }
+- (NSArray *)supportedMaxPhotoDimensionsValues { return @[]; }
 - (NSArray *)secondaryNativeResolutionZoomFactors { return @[]; }
 - (BOOL)isVideoStabilizationModeSupported:(AVCaptureVideoStabilizationMode)m { return NO; }
 @end
 @implementation AVCaptureDevice
++ (void)showSystemUserInterface:(AVCaptureSystemUserInterface)i {}
+static AVCaptureCenterStageControlMode stageMode;
+static BOOL stageOn;
++ (AVCaptureCenterStageControlMode)centerStageControlMode { return stageMode; }
++ (void)setCenterStageControlMode:(AVCaptureCenterStageControlMode)m { stageMode = m; }
++ (BOOL)isCenterStageEnabled { return stageOn; }
++ (void)setCenterStageEnabled:(BOOL)e { stageOn = e; }
 + (NSArray *)devices { return @[]; }
 + (NSArray *)devicesWithMediaType:(AVMediaType)t { return @[]; }
 + (AVCaptureDevice *)defaultDeviceWithMediaType:(AVMediaType)t { return nil; }
@@ -575,18 +699,30 @@ const float AVSpeechUtteranceMinimumSpeechRate = 0, AVSpeechUtteranceMaximumSpee
 @implementation AVCaptureDeviceInput
 + (instancetype)deviceInputWithDevice:(AVCaptureDevice *)d error:(NSError **)e { return [[self alloc] initWithDevice:d error:e]; }
 - (instancetype)initWithDevice:(AVCaptureDevice *)d error:(NSError **)e { return fail(e, @"There is no camera"), nil; }
+- (NSArray *)portsWithMediaType:(AVMediaType)t sourceDeviceType:(AVCaptureDeviceType)d sourceDevicePosition:(AVCaptureDevicePosition)p { return @[]; }
 @end
 @implementation AVCaptureConnection
+@synthesize inputPorts = _inputPorts;
+- (instancetype)initWithInputPorts:(NSArray *)p output:(AVCaptureOutput *)o {
+  if ((self = [super init])) _inputPorts = [p copy], _output = o, _enabled = YES;
+  return self;
+}
+- (instancetype)initWithInputPort:(AVCaptureInputPort *)p videoPreviewLayer:(AVCaptureVideoPreviewLayer *)l {
+  if ((self = [super init])) _inputPorts = @[p], _videoPreviewLayer = l, _enabled = YES;
+  return self;
+}
+- (NSArray *)inputPorts { return _inputPorts ?: @[]; }
+- (BOOL)isVideoRotationAngleSupported:(CGFloat)a { return NO; }
 @end
 @implementation AVCaptureOutput
 - (NSArray *)connections { return @[]; }
 - (AVCaptureConnection *)connectionWithMediaType:(AVMediaType)t { return nil; }
 @end
 @implementation AVCaptureSession {
-  NSMutableArray *_in, *_out;
+  NSMutableArray *_in, *_out, *_links;
 }
 - (instancetype)init {
-  if ((self = [super init])) _in = [NSMutableArray new], _out = [NSMutableArray new], _sessionPreset = AVCaptureSessionPresetHigh;
+  if ((self = [super init])) _in = [NSMutableArray new], _out = [NSMutableArray new], _links = [NSMutableArray new], _sessionPreset = AVCaptureSessionPresetHigh;
   return self;
 }
 - (BOOL)canSetSessionPreset:(AVCaptureSessionPreset)p { return YES; }
@@ -598,6 +734,12 @@ const float AVSpeechUtteranceMinimumSpeechRate = 0, AVSpeechUtteranceMaximumSpee
 - (BOOL)canAddOutput:(AVCaptureOutput *)o { return o != nil; }
 - (void)addOutput:(AVCaptureOutput *)o { [_out addObject:o]; }
 - (void)removeOutput:(AVCaptureOutput *)o { if (o) [_out removeObject:o]; }
+- (void)addInputWithNoConnections:(AVCaptureInput *)i { [self addInput:i]; }
+- (void)addOutputWithNoConnections:(AVCaptureOutput *)o { [self addOutput:o]; }
+- (NSArray *)connections { return [_links copy]; }
+- (BOOL)canAddConnection:(AVCaptureConnection *)c { return c != nil; }
+- (void)addConnection:(AVCaptureConnection *)c { [_links addObject:c]; }
+- (void)removeConnection:(AVCaptureConnection *)c { if (c) [_links removeObject:c]; }
 - (void)beginConfiguration {}
 - (void)commitConfiguration {}
 - (void)setRunning:(BOOL)r {
@@ -610,12 +752,16 @@ const float AVSpeechUtteranceMinimumSpeechRate = 0, AVSpeechUtteranceMaximumSpee
 - (void)startRunning { [self setRunning:YES]; }
 - (void)stopRunning { [self setRunning:NO]; }
 @end
+@implementation AVCaptureMultiCamSession
++ (BOOL)isMultiCamSupported { return NO; }
+@end
 @implementation AVCaptureVideoDataOutput
 @synthesize videoSettings = _settings;
 - (NSDictionary *)videoSettings { return _settings ?: @{}; }
 - (void)setVideoSettings:(NSDictionary *)s { _settings = [s copy]; }
 - (NSArray *)availableVideoCVPixelFormatTypes { return @[@(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange), @(kCVPixelFormatType_420YpCbCr8BiPlanarFullRange), @(kCVPixelFormatType_32BGRA)]; }
 - (void)setSampleBufferDelegate:(id<AVCaptureVideoDataOutputSampleBufferDelegate>)d queue:(dispatch_queue_t)q { _sampleBufferDelegate = d; }
+- (NSDictionary *)recommendedVideoSettingsForVideoCodecType:(AVVideoCodecType)c assetWriterOutputFileType:(AVFileType)t { return nil; }
 - (NSDictionary *)recommendedVideoSettingsForAssetWriterWithOutputFileType:(AVFileType)t { return nil; }
 @end
 @implementation AVCaptureAudioDataOutput

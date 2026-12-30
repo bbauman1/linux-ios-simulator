@@ -286,9 +286,14 @@ private:
         sk_sp<SkImage> image;
         // The same for a wide blur, or each strip would have to draw a lot around it as well.
         const bool soft = is_soft(outer_.paint.getImageFilter());
-        if ((alone_ || soft) && contents_area(matrix, *contents_.all, &area)) {
-            if (area.isEmpty()) return;
-            if (auto own = surface_->makeSurface(area.width(), area.height())) {
+        // And for a shader, which works on the whole layer with all cores.
+        const SkMatrix flat = matrix.asM33();
+        const bool shader = is_shader(outer_.paint.getImageFilter()) && flat.isScaleTranslate() && flat.getScaleX() > 0 && flat.getScaleY() > 0 &&
+                            outer_.paint.isSrcOver() && !outer_.flags;
+        const bool known = (alone_ || soft || shader) && contents_area(matrix, *contents_.all, &area);
+        if (known) {
+            if (area.isEmpty() && !shader) return;
+            if (auto own = area.isEmpty() ? nullptr : surface_->makeSurface(area.width(), area.height())) {
                 TRACE(trace, "own picture, %d x %d%s%s", area.width(), area.height(), alone_ ? ", read" : "", soft ? ", soft" : "");
                 FrameCanvas inside(own);
                 inside.translate(-(float)area.left(), -(float)area.top());
@@ -299,7 +304,20 @@ private:
         }
         TRACE(trace, "layer%s", soft && image ? " with its blur" : "");
         sk_sp<SkImageFilter> done = soft && image ? soft_prepared(outer_.paint.getImageFilter(), matrix.asM33(), image, area.topLeft(), outer_.clip) : nullptr;
+        SkIPoint where = {0, 0};
+        sk_sp<SkImage> shaded;
+        if (shader && known && (image || area.isEmpty())) {
+            TRACE(work, "shader effect");
+            if (!(shaded = shader_applied(outer_.paint.getImageFilter(), flat, image.get(), area.topLeft(), outer_.clip, &where))) return;
+        }
         auto draw = [&](SkCanvas *c) {
+            if (shaded) {
+                SkPaint paint = outer_.paint;
+                paint.setImageFilter(nullptr);
+                c->setMatrix(SkM44());
+                c->drawImage(shaded, (float)where.x(), (float)where.y(), SkSamplingOptions(), &paint);
+                return;
+            }
             if (done) {
                 SkPaint paint = outer_.paint;
                 paint.setImageFilter(done);
@@ -315,7 +333,7 @@ private:
             else content->draw(c);
             c->restore();
         };
-        if (outer_.needs_all || (alone_ && !image)) { read(draw); return; }
+        if ((outer_.needs_all && !shaded) || (alone_ && !image && !shaded)) { read(draw); return; }
         SkPictureRecorder all;
         SkRTreeFactory bounds;
         draw(all.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &bounds));

@@ -1,5 +1,6 @@
 // SwiftUI's shader effects, with shaders compiled by objc-frameworks/metal/metalc.
 #include "internal.h"
+#include "frame.h"
 #include "../../objc-frameworks/metal/include/tapsim_shader.h"
 
 #include "include/core/SkBitmap.h"
@@ -18,7 +19,6 @@
 #include <functional>
 #include <map>
 #include <mutex>
-#include <thread>
 
 namespace {
 using Library = std::map<std::string, const TMFunction *>;
@@ -77,12 +77,22 @@ SR_CLONES bool bytes(uint32_t *__restrict to, const float *__restrict from, int 
     return over;
 }
 
+// Whether numbers some rows apart go on in a nearly straight line, so that the rows between are known to a fraction of a level.
+SR_CLONES bool in_line(const float *__restrict a, const float *__restrict b, const float *__restrict c, int n) {
+    int off = 0;
+    for (int i = 0; i < n; i++) {
+        const float d = a[i] - 2 * b[i] + c[i];
+        off |= (int)!(d < 1.5f / 255) | (int)!(d > -1.5f / 255);
+    }
+    return !off;
+}
+SR_CLONES void between(float *__restrict to, const float *__restrict a, const float *__restrict b, float t, int n) {
+    for (int i = 0; i < n; i++) to[i] = a[i] + (b[i] - a[i]) * t;
+}
+// Small bands, so that a core that is busy with something else doesn't hold up the rest.
 void in_bands(int height, int width, const std::function<void(int, int)> &run) {
-    const int most = std::clamp((int)std::thread::hardware_concurrency(), 1, 8), n = std::min({most, height, 1 + width * height / 20000});
-    std::vector<std::thread> threads;
-    for (int i = 1; i < n; i++) threads.emplace_back(run, height * i / n, height * (i + 1) / n);
-    run(0, height / n);
-    for (auto &t : threads) t.join();
+    const int rows = std::clamp(40000 / std::max(width, 1), 8, 64);
+    in_parallel((height + rows - 1) / rows, [&](int i) { run(i * rows, std::min(height, (i + 1) * rows)); });
 }
 }  // namespace
 
@@ -105,6 +115,19 @@ public:
         SkRect r = bounds_;
         if (effect_ >= 0) r.join(content);
         return r.makeOutset(reach_.width(), reach_.height());
+    }
+
+    // The result for a picture at `at` that is known already, in pixels of the screen. Null if nothing is in sight, or without memory.
+    sk_sp<SkImage> applied(const SkImage *image, SkIPoint at, const SkMatrix &m, SkIRect seen, SkIPoint *where) const {
+        const SkRect unit = m.mapRect(SkRect::MakeWH(1, 1));
+        SkPixmap pixels;
+        SkBitmap in, out;
+        if (image && (!image->peekPixels(&pixels) || !in.installPixels(pixels))) return nullptr;
+        SkIRect r = m.mapRect(bounds_).roundOut();
+        r.outset((int)std::ceil(reach_.width() * m.getScaleX()), (int)std::ceil(reach_.height() * m.getScaleY()));
+        if (!r.intersect(seen) || !shade(in, at, r, unit, unit.width(), out)) return nullptr;
+        *where = r.topLeft();
+        return out.asImage();
     }
 
 private:
@@ -148,14 +171,50 @@ private:
         }
         if (!r.intersect(SkIRect(*onGetOutputLayerBounds(map, {})))) return {};
         SkBitmap out;
-        const auto info = SkImageInfo::Make(r.size(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
-        if (!out.tryAllocPixels(info)) return {};
-        // A color brighter than its alpha adds light. Only the larger format can hold that.
-        if (!run(in, at, r, unit, scale, out) && (!out.tryAllocPixels(info.makeColorType(kRGBA_F16_SkColorType)) || (run(in, at, r, unit, scale, out), false))) return {};
-        out.setImmutable();
+        if (!shade(in, at, r, unit, scale, out)) return {};
         return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(out.dimensions()), out, {}), Box(r).topLeft());
     }
 
+    bool shade(const SkBitmap &in, SkIPoint at, SkIRect r, SkRect unit, float scale, SkBitmap &out) const {
+        const auto info = SkImageInfo::Make(r.size(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, SkColorSpace::MakeSRGB());
+        if (!out.tryAllocPixels(info)) return false;
+        // A color brighter than its alpha adds light. Only the larger format can hold that.
+        if (!run(in, at, r, unit, scale, out)) {
+            if (!out.tryAllocPixels(info.makeColorType(kRGBA_F16_SkColorType))) return false;
+            run(in, at, r, unit, scale, out);
+        }
+        out.setImmutable();
+        return true;
+    }
+    static bool same_rows(const SkBitmap &in, SkIPoint at, SkIRect r) {
+        const SkIRect all = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
+        if (!all.contains(r)) return !SkIRect::Intersects(all, r);
+        const size_t bytes = (size_t)in.width() * in.bytesPerPixel();
+        std::atomic<bool> same = true;
+        in_bands(r.height() - 1, in.width(), [&](int from, int to) {
+            for (int y = from; y < to && same; y++) if (std::memcmp(in.getAddr(0, r.top() - at.y() + y), in.getAddr(0, r.top() - at.y() + y + 1), bytes)) same = false;
+        });
+        return same;
+    }
+    // Makes the rows between every `step`th from those. False if they don't follow each other smoothly, or if a few pixels that are
+    // worked out in each row between say otherwise.
+    static bool fill_in(TMEffectSpan s, float *results, int from, int to, int w, int step, const TMFunction *f) {
+        auto row = [&](int y) { return results + (size_t)w * 4 * (y - from); };
+        if (to - from <= 2 * step) return false;
+        for (int y = from + 2 * step; y < to; y += step) if (!in_line(row(y - 2 * step), row(y - step), row(y), w * 4)) return false;
+        constexpr int kTried = 16;
+        float tried[kTried * 4];
+        for (int above = from; above + step < to; above += step) for (int k = 1; k < step; k++) {
+            const int y = above + k, x = (int)((uint32_t)y * 2654435761u % (uint32_t)(w - kTried)) & ~7;
+            between(row(y), row(above), row(above + step), (float)k / (float)step, w * 4);
+            TMEffectSpan t = s;
+            t.x += x, t.y = y, t.count = kTried;
+            if (t.colors) t.colors += x * 4;
+            f->effect(&t, tried);
+            for (int i = 0; i < kTried * 4; i++) if (!(std::fabs(tried[i] - row(y)[x * 4 + i]) < 1.f / 255)) return false;
+        }
+        return true;
+    }
     // `at` is where the input is, `r` what is wanted. False if a color didn't fit the format.
     bool run(const SkBitmap &in, SkIPoint at, SkIRect r, SkRect unit, float scale, SkBitmap &out) const {
         const TMTexture layer = texture(in);
@@ -163,8 +222,10 @@ private:
         const bool wide = out.colorType() == kRGBA_F16_SkColorType;
         std::atomic<bool> fits = true;
         const int w = r.width();
+        // Large effects often are soft patterns. Then some of the rows are enough, if what they work on is the same in all rows.
+        const bool smooth = !f->moves && w >= 256 && r.height() >= 256 && (effect_ < 0 || (effect_ == SR_SHADER_COLOR && same_rows(in, at, r)));
         in_bands(r.height(), w, [&](int from, int to) {
-            std::vector<float> colors(w * 4), result(w * 4);
+            std::vector<float> colors(w * 4), results((size_t)w * 4 * (to - from));
             TMEffectSpan s = {};
             // Without a color or layer, the function starts with its own values.
             s.values = shader_->values.data() + (effect_ == SR_SHADER_COLOR || effect_ == SR_SHADER_LAYER ? 0 : 1);
@@ -180,7 +241,8 @@ private:
                 const int red = layer.format == 80 ? 2 : 0;
                 c[0] = p[red] / 255.f, c[1] = p[1] / 255.f, c[2] = p[2 - red] / 255.f, c[3] = p[3] / 255.f;
             };
-            for (int y = from; y < to; y++) {
+            auto work_out = [&](int y) {
+                float *result = &results[(size_t)w * 4 * (y - from)];
                 s.y = y;
                 if (effect_ == SR_SHADER_COLOR) {
                     const int row = y + r.top() - at.y(), first = r.left() - at.x();
@@ -194,7 +256,7 @@ private:
                     }
                     s.colors = colors.data();
                 }
-                f->effect(&s, result.data());
+                f->effect(&s, result);
                 if (f->moves) {
                     for (int x = 0; x < w; x++) {
                         const float px = result[x * 4] * scale + s.layerX - .5f, py = result[x * 4 + 1] * scale + s.layerY - .5f;
@@ -207,11 +269,20 @@ private:
                         for (int i = 0; i < 4; i++) result[x * 4 + i] = (c[0][i] * (1 - fx) + c[1][i] * fx) * (1 - fy) + (c[2][i] * (1 - fx) + c[3][i] * fx) * fy;
                     }
                 }
+            };
+            // Every fourth row first, then every second, then all of them.
+            auto left_out = [&](int y, int step) { return (y - from) % step && y - (y - from) % step + step < to; };
+            for (int step = smooth ? 4 : 1, before = 0; step; before = step, step /= 2) {
+                for (int y = from; y < to; y++) if (!left_out(y, step) && (!before || left_out(y, before))) work_out(y);
+                if (step > 1 && fill_in(s, results.data(), from, to, w, step, f)) break;
+            }
+            for (int y = from; y < to; y++) {
+                const float *result = &results[(size_t)w * 4 * (y - from)];
                 if (wide) {
                     _Float16 *to16 = (_Float16 *)out.getAddr(0, y);
                     for (int i = 0; i < w * 4; i++) to16[i] = (_Float16)(std::isfinite(result[i]) ? std::clamp(result[i], 0.f, i % 4 == 3 ? 1.f : 64.f) : 0);
                 } else {
-                    if (bytes((uint32_t *)out.getAddr(0, y), result.data(), w)) fits = false;
+                    if (bytes((uint32_t *)out.getAddr(0, y), result, w)) fits = false;
                 }
             }
         });
@@ -264,6 +335,10 @@ sk_sp<SkImageFilter> shader_filter(SrShader *s, SrShaderEffect effect, const SkR
     const TMFunction *f = s->function;
     const bool fits = effect == SR_SHADER_COLOR ? !f->takesLayer && !f->moves && f->takesColor : effect == SR_SHADER_DISTORTION ? f->moves && !f->takesLayer : f->takesLayer && !f->moves;
     return fits ? sk_make_sp<ShaderFilter>(s, effect, bounds, reach) : nullptr;
+}
+bool is_shader(const SkImageFilter *f) { return f && f->getTypeName() && !std::strcmp(f->getTypeName(), "SrShaderFilter") && !f->getInput(0); }
+sk_sp<SkImage> shader_applied(const SkImageFilter *f, const SkMatrix &m, const SkImage *image, SkIPoint at, SkIRect seen, SkIPoint *where) {
+    return static_cast<const ShaderFilter *>(f)->applied(image, at, m, seen, where);
 }
 void shader_filter_add(SkImageFilter *f, const SkRect &content) { static_cast<ShaderFilter *>(f)->add(content); }
 sk_sp<SkImageFilter> shader_style(SrShader *s, const SkRect &bounds) {

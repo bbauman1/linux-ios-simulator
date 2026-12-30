@@ -6,7 +6,7 @@ import Foundation
 /// trees. Settings come from the environment, because the arguments belong to the app:
 ///   SIM_FLOW, SIM_SCENARIO (index), SIM_OUT, SIM_SCHEME (light or dark), SIM_ASSETS (an .xcassets
 ///   folder, for apps whose bundle has no compiled Assets.simassets),
-///   SIM_DEVICE (iphone17 or iphone16), SIM_IOS (18 or 27: the look of bars and alerts), SIM_LABEL (app name)
+///   SIM_DEVICE (iphone17 or iphone16, with -landscape for held sideways), SIM_IOS (18 or 27: the look of bars and alerts), SIM_LABEL (app name)
 /// With SIM_FRAME_TIMES set to a number, it times that many frames of scrolling instead.
 /// With SIM_RECORD=60 and SIM_ANIMATION_TIMES=1, it prints how long the frames of each animation take instead of saving them.
 /// Under the viewer, which sets SIMLINK_SOCKET, the app runs live instead. See LiveHost.swift.
@@ -77,7 +77,12 @@ private func isRightToLeft() -> Bool {
     init(makeRootView: @escaping () -> AnyView) {
         self.makeRootView = makeRootView
         isDark = appLook(isDark: environment["SIM_SCHEME"] == "dark")
-        if environment["SIM_DEVICE"] == "iphone16" {
+        let device = environment["SIM_DEVICE"] ?? ""
+        if device == "iphone16-landscape" {
+            (size, insets) = (CGSize(width: 852, height: 393), EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59))
+        } else if device == "iphone17-landscape" {
+            (size, insets) = (CGSize(width: 874, height: 402), EdgeInsets(top: 0, leading: 62, bottom: 20, trailing: 62))
+        } else if device == "iphone16" {
             (size, insets) = (CGSize(width: 393, height: 852), EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0))
         } else {
             (size, insets) = (CGSize(width: 402, height: 874), EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0))
@@ -113,7 +118,8 @@ private func isRightToLeft() -> Bool {
     private func launch() {
         host?.close()
         animator = Animator()
-        let values = launchValues(isDark: isDark)
+        var values = launchValues(isDark: isDark)
+        if size.width > size.height { values.verticalSizeClass = .compact }
         statusBar = StatusBar(size: size, safeTop: insets.top, version: values.systemVersion, isDark: isDark)
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) }, 
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
@@ -226,7 +232,7 @@ private func isRightToLeft() -> Bool {
         update()
         // Endless animations are cut off after one second.
         let start = clock, timing = environment["SIM_ANIMATION_TIMES"] != nil
-        var times: [Double] = []
+        var times: [Double] = [], layout: [Double] = []
         while animator.isAnimating || host.isAdvancing, clock < max(animator.end, start + (animator.isAnimating ? 1 : 0), host.isAdvancing ? start + 5 : 0) {
             let began = ProcessInfo.processInfo.systemUptime
             clock += 1 / rate
@@ -234,6 +240,7 @@ private func isRightToLeft() -> Bool {
             if host.needsUpdate { update() }
             frames += 1
             if timing {
+                layout.append((ProcessInfo.processInfo.systemUptime - began) * 1000)
                 sr_release(UnsafeMutableRawPointer(drawing.image(of: animator.frame(at: clock), size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1), over: statusBar.draw)))
                 times.append((ProcessInfo.processInfo.systemUptime - began) * 1000)
                 continue
@@ -241,8 +248,8 @@ private func isRightToLeft() -> Bool {
             write(animator.frame(at: clock), to: String(format: "frame-%@-%05d", environment["SIM_SCENARIO"] ?? "0", frames))
         }
         if times.count > 5 {
-            let sorted = times.sorted()
-            print(lastStep.padding(toLength: 34, withPad: " ", startingAt: 0), String(format: "%3d frames, median %6.2f ms, 95%% within %6.2f ms", times.count, sorted[times.count / 2], sorted[times.count * 95 / 100]))
+            let sorted = times.sorted(), views = layout.sorted()[layout.count / 2]
+            print(lastStep.padding(toLength: 34, withPad: " ", startingAt: 0), String(format: "%3d frames, median %6.2f ms, 95%% within %6.2f ms, views and layout %6.2f ms", times.count, sorted[times.count / 2], sorted[times.count * 95 / 100], views))
         }
     }
     private func save(_ name: String) {

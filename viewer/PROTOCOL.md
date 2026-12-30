@@ -25,6 +25,7 @@ Positions are screen points from the top left. Frame rectangles are pixels.
 | --- | --- |
 | `hello` | `protocol` (1), `name`, `bundleId`. Must come first. `landscapePhone` and `landscapePad` (optional) are true if the app only runs sideways on those devices, by its Info.plist. |
 | `frame` | `width`, `height` of the whole screen in pixels, and what changed since the last frame: `shift`, `moved` and `rects` (see below). `rect` [x, y, w, h] is around all of it. The payload is the pixels of `rects`, one after the other, as tightly packed, opaque RGBA8. The first frame, and the first after a size change, covers the whole screen. |
+| `turn` | `landscape`. The app wants to be on its side, or upright again, for example for a video. The server answers with its own `turn`. |
 | `reply` | `id` of the request. `error` (a string) if it failed. `tree` for a tree request. |
 
 Scrolling moves most of the screen without changing it, so a frame says so instead
@@ -49,6 +50,7 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `tree` | yes | none |
 | `idle` | yes | none |
 | `appearance` | yes | `dark` |
+| `turn` | yes | `width`, `height`, `scale` and the safe areas of the turned device, and `byApp` if the app asked. The app lays itself out for that size and replies, or replies with an error if it does not turn that way. Frames after the reply have the new size. |
 | `location` | yes | `latitude`, `longitude` |
 | `push` | yes | `payload`: the APNs payload object |
 | `openURL` | yes | `url` |

@@ -57,6 +57,19 @@ SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stri
     if (!px || w <= 0 || h <= 0 || stride < (int64_t)w * 4) return nullptr;
     return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(rgba_info(w, h, premul), px, (size_t)stride)), scale);
 }
+static const sk_sp<SkColorSpace> &display_p3() {
+    static const sk_sp<SkColorSpace> *p3 = new sk_sp<SkColorSpace>(SkColorSpace::MakeRGB(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3));
+    return *p3;
+}
+// Images are kept in sRGB, so that drawing one again and again costs nothing extra.
+static sk_sp<SkImage> in_srgb(sk_sp<SkImage> i) {
+    if (!i || !i->colorSpace() || i->colorSpace()->isSRGB()) return i;
+    SkBitmap b;
+    if (!b.tryAllocPixels(rgba_info(i->width(), i->height()).makeAlphaType(i->isOpaque() ? kOpaque_SkAlphaType : kPremul_SkAlphaType)) || !i->readPixels(nullptr, b.pixmap(), 0, 0)) return i;
+    b.setImmutable();
+    return b.asImage();
+}
+SrImage *sr_image_copy_from_display_p3(const SrImage *i) { return i ? wrap_image(in_srgb(i->image->reinterpretColorSpace(display_p3())), i->scale) : nullptr; }
 SrImage *sr_image_copy_with_scale(const SrImage *i, double scale) { return i ? wrap_image(i->image, scale) : nullptr; }
 std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     if (!data || !length) return nullptr;
@@ -563,11 +576,19 @@ void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const do
     float sy[4] = {src.fTop, (float)(src.fTop + t * scale), (float)(src.fBottom - b * scale), src.fBottom};
     float dx[4] = {dst.fLeft, (float)(dst.fLeft + l * fx), (float)(dst.fRight - r * fx), dst.fRight};
     float dy[4] = {dst.fTop, (float)(dst.fTop + t * fy), (float)(dst.fBottom - b * fy), dst.fBottom};
+    // Caps that leave nothing between them, as in a picture one point wide: the pixel where they meet stretches.
+    auto between = [](float *v, float *mid) {
+        v[1] = std::min(v[1], v[3]), v[2] = std::max(v[2], v[0]);
+        mid[0] = v[1], mid[1] = v[2];
+        if (mid[1] <= mid[0]) mid[0] = std::clamp(std::floor(v[1]), v[0], std::max(v[0], v[3] - 1)), mid[1] = std::min(mid[0] + 1, v[3]);
+    };
+    float mx[2], my[2];
+    between(sx, mx), between(sy, my);
     SkPaint p = paint;
     p.setAntiAlias(false);  // antialiased inner edges would leave seams
     if (l + t + r + b == 0 && !tiled && src == SkRect::Make(img->bounds())) { draw_image(canvas, img, dst, smp, p, in_pixels); return; }
     for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
-        SkRect s = {sx[x], sy[y], sx[x + 1], sy[y + 1]}, d = {dx[x], dy[y], dx[x + 1], dy[y + 1]};
+        SkRect s = {x == 1 ? mx[0] : sx[x], y == 1 ? my[0] : sy[y], x == 1 ? mx[1] : sx[x + 1], y == 1 ? my[1] : sy[y + 1]}, d = {dx[x], dy[y], dx[x + 1], dy[y + 1]};
         if (s.isEmpty() || d.isEmpty()) continue;
         // A repeated piece keeps its size along the axis that would stretch.
         float w = tiled && x == 1 ? s.width() / (float)scale : d.width(), h = tiled && y == 1 ? s.height() / (float)scale : d.height();
@@ -778,7 +799,8 @@ SrContext *sr_context_create_bitmap(int32_t w, int32_t h, double scale) { return
 SrContext *sr_context_create_bitmap_on(void *pixels, int32_t w, int32_t h, int64_t stride, SrPixelFormat format, double scale) {
     if (!pixels || w <= 0 || h <= 0 || w > 32767 || h > 32767) return nullptr;
     SkColorType type; SkAlphaType alpha = kPremul_SkAlphaType;
-    switch (format) {
+    const bool p3 = format & SR_PIXELS_DISPLAY_P3;
+    switch ((int)format & ~SR_PIXELS_DISPLAY_P3) {
     case SR_PIXELS_RGBA: type = kRGBA_8888_SkColorType; break;
     case SR_PIXELS_RGBX: type = kRGB_888x_SkColorType; alpha = kOpaque_SkAlphaType; break;
     // Skia has no BGRX. Marked opaque, BGRA is drawn the same way.
@@ -788,14 +810,14 @@ SrContext *sr_context_create_bitmap_on(void *pixels, int32_t w, int32_t h, int64
     case SR_PIXELS_GRAY: type = kGray_8_SkColorType; alpha = kOpaque_SkAlphaType; break;
     default: return nullptr;
     }
-    auto info = SkImageInfo::Make(w, h, type, alpha, SkColorSpace::MakeSRGB());
+    auto info = SkImageInfo::Make(w, h, type, alpha, p3 ? display_p3() : SkColorSpace::MakeSRGB());
     if (stride < (int64_t)info.minRowBytes()) return nullptr;
     SkSurfaceProps props(0, kUnknown_SkPixelGeometry, 0.0f, 1.0f);
     return context_on(SkSurfaces::WrapPixels(info, pixels, (size_t)stride, &props), scale, false);
 }
 SrImage *sr_context_copy_image(SrContext *c) {
     if (c && c->frame) c->frame->flush();
-    return c && c->surface ? wrap_image(c->surface->makeImageSnapshot(), c->scale) : nullptr;
+    return c && c->surface ? wrap_image(in_srgb(c->surface->makeImageSnapshot()), c->scale) : nullptr;
 }
 
 void sr_context_save(SrContext *c) { NEED_CANVAS(); c->canvas->save(); c->stack.push_back(SrContext::State(c->s())); }

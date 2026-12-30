@@ -52,14 +52,21 @@ VNBarcodeSymbology const VNBarcodeSymbologyPDF417 = @"VNBarcodeSymbologyPDF417",
 @end
 @implementation CMMotionActivity
 @end
+@implementation CMGyroData
+@end
 @implementation CMMotionManager
 - (void)startAccelerometerUpdates {}
 - (void)startAccelerometerUpdatesToQueue:(NSOperationQueue *)q withHandler:(CMAccelerometerHandler)h {}
 - (void)stopAccelerometerUpdates {}
 - (void)startDeviceMotionUpdates {}
+- (void)startDeviceMotionUpdatesUsingReferenceFrame:(CMAttitudeReferenceFrame)f {}
 - (void)startDeviceMotionUpdatesToQueue:(NSOperationQueue *)q withHandler:(CMDeviceMotionHandler)h {}
 - (void)startDeviceMotionUpdatesUsingReferenceFrame:(CMAttitudeReferenceFrame)f toQueue:(NSOperationQueue *)q withHandler:(CMDeviceMotionHandler)h {}
 - (void)stopDeviceMotionUpdates {}
++ (CMAttitudeReferenceFrame)availableAttitudeReferenceFrames { return 0; }
+- (void)startGyroUpdates {}
+- (void)startGyroUpdatesToQueue:(NSOperationQueue *)q withHandler:(CMGyroHandler)h {}
+- (void)stopGyroUpdates {}
 @end
 @implementation CMMotionActivityManager
 + (BOOL)isActivityAvailable { return NO; }
@@ -86,6 +93,20 @@ VNBarcodeSymbology const VNBarcodeSymbologyPDF417 = @"VNBarcodeSymbologyPDF417",
 @implementation MPVolumeView
 @end
 
+OSStatus VTCompressionSessionCreate(CFAllocatorRef a, int32_t w, int32_t h, CMVideoCodecType c, CFDictionaryRef s, CFDictionaryRef i, CFAllocatorRef d, VTCompressionOutputCallback f, void *r, VTCompressionSessionRef *out) {
+  *out = NULL;
+  return kVTCouldNotFindVideoEncoderErr;
+}
+void VTCompressionSessionInvalidate(VTCompressionSessionRef s) {}
+OSStatus VTCompressionSessionPrepareToEncodeFrames(VTCompressionSessionRef s) { return kVTInvalidSessionErr; }
+CVPixelBufferPoolRef VTCompressionSessionGetPixelBufferPool(VTCompressionSessionRef s) { return NULL; }
+OSStatus VTSessionSetProperty(CFTypeRef s, CFStringRef k, CFTypeRef v) { return kVTInvalidSessionErr; }
+OSStatus VTCompressionSessionEncodeFrameWithOutputHandler(VTCompressionSessionRef s, CVImageBufferRef b, CMTime t, CMTime d, CFDictionaryRef p, VTEncodeInfoFlags *f, VTCompressionOutputHandler h) { return kVTInvalidSessionErr; }
+OSStatus VTCompressionSessionCompleteFrames(VTCompressionSessionRef s, CMTime t) { return kVTInvalidSessionErr; }
+#define V(name) const CFStringRef kVTCompressionPropertyKey_##name = (__bridge CFStringRef)@#name;
+V(RealTime) V(ExpectedFrameRate) V(MaxKeyFrameInterval) V(AverageBitRate) V(ProfileLevel) V(H264EntropyMode)
+#undef V
+OSStatus VTCopySupportedPropertyDictionaryForEncoder(int32_t w, int32_t h, CMVideoCodecType c, CFDictionaryRef s, CFStringRef *i, CFDictionaryRef *o) { return kVTCouldNotFindVideoEncoderErr; }
 const CFStringRef kVTProfileLevel_HEVC_Main_AutoLevel = (__bridge CFStringRef) @"HEVC_Main_AutoLevel", kVTProfileLevel_H264_High_AutoLevel = (__bridge CFStringRef) @"H264_High_AutoLevel",
                   kVTProfileLevel_H264_Main_AutoLevel = (__bridge CFStringRef) @"H264_Main_AutoLevel";
 

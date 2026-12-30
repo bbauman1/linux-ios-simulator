@@ -48,6 +48,9 @@ import Foundation
     private var root: RootNode!
     private(set) var editing: TextEditing!
     private var drawn = DrawnContent()
+    var isMoving: Bool { drawn.isMoving }
+    /// Counts layouts, of which one drawing can take several.
+    private(set) var layoutCount = 0
     func mayLeaveOut(_ cell: Int) -> Bool { drawn.mayLeaveOut(cell) }
     func drew(_ cell: Int) { drawn.drew(cell) }
     func drew(_ node: any DrawnNode) { if drawn.drew(node) { scheduleAfterLayout { [weak node] in node?.appear() } } }
@@ -176,6 +179,8 @@ import Foundation
         noteAnimation()
         requestUpdate()
     }
+    /// Asks for another layout from inside one, because sizes turned out to be others than assumed.
+    func measureAgain() { needsLayout = true }
     private func noteAnimation() {
         if let animation = Transaction.current.animation, !Transaction.current.disablesAnimations { pendingAnimation = animation }
     }
@@ -251,6 +256,7 @@ import Foundation
     }
     private func layout() {
         needsLayout = false
+        layoutCount += 1
         let window = CGRect(origin: .zero, size: size)
         let isRTL = environment.layoutDirection == .rightToLeft
         let safe = CGRect(x: isRTL ? safeAreaInsets.trailing : safeAreaInsets.leading, y: safeAreaInsets.top,
