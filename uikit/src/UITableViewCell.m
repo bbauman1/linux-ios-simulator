@@ -21,7 +21,11 @@ CGFloat SIMFitHeight(UIView *v, CGFloat w) {
 static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 static CGFloat Margin(void) { return Now() ? 16 : 20; }  // of the text; separators and accessories always use 20
 // Extra space above and below a grouped header's text at the accessibility sizes: measured at the second one, scaled for the rest.
-static UIEdgeInsets HeaderExtra(UIFont *f) { CGFloat k = SIMAccessibilitySizes() && !Now() ? (f.pointSize - 13) / 14 : 0; return UIEdgeInsetsMake(24.75 * k, 0, 4.35 * k, 0); }
+static UIEdgeInsets HeaderExtra(UIFont *f) {
+  if (!SIMAccessibilitySizes()) return UIEdgeInsetsZero;
+  CGFloat k = Now() ? (f.pointSize - 17) / 16 : (f.pointSize - 13) / 14;
+  return Now() ? UIEdgeInsetsMake(21 * k, 0, 4.67 * k, 0) : UIEdgeInsetsMake(24.75 * k, 0, 4.35 * k, 0);
+}
 static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1 : 1 / UIScreen.mainScreen.scale; }
 
 // What a cell draws behind its content.

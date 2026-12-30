@@ -308,6 +308,21 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   v.simCollection = self;
   return v;
 }
+// On iOS 27 a pinned header with the system background lets 7% of the colours behind it through, blurred. Measured on
+// test-apps/13-grids-uikit; only that background was captured, so others stay as the app sets them.
+static void Veil(UICollectionReusableView *v, BOOL pinned) {
+  pinned = pinned && SIMSystemVersion() >= 26 && [v.backgroundColor isEqual:UIColor.systemBackgroundColor];
+  NSInteger veil = !pinned ? 0 : v.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? 2 : 1;
+  if (veil == v.simVeil) return;
+  v.simVeil = veil;
+  SrMaterial m = {0};
+  if (veil) {
+    m.blur_radius = 45; m.chroma = 0.07;
+    for (int i = 0; i < 9; i++) m.curve[i] = (veil == 2 ? 0.117 : 0.93) + 0.07 * i / 8;
+  }
+  sr_layer_set(v.layer.srLayer, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
+  v.simSheer = veil ? 1 : 0;
+}
 - (void)simApply:(UICollectionViewLayoutAttributes *)a to:(UICollectionReusableView *)v {
   CGPoint c = a.center;
   if (a.simScroller >= 0) { CGPoint o = _scrollers[@(a.simScroller)].simInfo->_frame.origin; c.x -= o.x; c.y -= o.y; }
@@ -322,6 +337,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   SIMListRow r = a.simRow;
   if (r.on) { v.simSeparator = a.simSeparator; v.simRow = r; }
   [v applyLayoutAttributes:a];
+  Veil(v, a.simPinned);
 }
 - (void)simSizeContent {
   UICollectionViewLayout *l = _collectionViewLayout;

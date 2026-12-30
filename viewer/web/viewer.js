@@ -1,3 +1,5 @@
+import { unpackRows } from "./pixels.js";
+
 const $ = (id) => document.getElementById(id);
 const token = new URLSearchParams(location.hash.slice(1)).get("token");
 const canvas = $("canvas");
@@ -117,10 +119,19 @@ async function drawFrame(buffer) {
     canvas.height = height;
     context.imageSmoothingEnabled = false; // a new size resets it
   }
-  steps.forEach(({ shift, moved, rects }, i) => {
+  steps.forEach(({ shift, moved, rects, packed }, i) => {
     // Scrolled parts are on the canvas already, some rows away.
     for (const [x, y, w, h] of moved) context.drawImage(canvas, x, y + shift, w, h, x, y, w, h);
     let at = 0;
+    if (packed) {
+      const words = new Uint32Array(pixels[i]);
+      for (const [x, y, w, h] of rects) {
+        const image = new ImageData(w, h);
+        at = unpackRows(words, at, new Uint32Array(image.data.buffer), 0, w, w, h);
+        context.putImageData(image, x, y);
+      }
+      return;
+    }
     for (const [x, y, w, h] of rects) {
       context.putImageData(new ImageData(new Uint8ClampedArray(pixels[i], at, w * h * 4), w, h), x, y);
       at += w * h * 4;

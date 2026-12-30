@@ -45,6 +45,17 @@ struct Page: Equatable, Transferable {
         same(r5, "plain", "from a plain provider")
         let r6 = try await Note(importing: Note(title: "A").exported(as: .json), contentType: .json)
         same(r6, Note(title: "A"), "data and back")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let first = try await Note(title: "A").export(to: folder), second = try await Note(title: "B").export(to: folder)
+        same([first, second].map(\.pathExtension), ["json", "json"], "files get the ending of their type")
+        same(first == second, false, "a taken name is not used again")
+        let r7 = try await Note(importing: second, contentType: nil)
+        same(r7, Note(title: "B"), "read from a file")
+        nonisolated(unsafe) var place: URL?
+        let r8 = try await Note(title: "C").withExportedFile(contentType: .json) { place = $0; return try Data(contentsOf: $0).count }
+        same(r8 > 0 && !FileManager.default.fileExists(atPath: place!.path), true, "a file for a moment")
         finish("CoreTransferable")
     }
 }
