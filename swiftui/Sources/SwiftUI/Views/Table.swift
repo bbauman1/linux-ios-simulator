@@ -129,7 +129,7 @@ public struct _TableColumns<RowValue: Identifiable, Sort: SortComparator>: Table
 @MainActor @preconcurrency @resultBuilder public struct TableColumnBuilder<RowValue: Identifiable, Sort: SortComparator> {
     public typealias Columns = _TableColumns<RowValue, Sort>
     public static func buildExpression<Content: View, Label: View>(_ column: TableColumn<RowValue, Sort, Content, Label>) -> Columns { .init(_columns: column._columns) }
-    public static func buildExpression<Content: View, Label: View>(_ column: TableColumn<RowValue, Never, Content, Label>) -> Columns where Sort: SortComparator { .init(_columns: column._columns) }
+    @_disfavoredOverload public static func buildExpression<Content: View, Label: View>(_ column: TableColumn<RowValue, Never, Content, Label>) -> Columns where Sort: SortComparator { .init(_columns: column._columns) }
     @_disfavoredOverload public static func buildExpression<C: TableColumnContent>(_ columns: C) -> Columns where C.TableRowValue == RowValue { .init(_columns: columns._columns) }
     public static func buildBlock(_ parts: Columns...) -> Columns { .init(_columns: parts.flatMap(\._columns)) }
     public static func buildOptional(_ part: Columns?) -> Columns { part ?? .init(_columns: []) }

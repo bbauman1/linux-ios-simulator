@@ -16,8 +16,8 @@ extension ShapeStyle {
     public func blendMode(_ mode: BlendMode) -> some ShapeStyle { _EffectShapeStyle(base: self, blendMode: mode) }
 }
 extension ShapeStyle where Self == AnyShapeStyle {
-    public static func shadow(_ style: ShadowStyle) -> some ShapeStyle { _EffectShapeStyle(base: ForegroundStyle(), shadow: style) }
-    public static func blendMode(_ mode: BlendMode) -> some ShapeStyle { _EffectShapeStyle(base: ForegroundStyle(), blendMode: mode) }
+    public static func shadow(_ style: ShadowStyle) -> AnyShapeStyle { AnyShapeStyle(_EffectShapeStyle(base: ForegroundStyle(), shadow: style)) }
+    public static func blendMode(_ mode: BlendMode) -> AnyShapeStyle { AnyShapeStyle(_EffectShapeStyle(base: ForegroundStyle(), blendMode: mode)) }
 }
 public struct _EffectShapeStyle<Base: ShapeStyle>: PaintableStyle {
     let base: Base

@@ -11,6 +11,7 @@ import Testing
         #expect(all(Circle().fill(.blue.shadow(drop))).compactMap(\.shadow).map(\.radius) == [4])
         #expect(all(Text("a").foregroundStyle(.blue.shadow(drop))).compactMap(\.shadow).map(\.offset.height) == [2])
         #expect(all(Text("a").background(.background.shadow(drop), in: Capsule())).compactMap(\.shadow).count == 1)
+        #expect(all(Text("a").background(.shadow(drop), in: Capsule())).compactMap(\.shadow).count == 1)
         #expect(all(VStack { Text("a"); Image(systemName: "star") }.foregroundStyle(.primary.shadow(drop).shadow(.drop(radius: 1)))).compactMap(\.shadow).count == 4)
         #expect(all(Circle().fill(.regularMaterial.blendMode(.multiply))).compactMap(\.blendMode) == [.multiply])
     }
