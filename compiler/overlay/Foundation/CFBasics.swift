@@ -18,3 +18,23 @@ public func CFUUIDGetTypeID() -> CFTypeID { 38 }
 public func CFArrayGetValueAtIndex(_ array: CFArray!, _ index: CFIndex) -> UnsafeRawPointer! {
   UnsafeRawPointer(Unmanaged.passUnretained(array.object(at: index) as AnyObject).toOpaque())
 }
+
+public func CFDataCreate(_ allocator: CFAllocator!, _ bytes: UnsafePointer<UInt8>!, _ length: CFIndex) -> CFData! { NSData(bytes: bytes, length: length) }
+public func CFDataCreateCopy(_ allocator: CFAllocator!, _ data: CFData!) -> CFData! { (data.copy() as! NSData) }
+public func CFDataCreateMutableCopy(_ allocator: CFAllocator!, _ capacity: CFIndex, _ data: CFData!) -> CFMutableData! { (data.mutableCopy() as! NSMutableData) }
+public func CFDataGetBytes(_ data: CFData!, _ range: CFRange, _ buffer: UnsafeMutablePointer<UInt8>!) {
+  data.getBytes(buffer, range: NSRange(location: range.location, length: range.length))
+}
+/// The pointer is valid as long as `data` is alive and its length stays.
+public func CFDataGetMutableBytePtr(_ data: CFMutableData!) -> UnsafeMutablePointer<UInt8>! {
+  (data.mutableBytes as UnsafeMutableRawPointer?)?.assumingMemoryBound(to: UInt8.self)
+}
+public func CFDataSetLength(_ data: CFMutableData!, _ length: CFIndex) { data.length = length }
+public func CFDataIncreaseLength(_ data: CFMutableData!, _ extra: CFIndex) { data.increaseLength(by: extra) }
+public func CFDataAppendBytes(_ data: CFMutableData!, _ bytes: UnsafePointer<UInt8>!, _ length: CFIndex) { data.append(bytes, length: length) }
+public func CFDataReplaceBytes(_ data: CFMutableData!, _ range: CFRange, _ bytes: UnsafePointer<UInt8>!, _ length: CFIndex) {
+  data.replaceBytes(in: NSRange(location: range.location, length: range.length), withBytes: bytes, length: length)
+}
+public func CFDataDeleteBytes(_ data: CFMutableData!, _ range: CFRange) {
+  data.replaceBytes(in: NSRange(location: range.location, length: range.length), withBytes: nil, length: 0)
+}
