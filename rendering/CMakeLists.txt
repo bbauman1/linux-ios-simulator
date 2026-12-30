@@ -45,6 +45,8 @@ if(NOT have STREQUAL CJK_SHA256)
     message(WARNING "Could not download Noto Sans CJK (${status}). Chinese, Japanese and Korean text will have two weights.")
   endif()
 endif()
+# The rounded system font: Inter with rounded stroke ends (see scripts/make-rounded-fonts.py).
+file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/fonts/" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/fonts" FILES_MATCHING PATTERN "*.ttf" PATTERN "*.txt")
 target_compile_definitions(simrender PRIVATE SR_FONTS="${CMAKE_CURRENT_BINARY_DIR}/fonts")
 target_include_directories(simrender PUBLIC include PRIVATE "${SKIA_DIR}")
 # Square roots that may set errno keep loops from using vector instructions.
