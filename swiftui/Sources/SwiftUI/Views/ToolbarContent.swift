@@ -125,10 +125,3 @@ extension View {
             }
     }
 }
-
-/// Whether a menu closes when one of its actions is chosen.
-public struct MenuActionDismissBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled") }
-extension View {
-    /// Accepted, but menus always close here.
-    nonisolated public func menuActionDismissBehavior(_ behavior: MenuActionDismissBehavior) -> some View { self }
-}

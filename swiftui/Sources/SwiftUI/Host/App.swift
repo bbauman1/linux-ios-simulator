@@ -94,13 +94,3 @@ struct AppView<A: App>: View {
         print(String(decoding: (try? encoder.encode(host.accessibilityTree())) ?? Data(), as: UTF8.self))
     }
 }
-
-/// Work that the system starts while an app is in the background. Nothing here starts any.
-public struct BackgroundTask<Request, Response> { init() {} }
-extension BackgroundTask where Request == Void, Response == Void {
-    public static func appRefresh(_ identifier: String) -> Self { .init() }
-}
-extension BackgroundTask where Request == String, Response == Void { public static var urlSession: Self { .init() } }
-extension Scene {
-    nonisolated public func backgroundTask<D: Sendable, R: Sendable>(_ task: BackgroundTask<D, R>, action: @escaping @Sendable (D) async -> R) -> some Scene { self }
-}
