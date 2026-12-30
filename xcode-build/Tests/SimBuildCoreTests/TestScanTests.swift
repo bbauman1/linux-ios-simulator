@@ -77,4 +77,20 @@ import Testing
         #expect(try run("--filter", "NoSuchTest").status != 0)
         #expect(try runProcess(["env", "SAMPLER_FAIL=1", tool, "test", fixture, "-o", output]).status == 1)
     }
+
+    @Test func uiTestsHaveTheirOwnRunner() {
+        let tests = [TestScan.Case(name: "FormTests", methods: [.init(name: "testTyping", isAsync: false)])]
+        let ui = TestScan.runner(tests, usesSwiftTesting: false, ui: true), unit = TestScan.runner(tests, usesSwiftTesting: false)
+        #expect(ui.contains("typealias XCTestCase = XCUITestCase") && ui.contains("exit(XCUITestRunner.run(tests))"))
+        #expect(!unit.contains("XCUI"))
+    }
+
+    @Test func uiTestsStartTheAppTheyName() throws {
+        let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../test-apps/ui-tests").standardizedFileURL.path
+        let graph = try Workspace.load(project, options: LoadOptions(locations: BuildLocations(root: NSTemporaryDirectory() + "ui-tests"), readPackages: false))
+        for name in ["UIKitApp", "SwiftUIApp"] {
+            let tests = try graph.target(named: name + "UITests")
+            #expect(tests.kind == .uiTestBundle && graph.testedApp(of: tests)?.name == name)
+        }
+    }
 }

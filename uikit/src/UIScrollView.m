@@ -41,6 +41,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGPoint _dragStart;
   int _lock;  // 1: horizontal only, 2: vertical only
   CALayer *_bars[2];
+  UIView *_barViews[2];  // not in subviews; some apps ask for them by the names below
   double _barsUntil;
   BOOL _seenWindow;
   CGFloat _pinchFrom;
@@ -66,7 +67,9 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
     _panGestureRecognizer = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(simPan:)];
     [self addGestureRecognizer:_panGestureRecognizer];
     for (int i = 0; i < 2; i++) {
-      CALayer *l = [CALayer layer];
+      _barViews[i] = [[UIView alloc] initWithFrame:CGRectZero];
+      _barViews[i].userInteractionEnabled = NO;
+      CALayer *l = _barViews[i].layer;
       l.simFollowsViews = l.simInternal = YES;
       l.backgroundColor = [UIColor colorWithWhite:0 alpha:0.35].CGColor;
       l.cornerRadius = 1.5;
@@ -82,6 +85,15 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 #pragma mark Geometry
 - (CGPoint)contentOffset { return self.bounds.origin; }
 - (void)setContentOffset:(CGPoint)o { [self simStop]; [self simMoveTo:o]; }
+// Fingers, their momentum and animations move the content by whole pixels, so what was drawn for it stays sharp. Where they end is exact.
+- (void)simGlideTo:(CGPoint)o {
+  CGPoint was = self.contentOffset, lo = self.simMin, hi = self.simMax;
+  CGFloat scale = self.window.screen.scale ?: UIScreen.mainScreen.scale;
+  CGFloat (^whole)(CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) = ^(CGFloat x, CGFloat was, CGFloat lo, CGFloat hi, CGFloat end) {
+    return x == was || x == lo || x == hi || x == end ? x : round(x * scale) / scale;
+  };
+  [self simMoveTo:CGPointMake(whole(o.x, was.x, lo.x, hi.x, _axis[0].target), whole(o.y, was.y, lo.y, hi.y, _axis[1].target))];
+}
 - (void)simMoveTo:(CGPoint)o {
   CGRect b = self.bounds;
   if (CGPointEqualToPoint(b.origin, o)) return;
@@ -244,7 +256,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGSize s = self.bounds.size;
   if (_lock != 2 && [self simCanScroll:0]) o.x = [self simBand:_dragStart.x - t.x lo:lo.x hi:hi.x view:s.width];
   if (_lock != 1 && [self simCanScroll:1]) o.y = [self simBand:_dragStart.y - t.y lo:lo.y hi:hi.y view:s.height];
-  [self simMoveTo:o];
+  [self simGlideTo:o];
   [_simRefresh simDragged];
 }
 - (void)simKeepPlace:(void (^)(void))change {
@@ -357,7 +369,8 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (_animating) {
     double p = MIN(1, (now - _animStart) / 0.3), e = p * p * (3 - 2 * p);
     if (p >= 1) _animating = NO;
-    [self simMoveTo:p >= 1 ? _animTo : CGPointMake(_animFrom.x + (_animTo.x - _animFrom.x) * e, _animFrom.y + (_animTo.y - _animFrom.y) * e)];
+    if (p >= 1) [self simMoveTo:_animTo];
+    else [self simGlideTo:CGPointMake(_animFrom.x + (_animTo.x - _animFrom.x) * e, _animFrom.y + (_animTo.y - _animFrom.y) * e)];
     if (p >= 1) {
       id<UIScrollViewDelegate> d = self.delegate;
       if ([d respondsToSelector:@selector(scrollViewDidEndScrollingAnimation:)]) [d scrollViewDidEndScrollingAnimation:self];
@@ -367,7 +380,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
     if (_axis[0].active) o.x = [self simStep:0 at:now lo:lo.x hi:hi.x];
     if (_axis[1].active) o.y = [self simStep:1 at:now lo:lo.y hi:hi.y];
     BOOL done = !_axis[0].active && !_axis[1].active;
-    [self simMoveTo:o];
+    [self simGlideTo:o];
     if (done && _decelerating) [self simEndDecelerating];
   }
   if (_barsUntil && !_dragging && !_decelerating && !_animating && now >= _barsUntil) {
@@ -477,6 +490,9 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 
 #pragma mark Indicators
+
+- (UIView *)_horizontalScrollIndicator { return _barViews[0]; }
+- (UIView *)_verticalScrollIndicator { return _barViews[1]; }
 - (void)adjustedContentInsetDidChange {}
 - (UIEdgeInsets)scrollIndicatorInsets { return _verticalScrollIndicatorInsets; }
 - (void)setScrollIndicatorInsets:(UIEdgeInsets)i { _verticalScrollIndicatorInsets = _horizontalScrollIndicatorInsets = i; [self simPlaceBars]; }

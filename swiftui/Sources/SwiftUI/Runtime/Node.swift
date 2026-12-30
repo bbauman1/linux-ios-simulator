@@ -80,6 +80,7 @@ class Node {
     /// contributes one item per child, an `EmptyView` none.
     final var items: [LayoutItem] {
         if let itemCache { return itemCache }
+        if readsAllItems { for child in children { _ = child.items } }
         let items = makeItems()
         itemCache = items
         return items
@@ -93,6 +94,9 @@ class Node {
             node = current.parent
         }
     }
+    /// Whether `makeItems` always asks every child. They are then made before it runs, so that what it keeps on the stack, such as
+    /// a copy of the view, isn't there once for each level of the tree.
+    var readsAllItems: Bool { false }
     func makeItems() -> [LayoutItem] { children.flatMap(\.items) }
 
     /// The node's content as one item, for places that hold a single view.
@@ -120,6 +124,10 @@ class Node {
     /// Identifies the versions of everything that contributes to a preference.
     func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] { children.flatMap { $0.preferenceRevisions(key) } }
 }
+
+/// Works out a view in a stack frame of its own. A view value holds all the views in it and can take many kilobytes, and a node
+/// updates the ones below it before it returns. What it keeps on the stack meanwhile is there once for each level of the tree.
+@MainActor @inline(never) func apart<R>(_ work: () -> R) -> R { work() }
 
 @MainActor
 func makeNode(for view: any View, _ context: NodeContext) -> Node {
@@ -207,6 +215,10 @@ final class CompositeNode<V: View>: EvaluatingNode {
     override var children: [Node] { child.map { [$0] } ?? [] }
 
     override func update(_ view: any View, _ env: EnvironmentValues) {
+        if let content = apart({ take(view, env) }) { child = reconcile(child, content, env) }
+    }
+    /// The content if it, or what is around it, is new.
+    private func take(_ view: any View, _ env: EnvironmentValues) -> (any View)? {
         let new = view as! V
         let old = self.view as! V?
         let environmentChanged = env.id != self.env.id
@@ -221,13 +233,13 @@ final class CompositeNode<V: View>: EvaluatingNode {
             if animated != nil { host.play(self) }
         }
         if changed || needsEvaluation || (environmentChanged && properties.environmentChanged(env)) {
-            reevaluate()
-        } else if environmentChanged, let content {
-            child = reconcile(child, content, env)
+            return makeContent()
         }
+        return environmentChanged ? content : nil
     }
 
-    override func reevaluate() {
+    override func reevaluate() { child = reconcile(child, apart { makeContent() }, env) }
+    private func makeContent() -> any View {
         var view = self.view as! V
         if let animated {
             let value = animated.current(Self.animatable(view))
@@ -238,7 +250,7 @@ final class CompositeNode<V: View>: EvaluatingNode {
         host.bodyCounts[ObjectIdentifier(V.self), default: 0] += 1
         let content = evaluate { view.body }
         self.content = content
-        child = reconcile(child, content, env)
+        return content
     }
 
     override func startAnimation(at time: Double) { animated?.start(at: time) }
