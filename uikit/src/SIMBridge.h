@@ -53,6 +53,10 @@ extern CGTextDrawingMode SIMTextMode(CGContextRef _Nonnull c);
 - (void)releasePendingFinished:(BOOL)finished;
 @end
 
+/// Stacks that each thread has for itself, so that pictures can be drawn in the background.
+typedef NS_ENUM(int, SIMStackKind) { SIMStackContexts, SIMStackImageContexts, SIMStackAnimations, SIMStackTransactions, SIMStackTraits, SIMStackCount };
+extern NSMutableArray *_Nonnull SIMThreadStack(SIMStackKind kind);
+
 /// The media clock. Real time by default; a test host can take it over.
 extern double SIMNow(void);
 extern void SIMSetClockOverride(double t);  // NAN returns to real time

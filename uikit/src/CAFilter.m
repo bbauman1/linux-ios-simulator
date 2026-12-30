@@ -46,6 +46,19 @@
 - (void)simInsert:(CALayer *)l at:(NSUInteger)i { [super simInsert:l at:i]; [self simHideSources]; }
 @end
 
+// Colour filters work in the order they are listed: m = then after m. Both are 4 x 5, by rows.
+static void Then(double m[20], const double then[20]) {
+  double out[20];
+  for (int r = 0; r < 4; r++) for (int c = 0; c < 5; c++) {
+    double v = c == 4 ? then[r * 5 + 4] : 0;
+    for (int k = 0; k < 4; k++) v += then[r * 5 + k] * m[k * 5 + c];
+    out[r * 5 + c] = v;
+  }
+  memcpy(m, out, sizeof out);
+}
+// The weights of red, green and blue in how bright a colour looks.
+static const double kRed = 0.2126, kGreen = 0.7152, kBlue = 0.0722;
+
 void SIMApplyFilters(CALayer *layer, NSArray *filters) {
   static const double kIdentity[20] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0};
   BOOL backdrop = [layer isKindOfClass:[CABackdropLayer class]];
@@ -57,11 +70,16 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters) {
     NSString *source = [f valueForKey:@"inputSourceSublayerName"];
     if (source) [sources addObject:source];
     if ([f.type isEqualToString:@"gaussianBlur"]) blur = [[f valueForKey:@"inputRadius"] doubleValue];
-    else if ([f.type isEqualToString:@"colorSaturate"]) saturation = [[f valueForKey:@"inputAmount"] doubleValue];
+    else if ([f.type isEqualToString:@"colorSaturate"]) {
+      double s = saturation = [[f valueForKey:@"inputAmount"] doubleValue], n = 1 - s;
+      Then(matrix, (double[20]){n * kRed + s, n * kGreen, n * kBlue, 0, 0, n * kRed, n * kGreen + s, n * kBlue, 0, 0, n * kRed, n * kGreen, n * kBlue + s, 0, 0, 0, 0, 0, 1, 0});
+    }
+    else if ([f.type isEqualToString:@"luminanceToAlpha"]) Then(matrix, (double[20]){[15] = kRed, [16] = kGreen, [17] = kBlue});  // for masks: white shows, black hides
+    else if ([f.type isEqualToString:@"colorInvert"]) Then(matrix, (double[20]){[0] = -1, [4] = 1, [6] = -1, [9] = 1, [12] = -1, [14] = 1, [18] = 1});
     else if ([f.type isEqualToString:@"colorMatrix"]) {
       NSValue *v = [f valueForKey:@"inputColorMatrix"]; NSUInteger size = 0;
       if ([v isKindOfClass:[NSValue class]]) NSGetSizeAndAlignment(v.objCType, &size, NULL);
-      if (size == 20 * sizeof(float)) { float m[20]; [v getValue:m]; for (int i = 0; i < 20; i++) matrix[i] = m[i]; }
+      if (size == 20 * sizeof(float)) { float m[20]; double d[20]; [v getValue:m]; for (int i = 0; i < 20; i++) d[i] = m[i]; Then(matrix, d); }
     }
   }
   sr_layer_set_number(layer.srLayer, backdrop ? SR_BACKDROP_BLUR_RADIUS : SR_BLUR_RADIUS, blur);

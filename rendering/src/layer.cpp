@@ -37,6 +37,7 @@ const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
         set(SR_CONTENTS_RECT, kUnit);
         set(SR_CONTENTS_CENTER, kUnit);
         set(SR_CONTENTS_TINT, kClear);
+        set(SR_CONTENTS_MULTIPLY, {1, 1, 1, 1});
         set(SR_COLOR_MATRIX, {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0});
         set(SR_GRADIENT_START, {0.5, 0});
         set(SR_GRADIENT_END, {0.5, 1});
@@ -214,10 +215,13 @@ struct Renderer {
         paint.setAntiAlias(true);
         paint.setAlphaf(alpha);
         if (!clear(tint)) paint.setColorFilter(tint_filter(sk(tint)));
+        SrColor times = p.color(SR_CONTENTS_MULTIPLY);
+        bool multiplied = times.r != 1 || times.g != 1 || times.b != 1 || times.a != 1;
+        if (multiplied) paint.setColorFilter(SkColorFilters::Blend(sk(times), nullptr, SkBlendMode::kModulate)->makeComposed(paint.refColorFilter()));
         if (l->picture) {
             canvas->save();
             canvas->clipRect(p.bounds(), true);
-            if (alpha < 1 || !clear(tint) || l->picture->erases) {
+            if (alpha < 1 || !clear(tint) || multiplied || l->picture->erases) {
                 canvas->saveLayer(nullptr, &paint);
                 l->picture->picture->playback(canvas);
                 canvas->restore();

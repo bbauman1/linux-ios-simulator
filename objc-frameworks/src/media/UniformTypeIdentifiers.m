@@ -6,6 +6,8 @@
   T(UTTypeData, @"public.data", nil, nil, nil) \
   T(UTTypeImage, @"public.image", nil, nil, @"public.data") \
   T(UTTypeJPEG, @"public.jpeg", @"jpeg", @"image/jpeg", @"public.image") \
+  T(UTTypeRTF, @"public.rtf", @"rtf", @"text/rtf", @"public.text") \
+  T(UTTypeFlatRTFD, @"com.apple.flat-rtfd", nil, nil, @"public.data") \
   T(UTTypePNG, @"public.png", @"png", @"image/png", @"public.image") \
   T(UTTypeGIF, @"com.compuserve.gif", @"gif", @"image/gif", @"public.image") \
   T(UTTypeHEIF, @"public.heif", @"heif", @"image/heif", @"public.image") \
