@@ -95,6 +95,14 @@
    "title": "Objective-C compiler: stored objects tell their observers, and the largest numbers of C",
    "body": "With the Objective-C compiler:\n\n- `observe(\\.name)` on a stored Core Data object told nothing after the first value. It uses Core Data's own way of telling now, as with stock Swift: once for each real change, also after a rollback. Observers added with `addObserver(_:forKeyPath:)` are told as well.\n- `UINT64_MAX`, `INT64_MIN` and C's other largest numbers are in Foundation.\n- The test of file kinds builds with both compilers.\n\nTested with the Objective-C compiler: all 149 Core Data checks, a new check of an Objective-C observer on a stored object, and the test of file kinds. A small program prints the largest numbers. The queue builds the stock Swift side.",
    "since": 1798674826.3632004
+  },
+  {
+   "pr": 1000078,
+   "branch": "swiftui/merge",
+   "sha": "090dd5e6202e4b9d17699239a5348385abdd4356",
+   "title": "Charts: many plain dots are drawn as one shape",
+   "body": "Charts with many dots take less than half the layout time.\n\n- 100 or more plain dots of one opaque color are drawn as one shape instead of a view for each. 600 moving dots went from 45 to 18 ms a frame in an unoptimized build. Dots with a symbol, opacity, shadow, label or the like of their own stay as they were.\n- They still move one by one: a dot that leaves a sliding chart doesn't send the others to their neighbors' places.\n- Checked: ChartsTests (37 checks), the six chart pages against Apple's pictures (unchanged), and a chart drawn both ways (only edge smoothing where dots overlap differs).",
+   "since": 1798675055.8827164
   }
  ],
  "refused": {
@@ -108,8 +116,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798675054.419602,
-  "beat": 1798675054.4196022
+  "since": 1798675057.7446327,
+  "beat": 1798675057.7446332
  },
  "limit": 8,
  "runs": [
@@ -453,7 +461,7 @@
   1000061,
   1000065
  ],
- "last": 1000077,
+ "last": 1000078,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
