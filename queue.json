@@ -6,6 +6,13 @@
    "sha": "89374d2db478d139338ba2c2bccf4beafd8e8251",
    "title": "Lay out the next frame while the last one is drawn",
    "since": 1798633295.8323557
+  },
+  {
+   "pr": 389,
+   "branch": "glass/speed",
+   "sha": "51e2cde937aaafccf2667c776f0c6cb4a350ae33",
+   "title": "Switches show their knob again, and controls turn gray behind alerts",
+   "since": 1798633712.9693782
   }
  ],
  "refused": {},
