@@ -19,14 +19,18 @@
     ] },
     { "args": ["-page", "search"], "steps": [
       { "shot": "search-home" },
-      { "record": "search-tab" }, { "tapAt": [351, 822] }, { "wait": 1.5 }, { "shot": "search-tab" },
-      { "tapAt": [230, 822] }, { "wait": 1.5 }, { "shot": "search-tab-active" }, { "stopRecord": true },
+      { "record": "search-tab" }, { "tapAt": [287, 822] }, { "wait": 1.5 }, { "shot": "search-tab" },
+      { "drag": [200, 300, 200, 500] }, { "wait": 1 }, { "shot": "search-tab-field" },
+      { "tapAt": [200, 137] }, { "wait": 1.5 }, { "shot": "search-tab-active" }, { "stopRecord": true },
       { "type": "1" }, { "wait": 1 }, { "shot": "search-tab-typed" }
     ] },
     { "args": ["-page", "find"], "steps": [
       { "shot": "find" },
       { "record": "find" }, { "tapAt": [180, 822] }, { "wait": 1.5 }, { "stopRecord": true }, { "shot": "find-active" },
       { "type": "1" }, { "wait": 1 }, { "shot": "find-typed" }
+    ] },
+    { "args": ["-page", "find"], "steps": [
+      { "record": "find-keyboard" }, { "tapAt": [180, 822] }, { "wait": 1.5 }, { "stopRecord": true }, { "shot": "find-keyboard" }
     ] }
   ]
 }

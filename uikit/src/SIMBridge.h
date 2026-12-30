@@ -22,7 +22,7 @@ enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMType
 @interface SIMCGPath : NSObject { @public SrPath *_p; }
 - (instancetype)initTaking:(SrPath *)p;
 @end
-@interface SIMCGImage : NSObject { @public SrImage *_i; }
+@interface SIMCGImage : NSObject { @public SrImage *_i; BOOL _opaque; /* made without an alpha channel */ }
 - (instancetype)initTaking:(SrImage *)i;
 @end
 @interface SIMCGContext : NSObject { @public SrContext *_c; SIMCGPath *_path; CGAffineTransform _text; NSMutableArray<NSNumber *> *_textModes; /* one for each saved state */ CGFloat _flipped; /* a bitmap's height: its y axis points up */ }

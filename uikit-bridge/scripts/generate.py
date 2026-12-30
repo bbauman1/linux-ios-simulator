@@ -22,7 +22,8 @@ UIBackgroundConfiguration UICollectionLayoutListConfiguration UICellConfiguratio
 UIContentUnavailableConfiguration UIContentUnavailableConfiguration.ButtonProperties UIContentUnavailableConfigurationState""".split()
 # Types whose Swift form is written by hand in Sources/UIKit, on top of a generated class or protocol with an underscore
 HAND = """UICellAccessory UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView UICellAccessoryDelete
-UICellAccessoryReorder UICellAccessoryOutlineDisclosure NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot
+UICellAccessoryReorder UICellAccessoryInsert UICellAccessoryMultiselect UICellAccessoryDetail UICellAccessoryOutlineDisclosure NSDiffableDataSourceTransaction NSDiffableDataSourceSectionTransaction
+UICollectionViewDiffableDataSourceReorderingHandlers NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot
 UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource
 UIContentConfiguration CAFrameRateRange""".split()
 INNER = {n: "_" + n.replace(".", "") for n in STRUCT_CLASSES + HAND}

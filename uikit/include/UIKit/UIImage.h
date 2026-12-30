@@ -63,7 +63,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 + (nullable UIImage *)imageWithData:(NSData *)data;
 + (nullable UIImage *)imageWithData:(NSData *)data scale:(CGFloat)scale;
 + (UIImage *)imageWithCGImage:(CGImageRef)image;
-/// Pixels are turned upright here, so imageOrientation is always Up and CGImage has the turned pixels, unlike Apple's.
+/// CGImage has the pixels as they were stored; size, drawing and image files that are written follow imageOrientation.
 + (UIImage *)imageWithCGImage:(CGImageRef)image scale:(CGFloat)scale orientation:(UIImageOrientation)orientation;
 - (nullable instancetype)initWithContentsOfFile:(NSString *)path;
 - (nullable instancetype)initWithData:(NSData *)data;
