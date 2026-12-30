@@ -363,6 +363,13 @@ static NSAttributedString *Rest(NSAttributedString *s, NSUInteger from, NSRange 
   SrRect r = sr_text_layout_caret(p->_layout, (int64_t)(i - MIN(i, p->_chars.location)));
   return CGRectMake(p->_at.x + r.origin.x, p->_at.y + r.origin.y, r.size.width, r.size.height);
 }
+- (CGRect)simAttachmentFrame:(NSUInteger)i room:(NSTextAttachment *)a {
+  NSUInteger k = [self lineOf:i], n;
+  const SIMTextLine *l = [self lineTable:&n];
+  if (k == NSNotFound || !NSLocationInRange(i, l[k].range)) return CGRectNull;
+  CGRect b = a.bounds;
+  return CGRectMake([self simCaretAt:i].origin.x + b.origin.x, l[k].fragment.origin.y + l[k].baseline - b.origin.y - b.size.height, b.size.width, b.size.height);
+}
 - (NSRange)simWordAt:(NSUInteger)i {
   SIMTextPiece *p = [self pieceOf:i];
   if (!p) return NSMakeRange(i, 0);

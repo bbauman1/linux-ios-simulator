@@ -22,6 +22,8 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   NSRange _selection, _marked;
   BOOL _editing, _quiet;
   SIMTextSelection *_marks;
+  NSMapTable<NSTextAttachment *, NSTextAttachmentViewProvider *> *_providers;  // of attachments that a view shows
+  NSMutableDictionary<NSNumber *, NSArray *> *_rooms;                          // by index: the provider and the attachment that keeps its place
   CGFloat _upDownX, _layoutWidth;  // where up and down keep to; -1 when nothing is kept
 }
 @synthesize markedTextStyle = _markedTextStyle, inputView = _inputView, inputAccessoryView = _inputAccessoryView;
@@ -64,6 +66,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   }
   return self;
 }
+- (NSTextLayoutManager *)textLayoutManager { return nil; }
 - (NSTextContainer *)textContainer { return _container; }
 - (NSTextStorage *)textStorage { return _storage; }
 - (void)simTextChanged {
@@ -129,8 +132,39 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = SIMCaretColor(self); if (_layoutManager) [self simLooksChanged]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simLooksChanged]; }
 - (void)setScrollEnabled:(BOOL)e { [super setScrollEnabled:e]; [self invalidateIntrinsicContentSize]; }
+// Attachments that a view shows.
+- (void)room:(NSMutableAttributedString *)s at:(NSUInteger)i {
+  NSTextAttachment *a = [s attribute:NSAttachmentAttributeName atIndex:i effectiveRange:NULL];
+  if (!a.usesTextAttachmentView || [s.string characterAtIndex:i] != NSAttachmentCharacter) return;
+  if (!_providers) { _providers = [NSMapTable strongToStrongObjectsMapTable]; _rooms = [NSMutableDictionary new]; }
+  NSTextAttachmentViewProvider *p = [_providers objectForKey:a];
+  if (!p) {
+    id<NSTextLocation> at = [[NSTextContentStorage new] locationFromLocation:nil withOffset:0];
+    p = [a viewProviderForParentView:self location:at textContainer:_container];
+    if (!p) return;
+    [_providers setObject:p forKey:a];
+  }
+  NSTextAttachment *room = SIMRoomForView(p, [s attributesAtIndex:i effectiveRange:NULL], _container);
+  [s addAttribute:NSAttachmentAttributeName value:room range:NSMakeRange(i, 1)];
+  _rooms[@(i)] = @[ p, room, a ];
+}
+- (void)placeAttachmentViews {
+  if (!_providers.count) return;
+  NSMutableSet *used = [NSMutableSet new];
+  for (NSNumber *i in _rooms) {
+    NSTextAttachmentViewProvider *p = _rooms[i][0];
+    CGRect r = [_layoutManager simAttachmentFrame:i.unsignedIntegerValue room:_rooms[i][1]];
+    [used addObject:_rooms[i][2]];
+    p.view.hidden = CGRectIsNull(r);
+    if (CGRectIsNull(r)) continue;
+    if (p.view.superview != self) [self insertSubview:p.view aboveSubview:_canvas];
+    p.view.frame = CGRectOffset(r, _textContainerInset.left, _textContainerInset.top);
+  }
+  for (NSTextAttachment *a in _providers.keyEnumerator.allObjects) if (![used containsObject:a]) { [[_providers objectForKey:a].view removeFromSuperview]; [_providers removeObjectForKey:a]; }
+}
 // What is drawn: links in their colour, and the label colour wherever a run has none.
 - (NSAttributedString *)simShown:(NSAttributedString *)s {
+  [_rooms removeAllObjects];
   NSMutableAttributedString *a = [s mutableCopy];
   if (_secureTextEntry) [a replaceCharactersInRange:NSMakeRange(0, a.length) withString:[@"" stringByPaddingToLength:a.length withString:@"\u2022" startingAtIndex:0]];
   for (NSUInteger i = 0; i < a.length;) {
@@ -139,6 +173,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
     if (d[NSLinkAttributeName]) [a addAttributes:self.linkTextAttributes range:r];
     else if (!d[NSForegroundColorAttributeName]) [a addAttribute:NSForegroundColorAttributeName value:UIColor.labelColor range:r];
     if (!d[NSFontAttributeName]) [a addAttribute:NSFontAttributeName value:[UIFont systemFontOfSize:12] range:r];
+    if (d[NSAttachmentAttributeName]) [self room:a at:r.location];
     i = NSMaxRange(r);
   }
   return a;
@@ -191,6 +226,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
     self->_caret.backgroundColor = SIMCaretColor(self);
     self->_caret.frame = [self caretRectForPosition:SIMPosition((NSInteger)self->_selection.location)];
   }];
+  [self placeAttachmentViews];
   [_marks update];
 }
 - (NSRange)simWordRangeAt:(NSUInteger)i { return _storage.length ? [_layoutManager simWordAt:i] : NSMakeRange(0, 0); }
