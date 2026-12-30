@@ -20,7 +20,7 @@ final class Texture: @unchecked Sendable {
   static let linear: [Float] = (0..<256).map { let c = Float($0) / 255; return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
 
   init?(_ image: CGImage, plain: Bool) {
-    let most = 2048, shrink = max(1, Double(max(image.width, image.height)) / Double(most)), w = max(1, Int(Double(image.width) / shrink)), h = max(1, Int(Double(image.height) / shrink))
+    let across = max(image.width, image.height) >= min(image.width, image.height) * 5, most = across ? 6144 : 2048, shrink = max(1, Double(max(image.width, image.height)) / Double(most)), w = max(1, Int(Double(image.width) / shrink)), h = max(1, Int(Double(image.height) / shrink))
     var bytes = [UInt8](repeating: 0, count: w * h * 4)
     let drawn = bytes.withUnsafeMutableBytes { raw -> Bool in
       guard let c = CGContext(data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
@@ -90,11 +90,27 @@ open class SCNMaterialProperty: NSObject {
   var moving: Bool { tweens.active(at: CACurrentMediaTime()) }
   var texture: Texture? {
     if let made { return made }
-    guard color == nil, let image = picture else { made = .some(nil); return nil }
-    let t = Texture(image, plain: plain); made = .some(t); return t
+    guard color == nil else { made = .some(nil); return nil }
+    // Materials of one scene often name the same file.
+    let name = (given as? URL).map { $0.path + (plain ? " plain" : "") }
+    if let name, let t = Self.shared[name]?.texture { made = .some(t); return t }
+    let t = picture.flatMap { Texture($0, plain: plain) }; made = .some(t)
+    if let name, let t { Self.shared = Self.shared.filter { $0.value.texture != nil }; Self.shared[name] = Shared(texture: t) }
+    return t
   }
+  private static func strip(_ six: [Any]) -> CGImage? {
+    let all = six.compactMap { SCNMaterialProperty($0).picture }; guard all.count == 6, let side = all.map(\.width).max() else { return all.first }
+    guard let c = CGContext(data: nil, width: side * 6, height: side, bitsPerComponent: 8, bytesPerRow: side * 24, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    for (i, one) in all.enumerated() { c.draw(one, in: CGRect(x: i * side, y: 0, width: side, height: side)) }
+    return c.makeImage()
+  }
+  /// Six pictures, or six names of pictures, for the sides of a cube.
+  var wholeCube: Bool { (given as? [Any])?.count == 6 }
+  private struct Shared { weak var texture: Texture? }
+  nonisolated(unsafe) private static var shared: [String: Shared] = [:]
   var picture: CGImage? {
     switch given {
+    case let six as [Any]: Self.strip(six)
     case let i as UIImage: i.cgImage
     case let i as CGImage: i
     case let s as String: (UIImage(named: s) ?? UIImage(contentsOfFile: s) ?? Bundle.main.path(forResource: s, ofType: nil).flatMap { UIImage(contentsOfFile: $0) })?.cgImage

@@ -37,6 +37,7 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 | [QuickJS](https://github.com/quickjs-ng/quickjs) 0.19.0 (quickjs-ng) | JavaScriptCore | MIT |
 | [swift-system](https://github.com/apple/swift-system) 1.9.1 | System | Apache 2.0 with Runtime Library Exception |
 | [Box2D](https://github.com/erincatto/box2d) 3.1.1 | SpriteKit's physics | MIT |
+| [Bullet](https://github.com/bulletphysics/bullet3) 3.25 | SceneKit's physics | zlib |
 | [swift-argument-parser](https://github.com/apple/swift-argument-parser) | `simbuild`'s command line | Apache 2.0 with Runtime Library Exception |
 | [Noto Sans CJK](https://github.com/notofonts/noto-cjk) | Chinese, Japanese and Korean text | SIL Open Font License 1.1 |
 | The viewer's npm packages, listed in `viewer/package-lock.json` | Viewer and agent API | MIT, ISC, BSD and Apache 2.0 |
@@ -68,6 +69,7 @@ A package with built files has to carry the license texts. [`licenses/`](license
 | `libpdfium` | `pdfium.txt`, and `pdfium-rust.html.gz`, which `scripts/package.sh` adds |
 | JavaScriptCore (QuickJS is built in) | `quickjs.txt` |
 | SpriteKit (Box2D is built in) | `box2d.txt` |
+| SceneKit (Bullet is built in) | `bullet.txt` |
 | Swift's compiler and libraries | `swift-toolchain.txt`, `llvm.txt`, `swift-foundation-icu.txt`, `icu.txt` |
 | System | `swift-toolchain.txt` |
 | `simbuild` | `libdispatch-and-swift-argument-parser.txt` |

@@ -110,3 +110,13 @@ extension UISlider.TrackConfiguration {
     }
 }
 extension UISlider.TrackConfiguration.Tick { public convenience init(position: Float) { self.init(position: position, title: nil, image: nil) } }
+
+extension UIViewController {
+    public func setOverrideTraitCollection(_ collection: UITraitCollection?, forChild child: UIViewController) { setOverrideTraitCollection(collection, forChildViewController: child) }
+}
+extension UIGraphicsImageRendererFormat {
+    public convenience init(for traits: UITraitCollection) {
+        self.init()
+        if traits.displayScale > 0 { scale = traits.displayScale }
+    }
+}
