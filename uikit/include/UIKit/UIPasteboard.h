@@ -32,7 +32,7 @@ UIKIT_EXTERN UIPasteboardOption const UIPasteboardOptionExpirationDate, UIPasteb
 @property(nullable, nonatomic, copy) NSArray<NSURL *> *URLs;
 @property(nullable, nonatomic, copy) NSArray<UIImage *> *images;
 @property(nullable, nonatomic, copy) NSArray<UIColor *> *colors;
-@property(nonatomic, readonly) NSArray<NSString *> *pasteboardTypes;
+@property(nonatomic, readonly) NSArray<NSString *> *pasteboardTypes NS_SWIFT_NAME(types);
 /// By the items' numbers; nil for all of them.
 - (nullable NSArray<NSArray<NSString *> *> *)pasteboardTypesForItemSet:(nullable NSIndexSet *)itemSet NS_SWIFT_NAME(types(forItemSet:));
 - (BOOL)containsPasteboardTypes:(NSArray<NSString *> *)pasteboardTypes inItemSet:(nullable NSIndexSet *)itemSet NS_SWIFT_NAME(contains(pasteboardTypes:inItemSet:));

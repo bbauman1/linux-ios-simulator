@@ -28,7 +28,7 @@ public struct CTFontTableOptions: OptionSet, Sendable {
 }
 
 /// For fonts of other modules: a UIFont, say, can stand in an attributed string where Core Text looks for a CTFont.
-public protocol _CTFontConvertible { var _ctFont: CTFont { get } }
+public protocol _CTFontConvertible: Sendable { var _ctFont: CTFont { get } }
 
 public final class CTFont: NSObject, _CFTyped, _CTFontConvertible, @unchecked Sendable {
     public static var _cfTypeID: CFTypeID { 1001 }
@@ -255,6 +255,14 @@ public func CTFontGetUnderlineThickness(_ font: CTFont) -> CGFloat { CGFloat(fon
 public func CTFontGetUnitsPerEm(_ font: CTFont) -> UInt32 { UInt32(_SimFonts.shared.file(font.postScriptName)?.unitsPerEm ?? 1000) }
 public func CTFontGetGlyphCount(_ font: CTFont) -> CFIndex { _SimFonts.shared.file(font.postScriptName)?.glyphCount ?? 0 }
 public func CTFontCopyTable(_ font: CTFont, _ table: CTFontTableTag, _ options: CTFontTableOptions) -> CFData? { _SimFonts.shared.file(font.postScriptName)?.table(table).map { $0 as NSData } }
+/// The tables' tags themselves, in place of objects.
+public func CTFontCopyAvailableTables(_ font: CTFont, _ options: CTFontTableOptions) -> CFArray? {
+    guard let tags = _SimFonts.shared.file(font.postScriptName)?.tableTags else { return nil }
+    var values = tags.map { UnsafeRawPointer(bitPattern: UInt($0)) }
+    return CFArrayCreate(nil, &values, values.count, nil)
+}
+/// Always nil: fonts keep no choice of features here.
+public func CTFontCopyFeatureSettings(_ font: CTFont) -> CFArray? { nil }
 public func CTFontHasTable(_ font: CTFont, _ table: CTFontTableTag) -> Bool { _SimFonts.shared.file(font.postScriptName)?.table(table) != nil }
 
 public func CTFontGetGlyphsForCharacters(_ font: CTFont, _ characters: UnsafePointer<UniChar>, _ glyphs: UnsafeMutablePointer<CGGlyph>, _ count: CFIndex) -> Bool { sr_font_glyphs(font.ref, characters, glyphs, Int32(count)) }

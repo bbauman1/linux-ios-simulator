@@ -35,6 +35,8 @@ func overridden(_ path: [String], _ name: String) -> String { "_simOverride_" + 
 var aliases: [String: [String]] = [:], frameworkNames: Set<String> = [], ownNames: Set<String> = []
 /// One of UIKit's classes, also by such a name.
 func isFramework(_ name: String) -> Bool { aliases[name].map { $0.contains(where: isFramework) } ?? (frameworkNames.contains(name) && !ownNames.contains(name)) }
+/// Methods with a CTFont in the module's protocols, whose types have to stay.
+var fontRequirements: Set<String> = []
 let original = "_simBase_"
 
 let removed: Set<String> = ["objc", "objcMembers", "nonobjc", "IBAction", "IBOutlet", "IBInspectable", "IBDesignable", "IBSegueAction", "GKInspectable"]
@@ -124,7 +126,7 @@ final class PackageTypes: SyntaxVisitor {
 /// First pass: what every type in the module declares.
 final class Collector: SyntaxVisitor {
     var optionals: [String: Bool] = [:]
-    var aliases: [String: [String]] = [:]
+    var aliases: [String: [String]] = [:], fonts: Set<String> = []
     var types: [String: TypeInfo] = [:]
     var declared: Set<String> = []  // without those that are only extended
     var path: [String] = []
@@ -165,6 +167,8 @@ final class Collector: SyntaxVisitor {
     override func visit(_ n: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
         declared.insert(n.name.text)
         for m in n.memberBlock.members {
+            if let f = m.decl.as(FunctionDeclSyntax.self), takesFont(f.signature) { fonts.insert(f.name.text) }
+            if m.decl.as(InitializerDeclSyntax.self).map({ takesFont($0.signature) }) == true { fonts.insert("init") }
             if let f = m.decl.as(FunctionDeclSyntax.self), isOptional(f.modifiers) {
                 let r = f.signature.returnClause?.type.trimmedDescription ?? "Void"
                 optionals[swiftName(f.name.text, labels(f.signature.parameterClause))] = r != "Void" && r != "()"
@@ -252,6 +256,8 @@ func observers(_ b: PatternBindingSyntax) -> [AccessorDeclSyntax]? {
     guard case .accessors(let list)? = b.accessorBlock?.accessors, !list.isEmpty, list.allSatisfy({ ["willSet", "didSet"].contains($0.accessorSpecifier.text) }) else { return nil }
     return Array(list)
 }
+
+func takesFont(_ s: FunctionSignatureSyntax) -> Bool { s.parameterClause.parameters.contains { $0.type.trimmedDescription == "CTFont" } }
 
 /// Second pass: the edits to one file.
 final class Rewriter: SyntaxVisitor {
@@ -383,7 +389,30 @@ final class Rewriter: SyntaxVisitor {
         if argument(of: n.attributes, "objc") != nil, n.inheritanceClause == nil { edits.append((range(n.name), n.name.text + ": AnyObject")) }
         return .visitChildren
     }
+    /// Swift passes a UIFont where a function takes a CTFont, since they are one class at Apple. So the app's own functions take either.
+    private func takeBothFonts(_ name: String, _ s: FunctionSignatureSyntax, _ body: CodeBlockSyntax?) {
+        guard let body, let first = body.statements.first, takesFont(s), !fontRequirements.contains(name) else { return }
+        var start = ""
+        for p in s.parameterClause.parameters where p.type.trimmedDescription == "CTFont" {
+            let own = (p.secondName ?? p.firstName).text
+            guard own != "_" else { continue }
+            edits.append((range(p.type), "any _CTFontConvertible"))
+            start += "let \(own) = \(own)._ctFont; "
+        }
+        // With one expression, a function returns it without saying so
+        let result = s.returnClause?.type.trimmedDescription ?? "Void"
+        if body.statements.count == 1, name != "init", result != "Void", result != "()" {
+            switch first.item {
+            case .expr(let e): if !(e.is(IfExprSyntax.self) || e.is(SwitchExprSyntax.self)) || !e.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) { start += "return " }
+            case .stmt(let e): if e.is(ExpressionStmtSyntax.self), !e.tokens(viewMode: .sourceAccurate).contains(where: { $0.tokenKind == .keyword(.return) }) { start += "return " }
+            default: break
+            }
+        }
+        let at = first.positionAfterSkippingLeadingTrivia.utf8Offset
+        if !start.isEmpty { edits.append((at..<at, start)) }
+    }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        if extensionAround(n) == nil || !isOverride(n.modifiers) { takeBothFonts(n.name.text, n.signature, n.body) }
         rename(n.name, n.modifiers, n)
         // A formatter that reads text. Its class says so with a protocol, because there is nothing to override.
         if n.name.text == "getObjectValue", isOverride(n.modifiers), n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true {
@@ -795,6 +824,7 @@ for (f, text, tree, c) in try spread(files, { f in
     declared.formUnion(c.declared)
     optionals.merge(c.optionals) { $1 }
     aliases.merge(c.aliases) { $0 + $1 }
+    fontRequirements.formUnion(c.fonts)
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits

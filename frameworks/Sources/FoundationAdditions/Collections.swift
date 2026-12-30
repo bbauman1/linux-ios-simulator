@@ -20,7 +20,8 @@ public struct NSPointerFunctions {
   }
 }
 
-open class NSHashTable<ObjectType: AnyObject>: NSObject {
+// Apple wants objects here, which an `any P` of an @objc protocol is there but not on Linux. So anything goes.
+open class NSHashTable<ObjectType>: NSObject {
   public typealias Options = NSPointerFunctions.Options
   private var items: [Held] = []
   private let options: Options
@@ -30,11 +31,11 @@ open class NSHashTable<ObjectType: AnyObject>: NSObject {
   private var byPointer: Bool { options.contains(.objectPointerPersonality) }
   private func index(_ object: ObjectType?) -> Int? {
     guard let object else { return nil }
-    return items.firstIndex { $0.object.map { Held.same($0, object, byPointer) } ?? false }
+    return items.firstIndex { $0.object.map { Held.same($0, object as AnyObject, byPointer) } ?? false }
   }
   open var allObjects: [ObjectType] {
     items.removeAll { $0.object == nil }
-    return items.compactMap { $0.object.map { unsafeDowncast($0, to: ObjectType.self) } }
+    return items.compactMap { $0.object.map { $0 as! ObjectType } }
   }
   open var count: Int { allObjects.count }
   open var anyObject: ObjectType? { allObjects.first }
@@ -42,16 +43,16 @@ open class NSHashTable<ObjectType: AnyObject>: NSObject {
   open func add(_ object: ObjectType?) {
     guard let object, index(object) == nil else { return }
     items.removeAll { $0.object == nil }
-    items.append(Held(object, weakly: options.contains(.weakMemory)))
+    items.append(Held(object as AnyObject, weakly: options.contains(.weakMemory)))
   }
   open func remove(_ object: ObjectType?) { if let index = index(object) { items.remove(at: index) } }
   open func removeAllObjects() { items.removeAll() }
   open func contains(_ object: ObjectType?) -> Bool { index(object) != nil }
-  open func member(_ object: ObjectType?) -> ObjectType? { index(object).flatMap { items[$0].object.map { unsafeDowncast($0, to: ObjectType.self) } } }
+  open func member(_ object: ObjectType?) -> ObjectType? { index(object).flatMap { items[$0].object.map { $0 as! ObjectType } } }
   open func objectEnumerator() -> NSEnumerator { NSArray(array: allObjects).objectEnumerator() }
 }
 
-open class NSMapTable<KeyType: AnyObject, ObjectType: AnyObject>: NSObject {
+open class NSMapTable<KeyType, ObjectType>: NSObject {
   public typealias Options = NSPointerFunctions.Options
   private var items: [(key: Held, value: Held)] = []
   private let keyOptions: Options, valueOptions: Options
@@ -64,13 +65,13 @@ open class NSMapTable<KeyType: AnyObject, ObjectType: AnyObject>: NSObject {
   private func index(_ key: KeyType?) -> Int? {
     purge()
     guard let key else { return nil }
-    return items.firstIndex { $0.key.object.map { Held.same($0, key, keyOptions.contains(.objectPointerPersonality)) } ?? false }
+    return items.firstIndex { $0.key.object.map { Held.same($0, key as AnyObject, keyOptions.contains(.objectPointerPersonality)) } ?? false }
   }
-  open func object(forKey key: KeyType?) -> ObjectType? { index(key).flatMap { items[$0].value.object.map { unsafeDowncast($0, to: ObjectType.self) } } }
+  open func object(forKey key: KeyType?) -> ObjectType? { index(key).flatMap { items[$0].value.object.map { $0 as! ObjectType } } }
   open func setObject(_ object: ObjectType?, forKey key: KeyType?) {
     removeObject(forKey: key)
     guard let object, let key else { return }
-    items.append((Held(key, weakly: keyOptions.contains(.weakMemory)), Held(object, weakly: valueOptions.contains(.weakMemory))))
+    items.append((Held(key as AnyObject, weakly: keyOptions.contains(.weakMemory)), Held(object as AnyObject, weakly: valueOptions.contains(.weakMemory))))
   }
   open func removeObject(forKey key: KeyType?) { if let index = index(key) { items.remove(at: index) } }
   open func removeAllObjects() { items.removeAll() }
@@ -79,7 +80,7 @@ open class NSMapTable<KeyType: AnyObject, ObjectType: AnyObject>: NSObject {
   open func objectEnumerator() -> NSEnumerator? { purge(); return NSArray(array: items.compactMap { $0.value.object }).objectEnumerator() }
   open func dictionaryRepresentation() -> [AnyHashable: ObjectType] {
     purge()
-    return items.reduce(into: [:]) { result, item in if let key = item.key.object as? AnyHashable, let value = item.value.object { result[key] = unsafeDowncast(value, to: ObjectType.self) } }
+    return items.reduce(into: [:]) { result, item in if let key = item.key.object as? AnyHashable, let value = item.value.object { result[key] = value as! ObjectType } }
   }
 }
 
@@ -126,3 +127,13 @@ public func objc_getAssociatedObject(_ object: Any, _ key: UnsafeRawPointer) -> 
   return if let box = value as? WeakBox { box.value } else { value }
 }
 public func objc_removeAssociatedObjects(_ object: Any) { Associations.shared.removeAll(object as AnyObject) }
+
+#if !SIM_OBJC_RUNTIME // GNUstep has it
+extension NSDictionary {
+  /// Apple's takes an NSDictionary too, which Swift passes as it is.
+  public convenience init(dictionary other: NSDictionary) {
+    let keys = other.allKeys
+    self.init(objects: keys.map { other.object(forKey: $0)! }, forKeys: keys.map { $0 as! NSObject })
+  }
+}
+#endif
