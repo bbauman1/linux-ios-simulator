@@ -265,15 +265,16 @@ void simlink_close(simlink *l) {
 
 int simlink_fd(const simlink *l) { return l->fd; }
 
-int simlink_hello(simlink *l, const char *name, const char *bundle_id) {
+int simlink_hello(simlink *l, const char *name, const char *bundle_id, int landscape) {
     char *n = quote(name), *b = quote(bundle_id);
     int result = -1;
     if (n && b) {
-        size_t cap = strlen(n) + strlen(b) + 96;
+        size_t cap = strlen(n) + strlen(b) + 128;
         char *json = malloc(cap);
         if (json) {
-            snprintf(json, cap, "{\"type\":\"hello\",\"protocol\":%d,\"name\":%s,\"bundleId\":%s}",
-                     PROTOCOL_VERSION, n, b);
+            snprintf(json, cap, "{\"type\":\"hello\",\"protocol\":%d,\"name\":%s,\"bundleId\":%s,\"landscapePhone\":%s,\"landscapePad\":%s}",
+                     PROTOCOL_VERSION, n, b, landscape & SIMLINK_LANDSCAPE_PHONE ? "true" : "false",
+                     landscape & SIMLINK_LANDSCAPE_PAD ? "true" : "false");
             result = send_message(l, json, NULL, 0);
             free(json);
         }
@@ -308,6 +309,8 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
     e->scale = number(json, "scale");
     e->safe_top = number(json, "safeTop");
     e->safe_bottom = number(json, "safeBottom");
+    e->safe_left = number(json, "safeLeft");
+    e->safe_right = number(json, "safeRight");
     e->dark = boolean(json, "dark");
     e->phase = is(json, "phase", "began") ? SIMLINK_BEGAN
              : is(json, "phase", "moved") ? SIMLINK_MOVED
