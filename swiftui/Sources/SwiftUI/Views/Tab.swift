@@ -129,7 +129,7 @@ extension Tab {
     }
 }
 extension View {
-    nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
+    nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(count, format: .number)) }
     nonisolated public func badge(_ label: LocalizedStringKey?) -> some View { badge(label.map { Text($0) }) }
     @_disfavoredOverload nonisolated public func badge<S: StringProtocol>(_ label: S?) -> some View { badge(label.map { Text($0) }) }
     /// Shown on tabs, and at the end of list rows.
@@ -158,9 +158,13 @@ struct RowBadgeLabel: View, @MainActor Equatable {
     let label: Text
     /// For something that needs to be done, from `badgeProminence(.increased)`.
     var isRed = false
+    @Environment(\.usesGlass) private var usesGlass
+    static func == (a: Self, b: Self) -> Bool { a.label == b.label && a.isRed == b.isRed }
     var body: some View {
         label.foregroundStyle(isRed ? Color.white : Color.secondary).lineLimit(1)
-            .padding(.horizontal, isRed ? 8 : 0).padding(.vertical, isRed ? 1 : 0).background { if isRed { Capsule().fill(.red) } }.layoutPriority(1)
+            .padding(.horizontal, isRed ? 6 : 0).frame(minWidth: isRed ? 24 : nil, minHeight: isRed ? 24 : nil).background { if isRed { Capsule().fill(.red) } }
+            // On iOS 18 it doesn't make a row higher.
+            .padding(.vertical, isRed && !usesGlass ? -1 : 0).layoutPriority(1)
     }
 }
 
