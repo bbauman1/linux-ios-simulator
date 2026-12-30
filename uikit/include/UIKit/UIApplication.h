@@ -1,7 +1,7 @@
 #pragma once
 #import <UIKit/UIResponder.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UIWindow, UIApplication, UIScene, UISceneSession, UISceneConfiguration, UISceneConnectionOptions;
+@class UISceneActivationRequestOptions, UISceneDestructionRequestOptions, UIWindow, UIApplication, UIScene, UISceneSession, UISceneConfiguration, UISceneConnectionOptions;
 typedef NS_ENUM(NSInteger, UIApplicationState) { UIApplicationStateActive, UIApplicationStateInactive, UIApplicationStateBackground };
 typedef NS_ENUM(NSUInteger, UIBackgroundFetchResult) { UIBackgroundFetchResultNewData, UIBackgroundFetchResultNoData, UIBackgroundFetchResultFailed };
 typedef NSString *UIApplicationOpenURLOptionsKey NS_TYPED_ENUM;
@@ -52,6 +52,15 @@ typedef NS_ENUM(NSInteger, UIBackgroundRefreshStatus) { UIBackgroundRefreshStatu
 - (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(nullable NSString *)name expirationHandler:(void (^_Nullable)(void))handler;
 - (void)endBackgroundTask:(UIBackgroundTaskIdentifier)identifier;
 @property(nonatomic, readonly) NSTimeInterval backgroundTimeRemaining;
+/// Remembered while the app runs. There is no home screen to show it on.
+@property(nonatomic, readonly) BOOL supportsAlternateIcons;
+@property(nullable, nonatomic, readonly) NSString *alternateIconName;
+- (void)setAlternateIconName:(nullable NSString *)name completionHandler:(void (^_Nullable)(NSError *_Nullable error))handler;
+/// There is one scene, so asking for another fails.
+- (void)requestSceneSessionActivation:(nullable UISceneSession *)session userActivity:(nullable id)activity options:(nullable UISceneActivationRequestOptions *)options errorHandler:(void (^_Nullable)(NSError *error))handler;
+- (void)requestSceneSessionDestruction:(UISceneSession *)session options:(nullable UISceneDestructionRequestOptions *)options errorHandler:(void (^_Nullable)(NSError *error))handler;
+- (void)requestSceneSessionRefresh:(UISceneSession *)session;
+@property(nonatomic, readonly) NSSet<UISceneSession *> *openSessions;
 - (void)sendEvent:(UIEvent *)event;
 - (BOOL)sendAction:(SEL)action to:(nullable id)target from:(nullable id)sender forEvent:(nullable UIEvent *)event;
 @end
