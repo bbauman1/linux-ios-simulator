@@ -88,6 +88,13 @@
    "sha": "2837bb4b69cb058319b962d4a013288ce17c28d9",
    "title": "Compiled libraries that use each other, errno after clearing it, and linking with Swiftly",
    "since": 1798658268.555838
+  },
+  {
+   "pr": 495,
+   "branch": "sound/small-stacks",
+   "sha": "e042fd843810bd51d7638fd099a451758f848e9c",
+   "title": "Threads with small stacks start again, and web pages in apps are heard",
+   "since": 1798658304.8134394
   }
  ],
  "refused": {
