@@ -108,7 +108,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
             -DGNUSTEP_PREFIX="$S/gnustep" -DSIMRENDER_LIBRARY="$sim/render/lib/libsimrender.so" -DOBJC_WEBKIT=OFF &&
           cmake --build "$to/frameworks" -j "$(nproc)" --target MediaFrameworks CommonCrypto CoreText MetalKit;;
         frameworks) "$root/compiler/overlay/build-frameworks.py" "$S/overlay";;
-        # For libraries that exist only as binaries for Apple's systems, such as Firebase Analytics
+        # For libraries that work only on Apple's systems, such as Firebase Analytics
         *) "$root/compiler/overlay/build-$1.sh" "$S/overlay";;
       esac > "$logs/objc-$1.log" 2>&1
     }
@@ -118,7 +118,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
       start=$SECONDS
       if ! { [ $part = objective-c ] && wait $other || { [ $part != objective-c ] && build $part; }; }; then
         # Most apps can do without one of the many frameworks.
-        [[ $part = frameworks || $part = stand-ins ]] && say "Some $part could not be compiled, see $logs/objc-$part.log" ||
+        [[ $part = frameworks || $part = stand-ins ]] && say "Some $part could not be compiled: $(sed -n "s/^FAILED \([^ ]*\).*/\1/p" "$logs/objc-$part.log" | paste -sd " " -). See $logs/objc-$part.log" ||
           { say "Could not compile them. The end of $logs/objc-$part.log:"; tail -25 "$logs/objc-$part.log" >&2; kill $other 2> /dev/null || true; exit 1; }
       fi
       say "Built $part in $((SECONDS - start)) s"
@@ -127,11 +127,15 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
   fi
 fi
 
+[ ! -e "$root/compiler/overlay/ProtocolReferences.c" ] ||
+  clang -O2 -fPIC -c -I "$S/gnustep/include" "$root/compiler/overlay/ProtocolReferences.c" -o "$to/ProtocolReferences.o"
+
 python3 -I - "$sim" "$S" "$to/uikit" "$root/objc-frameworks/include" > "$to/toolchain.new" <<'P'
 import json, os, sys
 sim, s, uikit, headers = sys.argv[1:]
 more = sim + '/objc/frameworks'
 extra = os.path.isdir(headers) and os.path.isdir(more)
+stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 stock = json.load(open(sim + '/toolchain.json'))
 defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_NONFRAGILE_ABI=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-fobjc-runtime=gnustep-2.0', '-fblocks']
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
@@ -147,9 +151,9 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in
     'librarySearchPaths': libraries, 'runtimeLibraryPaths': [s + '/usr/lib/swift/linux', *libraries],
     'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-lUIKit',
                   # Loaded only by what calls them
-                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), *(['-lFirebaseAnalytics'] if os.path.exists(s + '/overlay/lib/libFirebaseAnalytics.so') else []), '-Xlinker', '--no-as-needed'] if extra else []),
-                  '-lgnustep-base', '-lobjc'],
-    'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')} | {'FirebaseAnalytics': [s + '/overlay/stand-ins/include']},
+                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), *('-l' + l for l in stand_ins), '-Xlinker', '--no-as-needed'] if extra else []),
+                  '-lgnustep-base', '-lobjc', *(o for o in [sim + '/objc/ProtocolReferences.o'] if os.path.exists(o))],
+    'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')} | {l: [s + '/overlay/stand-ins/include'] for l in stand_ins},
     'environment': {k: v for k, v in stock.get('environment', {}).items() if k != 'SWIFTUI_HOST'}}
 json.dump(out, sys.stdout, indent=2)
 P

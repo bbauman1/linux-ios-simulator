@@ -1049,6 +1049,9 @@ open class ARObjectScanningConfiguration: ARConfiguration, @unchecked Sendable {
   open var isAutoFocusEnabled: Bool = false
 }
 open class ARSCNView: SCNView {
+  public override init(frame: CGRect, options: [String: Any]? = nil) { super.init(frame: frame, options: options); scene = SCNScene() }
+  public override init(frame: CGRect) { super.init(frame: frame); scene = SCNScene() }
+  public required init?(coder: NSCoder) { super.init(coder: coder); if scene == nil { scene = SCNScene() } }
   private var _session: ARSession?; open var session: ARSession { get { if let it = _session { return it }; let it: ARSession = ARSession(); _session = it; return it } set { _session = newValue } }
   open var automaticallyUpdatesLighting: Bool = false
   open var rendersMotionBlur: Bool = false
@@ -1073,7 +1076,8 @@ extension ARSCNViewDelegate {
   public func renderer(_ a: any SCNSceneRenderer, didUpdate: SCNNode, for c: ARAnchor) {  }
   public func renderer(_ a: any SCNSceneRenderer, didRemove: SCNNode, for c: ARAnchor) {  }
 }
-// typealias ARSCNDebugOptions
+public typealias ARSCNDebugOptions = SCNDebugOptions
+extension SCNDebugOptions { public static let showWorldOrigin = Self(rawValue: 1 << 32), showFeaturePoints = Self(rawValue: 1 << 30) }
 open class ARSKView: SKView {
   private var _session: ARSession?; open var session: ARSession { get { if let it = _session { return it }; let it: ARSession = ARSession(); _session = it; return it } set { _session = newValue } }
   open func hitTest(_ a: CGPoint, types: ARHitTestResult.ResultType) -> [ARHitTestResult] { [] }

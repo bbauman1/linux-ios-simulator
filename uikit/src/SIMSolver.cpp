@@ -1,4 +1,5 @@
 #include "SIMSolver.h"
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <limits>
@@ -9,78 +10,132 @@ namespace {
 const double kEps = 1e-8;
 bool Zero(double v) { return std::fabs(v) < kEps; }
 
-// basic = constant + sum(coefficient * symbol)
+struct Cell { int32_t symbol; double k; };
+bool Before(const Cell &c, int32_t s) { return c.symbol < s; }
+
+// basic = constant + sum(coefficient * symbol), the cells in the order of their symbols
 struct Row {
   double constant = 0;
-  std::map<int32_t, double> cells;
+  std::vector<Cell> cells;
   void add(int32_t s, double k) {
-    auto it = cells.emplace(s, 0).first;
-    it->second += k;
-    if (Zero(it->second)) cells.erase(it);
+    auto it = std::lower_bound(cells.begin(), cells.end(), s, Before);
+    if (it == cells.end() || it->symbol != s) { if (!Zero(k)) cells.insert(it, {s, k}); return; }
+    it->k += k;
+    if (Zero(it->k)) cells.erase(it);
   }
-  void add(const Row &r, double k) {
+  // Calls came(symbol) for each symbol that wasn't in this row.
+  template <class F> void add(const Row &r, double k, F came) {
+    static thread_local std::vector<Cell> sum;
     constant += r.constant * k;
-    for (auto &c : r.cells) add(c.first, c.second * k);
+    sum.clear();
+    auto a = cells.begin(), end = cells.end();
+    for (const Cell &c : r.cells) {
+      while (a != end && a->symbol < c.symbol) sum.push_back(*a++);
+      double more = c.k * k;
+      if (a != end && a->symbol == c.symbol) {
+        more += a++->k;
+        if (!Zero(more)) sum.push_back({c.symbol, more});
+      } else if (!Zero(more)) {
+        sum.push_back({c.symbol, more});
+        came(c.symbol);
+      }
+    }
+    sum.insert(sum.end(), a, end);
+    cells.assign(sum.begin(), sum.end());
   }
-  double coef(int32_t s) const { auto it = cells.find(s); return it == cells.end() ? 0 : it->second; }
+  void add(const Row &r, double k) { add(r, k, [](int32_t) {}); }
+  double coef(int32_t s) const { auto it = std::lower_bound(cells.begin(), cells.end(), s, Before); return it == cells.end() || it->symbol != s ? 0 : it->k; }
+  void drop(int32_t s) { auto it = std::lower_bound(cells.begin(), cells.end(), s, Before); if (it != cells.end() && it->symbol == s) cells.erase(it); }
   // From 0 = row, or from `basic` = row once -basic is added: make s the subject.
   void solveFor(int32_t s) {
     double k = -1 / coef(s);
-    cells.erase(s);
+    drop(s);
     constant *= k;
-    for (auto &c : cells) c.second *= k;
+    for (auto &c : cells) c.k *= k;
   }
-  void substitute(int32_t s, const Row &r) {
+  template <class F> void substitute(int32_t s, const Row &r, F came) {
     double k = coef(s);
     if (k == 0) return;
-    cells.erase(s);
-    add(r, k);
+    drop(s);
+    add(r, k, came);
   }
+  void substitute(int32_t s, const Row &r) { substitute(s, r, [](int32_t) {}); }
 };
 enum Kind : char { External, Slack, Error, Dummy };
 }  // namespace
 
 struct SIMSolver {
   std::vector<Kind> kinds;
-  std::map<int32_t, Row> rows;                              // by basic symbol
+  std::vector<Row> rows;                    // by basic symbol
+  std::vector<char> basic;                  // whether the symbol has a row
+  std::vector<std::vector<int32_t>> users;  // by symbol: the rows it is in, and some that it was in
+  std::vector<int32_t> seen, saved;         // by symbol, see stamp
+  int32_t stamp = 0, changes = 0;
   std::map<double, Row, std::greater<double>> objectives;  // by priority, highest first
 
-  int32_t symbol(Kind k) { kinds.push_back(k); return (int32_t)kinds.size() - 1; }
+  int32_t symbol(Kind k) {
+    kinds.push_back(k); rows.emplace_back(); basic.push_back(0); users.emplace_back(); seen.push_back(0); saved.push_back(0);
+    return (int32_t)kinds.size() - 1;
+  }
   bool pivotable(int32_t s) const { return kinds[s] == Slack || kinds[s] == Error; }
 
+  // What addArtificial changes, so that it can be taken back.
+  struct Undo { int32_t s; bool basic; Row row; };
+  std::vector<Undo> undo;
+  int32_t undoing = 0;  // the stamp of the change that can be taken back
+  void save(int32_t s) {
+    if (!undoing || saved[s] == undoing) return;
+    saved[s] = undoing;
+    undo.push_back({s, (bool)basic[s], basic[s] ? rows[s] : Row()});
+  }
+  void put(int32_t s, Row r) {
+    save(s);
+    for (auto &c : r.cells) users[c.symbol].push_back(s);
+    rows[s] = std::move(r);
+    basic[s] = 1;
+  }
+  Row take(int32_t s) { save(s); basic[s] = 0; Row r = std::move(rows[s]); rows[s] = Row(); return r; }
+  // The rows with this symbol, in order.
+  std::vector<int32_t> &with(int32_t s) {
+    auto &u = users[s];
+    std::sort(u.begin(), u.end());
+    u.erase(std::unique(u.begin(), u.end()), u.end());
+    u.erase(std::remove_if(u.begin(), u.end(), [&](int32_t r) { return !basic[r] || rows[r].coef(s) == 0; }), u.end());
+    return u;
+  }
   void substitute(int32_t s, const Row &r, Row *extra = nullptr) {
-    for (auto &p : rows) p.second.substitute(s, r);
+    for (int32_t p : with(s)) { save(p); rows[p].substitute(s, r, [&](int32_t came) { users[came].push_back(p); }); }
+    users[s].clear();
     for (auto &p : objectives) p.second.substitute(s, r);
     if (extra) extra->substitute(s, r);
   }
   // Row with the smallest ratio; ties go to the lowest symbol so it can't cycle.
-  int32_t leaving(int32_t entering) const {
+  int32_t leaving(int32_t entering) {
     int32_t best = -1;
     double ratio = std::numeric_limits<double>::max();
-    for (auto &p : rows) {
-      if (kinds[p.first] == External) continue;
-      double k = p.second.coef(entering);
+    for (int32_t p : with(entering)) {
+      if (kinds[p] == External) continue;
+      double k = rows[p].coef(entering);
       if (k >= -kEps) continue;
-      double r = -p.second.constant / k;
-      if (r < ratio - kEps) { ratio = r; best = p.first; }
+      double r = -rows[p].constant / k;
+      if (r < ratio - kEps) { ratio = r; best = p; }
     }
     return best;
   }
   bool pivot(int32_t entering, Row *extra = nullptr) {
     int32_t out = leaving(entering);
     if (out < 0) return false;
-    Row r = rows[out];
-    rows.erase(out);
+    Row r = take(out);
     r.add(out, -1);
     r.solveFor(entering);
     substitute(entering, r, extra);
-    rows[entering] = r;
+    put(entering, std::move(r));
     return true;
   }
   void minimise(Row &objective) {
     for (;;) {
       int32_t in = -1;
-      for (auto &c : objective.cells) if (kinds[c.first] != Dummy && c.second < -kEps) { in = c.first; break; }
+      for (auto &c : objective.cells) if (kinds[c.symbol] != Dummy && c.k < -kEps) { in = c.symbol; break; }
       if (in < 0 || !pivot(in, &objective)) return;
     }
   }
@@ -88,11 +143,13 @@ struct SIMSolver {
   void minimiseAll() {
     for (;;) {
       int32_t in = -1;
-      std::map<int32_t, bool> seen;
+      stamp++;
       for (auto &o : objectives) {
         for (auto &c : o.second.cells) {
-          if (kinds[c.first] == Dummy || Zero(c.second)) continue;
-          if (seen.emplace(c.first, true).second && c.second < 0) { in = c.first; break; }
+          if (kinds[c.symbol] == Dummy || Zero(c.k)) continue;
+          if (seen[c.symbol] == stamp) continue;
+          seen[c.symbol] = stamp;
+          if (c.k < 0) { in = c.symbol; break; }
         }
         if (in >= 0) break;
       }
@@ -101,26 +158,24 @@ struct SIMSolver {
   }
   bool addArtificial(const Row &row) {
     int32_t art = symbol(Slack);
-    rows[art] = row;
+    put(art, row);
     Row objective = row;
     minimise(objective);
     bool ok = std::fabs(objective.constant) < 1e-6;
-    auto it = rows.find(art);
-    if (it != rows.end()) {
-      Row r = it->second;
-      rows.erase(it);
+    if (basic[art]) {
+      Row r = take(art);
       if (!r.cells.empty()) {
         int32_t in = -1;
-        for (auto &c : r.cells) if (pivotable(c.first)) { in = c.first; break; }
+        for (auto &c : r.cells) if (pivotable(c.symbol)) { in = c.symbol; break; }
         if (in < 0) return ok;  // only dummies are left: it repeats what is known, or can't hold
         r.add(art, -1);
         r.solveFor(in);
         substitute(in, r);
-        rows[in] = r;
+        put(in, std::move(r));
       }
     }
-    for (auto &p : rows) p.second.cells.erase(art);
-    for (auto &p : objectives) p.second.cells.erase(art);
+    for (int32_t p : with(art)) { save(p); rows[p].drop(art); }
+    for (auto &p : objectives) p.second.drop(art);
     return ok;
   }
   bool add(const SIMTerm *terms, int n, double constant, SIMRelation rel, double priority) {
@@ -128,8 +183,7 @@ struct SIMSolver {
     Row row;
     row.constant = constant;
     for (int i = 0; i < n; i++) {
-      auto it = rows.find(terms[i].var);
-      if (it != rows.end()) row.add(it->second, terms[i].coef);
+      if (basic[terms[i].var]) row.add(rows[terms[i].var], terms[i].coef);
       else row.add(terms[i].var, terms[i].coef);
     }
     int32_t a = -1, b = -1;
@@ -145,15 +199,15 @@ struct SIMSolver {
       objectives[priority].add(a, 1);
       objectives[priority].add(b, 1);
     }
-    if (row.constant < 0) { row.constant = -row.constant; for (auto &c : row.cells) c.second = -c.second; }
+    if (row.constant < 0) { row.constant = -row.constant; for (auto &c : row.cells) c.k = -c.k; }
 
     int32_t subject = -1;
     bool allDummies = true;
     for (auto &c : row.cells) {
       // The last view follows from the others, so when nothing says where a column of views goes, the first one stays at 0, as on iOS.
       // A view's four variables come one after another.
-      if (kinds[c.first] == External && (subject < 0 || c.first - subject >= 4)) subject = c.first;
-      if (kinds[c.first] != Dummy) allDummies = false;
+      if (kinds[c.symbol] == External && (subject < 0 || c.symbol - subject >= 4)) subject = c.symbol;
+      if (kinds[c.symbol] != Dummy) allDummies = false;
     }
     if (subject < 0 && a >= 0 && pivotable(a) && row.coef(a) < 0) subject = a;
     if (subject < 0 && b >= 0 && pivotable(b) && row.coef(b) < 0) subject = b;
@@ -164,15 +218,19 @@ struct SIMSolver {
     if (subject >= 0) {
       row.solveFor(subject);
       substitute(subject, row);
-      rows[subject] = row;
+      put(subject, std::move(row));
       return true;
     }
-    auto savedRows = rows;
     auto savedObjectives = objectives;
-    if (addArtificial(row)) return true;
-    rows.swap(savedRows);
-    objectives.swap(savedObjectives);
-    return false;
+    undoing = ++changes;
+    bool ok = addArtificial(row);
+    undoing = 0;
+    if (!ok) {
+      for (auto &u : undo) { if (u.basic) put(u.s, std::move(u.row)); else take(u.s); }
+      objectives.swap(savedObjectives);
+    }
+    undo.clear();
+    return ok;
   }
 };
 
@@ -181,4 +239,4 @@ void SIMSolverFree(SIMSolver *s) { delete s; }
 int32_t SIMSolverNewVariable(SIMSolver *s) { return s->symbol(External); }
 bool SIMSolverAdd(SIMSolver *s, const SIMTerm *t, int n, double c, SIMRelation r, double p) { return s->add(t, n, c, r, p); }
 void SIMSolverSolve(SIMSolver *s) { s->minimiseAll(); }
-double SIMSolverValue(const SIMSolver *s, int32_t v) { auto it = s->rows.find(v); return it == s->rows.end() ? 0 : it->second.constant; }
+double SIMSolverValue(const SIMSolver *s, int32_t v) { return s->basic[v] ? s->rows[v].constant : 0; }
