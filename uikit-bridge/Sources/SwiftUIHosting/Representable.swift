@@ -5,7 +5,8 @@ import UIKit
 
 @preconcurrency @MainActor public struct UIViewRepresentableContext<Representable: UIViewRepresentable> {
     public let coordinator: Representable.Coordinator
-    public internal(set) var transaction: Transaction, environment: EnvironmentValues
+    public nonisolated(unsafe) internal(set) var transaction: Transaction
+    public internal(set) var environment: EnvironmentValues
 }
 @preconcurrency @MainActor public protocol UIViewRepresentable: View where Body == _RepresentedView {
     associatedtype UIViewType: UIView
@@ -37,7 +38,8 @@ extension UIViewRepresentable where Coordinator == Void { public func makeCoordi
 
 @preconcurrency @MainActor public struct UIViewControllerRepresentableContext<Representable: UIViewControllerRepresentable> {
     public let coordinator: Representable.Coordinator
-    public internal(set) var transaction: Transaction, environment: EnvironmentValues
+    public nonisolated(unsafe) internal(set) var transaction: Transaction
+    public internal(set) var environment: EnvironmentValues
 }
 @preconcurrency @MainActor public protocol UIViewControllerRepresentable: View where Body == _RepresentedView {
     associatedtype UIViewControllerType: UIViewController

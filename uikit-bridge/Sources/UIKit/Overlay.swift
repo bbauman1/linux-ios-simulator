@@ -162,6 +162,13 @@ extension NSValue {
         }
     }
 }
+extension UIWindow.Level: Comparable {
+    public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+    public static func + (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue + b) }
+    public static func - (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue - b) }
+    public static func += (a: inout Self, b: CGFloat) { a = a + b }
+    public static func -= (a: inout Self, b: CGFloat) { a = a - b }
+}
 
 // Lists of numbers, as Apple writes them
 extension UIEdgeInsets: Codable {

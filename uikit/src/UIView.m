@@ -30,6 +30,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
 }
 SIM_FOCUS(@[])
 + (Class)layerClass { return [CALayer class]; }
++ (BOOL)requiresConstraintBasedLayout { return NO; }
 - (void)setOpaque:(BOOL)o { _opaque = o; _layer.opaque = o; }
 - (instancetype)init { return [self initWithFrame:CGRectZero]; }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -116,18 +117,20 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 // What is left of the superview's safe area here, plus bars and the controller's own additions.
 - (UIEdgeInsets)safeAreaInsets {
   if (!self.window) return UIEdgeInsetsZero;
-  UIEdgeInsets s = SIMScreenSafeArea();
+  UIView *p = _superview;
+  // A transform, such as a slide during a push, doesn't count.
+  CGPoint c = self.center, k = self.layer.anchorPoint;
+  CGSize z = self.bounds.size;
+  return [self simSafeAreaAt:CGRectMake(c.x - k.x * z.width, c.y - k.y * z.height, z.width, z.height) in:p.bounds with:p ? p.safeAreaInsets : SIMScreenSafeArea()];
+}
+// What is left of the superview's safe area for a view that lies there.
+- (UIEdgeInsets)simSafeAreaAt:(CGRect)f in:(CGRect)b with:(UIEdgeInsets)s {
   UIView *p = _superview;
   if (p) {
-    s = p.safeAreaInsets;
     if ([p isKindOfClass:[UIScrollView class]]) {  // what a scroll view already keeps clear by insetting its content
       UIEdgeInsets all = ((UIScrollView *)p).adjustedContentInset, own = ((UIScrollView *)p).contentInset;
       s.top -= all.top - own.top; s.left -= all.left - own.left; s.bottom -= all.bottom - own.bottom; s.right -= all.right - own.right;
     }
-    // A transform, such as a slide during a push, doesn't count.
-    CGPoint c = self.center, k = self.layer.anchorPoint;
-    CGSize z = self.bounds.size;
-    CGRect f = CGRectMake(c.x - k.x * z.width, c.y - k.y * z.height, z.width, z.height), b = p.bounds;
     if (s.top > 0) s.top = MAX(0, s.top - (CGRectGetMinY(f) - CGRectGetMinY(b)));
     if (s.left > 0) s.left = MAX(0, s.left - (CGRectGetMinX(f) - CGRectGetMinX(b)));
     if (s.bottom > 0) s.bottom = MAX(0, s.bottom - (CGRectGetMaxY(b) - CGRectGetMaxY(f)));
@@ -521,6 +524,7 @@ static __weak UIView *gWantsFocus;
   for (UIView *v in _subviews) if (!v->_tint) [v simTintChanged];
 }
 - (void)tintColorDidChange {}
+- (NSString *)simTestDetails { return nil; }
 - (NSString *)simActivation {
   NSValue *v = objc_getAssociatedObject(self, @selector(accessibilityActivationPoint));
   if (!v) return nil;

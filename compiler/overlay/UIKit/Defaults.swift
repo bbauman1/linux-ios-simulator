@@ -116,7 +116,13 @@ extension UIBarButtonItem {
 }
 extension UIView.KeyframeAnimationOptions { public static var calculationModeLinear: Self { [] } }
 extension NSLayoutConstraint.FormatOptions { public static var directionLeadingToTrailing: Self { [] } }
-extension UIWindow.Level: @retroactive Comparable {}
+extension UIWindow.Level: @retroactive Comparable {
+  public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+  public static func + (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue + b) }
+  public static func - (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue - b) }
+  public static func += (a: inout Self, b: CGFloat) { a = a + b }
+  public static func -= (a: inout Self, b: CGFloat) { a = a - b }
+}
 extension UIFontDescriptor.FeatureKey {
   public static let type = featureIdentifier, selector = typeIdentifier
 }

@@ -146,6 +146,8 @@ void *so_attributed_string(void *attributed);
 void *so_attributed_at(void *attributed, long i, SORange *range);
 void *so_box(void *context, void (*release)(void *context));
 void *so_box_context(void *box);
+/// A box with a rectangle, size, point or transform works as an NSValue too
+void so_box_set_geometry(void *box, int kind, const double *numbers);
 void *so_null(void);
 void *so_error(void *domain, long code, so_ref message);
 void *so_error_domain(void *error);

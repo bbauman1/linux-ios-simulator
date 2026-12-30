@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 import _SwiftUI_UIKit
 import WebKit
+import _SwiftUI_UIKit
 import _WebKit_SwiftUI
 
 @MainActor private struct Refusing: WebPage.NavigationDeciding {

@@ -1,2 +1,2 @@
-// What this module has on iOS comes from FoundationAdditions, because Foundation and UIKit bring it along there.
+// Apps that import the runtime by name find it in FoundationAdditions, where files that import only UIKit see it too.
 @_exported import FoundationAdditions

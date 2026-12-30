@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <time.h>
@@ -187,6 +188,8 @@ char *strnstr(const char *text, const char *part, size_t length);
 #define XATTR_NOFOLLOW 1
 #define XATTR_MAXNAMELEN 127
 #define ENOATTR ENODATA
+/// A stream over functions of the program's own. Reading and writing in one stream works, as on Apple's systems.
+FILE *funopen(const void *cookie, int (*read)(void *, char *, int), int (*write)(void *, const char *, int), int64_t (*seek)(void *, int64_t, int), int (*close)(void *));
 ssize_t sim_getxattr(const char *path, int file, const char *name, void *value, size_t size, uint32_t position, int options);
 int sim_setxattr(const char *path, int file, const char *name, const void *value, size_t size, uint32_t position, int options);
 int sim_removexattr(const char *path, int file, const char *name, int options);

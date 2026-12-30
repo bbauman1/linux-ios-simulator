@@ -34,7 +34,7 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
 - (void)setEnabled:(BOOL)e { _enabled = e; self.userInteractionEnabled = e; [self simStateChanged]; }
 - (void)setSelected:(BOOL)s { _selected = s; [self simStateChanged]; }
 - (void)setHighlighted:(BOOL)h { if (h != _highlighted) { _highlighted = h; [self simStateChanged]; } }
-- (void)simStateChanged { [self setNeedsLayout]; [self.layer simTellWatchers]; }
+- (void)simStateChanged { [self setNeedsLayout]; }
 
 - (void)addTarget:(id)t action:(SEL)a forControlEvents:(UIControlEvents)e {
   // `self` in the closure that makes a `let` property is a Swift function, not the object. Controls hold targets weakly, so on

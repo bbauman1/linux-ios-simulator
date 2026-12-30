@@ -75,16 +75,6 @@ extension UIConfigurationColorTransformer {
     public static let preferredTint = UIConfigurationColorTransformer { _ in .tintColor }
     public static let monochromeTint = UIConfigurationColorTransformer { _ in .tintColor }
 }
-extension UIWindow.Level {
-    public static func + (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue + b) }
-    public static func - (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue - b) }
-    public static func += (a: inout Self, b: CGFloat) { a = a + b }
-    public static func -= (a: inout Self, b: CGFloat) { a = a - b }
-    public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
-    public static func > (a: Self, b: Self) -> Bool { a.rawValue > b.rawValue }
-    public static func <= (a: Self, b: Self) -> Bool { a.rawValue <= b.rawValue }
-    public static func >= (a: Self, b: Self) -> Bool { a.rawValue >= b.rawValue }
-}
 extension NSTextAttachment {
     /// The character that stands for an attachment in text
     public static var character: Int { 0xFFFC }

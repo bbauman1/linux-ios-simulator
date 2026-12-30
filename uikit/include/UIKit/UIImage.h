@@ -53,6 +53,8 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (nullable UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)configuration;
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)configuration;
 @property(nonatomic, readonly, getter=isSymbolImage) BOOL symbolImage;
+/// NO: pictures are drawn in the standard range here.
+@property(nonatomic, readonly) BOOL isHighDynamicRange;
 @property(nullable, nonatomic, readonly) __kindof UIImageConfiguration *configuration;
 /// Symbols only; 0 otherwise.
 @property(nonatomic, readonly) CGFloat baselineOffsetFromBottom;
@@ -185,7 +187,6 @@ typedef void (^UIGraphicsImageDrawingActions)(UIGraphicsImageRendererContext *co
 @interface UIImage (UIImageForObjectiveC) <NSSecureCoding>
 /// Always nil: every image has its pixels.
 @property(nullable, nonatomic, readonly) CIImage *CIImage;
-@property(nonatomic, readonly) BOOL isHighDynamicRange;
 @end
 @interface UIImage (UIImageFromCoreImage)
 /// In objc-frameworks/, with Core Image. Drawn at once, unlike Apple's, which waits until the image is shown.

@@ -75,6 +75,12 @@ import Security
                 check((try? P256.Signing.ECDSASignature(derRepresentation: signature)).map { other!.isValidSignature($0, for: message as Data) } == true, "CryptoKit accepts the signature")
             }
             if bits == 2048 {
+                let whole = Data([0] + [UInt8](repeating: 7, count: 255)) as CFData
+                for (algorithm, data) in [(SecKeyAlgorithm.rsaSignatureRaw, whole), (.rsaSignatureDigestPKCS1v15Raw, message)] {
+                    let signature = SecKeyCreateSignature(key, algorithm, data, nil)
+                    check(signature.map { SecKeyVerifySignature(publicKey, algorithm, data, $0, nil) } == true, "sign with \(algorithm.rawValue)")
+                }
+                check(SecKeyCreateSignature(key, .rsaSignatureRaw, message, nil) == nil, "raw data of another length")
                 for algorithm in [SecKeyAlgorithm.rsaEncryptionOAEPSHA256, .rsaEncryptionPKCS1] {
                     let sealed = SecKeyCreateEncryptedData(publicKey, algorithm, message, nil)
                     same(sealed.flatMap { SecKeyCreateDecryptedData(key, algorithm, $0, nil) }, message, "encrypt with \(algorithm.rawValue)")

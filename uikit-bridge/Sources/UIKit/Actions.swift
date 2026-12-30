@@ -10,9 +10,10 @@ let _actionImp: _P = unsafeBitCast({ (o, s, a, b, c) -> _P? in
 } as @convention(c) (_P, _P, _P?, _P?, _P?) -> _P?, to: _P.self)
 
 /// nil when the object's class has no such method.
-func _action(_ o: AnyObject, _ name: String) -> ((AnyObject, [Any?]) -> Any?)? {
+func _action(_ o: AnyObject, _ name: String) -> ((AnyObject, [Any?]) -> Any?)? { _action(type(of: o) as AnyClass, name) }
+func _action(_ type: AnyClass, _ name: String) -> ((AnyObject, [Any?]) -> Any?)? {
     _classes.loadMembers()
-    var t: AnyClass? = type(of: o)
+    var t: AnyClass? = type
     while let k = t {
         if let f = _classes.own(k)?.actions[name] { return f }
         t = _getSuperclass(k)
@@ -61,7 +62,7 @@ public struct _SIMArguments {
 // MARK: Method pointers
 
 extension NSObject {
-    public func method(for selector: Selector!) -> IMP! { IMP(object: self, selector: selector) }
+    public func method(for selector: Selector!) -> IMP! { IMP(object: self, name: selector.description) }
 }
 extension UIApplication {
     /// Libraries that may be part of an app extension ask for the shared application by name.
@@ -76,8 +77,8 @@ public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
         MainActor.assumeIsolated { (o as? UIApplication)?.open(url as URL, options: [:], completionHandler: done as? (Bool) -> Void) }
     }
     if let f = plain as? T ?? one as? T { return f }
-    if (method?.selector as? Selector)?.description == "openURL:options:completionHandler:", let f = open as? T { return f }
-    fatalError("\(method.map { "\($0.selector)" } ?? "This method") can't be called through a function pointer of type \(type)")
+    if method?.name == "openURL:options:completionHandler:", let f = open as? T { return f }
+    fatalError("\(method.map { $0.name } ?? "This method") can't be called through a function pointer of type \(type)")
 }
 
 // MARK: Foundation methods that take a selector. Swift's Foundation for Linux leaves them out.
@@ -123,6 +124,15 @@ extension NSObjectProtocol where Self: NSObject {
         guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
         let s = Selector("valueForKey:"), p = _object(self)
         return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key)))
+    }
+    public func setValue(_ value: Any?, forKeyPath path: String) {
+        guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(path)\" by its name here") }
+        _perform(self, Selector("setValue:forKeyPath:"), [value, path])
+    }
+    public func value(forKeyPath path: String) -> Any? {
+        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(path)\" by its name here") }
+        let s = Selector("valueForKeyPath:"), p = _object(self)
+        return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path)))
     }
 }
 extension NSObject {
@@ -181,4 +191,11 @@ extension NotificationCenter {
             removeObserver(o.token); return true
         }
     }
+}
+
+/// Libraries that swap methods look them up first, often with a `!`, private ones of UIKit too. They find a method that nothing can be done with:
+/// swapping it changes nothing.
+public func class_getInstanceMethod(_ type: AnyClass?, _ name: Selector) -> Method? {
+    guard let type, name.description.hasPrefix("_") || _action(type, name.description) != nil || (type as? _SIMObject.Type)?.instancesRespond(to: name) == true else { return nil }
+    return OpaquePointer(name.p)
 }

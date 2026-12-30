@@ -93,10 +93,20 @@ extension Toggle where Label == Text {
     public init(_ title: LocalizedStringKey, isOn: Binding<Bool>) { self.init(isOn: isOn) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, isOn: Binding<Bool>) { self.init(isOn: isOn) { Text(title) } }
 }
+extension Toggle where Label == SwiftUI.Label<Text, Image> {
+    public init(_ title: LocalizedStringKey, systemImage: String, isOn: Binding<Bool>) { self.init(isOn: isOn) { SwiftUI.Label(title, systemImage: systemImage) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, isOn: Binding<Bool>) { self.init(isOn: isOn) { SwiftUI.Label(title, systemImage: systemImage) } }
+}
 
 public struct Slider<Label: View>: View {
     let fraction: Binding<Double>, label: Label
     private var ends: (low: AnyView, high: AnyView)?
+    let editing: (Bool) -> Void
+    /// Where the ticks are and where the filled part starts, as fractions.
+    var ticks: [Double] = [], neutral = 0.0
+    /// Ticks without a step are the only places for the handle.
+    var snapsToTicks = false
+    @State private var edit = SliderEdit()
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.sliderThumbVisibility) private var thumb
@@ -107,10 +117,9 @@ public struct Slider<Label: View>: View {
         fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
             var raw = min(max(new, 0), 1) * span
             if let step { raw = (raw / Double(step)).rounded() * Double(step) }
-            onEditingChanged(true)
             value.wrappedValue = V(low + min(raw, span))
-            onEditingChanged(false)
         })
+        editing = onEditingChanged
     }
     public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
                                                           @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
@@ -125,41 +134,66 @@ public struct Slider<Label: View>: View {
         if let ends { HStack(spacing: 8) { ends.low; track; ends.high } } else { track }
     }
     @ViewBuilder private var track: some View {
-        let fraction = fraction, current = min(max(fraction.wrappedValue, 0), 1)
+        let fraction = fraction, raw = min(max(fraction.wrappedValue, 0), 1), current = snapsToTicks ? ticks.min { abs($0 - raw) < abs($1 - raw) } ?? raw : raw, edit = edit, editing = editing
         GeometryReader { proxy in
             let knob: CGFloat = usesGlass ? 37 : 27, x = current * (proxy.size.width - knob)
             if thumb == .hidden {
                 ZStack(alignment: .leading) {
                     Capsule().fill(usesGlass ? Color.primary.opacity(0.1) : Color.fill)
-                    Capsule().fill(.tint).frame(width: current * proxy.size.width)
+                    filled(to: current * proxy.size.width, of: proxy.size.width)
+                    tickMarks(proxy.size.width, knob: 0)
                 }
-                .frame(height: usesGlass ? 6 : 4).frame(height: proxy.size.height)
+                .frame(height: usesGlass ? 7 : 4).frame(height: proxy.size.height)
             } else if usesGlass {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(0.1)).frame(height: 6)
-                    Capsule().fill(ControlTintShapeStyle()).frame(width: x + knob / 2, height: 6)
+                    filled(to: x + knob / 2, of: proxy.size.width).frame(height: 6)
+                    tickMarks(proxy.size.width, knob: knob)
                     GlassKnob(hasShadow: true, isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: knob, height: 24).offset(x: x)
                 }
                 .frame(height: proxy.size.height)
             } else { ZStack(alignment: .leading) {
-                Capsule().fill(Color.fill).frame(height: 4)
-                Capsule().fill(.tint).frame(width: x + 13.5, height: 4)
-                Circle().fill(.white).frame(width: 27, height: 27).shadow(radius: 3, y: 1).offset(x: x)
+                Capsule().fill(Color.fill).frame(height: 4).padding(.horizontal, 1)
+                filled(to: x + 13.5, of: proxy.size.width).frame(height: 4).padding(.leading, neutral == 0 ? 1 : 0)
+                tickMarks(proxy.size.width, knob: knob)
+                Circle().fill(.white).frame(width: 27, height: 27).shadow(color: .black.opacity(0.12), radius: 2, y: 0.5).shadow(color: .black.opacity(0.12), radius: 6.5, y: 6).offset(x: x, y: -1)
             }
             .frame(height: proxy.size.height) }
         }
         .frame(height: 31)
         .dimmedAsOne(!isEnabled)
         .contentShape(Rectangle())
-        .interactive { $0.onSlide = { fraction.wrappedValue = $0 }; $0.onPress = { isPressed = $0 } }
+        .interactive {
+            $0.onPress = { isPressed = $0; if edit.isOn != $0 { edit.isOn = $0; editing($0) } }
+            $0.onSlide = { new in
+                // A quick touch may move the handle without a press.
+                let isAlone = !edit.isOn
+                if isAlone { editing(true) }
+                fraction.wrappedValue = snapsToTicks ? ticks.min { abs($0 - new) < abs($1 - new) } ?? new : new
+                if isAlone { editing(false) }
+            }
+        }
         .accessible {
             $0.element = .ignoreChildren
             $0.role = "slider"
+            $0.fieldMargins = EdgeInsets()  // the whole control, not only what is drawn
             $0.value = "\(Int((current * 100).rounded()))%"
         }
         .compactInList(isRoomy: true)
     }
 }
+extension Slider {
+    @ViewBuilder fileprivate func filled(to end: CGFloat, of width: CGFloat) -> some View {
+        let start = neutral * width, shape = Capsule().frame(width: abs(end - start)).offset(x: min(start, end))
+        if usesGlass { shape.foregroundStyle(ControlTintShapeStyle()) } else { shape.foregroundStyle(.tint) }
+    }
+    /// Dots below the track, measured on iOS 27.2.
+    @ViewBuilder fileprivate func tickMarks(_ width: CGFloat, knob: CGFloat) -> some View {
+        ForEach(ticks, id: \.self) { Circle().fill(Color.adaptive(0x3C3C43, 0xEBEBF5, 0.29, 0.3)).frame(width: 3, height: 3).offset(x: knob / 2 + $0 * (width - knob) - 2, y: 8.5) }
+    }
+}
+/// Whether a finger holds the slider.
+private final class SliderEdit { var isOn = false }
 extension Slider where Label == EmptyView {
     public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
         self.init(value: value, in: bounds, step: step, label: { EmptyView() }, onEditingChanged: onEditingChanged)
@@ -172,6 +206,8 @@ private struct StepperHalfStyle: ButtonStyle {
 }
 public struct Stepper<Label: View>: View {
     let label: Label, increment: (() -> Void)?, decrement: (() -> Void)?
+    private var value: String?
+    @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isEnabled) private var isEnabled
     public init(@ViewBuilder label: () -> Label, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?) { (self.label, increment, decrement) = (label(), onIncrement, onDecrement) }
@@ -179,6 +215,7 @@ public struct Stepper<Label: View>: View {
         let up = value.wrappedValue.advanced(by: step), down = value.wrappedValue.advanced(by: -step)
         self.init(label: label, onIncrement: bounds.map { up <= $0.upperBound } ?? true ? { value.wrappedValue = up } : nil,
                   onDecrement: bounds.map { down >= $0.lowerBound } ?? true ? { value.wrappedValue = down } : nil)
+        self.value = "\(value.wrappedValue)"
     }
     public var body: some View {
         LabeledRow(title: label, control: HStack(spacing: 0) {
@@ -189,7 +226,8 @@ public struct Stepper<Label: View>: View {
         .frame(width: 94, height: 32)
         .background(usesGlass ? Color.adaptive(0x3C3C43, 0xEBEBF5, 0.08, 0.08) : Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 8))
             .dimmedAsOne(!isEnabled && !usesGlass))
-        .accessible { $0.element = .containChildren; $0.role = "stepper" }
+        .accessible { [value] in $0.element = .containChildren; $0.role = "stepper"; $0.value = value }
+        .accessibilityTitle(labelsAreHidden ? label as? Text : nil)
     }
     private func half(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
         Button(action: action ?? {}) {
@@ -438,13 +476,14 @@ final class TextInputNode: EvaluatingNode {
             }
         }
         return super.makeItems().map { [colors] base in
-            FieldPlaceItem(EffectItem(base, id: host.itemID(id, base.id), env: env) { [input = input!] in
+            FieldPlaceItem(EffectItem(base, id: host.itemID(id, base.id), env: env) { [input = input!, isFocused] in
                 $0.interaction = interaction
                 $0.contentShape = Path($0.bounds)
                 input.geometry.record($0)
                 if selection != nil { $0.addSelection(host.editing.range, input.geometry, host.textEngine, tint, caret, colors) }
                 let shown = value.isEmpty ? prompt : field.isSecure ? String(repeating: "•", count: value.count) : value
                 $0.accessibility = AccessibilityProperties(element: .ignoreChildren, role: field.isSecure ? "secureTextField" : "textField", value: shown, fieldMargins: env.fieldMargins)
+                $0.accessibility?.details = .init(placeholder: prompt, focused: isFocused)
             }, id: base.id, env: env, geometry: input.geometry)
         }
     }
@@ -552,9 +591,10 @@ public enum _PickerStyleKind: Sendable { case automatic, menu, segmented, inline
 private struct PickerStyleKey: EnvironmentKey { static var defaultValue: _PickerStyleKind { .automatic } }
 extension EnvironmentValues { var pickerStyle: _PickerStyleKind { get { self[PickerStyleKey.self] } set { self[PickerStyleKey.self] = newValue } } }
 
-public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
-    @Binding var selection: Selection
+public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
+    @Binding var selection: SelectionValue
     let label: Label, content: Content
+    @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.pickerStyle) private var style
     @Environment(\.colorScheme) private var scheme
     private var isDark: Bool { scheme == .dark }
@@ -566,11 +606,11 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isOpen = false
     @State private var anchor = FloatingAnchor()
-    public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
-    public init(selection: Binding<Selection>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
+    public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
+    public init(selection: Binding<SelectionValue>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
     private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
     private func choose(_ child: ChildView) {
-        if let value = child.traits.tag?.base as? Selection { selection = value }
+        if let value = child.traits.tag?.base as? SelectionValue { selection = value }
     }
     public var body: some View {
         if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu { options } else { control }
@@ -640,6 +680,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                         .padding(.vertical, isInList && typeSize.isAccessibilitySize ? 14 : 0)
                     }
                     .environment(\.showsMenu, isOpen)
+                    .accessibilityTitle(isInList && !labelsAreHidden ? nil : label as? Text)
                     .menu(isPresented: $isOpen, anchor: anchor) { options })
             }
         }
@@ -668,7 +709,11 @@ private struct PickerScreen<Label: View, Selection: Hashable, Content: View>: Vi
         .toolbar { ToolbarItem(placement: .principal) { title.font(.headline) } }
     }
 }
+extension Picker where Label == SwiftUI.Label<Text, Image> {
+    public init(_ title: LocalizedStringKey, systemImage: String, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { SwiftUI.Label(title, systemImage: systemImage) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { SwiftUI.Label(title, systemImage: systemImage) } }
+}
 extension Picker where Label == Text {
-    public init(_ title: LocalizedStringKey, selection: Binding<Selection>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<Selection>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
+    public init(_ title: LocalizedStringKey, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
 }

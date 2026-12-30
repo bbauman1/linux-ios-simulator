@@ -1,14 +1,11 @@
-// The part of the Objective-C runtime's interface that apps use from Swift. On iOS both Foundation and UIKit bring it along.
-// Classes made in Swift have no Objective-C methods here, so looking one up finds nothing, and code that swaps methods leaves them alone.
+// The part of the Objective-C runtime's interface that apps use from Swift. On iOS, Foundation and UIKit bring it along.
+// Classes made in Swift have no Objective-C methods here, so looking one up finds nothing, except for those of UIKit, and code that swaps methods leaves them alone.
 import Foundation
 import Synchronization
 
 public typealias Method = OpaquePointer
-/// An object and the name of one of its methods, which UIKit fills in: Swift's methods have no address that others could call.
-public struct IMP {
-    public let object: AnyObject?, selector: Any?
-    public init(object: AnyObject? = nil, selector: Any? = nil) { self.object = object; self.selector = selector }
-}
+/// The implementation of a method. It can only be called through a closure type of one of the shapes in UIKit's `unsafeBitCast`.
+public struct IMP { public let object: AnyObject, name: String; public init(object: AnyObject, name: String) { self.object = object; self.name = name } }
 public typealias objc_property_t = OpaquePointer
 public typealias Ivar = OpaquePointer
 
@@ -41,9 +38,9 @@ private func noMethods<S>(_ type: AnyClass?, _ name: S) {
 }
 private let said = Mutex(false)
 // Nobody can have a method to pass to these.
-public func method_getImplementation(_ method: Method) -> IMP { IMP() }
+public func method_getImplementation(_ method: Method) -> IMP { IMP(object: NSNull(), name: "") }
 public func method_getTypeEncoding(_ method: Method) -> UnsafePointer<CChar>? { nil }
-@discardableResult public func method_setImplementation(_ method: Method, _ implementation: IMP) -> IMP { IMP() }
+@discardableResult public func method_setImplementation(_ method: Method, _ implementation: IMP) -> IMP { method_getImplementation(method) }
 public func method_exchangeImplementations(_ first: Method, _ second: Method) {}
 
 private struct Name: @unchecked Sendable { let text: UnsafePointer<CChar>; init(_ text: UnsafePointer<CChar>) { self.text = text } }

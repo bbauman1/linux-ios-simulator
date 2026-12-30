@@ -44,8 +44,6 @@ extern NSInteger SIMFiniteAnimations;
 /// Set on a window's layer while the window is showing.
 @property(nonatomic) BOOL simIsScreenRoot;
 @property(nonatomic, readonly) BOOL simOnScreen;
-/// For values that aren't the layer's own, such as a scroll view's content size. Setting the layer's own tells by itself.
-- (void)simTellWatchers;
 + (SrLayerKind)simLayerKind;
 @property(nonatomic, readonly) SrLayer *_Nonnull srLayer;
 /// Set a renderer property, animating it inside a UIView animation block.

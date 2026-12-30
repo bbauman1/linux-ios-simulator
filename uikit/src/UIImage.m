@@ -88,7 +88,7 @@ UIImage *SIMAppIcon(void) {
   double w = sr_font_weight(f.srFont);
   return [self configurationWithPointSize:f.pointSize weight:MAX(1, MIN(9, (int)round(w / 100))) scale:s];
 }
-+ (instancetype)configurationWithHierarchicalColor:(UIColor *)c { return [self configurationWithPaletteColors:@[ c, [c colorWithAlphaComponent:0.5] ]]; }
++ (instancetype)configurationWithHierarchicalColor:(UIColor *)c { return [self configurationWithPaletteColors:@[ c, [c colorWithAlphaComponent:0.5], [c colorWithAlphaComponent:0.25] ]]; }  // the last for shapes behind a mark
 + (instancetype)configurationWithPaletteColors:(NSArray<UIColor *> *)a { UIImageSymbolConfiguration *c = [self new]; c->_colors = [a copy]; return c; }
 + (instancetype)configurationPreferringMulticolor { return [self new]; }
 + (instancetype)configurationPreferringMonochrome { UIImageSymbolConfiguration *c = [self new]; c->_colors = @[]; return c; }
@@ -231,7 +231,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 // Icons of an app have no parts that a value could turn off here; the value stays with the image.
 + (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b variableValue:(double)v withConfiguration:(UIImageConfiguration *)c {
   UIImage *i = [[self imageNamed:n inBundle:b withConfiguration:c] simVariant];
-  if (i->_symbol) { i->_hasValue = YES; i->_value = MIN(1, MAX(0, v)); }
+  if (i && i->_symbol) { i->_hasValue = YES; i->_value = MIN(1, MAX(0, v)); }
   return i;
 }
 + (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b compatibleWithTraitCollection:(UITraitCollection *)t {
