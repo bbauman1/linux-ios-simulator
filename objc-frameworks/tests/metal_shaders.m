@@ -152,6 +152,33 @@ fragment float4 eight(O in [[stage_in]], constant Style *styles [[buffer(0)]], t
 template <int N> fragment float4 one_by_one(O in [[stage_in]], constant Style *styles [[buffer(0)]], texture2d<float> t [[texture(0)]], texture2d_array<half> all [[texture(1)]], texturecube<float> sky [[texture(2)]], depth2d_array<float> d [[texture(3)]]) { return work(in, styles, t, all, sky, d); }\n\
 template [[host_name(\"single\")]] fragment float4 one_by_one<1>(O, constant Style *, texture2d<float>, texture2d_array<half>, texturecube<float>, depth2d_array<float>);\n";
 
+// Numbers and structs in memory, as larger apps read and write them. `eight` and `single` do the same.
+static NSString *const Memory = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+constant static int many = 6;\n\
+struct U { float2 size; float4 shades[3]; float2 points[many]; int mode; };\n\
+struct V { float4 position [[position]]; float2 uv; };\n\
+struct S { float d; float2 n; };\n\
+struct Dot { float2 at; packed_float3 speed; half4 color; int kind; float life[2]; bool on; };\n\
+struct Rules { float time; uint count; };\n\
+vertex V corner(uint id [[vertex_id]]) { V o; float2 p = float2(id & 1, id >> 1) * 2 - 1; o.position = float4(p, 0.5, 1); o.uv = p * 2 + float2(0.013, 0.007); return o; }\n\
+static S line(constant float *all, int shape, float2 p, float step) { constant float *own = all + shape * 32; float x = clamp((p.x + 2) / step, 0.0, 30.0); int i = int(x); S r; r.d = p.y - mix(own[i], own[i + 1], x - i); r.n = normalize(float2(own[i] - own[i + 1], step)); return r; }\n\
+static float sum(const device float2 *p, int n) { float t = 0; for (int i = 0; i < n; i++) t += p[i].x * p[i].y; return t + (*p).x; }\n\
+static float4 way(float2 uv, constant U &u, constant float *all, const device float4 &tint, device const float2 *spots, const device Dot *dots) {\n\
+  int k = int(floor((uv.x + 2) * 1.49));\n\
+  if (u.mode == 0) { float c = 0; for (int i = 0; i < 3; i++) { S r = line(all, i, uv * u.size, 0.13); c = max(c, saturate(r.d)) + r.n.x * 0.1; } return float4(c); }\n\
+  if (u.mode == 1) { float d = 9; for (int i = 0; i < 4; i++) d = min(d, distance(spots[i], uv)); return tint * d; }\n\
+  if (u.mode == 2) { float2 own[many]; for (int i = 0; i < many; i++) own[i] = u.points[i] * (i + uv.y); own[k] += 0.25; if (uv.x > 0) own[5 - k].y = 3; if (uv.y > 1) own[(k + 2) % many] = own[k] * 2; return float4(u.points[k], own[(k + 1) % many].x, u.shades[k / 2][k % 4]); }\n\
+  if (u.mode == 3) { float4 c = float4(0, 0, 0, 1); if (uv.y > 0.3) { const device Dot *mine = dots + k; c.rgb = float3(mine->color.rgb) + mine->life[k & 1]; if (mine[1].on) c.g = mine[1].speed.y; } else { constant float *far = all + (uv.x > 0 ? 40 : 3); c.r = far[k] - far[2]; } return c; }\n\
+  if (uv.x > 1.5) return float4(sum(&spots[1], 3)); const device Dot &d = dots[k]; return float4(d.at, d.speed.z, d.kind); }\n\
+fragment float4 eight(V in [[stage_in]], constant U &u [[buffer(0)]], constant float *all [[buffer(1)]], const device float4 &tint [[buffer(2)]], device float2 *spots [[buffer(3)]], device Dot *dots [[buffer(4)]]) { return way(in.uv, u, all, tint, spots, dots); }\n\
+fragment float4 single(V in [[stage_in]], constant U &u [[buffer(0)]], constant float *all [[buffer(1)]], const device float4 &tint [[buffer(2)]], device float2 *spots [[buffer(3)]], device Dot *dots [[buffer(4)]], uint id [[primitive_id]]) { return way(in.uv, u, all, tint, spots, dots) + 0 * float(id); }\n\
+kernel void move(device Dot *dots [[buffer(0)]], const device Rules &rules [[buffer(1)]], uint i [[thread_position_in_grid]]) { device Dot &d = dots[i]; d.at += float3(d.speed).xy * rules.time; if (d.at.x > 1) { d.speed.x = -d.speed.x; d.kind++; d.on = !d.on; } d.life[1] -= 0.1; d.color.rgb *= 0.5h; }\n\
+kernel void copy(device Dot *dots [[buffer(0)]], device Rules &rules [[buffer(1)]], uint i [[thread_position_in_grid]]) { if (i >= rules.count) return; Dot d = dots[i]; if (d.kind > 2) { d.at = 0; d.life[0] = rules.time; } else d.speed *= 2; dots[i] = d; }\n\
+kernel void scatter(device Dot *dots [[buffer(0)]], constant Rules &rules [[buffer(1)]], device uint *seen [[buffer(2)]], uint count [[thread_position_in_grid]]) { uint to = (count * 7 + 3) % 40; if (count % 3) { dots[to].kind = int(count); dots[to].life[count % 2] = 5; seen[count] = to; seen[count] += 2; } }\n\
+kernel void whole(texture2d<uint, access::read> in [[texture(0)]], texture2d<uint, access::write> out [[texture(1)]], uint2 at [[thread_position_in_grid]]) { uint4 v = in.read(at); if (v.r > 90) out.write(v / 2 + 1, at); }\n";
+
 typedef struct { float p[2], z, w; } In;
 static id<MTLDevice> device;
 static id<MTLCommandQueue> queue;
@@ -669,6 +696,73 @@ kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_gr
           if (is != right[part][k] && !wrong++) printf("%s, row %d, number %d: %g instead of %g\n", part ? "truths" : "casts", i, k, is, right[part][k]);
         }
       }
+    }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // Memory: what eight pixels read and write at once is what they do one by one.
+    NSError *problem = nil;
+    id<MTLLibrary> memory = [device newLibraryWithSource:Memory options:nil error:&problem];
+    if (!memory) printf("%s\n", problem.localizedDescription.UTF8String);
+    CHECK(memory != nil);
+    typedef struct __attribute__((aligned(16))) { float at[2], speed[3]; uint16_t color[4]; int kind; float life[2]; bool on; } Dot;
+    enum { W = 90, H = 70, N = 40 };
+    struct { float size[2], pad[2], shades[12], points[12]; int mode, rest[3]; } u = {{.9f, 1.1f}};
+    float all[128], spots[8] = {.3f, .4f, -1, 1.2f, 1.5f, -.7f, -1.6f, -1.4f}, tint[4] = {.2f, .5f, .9f, 1};
+    Dot dots[N];
+    memset(dots, 0, sizeof dots);
+    for (int i = 0; i < 12; i++) u.shades[i] = i * .08f, u.points[i] = (i * 5 % 12) * .07f;
+    for (int i = 0; i < 128; i++) all[i] = (i * 29 % 31) / 31.f - .5f;
+    for (int i = 0; i < N; i++) dots[i] = (Dot){{i * .05f, i * .1f}, {.5f, i * .02f, i * .03f}, {0x3800 + i * 9, 0x3400, 0x3900, 0x3c00}, i % 5, {i * .01f, .4f}, i % 3 == 0};
+    int wrong = 0;
+    for (u.mode = 0; u.mode < 5; u.mode++) {
+      static float px[2][W * H * 4];
+      for (int one = 0; one < 2; one++) {
+        MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+        d.vertexFunction = [memory newFunctionWithName:@"corner"], d.fragmentFunction = [memory newFunctionWithName:one ? @"single" : @"eight"];
+        d.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA32Float;
+        id<MTLTexture> out = Target(MTLPixelFormatRGBA32Float, W, H, 1);
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
+        pass.colorAttachments[0].texture = out, pass.colorAttachments[0].loadAction = MTLLoadActionClear, pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:pass];
+        [e setRenderPipelineState:[device newRenderPipelineStateWithDescriptor:d error:NULL]];
+        [e setFragmentBytes:&u length:sizeof u atIndex:0]; [e setFragmentBytes:all length:sizeof all atIndex:1]; [e setFragmentBytes:tint length:16 atIndex:2];
+        [e setFragmentBytes:spots length:sizeof spots atIndex:3]; [e setFragmentBytes:dots length:sizeof dots atIndex:4];
+        [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        [out getBytes:px[one] bytesPerRow:W * 16 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+      }
+      int bad = 0, different = 0;
+      for (int i = 0; i < W * H * 4; i++) bad += !(fabsf(px[0][i] - px[1][i]) < 1e-4f), different += px[1][i] != px[1][i % 4];
+      if (bad > 4 || different < W * H / 4) printf("memory %d: %d wrong, %d drawn\n", u.mode, bad, different), wrong++;
+    }
+    for (NSString *name in @[@"move", @"copy", @"scatter", @"whole"]) {
+      Dot after[2][N];
+      uint32_t seen[2][N];
+      uint8_t px[2][N * 4], start[N * 4];
+      for (int i = 0; i < N * 4; i++) start[i] = i * 11;
+      for (int wide = 0; wide < 2; wide++) {
+        struct { float time; uint32_t count; } rules = {.7f, 29};
+        id<MTLBuffer> buffer = [device newBufferWithBytes:dots length:sizeof dots options:0], places = [device newBufferWithLength:sizeof seen[0] options:0];
+        id<MTLTexture> from = Target(MTLPixelFormatRGBA8Uint, N, 1, 1), to = Target(MTLPixelFormatRGBA8Uint, N, 1, 1);
+        for (id<MTLTexture> t in @[from, to]) [t replaceRegion:MTLRegionMake2D(0, 0, N, 1) mipmapLevel:0 withBytes:start bytesPerRow:N * 4];
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+        [e setComputePipelineState:[device newComputePipelineStateWithFunction:[memory newFunctionWithName:name] error:NULL]];
+        [e setBuffer:buffer offset:0 atIndex:0]; [e setBytes:&rules length:sizeof rules atIndex:1]; [e setBuffer:places offset:0 atIndex:2]; [e setTexture:from atIndex:0]; [e setTexture:to atIndex:1];
+        [e dispatchThreads:MTLSizeMake(N, 1, 1) threadsPerThreadgroup:MTLSizeMake(wide ? 20 : 7, 1, 1)]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        memcpy(after[wide], buffer.contents, sizeof dots), memcpy(seen[wide], places.contents, sizeof seen[0]);
+        [to getBytes:px[wide] bytesPerRow:N * 4 fromRegion:MTLRegionMake2D(0, 0, N, 1) mipmapLevel:0];
+      }
+      int bad = memcmp(seen[0], seen[1], sizeof seen[0]) != 0 || memcmp(px[0], px[1], sizeof px[0]) != 0, changed = memcmp(px[0], start, sizeof start) != 0;
+      for (int i = 0; i < N; i++) {
+        const Dot *x = &after[0][i], *y = &after[1][i];
+        for (int k = 0; k < 5; k++) bad += !(fabsf(x->at[k] - y->at[k]) < 1e-5f);
+        for (int k = 0; k < 4; k++) bad += abs(x->color[k] - y->color[k]) > 1;
+        bad += x->kind != y->kind || x->on != y->on || !(fabsf(x->life[0] - y->life[0]) < 1e-5f) || !(fabsf(x->life[1] - y->life[1]) < 1e-5f);
+        changed += memcmp(x, &dots[i], sizeof *x) != 0;
+      }
+      if (bad || !changed) printf("%s: %d wrong, %d changed\n", name.UTF8String, bad, changed), wrong++;
     }
     CHECK(wrong == 0);
   }

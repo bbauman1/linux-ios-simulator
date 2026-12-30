@@ -369,6 +369,45 @@ template <class A> TM_IN auto tm_place(const i8 &m, const A &a) {
   }
 }
 
+template <class T> struct Array;
+template <class T> struct Rows;
+template <class A> struct tm_far { static constexpr bool yes = false; };  // numbers in memory, which look up for each pixel themselves
+template <class T> struct tm_far<Array<T>> { static constexpr bool yes = true; };
+template <class T> struct tm_far<Rows<T>> { static constexpr bool yes = true; };
+// a[i], where each pixel may ask for another one
+template <class A, class J> TM_IN auto tm_at(const A &a, const J &i) {
+  typedef __remove_cvref(decltype(a[0])) T;
+  if constexpr (!of<J>::wide || tm_far<A>::yes) return T(a[i]);
+  else {
+    const i8 at = (i8)i.v;
+    T o = a[at[0]];
+    i8 left = at != at[0];
+    while (__builtin_expect(any_of(left), 0)) {
+      int k = 0;
+      while (!left[k]) k++;
+      const i8 mine = at == at[k];
+      o = tm_pick(mine, T(a[at[k]]), o);
+      left &= ~mine;
+    }
+    return o;
+  }
+}
+// a[i] = b for the pixels in m
+template <class A, class J, class T> TM_IN void tm_set(const i8 &m, A &a, const J &i, const T &b) {
+  if constexpr (!of<J>::wide) a[i] = tm_pick(m, b, a[i]);
+  else {
+    const i8 at = (i8)i.v;
+    i8 left = m;
+    while (any_of(left)) {
+      int k = 0;
+      while (!left[k]) k++;
+      const i8 mine = at == at[k] & left;
+      a[at[k]] = tm_pick(mine, b, a[at[k]]);
+      left &= ~mine;
+    }
+  }
+}
+
 // Textures: one pixel after the other
 using metal::sampler; using metal::coord; using metal::filter; using metal::min_filter; using metal::mag_filter; using metal::mip_filter; using metal::address; using metal::s_address;
 using metal::t_address; using metal::border_color; using metal::access;
@@ -600,6 +639,24 @@ template <access A> struct texture2d<F, A> {
   TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
   TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
 };
+// Whole numbers: one pixel after the other
+template <class E, class P, access A> struct tm_numbers {
+  const TMTexture *t;
+  TM_IN tm_numbers(const TMTexture *t) : t(t) {}
+  TM_IN metal::texture2d<P, A> one() const { return metal::texture2d<P, A>{t}; }
+  template <class G> TM_IN V<E, 4> each(G g) const { V<E, 4> o; for (int i = 0; i < L; i++) { const auto c = g(i); for (int k = 0; k < 4; k++) o.v[k].v[i] = c[k]; } return o; }
+  TM_IN V<E, 4> read(const V<U, 2> &p) const { const auto m = one(); return each([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}); }); }
+  TM_IN V<E, 4> read(const V<U, 2> &p, const U &level) const { const auto m = one(); return each([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}, level.v[i]); }); }
+  TM_IN V<E, 4> sample(const sampler &s, const V<F, 2> &p) const { const auto m = one(); return each([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}); }); }
+  template <class C> TM_IN void write(const i8 &on, const C &c, const V<U, 2> &p) const {
+    const auto m = one();
+    for (int i = 0; i < L; i++) if (on[i]) { decltype(m.read(uint2{})) all; for (int k = 0; k < 4; k++) all[k] = at<E>(c, of<C>::N == 1 ? 0 : k).v[i]; m.write(all, uint2{p.x.v[i], p.y.v[i]}); }
+  }
+  TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
+  TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
+};
+template <access A> struct texture2d<U, A> : tm_numbers<U, uint, A> { using tm_numbers<U, uint, A>::tm_numbers; };
+template <access A> struct texture2d<I, A> : tm_numbers<I, int, A> { using tm_numbers<I, int, A>::tm_numbers; };
 // Depth pictures and layers: one pixel after the other
 using metal::compare_func;
 template <class G> TM_IN F each_one(G g) { f8 o; for (int i = 0; i < L; i++) o[i] = g(i); return o; }
@@ -669,22 +726,36 @@ template <class T> struct Array {
   typedef typename of<T>::E E;
   static constexpr int N = of<T>::N, step = N == 3 ? 4 : N;
   int *p;  // floats or ints
+  i8 from = 0;  // where it starts for each pixel
   TM_IN Array(const int *p) : p((int *)p) {}
+  TM_IN Array(const int *p, const i8 &from) : p((int *)p), from(from) {}
+  template <class A> TM_IN Array operator+(const A &a) const { if constexpr (of<A>::wide) return Array(p, from + I(a).v); else return Array(p + (long)a * step, from); }
+  template <class A> TM_IN Array operator-(const A &a) const { if constexpr (of<A>::wide) return Array(p, from - I(a).v); else return Array(p - (long)a * step, from); }
+  TM_IN const T operator*() const { return (*this)[0]; }
+  // Pixels that don't take part point where one does that takes part: elsewhere there may be no memory.
+  TM_IN void keep(const i8 &m) { from = tm_place(m, I(from)).v; }
   // Values to the places where the mask is set
   template <class J, class A> TM_IN void put(const i8 &m, const J &i, const A &a) const {
     const I at_(i);
     T v; for (int k = 0; k < N; k++) wide::put(v, k, at<E>(a, k));
-    for (int j = 0; j < L; j++) if (m[j]) for (int k = 0; k < N; k++) { const auto one = at<E>(v, k).v[j]; memcpy(p + (long)at_.v[j] * step + k, &one, 4); }
+    for (int j = 0; j < L; j++) if (m[j]) for (int k = 0; k < N; k++) { const auto one = at<E>(v, k).v[j]; memcpy(p + ((long)at_.v[j] + from[j]) * step + k, &one, 4); }
   }
-  TM_IN const T operator[](const I &i) const { T o; for (int k = 0; k < N; k++) { i8 t; for (int j = 0; j < L; j++) t[j] = p[(long)i.v[j] * step + k]; wide::put(o, k, E((decltype(E::v))t)); } return o; }
-  TM_IN const T operator[](int i) const { T o; for (int k = 0; k < N; k++) wide::put(o, k, E((decltype(E::v))(i8)p[(long)i * step + k])); return o; }
+  TM_IN const T operator[](const I &i) const { T o; for (int k = 0; k < N; k++) { i8 t; for (int j = 0; j < L; j++) t[j] = p[((long)i.v[j] + from[j]) * step + k]; wide::put(o, k, E((decltype(E::v))t)); } return o; }
+  TM_IN const T operator[](int i) const { return (*this)[I(i)]; }
   TM_IN const T operator[](const U &i) const { return (*this)[I(i)]; }
   TM_IN const T operator[](unsigned i) const { return (*this)[(int)i]; }
 };
 // Structs in memory, given to the shader. tm_row, which metalc writes, reads one.
 template <class T> struct Rows {
   const void *p;
-  TM_IN const T operator[](const I &i) const {
+  i8 from = 0;
+  template <class A> TM_IN Rows operator+(const A &a) const { return Rows{p, from + I(a).v}; }
+  template <class A> TM_IN Rows operator-(const A &a) const { return Rows{p, from - I(a).v}; }
+  TM_IN const T operator*() const { return (*this)[0]; }
+  TM_IN void keep(const i8 &m) { from = tm_place(m, I(from)).v; }
+  template <class J> TM_IN void put(const i8 &m, const J &i, const T &a) const { const i8 at = I(i).v + from; for (int j = 0; j < L; j++) if (m[j]) tm_unrow(a, (void *)p, at[j], j); }
+  TM_IN const T operator[](const I &place) const {
+    const I i(place.v + from);
     T o;
     tm_row(o, p, i.v[0]);
     i8 left = i.v != i.v[0];
@@ -699,7 +770,7 @@ template <class T> struct Rows {
     }
     return o;
   }
-  TM_IN const T operator[](int i) const { T o; tm_row(o, p, i); return o; }
+  TM_IN const T operator[](int i) const { return (*this)[I(i)]; }
   TM_IN const T operator[](const U &i) const { return (*this)[I(i)]; }
   TM_IN const T operator[](unsigned i) const { return (*this)[(int)i]; }
 };
