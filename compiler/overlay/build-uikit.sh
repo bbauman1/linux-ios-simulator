@@ -20,7 +20,8 @@ build() { # module sources...
 # Fonts, PDF files and image files come from frameworks/. PDFium reads the PDF files; its script fetches it.
 fw=$root/frameworks; pdfium=$("$fw/scripts/pdfium.sh"); cp "$pdfium/lib/libpdfium.so" "$out/lib/"
 clang -O2 -fPIC -shared -I "$pdfium/include" -I "$fw/Sources/CPDF" "$fw"/Sources/CPDF/*.c -o "$out/lib/libCPDF.so" -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
-cg=("$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{Font,Encoding,PDF}.swift)
+rm -rf "$out/maps/shared"; mkdir -p "$out/maps/shared"; python3 -I "$here/coregraphics-shared.py" "$out/maps/shared"
+cg=("$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{Font,GlyphNames,Encoding,PDF}.swift "$out"/maps/shared/*.swift)
 if [ -n "${C_CORE_FOUNDATION:-}" ]; then # see build.sh: CFData and the like aren't names for Foundation's classes then
   rm -rf "$out/maps/cg"; mkdir -p "$out/maps/cg"
   for f in "${cg[@]}"; do sed -E 's/\bCF(Array|Data|String|URL)\b/NS\1/g' "$f" > "$out/maps/cg/$(basename "$f")"; done
@@ -42,6 +43,6 @@ sed 's/_SIMObject/NSObject/; s/_tellObserver(observer, path, object, change, con
 [ -z "${RENDERING:-}" ] || SWIFTC="$SWIFTC" UIKIT_LIB="$UIKIT_LIB" "$here/build-frameworks.py" "$out" CoreText IOSurface Compression Metal CoreVideo ImageIO CoreImage UserNotifications
 build Symbols -wmo -swift-version 5 -suppress-warnings "$fw"/Sources/Symbols/*.swift
 sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Traits.swift" > "$out/maps/Traits.swift"
-build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames,SymbolEffects}.swift "$out"/maps/{Observing,Traits}.swift "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames,SymbolEffects,Commands}.swift "$out"/maps/{Observing,Traits}.swift "$out/maps/Flow.o"
 # The compiler leaves a module's file alone when only the C headers behind it changed. Its date tells simbuild to build apps again.
 touch "$inc/UIKit.swiftmodule"

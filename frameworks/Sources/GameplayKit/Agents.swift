@@ -76,7 +76,7 @@ open class GKPolygonObstacle: GKObstacle, NSSecureCoding {
         let all = coder.decodeObject(of: NSData.self, forKey: "points") as Data? ?? Data()
         points = all.withUnsafeBytes { b in (0..<(all.count / 8)).map { .init(b.loadUnaligned(fromByteOffset: $0 * 8, as: Float.self), b.loadUnaligned(fromByteOffset: $0 * 8 + 4, as: Float.self)) } }; super.init()
     }
-    open func encode(with coder: NSCoder) { coder.encode(points.flatMap { [$0.x, $0.y] }.withUnsafeBytes { NSData(bytes: $0.baseAddress, length: $0.count) }, forKey: "points") }
+    open func encode(with coder: NSCoder) { coder.encode(points.flatMap { [$0.x, $0.y] }.withUnsafeBytes { Data($0) as NSData }, forKey: "points") }
     open var vertexCount: Int { points.count }
     open func vertex(at index: Int) -> vector_float2 { points[index] }
     override func nearest(_ p: SIMD3<Float>) -> (point: SIMD3<Float>, far: Float) {
