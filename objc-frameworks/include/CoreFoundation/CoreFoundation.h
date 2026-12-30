@@ -30,6 +30,10 @@
 typedef uint32_t FourCharCode;
 typedef float Float32;
 typedef double Float64;
+/// The name Swift uses, where Apple's headers or API notes set one
+#ifndef CF_SWIFT_NAME
+#define CF_SWIFT_NAME(name) __attribute__((swift_name(#name)))
+#endif
 #define SIM_CF(kind) __attribute__((objc_bridge(kind)))
 #define SIM_CF_MUTABLE(kind) __attribute__((objc_bridge_mutable(kind)))
 
@@ -238,6 +242,42 @@ CF_EXPORT Boolean CFRunLoopSourceIsValid(CFRunLoopSourceRef s);
 CF_EXPORT const double kCFCoreFoundationVersionNumber;
 #define kCFCoreFoundationVersionNumber_iOS_10_0 1348
 #define kCFCoreFoundationVersionNumber_iOS_11_0 1443.00
+
+typedef const struct SIM_CF(NSLocale) __CFLocale *CFLocaleRef;
+CF_EXPORT CFLocaleRef CFLocaleCopyCurrent(void) CF_RETURNS_RETAINED;
+CF_EXPORT CFLocaleRef CFLocaleCreate(CFAllocatorRef a, CFStringRef identifier) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFLocaleGetIdentifier(CFLocaleRef locale);
+
+typedef struct SIM_CF(NSBundle) __CFBundle *CFBundleRef;
+CF_EXPORT CFBundleRef CFBundleGetMainBundle(void);
+CF_EXPORT CFBundleRef CFBundleGetBundleWithIdentifier(CFStringRef identifier);
+CF_EXPORT CFStringRef CFBundleGetIdentifier(CFBundleRef bundle);
+CF_EXPORT CFTypeRef CFBundleGetValueForInfoDictionaryKey(CFBundleRef bundle, CFStringRef key);
+CF_EXPORT CFDictionaryRef CFBundleGetInfoDictionary(CFBundleRef bundle);
+CF_EXPORT CFURLRef CFBundleCopyResourceURL(CFBundleRef bundle, CFStringRef name, CFStringRef type, CFStringRef folder) CF_RETURNS_RETAINED;
+CF_EXPORT const CFStringRef kCFBundleVersionKey, kCFBundleNameKey, kCFBundleIdentifierKey, kCFBundleExecutableKey;
+/// NULL unless the encoding is UTF-8 or ASCII. The text lasts until the autorelease pool ends.
+CF_EXPORT const char *CFStringGetCStringPtr(CFStringRef s, CFStringEncoding encoding);
+
+// Splitting text into words, sentences, paragraphs and lines
+typedef struct SIM_CF(id) __CFStringTokenizer *CFStringTokenizerRef;
+enum {
+  kCFStringTokenizerUnitWord = 0, kCFStringTokenizerUnitSentence = 1, kCFStringTokenizerUnitParagraph = 2,
+  kCFStringTokenizerUnitLineBreak = 3, kCFStringTokenizerUnitWordBoundary = 4,
+  kCFStringTokenizerAttributeLatinTranscription = 1UL << 16, kCFStringTokenizerAttributeLanguage = 1UL << 17,
+};
+typedef CF_OPTIONS(CFOptionFlags, CFStringTokenizerTokenType) {
+  kCFStringTokenizerTokenNone = 0, kCFStringTokenizerTokenNormal = 1, kCFStringTokenizerTokenHasSubTokensMask = 1UL << 1,
+  kCFStringTokenizerTokenHasDerivedSubTokensMask = 1UL << 2, kCFStringTokenizerTokenHasHasNumbersMask = 1UL << 3,
+  kCFStringTokenizerTokenHasNonLettersMask = 1UL << 4, kCFStringTokenizerTokenIsCJWordMask = 1UL << 5,
+};
+CF_EXPORT CFStringTokenizerRef CFStringTokenizerCreate(CFAllocatorRef a, CFStringRef string, CFRange range, CFOptionFlags options, CFLocaleRef locale) CF_RETURNS_RETAINED;
+CF_EXPORT void CFStringTokenizerSetString(CFStringTokenizerRef t, CFStringRef string, CFRange range);
+CF_EXPORT CFStringTokenizerTokenType CFStringTokenizerGoToTokenAtIndex(CFStringTokenizerRef t, CFIndex index);
+CF_EXPORT CFStringTokenizerTokenType CFStringTokenizerAdvanceToNextToken(CFStringTokenizerRef t);
+CF_EXPORT CFRange CFStringTokenizerGetCurrentTokenRange(CFStringTokenizerRef t);
+/// The Latin transcription, or NULL. The language isn't worked out, so asking for it gives NULL.
+CF_EXPORT CFTypeRef CFStringTokenizerCopyCurrentTokenAttribute(CFStringTokenizerRef t, CFOptionFlags attribute) CF_RETURNS_RETAINED;
 
 #pragma clang arc_cf_code_audited end
 

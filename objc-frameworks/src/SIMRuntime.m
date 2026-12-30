@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #include <objc/runtime.h>
+#include <objc/objc-arc.h>
 
 static const char *KnownTypes(Class cls, SEL name, const char *types) {
     Method m = class_getInstanceMethod(cls, name);
@@ -46,6 +47,7 @@ void *SIMDestructInstance(id object) {
     if (!object) return NULL;
     Run(object_getClass(object), object, sel_registerName(".cxx_destruct"), NO);
     objc_removeAssociatedObjects(object);
+    if (CountsItself(object_getClass(object))) objc_delete_weak_refs(object);
     return (void *)object;
 }
 id SIMObjectDispose(id object) {

@@ -12,6 +12,7 @@
   id image;
   SIMFormatDescription *format;
   CMSampleTimingInfo timing;
+  NSArray<NSMutableDictionary *> *attachments;
 }
 @end
 @implementation SIMSampleBuffer
@@ -31,7 +32,7 @@ OSStatus CMVideoFormatDescriptionCreateForImageBuffer(CFAllocatorRef a, CVImageB
   *out = (__bridge_retained CMVideoFormatDescriptionRef)d;
   return noErr;
 }
-OSStatus CMSampleBufferCreateForImageBuffer(CFAllocatorRef a, CVImageBufferRef b, Boolean ready, void *makeReady, void *info, CMVideoFormatDescriptionRef d, const CMSampleTimingInfo *timing, CMSampleBufferRef *out) {
+OSStatus CMSampleBufferCreateForImageBuffer(CFAllocatorRef a, CVImageBufferRef b, bool ready, OSStatus (*makeReady)(CMSampleBufferRef, void *), void *info, CMVideoFormatDescriptionRef d, const CMSampleTimingInfo *timing, CMSampleBufferRef *out) {
   if (!b || !d || !timing || !out) return kCMSampleBufferError_AllocationFailed;
   SIMSampleBuffer *s = [SIMSampleBuffer new];
   s->image = (__bridge id)b, s->format = format(d), s->timing = *timing;
@@ -61,3 +62,10 @@ OSStatus CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(CMSampleBufferR
   return kCMSampleBufferError_AllocationFailed;
 }
 CFTypeRef CMGetAttachment(CFTypeRef target, CFStringRef key, uint32_t *mode) { return NULL; }
+const CFStringRef kCMSampleAttachmentKey_DisplayImmediately = CFSTR("DisplayImmediately"), kCMSampleAttachmentKey_NotSync = CFSTR("NotSync"),
+    kCMSampleAttachmentKey_DependsOnOthers = CFSTR("DependsOnOthers"), kCMSampleAttachmentKey_DoNotDisplay = CFSTR("DoNotDisplay");
+CFArrayRef CMSampleBufferGetSampleAttachmentsArray(CMSampleBufferRef b, bool create) {
+  if (!b) return NULL;
+  if (!sample(b)->attachments && create) sample(b)->attachments = @[ [NSMutableDictionary new] ];
+  return (__bridge CFArrayRef)sample(b)->attachments;
+}
