@@ -138,8 +138,8 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rt
     const { element, frame } = await find(sim, { identifier: s.longPress });
     await press(sim, tapPoint(element, frame), 1000);
   }
-  const place = is27 && s.tapAt27 ? s.tapAt27 : s.tapAt;
-  if (place?.length === 2) await press(sim, at(place[0], place[1]), 50);
+  const [x, y] = (is27 && s.tapAt27) || s.tapAt || [];
+  if (x !== undefined && y !== undefined) await press(sim, at(x, y), 50);
   if (s.swipe) {
     await drag(sim, capturedSwipe(at(s.swipe[0], s.swipe[1]), at(s.swipe[2], s.swipe[3])));
     await sleep(600);  // the capture tool returns about this long after the finger lifts, and lists keep moving meanwhile

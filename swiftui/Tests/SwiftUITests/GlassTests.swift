@@ -100,7 +100,7 @@ private struct Resizing: View {
         let host = glassPhone(Actions())
         host.tap(host.element(label: "Ask"))
         #expect(host.element(label: "Cancel") == nil)
-        #expect(panes(host.render()).first?.shapes.first.map { $0.rect.width == 240 && $0.arrow?.pointsUp == false } == true)
+        #expect(panes(host.render()).first?.shapes.first.map { $0.rect.width == 240 && $0.arrow?.side == 2 } == true)
         host.tap(at: CGPoint(x: 200, y: 800))
         #expect(host.labels.contains("Cancelled") && panes(host.render()).isEmpty)
         host.tap(host.element(label: "Ask"))

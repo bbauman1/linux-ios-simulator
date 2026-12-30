@@ -114,9 +114,9 @@ async function main(): Promise<void> {
   };
 
   const chosenDevice = () => {
-    const device = Object.hasOwn(devices, options.device) ? forLook(devices[options.device], options.ios) : undefined;
+    const device = devices[Object.hasOwn(devices, options.device) ? options.device : ""];
     if (!device) throw new Error(`Unknown device ${options.device}. Choose from ${Object.keys(devices).join(", ")}`);
-    return device;
+    return forLook(device, options.ios);
   };
 
   const start = async (command = app) => {
