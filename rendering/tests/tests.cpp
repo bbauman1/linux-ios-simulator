@@ -2269,6 +2269,68 @@ static void blur_masks() {
     }
     sr_release(full); sr_release(zero); sr_release(half); sr_release(fade);
 }
+static void outlined_text() {
+    auto shot = [](double width, SrSize *size) {
+        SrFont *f = sr_font_create("system", 80, 700, false);
+        SrTextAttributes a = sr_text_attributes_default();
+        a.font = f; a.color = red; a.stroke_width = width; a.stroke_color = blue;
+        SrText *t = sr_text_create();
+        sr_text_append(t, "II", 2, &a);
+        SrParagraphStyle style = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &style);
+        *size = sr_text_layout_size(l);
+        SrContext *c = sr_context_create_bitmap(120, 120, 1);
+        sr_context_draw_text(c, l, {5, 5});
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i); sr_release(c); sr_release(l); sr_release(t); sr_release(f);
+        return p;
+    };
+    auto count = [](const Pixels &p, int channel) { int n = 0; for (size_t i = 0; i < p.v.size(); i += 4) n += p.v[i + 3] > 200 && p.v[i + channel] > 200; return n; };
+    SrSize plain, only, both;
+    const Pixels a = shot(0, &plain), b = shot(4, &only), c = shot(-4, &both);
+    CHECK(plain.width == only.width && plain.width == both.width && plain.height == only.height);
+    CHECK(count(a, 0) > 300 && count(a, 2) == 0);
+    CHECK(count(b, 0) == 0 && count(b, 2) > 100);
+    CHECK(count(c, 0) > 100 && count(c, 0) < count(a, 0) && count(c, 2) == count(b, 2));
+}
+static void far_corners() {
+    // Strokes with corners far outside the picture look like the same lines cut off near it.
+    uint32_t seed = 7;
+    auto next = [&] { seed = seed * 1664525 + 1013904223; return (seed >> 8) / 16777216.; };
+    for (const double far : {3000., 7000., 9000., 11000., 14000., 40000.}) for (int round = 0; round < 12; round++) {
+        SrPath *whole = sr_path_create(), *cut = sr_path_create();
+        SrPoint before{};
+        for (int i = 0; i < 12; i++) {
+            const double a = next() * 2 * M_PI, r = i % 3 ? far * (.8 + .2 * next()) : 100 * next();
+            const SrPoint p = {150 + r * std::cos(a), 150 + r * std::sin(a)};
+            if (!i) sr_path_move(whole, p.x, p.y); else sr_path_line(whole, p.x, p.y);
+            if (i) {
+                const double d[2] = {p.x - before.x, p.y - before.y}, s[2] = {before.x, before.y};
+                double from = 0, to = 1;
+                for (int k = 0; k < 2; k++) {
+                    const double t0 = (-500 - s[k]) / d[k], t1 = (800 - s[k]) / d[k];
+                    from = std::max(from, std::min(t0, t1)), to = std::min(to, std::max(t0, t1));
+                }
+                if (from < to) sr_path_move(cut, s[0] + from * d[0], s[1] + from * d[1]), sr_path_line(cut, s[0] + to * d[0], s[1] + to * d[1]);
+            }
+            before = p;
+        }
+        Pixels got[2];
+        for (int k = 0; k < 2; k++) {
+            SrContext *c = sr_context_create_bitmap(300, 300, 1);
+            sr_context_set_line_width(c, 4);
+            sr_context_draw_path(c, k ? cut : whole, SR_DRAW_STROKE);
+            SrImage *i = sr_context_copy_image(c);
+            got[k] = read(i);
+            sr_release(i); sr_release(c);
+        }
+        int wrong = 0;
+        for (size_t i = 3; i < got[0].v.size(); i += 4) wrong += std::abs(got[0].v[i] - got[1].v[i]) > 128;
+        CHECK(wrong < 100);  // the corners in sight differ, because only one line has them
+        sr_release(whole); sr_release(cut);
+    }
+}
 static void anchors_in_front() {
     SrLayer *root = box({{0, 0}, {200, 100}}, none), *l = box({{50, 0}, {100, 100}}, red, root);
     const double quarter[16] = {0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1};  // around the vertical axis
@@ -2280,7 +2342,7 @@ static void anchors_in_front() {
     sr_release(root);
 }
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); plus_darker(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); kept_layers(); blur_masks(); anchors_in_front(); caps_without_middle();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); plus_darker(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front(); caps_without_middle();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

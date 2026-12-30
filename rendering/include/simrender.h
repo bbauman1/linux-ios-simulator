@@ -378,6 +378,10 @@ typedef struct {
     SrSize shadow_offset;
     double shadow_blur;
     SrColor shadow_color;      // alpha 0: none
+    // NSAttributedString's strokeWidth, in percent of the font size, centred on the letters' edges. 0: none, above 0: only the
+    // outline, below 0: over the filled letters. Widths and lines stay the same.
+    double stroke_width;
+    SrColor stroke_color;      // alpha 0: use `color`
 } SrTextAttributes;
 SR_API SrTextAttributes sr_text_attributes_default(void);  // system 17, black
 

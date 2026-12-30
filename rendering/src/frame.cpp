@@ -28,7 +28,8 @@
 #define NAME(a, b) JOIN(a, b)
 extern "C" void NAME(__real_, FILL_PATH)(const SkPathRaw &, SkBlitter *, const SkIRect &, const SkIRect &, bool);
 extern "C" void NAME(__wrap_, FILL_PATH)(const SkPathRaw &path, SkBlitter *blitter, const SkIRect &box, const SkIRect &clip, bool rows) {
-    const SkIRect most = SkIRect::MakeLTRB(-8000, -8000, 16000, 16000);
+    // Beyond about 8,000 pixels, Skia's edges lose their way unless it cuts the shape.
+    const SkIRect most = SkIRect::MakeLTRB(-4000, -4000, 7000, 7000);
     if (clip.contains(box) || path.isInverseFillType() || !most.contains(box)) { NAME(__real_, FILL_PATH)(path, blitter, box, clip, rows); return; }
     SkRectClipBlitter inside;
     inside.init(blitter, clip);
