@@ -61,7 +61,7 @@ open class AVAudioSessionPortDescription: NSObject, @unchecked Sendable { public
 open class AVAudioSessionRouteDescription: NSObject, @unchecked Sendable { public let inputs: [AVAudioSessionPortDescription] = [], outputs = [AVAudioSessionPortDescription(.builtInSpeaker, "Speaker")] }
 public let AVAudioSessionInterruptionTypeKey = "AVAudioSessionInterruptionTypeKey", AVAudioSessionInterruptionOptionKey = "AVAudioSessionInterruptionOptionKey", AVAudioSessionInterruptionReasonKey = "AVAudioSessionInterruptionReasonKey", AVAudioSessionRouteChangeReasonKey = "AVAudioSessionRouteChangeReasonKey", AVAudioSessionRouteChangePreviousRouteKey = "AVAudioSessionRouteChangePreviousRouteKey", AVAudioSessionSilenceSecondaryAudioHintTypeKey = "AVAudioSessionSilenceSecondaryAudioHintTypeKey"
 open class AVAudioApplication: NSObject, @unchecked Sendable {
-  public enum recordPermission: Int, Sendable { case undetermined, denied, granted }
+  public enum recordPermission: Int, Sendable { case undetermined = 1970168948, denied = 1684369017, granted = 1735552628 }
   private static let one = AVAudioApplication()
   open class var shared: AVAudioApplication { one }
   open var recordPermission: recordPermission { AVCaptureDevice.authorizationStatus(for: .audio) == .denied ? .denied : .undetermined }

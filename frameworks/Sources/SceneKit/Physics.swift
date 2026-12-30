@@ -24,12 +24,12 @@ open class SCNPhysicsShape: NSObject, NSCopying {
   public struct Option: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
-    public static let type = Self(rawValue: "SCNPhysicsShapeTypeKey"), keepAsCompound = Self(rawValue: "SCNPhysicsShapeKeepAsCompoundKey"), scale = Self(rawValue: "SCNPhysicsShapeScaleKey"), collisionMargin = Self(rawValue: "SCNPhysicsShapeOptionCollisionMargin")
+    public static let type = Self(rawValue: "SCNPhysicsShapeTypeKey"), keepAsCompound = Self(rawValue: "SCNPhysicsShapeKeepAsCompoundKey"), scale = Self(rawValue: "SCNPhysicsShapeScaleKey"), collisionMargin = Self(rawValue: "SCNPhysicsShapeCollisionMarginKey")
   }
   public struct ShapeType: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
-    public static let boundingBox = Self(rawValue: "SCNPhysicsShapeTypeBoundingBox"), convexHull = Self(rawValue: "SCNPhysicsShapeTypeConvexHull"), concavePolyhedron = Self(rawValue: "SCNPhysicsShapeTypeConcavePolyhedron")
+    public static let boundingBox = Self(rawValue: "boundingBox"), convexHull = Self(rawValue: "convexHull"), concavePolyhedron = Self(rawValue: "concaveMesh")
   }
   public let sourceObject: Any, options: [Option: Any]?, transforms: [NSValue]?
   private let build: (Bool) -> OpaquePointer?
@@ -223,12 +223,12 @@ open class SCNPhysicsWorld: NSObject {
   public struct TestOption: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
-    public static let backfaceCulling = Self(rawValue: "SCNPhysicsTestBackfaceCullingKey"), searchMode = Self(rawValue: "SCNPhysicsTestSearchModeKey"), collisionBitMask = Self(rawValue: "SCNPhysicsTestCollisionBitMaskKey")
+    public static let backfaceCulling = Self(rawValue: "backfaceCulling"), searchMode = Self(rawValue: "results"), collisionBitMask = Self(rawValue: "collisionBitMask")
   }
   public struct TestSearchMode: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
-    public static let any = Self(rawValue: "SCNPhysicsTestSearchModeAny"), closest = Self(rawValue: "SCNPhysicsTestSearchModeClosest"), all = Self(rawValue: "SCNPhysicsTestSearchModeAll")
+    public static let any = Self(rawValue: "any"), closest = Self(rawValue: "closest"), all = Self(rawValue: "all")
   }
   open var gravity = SCNVector3(0, -9.8, 0) { didSet { bulletGravity(handle, gravity.x, gravity.y, gravity.z) } }
   open var speed: CGFloat = 1, timeStep: TimeInterval = 1 / 60

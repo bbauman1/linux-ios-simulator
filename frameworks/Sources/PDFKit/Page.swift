@@ -26,7 +26,7 @@ open class PDFPage: NSObject {
   public struct ImageInitializationOption: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
-    public static let mediaBox = Self(rawValue: "MediaBox"), rotation = Self(rawValue: "Rotation"), upscaleIfSmaller = Self(rawValue: "UpscaleIfSmaller"), compressionQuality = Self(rawValue: "CompressionQuality")
+    public static let mediaBox = Self(rawValue: "PDFPageImageInitializationOptionMediaBox"), rotation = Self(rawValue: "PDFPageImageInitializationOptionRotation"), upscaleIfSmaller = Self(rawValue: "PDFPageImageInitializationOptionUpscaleIfSmaller"), compressionQuality = Self(rawValue: "PDFPageImageInitializationOptionCompressionQuality")
   }
   private static func alone(_ size: CGSize, _ image: CGImage?) -> CGPDFPage {
     guard let page = CGPDFDocument(_empty: ())?._addPage(size, image) else { fatalError("PDFKit needs libpdfium.so next to its own library") }
