@@ -29,6 +29,8 @@ typedef UIMenu *_Nullable (^UIContextMenuActionProvider)(NSArray<UIMenuElement *
 @interface UIContextMenuConfiguration : NSObject
 + (instancetype)configurationWithIdentifier:(nullable id<NSCopying>)identifier previewProvider:(nullable UIContextMenuContentPreviewProvider)previewProvider actionProvider:(nullable UIContextMenuActionProvider)actionProvider;
 @property(nonatomic, readonly) id<NSCopying> identifier;
+/// With priority, a menu that opens above its view has its first item closest to it.
+@property(nonatomic) UIContextMenuConfigurationElementOrder preferredMenuElementOrder;
 @end
 
 typedef NS_ENUM(NSInteger, UIContextMenuInteractionCommitStyle) { UIContextMenuInteractionCommitStyleDismiss, UIContextMenuInteractionCommitStylePop };

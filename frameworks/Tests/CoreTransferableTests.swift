@@ -54,7 +54,7 @@ struct Page: Equatable, Transferable {
         let r7 = try await Note(importing: second, contentType: nil)
         same(r7, Note(title: "B"), "read from a file")
         nonisolated(unsafe) var place: URL?
-        let r8 = try await Note(title: "C").withExportedFile(contentType: .json) { place = $0; return try Data(contentsOf: $0).count }
+        let r8 = try await Note(title: "C").withExportedFile(contentType: .json) { @Sendable in place = $0; return try Data(contentsOf: $0).count }
         same(r8 > 0 && !FileManager.default.fileExists(atPath: place!.path), true, "a file for a moment")
         finish("CoreTransferable")
     }

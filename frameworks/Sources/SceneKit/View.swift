@@ -1,0 +1,224 @@
+public enum SCNAntialiasingMode: UInt, Sendable { case none, multisampling2X, multisampling4X; var samples: Int { self == .none ? 1 : self == .multisampling2X ? 2 : 4 } }
+public enum SCNRenderingAPI: UInt, Sendable { case metal, openGLES2 }
+public struct SCNDebugOptions: OptionSet, Sendable {
+  public let rawValue: UInt
+  public init(rawValue: UInt) { self.rawValue = rawValue }
+  public static let showPhysicsShapes = Self(rawValue: 1), showBoundingBoxes = Self(rawValue: 2), showLightInfluences = Self(rawValue: 4), showLightExtents = Self(rawValue: 8), showPhysicsFields = Self(rawValue: 16), showWireframe = Self(rawValue: 32)
+  public static let renderAsWireframe = Self(rawValue: 64), showSkeletons = Self(rawValue: 128), showCreases = Self(rawValue: 256), showConstraints = Self(rawValue: 512), showCameras = Self(rawValue: 1024)
+}
+
+public protocol SCNSceneRendererDelegate: NSObjectProtocol {
+  func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval)
+  func renderer(_ renderer: any SCNSceneRenderer, didApplyAnimationsAtTime time: TimeInterval)
+  func renderer(_ renderer: any SCNSceneRenderer, didSimulatePhysicsAtTime time: TimeInterval)
+  func renderer(_ renderer: any SCNSceneRenderer, didApplyConstraintsAtTime time: TimeInterval)
+  func renderer(_ renderer: any SCNSceneRenderer, willRenderScene scene: SCNScene, atTime time: TimeInterval)
+  func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval)
+}
+extension SCNSceneRendererDelegate {
+  public func renderer(_ renderer: any SCNSceneRenderer, updateAtTime time: TimeInterval) {}
+  public func renderer(_ renderer: any SCNSceneRenderer, didApplyAnimationsAtTime time: TimeInterval) {}
+  public func renderer(_ renderer: any SCNSceneRenderer, didSimulatePhysicsAtTime time: TimeInterval) {}
+  public func renderer(_ renderer: any SCNSceneRenderer, didApplyConstraintsAtTime time: TimeInterval) {}
+  public func renderer(_ renderer: any SCNSceneRenderer, willRenderScene scene: SCNScene, atTime time: TimeInterval) {}
+  public func renderer(_ renderer: any SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {}
+}
+
+public protocol SCNSceneRenderer: NSObjectProtocol {
+  var scene: SCNScene? { get set }
+  var sceneTime: TimeInterval { get set }
+  var pointOfView: SCNNode? { get set }
+  var delegate: (any SCNSceneRendererDelegate)? { get set }
+  var autoenablesDefaultLighting: Bool { get set }
+  var isPlaying: Bool { get set }
+  var loops: Bool { get set }
+  var showsStatistics: Bool { get set }
+  var debugOptions: SCNDebugOptions { get set }
+  var isJitteringEnabled: Bool { get set }
+  var _core: _SCNCore { get }
+}
+extension SCNSceneRenderer {
+  public func hitTest(_ point: CGPoint, options: [SCNHitTestOption: Any]? = nil) -> [SCNHitTestResult] { _core.hitTest(point, options ?? [:]) }
+  /// z is 0 at the near plane and 1 at the far one.
+  public func projectPoint(_ p: SCNVector3) -> SCNVector3 { _core.project(p) }
+  public func unprojectPoint(_ p: SCNVector3) -> SCNVector3 { _core.unproject(p) }
+  public func nodesInsideFrustum(of node: SCNNode) -> [SCNNode] { var out: [SCNNode] = []; scene?.rootNode.walk { if $0.geometry != nil, _core.sees($0, from: node) { out.append($0) }; return false }; return out }
+  public func isNode(_ node: SCNNode, insideFrustumOf eye: SCNNode) -> Bool { _core.sees(node, from: eye) }
+  public func prepare(_ object: Any, shouldAbortBlock block: (() -> Bool)? = nil) -> Bool { true }
+  public func prepare(_ objects: [Any], completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(true) }
+  public var renderingAPI: SCNRenderingAPI { .metal }
+  public var currentViewport: CGRect { CGRect(origin: .zero, size: _core.size) }
+}
+
+/// What a view and a renderer share.
+public final class _SCNCore: NSObject {
+  weak var owner: (any SCNSceneRenderer)?
+  var scene: SCNScene?, eye: SCNNode?, size = CGSize.zero, defaultLight = false, samples = 1, time = 0.0
+  var pointOfView: SCNNode? {
+    if let eye { return eye }
+    if scene?.rootNode.camera != nil { return scene?.rootNode }
+    var out: SCNNode?; scene?.rootNode.walk { if $0.camera != nil { out = $0 }; return out != nil }; return out
+  }
+  func shot(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> Shot {
+    Shot(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()), samples: samples, background: background, defaultLight: defaultLight, pointOfView: pointOfView, time: CACurrentMediaTime(), scale: Float(scale))
+  }
+  func picture(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> CGImage? {
+    guard let scene, size.width > 0, size.height > 0 else { return nil }
+    owner.map { $0.delegate?.renderer($0, willRenderScene: scene, atTime: time) }
+    let image = Painter(scene, shot(size, scale, samples, background)).picture()
+    owner.map { $0.delegate?.renderer($0, didRenderScene: scene, atTime: time) }
+    return image
+  }
+  /// One frame of everything that moves. Returns whether something did.
+  func step(_ seconds: Double) -> Bool {
+    guard let scene, let owner, !scene.isPaused else { return false }
+    time += seconds; owner.delegate?.renderer(owner, updateAtTime: time)
+    let moving = scene.rootNode.step(seconds, at: CACurrentMediaTime()), more = scene.background.moving
+    if let d = owner.delegate { d.renderer(owner, didApplyAnimationsAtTime: time); d.renderer(owner, didSimulatePhysicsAtTime: time); d.renderer(owner, didApplyConstraintsAtTime: time) }
+    return moving || more
+  }
+  private func matrix() -> simd_float4x4 {
+    guard let scene else { return .same }
+    let (world, lens) = Painter.eye(scene, pointOfView, CACurrentMediaTime()), p = world.parts
+    return lens.projection(size.height > 0 ? Float(size.width / size.height) : 1) * simd_float4x4(position: p.position, p.turn, scale: .one).inverse
+  }
+  func project(_ p: SCNVector3) -> SCNVector3 {
+    let c = matrix() * SIMD4(SIMD3(p), 1), v = c.xyz / c.w
+    return SCNVector3((v.x + 1) / 2 * Float(size.width), (1 - v.y) / 2 * Float(size.height), (v.z + 1) / 2)
+  }
+  func unproject(_ p: SCNVector3) -> SCNVector3 {
+    let c = matrix().inverse * SIMD4(p.x / Float(size.width) * 2 - 1, 1 - p.y / Float(size.height) * 2, p.z * 2 - 1, 1); return SCNVector3(c.xyz / c.w)
+  }
+  func hitTest(_ p: CGPoint, _ options: [SCNHitTestOption: Any]) -> [SCNHitTestResult] {
+    guard let scene, size.width > 0, size.height > 0 else { return [] }
+    let root = options[.rootNode] as? SCNNode ?? scene.rootNode
+    return root.meet(SIMD3(unproject(SCNVector3(Float(p.x), Float(p.y), 0))), SIMD3(unproject(SCNVector3(Float(p.x), Float(p.y), 1))), Dictionary(uniqueKeysWithValues: options.map { ($0.key.rawValue, $0.value) }))
+  }
+  func sees(_ node: SCNNode, from eye: SCNNode) -> Bool {
+    guard let b = node.box, let camera = eye.camera else { return false }
+    let m = camera.projection(size.height > 0 ? Float(size.width / size.height) : 1) * eye.simdWorldTransform.inverse * node.simdWorldTransform
+    return !outside(b, m)
+  }
+}
+
+/// Draws into pictures, without a view.
+open class SCNRenderer: NSObject, SCNSceneRenderer {
+  public let _core = _SCNCore(), device: Any?
+  public init(device: Any?, options: [AnyHashable: Any]? = nil) { self.device = device; super.init(); _core.owner = self; _core.size = CGSize(width: 1, height: 1) }
+  open var scene: SCNScene? { get { _core.scene } set { _core.scene = newValue } }
+  open var pointOfView: SCNNode? { get { _core.pointOfView } set { _core.eye = newValue } }
+  open var sceneTime: TimeInterval { get { _core.time } set { _core.time = newValue } }
+  open weak var delegate: (any SCNSceneRendererDelegate)?
+  open var autoenablesDefaultLighting: Bool { get { _core.defaultLight } set { _core.defaultLight = newValue } }
+  open var isPlaying = false, loops = false, showsStatistics = false, debugOptions: SCNDebugOptions = [], isJitteringEnabled = false
+  private var last: Double?
+  open func update(atTime time: CFTimeInterval) { _ = _core.step(max(0, time - (last ?? time))); last = time }
+  open func snapshot(atTime time: CFTimeInterval, with size: CGSize, antialiasingMode: SCNAntialiasingMode) -> UIImage {
+    update(atTime: time); _core.size = size
+    return _core.picture(size, 1, antialiasingMode.samples, .zero).map { UIImage(cgImage: $0) } ?? UIImage()
+  }
+}
+
+open class SCNView: UIView, SCNSceneRenderer {
+  public struct Option: RawRepresentable, Hashable, Sendable {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+    public static let preferredRenderingAPI = Self(rawValue: "SCNPreferredRenderingAPIKey"), preferredDevice = Self(rawValue: "SCNPreferredDeviceKey"), preferLowPowerDevice = Self(rawValue: "SCNPreferLowPowerDeviceKey")
+  }
+  public let _core = _SCNCore()
+  public init(frame: CGRect, options: [String: Any]? = nil) { super.init(frame: frame); prepare() }
+  public override init(frame: CGRect) { super.init(frame: frame); prepare() }
+  public required init?(coder: NSCoder) { super.init(coder: coder); prepare() }
+  private func prepare() { _core.owner = self; contentMode = .redraw; isOpaque = true; backgroundColor = .white }
+
+  open var scene: SCNScene? { get { _core.scene } set { _core.scene = newValue; handle = nil; run(); Changes.note(); setNeedsDisplay() } }
+  open func present(_ scene: SCNScene, with transition: Any?, incomingPointOfView eye: SCNNode?, completionHandler: (() -> Void)? = nil) { self.scene = scene; pointOfView = eye; completionHandler?() }
+  open var pointOfView: SCNNode? { get { _core.pointOfView } set { _core.eye = newValue; Changes.note() } }
+  open var sceneTime: TimeInterval { get { _core.time } set { _core.time = newValue } }
+  open weak var delegate: (any SCNSceneRendererDelegate)?
+  open var autoenablesDefaultLighting: Bool { get { _core.defaultLight } set { _core.defaultLight = newValue; Changes.note() } }
+  open var isPlaying = false, loops = false, rendersContinuously = false, isJitteringEnabled = false, isTemporalAntialiasingEnabled = false, usesReverseZ = true
+  open var showsStatistics = false { didSet { setNeedsDisplay() } }
+  open var debugOptions: SCNDebugOptions = []
+  open var antialiasingMode = SCNAntialiasingMode.none { didSet { setNeedsDisplay() } }
+  open var preferredFramesPerSecond = 60 { didSet { link?.preferredFramesPerSecond = preferredFramesPerSecond } }
+  open func play(_ sender: Any?) { isPlaying = true; scene?.isPaused = false }
+  open func pause(_ sender: Any?) { isPlaying = false; scene?.isPaused = true }
+  open func stop(_ sender: Any?) { isPlaying = false; _core.time = 0 }
+  open func snapshot() -> UIImage { _core.size = bounds.size; return _core.picture(bounds.size, contentScaleFactor, antialiasingMode.samples, ground).map { UIImage(cgImage: $0, scale: contentScaleFactor, orientation: .up) } ?? UIImage() }
+  open override var backgroundColor: UIColor? { didSet { setNeedsDisplay() } }
+
+  // MARK: Frames
+
+  private var full = 0.0, coarse = false
+  private var link: CADisplayLink?, last = 0.0, seen = -1, times: [Double] = []
+  open override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { link?.invalidate(); link = nil } else { run() } }
+  open override func layoutSubviews() { super.layoutSubviews(); _core.size = bounds.size; setNeedsDisplay() }
+  private func run() {
+    guard link == nil, window != nil, scene != nil else { return }
+    last = 0; let link = CADisplayLink(target: self, selector: #selector(tick(_:))); link.preferredFramesPerSecond = preferredFramesPerSecond; link.add(to: .main, forMode: .common); self.link = link
+  }
+  @objc private func tick(_ link: CADisplayLink) {
+    let now = link.timestamp, seconds = last == 0 ? 0 : min(now - last, 0.1); last = now; _core.size = bounds.size
+    let moved = _core.step(seconds)
+    // Coarser pixels while something moves, if whole frames take too long; sharp again when it rests
+    let rough = moved && (full > 1.0 / 40 || coarse); if coarse, !rough { setNeedsDisplay() }; coarse = rough
+    if moved || rendersContinuously || Changes.count != seen { seen = Changes.count; times.append(now); setNeedsDisplay() }
+    times.removeAll { $0 < now - 1 }
+  }
+  private var ground: SIMD4<Float> { backgroundColor.map { let c = linear($0.resolvedColor(with: traitCollection).cgColor); return SIMD4(c.xyz * c.w, c.w) } ?? .zero }
+  open override func draw(_ rect: CGRect) {
+    _core.size = bounds.size
+    // The time goes with the number of pixels.
+    let fine = coarse ? max(1, contentScaleFactor * CGFloat(min(1, 1 / 40 / max(full, 1e-6)).squareRoot())) : contentScaleFactor, start = DispatchTime.now().uptimeNanoseconds
+    guard let image = _core.picture(bounds.size, fine, antialiasingMode.samples, ground) else { return }
+    if !coarse { full = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9 }
+    UIImage(cgImage: image, scale: fine, orientation: .up).draw(in: bounds)
+    guard showsStatistics else { return }
+    let words = String(format: "%d fps  nodes:%d  faces:%d", max(times.count - 1, 0), Painter.drawnNodes, Painter.drawnFaces)
+    NSAttributedString(string: words, attributes: [.font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.white, .backgroundColor: UIColor(white: 0, alpha: 0.6)]).draw(at: CGPoint(x: 6, y: bounds.height - safeAreaInsets.bottom - 18))
+  }
+
+  // MARK: Moving the camera with the fingers. The scene's own camera stays where it is.
+
+  private var handle: SCNNode?, target = SIMD3<Float>.zero, recognizers: [UIGestureRecognizer] = []
+  open var allowsCameraControl = false {
+    didSet {
+      recognizers.forEach(removeGestureRecognizer); recognizers = []; guard allowsCameraControl else { return }
+      let one = UIPanGestureRecognizer(target: self, action: #selector(orbit(_:))); one.maximumNumberOfTouches = 1
+      let two = UIPanGestureRecognizer(target: self, action: #selector(slide(_:))); two.minimumNumberOfTouches = 2
+      let twice = UITapGestureRecognizer(target: self, action: #selector(home(_:))); twice.numberOfTapsRequired = 2
+      recognizers = [one, two, twice, UIPinchGestureRecognizer(target: self, action: #selector(zoom(_:)))]; recognizers.forEach(addGestureRecognizer)
+    }
+  }
+  public private(set) lazy var defaultCameraController = SCNCameraController()
+  private var original: SCNNode?
+  private func grip() -> SCNNode? {
+    if let handle, _core.eye === handle { return handle }
+    guard let scene else { return nil }
+    original = _core.eye; let (world, lens) = Painter.eye(scene, pointOfView, CACurrentMediaTime()), node = SCNNode(); node.camera = lens.copy() as? SCNCamera; node.simdTransform = world
+    let box = scene.rootNode.box ?? (.zero, .zero); target = (box.min + box.max) / 2
+    handle = node; _core.eye = node; return node
+  }
+  private func by(_ g: UIPanGestureRecognizer) -> SIMD2<Float> { let t = g.translation(in: self); g.setTranslation(.zero, in: self); return SIMD2(Float(t.x), Float(t.y)) }
+  @objc private func orbit(_ g: UIPanGestureRecognizer) {
+    guard let node = grip() else { return }; let d = by(g) / Float(max(min(bounds.width, bounds.height), 1)) * .pi
+    let right = node.simdWorldRight, q = turn(-d.x, SIMD3(0, 1, 0)) * turn(-d.y, right)
+    node.simdPosition = target + q.act(node.simdPosition - target); node.simdOrientation = q * node.simdOrientation
+  }
+  @objc private func slide(_ g: UIPanGestureRecognizer) {
+    guard let node = grip() else { return }; let d = by(g) * simd_length(node.simdPosition - target) / Float(max(bounds.height, 1))
+    let move = node.simdWorldRight * -d.x + node.simdWorldUp * d.y; node.simdPosition += move; target += move
+  }
+  @objc private func zoom(_ g: UIPinchGestureRecognizer) {
+    guard let node = grip(), g.scale > 0 else { return }; node.simdPosition = target + (node.simdPosition - target) / Float(g.scale); g.scale = 1
+  }
+  @objc private func home(_ g: UITapGestureRecognizer) { guard handle != nil else { return }; _core.eye = original; handle = nil; Changes.note() }
+}
+public enum SCNInteractionMode: Int, Sendable { case fly, orbitTurntable, orbitAngleMapping, orbitCenteredArcball, orbitArcball, pan, truck }
+/// Holds settings only.
+open class SCNCameraController: NSObject {
+  open weak var pointOfView: SCNNode?
+  open var interactionMode = SCNInteractionMode.orbitTurntable, target = SCNVector3Zero, automaticTarget = false, worldUp = SCNNode.localUp, inertiaEnabled = false, inertiaFriction: Float = 0.05
+  open var minimumVerticalAngle: Float = 0, maximumVerticalAngle: Float = 0, minimumHorizontalAngle: Float = 0, maximumHorizontalAngle: Float = 0
+}

@@ -341,7 +341,7 @@ private struct KeyboardBar: View {
                     HStack(spacing: 0) {
                         ForEach(Array(Self.groups(children).enumerated()), id: \.offset) { _, group in
                             if group[0].traits.isSpacer { Spacer(minLength: 0) } else {
-                                HStack(spacing: 20) { ForEach(group) { $0 } }.padding(.horizontal, 16.5).frame(minWidth: 48).frame(height: 48).glassEffect()
+                                HStack(spacing: 20) { ForEach(group) { $0 } }.padding(.horizontal, 16.5).frame(minWidth: 48).frame(height: 48).glassEffect(.bar)
                             }
                         }
                     }
@@ -395,7 +395,7 @@ private struct EditMenu: View {
                 }
             }
             .padding(.horizontal, 4)
-            .glassEffect(.regular)
+            .glassEffect(.bar)
             .environment(\.dynamicTypeSize, .large)
             .modifyItems { EditMenuItem($0, id: $1, env: $2, editing: editing, isGlass: true) }
         }
