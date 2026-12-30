@@ -222,6 +222,13 @@ import Foundation
     func observePreferences(_ node: Node, _ check: @escaping () -> Void) {
         preferenceObservers[ObjectIdentifier(node)] = WeakObserver(node: node, check: check)
     }
+    /// How often what sets a preference has changed, come or gone. Who looks a preference up in a large tree does so again only then.
+    private var preferenceVersions: [ObjectIdentifier: Int] = [:], orderVersion = 0
+    func preferenceChanged<K: PreferenceKey>(_ key: K.Type) { preferenceVersions[ObjectIdentifier(key), default: 0] += 1 }
+    /// Children changed places, which changes how their preferences are combined.
+    func orderChanged() { orderVersion += 1 }
+    /// Nil when it also depends on something else, such as which screen shows.
+    func preferenceVersion<K: PreferenceKey>(_ key: K.Type) -> Int? { key is any ShownScreenKey.Type ? nil : preferenceVersions[ObjectIdentifier(key), default: 0] + orderVersion }
     func stopObservingPreferences(_ node: Node) { preferenceObservers[ObjectIdentifier(node)] = nil }
     private func requestUpdate() {
         guard !isUpdateRequested, !isRendering else { return }
