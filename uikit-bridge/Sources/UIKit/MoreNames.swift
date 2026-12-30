@@ -80,12 +80,6 @@ extension NSTextAttachment {
     public static var character: Int { 0xFFFC }
 }
 
-// Numbers of font features, which apps get from Core Text through UIKit
-public let kNumberSpacingType = 6, kMonospacedNumbersSelector = 0, kProportionalNumbersSelector = 1
-public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1
-public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6
-public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
-
 extension UIViewLayoutRegion {
     public class func safeArea() -> UIViewLayoutRegion { safeArea(cornerAdaptation: .none) }
     public class func margins() -> UIViewLayoutRegion { margins(cornerAdaptation: .none) }
