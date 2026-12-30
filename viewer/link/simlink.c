@@ -754,7 +754,16 @@ static void compare_and_send(simlink *l) {
             const uint64_t *now = l->hashes, *old = l->old_hashes;
             #define SAME_ROW(y) ({ int same = 1; for (int b = 0; b < BLOCKS && same; b++) same = now[(size_t)b * (size_t)h + (size_t)(y)] == old[(size_t)b * (size_t)h + (size_t)(y)]; same; })
             while (first < h && SAME_ROW(first)) first++;
-            if (first == h) return;
+            if (first == h) {
+                /* The same picture again. It takes the number of the last one, whose place may be drawn into next. */
+                if (l->left) {
+                    _Atomic uint32_t *at = place(l, l->current.at);
+                    atomic_store(at + 1, (uint32_t)w);
+                    atomic_store(at + 2, (uint32_t)h);
+                    atomic_store(at, l->number);
+                }
+                return;
+            }
             while (SAME_ROW(last - 1)) last--;
             #undef SAME_ROW
         }

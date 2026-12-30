@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #define MAX_ITEMS 200
 #define ROW 52.0
@@ -316,10 +317,14 @@ static void draw(cairo_surface_t *surface) {
         frames++;
         cairo_surface_mark_dirty(surface);
     }
-    simlink_send_frame(sim, cairo_image_surface_get_data(surface),
-                       cairo_image_surface_get_width(surface),
-                       cairo_image_surface_get_height(surface),
-                       (size_t)cairo_image_surface_get_stride(surface), SIMLINK_BGRA8);
+    /* An app can draw the same picture again and again, such as under a page that covers an animation. */
+    for (int left = getenv("FAKE_REPEAT") ? atoi(getenv("FAKE_REPEAT")) : 1; left > 0; left--) {
+        simlink_send_frame(sim, cairo_image_surface_get_data(surface),
+                           cairo_image_surface_get_width(surface),
+                           cairo_image_surface_get_height(surface),
+                           (size_t)cairo_image_surface_get_stride(surface), SIMLINK_BGRA8);
+        if (left > 1) usleep(30000); /* long enough for each to be compared */
+    }
 }
 
 /* ---- Behaviour ---- */
