@@ -80,6 +80,7 @@ swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 for name in AppTrackingTransparency AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork GameController; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
+swift_module CoreAudio Sources/CoreAudio -swift-version 5 &
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
 for name in WidgetKit Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 (for name in Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
