@@ -3,7 +3,28 @@ internal import SimSound
 
 // Sound: sessions, the player, and speech, which has no sound yet.
 
-open class AVAudioSession: NSObject, @unchecked Sendable {
+open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
+  public let _watchers = _SIMWatchers()
+  /// For addObserver(_:forKeyPath:).
+  open func _watchedValue(_ path: String) -> Any? {
+    switch path {
+    case "category": category.rawValue
+    case "mode": mode.rawValue
+    case "categoryOptions": categoryOptions.rawValue
+    case "outputVolume": outputVolume
+    case "otherAudioPlaying", "isOtherAudioPlaying": isOtherAudioPlaying
+    case "secondaryAudioShouldBeSilencedHint": secondaryAudioShouldBeSilencedHint
+    case "inputAvailable", "isInputAvailable": isInputAvailable
+    case "sampleRate": sampleRate
+    case "preferredSampleRate": preferredSampleRate
+    case "IOBufferDuration": ioBufferDuration
+    case "preferredIOBufferDuration": preferredIOBufferDuration
+    case "inputNumberOfChannels": inputNumberOfChannels
+    case "outputNumberOfChannels": outputNumberOfChannels
+    case "currentRoute": currentRoute
+    default: nil
+    }
+  }
   public struct Category: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
     public static let ambient = Self(rawValue: "AVAudioSessionCategoryAmbient"), soloAmbient = Self(rawValue: "AVAudioSessionCategorySoloAmbient"), playback = Self(rawValue: "AVAudioSessionCategoryPlayback"), record = Self(rawValue: "AVAudioSessionCategoryRecord"), playAndRecord = Self(rawValue: "AVAudioSessionCategoryPlayAndRecord"), multiRoute = Self(rawValue: "AVAudioSessionCategoryMultiRoute") }
   public struct Mode: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
@@ -27,11 +48,11 @@ open class AVAudioSession: NSObject, @unchecked Sendable {
   open private(set) var category = Category.soloAmbient, mode = Mode.default, categoryOptions: CategoryOptions = [], routeSharingPolicy = RouteSharingPolicy.default
   open var availableCategories: [Category] { [.ambient, .soloAmbient, .playback, .record, .playAndRecord, .multiRoute] }
   open var availableModes: [Mode] { [.default, .voiceChat, .videoChat, .videoRecording, .measurement, .moviePlayback, .spokenAudio] }
-  open func setCategory(_ c: Category) throws { category = c; mode = .default; categoryOptions = [] }
-  open func setCategory(_ c: Category, options: CategoryOptions = []) throws { category = c; categoryOptions = options }
-  open func setCategory(_ c: Category, mode m: Mode, options: CategoryOptions = []) throws { category = c; mode = m; categoryOptions = options }
+  open func setCategory(_ c: Category) throws { category = c; mode = .default; categoryOptions = []; _watchers.tell() }
+  open func setCategory(_ c: Category, options: CategoryOptions = []) throws { category = c; categoryOptions = options; _watchers.tell() }
+  open func setCategory(_ c: Category, mode m: Mode, options: CategoryOptions = []) throws { category = c; mode = m; categoryOptions = options; _watchers.tell() }
   open func setCategory(_ c: Category, mode m: Mode, policy: RouteSharingPolicy, options: CategoryOptions = []) throws { try setCategory(c, mode: m, options: options); routeSharingPolicy = policy }
-  open func setMode(_ m: Mode) throws { mode = m }
+  open func setMode(_ m: Mode) throws { mode = m; _watchers.tell() }
   open func setActive(_ on: Bool, options: SetActiveOptions = []) throws {}
   open func activate(options: SetActiveOptions = []) async throws -> Bool { true }
   open var isOtherAudioPlaying: Bool { false }
@@ -41,8 +62,8 @@ open class AVAudioSession: NSObject, @unchecked Sendable {
   open func requestRecordPermission(_ h: @escaping @Sendable (Bool) -> Void) { AVCaptureDevice.requestAccess(for: .audio, completionHandler: h) }
   open private(set) var sampleRate = 48000.0
   open var preferredSampleRate = 0.0, preferredIOBufferDuration = 0.0
-  open func setPreferredSampleRate(_ r: Double) throws { preferredSampleRate = r }
-  open func setPreferredIOBufferDuration(_ d: TimeInterval) throws { preferredIOBufferDuration = d }
+  open func setPreferredSampleRate(_ r: Double) throws { preferredSampleRate = r; _watchers.tell() }
+  open func setPreferredIOBufferDuration(_ d: TimeInterval) throws { preferredIOBufferDuration = d; _watchers.tell() }
   open func setPreferredInput(_ p: AVAudioSessionPortDescription?) throws {}
   open func setPreferredInputNumberOfChannels(_ n: Int) throws {}
   open func setPreferredOutputNumberOfChannels(_ n: Int) throws {}
@@ -62,7 +83,7 @@ open class AVAudioSession: NSObject, @unchecked Sendable {
   open var currentRoute: AVAudioSessionRouteDescription { AVAudioSessionRouteDescription(listens ? [Self.microphone] : []) }
 }
 open class AVAudioSessionPortDescription: NSObject, @unchecked Sendable { public let portType: AVAudioSession.Port, portName: String, uid: String; init(_ t: AVAudioSession.Port, _ n: String) { portType = t; portName = n; uid = n } }
-open class AVAudioSessionRouteDescription: NSObject, @unchecked Sendable { public let inputs: [AVAudioSessionPortDescription], outputs = [AVAudioSessionPortDescription(.builtInSpeaker, "Speaker")]; init(_ inputs: [AVAudioSessionPortDescription]) { self.inputs = inputs } }
+open class AVAudioSessionRouteDescription: NSObject, @unchecked Sendable { public let inputs: [AVAudioSessionPortDescription], outputs = [AVAudioSessionPortDescription(.builtInSpeaker, "Speaker")]; init(_ inputs: [AVAudioSessionPortDescription]) { self.inputs = inputs }; open override func isEqual(_ o: Any?) -> Bool { (o as? AVAudioSessionRouteDescription)?.inputs == inputs } }
 public let AVAudioSessionInterruptionTypeKey = "AVAudioSessionInterruptionTypeKey", AVAudioSessionInterruptionOptionKey = "AVAudioSessionInterruptionOptionKey", AVAudioSessionInterruptionReasonKey = "AVAudioSessionInterruptionReasonKey", AVAudioSessionRouteChangeReasonKey = "AVAudioSessionRouteChangeReasonKey", AVAudioSessionRouteChangePreviousRouteKey = "AVAudioSessionRouteChangePreviousRouteKey", AVAudioSessionSilenceSecondaryAudioHintTypeKey = "AVAudioSessionSilenceSecondaryAudioHintTypeKey"
 open class AVAudioApplication: NSObject, @unchecked Sendable {
   public enum recordPermission: Int, Sendable { case undetermined = 1970168948, denied = 1684369017, granted = 1735552628 }
@@ -168,6 +189,7 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
 public let AVSpeechUtteranceMinimumSpeechRate: Float = 0, AVSpeechUtteranceMaximumSpeechRate: Float = 1, AVSpeechUtteranceDefaultSpeechRate: Float = 0.5
 public enum AVSpeechBoundary: Int, Sendable { case immediate, word }
 public enum AVSpeechSynthesisVoiceQuality: Int, Sendable { case `default` = 1, enhanced, premium }
+public enum AVSpeechSynthesisVoiceGender: Int, Sendable { case unspecified, male, female }
 open class AVSpeechSynthesisVoice: NSObject, @unchecked Sendable {
   public let language: String
   public init?(language: String?) { self.language = language ?? Self.currentLanguageCode() }
@@ -175,6 +197,7 @@ open class AVSpeechSynthesisVoice: NSObject, @unchecked Sendable {
   open var identifier: String { "com.apple.voice.compact.\(language).Samantha" }
   open var name: String { "Samantha" }
   open var quality: AVSpeechSynthesisVoiceQuality { .default }
+  open var gender: AVSpeechSynthesisVoiceGender { .female }
   open class func speechVoices() -> [AVSpeechSynthesisVoice] { ["en-US", "en-GB", "de-DE", "es-ES", "fr-FR", "it-IT", "ja-JP", "zh-CN"].compactMap { AVSpeechSynthesisVoice(language: $0) } }
   open class func currentLanguageCode() -> String { Locale.current.identifier.replacingOccurrences(of: "_", with: "-") }
 }
