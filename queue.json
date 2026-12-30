@@ -28,33 +28,6 @@
    "on": "a2e5bb4d3eaa785f08d244e61672c12dc84e9d8c"
   },
   {
-   "pr": 494,
-   "branch": "xcode-build/library-order",
-   "sha": "2837bb4b69cb058319b962d4a013288ce17c28d9",
-   "title": "Compiled libraries that use each other, errno after clearing it, and linking with Swiftly",
-   "since": 1798658268.555838,
-   "ok": "2837bb4b69cb058319b962d4a013288ce17c28d9",
-   "on": "df01bd883753fd230b960462754c38df71db5fbf"
-  },
-  {
-   "pr": 495,
-   "branch": "sound/small-stacks",
-   "sha": "e042fd843810bd51d7638fd099a451758f848e9c",
-   "title": "Threads with small stacks start again, and web pages in apps are heard",
-   "since": 1798658304.8134394,
-   "ok": "e042fd843810bd51d7638fd099a451758f848e9c",
-   "on": "df01bd883753fd230b960462754c38df71db5fbf"
-  },
-  {
-   "pr": 497,
-   "branch": "glass/speed",
-   "sha": "7520b931da2202f60e65bc7a7373a15b1bdd449a",
-   "title": "Draw glass and materials that don't need each other at the same time",
-   "since": 1798658940.6227596,
-   "ok": "7520b931da2202f60e65bc7a7373a15b1bdd449a",
-   "on": "ba8723839c2b1fc77ab8fbcf40eb010630ab9f05"
-  },
-  {
    "pr": 499,
    "branch": "compiler/interop",
    "sha": "524de6f311218d7b481a10957754bd9066bb72c3",
@@ -250,6 +223,12 @@
   484,
   492,
   491,
-  474
+  474,
+  492,
+  491,
+  474,
+  494,
+  495,
+  497
  ]
 }
