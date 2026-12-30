@@ -27,6 +27,13 @@
    "sha": "b746a452c11a837c59360db8a44611c3098c3a5a",
    "title": "Add recurrent layers, quantized arrays and denoising to Metal Performance Shaders",
    "since": 1798636569.4835818
+  },
+  {
+   "pr": 404,
+   "branch": "swiftui/merge",
+   "sha": "0273e57e64165fa8f488250f095e35e7dd7c39fb",
+   "title": "Add time texts, tab types, the Animatable macro and concentric corners",
+   "since": 1798636571.489024
   }
  ],
  "refused": {},
