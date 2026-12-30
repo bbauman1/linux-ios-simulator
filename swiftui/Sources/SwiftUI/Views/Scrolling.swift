@@ -600,3 +600,17 @@ public struct Form<Content: View>: View {
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
     public var body: some View { List { content } }
 }
+
+private struct ListItemTintKey: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
+extension EnvironmentValues { var listItemTint: AnyShapeStyle? { get { self[ListItemTintKey.self] } set { self[ListItemTintKey.self] = newValue } } }
+public struct ListItemTint: Sendable {
+    let style: AnyShapeStyle
+    public static func fixed(_ tint: Color) -> Self { Self(style: AnyShapeStyle(tint)) }
+    public static func preferred(_ tint: Color) -> Self { Self(style: AnyShapeStyle(tint)) }
+    public static let monochrome = Self(style: AnyShapeStyle(Color.primary))
+}
+extension View {
+    /// The color of the icons of labels in rows.
+    nonisolated public func listItemTint(_ tint: ListItemTint?) -> some View { environment(\.listItemTint, tint?.style) }
+    nonisolated public func listItemTint(_ tint: Color?) -> some View { environment(\.listItemTint, tint.map { AnyShapeStyle($0) }) }
+}

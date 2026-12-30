@@ -130,6 +130,8 @@ public struct Label<Title: View, Icon: View>: View {
     let title: Title, icon: Icon
     @Environment(\.labelStyle) private var style
     @Environment(\.isInList) private var isInList
+    @Environment(\.appForeground) private var own
+    @Environment(\.listItemTint) private var itemTint
     @Environment(\.isTabLabel) private var isTabLabel
     @Environment(\.hasLowBars) private var isLow
     @Environment(\.isInMenu) private var isInMenu
@@ -155,7 +157,7 @@ public struct Label<Title: View, Icon: View>: View {
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.padding(.vertical, -6).accessibilityHidden(true) }
         case .both:
             HStack(spacing: isInList ? 16 : 8) {
-                Group { if isInList { icon.foregroundStyle(.tint).frame(width: 28) } else { icon } }.accessibilityHidden(true)
+                Group { if isInList { icon.foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28) } else { icon } }.accessibilityHidden(true)
                 title
             }
         }

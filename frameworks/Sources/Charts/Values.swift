@@ -122,6 +122,38 @@ public struct NumberBins<Value: BinaryFloatingPoint> {
   public subscript(index: Int) -> ChartBinRange<Value> { .init(lowerBound: thresholds[index], upperBound: thresholds[index + 1]) }
 }
 
+/// Groups dates into ranges of the calendar, such as months, or of a fixed length.
+public struct DateBins {
+  public let thresholds: [Date]
+  public init(thresholds: [Date]) { self.thresholds = thresholds }
+  public init(unit: Calendar.Component, by count: Int = 1, range: ClosedRange<Date>, calendar: Calendar = .autoupdatingCurrent) {
+    let count = max(count, 1), first = calendar.dateInterval(of: unit, for: range.lowerBound)?.start ?? range.lowerBound
+    // Every third hour starts at midnight, and so on.
+    let larger: [Calendar.Component: Calendar.Component] = [.nanosecond: .second, .second: .minute, .minute: .hour, .hour: .day, .month: .year]
+    var start = first
+    if count > 1, let outer = larger[unit], let base = calendar.dateInterval(of: outer, for: first)?.start, let passed = calendar.dateComponents([unit], from: base, to: first).value(for: unit) {
+      start = calendar.date(byAdding: unit, value: passed / count * count, to: base) ?? first
+    }
+    var list = [start], step = 0
+    while list.last! < range.upperBound, list.count < 100_000 {
+      step += count
+      guard let next = calendar.date(byAdding: unit, value: step, to: start), next > list.last! else { break }
+      list.append(next)
+    }
+    thresholds = list
+  }
+  public init(unit: Calendar.Component, by count: Int = 1, data: [Date], calendar: Calendar = .autoupdatingCurrent) {
+    let low = data.min() ?? Date(timeIntervalSinceReferenceDate: 0)
+    self.init(unit: unit, by: count, range: low...max(low, data.max() ?? low), calendar: calendar)
+  }
+  public init(timeInterval: TimeInterval, range: ClosedRange<Date>) {
+    let bins = NumberBins(size: timeInterval, range: range.lowerBound.timeIntervalSinceReferenceDate...range.upperBound.timeIntervalSinceReferenceDate)
+    thresholds = bins.thresholds.map { Date(timeIntervalSinceReferenceDate: $0) }
+  }
+  public func index(for value: Date) -> Int { min(max((thresholds.firstIndex { $0 > value } ?? thresholds.count) - 1, 0), max(thresholds.count - 2, 0)) }
+  public subscript(index: Int) -> ChartBinRange<Date> { .init(lowerBound: thresholds[index], upperBound: thresholds[index + 1]) }
+}
+
 /// Round places for grid lines.
 enum Ticks {
   static func step(_ span: Double, _ count: Int) -> Double {
