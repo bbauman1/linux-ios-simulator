@@ -25,12 +25,12 @@
 + (instancetype)crashlytics {
   static FIRCrashlytics *shared; static dispatch_once_t once;
   dispatch_once(&once, ^{
-    shared = [[FIRCrashlytics alloc] simInit];
+    shared = [[FIRCrashlytics alloc] initForApp];
     fprintf(stderr, "tapsim: Firebase Crashlytics works only on Apple's systems, so this app's crash reports go nowhere.\n");
   });
   return shared;
 }
-- (instancetype)simInit { if ((self = [super init])) _collects = YES; return self; }
+- (instancetype)initForApp { if ((self = [super init])) _collects = YES; return self; }
 - (void)log:(NSString *)message {}
 - (void)logWithFormat:(NSString *)format, ... {}
 - (void)logWithFormat:(NSString *)format arguments:(va_list)arguments {}
