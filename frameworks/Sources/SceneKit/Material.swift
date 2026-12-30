@@ -256,5 +256,5 @@ open class SCNCamera: NSObject, NSCopying {
 private func isTruly(_ v: CGColor, _: CGColor.Type) -> Bool { CFGetTypeID(v) == CGColor.typeID }
 private func isTruly(_ v: CGImage, _: CGImage.Type) -> Bool { CFGetTypeID(v) == CGImage.typeID }
 #else
-private func isKind<T>(_: T, _: T.Type) -> Bool { true }
+private func isTruly<T>(_: T, _: T.Type) -> Bool { true }
 #endif
