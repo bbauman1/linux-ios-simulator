@@ -2149,6 +2149,39 @@ static void backdrop_places() {
     CHECK(at(25, 120) == 0 || at(25, 120) == 255); CHECK(at(125, 40) == 0 || at(125, 40) == 255);
     sr_release(root);
 }
+// A page slides with its wallpaper, a small picture stretched over the screen, which also shows in other parts of the page. One copy
+// of it serves all frames, on whole pixels, so every frame shows the same wallpaper.
+static void sliding_wallpaper() {
+    std::vector<uint8_t> rgba(18 * 40 * 4);
+    for (int y = 0; y < 40; y++) for (int x = 0; x < 18; x++) {
+        uint8_t *p = &rgba[(y * 18 + x) * 4];
+        p[0] = (uint8_t)(x * 14), p[1] = (uint8_t)(y * 6), p[2] = (uint8_t)((x * 7 + y * 5) % 256), p[3] = 255;
+    }
+    SrImage *i = sr_image_create_rgba(rgba.data(), 18, 40, 18 * 4, true, 1);
+    SrLayer *root = box({{0, 0}, {400, 800}}, {1, 1, 1, 1}), *page = box({{0, 0}, {400, 800}}, none, root);
+    for (int k = 0; k < 2; k++) {
+        SrLayer *part = box({{0, k * 400.}, {400, 400}}, none, page), *l = box({{0, k * -400.}, {400, 800}}, none, part);
+        sr_layer_set_number(part, SR_MASKS_TO_BOUNDS, 1);
+        sr_layer_set_image(l, i);
+    }
+    SrSurface *s = sr_surface_create(400, 800, 2);
+    // The offset in pixels of a frame is never a whole number. The picture must be that of the nearest one.
+    auto frame = [&](int k, double pixels) {
+        const double at[2] = {200 + pixels / 2, 400};
+        sr_layer_set(page, SR_POSITION, at, 2);
+        sr_surface_render(s, root, k, {1, 1, 1, 1});
+        SrImage *copy = sr_surface_copy_image(s);
+        Pixels p = read(copy);
+        sr_release(copy);
+        return p;
+    };
+    for (int k = 0; k < 4; k++) frame(k, 90.3 - k * 10.17);
+    const Pixels a = frame(4, 40.31), b = frame(5, 20.27);
+    int off = 0;
+    for (int y = 0; y < 1600; y += 7) for (int x = 60; x < 700; x += 3) for (int c = 0; c < 3; c++) off += a.at(x + 20, y)[c] != b.at(x, y)[c];
+    CHECK(off == 0);
+    sr_release(s); sr_release(root); sr_release(i);
+}
 static void moving_photos() {
     // While a photo moves, copies at quarters of a pixel are drawn. Once it rests, it looks as if it had never moved.
     std::vector<uint8_t> rgba(512 * 512 * 4);
@@ -3339,6 +3372,7 @@ static void reading_in_round_clips() {
             SrPath *page = sr_path_create();
             sr_path_add_rounded_rect(page, sr_rect(20, 20, 560, 860), 60, 60);
             if (slanted) sr_path_move(page, 300, 890), sr_path_line(page, 340, 860), sr_path_line(page, 260, 860), sr_path_close(page);
+            if (slanted) sr_context_clip_rect(c, sr_rect(0, 0, 100, 100)), sr_context_reset_clip(c);
             sr_context_clip_path(c, page, false);
             sr_release(page);
             const auto glass = [&](SrRect r, double alpha) {
@@ -3353,7 +3387,7 @@ static void reading_in_round_clips() {
             for (SrRect r : {sr_rect(150, 540, 200, 180), sr_rect(0, 760, 500, 140)}) {
                 SrPath *path = sr_path_create();
                 sr_path_add_rect(path, r);
-                sr_context_fill_material(c, path, false, &m, 1);
+                sr_context_fill_material(c, path, false, &m, 0.6);
                 sr_release(path);
             }
             sr_context_flush(c);
@@ -4157,8 +4191,22 @@ static void tilted_layers() {
     }
 }
 
+// One pixel of 23, 52, 200. A gamma of 1 / 2.2 with the primaries of sRGB means sRGB, as on iOS. Another gamma counts.
+static void old_png_gamma() {
+    static const uint8_t usual[] = {137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 4, 103, 65, 77, 65, 0, 0, 177, 143, 11, 252, 97, 5, 0, 0, 0, 32, 99, 72, 82, 77, 0, 0, 122, 38, 0, 0, 128, 132, 0, 0, 250, 0, 0, 0, 128, 232, 0, 0, 117, 48, 0, 0, 234, 96, 0, 0, 58, 152, 0, 0, 23, 112, 156, 186, 81, 60, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 16, 55, 57, 1, 0, 1, 121, 1, 20, 180, 21, 55, 82, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130};
+    static const uint8_t linear[] = {137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 4, 103, 65, 77, 65, 0, 1, 134, 160, 49, 232, 150, 95, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 16, 55, 57, 1, 0, 1, 121, 1, 20, 180, 21, 55, 82, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130};
+    uint8_t p[4] = {};
+    SrImage *i = sr_image_create_encoded(usual, sizeof usual, 1);
+    CHECK(sr_image_read_rgba(i, p, 4, false) && p[0] == 23 && p[1] == 52 && p[2] == 200);
+    sr_release(i);
+    i = sr_image_create_encoded(linear, sizeof linear, 1);
+    CHECK(sr_image_read_rgba(i, p, 4, false) && p[0] > 80 && p[1] > 110);
+    sr_release(i);
+}
+
 int main() {
     sr_fonts_prepare();  // the first tests with text wait for it
+    old_png_gamma();
     ios_font_names();
     display_p3();
     paths();
@@ -4195,6 +4243,7 @@ int main() {
     erasing();
     backdrop_places();
     moving_photos();
+    sliding_wallpaper();
     rounded_font();
     still_gradients();
     copies_of_layers();

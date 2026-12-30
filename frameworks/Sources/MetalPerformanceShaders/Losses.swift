@@ -54,8 +54,8 @@ struct Loss: Sendable {
   /// What the sum of all losses is divided by
   func divisor(_ count: Int, _ used: Int) -> Float { switch reduction { case .mean: Float(max(1, count)); case .sumByNonZeroWeights: Float(max(1, used)); default: 1 } }
   /// Losses and gradients of a batch, reduced as the settings say. `write` gets the loss, both gradients and the index.
-  func batch(_ y: [MPSImage], _ t: [MPSImage], _ w: [MPSImage]?, _ much: [Float], _ write: (Int, Tensor, Tensor, Tensor) -> Void) {
-    reduce(y.indices.map { i in all(Tensor(y[i], 0), Tensor(t[i], 0), w.map { Tensor($0[i], 0) }, much[i]) }, write)
+  func batch(_ y: [MPSImage], _ t: [MPSImage], _ w: [MPSImage?]?, _ much: [Float], _ write: (Int, Tensor, Tensor, Tensor) -> Void) {
+    reduce(y.indices.map { i in all(Tensor(y[i], 0), Tensor(t[i], 0), w?[i].map { Tensor($0, 0) }, much[i]) }, write)
   }
   func reduce(_ found: [Found], _ write: (Int, Tensor, Tensor, Tensor) -> Void) {
     let count = found.reduce(0) { $0 + places($1) }, used = found.reduce(0) { $0 + $1.used }, sum = found.reduce(Float(0)) { $1.loss.data.reduce($0, +) }
@@ -118,8 +118,8 @@ open class MPSCNNLoss: MPSCNNKernel {
     encode(commandBuffer: b, sourceImages: s, labels: labels, destinationImages: d); return d
   }
   open func encode(commandBuffer b: any MTLCommandBuffer, sourceImages s: [MPSImage], labels: [MPSCNNLossLabels], destinationImages d: [MPSImage]) {
-    nonisolated(unsafe) let s = s, l = labels, d = d; let loss = loss, weighted = !l.isEmpty && l.allSatisfy { ($0.weightsImage() as MPSImage?) != nil }
-    _simRun(b) { loss.batch(s, l.map { $0.labelsImage() }, weighted ? l.map { $0.weightsImage()! } : nil, s.map { _ in loss.weight }) { i, all, slope, _ in
+    nonisolated(unsafe) let s = s, l = labels, d = d; let loss = loss
+    _simRun(b) { loss.batch(s, l.map { $0.labelsImage() }, l.map { $0.weightsImage() as MPSImage? }, s.map { _ in loss.weight }) { i, all, slope, _ in
       slope.write(d[i], 0, 0, 0, 0); let to = l[i].lossImage(); (all.data.count > 1 && to.width * to.height * to.featureChannels == 1 ? Tensor(1, 1, 1, data: [all.data.reduce(0, +)]) : all).write(to, 0, 0, 0, 0)
     } }
   }

@@ -20,7 +20,7 @@
 - (UIViewController *)simPage:(SEL)child { return SIMStatusBarPage(_scene.keyWindow ?: _scene.windows.firstObject, child); }
 - (UIStatusBarStyle)statusBarStyle { return [self simPage:@selector(childViewControllerForStatusBarStyle)].preferredStatusBarStyle; }
 - (BOOL)isStatusBarHidden { return [self simPage:@selector(childViewControllerForStatusBarHidden)].prefersStatusBarHidden; }
-- (CGRect)statusBarFrame { return self.isStatusBarHidden ? CGRectZero : CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, SIMStatusBarHeight()); }
+- (CGRect)statusBarFrame { return self.isStatusBarHidden ? CGRectZero : CGRectMake(0, 0, SIMWindowBounds().size.width, SIMStatusBarHeight()); }
 @end
 @implementation UIWindowScene (UIStatusBarManager)
 - (UIStatusBarManager *)statusBarManager {
@@ -231,6 +231,19 @@ NSNotificationName const UILargeContentViewerInteractionEnabledStatusDidChangeNo
 - (instancetype)initWithDelegate:(id<UILargeContentViewerInteractionDelegate>)d { if ((self = [super init])) _delegate = d; return self; }
 - (UIGestureRecognizer *)gestureRecognizerForExclusionRelationship { return _exclusion ?: (_exclusion = [UIGestureRecognizer new]); }
 + (BOOL)isEnabled { return NO; }
+- (void)willMoveToView:(UIView *)v {}
+- (void)didMoveToView:(UIView *)v { _view = v; }
+@end
+@implementation UIHinge
+- (id)copyWithZone:(NSZone *)z { return self; }
+- (BOOL)isEqual:(id)o { return [o isKindOfClass:[UIHinge class]] && _angle == [o angle] && _status == [(UIHinge *)o status]; }
+- (NSUInteger)hash { return (NSUInteger)(_angle * 1000) ^ _status; }
+@end
+@implementation UIHingeInteractionUpdate
+@end
+@implementation UIHingeInteraction { void (^_handler)(UIHingeInteraction *, UIHingeInteractionUpdate *); }
+@synthesize view = _view;
+- (instancetype)initWithUpdateHandler:(void (^)(UIHingeInteraction *, UIHingeInteractionUpdate *))h { if ((self = [super init])) { _handler = [h copy]; _enabled = YES; } return self; }
 - (void)willMoveToView:(UIView *)v {}
 - (void)didMoveToView:(UIView *)v { _view = v; }
 @end

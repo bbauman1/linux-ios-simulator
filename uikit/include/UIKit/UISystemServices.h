@@ -204,4 +204,21 @@ typedef NS_ENUM(NSInteger, UIPencilPreferredAction) { UIPencilPreferredActionIgn
 @property(nonatomic, readonly, strong) UIGestureRecognizer *gestureRecognizerForExclusionRelationship;
 @end
 UIKIT_EXTERN NSNotificationName const UILargeContentViewerInteractionEnabledStatusDidChangeNotification NS_SWIFT_NAME(UILargeContentViewerInteraction.enabledStatusDidChangeNotification);
+/// The hinge of a folding iPhone. The devices here have none, so an interaction keeps quiet.
+typedef NS_ENUM(NSInteger, UIHingeStatus) { UIHingeStatusUnknown, UIHingeStatusClosed, UIHingeStatusPartiallyOpen, UIHingeStatusFullyOpen } NS_SWIFT_NAME(UIHinge.Status);
+@interface UIHinge : NSObject <NSCopying>
+@property(nonatomic, readonly) CGFloat angle;
+@property(nonatomic, readonly) UIHingeStatus status;
+@end
+NS_SWIFT_NAME(UIHingeInteraction.Update)
+@interface UIHingeInteractionUpdate : NSObject
+@property(nonatomic, readonly, nullable) UIHinge *hinge;
+@end
+@class UIHingeInteraction;
+@interface UIHingeInteraction : NSObject <UIInteraction>
+- (instancetype)initWithUpdateHandler:(void (^)(UIHingeInteraction *interaction, UIHingeInteractionUpdate *update))updateHandler NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@property(nonatomic, getter=isEnabled) BOOL enabled;
+@end
+
 NS_ASSUME_NONNULL_END
