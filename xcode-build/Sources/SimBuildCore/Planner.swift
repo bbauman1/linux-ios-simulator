@@ -1107,23 +1107,29 @@ public final class Planner {
     private func planPlugins(_ target: BuildTarget, _ layout: Layout) throws -> [String] {
         // Code that both the app and a program for the build use gets its files once.
         if let known = pluginStamps[target.id] { return known }
-        guard !target.plugins.isEmpty, let identity = target.package?.identity, let package = graph.packages[identity] else { return [] }
+        guard !target.plugins.isEmpty else { return [] }
+        // Plugins see an app's target as one of a package in the project's folder. Those made for both mostly do the same there.
+        let package = target.package.flatMap { graph.packages[$0.identity] } ?? PackageSummary(
+            identity: target.container.lastPathComponent.deletingPathExtension.lowercased(), name: target.container.lastPathComponent.deletingPathExtension,
+            directory: target.settings.string("SRCROOT"), toolsVersion: "5.9", targets: [target.id])
         let runner = PluginRunner(compiler: toolchain.hostSwiftc, folder: locations.intermediates.appending(path: "Plugins"))
         var stamps: [String] = []
         for plugin in target.plugins.compactMap({ graph.plugins[$0] }) {
             let base = layout.derived.appending(path: "Plugins/" + plugin.name), work = base.appending(path: "outputs")
             var tools: [String: String] = [:]
-            for tool in plugin.tools {
-                if let program = graph.targets[tool.target] { tools[tool.name] = self.layout(program, host: true).binary }
-            }
             let answer: (commands: [PluginCommand], messages: [PluginMessage])
             do {
+                for tool in plugin.tools {
+                    guard let program = graph.targets[tool.target] else { continue }
+                    tools[tool.name] = program.kind == .binary ? try BuildToolProgram.path(of: program, named: tool.name, compiler: toolchain.hostSwiftc)
+                        : self.layout(program, host: true).binary
+                }
                 try FileManager.default.createDirectory(atPath: work, withIntermediateDirectories: true)
                 guard let message = PluginInput.message(for: target, in: package, graph: graph, workFolder: work, tools: tools,
                                                         toolFolders: [toolchain.hostSwiftc.deletingLastPathComponent, "/usr/bin"].filter { $0.hasPrefix("/") }) else { continue }
                 answer = try runner.run(try runner.compile(plugin), message: message, directory: package.directory)
             } catch {
-                diagnostics.warn("package target '\(target.name)' uses a build tool plugin, which is not run: \(plugin.name): \(error)", path: package.directory)
+                diagnostics.warn("\(target.package == nil ? "" : "package ")target '\(target.name)' uses a build tool plugin, which is not run: \(plugin.name): \(error)", path: package.directory)
                 continue
             }
             for message in answer.messages {

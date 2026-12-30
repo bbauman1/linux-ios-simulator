@@ -130,6 +130,10 @@ public final class BuildTarget {
     public var package: PackageTargetInfo?
     /// Build tool plugins that make files for this target.
     var plugins: [String] = []
+    /// Plugins that an Xcode project names. They become `plugins` once the packages have been read.
+    var pluginProducts: [PackageProductReference] = []
+    /// Where a compiled library or program was downloaded from.
+    var binaryAddress: String?
     /// Files in a package target's folder that are not part of the build. Plugins may read them.
     var otherFiles: [String] = []
     /// Files whose bytes become constants in the code.

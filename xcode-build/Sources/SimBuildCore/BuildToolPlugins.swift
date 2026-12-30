@@ -173,13 +173,13 @@ struct PluginInput {
         targetNumbers[target.id] = .some(nil)
         let kind: String
         switch target.kind {
-        case .packageModule: kind = "generic"
+        case .packageModule, .application, .framework, .staticFramework, .staticLibrary, .dynamicLibrary, .appExtension: kind = "generic"
         case .commandLineTool: kind = "executable"
         case .macro: kind = "macro"
         case .unitTestBundle: kind = "test"
         default: return nil
         }
-        guard let package = target.package else { return nil }
+        let directory = target.package?.directory ?? target.settings.string("SRCROOT")
         var dependencies: [Any] = []
         for dependency in target.dependencies where !dependency.host {
             if let next = graph.targets[dependency.id], let number = add(next) { dependencies.append(["target": ["targetId": number]]) }
@@ -188,8 +188,8 @@ struct PluginInput {
         func list(_ paths: [String], _ type: String) {
             for path in paths { files.append(["basePathId": add(path.deletingLastPathComponent), "name": path.lastPathComponent, "type": type]) }
         }
-        list(target.sources.map(\.path), "source")
-        list(target.resources.map(\.path), "resource")
+        list(target.sources.map { target.settings.expand($0.path) }, "source")
+        list(target.resources.map { target.settings.expand($0.path) }, "resource")
         list(target.otherFiles, "unknown")
         let settings = target.settings
         var info: [String: Any] = ["moduleName": target.moduleName, "kind": kind, "linkedLibraries": [Any](), "linkedFrameworks": target.systemFrameworks]
@@ -198,12 +198,12 @@ struct PluginInput {
             list(target.headers.map(\.path), "header")
             info["preprocessorDefinitions"] = settings.list("GCC_PREPROCESSOR_DEFINITIONS")
             info["headerSearchPaths"] = settings.list("HEADER_SEARCH_PATHS")
-            if let headers = package.publicHeaders { info["publicHeadersDirId"] = add(headers) }
+            if let headers = target.package?.publicHeaders { info["publicHeadersDirId"] = add(headers) }
         } else {
             info["compilationConditions"] = settings.list("SWIFT_ACTIVE_COMPILATION_CONDITIONS")
         }
         info["sourceFiles"] = files
-        targets.append(["name": target.name, "directoryId": add(package.directory), "dependencies": dependencies,
+        targets.append(["name": target.name, "directoryId": add(directory), "dependencies": dependencies,
                         "info": [isC ? "clangSourceModuleInfo" : "swiftSourceModuleInfo": info]])
         targetNumbers[target.id] = targets.count - 1
         return targets.count - 1

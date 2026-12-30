@@ -266,13 +266,14 @@ final class XcodeProjectLoader {
 
     private func addPackageProduct(_ id: String, to target: BuildTarget, in file: XcodeProjectFile) {
         guard let object = file.object(id), let product = object.string("productName") else { return }
-        // Build tool plugins are named `plugin:Name`.
-        if product.hasPrefix("plugin:") {
-            graph.diagnostics.warn("\(target.id) uses the build tool plugin \(product.dropFirst(7)), which is not run")
-            return
-        }
         let package = file.object(object.string("package"))
         let identity = (package?.string("repositoryURL") ?? package?.string("relativePath")).map(packageIdentity)
+        // Build tool plugins are named `plugin:Name`.
+        if product.hasPrefix("plugin:") {
+            let plugin = PackageProductReference(product: String(product.dropFirst(7)), package: identity)
+            if !target.pluginProducts.contains(where: { $0.product == plugin.product }) { target.pluginProducts.append(plugin) }
+            return
+        }
         let reference = PackageProductReference(product: product, package: identity)
         if let index = target.packageProducts.firstIndex(where: { $0.product == product }) {
             if target.packageProducts[index].package == nil { target.packageProducts[index].package = identity }

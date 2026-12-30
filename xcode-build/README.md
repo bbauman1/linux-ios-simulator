@@ -64,6 +64,10 @@ refuse to work on Linux or describe other targets there. One that only compiles 
 Build tool plugins of package targets run as they do with SwiftPM: the plugin is compiled for this machine and asked for its
 commands while the build is planned, and the programs that it uses are built first. Like macros, they are the package's own
 code, and nothing keeps them inside a sandbox. Prebuild commands run before every build.
+Plugins that an Xcode project names for the app itself run too; they see it as a package's target in the project's folder. Some
+packages only give out the plugin's program compiled, in an `.artifactbundle`. If it has none for Linux and comes from a release on
+GitHub, simbuild compiles the same version from its source, once, into `~/.cache/tapsim/build-tools`. Style checkers such as SwiftLint
+are left out with a warning.
 
 Some packages come with a library that is already compiled (`.binaryTarget`, an `.xcframework`). simbuild converts the part for
 Intel simulators to Linux's format during the build, on your machine, if it is a static library written in C or Rust. The machine
@@ -225,7 +229,7 @@ the build. These modules are compiled whole after a change, because one file's r
 
 These are reported as warnings when a project uses them: Core Data mapping
 models, generated Objective-C classes for Core Data,
-custom build rules, build tool plugins of an Xcode target or with a binary tool, and binary-only frameworks.
+custom build rules, and binary-only frameworks.
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
 script and `--scripts none` runs none.

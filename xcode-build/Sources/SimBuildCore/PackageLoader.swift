@@ -472,7 +472,8 @@ final class PackageLoader {
                 let folder = directory.deletingLastPathComponent.deletingLastPathComponent
                     .appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
                 let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
-                target.prebuiltLibraries = names.filter { $0.pathExtension == "xcframework" }.prefix(1).map { folder.appending(path: $0) }
+                target.prebuiltLibraries = names.filter { ["xcframework", "artifactbundle"].contains($0.pathExtension) }.prefix(1).map { folder.appending(path: $0) }
+                target.binaryAddress = json["url"] as? String
             }
         } else if kind != .systemLibrary {
             addFiles(json, root: root, toolsVersion: toolsVersion, to: target)
@@ -631,19 +632,27 @@ final class PackageLoader {
     private func connectPlugin(_ target: BuildTarget, package: String, _ use: [String: Any]) {
         guard let (_, value) = use.first, let list = value as? [Any], let name = list.first as? String else { return }
         let from = list.count > 1 ? list[1] as? String : nil
-        let ids = from == nil ? [targetID(package, name)] : find(name, in: pluginProducts, package: from)?.targets ?? []
+        connect(target, from == nil ? [targetID(package, name)] : find(name, in: pluginProducts, package: from)?.targets ?? [], name)
+    }
+
+    func connectPlugin(_ target: BuildTarget, named name: String, package: String?) {
+        connect(target, find(name, in: pluginProducts, package: package)?.targets ?? [], name)
+    }
+
+    private func connect(_ target: BuildTarget, _ ids: [String], _ name: String) {
         func skipped(_ reason: String) {
-            graph.diagnostics.warn("package target '\(target.name)' uses a build tool plugin, which is not run: \(reason)", path: target.container)
+            graph.diagnostics.warn("\(target.package == nil ? "" : "package ")target '\(target.name)' uses a build tool plugin, which is not run: \(reason)", path: target.container)
         }
         guard !ids.isEmpty else { return skipped("\(name) was not found") }
         for id in ids {
             guard let plugin = graph.plugins[id] else { skipped("\(name) was not found"); continue }
-            if let binary = plugin.tools.first(where: { graph.targets[$0.target]?.kind == .binary }) {
-                skipped("\(name) needs \(binary.name), which is only available as a binary")
+            if let checker = plugin.tools.first(where: { graph.targets[$0.target]?.kind == .binary && BuildToolProgram.isChecker($0.name) }) {
+                skipped("\(name) only checks the code, with \(checker.name)")
                 continue
             }
             target.plugins.append(id)
-            for tool in plugin.tools where !target.dependencies.contains(where: { $0.id == tool.target && $0.host }) && tool.target != target.id {
+            for tool in plugin.tools where !target.dependencies.contains(where: { $0.id == tool.target && $0.host }) && tool.target != target.id
+                && graph.targets[tool.target]?.kind != .binary {
                 target.dependencies.append(TargetDependency(id: tool.target, link: false, host: true))
             }
         }

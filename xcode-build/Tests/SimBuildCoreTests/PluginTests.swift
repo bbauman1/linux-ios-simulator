@@ -95,7 +95,62 @@ import Testing
         ])
         defer { try? FileManager.default.removeItem(atPath: folder) }
         let result = try simbuild("plan", folder)
-        #expect((result.output + result.errors).contains("uses a build tool plugin, which is not run: Lint needs lint, which is only available as a binary"))
+        #expect((result.output + result.errors).contains("uses a build tool plugin, which is not run: Lint only checks the code, with lint"))
+    }
+
+    /// The plugin of a package makes a file for the target of an Xcode project, with a program that comes compiled for Linux too.
+    @Test func pluginsWorkForAppTargets() throws {
+        let folder = try write([
+            "Tools/Package.swift": """
+            // swift-tools-version: 5.9
+            import PackageDescription
+            let package = Package(name: "Tools", products: [.plugin(name: "Words", targets: ["Words"])], targets: [
+                .binaryTarget(name: "maker", path: "maker.artifactbundle"),
+                .plugin(name: "Words", capability: .buildTool(), dependencies: ["maker"]),
+            ])
+            """,
+            "Tools/Plugins/Words/Words.swift": """
+            import PackagePlugin
+            #if canImport(XcodeProjectPlugin)
+            #error("only Xcode has this")
+            #endif
+            @main struct Words: BuildToolPlugin {
+                func createBuildCommands(context: PluginContext, target: Target) async throws -> [Command] {
+                    let files = (target as? SourceModuleTarget)?.sourceFiles(withSuffix: ".txt").map(\\.path) ?? []
+                    let output = context.pluginWorkDirectory.appending("Words.swift")
+                    return [.buildCommand(displayName: "Make words", executable: try context.tool(named: "maker").path,
+                                          arguments: [output] + files, inputFiles: files, outputFiles: [output])]
+                }
+            }
+            """,
+            "Tools/maker.artifactbundle/info.json": """
+            {"schemaVersion": "1.0", "artifacts": {"maker": {"type": "executable", "version": "1", "variants": [
+                {"path": "mac/maker", "supportedTriples": ["arm64-apple-macosx", "x86_64-apple-macosx"]},
+                {"path": "linux/maker", "supportedTriples": ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]}]}}}
+            """,
+            "Tools/maker.artifactbundle/linux/maker": "#!/bin/sh\necho \"let words = \\\"$(cat \"$2\")\\\"\" > \"$1\"\n",
+            "App/App.swift": "public let greeting: String = words", "App/some.txt": "fine",
+            "App.xcodeproj/project.xcproj": """
+            { "configurations": ["Debug"], "packages": [{ "path": "Tools" }],
+              "files": [{ "kind": "folder", "path": "App", "target-membership": ["App"] }],
+              "targets": [{ "name": "App", "product-type": "library.static", "build-phases": ["compile-sources", "resources"],
+                "dependencies": [{ "kind": "package", "product-name": "Words", "product-type": "build-tool-plugin", "package": "Tools" }],
+                "build-settings": { "PRODUCT_NAME": "App", "SDKROOT": "iphoneos", "SWIFT_VERSION": "5.0" } }] }
+            """,
+        ])
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder + "/Tools/maker.artifactbundle/linux/maker")
+        let result = try simbuild("build", folder)
+        #expect(result.status == 0 && (result.output + result.errors).contains("Make words"), "\(result.output)\(result.errors)")
+    }
+
+    @Test func releasesLeadToTheSource() {
+        let source = BuildToolProgram.Source("https://github.com/some/tool/releases/download/1.2.0/tool.artifactbundle.zip")
+        #expect(source?.owner == "some" && source?.repository == "tool" && source?.version == "1.2.0")
+        for other in ["https://example.com/some/tool/releases/download/1.2.0/tool.zip", "http://github.com/some/tool/releases/download/1/t.zip",
+                      "https://github.com/some/tool/archive/1.2.0.zip", "https://github.com/some/tool/releases/download/--upload-pack=x/t.zip"] {
+            #expect(BuildToolProgram.Source(other) == nil)
+        }
     }
 
     @Test func messagesAreSplitByLength() {

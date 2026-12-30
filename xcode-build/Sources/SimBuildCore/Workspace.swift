@@ -77,6 +77,7 @@ public enum Workspace {
                     }
                     for id in ids where graph.targets[id] != nil { target.addDependency(id, link: true) }
                 }
+                for plugin in target.pluginProducts { packages.connectPlugin(target, named: plugin.product, package: plugin.package) }
             }
         }
         CocoaPods.adapt(graph)
