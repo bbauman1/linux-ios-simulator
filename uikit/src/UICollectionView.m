@@ -306,6 +306,13 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   if (resized) [_collectionViewLayout finalizeAnimatedBoundsChange];
   if (!moves) [self simPrefetch];
 }
+// Layouts compare the new size with the one the view still has.
+- (void)setFrame:(CGRect)f {
+  CGRect b = {self.bounds.origin, f.size};
+  if (_placedSize.width > 0 && CGAffineTransformIsIdentity(self.transform) && !CGSizeEqualToSize(f.size, self.bounds.size) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b])
+    [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
+  [super setFrame:f];
+}
 - (void)setBounds:(CGRect)b {
   if (_collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
   [super setBounds:b];

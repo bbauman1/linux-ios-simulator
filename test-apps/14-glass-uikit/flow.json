@@ -75,6 +75,7 @@
     {"args": ["-page", "keyboard-menu"], "keyboard": true, "steps": [{"tap": "message"}, {"wait": 1.5}, {"shot": "keyboard-menu-closed"}, {"record": "keyboard-menu"}, {"wait": 0.5}, {"tapLabel": "Attach"}, {"wait": 1.5}, {"shot": "keyboard-menu-open"}, {"tapLabel": "Second"}, {"wait": 1.5}, {"stopRecord": true}, {"shot": "keyboard-menu-after"}]},
     { "args": ["-page", "search-bars"], "steps": [{ "shot": "search-bars" }, { "tap": "Minimal" }, { "wait": 1.5 }, { "shot": "search-bars-active" }] },
     { "args": ["-page", "filled"], "steps": [{ "shot": "filled" }] },
-    { "args": ["-page", "solid"], "steps": [{ "shot": "solid" }] }
+    { "args": ["-page", "solid"], "steps": [{ "shot": "solid" }] },
+    { "args": ["-page", "tinted"], "steps": [{ "shot": "tinted" }] }
   ]
 }

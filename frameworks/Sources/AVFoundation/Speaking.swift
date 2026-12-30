@@ -45,7 +45,7 @@ open class AVSpeechSynthesizer: NSObject, @unchecked Sendable {
     while tempo < 0.5 { filters.append("atempo=0.5"); tempo *= 2 }
     if tempo != 1 { filters.append("atempo=\(tempo)") }
     guard let (process, out) = Media.start("ffmpeg", ["-v", "error", "-nostdin", "-f", "lavfi", "-i", "flite=voice=slt:textfile=" + words.lastPathComponent, "-af", (filters + ["aresample=22050"]).joined(separator: ","), "-f", "wav", "-y", file.path], folder: words.deletingLastPathComponent()) else { return nil }
-    _ = out.readDataToEndOfFile(); process.waitUntilExit()
+    _ = out.readDataToEndOfFile(); process.finish()
     guard process.terminationStatus == 0 else { try? FileManager.default.removeItem(at: file); return nil }
     return file
   }
