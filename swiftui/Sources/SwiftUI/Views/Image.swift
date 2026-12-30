@@ -15,14 +15,15 @@ public struct Image: View, Equatable, Sendable {
     var isTiled = false
     var renderingMode: TemplateRenderingMode?
     var symbolMode: SymbolRenderingMode?
+    var variableValue: Double?
     nonisolated public init(systemName: String) { source = .system(systemName) }
-    /// Draws all of the symbol, whatever the value.
-    nonisolated public init(systemName: String, variableValue: Double?) { source = .system(systemName) }
+    /// Turns on only a part of the symbol, such as the bars of `wifi`.
+    nonisolated public init(systemName: String, variableValue: Double?) { source = .system(systemName); self.variableValue = variableValue }
     nonisolated init(pixels: PixelImage?, scale: CGFloat, label: Text?) { source = .pixels(pixels, scale: scale, label: label) }
     nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)) }
     nonisolated public init(_ name: String, bundle: Bundle? = nil, label: Text) { source = .named(BundledName.join(name, bundle)); self.label = label }
     nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)); label = Text(verbatim: "") }
-    // As for the system's symbols: all of it is drawn, whatever the value.
+    // Symbols of the app are drawn whole, whatever the value.
     nonisolated public init(_ name: String, variableValue: Double?, bundle: Bundle? = nil) { self.init(name, bundle: bundle) }
     nonisolated public init(_ name: String, variableValue: Double?, bundle: Bundle? = nil, label: Text) { self.init(name, bundle: bundle, label: label) }
     nonisolated public init(decorative name: String, variableValue: Double?, bundle: Bundle? = nil) { self.init(decorative: name, bundle: bundle) }
@@ -107,7 +108,7 @@ extension Image: PrimitiveView {
                 let resolved = font.resolve(in: env)
                 // Tab bars prefer the filled form of a symbol.
                 let filled = name + ".fill", usesFilled = env.isTabLabel && !name.hasSuffix(".fill") && node.host.hasSymbol(filled)
-                let request = SymbolRequest(name: env.directed(usesFilled ? filled : name), font: resolved, scale: env.isTabLabel ? 3 : env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2)
+                let request = SymbolRequest(name: env.directed(usesFilled ? filled : name), font: resolved, scale: env.isTabLabel ? 3 : env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2, value: image.variableValue)
                 if let metrics = node.host.symbolMetrics(request) {
                     let ink = image.isResizable ? metrics.outline : nil
                     natural = ink.map { CGSize(width: $0.width * metrics.size.width, height: $0.height * metrics.size.height) } ?? metrics.size

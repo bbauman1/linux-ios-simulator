@@ -49,7 +49,8 @@ struct Buffers {
         }
         if (p) {
             constexpr size_t kPart = 1 << 20;
-            if (clear) in_parallel((int)((size + kPart - 1) / kPart), [&](int i) { std::memset((char *)p + (size_t)i * kPart, 0, std::min(kPart, size - (size_t)i * kPart)); });
+            if (clear && g_old_contents == 1) g_old_contents = 2;
+            else if (clear) in_parallel((int)((size + kPart - 1) / kPart), [&](int i) { std::memset((char *)p + (size_t)i * kPart, 0, std::min(kPart, size - (size_t)i * kPart)); });
             return p;
         }
         if (!(p = map(whole))) return nullptr;
