@@ -21,6 +21,11 @@ def machine(home, number, few):
             time.sleep(0.25)
             if getattr(m, "stopped", False): break
         names = {f.name for f in m.TREE.iterdir()}
+        # Somebody stops the first two tests that have number 4, wherever they run.
+        if "file4" in names:
+            with (home / "stopped.log").open("a+") as f:
+                f.seek(0)
+                if len(f.readlines()) < 2: f.write("x\n"); f.flush(); return "Building uikit\nscripts/setup.sh: line 88: 4711 Terminated   bash build.sh"
         tree = m.git("rev-parse", "HEAD^{tree}", cwd=m.TREE)
         bad = sorted(n for n in names if n.startswith("bad-")) + (["pair"] if {"pair-a", "pair-b"} <= names else [])
         with log.open("a") as f: f.write(f"{tree} {'failed' if bad else 'passed'}\n")
@@ -51,6 +56,11 @@ def last_suspect():
     kind, chosen = m.choose(queue, 10)
     assert (kind, [e["pr"] for e in chosen]) == ("train", [9]), (kind, chosen)
     assert not m.pointless(queue, run("a", 9)) and m.pointless(queue, run("b", 9, 10)), "the last suspect must be tested, and nothing longer with it"
+
+def stopped():
+    spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    for text in ("Built simbuild\nTerminated", "x.sh: line 5:  811 Killed   swift build", "./tapsim ended with status -15 and no output"): assert m.was_stopped(text), text
+    for text in ("error: x", "The app was Terminated early", "terminated(1): swiftc", "FAILED: Killed twice"): assert not m.was_stopped(text), text
 
 def lists():
     """What merge-lists.py joins, and what it leaves as a conflict."""
@@ -114,5 +124,5 @@ def main(few):
 
 if sys.argv[1:2] == ["machine"]: machine(pathlib.Path(sys.argv[2]), int(sys.argv[3]), len(sys.argv) > 4)
 else:
-    last_suspect(); lists()
+    last_suspect(); stopped(); lists()
     for few in (False, True): main(few)
