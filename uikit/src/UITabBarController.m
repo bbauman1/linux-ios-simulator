@@ -578,6 +578,16 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (void)simSetOwner:(UITabBarController *)owner;
 - (UITab *)simFind:(NSString *)identifier;
 @end
+// The button of a tab or of its item, for popovers. The row of tabs at the top of an iPad has none to give.
+UIView *SIMViewOfTab(id tab) {
+  UITabBarItem *item = [tab isKindOfClass:[UITab class]] ? [tab viewController].tabBarItem : [tab isKindOfClass:[UITabBarItem class]] ? tab : nil;
+  if (!item.simBar) return nil;
+  for (NSMutableArray<UIView *> *all = [NSMutableArray arrayWithObject:item.simBar]; all.count; [all removeObjectAtIndex:0]) {
+    if ([all[0] isKindOfClass:[_UITabBarButton class]] && ((_UITabBarButton *)all[0])->_item == item) return all[0];
+    [all addObjectsFromArray:all[0].subviews];
+  }
+  return nil;
+}
 @implementation UITab { @package UITabViewControllerProvider _provider; }
 - (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i identifier:(NSString *)n viewControllerProvider:(UITabViewControllerProvider)p {
   if ((self = [super init])) { _title = [t copy]; _image = i; _identifier = [n copy]; _provider = [p copy]; _enabled = YES; }

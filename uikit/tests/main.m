@@ -50,6 +50,7 @@ extern NSString *SIMHostStatusBar(void);
 extern BOOL SIMRender(void);
 extern SrSurface *SIMScreenSurface(void);
 extern int SIMSystemVersion(void);
+extern UIView *SIMViewOfTab(id tab);
 @interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides, hidesHome; @property(nonatomic) UIStatusBarAnimation way; @property(nonatomic) int asked; @end
 @implementation BarPage
 - (UIStatusBarStyle)preferredStatusBarStyle { self.asked++; return self.style; }
@@ -5387,6 +5388,8 @@ static void TestGlass(NSString *root) {
   SIMHostAdvance(0.1);
   CHECK(tabs.selectedTab == tabs.tabs[0] && search.tabBarController == tabs);
   CHECK(Near(FrameOf(@"Home"), 25, 795, 124, 54) && Near(FrameOf(@"Library"), 139, 795, 124, 54) && Near(FrameOf(@"Search"), 253, 795, 124, 54));
+  UIView *button = SIMViewOfTab(tabs.tabs[1]);  // what a popover from a tab points at
+  CHECK(button && button == SIMViewOfTab(tabs.viewControllers[1].tabBarItem) && CGRectContainsRect(CGRectInset(FrameOf(@"Library"), -1, -1), [button convertRect:button.bounds toView:nil]));
   CHECK(Near(FrameOf(@"accessory"), 21, 735, 360, 48));
   // The two images share a capsule, so they touch; the space keeps Done 12 points away.
   CGRect like = FrameOf(@"like"), share = FrameOf(@"share"), done = FrameOf(@"done");

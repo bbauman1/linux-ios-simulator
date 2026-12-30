@@ -512,6 +512,7 @@ CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @end
 /// The view that shows a bar button item, or nil.
 UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
+UIView *SIMViewOfTab(id tab);  // a UITab or UITabBarItem
 /// Lets touches through where it has no subview.
 @interface SIMPassThrough : UIView
 @end

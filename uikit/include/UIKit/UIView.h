@@ -56,7 +56,7 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
   UISemanticContentAttributeUnspecified, UISemanticContentAttributePlayback, UISemanticContentAttributeSpatial,
   UISemanticContentAttributeForceLeftToRight, UISemanticContentAttributeForceRightToLeft,
 };
-/// What a popover can point at: views and bar button items.
+/// What a popover can point at: views, bar button items and tabs.
 @protocol UIPopoverPresentationControllerSourceItem <NSObject>
 @end
 @interface UIView : UIResponder <UIPopoverPresentationControllerSourceItem, NSCoding, CALayerDelegate, UITraitEnvironment, UIFocusEnvironment>
