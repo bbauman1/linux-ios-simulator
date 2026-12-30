@@ -3331,6 +3331,7 @@ static void carried_on() {
             sr_layer_set_shadow_path(slide, path), sr_layer_set_shadow_path(made.back(), path);
             sr_release(path);
             (void)sr_layer_glass_luminance(lens);
+            sr_layer_add_animation(slide, move, "x", 50 + (double)made.size());  // the same one, begun again
             if (made.size() > 20) for (auto *l : std::exchange(made, {})) sr_layer_remove_from_parent(l);
         }
     });
@@ -3344,6 +3345,20 @@ static void carried_on() {
     CHECK(at(100, 20)[0] == 255 && at(100, 20)[2] == 255);  // no blue yet
     CHECK(at(20, 125)[1] == 0 && at(20, 125)[0] == 255);    // back at the layer's own place, and solid
     for (void *o : {(void *)image, (void *)s, (void *)move, (void *)root}) sr_release(o);
+    // An animation that the app takes off and adds again goes on as it was until the next frame.
+    SrLayer *page = box(sr_rect(0, 0, 200, 300), white), *dot = box(sr_rect(0, 100, 50, 50), sr_rgba(1, 0, 0, 1), page);
+    SrAnimation *along = sr_animation_create(SR_KEY_POSITION_X, 1);
+    sr_animation_add_keyframe(along, 0, from, 1), sr_animation_add_keyframe(along, 1, to, 1);
+    sr_layer_add_animation(dot, along, "x", 0);
+    s = sr_surface_create(200, 300, 1);
+    sr_surface_carry_on(s, 0, nullptr, nullptr);
+    CHECK(sr_surface_render(s, page, 0, white));
+    sr_layer_add_animation(dot, along, "x", 50);
+    CHECK(sr_surface_carry_on(s, 0.5, nullptr, nullptr));
+    image = sr_surface_copy_image(s);
+    v = read(image).v;
+    CHECK(at(100, 125)[1] == 0 && at(20, 125)[1] == 255);
+    for (void *o : {(void *)image, (void *)s, (void *)along, (void *)page}) sr_release(o);
 }
 // Gradients that run straight down are drawn row by row, and a mask that is only one of them goes on without a layer.
 static void gradient_rows() {

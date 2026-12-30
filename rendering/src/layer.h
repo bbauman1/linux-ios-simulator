@@ -29,6 +29,17 @@ struct SrAnimation : SrObject {
     double begin = 0;
     bool done = false;
 
+    // What drawing needs of it.
+    Ref<SrAnimation> copy() const {
+        auto c = Ref<SrAnimation>::adopt(new SrAnimation);
+        c->property = property, c->duration = duration, c->keys = keys, c->timing = timing;
+        c->spring = spring, c->mass = mass, c->stiffness = stiffness, c->damping = damping, c->velocity = velocity;
+        c->mode = mode, c->repeat = repeat, c->speed = speed, c->offset = offset;
+        c->autoreverses = autoreverses, c->additive = additive, c->removed = removed, c->fill = fill;
+        c->key = key, c->begin = begin, c->done = done;
+        return c;
+    }
+
     double local(double time) const { return (time - begin) * speed + offset; }
     double cycle() const { return duration * (autoreverses ? 2 : 1); }
     double active() const { return cycle() * repeat; }

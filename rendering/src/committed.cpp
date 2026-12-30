@@ -47,8 +47,12 @@ static void update(SrLayer *l) {
     if (parts & SrLayer::CONTENTS) { c->image = l->image; c->picture = l->picture; c->blur_mask = l->blur_mask; }
     if (parts & SrLayer::PATHS) { c->path = ready(l->path); c->shadow_path = ready(l->shadow_path); c->has_shadow_path = l->has_shadow_path; }
     if (parts & SrLayer::ANIMATIONS) {
-        for (auto &a : l->animations) for (auto &k : a->keys) ready(k.path);
-        c->animations = l->animations;
+        // Copies, since the app may take one off and add it again, which sets when it begins.
+        c->animations.clear();
+        for (auto &a : l->animations) {
+            for (auto &k : a->keys) ready(k.path);
+            c->animations.push_back(a->copy());
+        }
     }
     if (parts & SrLayer::CHILDREN) {
         const auto old = std::move(c->children);

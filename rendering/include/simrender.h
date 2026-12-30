@@ -761,6 +761,7 @@ SR_API void sr_drawing_wait(void);
 // called on any thread while others change layers, but never at the same moment as the other functions of this surface: use one
 // lock for all of them. False, and nothing is drawn, once nothing moves anymore, and in the first call, which turns this on: make
 // that one right after creating the surface. Completions are still called by sr_layer_tick only.
+// The copy belongs to the layers: when two surfaces show the same ones, both go on with what was rendered last in either.
 SR_API bool sr_surface_carry_on(SrSurface *, double time, SrDone done, void *user);
 // Pictures that move are drawn at the nearest quarter of a pixel, or whole pixel if they are enlarged a lot. This counts how
 // often that happened. If it went up while drawing the last frame before things come to rest, draw that frame once more, for
