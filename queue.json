@@ -1,46 +1,11 @@
 {
  "waiting": [
   {
-   "pr": 415,
-   "branch": "rendering/engine",
-   "sha": "b4d0487db451a9d3df314545e7e7c29a8be4e4e5",
-   "title": "Draw soft Metal pictures from some of their rows, and masks only where they matter",
-   "since": 1798638073.2970407
-  },
-  {
-   "pr": 421,
-   "branch": "metal/names",
-   "sha": "a6490a2009b96a9026d5b4421be2c62cf95a9200",
-   "title": "Metal tensors, typed Core Video buffers, and numbers measured on Apple's simulator",
-   "since": 1798639343.8954308
-  },
-  {
-   "pr": 422,
-   "branch": "viewer/stack",
-   "sha": "7e74ec8fc97982ab8369bd273816ed71a887f14b",
-   "title": "Give apps enough stack for deep views",
-   "since": 1798639501.8141925
-  },
-  {
-   "pr": 423,
-   "branch": "uikit/core",
-   "sha": "9afcc5305d731191fedd44c1c4624309fa157867",
-   "title": "Margins after a view moves, layer hit tests and open menus in the dark",
-   "since": 1798639720.2859552
-  },
-  {
    "pr": 424,
    "branch": "ipad/test-apps",
    "sha": "c5dd326e345502a995664bad06f7477858e2471d",
    "title": "Match iOS 18 on an upright iPad in SwiftUI and UIKit",
    "since": 1798639850.0786693
-  },
-  {
-   "pr": 425,
-   "branch": "symbols/thermometers",
-   "sha": "e3afe357a327ad8344e257e7d6a9f481fffae3a5",
-   "title": "symbols: fill circles, hearts and thermometers by value, and follow iOS 18",
-   "since": 1798640135.659137
   },
   {
    "pr": 412,
@@ -71,21 +36,11 @@
    "since": 1798641089.0612671
   }
  ],
- "refused": {},
- "test": {
-  "by": "76e9e16a",
-  "prs": [
-   415,
-   421,
-   422,
-   423,
-   424,
-   425,
-   412,
-   426
-  ],
-  "since": 1798640684.397169,
-  "beat": 1798641149.3295512
+ "refused": {
+  "415": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "421": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "425": "GitHub refused pulls/425/merge: {\"message\":\"Pull Request has merge conflicts\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#merge-a-pull-request\",\"status\":\"405\"}gh: Pull Request has merge conflicts (HTTP 405)"
  },
+ "test": null,
  "limit": null
 }
