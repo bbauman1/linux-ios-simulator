@@ -238,8 +238,15 @@ CGAffineTransform CGContextGetCTM(CGContextRef c) {
   CGFloat h = O(c)->_flipped;
   return h ? CGAffineTransformMake(t.a, -t.b, t.c, -t.d, t.tx, h - t.ty) : CGAffineTransformMake(t.a, t.b, t.c, t.d, t.tx, t.ty);
 }
-void CGContextSaveGState(CGContextRef c) { if (!c) return; sr_context_save(C(c)); [O(c)->_textModes addObject:O(c)->_textModes.lastObject]; }
-void CGContextRestoreGState(CGContextRef c) { if (!c) return; sr_context_restore(C(c)); if (O(c)->_textModes.count > 1) [O(c)->_textModes removeLastObject]; }
+void CGContextSaveGState(CGContextRef c) { if (!c) return; sr_context_save(C(c));
+  if (O(c)->_paints) { if (!O(c)->_savedPaints) O(c)->_savedPaints = [NSMutableDictionary dictionary]; O(c)->_savedPaints[@(O(c)->_textModes.count)] = O(c)->_paints; }
+  [O(c)->_textModes addObject:O(c)->_textModes.lastObject];
+}
+void CGContextRestoreGState(CGContextRef c) { if (!c) return; sr_context_restore(C(c));
+  if (O(c)->_textModes.count < 2) return;
+  [O(c)->_textModes removeLastObject];
+  if (O(c)->_paints || O(c)->_savedPaints.count) { NSNumber *depth = @(O(c)->_textModes.count); O(c)->_paints = O(c)->_savedPaints[depth]; [O(c)->_savedPaints removeObjectForKey:depth]; }
+}
 void CGContextSetTextDrawingMode(CGContextRef c, CGTextDrawingMode m) { if (c) O(c)->_textModes[O(c)->_textModes.count - 1] = @(m); }
 CGTextDrawingMode SIMTextMode(CGContextRef c) { return O(c)->_textModes.lastObject.intValue; }
 void CGContextTranslateCTM(CGContextRef c, CGFloat x, CGFloat y) { sr_context_translate(C(c), x, y); }
@@ -249,16 +256,16 @@ void CGContextConcatCTM(CGContextRef c, CGAffineTransform t) { sr_context_concat
 static __thread SrColor gFill;
 // The colour last set to fill with, on this thread. Saved states are not followed.
 SrColor SIMLastFillColor(void) { return gFill; }
-void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef k) { gFill = SIMColor(k); sr_context_set_fill_color(C(c), SIMColor(k)); }
-void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef k) { sr_context_set_stroke_color(C(c), SIMColor(k)); }
-void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { gFill = sr_rgba(r, g, b, a); sr_context_set_fill_color(C(c), sr_rgba(r, g, b, a)); }
-void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { sr_context_set_stroke_color(C(c), sr_rgba(r, g, b, a)); }
+void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef k) { SIMForgetPattern(c, 0); gFill = SIMColor(k); sr_context_set_fill_color(C(c), SIMColor(k)); }
+void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef k) { SIMForgetPattern(c, 1); sr_context_set_stroke_color(C(c), SIMColor(k)); }
+void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { SIMForgetPattern(c, 0); gFill = sr_rgba(r, g, b, a); sr_context_set_fill_color(C(c), sr_rgba(r, g, b, a)); }
+void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { SIMForgetPattern(c, 1); sr_context_set_stroke_color(C(c), sr_rgba(r, g, b, a)); }
 void CGContextSetLineWidth(CGContextRef c, CGFloat w) { sr_context_set_line_width(C(c), w); }
 void CGContextSetLineCap(CGContextRef c, CGLineCap v) { sr_context_set_line_cap(C(c), (SrLineCap)v); }
 void CGContextSetLineJoin(CGContextRef c, CGLineJoin v) { sr_context_set_line_join(C(c), (SrLineJoin)v); }
 void CGContextSetMiterLimit(CGContextRef c, CGFloat v) { sr_context_set_miter_limit(C(c), v); }
 void CGContextSetLineDash(CGContextRef c, CGFloat phase, const CGFloat *l, size_t n) { sr_context_set_line_dash(C(c), phase, l, (int32_t)n); }
-void CGContextSetAlpha(CGContextRef c, CGFloat a) { sr_context_set_alpha(C(c), a); }
+void CGContextSetAlpha(CGContextRef c, CGFloat a) { SIMPaintsAlpha(c, a); sr_context_set_alpha(C(c), a); }
 void CGContextSetBlendMode(CGContextRef c, CGBlendMode m) { sr_context_set_blend_mode(C(c), (SrBlendMode)m); }
 void CGContextSetShadowWithColor(CGContextRef c, CGSize o, CGFloat blur, CGColorRef k) { sr_context_set_shadow(C(c), sr_size(o.width, O(c)->_flipped ? -o.height : o.height), blur, SIMColor(k)); }
 
@@ -284,7 +291,18 @@ static void Use(CGContextRef c, void (^use)(SrPath *)) {
   sr_release(p);
   CGContextBeginPath(c);
 }
-static void Draw(CGContextRef c, uint32_t mode) { Use(c, ^(SrPath *p) { sr_context_draw_path(C(c), p, mode); }); }
+static void DrawPath(CGContextRef c, SrPath *p, uint32_t mode) {
+  mode = SIMDrawPatterns(c, p, mode);
+  if (mode & (SR_DRAW_FILL | SR_DRAW_STROKE)) sr_context_draw_path(C(c), p, mode);
+}
+static void Draw(CGContextRef c, uint32_t mode) { Use(c, ^(SrPath *p) { DrawPath(c, p, mode); }); }
+static bool HasPattern(CGContextRef c, int i) { return O(c)->_paints && O(c)->_paints->_paint[i]; }
+static void DrawRect(CGContextRef c, CGRect r, uint32_t mode) {
+  SrPath *p = sr_path_create();
+  sr_path_add_rect(p, SIMRect(r));
+  DrawPath(c, p, mode);
+  sr_release(p);
+}
 void CGContextDrawPath(CGContextRef c, CGPathDrawingMode m) {
   static const uint32_t modes[] = {SR_DRAW_FILL, SR_DRAW_FILL | SR_DRAW_EVEN_ODD, SR_DRAW_STROKE, SR_DRAW_FILL | SR_DRAW_STROKE, SR_DRAW_FILL | SR_DRAW_EVEN_ODD | SR_DRAW_STROKE};
   Draw(c, modes[m]);
@@ -315,15 +333,15 @@ void CGContextStrokePath(CGContextRef c) { Draw(c, SR_DRAW_STROKE); }
 void CGContextClip(CGContextRef c) { Use(c, ^(SrPath *p) { sr_context_clip_path(C(c), p, false); }); }
 void CGContextEOClip(CGContextRef c) { Use(c, ^(SrPath *p) { sr_context_clip_path(C(c), p, true); }); }
 void CGContextClipToRect(CGContextRef c, CGRect r) { sr_context_clip_rect(C(c), SIMRect(r)); }
-void CGContextFillRect(CGContextRef c, CGRect r) { sr_context_fill_rect(C(c), SIMRect(r)); }
+void CGContextFillRect(CGContextRef c, CGRect r) { if (HasPattern(c, 0)) DrawRect(c, r, SR_DRAW_FILL); else sr_context_fill_rect(C(c), SIMRect(r)); }
 void CGContextClearRect(CGContextRef c, CGRect r) { sr_context_clear_rect(C(c), SIMRect(r)); }
 static void DrawEllipse(CGContextRef c, CGRect r, uint32_t mode) {
   SrPath *p = sr_path_create();
   sr_path_add_ellipse(p, SIMRect(r));
-  sr_context_draw_path(C(c), p, mode);
+  DrawPath(c, p, mode);
   sr_release(p);
 }
-void CGContextStrokeRect(CGContextRef c, CGRect r) { sr_context_stroke_rect(C(c), SIMRect(r)); }
+void CGContextStrokeRect(CGContextRef c, CGRect r) { if (HasPattern(c, 1)) DrawRect(c, r, SR_DRAW_STROKE); else sr_context_stroke_rect(C(c), SIMRect(r)); }
 void CGContextStrokeRectWithWidth(CGContextRef c, CGRect r, CGFloat w) {
   CGContextSaveGState(c); CGContextSetLineWidth(c, w); CGContextStrokeRect(c, r); CGContextRestoreGState(c);
 }

@@ -39,7 +39,7 @@ Any folder works in place of `/opt`. Run `setup.sh` again if you move it.
   `compiler/tests/interop_async.swift` shows how to. UIKit apps already do it.
 
 ## Not there yet
-- In the frameworks: web sockets in `URLSession`, `CGPattern` and image masks, and arithmetic inside `NSPredicate(format:)`.
+- Core Foundation has about 220 of its most used functions, for objects of its own types. Its sockets, streams and run loop sources are missing.
 - `PersonNameComponents` as a Swift value. The `NS` class is there.
 - Frameworks must be built with this compiler; ones made for Apple's simulator do not load. The Swift package manager is not included.
 - The compiler uses its older built-in driver, which compiles a whole module after each change.
