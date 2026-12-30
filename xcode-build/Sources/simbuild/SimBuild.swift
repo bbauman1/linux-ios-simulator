@@ -475,12 +475,13 @@ struct Tool: ParsableCommand {
         @Option var overlay: String
         @Option var outputMap = ""
         @Flag var keepConditions = false
+        @Flag var hasCamera = false
         @Flag var separateNetworking = false
         @Flag(name: .customLong("has-uikit")) var hasUIKit = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
-            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, separateNetworking: separateNetworking, hasUIKit: hasUIKit,
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions, hasCamera: hasCamera, separateNetworking: separateNetworking, hasUIKit: hasUIKit,
                                          module: module, rewriter: rewriter)
         }
     }
