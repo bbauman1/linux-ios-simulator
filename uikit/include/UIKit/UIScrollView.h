@@ -15,6 +15,13 @@ typedef NS_ENUM(NSInteger, UIScrollViewKeyboardDismissMode) {
   UIScrollViewKeyboardDismissModeOnDragWithAccessory, UIScrollViewKeyboardDismissModeInteractiveWithAccessory,
 };
 @class UIScrollView;
+@interface UIScrollEdgeEffectStyle : NSObject
+@property(class, nonatomic, readonly) UIScrollEdgeEffectStyle *automaticStyle, *softStyle, *hardStyle;
+@end
+@interface UIScrollEdgeEffect : NSObject
+@property(null_resettable, nonatomic, copy) UIScrollEdgeEffectStyle *style;
+@property(nonatomic, getter=isHidden) BOOL hidden;
+@end
 @protocol UIScrollViewDelegate <NSObject>
 @optional
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView;
@@ -31,6 +38,12 @@ typedef NS_ENUM(NSInteger, UIScrollViewKeyboardDismissMode) {
 - (BOOL)scrollViewShouldScrollToTop:(UIScrollView *)scrollView;
 - (void)scrollViewDidScrollToTop:(UIScrollView *)scrollView;
 - (void)scrollViewDidChangeAdjustedContentInset:(UIScrollView *)scrollView;
+@end
+/// For VoiceOver, so never asked.
+@protocol UIScrollViewAccessibilityDelegate <UIScrollViewDelegate>
+@optional
+- (nullable NSString *)accessibilityScrollStatusForScrollView:(UIScrollView *)scrollView;
+- (nullable NSAttributedString *)accessibilityAttributedScrollStatusForScrollView:(UIScrollView *)scrollView;
 @end
 @interface UIScrollView : UIView <UIGestureRecognizerDelegate>
 @property(nonatomic) CGPoint contentOffset;
@@ -72,5 +85,9 @@ typedef NS_ENUM(NSInteger, UIScrollViewKeyboardDismissMode) {
 - (void)adjustedContentInsetDidChange;
 /// The interactive modes close the keyboard as soon as a drag begins, like onDrag.
 @property(nonatomic) UIScrollViewKeyboardDismissMode keyboardDismissMode;
+/// Kept for the app; arrow keys don't scroll.
+@property(nonatomic) BOOL allowsKeyboardScrolling;
+/// Kept for the app; content fades at the bars by itself, or not at all.
+@property(nonatomic, readonly) UIScrollEdgeEffect *topEdgeEffect, *leftEdgeEffect, *bottomEdgeEffect, *rightEdgeEffect;
 @end
 NS_ASSUME_NONNULL_END

@@ -530,3 +530,9 @@ ASSOCIATED(NSString *, accessibilityIdentifier, setAccessibilityIdentifier)
 - (BOOL)isAccessibilityElement { return [objc_getAssociatedObject(self, @selector(isAccessibilityElement)) boolValue]; }
 - (void)setIsAccessibilityElement:(BOOL)v { objc_setAssociatedObject(self, @selector(isAccessibilityElement), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @end
+
+@implementation UIViewReservedRegion
+@end
+@implementation UIView (UIReservedRegions)
+- (NSArray *)reservedRegionsWithKind:(UIViewReservedRegionKind)k { return @[]; }
+@end

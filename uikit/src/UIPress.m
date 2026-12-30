@@ -3,6 +3,7 @@
 - (UIPressPhase)phase { return UIPressPhaseCancelled; }
 @end
 @implementation UIPressesEvent
+- (UIEventType)type { return UIEventTypePresses; }
 - (NSSet *)allPresses { return [NSSet set]; }
 @end
 @implementation UIResponder (UIPress)

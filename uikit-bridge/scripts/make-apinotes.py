@@ -8,6 +8,14 @@ import pathlib, sys
 
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
+UIWindowSceneGeometryPreferences UIWindowScene.GeometryPreferences
+UIWindowSceneGeometryPreferencesIOS UIWindowScene.GeometryPreferences.iOS
+UIWindowSceneGeometry UIWindowScene.Geometry
+UIScrollEdgeEffectStyle UIScrollEdgeEffect.Style
+UIEventButtonMask UIEvent.ButtonMask
+UIContentUnavailableAlignment UIContentUnavailableConfiguration.Alignment
+UIContentUnavailableButtonProperties UIContentUnavailableConfiguration.ButtonProperties
+UIButtonRole UIButton.Role
 UIActivityType UIActivity.ActivityType
 UIActivityCategory UIActivity.Category
 UIActivityViewControllerCompletionWithItemsHandler UIActivityViewController.CompletionWithItemsHandler
@@ -92,6 +100,17 @@ STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", 
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
 
 METHODS = """
+UIView simRegisterForTraitKeys:handler: simRegister(forTraitKeys:handler:)
+UIView simRegisterForTraitKeys:target:action: simRegister(forTraitKeys:target:action:)
+UIView simUnregisterTraits: simUnregisterTraits(_:)
+UIViewController simRegisterForTraitKeys:handler: simRegister(forTraitKeys:handler:)
+UIViewController simRegisterForTraitKeys:target:action: simRegister(forTraitKeys:target:action:)
+UIViewController simUnregisterTraits: simUnregisterTraits(_:)
+UIWindowScene requestGeometryUpdateWithPreferences:errorHandler: requestGeometryUpdate(_:errorHandler:)
+UIContentUnavailableConfiguration +emptyConfiguration empty()
+UIContentUnavailableConfiguration +loadingConfiguration loading()
+UIContentUnavailableConfiguration +searchConfiguration search()
+UIViewController transitionFromViewController:toViewController:duration:options:animations:completion: transition(from:to:duration:options:animations:completion:)
 UIApplication canOpenURL: canOpenURL(_:)
 UISplitViewControllerDelegate splitViewController:collapseSecondaryViewController:ontoPrimaryViewController: splitViewController(_:collapseSecondary:onto:)
 UISplitViewControllerDelegate splitViewController:showDetailViewController:sender: splitViewController(_:showDetail:sender:)
@@ -219,9 +238,18 @@ for relation, name in [("EqualTo", "equalTo"), ("GreaterThanOrEqualTo", "greater
 METHODS += anchors
 
 PROPERTIES = """
+UIScrollEdgeEffectStyle automaticStyle automatic class
+UIScrollEdgeEffectStyle softStyle soft class
+UIScrollEdgeEffectStyle hardStyle hard class
 UIView layoutMarginsGuide layoutMarginsGuide
 UIColor tintColor tintColor instance=no
 UIViewController childViewControllers children
+UIViewController childViewControllerForStatusBarStyle childForStatusBarStyle
+UIViewController childViewControllerForStatusBarHidden childForStatusBarHidden
+UIViewController childViewControllerForHomeIndicatorAutoHidden childForHomeIndicatorAutoHidden
+UIViewController childViewControllerForScreenEdgesDeferringSystemGestures childForScreenEdgesDeferringSystemGestures
+UIViewController movingToParentViewController isMovingToParent
+UIViewController movingFromParentViewController isMovingFromParent
 UIViewController parentViewController parent
 UIViewController presentedViewController presentedViewController
 UIViewController presentingViewController presentingViewController

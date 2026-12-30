@@ -38,4 +38,15 @@ typedef void (^UITraitChangeHandler)(__kindof id<UITraitEnvironment> traitEnviro
 @end
 @interface UIViewController (UITraitChangeObservable) <UITraitChangeObservable>
 @end
+/// The same with the names of UITraitCollection's properties, for the Swift side. No target means the receiver.
+@interface UIView (SIMTraitKeys)
+- (id<UITraitChangeRegistration>)simRegisterForTraitKeys:(NSArray<NSString *> *)keys handler:(void (^)(UIView *environment, UITraitCollection *previous))handler;
+- (id<UITraitChangeRegistration>)simRegisterForTraitKeys:(NSArray<NSString *> *)keys target:(nullable id)target action:(SEL)action;
+- (void)simUnregisterTraits:(id<UITraitChangeRegistration>)registration;
+@end
+@interface UIViewController (SIMTraitKeys)
+- (id<UITraitChangeRegistration>)simRegisterForTraitKeys:(NSArray<NSString *> *)keys handler:(void (^)(UIViewController *environment, UITraitCollection *previous))handler;
+- (id<UITraitChangeRegistration>)simRegisterForTraitKeys:(NSArray<NSString *> *)keys target:(nullable id)target action:(SEL)action;
+- (void)simUnregisterTraits:(id<UITraitChangeRegistration>)registration;
+@end
 NS_ASSUME_NONNULL_END

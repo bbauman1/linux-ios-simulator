@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import <objc/runtime.h>
 
 const UIScrollViewDecelerationRate UIScrollViewDecelerationRateNormal = 0.998, UIScrollViewDecelerationRateFast = 0.99;
 
@@ -14,6 +15,25 @@ typedef struct {
 } SIMAxis;
 static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 
+@implementation UIScrollEdgeEffectStyle
++ (UIScrollEdgeEffectStyle *)automaticStyle { static UIScrollEdgeEffectStyle *s; return s ?: (s = [self new]); }
++ (UIScrollEdgeEffectStyle *)softStyle { static UIScrollEdgeEffectStyle *s; return s ?: (s = [self new]); }
++ (UIScrollEdgeEffectStyle *)hardStyle { static UIScrollEdgeEffectStyle *s; return s ?: (s = [self new]); }
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
+@implementation UIScrollEdgeEffect
+- (UIScrollEdgeEffectStyle *)style { return _style ?: UIScrollEdgeEffectStyle.automaticStyle; }
+@end
+@interface UIScrollView (SIMEdgeEffects)
+@end
+@implementation UIScrollView (SIMEdgeEffects)
+- (UIScrollEdgeEffect *)simEdge:(int)i {
+  static char key;
+  NSArray *all = objc_getAssociatedObject(self, &key);
+  if (!all) objc_setAssociatedObject(self, &key, all = @[ [UIScrollEdgeEffect new], [UIScrollEdgeEffect new], [UIScrollEdgeEffect new], [UIScrollEdgeEffect new] ], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return all[i];
+}
+@end
 @implementation UIScrollView {
   SIMAxis _axis[2];
   BOOL _animating;  // setContentOffset:animated:
@@ -28,6 +48,10 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   BOOL _rebase;      // the pan starts again from where the pinch left off
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
+- (UIScrollEdgeEffect *)topEdgeEffect { return [self simEdge:0]; }
+- (UIScrollEdgeEffect *)leftEdgeEffect { return [self simEdge:1]; }
+- (UIScrollEdgeEffect *)bottomEdgeEffect { return [self simEdge:2]; }
+- (UIScrollEdgeEffect *)rightEdgeEffect { return [self simEdge:3]; }
 - (BOOL)touchesShouldBegin:(NSSet *)t withEvent:(UIEvent *)e inContentView:(UIView *)v { return YES; }
 - (BOOL)touchesShouldCancelInContentView:(UIView *)v { return ![v isKindOfClass:UIControl.class]; }
 - (instancetype)initWithFrame:(CGRect)f {

@@ -1,5 +1,6 @@
 #pragma once
 #import <UIKit/UIResponder.h>
+#import <UIKit/UIOrientation.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
@@ -46,7 +47,14 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 - (void)sceneDidEnterBackground:(UIScene *)scene;
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts;
 @end
+/// Posted at launch, in the order connect, enter foreground, activate. The others never happen here.
+UIKIT_EXTERN NSNotificationName const UISceneWillConnectNotification, UISceneDidDisconnectNotification, UISceneDidActivateNotification,
+    UISceneWillDeactivateNotification, UISceneWillEnterForegroundNotification, UISceneDidEnterBackgroundNotification;
+UIKIT_EXTERN NSErrorDomain const UISceneErrorDomain;
+typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNotSupported, UISceneErrorCodeRequestDenied, UISceneErrorCodeGeometryRequestUnsupported = 100, UISceneErrorCodeGeometryRequestDenied };
 @interface UIScene : UIResponder
+@property(null_resettable, nonatomic, copy) NSString *title;
+@property(nonatomic, copy) NSString *subtitle;
 @property(nonatomic, readonly) UISceneSession *session;
 @property(nullable, nonatomic, strong) id<UISceneDelegate> delegate;
 @property(nonatomic, readonly) UISceneActivationState activationState;
@@ -55,7 +63,24 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 @optional
 @property(nullable, nonatomic, strong) UIWindow *window;
 @end
+/// What an app asks its window's shape to be.
+@interface UIWindowSceneGeometryPreferences : NSObject
+@end
+@interface UIWindowSceneGeometryPreferencesIOS : UIWindowSceneGeometryPreferences
+- (instancetype)init;
+- (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)interfaceOrientations;
+@property(nonatomic) UIInterfaceOrientationMask interfaceOrientations;
+@end
+@interface UIWindowSceneGeometry : NSObject <NSCopying>
+@property(nonatomic, readonly) UIInterfaceOrientation interfaceOrientation;
+@end
 @interface UIWindowScene : UIScene
+/// The screen stays upright.
+@property(nonatomic, readonly) UIInterfaceOrientation interfaceOrientation;
+@property(nonatomic, readonly) UIWindowSceneGeometry *effectiveGeometry;
+/// Reports an error unless upright is among the orientations asked for.
+- (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)geometryPreferences errorHandler:(void (^_Nullable)(NSError *error))errorHandler;
+@property(nonatomic, readonly) UITraitCollection *traitCollection;
 @property(nonatomic, readonly) UIScreen *screen;
 @property(nonatomic, readonly) NSArray<UIWindow *> *windows;
 @property(nullable, nonatomic, readonly) UIWindow *keyWindow;

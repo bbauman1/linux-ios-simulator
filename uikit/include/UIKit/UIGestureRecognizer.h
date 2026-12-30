@@ -42,11 +42,18 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 @interface UITapGestureRecognizer : UIGestureRecognizer
 @property(nonatomic) NSUInteger numberOfTapsRequired, numberOfTouchesRequired;
 @end
+typedef NS_OPTIONS(NSInteger, UIScrollTypeMask) { UIScrollTypeMaskDiscrete = 1 << 0, UIScrollTypeMaskContinuous = 1 << 1, UIScrollTypeMaskAll = 3 };
 @interface UIPanGestureRecognizer : UIGestureRecognizer
+/// Kept for the app; there is no mouse or trackpad.
+@property(nonatomic) UIScrollTypeMask allowedScrollTypesMask;
 @property(nonatomic) NSUInteger minimumNumberOfTouches, maximumNumberOfTouches;
 - (CGPoint)translationInView:(nullable UIView *)view;
 - (void)setTranslation:(CGPoint)translation inView:(nullable UIView *)view;
 - (CGPoint)velocityInView:(nullable UIView *)view;
+@end
+/// Never begins, because there is no pointer.
+@interface UIHoverGestureRecognizer : UIGestureRecognizer
+@property(nonatomic, readonly) CGFloat zOffset, altitudeAngle;
 @end
 typedef NS_OPTIONS(NSUInteger, UISwipeGestureRecognizerDirection) {
   UISwipeGestureRecognizerDirectionRight = 1 << 0, UISwipeGestureRecognizerDirectionLeft = 1 << 1,

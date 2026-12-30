@@ -19,7 +19,7 @@ TRAIT(UITraitAccessibilityContrast, accessibilityContrast)
 
 @interface SIMTraitRegistration : NSObject <UITraitChangeRegistration> {
  @public
-  NSArray<Class> *_traits;
+  NSArray<NSString *> *_keys;
   UITraitChangeHandler _handler;
   __weak id _target;
   BOOL _toOwner;
@@ -45,15 +45,15 @@ static SIMTraitRegistration *Register(id who, NSArray *traits) {
   NSMutableArray *all = objc_getAssociatedObject(who, &kRegistrations);
   if (!all) objc_setAssociatedObject(who, &kRegistrations, all = [NSMutableArray new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   SIMTraitRegistration *r = [SIMTraitRegistration new];
-  r->_traits = [traits copy];
+  NSMutableArray *keys = [NSMutableArray new];  // the app's own traits never change
+  for (id t in traits) if ([t isKindOfClass:[NSString class]]) [keys addObject:t]; else if ([t respondsToSelector:@selector(simTraitKey)]) [keys addObject:[t simTraitKey]];
+  r->_keys = keys;
   [all addObject:r];
   return r;
 }
 void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITraitCollection *now) {
   for (SIMTraitRegistration *r in [objc_getAssociatedObject(who, &kRegistrations) copy])
-    for (Class t in r->_traits) {
-      if (![t respondsToSelector:@selector(simTraitKey)]) continue;  // the app's own traits never change
-      NSString *key = [t simTraitKey];
+    for (NSString *key in r->_keys) {
       if ([[old valueForKey:key] isEqual:[now valueForKey:key]]) continue;
       [r tell:who from:old];
       break;
@@ -65,6 +65,11 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
   -(id<UITraitChangeRegistration>)registerForTraitChanges : (NSArray *)t withTarget : (id)to action : (SEL)a { SIMTraitRegistration *r = Register(self, t); r->_target = to; r->_action = a; return r; } \
   -(id<UITraitChangeRegistration>)registerForTraitChanges : (NSArray *)t withAction : (SEL)a { SIMTraitRegistration *r = Register(self, t); r->_toOwner = YES; r->_action = a; return r; } \
   -(void)unregisterForTraitChanges : (id<UITraitChangeRegistration>)r { [objc_getAssociatedObject(self, &kRegistrations) removeObjectIdenticalTo:r]; } \
+  @end \
+  @implementation cls (SIMTraitKeys) \
+  -(id<UITraitChangeRegistration>)simRegisterForTraitKeys : (NSArray *)k handler : (void (^)(cls *, UITraitCollection *))h { return [self registerForTraitChanges:k withHandler:h]; } \
+  -(id<UITraitChangeRegistration>)simRegisterForTraitKeys : (NSArray *)k target : (id)to action : (SEL)a { return to ? [self registerForTraitChanges:k withTarget:to action:a] : [self registerForTraitChanges:k withAction:a]; } \
+  -(void)simUnregisterTraits : (id<UITraitChangeRegistration>)r { [self unregisterForTraitChanges:r]; } \
   @end
 OBSERVABLE(UIView)
 OBSERVABLE(UIViewController)

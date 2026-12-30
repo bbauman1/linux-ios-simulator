@@ -41,6 +41,16 @@
 @end
 
 @implementation UITouch
+- (UITouchType)type { return UITouchTypeDirect; }
+- (CGFloat)majorRadius { return 20; }
+- (CGFloat)majorRadiusTolerance { return 0; }
+- (CGFloat)force { return 0; }
+- (CGFloat)maximumPossibleForce { return 0; }
+- (CGFloat)altitudeAngle { return M_PI_2; }
+- (CGFloat)azimuthAngleInView:(UIView *)v { return 0; }
+- (CGVector)azimuthUnitVectorInView:(UIView *)v { return CGVectorMake(1, 0); }
+- (CGPoint)preciseLocationInView:(UIView *)v { return [self locationInView:v]; }
+- (CGPoint)precisePreviousLocationInView:(UIView *)v { return [self previousLocationInView:v]; }
 - (CGPoint)simPoint:(CGPoint)p in:(UIView *)v { return v && v != self.window ? [v convertPoint:p fromView:self.window] : p; }
 - (CGPoint)locationInView:(UIView *)v { return [self simPoint:self.simLocation in:v]; }
 - (CGPoint)previousLocationInView:(UIView *)v { return [self simPoint:self.simPrevious in:v]; }
@@ -48,6 +58,16 @@
 
 @implementation UIEvent
 - (UIEventType)type { return UIEventTypeTouches; }
+- (UIEventSubtype)subtype { return UIEventSubtypeNone; }
+- (UIEventButtonMask)buttonMask { return 0; }
+- (NSSet *)simTouches:(BOOL (^)(UITouch *))fits {
+  NSSet *out = [self.allTouches objectsPassingTest:^BOOL(UITouch *t, BOOL *stop) { return fits(t); }];
+  return out.count ? out : nil;
+}
+- (NSSet *)touchesForWindow:(UIWindow *)w { return [self simTouches:^BOOL(UITouch *t) { return t.window == w; }]; }
+- (NSSet *)touchesForGestureRecognizer:(UIGestureRecognizer *)g { return [self simTouches:^BOOL(UITouch *t) { return [t.gestureRecognizers containsObject:g]; }]; }
+- (NSArray *)coalescedTouchesForTouch:(UITouch *)t { return @[ t ]; }
+- (NSArray *)predictedTouchesForTouch:(UITouch *)t { return @[]; }
 - (NSSet *)touchesForView:(UIView *)v {
   NSMutableSet *out = [NSMutableSet new];
   for (UITouch *t in self.allTouches) if (t.view == v) [out addObject:t];

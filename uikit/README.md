@@ -52,7 +52,7 @@ Each of these has a test in `tests/main.m`:
 - `UITextField` with delegate, caret, selection, clear button and secure entry, typed into from the viewer
 - `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact with
   its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
-  `UIActivityIndicatorView` (does not turn, no test)
+  `UIActivityIndicatorView`
 - Table editing (delete, insert and reorder controls, picking several rows, swipe actions on both sides) and navigation controller
   toolbars. Their look is from memory of iOS, not measured against Apple's simulator
 - `UITextInput` with tokenizer, selection rectangles and directions, and `NSParagraphStyle.hyphenationFactor`. Smart quotes, dashes and
@@ -130,6 +130,10 @@ Text sizes (Dynamic Type): fonts for text styles, `UIFontMetrics`, `adjustsFontF
 setting, before launch (`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL`) or while running
 (`SIMHostSetContentSizeCategory`). Lists stack side-by-side text at the accessibility sizes. Only the second accessibility size is
 compared with Apple; spacing at the other four is scaled from it, and iOS 27 is unmeasured.
+
+Also covered: pull to refresh, `UIPageViewController` (its page curl slides), "nothing here" pages (`UIContentUnavailableConfiguration`),
+bar appearances, `viewIsAppearing`, appearance flags and forwarding, and `registerForTraitChanges`. The sizes of the first three are from
+memory of iOS, not measured.
 
 ## Not yet
 
