@@ -1,15 +1,19 @@
 // Frames without a short form, such as photos: through shared memory, or through the socket while a viewer is connected.
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 import { perform } from "../src/actions.ts";
 import type { Change } from "../src/framebuffer.ts";
+import { SharedPictures } from "../src/shared.ts";
 import type { Simulator } from "../src/simulator.ts";
-import { screen, startFake } from "./helpers.ts";
+import { fakeApp, screen, startFake } from "./helpers.ts";
 
 /** The number of the frame whose noise is on the screen. Fails if any pixel of it is from another frame. */
 function noiseFrame({ framebuffer: { width, height, pixels } }: Simulator): number {
@@ -90,6 +94,34 @@ test("a recording keeps every picture of a motion, in order and at its time", as
     seen.forEach((step, i) => assert.ok(Math.abs(step - recorded[i]!) < 12 || step > 900, `picture ${i}: ${step} and ${recorded[i]} ms`));
   } finally {
     await sim.close();
+    await rm(folder, { recursive: true });
+  }
+});
+
+test("an app ends when the server disappears while it waits for a picture to be read", async () => {
+  // A server that takes the app's messages and never reads a picture.
+  const folder = await mkdtemp(join(tmpdir(), "simview-test-"));
+  const shared = new SharedPictures();
+  shared.welcome = true;
+  const connected = Promise.withResolvers<Socket>();
+  const server = createServer(connected.resolve).listen(join(folder, "socket"));
+  const app = spawn(fakeApp, { env: { ...process.env, FAKE_NOISE: "1", SIMLINK_SOCKET: join(folder, "socket"), SIMLINK_FRAMES: shared.path }, stdio: "ignore" });
+  try {
+    const socket = await connected.promise;
+    socket.on("error", () => {}).resume();
+    const json = Buffer.from(JSON.stringify({ type: "configure", width: 402, height: 874, scale: 3, safeTop: 62, safeBottom: 34, safeLeft: 0, safeRight: 0, dark: false }));
+    const head = Buffer.alloc(8);
+    head.writeUInt32LE(json.length);
+    socket.write(Buffer.concat([head, json]));
+    await setTimeout(1000);
+    assert.equal(app.exitCode, null, "the app waits");
+    const ended = once(app, "exit");
+    socket.destroy();
+    await Promise.race([ended, setTimeout(3000).then(() => assert.fail("the app still runs"))]);
+  } finally {
+    app.kill("SIGKILL");
+    server.close();
+    shared.close();
     await rm(folder, { recursive: true });
   }
 });

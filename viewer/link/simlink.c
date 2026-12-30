@@ -600,7 +600,7 @@ static uint32_t *pack_rows(const uint32_t *pixels, int stride, const area *a, ui
  * It names the file in SIMLINK_FRAMES. The first word there is the number of the last picture it has read. The second
  * is 1 while whole pictures suit it, which is when no viewer is connected: those get the short form over the network. ---- */
 
-enum { PICTURES = 4096, OWN_WAIT = 2000 /* ms */ };
+enum { PICTURES = 4096 };
 
 /* Before the first frame. Without shared memory, all goes through the socket. */
 static void share_memory(simlink *l, size_t picture) {
@@ -637,9 +637,11 @@ static void send_picture(simlink *l, int y0, int y1) {
              "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[0,%d,%d,%d],\"shared\":%zu,\"number\":%u}",
              w, l->current.height, y0, w, y1 - y0, l->current.at + (size_t)y0 * (size_t)w * 4, number);
     if (write_message(l, l->frame_json, NULL, 0)) return;
-    for (int waited = 0; !l->closed && atomic_load((_Atomic uint32_t *)(void *)l->shared) != number; waited++) {
-        /* A server that is stuck may still read this later, when it has changed. So start over with a whole frame. */
-        if (waited == OWN_WAIT * 10) { l->width = 0; return; }
+    /* However long that takes: a picture that is used again too early would arrive with parts of a later one. */
+    for (int waited = 1; !l->closed && atomic_load((_Atomic uint32_t *)(void *)l->shared) != number; waited++) {
+        /* The app may be waiting for this thread, so nobody else would notice that the server is gone. */
+        struct pollfd end = { .fd = l->fd };
+        if (waited % 1000 == 0 && poll(&end, 1, 0) > 0 && end.revents & (POLLHUP | POLLERR | POLLNVAL)) l->closed = 1;
         usleep(100);
     }
 }
