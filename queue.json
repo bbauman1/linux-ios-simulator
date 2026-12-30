@@ -58,8 +58,7 @@
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000047": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/src/UITableViewCell.m, uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "1000056": "it conflicts with main in uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again",
-  "1000057": "it conflicts with main in compiler/overlay/build.sh, frameworks/Sources/AVFoundation/Asset.swift, frameworks/Sources/Security/Rest.swift, frameworks/Sources/Vision/Vision.swift, frameworks/Tests/OnUIKit/GameControllerTests.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000056": "it conflicts with main in uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
