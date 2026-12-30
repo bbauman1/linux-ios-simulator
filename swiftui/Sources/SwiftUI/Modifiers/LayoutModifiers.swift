@@ -208,7 +208,7 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
     override func makeItems() -> [LayoutItem] {
         let view = view as! DecorationView<Content, Decoration>
         let decoration = decoration?.singleItem(alignment: view.alignment)
-        return (content?.items ?? []).map {
+        return (content?.items ?? []).wrapped { [host, id, env] in
             DecorationItem($0, id: host.itemID(id, $0.id), env: env, decoration: decoration, alignment: view.alignment, isBehind: view.isBehind, ignoredEdges: view.ignoredEdges)
         }
     }
