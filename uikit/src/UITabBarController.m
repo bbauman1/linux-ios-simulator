@@ -259,10 +259,11 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 
 #pragma mark Lens
 - (NSInteger)simSelected { for (NSUInteger i = 0; i < _buttons.count; i++) if (_buttons[i]->_item == _selectedItem) return (NSInteger)i; return -1; }
-- (CGFloat)simMiddle:(NSInteger)i { return 4 + _tab / 2 + _step * MAX(i, 0); }
+- (CGFloat)simMiddle:(NSInteger)i { return 4 + _tab / 2 + _step * MAX(i, 0); }  // from the leading side
+- (CGFloat)simInBar:(UITouch *)t { return [_bar simAcross:[t locationInView:self].x - (_bar.center.x - _bar.bounds.size.width / 2)]; }
 - (void)simPlaceLens {
   CGFloat up = MIN(MAX(_lift.at, 0), 1.1), w = _tab + 2 * kLensOut * up, h = 54 + 2 * kLensOut * up;
-  CGRect r = CGRectMake(_place.at - w / 2, (kGlassHeight - h) / 2, w, h);
+  CGRect r = CGRectMake([_bar simAcross:_place.at] - w / 2, (kGlassHeight - h) / 2, w, h);
   BOOL on = _link != nil;
   _pill.hidden = self.simSelected < 0;
   if (_simSmall) {
@@ -315,7 +316,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
   if (!Glass()) { [super touchesBegan:t withEvent:e]; return; }
   if (_simSmall) return;
-  CGFloat x = [t.anyObject locationInView:self].x - (_bar.center.x - _bar.bounds.size.width / 2);
+  CGFloat x = [self simInBar:t.anyObject];
   NSInteger i = MIN(MAX((NSInteger)round((x - [self simMiddle:0]) / MAX(_step, 1)), 0), (NSInteger)_buttons.count - 1);
   if (_down || i < 0 || !_buttons[i].enabled) return;
   _down = YES;
@@ -325,12 +326,13 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (void)touchesMoved:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
   if (!_down) { [super touchesMoved:t withEvent:e]; return; }
-  CGFloat x = [t.anyObject locationInView:self].x - (_bar.center.x - _bar.bounds.size.width / 2);
+  CGFloat x = [self simInBar:t.anyObject];
   _to = MIN(MAX(_from + x - _start, [self simMiddle:0]), [self simMiddle:(NSInteger)_buttons.count - 1]);
 }
 - (void)touchesEnded:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
   if (Glass() && _simSmall) {
     CGPoint p = [t.anyObject locationInView:self];
+    p.x = [self simAcross:p.x];
     BOOL search = self.simSplits && CGRectContainsPoint([self simSmallSearch], p);
     if (search || CGRectContainsPoint([self simSmallTab], p)) {
       if (search) for (_UITabBarButton *b in _buttons) if (b->_item == _simSearchItem) { [self simTap:b]; break; }
@@ -391,7 +393,8 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 49 + (self.window ? self.window.safeAreaInsets.bottom : SIMScreenSafeArea().bottom)); }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 49); }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITabBar]; }]; }
+- (void)simPlaceUITabBar {
   [super layoutSubviews];
   CGFloat w = self.bounds.size.width, h = self.bounds.size.height;
   NSUInteger n = _buttons.count;
@@ -422,6 +425,9 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
       _overs[i].bounds = CGRectMake(0, 0, _tab, 54);
       _overs[i].center = CGPointMake(round(x + 4 + step * i) - x + _tab / 2, 31);
     }
+    [_bar simMirrorParts:_buttons];
+    [_overBase simMirrorParts:_overs];
+    [_bar simMirrorParts:@[ _back, _tail ]];
     if (_simAccessory) {
       CGFloat left = kSmallMargin + kSmall + kSmallGap;
       _room.frame = _accessoryGlass.frame = _simSmall ? CGRectMake(left, 7, w - left - (self.simSplits ? left : kSmallMargin), kSmall) : CGRectMake(x, -kAccessoryUp, wide, kSmall);
