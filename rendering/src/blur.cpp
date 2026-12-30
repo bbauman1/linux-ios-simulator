@@ -57,6 +57,23 @@ SR_CLONES void write_over(uint32_t *__restrict to, const uint32_t *__restrict to
     }
 }
 
+SR_CLONES uint32_t gather(uint32_t *__restrict columns, const uint32_t *__restrict row, int n) {
+    uint32_t all = 0;
+    for (int x = 0; x < n; x++) columns[x] |= row[x], all |= row[x];
+    return all;
+}
+// The part of a picture that isn't clear. A layer is as large as what it could be seen in, often much larger than its content.
+SkIRect drawn_part(const SkBitmap &in) {
+    std::vector<uint32_t> columns(in.width());
+    int top = in.height(), bottom = 0;
+    for (int y = 0; y < in.height(); y++) if (gather(columns.data(), in.getAddr32(0, y), in.width())) top = std::min(top, y), bottom = y + 1;
+    if (top >= bottom) return SkIRect::MakeEmpty();
+    int left = 0, right = in.width();
+    while (!columns[left]) left++;
+    while (!columns[right - 1]) right--;
+    return SkIRect::MakeLTRB(left, top, right, bottom);
+}
+
 // One direction: how far cells reach, and the Gaussian that is left to do on them.
 struct Axis {
     int cell;
@@ -274,7 +291,11 @@ private:
             if (!copy.tryAllocPixels(in.info().makeColorType(kRGBA_8888_SkColorType)) || !in.readPixels(copy.pixmap())) return {};
             in = copy;
         }
-        const SkIPoint at(place);
+        SkIPoint at(place);
+        const SkIRect part = drawn_part(in);
+        if (part.isEmpty()) return {};
+        SkBitmap cut;
+        if (part.size() != in.dimensions() && in.extractSubset(&cut, part)) in = cut, at += part.topLeft();
         if (!r.intersect(m.spread(SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height()), color_.has_value()))) return {};
         const Blurred soft(in, at, r.makeOffset(-m.offset.x(), -m.offset.y()), m.sx, m.sy, color_ ? 1 : 4);
         if (!put_together(in, at, m, soft, color_, r, &out)) return {};
