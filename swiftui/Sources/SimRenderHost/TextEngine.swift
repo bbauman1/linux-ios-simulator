@@ -175,6 +175,14 @@ final class RenderTextEngine: TextEngine {
         var first = SrTextLine(), last = SrTextLine()
         _ = sr_text_layout_line(layout, 0, &first)
         _ = sr_text_layout_line(layout, max(0, sr_text_layout_line_count(layout) - 1), &last)
+        // So it does the spaces at the very end. Apps put texts of one letter each side by side, some of them spaces.
+        let spaces = text.string.utf16.reversed().prefix { $0 == 32 }.count
+        if spaces > 0, !sr_text_layout_is_truncated(layout) {
+            var rects = [SrRect](repeating: SrRect(), count: 4)
+            let count = sr_text_layout_rects(layout, SrRange(location: Int64(text.string.utf16.count - spaces), length: Int64(spaces)), &rects, 4)
+            let width = rects.prefix(Int(min(count, 4))).filter { $0.origin.y + $0.size.height > last.rect.origin.y }.reduce(0) { $0 + $1.size.width }
+            size.width = max(size.width, last.rect.size.width + width)
+        }
         return TextMetrics(size: CGSize(width: min(up(size.width), proposal.width.map { max($0, 0) } ?? .infinity), height: up(size.height)),
                            firstBaseline: CGFloat(first.baseline), lastBaseline: CGFloat(last.baseline))
     }
@@ -257,7 +265,7 @@ final class RenderTextEngine: TextEngine {
 extension CGRect { init(_ r: SrRect) { self.init(x: r.origin.x, y: r.origin.y, width: r.size.width, height: r.size.height) } }
 private extension ResolvedText.Run.Line {
     /// The engine has no lines of dashes and dots together.
-    var engineStyle: Int32 { switch pattern { case .solid: 1; case .dot: 3; case .dash, .dashDot, .dashDotDot: 4 } }
+    var engineStyle: Int32 { switch pattern { case .solid: 1; case .dot: 3; case .dash: 4; case .dashDot: 5; case .dashDotDot: 6 } }
 }
 extension SrColor {
     init(_ c: SwiftUI.Color.Resolved) { self.init(r: Double(c.red), g: Double(c.green), b: Double(c.blue), a: Double(c.opacity)) }

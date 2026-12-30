@@ -164,6 +164,9 @@ so_ref so_cgpath_sr(void *path);
 void *so_cgimage(void *srImage);                   // takes over one reference
 so_ref so_cgimage_sr(void *image);
 so_ref so_cgcontext_sr(void *context);
+// For a bitmap context of Swift's: `swift` is released with it.
+void *so_cgcontext(void *srContext, double height, void *swift, void (*release)(void *_Nullable));
+so_ref so_cgcontext_swift(void *context);          // nil for UIKit's own
 
 // Written by scripts/generate.py
 const void *so_global(long i);
@@ -176,6 +179,7 @@ extern const int so_selector_count;
 void so_launch_with(void *delegate, void (*launched)(void));
 int so_application_main(int argc, char *_Nullable *_Nonnull argv, const char *_Nullable principal, const char *_Nullable delegate);
 // The app's run loop and the simulator's side
-void so_each_frame(void (*frame)(void));
+/// `busy` says whether something moves that comes to an end. Who waits for the app to settle waits for that.
+void so_each_frame(void (*frame)(void), bool (*busy)(void));
 void so_host_device(double width, double height, double scale, double top, double bottom);
 #pragma clang assume_nonnull end

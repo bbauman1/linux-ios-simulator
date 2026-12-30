@@ -1751,6 +1751,40 @@ static void two_lines_of_a_run() {
     CHECK(red > 0 && blue == 2);
     sr_release(l), sr_release(t);
 }
+static void line_patterns() {
+    // Black lines under and through letters that can't be seen, at 4 pixels a point. Lengths of dashes and gaps in points.
+    struct { int kind; std::vector<double> lengths; } kinds[] = {{SR_LINE_DOTTED, {3, 3}}, {SR_LINE_DASHED, {10, 5}}, {SR_LINE_DASH_DOT, {10, 3, 3, 3}}, {SR_LINE_DASH_DOT_DOT, {10, 3, 3, 3, 3, 3}}};
+    for (auto &k : kinds) for (bool under : {true, false}) {
+        SrText *t = sr_text_create();
+        SrTextAttributes a = sr_text_attributes_default();
+        a.color = {1, 1, 1, 0.004f};
+        (under ? a.underline : a.strikethrough) = k.kind, (under ? a.underline_color : a.strikethrough_color) = {0, 0, 0, 1};
+        SrFont *f = sr_font_create("system", 17, 400, false);
+        a.font = f;
+        // The digits have a style of their own, but the pattern goes on.
+        sr_text_append(t, "nnnn 1234 nnnn nnnn", 19, &a);
+        const SrParagraphStyle style = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &style);
+        SrContext *c = sr_context_create_bitmap(800, 120, 4);
+        sr_context_draw_text(c, l, {0, 0});
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i), sr_release(c);
+        int row = 0, most = 0;
+        for (int y = 0; y < 120; y++) { int n = 0; for (int x = 0; x < 600; x++) n += p.at(x, y)[3] > 200; if (n > most) most = n, row = y; }
+        std::vector<int> lengths;
+        for (int x = 0, last = 0; x < 600; x++) if (x && (p.at(x, row)[3] > 127) != (p.at(x - 1, row)[3] > 127)) lengths.push_back(x - last), last = x;
+        CHECK(lengths.size() > 8);
+        double unit = 0;
+        for (size_t n = 0; n < std::min<size_t>(8, lengths.size()); n++) {
+            const double want = k.lengths[n % k.lengths.size()];
+            if (!n) unit = lengths[0] / want;
+            CHECK(unit > 2.5 && unit < 5.5 && std::abs(lengths[n] - want * unit) <= 1.5 + 0.1 * want);
+        }
+        if (getenv("SHOW_LINES")) { std::printf("kind %d row %d:", k.kind, row); for (int n : lengths) std::printf(" %d", n); std::printf("\n"); }
+        sr_release(l), sr_release(t), sr_release(f);
+    }
+}
 static void heic_files() {
     auto near = [](const Pixels &p, int x, int y, int r, int g, int b, int a) {
         const uint8_t *c = p.at(x, y);
@@ -4057,6 +4091,31 @@ static void backdrop_in_a_fade() {
         sr_release(i); sr_release(c); sr_release(root);
     }
 }
+// A recording of a layer in perspective knows where it draws, on both sides of the screen's middle.
+static void tilted_layers() {
+    const int w = 1200;
+    for (int axis = 0; axis < 2; axis++) for (double degrees : {20.0, -20.0, 60.0, 150.0}) {
+        const double a = degrees * M_PI / 180, c = std::cos(a), s = std::sin(a), d = 60;
+        const double x[16] = {1, 0, 0, 0, 0, c, s, -s / d, 0, -s, c, -c / d, 0, 0, 0, 1}, y[16] = {c, 0, -s, s / d, 0, 1, 0, 0, s, 0, c, -c / d, 0, 0, 0, 1};
+        SrContext *r = sr_context_create_recording_rect(sr_rect(0, 0, 60, 60));
+        sr_context_set_fill_color(r, sr_rgba(1, 0, 0, 1));
+        sr_context_fill_rect(r, sr_rect(10, 10, 40, 40));
+        SrPicture *p = sr_context_finish_recording(r);
+        SrLayer *layer = sr_layer_create(SR_LAYER_PLAIN), *box = sr_layer_create(SR_LAYER_PLAIN);
+        const double bounds[4] = {0, 0, 60, 60}, middle[2] = {30, 30};
+        sr_layer_set(box, SR_BOUNDS, bounds, 4), sr_layer_set(layer, SR_BOUNDS, bounds, 4);
+        sr_layer_set(layer, SR_POSITION, middle, 2), sr_layer_set(layer, SR_TRANSFORM, axis ? y : x, 16);
+        sr_layer_set_picture(layer, p), sr_layer_insert(box, layer, -1);
+        std::vector<uint32_t> pixels(w * w);
+        SrContext *f = sr_context_create_frame_on(pixels.data(), w, w, w * 4, 3);
+        sr_context_translate(f, 200, 200);
+        sr_layer_render(box, f, 0);
+        sr_context_flush(f);
+        CHECK(pixels[690 * w + 690] != 0);
+        for (void *o : {(void *)f, (void *)r, (void *)p, (void *)layer, (void *)box}) sr_release(o);
+    }
+}
+
 int main() {
     sr_fonts_prepare();  // the first tests with text wait for it
     ios_font_names();
@@ -4074,6 +4133,7 @@ int main() {
     heic_files();
     rounded_rect_order();
     two_lines_of_a_run();
+    line_patterns();
     wheels();
     paragraph_formats();
     apple_details();
@@ -4136,6 +4196,7 @@ int main() {
     blended_rows();
     blending_layers();
     empty_masked_layers();
+    tilted_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

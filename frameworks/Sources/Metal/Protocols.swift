@@ -1,6 +1,7 @@
 import Dispatch
 import Foundation
 @_exported import IOSurface
+@_exported import simd  // as at Apple, through the ray tracing headers
 
 // Metal's protocols. What only newer hardware has (ray tracing, mesh shaders) is left out, and supportsFamily(_:) says so. Tile shaders, rate maps and sparse textures can be asked for, and the device declines them.
 

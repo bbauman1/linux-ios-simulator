@@ -440,8 +440,10 @@ import Foundation
         case .matrix(let m): (matrix, anchor) = ([m[0], m[1], 0, m[2], m[3], m[4], 0, m[5], 0, 0, 1, 0, m[6], m[7], 0, m[8]], .topLeading)
         default: return
         }
-        let bounds = SrRect(CGRect(origin: .zero, size: node.frame.size))
-        let recorder = sr_context_create_recording_rect(bounds)!
+        // Strokes, shadows and moved parts reach over the edge of the frame.
+        let around = max(node.frame.width, node.frame.height) + 100
+        let area = CGRect(origin: .zero, size: node.frame.size).insetBy(dx: -around, dy: -around)
+        let recorder = sr_context_create_recording_rect(SrRect(area))!
         var plain = node
         plain.transforms = rest
         ground = nil
@@ -452,10 +454,10 @@ import Foundation
         let layer = sr_layer_create(SR_LAYER_PLAIN)!, container = sr_layer_create(SR_LAYER_PLAIN)!
         defer { [picture, layer, container].forEach { sr_release(UnsafeMutableRawPointer($0)) } }
         func set(_ layer: OpaquePointer, _ property: SrLayerProperty, _ values: [Double]) { sr_layer_set(layer, property, values, Int32(values.count)) }
-        let box = [0, 0, Double(node.frame.width), Double(node.frame.height)]
-        set(container, SR_BOUNDS, box)
-        set(layer, SR_BOUNDS, box)
-        set(layer, SR_ANCHOR_POINT, [Double(anchor.x), Double(anchor.y)])
+        set(container, SR_BOUNDS, [0, 0, Double(node.frame.width), Double(node.frame.height)])
+        // A layer cuts its picture off at its bounds. The anchor stays at the same place of the frame.
+        set(layer, SR_BOUNDS, [area.minX, area.minY, area.width, area.height].map { Double($0) })
+        set(layer, SR_ANCHOR_POINT, [Double((node.frame.width * anchor.x + around) / area.width), Double((node.frame.height * anchor.y + around) / area.height)])
         set(layer, SR_POSITION, [Double(node.frame.width * anchor.x), Double(node.frame.height * anchor.y)])
         set(layer, SR_TRANSFORM, matrix)
         sr_layer_set_picture(layer, picture)
@@ -713,7 +715,7 @@ import Foundation
             // Shown at the screen's scale. Cap insets of such images count in pixels.
             if let image = EngineImage.of(pixels) { show(image) }
         case .named(let name):
-            guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
+            guard let image = assets.image(name) else { return }
             show(image)
         case .system(let request) where !drawing.effectsNow.isEmpty: drawMoving(request, drawing, rect, context)
         case .system(let request) where CustomSymbol.variant(request) != nil:
@@ -879,15 +881,6 @@ import Foundation
         } else if width > 0, symbol.height > 0 {
             sr_context_scale(context, Double(size.width) / width, Double(size.height) / symbol.height)
             sr_context_translate(context, -room.left, 0)
-        }
-    }
-    /// Stands in for missing images.
-    private func placeholder(_ rect: CGRect, _ tint: Paint?, _ context: OpaquePointer) {
-        let inset = min(rect.width, rect.height) * 0.12
-        withPath(Path(roundedRect: rect.insetBy(dx: inset, dy: inset), cornerRadius: inset * 1.5, style: .circular)) {
-            sr_context_set_stroke_color(context, tint?.averageColor ?? SrColor(r: 0.5, g: 0.5, b: 0.5, a: 1))
-            sr_context_set_line_width(context, 1.5)
-            sr_context_draw_path(context, $0, UInt32(SR_DRAW_STROKE))
         }
     }
 }
