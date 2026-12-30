@@ -66,7 +66,9 @@
    "branch": "telegram/carry-on",
    "sha": "ee0e1a0b7659fe709da01097df8f2c5e643b9deb",
    "title": "Keep UIKit's animations going while an app is busy",
-   "since": 1798657330.5513563
+   "since": 1798657330.5513563,
+   "ok": "ee0e1a0b7659fe709da01097df8f2c5e643b9deb",
+   "on": "e845014e7749a87f53c9ca5a621a2ba9bf2356ff"
   },
   {
    "pr": 484,
@@ -104,26 +106,13 @@
    489,
    490,
    491,
-   492,
    493
   ],
-  "since": 1798657342.8080144,
-  "beat": 1798657878.320111
+  "since": 1798657418.4613607,
+  "beat": 1798657884.7624326
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "589ef7b7",
-   "kind": "check",
-   "prs": [
-    492
-   ],
-   "shas": [
-    "ee0e1a0b7659fe709da01097df8f2c5e643b9deb"
-   ],
-   "since": 1798657342.8080144,
-   "beat": 1798657778.567511
-  },
   {
    "by": "4f76e4df",
    "kind": "train",
