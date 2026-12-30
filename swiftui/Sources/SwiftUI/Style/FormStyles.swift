@@ -38,7 +38,7 @@ extension View {
         // These two are what a form is anyway.
         let isPlain = style is AutomaticFormStyle || style is GroupedFormStyle
         nonisolated(unsafe) let style = style
-        return transformEnvironment(\.formStyle) { value in
+        return changeEnvironment(\.formStyle, by: style) { value in
             let outer = value
             value = isPlain ? nil : AnyFormStyle { AnyView(FormStyleBody(box: StyleBox(style: style), configuration: $0, outer: outer)) }
         }

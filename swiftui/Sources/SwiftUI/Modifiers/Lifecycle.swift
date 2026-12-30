@@ -203,6 +203,7 @@ final class PreferenceNode<Content: View, K: PreferenceKey>: Node {
                 revision = host.nextNodeID()
                 if new.observe == nil { host.preferenceChanged(K.self) }
             }
+            if new.observe == nil { setsPreference(K.self) }
             return (new.content, new.observe != nil)
         }
         child = reconcile(child, content, env)

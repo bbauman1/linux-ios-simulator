@@ -27,6 +27,7 @@ public final class CGDataConsumer {
     public func _put(_ data: Data) -> Bool { put(data) }
 }
 
+#if !SIM_OBJC_RUNTIME  // The contexts for Objective-C are C's and can't write a PDF yet.
 /// A PDF that a context writes. Every page is one picture of what was drawn, at three pixels per point: it prints well, but its words can't be selected.
 final class PDFWriter {
     let consumer: CGDataConsumer, document: CGPDFDocument, box: CGRect
@@ -99,3 +100,4 @@ extension CGContext {
     public func addDestination(_ name: CFString, at point: CGPoint) {}
     public func setDestination(_ name: CFString, for rect: CGRect) {}
 }
+#endif

@@ -28,10 +28,9 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 }
 - (BOOL)isCollapsed { return self.isViewLoaded ? !_wide : self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassRegular; }
 - (void)setPreferredDisplayMode:(UISplitViewControllerDisplayMode)m {
+  UISplitViewControllerDisplayMode was = _wide.mode;
   _preferredDisplayMode = m;
-  if (!_wide) return;
-  if (_wide.chosen == m) return;
-  _wide.chosen = m;
+  if (_wide && _wide.chosen != m) [_wide setChosen:m from:was animated:NO];
 }
 - (UISplitViewControllerDisplayMode)displayMode { return _wide ? _wide.mode : _preferredDisplayMode ?: UISplitViewControllerDisplayModeSecondaryOnly; }
 - (UIBarButtonItem *)displayModeButtonItem {

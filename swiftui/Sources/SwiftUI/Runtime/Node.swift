@@ -3,7 +3,15 @@ import Foundation
 @MainActor
 struct NodeContext {
     unowned let host: ViewHost
-    weak var parent: Node?
+    let parent: Node?
+}
+
+/// Finds a node as long as it exists. Any `weak` reference to an object makes every later retain and release of it slow, and
+/// each node is needed this way, by its children and by the state that it reads. So nodes have one of these instead. Only for
+/// the main actor, where nodes live and go.
+final class NodeLink: @unchecked Sendable {
+    fileprivate(set) unowned(unsafe) var node: Node?
+    fileprivate init() {}
 }
 
 /// One position in the view tree. A node outlives the view values that describe it, so it is
@@ -11,7 +19,9 @@ struct NodeContext {
 @MainActor
 class Node {
     unowned let host: ViewHost
-    weak var parent: Node?
+    private let parentLink: NodeLink?
+    nonisolated let link = NodeLink()
+    final var parent: Node? { parentLink?.node }
     let depth: Int
     let id: Int
     private(set) var view: (any View)?
@@ -21,10 +31,12 @@ class Node {
 
     init(_ context: NodeContext) {
         host = context.host
-        parent = context.parent
+        parentLink = context.parent?.link
         depth = (context.parent?.depth ?? 0) + 1
         id = context.host.nextNodeID()
+        link.node = self
     }
+    deinit { link.node = nil }
 
     /// The animation of the current changes in this part of the tree.
     var scopedAnimation: AnimationScope { .inherited }
@@ -111,9 +123,13 @@ class Node {
 
     // MARK: Preferences
 
+    /// The keys that this node or one below it sets, as bits.
+    private var preferencesBelow: UInt64 = 0
+
     func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
         var result: K.Value?
-        for child in children {
+        let bit = preferenceBit(key)
+        for child in children where child.preferencesBelow & bit != 0 {
             guard let next = child.preference(key) else { continue }
             if var value = result {
                 K.reduce(value: &value) { next }
@@ -125,7 +141,27 @@ class Node {
         return result
     }
     /// Identifies the versions of everything that contributes to a preference.
-    func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] { children.flatMap { $0.preferenceRevisions(key) } }
+    func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] {
+        let bit = preferenceBit(key)
+        var result: [Int] = []
+        for child in children where child.preferencesBelow & bit != 0 { result += child.preferenceRevisions(key) }
+        return result
+    }
+    /// This node sets the preference. Nodes above remember it, so that lookups go only where they can find something. That
+    /// it stays noted after the node is gone does no harm.
+    final func setsPreference<K: PreferenceKey>(_ key: K.Type) {
+        let bit = preferenceBit(key)
+        var node: Node? = self
+        while let current = node, current.preferencesBelow & bit == 0 {
+            current.preferencesBelow |= bit
+            node = current.parent
+        }
+    }
+}
+
+/// One of 64 bits for a key. Two keys can share one, which only makes lookups visit more nodes.
+private func preferenceBit<K: PreferenceKey>(_ key: K.Type) -> UInt64 {
+    1 << ((UInt64(UInt(bitPattern: ObjectIdentifier(key)) >> 3) &* 0x9E37_79B9_7F4A_7C15) >> 58)
 }
 
 /// Works out a view in a stack frame of its own. A view value holds all the views in it and can take many kilobytes, and a node
@@ -195,7 +231,11 @@ class EvaluatingNode: Node {
     }
 }
 
-struct WeakNode: @unchecked Sendable { weak var node: EvaluatingNode? }
+struct WeakNode: Sendable {
+    private let link: NodeLink
+    @MainActor init(node: EvaluatingNode) { link = node.link }
+    @MainActor var node: EvaluatingNode? { link.node.map { unsafeDowncast($0, to: EvaluatingNode.self) } }
+}
 
 /// Whether the caller runs on the main actor. On Linux the main queue leaves the original main
 /// thread once an async `main` starts it, so `Thread.isMainThread` alone is not enough.

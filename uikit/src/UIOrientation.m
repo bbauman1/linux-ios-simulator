@@ -14,6 +14,9 @@
 - (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleDefault; }
 - (BOOL)prefersStatusBarHidden { return NO; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return NO; }
+- (BOOL)prefersInterfaceOrientationLocked { return NO; }
+- (UIViewController *)childViewControllerForInterfaceOrientationLock { return nil; }
+- (void)setNeedsUpdateOfPrefersInterfaceOrientationLocked {}
 - (UIStatusBarAnimation)preferredStatusBarUpdateAnimation { return UIStatusBarAnimationFade; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeNone; }
 - (void)setNeedsStatusBarAppearanceUpdate { SIMStatusBarChanged(); }
@@ -27,18 +30,18 @@ NSNotificationName const UIApplicationDidChangeStatusBarOrientationNotification 
 NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
 @implementation UIViewController (UIContainerEdges)
 - (BOOL)extendedLayoutIncludesOpaqueBars { return [objc_getAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars)) boolValue]; }
-- (void)setExtendedLayoutIncludesOpaqueBars:(BOOL)v { objc_setAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)setExtendedLayoutIncludesOpaqueBars:(BOOL)v { objc_setAssociatedObject(self, @selector(extendedLayoutIncludesOpaqueBars), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [(self.navigationController ?: self.tabBarController).viewIfLoaded setNeedsLayout]; }
 - (BOOL)automaticallyAdjustsScrollViewInsets { return [objc_getAssociatedObject(self, @selector(automaticallyAdjustsScrollViewInsets)) ?: @YES boolValue]; }
 - (void)setAutomaticallyAdjustsScrollViewInsets:(BOOL)v { objc_setAssociatedObject(self, @selector(automaticallyAdjustsScrollViewInsets), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (UIRectEdge)edgesForExtendedLayout { return [objc_getAssociatedObject(self, @selector(edgesForExtendedLayout)) ?: @(UIRectEdgeAll) unsignedIntegerValue]; }
-- (void)setEdgesForExtendedLayout:(UIRectEdge)v { objc_setAssociatedObject(self, @selector(edgesForExtendedLayout), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)setEdgesForExtendedLayout:(UIRectEdge)v { objc_setAssociatedObject(self, @selector(edgesForExtendedLayout), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }  // counts from the next layout on
 @end
 @implementation UIApplication (UIOrientation)
 - (void)setStatusBarStyle:(UIStatusBarStyle)s animated:(BOOL)a { SIMSetAppStatusBar(s, SIMOwnStatusBarHidden()); }
 - (void)setStatusBarStyle:(UIStatusBarStyle)s { [self setStatusBarStyle:s animated:NO]; }
 - (void)setStatusBarHidden:(BOOL)h withAnimation:(UIStatusBarAnimation)a { extern void SIMStatusBarWay(UIStatusBarAnimation way); SIMSetAppStatusBar(SIMOwnStatusBarStyle(), h); SIMStatusBarWay(a); }
 - (void)setStatusBarHidden:(BOOL)h { [self setStatusBarHidden:h withAnimation:UIStatusBarAnimationNone]; }
-- (UIInterfaceOrientation)statusBarOrientation { return SIMOrientation(); }
+- (UIInterfaceOrientation)statusBarOrientation { return SIMSceneOrientation(); }
 - (CGRect)statusBarFrame { return CGRectMake(0, 0, SIMWindowBounds().size.width, SIMAppStatusBarHidden() ? 0 : SIMStatusBarHeight()); }
 - (UIStatusBarStyle)statusBarStyle { return SIMAppStatusBarStyle(); }
 - (BOOL)isStatusBarHidden { return SIMAppStatusBarHidden(); }

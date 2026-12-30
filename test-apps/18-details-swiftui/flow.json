@@ -57,6 +57,7 @@
     { "args": ["-page", "offers"], "steps": [{ "wait": 0.5 }, { "shot": "offers" }] },
     { "args": ["-page", "offers-lazy"], "steps": [{ "wait": 0.5 }, { "shot": "offers-lazy" }] },
     { "args": ["-page", "offers-list"], "steps": [{ "wait": 0.5 }, { "shot": "offers-list" }] },
-    { "args": ["-page", "tilted"], "steps": [{ "wait": 0.5 }, { "shot": "tilted" }] }
+    { "args": ["-page", "tilted"], "steps": [{ "wait": 0.5 }, { "shot": "tilted" }] },
+    { "args": ["-page", "badges"], "steps": [{ "wait": 0.5 }, { "shot": "badges" }] }
   ]
 }

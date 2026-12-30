@@ -145,19 +145,25 @@ struct SplitColumns: View {
 
     /// A link in one column shows its view in the next one.
     private var sidebarNavigator: Navigator {
-        Navigator(push: { [self] target, onPop in
+        let navigator = sidebarStore.navigator
+        navigator.push = { [self] target, onPop in
             let new = opened(target, sidebarStore, onPop)
             if content == nil { openedDetail?.onPop?(); openedDetail = new } else { openedContent?.onPop?(); openedContent = new }
             return new.id
-        }, remove: close)
+        }
+        navigator.remove = close
+        return navigator
     }
     private var contentNavigator: Navigator {
-        Navigator(push: { [self] target, onPop in
+        let navigator = contentStore.navigator
+        navigator.push = { [self] target, onPop in
             let new = opened(target, contentStore, onPop)
             openedDetail?.onPop?()
             openedDetail = new
             return new.id
-        }, remove: close)
+        }
+        navigator.remove = close
+        return navigator
     }
     private func opened(_ target: NavigationEntry.Target, _ store: NavigationStore, _ onPop: (@MainActor () -> Void)?) -> OpenedColumn {
         toggle.count += 1
@@ -291,7 +297,7 @@ extension EnvironmentValues {
     /// Whether the column lies over the last one, on a material that its content leaves in sight.
     var columnFloats: Bool { get { self[ColumnFloatsKey.self] } set { self[ColumnFloatsKey.self] = newValue } }
     /// Whether the window is as large as an iPad's, where sheets are cards and popovers are bubbles.
-    var isWideWindow: Bool { get { self[WideWindowKey.self] ?? (horizontalSizeClass == .regular && verticalSizeClass == .regular) } set { self[WideWindowKey.self] = newValue } }
+    @_spi(Host) public var isWideWindow: Bool { get { self[WideWindowKey.self] ?? (horizontalSizeClass == .regular && verticalSizeClass == .regular) } set { self[WideWindowKey.self] = newValue } }
 }
 
 // MARK: - Inspector

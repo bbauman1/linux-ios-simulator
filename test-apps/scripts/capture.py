@@ -184,12 +184,14 @@ def main():
     turned = ap.add_mutually_exclusive_group()
     turned.add_argument("--rtl", action="store_true")
     turned.add_argument("--landscape", action="store_true")
+    turned.add_argument("--ipad", action="store_true")
     args = ap.parse_args()
     variant = "-rtl" if args.rtl else "-landscape" if args.landscape else ""
-    flow_name = "flow-landscape.json" if args.landscape else "flow.json"
+    flow_name = "flow-landscape.json" if args.landscape else "flow-ipad.json" if args.ipad else "flow.json"
     builds = ROOT / "build" / "landscape" if args.landscape else ROOT / "build"
     turns = ["INFOPLIST_KEY_UISupportedInterfaceOrientations=UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft "
              "UIInterfaceOrientationLandscapeRight"] if args.landscape else []
+    usual = ["ipad18", "ipad27"] if args.ipad else PHONES
     apps = [p.parent for p in sorted(ROOT.glob(f"*/{flow_name}")) if args.app in p.parent.name]
     if not args.no_build:
         def build(app):
@@ -199,11 +201,11 @@ def main():
                 "ARCHS=arm64", *turns, "build", "-quiet")
             print("built", app.name, flush=True)
         with ThreadPoolExecutor(3) as pool: list(pool.map(build, apps))
-    wanted = {k for a in apps for k in json.loads((a / flow_name).read_text()).get("devices", PHONES)}
+    wanted = {k for a in apps for k in json.loads((a / flow_name).read_text()).get("devices", usual)}
     keys = args.device or [k for k in DEVICES if k in wanted]
     if len(keys) > 1:  # one process per simulator
         procs = [subprocess.Popen([sys.executable, __file__, "--no-build", "--app", args.app, "--device", k,
-                                   *(a for s in args.shot for a in ("--shot", s)), *([f"-{variant}"] if variant else []), *(["--light"] if args.light else [])]) for k in keys]
+                                   *(a for s in args.shot for a in ("--shot", s)), *([f"-{variant}"] if variant else []), *(["--ipad"] if args.ipad else []), *(["--light"] if args.light else [])]) for k in keys]
         sys.exit(max(p.wait() for p in procs))
     failures = []
     for key in keys:
@@ -224,11 +226,11 @@ def main():
             bundle = f"dev.simref.{proj}"
             product = builds / app.name / "Build/Products/Debug-iphonesimulator" / f"{proj}.app"
             flow, out = json.loads((app / flow_name).read_text()), app / "reference" / folder
-            if key not in flow.get("devices", args.device or PHONES): continue
+            if key not in flow.get("devices", args.device or usual): continue
             out.mkdir(parents=True, exist_ok=True)
             scenarios = [s for s in flow["scenarios"] if not args.shot or any(x.get("shot", x.get("record")) in args.shot for x in s["steps"])]
             if not scenarios: continue
-            if not args.shot:
+            if not args.shot and not args.ipad:  # an app with pages for the iPad has shots of both kinds
                 for old in out.iterdir(): old.unlink()
             print(key, app.name, flush=True)
             for mode in ("light",) if variant or args.light else ("light", "dark"):

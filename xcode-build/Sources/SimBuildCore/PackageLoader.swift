@@ -383,7 +383,7 @@ final class PackageLoader {
     private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
                            package: [String: Any], traits: Set<String>) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
-        let kind: ProductKind
+        var kind: ProductKind
         switch type {
         case "regular": kind = .packageModule
         case "executable": kind = .commandLineTool
@@ -399,7 +399,9 @@ final class PackageLoader {
         let major = Int(toolsVersion.split(separator: ".").first ?? "5") ?? 5
         let language = languages.filter { ["4", "4.2", "5", "6"].contains($0) }.max() ?? (major >= 6 ? "6" : "5")
 
-        guard let root = targetDirectory(name, type: type, json, directory) else {
+        let standIn = kind == .binary ? standIn(for: name, json, identity: identity, directory: directory) : nil
+        if standIn != nil { kind = .packageModule }
+        guard let root = standIn?.folder ?? targetDirectory(name, type: type, json, directory) else {
             if kind != .unitTestBundle {
                 graph.diagnostics.warn("source folder for package target '\(name)' is missing", path: directory)
             }
@@ -442,8 +444,12 @@ final class PackageLoader {
             default: break
             }
         }
+        if let library = standIn?.library {
+            values["PRODUCT_MODULE_NAME"] = [library.module]
+            if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
+        }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
-        layer["SWIFT_VERSION"] = languageOverride ?? language
+        layer["SWIFT_VERSION"] = standIn == nil ? languageOverride ?? language : "5"
         layer["GCC_C_LANGUAGE_STANDARD"] = package["cLanguageStandard"] as? String ?? ""
         layer["CLANG_CXX_LANGUAGE_STANDARD"] = package["cxxLanguageStandard"] as? String ?? ""
         layer["PROJECT_NAME"] = identity
@@ -468,16 +474,13 @@ final class PackageLoader {
         target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
                                            defaultLocalization: package["defaultLocalization"] as? String,
                                            namesItself: toolsVersion.compare("5.9", options: .numeric) != .orderedAscending)
-        if kind == .binary {
+        if let standIn {
+            graph.diagnostics.warn("package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory)
+            addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
+        } else if kind == .binary {
             // Some have a stand-in among the toolchain's modules.
-            if options.toolchain.modulePathsWhenImported[name] != nil {}
-            else if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
-            else {
-                // SwiftPM puts what it downloads beside the folder with the packages.
-                let folder = directory.deletingLastPathComponent.deletingLastPathComponent
-                    .appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
-                let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
-                target.prebuiltLibraries = names.filter { ["xcframework", "artifactbundle"].contains($0.pathExtension) }.prefix(1).map { folder.appending(path: $0) }
+            if options.toolchain.modulePathsWhenImported[name] == nil {
+                target.prebuiltLibraries = compiledLibrary(name, json, directory: directory).map { [$0] } ?? []
                 target.binaryAddress = json["url"] as? String
             }
         } else if kind != .systemLibrary {
@@ -502,6 +505,29 @@ final class PackageLoader {
             guard let list = dependency.values.first as? [Any], applies(list.last, to: identity, traits: traits) else { continue }
             pending.append((target, identity, dependency))
         }
+    }
+
+    /// Where a binary target's xcframework or artifact bundle is.
+    private func compiledLibrary(_ name: String, _ json: [String: Any], directory: String) -> String? {
+        if let path = json["path"] as? String { return absolute(path, relativeTo: directory) }
+        // SwiftPM puts what it downloads beside the folder with the packages.
+        let folder = directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
+        return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first { ["xcframework", "artifactbundle"].contains($0.pathExtension) }.map { folder.appending(path: $0) }
+    }
+
+    /// Sources for a compiled library that can't be converted, with the reason. See `StandIn`.
+    private func standIn(for name: String, _ json: [String: Any], identity: String, directory: String) -> (library: StandIn, folder: String, reason: String)? {
+        // The toolchain may have a better one.
+        guard options.toolchain.modulePathsWhenImported[name] == nil,
+              let path = compiledLibrary(name, json, directory: directory), path.pathExtension == "xcframework" else { return nil }
+        let reason: String
+        do { try BinaryLibrary.find(in: path).check(); return nil } catch { reason = "\(error)" }
+        // Its classes are Objective-C's when it has headers of its own.
+        guard let library = StandIn(xcframework: path),
+              library.headers == nil || options.toolchain.objcInterop || !options.toolchain.objcToolchain.isEmpty else { return nil }
+        let folder = options.locations.packages.appending(path: "stand-ins/\(identity)/\(name)")
+        do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }
+        return (library, folder, reason)
     }
 
     private static func toolsVersion(_ package: [String: Any]) -> String {

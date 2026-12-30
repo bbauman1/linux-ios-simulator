@@ -704,7 +704,8 @@ public final class Planner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
             }
-            if simulated, !toolchain.nativePlatformConditions || rewrites || sources.contains(where: {
+            let hasCamera = ToolSteps.cameraFile != nil && sources.contains { readText($0).map(ToolSteps.isAboutCamera) == true }
+            if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
                 return extraModules.contains("Darwin") && text.contains("canImport(Darwin)") && ToolSteps.adaptForInterop(text) != nil || ToolSteps.publishCombine(text) != nil
             }) {
@@ -712,7 +713,7 @@ public final class Planner {
                 add("Prepare \(target.name) sources",
                     tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),
                                              "--overlay", overlay, "--output-map", outputMap]
-                                            + (toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
+                                            + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] : [])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
@@ -741,6 +742,20 @@ public final class Planner {
         if target.kind.isFramework, hasClang || target.headers.contains(where: { $0.visibility == .public }),
            settings.bool("DEFINES_MODULE"), toolchain.objcInterop || (onlyC && hasModule) {
             arguments.append("-import-underlying-module")
+            // The module that others see includes the header that this very step writes. While compiling the
+            // framework itself, its module is read without that part, also when an older header is still there.
+            if toolchain.objcInterop, let wrapper = layout.wrapper,
+               let umbrella = target.headers.first(where: { $0.visibility == .public && $0.path.lastPathComponent == target.moduleName + ".h" }),
+               settings.string("MODULEMAP_FILE").isEmpty {
+                let own = try write(Templates.moduleMap(target.moduleName, umbrella: umbrella.path.lastPathComponent,
+                                                        isFolder: false, framework: true, swiftHeader: nil),
+                                    layout.intermediates.appending(path: "own.modulemap"))
+                let entry = "{\"type\": \"file\", \"name\": \(ToolSteps.jsonString(wrapper.appending(path: "Modules/module.modulemap"))), \"external-contents\": \(ToolSteps.jsonString(own))}"
+                let overlay = try write("{\"version\": 0, \"use-external-names\": \"false\", \"roots\": [\(entry)]}\n",
+                                        layout.intermediates.appending(path: "own-module.yaml"))
+                // The definition keeps clang's cache of this version apart from the one that others use.
+                for flag in ["-ivfsoverlay", overlay, "-DSIMBUILD_OWN_MODULE_\(target.moduleName)=1"] { arguments += ["-Xcc", flag] }
+            }
         }
         var header: String?
         var moduleArguments = needsModule ? ["-emit-module", "-emit-module-path", module] : []
@@ -908,7 +923,7 @@ public final class Planner {
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
         let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-lstdc++"]
         // These are linked as dependencies.
-        let built = Set(target.dependencies.compactMap { graph.targets[$0.id]?.settings.string("FULL_PRODUCT_NAME") })
+        let built = Set(target.dependencies.compactMap { graph.targets[$0.id] }.flatMap { $0.kind == .binary ? [$0.name + ".a", "lib\($0.name).a"] : [$0.settings.string("FULL_PRODUCT_NAME")] })
         return result.filter { flag in
             // Swift's own parts, such as libswiftCoreGraphics, come with the modules
             !builtIn.contains(flag) && !flag.hasPrefix("-lswift") && !built.contains("lib\(flag.dropFirst(2)).a") && !built.contains("lib\(flag.dropFirst(2)).dylib")
@@ -1043,7 +1058,7 @@ public final class Planner {
             output.lastLibraries = [missing]
             output.completion = [archive, missing]
         } catch let error as SimBuildError {
-            diagnostics.warn("package target '\(target.name)' is only available compiled and needs a stand-in: \(error)", path: path)
+            diagnostics.warn("'\(target.name)' is only available compiled and needs a stand-in: \(error)", path: path)
         }
         return output
     }

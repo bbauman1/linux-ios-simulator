@@ -170,6 +170,10 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         // UIKit's sheets, whose backgrounds are lighter in dark mode and whose navigation bars are lower
         if surrounding == nil, environmentAround() == nil {
             values.isInSheet = traitCollection.userInterfaceLevel == .elevated
+            // An iPad's columns, bubbles and cards
+            values.horizontalSizeClass = traitCollection.horizontalSizeClass == .regular ? .regular : .compact
+            values.verticalSizeClass = traitCollection.verticalSizeClass == .compact ? .compact : .regular
+            if UIDevice.current.userInterfaceIdiom == .pad { values.isWideWindow = (window?.bounds.width ?? UIScreen.main.bounds.width) >= 660 }
             values._useDismiss(isPresented: pageToLeave != nil) { [weak self] in self?.leave() }
         }
         // SwiftUI and UIKit imitate the same version of iOS.
