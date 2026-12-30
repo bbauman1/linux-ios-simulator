@@ -234,6 +234,9 @@ for another compiler.
   with `NSURLErrorResourceUnavailable`. `SIM_WEB_LOG=1` prints what the two say to each other. Its data stays in the app's own `Library/WebKit`.
 - `XCTestAdditions` has names that Linux's XCTest lacks: `XCTAttachment`, `XCTContext.runActivity`, `XCTIssue`, `measure(metrics:)`, which always measures time. `simbuild`
   adds it wherever a file imports XCTest. Set `SIM_TEST_ATTACHMENTS` to a folder to keep the attachments. `XCTExpectFailure` is missing.
+  It also has XCUITest, for `./tapsim test <app folder>`: `XCUIApplication`, element queries, gestures, typing, waiting, screenshots, interruption monitors and `XCUIDevice`. A UI test runs in a process
+  of its own beside the app, as on Apple, and reaches it through the viewer (`Driver.swift`). In a target of UI tests `XCTestCase` means `XCUITestCase`, because a test that ends at its first failure
+  has to end its process on Linux; `XCUITestRunner` starts the next one for the remaining tests. Missing: the Home button and other apps than the project's own, keys with Command or Control, accessibility audits.
 - Modules that need UIKit (WebKit, Photos and the UIKit half of PhotosUI, MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI, AVFoundation, AVKit, SpriteKit, SceneKit, XCTestAdditions) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
   which `uikit-bridge/scripts/build.sh` runs at its end. `scripts/test-on-uikit.sh` with the same folder tests them.
 - **SwiftData's store** is an SQLite file with a table for each model and a column for each property, not Apple's format. A fetch

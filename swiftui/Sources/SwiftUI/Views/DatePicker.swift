@@ -358,13 +358,14 @@ struct WheelColumn<Row: View>: View {
                 if let value = value(position) {
                     row(value).font(.system(size: isChosen ? 23.5 : 21.15)).lineLimit(1).fixedSize().padding(.trailing, isChosen ? 0 : shift)
                         .frame(maxWidth: .infinity, minHeight: Self.step, alignment: alignment).contentShape(Rectangle())
-                        .onTapGesture { move(CGFloat(offset), isEnd: true) }
+                        .onTapGesture { move(CGFloat(offset), isEnd: true) }.testDetails(.init(selected: isChosen))
                         .modifyItems { WheelRowItem($0, id: $1, env: $2, rows: distance, rowHeight: Self.step, opacity: isChosen ? (usesGlass ? 1 : 0.79) : isAllowed(value) ? 0.36 : 0.12) }
                 }
             }
         }
         .frame(maxHeight: .infinity).clipped().contentShape(Rectangle())
         .interactive { $0.settlesOnTargets = true; $0.onScroll = { move(-$0.height / Self.step, isEnd: $1) } }
+        .testContainer("pickerWheel")
     }
 }
 /// The gray bar behind the selected rows. On iOS 27 it is a capsule in front of them.

@@ -465,13 +465,14 @@ final class TextInputNode: EvaluatingNode {
             }
         }
         return super.makeItems().map { [colors] base in
-            FieldPlaceItem(EffectItem(base, id: host.itemID(id, base.id), env: env) { [input = input!] in
+            FieldPlaceItem(EffectItem(base, id: host.itemID(id, base.id), env: env) { [input = input!, isFocused] in
                 $0.interaction = interaction
                 $0.contentShape = Path($0.bounds)
                 input.geometry.record($0)
                 if selection != nil { $0.addSelection(host.editing.range, input.geometry, host.textEngine, tint, caret, colors) }
                 let shown = value.isEmpty ? prompt : field.isSecure ? String(repeating: "•", count: value.count) : value
                 $0.accessibility = AccessibilityProperties(element: .ignoreChildren, role: field.isSecure ? "secureTextField" : "textField", value: shown, fieldMargins: env.fieldMargins)
+                $0.accessibility?.details = .init(placeholder: prompt, focused: isFocused)
             }, id: base.id, env: env, geometry: input.geometry)
         }
     }
