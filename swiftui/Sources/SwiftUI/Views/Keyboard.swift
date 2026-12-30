@@ -125,7 +125,7 @@ private struct KeyboardKeys {
     }
 }
 extension SubmitLabel {
-    fileprivate var title: String {
+    var title: String {
         switch self {
         case .done: "done"
         case .go: "go"
@@ -159,6 +159,8 @@ struct KeyboardHost: View {
     var body: some View {
         if let editing, let traits = editing.keyboard.get() {
             KeyboardView(editing: editing, traits: traits).transition(.parts(insertion: [.window(.bottom, 0.5)], removal: [.window(.bottom, 0.5)]))
+        } else if let editing, case let height = editing.outsideHeight.get(), height > 0 {
+            VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: editing.outsideTraits); Color.clear.frame(height: height) }
         }
         if let editing, editing.showsMenu.get() { EditMenu(editing: editing).transition(.opacity) }
     }

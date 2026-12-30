@@ -81,14 +81,14 @@ private struct SearchCompletion: ViewModifier {
         if let search { Button { search.wrappedValue = text } label: { content.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain) } else { content }
     }
 }
-/// Tells the focus state when a search begins and ends. Setting it does not start one yet.
+/// Ties the focus state to the search.
 private struct SearchFocus: ViewModifier {
     let isFocused: () -> Bool, set: (Bool) -> Void
     func body(content: Content) -> some View {
         content.transformPreference(BarKey.self) { bar in
             guard var search = bar.search else { return }
             let own = search.isPresented
-            search.isPresented = Binding(get: { own?.wrappedValue ?? false }, set: { own?.wrappedValue = $0; set($0) })
+            search.isPresented = Binding(get: { own?.wrappedValue == true || isFocused() }, set: { own?.wrappedValue = $0; set($0) })
             bar.search = search
         }
     }

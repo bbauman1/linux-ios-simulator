@@ -112,12 +112,13 @@ struct TabBarHiddenKey: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() || value }
 }
 extension View {
-    nonisolated public func toolbarVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
+    nonisolated public func toolbarVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View { showBars(visibility, bars) }
+    nonisolated private func showBars(_ visibility: Visibility, _ bars: [ToolbarPlacement]) -> some View {
         let hides = visibility == .hidden
         return transformPreference(BarKey.self) { if hides, bars.contains(where: { $0.bar != .tab && $0.bar != .bottom }) { $0.isHidden = true }; if hides, bars.contains(.bottomBar) { $0.hidesBottomBar = true } }
             .transformPreference(TabBarHiddenKey.self) { if hides, bars.contains(.tabBar) { $0 = true } }
     }
-    nonisolated public func toolbar(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View { toolbarVisibility(visibility, for: bars.first ?? .automatic) }
+    nonisolated public func toolbar(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View { showBars(visibility, bars.isEmpty ? [.automatic] : bars) }
 }
 
 // MARK: - The small tab bar and its accessory
@@ -147,18 +148,18 @@ extension View {
 // MARK: - Bar backgrounds and the window's look
 
 extension View {
-    /// Only navigation bars change. Tab bars keep their own background.
+    /// Navigation bars and bars at the bottom change. Tab bars keep their own background.
     nonisolated public func toolbarBackground<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View {
         let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
-        return transformPreference(BarKey.self) { if applies { $0.background = AnyShapeStyle(style) } }
+        return transformPreference(BarKey.self) { if applies { $0.background = AnyShapeStyle(style) }; if bars.contains(.bottomBar) { $0.bottomBackground = AnyShapeStyle(style) } }
     }
     nonisolated public func toolbarBackgroundVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
         let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
-        return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility } }
+        return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility }; if bars.contains(.bottomBar) { $0.bottomVisibility = visibility } }
     }
     nonisolated public func toolbarBackground(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
         let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
-        return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility } }
+        return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility }; if bars.contains(.bottomBar) { $0.bottomVisibility = visibility } }
     }
     /// Sets the look of the whole window, or of the sheet that the view is in.
     nonisolated public func preferredColorScheme(_ scheme: ColorScheme?) -> some View { preference(key: PreferredSchemeKey.self, value: scheme) }

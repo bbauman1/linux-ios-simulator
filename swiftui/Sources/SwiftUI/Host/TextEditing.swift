@@ -2,6 +2,13 @@ import Foundation
 
 /// The keys a text field asks for.
 @_spi(Host) public enum KeyboardKind: Hashable, Sendable { case text, email, url, number, decimal, phone }
+/// What the focused field asks of a keyboard outside this host.
+@_spi(Host) public struct WantedKeyboard: Hashable, Sendable {
+    public let kind: KeyboardKind
+    /// The word on the return key, such as "next".
+    public let returnKey: String
+    public let isSecure: Bool, capitalization: TextInputAutocapitalization
+}
 struct KeyboardTraits: Hashable {
     var kind = KeyboardKind.text, returnKey = SubmitLabel.return, capitalization = TextInputAutocapitalization.sentences
     var isSecure = false, isMultiline = false
@@ -52,6 +59,8 @@ struct KeyboardTraits: Hashable {
     /// What the suggestions are for.
     let word = StateLocation("")
     let hasText = StateLocation(false)
+    /// How much of the window a keyboard outside this host covers.
+    let outsideHeight = StateLocation(CGFloat(0))
     /// The buttons above the keyboard, and whether they show anything.
     let bar = StateLocation<[ToolbarEntry]>([]), hasBar = StateLocation(false)
     var showsKeyboard = false { didSet { update() } }
@@ -228,9 +237,14 @@ struct KeyboardTraits: Hashable {
         guard let first = parts.first else { return nil }
         return parts.dropFirst().reduce(first) { $0.union($1) }.offsetBy(dx: geometry.window.x, dy: geometry.window.y)
     }
+    /// What the focused field asks of a keyboard outside this host.
+    var outsideTraits: KeyboardTraits { input?.traits() ?? KeyboardTraits() }
     /// How much of the window the keyboard and its bar cover, from the bottom.
     var coveredHeight: CGFloat {
-        guard let traits = keyboard.get() else { return 0 }
+        guard let traits = keyboard.get() else {
+            let outside = outsideHeight.get()
+            return outside > 0 ? outside + (hasBar.get() ? KeyboardMetrics.barHeight(outsideTraits) : 0) : 0
+        }
         return KeyboardMetrics.height(traits, bottomInset: host.safeAreaInsets.bottom) + (hasBar.get() ? KeyboardMetrics.barHeight(traits) : 0)
     }
 }

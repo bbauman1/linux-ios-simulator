@@ -38,8 +38,12 @@ struct BarContent {
     var title: Text?
     var mode = NavigationBarItemTitleDisplayMode.automatic
     var items: [ToolbarEntry] = []
-    var isHidden = false, hidesBack = false, hidesBottomBar = false
+    var isHidden = false, hidesBack = false
+    /// The bar at the bottom, for `ToolbarItem(placement: .bottomBar)`.
+    var hidesBottomBar = false, bottomBackground: AnyShapeStyle?, bottomVisibility = Visibility.automatic
     var search: SearchContent?
+    /// Opens from the small title.
+    var titleMenu: AnyView?
     /// Shown over the content while someone searches.
     var suggestions: AnyView?
     /// The content's headers stay under the bar and continue its look.
@@ -59,6 +63,8 @@ struct BarKey: PreferenceKey {
         value.isHidden = value.isHidden || next.isHidden
         value.hidesBack = value.hidesBack || next.hidesBack
         value.hidesBottomBar = value.hidesBottomBar || next.hidesBottomBar
+        value.bottomBackground = value.bottomBackground ?? next.bottomBackground
+        if value.bottomVisibility == .automatic { value.bottomVisibility = next.bottomVisibility }
         value.search = value.search ?? next.search
         value.suggestions = value.suggestions ?? next.suggestions
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
@@ -119,8 +125,8 @@ public struct ToolbarItemGroup<Content: View>: ToolbarContent {
 public struct SpacerSizing: Equatable, Sendable { let name: String; public static let fixed = Self(name: "fixed"), flexible = Self(name: "flexible") }
 /// Splits the buttons on one side of a bar into separate pieces of glass. In the iOS 18 look it does nothing.
 public struct ToolbarSpacer: ToolbarContent {
-    let sizing: SpacerSizing, placement: ToolbarItemPlacement
-    public init(_ sizing: SpacerSizing = .flexible, placement: ToolbarItemPlacement = .automatic) { (self.sizing, self.placement) = (sizing, placement) }
+    let placement: ToolbarItemPlacement, sizing: SpacerSizing
+    public init(_ sizing: SpacerSizing = .flexible, placement: ToolbarItemPlacement = .automatic) { (self.placement, self.sizing) = (placement, sizing) }
     public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(EmptyView()), isSpacer: true, isFlexible: sizing == .flexible)]) }
 }
 public struct _ToolbarList: ToolbarContent { public let _entries: _ToolbarEntries }
@@ -220,11 +226,11 @@ public struct NavigationStack<Data, Root: View>: View {
                     title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) } == true, transaction: .current)
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil), transaction: .current)
                 }
-                .modifyItems { ContentEndItem($0, id: $1, env: $2) }
+                .modifyItems { ContentBottomItem($0, id: $1, env: $2, edge: title.bottom) }
                 // Outside of what is observed, since the list has settings for the bar of its own.
                 .overlay { SuggestionList(bar: bar, title: title) }
             if !fillsTabBar { FloatingSearch(bar: bar, title: title, floats: floats).zIndex(1) }
-            BottomBar(bar: bar).zIndex(1)
+            BottomBar(bar: bar, title: title).zIndex(1)
         }
         .background(Color.systemBackground.opacity(1 - sheetFloat))
         .interactive { if previous != nil { $0.goBack = pop } }
@@ -278,14 +284,11 @@ struct SearchRow: View {
                 } else { Button(action: cancel) { Text(verbatim: "Cancel") } }
             }
         }
-    }
-}
-/// The bottom of the safe area for a screen's content, which goes on under what floats there.
-private final class ContentEndItem: UnaryItem {
-    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        var context = context
-        context.safeArea.size.height = max(min(context.safeArea.maxY, context.origin.y + rect.maxY) - context.safeArea.minY, 0)
-        return super.render(in: rect, p, context)
+        // An app can start and end the search too.
+        .onChange(of: search.isPresented?.wrappedValue, initial: true) { _, wanted in
+            guard let wanted, wanted != title.isSearching.current else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 1)) { title.isSearching.set(wanted, transaction: .current) }
+        }
     }
 }
 /// What the screens of a stack report. Each part is stored separately and read by its own small
@@ -330,6 +333,8 @@ private final class ContentEndItem: UnaryItem {
     /// On iOS 27.2, a list under a search field that always shows starts with its first header right below, until someone searches.
     var startsAtHeader: Bool { hasFixedSearch.get() && !isSearching.get() }
     let hasFixedSearch = StateLocation(false)
+    /// Whether there is more content under a bar at the bottom.
+    let bottom = TabBarEdge()
     /// Whether scrolling first folds the search field away, and then the large title.
     let foldsSearch = StateLocation(false)
     var collapsed: CGFloat { isSearching.current ? 0 : min(max(offset.current, 0), stops.last!) }
@@ -463,7 +468,14 @@ struct NavigationBar: View {
         .environment(\.prominentTint, tintColor)
     }
     @ViewBuilder private var titleView: some View {
-        if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 { title.titleLook(look.title, .headline).lineLimit(1).accessibilityAddTraits(.isHeader) }
+        if let entry = items(.center).first { entry.element.content } else if let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 {
+            let text = title.titleLook(look.title, .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
+            if let menu = bar.titleMenu {
+                Menu { menu } label: {
+                    HStack(spacing: 5) { text; Image(systemName: "chevron.down.circle.fill").font(.system(size: 17)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.secondary).accessibilityHidden(true) }
+                }.tint(Color.primary)
+            } else { text }
+        }
     }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
@@ -512,7 +524,7 @@ struct NavigationBar: View {
 }
 
 /// Bar buttons next to each other on one piece of glass.
-private struct SharedBarGlass: View {
+struct SharedBarGlass: View {
     let children: [ChildView]
     @Environment(\.barButtonSize) private var size
     private var isAtBottom: Bool { size > 44 }
@@ -529,83 +541,9 @@ private struct SharedBarGlass: View {
             .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
     }
 }
-/// The toolbar items at the bottom of a screen. Like Apple's, it stays behind the keyboard.
-private struct BottomBar: View {
-    let bar: StateLocation<BarContent>
-    @Environment(\.usesGlass) private var usesGlass
-    @Environment(\.tintColor) private var tintColor
-    @Environment(\.tabBarEdge) private var tabBarEdge
-    @Environment(\.editing) private var editing
-    private enum Piece { case shared([ChildView]), own(ChildView), space }
-    var body: some View {
-        let content = bar.get(), entries = Array(content.items.filter { $0.placement.side == .bottom }.enumerated())
-        if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
-            ChildrenReader(ForEach(entries, id: \.offset) { _, entry in
-                if !entry.isSpacer { entry.content.environment(\.font, usesGlass ? .body.weight(.medium) : nil) }
-                else if entry.isFlexible { Spacer(minLength: 0) }
-                else { Color.clear.frame(width: 0, height: 0).trait { $0.splitsBarGlass = true } }
-            }.environment(\.stackAxis, .horizontal)) { children in
-                if usesGlass { glass(children) } else { plain(children) }
-            }
-            .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
-            .environment(\.barButtonSize, 48)
-            .imageScale(.large)
-            .transformEnvironment(\.tint) { if usesGlass { $0 = AnyShapeStyle(Color.primary) } }
-            .environment(\.prominentTint, tintColor)
-        }
-    }
-    private func glass(_ children: [ChildView]) -> some View {
-        var pieces: [Piece] = [], run: [ChildView] = []
-        func close() { if !run.isEmpty { pieces.append(.shared(run)); run = [] } }
-        for child in children {
-            if child.traits.isSpacer { close(); pieces.append(.space) }
-            else if child.traits.splitsBarGlass { close() }
-            else if child.traits.drawsOwnGlass { close(); pieces.append(.own(child)) }
-            else { run.append(child) }
-        }
-        close()
-        // What is between two flexible spaces is in the middle of the bar when there is room for that.
-        let parts = pieces.split(omittingEmptySubsequences: false) { if case .space = $0 { true } else { false } }.map(Array.init)
-        return Group {
-            if parts.count == 3 { GlassBarLayout { row(parts[0]); row(parts[2]); row(parts[1]) } } else { row(pieces) }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 48)
-        .padding(.horizontal, tabBarEdge == nil ? 28 : 16)
-        // It reaches into the safe area at the bottom, but stays clear of a tab bar. A list ends 10 points above it.
-        .padding(.top, tabBarEdge == nil ? 10 : 0)
-        .frame(height: tabBarEdge == nil ? 52 : 56, alignment: .top)
-    }
-    private func row(_ pieces: [Piece]) -> some View {
-        HStack(spacing: 12) {
-            ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
-                switch piece {
-                case .shared(let children): SharedBarGlass(children: children)
-                case .own(let child): child
-                case .space: Spacer(minLength: 0)
-                }
-            }
-        }
-    }
-    private func plain(_ children: [ChildView]) -> some View {
-        // Without spaces of its own, the bar spreads its items out and centres a single one.
-        let items = children.filter { !$0.traits.splitsBarGlass }, spreads = !items.contains(where: \.traits.isSpacer)
-        return HStack(spacing: spreads ? 0 : 16) {
-            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                if spreads, index > 0 { Spacer(minLength: 16) }
-                item
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 16)
-        .frame(height: 44)
-        .background(Material.bar)
-        .overlay(alignment: .top) { Divider() }
-    }
-}
 /// The leading buttons, the trailing buttons and the title. The title is centred when there is room for that,
 /// and otherwise follows the leading buttons.
-private struct GlassBarLayout: Layout {
+struct GlassBarLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: CGSize(width: 370, height: 44)) }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 3 else { return }
@@ -1178,13 +1116,15 @@ final class TabBarEdge { let isOverContent = StateLocation(false); nonisolated(u
         if (behavior == .onScrollDown && distance > 1) || (behavior == .onScrollUp && distance < -1) { minimize(true) }
     }
 }
-private struct TabBarBackground: ViewModifier {
+struct TabBarBackground: ViewModifier {
     let edge: TabBarEdge
+    var style: AnyShapeStyle?, visibility = Visibility.automatic
     func body(content: Content) -> some View {
-        let isOver = edge.isOverContent.get()
-        content.background(isOver ? AnyShapeStyle(Material.bar) : AnyShapeStyle(Color.clear)).overlay(alignment: .top) { if isOver { Divider() } }
+        let isOver = visibility == .visible || visibility == .automatic && edge.isOverContent.get()
+        content.background(isOver ? style ?? AnyShapeStyle(Material.bar) : AnyShapeStyle(Color.clear)).overlay(alignment: .top) { if isOver { Divider() } }
     }
 }
+/// The bottom of the safe area for the content above a bar, which goes on under the bar.
 private final class ContentBottomItem: UnaryItem {
     let edge: TabBarEdge
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edge: TabBarEdge) { self.edge = edge; super.init(base, id: id, env: env) }
