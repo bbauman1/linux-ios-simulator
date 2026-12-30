@@ -1,0 +1,337 @@
+{
+ "role": "application",
+ "label": "StatesUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Lists",
+           "value": null,
+           "frame": [
+            0,
+            53.667,
+            393,
+            44
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "Lists",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              177.667,
+              65.333,
+              38,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "scrollView",
+                 "label": null,
+                 "identifier": "text",
+                 "value": "Shopping\nBread\nCheese from the market, the one with herbs that we had on Sunday\nGoat\nSheep\nOlives\nSteps\nBoil the water\nAdd the salt\nWait ten minutes\n",
+                 "frame": [
+                  0,
+                  0,
+                  393,
+                  852
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Shopping",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    5,
+                    105.667,
+                    72.657,
+                    22
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Bread",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    41,
+                    127.667,
+                    44.774,
+                    22.0
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Cheese from the market, the one with herbs that we had on Sunday",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    41,
+                    149.667,
+                    338.033,
+                    44
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Goat",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    77,
+                    193.667,
+                    36.565,
+                    22
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Sheep",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    77,
+                    215.667,
+                    48.477,
+                    22
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Olives",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    41,
+                    237.667,
+                    46.518,
+                    22
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Steps",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    5,
+                    259.667,
+                    43.712,
+                    22
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Boil the water",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    41,
+                    281.667,
+                    103.66,
+                    22
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Add the salt",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    41,
+                    303.667,
+                    90.869,
+                    22
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Wait ten minutes",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    41,
+                    325.667,
+                    127.209,
+                    22
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "scrollIndicator",
+                   "label": "Vertical scroll bar, 1 page",
+                   "identifier": null,
+                   "value": "0%",
+                   "frame": [
+                    360,
+                    97.667,
+                    30,
+                    705
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      387,
+                      541.0,
+                      3,
+                      258.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "scrollIndicator",
+                   "label": "Horizontal scroll bar, 1 page",
+                   "identifier": null,
+                   "value": "0%",
+                   "frame": [
+                    49.333,
+                    819,
+                    294.333,
+                    30
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      52.333,
+                      846,
+                      288.333,
+                      3
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

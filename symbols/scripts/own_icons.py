@@ -40,6 +40,19 @@ def subtract(a, b):
     return combine(a, b, PathOp.DIFFERENCE)
 
 
+class Layered(Path):
+    """A drawing that starts with a front layer, `front` verbs long. The layers must not overlap."""
+    front = 0
+
+
+def layered(front, rest):
+    path = Layered()
+    path.addPath(front)
+    path.front = sum(1 for _ in front)
+    path.addPath(rest)
+    return path
+
+
 def polyline(*points, closed=False):
     path = Path()
     path.moveTo(*points[0])
@@ -479,7 +492,7 @@ def waves3(w, solid):
 def plus_waves(w, solid):
     mark = union(stroke(polyline((60, 104), (60, 152)), 14), stroke(polyline((36, 128), (84, 128)), 14))
     waves = [stroke(arc(Path(), 44, 128, r, r, -a, a), w) for r, a in ((96, 36), (144, 38), (192, 38))]
-    return union(subtract(disc(60, 128, 52), mark), *waves)
+    return layered(subtract(disc(60, 128, 52), mark), union(*waves))
 
 
 def router(w, solid):

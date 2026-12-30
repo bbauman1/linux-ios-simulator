@@ -42,6 +42,17 @@ import Foundation
     public var outline: CGRect?
     public init(size: CGSize, baseline: CGFloat) { (self.size, self.baseline) = (size, baseline) }
 }
+/// The name of a picture or colour, together with the bundle it is in unless that is the app's.
+@_spi(Host) public enum BundledName {
+    static func join(_ name: String, _ bundle: Bundle?) -> String {
+        guard let bundle, bundle != .main else { return name }
+        return name + "\0" + bundle.bundlePath
+    }
+    public static func split(_ joined: String) -> (name: String, folder: String?) {
+        guard let end = joined.firstIndex(of: "\0") else { return (joined, nil) }
+        return (String(joined[..<end]), String(joined[joined.index(after: end)...]))
+    }
+}
 @_spi(Host) public enum ImageSource: Hashable, Sendable {
     case system(SymbolRequest)
     case named(String)
@@ -251,10 +262,10 @@ extension RenderNode {
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
         case .image(.system(let symbol), let drawing):
-            var image = element("image", label: symbol.name)
+            var image = element("image", label: BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
             if let part = drawing.outline { image.frame = [image.frame[0] + image.frame[2] * part.minX, image.frame[1] + image.frame[3] * part.minY, image.frame[2] * part.width, image.frame[3] * part.height] }
             result.insert(image, at: 0)
-        case .image(.named(let name), _): result.insert(element("image", label: name), at: 0)
+        case .image(.named(let name), _): result.insert(element("image", label: BundledName.split(name).name), at: 0)
         case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)
         case .group, .shape, .glass, .image(.pixels, _): break
         }

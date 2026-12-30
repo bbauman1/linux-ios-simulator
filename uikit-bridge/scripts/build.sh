@@ -27,7 +27,7 @@ fi
 cp -ru "${FRAMEWORKS:-/mnt/project-files/frameworks/lib}"/* "$lib/"
 swiftui=${SWIFTUI:-/mnt/project-files/swiftui/lib}
 # ImageResource and ColorResource, and Combine. The folder may have no SwiftUI yet.
-for f in DeveloperToolsSupport.swiftmodule libDeveloperToolsSupport.so Combine.swiftmodule libCombine.so; do [ ! -f "$swiftui/$f" ] || cmp -s "$swiftui/$f" "$lib/$f" || cp "$swiftui/$f" "$lib/"; done
+for f in DeveloperToolsSupport.swiftmodule libDeveloperToolsSupport.so Combine.swiftmodule _CombineNames.swiftmodule libCombine.so; do [ ! -f "$swiftui/$f" ] || cmp -s "$swiftui/$f" "$lib/$f" || cp "$swiftui/$f" "$lib/"; done
 
 export PATH=$swift/bin:$PATH
 cmake -S "$here" -B "$build/objc" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \

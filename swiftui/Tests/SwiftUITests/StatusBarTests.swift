@@ -2,6 +2,11 @@ import Testing
 @_spi(Host) @testable import SwiftUI
 
 @MainActor @Suite struct StatusBarTests {
+    @Test func appsCanHideTheHomeIndicator() {
+        let h = phone(Text("a").persistentSystemOverlays(.hidden)), plain = phone(Text("a"))
+        _ = (h.render(), plain.render())
+        #expect(h.statusBar.hidesHomeIndicator && !plain.statusBar.hidesHomeIndicator)
+    }
     @Test func appsHideTheStatusBar() {
         struct Page: View {
             @State private var isHidden = false
