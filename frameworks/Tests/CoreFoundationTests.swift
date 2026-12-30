@@ -205,8 +205,8 @@ nonisolated(unsafe) private var fired = 0, released = 0, seen: [String] = [], to
     seen = []
     let me = UnsafeRawPointer(bitPattern: 1), center = CFNotificationCenterGetDarwinNotifyCenter()!
     CFNotificationCenterAddObserver(center, me, { _, observer, name, _, info in seen.append("\(name!.rawValue) \(Int(bitPattern: observer)) \(info == nil)") }, "com.example.ping" as NSString, nil, .deliverImmediately)
-    CFNotificationCenterPostNotification(center, .init("com.example.ping" as NSString), nil, ["a": 1] as NSDictionary, true); same(seen, ["com.example.ping 1 true"], "Darwin notification")
-    CFNotificationCenterRemoveObserver(center, me, .init("com.example.ping" as NSString), nil); CFNotificationCenterPostNotification(center, .init("com.example.ping" as NSString), nil, nil, true); same(seen.count, 1, "removed")
+    CFNotificationCenterPostNotification(center, .init("com.example.ping" as NSString), nil, ["a": 1] as NSDictionary, true); same(seen, [], "not at once"); CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 0.05, false); same(seen, ["com.example.ping 1 true"], "Darwin notification")
+    CFNotificationCenterRemoveObserver(center, me, .init("com.example.ping" as NSString), nil); CFNotificationCenterPostNotification(center, .init("com.example.ping" as NSString), nil, nil, true); CFRunLoopRunInMode(CFRunLoopMode.defaultMode, 0.05, false); same(seen.count, 1, "removed")
     let local = CFNotificationCenterGetLocalCenter()!
     CFNotificationCenterAddObserver(local, me, { _, _, name, _, info in seen.append("\(info?["a"] ?? "-")") }, "local" as NSString, nil, .deliverImmediately)
     NotificationCenter.default.post(name: .init("local"), object: nil, userInfo: ["a": 5]); same(seen.last, "5", "from NotificationCenter"); CFNotificationCenterRemoveEveryObserver(local, me)
