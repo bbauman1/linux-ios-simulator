@@ -42,7 +42,7 @@ def pdf(): return cmap('CPDF')   # build-uikit.sh makes the library.
 def simd():
     os.makedirs(tmp + '/simd-float', exist_ok=True); s = open(f'{fw}/Sources/simd/Double.swift').read()
     for a, b in (('Double', 'Float'), ('double', 'float'), ('simd_quatd', 'simd_quatf')): s = s.replace(a, b)
-    open(tmp + '/simd-float/Float.swift', 'w').write(s); return [tmp + '/simd-float/Float.swift']
+    open(tmp + '/simd-float/Float.swift', 'w').write(s); modules('simd'); return ['-import-underlying-module', tmp + '/simd-float/Float.swift']
 def box2d(): b = script('box2d'); return ['-I', b + '/CBox2D', '-L', b, '-lCBox2D', '-Xlinker', '--exclude-libs=ALL']
 def bullet():
     b = script('bullet'); subprocess.run(['clang++', '-std=c++17', '-O2', '-DNDEBUG', '-fPIC', '-fvisibility=hidden', '-w', '-I', b + '/src/src', '-c',
@@ -58,13 +58,19 @@ def system():   # Apple's own package, with a script that builds it. It puts eve
         if n.endswith('.so'): shutil.copy(f'{d}/{n}', out + '/lib/')
         elif os.path.isdir(f'{d}/{n}'): shutil.copytree(f'{d}/{n}', f'{inc}/{n}', dirs_exist_ok=True)
         else: shutil.copy(f'{d}/{n}', inc)
+def metal():   # draws with the engine that Objective-C apps use too.
+    modules('Metal'); o = f'{fw}/../objc-frameworks/src'
+    ps = [subprocess.Popen(['clang++', '-std=c++17', '-O2', '-fPIC', '-fvisibility=hidden', *w, '-c', f'{o}/{f}.cpp', '-o', f'{tmp}/{f}.o']) for f, w in (
+        ('MetalDraw', ['-fblocks', '-ffast-math', '-I', inc, '-I', E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep') + '/include']), ('MetalBlocks', ['-fsigned-char', '-Wno-unused-function']))]
+    if any([p.wait() for p in ps]): raise RuntimeError('the engine of Metal did not compile')
+    return ['-import-underlying-module', *cmap('CMetal'), f'{tmp}/MetalDraw.o', f'{tmp}/MetalBlocks.o', '-lstdc++', '-ldl', '-lm']
 def mapdata(): return [*cmap('_MapData'), cobject('mapdata', '_MapData/data.S', '-Wno-unused-command-line-argument', '-I', fw + '/Sources/_MapData'), '-lz']
 def sameas(n):
     def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]
     return f
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'simd': simd,
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'simd': simd, 'Metal': metal,
            'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'), 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
