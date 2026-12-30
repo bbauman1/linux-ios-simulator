@@ -41,6 +41,13 @@
    "sha": "8270035f8f3ad27f817bec14b6d341f0fbb6e319",
    "title": "Styles for forms, custom scroll targets, swiping back, sections in grids, badges in rows",
    "since": 1798634298.9715528
+  },
+  {
+   "pr": 394,
+   "branch": "telegram/rows",
+   "sha": "18a1fbc324abacf7cfa4460d95b620bafd82c313",
+   "title": "Draw stretched and in-between pictures row by row, and scroll by whole pixels",
+   "since": 1798634384.3843257
   }
  ],
  "refused": {},
