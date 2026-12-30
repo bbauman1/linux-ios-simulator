@@ -20,6 +20,13 @@
    "sha": "74b99509aba1c5bc30903544150d1e62c9fb58d1",
    "title": "Let gestures work together, and add text selections and more shapes",
    "since": 1798606342.991371
+  },
+  {
+   "pr": 254,
+   "branch": "rendering/engine",
+   "sha": "e8f20c65a9adfc1bbc8d3e954f96f6e8ab718875",
+   "title": "Draw system materials on several cores",
+   "since": 1798606359.2833037
   }
  ],
  "refused": {},
