@@ -6,6 +6,5 @@ import CoreMedia
 extension NSNotification.Name {
 }
 
-public typealias AVAssetImageGeneratorCompletionHandler = (CMTime, CGImage?, CMTime, AVAssetImageGenerator.Result, (any Error)?) -> Void
 public typealias AVAudioPlayerNodeCompletionHandler = (AVAudioPlayerNodeCompletionCallbackType) -> Void
 extension AVSpeechSynthesizer { public typealias MarkerCallback = ([AVSpeechSynthesisMarker]) -> Void }

@@ -227,7 +227,7 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
     var all = try Data(contentsOf: fileURL); let told = Self.kept(fileURL)
     // The usual kinds of WAVE are read as they are.
     if all.prefix(4) != Data("RIFF".utf8) || told.map({ $0.mFormatID != kAudioFormatLinearPCM || ![16, 32, 64].contains($0.mBitsPerChannel) }) ?? false, let (p, out) = Media.start("ffmpeg", ["-v", "error"] + Media.source(fileURL) + ["-vn", "-f", "wav", "-c:a", "pcm_f32le", "-"]) {  // MP3, AAC, AIFF and others
-      all = out.readDataToEndOfFile(); p.waitUntilExit()
+      all = out.readDataToEndOfFile(); p.finish()
     }
     guard all.count > 12, all.prefix(4) == Data("RIFF".utf8), all[8..<12] == Data("WAVE".utf8) else { throw Self.bad() }
     func number(_ at: Int, _ bytes: Int) -> Int { (0..<bytes).reduce(0) { $0 | Int(all[at + $1]) << (8 * $1) } }
@@ -294,7 +294,7 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
     guard !over else { return }; over = true
     guard writes, let codec, let ffmpeg = Media.tool("ffmpeg") else { return }
     let rest = Process(), pipe = Pipe(); rest.executableURL = URL(fileURLWithPath: ffmpeg); rest.arguments = ["-v", "error", "-y", "-f", "wav", "-i", "-"] + codec + [url.path]; rest.standardInput = pipe; rest.standardOutput = FileHandle.nullDevice; rest.standardError = FileHandle.nullDevice
-    guard (try? rest.run()) != nil else { return }; try? pipe.fileHandleForWriting.write(contentsOf: wave); try? pipe.fileHandleForWriting.close(); rest.waitUntilExit()
+    guard (try? rest.run()) != nil else { return }; try? pipe.fileHandleForWriting.write(contentsOf: wave); try? pipe.fileHandleForWriting.close(); rest.finish()
   }
   deinit { close() }
   private func save() throws { try (codec == nil ? wave : Data()).write(to: url) }

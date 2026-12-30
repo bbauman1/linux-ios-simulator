@@ -1712,10 +1712,6 @@ extension AVCaptureSession {
   public func removeConnection(_ a: AVCaptureConnection) { _idle() }
   public func runDeferredStartWhenNeeded() { _idle() }
   public func setDeferredStartDelegate(_ a: (any AVCaptureSessionDeferredStartDelegate)?, deferredStartDelegateCallbackQueue: DispatchQueue? = nil) { _idle() }
-  public func canAddControl(_ a: AVCaptureControl) -> Bool { _idle(); return false }
-  public func addControl(_ a: AVCaptureControl) { _idle() }
-  public func removeControl(_ a: AVCaptureControl) { _idle() }
-  public func setControlsDelegate(_ a: (any AVCaptureSessionControlsDelegate)?, queue: DispatchQueue? = nil) { _idle() }
 }
 extension AVCaptureSession.Preset {
 }
@@ -1733,12 +1729,6 @@ extension AVCaptureSessionDeferredStartDelegate {
   public func sessionDidRunDeferredStart(_ a: AVCaptureSession) {  }
   public func sessionWillRunDeferredStart(_ a: AVCaptureSession) {  }
 }
-public protocol AVCaptureSessionControlsDelegate: NSObjectProtocol {
-  func sessionControlsDidBecomeActive(_ a: AVCaptureSession)
-  func sessionControlsWillEnterFullscreenAppearance(_ a: AVCaptureSession)
-  func sessionControlsWillExitFullscreenAppearance(_ a: AVCaptureSession)
-  func sessionControlsDidBecomeInactive(_ a: AVCaptureSession)
-}
 extension AVCaptureSessionControlsDelegate {
   public func sessionControlsDidBecomeActive(_ a: AVCaptureSession) {  }
   public func sessionControlsWillEnterFullscreenAppearance(_ a: AVCaptureSession) {  }
@@ -1752,16 +1742,6 @@ extension AVCaptureSession { public enum InterruptionReason: Int, Sendable {
   case videoDeviceNotAvailableWithMultipleForegroundApps = 4
   case videoDeviceNotAvailableDueToSystemPressure = 5
   case sensitiveContentMitigationActivated = 6
-} }
-extension AVCaptureInput { open class Port: NSObject, @unchecked Sendable {
-  open var isEnabled: Bool = false
-  private var _mediaType: AVMediaType?; open var mediaType: AVMediaType { get { _mediaType ?? _missing() } set { _mediaType = newValue } }
-  open var formatDescription: CMFormatDescription? = nil
-  open var sourceDeviceType: AVCaptureDevice.DeviceType? = nil
-  open var sourceDevicePosition: AVCaptureDevice.Position = .front
-  open var clock: CMClock? = nil
-  public static var formatDescriptionDidChangeNotification: NSNotification.Name { Notification.Name("AVCaptureInputFormatDescriptionDidChangeNotification") }
-  private var _input: AVCaptureInput?; open var input: AVCaptureInput { get { if let it = _input { return it }; let it: AVCaptureInput = AVCaptureInput(); _input = it; return it } set { _input = newValue } }
 } }
 extension AVCaptureOutput {
   public func transformedMetadataObject(for a: AVMetadataObject, connection: AVCaptureConnection) -> AVMetadataObject? { _idle(); return nil }
@@ -1777,47 +1757,15 @@ public enum AVVideoFieldMode: Int, Sendable {
 extension AVCaptureDevice {
   public static var wasConnectedNotification: NSNotification.Name { Notification.Name("AVCaptureDeviceWasConnectedNotification") }
   public static var wasDisconnectedNotification: NSNotification.Name { Notification.Name("AVCaptureDeviceWasDisconnectedNotification") }
-  public static var subjectAreaDidChangeNotification: NSNotification.Name { Notification.Name("AVCaptureDeviceSubjectAreaDidChangeNotification") }
-  public static var currentLensPosition: Float { 0 }
-  public static var currentExposureTargetBias: Float { 0 }
-  public static var currentExposureDuration: CMTime { .invalid }
-  public static var currentISO: Float { 0 }
-  public static var autoExposureDuration: CMTime { .invalid }
-  public static var autoISO: Float { 0 }
   public static var autoLensAperture: Float { 0 }
-  public static var currentLensAperture: Float { 0 }
-  public static var currentWhiteBalanceGains: AVCaptureDevice.WhiteBalanceGains { AVCaptureDevice.WhiteBalanceGains() }
-  public static var maxAvailableTorchLevel: Float { 0 }
-  public static var reactionEffectsEnabled: Bool { false }
-  public static var reactionEffectGesturesEnabled: Bool { false }
-  public static var isCenterStageEnabled: Bool { false }
-  public static var centerStageControlMode: AVCaptureDevice.CenterStageControlMode { .user }
-  public static var isStudioLightEnabled: Bool { false }
-  public static var isPortraitEffectEnabled: Bool { false }
-  public static var activeMicrophoneMode: AVCaptureDevice.MicrophoneMode { .standard }
-  public static var preferredMicrophoneMode: AVCaptureDevice.MicrophoneMode { .standard }
-  public static var isBackgroundReplacementEnabled: Bool { false }
   public static var isEdgeLightActive: Bool { false }
   public static var isEdgeLightEnabled: Bool { false }
   public static func devices() -> [AVCaptureDevice] { _idle(); return [] }
-  public func supportsSessionPreset(_ a: AVCaptureSession.Preset) -> Bool { _idle(); return false }
   public func defaultRectForFocusPoint(ofInterest: CGPoint) -> CGRect { _idle(); return .zero }
   public func defaultRectForExposurePoint(ofInterest: CGPoint) -> CGRect { _idle(); return .zero }
-  public func isWhiteBalanceModeSupported(_ a: AVCaptureDevice.WhiteBalanceMode) -> Bool { _idle(); return false }
-  public func chromaticityValues(for a: AVCaptureDevice.WhiteBalanceGains) -> AVCaptureDevice.WhiteBalanceChromaticityValues { _idle(); return AVCaptureDevice.WhiteBalanceChromaticityValues() }
-  public func temperatureAndTintValues(for a: AVCaptureDevice.WhiteBalanceGains) -> AVCaptureDevice.WhiteBalanceTemperatureAndTintValues { _idle(); return AVCaptureDevice.WhiteBalanceTemperatureAndTintValues() }
-  public func deviceWhiteBalanceGains(for a: AVCaptureDevice.WhiteBalanceChromaticityValues) -> AVCaptureDevice.WhiteBalanceGains { _idle(); return AVCaptureDevice.WhiteBalanceGains() }
-  public func deviceWhiteBalanceGains(for a: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues) -> AVCaptureDevice.WhiteBalanceGains { _idle(); return AVCaptureDevice.WhiteBalanceGains() }
-  public func isFlashModeSupported(_ a: AVCaptureDevice.FlashMode) -> Bool { _idle(); return false }
-  public func setTorchModeOn(level: Float) throws { throw _unavailable() }
-  public func ramp(toVideoZoomFactor: CGFloat, withRate: Float) { _idle() }
-  public func cancelVideoZoomRamp() { _idle() }
   public func setCinematicVideoFixedFocus(at: CGPoint, focusMode: AVCaptureDevice.CinematicVideoFocusMode) { _idle() }
   public func setCinematicVideoTrackingFocus(at: CGPoint, focusMode: AVCaptureDevice.CinematicVideoFocusMode) { _idle() }
   public func setCinematicVideoTrackingFocus(detectedObjectID: Int, focusMode: AVCaptureDevice.CinematicVideoFocusMode) { _idle() }
-  public func performEffect(for a: AVCaptureReactionType) { _idle() }
-  public static func showSystemUserInterface(_ a: AVCaptureDevice.SystemUserInterface) { _idle() }
-  public func setPrimaryConstituentDeviceSwitchingBehavior(_ a: AVCaptureDevice.PrimaryConstituentDeviceSwitchingBehavior, restrictedSwitchingBehaviorConditions: AVCaptureDevice.PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions) { _idle() }
   public static func extrinsicMatrix(from: AVCaptureDevice, to: AVCaptureDevice) -> Data? { _idle(); return nil }
   public func setCameraLensSmudgeDetectionEnabled(_ a: Bool, detectionInterval: CMTime) { _idle() }
   public func setPrimaryConstituentDeviceSwitchingBehaviorLockedWith(_ a: AVCaptureDevice) { _idle() }
@@ -1826,37 +1774,10 @@ extension AVCaptureDevice.DiscoverySession {
 }
 extension AVCaptureDevice.DeviceType {
 }
-extension AVCaptureDevice { open class RotationCoordinator: NSObject, @unchecked Sendable {
-  open var videoRotationAngleForHorizonLevelCapture: CGFloat = 0
-  open var videoRotationAngleForHorizonLevelPreview: CGFloat = 0
-  open var device: AVCaptureDevice? = nil
-  open func videoRotationAngleRelative(toDeviceOrientation: AVCaptureVideoOrientation) -> CGFloat { _idle(); return 0 }
-} }
 extension AVCaptureDevice.Format {
-  public func isVideoStabilizationModeSupported(_ a: AVCaptureVideoStabilizationMode) -> Bool { _idle(); return false }
   public func videoFieldOfView(for a: AVCaptureDevice.AspectRatio, geometricDistortionCorrected: Bool) -> Float { _idle(); return 0 }
   public func supportsExposureModeCustom(lensAperture: Float, duration: CMTime, iso: Float) -> Bool { _idle(); return false }
 }
-public enum AVCaptureVideoStabilizationMode: Int, Sendable {
-  case off = 0
-  case standard = 1
-  case cinematic = 2
-  case cinematicExtended = 3
-  case previewOptimized = 4
-  case cinematicExtendedEnhanced = 5
-  case auto = -1
-  case lowLatency = 6
-}
-extension AVCaptureDevice.Format { public enum AutoFocusSystem: Int, Sendable {
-  case none = 0
-  case contrastDetection = 1
-  case phaseDetection = 2
-} }
-extension AVCaptureDevice { public enum AutoFocusRangeRestriction: Int, Sendable {
-  case none = 0
-  case near = 1
-  case far = 2
-} }
 public struct AVCaptureDeviceExposureSignal: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
@@ -1865,38 +1786,6 @@ public struct AVCaptureDeviceExposureSignal: RawRepresentable, Hashable, @unchec
   public static let groupPhoto = AVCaptureDeviceExposureSignal(rawValue: "AVCaptureDeviceExposureSignalGroupPhoto")
   public static let starburst = AVCaptureDeviceExposureSignal(rawValue: "AVCaptureDeviceExposureSignalStarburst")
   public static let subjectMotion = AVCaptureDeviceExposureSignal(rawValue: "AVCaptureDeviceExposureSignalSubjectMotion")
-}
-extension AVCaptureDevice { public struct WhiteBalanceGains: @unchecked Sendable {
-  public var blueGain: Float = 0
-  public var greenGain: Float = 0
-  public var redGain: Float = 0
-  public init() {  }
-  public init(redGain: Float, greenGain: Float, blueGain: Float) { self.redGain = redGain; self.greenGain = greenGain; self.blueGain = blueGain }
-} }
-extension AVCaptureDevice { public struct WhiteBalanceChromaticityValues: @unchecked Sendable {
-  public var x: Float = 0
-  public var y: Float = 0
-  public init() {  }
-  public init(x: Float, y: Float) { self.x = x; self.y = y }
-} }
-extension AVCaptureDevice { public struct WhiteBalanceTemperatureAndTintValues: @unchecked Sendable {
-  private var _which = ""
-  public static var cloudy: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues { var it = WhiteBalanceTemperatureAndTintValues(); it._which = "cloudy"; return it }
-  public static var daylight: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues { var it = WhiteBalanceTemperatureAndTintValues(); it._which = "daylight"; return it }
-  public static var fluorescent: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues { var it = WhiteBalanceTemperatureAndTintValues(); it._which = "fluorescent"; return it }
-  public static var shadow: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues { var it = WhiteBalanceTemperatureAndTintValues(); it._which = "shadow"; return it }
-  public static var tungsten: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues { var it = WhiteBalanceTemperatureAndTintValues(); it._which = "tungsten"; return it }
-  public var temperature: Float = 0
-  public var tint: Float = 0
-  public init() {  }
-  public init(temperature: Float, tint: Float) { self.temperature = temperature; self.tint = tint }
-} }
-public enum AVCaptureColorSpace: Int, Sendable {
-  case sRGB = 0
-  case P3_D65 = 1
-  case HLG_BT2020 = 2
-  case appleLog = 3
-  case appleLog2 = 4
 }
 extension AVCaptureDevice { public enum CinematicVideoFocusMode: Int, Sendable {
   case none = 0
@@ -1940,68 +1829,6 @@ open class AVCaptureReactionEffectState: NSObject, @unchecked Sendable {
   open var startTime: CMTime = .invalid
   open var endTime: CMTime = .invalid
 }
-public struct AVCaptureReactionType: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: String
-  public init(rawValue: String) { self.rawValue = rawValue }
-  public static let balloons = AVCaptureReactionType(rawValue: "ReactionBalloons")
-  public static let confetti = AVCaptureReactionType(rawValue: "ReactionConfetti")
-  public static let fireworks = AVCaptureReactionType(rawValue: "ReactionFireworks")
-  public static let heart = AVCaptureReactionType(rawValue: "ReactionHeart")
-  public static let lasers = AVCaptureReactionType(rawValue: "ReactionLasers")
-  public static let rain = AVCaptureReactionType(rawValue: "ReactionRain")
-  public static let thumbsUp = AVCaptureReactionType(rawValue: "ReactionThumbsUp")
-  public static let thumbsDown = AVCaptureReactionType(rawValue: "ReactionThumbsDown")
-  public var systemImageName: String { "" }
-}
-extension AVCaptureDevice { public enum CenterStageControlMode: Int, Sendable {
-  case user = 0
-  case app = 1
-  case cooperative = 2
-} }
-extension AVCaptureDevice { public enum MicrophoneMode: Int, Sendable {
-  case standard = 0
-  case wideSpectrum = 1
-  case voiceIsolation = 2
-} }
-extension AVCaptureDevice { public enum SystemUserInterface: Int, Sendable {
-  case videoEffects = 1
-  case microphoneModes = 2
-} }
-extension AVCaptureDevice { open class SystemPressureState: NSObject, @unchecked Sendable {
-  private var _level: AVCaptureDevice.SystemPressureState.Level?; open var level: AVCaptureDevice.SystemPressureState.Level { get { _level ?? _missing() } set { _level = newValue } }
-  open var factors: AVCaptureDevice.SystemPressureState.Factors = []
-} }
-extension AVCaptureDevice.SystemPressureState { public struct Level: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: String
-  public init(rawValue: String) { self.rawValue = rawValue }
-  public static let nominal = Level(rawValue: "AVCaptureSystemPressureLevelNominal")
-  public static let fair = Level(rawValue: "AVCaptureSystemPressureLevelFair")
-  public static let serious = Level(rawValue: "AVCaptureSystemPressureLevelSerious")
-  public static let critical = Level(rawValue: "AVCaptureSystemPressureLevelCritical")
-  public static let shutdown = Level(rawValue: "AVCaptureSystemPressureLevelShutdown")
-} }
-extension AVCaptureDevice.SystemPressureState { public struct Factors: OptionSet, @unchecked Sendable {
-  public let rawValue: UInt
-  public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let systemTemperature = Factors(rawValue: 1 << 0)
-  public static let peakPower = Factors(rawValue: 1 << 1)
-  public static let depthModuleTemperature = Factors(rawValue: 1 << 2)
-  public static let cameraTemperature = Factors(rawValue: 1 << 3)
-  public static let batteryStress = Factors(rawValue: 1 << 4)
-} }
-extension AVCaptureDevice { public enum PrimaryConstituentDeviceSwitchingBehavior: Int, Sendable {
-  case unsupported = 0
-  case auto = 1
-  case restricted = 2
-  case locked = 3
-} }
-extension AVCaptureDevice { public struct PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions: OptionSet, @unchecked Sendable {
-  public let rawValue: UInt
-  public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let exposureModeChanged = PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions(rawValue: 1 << 0)
-  public static let focusModeChanged = PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions(rawValue: 1 << 1)
-  public static let videoZoomChanged = PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions(rawValue: 1 << 2)
-} }
 extension AVCaptureDevice { public enum TransportControlsPlaybackMode: Int, Sendable {
   case notPlaying
   case playing
@@ -2065,9 +1892,6 @@ open class AVExternalStorageDeviceDiscoverySession: NSObject, @unchecked Sendabl
   open var externalStorageDevices: [AVExternalStorageDevice] = []
 }
 extension AVCaptureVideoPreviewLayer {
-  public convenience init(sessionWithNoConnection: AVCaptureSession) { self.init() }
-  public func setSessionWithNoConnection(_ a: AVCaptureSession) { _idle() }
-  public func layerRectConverted(fromMetadataOutputRect: CGRect) -> CGRect { _idle(); return .zero }
 }
 open class AVCaptureAudioPreviewOutput: AVCaptureOutput, @unchecked Sendable {
   open var volume: Float = 0
@@ -2079,44 +1903,6 @@ extension AVCaptureDeskViewApplication { open class LaunchConfiguration: NSObjec
   open var mainWindowFrame: CGRect = .zero
   open var requiresSetUpModeCompletion: Bool = false
 } }
-open class AVCaptureControl: NSObject, @unchecked Sendable {
-  open var isEnabled: Bool = false
-}
-open class AVCaptureSystemZoomSlider: AVCaptureControl, @unchecked Sendable {
-  public convenience init(device: AVCaptureDevice) { self.init() }
-  public convenience init(device: AVCaptureDevice, action: @escaping (CGFloat) -> Void) { self.init() }
-}
-open class AVCaptureSystemExposureBiasSlider: AVCaptureControl, @unchecked Sendable {
-  public convenience init(device: AVCaptureDevice) { self.init() }
-  public convenience init(device: AVCaptureDevice, action: @escaping (Float) -> Void) { self.init() }
-}
-open class AVCaptureSlider: AVCaptureControl, @unchecked Sendable {
-  open var value: Float = 0
-  open var prominentValues: [Float] = []
-  open var localizedValueFormat: String? = nil
-  open var accessibilityIdentifier: String? = nil
-  open var symbolName: String = ""
-  open var localizedTitle: String = ""
-  public convenience init(_ a: String, symbolName: String, in c: ClosedRange<Float>) { self.init(); self.symbolName = symbolName }
-  public convenience init(_ a: String, symbolName: String, in c: ClosedRange<Float>, step: Float) { self.init(); self.symbolName = symbolName }
-  public convenience init(_ a: String, symbolName: String, values: [Float]) { self.init(); self.symbolName = symbolName }
-  open func setActionQueue(_ a: DispatchQueue, action: @escaping (Float) -> ()) { _idle() }
-}
-open class AVCaptureIndexPicker: AVCaptureControl, @unchecked Sendable {
-  open var selectedIndex: Int = 0
-  open var numberOfIndexes: Int = 0
-  open var accessibilityIdentifier: String? = nil
-  open var symbolName: String = ""
-  open var localizedTitle: String = ""
-  open var localizedIndexTitles: [String] = []
-  public convenience init(_ a: String, symbolName: String, numberOfIndexes: Int) { self.init(); self.symbolName = symbolName; self.numberOfIndexes = numberOfIndexes }
-  public convenience init(_ a: String, symbolName: String, numberOfIndexes: Int, localizedTitleTransform: @escaping (Int) -> String) { self.init(); self.symbolName = symbolName; self.numberOfIndexes = numberOfIndexes }
-  public convenience init(_ a: String, symbolName: String, localizedIndexTitles: [String]) { self.init(); self.symbolName = symbolName; self.localizedIndexTitles = localizedIndexTitles }
-  public convenience init(localizedTitle: String, symbolName: String, localizedIndexTitles: [String]) { self.init(); self.localizedTitle = localizedTitle; self.symbolName = symbolName; self.localizedIndexTitles = localizedIndexTitles }
-  public convenience init(localizedTitle: String, symbolName: String, numberOfIndexes: Int) { self.init(); self.localizedTitle = localizedTitle; self.symbolName = symbolName; self.numberOfIndexes = numberOfIndexes }
-  public convenience init(localizedTitle: String, symbolName: String, numberOfIndexes: Int, localizedTitleTransform: @escaping (Int) -> String) { self.init(); self.localizedTitle = localizedTitle; self.symbolName = symbolName; self.numberOfIndexes = numberOfIndexes }
-  open func setActionQueue(_ a: DispatchQueue, action: @escaping (Int) -> ()) { _idle() }
-}
 open class AVCaptureExternalDisplayConfiguration: NSObject, @unchecked Sendable {
   open var bypassColorSpaceConversion: Bool = false
   private var _preferredResolution: CMVideoDimensions?; open var preferredResolution: CMVideoDimensions { get { _preferredResolution ?? _missing() } set { _preferredResolution = newValue } }
@@ -2235,7 +2021,6 @@ extension AVProVideoStorage { public struct BusyReason: RawRepresentable, Hashab
 } }
 extension AVCapturePhoto {
   public func fileDataRepresentation(with: any AVCapturePhotoFileDataRepresentationCustomizer) -> Data? { _idle(); return nil }
-  public func previewCGImageRepresentation() -> CGImage? { _idle(); return nil }
   public func fileDataRepresentation(withReplacementMetadata: [String : Any]? = nil, replacementEmbeddedThumbnailPhotoFormat: [String : Any]? = nil, replacementEmbeddedThumbnailPixelBuffer: CVPixelBuffer? = nil, replacementDepthData: AVDepthData? = nil) -> Data? { _idle(); return nil }
   public func semanticSegmentationMatte(for a: AVSemanticSegmentationMatte.MatteType) -> AVSemanticSegmentationMatte? { _idle(); return nil }
 }
@@ -2258,46 +2043,18 @@ extension AVCapturePhotoFileDataRepresentationCustomizer {
 open class AVCaptureDeferredPhotoProxy: AVCapturePhoto, @unchecked Sendable {
 }
 extension AVCapturePhotoOutput {
-  public func supportedPhotoPixelFormatTypes(for a: AVFileType) -> [OSType] { _idle(); return [] }
   public func supportedRawPhotoPixelFormatTypes(for a: AVFileType) -> [OSType] { _idle(); return [] }
-  public static func isAppleProRAWPixelFormat(_ a: OSType) -> Bool { _idle(); return false }
-  public static func isBayerRAWPixelFormat(_ a: OSType) -> Bool { _idle(); return false }
-  public func supportedPhotoCodecTypes(for a: AVFileType) -> [AVVideoCodecType] { _idle(); return [] }
   public static func jpegPhotoDataRepresentation(forJPEGSampleBuffer: CMSampleBuffer, previewPhotoSampleBuffer: CMSampleBuffer? = nil) -> Data? { _idle(); return nil }
   public static func dngPhotoDataRepresentation(forRawSampleBuffer: CMSampleBuffer, previewPhotoSampleBuffer: CMSampleBuffer? = nil) -> Data? { _idle(); return nil }
   public func supportedRawPhotoCodecTypes(forRawPhotoPixelFormatType: OSType, fileType: AVFileType) -> [AVVideoCodecType] { _idle(); return [] }
 }
-extension AVCapturePhotoOutput { public enum CaptureReadiness: Int, Sendable {
-  case sessionNotRunning = 0
-  case notReadyMomentarily = 2
-  case notReadyWaitingForCapture = 3
-  case notReadyWaitingForProcessing = 4
-  case ready = 1
-} }
-extension AVCapturePhotoOutput { public enum QualityPrioritization: Int, Sendable {
-  case speed = 1
-  case quality = 3
-  case balanced = 2
-} }
 extension AVCapturePhotoCaptureDelegate {
   public func photoOutput(_ a: AVCapturePhotoOutput, didFinishRecordingLivePhotoMovieForEventualFileAt: URL, resolvedSettings: AVCaptureResolvedPhotoSettings) {  }
   public func photoOutput(_ a: AVCapturePhotoOutput, didFinishProcessingLivePhotoToMovieFileAt: URL, duration: CMTime, photoDisplayTime: CMTime, resolvedSettings: AVCaptureResolvedPhotoSettings, error: (any Error)?) {  }
   public func photoOutput(_ a: AVCapturePhotoOutput, didFinishCapturingDeferredPhotoProxy: AVCaptureDeferredPhotoProxy?, error: (any Error)?) {  }
-  public func photoOutput(_ a: AVCapturePhotoOutput, didFinishProcessingPhoto: CMSampleBuffer?, previewPhoto: CMSampleBuffer?, resolvedSettings: AVCaptureResolvedPhotoSettings, bracketSettings: AVCaptureBracketedStillImageSettings?, error: (any Error)?) {  }
   public func photoOutput(_ a: AVCapturePhotoOutput, didFinishProcessingRawPhoto: CMSampleBuffer?, previewPhoto: CMSampleBuffer?, resolvedSettings: AVCaptureResolvedPhotoSettings, bracketSettings: AVCaptureBracketedStillImageSettings?, error: (any Error)?) {  }
 }
-open class AVCapturePhotoOutputReadinessCoordinator: NSObject, @unchecked Sendable {
-  open weak var delegate: (any AVCapturePhotoOutputReadinessCoordinatorDelegate)? = nil
-  open var captureReadiness: AVCapturePhotoOutput.CaptureReadiness = .sessionNotRunning
-  public convenience init(photoOutput: AVCapturePhotoOutput) { self.init() }
-  open func startTrackingCaptureRequest(using: AVCapturePhotoSettings) { _idle() }
-  open func stopTrackingCaptureRequest(using: Int64) { _idle() }
-}
-public protocol AVCapturePhotoOutputReadinessCoordinatorDelegate: NSObjectProtocol {
-  func readinessCoordinator(_ a: AVCapturePhotoOutputReadinessCoordinator, captureReadinessDidChange: AVCapturePhotoOutput.CaptureReadiness)
-}
 extension AVCapturePhotoOutputReadinessCoordinatorDelegate {
-  public func readinessCoordinator(_ a: AVCapturePhotoOutputReadinessCoordinator, captureReadinessDidChange: AVCapturePhotoOutput.CaptureReadiness) {  }
 }
 open class AVCaptureStillImageOutput: AVCaptureOutput, @unchecked Sendable {
   open var isCapturingStillImage: Bool = false
@@ -2323,15 +2080,7 @@ open class AVCaptureStillImageOutput: AVCaptureOutput, @unchecked Sendable {
 }
 extension AVCapturePhotoSettings {
   public convenience init(rawPixelFormatType: OSType) { self.init() }
-  public convenience init(rawPixelFormatType: OSType, processedFormat: [String : Any]? = nil) { self.init() }
-  public convenience init(from: AVCapturePhotoSettings) { self.init() }
   public convenience init(fromPhotoSettings: AVCapturePhotoSettings) { self.init() }
-}
-open class AVCapturePhotoBracketSettings: AVCapturePhotoSettings, @unchecked Sendable {
-  open var bracketedSettings: [AVCaptureBracketedStillImageSettings] = []
-  open var isLensStabilizationEnabled: Bool = false
-  public convenience init(rawPixelFormatType: OSType, rawFileType: AVFileType? = nil, processedFormat: [String : Any]? = nil, processedFileType: AVFileType? = nil, bracketedSettings: [AVCaptureBracketedStillImageSettings]) { self.init(); self.bracketedSettings = bracketedSettings }
-  public convenience init(rawPixelFormatType: OSType, processedFormat: [String : Any]? = nil, bracketedSettings: [AVCaptureBracketedStillImageSettings]) { self.init(); self.bracketedSettings = bracketedSettings }
 }
 extension AVCaptureResolvedPhotoSettings {
   public func dimensionsForSemanticSegmentationMatte(ofType: AVSemanticSegmentationMatte.MatteType) -> CMVideoDimensions { _missing("dimensionsForSemanticSegmentationMatte") }

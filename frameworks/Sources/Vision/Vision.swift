@@ -336,7 +336,7 @@ public struct VNBarcodeSymbology: RawRepresentable, Hashable, Sendable {
 }
 open class VNBarcodeObservation: VNRectangleObservation, @unchecked Sendable {
   private let code: _QRCode, extent: CGRect
-  init(_ code: _QRCode, in extent: CGRect) {
+  public init(_ code: _QRCode, in extent: CGRect) {
     self.code = code; self.extent = extent
     super.init(_box: CGRect(x: (code.bounds.minX - extent.minX) / extent.width, y: (code.bounds.minY - extent.minY) / extent.height, width: code.bounds.width / extent.width, height: code.bounds.height / extent.height))
   }
@@ -346,7 +346,7 @@ open class VNBarcodeObservation: VNRectangleObservation, @unchecked Sendable {
   open override var topRight: CGPoint { part(code.topRight) }
   open override var bottomLeft: CGPoint { part(code.bottomLeft) }
   open override var bottomRight: CGPoint { part(code.bottomRight) }
-  open var symbology: VNBarcodeSymbology { .qr }
+  open var symbology: VNBarcodeSymbology { VNBarcodeSymbology(rawValue: "VNBarcodeSymbology" + code.kind) }
   open var payloadStringValue: String? { code.text }
   open var payloadData: Data? { Data(code.bytes) }
 }
@@ -469,10 +469,9 @@ open class VNDetectBarcodesRequest: VNImageBasedRequest, @unchecked Sendable {
   open class var supportedSymbologies: [VNBarcodeSymbology] { [.aztec, .code39, .code93, .code128, .dataMatrix, .ean8, .ean13, .i2of5, .itf14, .pdf417, .qr, .upce] }
   open func supportedSymbologies() throws -> [VNBarcodeSymbology] { Self.supportedSymbologies }
   override func work(_ picture: _Picture, _ region: CGRect, _ moment: _Moment) -> [VNObservation]? {
-    guard symbologies.isEmpty || symbologies.contains(.qr) else { return nil }
     let image = picture.image, all = image.extent
     let part = region == VNNormalizedIdentityRect ? image : image.cropped(to: CGRect(x: all.minX + region.minX * all.width, y: all.minY + region.minY * all.height, width: region.width * all.width, height: region.height * all.height))
-    return _qrCodes(in: part).map { VNBarcodeObservation($0, in: all) }
+    return _barcodes(in: part, symbologies.isEmpty ? nil : Set(symbologies.map { String($0.rawValue.dropFirst("VNBarcodeSymbology".count)) })).map { VNBarcodeObservation($0, in: all) }
   }
 }
 extension VNDetectBarcodesRequest { public var results: [VNBarcodeObservation]? { found as? [VNBarcodeObservation] } }

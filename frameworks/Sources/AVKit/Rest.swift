@@ -479,31 +479,6 @@ open class AVPlaybackUserInterfaceContentURLArtwork: AVPlaybackUserInterfaceCont
   private var _contentType: UTType?; open var contentType: UTType { get { if let it = _contentType { return it }; let it: UTType = .data; _contentType = it; return it } set { _contentType = newValue } }
   open var url: URL = URL(fileURLWithPath: "/")
 }
-open class AVCaptureEventInteraction: NSObject, @unchecked Sendable {
-  open var isEnabled: Bool = false
-  public static var defaultCaptureSoundDisabled: Bool { false }
-  public convenience init(handler: @escaping (AVCaptureEvent) -> Void) { self.init() }
-  public convenience init(primary: @escaping (AVCaptureEvent) -> Void, secondary: @escaping (AVCaptureEvent) -> Void) { self.init() }
-  public convenience init(eventHandler: @escaping (AVCaptureEvent) -> Void) { self.init() }
-  public convenience init(primaryEventHandler: @escaping (AVCaptureEvent) -> Void, secondaryEventHandler: @escaping (AVCaptureEvent) -> Void) { self.init() }
-}
-open class AVCaptureEvent: NSObject, @unchecked Sendable {
-  open var phase: AVCaptureEventPhase = .began
-  open var shouldPlaySound: Bool = false
-  open func play(_ a: AVCaptureEventSound) -> Bool { _idle(); return false }
-}
-public enum AVCaptureEventPhase: UInt, Sendable {
-  case began = 0
-  case ended = 1
-  case cancelled = 2
-}
-open class AVCaptureEventSound: NSObject, @unchecked Sendable {
-  public static let cameraShutter: AVCaptureEventSound = AVCaptureEventSound()
-  public static let beginVideoRecording: AVCaptureEventSound = AVCaptureEventSound()
-  public static let endVideoRecording: AVCaptureEventSound = AVCaptureEventSound()
-  public convenience init(url: URL) throws { self.init() }
-  public convenience init(URL: URL) throws { self.init() }
-}
 open class AVCaptureDeviceDirectionCoordinator: NSObject, @unchecked Sendable {
   private var _deviceDirections: AVCaptureDeviceDirectionMap?; open var deviceDirections: AVCaptureDeviceDirectionMap { get { if let it = _deviceDirections { return it }; let it: AVCaptureDeviceDirectionMap = AVCaptureDeviceDirectionMap(); _deviceDirections = it; return it } set { _deviceDirections = newValue } }
   public convenience init(view: UIView, deviceTypes: [AVCaptureDevice.DeviceType], changeHandler: ((AVCaptureDeviceDirectionMap) -> Void)? = nil) { self.init() }

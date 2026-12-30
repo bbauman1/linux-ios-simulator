@@ -675,7 +675,6 @@ extension AVAssetWriterInputCaptionAdaptor {
 }
 extension AVMediaType {
   public static let auxiliaryPicture = AVMediaType(rawValue: "auxv")
-  public static let metadataObject = AVMediaType(rawValue: "mobj")
 }
 extension AVMediaCharacteristic {
   public static let containsAlphaChannel = AVMediaCharacteristic(rawValue: "public.contains-alpha-channel")
@@ -809,43 +808,22 @@ extension AVAudioTimePitchAlgorithm {
   public static let lowQualityZeroLatency = AVAudioTimePitchAlgorithm(rawValue: "LowQualityZeroLatency")
 }
 extension AVCaptureSession {
-  public var connections: [AVCaptureConnection] { get { _simKept(self, "connections") ?? [] } set { _simKeep(self, "connections", newValue) } }
   public var isManualDeferredStartSupported: Bool { get { _simKept(self, "isManualDeferredStartSupported") ?? false } set { _simKeep(self, "isManualDeferredStartSupported", newValue) } }
   public var automaticallyRunsDeferredStart: Bool { get { _simKept(self, "automaticallyRunsDeferredStart") ?? false } set { _simKeep(self, "automaticallyRunsDeferredStart", newValue) } }
   public var deferredStartDelegate: (any AVCaptureSessionDeferredStartDelegate)? { get { _simKept(self, "deferredStartDelegate") ?? nil } set { _simKeep(self, "deferredStartDelegate", newValue) } }
-  public var supportsControls: Bool { get { _simKept(self, "supportsControls") ?? false } set { _simKeep(self, "supportsControls", newValue) } }
-  public var maxControlsCount: Int { get { _simKept(self, "maxControlsCount") ?? 0 } set { _simKeep(self, "maxControlsCount", newValue) } }
-  public var controls: [AVCaptureControl] { get { _simKept(self, "controls") ?? [] } set { _simKeep(self, "controls", newValue) } }
-  public var controlsDelegate: (any AVCaptureSessionControlsDelegate)? { get { _simKept(self, "controlsDelegate") ?? nil } set { _simKeep(self, "controlsDelegate", newValue) } }
-  public var controlsDelegateCallbackQueue: DispatchQueue? { get { _simKept(self, "controlsDelegateCallbackQueue") ?? nil } set { _simKeep(self, "controlsDelegateCallbackQueue", newValue) } }
-  public var isInterrupted: Bool { get { _simKept(self, "isInterrupted") ?? false } set { _simKeep(self, "isInterrupted", newValue) } }
-  public var isMultitaskingCameraAccessSupported: Bool { get { _simKept(self, "isMultitaskingCameraAccessSupported") ?? false } set { _simKeep(self, "isMultitaskingCameraAccessSupported", newValue) } }
-  public var isMultitaskingCameraAccessEnabled: Bool { get { _simKept(self, "isMultitaskingCameraAccessEnabled") ?? false } set { _simKeep(self, "isMultitaskingCameraAccessEnabled", newValue) } }
-  public var usesApplicationAudioSession: Bool { get { _simKept(self, "usesApplicationAudioSession") ?? false } set { _simKeep(self, "usesApplicationAudioSession", newValue) } }
-  public var configuresApplicationAudioSessionToMixWithOthers: Bool { get { _simKept(self, "configuresApplicationAudioSessionToMixWithOthers") ?? false } set { _simKeep(self, "configuresApplicationAudioSessionToMixWithOthers", newValue) } }
   public var configuresApplicationAudioSessionForBluetoothHighQualityRecording: Bool { get { _simKept(self, "configuresApplicationAudioSessionForBluetoothHighQualityRecording") ?? false } set { _simKeep(self, "configuresApplicationAudioSessionForBluetoothHighQualityRecording", newValue) } }
-  public var automaticallyConfiguresCaptureDeviceForWideColor: Bool { get { _simKept(self, "automaticallyConfiguresCaptureDeviceForWideColor") ?? false } set { _simKeep(self, "automaticallyConfiguresCaptureDeviceForWideColor", newValue) } }
-  public var synchronizationClock: CMClock? { get { _simKept(self, "synchronizationClock") ?? nil } set { _simKeep(self, "synchronizationClock", newValue) } }
   public var masterClock: CMClock? { get { _simKept(self, "masterClock") ?? nil } set { _simKeep(self, "masterClock", newValue) } }
 }
 extension AVCaptureSession.Preset {
 }
 extension AVCaptureInput {
-  public var ports: [AVCaptureInput.Port] { get { _simKept(self, "ports") ?? [] } set { _simKeep(self, "ports", newValue) } }
 }
 extension AVCaptureOutput {
   public var isDeferredStartEnabled: Bool { get { _simKept(self, "isDeferredStartEnabled") ?? false } set { _simKeep(self, "isDeferredStartEnabled", newValue) } }
   public var isDeferredStartSupported: Bool { get { _simKept(self, "isDeferredStartSupported") ?? false } set { _simKeep(self, "isDeferredStartSupported", newValue) } }
 }
 extension AVCaptureConnection {
-  public var isActive: Bool { get { _simKept(self, "isActive") ?? false } set { _simKeep(self, "isActive", newValue) } }
-  public var inputPorts: [AVCaptureInput.Port] { get { _simKept(self, "inputPorts") ?? [] } set { _simKeep(self, "inputPorts", newValue) } }
-  public var output: AVCaptureOutput? { get { _simKept(self, "output") ?? nil } set { _simKeep(self, "output", newValue) } }
-  public var videoPreviewLayer: AVCaptureVideoPreviewLayer? { get { _simKept(self, "videoPreviewLayer") ?? nil } set { _simKeep(self, "videoPreviewLayer", newValue) } }
   public var audioChannels: [AVCaptureAudioChannel] { get { _simKept(self, "audioChannels") ?? [] } set { _simKeep(self, "audioChannels", newValue) } }
-  public var isVideoStabilizationSupported: Bool { get { _simKept(self, "isVideoStabilizationSupported") ?? false } set { _simKeep(self, "isVideoStabilizationSupported", newValue) } }
-  public var activeVideoStabilizationMode: AVCaptureVideoStabilizationMode { get { _simKept(self, "activeVideoStabilizationMode") ?? .off } set { _simKeep(self, "activeVideoStabilizationMode", newValue) } }
-  public var preferredVideoStabilizationMode: AVCaptureVideoStabilizationMode { get { _simKept(self, "preferredVideoStabilizationMode") ?? .off } set { _simKeep(self, "preferredVideoStabilizationMode", newValue) } }
   public var isCameraIntrinsicMatrixDeliverySupported: Bool { get { _simKept(self, "isCameraIntrinsicMatrixDeliverySupported") ?? false } set { _simKeep(self, "isCameraIntrinsicMatrixDeliverySupported", newValue) } }
   public var isCameraIntrinsicMatrixDeliveryEnabled: Bool { get { _simKept(self, "isCameraIntrinsicMatrixDeliveryEnabled") ?? false } set { _simKeep(self, "isCameraIntrinsicMatrixDeliveryEnabled", newValue) } }
   public var isVideoMinFrameDurationSupported: Bool { get { _simKept(self, "isVideoMinFrameDurationSupported") ?? false } set { _simKeep(self, "isVideoMinFrameDurationSupported", newValue) } }
@@ -863,36 +841,16 @@ extension AVCaptureConnection {
   public var isLowLightVideoNoiseReductionSupported: Bool { get { _simKept(self, "isLowLightVideoNoiseReductionSupported") ?? false } set { _simKeep(self, "isLowLightVideoNoiseReductionSupported", newValue) } }
 }
 extension AVCaptureDevice {
-  public var modelID: String { get { _simKept(self, "modelID") ?? "" } set { _simKeep(self, "modelID", newValue) } }
-  public var manufacturer: String { get { _simKept(self, "manufacturer") ?? "" } set { _simKeep(self, "manufacturer", newValue) } }
-  public var isConnected: Bool { get { _simKept(self, "isConnected") ?? false } set { _simKeep(self, "isConnected", newValue) } }
-  public var isSuspended: Bool { get { _simKept(self, "isSuspended") ?? false } set { _simKeep(self, "isSuspended", newValue) } }
   public var isInUseByAnotherApplication: Bool { get { _simKept(self, "isInUseByAnotherApplication") ?? false } set { _simKeep(self, "isInUseByAnotherApplication", newValue) } }
   public var transportType: Int32 { get { _simKept(self, "transportType") ?? 0 } set { _simKeep(self, "transportType", newValue) } }
   public var activeDepthDataFormat: AVCaptureDevice.Format? { get { _simKept(self, "activeDepthDataFormat") ?? nil } set { _simKeep(self, "activeDepthDataFormat", newValue) } }
   public var activeDepthDataMinFrameDuration: CMTime { get { _simKept(self, "activeDepthDataMinFrameDuration") ?? .invalid } set { _simKeep(self, "activeDepthDataMinFrameDuration", newValue) } }
-  public var isSmoothAutoFocusSupported: Bool { get { _simKept(self, "isSmoothAutoFocusSupported") ?? false } set { _simKeep(self, "isSmoothAutoFocusSupported", newValue) } }
-  public var isSmoothAutoFocusEnabled: Bool { get { _simKept(self, "isSmoothAutoFocusEnabled") ?? false } set { _simKeep(self, "isSmoothAutoFocusEnabled", newValue) } }
-  public var isFaceDrivenAutoFocusEnabled: Bool { get { _simKept(self, "isFaceDrivenAutoFocusEnabled") ?? false } set { _simKeep(self, "isFaceDrivenAutoFocusEnabled", newValue) } }
-  public var automaticallyAdjustsFaceDrivenAutoFocusEnabled: Bool { get { _simKept(self, "automaticallyAdjustsFaceDrivenAutoFocusEnabled") ?? false } set { _simKeep(self, "automaticallyAdjustsFaceDrivenAutoFocusEnabled", newValue) } }
-  public var isAutoFocusRangeRestrictionSupported: Bool { get { _simKept(self, "isAutoFocusRangeRestrictionSupported") ?? false } set { _simKeep(self, "isAutoFocusRangeRestrictionSupported", newValue) } }
-  public var autoFocusRangeRestriction: AVCaptureDevice.AutoFocusRangeRestriction { get { _simKept(self, "autoFocusRangeRestriction") ?? .none } set { _simKeep(self, "autoFocusRangeRestriction", newValue) } }
   public var isFocusRectOfInterestSupported: Bool { get { _simKept(self, "isFocusRectOfInterestSupported") ?? false } set { _simKeep(self, "isFocusRectOfInterestSupported", newValue) } }
   public var focusRectOfInterest: CGRect { get { _simKept(self, "focusRectOfInterest") ?? .zero } set { _simKeep(self, "focusRectOfInterest", newValue) } }
   public var minFocusRectOfInterestSize: CGSize { get { _simKept(self, "minFocusRectOfInterestSize") ?? .zero } set { _simKeep(self, "minFocusRectOfInterestSize", newValue) } }
-  public var isAdjustingFocus: Bool { get { _simKept(self, "isAdjustingFocus") ?? false } set { _simKeep(self, "isAdjustingFocus", newValue) } }
-  public var isLockingFocusWithCustomLensPositionSupported: Bool { get { _simKept(self, "isLockingFocusWithCustomLensPositionSupported") ?? false } set { _simKeep(self, "isLockingFocusWithCustomLensPositionSupported", newValue) } }
-  public var lensPosition: Float { get { _simKept(self, "lensPosition") ?? 0 } set { _simKeep(self, "lensPosition", newValue) } }
   public var isExposureRectOfInterestSupported: Bool { get { _simKept(self, "isExposureRectOfInterestSupported") ?? false } set { _simKeep(self, "isExposureRectOfInterestSupported", newValue) } }
   public var exposureRectOfInterest: CGRect { get { _simKept(self, "exposureRectOfInterest") ?? .zero } set { _simKeep(self, "exposureRectOfInterest", newValue) } }
   public var minExposureRectOfInterestSize: CGSize { get { _simKept(self, "minExposureRectOfInterestSize") ?? .zero } set { _simKeep(self, "minExposureRectOfInterestSize", newValue) } }
-  public var isFaceDrivenAutoExposureEnabled: Bool { get { _simKept(self, "isFaceDrivenAutoExposureEnabled") ?? false } set { _simKeep(self, "isFaceDrivenAutoExposureEnabled", newValue) } }
-  public var automaticallyAdjustsFaceDrivenAutoExposureEnabled: Bool { get { _simKept(self, "automaticallyAdjustsFaceDrivenAutoExposureEnabled") ?? false } set { _simKeep(self, "automaticallyAdjustsFaceDrivenAutoExposureEnabled", newValue) } }
-  public var isAdjustingExposure: Bool { get { _simKept(self, "isAdjustingExposure") ?? false } set { _simKeep(self, "isAdjustingExposure", newValue) } }
-  public var exposureDuration: CMTime { get { _simKept(self, "exposureDuration") ?? .invalid } set { _simKeep(self, "exposureDuration", newValue) } }
-  public var iso: Float { get { _simKept(self, "iso") ?? 0 } set { _simKeep(self, "iso", newValue) } }
-  public var lensAperture: Float { get { _simKept(self, "lensAperture") ?? 0 } set { _simKeep(self, "lensAperture", newValue) } }
-  public var activeMaxExposureDuration: CMTime { get { _simKept(self, "activeMaxExposureDuration") ?? .invalid } set { _simKeep(self, "activeMaxExposureDuration", newValue) } }
   public var automaticallyAdjustsExposureDuration: Bool { get { _simKept(self, "automaticallyAdjustsExposureDuration") ?? false } set { _simKeep(self, "automaticallyAdjustsExposureDuration", newValue) } }
   public var automaticallyAdjustsISO: Bool { get { _simKept(self, "automaticallyAdjustsISO") ?? false } set { _simKeep(self, "automaticallyAdjustsISO", newValue) } }
   public var automaticallyAdjustsLensAperture: Bool { get { _simKept(self, "automaticallyAdjustsLensAperture") ?? false } set { _simKeep(self, "automaticallyAdjustsLensAperture", newValue) } }
@@ -901,49 +859,20 @@ extension AVCaptureDevice {
   public var enabledExposureSignals: Set<AVCaptureDeviceExposureSignal> { get { _simKept(self, "enabledExposureSignals") ?? [] } set { _simKeep(self, "enabledExposureSignals", newValue) } }
   public var supportedExposureSignals: Set<AVCaptureDeviceExposureSignal> { get { _simKept(self, "supportedExposureSignals") ?? [] } set { _simKeep(self, "supportedExposureSignals", newValue) } }
   public var automaticallyEnablesExposureSignals: Bool { get { _simKept(self, "automaticallyEnablesExposureSignals") ?? false } set { _simKeep(self, "automaticallyEnablesExposureSignals", newValue) } }
-  public var isAdjustingWhiteBalance: Bool { get { _simKept(self, "isAdjustingWhiteBalance") ?? false } set { _simKeep(self, "isAdjustingWhiteBalance", newValue) } }
-  public var grayWorldDeviceWhiteBalanceGains: AVCaptureDevice.WhiteBalanceGains { get { _simKept(self, "grayWorldDeviceWhiteBalanceGains") ?? _missing() } set { _simKeep(self, "grayWorldDeviceWhiteBalanceGains", newValue) } }
-  public var maxWhiteBalanceGain: Float { get { _simKept(self, "maxWhiteBalanceGain") ?? 0 } set { _simKeep(self, "maxWhiteBalanceGain", newValue) } }
-  public var isLockingWhiteBalanceWithCustomDeviceGainsSupported: Bool { get { _simKept(self, "isLockingWhiteBalanceWithCustomDeviceGainsSupported") ?? false } set { _simKeep(self, "isLockingWhiteBalanceWithCustomDeviceGainsSupported", newValue) } }
-  public var isFlashAvailable: Bool { get { _simKept(self, "isFlashAvailable") ?? false } set { _simKeep(self, "isFlashAvailable", newValue) } }
   public var isFlashActive: Bool { get { _simKept(self, "isFlashActive") ?? false } set { _simKeep(self, "isFlashActive", newValue) } }
   public var flashMode: AVCaptureDevice.FlashMode { get { _simKept(self, "flashMode") ?? .off } set { _simKeep(self, "flashMode", newValue) } }
-  public var isTorchActive: Bool { get { _simKept(self, "isTorchActive") ?? false } set { _simKeep(self, "isTorchActive", newValue) } }
-  public var torchLevel: Float { get { _simKept(self, "torchLevel") ?? 0 } set { _simKeep(self, "torchLevel", newValue) } }
-  public var isLowLightBoostSupported: Bool { get { _simKept(self, "isLowLightBoostSupported") ?? false } set { _simKeep(self, "isLowLightBoostSupported", newValue) } }
-  public var isLowLightBoostEnabled: Bool { get { _simKept(self, "isLowLightBoostEnabled") ?? false } set { _simKeep(self, "isLowLightBoostEnabled", newValue) } }
-  public var automaticallyEnablesLowLightBoostWhenAvailable: Bool { get { _simKept(self, "automaticallyEnablesLowLightBoostWhenAvailable") ?? false } set { _simKeep(self, "automaticallyEnablesLowLightBoostWhenAvailable", newValue) } }
-  public var automaticallyAdjustsVideoHDREnabled: Bool { get { _simKept(self, "automaticallyAdjustsVideoHDREnabled") ?? false } set { _simKeep(self, "automaticallyAdjustsVideoHDREnabled", newValue) } }
-  public var isVideoHDREnabled: Bool { get { _simKept(self, "isVideoHDREnabled") ?? false } set { _simKeep(self, "isVideoHDREnabled", newValue) } }
-  public var isGlobalToneMappingEnabled: Bool { get { _simKept(self, "isGlobalToneMappingEnabled") ?? false } set { _simKeep(self, "isGlobalToneMappingEnabled", newValue) } }
-  public var activeColorSpace: AVCaptureColorSpace { get { _simKept(self, "activeColorSpace") ?? .sRGB } set { _simKeep(self, "activeColorSpace", newValue) } }
-  public var isRampingVideoZoom: Bool { get { _simKept(self, "isRampingVideoZoom") ?? false } set { _simKeep(self, "isRampingVideoZoom", newValue) } }
   public var dualCameraSwitchOverVideoZoomFactor: CGFloat { get { _simKept(self, "dualCameraSwitchOverVideoZoomFactor") ?? 0 } set { _simKeep(self, "dualCameraSwitchOverVideoZoomFactor", newValue) } }
-  public var displayVideoZoomFactorMultiplier: CGFloat { get { _simKept(self, "displayVideoZoomFactorMultiplier") ?? 0 } set { _simKeep(self, "displayVideoZoomFactorMultiplier", newValue) } }
-  public var isGeometricDistortionCorrectionSupported: Bool { get { _simKept(self, "isGeometricDistortionCorrectionSupported") ?? false } set { _simKeep(self, "isGeometricDistortionCorrectionSupported", newValue) } }
-  public var isGeometricDistortionCorrectionEnabled: Bool { get { _simKept(self, "isGeometricDistortionCorrectionEnabled") ?? false } set { _simKeep(self, "isGeometricDistortionCorrectionEnabled", newValue) } }
   public var cinematicVideoCaptureSceneMonitoringStatuses: Set<AVCaptureSceneMonitoringStatus> { get { _simKept(self, "cinematicVideoCaptureSceneMonitoringStatuses") ?? [] } set { _simKeep(self, "cinematicVideoCaptureSceneMonitoringStatuses", newValue) } }
   public var smartFramingMonitor: AVCaptureSmartFramingMonitor? { get { _simKept(self, "smartFramingMonitor") ?? nil } set { _simKeep(self, "smartFramingMonitor", newValue) } }
   public var dynamicAspectRatio: AVCaptureDevice.AspectRatio? { get { _simKept(self, "dynamicAspectRatio") ?? nil } set { _simKeep(self, "dynamicAspectRatio", newValue) } }
   public var dynamicDimensions: CMVideoDimensions { get { _simKept(self, "dynamicDimensions") ?? _missing() } set { _simKeep(self, "dynamicDimensions", newValue) } }
   public var isAutoVideoFrameRateEnabled: Bool { get { _simKept(self, "isAutoVideoFrameRateEnabled") ?? false } set { _simKeep(self, "isAutoVideoFrameRateEnabled", newValue) } }
   public var spatialCaptureDiscomfortReasons: Set<AVSpatialCaptureDiscomfortReason> { get { _simKept(self, "spatialCaptureDiscomfortReasons") ?? [] } set { _simKeep(self, "spatialCaptureDiscomfortReasons", newValue) } }
-  public var isContinuityCamera: Bool { get { _simKept(self, "isContinuityCamera") ?? false } set { _simKeep(self, "isContinuityCamera", newValue) } }
   public var companionDeskViewCamera: AVCaptureDevice? { get { _simKept(self, "companionDeskViewCamera") ?? nil } set { _simKeep(self, "companionDeskViewCamera", newValue) } }
-  public var canPerformReactionEffects: Bool { get { _simKept(self, "canPerformReactionEffects") ?? false } set { _simKeep(self, "canPerformReactionEffects", newValue) } }
-  public var availableReactionTypes: Set<AVCaptureReactionType> { get { _simKept(self, "availableReactionTypes") ?? [] } set { _simKeep(self, "availableReactionTypes", newValue) } }
   public var reactionEffectsInProgress: [AVCaptureReactionEffectState] { get { _simKept(self, "reactionEffectsInProgress") ?? [] } set { _simKeep(self, "reactionEffectsInProgress", newValue) } }
-  public var isCenterStageActive: Bool { get { _simKept(self, "isCenterStageActive") ?? false } set { _simKeep(self, "isCenterStageActive", newValue) } }
   public var centerStageRectOfInterest: CGRect { get { _simKept(self, "centerStageRectOfInterest") ?? .zero } set { _simKeep(self, "centerStageRectOfInterest", newValue) } }
-  public var isStudioLightActive: Bool { get { _simKept(self, "isStudioLightActive") ?? false } set { _simKeep(self, "isStudioLightActive", newValue) } }
-  public var isPortraitEffectActive: Bool { get { _simKept(self, "isPortraitEffectActive") ?? false } set { _simKeep(self, "isPortraitEffectActive", newValue) } }
-  public var isBackgroundReplacementActive: Bool { get { _simKept(self, "isBackgroundReplacementActive") ?? false } set { _simKeep(self, "isBackgroundReplacementActive", newValue) } }
-  public var systemPressureState: AVCaptureDevice.SystemPressureState { get { _simKept(self, "systemPressureState") ?? _missing() } set { _simKeep(self, "systemPressureState", newValue) } }
-  public var primaryConstituentDeviceSwitchingBehavior: AVCaptureDevice.PrimaryConstituentDeviceSwitchingBehavior { get { _simKept(self, "primaryConstituentDeviceSwitchingBehavior") ?? .unsupported } set { _simKeep(self, "primaryConstituentDeviceSwitchingBehavior", newValue) } }
   public var primaryConstituentDeviceRestrictedSwitchingBehaviorConditions: AVCaptureDevice.PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions { get { _simKept(self, "primaryConstituentDeviceRestrictedSwitchingBehaviorConditions") ?? [] } set { _simKeep(self, "primaryConstituentDeviceRestrictedSwitchingBehaviorConditions", newValue) } }
-  public var activePrimaryConstituentDeviceSwitchingBehavior: AVCaptureDevice.PrimaryConstituentDeviceSwitchingBehavior { get { _simKept(self, "activePrimaryConstituentDeviceSwitchingBehavior") ?? .unsupported } set { _simKeep(self, "activePrimaryConstituentDeviceSwitchingBehavior", newValue) } }
   public var activePrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions: AVCaptureDevice.PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions { get { _simKept(self, "activePrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions") ?? [] } set { _simKeep(self, "activePrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions", newValue) } }
-  public var activePrimaryConstituent: AVCaptureDevice? { get { _simKept(self, "activePrimaryConstituent") ?? nil } set { _simKeep(self, "activePrimaryConstituent", newValue) } }
   public var supportedFallbackPrimaryConstituentDevices: [AVCaptureDevice] { get { _simKept(self, "supportedFallbackPrimaryConstituentDevices") ?? [] } set { _simKeep(self, "supportedFallbackPrimaryConstituentDevices", newValue) } }
   public var fallbackPrimaryConstituentDevices: [AVCaptureDevice] { get { _simKept(self, "fallbackPrimaryConstituentDevices") ?? [] } set { _simKeep(self, "fallbackPrimaryConstituentDevices", newValue) } }
   public var transportControlsSupported: Bool { get { _simKept(self, "transportControlsSupported") ?? false } set { _simKeep(self, "transportControlsSupported", newValue) } }
@@ -951,7 +880,6 @@ extension AVCaptureDevice {
   public var inputSources: [AVCaptureDevice.InputSource] { get { _simKept(self, "inputSources") ?? [] } set { _simKeep(self, "inputSources", newValue) } }
   public var activeInputSource: AVCaptureDevice.InputSource? { get { _simKept(self, "activeInputSource") ?? nil } set { _simKeep(self, "activeInputSource", newValue) } }
   public var linkedDevices: [AVCaptureDevice] { get { _simKept(self, "linkedDevices") ?? [] } set { _simKeep(self, "linkedDevices", newValue) } }
-  public var nominalFocalLengthIn35mmFilm: Float { get { _simKept(self, "nominalFocalLengthIn35mmFilm") ?? 0 } set { _simKeep(self, "nominalFocalLengthIn35mmFilm", newValue) } }
   public var isCameraLensSmudgeDetectionEnabled: Bool { get { _simKept(self, "isCameraLensSmudgeDetectionEnabled") ?? false } set { _simKeep(self, "isCameraLensSmudgeDetectionEnabled", newValue) } }
   public var cameraLensSmudgeDetectionInterval: CMTime { get { _simKept(self, "cameraLensSmudgeDetectionInterval") ?? .invalid } set { _simKeep(self, "cameraLensSmudgeDetectionInterval", newValue) } }
   public var cameraLensSmudgeDetectionStatus: AVCaptureCameraLensSmudgeDetectionStatus { get { _simKept(self, "cameraLensSmudgeDetectionStatus") ?? .unknown } set { _simKeep(self, "cameraLensSmudgeDetectionStatus", newValue) } }
@@ -964,53 +892,23 @@ extension AVCaptureDevice {
   public var isContinuousAutoFocusTrackingEnabled: Bool { get { _simKept(self, "isContinuousAutoFocusTrackingEnabled") ?? false } set { _simKeep(self, "isContinuousAutoFocusTrackingEnabled", newValue) } }
   public var isContinuousAutoFocusTrackingSubjectAcquired: Bool { get { _simKept(self, "isContinuousAutoFocusTrackingSubjectAcquired") ?? false } set { _simKeep(self, "isContinuousAutoFocusTrackingSubjectAcquired", newValue) } }
   public var isPrimaryConstituentDeviceSwitchingBehaviorLockedWithDeviceSupported: Bool { get { _simKept(self, "isPrimaryConstituentDeviceSwitchingBehaviorLockedWithDeviceSupported") ?? false } set { _simKeep(self, "isPrimaryConstituentDeviceSwitchingBehaviorLockedWithDeviceSupported", newValue) } }
-  public func setFocusModeLocked(lensPosition: Float, completionHandler: ((CMTime) -> Void)? = nil) { completionHandler?(.invalid) }
-  public func setExposureTargetBias(_ a: Float, completionHandler: ((CMTime) -> Void)? = nil) { completionHandler?(.invalid) }
-  public func setExposureModeCustom(duration: CMTime, iso: Float, completionHandler: ((CMTime) -> Void)? = nil) { completionHandler?(.invalid) }
   public func setExposureModeCustom(lensAperture: Float, duration: CMTime, iso: Float, completionHandler: ((CMTime) -> Void)? = nil) { completionHandler?(.invalid) }
-  public func setWhiteBalanceModeLocked(with: AVCaptureDevice.WhiteBalanceGains, completionHandler: ((CMTime) -> Void)? = nil) { completionHandler?(.invalid) }
   public func setWhiteBalanceModeLocked(whiteBalanceTemperatureAndTintValues: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues, handler: ((CMTime) -> Void)? = nil) { handler?(.invalid) }
   public func setDynamicAspectRatio(_ a: AVCaptureDevice.AspectRatio, completionHandler: ((CMTime, (any Error)?) -> Void)? = nil) { completionHandler?(.invalid, _unavailable()) }
-  public func setFocusModeLocked(lensPosition: Float) async -> CMTime { await withCheckedContinuation { (done: CheckedContinuation<CMTime, Never>) in setFocusModeLocked(lensPosition: lensPosition, completionHandler: { x in done.resume(returning: x) }) } }
-  public func setExposureTargetBias(_ a: Float) async -> CMTime { await withCheckedContinuation { (done: CheckedContinuation<CMTime, Never>) in setExposureTargetBias(a, completionHandler: { x in done.resume(returning: x) }) } }
-  public func setExposureModeCustom(duration: CMTime, iso: Float) async -> CMTime { await withCheckedContinuation { (done: CheckedContinuation<CMTime, Never>) in setExposureModeCustom(duration: duration, iso: iso, completionHandler: { x in done.resume(returning: x) }) } }
   public func setExposureModeCustom(lensAperture: Float, duration: CMTime, iso: Float) async -> CMTime { await withCheckedContinuation { (done: CheckedContinuation<CMTime, Never>) in setExposureModeCustom(lensAperture: lensAperture, duration: duration, iso: iso, completionHandler: { x in done.resume(returning: x) }) } }
-  public func setWhiteBalanceModeLocked(with: AVCaptureDevice.WhiteBalanceGains) async -> CMTime { await withCheckedContinuation { (done: CheckedContinuation<CMTime, Never>) in setWhiteBalanceModeLocked(with: with, completionHandler: { x in done.resume(returning: x) }) } }
   public func setWhiteBalanceModeLocked(whiteBalanceTemperatureAndTintValues: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues) async -> CMTime { await withCheckedContinuation { (done: CheckedContinuation<CMTime, Never>) in setWhiteBalanceModeLocked(whiteBalanceTemperatureAndTintValues: whiteBalanceTemperatureAndTintValues, handler: { x in done.resume(returning: x) }) } }
   public func setDynamicAspectRatio(_ a: AVCaptureDevice.AspectRatio) async throws -> CMTime { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CMTime, any Error>) in setDynamicAspectRatio(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 extension AVCaptureDevice.DiscoverySession {
-  public var supportedMultiCamDeviceSets: [Set<AVCaptureDevice>] { get { _simKept(self, "supportedMultiCamDeviceSets") ?? [] } set { _simKeep(self, "supportedMultiCamDeviceSets", newValue) } }
 }
 extension AVCaptureDevice.DeviceType {
 }
 extension AVCaptureDevice.Format {
-  public var isSpatialVideoCaptureSupported: Bool { get { _simKept(self, "isSpatialVideoCaptureSupported") ?? false } set { _simKeep(self, "isSpatialVideoCaptureSupported", newValue) } }
-  public var isBackgroundReplacementSupported: Bool { get { _simKept(self, "isBackgroundReplacementSupported") ?? false } set { _simKeep(self, "isBackgroundReplacementSupported", newValue) } }
   public var videoFrameRateRangeForBackgroundReplacement: AVFrameRateRange? { get { _simKept(self, "videoFrameRateRangeForBackgroundReplacement") ?? nil } set { _simKeep(self, "videoFrameRateRangeForBackgroundReplacement", newValue) } }
-  public var isAutoVideoFrameRateSupported: Bool { get { _simKept(self, "isAutoVideoFrameRateSupported") ?? false } set { _simKeep(self, "isAutoVideoFrameRateSupported", newValue) } }
-  public var isVideoBinned: Bool { get { _simKept(self, "isVideoBinned") ?? false } set { _simKeep(self, "isVideoBinned", newValue) } }
-  public var isVideoHDRSupported: Bool { get { _simKept(self, "isVideoHDRSupported") ?? false } set { _simKeep(self, "isVideoHDRSupported", newValue) } }
-  public var isMultiCamSupported: Bool { get { _simKept(self, "isMultiCamSupported") ?? false } set { _simKeep(self, "isMultiCamSupported", newValue) } }
-  public var reactionEffectsSupported: Bool { get { _simKept(self, "reactionEffectsSupported") ?? false } set { _simKeep(self, "reactionEffectsSupported", newValue) } }
   public var videoFrameRateRangeForReactionEffectsInProgress: AVFrameRateRange? { get { _simKept(self, "videoFrameRateRangeForReactionEffectsInProgress") ?? nil } set { _simKeep(self, "videoFrameRateRangeForReactionEffectsInProgress", newValue) } }
-  public var mediaType: AVMediaType { get { _simKept(self, "mediaType") ?? _missing() } set { _simKeep(self, "mediaType", newValue) } }
   public var unsupportedCaptureOutputClasses: [AnyClass] { get { _simKept(self, "unsupportedCaptureOutputClasses") ?? [] } set { _simKeep(self, "unsupportedCaptureOutputClasses", newValue) } }
-  public var geometricDistortionCorrectedVideoFieldOfView: Float { get { _simKept(self, "geometricDistortionCorrectedVideoFieldOfView") ?? 0 } set { _simKeep(self, "geometricDistortionCorrectedVideoFieldOfView", newValue) } }
-  public var supportedMaxPhotoDimensions: [CMVideoDimensions] { get { _simKept(self, "supportedMaxPhotoDimensions") ?? [] } set { _simKeep(self, "supportedMaxPhotoDimensions", newValue) } }
-  public var isHighPhotoQualitySupported: Bool { get { _simKept(self, "isHighPhotoQualitySupported") ?? false } set { _simKeep(self, "isHighPhotoQualitySupported", newValue) } }
-  public var isHighestPhotoQualitySupported: Bool { get { _simKept(self, "isHighestPhotoQualitySupported") ?? false } set { _simKeep(self, "isHighestPhotoQualitySupported", newValue) } }
-  public var isGlobalToneMappingSupported: Bool { get { _simKept(self, "isGlobalToneMappingSupported") ?? false } set { _simKeep(self, "isGlobalToneMappingSupported", newValue) } }
-  public var supportedColorSpaces: [AVCaptureColorSpace] { get { _simKept(self, "supportedColorSpaces") ?? [] } set { _simKeep(self, "supportedColorSpaces", newValue) } }
-  public var systemRecommendedExposureBiasRange: ClosedRange<Float>? { get { _simKept(self, "systemRecommendedExposureBiasRange") ?? nil } set { _simKeep(self, "systemRecommendedExposureBiasRange", newValue) } }
-  public var minExposureDuration: CMTime { get { _simKept(self, "minExposureDuration") ?? .invalid } set { _simKeep(self, "minExposureDuration", newValue) } }
-  public var maxExposureDuration: CMTime { get { _simKept(self, "maxExposureDuration") ?? .invalid } set { _simKeep(self, "maxExposureDuration", newValue) } }
-  public var systemRecommendedVideoZoomRange: ClosedRange<CGFloat>? { get { _simKept(self, "systemRecommendedVideoZoomRange") ?? nil } set { _simKeep(self, "systemRecommendedVideoZoomRange", newValue) } }
-  public var videoZoomFactorUpscaleThreshold: CGFloat { get { _simKept(self, "videoZoomFactorUpscaleThreshold") ?? 0 } set { _simKeep(self, "videoZoomFactorUpscaleThreshold", newValue) } }
-  public var secondaryNativeResolutionZoomFactors: [CGFloat] { get { _simKept(self, "secondaryNativeResolutionZoomFactors") ?? [] } set { _simKeep(self, "secondaryNativeResolutionZoomFactors", newValue) } }
   public var supportedVideoZoomRangesForDepthDataDelivery: [ClosedRange<CGFloat>] { get { _simKept(self, "supportedVideoZoomRangesForDepthDataDelivery") ?? [] } set { _simKeep(self, "supportedVideoZoomRangesForDepthDataDelivery", newValue) } }
   public var zoomFactorsOutsideOfVideoZoomRangesForDepthDeliverySupported: Bool { get { _simKept(self, "zoomFactorsOutsideOfVideoZoomRangesForDepthDeliverySupported") ?? false } set { _simKeep(self, "zoomFactorsOutsideOfVideoZoomRangesForDepthDeliverySupported", newValue) } }
-  public var autoFocusSystem: AVCaptureDevice.Format.AutoFocusSystem { get { _simKept(self, "autoFocusSystem") ?? .none } set { _simKeep(self, "autoFocusSystem", newValue) } }
   public var isCinematicVideoCaptureSupported: Bool { get { _simKept(self, "isCinematicVideoCaptureSupported") ?? false } set { _simKeep(self, "isCinematicVideoCaptureSupported", newValue) } }
   public var defaultSimulatedAperture: Float { get { _simKept(self, "defaultSimulatedAperture") ?? 0 } set { _simKeep(self, "defaultSimulatedAperture", newValue) } }
   public var minSimulatedAperture: Float { get { _simKept(self, "minSimulatedAperture") ?? 0 } set { _simKeep(self, "minSimulatedAperture", newValue) } }
@@ -1021,16 +919,12 @@ extension AVCaptureDevice.Format {
   public var isCameraLensSmudgeDetectionSupported: Bool { get { _simKept(self, "isCameraLensSmudgeDetectionSupported") ?? false } set { _simKeep(self, "isCameraLensSmudgeDetectionSupported", newValue) } }
   public var isSmartFramingSupported: Bool { get { _simKept(self, "isSmartFramingSupported") ?? false } set { _simKeep(self, "isSmartFramingSupported", newValue) } }
   public var supportedDynamicAspectRatios: [AVCaptureDevice.AspectRatio] { get { _simKept(self, "supportedDynamicAspectRatios") ?? [] } set { _simKeep(self, "supportedDynamicAspectRatios", newValue) } }
-  public var isCenterStageSupported: Bool { get { _simKept(self, "isCenterStageSupported") ?? false } set { _simKeep(self, "isCenterStageSupported", newValue) } }
   public var videoFrameRateRangeForCenterStage: AVFrameRateRange? { get { _simKept(self, "videoFrameRateRangeForCenterStage") ?? nil } set { _simKeep(self, "videoFrameRateRangeForCenterStage", newValue) } }
   public var videoMinZoomFactorForCenterStage: CGFloat { get { _simKept(self, "videoMinZoomFactorForCenterStage") ?? 0 } set { _simKeep(self, "videoMinZoomFactorForCenterStage", newValue) } }
   public var videoMaxZoomFactorForCenterStage: CGFloat { get { _simKept(self, "videoMaxZoomFactorForCenterStage") ?? 0 } set { _simKeep(self, "videoMaxZoomFactorForCenterStage", newValue) } }
-  public var isPortraitEffectSupported: Bool { get { _simKept(self, "isPortraitEffectSupported") ?? false } set { _simKeep(self, "isPortraitEffectSupported", newValue) } }
   public var isPortraitEffectsMatteStillImageDeliverySupported: Bool { get { _simKept(self, "isPortraitEffectsMatteStillImageDeliverySupported") ?? false } set { _simKeep(self, "isPortraitEffectsMatteStillImageDeliverySupported", newValue) } }
   public var videoFrameRateRangeForPortraitEffect: AVFrameRateRange? { get { _simKept(self, "videoFrameRateRangeForPortraitEffect") ?? nil } set { _simKeep(self, "videoFrameRateRangeForPortraitEffect", newValue) } }
-  public var isStudioLightSupported: Bool { get { _simKept(self, "isStudioLightSupported") ?? false } set { _simKeep(self, "isStudioLightSupported", newValue) } }
   public var videoFrameRateRangeForStudioLight: AVFrameRateRange? { get { _simKept(self, "videoFrameRateRangeForStudioLight") ?? nil } set { _simKeep(self, "videoFrameRateRangeForStudioLight", newValue) } }
-  public var supportedDepthDataFormats: [AVCaptureDevice.Format] { get { _simKept(self, "supportedDepthDataFormats") ?? [] } set { _simKeep(self, "supportedDepthDataFormats", newValue) } }
   public var supportedVideoZoomFactorsForDepthDataDelivery: [CGFloat] { get { _simKept(self, "supportedVideoZoomFactorsForDepthDataDelivery") ?? [] } set { _simKeep(self, "supportedVideoZoomFactorsForDepthDataDelivery", newValue) } }
   public var isVideoStabilizationSupported: Bool { get { _simKept(self, "isVideoStabilizationSupported") ?? false } set { _simKeep(self, "isVideoStabilizationSupported", newValue) } }
   public var highResolutionStillImageDimensions: CMVideoDimensions { get { _simKept(self, "highResolutionStillImageDimensions") ?? _missing() } set { _simKeep(self, "highResolutionStillImageDimensions", newValue) } }
@@ -1067,7 +961,6 @@ extension AVCaptureDeviceInput {
   public var isAudioZoomSupported: Bool { get { _simKept(self, "isAudioZoomSupported") ?? false } set { _simKeep(self, "isAudioZoomSupported", newValue) } }
 }
 extension AVCaptureVideoPreviewLayer {
-  public var isPreviewing: Bool { get { _simKept(self, "isPreviewing") ?? false } set { _simKeep(self, "isPreviewing", newValue) } }
   public var isDeferredStartSupported: Bool { get { _simKept(self, "isDeferredStartSupported") ?? false } set { _simKeep(self, "isDeferredStartSupported", newValue) } }
   public var isDeferredStartEnabled: Bool { get { _simKept(self, "isDeferredStartEnabled") ?? false } set { _simKeep(self, "isDeferredStartEnabled", newValue) } }
 }
@@ -1082,17 +975,11 @@ extension AVProVideoStorage {
   public func replenishCapacity() async throws -> Int { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Int, any Error>) in replenishCapacity(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 extension AVCapturePhoto {
-  public var resolvedSettings: AVCaptureResolvedPhotoSettings { get { _simKept(self, "resolvedSettings") ?? _missing() } set { _simKeep(self, "resolvedSettings", newValue) } }
-  public var photoCount: Int { get { _simKept(self, "photoCount") ?? 0 } set { _simKeep(self, "photoCount", newValue) } }
-  public var timestamp: CMTime { get { _simKept(self, "timestamp") ?? .invalid } set { _simKeep(self, "timestamp", newValue) } }
-  public var isRawPhoto: Bool { get { _simKept(self, "isRawPhoto") ?? false } set { _simKeep(self, "isRawPhoto", newValue) } }
-  public var pixelBuffer: CVPixelBuffer? { get { _simKept(self, "pixelBuffer") ?? nil } set { _simKeep(self, "pixelBuffer", newValue) } }
   public var embeddedThumbnailPhotoFormat: [String : Any]? { get { _simKept(self, "embeddedThumbnailPhotoFormat") ?? nil } set { _simKeep(self, "embeddedThumbnailPhotoFormat", newValue) } }
   public var previewPixelBuffer: CVPixelBuffer? { get { _simKept(self, "previewPixelBuffer") ?? nil } set { _simKeep(self, "previewPixelBuffer", newValue) } }
   public var depthData: AVDepthData? { get { _simKept(self, "depthData") ?? nil } set { _simKeep(self, "depthData", newValue) } }
   public var cameraCalibrationData: AVCameraCalibrationData? { get { _simKept(self, "cameraCalibrationData") ?? nil } set { _simKeep(self, "cameraCalibrationData", newValue) } }
   public var sourceDeviceType: AVCaptureDevice.DeviceType? { get { _simKept(self, "sourceDeviceType") ?? nil } set { _simKeep(self, "sourceDeviceType", newValue) } }
-  public var metadata: [String : Any] { get { _simKept(self, "metadata") ?? [:] } set { _simKeep(self, "metadata", newValue) } }
   public var portraitEffectsMatte: AVPortraitEffectsMatte? { get { _simKept(self, "portraitEffectsMatte") ?? nil } set { _simKeep(self, "portraitEffectsMatte", newValue) } }
   public var constantColorCenterWeightedMeanConfidenceLevel: Float { get { _simKept(self, "constantColorCenterWeightedMeanConfidenceLevel") ?? 0 } set { _simKeep(self, "constantColorCenterWeightedMeanConfidenceLevel", newValue) } }
   public var constantColorConfidenceMap: CVPixelBuffer? { get { _simKept(self, "constantColorConfidenceMap") ?? nil } set { _simKeep(self, "constantColorConfidenceMap", newValue) } }
@@ -1102,110 +989,39 @@ extension AVCapturePhoto {
   public var lensStabilizationStatus: AVCaptureDevice.LensStabilizationStatus { get { _simKept(self, "lensStabilizationStatus") ?? .unsupported } set { _simKeep(self, "lensStabilizationStatus", newValue) } }
 }
 extension AVCapturePhotoOutput {
-  public var captureReadiness: AVCapturePhotoOutput.CaptureReadiness { get { _simKept(self, "captureReadiness") ?? .sessionNotRunning } set { _simKeep(self, "captureReadiness", newValue) } }
-  public var isAutoDeferredPhotoDeliveryEnabled: Bool { get { _simKept(self, "isAutoDeferredPhotoDeliveryEnabled") ?? false } set { _simKeep(self, "isAutoDeferredPhotoDeliveryEnabled", newValue) } }
-  public var isAutoDeferredPhotoDeliverySupported: Bool { get { _simKept(self, "isAutoDeferredPhotoDeliverySupported") ?? false } set { _simKeep(self, "isAutoDeferredPhotoDeliverySupported", newValue) } }
-  public var isFastCapturePrioritizationSupported: Bool { get { _simKept(self, "isFastCapturePrioritizationSupported") ?? false } set { _simKeep(self, "isFastCapturePrioritizationSupported", newValue) } }
-  public var isFastCapturePrioritizationEnabled: Bool { get { _simKept(self, "isFastCapturePrioritizationEnabled") ?? false } set { _simKeep(self, "isFastCapturePrioritizationEnabled", newValue) } }
-  public var isResponsiveCaptureSupported: Bool { get { _simKept(self, "isResponsiveCaptureSupported") ?? false } set { _simKeep(self, "isResponsiveCaptureSupported", newValue) } }
-  public var isResponsiveCaptureEnabled: Bool { get { _simKept(self, "isResponsiveCaptureEnabled") ?? false } set { _simKeep(self, "isResponsiveCaptureEnabled", newValue) } }
-  public var isZeroShutterLagSupported: Bool { get { _simKept(self, "isZeroShutterLagSupported") ?? false } set { _simKeep(self, "isZeroShutterLagSupported", newValue) } }
-  public var isZeroShutterLagEnabled: Bool { get { _simKept(self, "isZeroShutterLagEnabled") ?? false } set { _simKeep(self, "isZeroShutterLagEnabled", newValue) } }
-  public var availablePhotoPixelFormatTypes: [OSType] { get { _simKept(self, "availablePhotoPixelFormatTypes") ?? [] } set { _simKeep(self, "availablePhotoPixelFormatTypes", newValue) } }
-  public var availableRawPhotoPixelFormatTypes: [OSType] { get { _simKept(self, "availableRawPhotoPixelFormatTypes") ?? [] } set { _simKeep(self, "availableRawPhotoPixelFormatTypes", newValue) } }
-  public var availablePhotoFileTypes: [AVFileType] { get { _simKept(self, "availablePhotoFileTypes") ?? [] } set { _simKeep(self, "availablePhotoFileTypes", newValue) } }
-  public var availableRawPhotoFileTypes: [AVFileType] { get { _simKept(self, "availableRawPhotoFileTypes") ?? [] } set { _simKeep(self, "availableRawPhotoFileTypes", newValue) } }
-  public var isShutterSoundSuppressionSupported: Bool { get { _simKept(self, "isShutterSoundSuppressionSupported") ?? false } set { _simKeep(self, "isShutterSoundSuppressionSupported", newValue) } }
-  public var isAppleProRAWSupported: Bool { get { _simKept(self, "isAppleProRAWSupported") ?? false } set { _simKeep(self, "isAppleProRAWSupported", newValue) } }
-  public var isAppleProRAWEnabled: Bool { get { _simKept(self, "isAppleProRAWEnabled") ?? false } set { _simKeep(self, "isAppleProRAWEnabled", newValue) } }
-  public var isContentAwareDistortionCorrectionSupported: Bool { get { _simKept(self, "isContentAwareDistortionCorrectionSupported") ?? false } set { _simKeep(self, "isContentAwareDistortionCorrectionSupported", newValue) } }
-  public var isContentAwareDistortionCorrectionEnabled: Bool { get { _simKept(self, "isContentAwareDistortionCorrectionEnabled") ?? false } set { _simKeep(self, "isContentAwareDistortionCorrectionEnabled", newValue) } }
   public var isLensStabilizationDuringBracketedCaptureSupported: Bool { get { _simKept(self, "isLensStabilizationDuringBracketedCaptureSupported") ?? false } set { _simKeep(self, "isLensStabilizationDuringBracketedCaptureSupported", newValue) } }
-  public var maxBracketedCapturePhotoCount: Int { get { _simKept(self, "maxBracketedCapturePhotoCount") ?? 0 } set { _simKeep(self, "maxBracketedCapturePhotoCount", newValue) } }
-  public var isAutoRedEyeReductionSupported: Bool { get { _simKept(self, "isAutoRedEyeReductionSupported") ?? false } set { _simKeep(self, "isAutoRedEyeReductionSupported", newValue) } }
-  public var isFlashScene: Bool { get { _simKept(self, "isFlashScene") ?? false } set { _simKeep(self, "isFlashScene", newValue) } }
-  public var photoSettingsForSceneMonitoring: AVCapturePhotoSettings? { get { _simKept(self, "photoSettingsForSceneMonitoring") ?? nil } set { _simKeep(self, "photoSettingsForSceneMonitoring", newValue) } }
-  public var maxPhotoDimensions: CMVideoDimensions { get { _simKept(self, "maxPhotoDimensions") ?? _missing() } set { _simKeep(self, "maxPhotoDimensions", newValue) } }
-  public var isLivePhotoCaptureSuspended: Bool { get { _simKept(self, "isLivePhotoCaptureSuspended") ?? false } set { _simKeep(self, "isLivePhotoCaptureSuspended", newValue) } }
   public var preservesLivePhotoCaptureSuspendedOnSessionStop: Bool { get { _simKept(self, "preservesLivePhotoCaptureSuspendedOnSessionStop") ?? false } set { _simKeep(self, "preservesLivePhotoCaptureSuspendedOnSessionStop", newValue) } }
   public var isLivePhotoAutoTrimmingEnabled: Bool { get { _simKept(self, "isLivePhotoAutoTrimmingEnabled") ?? false } set { _simKeep(self, "isLivePhotoAutoTrimmingEnabled", newValue) } }
-  public var availableLivePhotoVideoCodecTypes: [AVVideoCodecType] { get { _simKept(self, "availableLivePhotoVideoCodecTypes") ?? [] } set { _simKeep(self, "availableLivePhotoVideoCodecTypes", newValue) } }
-  public var isDepthDataDeliverySupported: Bool { get { _simKept(self, "isDepthDataDeliverySupported") ?? false } set { _simKeep(self, "isDepthDataDeliverySupported", newValue) } }
-  public var isDepthDataDeliveryEnabled: Bool { get { _simKept(self, "isDepthDataDeliveryEnabled") ?? false } set { _simKeep(self, "isDepthDataDeliveryEnabled", newValue) } }
-  public var isPortraitEffectsMatteDeliveryEnabled: Bool { get { _simKept(self, "isPortraitEffectsMatteDeliveryEnabled") ?? false } set { _simKeep(self, "isPortraitEffectsMatteDeliveryEnabled", newValue) } }
-  public var isPortraitEffectsMatteDeliverySupported: Bool { get { _simKept(self, "isPortraitEffectsMatteDeliverySupported") ?? false } set { _simKeep(self, "isPortraitEffectsMatteDeliverySupported", newValue) } }
-  public var isConstantColorSupported: Bool { get { _simKept(self, "isConstantColorSupported") ?? false } set { _simKeep(self, "isConstantColorSupported", newValue) } }
   public var isConstantColorEnabled: Bool { get { _simKept(self, "isConstantColorEnabled") ?? false } set { _simKeep(self, "isConstantColorEnabled", newValue) } }
   public var isCameraSensorOrientationCompensationSupported: Bool { get { _simKept(self, "isCameraSensorOrientationCompensationSupported") ?? false } set { _simKeep(self, "isCameraSensorOrientationCompensationSupported", newValue) } }
   public var isCameraSensorOrientationCompensationEnabled: Bool { get { _simKept(self, "isCameraSensorOrientationCompensationEnabled") ?? false } set { _simKeep(self, "isCameraSensorOrientationCompensationEnabled", newValue) } }
-  public var isVirtualDeviceFusionSupported: Bool { get { _simKept(self, "isVirtualDeviceFusionSupported") ?? false } set { _simKeep(self, "isVirtualDeviceFusionSupported", newValue) } }
-  public var isVirtualDeviceConstituentPhotoDeliverySupported: Bool { get { _simKept(self, "isVirtualDeviceConstituentPhotoDeliverySupported") ?? false } set { _simKeep(self, "isVirtualDeviceConstituentPhotoDeliverySupported", newValue) } }
-  public var isVirtualDeviceConstituentPhotoDeliveryEnabled: Bool { get { _simKept(self, "isVirtualDeviceConstituentPhotoDeliveryEnabled") ?? false } set { _simKeep(self, "isVirtualDeviceConstituentPhotoDeliveryEnabled", newValue) } }
-  public var preparedPhotoSettingsArray: [AVCapturePhotoSettings] { get { _simKept(self, "preparedPhotoSettingsArray") ?? [] } set { _simKeep(self, "preparedPhotoSettingsArray", newValue) } }
   public var availableSemanticSegmentationMatteTypes: [AVSemanticSegmentationMatte.MatteType] { get { _simKept(self, "availableSemanticSegmentationMatteTypes") ?? [] } set { _simKeep(self, "availableSemanticSegmentationMatteTypes", newValue) } }
   public var enabledSemanticSegmentationMatteTypes: [AVSemanticSegmentationMatte.MatteType] { get { _simKept(self, "enabledSemanticSegmentationMatteTypes") ?? [] } set { _simKeep(self, "enabledSemanticSegmentationMatteTypes", newValue) } }
-  public var maxPhotoQualityPrioritization: AVCapturePhotoOutput.QualityPrioritization { get { _simKept(self, "maxPhotoQualityPrioritization") ?? .speed } set { _simKeep(self, "maxPhotoQualityPrioritization", newValue) } }
-  public var isCameraCalibrationDataDeliverySupported: Bool { get { _simKept(self, "isCameraCalibrationDataDeliverySupported") ?? false } set { _simKeep(self, "isCameraCalibrationDataDeliverySupported", newValue) } }
   public var isDualCameraFusionSupported: Bool { get { _simKept(self, "isDualCameraFusionSupported") ?? false } set { _simKeep(self, "isDualCameraFusionSupported", newValue) } }
   public var isDualCameraDualPhotoDeliverySupported: Bool { get { _simKept(self, "isDualCameraDualPhotoDeliverySupported") ?? false } set { _simKeep(self, "isDualCameraDualPhotoDeliverySupported", newValue) } }
   public var isDualCameraDualPhotoDeliveryEnabled: Bool { get { _simKept(self, "isDualCameraDualPhotoDeliveryEnabled") ?? false } set { _simKeep(self, "isDualCameraDualPhotoDeliveryEnabled", newValue) } }
   public var isStillImageStabilizationScene: Bool { get { _simKept(self, "isStillImageStabilizationScene") ?? false } set { _simKeep(self, "isStillImageStabilizationScene", newValue) } }
-  public var isStillImageStabilizationSupported: Bool { get { _simKept(self, "isStillImageStabilizationSupported") ?? false } set { _simKeep(self, "isStillImageStabilizationSupported", newValue) } }
   public var availableRawPhotoCodecTypes: [AVVideoCodecType] { get { _simKept(self, "availableRawPhotoCodecTypes") ?? [] } set { _simKeep(self, "availableRawPhotoCodecTypes", newValue) } }
-  public func setPreparedPhotoSettingsArray(_ a: [AVCapturePhotoSettings], completionHandler: ((Bool, (any Error)?) -> Void)? = nil) { completionHandler?(false, _unavailable()) }
-  @discardableResult public func setPreparedPhotoSettingsArray(_ a: [AVCapturePhotoSettings]) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in setPreparedPhotoSettingsArray(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 extension AVCapturePhotoSettings {
-  public var processedFileType: AVFileType? { get { _simKept(self, "processedFileType") ?? nil } set { _simKeep(self, "processedFileType", newValue) } }
-  public var rawFileType: AVFileType? { get { _simKept(self, "rawFileType") ?? nil } set { _simKeep(self, "rawFileType", newValue) } }
-  public var rawPhotoPixelFormatType: OSType { get { _simKept(self, "rawPhotoPixelFormatType") ?? _missing() } set { _simKeep(self, "rawPhotoPixelFormatType", newValue) } }
-  public var isAutoRedEyeReductionEnabled: Bool { get { _simKept(self, "isAutoRedEyeReductionEnabled") ?? false } set { _simKeep(self, "isAutoRedEyeReductionEnabled", newValue) } }
-  public var maxPhotoDimensions: CMVideoDimensions { get { _simKept(self, "maxPhotoDimensions") ?? _missing() } set { _simKeep(self, "maxPhotoDimensions", newValue) } }
-  public var photoQualityPrioritization: AVCapturePhotoOutput.QualityPrioritization { get { _simKept(self, "photoQualityPrioritization") ?? .speed } set { _simKeep(self, "photoQualityPrioritization", newValue) } }
   public var isCameraCalibrationDataDeliveryEnabled: Bool { get { _simKept(self, "isCameraCalibrationDataDeliveryEnabled") ?? false } set { _simKeep(self, "isCameraCalibrationDataDeliveryEnabled", newValue) } }
-  public var isAutoContentAwareDistortionCorrectionEnabled: Bool { get { _simKept(self, "isAutoContentAwareDistortionCorrectionEnabled") ?? false } set { _simKeep(self, "isAutoContentAwareDistortionCorrectionEnabled", newValue) } }
-  public var isAutoVirtualDeviceFusionEnabled: Bool { get { _simKept(self, "isAutoVirtualDeviceFusionEnabled") ?? false } set { _simKeep(self, "isAutoVirtualDeviceFusionEnabled", newValue) } }
   public var virtualDeviceConstituentPhotoDeliveryEnabledDevices: [AVCaptureDevice] { get { _simKept(self, "virtualDeviceConstituentPhotoDeliveryEnabledDevices") ?? [] } set { _simKeep(self, "virtualDeviceConstituentPhotoDeliveryEnabledDevices", newValue) } }
   public var isDualCameraDualPhotoDeliveryEnabled: Bool { get { _simKept(self, "isDualCameraDualPhotoDeliveryEnabled") ?? false } set { _simKeep(self, "isDualCameraDualPhotoDeliveryEnabled", newValue) } }
-  public var isAutoDualCameraFusionEnabled: Bool { get { _simKept(self, "isAutoDualCameraFusionEnabled") ?? false } set { _simKeep(self, "isAutoDualCameraFusionEnabled", newValue) } }
-  public var isAutoStillImageStabilizationEnabled: Bool { get { _simKept(self, "isAutoStillImageStabilizationEnabled") ?? false } set { _simKeep(self, "isAutoStillImageStabilizationEnabled", newValue) } }
-  public var isShutterSoundSuppressionEnabled: Bool { get { _simKept(self, "isShutterSoundSuppressionEnabled") ?? false } set { _simKeep(self, "isShutterSoundSuppressionEnabled", newValue) } }
-  public var previewPhotoFormat: [String : Any]? { get { _simKept(self, "previewPhotoFormat") ?? nil } set { _simKeep(self, "previewPhotoFormat", newValue) } }
-  public var availablePreviewPhotoPixelFormatTypes: [OSType] { get { _simKept(self, "availablePreviewPhotoPixelFormatTypes") ?? [] } set { _simKeep(self, "availablePreviewPhotoPixelFormatTypes", newValue) } }
-  public var embeddedThumbnailPhotoFormat: [String : Any]? { get { _simKept(self, "embeddedThumbnailPhotoFormat") ?? nil } set { _simKeep(self, "embeddedThumbnailPhotoFormat", newValue) } }
   public var availableRawEmbeddedThumbnailPhotoCodecTypes: [AVVideoCodecType] { get { _simKept(self, "availableRawEmbeddedThumbnailPhotoCodecTypes") ?? [] } set { _simKeep(self, "availableRawEmbeddedThumbnailPhotoCodecTypes", newValue) } }
   public var rawEmbeddedThumbnailPhotoFormat: [String : Any]? { get { _simKept(self, "rawEmbeddedThumbnailPhotoFormat") ?? nil } set { _simKeep(self, "rawEmbeddedThumbnailPhotoFormat", newValue) } }
-  public var availableEmbeddedThumbnailPhotoCodecTypes: [AVVideoCodecType] { get { _simKept(self, "availableEmbeddedThumbnailPhotoCodecTypes") ?? [] } set { _simKeep(self, "availableEmbeddedThumbnailPhotoCodecTypes", newValue) } }
-  public var livePhotoMovieFileURL: URL? { get { _simKept(self, "livePhotoMovieFileURL") ?? nil } set { _simKeep(self, "livePhotoMovieFileURL", newValue) } }
   public var livePhotoMovieMetadata: [AVMetadataItem]! { get { _simKept(self, "livePhotoMovieMetadata") ?? nil } set { _simKeep(self, "livePhotoMovieMetadata", newValue) } }
-  public var livePhotoVideoCodecType: AVVideoCodecType { get { _simKept(self, "livePhotoVideoCodecType") ?? _missing() } set { _simKeep(self, "livePhotoVideoCodecType", newValue) } }
   public var isConstantColorEnabled: Bool { get { _simKept(self, "isConstantColorEnabled") ?? false } set { _simKeep(self, "isConstantColorEnabled", newValue) } }
   public var isConstantColorFallbackPhotoDeliveryEnabled: Bool { get { _simKept(self, "isConstantColorFallbackPhotoDeliveryEnabled") ?? false } set { _simKeep(self, "isConstantColorFallbackPhotoDeliveryEnabled", newValue) } }
-  public var isDepthDataDeliveryEnabled: Bool { get { _simKept(self, "isDepthDataDeliveryEnabled") ?? false } set { _simKeep(self, "isDepthDataDeliveryEnabled", newValue) } }
-  public var embedsDepthDataInPhoto: Bool { get { _simKept(self, "embedsDepthDataInPhoto") ?? false } set { _simKeep(self, "embedsDepthDataInPhoto", newValue) } }
   public var isDepthDataFiltered: Bool { get { _simKept(self, "isDepthDataFiltered") ?? false } set { _simKeep(self, "isDepthDataFiltered", newValue) } }
-  public var isPortraitEffectsMatteDeliveryEnabled: Bool { get { _simKept(self, "isPortraitEffectsMatteDeliveryEnabled") ?? false } set { _simKeep(self, "isPortraitEffectsMatteDeliveryEnabled", newValue) } }
-  public var embedsPortraitEffectsMatteInPhoto: Bool { get { _simKept(self, "embedsPortraitEffectsMatteInPhoto") ?? false } set { _simKeep(self, "embedsPortraitEffectsMatteInPhoto", newValue) } }
   public var embedsSemanticSegmentationMattesInPhoto: Bool { get { _simKept(self, "embedsSemanticSegmentationMattesInPhoto") ?? false } set { _simKeep(self, "embedsSemanticSegmentationMattesInPhoto", newValue) } }
   public var enabledSemanticSegmentationMatteTypes: [AVSemanticSegmentationMatte.MatteType] { get { _simKept(self, "enabledSemanticSegmentationMatteTypes") ?? [] } set { _simKeep(self, "enabledSemanticSegmentationMatteTypes", newValue) } }
-  public var metadata: [String : Any] { get { _simKept(self, "metadata") ?? [:] } set { _simKeep(self, "metadata", newValue) } }
   public var rawFileFormat: [String : Any]? { get { _simKept(self, "rawFileFormat") ?? nil } set { _simKeep(self, "rawFileFormat", newValue) } }
 }
 extension AVCaptureResolvedPhotoSettings {
-  public var isRedEyeReductionEnabled: Bool { get { _simKept(self, "isRedEyeReductionEnabled") ?? false } set { _simKeep(self, "isRedEyeReductionEnabled", newValue) } }
-  public var isVirtualDeviceFusionEnabled: Bool { get { _simKept(self, "isVirtualDeviceFusionEnabled") ?? false } set { _simKeep(self, "isVirtualDeviceFusionEnabled", newValue) } }
-  public var isFastCapturePrioritizationEnabled: Bool { get { _simKept(self, "isFastCapturePrioritizationEnabled") ?? false } set { _simKeep(self, "isFastCapturePrioritizationEnabled", newValue) } }
   public var isContentAwareDistortionCorrectionEnabled: Bool { get { _simKept(self, "isContentAwareDistortionCorrectionEnabled") ?? false } set { _simKeep(self, "isContentAwareDistortionCorrectionEnabled", newValue) } }
-  public var isStillImageStabilizationEnabled: Bool { get { _simKept(self, "isStillImageStabilizationEnabled") ?? false } set { _simKeep(self, "isStillImageStabilizationEnabled", newValue) } }
   public var isDualCameraFusionEnabled: Bool { get { _simKept(self, "isDualCameraFusionEnabled") ?? false } set { _simKeep(self, "isDualCameraFusionEnabled", newValue) } }
-  public var deferredPhotoProxyDimensions: CMVideoDimensions { get { _simKept(self, "deferredPhotoProxyDimensions") ?? _missing() } set { _simKeep(self, "deferredPhotoProxyDimensions", newValue) } }
-  public var rawPhotoDimensions: CMVideoDimensions { get { _simKept(self, "rawPhotoDimensions") ?? _missing() } set { _simKeep(self, "rawPhotoDimensions", newValue) } }
-  public var previewDimensions: CMVideoDimensions { get { _simKept(self, "previewDimensions") ?? _missing() } set { _simKeep(self, "previewDimensions", newValue) } }
-  public var embeddedThumbnailDimensions: CMVideoDimensions { get { _simKept(self, "embeddedThumbnailDimensions") ?? _missing() } set { _simKeep(self, "embeddedThumbnailDimensions", newValue) } }
   public var rawEmbeddedThumbnailDimensions: CMVideoDimensions { get { _simKept(self, "rawEmbeddedThumbnailDimensions") ?? _missing() } set { _simKeep(self, "rawEmbeddedThumbnailDimensions", newValue) } }
-  public var livePhotoMovieDimensions: CMVideoDimensions { get { _simKept(self, "livePhotoMovieDimensions") ?? _missing() } set { _simKeep(self, "livePhotoMovieDimensions", newValue) } }
   public var portraitEffectsMatteDimensions: CMVideoDimensions { get { _simKept(self, "portraitEffectsMatteDimensions") ?? _missing() } set { _simKeep(self, "portraitEffectsMatteDimensions", newValue) } }
-  public var photoProcessingTimeRange: CMTimeRange { get { _simKept(self, "photoProcessingTimeRange") ?? _missing() } set { _simKeep(self, "photoProcessingTimeRange", newValue) } }
 }
 extension AVCaptureMovieFileOutput {
   public var isSpatialVideoCaptureSupported: Bool { get { _simKept(self, "isSpatialVideoCaptureSupported") ?? false } set { _simKeep(self, "isSpatialVideoCaptureSupported", newValue) } }
@@ -1226,7 +1042,6 @@ extension AVCaptureVideoDataOutput {
   public var preservesDynamicHDRMetadata: Bool { get { _simKept(self, "preservesDynamicHDRMetadata") ?? false } set { _simKeep(self, "preservesDynamicHDRMetadata", newValue) } }
   public var recommendedMediaTimeScaleForAssetWriter: CMTimeScale { get { _simKept(self, "recommendedMediaTimeScaleForAssetWriter") ?? _missing() } set { _simKeep(self, "recommendedMediaTimeScaleForAssetWriter", newValue) } }
   public var availableVideoCodecTypes: [AVVideoCodecType] { get { _simKept(self, "availableVideoCodecTypes") ?? [] } set { _simKeep(self, "availableVideoCodecTypes", newValue) } }
-  public var sampleBufferCallbackQueue: DispatchQueue? { get { _simKept(self, "sampleBufferCallbackQueue") ?? nil } set { _simKeep(self, "sampleBufferCallbackQueue", newValue) } }
 }
 extension AVCaptureAudioDataOutput {
   public var spatialAudioChannelLayoutTag: AudioChannelLayoutTag { get { _simKept(self, "spatialAudioChannelLayoutTag") ?? _missing() } set { _simKeep(self, "spatialAudioChannelLayoutTag", newValue) } }

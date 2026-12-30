@@ -152,7 +152,7 @@ private final class Tape: @unchecked Sendable {
   }
   /// Waits until the file is complete, and says whether it is.
   @discardableResult func end() -> Bool {
-    rest(); writes.sync { close(pipe); pipe = -1 }; process.waitUntilExit()
+    rest(); writes.sync { close(pipe); pipe = -1 }; process.finish()
     return !broken && process.terminationStatus == 0
   }
 }

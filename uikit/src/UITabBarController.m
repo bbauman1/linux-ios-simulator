@@ -189,8 +189,10 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   BOOL _down, _moving, _noButton;
 }
 - (void)setSelectionIndicatorImage:(UIImage *)i { _selectionIndicatorImage = i; [self simColors]; }
+- (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; } }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
+    _translucent = YES;
     _back = Glass() ? [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR] : [UIView new];
     _back.userInteractionEnabled = NO;
     if (!Glass()) [self addSubview:_back];
@@ -690,7 +692,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
-@implementation UITabBarController { dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
+@implementation UITabBarController { CGFloat _kept; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
   UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
@@ -1044,7 +1046,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   for (UIViewController *o in _viewControllers) if (o != c && o != _lent) { [o.viewIfLoaded removeFromSuperview]; SIMScrollOf(o).simBarOwner = SIMScrollOf(o).simBarOwner == self ? nil : SIMScrollOf(o).simBarOwner; }
   if (c && c.view.superview != _container) {
     [self simInset:c];
-    c.view.frame = _container.bounds;
+    c.view.frame = [self simFrameFor:c];
     c.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [_container addSubview:c.view];
   }
@@ -1066,7 +1068,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   from.simInTransition = to.simInTransition = YES;
   [from simBeginDisappear:YES];
   [self simInset:to];
-  to.view.frame = _container.bounds;
+  to.view.frame = [self simFrameFor:to];
   to.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   [to simBeginAppear:YES];
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:_container from:from to:to animated:YES duration:time];
@@ -1086,7 +1088,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     if (undo) { [to simBeginDisappear:YES]; [from simBeginAppear:YES]; }
     [go.viewIfLoaded removeFromSuperview];
     if (stay.view.superview != t->_container) [t->_container addSubview:stay.view];
-    stay.view.frame = t->_container.bounds;
+    stay.view.frame = [t simFrameFor:stay];
     t->_container.userInteractionEnabled = YES;
     if ([own respondsToSelector:@selector(animationEnded:)]) [own animationEnded:!undo];
     from.simInTransition = to.simInTransition = NO;
@@ -1107,9 +1109,16 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   [x simStart:time alongside:^{ [k run]; }];
   return YES;
 }
+// The height that a page leaves to the bar and the safe area under it: if the bar isn't translucent, or the page says so.
+- (CGFloat)simKeptFrom:(UIViewController *)c {
+  if ([c isKindOfClass:[UINavigationController class]] || !self.simBarHeight) return 0;
+  if ((c.edgesForExtendedLayout & UIRectEdgeBottom) && (_tabBar.translucent || c.extendedLayoutIncludesOpaqueBars)) return 0;
+  return self.simBarHeight + (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom);
+}
+- (CGRect)simFrameFor:(UIViewController *)c { return UIEdgeInsetsInsetRect(_container.bounds, UIEdgeInsetsMake(0, 0, [self simKeptFrom:c], 0)); }
 // A navigation controller gives each of its pages the bar's space by itself.
 - (void)simInset:(UIViewController *)c {
-  if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(self.simTopShows || self.simSideShows ? SIMTopTabsRow : 0, 0, self.simBarHeight, 0);
+  if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(self.simTopShows || self.simSideShows ? SIMTopTabsRow : 0, 0, [self simKeptFrom:c] > 0 || (!_tabBar.translucent && c.extendedLayoutIncludesOpaqueBars) ? 0 : self.simBarHeight, 0);
   else { ((UINavigationController *)c).navigationBar.simUnderTabs = self.simTopShows || (SIMSystemVersion() >= 26 && self.simSideShows && self.simCovers); ((UINavigationController *)c).navigationBar.simTallRow = _top && !_tabBarHidden; [c.viewIfLoaded setNeedsLayout]; }
 }
 - (void)simTap:(UITabBarItem *)i {
@@ -1184,6 +1193,12 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   [super viewDidLayoutSubviews];
   UIViewController *c = self.simFront;
   if (!self.simNav) { UIScrollView *s = SIMScrollOf(c); if (s && !s.simBarOwner) s.simBarOwner = self; }
+  CGFloat kept = [self simKeptFrom:c];
+  if ((kept != _kept || c != _keptBy) && !c.simInTransition) {
+    BOOL was = c == _keptBy && _kept > 0;
+    _kept = kept; _keptBy = c;
+    if ((was || kept > 0) && c.viewIfLoaded.superview == _container) { [self simInset:c]; c.view.frame = [self simFrameFor:c]; }
+  }
   [self simPlaceBar];
   [self simPlaceWide];
   [self simUpdateBackground];
