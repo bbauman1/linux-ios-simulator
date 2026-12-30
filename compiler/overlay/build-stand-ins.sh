@@ -7,7 +7,7 @@ here=$(dirname "$(realpath "$0")") out=$(realpath "$1"); inc="$out/stand-ins/inc
 mkdir -p "$inc"
 for name in FirebaseAnalytics; do
   cp -r "$here/$name/include/." "$inc/"
-  clang -O2 -fPIC -shared -w -fobjc-arc -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString \
+  clang -O2 -fPIC -shared -w -fobjc-arc -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString -include dispatch/dispatch.h \
     -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NATIVE_OBJC_EXCEPTIONS -I "$inc" -I "$out/include" -I "$out/essentials" -I "$GNUSTEP_PREFIX/include" \
     "$here/$name/$name.m" -o "$out/lib/lib$name.so"
   "$SWIFTC" "${F[@]}" -O -wmo -swift-version 5 -suppress-warnings -parse-as-library -import-underlying-module -module-name "$name" -module-link-name "swift$name" \

@@ -14,12 +14,14 @@ import SwiftSyntax
 //  - gives optional members of @objc protocols a default, and calls them without the question mark
 //  - adds, after the last line of a file, the table with which UIKit finds each class's methods
 
-struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = "" }
+struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = ""; var types: [String] = [], canThrow = false }
 struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [(name: String, line: String)] = []; var condition = ""
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
     var extended: [String] = [], replaced: Set<String> = [], replacedInExtension: Set<String> = []
     /// Methods with @objc in extensions, which Objective-C's subclasses can override.
     var added: Set<String> = []
+    /// Methods that differ only in the types of their arguments.
+    var overloaded: Set<String> = []
     /// For a class: what it says it inherits from first, and where its body starts.
     var parent = "", body = 0, parentRange = 0..<0, hasInit = false
     /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
@@ -60,7 +62,21 @@ func argument(of list: AttributeListSyntax, _ name: String) -> String? {
     return nil
 }
 func labels(_ p: FunctionParameterClauseSyntax) -> [String] { p.parameters.map { $0.firstName.text } }
+/// The type that an argument is cast to. An implicitly unwrapped one can't be named in a cast.
+func argumentType(_ t: TypeSyntax) -> String {
+    if let i = t.as(ImplicitlyUnwrappedOptionalTypeSyntax.self) { return i.wrappedType.trimmedDescription + "?" }
+    return (t.as(AttributedTypeSyntax.self)?.baseType ?? t).trimmedDescription
+}
 func isOverride(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "override" } }
+/// Whether nothing may call a declaration, because it or a type around it is marked so.
+func isUnavailable(_ n: some SyntaxProtocol) -> Bool {
+    var p: Syntax? = Syntax(n)
+    while let q = p {
+        if let a = q.asProtocol(WithAttributesSyntax.self)?.attributes, a.contains(where: { $0.trimmedDescription.hasPrefix("@available") && ["(*, unavailable", "(iOS, unavailable", "(swift, unavailable", "(swift, obsoleted", "(iOS, obsoleted", "(*, obsoleted"].contains(where: $0.trimmedDescription.contains) }) { return true }
+        p = q.parent
+    }
+    return false
+}
 func isOptional(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "optional" } }
 /// The nearest extension around a member, unless a condition leaves either out on iOS.
 func extensionAround(_ n: some SyntaxProtocol) -> ExtensionDeclSyntax? {
@@ -187,7 +203,7 @@ final class Collector: SyntaxVisitor {
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         guard !path.isEmpty else { return .skipChildren }
         let key = path.joined(separator: "."), l = labels(n.signature.parameterClause), base = n.name.text.trimmingCharacters(in: ["`"])
-        types[key, default: TypeInfo()].names.insert(swiftName(base, l))
+        if !types[key, default: TypeInfo()].names.insert(swiftName(base, l)).inserted { types[key]!.overloaded.insert(swiftName(base, l)) }
         if isOverride(n.modifiers), extensionAround(n) != nil { types[key]!.replacedInExtension.insert(swiftName(base, l)) }
         if isOverride(n.modifiers), let e = extensionAround(n) {
             let arguments = n.signature.parameterClause.parameters.map { p -> String in
@@ -204,13 +220,16 @@ final class Collector: SyntaxVisitor {
             types[key]!.overrides.append((swiftName(base, l), "\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(overridden(path, base))(\(arguments.joined(separator: ", "))) }"))
         }
         if isOverride(n.modifiers), extensionAround(n) == nil { types[key]!.replaced.insert(swiftName(base, l)) }
-        if isObjC(n.attributes), argument(of: n.attributes, "nonobjc") == nil, argument(of: n.attributes, "NSManaged") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
+        if isObjC(n.attributes), !isUnavailable(n), argument(of: n.attributes, "nonobjc") == nil, argument(of: n.attributes, "NSManaged") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
            !n.signature.parameterClause.parameters.contains(where: { $0.type.trimmedDescription.hasPrefix("inout") || $0.type.trimmedDescription.contains("->") }) {
             if extensionAround(n) != nil, !isOverride(n.modifiers) { types[key]!.added.insert(swiftName(base, l)) }
             let given = argument(of: n.attributes, "objc") ?? ""
             let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
-            types[key]!.actions.append(Function(name: base, selector: given.isEmpty ? objcName(base, l) : given, labels: l, returnsValue: r != "Void" && r != "()",
-                                                isStatic: n.modifiers.contains { ["static", "class"].contains($0.name.text) }, condition: condition(n)))
+            // Objective-C gets an error through one more argument.
+            let throwing = n.signature.effectSpecifiers?.throwsClause != nil, plain = objcName(base, l)
+            types[key]!.actions.append(Function(name: base, selector: !given.isEmpty ? given : !throwing ? plain : l.isEmpty ? plain + "AndReturnError:" : plain + "error:", labels: l, returnsValue: r != "Void" && r != "()",
+                                                isStatic: n.modifiers.contains { ["static", "class"].contains($0.name.text) }, condition: condition(n),
+                                                types: n.signature.parameterClause.parameters.map { $0.ellipsis == nil ? argumentType($0.type) : "" }, canThrow: throwing))
         }
         return .skipChildren
     }
@@ -277,12 +296,25 @@ final class Rewriter: SyntaxVisitor {
         if name == "UIApplicationMain" { edits.append((range(n), "@main")) }
         return .visitChildren
     }
+    /// In a generic type, private classes without actions stay private, and what is next to them with them.
+    private var allStayPrivate: Bool {
+        let here = path.joined(separator: ".")
+        return isGeneric(here, module) && !module.contains { $0.key.hasPrefix(here + ".") && $0.value.needsTable && !$0.value.staysPrivate }
+    }
+    override func visit(_ n: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
+        // For the same reason, a managed object can't take back an initializer. Without this one it inherits Core Data's.
+        if module[path.joined(separator: ".")]?.parent.hasSuffix("NSManagedObject") == true, isUnavailable(n), [[], ["context"]].contains(labels(n.signature.parameterClause)) {
+            edits.append((range(n), String(repeating: "\n", count: n.trimmedDescription.filter { $0 == "\n" }.count))); return .skipChildren
+        }
+        return .visitChildren
+    }
     override func visit(_ n: DeclModifierSyntax) -> SyntaxVisitorContinueKind {
         if n.name.text == "dynamic" { blank(n) }
         // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), labels(i.signature.parameterClause) == ["entity", "insertInto"] { edits.append((range(n), "required")) }
+        if ["private", "fileprivate"].contains(n.name.text), let i = n.parent?.parent?.as(InitializerDeclSyntax.self), isOverride(i.modifiers), labels(i.signature.parameterClause) == ["entity", "insertInto"] { blank(n) }
         // A class below may stop being private, and its members can use the private types next to it
-        if n.name.text == "private", n.detail == nil, !path.isEmpty, let d = n.parent?.parent, d.is(TypeAliasDeclSyntax.self) || d.is(StructDeclSyntax.self) || d.is(EnumDeclSyntax.self) || d.is(ProtocolDeclSyntax.self) { edits.append((range(n), "fileprivate")) }
+        if n.name.text == "private", n.detail == nil, !path.isEmpty, !allStayPrivate, let d = n.parent?.parent, d.is(TypeAliasDeclSyntax.self) || d.is(StructDeclSyntax.self) || d.is(EnumDeclSyntax.self) || d.is(ProtocolDeclSyntax.self) { edits.append((range(n), "fileprivate")) }
         // The table at the end of the file has to name the class
         if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1, !(t.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
         return .visitChildren
@@ -464,10 +496,20 @@ final class Rewriter: SyntaxVisitor {
     }
 
     // Objective-C finds methods of AnyClass and AnyObject by their name
-    var classes: Set<String> = [], objects: Set<String> = []
+    var classes: Set<String> = [], objects: Set<String> = [], metatypes: Set<String> = []
+    /// The type of a function's parameter that is used inside it.
+    private func parameter(_ name: String, of n: some SyntaxProtocol) -> String? {
+        var p = n.parent
+        while let q = p {
+            if let f = q.as(FunctionDeclSyntax.self), let found = f.signature.parameterClause.parameters.first(where: { ($0.secondName ?? $0.firstName).text == name }) { return found.type.trimmedDescription }
+            p = q.parent
+        }
+        return nil
+    }
     private func note(_ p: PatternSyntax, _ type: TypeAnnotationSyntax?, _ value: InitializerClauseSyntax?) {
         let name = p.trimmedDescription, t = type?.type.trimmedDescription ?? ""
         if ["AnyClass", "AnyClass!", "AnyObject.Type"].contains(t) { classes.insert(name) }
+        if value?.value.trimmedDescription.hasSuffix(" NSObject.Type") == true { metatypes.insert(name) }
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
@@ -477,6 +519,14 @@ final class Rewriter: SyntaxVisitor {
         guard let base = n.base else { return .visitChildren }
         let name = n.declName.baseName.text, text = base.trimmedDescription
         if text == "super", let s = supers.last, s.1 == name { edits.append((range(n.declName.baseName), s.2)) }
+        if ["value", "setValue"].contains(name), let c = n.parent?.as(FunctionCallExprSyntax.self), c.arguments.contains(where: { $0.label?.text == "forKey" || $0.label?.text == "forKeyPath" }) {
+            let object = text.hasSuffix("?") ? String(text.dropLast()) : text
+            if objects.contains(object) || parameter(object, of: n) == "AnyObject" { edits.append((range(base), "(\(object) as\(text.hasSuffix("?") ? "?" : "!") NSObject)\(text.hasSuffix("?") ? "?" : "")")) }
+        }
+        if name == "init", metatypes.contains(text), n.parent?.as(FunctionCallExprSyntax.self)?.arguments.isEmpty == true {
+            edits.append((range(n), "_simMake")); let call = n.parent!.cast(FunctionCallExprSyntax.self)
+            if let open = call.leftParen { edits.append((range(open), "(" + text)) }
+        }
         if ["doubleValue", "floatValue", "intValue", "boolValue"].contains(name) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) { edits.append((range(base), "_simNumber(\(object))?")) }
@@ -747,8 +797,9 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         func when(_ condition: String, _ line: String) -> String { condition.isEmpty ? line + "\n" : "#if \(condition)\n\(line)\n#endif\n" }
         // One statement for each method: the compiler takes too long over a long list of closures
         var actions = t.actions.filter { !$0.isStatic }.map { a -> String in
-            let args = a.labels.enumerated().map { ($1 == "_" ? "" : $1 + ": ") + "a(\($0))" }.joined(separator: ", ")
-            return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
+            let clear = whole?.overloaded.contains(swiftName(a.name, a.labels)) == true
+            let args = a.labels.enumerated().map { ($1 == "_" ? "" : $1 + ": ") + "a(\($0))" + (clear && !a.types[$0].isEmpty ? " as " + a.types[$0] : "") }.joined(separator: ", ")
+            return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : a.canThrow ? "_ = " : "")\(a.canThrow ? "try? " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
@@ -801,6 +852,7 @@ for (f, text, tree, c) in try spread(files, { f in
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits
+        m.overloaded.formUnion(t.overloaded); m.overloaded.formUnion(m.names.intersection(t.names).filter { $0.hasSuffix(":)") })
         m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; m.added.formUnion(t.added); m.replaced.formUnion(t.replaced); m.replacedInExtension.formUnion(t.replacedInExtension); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }

@@ -66,7 +66,17 @@ extension NSObject: _SIMAccessible {}
         return new
     }
 }
-@MainActor extension _SIMAccessible {
+extension UIView {
+    /// The innermost element at a point of the screen. SwiftUI's pages have one for each of their parts.
+    public func accessibilityHitTest(_ point: CGPoint, event: UIEvent?) -> Any? {
+        if isHidden || alpha < 0.01 || accessibilityElementsHidden { return nil }
+        func has(_ element: Any) -> Bool { (element as? NSObject)?.accessibilityFrame.contains(point) == true }
+        if let own = accessibilityElements { return own.first { has($0) } }
+        for view in subviews.reversed() { if let found = view.accessibilityHitTest(point, event: event) { return found } }
+        return isAccessibilityElement && has(self) ? self : nil
+    }
+}
+@preconcurrency @MainActor extension _SIMAccessible {
     private func read<T>(_ responder: (UIResponder) -> T, _ item: (UIBarItem) -> T, _ plain: (PlainAccessibility) -> T) -> T {
         if let r = self as? UIResponder { responder(r) } else if let i = self as? UIBarItem { item(i) } else { plain(PlainAccessibility.of(self)) }
     }

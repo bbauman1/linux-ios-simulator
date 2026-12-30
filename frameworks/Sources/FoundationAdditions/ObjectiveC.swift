@@ -23,6 +23,9 @@ public func _simNothing<T>() -> T {
   }
 }
 /// Numbers are objects at Apple, so AnyObject has their members there.
+/// What simrewrite makes of `type.init()` for a type that is only known to be some kind of NSObject. Swift can't call an initializer that the type
+/// may not have, so this gives a plain object.
+public func _simMake(_ type: NSObject.Type) -> NSObject { NSObject() }
 public func _simNumber(_ object: Any?) -> NSNumber? { object as? NSNumber }
 
 /// NSString and String are the same at Apple where a cast says so.

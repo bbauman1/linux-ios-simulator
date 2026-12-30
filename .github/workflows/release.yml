@@ -8,7 +8,7 @@ permissions: { contents: write }
 jobs:
   package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 140
     # A failed run would send an email each time. Nothing is published then, and the run still shows which step failed.
     continue-on-error: true
     steps:
@@ -49,6 +49,12 @@ jobs:
         if: steps.new.outputs.yes
       - run: sudo apt-get install -y -q patchelf zstd
         if: steps.new.outputs.yes
+      # The second package, for apps with Objective-C. The first one must not wait for it, or miss a release because of it.
+      - name: Compile the frameworks for apps with Objective-C
+        if: steps.new.outputs.yes
+        timeout-minutes: 40
+        continue-on-error: true
+        run: scripts/get-objc-compiler.sh "$PWD/.sim"
       - run: scripts/package.sh dist "$(date -u +%Y.%m.%d)-$(git rev-parse --short=7 HEAD)"
         if: steps.new.outputs.yes
       # GNUstep Base is LGPL, so its source goes next to the package.

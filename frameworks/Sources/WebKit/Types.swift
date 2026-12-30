@@ -169,6 +169,9 @@ extension WKUIDelegate {
 @MainActor @preconcurrency open class WKPreferences: NSObject, NSCopying {
   open var minimumFontSize: CGFloat = 0, javaScriptCanOpenWindowsAutomatically = false, isFraudulentWebsiteWarningEnabled = true, isTextInteractionEnabled = true, isElementFullscreenEnabled = false
   open var shouldPrintBackgrounds = false, isSiteSpecificQuirksModeEnabled = true, javaScriptEnabled = true
+  public enum InactiveSchedulingPolicy: Int, Sendable { case suspend = 0, throttle, none }
+  /// Pages without a window go on here, whatever this says.
+  open var inactiveSchedulingPolicy = InactiveSchedulingPolicy.suspend
   public override nonisolated init() { super.init() }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any { self }
   /// Settings that Apple doesn't document, such as developerExtrasEnabled, are accepted.
@@ -314,6 +317,21 @@ public let WKWebsiteDataTypeCookies = "WKWebsiteDataTypeCookies", WKWebsiteDataT
   private var waiting: [() -> Void]?
   public private(set) lazy var httpCookieStore = WKHTTPCookieStore(self)
   init(persistent: Bool) { isPersistent = persistent }
+  /// Set for a store that an app keeps apart under a name of its own. What is in it lasts until the app ends.
+  public private(set) var identifier: UUID?
+  private var first: WKWebsiteDataStore?
+  private static var named: [UUID: WKWebsiteDataStore] = [:]
+  public convenience init(forIdentifier identifier: UUID) {
+    self.init(persistent: true); self.identifier = identifier
+    // Two of the same name share what is in them.
+    if let known = Self.named[identifier] { first = known } else { Self.named[identifier] = self }
+  }
+  open class func fetchAllDataStoreIdentifiers(_ completionHandler: @escaping @MainActor @Sendable ([UUID]) -> Void) { let all = Array(named.keys); DispatchQueue.main.async { completionHandler(all) } }
+  public class var allDataStoreIdentifiers: [UUID] { get async { Array(named.keys) } }
+  open class func remove(forIdentifier identifier: UUID) async throws {
+    if let context = named.removeValue(forKey: identifier)?.context, !context.isEmpty { Browser.shared.send("Target.disposeBrowserContext", ["browserContextId": context]) }
+  }
+  open class func remove(forIdentifier identifier: UUID, completionHandler: @escaping @MainActor @Sendable ((any Error)?) -> Void) { Task { @MainActor in try? await remove(forIdentifier: identifier); completionHandler(nil) } }
   open class func `default`() -> WKWebsiteDataStore { shared }
   open class func nonPersistent() -> WKWebsiteDataStore { WKWebsiteDataStore(persistent: false) }
   open class func allWebsiteDataTypes() -> Set<String> {
@@ -322,7 +340,8 @@ public let WKWebsiteDataTypeCookies = "WKWebsiteDataTypeCookies", WKWebsiteDataT
   }
   /// Runs `work` once the profile is there.
   func ready(_ work: @escaping () -> Void) {
-    if isPersistent || context != nil { work(); return }
+    if isPersistent && identifier == nil || context != nil { work(); return }
+    if let first { first.ready { self.context = first.context; work() }; return }
     if waiting != nil { waiting!.append(work); return }
     waiting = [work]
     Browser.shared.send("Target.createBrowserContext") { r, _ in
