@@ -48,7 +48,7 @@ UIKIT_EXTERN UIApplicationOpenExternalURLOptionsKey const UIApplicationOpenURLOp
 UIKIT_EXTERN NSString *const UIApplicationOpenSettingsURLString;
 @interface UIApplication (UIOpenURL)
 /// There is no other app to open it, so it is written to the log and kept for the host: SIMHostOpenedURLs().
-- (void)openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenExternalURLOptionsKey, id> *)options completionHandler:(void (^_Nullable)(BOOL success))completion;
+- (void)openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenExternalURLOptionsKey, id> *)options completionHandler:(void (^_Nullable __attribute__((swift_attr("@MainActor"))))(BOOL success))completion;
 - (BOOL)canOpenURL:(NSURL *)url;
 @end
 UIKIT_EXTERN NSArray<NSURL *> *SIMHostOpenedURLs(void);

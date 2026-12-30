@@ -289,7 +289,7 @@ public final class Planner {
         } else if target.namesResources, !swift.isEmpty, !key.host {
             // The files are not in git, for example because of their license. The code should build all the same.
             diagnostics.warn("\(target.id) names resources, but there are none")
-            swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    static var module: Bundle { .main }\n}\n",
+            swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    nonisolated static var module: Bundle { .main }\n}\n",
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
 

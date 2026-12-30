@@ -222,6 +222,8 @@ public enum ToolSteps {
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#)
             // Another view for each version of iOS
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
+            // A plain constant of a type on the main actor, which code outside of it reads
+            || text.contains("@MainActor") && text.contains(#/\bstatic let \w+ *(: *\w+ *)?= *["\d.tf]/#)
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4

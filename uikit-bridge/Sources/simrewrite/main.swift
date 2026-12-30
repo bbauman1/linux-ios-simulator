@@ -572,7 +572,17 @@ final class Rewriter: SyntaxVisitor {
         let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
         return fill(n, n.attributes, n.modifiers, "func \(n.name.trimmedDescription)\(n.signature.trimmedDescription)", r != "Void" && r != "()" ? "_simMissing(); return _simNothing()" : "")
     }
+    /// Newer compilers let any code read a constant such as `static let key = "k"` of a type that belongs to the main actor. Swift 6.3 asks for `nonisolated`.
+    private func isPlainConstant(_ n: VariableDeclSyntax) -> Bool {
+        guard n.bindingSpecifier.text == "let", n.modifiers.contains(where: { $0.name.text == "static" }), !n.modifiers.contains(where: { $0.name.text == "nonisolated" }), n.attributes.isEmpty else { return false }
+        return n.bindings.allSatisfy { b in
+            guard let value = b.initializer?.value, b.typeAnnotation.map({ ["String", "Int", "Double", "Bool", "CGFloat", "TimeInterval"].contains($0.type.trimmedDescription) }) ?? true else { return false }
+            if let text = value.as(StringLiteralExprSyntax.self) { return text.representedLiteralValue != nil }
+            return value.is(IntegerLiteralExprSyntax.self) || value.is(FloatLiteralExprSyntax.self) || value.is(BooleanLiteralExprSyntax.self)
+        }
+    }
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        if isPlainConstant(n) { let at = range(n.bindingSpecifier).lowerBound; edits.append((at..<at, "nonisolated ")) }
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
         switch b.accessorBlock?.accessors {
         case .getter(let body): eraseByVersion(b.typeAnnotation?.type, body)

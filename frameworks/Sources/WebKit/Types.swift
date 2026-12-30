@@ -176,7 +176,7 @@ extension WKUIDelegate {
 
 // MARK: Settings
 
-@MainActor @preconcurrency open class WKPreferences: NSObject, NSCopying {
+@MainActor @preconcurrency open class WKPreferences: NSObject, NSCopying, NSSecureCoding {
   open var minimumFontSize: CGFloat = 0, javaScriptCanOpenWindowsAutomatically = false, isFraudulentWebsiteWarningEnabled = true, isTextInteractionEnabled = true, isElementFullscreenEnabled = false
   open var shouldPrintBackgrounds = false, isSiteSpecificQuirksModeEnabled = true, javaScriptEnabled = true
   public enum InactiveSchedulingPolicy: Int, Sendable { case suspend = 0, throttle, none }
@@ -184,6 +184,22 @@ extension WKUIDelegate {
   open var inactiveSchedulingPolicy = InactiveSchedulingPolicy.suspend
   public override nonisolated init() { super.init() }
   public nonisolated func copy(with zone: NSZone? = nil) -> Any { self }
+  public nonisolated static var supportsSecureCoding: Bool { true }
+  public nonisolated func encode(with coder: NSCoder) {
+    MainActor.assumeIsolated {
+      coder.encode(Double(minimumFontSize), forKey: "minimumFontSize"); coder.encode(javaScriptCanOpenWindowsAutomatically, forKey: "windows"); coder.encode(isFraudulentWebsiteWarningEnabled, forKey: "warnings")
+      coder.encode(isTextInteractionEnabled, forKey: "text"); coder.encode(isElementFullscreenEnabled, forKey: "fullscreen"); coder.encode(shouldPrintBackgrounds, forKey: "backgrounds")
+      coder.encode(isSiteSpecificQuirksModeEnabled, forKey: "quirks"); coder.encode(javaScriptEnabled, forKey: "scripts"); coder.encode(inactiveSchedulingPolicy.rawValue, forKey: "scheduling")
+    }
+  }
+  public required nonisolated init?(coder: NSCoder) {
+    super.init()
+    MainActor.assumeIsolated {
+      minimumFontSize = coder.decodeDouble(forKey: "minimumFontSize"); javaScriptCanOpenWindowsAutomatically = coder.decodeBool(forKey: "windows"); isFraudulentWebsiteWarningEnabled = coder.decodeBool(forKey: "warnings")
+      isTextInteractionEnabled = coder.decodeBool(forKey: "text"); isElementFullscreenEnabled = coder.decodeBool(forKey: "fullscreen"); shouldPrintBackgrounds = coder.decodeBool(forKey: "backgrounds")
+      isSiteSpecificQuirksModeEnabled = coder.decodeBool(forKey: "quirks"); javaScriptEnabled = coder.decodeBool(forKey: "scripts"); inactiveSchedulingPolicy = .init(rawValue: coder.decodeInteger(forKey: "scheduling")) ?? .suspend
+    }
+  }
   /// Settings that Apple doesn't document, such as developerExtrasEnabled, are accepted.
   /*override*/ open func setValue(_ value: Any?, forKey key: String) {}
 }

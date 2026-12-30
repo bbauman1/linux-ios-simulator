@@ -196,6 +196,21 @@ public struct EntityCollection<Entity: AppEntity>: Sendable {
 }
 extension EntityCollection: _IntentValue {}
 
+extension NSUserActivity {
+  private final class Entities: @unchecked Sendable { let lock = NSLock(); let table = NSMapTable<NSUserActivity, NSString>.weakToStrongObjects(); var known: [String: EntityIdentifier] = [:] }
+  private static let entities = Entities()
+  /// The entity that the page is about, for Siri. Nothing here asks for it.
+  public var appEntityIdentifier: EntityIdentifier? {
+    get { Self.entities.lock.withLock { (Self.entities.table.object(forKey: self) as String?).flatMap { Self.entities.known[$0] } } }
+    set {
+      Self.entities.lock.withLock {
+        guard let newValue else { return Self.entities.table.removeObject(forKey: self) }
+        let key = "\(newValue.entityType)/\(newValue.identifier)"
+        Self.entities.known[key] = newValue; Self.entities.table.setObject(key as NSString, forKey: self)
+      }
+    }
+  }
+}
 /// Which entity something shown or stored stands for.
 public struct EntityIdentifier: Hashable, Sendable {
   public let entityType: any AppEntity.Type, identifier: String

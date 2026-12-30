@@ -609,13 +609,11 @@ extension IntentValueExpressing {
 public protocol IntentValueQuery {
   associatedtype Input
   associatedtype Result
-  associatedtype ResultValue
+  associatedtype ResultValue = Self.Result
   func values(for a: Self.Input) async throws -> Self.Result
   static var allowedExecutionTargets: IntentExecutionTargets { get }
 }
-extension IntentValueQuery {
-  public func values(for a: Self.Input) async throws -> Self.Result { throw _unavailable() }
-}
+extension IntentValueQuery { public static var allowedExecutionTargets: IntentExecutionTargets { [] } }
 public struct IntentValueContainer: Equatable, @unchecked Sendable {
   init() {}
   public func makeExpression() -> IntentValueExpression { _idle(); return IntentValueExpression() }
@@ -891,7 +889,7 @@ extension AssistantSchema { public struct EnumSchema: @unchecked Sendable {
 extension AssistantSchema { public struct IntentSchema: @unchecked Sendable {
   init() {}
 } }
-public protocol SnippetIntent {
+public protocol SnippetIntent: AppIntent {
   static func reload()
 }
 extension SnippetIntent {
