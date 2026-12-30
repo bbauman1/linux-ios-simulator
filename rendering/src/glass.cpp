@@ -41,11 +41,11 @@ constexpr float kResponse[2][3][11] = {
      {0.1298f, -0.2202f, -0.0791f, 0.0576f, -0.2568f, -0.0153f, 0.5779f, 0.7221f, -0.4234f, -0.1815f, 0.4150f},
      {}}};  // see kLarge
 // Large glass: a curve of the luminance of W, and the colour of W on top, weaker where W is bright. Fitted to uniform grays,
-// the pages of glass-probe and the stripes of test-apps/14-glass-swiftui (-page glass-menus). Dark, light, and light frosted.
+// the pages of glass-probe and test-apps/14-glass-swiftui (-page glass-menus and tinted). Dark, light, and light frosted.
 // out = 1, b, bb, bbb, W - b, b (W - b), bb (W - b), a, ab, aa, S, b S
 constexpr float kLarge[3][12] = {
     {0.1299f, 0.7324f, -0.1744f, -0.1939f, 1.2587f, -0.5670f, -0.1765f, 0.0518f, -0.1224f, -0.0194f, 0.0585f, 0.0041f},
-    {0.5301f, 0.4665f, 0.2295f, -0.2413f, 0.9283f, -0.0430f, -0.1705f, -0.0150f, 0.0486f, 0, 0.0441f, -0.0718f},
+    {0.5299f, 0.4838f, 0.2065f, -0.2478f, 0.9864f, -0.0265f, -0.1668f, 0.0015f, 0.0601f, 0, 0.0028f, -0.0458f},
     {0.5339f, 0.4734f, 0.1577f, -0.1718f, 1.0834f, -0.0969f, -0.0486f, 0, 0, 0, 0, 0}};
 // The fit holds while S is this close to W, as it is on either side of an edge. Text differs more, and Apple's glass shows it
 // hardly stronger than that; past it the fit would turn back and make black letters white.
@@ -1079,9 +1079,13 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     // Tinted glass keeps the tint's hue; the backdrop only moves its brightness. Dark glass mixes in some light gray, light glass
     // makes the tint a little stronger. Measured with blue, green, yellow, orange and pink. Clear glass has the bare tint over white.
     const float gray = 0.2126f * tint[0] + 0.7152f * tint[1] + 0.0722f * tint[2];
+    const float colorless = 1 - unit((std::max({tint[0], tint[1], tint[2]}) - std::min({tint[0], tint[1], tint[2]})) / 0.15f);
     for (int i = 0; i < 3; i++) {
         f.tint_base[i] = clear ? tint[i] * 0.808f : style.dark ? tint[i] : tint[i] * 0.772f + 0.065f * (tint[i] - gray);
         f.tint_gain[i] = clear ? tint[i] * 0.192f : style.dark ? 0.118f - 0.142f * tint[i] : tint[i] * 0.198f;
+        // White tints shine a little brighter than white, and the backdrop doesn't move white or black ones. Measured with white
+        // and black (-page tinted); that it ends at nearly gray tints is a guess.
+        if (!clear) f.tint_base[i] = mix(f.tint_base[i], tint[i] * 1.08f, colorless), f.tint_gain[i] *= 1 - colorless;
     }
     auto &table = kResponse[style.dark ? 1 : 0];
     f.deep = big;
