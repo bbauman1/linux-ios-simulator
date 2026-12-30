@@ -19,7 +19,7 @@ struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
     var extended: [String] = [], replaced: Set<String> = []
     /// For a class: what it says it inherits from first, and where its body starts.
-    var parent = "", body = 0
+    var parent = "", body = 0, parentRange = 0..<0, hasInit = false
     /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
     var staysPrivate: Bool { isPrivate && actions.isEmpty && outlets.isEmpty }
     var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
@@ -102,6 +102,23 @@ func condition(_ n: some SyntaxProtocol) -> String {
 }
 func swiftName(_ base: String, _ labels: [String]) -> String { base + "(" + labels.map { $0 + ":" }.joined() + ")" }
 
+/// Foundation and Combine come with every file of a build here, so an app's package that has a type of one of these names clashes with it in files that
+/// import only that package. The module's other files often write `Models.Notification`, which tells whose it is.
+let foundationNames: Set = ["Notification", "Operation", "OperationQueue", "Process", "Thread", "Port", "Stream", "Host", "Scanner", "Timer", "Bundle", "Progress", "Unit", "Measurement", "Formatter",
+                            "Data", "Date", "Calendar", "Locale", "TimeZone", "Decimal", "IndexPath", "IndexSet", "CharacterSet", "Dimension", "Predicate", "Expression", "Cancellable", "Record", "Publisher", "Subject"]
+var packageTypes: [String: Set<String>] = [:]  // by name, the modules that were written before it
+
+final class PackageTypes: SyntaxVisitor {
+    override func visit(_ n: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
+        if foundationNames.contains(n.name.text), let m = n.baseType.as(IdentifierTypeSyntax.self) { packageTypes[n.name.text, default: []].insert(m.name.text) }
+        return .visitChildren
+    }
+    override func visit(_ n: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+        if foundationNames.contains(n.declName.baseName.text), let m = n.base?.as(DeclReferenceExprSyntax.self) { packageTypes[n.declName.baseName.text, default: []].insert(m.baseName.text) }
+        return .visitChildren
+    }
+}
+
 /// First pass: what every type in the module declares.
 final class Collector: SyntaxVisitor {
     var optionals: [String: Bool] = [:]
@@ -123,7 +140,10 @@ final class Collector: SyntaxVisitor {
         if let c = n.as(ClassDeclSyntax.self) {
             types[key, default: TypeInfo()].isPrivate = path.count > 1 && c.modifiers.contains { $0.name.text == "private" }
             types[key, default: TypeInfo()].body = c.memberBlock.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
-            types[key]!.parent = c.inheritanceClause?.inheritedTypes.first?.type.trimmedDescription ?? ""
+            if let p = c.inheritanceClause?.inheritedTypes.first?.type {
+                types[key]!.parent = p.trimmedDescription
+                types[key]!.parentRange = p.positionAfterSkippingLeadingTrivia.utf8Offset..<p.endPositionBeforeTrailingTrivia.utf8Offset
+            }
         }
         return .visitChildren
     }
@@ -208,7 +228,7 @@ final class Collector: SyntaxVisitor {
         return .skipChildren
     }
     override func visit(_ n: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].names.insert(swiftName("init", labels(n.signature.parameterClause))) }
+        if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause))) }
         return .skipChildren
     }
 }
@@ -453,10 +473,13 @@ final class Rewriter: SyntaxVisitor {
     var imports: Set<String> = [], usesUIKitNames = false, usesSelector = false
     var access = ""  // public, package and so on, of the SwiftUI import
     override func visit(_ t: TokenSyntax) -> SyntaxVisitorContinueKind {
+        if case .identifier(let s) = t.tokenKind, let owners = packageTypes[s], !declared.contains(where: { $0 == s || $0.hasSuffix("." + s) }),
+           t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true && t.parent?.parent?.as(MemberAccessExprSyntax.self)?.declName.id != t.parent?.id,
+           let owner = owners.first(where: { imports.contains($0) && !["Foundation", "SwiftUI", "UIKit", "Combine"].contains($0) }) { edits.append((range(t), owner + "." + s)) }
         if case .identifier("Selector") = t.tokenKind, !declared.contains("Selector"), t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true { usesSelector = true }
         if case .identifier("NSSelectorFromString") = t.tokenKind { usesSelector = true }
         if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
-            usesUIKitNames = uikitNames.contains(s) || ["UI", "CA"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
+            usesUIKitNames = uikitNames.contains(s) || ["UI", "CA", "CI"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
         }
         return .visitChildren
     }
@@ -594,6 +617,7 @@ for (f, text, tree, c) in try spread(files, { f in
     c.walk(tree)
     return (f, text, tree, c)
 }) {
+    if foundationNames.contains(where: { text.contains("." + $0) }) { PackageTypes(viewMode: .sourceAccurate).walk(tree) }
     parsed.append((f, Array(text.utf8), tree, c.types))
     declared.formUnion(c.declared)
     optionals.merge(c.optionals) { $1 }
@@ -601,7 +625,7 @@ for (f, text, tree, c) in try spread(files, { f in
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits
-        m.names.formUnion(t.names); m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
+        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }
 }
@@ -618,6 +642,8 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     let usesUIKit = original.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) }
     if usesUIKit {
         for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {
+            // See _SIMResponder. A subclass of it could not call its `super.init()`
+            if t.parent == "UIResponder", !declared.contains("UIResponder"), all[name]?.hasInit != true, !all.values.contains(where: { $0.parent == name || $0.parent.hasSuffix("." + name) }) { r.edits.append((t.parentRange, "UIKit._SIMResponder")) }
             let kind = tables(name, all)
             guard kind != .none else { continue }
             let own = parsed.filter { $0.0 == f || $0.3[name].map { !$0.isClass && !$0.actions.isEmpty && $0.condition.isEmpty } ?? false }
@@ -637,7 +663,22 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     }
     out += bytes[at...]
     let name = copyName(f)
-    let text = String(decoding: out, as: UTF8.self)
+    var text = String(decoding: out, as: UTF8.self)
+    // Foundation for Linux refuses this in async functions, where iOS allows it. The file's own version goes first.
+    if text.contains("Timer.scheduledTimer("), text.contains("withTimeInterval:"), !declared.contains("Timer") {
+        text += """
+
+        \(r.imports.contains("Foundation") ? "" : r.access + "import Foundation")
+        fileprivate extension Foundation.Timer {
+            @discardableResult static func scheduledTimer(withTimeInterval interval: Foundation.TimeInterval, repeats: Bool, block: @escaping @Sendable (Foundation.Timer) -> Void) -> Foundation.Timer {
+                let t = Foundation.Timer(timeInterval: interval, repeats: repeats, block: block)
+                Foundation.RunLoop.current.add(t, forMode: .default)
+                return t
+            }
+        }
+
+        """
+    }
     let importsIt = wantsUIKit && !r.imports.contains("UIKit") ? "\n\(r.access)import UIKit\n" : ""
     var more = usesUIKit ? table(types, all, file: name) { isFramework($0) } : ""
     if !more.isEmpty, !importsIt.isEmpty { more = more.replacingOccurrences(of: "\nimport UIKit\n", with: importsIt) }

@@ -102,6 +102,5 @@ extension Animation {
 }
 
 /// Seconds on a clock that never jumps. Hosts that play animations on a clock of their own replace it.
-/// UIKit has its own, which wins where an app imports both.
 @_disfavoredOverload public func CACurrentMediaTime() -> CFTimeInterval { MediaClock.now() }
 @_spi(Host) public enum MediaClock { nonisolated(unsafe) public static var now: @Sendable () -> Double = { ProcessInfo.processInfo.systemUptime } }

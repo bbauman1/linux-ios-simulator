@@ -110,7 +110,7 @@ final class ScrollItem: UnaryItem {
     override func explicitGuide(_ key: AlignmentKey, _ p: ProposedViewSize) -> CGFloat? { nil }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         // Content scrolls under the bars, with insets that keep its ends clear of them.
-        let area = context.extended(rect, edges: axes == .horizontal ? .horizontal : .vertical)
+        let area = context.extended(rect, edges: axes == .horizontal ? .horizontal : .all)
         let content = base.size(childProposal(p))
         // The first scroll view under a large title moves the title away before its own content.
         let title = axes.contains(.vertical) ? env.titleCollapse : nil
@@ -198,7 +198,14 @@ final class ScrollItem: UnaryItem {
         (inner.fadeTop, inner.fadeBottom) = (nil, nil)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
         if top != nil || bottom != nil {
-            node.children = EdgeFade.apply(node.children, in: area, top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y }, id: id)
+            let soft = env.softEdgeEffects, ends = (top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y })
+            node.children = EdgeFade.apply(node.children, in: area, top: soft.contains(.top) ? ends.top : nil, bottom: soft.contains(.bottom) ? ends.bottom : nil, id: id)
+            // Without content underneath there is nothing to veil.
+            let y = start.y - area.minY, veiledTop = ends.top.flatMap { !soft.contains(.top) && y < $0 - 0.5 ? $0 : nil }
+            let veiledBottom = ends.bottom.flatMap { !soft.contains(.bottom) && y + content.height > $0 + 0.5 ? $0 : nil }
+            if veiledTop != nil || veiledBottom != nil {
+                node.children += EdgeFade.veils(in: area, top: veiledTop, bottom: veiledBottom, paint: Material.scrollEdge.paint(in: env), id: id)
+            }
         }
         report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
         return [node]
@@ -331,12 +338,12 @@ struct ListSectionLabel<Content: View>: View {
     @Environment(\.headerProminence) private var prominence
     var body: some View {
         if usesGlass, isHeader {
-            content.font(.headline).foregroundStyle(Color.secondary)
+            content.font(.headline).containerForeground(Color.secondary)
         } else if style == .plain {
-            content.font(.subheadline.weight(.semibold)).foregroundStyle(Color.secondary)
+            content.font(.subheadline.weight(.semibold)).containerForeground(Color.secondary)
         } else {
-            if isHeader, prominence == .increased { content.font(.title3.weight(.semibold)).foregroundStyle(Color.primary) }
-            else { content.font(.footnote).foregroundStyle(Color.secondary).textCase(isHeader ? .uppercase : nil) }
+            if isHeader, prominence == .increased { content.font(.title3.weight(.semibold)).containerForeground(Color.primary) }
+            else { content.font(.footnote).containerForeground(Color.secondary).textCase(isHeader ? .uppercase : nil) }
         }
     }
 }
@@ -348,6 +355,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.hidesScrollBackground) private var isBare
     @Environment(\.listStyle) private var style
     @Environment(\.titleCollapse) private var title
+    @Environment(\.hasSmallTitles) private var hasSmallTitles
     @Environment(\.usesGlass) private var usesGlass
     public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(single: $0) }) }
     public init(selection: Binding<Set<SelectionValue>>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(set: $0) }) }
@@ -356,7 +364,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     private static func groups(_ children: [ChildView]) -> [Group] {
         var result: [Group] = []
         for child in children {
-            let section = child.traits.section, id = section?.id ?? 0
+            let section = child.section, id = section?.id ?? 0
             if result.last?.id != id { result.append(Group(id: id)) }
             switch section?.role ?? .row {
             case .header: result[result.count - 1].headers.append(child)
@@ -369,7 +377,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     public var body: some View {
         let selection = selection, isEditing = editMode?.wrappedValue.isEditing == true
         let isPlain = style == .plain, isInset = style != .plain && style != .grouped
-        let top: CGFloat = isPlain || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
+        let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass ? 16 : 20
             VStack(alignment: .leading, spacing: 0) {
@@ -382,10 +390,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? spacing ?? 35 + 1 / 3 : spacing.map { max($0 - 17, 0) } ?? 17 + 2 / 3)
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20) : EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
                     }
-                    VStack(spacing: 0) {
-                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, startsList: isPlain && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: isInset ? (usesGlass ? 26 : 10) : 0))
+                    LayoutView(layout: VStackLayout(spacing: 0), content:
+                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, startsList: isPlain && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }.environment(\.appearsWhenDrawn, true), isLazy: true)
+                    .clipShape(RowsShape(radius: isInset ? (usesGlass ? 26 : 10) : nil))
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
                     ForEach(group.footers) { $0.padding(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20)) }
                 }
@@ -435,18 +442,24 @@ final class PinnedItem: UnaryItem {
         node.children = base.render(in: node.bounds, p, context.moved(by: frame.origin))
         func fill(_ id: Int, _ area: CGRect, _ paint: Paint) -> RenderNode { RenderNode(id: id, frame: area, content: .shape(Path(CGRect(origin: .zero, size: area.size)), paint, ShapeDrawing())) }
         if !hasBar { return [node] }
+        let whole = context.extended(rect, edges: .horizontal), left = whole.minX - rect.minX
         if frame.minY > rect.minY {
             // On iOS 27 the header and the bar above share one blur, which stays put when the next header pushes this one away.
             if usesGlass, let top = context.scrollTop {
                 let start = -context.origin.y - frame.minY, end = start + top + rect.height
-                node.children.insert(fill(-id, CGRect(x: 0, y: start, width: rect.width, height: end - start), bar), at: 0)
-                node.children.insert(fill(-id - 1, CGRect(x: 0, y: end - pixel, width: rect.width, height: pixel), separator), at: 1)
-            } else { node.children.insert(fill(-id, node.bounds, bar), at: 0) }
+                node.children.insert(fill(-id, CGRect(x: left, y: start, width: whole.width, height: end - start), bar), at: 0)
+                node.children.insert(fill(-id - 1, CGRect(x: left, y: end - pixel, width: whole.width, height: pixel), separator), at: 1)
+            } else { node.children.insert(fill(-id, CGRect(x: left, y: 0, width: whole.width, height: rect.height), bar), at: 0) }
         } else if !usesGlass {
-            node.children.append(fill(-id, CGRect(x: isRightToLeft ? 0 : 20, y: rect.height - pixel, width: rect.width - 20, height: pixel), separator))
+            node.children.append(fill(-id, CGRect(x: isRightToLeft ? left : 20, y: rect.height - pixel, width: (isRightToLeft ? rect.width - left : whole.width + left) - 20, height: pixel), separator))
         }
         return [node]
     }
+}
+/// The rows of a section. Those without margins may reach the edges of a phone that is held sideways.
+private struct RowsShape: Shape {
+    let radius: CGFloat?
+    func path(in rect: CGRect) -> Path { radius.map { RoundedRectangle(cornerRadius: $0).path(in: rect) } ?? Path(rect.insetBy(dx: -100, dy: 0)) }
 }
 private struct ListRow: View {
     let row: ChildView, hasSeparator: Bool, startsList: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool
@@ -556,7 +569,9 @@ private final class RowItem: UnaryItem {
             }
             let text = firstText(node.children, -shift)
             let start = explicitGuide(HorizontalAlignment.listRowSeparatorLeading.key, p) ?? text.map { isRightToLeft ? rect.width - $0.maxX : $0.minX } ?? separatorInset
-            let end = explicitGuide(HorizontalAlignment.listRowSeparatorTrailing.key, p) ?? rect.width - separatorEnd, width = max(0, end - start)
+            // In a list without margins, lines go on to the edge of the screen.
+            let whole = context.extended(rect, edges: .horizontal), beyond = separatorEnd > 0 ? 0 : isRightToLeft ? rect.minX - whole.minX : whole.maxX - rect.maxX
+            let end = explicitGuide(HorizontalAlignment.listRowSeparatorTrailing.key, p) ?? rect.width - separatorEnd + beyond, width = max(0, end - start)
             let line = CGRect(x: isRightToLeft ? rect.width - end : start, y: rect.height - pixel, width: width, height: pixel)
             node.children.append(RenderNode(id: separatorID, frame: line, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
             if startsList {
@@ -587,4 +602,18 @@ public struct Form<Content: View>: View {
     let content: Content
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
     public var body: some View { List { content } }
+}
+
+private struct ListItemTintKey: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
+extension EnvironmentValues { var listItemTint: AnyShapeStyle? { get { self[ListItemTintKey.self] } set { self[ListItemTintKey.self] = newValue } } }
+public struct ListItemTint: Sendable {
+    let style: AnyShapeStyle
+    public static func fixed(_ tint: Color) -> Self { Self(style: AnyShapeStyle(tint)) }
+    public static func preferred(_ tint: Color) -> Self { Self(style: AnyShapeStyle(tint)) }
+    public static let monochrome = Self(style: AnyShapeStyle(Color.primary))
+}
+extension View {
+    /// The color of the icons of labels in rows.
+    nonisolated public func listItemTint(_ tint: ListItemTint?) -> some View { environment(\.listItemTint, tint?.style) }
+    nonisolated public func listItemTint(_ tint: Color?) -> some View { environment(\.listItemTint, tint.map { AnyShapeStyle($0) }) }
 }

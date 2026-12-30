@@ -102,6 +102,7 @@ extension UITraitCollection {
 @MainActor public protocol UITraitChangeObservable {}
 extension UIView: UITraitChangeObservable {}
 extension UIViewController: UITraitChangeObservable {}
+extension UIWindowScene: UITraitChangeObservable {}
 extension UIView {
     /// For handlers that name their type, such as `(self: Self, previous: UITraitCollection) in`.
     @discardableResult public func registerForTraitChanges<Environment>(_ traits: [UITrait], handler: @escaping @MainActor (_ traitEnvironment: Environment, _ previousTraitCollection: UITraitCollection) -> Void) -> any UITraitChangeRegistration {
@@ -134,6 +135,24 @@ extension UITraitChangeObservable where Self: UIView {
     }
 }
 extension UITraitChangeObservable where Self: UIViewController {
+    @_disfavoredOverload @discardableResult public func registerForTraitChanges(_ traits: [UITrait], handler: @escaping @MainActor (_ traitEnvironment: Self, _ previousTraitCollection: UITraitCollection) -> Void) -> any UITraitChangeRegistration {
+        simRegister(forTraitKeys: _keys(traits)) { me, old in handler(me as! Self, old) }
+    }
+}
+extension UIWindowScene {
+    /// For handlers that name their type, such as `(self: Self, previous: UITraitCollection) in`.
+    @discardableResult public func registerForTraitChanges<Environment>(_ traits: [UITrait], handler: @escaping @MainActor (_ traitEnvironment: Environment, _ previousTraitCollection: UITraitCollection) -> Void) -> any UITraitChangeRegistration {
+        simRegister(forTraitKeys: _keys(traits)) { me, old in handler(me as! Environment, old) }
+    }
+    @discardableResult public func registerForTraitChanges(_ traits: [UITrait], target: Any, action: Selector) -> any UITraitChangeRegistration {
+        simRegister(forTraitKeys: _keys(traits), target: target, action: action)
+    }
+    @discardableResult public func registerForTraitChanges(_ traits: [UITrait], action: Selector) -> any UITraitChangeRegistration {
+        simRegister(forTraitKeys: _keys(traits), target: nil, action: action)
+    }
+    public func unregisterForTraitChanges(_ registration: any UITraitChangeRegistration) { simUnregisterTraits(registration) }
+}
+extension UITraitChangeObservable where Self: UIWindowScene {
     @_disfavoredOverload @discardableResult public func registerForTraitChanges(_ traits: [UITrait], handler: @escaping @MainActor (_ traitEnvironment: Self, _ previousTraitCollection: UITraitCollection) -> Void) -> any UITraitChangeRegistration {
         simRegister(forTraitKeys: _keys(traits)) { me, old in handler(me as! Self, old) }
     }

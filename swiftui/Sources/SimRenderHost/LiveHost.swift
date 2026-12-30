@@ -14,6 +14,7 @@ import Foundation
     private var pixels: [UInt8] = []
     private var needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
     private var needsSettling = false
+    private var statusBar: StatusBar!
 
     /// The finger that is down, and what to add to its times to get ours.
     private var finger: (id: Int64, clockOffset: Double)?
@@ -64,12 +65,13 @@ import Foundation
         }
         guard host != nil else { return }
         let time = now()
-        guard time - lastFrame >= 1 / 60 || !waitingForIdle.isEmpty else { return }
+        guard time - lastFrame >= 1 / 60 || !waitingForIdle.isEmpty && !isBusy else { return }
         host.advance(to: time)
         if needsRender || host.needsUpdate || animator.isAnimating {
             if needsRender || host.needsUpdate {
                 needsRender = false
                 let tree = host.render(at: time)
+                statusBar.update(host.statusBar)
                 animator.update(tree, animation: host.animation, at: time)
             }
             let moved = sr_moved_picture_count()
@@ -80,7 +82,9 @@ import Foundation
             needsSettling = false
             present(animator.frame(at: time))
         }
-        lastFrame = time
+        // Frames start 1/60 s apart, not that long after a late one. After a pause the count starts again.
+        let due = lastFrame + 1 / 60
+        lastFrame = due <= time && time < due + 1 / 60 ? due : time
         // Work that was queued on the main actor needs a turn of the run loop to show its effect.
         if !needsRender, !needsSettling, !host.needsUpdate, !host.isAdvancing, time >= animator.end { quietPasses += 1 } else { quietPasses = 0 }
         if quietPasses > 2 {
@@ -90,12 +94,17 @@ import Foundation
     }
     private func present(_ tree: RenderNode) {
         let gray = isDark ? 0.0 : 1.0
-        let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1))
+        let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw)
         defer { sr_release(UnsafeMutableRawPointer(image)) }
         let width = Int(sr_image_pixel_width(image)), height = Int(sr_image_pixel_height(image))
         if pixels.count != width * height * 4 { pixels = [UInt8](repeating: 0, count: width * height * 4) }
         pixels.withUnsafeMutableBytes { buffer in
             _ = sr_image_read_rgba(image, buffer.baseAddress, Int64(width * 4), true)
+            if statusBar.changes(with: buffer.baseAddress!, bytesPerRow: width * 4, scale: scale) {
+                let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw)
+                _ = sr_image_read_rgba(image, buffer.baseAddress, Int64(width * 4), true)
+                sr_release(UnsafeMutableRawPointer(image))
+            }
             _ = simlink_send_frame(link, buffer.baseAddress, Int32(width), Int32(height), width * 4, SIMLINK_RGBA8)
         }
     }
@@ -126,6 +135,19 @@ import Foundation
                 simlink_reply_tree(link, id, String(decoding: data, as: UTF8.self))
             } else { simlink_reply_error(link, id, "cannot write the accessibility tree") }
         case SIMLINK_IDLE: waitingForIdle.append(id)
+        case SIMLINK_TURN:
+            let isLandscape = event.width > event.height
+            guard event.by_app != 0 || allows(landscape: isLandscape, pad: min(event.width, event.height) >= 700) else {
+                simlink_reply_error(link, id, "this app only runs \(isLandscape ? "upright" : "sideways"), by UISupportedInterfaceOrientations in Info.plist")
+                return
+            }
+            size = CGSize(width: event.width, height: event.height)
+            host.size = size
+            host.safeAreaInsets = insets(event)
+            host.updateEnvironment { [size] in Self.setSizeClasses(&$0, size) }
+            statusBar = StatusBar(size: size, safeTop: event.safe_top, version: host.environment.systemVersion, isDark: isDark)
+            needsRender = true
+            simlink_reply_ok(link, id)
         case SIMLINK_APPEARANCE:
             setAppearance(isDark: appLook(isDark: event.dark != 0))
             simlink_reply_ok(link, id)
@@ -143,18 +165,28 @@ import Foundation
         let text = RenderTextEngine(scale: scale)
         loadAssets(text)
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
-        let insets = EdgeInsets(top: event.safe_top, leading: event.safe_left, bottom: event.safe_bottom, trailing: event.safe_right)
         var values = launchValues(isDark: isDark)
-        if min(size.width, size.height) >= 700 { values.horizontalSizeClass = .regular }  // an iPad
-        else if size.width > size.height {
-            values.verticalSizeClass = .compact
-            if size.width > 900 { values.horizontalSizeClass = .regular }  // the largest iPhones
-        }
-        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
+        Self.setSizeClasses(&values, size)
+        statusBar = StatusBar(size: size, safeTop: event.safe_top, version: values.systemVersion, isDark: isDark)
+        host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
         host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_KEYBOARD"] == "1"
         needsRender = true
+    }
+    private func insets(_ event: simlink_event) -> EdgeInsets {
+        EdgeInsets(top: event.safe_top, leading: event.safe_left, bottom: event.safe_bottom, trailing: event.safe_right)
+    }
+    private static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize) {
+        let isPad = min(size.width, size.height) >= 700, isWide = size.width > size.height
+        values.horizontalSizeClass = isPad || isWide && size.width > 900 ? .regular : .compact  // the largest iPhones are regular too
+        values.verticalSizeClass = isWide && !isPad ? .compact : .regular
+    }
+    /// Whether Info.plist lists that orientation. Without a list, an app runs upright.
+    private func allows(landscape: Bool, pad: Bool) -> Bool {
+        let info = Bundle.main.infoDictionary ?? [:], key = "UISupportedInterfaceOrientations"
+        let all = (info["\(key)~\(pad ? "ipad" : "iphone")"] ?? info[key]) as? [String] ?? []
+        return all.isEmpty ? !landscape : all.contains { $0.contains("Landscape") == landscape }
     }
     private func loadAssets(_ text: RenderTextEngine) {
         assets = AssetCatalog(folder: ProcessInfo.processInfo.environment["SIM_ASSETS"].map { URL(fileURLWithPath: $0) }, scale: scale, isDark: isDark)

@@ -137,16 +137,20 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   each step can start a frame late. Still missing: bar titles that move separately from their screen. How long pushes, sheets and
   menus take is an estimate, not measured on iOS.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
-- Lists, lazy stacks and lazy grids draw only the children near the screen, but build and measure all of them, so thousands of rows open slowly. Footers do not stay at the bottom, and grids do not pin headers.
+- Lists, `LazyVStack` and `LazyVGrid` build only the rows near the screen when a `ForEach` has more than 20 (`Layout/LazyRows.swift`). They build all of them if a row turns out to be several views, or none. `LazyHStack` and `LazyHGrid` always build all of them. Footers do not stay at the bottom, and grids do not pin headers.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
 - In right-to-left layouts, only the arrow symbols turn around, not others such as lists and text symbols. The keyboard stays English.
-- When a lone last word takes another one along, and how strongly content fades under a `safeAreaBar`, are estimates from a few pictures. `scrollEdgeEffectStyle` is ignored: `.hard` looks like `.soft`.
+- When a lone last word takes another one along is an estimate that fits about 40 measured cases. How content fades under a `safeAreaBar` with `scrollEdgeEffectStyle(.soft)` is a guess; the usual look is measured.
+- The choice of `searchScopes` appears with the first letter, as Apple documents, but its place and distances are estimates.
+- The own preview of a `contextMenu` is a still picture, taken when the menu opens.
+- On iOS 18, symbols at body size are up to a point lower than Apple's.
+- The Sign in with Apple button leaves the logo's place empty, because the logo is Apple's.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
 - The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - A text selection that an app reads or sets is one range. Selections in attributed text are missing.
-- Symbols have at most two layers for palette and hierarchical colors, for shapes such as `.circle`. There are no multicolor ones, and a gesture mask can turn off only the gesture it comes with.
+- Symbols have at most two layers for palette and hierarchical colors, for shapes such as `.circle`. A badge has the color of the symbol it sits on, and `.multicolor` knows only a few symbols. A gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
 - Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. Swiping back
   from the edge pops the screen but does not follow the finger.

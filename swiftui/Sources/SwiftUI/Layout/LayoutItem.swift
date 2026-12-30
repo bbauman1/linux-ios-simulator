@@ -9,6 +9,8 @@ struct ItemTraits {
     var layoutPriority = 0.0
     var zIndex = 0.0
     var isSpacer = false
+    /// The ends of a stack that a spacer takes up. Like the spacer itself, they need no gap to their neighbours.
+    var spacerEdges: Edge.Set = []
     var isImage = false
     /// Set for the page of a tab: hides and shows it.
     var visibility: VisibilityScope?
@@ -87,14 +89,30 @@ struct RenderContext {
 class LayoutItem {
     let id: Int
     var traits = ItemTraits()
-    private var sizes: [ProposedViewSize: CGSize] = [:]
+    private var sizes: [ProposedViewSize: (size: CGSize, version: Int?)] = [:]
+    /// Counts up when rows of a lazy container turn out to have other heights than assumed. Sizes that depend on them are then
+    /// worked out again.
+    static var rowsVersion = 0
+    /// Set when a size that is being worked out depends on such rows.
+    static var dependsOnRows = false
     init(id: Int) { self.id = id }
 
     final func size(_ proposal: ProposedViewSize) -> CGSize {
-        if let known = sizes[proposal] { return known }
-        let size = computeSize(proposal)
-        sizes[proposal] = size
+        if let known = sizes[proposal], known.version == nil || known.version == Self.rowsVersion {
+            if known.version != nil { Self.dependsOnRows = true }
+            return known.size
+        }
+        let (size, depends) = Self.noticingRows { computeSize(proposal) }
+        sizes[proposal] = (size, depends ? Self.rowsVersion : nil)
         return size
+    }
+    /// Runs `work` and tells whether it depends on rows of a lazy container.
+    static func noticingRows<T>(_ work: () -> T) -> (T, Bool) {
+        let outer = dependsOnRows
+        dependsOnRows = false
+        let result = work(), depends = dependsOnRows
+        dependsOnRows = outer || depends
+        return (result, depends)
     }
     func computeSize(_ proposal: ProposedViewSize) -> CGSize { .zero }
     /// A guide set by the content, as opposed to the guide's default value.
@@ -159,7 +177,7 @@ final class ItemModifierNode<Content: View>: Node {
     }
     override func makeItems() -> [LayoutItem] {
         let transform = (view as! ItemModifierView<Content>).transform
-        return super.makeItems().map { transform($0, host.itemID(id, $0.id), env) }
+        return super.makeItems().wrapped { [host, id, env] in transform($0, host.itemID(id, $0.id), env) }
     }
 }
 extension View {

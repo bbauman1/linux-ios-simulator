@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface UIView (UICoordinateSpace) <UICoordinateSpace>
 @end
 @interface UIScreen (UICoordinateSpace) <UICoordinateSpace>
-/// The same space twice, as the device doesn't turn.
+/// The same space twice. On a turned device the fixed one should stay upright.
 @property(nonatomic, readonly) id<UICoordinateSpace> coordinateSpace, fixedCoordinateSpace;
 @end
 @interface UIWindow (UIWindowConversion)

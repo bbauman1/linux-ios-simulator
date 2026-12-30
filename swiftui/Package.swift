@@ -25,7 +25,8 @@ if let engine = Context.environment["SIMRENDER_DIR"], let symbols = Context.envi
     targets += [
         // A link to viewer/link: the connection to the viewer.
         .target(name: "SimLink", publicHeadersPath: "."),
-        .target(name: "SimRenderHost", dependencies: ["SwiftUI", "SimLink"], swiftSettings: settings + [.unsafeFlags(["-I", engine + "/include", "-I", symbols + "/include"])],
+        .systemLibrary(name: "SimStatusBar"),
+        .target(name: "SimRenderHost", dependencies: ["SwiftUI", "SimLink", "SimStatusBar"], swiftSettings: settings + [.unsafeFlags(["-I", engine + "/include", "-I", symbols + "/include"])],
                 linkerSettings: [.unsafeFlags(libraries), .linkedLibrary("simrender"), .linkedLibrary("simsymbols")]),
         .target(name: "HostAutostart", dependencies: ["SimRenderHost"]),
     ]

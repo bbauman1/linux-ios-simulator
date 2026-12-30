@@ -37,15 +37,15 @@ final class RenderTextEngine: TextEngine {
     /// A laid-out text, to be released by the caller.
     func layout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
         let layout = plainLayout(text, width: width, lines: lines)
-        guard text.avoidsOrphans, let width, sr_text_layout_line_count(layout) > 1, let moved = pushingWordsDown(text, layout, Double(width)) else { return layout }
+        guard text.avoidsOrphans, width != nil, sr_text_layout_line_count(layout) > 1, let moved = pushingWordsDown(text, layout) else { return layout }
         let new = plainLayout(moved, width: width, lines: lines)
         guard sr_text_layout_line_count(new) == sr_text_layout_line_count(layout) else { sr_release(UnsafeMutableRawPointer(new)); return layout }
         sr_release(UnsafeMutableRawPointer(layout))
         return new
     }
-    /// A single word on the last line of a paragraph takes the word before it along, if the line above stays at least half
-    /// full. That limit is an estimate: iOS leaves "Keep your playlists | together" alone at 43%, and moves a word at 54%.
-    private func pushingWordsDown(_ text: ResolvedText, _ layout: OpaquePointer, _ width: Double) -> ResolvedText? {
+    /// A single word on the last line of a paragraph takes the word before it along, unless the line above gets much shorter
+    /// than the last one. The limit lies between 57% and 59% of its width on iOS.
+    private func pushingWordsDown(_ text: ResolvedText, _ layout: OpaquePointer) -> ResolvedText? {
         let string = text.runs.map(\.string).joined() as NSString, count = sr_text_layout_line_count(layout), space = 0x20 as unichar, newline = 0x0A as unichar
         var breaks: [Int] = [], above = SrTextLine(), line = SrTextLine()
         _ = sr_text_layout_line(layout, 0, &above)
@@ -60,7 +60,10 @@ final class RenderTextEngine: TextEngine {
             var place = start - 1
             while place > first, string.character(at: place) == space { place -= 1 }
             while place > first, string.character(at: place) != space { place -= 1 }
-            guard place > first, filled(sr_text_layout_caret(layout, Int64(place)).origin.x, above.rect) >= width / 2 else { continue }
+            guard place > first else { continue }
+            func width(_ index: Int) -> Double { filled(sr_text_layout_caret(layout, Int64(index)).origin.x, above.rect) }
+            let left = width(place), last = width(start - 1) - left + line.rect.size.width
+            guard left >= last * 0.58 else { continue }
             breaks.append(place)
         }
         if breaks.isEmpty { return nil }
@@ -109,6 +112,32 @@ final class RenderTextEngine: TextEngine {
         style.line_spacing = Double(text.lineSpacing)
         return sr_text_layout_create(string, &style)!
     }
+    private struct Fit: Hashable { let text: ResolvedText, width: CGFloat?, height: CGFloat? }
+    private var fits: [Fit: CGFloat] = [:]
+    /// The text as large as it can be, down to its smallest size, without being cut off.
+    private func fitted(_ text: ResolvedText, width: CGFloat?, height: CGFloat?) -> ResolvedText {
+        let least = text.minimumScaleFactor
+        guard least < 1, width != nil || height != nil else { return text }
+        let key = Fit(text: text, width: width, height: height)
+        if let known = self.fits[key] { return known == 1 ? text : text.scaled(by: known) }
+        func fits(_ scale: CGFloat) -> Bool {
+            let text = scale == 1 ? text : text.scaled(by: scale)
+            guard let lines = lineLimit(text, height: height) else { return true }
+            let layout = plainLayout(text, width: width, lines: lines)
+            defer { sr_release(UnsafeMutableRawPointer(layout)) }
+            return !sr_text_layout_is_truncated(layout)
+        }
+        // Steps of a hundredth keep the number of fonts small.
+        var scale: CGFloat = 1
+        if !fits(1) {
+            var low = Int((max(least, 0.01) * 100).rounded(.up)), high = 100
+            while high - low > 1 { let middle = (low + high) / 2; if fits(CGFloat(middle) / 100) { low = middle } else { high = middle } }
+            scale = CGFloat(low) / 100
+        }
+        if self.fits.count > 500 { self.fits.removeAll() }
+        self.fits[key] = scale
+        return scale == 1 ? text : text.scaled(by: scale)
+    }
     /// How many lines fit, when the height limits them.
     private func lineLimit(_ text: ResolvedText, height: CGFloat?) -> Int? {
         var limit = text.lineLimit.map { max($0, 1) }
@@ -120,6 +149,7 @@ final class RenderTextEngine: TextEngine {
         return limit
     }
     func measure(_ text: ResolvedText, in proposal: ProposedViewSize) -> TextMetrics {
+        let text = fitted(text, width: proposal.width, height: proposal.height)
         let layout = layout(text, width: proposal.width, lines: lineLimit(text, height: proposal.height))
         defer { sr_release(UnsafeMutableRawPointer(layout)) }
         // As on iOS, the width includes the spaces that wrapped lines end with.
@@ -176,6 +206,7 @@ final class RenderTextEngine: TextEngine {
         for paint in paints { if let part = only({ $0 == paint }) { cover(paint) { draw(part, size: size, in: context, drawImage: drawImage) } } }
     }
     private func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, drawImage: (ResolvedText.InlineImage, CGRect) -> Void) {
+        let text = fitted(text, width: size.width + 0.01, height: size.height)
         let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, height: size.height))
         var place = 0
         for run in text.runs {
@@ -191,6 +222,24 @@ final class RenderTextEngine: TextEngine {
 extension CGRect { init(_ r: SrRect) { self.init(x: r.origin.x, y: r.origin.y, width: r.size.width, height: r.size.height) } }
 extension SrColor {
     init(_ c: SwiftUI.Color.Resolved) { self.init(r: Double(c.red), g: Double(c.green), b: Double(c.blue), a: Double(c.opacity)) }
+}
+private extension ResolvedText {
+    func scaled(by scale: CGFloat) -> ResolvedText {
+        var text = self
+        text.minimumScaleFactor = 1
+        text.lineSpacing *= scale
+        text.emptyFont.size *= scale
+        for index in text.runs.indices {
+            text.runs[index].font.size *= scale
+            text.runs[index].kerning *= scale
+            text.runs[index].baselineOffset *= scale
+            if let image = text.runs[index].image {
+                text.runs[index].image!.size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+                text.runs[index].image!.baseline *= scale
+            }
+        }
+        return text
+    }
 }
 private extension ResolvedText.Run {
     /// Nil for a picture in its own colors.

@@ -11,7 +11,7 @@ one() {
   mkdir -p "$work/$1/home"
   local more=(-swift-version 6); [ "$1" != DarwinTests ] || more=(-swift-version 5 -I "$lib/darwin/include" -I "$lib/darwin/os" -L "$lib/darwin/os" -Xlinker -rpath -Xlinker "$lib/darwin/os")
   if [ "$1" = MusicTests ] || [ "$1" = ChartsTests ]; then [ "${SWIFTUI:-}" ] || { echo "SWIFTUI is not set: leaving out $1"; return 0; }; more=(-swift-version 5 -I "$SWIFTUI" -L "$SWIFTUI" -Xlinker -rpath -Xlinker "$SWIFTUI"); fi
-  swiftc ${more[@]+"${more[@]}"} -parse-as-library -plugin-path "$lib/plugins" -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker "$lib" "$here/Tests/Support/Check.swift" "$here/Tests/$1.swift" -o "$work/$1/test" &&
+  swiftc ${more[@]+"${more[@]}"} -parse-as-library -plugin-path "$lib/plugins" -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker "$lib" "$here"/Tests/Support/*.swift "$here/Tests/$1.swift" -o "$work/$1/test" &&
     (cd "$here/Tests" && HOME="$work/$1/home" CFFIXED_USER_HOME="$work/$1/home" timeout 60 "$work/$1/test") || { echo "FAILED $1"; return 1; }
 }
 export -f one

@@ -1,8 +1,9 @@
 import Contacts
 @_spi(MapKit) import CoreLocation
 import Foundation
+import _MapData
 
-// Searches and directions need Apple's servers. Here they answer as they do without a network.
+// Searches. Sources/_MapData/Places.swift finds the places, on this machine and in the tiles of the map.
 
 public let MKErrorDomain = "MKErrorDomain"
 public struct MKError: CustomNSError, Hashable, Sendable {
@@ -28,6 +29,12 @@ public struct MKPointOfInterestCategory: RawRepresentable, Hashable, Sendable {
   public static let postOffice = Self("PostOffice"), publicTransport = Self("PublicTransport"), restaurant = Self("Restaurant"), restroom = Self("Restroom")
   public static let school = Self("School"), stadium = Self("Stadium"), store = Self("Store"), theater = Self("Theater"), university = Self("University")
   public static let winery = Self("Winery"), zoo = Self("Zoo")
+  public static let animalService = Self("AnimalService"), automotiveRepair = Self("AutomotiveRepair"), baseball = Self("Baseball"), basketball = Self("Basketball"), beauty = Self("Beauty")
+  public static let bowling = Self("Bowling"), castle = Self("Castle"), conventionCenter = Self("ConventionCenter"), distillery = Self("Distillery"), fairground = Self("Fairground")
+  public static let fishing = Self("Fishing"), fortress = Self("Fortress"), golf = Self("Golf"), goKart = Self("GoKart"), hiking = Self("Hiking"), kayaking = Self("Kayaking")
+  public static let landmark = Self("Landmark"), mailbox = Self("Mailbox"), miniGolf = Self("MiniGolf"), musicVenue = Self("MusicVenue"), nationalMonument = Self("NationalMonument")
+  public static let planetarium = Self("Planetarium"), rockClimbing = Self("RockClimbing"), rvPark = Self("RVPark"), skatePark = Self("SkatePark"), skating = Self("Skating"), skiing = Self("Skiing")
+  public static let soccer = Self("Soccer"), spa = Self("Spa"), surfing = Self("Surfing"), swimming = Self("Swimming"), tennis = Self("Tennis"), volleyball = Self("Volleyball")
 }
 public final class MKPointOfInterestFilter: NSObject, @unchecked Sendable {
   private let listed: Set<MKPointOfInterestCategory>, includes: Bool
@@ -35,41 +42,37 @@ public final class MKPointOfInterestFilter: NSObject, @unchecked Sendable {
   public init(excluding categories: [MKPointOfInterestCategory]) { listed = Set(categories); includes = false }
   public func includes(_ category: MKPointOfInterestCategory) -> Bool { listed.contains(category) == includes }
   public func excludes(_ category: MKPointOfInterestCategory) -> Bool { !includes(category) }
+  private var names: Set<String> { Set(listed.map { String($0.rawValue.dropFirst("MKPOICategory".count)) }) }
+  /// Tells the drawing which places to show.
+  func fill(_ scene: inout Scene) { if includes { scene.categories = names } else { scene.excluded = names } }
+  func fill(_ question: inout Places.Question) { if includes { question.categories = names } else { question.excluded = names } }
   public static let includingAll = MKPointOfInterestFilter(excluding: []), excludingAll = MKPointOfInterestFilter(including: [])
 }
 
-open class MKPlacemark: CLPlacemark, MKAnnotation, @unchecked Sendable {
-  public let coordinate: CLLocationCoordinate2D
-  open var countryCode: String? { isoCountryCode }
-  open var title: String? { name }
-  public init(coordinate: CLLocationCoordinate2D) {
-    self.coordinate = coordinate
-    super.init(location: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
-  }
-  public convenience init(coordinate: CLLocationCoordinate2D, addressDictionary: [String: Any]?) { self.init(coordinate: coordinate) }
-  public override init(placemark: CLPlacemark) {
-    coordinate = placemark.location?.coordinate ?? .init()
-    super.init(placemark: placemark)
+extension MKError {
+  /// What went wrong with a question about the map.
+  init(_ error: any Error, missing: Code) { self = error as? MKError ?? MKError(error as? MapFailure == .notFound ? missing : .serverFailure) }
+}
+extension Places.Question {
+  init(_ text: String, _ region: MKCoordinateRegion, _ filter: MKPointOfInterestFilter?) {
+    self.init()
+    self.text = text
+    filter?.fill(&self)
+    // Without a region, the search is around the person.
+    if region.span.longitudeDelta > 300 { look(around: CLLocationManager().location.map { ($0.coordinate.latitude, $0.coordinate.longitude) }, meters: 0) }
+    else { look(around: (region.center.latitude, region.center.longitude), meters: max(region.span.latitudeDelta * 111_000, region.span.longitudeDelta * 111_000 * cos(region.center.latitude * .pi / 180)) / 2) }
   }
 }
 
-public let MKLaunchOptionsDirectionsModeKey = "MKLaunchOptionsDirectionsMode", MKLaunchOptionsMapTypeKey = "MKLaunchOptionsMapType"
-public let MKLaunchOptionsShowsTrafficKey = "MKLaunchOptionsShowsTraffic", MKLaunchOptionsMapCenterKey = "MKLaunchOptionsMapCenter"
-public let MKLaunchOptionsMapSpanKey = "MKLaunchOptionsMapSpan", MKLaunchOptionsDirectionsModeDefault = "MKLaunchOptionsDirectionsModeDefault"
-public let MKLaunchOptionsDirectionsModeDriving = "MKLaunchOptionsDirectionsModeDriving"
-public let MKLaunchOptionsDirectionsModeWalking = "MKLaunchOptionsDirectionsModeWalking"
-public let MKLaunchOptionsDirectionsModeTransit = "MKLaunchOptionsDirectionsModeTransit"
-
-public final class MKMapItem: NSObject, @unchecked Sendable {
-  public let placemark: MKPlacemark, isCurrentLocation: Bool
-  public var name: String?, phoneNumber: String?, url: URL?, timeZone: TimeZone?, pointOfInterestCategory: MKPointOfInterestCategory?
-  public init(placemark: MKPlacemark) { self.placemark = placemark; isCurrentLocation = false; name = placemark.name }
-  private init(current: MKPlacemark) { placemark = current; isCurrentLocation = true; name = "Current Location" }
-  public static func forCurrentLocation() -> MKMapItem { MKMapItem(current: MKPlacemark(coordinate: CLLocationManager().location?.coordinate ?? kCLLocationCoordinate2DInvalid)) }
-  /// There is no Maps app to open.
-  @discardableResult public func openInMaps(launchOptions: [String: Any]? = nil) -> Bool { false }
-  @discardableResult public static func openMaps(with items: [MKMapItem], launchOptions: [String: Any]? = nil) -> Bool { false }
+public final class MKLocalPointsOfInterestRequest: NSObject, NSCopying, @unchecked Sendable {
+  public static let maxRadius: CLLocationDistance = 25_000
+  public let coordinate: CLLocationCoordinate2D, radius: CLLocationDistance, region: MKCoordinateRegion
+  public var pointOfInterestFilter: MKPointOfInterestFilter?
+  public init(center: CLLocationCoordinate2D, radius: CLLocationDistance) { coordinate = center; self.radius = min(radius, Self.maxRadius); region = MKCoordinateRegion(center: center, latitudinalMeters: self.radius * 2, longitudinalMeters: self.radius * 2) }
+  public init(coordinateRegion: MKCoordinateRegion) { coordinate = coordinateRegion.center; radius = min(coordinateRegion.span.latitudeDelta * 111_000 / 2, Self.maxRadius); region = coordinateRegion }
+  public func copy(with zone: NSZone? = nil) -> Any { let copy = MKLocalPointsOfInterestRequest(coordinateRegion: region); copy.pointOfInterestFilter = pointOfInterestFilter; return copy }
 }
+public enum MKLocalSearchRegionPriority: Int, Sendable { case `default`, required }
 
 public final class MKLocalSearch: NSObject, @unchecked Sendable {
   public struct ResultType: OptionSet, Sendable {
@@ -77,33 +80,92 @@ public final class MKLocalSearch: NSObject, @unchecked Sendable {
     public init(rawValue: UInt) { self.rawValue = rawValue }
     public static let address = ResultType(rawValue: 1), pointOfInterest = ResultType(rawValue: 2), physicalFeature = ResultType(rawValue: 4)
   }
-  public final class Request: NSObject, @unchecked Sendable {
+  public final class Request: NSObject, NSCopying, @unchecked Sendable {
     public var naturalLanguageQuery: String?, region = MKCoordinateRegion(MKMapRect.world), resultTypes: ResultType = [.address, .pointOfInterest]
-    public var pointOfInterestFilter: MKPointOfInterestFilter?
+    public var pointOfInterestFilter: MKPointOfInterestFilter?, regionPriority = MKLocalSearchRegionPriority.default
+    var known: Place?
     public override init() {}
     public init(naturalLanguageQuery: String) { self.naturalLanguageQuery = naturalLanguageQuery }
     public init(naturalLanguageQuery: String, region: MKCoordinateRegion) { self.naturalLanguageQuery = naturalLanguageQuery; self.region = region }
-    public init(completion: MKLocalSearchCompletion) { naturalLanguageQuery = completion.title }
+    public init(completion: MKLocalSearchCompletion) {
+      known = completion.place
+      naturalLanguageQuery = completion.place == nil ? completion.title : [completion.title, completion.subtitle].filter { !$0.isEmpty }.joined(separator: ", ")
+      if let region = completion.region { self.region = region }
+    }
+    public func copy(with zone: NSZone? = nil) -> Any {
+      let copy = Request()
+      copy.naturalLanguageQuery = naturalLanguageQuery; copy.region = region; copy.resultTypes = resultTypes; copy.pointOfInterestFilter = pointOfInterestFilter; copy.regionPriority = regionPriority; copy.known = known
+      return copy
+    }
   }
   public final class Response: NSObject, @unchecked Sendable {
-    public let mapItems: [MKMapItem] = [], boundingRegion = MKCoordinateRegion()
-    override init() {}
+    public let mapItems: [MKMapItem], boundingRegion: MKCoordinateRegion
+    init(_ items: [MKMapItem]) {
+      mapItems = items
+      var box = MKMapRect.around(items.map(\.placemark.coordinate))
+      // A single place is not a region.
+      let least = 1000 * MKMapPointsPerMeterAtLatitude(items.first?.placemark.coordinate.latitude ?? 0)
+      box = box.insetBy(dx: min(0, (box.size.width - least) / 2), dy: min(0, (box.size.height - least) / 2))
+      boundingRegion = items.isEmpty ? MKCoordinateRegion() : MKCoordinateRegion(box)
+    }
   }
   public typealias CompletionHandler = (Response?, (any Error)?) -> Void
-  public private(set) var isSearching = false
-  public init(request: Request) {}
-  public func start() async throws -> Response { throw MKError(.serverFailure) }
-  public func start(completionHandler: @escaping CompletionHandler) {
-    nonisolated(unsafe) let handler = completionHandler
-    DispatchQueue.main.async { handler(nil, MKError(.serverFailure)) }
+  private let lookup = Lookup(), question: () throws -> [Place]
+  public var isSearching: Bool { lookup.isRunning }
+  public init(request: Request) {
+    let request = request.copy() as! Request, text = request.naturalLanguageQuery ?? ""
+    question = {
+      if let known = request.known { return [known] }
+      guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw MapFailure.notFound }
+      var question = Places.Question(text, request.region, request.pointOfInterestFilter)
+      question.wantsAddresses = request.resultTypes.contains(.address); question.wantsPlaces = request.resultTypes.contains(.pointOfInterest)
+      return try Places.search(question).filter { request.regionPriority != .required || request.region.contains($0) }
+    }
   }
-  public func cancel() {}
+  public init(request: MKLocalPointsOfInterestRequest) {
+    let request = request.copy() as! MKLocalPointsOfInterestRequest
+    question = {
+      var question = Places.Question("", request.region, request.pointOfInterestFilter)
+      question.wantsAddresses = false
+      return try Places.search(question).filter(request.region.contains)
+    }
+  }
+  public func start(completionHandler: @escaping CompletionHandler) {
+    guard !isSearching else { return }
+    lookup.run(question) { result in
+      switch result {
+      case .success(let places)? where !places.isEmpty: completionHandler(Response(places.map(MKMapItem.init(place:))), nil)
+      case .success?: completionHandler(nil, MKError(.placemarkNotFound))
+      case .failure(let error)?: completionHandler(nil, MKError(error, missing: .placemarkNotFound))
+      case nil: completionHandler(nil, MKError(.unknown))
+      }
+    }
+  }
+  public func start() async throws -> Response {
+    try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { next in start { next.resume(with: $0.map { .success($0) } ?? .failure($1 ?? MKError(.unknown))) } }
+    } onCancel: { cancel() }
+  }
+  public func cancel() { lookup.cancel() }
+}
+extension MKCoordinateRegion {
+  func contains(_ p: Place) -> Bool { abs(p.latitude - center.latitude) <= span.latitudeDelta / 2 && abs(remainder(p.longitude - center.longitude, 360)) <= span.longitudeDelta / 2 }
 }
 
 public final class MKLocalSearchCompletion: NSObject, @unchecked Sendable {
-  public let title: String, subtitle: String, titleHighlightRanges: [NSValue] = [], subtitleHighlightRanges: [NSValue] = []
-  init(title: String, subtitle: String) { self.title = title; self.subtitle = subtitle }
-  public func value(forKey key: String) -> Any? { nil }
+  public let title: String, subtitle: String, titleHighlightRanges: [NSValue], subtitleHighlightRanges: [NSValue]
+  let place: Place?, region: MKCoordinateRegion?
+  init(title: String, subtitle: String, place: Place? = nil, region: MKCoordinateRegion? = nil, typed: String = "") {
+    self.title = title; self.subtitle = subtitle; self.place = place; self.region = region
+    func marks(_ text: String) -> [NSValue] {
+      typed.split(whereSeparator: \.isWhitespace).compactMap { word in
+        text.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]).map { NSValue(range: NSRange($0, in: text)) }
+      }
+    }
+    titleHighlightRanges = marks(title); subtitleHighlightRanges = titleHighlightRanges.isEmpty ? marks(subtitle) : []
+  }
+  public override func isEqual(_ object: Any?) -> Bool { (object as? MKLocalSearchCompletion).map { $0.title == title && $0.subtitle == subtitle } ?? false }
+  public override var hash: Int { title.hashValue ^ subtitle.hashValue }
 }
 public protocol MKLocalSearchCompleterDelegate: AnyObject {
   func completerDidUpdateResults(_ completer: MKLocalSearchCompleter)
@@ -119,85 +181,35 @@ public final class MKLocalSearchCompleter: NSObject, @unchecked Sendable {
     public init(rawValue: UInt) { self.rawValue = rawValue }
     public static let address = ResultType(rawValue: 1), pointOfInterest = ResultType(rawValue: 2), query = ResultType(rawValue: 4), physicalFeature = ResultType(rawValue: 8)
   }
+  @available(*, deprecated) public enum FilterType: Int, Sendable { case locationsAndQueries, locationsOnly }
   public weak var delegate: (any MKLocalSearchCompleterDelegate)?
-  public var region = MKCoordinateRegion(MKMapRect.world), resultTypes: ResultType = [.address, .pointOfInterest, .query], pointOfInterestFilter: MKPointOfInterestFilter?
-  public let results: [MKLocalSearchCompletion] = []
-  public private(set) var isSearching = false
-  public var queryFragment = "" {
-    didSet {
-      guard !queryFragment.isEmpty else { return }
-      DispatchQueue.main.async { self.delegate?.completer(self, didFailWithError: MKError(.serverFailure)) }
-    }
-  }
+  public var region = MKCoordinateRegion(MKMapRect.world), resultTypes: ResultType = [.address, .pointOfInterest, .query], pointOfInterestFilter: MKPointOfInterestFilter?, regionPriority = MKLocalSearchRegionPriority.default
+  @available(*, deprecated) public var filterType: FilterType { get { resultTypes.contains(.query) ? .locationsAndQueries : .locationsOnly } set { resultTypes = newValue == .locationsOnly ? [.address, .pointOfInterest] : [.address, .pointOfInterest, .query] } }
+  public private(set) var results: [MKLocalSearchCompletion] = []
+  private let lookup = Lookup()
+  public var isSearching: Bool { lookup.isRunning }
+  private var turn = 0
+  public var queryFragment = "" { didSet { if queryFragment != oldValue { ask() } } }
   public override init() {}
-  public func cancel() {}
-}
-
-public struct MKDirectionsTransportType: OptionSet, Sendable {
-  public let rawValue: UInt
-  public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let automobile = Self(rawValue: 1), walking = Self(rawValue: 2), transit = Self(rawValue: 4), cycling = Self(rawValue: 8), any = Self(rawValue: 0x0FFF_FFFF)
-}
-public final class MKRoute: NSObject, @unchecked Sendable {
-  public final class Step: NSObject, @unchecked Sendable {
-    public let instructions = "", notice: String? = nil, polyline = MKPolyline(), distance: CLLocationDistance = 0, transportType = MKDirectionsTransportType.automobile
-    override init() {}
-  }
-  public let name = "", advisoryNotices: [String] = [], distance: CLLocationDistance = 0, expectedTravelTime: TimeInterval = 0
-  public let transportType = MKDirectionsTransportType.automobile, polyline = MKPolyline(), steps: [Step] = []
-  override init() {}
-}
-public final class MKDirections: NSObject, @unchecked Sendable {
-  public final class Request: NSObject, @unchecked Sendable {
-    public var source: MKMapItem?, destination: MKMapItem?, transportType = MKDirectionsTransportType.any
-    public var requestsAlternateRoutes = false, departureDate: Date?, arrivalDate: Date?
-    public override init() {}
-  }
-  public final class Response: NSObject, @unchecked Sendable {
-    public let source: MKMapItem, destination: MKMapItem, routes: [MKRoute] = []
-    init(source: MKMapItem, destination: MKMapItem) { self.source = source; self.destination = destination }
-  }
-  public final class ETAResponse: NSObject, @unchecked Sendable {
-    public let expectedTravelTime: TimeInterval = 0, distance: CLLocationDistance = 0
-    override init() {}
-  }
-  public let isCalculating = false
-  public init(request: Request) {}
-  public func calculate() async throws -> Response { throw MKError(.directionsNotFound) }
-  public func calculateETA() async throws -> ETAResponse { throw MKError(.directionsNotFound) }
-  public func calculate(completionHandler: @escaping (Response?, (any Error)?) -> Void) {
-    nonisolated(unsafe) let handler = completionHandler
-    DispatchQueue.main.async { handler(nil, MKError(.directionsNotFound)) }
-  }
-  public func cancel() {}
-}
-
-public final class MKLookAroundScene: NSObject, @unchecked Sendable { override init() {} }
-/// There are no street pictures, so there is never a scene.
-public final class MKLookAroundSceneRequest: NSObject, @unchecked Sendable {
-  public let coordinate: CLLocationCoordinate2D?
-  public init(coordinate: CLLocationCoordinate2D) { self.coordinate = coordinate }
-  public init(mapItem: MKMapItem) { coordinate = mapItem.placemark.coordinate }
-  public var scene: MKLookAroundScene? { get async throws { nil } }
-  public func cancel() {}
-}
-
-open class MKDistanceFormatter: Formatter, @unchecked Sendable {
-  public enum Units: UInt, Sendable { case `default`, metric, imperial, imperialWithYards }
-  public enum DistanceUnitStyle: UInt, Sendable { case `default`, abbreviated, full }
-  open var units = Units.default, unitStyle = DistanceUnitStyle.default, locale: Locale! = .current
-  open func string(fromDistance distance: CLLocationDistance) -> String {
-    let metric = units == .metric || (units == .default && locale.measurementSystem == .metric), full = unitStyle == .full
-    func text(_ value: Double, _ short: String, _ long: String) -> String {
-      let number = value.formatted(.number.precision(.fractionLength(0...(value < 10 ? 1 : 0))).locale(locale))
-      return number + " " + (full ? long + (number == "1" ? "" : "s") : short)
+  public func cancel() { turn += 1; lookup.cancel() }
+  private func ask() {
+    cancel()
+    let text = queryFragment.trimmingCharacters(in: .whitespacesAndNewlines), now = turn, types = resultTypes, region = region, filter = pointOfInterestFilter
+    guard !text.isEmpty else { results = []; return }
+    // A little later, because the next letter often follows at once.
+    lookup.run(after: 0.12) {
+      var question = Places.Question(text, region, filter)
+      question.wantsAddresses = types.contains(.address); question.wantsPlaces = types.contains(.pointOfInterest)
+      return try Places.suggestions(question, wantsQueries: types.contains(.query))
+    } _: { [weak self] result in
+      guard let self, turn == now else { return }
+      switch result {
+      case .success(let list)?:
+        results = list.map { MKLocalSearchCompletion(title: $0.title, subtitle: $0.subtitle, place: $0.place, region: region.span.longitudeDelta > 300 ? nil : region, typed: text) }
+        delegate?.completerDidUpdateResults(self)
+      case .failure(let error)?: delegate?.completer(self, didFailWithError: MKError(error, missing: .placemarkNotFound))
+      case nil: break
+      }
     }
-    if metric { return distance < 1000 ? text((distance / 10).rounded() * 10, "m", "meter") : text(distance / 1000, "km", "kilometer") }
-    let feet = distance * 3.28084
-    if feet >= 528 { return text(distance / 1609.344, "mi", "mile") }
-    let round = (feet / 50).rounded() * 50
-    return "\(Int(round)) " + (full ? "feet" : "ft")
   }
-  open override func string(for object: Any?) -> String? { (object as? Double).map(string(fromDistance:)) }
 }
-public enum MKLookAroundBadgePosition: Int, Sendable { case topLeading, topTrailing, bottomTrailing }

@@ -88,6 +88,15 @@ extension Tab where Label == DefaultTabLabel {
     nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, image: ImageResource, value: T, role: TabRole?, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), role) }
 }
 /// Kept for the app to read. Tabs can't be rearranged.
+public struct AdaptableTabBarPlacement: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), tabBar = Self(name: "tabBar"), sidebar = Self(name: "sidebar")
+}
+extension View {
+    /// Tabs are always in the bar at the bottom here, also with `.sidebar`.
+    nonisolated public func defaultTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement) -> some View { self }
+    nonisolated public func defaultAdaptableTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement = .automatic) -> some View { self }
+}
 public struct TabPlacement: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), pinned = Self(name: "pinned"), sidebarOnly = Self(name: "sidebarOnly") }
 extension Tab {
     public func tabPlacement(_ placement: TabPlacement) -> Self { self }
@@ -148,19 +157,6 @@ extension View {
 // MARK: - Bar backgrounds and the window's look
 
 extension View {
-    /// Navigation bars and bars at the bottom change. Tab bars keep their own background.
-    nonisolated public func toolbarBackground<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View {
-        let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
-        return transformPreference(BarKey.self) { if applies { $0.background = AnyShapeStyle(style) }; if bars.contains(.bottomBar) { $0.bottomBackground = AnyShapeStyle(style) } }
-    }
-    nonisolated public func toolbarBackgroundVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
-        let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
-        return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility }; if bars.contains(.bottomBar) { $0.bottomVisibility = visibility } }
-    }
-    nonisolated public func toolbarBackground(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
-        let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
-        return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility }; if bars.contains(.bottomBar) { $0.bottomVisibility = visibility } }
-    }
     /// Sets the look of the whole window, or of the sheet that the view is in.
     nonisolated public func preferredColorScheme(_ scheme: ColorScheme?) -> some View { preference(key: PreferredSchemeKey.self, value: scheme) }
 }
