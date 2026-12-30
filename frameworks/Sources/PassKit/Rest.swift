@@ -204,31 +204,6 @@ open class PKPaymentRequestMerchantSessionUpdate: NSObject, @unchecked Sendable 
 open class PKPaymentMerchantSession: NSObject, @unchecked Sendable {
   public convenience init(dictionary: [AnyHashable : Any]) { self.init() }
 }
-open class PKPaymentRequestPaymentMethodUpdate: NSObject, @unchecked Sendable {
-  open var errors: [any Error]! = nil
-  public convenience init(errors: [any Error]? = nil, paymentSummaryItems: [PKPaymentSummaryItem]) { self.init(); self.errors = errors }
-}
-open class PKPaymentRequestShippingContactUpdate: NSObject, @unchecked Sendable {
-  open var errors: [any Error]! = nil
-  open var shippingMethods: [PKShippingMethod] = []
-  public convenience init(errors: [any Error]? = nil, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) { self.init(); self.errors = errors; self.shippingMethods = shippingMethods }
-}
-open class PKPaymentRequestShippingMethodUpdate: NSObject, @unchecked Sendable {
-}
-open class PKPaymentRequestCouponCodeUpdate: NSObject, @unchecked Sendable {
-  open var errors: [any Error]! = nil
-  public convenience init(errors: [any Error]? = nil, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) { self.init(); self.errors = errors }
-}
-open class PKPaymentRequestUpdate: NSObject, @unchecked Sendable {
-  open var status: PKPaymentAuthorizationStatus = .success
-  open var paymentSummaryItems: [PKPaymentSummaryItem] = []
-  open var shippingMethods: [PKShippingMethod] = []
-  open var automaticReloadPaymentRequest: PKAutomaticReloadPaymentRequest? = nil
-  open var multiTokenContexts: [PKPaymentTokenContext]? = nil
-  open var recurringPaymentRequest: PKRecurringPaymentRequest? = nil
-  open var deferredPaymentRequest: PKDeferredPaymentRequest? = nil
-  public convenience init(paymentSummaryItems: [PKPaymentSummaryItem]) { self.init(); self.paymentSummaryItems = paymentSummaryItems }
-}
 open class PKPaymentInformationEventExtension: NSObject, @unchecked Sendable {
 }
 public protocol PKPaymentInformationRequestHandling {

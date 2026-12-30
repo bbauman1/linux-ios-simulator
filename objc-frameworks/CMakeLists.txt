@@ -21,6 +21,10 @@ target_compile_options(ImageIO PRIVATE -Wall -Wno-unused-function)
 target_include_directories(ImageIO PRIVATE ../uikit/src ${SIMRENDER_INCLUDE})
 # Sound, video, photos, sensors and image filters: small enough to share one library.
 file(GLOB media CONFIGURE_DEPENDS src/media/*.m)
+option(OBJC_WEBKIT "Build WebKit in Objective-C. Turn it off where apps get WebKit from frameworks/, or its classes load twice" ON)
+if(NOT OBJC_WEBKIT)
+  list(FILTER media EXCLUDE REGEX "/WebKit\\.m$")
+endif()
 add_library(MediaFrameworks SHARED ${media})
 target_compile_options(MediaFrameworks PRIVATE -Wall "SHELL:-include SIMFoundation.h")
 # The same mixer that Swift's AVFoundation plays through, so that one process never has two
