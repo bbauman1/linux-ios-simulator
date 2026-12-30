@@ -49,6 +49,7 @@ struct Town {
     // While typing
     let typed = try Places.suggestions({ var q = Places.Question(); q.text = "caf"; q.center = Town.at(2048, 1024); q.radius = 1e-4; return q }(), wantsQueries: true); check(typed.contains { $0.title == "Café Anna" }, "typed \(typed.map(\.title))")
     let half = try Places.suggestions({ var q = Places.Question(); q.text = "eiff"; return q }(), wantsQueries: true); same(half.first.map { "\($0.title), \($0.subtitle)" }, "Eiffel Tower, Paris, Île-de-France", "half a name")
+    let only = try Places.suggestions({ var q = Places.Question(); q.text = "eiff"; q.wantsAddresses = false; return q }(), wantsQueries: false); same(only.first?.title, "Eiffel Tower", "half a name, without addresses")
     // What is here
     func here(_ x: Double, _ y: Double) throws -> Place? { let c = World.coordinate(Town.at(x, y)); return try Places.at(c.latitude, c.longitude) }
     same(try here(2055, 1505)?.name, "Schulweg 7", "a house"); same(try here(1500, 1030)?.name, "Lindenstraße", "a street"); same(try here(1500, 1030)?.city, "Berlin", "its city"); same(try Places.at(0, -150)?.ocean, "North Pacific Ocean", "a sea")

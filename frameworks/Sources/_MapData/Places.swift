@@ -320,11 +320,13 @@ public enum Places {
     if isCutOff { throw MapFailure.offline }
     var list: [(title: String, subtitle: String, place: Place?)] = [], places: [Place] = []
     if wantsQueries, Category.search(q.text) != nil { list.append((q.text.prefix(1).uppercased() + q.text.dropFirst(), "Search Nearby", nil)) }
-    if q.wantsAddresses, q.text.count > 1 { 
+    if q.wantsAddresses, q.text.count > 1 {
       // Large ones and near ones first.
       func weight(_ c: City) -> Double { log10(Double(max(c.population, 1000))) - 1.2 * log10(World.distance(c.place, q.center) / 1000 + 50) }
-      let famous = q.wantsPlaces ? landmarks(q.text, unfinished: true).filter { q.allows($0.category) }.sorted { World.distance($0.at, q.center) < World.distance($1.at, q.center) }.prefix(3) : []
       places = cities(q.text, unfinished: true, limit: 500).map { ($0, weight($0)) }.sorted { $0.1 > $1.1 }.prefix(4).map { Place($0.0) }
+    }
+    if q.wantsPlaces, q.text.count > 1 {
+      let famous = landmarks(q.text, unfinished: true).filter { q.allows($0.category) }.sorted { World.distance($0.at, q.center) < World.distance($1.at, q.center) }.prefix(3)
       places += famous.map { var p = $0; complete(&p); return p }
     }
     do { places += try search(q).filter { p in !places.contains { $0.name == p.name && $0.city == p.city } } } catch { if places.isEmpty, list.isEmpty { throw error } }

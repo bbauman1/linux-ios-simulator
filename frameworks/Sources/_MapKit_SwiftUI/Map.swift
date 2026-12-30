@@ -242,6 +242,7 @@ struct MapStage: View, Animatable {
   /// The map when two fingers came down, and whether they tilt it, once that is clear.
   @State private var pinched: (from: Projection, tilts: Bool?)?
   @State private var found: (key: AnyHashable, item: MKMapItem)?
+  @State private var asked: AnyHashable?
   @Environment(\.mapFeatureAccessory) private var featureAccessory
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.displayScale) private var pixels
@@ -278,8 +279,10 @@ struct MapStage: View, Animatable {
       Text(verbatim: model.drawn?.credit ?? "").font(.system(size: 8.5)).foregroundStyle(isDark ? Color.white.opacity(0.6) : Color.black.opacity(0.45)).lineLimit(1)
         .padding(.leading, insets.leading + 8).padding(.bottom, max(insets.bottom, 4)).allowsHitTesting(false)
     }
-    .overlay(alignment: .topTrailing) { look.controls.environment(\.mapModel, model).environment(\.mapControlEdge, .trailing).padding(8).padding(.top, insets.top).padding(.trailing, insets.trailing) }
-    .overlay(alignment: .topLeading) { look.controls.environment(\.mapModel, model).environment(\.mapControlEdge, .leading).padding(8).padding(.top, insets.top).padding(.leading, insets.leading) }
+    .overlay(alignment: .topTrailing) { look.controls.environment(\.mapModel, model).environment(\.isOnMap, true).padding(8).padding(.top, insets.top).padding(.trailing, insets.trailing) }
+    .overlayPreferenceValue(ScaleKey.self, alignment: .topLeading) { scale in
+      if let scale { scale.environment(\.mapModel, model).padding(8).padding(.top, insets.top).padding(.leading, insets.leading) }
+    }
     .clipped()
     .sheet(isPresented: Binding(get: { card.map { needsSheet($0.style) } ?? false }, set: { if !$0 { select?(nil) } })) { CardPage(item: card?.item, displaysMap: false) { select?(nil) } }
     .onChange(of: selected) { _, new in look(up: new) }
@@ -320,8 +323,9 @@ struct MapStage: View, Animatable {
   }
   /// The map's own places have only a name until they are looked up.
   private func look(up selected: AnyHashable?) {
+    asked = selected
     guard featureAccessory != nil, let selected, let feature = selected.base as? MapFeature else { return }
-    MKMapItemRequest(feature: feature).getMapItem { item, _ in MainActor.assumeIsolated { found = item.map { (selected, $0) } } }
+    MKMapItemRequest(feature: feature).getMapItem { item, _ in MainActor.assumeIsolated { if asked == selected { found = item.map { (selected, $0) } } } }
   }
   /// Small maps have no room for a bubble.
   private func needsSheet(_ style: MapItemDetailSelectionAccessoryStyle) -> Bool { switch style.kind { case .sheet: true; case .automatic: size.width < 280 || size.height < 280; default: false } }
@@ -552,7 +556,7 @@ extension EnvironmentValues { var mapLook: MapSurroundings { get { self[MapLookK
 extension View {
   public func mapStyle(_ style: MapStyle) -> some View { transformEnvironment(\.mapLook) { $0.style = style } }
   public func mapControls<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
-    let all = AnyView(VStack(spacing: 8) { controls() })
+    let all = AnyView(ControlStack { controls() })
     return transformEnvironment(\.mapLook) { $0.controls = all }
   }
   public func mapControlVisibility(_ visibility: Visibility) -> some View { transformEnvironment(\.mapLook) { if visibility == .hidden { $0.controls = AnyView(EmptyView()) } } }
@@ -567,21 +571,39 @@ extension View {
 
 private struct MapModelKey: EnvironmentKey { static var defaultValue: MapModel? { nil } }
 extension EnvironmentValues { var mapModel: MapModel? { get { self[MapModelKey.self] } set { self[MapModelKey.self] = newValue } } }
-/// On a map, the scale is at the leading edge and everything else at the trailing one.
-private struct MapControlEdgeKey: EnvironmentKey { static var defaultValue: HorizontalEdge? { nil } }
-extension EnvironmentValues { var mapControlEdge: HorizontalEdge? { get { self[MapControlEdgeKey.self] } set { self[MapControlEdgeKey.self] = newValue } } }
+/// On a map, the scale is at the leading edge and everything else at the trailing one. So the scale among the controls only tells that it is wanted.
+private struct IsOnMapKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isOnMap: Bool { get { self[IsOnMapKey.self] } set { self[IsOnMapKey.self] = newValue } } }
+private struct ScaleKey: PreferenceKey {
+  static var defaultValue: MapScaleView? { nil }
+  static func reduce(value: inout MapScaleView?, nextValue: () -> MapScaleView?) { value = value ?? nextValue() }
+}
+/// Controls below each other, with no gap for those that show nothing.
+private struct ControlStack: Layout {
+  private func sizes(_ views: Subviews) -> [CGSize] { views.map { $0.sizeThatFits(.unspecified) } }
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let seen = sizes(subviews).filter { $0.height > 0 }
+    return CGSize(width: seen.map(\.width).max() ?? 0, height: seen.map(\.height).reduce(0, +) + 8 * CGFloat(max(seen.count - 1, 0)))
+  }
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    var y = bounds.minY
+    for (view, size) in zip(subviews, sizes(subviews)) {
+      view.place(at: CGPoint(x: bounds.midX, y: y), anchor: .top, proposal: ProposedViewSize(size))
+      if size.height > 0 { y += size.height + 8 }
+    }
+  }
+}
 /// A control, with the map that it belongs to.
 private struct Controlling<Control: View>: View {
-  let scope: Namespace.ID?, side: HorizontalEdge, control: (MapModel, Projection) -> Control
-  init(scope: Namespace.ID?, side: HorizontalEdge = .trailing, @ViewBuilder control: @escaping (MapModel, Projection) -> Control) { self.scope = scope; self.side = side; self.control = control }
-  @Environment(\.mapControlEdge) private var edge
+  let scope: Namespace.ID?, control: (MapModel, Projection) -> Control
+  init(scope: Namespace.ID?, @ViewBuilder control: @escaping (MapModel, Projection) -> Control) { self.scope = scope; self.control = control }
   @Environment(\.mapModel) private var around
   private struct Watching: View {
     @ObservedObject var model: MapModel
     let control: (MapModel, Projection) -> Control
     var body: some View { if let seen = model.goal { control(model, seen) } }
   }
-  var body: some View { if edge == nil || edge == side, let model = scope.map({ MapModel.of($0) }) ?? around { Watching(model: model, control: control) } }
+  var body: some View { if let model = scope.map({ MapModel.of($0) }) ?? around { Watching(model: model, control: control) } }
 }
 private struct ControlLook: ViewModifier {
   @Environment(\.colorScheme) private var colorScheme
@@ -614,8 +636,12 @@ public struct MapCompass: View {
 public struct MapScaleView: View {
   let scope: Namespace.ID?, edge: HorizontalEdge
   public init(anchorEdge: HorizontalEdge = .leading, scope: Namespace.ID? = nil) { self.scope = scope; edge = anchorEdge }
+  @Environment(\.isOnMap) private var isOnMap
   public var body: some View {
-    Controlling(scope: scope, side: .leading) { _, seen in
+    if isOnMap { Color.clear.frame(width: 0, height: 0).preference(key: ScaleKey.self, value: self) } else { scale }
+  }
+  private var scale: some View {
+    Controlling(scope: scope) { _, seen in
       let bar = scaleBar(seen, most: 100)
       VStack(alignment: edge == .leading ? .leading : .trailing, spacing: 1) {
         HStack(spacing: 0) { Text(verbatim: "0"); Spacer(minLength: 4); Text(verbatim: bar.text).fixedSize() }.font(.system(size: 10, weight: .medium)).frame(width: bar.width + 24)
