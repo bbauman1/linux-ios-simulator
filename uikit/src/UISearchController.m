@@ -303,6 +303,8 @@
   [UIView animateWithDuration:a ? 0.25 : 0 animations:^{ self->_scope.alpha = s ? 1 : 0; [self simResized]; [self layoutIfNeeded]; } completion:^(BOOL f) { self->_scope.hidden = !self->_showsScopeBar; }];
 }
 - (void)setShowsBookmarkButton:(BOOL)s { _showsBookmarkButton = s; [self simUpdateBook]; }
+// Its place belongs to the clear button while that shows, which on iOS 27 also is after typing.
+- (void)simHideBook { _book.hidden = !_showsBookmarkButton || (self.text.length && (_searchTextField.editing || self.simIsAlone)); }
 - (void)simUpdateBook {
   if (_showsBookmarkButton && !_book) {
     _book = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -312,7 +314,7 @@
     [self addSubview:_book];
   }
   [_book setImage:[self imageForSearchBarIcon:UISearchBarIconBookmark state:UIControlStateNormal] ?: [UIImage systemImageNamed:@"book"] forState:UIControlStateNormal];
-  _book.hidden = !_showsBookmarkButton || (self.text.length && _searchTextField.editing);
+  [self simHideBook];
   [self setNeedsLayout];
 }
 - (void)simBookmark { if ([_delegate respondsToSelector:@selector(searchBarBookmarkButtonClicked:)]) [_delegate searchBarBookmarkButtonClicked:self]; }
@@ -325,7 +327,7 @@
 }
 - (void)simShowClose { _round.alpha = _close.alpha = self.simIsNew && _showsCancelButton && CGRectIsNull(_simButton) ? 1 : 0; }
 - (NSString *)text { return _searchTextField.text; }
-- (void)setText:(NSString *)t { _searchTextField.text = t; }
+- (void)setText:(NSString *)t { _searchTextField.text = t; [self simHideBook]; }
 - (NSString *)placeholder { return _searchTextField.placeholder; }
 - (void)setPlaceholder:(NSString *)p { _searchTextField.placeholder = p; }
 - (void)setShowsCancelButton:(BOOL)s { [self setShowsCancelButton:s animated:NO]; }
@@ -355,6 +357,7 @@
 - (void)simPlaceUISearchBar {
   [super layoutSubviews];
   const BOOL alone = self.simIsAlone;
+  [self simHideBook];
   _scope.simOnGlass = alone;
   _scopeGlass.hidden = !alone || !self.simScopeHeight;
   if (alone) {
