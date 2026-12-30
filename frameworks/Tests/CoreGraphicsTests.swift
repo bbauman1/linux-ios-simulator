@@ -135,6 +135,32 @@ extension CGContext {
         let icon = CGImageSourceCreateWithData(Data([[0, 0, 1, 0, 1, 0, 2, 2, 0, 0, 1, 0, 24, 0], bytes(part.count), bytes(22), part].joined()) as CFData, nil)!
         let small = context(2, 2); small.draw(CGImageSourceCreateImageAtIndex(icon, 0, nil)!, in: CGRect(x: 0, y: 0, width: 2, height: 2))
         same([small.pixel(0, 0), small.pixel(1, 0)], [[0, 0, 0, 0], [0, 255, 0, 255]], "icon with a mask")
+        // Patterns: a red square in the lower left quarter of each 4 by 4 cell
+        var released = 0
+        do {
+            var callbacks = CGPatternCallbacks(version: 0, drawPattern: { _, c in c.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 2, height: 2)) }, releaseInfo: { _ in released += 1 })
+            let pattern = CGPattern(info: nil, bounds: CGRect(x: 0, y: 0, width: 4, height: 4), matrix: CGAffineTransform(translationX: 1, y: 0), xStep: 4, yStep: 4, tiling: .constantSpacing, isColored: true, callbacks: &callbacks)!
+            let tiled = context(12, 12); var half: CGFloat = 0.5
+            tiled.translateBy(x: 1, y: 1)  // which doesn't move the pattern
+            tiled.setFillColorSpace(CGColorSpace(patternBaseSpace: nil)!); tiled.setFillPattern(pattern, colorComponents: &half)
+            tiled.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            same([tiled.pixel(1, 10), tiled.pixel(2, 9), tiled.pixel(5, 6), tiled.pixel(3, 10), tiled.pixel(0, 10), tiled.pixel(9, 10)], [[128, 0, 0, 128], [0, 0, 0, 0], [128, 0, 0, 128], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], "pattern")
+            tiled.setFillColor(.black); tiled.fill(CGRect(x: 0, y: 0, width: 1, height: 1)); same(tiled.pixel(1, 10), [0, 0, 0, 255], "a color again")
+        }
+        same(released, 1, "pattern released")
+        let ring = context(10, 10)
+        ring.setLineWidth(2); ring.addRect(CGRect(x: 2, y: 2, width: 6, height: 6)); ring.replacePathWithStrokedPath(); ring.setFillColor(.black); ring.fillPath()
+        same([ring.pixel(1, 5)[3], ring.pixel(2, 5)[3], ring.pixel(5, 5)[3]], [255, 255, 0], "outline of a stroke")
+        // The left half of a mask lets through.
+        let shade = CGContext(data: nil, width: 2, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        shade.setFillColor(.white); shade.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+        let hidden = context(4, 4); hidden.interpolationQuality = .none; hidden.clip(to: CGRect(x: 0, y: 0, width: 4, height: 4), mask: shade.makeImage()!); hidden.setFillColor(.black); hidden.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        same([hidden.pixel(0, 1)[3], hidden.pixel(3, 1)[3]], [255, 0], "clipped by an image")
+        let stencil = CGImage(maskWidth: 2, height: 1, bitsPerComponent: 1, bitsPerPixel: 1, bytesPerRow: 1, provider: CGDataProvider(data: Data([0b0100_0000]) as CFData)!, decode: nil, shouldInterpolate: false)!
+        let stamp = context(2, 1); stamp.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1)); stamp.draw(stencil, in: CGRect(x: 0, y: 0, width: 2, height: 1))
+        same([stamp.pixel(0, 0), stamp.pixel(1, 0)], [[0, 0, 255, 255], [0, 0, 0, 0]], "image mask")
+        let cut = context(2, 1); cut.draw(stamp.makeImage()!.masking(stencil)!, in: CGRect(x: 0, y: 0, width: 2, height: 1)); same(cut.pixel(0, 0), [0, 0, 255, 255], "masked image")
+        same("\(cut)".contains("(kCGContextTypeBitmap)"), true, "description")
         finish("CoreGraphics, ImageIO")
     }
 }
