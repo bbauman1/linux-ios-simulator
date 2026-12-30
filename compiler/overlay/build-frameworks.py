@@ -176,8 +176,9 @@ if only == {'uikit'}: only = with_uikit
 elif not only: names -= with_uikit
 if not only: shutil.rmtree(tmp, ignore_errors=True)
 os.makedirs(tmp, exist_ok=True)
-if not only:   # C libraries that Swift code imports by name
-    modules('SQLite3', 'zlib'); simsound()
+if not only or 'UserNotifications' in only: modules('SQLite3', 'zlib')   # C libraries that Swift code imports by name. Notifications know places, which know maps.
+if not only:
+    simsound()
     if os.path.isdir('/usr/include/libxml2/libxml'):
         modules('libxml'); shutil.copytree('/usr/include/libxml2/libxml', f'{inc}/libxml', dirs_exist_ok=True)
 
