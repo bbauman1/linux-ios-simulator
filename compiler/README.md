@@ -22,7 +22,8 @@ Works, each covered by a test that passes:
 - `DispatchQueue`, groups, semaphores, timers and work items, also as Objective-C properties, arguments and block results
 - One app target with both languages: a bridging header one way, the generated `-Swift.h` the other
 - `URLSession` and `URLRequest`, attributed strings with typed keys, regular expressions, measurements, index sets and localized strings
-- Core Data from `../frameworks`, with the compiler's own `@NSManaged` for properties and relationship functions
+- Core Data from `../frameworks`, with the compiler's own `@NSManaged` for properties and relationship functions, also from Objective-C
+- CoreLocation, CoreSpotlight, SafariServices, UserNotifications and WebKit from Objective-C (`OBJC` in `overlay/build-frameworks.py`, `overlay/objc`)
 - `NSMapTable`, `weak` in Objective-C and associated objects with Swift classes that aren't `NSObject`s
 - All 36 test apps, UIKit and SwiftUI, unmodified, each playing every step of its flow. SwiftUI is the source in `../swiftui`, on `uikit/`.
 
@@ -62,4 +63,5 @@ Known gaps:
 - `build-from-source.sh WORK sources|gnustep|swift|package`: the package from nothing but pinned sources, about four hours on four cores.
   `.github/workflows/compiler.yml` runs it and publishes the result under the tag named in `RELEASE`, whenever that file changes on main.
   `../scripts/get-objc-compiler.sh` downloads it from there when an app needs it.
-- `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation, value types, Dispatch, async code, lifetimes, the mixed app and Core Data.
+- `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation, value types, Dispatch, async code, lifetimes, the mixed app, Core Data in both languages
+  and, with `OBJC_FRAMEWORKS` set to where `../objc-frameworks` was built, the Swift frameworks from Objective-C.
