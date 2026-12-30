@@ -276,7 +276,15 @@ struct GridLayout: Layout {
         }
         var size = CGSize.zero
         size[axis] = position
-        size[cross] = max(proposal[cross] ?? 0, tracks.last!.start + tracks.last!.length)
+        let used = tracks.last!.start + tracks.last!.length
+        size[cross] = max(proposal[cross] ?? 0, used)
+        if size[cross] > used {
+            // Tracks that don't fill the space sit in it as the grid's alignment says.
+            var all = size
+            all[cross] = used
+            let shift = alignment.offset(of: ViewDimensions(width: all.width, height: all.height) { _ in nil }, in: ViewDimensions(width: size.width, height: size.height) { _ in nil })
+            for index in cells.indices { if axis == .vertical { cells[index].0.x += shift.x } else { cells[index].0.y += shift.y } }
+        }
         return (size, cells)
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { solve(proposal, subviews).size }

@@ -6,7 +6,24 @@ NS_ASSUME_NONNULL_BEGIN
 @class UISearchBar, UISearchController;
 typedef NS_ENUM(NSInteger, UISearchBarIcon) { UISearchBarIconSearch, UISearchBarIconClear, UISearchBarIconBookmark, UISearchBarIconResultsList };
 typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearchBarStyleProminent, UISearchBarStyleMinimal };
+/// A chip before the text, for a filter the search is limited to. How it looks is a guess.
+@interface UISearchToken : NSObject
+- (instancetype)init NS_UNAVAILABLE;
++ (UISearchToken *)tokenWithIcon:(nullable UIImage *)icon text:(NSString *)text;
+@property(nullable, nonatomic, strong) id representedObject;
+@end
 @interface UISearchTextField : UITextField
+@property(nonatomic, copy) NSArray<UISearchToken *> *tokens;
+- (void)insertToken:(UISearchToken *)token atIndex:(NSInteger)tokenIndex;
+- (void)removeTokenAtIndex:(NSInteger)tokenIndex;
+/// Puts a token in place of some of the text.
+- (void)replaceTextualPortionOfRange:(UITextRange *)textRange withToken:(UISearchToken *)token atIndex:(NSUInteger)tokenIndex;
+/// The text, without the tokens before it.
+@property(nonatomic, readonly) UITextRange *textualRange;
+@property(null_resettable, nonatomic, strong) UIColor *tokenBackgroundColor;
+/// Deleting before the first letter takes the last token away.
+@property(nonatomic) BOOL allowsDeletingTokens;
+@property(nonatomic) BOOL allowsCopyingTokens;
 @end
 @protocol UISearchBarDelegate <NSObject>
 @optional

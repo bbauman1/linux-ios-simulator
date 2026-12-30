@@ -132,6 +132,19 @@ KEPT_NUMBER(UIAccessibilityContainerType, accessibilityContainerType, setAccessi
 - (BOOL)accessibilityElementIsFocused { return NO; }
 @end
 
+@implementation UIAccessibilityCustomRotorItemResult
+- (instancetype)initWithTargetElement:(id<NSObject>)e targetRange:(UITextRange *)r { if ((self = [super init])) { _targetElement = e; _targetRange = r; } return self; }
+@end
+@implementation UIAccessibilityCustomRotorSearchPredicate
+@end
+@implementation UIAccessibilityCustomRotor
+- (instancetype)initWithName:(NSString *)n itemSearchBlock:(UIAccessibilityCustomRotorSearch)b { if ((self = [super init])) { _name = [n copy]; _itemSearchBlock = [b copy]; } return self; }
+- (instancetype)initWithSystemType:(UIAccessibilityCustomSystemRotorType)t itemSearchBlock:(UIAccessibilityCustomRotorSearch)b { if ((self = [self initWithName:@"" itemSearchBlock:b])) _systemRotorType = t; return self; }
+@end
+@implementation NSObject (UIAccessibilityCustomRotor)
+- (NSArray *)accessibilityCustomRotors { return objc_getAssociatedObject(self, @selector(accessibilityCustomRotors)); }
+- (void)setAccessibilityCustomRotors:(NSArray *)a { objc_setAssociatedObject(self, @selector(accessibilityCustomRotors), a, OBJC_ASSOCIATION_COPY_NONATOMIC); }
+@end
 @implementation UIAccessibilityElement { BOOL _inContainer; }
 - (instancetype)initWithAccessibilityContainer:(id)c { if ((self = [super init])) { _accessibilityContainer = c; self.isAccessibilityElement = YES; } return self; }
 - (void)setAccessibilityFrameInContainerSpace:(CGRect)r { _accessibilityFrameInContainerSpace = r; _inContainer = YES; }

@@ -105,6 +105,35 @@ typedef BOOL (^UIAccessibilityCustomActionHandler)(UIAccessibilityCustomAction *
 - (void)accessibilityElementDidLoseFocus;
 - (BOOL)accessibilityElementIsFocused;
 @end
+typedef NS_ENUM(NSInteger, UIAccessibilityCustomRotorDirection) { UIAccessibilityCustomRotorDirectionPrevious, UIAccessibilityCustomRotorDirectionNext };
+typedef NS_ENUM(NSInteger, UIAccessibilityCustomSystemRotorType) {
+  UIAccessibilityCustomRotorTypeNone, UIAccessibilityCustomRotorTypeLink, UIAccessibilityCustomRotorTypeVisitedLink, UIAccessibilityCustomRotorTypeHeading,
+  UIAccessibilityCustomRotorTypeHeadingLevel1, UIAccessibilityCustomRotorTypeHeadingLevel2, UIAccessibilityCustomRotorTypeHeadingLevel3, UIAccessibilityCustomRotorTypeHeadingLevel4,
+  UIAccessibilityCustomRotorTypeHeadingLevel5, UIAccessibilityCustomRotorTypeHeadingLevel6, UIAccessibilityCustomRotorTypeBoldText, UIAccessibilityCustomRotorTypeItalicText,
+  UIAccessibilityCustomRotorTypeUnderlineText, UIAccessibilityCustomRotorTypeMisspelledWord, UIAccessibilityCustomRotorTypeImage, UIAccessibilityCustomRotorTypeTextField,
+  UIAccessibilityCustomRotorTypeTable, UIAccessibilityCustomRotorTypeList, UIAccessibilityCustomRotorTypeLandmark,
+};
+@class UITextRange;
+@interface UIAccessibilityCustomRotorItemResult : NSObject
+- (instancetype)initWithTargetElement:(id<NSObject>)targetElement targetRange:(nullable UITextRange *)targetRange;
+@property(nullable, nonatomic, weak) id<NSObject> targetElement;
+@property(nullable, nonatomic, strong) UITextRange *targetRange;
+@end
+@interface UIAccessibilityCustomRotorSearchPredicate : NSObject
+@property(nonatomic, strong) UIAccessibilityCustomRotorItemResult *currentItem;
+@property(nonatomic) UIAccessibilityCustomRotorDirection searchDirection;
+@end
+typedef UIAccessibilityCustomRotorItemResult *_Nullable (^UIAccessibilityCustomRotorSearch)(UIAccessibilityCustomRotorSearchPredicate *predicate);
+@interface UIAccessibilityCustomRotor : NSObject
+- (instancetype)initWithName:(NSString *)name itemSearchBlock:(UIAccessibilityCustomRotorSearch)itemSearchBlock;
+- (instancetype)initWithSystemType:(UIAccessibilityCustomSystemRotorType)type itemSearchBlock:(UIAccessibilityCustomRotorSearch)itemSearchBlock;
+@property(nonatomic, copy) NSString *name;
+@property(nonatomic, copy) UIAccessibilityCustomRotorSearch itemSearchBlock;
+@property(nonatomic, readonly) UIAccessibilityCustomSystemRotorType systemRotorType;
+@end
+@interface NSObject (UIAccessibilityCustomRotor)
+@property(nullable, nonatomic, copy) NSArray<UIAccessibilityCustomRotor *> *accessibilityCustomRotors;
+@end
 @interface UIAccessibilityElement : UIResponder
 - (instancetype)initWithAccessibilityContainer:(id)container;
 @property(nullable, nonatomic, weak) id accessibilityContainer;

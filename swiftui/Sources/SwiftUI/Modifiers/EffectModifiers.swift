@@ -44,8 +44,8 @@ extension View {
         effect { $0.transforms.append(.rotation3D(radians: angle.radians, axis: [axis.x, axis.y, axis.z].map { Double($0) }, anchor: anchor, anchorZ: anchorZ, perspective: perspective)) }
     }
     /// Effects already apply to a view as a whole here, so this only adds a group.
-    public func compositingGroup() -> some View { effect { _ in } }
-    public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View { effect { _ in } }
+    public func compositingGroup() -> some View { effect { $0.compositing = .group } }
+    public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View { effect { $0.compositing = .group } }
     public func mask<Mask: View>(alignment: Alignment = .center, @ViewBuilder _ mask: () -> Mask) -> some View {
         MaskView(content: self, mask: mask().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment))
     }

@@ -167,3 +167,27 @@ struct PreferredSchemeKey: PreferenceKey {
     static var defaultValue: ColorScheme? { nil }
     static func reduce(value: inout ColorScheme?, nextValue: () -> ColorScheme?) { value = value ?? nextValue() }
 }
+
+// MARK: - Groups of tabs
+
+/// Groups tabs under a title in a sidebar. A phone has a tab bar, which shows the tabs without the title.
+public struct TabSection<Header: View, Content: View>: View {
+    let content: Content
+    nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) { self.content = content() }
+    nonisolated public init(@ViewBuilder content: () -> Content) where Header == EmptyView { self.content = content() }
+    nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { self.content = content() }
+    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { self.content = content() }
+    public var body: some View { content }
+    public func customizationID(_ id: String) -> Self { self }
+    public func tabPlacement(_ placement: TabPlacement) -> Self { self }
+}
+/// Where the tabs would be after someone rearranged them, which is not possible here.
+public struct TabViewCustomization: Equatable, Codable, Sendable { public init() {}; public mutating func resetSectionOrder() {}; public mutating func resetVisibility() {} }
+extension View {
+    public func tabViewCustomization(_ customization: Binding<TabViewCustomization>?) -> some View { self }
+    public func tabViewSidebarHeader<V: View>(@ViewBuilder content: () -> V) -> some View { self }
+    public func tabViewSidebarFooter<V: View>(@ViewBuilder content: () -> V) -> some View { self }
+    public func tabViewSidebarBottomBar<V: View>(@ViewBuilder content: () -> V) -> some View { self }
+    /// Mirrors content under a sidebar, which a phone has not.
+    public func backgroundExtensionEffect() -> some View { self }
+}

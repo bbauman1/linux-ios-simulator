@@ -1,18 +1,22 @@
 #import "UIKitPrivate.h"
 
-// Kept but not used: nothing here offers to fill in names or passwords.
-#define TYPE(n) UITextContentType const UITextContentType##n = @"UITextContentType" @#n;
-TYPE(Name) TYPE(NamePrefix) TYPE(GivenName) TYPE(MiddleName) TYPE(FamilyName) TYPE(NameSuffix) TYPE(Nickname) TYPE(JobTitle)
-    TYPE(OrganizationName) TYPE(Location) TYPE(FullStreetAddress) TYPE(StreetAddressLine1) TYPE(StreetAddressLine2) TYPE(AddressCity)
-    TYPE(AddressState) TYPE(AddressCityAndState) TYPE(Sublocality) TYPE(CountryName) TYPE(PostalCode) TYPE(TelephoneNumber)
-    TYPE(EmailAddress) TYPE(URL) TYPE(CreditCardNumber) TYPE(CreditCardName) TYPE(CreditCardExpiration) TYPE(CreditCardExpirationMonth)
-    TYPE(CreditCardExpirationYear) TYPE(CreditCardSecurityCode) TYPE(CreditCardType) TYPE(Username) TYPE(Password) TYPE(NewPassword)
-    TYPE(OneTimeCode) TYPE(ShipmentTrackingNumber) TYPE(FlightNumber) TYPE(DateTime) TYPE(Birthdate) TYPE(BirthdateDay)
-    TYPE(BirthdateMonth) TYPE(BirthdateYear) TYPE(CellularEID) TYPE(CellularIMEI)
-#undef TYPE
 NSNotificationName const UITextFieldTextDidBeginEditingNotification = @"UITextFieldTextDidBeginEditingNotification";
 NSNotificationName const UITextFieldTextDidEndEditingNotification = @"UITextFieldTextDidEndEditingNotification";
 NSNotificationName const UITextFieldTextDidChangeNotification = @"UITextFieldTextDidChangeNotification";
+
+#define CONTENT(n, v) UITextContentType const UITextContentType##n = @v;
+CONTENT(Name, "name") CONTENT(NamePrefix, "name-prefix") CONTENT(GivenName, "given-name") CONTENT(MiddleName, "middle-name")
+CONTENT(FamilyName, "family-name") CONTENT(NameSuffix, "name-suffix") CONTENT(Nickname, "nickname") CONTENT(JobTitle, "organization-title")
+CONTENT(OrganizationName, "organization") CONTENT(Location, "location") CONTENT(FullStreetAddress, "street-address") CONTENT(StreetAddressLine1, "address-line1")
+CONTENT(StreetAddressLine2, "address-line2") CONTENT(AddressCity, "address-level2") CONTENT(AddressState, "address-level1") CONTENT(AddressCityAndState, "address-level1+2")
+CONTENT(Sublocality, "address-level3") CONTENT(CountryName, "country-name") CONTENT(PostalCode, "postal-code") CONTENT(TelephoneNumber, "tel")
+CONTENT(EmailAddress, "email") CONTENT(URL, "url") CONTENT(CreditCardNumber, "cc-number") CONTENT(CreditCardName, "cc-name")
+CONTENT(CreditCardGivenName, "cc-given-name") CONTENT(CreditCardMiddleName, "cc-middle-name") CONTENT(CreditCardFamilyName, "cc-family-name") CONTENT(CreditCardSecurityCode, "cc-csc")
+CONTENT(CreditCardExpiration, "cc-exp") CONTENT(CreditCardExpirationMonth, "cc-exp-month") CONTENT(CreditCardExpirationYear, "cc-exp-year") CONTENT(CreditCardType, "cc-type")
+CONTENT(Username, "username") CONTENT(Password, "password") CONTENT(NewPassword, "new-password") CONTENT(OneTimeCode, "one-time-code")
+CONTENT(DateTime, "DateTime") CONTENT(FlightNumber, "FlightNumber") CONTENT(ShipmentTrackingNumber, "ShipmentTrackingNumber") CONTENT(Birthdate, "bday")
+CONTENT(BirthdateDay, "bday-day") CONTENT(BirthdateMonth, "bday-month") CONTENT(BirthdateYear, "bday-year") CONTENT(CellularEID, "CellularEID")
+CONTENT(CellularIMEI, "CellularIMEI")
 
 @implementation UITextPosition
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:[UITextPosition class]] && ((UITextPosition *)o)->_at == _at; }

@@ -7,8 +7,16 @@ UIKIT_EXTERN NSNotificationName const UIKeyboardWillShowNotification, UIKeyboard
 UIKIT_EXTERN NSNotificationName const UIKeyboardWillChangeFrameNotification, UIKeyboardDidChangeFrameNotification;
 UIKIT_EXTERN NSString *const UIKeyboardFrameBeginUserInfoKey, *const UIKeyboardFrameEndUserInfoKey;  // NSValue of CGRect, in screen coordinates
 UIKIT_EXTERN NSString *const UIKeyboardAnimationDurationUserInfoKey, *const UIKeyboardAnimationCurveUserInfoKey, *const UIKeyboardIsLocalUserInfoKey;
+/// Constraints that hold only while the guide is near an edge of its view, or away from it.
+@interface UITrackingLayoutGuide : UILayoutGuide
+- (void)setConstraints:(NSArray<NSLayoutConstraint *> *)trackedConstraints activeWhenNearEdge:(NSDirectionalRectEdge)edge;
+- (void)setConstraints:(NSArray<NSLayoutConstraint *> *)trackedConstraints activeWhenAwayFromEdge:(NSDirectionalRectEdge)edge;
+- (NSArray<NSLayoutConstraint *> *)constraintsActiveWhenNearEdge:(NSDirectionalRectEdge)edge;
+- (NSArray<NSLayoutConstraint *> *)constraintsActiveWhenAwayFromEdge:(NSDirectionalRectEdge)edge;
+- (void)removeAllTrackedConstraints;
+@end
 /// The room the keyboard takes in its view. Without a keyboard it is the bottom of the safe area.
-@interface UIKeyboardLayoutGuide : UILayoutGuide
+@interface UIKeyboardLayoutGuide : UITrackingLayoutGuide
 @property(nonatomic) BOOL followsUndockedKeyboard;  // the keyboard never floats here
 @property(nonatomic) BOOL usesBottomSafeArea;
 @end
