@@ -55,6 +55,13 @@
    "sha": "b549593435f8c23c083e8ff4259426c0d47c7bf0",
    "title": "Show scroll bars, join glass, limit text formatting, and more names",
    "since": 1798643614.7498574
+  },
+  {
+   "pr": 438,
+   "branch": "glass/speed",
+   "sha": "e0a7e2b411fcaa96c5e834f8994103b92f11250f",
+   "title": "Glass in shadows and across bar edges, touch light by tint, and filters that recolor what is behind",
+   "since": 1798643675.8443644
   }
  ],
  "refused": {},
