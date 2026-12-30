@@ -4,6 +4,7 @@
 #include "trace.h"
 
 #include "include/core/SkBBHFactory.h"
+#include "include/core/SkBitmap.h"
 #include "include/core/SkDrawable.h"
 #include "include/core/SkImageFilter.h"
 #include "include/core/SkRRect.h"
@@ -289,6 +290,14 @@ private:
     void push(bool layer) { levels_.push_back({this->getLocalToDevice(), clips_.size(), layer}); }
 
     // ---- playing
+    class Strip final : public SkCanvas {
+    public:
+        Strip(const SkBitmap &pixels, const SkSurfaceProps &props) : SkCanvas(pixels, props) {}
+        void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &r, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override {
+            if ((c == kStrict_SrcRectConstraint || from.contains(SkRect::Make(i->bounds()))) && !this->quickReject(r) && draw_rows(this, i, from, r, s, p ? *p : SkPaint())) return;
+            SkCanvas::onDrawImageRect2(i, from, r, s, p, c);
+        }
+    };
     // Strips have fixed places, so that the number of cores can't change a pixel.
     // They are low, so that layers in them stay in a core's own memory. Without layers, two are drawn at once.
     static constexpr int kStrip = 96;
@@ -348,8 +357,8 @@ private:
         const int first = std::max(0, top) / kStrip, last = (std::min(bottom, surface_->height()) + kStrip - 1) / kStrip;
         played_.resize((surface_->height() + kStrip - 1) / kStrip);
         auto rows = [](int strip, int count = 1) { return SkIRect::MakeLTRB(INT_MIN / 2, strip * kStrip, INT_MAX / 2, (strip + count) * kStrip); };
-        struct Strip { int first, count; bool layers; };
-        std::vector<Strip> strips;
+        struct Rows { int first, count; bool layers; };
+        std::vector<Rows> strips;
         SkIRect all_drawn = SkIRect::MakeEmpty();
         for (int i = first; i < last; i++) {
             bool any = false, layers = false;
@@ -371,7 +380,7 @@ private:
         const bool in_strips = surface_->peekPixels(&all);
         const SkSurfaceProps props = surface_->props();
         TRACE(trace, "%d strips, %d x %d", (int)strips.size(), all_drawn.width(), all_drawn.height());
-        auto draw = [&](const Strip &strip, SkCanvas *c) {
+        auto draw = [&](const Rows &strip, SkCanvas *c) {
             for (size_t k = played_[strip.first]; k < waiting_.size(); k++) {
                 SkIRect area = waiting_[k].area;
                 if (!area.intersect(rows(strip.first, strip.count)) || (area = uncovered(area, k)).isEmpty()) continue;
@@ -381,8 +390,13 @@ private:
             }
             for (int i = 0; i < strip.count; i++) played_[strip.first + i] = waiting_.size();
         };
-        if (in_strips) in_parallel((int)strips.size(), [&](int n) { draw(strips[n], SkSurfaces::WrapPixels(all, &props)->getCanvas()); });
-        else for (const Strip &strip : strips) draw(strip, surface_->getCanvas());
+        if (in_strips) in_parallel((int)strips.size(), [&](int n) {
+            SkBitmap pixels;
+            pixels.installPixels(all);
+            Strip c(pixels, props);
+            draw(strips[n], &c);
+        });
+        else for (const Rows &strip : strips) draw(strip, surface_->getCanvas());
         if (Trace::with_calls() && trace.so_far() * 4 > Trace::limit()) for (auto &p : waiting_) trace.list_calls(p.calls.get(), surface_->width(), surface_->height());
     }
     // With the pixels in reach, and everything before it drawn. `area`: where it reads and draws, in pixels. Strips without a part of

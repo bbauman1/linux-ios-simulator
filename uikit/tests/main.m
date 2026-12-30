@@ -2138,7 +2138,14 @@ static void TestScrollDistance(void) {
   double end = 10000 - v.bounds.size.height, most = 0;
   v.contentOffset = CGPointMake(0, end - 548);
   CaptureSwipe(CGPointMake(200, 700), CGPointMake(200, 300));
-  for (t = 0; v.decelerating && t < 4; t += 1 / 60.0) { SIMHostAdvance(1 / 60.0); most = MAX(most, v.contentOffset.y - end); }
+  double off = 0;  // from whole pixels
+  for (t = 0; v.decelerating && t < 4; t += 1 / 60.0) {
+    SIMHostAdvance(1 / 60.0);
+    most = MAX(most, v.contentOffset.y - end);
+    double y = v.contentOffset.y * UIScreen.mainScreen.scale;
+    if (v.decelerating) off = MAX(off, fabs(y - round(y)));
+  }
+  CHECK(off < 1e-6, "%g", off);
   CHECK(most > 5 && most < 13 && v.contentOffset.y == end, "%g %g", most, t);
 }
 extern int SIMSystemVersion(void);

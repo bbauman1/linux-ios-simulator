@@ -121,6 +121,8 @@ extern std::atomic<uint64_t> g_moved_pictures;  // see sr_moved_picture_count
 // `screen` is the part of a recording canvas that will be seen, if the canvas itself doesn't end there.
 void draw_pixels(SkCanvas *, const SkImage *, const SkPaint *, bool opaque = false);  // at 0, 0, in whole pixels. `opaque`: all but the edges is
 void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &, bool in_pixels = false, const SkIRect *screen = nullptr);
+// A picture whose rows need only two rows of its own each, straight into pixels; false if it is another kind (draw_rows.cpp).
+bool draw_rows(SkCanvas *, const SkImage *, const SkRect &from, const SkRect &to, const SkSamplingOptions &, const SkPaint &);
 // The part `src` of an image, in `r`. Past the edges of the part it goes on into the image, as a layer's contentsRect does.
 void draw_image_part(SkCanvas *, const SkImage *, const SkRect &src, const SkRect &r, const SkSamplingOptions &, const SkPaint &, bool in_pixels = false, const SkIRect *screen = nullptr);
 inline thread_local bool in_draw_image = false;  // what comes to the canvas now is from draw_image or draw_kept_gradient itself
