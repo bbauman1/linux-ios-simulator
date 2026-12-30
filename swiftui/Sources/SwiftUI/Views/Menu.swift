@@ -443,7 +443,7 @@ private struct ContextMenu<Items: View>: ViewModifier {
 }
 extension View {
     /// Opens on a long press, next to an enlarged copy of the view.
-    public func contextMenu<Items: View>(@ViewBuilder menuItems: () -> Items) -> some View { modifier(ContextMenu(items: menuItems())) }
+    nonisolated public func contextMenu<Items: View>(@ViewBuilder menuItems: () -> Items) -> some View { modifier(ContextMenu(items: menuItems())) }
 }
 public struct ContentShapeKinds: OptionSet, Sendable {
     public let rawValue: Int
@@ -451,7 +451,7 @@ public struct ContentShapeKinds: OptionSet, Sendable {
     public static let interaction = Self(rawValue: 1), dragPreview = Self(rawValue: 2), contextMenuPreview = Self(rawValue: 4), hoverEffect = Self(rawValue: 8), accessibility = Self(rawValue: 16)
 }
 extension View {
-    @ViewBuilder public func contentShape<S: Shape>(_ kinds: ContentShapeKinds, _ shape: S, eoFill: Bool = false) -> some View {
+    @ViewBuilder nonisolated public func contentShape<S: Shape>(_ kinds: ContentShapeKinds, _ shape: S, eoFill: Bool = false) -> some View {
         let preview = kinds.contains(.contextMenuPreview) ? PreviewShape { shape.path(in: $0) } : nil, takesTouches = kinds.contains(.interaction)
         effect { if takesTouches { $0.contentShape = shape.path(in: $0.bounds) } }.preference(key: PreviewShapeKey.self, value: preview)
     }

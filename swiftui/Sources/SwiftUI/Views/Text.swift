@@ -149,14 +149,14 @@ extension EnvironmentValues { var textModifiers: [Text.Modifier] { get { self[Te
 extension View {
     /// For every text inside. What a text says itself wins.
     private func texts(_ modifier: Text.Modifier) -> some View { transformEnvironment(\.textModifiers) { $0.append(modifier) } }
-    public func italic(_ isActive: Bool = true) -> some View { texts(.italic(isActive)) }
-    public func underline(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.underline(isActive)) }
-    public func strikethrough(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.strikethrough(isActive)) }
-    public func kerning(_ kerning: CGFloat) -> some View { texts(.kerning(kerning)) }
-    public func tracking(_ tracking: CGFloat) -> some View { texts(.kerning(tracking)) }
-    public func baselineOffset(_ offset: CGFloat) -> some View { texts(.baselineOffset(offset)) }
-    public func monospacedDigit() -> some View { texts(.monospacedDigit) }
-    public func monospaced(_ isActive: Bool = true) -> some View { texts(.design(isActive ? .monospaced : .default)) }
+    nonisolated public func italic(_ isActive: Bool = true) -> some View { texts(.italic(isActive)) }
+    nonisolated public func underline(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.underline(isActive)) }
+    nonisolated public func strikethrough(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.strikethrough(isActive)) }
+    nonisolated public func kerning(_ kerning: CGFloat) -> some View { texts(.kerning(kerning)) }
+    nonisolated public func tracking(_ tracking: CGFloat) -> some View { texts(.kerning(tracking)) }
+    nonisolated public func baselineOffset(_ offset: CGFloat) -> some View { texts(.baselineOffset(offset)) }
+    nonisolated public func monospacedDigit() -> some View { texts(.monospacedDigit) }
+    nonisolated public func monospaced(_ isActive: Bool = true) -> some View { texts(.design(isActive ? .monospaced : .default)) }
 }
 private struct OrphanKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var avoidsOrphans: Bool { get { self[OrphanKey.self] } set { self[OrphanKey.self] = newValue } } }
@@ -266,10 +266,10 @@ extension EnvironmentValues {
     public var textCase: Text.Case? { get { self[TextCaseKey.self] } set { self[TextCaseKey.self] = newValue } }
 }
 extension View {
-    public func fontWeight(_ weight: Font.Weight?) -> some View { environment(\.fontWeight, weight) }
-    public func bold(_ isActive: Bool = true) -> some View { environment(\.fontWeight, isActive ? .bold : nil) }
-    public func fontDesign(_ design: Font.Design?) -> some View { environment(\.fontDesign, design) }
-    public func textCase(_ textCase: Text.Case?) -> some View { environment(\.textCase, textCase) }
+    nonisolated public func fontWeight(_ weight: Font.Weight?) -> some View { environment(\.fontWeight, weight) }
+    nonisolated public func bold(_ isActive: Bool = true) -> some View { environment(\.fontWeight, isActive ? .bold : nil) }
+    nonisolated public func fontDesign(_ design: Font.Design?) -> some View { environment(\.fontDesign, design) }
+    nonisolated public func textCase(_ textCase: Text.Case?) -> some View { environment(\.textCase, textCase) }
 }
 
 // MARK: - Text engine boundary
