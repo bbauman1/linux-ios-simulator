@@ -267,7 +267,7 @@ extension ViewHost {
                 return choose(.dragging(drag, origin: node(where: { $0.id == id })?.origin ?? .zero))
             }
             guard distance > Self.slop, touch.held == nil else { continue }
-            if let goBack = interaction.goBack, touch.start.x < 24, isHorizontal, moved.width > 0 { choose(.spent); return goBack() }
+            if let goBack = interaction.goBack, isHorizontal, environment.layoutDirection == .rightToLeft ? touch.start.x > size.width - 24 && moved.width < 0 : touch.start.x < 24 && moved.width > 0 { choose(.spent); return goBack() }
             // Pulled down at its top, the content of a sheet moves the sheet.
             if interaction.onScroll != nil, !isHorizontal, interaction.scrollPosition.y <= 0, touch.targets.contains(where: { $0.interaction.pull != nil && (moved.height > 0 || $0.interaction.pullsBothWays) }) { continue }
             if let pull = interaction.pull, !isHorizontal, moved.height > 0 || interaction.pullsBothWays { return choose(.dragging(pull, origin: .zero)) }

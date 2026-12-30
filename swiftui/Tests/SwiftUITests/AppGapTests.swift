@@ -214,6 +214,28 @@ import Testing
         h.touchBegan(at: CGPoint(x: 100, y: 150), time: 2); h.touchEnded(at: CGPoint(x: 100, y: 150), time: 2.05)
         #expect(log == ["down", "up", "tap"])
     }
+    @Test func arrowsFollowTheReadingDirection() {
+        var values = EnvironmentValues()
+        #expect(values.directed("chevron.forward") == "chevron.forward")
+        values.layoutDirection = .rightToLeft
+        #expect(values.directed("chevron.forward") == "chevron.left" && values.directed("arrow.uturn.backward") == "arrow.uturn.right")
+        #expect(values.directed("chevron.right") == "chevron.right" && values.directed("backward.fill") == "backward.fill")
+    }
+    @Test func swipedRowsOpenTowardsTheEndInRightToLeftLayouts() {
+        var values = EnvironmentValues(), deleted = 0
+        values.layoutDirection = .rightToLeft
+        let h = ViewHost(size: CGSize(width: 400, height: 400), textEngine: BlockText(), environment: values, rootView: List {
+            ForEach(0..<3, id: \.self) { Text("Row \($0)").accessibilityIdentifier("row\($0)") }.onDelete { _ in deleted += 1 }
+        })
+        _ = h.render()
+        guard let before = h.frame("row0") else { Issue.record("no row"); return }
+        let y = before[1] + before[3] / 2
+        h.touchBegan(at: CGPoint(x: 40, y: y), time: 1)
+        for i in 1...20 { h.touchMoved(at: CGPoint(x: 40 + Double(i) * 17, y: y), time: 1 + Double(i) / 20) }
+        h.touchEnded(at: CGPoint(x: 380, y: y), time: 2.5)
+        #expect(deleted == 0 && h.labels.contains("Delete"))
+        #expect((h.frame("row0")?[0] ?? 0) > before[0])
+    }
     @Test func colorPanelChangesTheColor() {
         final class Box { var color = Color.black.opacity(0.5) }
         let box = Box(), host = phone(ColorPicker("Color", selection: Binding { box.color } set: { box.color = $0 }))

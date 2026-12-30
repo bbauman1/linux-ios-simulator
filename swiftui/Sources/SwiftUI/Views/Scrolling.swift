@@ -446,6 +446,8 @@ private struct ListRow: View {
         guard own.isEmpty, edge == .trailing, let delete = row.traits.delete else { return own }
         return [RowActions(edge: edge, allowsFullSwipe: true, buttons: AnyView(Button("Delete", role: .destructive, action: delete)), performFirst: delete)]
     }
+    /// On iOS 18 a full swipe stops at the buttons in right-to-left layouts.
+    private var takesFullSwipes: Bool { direction == .leftToRight }
     private func edge(_ side: CGFloat) -> HorizontalEdge { (side > 0) == (direction == .leftToRight) ? .leading : .trailing }
     private func close() { withAnimation(.smooth(duration: 0.3)) { swipe.shown = 0 } }
     private func moveAside(_ width: CGFloat, _ id: Int, _ host: ViewHost) -> DragHandler {
@@ -456,11 +458,11 @@ private struct ListRow: View {
             if swipe.start == 0 { swipe.edge = own.isEmpty ? swipe.edge : edge }
             guard swipe.edge == edge, !own.isEmpty else { swipe.shown = 0; return }
             // Past its buttons, a row that takes no full swipe follows more slowly.
-            let limit = swipe.natural > 0 ? swipe.natural : width, isFree = own[0].allowsFullSwipe
+            let limit = swipe.natural > 0 ? swipe.natural : width, isFree = own[0].allowsFullSwipe && takesFullSwipes
             swipe.shown = min(isFree || abs(place) <= limit ? abs(place) : limit + (abs(place) - limit) * 0.25, width)
         }, ended: { drag, _ in
             let own = actions(swipe.edge), speed = drag.velocity.width * side()
-            if let first = own.first, first.allowsFullSwipe, swipe.shown > max(width * 0.5, swipe.natural + 20) {
+            if let first = own.first, first.allowsFullSwipe, takesFullSwipes, swipe.shown > max(width * 0.5, swipe.natural + 20) {
                 host.openRow = nil
                 withAnimation { first.performFirst(); swipe.shown = 0 }
                 swipe.start = 0
@@ -501,7 +503,7 @@ private struct ListRow: View {
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
             .background { traits.list.background ?? AnyView(isPlain ? Color.systemBackground : Color.groupedCell) }
             .background { if isChosen { Color.selectedRow } }
-            .offset(x: swipe.shown == 0 ? 0 : edge(1) == swipe.edge ? swipe.shown : -swipe.shown)
+            .offset(x: swipe.edge == .leading ? swipe.shown : -swipe.shown)
             .overlay(alignment: swipe.edge == .leading ? .leading : .trailing) {
                 if swipe.shown > 0 {
                     RowActionStrip(actions: actions(swipe.edge), width: swipe.shown, measured: { swipe.natural = $0 }) { swipe.start = 0; close() }

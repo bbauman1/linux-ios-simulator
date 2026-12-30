@@ -114,6 +114,9 @@ Apple's private implementation, and it has no lists, forms, navigation stack, sc
 its authors wrote from Combine's public interface and tested behavior. Only `Locks.swift` and `Merge.swift` are ours. 1,485 of its 1,486
 portable tests pass here; the other one checks how a key path is printed.
 
+Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which mirrors the app and the positions in its script, against the
+`-rtl` folders beside the reference pictures. An app also runs mirrored in a right-to-left language that it is translated to.
+
 ## Known gaps
 
 - These compile and change nothing: pointer and hover effects, keyboard shortcuts, `onKeyPress`,
@@ -138,6 +141,7 @@ portable tests pass here; the other one checks how a key path is printed.
 - Lists, lazy stacks and lazy grids draw only the children near the screen, but build and measure all of them, so thousands of rows open slowly. Footers do not stay at the bottom, and grids do not pin headers.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
+- In right-to-left layouts, only the arrow symbols turn around, not others such as lists and text symbols. The keyboard stays English.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
 - The keyboard is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
