@@ -6829,6 +6829,10 @@ static void TestLayerContents(void) {
   CHECK(scroll.layer.sublayers[1] == bare && scroll.layer.sublayers[2] == between.layer);
   // Fonts of iOS that other fonts stand in for are found by their exact names.
   UIFont *menlo = [UIFont fontWithName:@"Menlo-Bold" size:14];
+  CHECK([[menlo fontWithSize:20].fontName isEqual:@"Menlo-Bold"] && [[menlo fontWithSize:14] isEqual:menlo]);
+  UIFontDescriptor *slanted = [menlo.fontDescriptor fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitItalic];
+  CHECK(![[UIFont fontWithDescriptor:slanted size:0].fontName isEqual:@"Menlo-Bold"] && !([UIFont fontWithDescriptor:slanted size:0].fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold));
+  CHECK([[UIFont fontWithDescriptor:[UIFontDescriptor fontDescriptorWithFontAttributes:menlo.fontDescriptor.fontAttributes] size:0] isEqual:menlo]);
   CHECK([menlo.fontName isEqual:@"Menlo-Bold"] && [@"iiii" sizeWithAttributes:@{NSFontAttributeName : menlo}].width == [@"WWWW" sizeWithAttributes:@{NSFontAttributeName : menlo}].width);
   CHECK([UIFont fontWithName:@"HelveticaNeue-Light" size:14] && [UIFont fontWithName:@"TimesNewRomanPSMT" size:14] && ![UIFont fontWithName:@"NoSuchFont-Bold" size:14]);
   // A variable blur is as wide as the alpha of a named sublayer says: stripes stay sharp on the left and go grey on the right.
