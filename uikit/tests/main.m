@@ -5182,6 +5182,17 @@ static void TestSliding(void) {
   NEAR(a.center.y, from.y + 120, 2);
   [m removeAllBehaviors];
 }
+static void TestEmptyImage(void) {
+  UIImage *none = [UIImage new];
+  UIImage *red = [none imageWithTintColor:UIColor.redColor];
+  CHECK(red && CGSizeEqualToSize(red.size, CGSizeZero) && [none imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]);
+  CHECK([none resizableImageWithCapInsets:UIEdgeInsetsMake(1, 1, 1, 1)] && [none imageWithAlignmentRectInsets:UIEdgeInsetsZero] && [none imageFlippedForRightToLeftLayoutDirection]);
+  UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(4, 4)];
+  CHECK([r imageWithActions:^(UIGraphicsImageRendererContext *c) { [red drawInRect:CGRectMake(0, 0, 4, 4)]; }].size.width == 4);
+  UIImageView *v = [[UIImageView alloc] initWithImage:red];
+  [FreshRoot() addSubview:v];
+  SIMHostAdvance(0.1);
+}
 // Fonts that iOS has and this machine doesn't keep the name they were asked for.
 static void TestFontNames(void) {
   UIFont *g = [UIFont fontWithName:@"Georgia" size:18];
@@ -7799,6 +7810,7 @@ int main(int argc, char **argv) {
     TestSeparators(dir);
     TestRareNames();
     TestFontNames();
+    TestEmptyImage();
     TestOlderNames();
     TestSliding();
     TestWeeks();

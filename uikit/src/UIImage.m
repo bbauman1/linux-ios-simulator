@@ -179,7 +179,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 - (void)dealloc { sr_release(_i); CGImageRelease(_cg); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (UIImage *)simVariant {
-  UIImage *v = [[UIImage alloc] initTaking:sr_retain(_i)];
+  UIImage *v = _i ? [[UIImage alloc] initTaking:sr_retain(_i)] : [UIImage new];  // UIImage() is empty
   [v simKeep:_cg as:_imageOrientation];
   v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode;
   v->_simResizable = _simResizable; v->_tint = _tint; v->_bundle = _bundle; v->_name = _name;
