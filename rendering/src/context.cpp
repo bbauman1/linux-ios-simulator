@@ -20,6 +20,7 @@
 #include "src/core/SkCanvasPriv.h"
 #include "src/core/SkMipmap.h"
 #include "src/image/SkImage_Base.h"
+#include "src/shaders/SkShaderBase.h"
 #include "include/encode/SkJpegEncoder.h"
 #include "include/encode/SkPngEncoder.h"
 
@@ -351,9 +352,105 @@ SkSamplingOptions ready_to_scale(const SkImage *image, const SkRect &d, const Sk
 }
 }  // namespace
 
+// A large gradient that stays as it is from frame to frame, such as the one behind a page, is kept as pixels.
+bool is_large_gradient(const SkPaint &paint, const SkRect &pixels) {
+    return paint.getShader() && pixels.width() * pixels.height() >= 4e5f && paint.asBlendMode() == SkBlendMode::kSrcOver && paint.getAlpha() == 255 &&
+           paint.getStyle() == SkPaint::kFill_Style && !paint.getMaskFilter() && !paint.getImageFilter() && !paint.getColorFilter() && !paint.getPathEffect() &&
+           as_SB(paint.getShader())->asGradient() != SkShaderBase::GradientType::kNone;
+}
+bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint, const SkIRect &screen) {
+    struct Kept { std::vector<float> key; SkIRect area; sk_sp<SkImage> pixels; uint64_t seen, made; };
+    static std::mutex &lock = *new std::mutex;
+    static std::list<Kept> &all = *new std::list<Kept>;
+    const SkMatrix m = canvas->getTotalMatrix();
+    const SkRect d = m.mapRect(r);
+    if (!m.isScaleTranslate() || !is_large_gradient(paint, d)) return false;
+    SkIRect want = canvas->getDeviceClipBounds(), whole;
+    d.roundIn(&whole);
+    if (!want.intersect(screen) || !want.intersect(whole) || (int64_t)want.width() * want.height() < 400000) return false;
+
+    // What it looks like, but for whole pixels that it has moved by.
+    SkShaderBase::GradientInfo info;
+    SkMatrix local;
+    const auto type = as_SB(paint.getShader())->asGradient(&info, &local);
+    std::vector<SkColor4f> colors(info.fColorCount);
+    std::vector<float> key(info.fColorCount);
+    info.fColors = colors.data(), info.fColorOffsets = key.data();
+    as_SB(paint.getShader())->asGradient(&info, &local);
+    for (const SkColor4f &c : colors) key.insert(key.end(), {c.fR, c.fG, c.fB, c.fA});
+    const SkMatrix place = SkMatrix::Concat(m, local);
+    const int x = (int)std::floor(place.getTranslateX()), y = (int)std::floor(place.getTranslateY());
+    key.insert(key.end(), {(float)type, (float)info.fTileMode, (float)info.fPremulInterp, place.getScaleX(), place.getSkewX(), place.getSkewY(), place.getScaleY(),
+                           place.getTranslateX() - (float)x, place.getTranslateY() - (float)y});
+    const bool two = type == SkShaderBase::GradientType::kConical;
+    key.insert(key.end(), {info.fPoint[0].fX, info.fPoint[0].fY});
+    if (type != SkShaderBase::GradientType::kRadial) key.insert(key.end(), {info.fPoint[1].fX, info.fPoint[1].fY});
+    if (two || type == SkShaderBase::GradientType::kRadial) key.push_back(info.fRadius[0]);
+    if (two) key.push_back(info.fRadius[1]);
+
+    const uint64_t now = frames_begun();
+    sk_sp<SkImage> pixels;
+    SkIRect area = want.makeOffset(-x, -y);
+    {
+        std::lock_guard<std::mutex> hold(lock);
+        auto e = std::find_if(all.begin(), all.end(), [&](const Kept &k) { return k.key == key; });
+        if (e == all.end()) {
+            all.push_front({std::move(key), area, nullptr, now, 0});
+            if (all.size() > 16) all.pop_back();
+            return false;  // it may well be another one in the next frame
+        }
+        all.splice(all.begin(), all, e);
+        const bool again = e->seen + 3 >= now && (!e->pixels || e->made + 8 < now);  // making it costs as much as drawing it
+        e->seen = now;
+        if (!e->pixels || !e->area.contains(area)) {
+            if (!again || (int64_t)area.width() * area.height() > 8000000) return false;
+            auto surface = SkSurfaces::Raster(rgba_info(area.width(), area.height()));
+            SkPixmap to;
+            if (!surface || !surface->peekPixels(&to)) return false;
+            constexpr int rows = 96;
+            in_parallel((area.height() + rows - 1) / rows, [&](int i) {
+                SkPixmap band;
+                if (!to.extractSubset(&band, SkIRect::MakeXYWH(0, i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
+                auto s = SkSurfaces::WrapPixels(band);
+                SkCanvas *c = s->getCanvas();
+                c->translate((float)-want.left(), (float)(-want.top() - i * rows));
+                c->concat(m);
+                SkPaint p;
+                p.setShader(paint.refShader());
+                p.setBlendMode(SkBlendMode::kSrc);
+                c->drawPaint(p);
+            });
+            e->area = area;
+            e->made = now;
+            e->pixels = surface->makeImageSnapshot();
+            size_t bytes = 0;
+            for (auto &k : all) if (k.pixels && (bytes += (size_t)k.area.width() * k.area.height() * 4) > (size_t)48 << 20) k.pixels = nullptr;
+        }
+        pixels = e->pixels, area = e->area;
+    }
+    if (!pixels) return false;
+    const SkRect in = SkRect::Make(want), from = in.makeOffset((float)(-x - area.left()), (float)(-y - area.top()));
+    canvas->save();
+    canvas->setMatrix(SkMatrix::I());
+    canvas->drawImageRect(pixels, from, in, SkSamplingOptions(), nullptr, SkCanvas::kStrict_SrcRectConstraint);
+    const SkRect out = d.makeOutset(2, 2);  // the edges, and what is out of sight
+    for (const SkRect &rest : {SkRect{out.fLeft, out.fTop, out.fRight, in.fTop}, SkRect{out.fLeft, in.fBottom, out.fRight, out.fBottom},
+                               SkRect{out.fLeft, in.fTop, in.fLeft, in.fBottom}, SkRect{in.fRight, in.fTop, out.fRight, in.fBottom}}) {
+        if (rest.isEmpty() || canvas->quickReject(rest)) continue;
+        canvas->save();
+        canvas->clipRect(rest, false);
+        canvas->concat(m);
+        canvas->drawRect(r, paint);
+        canvas->restore();
+    }
+    canvas->restore();
+    return true;
+}
+
 std::atomic<uint64_t> g_moved_pictures{0};
 uint64_t sr_moved_picture_count(void) { return g_moved_pictures; }
-void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels) {
+void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels, const SkIRect *screen) {
+    struct Inside { bool before = std::exchange(in_draw_image, true); ~Inside() { in_draw_image = before; } } inside;
     static ScaledImages &cache = *new ScaledImages;
     const SkMatrix m = canvas->getTotalMatrix();
     const bool upright = m.isScaleTranslate() && m.getScaleX() > 0 && m.getScaleY() > 0;
@@ -369,7 +466,9 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
             static ScaledParts &parts = *new ScaledParts;
             SkRect at = SkRect::MakeXYWH(x, y, w, h);
             const SkSamplingOptions how = ready_to_scale(image, d, smp);
-            if (auto part = parts.find(image->uniqueID(), at, canvas->getDeviceClipBounds(), image, how)) {
+            SkIRect seen = canvas->getDeviceClipBounds();
+            if (screen && !seen.intersect(*screen)) seen.setEmpty();
+            if (auto part = parts.find(image->uniqueID(), at, seen, image, how)) {
                 // The outermost pixels are only partly covered. They and what wasn't kept are drawn from the image itself.
                 SkIRect inner = part->area, whole;
                 at.roundIn(&whole);
