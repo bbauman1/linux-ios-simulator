@@ -174,12 +174,12 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
   UIImage *(^chevron)(NSString *) = ^(NSString *n) { return [[UIImage systemImageNamed:n] imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:Glass() ? 17 : 15 weight:UIImageSymbolWeightSemibold]]; };
   [shown removeObjectsInRange:NSMakeRange(count, shown.count - count)];
   if (back) {
-    _UIEditMenuItem *b = [self simItem:nil image:chevron(@"chevron.left") label:Glass() ? @"Previous Page" : @"Back"];
+    _UIEditMenuItem *b = [self simItem:nil image:chevron(@"chevron.backward") label:Glass() ? @"Previous Page" : @"Back"];
     b.chosen = ^{ [me simPage:0]; };
     [shown insertObject:b atIndex:0]; [widths insertObject:@(PageButton()) atIndex:0];
   }
   if (next < _all.count) {
-    _UIEditMenuItem *f = [self simItem:nil image:chevron(@"chevron.right") label:Glass() ? @"Next Page" : @"Forward"];
+    _UIEditMenuItem *f = [self simItem:nil image:chevron(@"chevron.forward") label:Glass() ? @"Next Page" : @"Forward"];
     f.chosen = ^{ [me simPage:next]; };
     [widths removeObjectsInRange:NSMakeRange(shown.count, widths.count - shown.count)];
     [shown addObject:f]; [widths addObject:@(PageButton())];
@@ -218,6 +218,10 @@ static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
     x += w;
   }
   x += Inset();
+  if (SIMAppIsRightToLeft()) for (_UIEditMenuItem *i in shown) {  // the lines are on the side of the item before
+    i.frame = CGRectMake(x - CGRectGetMaxX(i.frame), 0, i.frame.size.width, Height());
+    i.line.frame = CGRectMake(i.frame.size.width - px, 0, px, Height());
+  }
   _items.layer.cornerRadius = Glass() ? Height() / 2 : 12;
   _items.clipsToBounds = YES;
   _items.frame = CGRectMake(0, 0, x, Height());
@@ -332,13 +336,14 @@ UIColor *SIMSelectionColor(UIView *v) {
     UILongPressGestureRecognizer *g = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(simHeld:)];
     g.delegate = (id)self;
     [v addGestureRecognizer:g];
+    _drags = [[SIMTextDrag alloc] initWithView:v menu:self];
   }
   return self;
 }
 - (void)dealloc { UIView *a = _start, *b = _end; [a removeFromSuperview]; [b removeFromSuperview]; }
 - (NSRange)simRange { return _view.selectedTextRange.simRange; }
 - (NSUInteger)simLength { return (NSUInteger)_view.endOfDocument->_at; }
-- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return _view.canBecomeFirstResponder; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return _view.canBecomeFirstResponder && ![_drags selectionAt:[g locationInView:_view]]; }
 - (void)simHeld:(UIGestureRecognizer *)g {
   UIView<UITextInput> *v = _view;
   if (g.state == UIGestureRecognizerStateBegan && ![v becomeFirstResponder]) return;

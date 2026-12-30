@@ -181,7 +181,8 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewSc
     for (NSInteger r = 0; r < n; r++) {
       NSIndexPath *p = [NSIndexPath indexPathForItem:r inSection:s];
       UICollectionViewLayoutAttributes *e = [[self class].layoutAttributesClass layoutAttributesForCellWithIndexPath:p];
-      CGSize z = [d respondsToSelector:@selector(collectionView:layout:sizeForItemAtIndexPath:)] ? [d collectionView:v layout:self sizeForItemAtIndexPath:[v simItemAt:p]] : _itemSize;
+      NSIndexPath *told = [d respondsToSelector:@selector(collectionView:layout:sizeForItemAtIndexPath:)] ? [v dataSourceIndexPathForPresentationIndexPath:[v simItemAt:p]] : nil;  // nil for a placeholder too
+      CGSize z = told ? [d collectionView:v layout:self sizeForItemAtIndexPath:told] : _itemSize;
       if (own) {
         e.simSelfWidth = e.simSelfHeight = YES;
         BOOL automatic = _estimatedItemSize.width == UICollectionViewFlowLayoutAutomaticSize.width;

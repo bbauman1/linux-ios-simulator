@@ -24,6 +24,31 @@ import Testing
         let node = drawn(Canvas { c, _ in c.fill(box, with: .style(.linearGradient(colors: [.red, .blue], startPoint: .top, endPoint: .bottom))) }).children[0]
         #expect(node.frame == CGRect(x: 10, y: 20, width: 30, height: 40))
     }
+    @Test func shadingOfTextCountsInTheCanvas() {
+        let node = drawn(Canvas { c, _ in
+            c.translateBy(x: 5, y: 0)
+            var text = c.resolve(Text("Shaded"))
+            text.shading = .linearGradient(Gradient(colors: [.red, .blue]), startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 100, y: 0))
+            c.draw(text, in: CGRect(x: 20, y: 30, width: 80, height: 40))
+        }).children[0]
+        guard case .text(let string) = node.content, case .linear(_, let start, let end)? = string.runs.first?.paint else { Issue.record("no gradient"); return }
+        #expect(abs(start.x + 0.25) < 0.001 && abs(end.x - 1) < 0.001 && start.y == end.y)
+    }
+    /// The colors in Apple's picture of test-apps/canvas-probe, a quarter, a half and three quarters of the way.
+    @Test func gradientsOnTextBlendAsAppleDoes() {
+        func color(_ r: Float, _ g: Float, _ b: Float) -> Color.Resolved { Color.Resolved(red: r / 255, green: g / 255, blue: b / 255) }
+        func check(_ from: Color.Resolved, _ to: Color.Resolved, _ expected: [Color.Resolved]) {
+            guard case .linear(let stops, _, _) = Paint.linear([.init(color: from, location: 0), .init(color: to, location: 1)], .leading, .trailing).perceptual else { return }
+            for (i, e) in expected.enumerated() {
+                let c = stops[4 * (i + 1)]
+                #expect(c.location == 0.25 * CGFloat(i + 1))
+                #expect(max(abs(c.color.red - e.red), abs(c.color.green - e.green), abs(c.color.blue - e.blue)) < 1.6 / 255)
+            }
+        }
+        let red = color(255, 59, 48), yellow = color(255, 204, 0), blue = color(0, 122, 255)
+        check(red, yellow, [color(255, 106, 45), color(255, 141, 39), color(255, 173, 28)])
+        check(yellow, blue, [color(202, 191, 130), color(148, 174, 181), color(91, 152, 221)])
+    }
     @Test func clipsAddUpAndFiltersRunLastFirst() {
         let clips = drawn(Canvas { c, _ in
             c.clip(to: box); c.clip(to: Path(CGRect(x: 20, y: 0, width: 80, height: 100)))

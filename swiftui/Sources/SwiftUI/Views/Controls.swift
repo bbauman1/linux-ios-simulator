@@ -337,6 +337,8 @@ final class TextInputNode: EvaluatingNode {
         }
         // Reading them subscribes to changes. Only the focused field depends on the selection.
         if string != lastString, host.editing.focusedID.current == id, host.editing.selection.current != nil, host.editing.range.upperBound > string.count { host.editing.select(nil) }
+        // For changes that don't come from the keyboard, such as the button that clears a search.
+        if string.isEmpty != lastString.isEmpty, host.editing.focusedID.current == id { host.editing.textChanged() }
         lastString = string
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.

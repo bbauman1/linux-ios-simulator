@@ -13,6 +13,7 @@
 //
 // The loops marked SR_CLONES are written for the compiler to vectorise: short runs of plain arrays, no branches.
 #include "glass.h"
+#include "frame.h"
 
 #include <algorithm>
 #include <cstring>
@@ -78,6 +79,15 @@ struct View {
     const uint32_t *row(int y) const { return px + (size_t)y * stride; }
 };
 // Tells whether the backdrop changed without keeping a copy of it: 512 bits, each depending on every row.
+// Calls `work` with ranges of rows, on several cores where that is worth it. The ranges are the same on any machine.
+constexpr int kBand = 48;
+int bands(int rows) { return (rows + kBand - 1) / kBand; }
+template <class Work> void in_bands(int rows, int width, const Work &work) {
+    auto band = [&](int i) { work(i * kBand, std::min(rows, (i + 1) * kBand)); };
+    if ((int64_t)rows * width < 100000) for (int i = 0; i < bands(rows); i++) band(i);
+    else in_parallel(bands(rows), band);
+}
+
 struct Print {
     alignas(64) uint32_t h[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
     bool operator==(const Print &o) const { return std::memcmp(h, o.h, sizeof h) == 0; }
@@ -324,8 +334,8 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     // An arrow is part of the shape before it and bends like it. Its foot is rounded, whatever is merged.
     for (size_t i = 1; i < p.size(); i++) if (p[i].turned) { p[i].bend = p[i - 1].bend; p[i].zone = p[i - 1].zone; }
 
-    alignas(64) Field f, g;
-    auto field = [&](float x, float y, float step) {
+    auto field = [&](float x, float y, float step, Field &f) {
+        alignas(64) Field g;
         distances(p[0], x, y, step, f);
         for (size_t i = 1; i < p.size(); i++) { distances(p[i], x, y, step, g); if (p[i].turned) attach(f, g, 4 * px); else join(f, g, k); }
     };
@@ -348,19 +358,22 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     for (auto *v : {&m.tx, &m.ty}) v->resize(lens ? stored : 0);
     m.dim.resize(m.tx.size());
     m.rows.assign((size_t)h, {w, 0, 0, 0, 0, 0});
-    std::vector<char> flat((size_t)w);
     static const Curve lens_rim([](float u) { float d = std::fabs(u * 7 - 1.25f); return 0.055f * unit(1.8f - 1.8f * d); });
     const Optics o{&(lens ? lens_rim : rims[clear ? 2 : (keyboard ? 3 : 0) + (st.dark ? 1 : 0)]), 1 / px, lens ? 0.22f : clear || st.dark ? 0.f : 0.19f};
-    for (int y = 0; y < h; y++) {
+    const float pr = std::max(p[0].r, p[0].r2);
+    in_bands(h, 4 * w, [&, from = same_from, to = same_to](int first, int last) { for (int y = first; y < last; y++) {
         Map::Row &r = m.rows[(size_t)y];
-        if (y > same_from && y < same_to) { r = m.rows[(size_t)y - 1]; continue; }
+        if (y > from && y < to) continue;  // like the one above, see below
+        static thread_local std::vector<char> flat;
+        flat.resize((size_t)w);
+        alignas(64) Field f;
         const size_t row = (size_t)m.line[(size_t)y] * (size_t)w;
         int before = -1;
         for (int x = 0; x < w; x += kRun) {
             const size_t at = row + (size_t)x;
             const float X = (float)(m.box.fLeft + x) + 0.5f, Y = (float)(m.box.fTop + y) + 0.5f;
             // Between the corners of a single shape, everything depends on the row alone.
-            const float pr = std::max(p[0].r, p[0].r2), qy = std::fabs(Y - p[0].cy) - (p[0].hy - pr), qx = std::max(std::fabs(X - p[0].cx), std::fabs(X + kRun - 1 - p[0].cx)) - (p[0].hx - pr);
+            const float qy = std::fabs(Y - p[0].cy) - (p[0].hy - pr), qx = std::max(std::fabs(X - p[0].cx), std::fabs(X + kRun - 1 - p[0].cx)) - (p[0].hx - pr);
             const bool straight = p.size() == 1 && qx <= std::min(qy, 0.f);
             if (straight && before >= 0) {
                 for (auto *v : {&m.sx, &m.sy}) std::memcpy(&(*v)[at], &(*v)[row + (size_t)before], kRun * sizeof(int16_t));
@@ -373,7 +386,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
                 continue;
             }
             if (straight) before = x;
-            field(X, Y, 1);
+            field(X, Y, 1, f);
             bevel(f, o, &m.sx[at], &m.sy[at], &m.rim[at], &m.cover[at], &m.ink[at]);
             if (lens) lens_bevel(f, curves, lens_depth, bevels, &m.sx[at], &m.sy[at], &m.tx[at], &m.ty[at], &m.dim[at]);
             if (keyboard && Y > p[0].cy) std::memset(&m.rim[at], 0, kRun);  // none along the edge of the screen
@@ -386,7 +399,8 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
         while (r.last > r.first && !c[r.last - 1] && !ink[r.last - 1]) r.last--;
         std::tie(r.flat_first, r.flat_last) = longest(r.first, r.last, [&](int x) { return flat[(size_t)x] != 0; });
         std::tie(r.solid_first, r.solid_last) = longest(r.first, r.last, [&](int x) { return c[x] == 255; });
-    }
+    } });
+    for (int y = same_from + 1; y < same_to; y++) m.rows[(size_t)y] = m.rows[(size_t)y - 1];
 
     m.shade.clear();
     m.shade_rows.clear();
@@ -399,16 +413,14 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     // Smooth enough to compute at every fourth pixel.
     constexpr int kStep = 4;
     const int cw = (sw / kStep + 2 + kRun - 1) / kRun * kRun, ch = shh / kStep + 2;
-    std::vector<float> coarse((size_t)cw * (size_t)ch), line((size_t)sw);
+    std::vector<float> coarse((size_t)cw * (size_t)ch);
     // The shadow has its full strength 3 sigma inside the edge. One step of margin, because it is made at every fourth row.
     const auto [deep_from, deep_to] = alike(3 * sh.sigma + 2 * kStep, sh.dy, m.shadow_box.fTop, shh);
-    for (int y = 0; y < ch; y++)
-        for (int x = 0; x < cw; x += kRun) {
-            if (y * kStep > deep_from + kStep && y * kStep < deep_to - kStep) {
-                std::memcpy(&coarse[(size_t)y * (size_t)cw + (size_t)x], &coarse[(size_t)(y - 1) * (size_t)cw + (size_t)x], kRun * sizeof(float));
-                continue;
-            }
-            field((float)(m.shadow_box.fLeft + x * kStep) + 0.5f, (float)(m.shadow_box.fTop + y * kStep) + 0.5f - sh.dy, kStep);
+    const auto deep = [&, from = deep_from, to = deep_to](int y) { return y * kStep > from + kStep && y * kStep < to - kStep; };
+    in_bands(ch, 16 * cw, [&](int first, int last) { for (int y = first; y < last; y++)
+        for (int x = 0; !deep(y) && x < cw; x += kRun) {
+            alignas(64) Field f;
+            field((float)(m.shadow_box.fLeft + x * kStep) + 0.5f, (float)(m.shadow_box.fTop + y * kStep) + 0.5f - sh.dy, kStep, f);
             float *to = &coarse[(size_t)y * (size_t)cw + (size_t)x];
             for (int i = 0; i < kRun; i++) {
                 float at = unit(f.d[i] / (sh.sigma * 6) + 0.5f) * Curve::N;
@@ -416,12 +428,14 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
                 to[i] = mix(cdf.v[j], cdf.v[j + 1], at - (float)j) * sh.alpha * 255;
             }
         }
+    });
+    for (int y = 1; y < ch; y++) if (deep(y)) std::copy_n(&coarse[(size_t)(y - 1) * (size_t)cw], cw, &coarse[(size_t)y * (size_t)cw]);
     // Rows are alike where both the shadow and the glass that covers it are.
     const int to_glass = m.shadow_box.fTop - m.box.fTop, shade_from = std::max(deep_from, same_from - to_glass), shade_to = std::min(deep_to, same_to - to_glass);
     m.shade.resize((size_t)sw * (size_t)share_rows(m.shade_line, shh, shade_from, shade_to));
     m.shade_rows.assign((size_t)shh, {0, 0, 0, 0, 0, 0});
-    for (int y = 0; y < shh; y++) {
-        if (y > shade_from && y < shade_to) { m.shade_rows[(size_t)y] = m.shade_rows[(size_t)y - 1]; continue; }
+    in_bands(shh, 4 * sw, [&, from = shade_from, to = shade_to](int first, int last) { for (int y = first; y < last; y++) {
+        if (y > from && y < to) continue;
         uint8_t *row = &m.shade[(size_t)m.shade_line[(size_t)y] * (size_t)sw];
         const float *a = &coarse[(size_t)(y / kStep) * (size_t)cw];
         enlarge_row(a, a + cw, (float)(y % kStep) / kStep, row, sw);
@@ -441,7 +455,8 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
             if (x == g.solid_first && g.solid_last > x) x = g.solid_last;
             if (x < std::min(g.last, sw + shift)) row[x - shift] = (uint8_t)((row[x - shift] * (255 - c[x]) + 127) / 255);
         }
-    }
+    } });
+    for (int y = shade_from + 1; y < shade_to; y++) m.shade_rows[(size_t)y] = m.shade_rows[(size_t)y - 1];
 }
 
 // --------------------------------------------------------------- blurring
@@ -453,19 +468,22 @@ SR_CLONES void soften_row(const uint8_t *__restrict a, const uint8_t *__restrict
     }
 }
 // 1-2-1 each way, for the part of the picture inside `part`. The rest is left undefined.
-template <typename Source> void soften(const Source &in, SkIRect part, std::vector<uint32_t> &line, Bits &out) {
+template <typename Source> void soften(const Source &in, SkIRect part, Bits &out) {
     out.size(in.w, in.h);
     if (!part.intersect(SkIRect::MakeWH(in.w, in.h))) return;
-    line.resize((size_t)in.w + 2);
     const int from = std::max(0, part.fLeft - 1), to = std::min(in.w, part.fRight + 1), bytes = (to - from) * 4;
-    for (int y = part.fTop; y < part.fBottom; y++) {
+    in_bands(part.height(), part.width(), [&](int first, int last) {
+        static thread_local std::vector<uint32_t> line;
+        line.resize((size_t)in.w + 2);
+        for (int y = part.fTop + first; y < part.fTop + last; y++) {
         soften_row((const uint8_t *)(in.row(std::max(0, y - 1)) + from), (const uint8_t *)(in.row(y) + from),
                    (const uint8_t *)(in.row(std::min(in.h - 1, y + 1)) + from), (uint8_t *)(line.data() + 1), bytes);
         line[0] = line[1];
         line[(size_t)(to - from) + 1] = line[(size_t)(to - from)];
         auto *l = (const uint8_t *)line.data();
         soften_row(l, l + 4, l + 8, (uint8_t *)(out.row(y) + from), bytes);
-    }
+        }
+    });
 }
 SR_CLONES void halve_row(const uint8_t *__restrict a, const uint8_t *__restrict b, uint8_t *__restrict d, int pixels) {
     for (int x = 0; x < pixels; x++)
@@ -473,18 +491,17 @@ SR_CLONES void halve_row(const uint8_t *__restrict a, const uint8_t *__restrict 
 }
 void halve(const View &in, Bits &out) {
     out.size((in.w + 1) / 2, (in.h + 1) / 2);
-    for (int y = 0; y < out.h; y++) {
+    in_bands(out.h, in.w, [&](int first, int last) { for (int y = first; y < last; y++) {
         const uint32_t *a = in.row(2 * y), *b = in.row(std::min(2 * y + 1, in.h - 1));
         halve_row((const uint8_t *)a, (const uint8_t *)b, (uint8_t *)out.row(y), in.w / 2);
         if (in.w & 1) out.row(y)[out.w - 1] = a[in.w - 1];
-    }
+    } });
 }
 
 // The wide blur: averages over cells, then a Gaussian over the cells.
 struct Wide {
     int w = 0, h = 0, cell = 1;
     std::vector<float> v, t;  // rows of w reds, w greens, w blues, 0...1
-    std::vector<uint16_t> sum;
 };
 SR_CLONES void add_row(uint16_t *sum, const uint8_t *row, int n) { for (int i = 0; i < n; i++) sum[i] = (uint16_t)(sum[i] + row[i]); }
 SR_CLONES void add_scaled(float *d, const float *s, float k, int n) { for (int i = 0; i < n; i++) d[i] += k * s[i]; }
@@ -496,20 +513,24 @@ void widen(const View &in, float scale, Wide &o) {
     const int r = (int)std::ceil(sigma * 2.6f), pw = o.w + 2 * r;
     const size_t line = (size_t)o.w * 3;
     o.v.assign(line * (size_t)o.h, 0);
-    for (int cy = 0; cy < o.h; cy++) {
+    // Each row of cells reads many rows of pixels.
+    in_bands(o.h * o.cell, in.w, [&](int first, int last) {
+        static thread_local std::vector<uint16_t> sum;
+        for (int cy = (first + o.cell - 1) / o.cell; cy * o.cell < last; cy++) {
         const int y0 = cy * o.cell, y1 = std::min(in.h, y0 + o.cell);
         // 16 bits hold 257 rows of 255.
-        o.sum.assign((size_t)in.w * 4, 0);
-        for (int y = y0; y < y1; y++) add_row(o.sum.data(), (const uint8_t *)in.row(y), in.w * 4);
+        sum.assign((size_t)in.w * 4, 0);
+        for (int y = y0; y < y1; y++) add_row(sum.data(), (const uint8_t *)in.row(y), in.w * 4);
         float *to = &o.v[line * (size_t)cy];
         for (int cx = 0; cx < o.w; cx++) {
             const int x0 = cx * o.cell, x1 = std::min(in.w, x0 + o.cell);
             uint32_t s[4] = {0, 0, 0, 0};
-            for (int x = x0; x < x1; x++) for (int c = 0; c < 4; c++) s[c] += o.sum[(size_t)(4 * x + c)];
+            for (int x = x0; x < x1; x++) for (int c = 0; c < 4; c++) s[c] += sum[(size_t)(4 * x + c)];
             const float k = 1 / (255.f * (float)((x1 - x0) * (y1 - y0)));
             for (int c = 0; c < 3; c++) to[cx + c * o.w] = (float)s[c] * k;
         }
-    }
+        }
+    });
     std::vector<float> k((size_t)r + 1), pad((size_t)pw);
     float total = 0;
     for (int i = 0; i <= r; i++) total += (k[(size_t)i] = std::exp(-(float)(i * i) / (2 * sigma * sigma))) * (i ? 2.f : 1.f);
@@ -708,9 +729,8 @@ struct GlassCache::Data {
     Print print;
     bool kept = false;  // `out` holds the whole glass; otherwise one row
     Bits soft, half, half2, out;
-    std::vector<uint32_t> line;
     Wide wide;
-    std::vector<float> wide_line, wide_knots, knots, part;
+    std::vector<float> part;
     std::vector<int> cell;
 };
 GlassCache::GlassCache() = default;
@@ -721,7 +741,7 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     const GlassStyle &style = d.style;
     if (style.kind == SR_GLASS_LENS) {  // sharp, but copied, because the lens is drawn over what it reads
         d.soft.size(back.w, back.h);
-        for (int y = 0; y < back.h; y++) std::memcpy(d.soft.row(y), back.row(y), (size_t)back.w * 4);
+        in_bands(back.h, back.w, [&](int first, int last) { for (int y = first; y < last; y++) std::memcpy(d.soft.row(y), back.row(y), (size_t)back.w * 4); });
         Shade f{};
         f.clear = true;
         f.alpha = d.alpha;
@@ -731,18 +751,15 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     if (clear) {  // a sigma of about 1.1 points, or 1.8
         halve(back, d.half);
         for (int i = 0, n = std::max(1, (int)std::lround(style.scale * style.scale * (keyboard ? 1.1f : 0.42f))); i < n; i++) {
-            soften(d.half, SkIRect::MakeWH(d.half.w, d.half.h), d.line, d.half2);
+            soften(d.half, SkIRect::MakeWH(d.half.w, d.half.h), d.half2);
             std::swap(d.half, d.half2);
         }
     } else {
         // The lens only reads inwards.
-        if (style.kind != SR_GLASS_FROSTED) soften(back, d.map.box.makeOffset(-d.source.fLeft, -d.source.fTop).makeOutset(2, 2), d.line, d.soft);
+        if (style.kind != SR_GLASS_FROSTED) soften(back, d.map.box.makeOffset(-d.source.fLeft, -d.source.fTop).makeOutset(2, 2), d.soft);
         widen(back, style.scale, d.wide);
         // Where the knots fall between the cells.
         const int w = d.map.box.width(), n = w / kKnot + 1;
-        d.wide_line.resize((size_t)d.wide.w * 3);
-        d.wide_knots.resize((size_t)n * 3);
-        d.knots.resize((size_t)n * kPlanes);
         d.cell.resize((size_t)n);
         d.part.resize((size_t)n);
         for (int j = 0; j < n; j++) {
@@ -775,7 +792,7 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     return f;
 }
 
-static void render_lens_row(GlassCache::Data &d, int y, int x0, int x1, uint32_t *out) {
+static void render_lens_row(const GlassCache::Data &d, int y, int x0, int x1, uint32_t *out) {
     const Map &m = d.map;
     const Map::Row &r = m.rows[(size_t)y];
     const Bits &from = d.soft;
@@ -810,7 +827,9 @@ static void render_lens_row(GlassCache::Data &d, int y, int x0, int x1, uint32_t
 }
 
 // Row y of the glass, columns x0 to x1 rounded out to whole runs, into `out` (a whole row of m.box).
-static void render_row(GlassCache::Data &d, const Shade &f, int y, int x0, int x1, uint32_t *out, double *light, size_t *lit) {
+// What one row needs on the way.
+struct Lines { std::vector<float> wide_line, wide_knots, knots; std::vector<uint32_t> out; };
+static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int y, int x0, int x1, uint32_t *out, double *light, size_t *lit) {
     const Map &m = d.map;
     const Map::Row &r = m.rows[(size_t)y];
     const Bits &sharp = f.clear ? d.half : d.soft;
@@ -819,19 +838,22 @@ static void render_row(GlassCache::Data &d, const Shade &f, int y, int x0, int x
     const size_t row = (size_t)m.line[(size_t)y] * (size_t)m.box.width();
     if (!f.clear) {
         const int line = wide.w * 3;
+        l.wide_line.resize((size_t)line);
+        l.wide_knots.resize(d.cell.size() * 3);
+        l.knots.resize(d.cell.size() * kPlanes);
         float v = std::clamp(((float)(y + oy) + 0.5f) / (float)wide.cell - 0.5f, 0.f, (float)(wide.h - 1));
         int i = std::clamp((int)v, 0, std::max(0, wide.h - 2));
         float t = v - (float)i;
-        std::fill(d.wide_line.begin(), d.wide_line.end(), 0.f);
-        add_scaled(d.wide_line.data(), &wide.v[(size_t)(i * line)], 1 - t, line);
-        if (t > 0) add_scaled(d.wide_line.data(), &wide.v[(size_t)((i + 1) * line)], t, line);
+        std::fill(l.wide_line.begin(), l.wide_line.end(), 0.f);
+        add_scaled(l.wide_line.data(), &wide.v[(size_t)(i * line)], 1 - t, line);
+        if (t > 0) add_scaled(l.wide_line.data(), &wide.v[(size_t)((i + 1) * line)], t, line);
         const int n = (int)d.cell.size(), next = wide.w > 1;
         for (int c = 0; c < 3; c++) {
-            const float *from = &d.wide_line[(size_t)(c * wide.w)];
-            float *to = &d.wide_knots[(size_t)(c * n)];
+            const float *from = &l.wide_line[(size_t)(c * wide.w)];
+            float *to = &l.wide_knots[(size_t)(c * n)];
             for (int j = 0; j < n; j++) to[j] = mix(from[d.cell[(size_t)j]], from[d.cell[(size_t)j] + next], d.part[(size_t)j]);
         }
-        response(f, d.wide_knots.data(), d.knots.data(), n, n);
+        response(f, l.wide_knots.data(), l.knots.data(), n, n);
     }
     alignas(64) Run q;
     for (int x = x0 / kRun * kRun; x < x1; x += kRun) {
@@ -840,7 +862,7 @@ static void render_row(GlassCache::Data &d, const Shade &f, int y, int x0, int x
         const bool flat = !f.clear && x >= r.flat_first && x + kRun <= r.flat_last &&
                           (f.frosted || (x + ox >= 0 && x + ox + kRun <= sharp.w && y + oy >= 0 && y + oy < sharp.h));
         const bool solid = flat && f.alpha >= 1;
-        if (f.frosted) frost(&d.wide_knots[(size_t)(x / kKnot)], (int)d.cell.size(), q.s);
+        if (f.frosted) frost(&l.wide_knots[(size_t)(x / kKnot)], (int)d.cell.size(), q.s);
         else if (flat) std::memcpy(q.s, sharp.row(y + oy) + x + ox, sizeof q.s);
         else fetch(sharp.px.data(), sharp.w, sharp.h, (float)(x + ox), (float)(y + oy), f.clear ? 0.5f : 1.f, &m.sx[at], &m.sy[at], q.s);
         if (!solid) {
@@ -849,7 +871,7 @@ static void render_row(GlassCache::Data &d, const Shade &f, int y, int x0, int x
             widen_bytes(&m.ink[at], 1 / 255.f, q.ink);
         }
         if (!f.clear) {
-            q.knots = &d.knots[(size_t)(x / kKnot)];
+            q.knots = &l.knots[(size_t)(x / kKnot)];
             q.stride = (int)d.cell.size();
         }
         if (y % 8 == 0)
@@ -871,7 +893,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
     if (!(tight.width() < 8192 && tight.height() < 8192 && std::fabs(tight.fLeft) < 1e6f && std::fabs(tight.fTop) < 1e6f)) return false;
     SkIRect layer = SkIRect::MakeXYWH(origin.x(), origin.y(), info.width(), info.height()), clip = canvas->getDeviceClipBounds();
     if (!clip.intersect(layer)) return true;
-    const float reach = 60 * style.scale;
+    const float reach = kGlassReach * style.scale;
     if (!SkRect::Make(clip).intersects(tight.makeOutset(reach, reach))) return true;  // off screen
     if (!cache.data) cache.data = std::make_unique<GlassCache::Data>();
     auto &d = *cache.data;
@@ -904,8 +926,6 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
     SkIRect part = m.box;
     Shade f{};
     bool still = false, keep = false;
-    double light = 0;
-    size_t lit = 0;
     if (part.intersect(clip)) {
         // What the glass can read: itself, and for regular glass the reach of the wide blur.
         const bool lens = style.kind == SR_GLASS_LENS;
@@ -920,7 +940,9 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
         d.drawn = part;
         const View back{(const uint32_t *)(pixels + (size_t)(source.fTop - origin.y()) * stride) + (source.fLeft - origin.x()), source.width(), source.height(), stride / 4};
         Print print;
-        for (int y = 0; y < back.h; y++) fingerprint(back.row(y), back.w, print);
+        std::vector<Print> prints((size_t)bands(back.h));
+        in_bands(back.h, back.w, [&](int first, int last) { for (int y = first; y < last; y++) fingerprint(back.row(y), back.w, prints[(size_t)(first / kBand)]); });
+        for (auto &p : prints) fingerprint(p.h, 16, print);
         // Over a moving backdrop, colour each row just before it is used. Once the backdrop stands still, keep the result.
         still = !fresh && print == d.print;
         keep = still && !d.kept;
@@ -928,7 +950,6 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
         d.kept = still;
         d.print = print;
         if (keep) d.out.size(m.box.width(), m.box.height());
-        else if (!still) d.out.size(m.box.width(), 1);
     } else {
         part.setEmpty();  // only the shadow is in sight, and intersect() has left `part` as it was
     }
@@ -946,7 +967,12 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
         stride = aside.rowBytes();
         origin = {area.fLeft, area.fTop};
     }
-    for (int y = area.fTop; y < area.fBottom; y++) {
+    std::vector<std::pair<double, size_t>> lights((size_t)bands(area.height()));
+    in_bands(area.height(), area.width(), [&](int first, int last) {
+    static thread_local Lines lines;
+    lines.out.resize((size_t)m.box.width() + kRun);
+    auto &[light, lit] = lights[(size_t)(first / kBand)];
+    for (int y = area.fTop + first; y < area.fTop + last; y++) {
         uint8_t *row = pixels + (size_t)(y - origin.y()) * stride;
         if (!m.shade.empty() && y >= m.shadow_box.fTop && y < m.shadow_box.fBottom) {
             const int sy = y - m.shadow_box.fTop, left = m.shadow_box.fLeft;
@@ -964,10 +990,10 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
             const int gy = y - m.box.fTop, left = m.box.fLeft;
             const Map::Row &r = m.rows[(size_t)gy];
             const int a = std::max(r.first, part.fLeft - left), b = std::min(r.last, part.fRight - left);
-            uint32_t *glass_row = d.out.row(still ? gy : 0);
+            uint32_t *glass_row = still ? d.out.row(gy) : lines.out.data();
             if (a < b && (!still || keep)) {
                 if (style.kind == SR_GLASS_LENS) render_lens_row(d, gy, a, b, glass_row);
-                else render_row(d, f, gy, a, b, glass_row, &light, &lit);
+                else render_row(d, lines, f, gy, a, b, glass_row, &light, &lit);
             }
             auto over = [&](int from, int to, bool solid) {
                 from = std::max(from, a);
@@ -984,6 +1010,10 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
             over(s1, b, false);
         }
     }
+    });
+    double light = 0;
+    size_t lit = 0;
+    for (auto &l : lights) light += l.first, lit += l.second;
     if (lit) cache.luminance = (float)(light / (double)lit);
     if (!direct) {
         aside.setImmutable();

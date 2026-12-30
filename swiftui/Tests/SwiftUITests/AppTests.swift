@@ -120,6 +120,9 @@ import ExampleApps
         #expect(h.tap(h.control(label: "Search")))
         #expect(h.type("pe"))
         #expect(h.labels.contains("pear") && !h.labels.contains("apple"))
+        // Without a key press, the Search key follows the text too.
+        #expect(h.editing.hasText.current && h.tap(h.element(label: "Clear text")) && h.labels.contains("apple"))
+        #expect(!h.editing.hasText.current)
     }
     @Test func searchingReplacesTheTitleUntilCancel() {
         struct V: View { @State var q = ""; var body: some View { NavigationStack { List { Text(q.isEmpty ? "all" : q) }.navigationTitle("F").searchable(text: $q) } } }

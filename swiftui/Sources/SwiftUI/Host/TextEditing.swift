@@ -107,8 +107,13 @@ struct KeyboardTraits: Hashable {
     }
     var textBeforeCaret: String { input == nil ? "" : String(string.prefix(range.lowerBound)) }
     private func refresh() {
-        guard let input else { return }
+        guard input != nil else { return }
         reveal()
+        textChanged()
+    }
+    /// Updates what the keyboard shows for the text.
+    func textChanged() {
+        guard let input else { return }
         let before = String(string.prefix(range.lowerBound)), traits = input.traits()
         word.set(traits.isSecure ? "" : String(before.reversed().prefix { $0.isLetter || $0.isNumber || "'’-".contains($0) }.reversed()), transaction: .current)
         hasText.set(!string.isEmpty, transaction: .current)

@@ -103,7 +103,8 @@ everything can take a quarter longer from run to run):
 
 A whole frame of a real app, `test-apps/06-store-swiftui`, takes 17 ms while its photos scroll behind a glass tab bar and a
 blurred navigation bar, or 15 ms with the iOS 18 bars: 4 ms for views and layout, 10 to 12 for drawing and 1.6 to read the
-pixels. To repeat it, run `swiftui/scripts/run-app.sh` with `CONFIGURATION=release SIM_FRAME_TIMES=200`. An image that is
+pixels. To repeat it, run `swiftui/scripts/run-app.sh` with `CONFIGURATION=release SIM_FRAME_TIMES=200`. With
+`SIMRENDER_TRACE=16` in an app's environment, every frame that takes 16 ms or more to draw prints what its time went to. An image that is
 drawn at the same size again comes from a scaled copy; the copies take at most 64 MB.
 
 The lens is clear in the middle, bends what is near its rim and splits its colours there. It was fitted by eye and by

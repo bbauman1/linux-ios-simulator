@@ -14,6 +14,7 @@ struct ItemTraits {
     var tag: AnyHashable?
     var buttonRole: ButtonRole?
     var layoutValues: [ObjectIdentifier: Any] = [:]
+    var container = ContainerValues()
     /// In a bar, it does not share the glass of its neighbours.
     var drawsOwnGlass = false
     /// In a bar, the buttons before and after it are on separate pieces of glass.

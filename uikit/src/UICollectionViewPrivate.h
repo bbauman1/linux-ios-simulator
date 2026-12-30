@@ -57,6 +57,8 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 - (void)simToggle;
 @end
 @interface UICollectionView ()
+/// Placeholders for what was dropped; nil unless there are some. See UIDropPlaceholder.m.
+@property(nonatomic, strong, nullable) SIMPlaceholders *simPlaceholders;
 /// Makes room for a dragged item that starts at `path`; `simGapTo:` gives where it would land.
 - (BOOL)simGapFrom:(NSIndexPath *)path;
 - (NSIndexPath *)simGapTo:(CGPoint)point;

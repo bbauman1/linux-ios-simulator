@@ -111,6 +111,18 @@ static id Image(NSDictionary *v, NSBundle *bundle) {
 }
 static double N(NSArray *a, NSUInteger i) { return i < a.count ? [a[i] doubleValue] : 0; }
 
+/// Apple's other frameworks are written in Swift here, so SKView is called SpriteKit.SKView.
+static Class ClassNamed(NSString *name) {
+  Class found = NSClassFromString(name);
+  if (found || !name.length) return found;
+  NSString *end = [@"." stringByAppendingString:name];
+  unsigned count = 0;
+  Class *all = objc_copyClassList(&count);
+  for (unsigned i = 0; i < count && !found; i++) if ([@(class_getName(all[i])) hasSuffix:end]) found = all[i];
+  free(all);
+  return found;
+}
+
 @implementation SIMNibContext
 
 - (instancetype)init {
@@ -213,10 +225,10 @@ static double N(NSArray *a, NSUInteger i) { return i < a.count ? [a[i] doubleVal
   Class c = Nil;
   if (custom) {
     if (node[@"customModule"]) c = NSClassFromString([NSString stringWithFormat:@"%@.%@", node[@"customModule"], custom]);
-    if (!c) c = NSClassFromString(custom);
+    if (!c) c = ClassNamed(custom);
     if (!c) NSLog(@"Unknown class %@ in Interface Builder file.", custom);
   }
-  if (!c) c = NSClassFromString(name);
+  if (!c) c = ClassNamed(name);
   if (!c) {
     Missing(@"UIKit has no %@", name);
     if (node[@"subviews"] || node[@"properties"][@"frame"]) c = [UIView class];

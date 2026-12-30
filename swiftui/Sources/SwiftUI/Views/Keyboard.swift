@@ -193,6 +193,8 @@ private struct KeyboardView: View {
                     .frame(height: KeyboardMetrics.stripHeight(traits, bottomInset: inset))
                 }
             }
+            // The keys of an English keyboard stay in their order.
+            .environment(\.layoutDirection, .leftToRight)
             .background {
                 if usesGlass { Color.clear.glassEffect(.keyboard, in: SheetShape(radius: 28, bottomRadius: inset > 0 ? 62.5 : 0, extra: 0)) } else { Color.adaptive(0xD1D4D9, 0x2B2B2B) }
             }
@@ -409,7 +411,7 @@ private struct EditMenu: View {
                 if isPaged {
                     // iOS has more here, such as looking the word up.
                     Color.adaptive(0xB6B6B6, 0x545454).frame(width: 1 / 3, height: 40)
-                    Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).frame(width: 33.33, height: 40).accessible { $0.label = "Forward"; $0.role = "button" }
+                    Image(systemName: "chevron.forward").font(.system(size: 15, weight: .semibold)).frame(width: 33.33, height: 40).accessible { $0.label = "Forward"; $0.role = "button" }
                 }
             }
             .environment(\.dynamicTypeSize, .large)
