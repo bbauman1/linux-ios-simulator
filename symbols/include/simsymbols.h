@@ -36,15 +36,22 @@ typedef struct {
     SimSymbolMatch match;
     int32_t layer_count;     // 2 for names ending in .circle, .square and so on (the shape is behind), for names with a badge
                              // or a slash (in front), and for most icons with a mark or several parts. A few have 3, others 1
-    int32_t variable_steps;  // how many parts a variable value turns on one by one, or 0 if it changes nothing
+    int32_t variable_steps;  // how many parts a variable value turns on one by one, or 0 if it changes nothing.
+                             // 100: it fills a circle, a heart or a thermometer evenly (iOS 26 and later)
     bool nonzero;            // fill with the nonzero rule: an app's own symbol
     struct {                 // private
         const void *glyph;
         double glyph_scale, glyph_x, glyph_y;
         double scale, x, y, stroke;
-        int32_t enclosure, steps_on, third;
+        int32_t enclosure, steps_on, third, swapped;
+        double fill;         // a value that fills a line or column evenly, or -1
     } impl;
 } SimSymbol;
+
+// The major version of iOS to imitate, for the whole process; call it before the first lookup. Images of regular weight and
+// medium scale are a thirtieth of the point size lower before iOS 26, and only since then does a variable value fill
+// circles, hearts and thermometers. Without a call: the sizes of iOS 27, and no such filling.
+SIM_SYMBOL_API void sim_symbols_set_ios_version(int32_t major);
 
 // `weight` is UIImageSymbolWeight: 1 ultra light ... 4 regular ... 6 semibold, 7 bold ... 9 black; 0 means regular.
 // Always fills in `out` with something to draw. Compare the result with SIM_SYMBOL_MISSING to log the name;

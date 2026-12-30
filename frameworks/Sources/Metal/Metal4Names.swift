@@ -11,8 +11,8 @@ public enum MTL4LogicalToPhysicalColorAttachmentMappingState: Int, Sendable { ca
 public enum MTL4CompilerTaskStatus: Int, Sendable { case none = 0, scheduled, compiling, finished }
 public enum MTL4CounterHeapType: Int, Sendable { case invalid = 0, timestamp }
 public enum MTL4TimestampGranularity: Int, Sendable { case relaxed = 0, precise }
-public enum MTLForwardProgressUsage: Int, Sendable { case `default` = 0, required }
-public enum MTLContentionRelief: Int, Sendable { case `default` = 0, enabled }
+public enum MTLForwardProgressUsage: Int, Sendable { case automatic = 0, weak, simdGroupParallel }
+public enum MTLContentionRelief: Int, Sendable { case none = 0, automatic }
 public struct MTL4BinaryFunctionOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let pipelineIndependent = Self(rawValue: 2) }
 public struct MTL4ShaderReflection: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let bindingInfo = Self(rawValue: 1), bufferTypeInfo = Self(rawValue: 2) }
 public struct MTL4PipelineDataSetSerializerConfiguration: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let captureDescriptors = Self(rawValue: 1), captureBinaries = Self(rawValue: 2) }
@@ -35,9 +35,9 @@ public struct MTL4CommandQueueError: Error, CustomNSError, Hashable, Sendable {
   public var errorCode: Int { code.rawValue }
 }
 
-// Tensors, which this device doesn't have
+// Tensors. Tensors.swift does the work
 
-public enum MTLTensorDataType: Int, Sendable { case none = 0, float32 = 3, float16 = 16, bfloat16 = 121, int8 = 45, uint8 = 49, int16 = 37, uint16 = 41, int32 = 29, uint32 = 33, int4 = 143, uint4 = 144 }
+public enum MTLTensorDataType: Int, Sendable { case none = 0, float32 = 3, float16 = 16, bfloat16 = 121, int8 = 45, uint8 = 49, int16 = 37, uint16 = 41, int32 = 29, uint32 = 33, int4 = 143, uint4 = 144, int2 = 145, uint2 = 146, metalFloat8e4m3 = 147, metalFloat8e5m2 = 148, metalFloat4e2m1 = 149, metalFloat8ue8m0 = 150 }
 public struct MTLTensorUsage: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let compute = Self(rawValue: 1), render = Self(rawValue: 2), machineLearning = Self(rawValue: 4) }
 public struct MTLTensorError: Error, CustomNSError, Hashable, Sendable {
   public enum Code: Int, Sendable { case none = 0, internalError, invalidDescriptor }
@@ -46,7 +46,7 @@ public struct MTLTensorError: Error, CustomNSError, Hashable, Sendable {
   public static let none = Code.none, internalError = Code.internalError, invalidDescriptor = Code.invalidDescriptor
   public static var errorDomain: String { MTLTensorDomain }
   public var errorCode: Int { code.rawValue }
-  public var errorUserInfo: [String: Any] { [NSLocalizedDescriptionKey: "This device has no tensors."] }
+  public var errorUserInfo: [String: Any] { [NSLocalizedDescriptionKey: "The tensor's descriptor doesn't fit."] }
 }
 open class MTLTensorExtents: NSObject, NSCopying, @unchecked Sendable {
   public let extents: [Int]
@@ -215,8 +215,8 @@ open class MTL4ComputePipelineDescriptor: MTL4PipelineDescriptor {
   open var supportBinaryLinking: Bool = false
   open var staticLinkingDescriptor: MTL4StaticLinkingDescriptor?
   open var supportIndirectCommandBuffers: MTL4IndirectCommandBufferSupportState = .disabled
-  open var forwardProgressUsage: MTLForwardProgressUsage = .default
-  open var contentionRelief: MTLContentionRelief = .default
+  open var forwardProgressUsage: MTLForwardProgressUsage = .automatic
+  open var contentionRelief: MTLContentionRelief = .none
   open var optimizeForPersistentKernel: Bool = false
   override func fill(_ o: MTL4PipelineDescriptor) { super.fill(o); guard let c = o as? MTL4ComputePipelineDescriptor else { return }; c.computeFunctionDescriptor = computeFunctionDescriptor; c.threadGroupSizeIsMultipleOfThreadExecutionWidth = threadGroupSizeIsMultipleOfThreadExecutionWidth; c.maxTotalThreadsPerThreadgroup = maxTotalThreadsPerThreadgroup; c.requiredThreadsPerThreadgroup = requiredThreadsPerThreadgroup; c.supportBinaryLinking = supportBinaryLinking; c.staticLinkingDescriptor = staticLinkingDescriptor; c.supportIndirectCommandBuffers = supportIndirectCommandBuffers; c.forwardProgressUsage = forwardProgressUsage; c.contentionRelief = contentionRelief; c.optimizeForPersistentKernel = optimizeForPersistentKernel }
   open func reset() { MTL4ComputePipelineDescriptor().fill(self) }
@@ -282,8 +282,12 @@ open class MTL4PipelineDataSetSerializerDescriptor: NSObject, NSCopying {
   func fill(_ o: MTL4PipelineDataSetSerializerDescriptor) { let c = o; c.configuration = configuration }
 }
 open class MTL4MachineLearningPipelineDescriptor: MTL4PipelineDescriptor {
+  private var sizes: [Int: MTLTensorExtents] = [:]
+  open func setInputDimensions(_ dimensions: MTLTensorExtents?, bufferIndex: Int) { sizes[bufferIndex] = dimensions }
+  open func setInputDimensions(_ dimensions: [MTLTensorExtents], range: Range<Int>) { for (d, i) in zip(dimensions, range) { sizes[i] = d } }
+  open func inputDimensions(bufferIndex: Int) -> MTLTensorExtents? { sizes[bufferIndex] }
   open var machineLearningFunctionDescriptor: MTL4FunctionDescriptor?
-  override func fill(_ o: MTL4PipelineDescriptor) { super.fill(o); guard let c = o as? MTL4MachineLearningPipelineDescriptor else { return }; c.machineLearningFunctionDescriptor = machineLearningFunctionDescriptor }
+  override func fill(_ o: MTL4PipelineDescriptor) { super.fill(o); guard let c = o as? MTL4MachineLearningPipelineDescriptor else { return }; c.sizes = sizes; c.machineLearningFunctionDescriptor = machineLearningFunctionDescriptor }
   open func reset() { MTL4MachineLearningPipelineDescriptor().fill(self) }
 }
 open class MTL4RenderPipelineBinaryFunctionsDescriptor: NSObject, NSCopying {
@@ -307,6 +311,7 @@ open class MTLResourceViewPoolDescriptor: NSObject, NSCopying {
 open class MTLTensorDescriptor: NSObject, NSCopying {
   open var dimensions: MTLTensorExtents = MTLTensorExtents()
   open var strides: MTLTensorExtents?
+  open var auxiliaryPlanes: MTLTensorAuxiliaryPlaneDescriptorMap?
   open var dataType: MTLTensorDataType = .float32
   open var usage: MTLTensorUsage = [.render, .compute]
   open var resourceOptions: MTLResourceOptions = []
@@ -315,5 +320,5 @@ open class MTLTensorDescriptor: NSObject, NSCopying {
   open var hazardTrackingMode: MTLHazardTrackingMode = .default
   public required override init() { super.init() }
   open func copy(with zone: NSZone? = nil) -> Any { let c = Self(); fill(c); return c }
-  func fill(_ o: MTLTensorDescriptor) { let c = o; c.dimensions = dimensions; c.strides = strides; c.dataType = dataType; c.usage = usage; c.resourceOptions = resourceOptions; c.cpuCacheMode = cpuCacheMode; c.storageMode = storageMode; c.hazardTrackingMode = hazardTrackingMode }
+  func fill(_ o: MTLTensorDescriptor) { let c = o; c.dimensions = dimensions; c.strides = strides; c.auxiliaryPlanes = auxiliaryPlanes; c.dataType = dataType; c.usage = usage; c.resourceOptions = resourceOptions; c.cpuCacheMode = cpuCacheMode; c.storageMode = storageMode; c.hazardTrackingMode = hazardTrackingMode }
 }

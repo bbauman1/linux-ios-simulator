@@ -3,6 +3,7 @@ import Foundation
 // Metal's enums and option sets. The numbers are part of Metal's documented interface: shaders' libraries and the engine use them too.
 
 public enum MTLPixelFormat: UInt, Sendable {
+  case unspecialized = 263
   case invalid = 0, a8Unorm = 1, r8Unorm = 10, r8Unorm_srgb = 11, r8Snorm = 12, r8Uint = 13, r8Sint = 14, r16Unorm = 20, r16Snorm = 22, r16Uint = 23
   case r16Sint = 24, r16Float = 25, rg8Unorm = 30, rg8Unorm_srgb = 31, rg8Snorm = 32, rg8Uint = 33, rg8Sint = 34, b5g6r5Unorm = 40, a1bgr5Unorm = 41
   case abgr4Unorm = 42, bgr5A1Unorm = 43, r32Uint = 53, r32Sint = 54, r32Float = 55, rg16Unorm = 60, rg16Snorm = 62, rg16Uint = 63, rg16Sint = 64
@@ -72,12 +73,13 @@ public enum MTLStoreAction: UInt, Sendable {
 public enum MTLMultisampleDepthResolveFilter: UInt, Sendable { case sample0 = 0, min = 1, max = 2 }
 public enum MTLMultisampleStencilResolveFilter: UInt, Sendable { case sample0 = 0, depthResolvedSample = 1 }
 public enum MTLBlendFactor: UInt, Sendable {
+  case unspecialized = 19
   case zero = 0, one = 1, sourceColor = 2, oneMinusSourceColor = 3, sourceAlpha = 4, oneMinusSourceAlpha = 5, destinationColor = 6
   case oneMinusDestinationColor = 7, destinationAlpha = 8, oneMinusDestinationAlpha = 9, sourceAlphaSaturated = 10, blendColor = 11
   case oneMinusBlendColor = 12, blendAlpha = 13, oneMinusBlendAlpha = 14, source1Color = 15, oneMinusSource1Color = 16, source1Alpha = 17
   case oneMinusSource1Alpha = 18
 }
-public enum MTLBlendOperation: UInt, Sendable { case add = 0, subtract = 1, reverseSubtract = 2, min = 3, max = 4 }
+public enum MTLBlendOperation: UInt, Sendable { case add = 0, subtract = 1, reverseSubtract = 2, min = 3, max = 4, unspecialized = 5 }
 public enum MTLPrimitiveType: UInt, Sendable { case point = 0, line = 1, lineStrip = 2, triangle = 3, triangleStrip = 4 }
 public enum MTLPrimitiveTopologyClass: UInt, Sendable { case unspecified = 0, point = 1, line = 2, triangle = 3 }
 public enum MTLIndexType: UInt, Sendable { case uint16 = 0, uint32 = 1 }
@@ -169,7 +171,7 @@ public struct MTLResourceOptions: OptionSet, Sendable {
 public struct MTLColorWriteMask: OptionSet, Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let alpha = Self(rawValue: 1), blue = Self(rawValue: 2), green = Self(rawValue: 4), red = Self(rawValue: 8), all = Self(rawValue: 15)
+  public static let alpha = Self(rawValue: 1), blue = Self(rawValue: 2), green = Self(rawValue: 4), red = Self(rawValue: 8), all = Self(rawValue: 15), unspecialized = Self(rawValue: 16)
 }
 public struct MTLStoreActionOptions: OptionSet, Sendable {
   public let rawValue: UInt
