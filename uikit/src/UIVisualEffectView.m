@@ -100,7 +100,7 @@ static char kCorners;
     else kind = s == UIBlurEffectStyleExtraLight || s == UIBlurEffectStyleProminent ? SR_MATERIAL_THICK : SR_MATERIAL_REGULAR;
     BOOL light = s == UIBlurEffectStyleExtraLight || s == UIBlurEffectStyleLight || (s >= UIBlurEffectStyleSystemUltraThinMaterialLight && s <= UIBlurEffectStyleSystemChromeMaterialLight);
     BOOL dark = s == UIBlurEffectStyleDark || s >= UIBlurEffectStyleSystemUltraThinMaterialDark;
-    if (light || dark) t = [UITraitCollection traitCollectionWithUserInterfaceStyle:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight];
+    if (light || dark) t = [UITraitCollection simStyle:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight elevated:NO];
   }
   SIMSetMaterial(_back.layer, kind, t, blur);
   BOOL container = [_effect isKindOfClass:[UIGlassContainerEffect class]];

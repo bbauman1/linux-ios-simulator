@@ -570,6 +570,14 @@ open class UICollectionViewDiffableDataSource<SectionIdentifierType: Hashable, I
         differ.current = new
         if trees[a] != nil { trees[a] = ta }
         if trees[b] != nil { trees[b] = tb }
+        // An open folder takes along what is in it.
+        if trees[b] != nil, tb.visibleItems != new.itemIdentifiers(inSection: b) {
+            DispatchQueue.main.async { [self] in
+                guard differ.current.itemIdentifiers == new.itemIdentifiers else { return }
+                if a != b, trees[a] != nil { apply(ta, to: a) }
+                apply(a == b ? ta : tb, to: b)
+            }
+        }
         // Once the collection view has caught up, so that the app may apply another snapshot.
         if let done = reorderingHandlers.didReorder { DispatchQueue.main.async { done(t) } }
     }

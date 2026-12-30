@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+@testable @_spi(Host) import SwiftUI
+
+@MainActor @Suite struct StepAnimationTests {
+    private struct Values { var scale = 1.0, offset = CGSize.zero }
+    @Test func keyframesFollowTheirTracks() {
+        let timeline = KeyframeTimeline(initialValue: Values()) {
+            KeyframeTrack(\.scale) { LinearKeyframe(2, duration: 1); LinearKeyframe(0, duration: 0.5); MoveKeyframe(5) }
+            KeyframeTrack(\.offset) { CubicKeyframe(CGSize(width: 10, height: 0), duration: 1); CubicKeyframe(CGSize(width: 20, height: 0), duration: 1); SpringKeyframe(.zero, duration: 1) }
+        }
+        #expect(timeline.duration == 3)
+        #expect(timeline.value(time: 0.5).scale == 1.5 && timeline.value(time: 1.25).scale == 1 && timeline.value(time: 3).scale == 5)
+        #expect(abs(timeline.value(time: 1).offset.width - 10) < 0.001 && abs(timeline.value(time: 2).offset.width - 20) < 0.001 && timeline.value(time: 3).offset == .zero)
+        // Smooth where two stretches meet.
+        let before = timeline.value(time: 1).offset.width - timeline.value(time: 0.99).offset.width, after = timeline.value(time: 1.01).offset.width - timeline.value(time: 1).offset.width
+        #expect(abs(before - after) < 0.01 && before > 0.05)
+        #expect(KeyframeTimeline(initialValue: 0.0) { LinearKeyframe(4.0, duration: 2) }.value(progress: 0.5) == 2)
+    }
+    @Test func phasesRunOnceForEachTrigger() async throws {
+        struct V: View {
+            @State var taps = 0
+            let seen: (Int) -> Void
+            var body: some View { Button("Go") { taps += 1 }.phaseAnimator([0, 1, 2], trigger: taps) { view, phase in let _ = seen(phase); view.opacity(phase == 1 ? 0.5 : 1) } animation: { _ in .linear(duration: 0.02) } }
+        }
+        var seen: [Int] = []
+        let host = ViewHost(size: CGSize(width: 200, height: 200), rootView: V { if seen.last != $0 { seen.append($0) } })
+        host.update()
+        #expect(seen == [0])
+        host.tap(host.element(label: "Go"))
+        for _ in 0..<200 where seen.count < 4 { try await Task.sleep(for: .milliseconds(5)); host.update() }
+        #expect(seen == [0, 1, 2, 0])
+    }
+    private struct Tabs: View {
+        @State var isRight = false
+        @Namespace var space
+        let content: Bool
+        var body: some View {
+            HStack(spacing: 0) {
+                VStack { Button("Left") { withAnimation(.linear(duration: 1)) { isRight = false } }; if !isRight { bar(40) } }.frame(width: 100, height: 100, alignment: .top)
+                VStack { Button("Right") { withAnimation(.linear(duration: 1)) { isRight = true } }; if isRight { bar(80) } }.frame(width: 100, height: 100, alignment: .top)
+            }
+        }
+        @ViewBuilder func bar(_ width: CGFloat) -> some View {
+            if content, width > 50 { Text("Wide").frame(width: width, height: 10).matchedGeometryEffect(id: "bar", in: space) } else { Rectangle().fill(.red).frame(width: width, height: 10).matchedGeometryEffect(id: "bar", in: space) }
+        }
+    }
+    private func shapes(_ node: RenderNode, _ origin: CGPoint = .zero) -> [CGRect] {
+        let frame = node.frame.offsetBy(dx: origin.x, dy: origin.y)
+        if case .shape = node.content, node.frame.height == 10 { return [frame] }
+        return node.children.flatMap { shapes($0, frame.origin) }
+    }
+    @Test func matchedViewsMoveBetweenPlaces() throws {
+        let host = ViewHost(size: CGSize(width: 200, height: 100), rootView: Tabs(content: false)), animator = Animator()
+        animator.update(host.render(), animation: nil, at: 0)
+        #expect(shapes(animator.frame(at: 0)).map(\.minX) == [30])
+        host.tap(host.element(label: "Right"))
+        animator.update(host.render(), animation: .linear(duration: 1), at: 0)
+        let middle = shapes(animator.frame(at: 0.5))
+        // One bar, halfway in place and width: from 30...70 to 110...190.
+        #expect(middle.count == 1 && abs(middle[0].minX - 70) < 0.5 && abs(middle[0].width - 60) < 0.5)
+        #expect(shapes(animator.frame(at: 2)).map(\.minX) == [110])
+    }
+    @Test func matchedViewsWithOtherContentCrossOver() {
+        let host = ViewHost(size: CGSize(width: 200, height: 100), rootView: Tabs(content: true)), animator = Animator()
+        animator.update(host.render(), animation: nil, at: 0)
+        host.tap(host.element(label: "Right"))
+        animator.update(host.render(), animation: .linear(duration: 1), at: 0)
+        #expect(shapes(animator.frame(at: 0.5)).count == 1)   // the old one, on its way out
+        #expect(shapes(animator.frame(at: 2)).isEmpty)
+    }
+    @Test func followersTakeTheFrameOfTheSource() {
+        struct V: View {
+            @Namespace var space
+            var body: some View {
+                ZStack(alignment: .topLeading) {
+                    Rectangle().fill(.red).matchedGeometryEffect(id: "a", in: space, isSource: false)
+                    Color.clear.frame(width: 30, height: 10).matchedGeometryEffect(id: "a", in: space).padding(.leading, 50).padding(.top, 20)
+                }
+            }
+        }
+        let host = ViewHost(size: CGSize(width: 200, height: 100), rootView: V())
+        host.update(); host.update()
+        #expect(shapes(host.render()).contains { $0.width == 30 && $0.height == 10 })
+    }
+}
