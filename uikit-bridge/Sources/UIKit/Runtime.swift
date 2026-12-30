@@ -254,6 +254,12 @@ final class _Classes: @unchecked Sendable {
     func maker(for t: AnyClass) -> _P? { makers[ObjectIdentifier(t)] }
     func swift(for c: _P) -> AnyClass? { lock.lock(); defer { lock.unlock() }; return types[c] }
 
+    func own(_ t: AnyClass) -> _SIMMembers? {
+        if let m = members[ObjectIdentifier(t)] { return m }
+        guard let g = t as? any _SIMGeneric.Type else { return nil }
+        g._simTables()  // a subclass without its own table gets its parent's, for the parent
+        return members[ObjectIdentifier(t)]
+    }
     /// Classes that the app's own code registered while it was loaded.
     func loadMembers() {
         while loaded < so_registration_count() { let f = so_registration(loaded); loaded += 1; f() }
@@ -285,7 +291,7 @@ final class _Classes: @unchecked Sendable {
     /// The Objective-C class for any Swift class, also one that isn't UIKit's.
     func anyClass(_ t: AnyClass) -> _P { t is _SIMObject.Type ? objc(for: t) : boxClass(t) }
     private func add(to c: _P, _ t: AnyClass) {
-        let own = members[ObjectIdentifier(t)], lists = t is _UICollectionViewDiffableDataSource.Type
+        let own = own(t), lists = t is _UICollectionViewDiffableDataSource.Type
         var seen: Set<String> = []
         func take(_ list: [_Entry], from proto: String?) {
             for e in list where seen.insert((e.isClass ? "+" : "-") + String(e.selector)).inserted {

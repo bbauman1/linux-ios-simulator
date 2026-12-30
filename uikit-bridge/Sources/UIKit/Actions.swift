@@ -14,7 +14,7 @@ func _action(_ o: AnyObject, _ name: String) -> ((AnyObject, [Any?]) -> Any?)? {
     _classes.loadMembers()
     var t: AnyClass? = type(of: o)
     while let k = t {
-        if let f = _classes.members[ObjectIdentifier(k)]?.actions[name] { return f }
+        if let f = _classes.own(k)?.actions[name] { return f }
         t = _getSuperclass(k)
     }
     return nil
@@ -34,6 +34,8 @@ func _perform(_ o: AnyObject, _ s: Selector, _ arguments: [Any?]) -> Any? {
 }
 
 public func _simRegister(_ load: @escaping @convention(c) () -> Void) { so_register(load) }
+/// A generic class, or one inside a generic type. Every version of it has its own table, made when it is first needed.
+public protocol _SIMGeneric { static func _simTables() }
 public func _simMembers<T>(_ type: T.Type, _ names: [String], _ actions: [String: @MainActor (T, _SIMArguments) -> Any?]) {
     guard let c = type as? AnyClass else { return }
     var m = _classes.members[ObjectIdentifier(c)] ?? _SIMMembers(names: [], actions: [:])

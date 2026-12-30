@@ -17,7 +17,10 @@ import SwiftSyntax
 struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = "" }
 struct TypeInfo { var isClass = false, isGeneric = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [String] = []; var condition = ""
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
-    var extended: [String] = [], replaced: Set<String> = [] }
+    var extended: [String] = [], replaced: Set<String> = []
+    /// For a class: what it says it inherits from first, and where its body starts.
+    var parent = "", body = 0
+    var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
 /// Optional members of @objc protocols: whether they return something, by their Swift name. Properties have no parentheses.
 var optionals: [String: Bool] = [:]
 /// Protocols that have nothing to do with UIKit. A class with only these needs no table.
@@ -108,6 +111,10 @@ final class Collector: SyntaxVisitor {
         if isClass { types[key, default: TypeInfo()].isClass = true }
         if generic { types[key, default: TypeInfo()].isGeneric = true }
         if inherits && isClass { types[key, default: TypeInfo()].inherits = true }
+        if let c = n.as(ClassDeclSyntax.self) {
+            types[key, default: TypeInfo()].body = c.memberBlock.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
+            types[key]!.parent = c.inheritanceClause?.inheritedTypes.first?.type.trimmedDescription ?? ""
+        }
         return .visitChildren
     }
     private func leave() { path.removeLast(); objcMembers.removeLast() }
@@ -474,10 +481,36 @@ final class Rewriter: SyntaxVisitor {
     }
 }
 
+// A generic class, or one inside a generic type, is many classes, and none can be named here. Each gives UIKit its table when UIKit first asks:
+// the class gets a `_simTables()` in its body, which calls the tables in all files that extend it.
+func isGeneric(_ name: String, _ all: [String: TypeInfo]) -> Bool {
+    var parts = name.split(separator: ".")
+    while !parts.isEmpty { if all[parts.joined(separator: ".")]?.isGeneric == true { return true }; parts.removeLast() }
+    return false
+}
+enum Tables { case none, first, override }
+func tables(_ name: String, _ all: [String: TypeInfo]) -> Tables {
+    guard let t = all[name], t.needsTable, isGeneric(name, all) else { return .none }
+    var parent = t.parent, seen: Set = [name]
+    while !parent.isEmpty {
+        let base = String(parent.prefix { $0 != "<" })
+        guard let key = all.keys.sorted().first(where: { ($0 == base || $0.hasSuffix("." + base)) && all[$0]!.isClass }) else {
+            return parent.contains("<") && !isFramework(base) ? .none : .first  // another module's class may have a table already
+        }
+        guard seen.insert(key).inserted else { return .none }
+        if isGeneric(key, all) { return tables(key, all) == .none ? .none : .override }
+        parent = all[key]!.parent
+    }
+    return .first
+}
+func identifier(_ file: String) -> String { file.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) && $0.isASCII ? String($0) : "_" }.joined() }
+func tableName(_ type: String, _ id: String) -> String { "_simTable_\(identifier(type))_\(id)" }
+func copyName(_ f: String) -> String { (f.hasPrefix("/") ? String(f.dropFirst()) : f).replacingOccurrences(of: "../", with: "_/") }
+
 /// The lines that tell UIKit about the classes and extensions in one file.
 func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String, extends: (String) -> Bool) -> String {
     var out = "", calls: [String] = []
-    let id = file.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) && $0.isASCII ? String($0) : "_" }.joined()
+    let id = identifier(file)
     for (name, t) in types.sorted(by: { $0.key < $1.key }) {
         let whole = all[name]
         let isClass = whole?.isClass ?? false
@@ -487,8 +520,10 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
             out += t.condition.isEmpty ? part + "\n" : "#if \(t.condition)\n\(part)\n#endif\n"
             calls.append(t.condition.isEmpty ? "\(name).\(f)()\n" : "#if \(t.condition)\n\(name).\(f)()\n#endif\n")
         }
-        guard !(whole?.isGeneric ?? false), isClass && (whole!.inherits || !t.actions.isEmpty) || (!isClass && (whole?.names == t.names || extends(name)) && !t.actions.isEmpty && whole?.isClass != true) else { continue }
-        let f = "_simObjC_\(id)_\(calls.count)"
+        let generic = isGeneric(name, all), kind = tables(name, all)
+        if generic, kind == .none || !t.isClass && (t.actions.isEmpty || !t.condition.isEmpty) { continue }
+        guard isClass && (whole!.inherits || !t.actions.isEmpty) || (!isClass && (whole?.names == t.names || extends(name)) && !t.actions.isEmpty && whole?.isClass != true) else { continue }
+        let f = generic ? tableName(name, id) : "_simObjC_\(id)_\(calls.count)", type = generic ? "Self" : name
         func when(_ condition: String, _ line: String) -> String { condition.isEmpty ? line + "\n" : "#if \(condition)\n\(line)\n#endif\n" }
         // One statement for each method: the compiler takes too long over a long list of closures
         var actions = t.actions.filter { !$0.isStatic }.map { a -> String in
@@ -496,11 +531,11 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
             return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
-        let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor (\(name), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
-        out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)() { \(make)UIKit._simMembers(\(name).self, [\(t.names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
-        calls.append(when(t.condition, "\(name).\(f)()"))
+        let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
+        out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(t.names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
+        if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit._SIMGeneric {}") }
     }
-    guard !calls.isEmpty else { return "" }
+    guard !calls.isEmpty else { return out.isEmpty ? "" : "\nimport UIKit\n" + out }
     return "\nimport UIKit\n" + out + "@used @section(\".init_array\") private let _simLoad_\(id): @convention(c) () -> Void = { UIKit._simRegister {\n\(calls.joined())} }\n"
 }
 
@@ -532,7 +567,7 @@ for f in files {
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.inherits = m.inherits || t.inherits
-        m.names.formUnion(t.names); m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; m.extended += t.extended; m.replaced.formUnion(t.replaced)
+        m.names.formUnion(t.names); m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }
 }
@@ -541,6 +576,21 @@ for (f, bytes, tree, types) in parsed {
     let r = Rewriter(all, declared, framework)
     r.usesErrorKeys = String(decoding: bytes, as: UTF8.self).contains("NSError.UserInfoKey")
     r.walk(tree)
+    let original = String(decoding: bytes, as: UTF8.self)
+    // Selector is in Foundation at Apple
+    let wantsUIKit = r.usesUIKitNames && !r.imports.isDisjoint(with: ["SwiftUI", "StoreKit"]) || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI", "StoreKit"])
+    // These bring UIKit with them, so their delegates can be written without importing it
+    let bringUIKit: Set = ["AuthenticationServices", "AVFoundation", "AVKit", "MediaPlayer", "MessageUI", "Photos", "PhotosUI", "QuartzCore", "QuickLook", "SafariServices", "WebKit"]
+    let usesUIKit = original.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) }
+    if usesUIKit {
+        for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {
+            let kind = tables(name, all)
+            guard kind != .none else { continue }
+            let own = parsed.filter { $0.0 == f || $0.3[name].map { !$0.isClass && !$0.actions.isEmpty && $0.condition.isEmpty } ?? false }
+            let calls = own.map { tableName(name, identifier(copyName($0.0))) + "()" }.joined(separator: "; ")
+            r.edits.append((t.body..<t.body, " nonisolated public \(kind == .override ? "override " : "")class func _simTables() { \(calls) };"))
+        }
+    }
     if !r.defaults.isEmpty { r.edits.append((bytes.count..<bytes.count, "\n" + r.defaults)) }
     var out: [UInt8] = [], at = 0
     for (range, text) in r.edits.sorted(by: { ($0.0.lowerBound, $0.0.isEmpty ? 0 : 1) < ($1.0.lowerBound, $1.0.isEmpty ? 0 : 1) }) where range.lowerBound >= at {
@@ -552,13 +602,8 @@ for (f, bytes, tree, types) in parsed {
         at = range.upperBound
     }
     out += bytes[at...]
-    let name = (f.hasPrefix("/") ? String(f.dropFirst()) : f).replacingOccurrences(of: "../", with: "_/")
+    let name = copyName(f)
     let text = String(decoding: out, as: UTF8.self)
-    // Selector is in Foundation at Apple
-    let wantsUIKit = r.usesUIKitNames && !r.imports.isDisjoint(with: ["SwiftUI", "StoreKit"]) || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI", "StoreKit"])
-    // These bring UIKit with them, so their delegates can be written without importing it
-    let bringUIKit: Set = ["AuthenticationServices", "AVFoundation", "AVKit", "MediaPlayer", "MessageUI", "Photos", "PhotosUI", "QuartzCore", "QuickLook", "SafariServices", "WebKit"]
-    let usesUIKit = text.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) }
     let importsIt = wantsUIKit && !r.imports.contains("UIKit") ? "\n\(r.access)import UIKit\n" : ""
     var more = usesUIKit ? table(types, all, file: name) { isFramework($0) } : ""
     if !more.isEmpty, !importsIt.isEmpty { more = more.replacingOccurrences(of: "\nimport UIKit\n", with: importsIt) }
