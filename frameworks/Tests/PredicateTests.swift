@@ -22,7 +22,10 @@ struct Plain { let title: String, pets: [Pet] }
     yes("TRUEPREDICATE"); no("FALSEPREDICATE"); yes("name != '%@'"); check(NSPredicate(format: "SELF MATCHES %@", "[a-z]+@[a-z]+").evaluate(with: "me@here"), "SELF"); check(NSPredicate(format: "age == $AGE").evaluate(with: row, substitutionVariables: ["AGE": 7]), "variable")
     same(NSPredicate(format: "a == %@ AND (b > 2 OR NOT c CONTAINS[cd] 'x') AND d.e IN %@", "q", [1, 2])._format, "a == \"q\" AND (b > 2 OR NOT c CONTAINS[cd] \"x\") AND d.e IN {1, 2}", "text")
     let pets = [Pet("b", 2), Pet("a", 2, "z"), Pet("c", 1)]
-    same(pets.filter { NSPredicate(format: "owner == nil AND age == 2").evaluate(with: $0) }.map(\.name), ["b"], "objects"); same((pets as NSArray).filtered(using: NSPredicate(format: "age == 2")).count, 2, "arrays"); check(NSPredicate(format: "pets.@count == 3 AND title == 't'").evaluate(with: Plain(title: "t", pets: pets)), "structs")
+    same(pets.filter { NSPredicate(format: "owner == nil AND age == 2").evaluate(with: $0) }.map(\.name), ["b"], "objects"); same((pets as NSArray).filtered(using: NSPredicate(format: "age == 2")).count, 2, "arrays")
+    #if !SIM_OBJC_RUNTIME  // Neither can iOS look into structs.
+    check(NSPredicate(format: "pets.@count == 3 AND title == 't'").evaluate(with: Plain(title: "t", pets: pets)), "structs")
+    #endif
     let order = [NSSortDescriptor(key: "age", ascending: true), NSSortDescriptor(key: "name", ascending: false)]
     same(pets.sorted { a, b in for item in order { switch item._order(a, b) { case .orderedAscending: return true; case .orderedDescending: return false; default: continue } }; return false }.map(\.name), ["c", "b", "a"], "sorted"); same(order[0].key, "age", "key"); same(order[0].ascending, true, "ascending")
     same(NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "a == 1"), NSPredicate(format: "b == 2")])._format, "a == 1 AND b == 2", "compound")

@@ -131,6 +131,36 @@ index 14a9077..55ca224 100644
  {
  #if	GS_EXPOSE(NSError)
  @private
+diff --git a/Headers/Foundation/NSExpression.h b/Headers/Foundation/NSExpression.h
+index f393047..49823c3 100644
+--- a/Headers/Foundation/NSExpression.h
++++ b/Headers/Foundation/NSExpression.h
+@@ -35,6 +35,7 @@ extern "C" {
+ 
+ @class NSArray;
+ @class NSMutableDictionary;
++@class NSPredicate;
+ @class NSString;
+ 
+ enum
+@@ -85,6 +86,9 @@ GS_EXPORT_CLASS
+ 				    with: (NSExpression *)right;
+ + (NSExpression *) expressionForMinusSet: (NSExpression *)left
+ 				    with: (NSExpression *)right;
+++ (NSExpression *) expressionForSubquery: (NSExpression *)expression
++		   usingIteratorVariable: (NSString *)variable
++			       predicate: (NSPredicate *)predicate;
+ #endif
+ 
+ #if OS_API_VERSION(MAC_OS_X_VERSION_10_6, GS_API_LATEST)
+@@ -108,6 +112,7 @@ GS_EXPORT_CLASS
+ 
+ #if OS_API_VERSION(MAC_OS_X_VERSION_10_5, GS_API_LATEST)
+ - (id) collection;
++- (NSPredicate *) predicate;
+ - (NSExpression *) leftExpression;
+ - (NSExpression *) rightExpression;
+ #endif
 diff --git a/Headers/Foundation/NSHTTPCookieStorage.h b/Headers/Foundation/NSHTTPCookieStorage.h
 index ca03b45..cb969a9 100644
 --- a/Headers/Foundation/NSHTTPCookieStorage.h
@@ -1097,10 +1127,18 @@ index 04331b6..945f185 100644
  }
  
 diff --git a/Source/NSBundle.m b/Source/NSBundle.m
-index 1762a8e..4bea0bb 100644
+index 1762a8e..6478d0d 100644
 --- a/Source/NSBundle.m
 +++ b/Source/NSBundle.m
-@@ -644,8 +644,18 @@ _find_main_bundle_path()
+@@ -39,6 +39,7 @@
+ #import "Foundation/NSEnumerator.h"
+ #import "Foundation/NSNull.h"
+ #import "Foundation/NSProcessInfo.h"
++#import "Foundation/NSPropertyList.h"
+ #import "Foundation/NSUserDefaults.h"
+ #import "Foundation/NSNotification.h"
+ #import "Foundation/NSLock.h"
+@@ -644,8 +645,18 @@ _find_main_bundle_path()
  	       */
  	      if (maybePath == nil)
  		{
@@ -1121,6 +1159,58 @@ index 1762a8e..4bea0bb 100644
  		}
  	    }
  
+@@ -2750,6 +2761,34 @@ IF_NO_ARC(
+   locales = [self preferredLocalizations];
+   if ([locales count] > 0)
+     locale = [locales objectAtIndex: 0];
++  path = [self pathForResource: @"InfoPlist"
++                        ofType: @"strings"
++                   inDirectory: nil
++               forLocalization: locale];
++  if (path)
++    {
++      NSData    *data = [NSData dataWithContentsOfFile: path];
++      id        words = nil;
++
++      if (data != nil)
++        {
++          words = [NSPropertyListSerialization propertyListWithData: data
++            options: NSPropertyListImmutable format: 0 error: 0];
++        }
++      if (![words isKindOfClass: [NSDictionary class]])
++        {
++          NS_DURING
++            words = [[NSString stringWithContentsOfFile: path]
++              propertyListFromStringsFileFormat];
++          NS_HANDLER
++            words = nil;
++          NS_ENDHANDLER
++        }
++      if ([words isKindOfClass: [NSDictionary class]])
++        {
++          return words;
++        }
++    }
+   path = [self pathForResource: @"Info-gnustep"
+                         ofType: @"plist"
+                    inDirectory: nil
+@@ -2778,12 +2817,14 @@ IF_NO_ARC(
+ 
+ - (id) objectForInfoDictionaryKey: (NSString *)key
+ {
+-  return [[self infoDictionary] objectForKey: key];
++  id    value = [[self localizedInfoDictionary] objectForKey: key];
++
++  return value ? value : [[self infoDictionary] objectForKey: key];
+ }
+ 
+ - (NSString*) developmentLocalization
+ {
+-  return nil;
++  return [[self infoDictionary] objectForKey: @"CFBundleDevelopmentRegion"];
+ }
+ 
+ - (NSArray *) localizations
 diff --git a/Source/NSData.m b/Source/NSData.m
 index 08c891c..6fb0d9d 100644
 --- a/Source/NSData.m
@@ -2794,7 +2884,7 @@ index 77f84ad..5dce813 100644
    struct passwd pw;
    struct passwd *p;
 diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
-index d07557d..629b7b3 100644
+index d07557d..d4e93e3 100644
 --- a/Source/NSPredicate.m
 +++ b/Source/NSPredicate.m
 @@ -25,6 +25,7 @@
@@ -2805,7 +2895,28 @@ index d07557d..629b7b3 100644
  #import "common.h"
  
  #define	EXPOSE_NSComparisonPredicate_IVARS	1
-@@ -288,40 +289,38 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -80,6 +81,7 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+ - (NSPredicate *) parseNot;
+ - (NSPredicate *) parseOr;
+ - (NSPredicate *) parseComparison;
++- (NSString *) parseLiteralUpTo: (unichar)quote from: (unsigned)location;
+ - (NSExpression *) parseExpression;
+ - (NSExpression *) parseFunctionalExpression;
+ - (NSExpression *) parsePowerExpression;
+@@ -156,6 +158,12 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+ @end
+ 
+ @interface GSSubqueryExpression : NSExpression
++{
++  @public
++  NSExpression	*_source;
++  NSString	*_iterator;
++  NSPredicate	*_predicate;
++}
+ @end
+ 
+ @interface GSAggregateExpression : NSExpression
+@@ -288,40 +296,38 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
                    va_arg(args, double)]];
                  break;
  
@@ -2878,7 +2989,7 @@ index d07557d..629b7b3 100644
                  break;
              }
          }
-@@ -496,6 +495,15 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -496,6 +502,15 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  - (id) initWithType: (NSCompoundPredicateType)type
        subpredicates: (NSArray *)list
  {
@@ -2894,7 +3005,7 @@ index d07557d..629b7b3 100644
    if ((self = [super init]) != nil)
      {
        _type = type;
-@@ -684,6 +692,28 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+@@ -684,6 +699,28 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
  
  @end
  
@@ -2923,7 +3034,33 @@ index d07557d..629b7b3 100644
  @implementation NSComparisonPredicate
  
  + (NSPredicate *) predicateWithLeftExpression: (NSExpression *)left
-@@ -1047,13 +1077,37 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -790,7 +827,7 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+         modi = @"ANY "; 
+         break;
+       case NSAllPredicateModifier:
+-        modi = @"ALL"; 
++        modi = @"ALL "; 
+         break;
+       default:
+         modi = @"?modifier?";
+@@ -805,13 +842,13 @@ extern void     GSPropertyListMake(id,NSDictionary*,BOOL,BOOL,unsigned,id*);
+         comp = @"<=";
+         break;
+       case NSGreaterThanPredicateOperatorType:
+-        comp = @">=";
++        comp = @">";
+         break;
+       case NSGreaterThanOrEqualToPredicateOperatorType:
+-        comp = @">";
++        comp = @">=";
+         break;
+       case NSEqualToPredicateOperatorType:
+-        comp = @"=";
++        comp = @"==";
+         break;
+       case NSNotEqualToPredicateOperatorType:
+         comp = @"!=";
+@@ -1047,13 +1084,37 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
          }
      }
  
@@ -2963,7 +3100,41 @@ index d07557d..629b7b3 100644
        case NSMatchesPredicateOperatorType:
  #if	GS_USE_ICU == 1
  	return GSICUStringMatchesRegex(leftResult, rightResult, compareOptions);
-@@ -1244,6 +1298,34 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1111,6 +1172,33 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+ 			      options: compareOptions
+ 				range: range] == NSOrderedSame ? YES : NO);
+ 	}
++      case NSBetweenPredicateOperatorType:
++	{
++	  id	low, high;
++
++	  if (![rightResult isKindOfClass: [NSArray class]]
++	    || [rightResult count] != 2)
++	    {
++	      [NSException raise: NSInvalidArgumentException
++			  format: @"BETWEEN needs an array with two values"];
++	    }
++	  low = [rightResult objectAtIndex: 0];
++	  high = [rightResult objectAtIndex: 1];
++	  if ([low isKindOfClass: [NSExpression class]])
++	    low = [low expressionValueWithObject: object context: nil];
++	  if ([high isKindOfClass: [NSExpression class]])
++	    high = [high expressionValueWithObject: object context: nil];
++	  return ([leftResult compare: low] != NSOrderedAscending
++	    && [leftResult compare: high] != NSOrderedDescending) ? YES : NO;
++	}
++      case NSContainsPredicateOperatorType:
++	{
++	  id	tmp = leftResult;
++
++	  leftResult = rightResult;
++	  rightResult = tmp;
++	}
++	/* As for IN, the other way round. */
+       case NSInPredicateOperatorType:
+ 	/* Handle special case where rightResult is a collection
+ 	 * and leftResult an element of it.
+@@ -1244,6 +1332,34 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    return evaluatedObjectExpression;
  }
  
@@ -2998,7 +3169,7 @@ index d07557d..629b7b3 100644
  + (NSExpression *) expressionForFunction: (NSString *)name
                                 arguments: (NSArray *)args
  {
-@@ -1252,7 +1334,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1252,7 +1368,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
  
    e = AUTORELEASE([[GSFunctionExpression alloc]
      initWithExpressionType: NSFunctionExpressionType]);
@@ -3007,7 +3178,7 @@ index d07557d..629b7b3 100644
    e->_selector = NSSelectorFromString(s);
    if (![e respondsToSelector: e->_selector])
      {
-@@ -1262,6 +1344,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+@@ -1262,6 +1378,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
    ASSIGN(e->_function, name);
    e->_argc = [args count];
    ASSIGN(e->_args, args);
@@ -3015,7 +3186,220 @@ index d07557d..629b7b3 100644
    if ([name isEqualToString: @"_add"]) e->_op = @"+";
    else if ([name isEqualToString: @"_sub"]) e->_op = @"-";
    else if ([name isEqualToString: @"_mul"]) e->_op = @"*";
-@@ -1981,8 +2064,20 @@ do { \
+@@ -1297,6 +1414,20 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+   return e;
+ }
+ 
+++ (NSExpression *) expressionForSubquery: (NSExpression *)expression
++		   usingIteratorVariable: (NSString *)variable
++			       predicate: (NSPredicate *)predicate
++{
++  GSSubqueryExpression *e;
++
++  e = AUTORELEASE([[GSSubqueryExpression alloc]
++    initWithExpressionType: NSSubqueryExpressionType]);
++  ASSIGN(e->_source, expression);
++  ASSIGNCOPY(e->_iterator, variable);
++  ASSIGN(e->_predicate, predicate);
++  return e;
++}
++
+ + (NSExpression *) expressionForVariable: (NSString *)string
+ {
+   GSVariableExpression *e;
+@@ -1327,7 +1458,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+ 
+   e = AUTORELEASE([[GSAggregateExpression alloc]
+     initWithExpressionType: NSAggregateExpressionType]);
+-  ASSIGN(e->_collection, [NSSet setWithArray: subExpressions]);
++  ASSIGNCOPY(e->_collection, subExpressions);
+   
+   return e;
+ }
+@@ -1480,6 +1611,12 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+   return nil;
+ }
+ 
++- (NSPredicate *) predicate
++{
++  [self subclassResponsibility: _cmd];
++  return nil;
++}
++
+ - (id) collection
+ {
+   [self subclassResponsibility: _cmd];
+@@ -1523,18 +1660,39 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+ {
+   if ([_obj isKindOfClass: [NSString class]])
+     {
+-      NSMutableString	*result = nil;
++      NSString  *text = _obj;
+ 
+-      /* Quote the result string as necessary.
++      /* Always in quotes, or it would read as a key path.
+        */
+-      GSPropertyListMake(_obj, nil, NO, YES, 2, &result);
+-      return result;
++      text = [text stringByReplacingOccurrencesOfString: @"\\"
++                                             withString: @"\\\\"];
++      text = [text stringByReplacingOccurrencesOfString: @"\""
++                                             withString: @"\\\""];
++      return [NSString stringWithFormat: @"\"%@\"", text];
+     }
+   else if ([_obj isKindOfClass: [NSDate class]])
+     {
+-      return [NSString stringWithFormat: @"CAST(%15.6f, \"NSDate\")",
++      return [NSString stringWithFormat: @"CAST(%f, \"NSDate\")",
+                        [(NSDate*)_obj timeIntervalSinceReferenceDate]];
+     }
++  else if (nil == _obj || [NSNull null] == _obj)
++    {
++      return @"nil";
++    }
++  else if ([_obj isKindOfClass: [NSArray class]]
++    || [_obj isKindOfClass: [NSSet class]])
++    {
++      NSMutableArray    *parts = [NSMutableArray array];
++
++      FOR_IN(id, element, _obj)
++        {
++          [parts addObject: [[NSExpression
++            expressionForConstantValue: element] description]];
++        }
++      END_FOR_IN(_obj);
++      return [NSString stringWithFormat: @"{%@}",
++        [parts componentsJoinedByString: @", "]];
++    }
+   return [_obj description];
+ }
+ 
+@@ -1872,6 +2030,104 @@ do { \
+ @end
+ 
+ @implementation GSSubqueryExpression
++
++- (id) collection
++{
++  return _source;
++}
++
++- (id) copyWithZone: (NSZone*)zone
++{
++  GSSubqueryExpression *copy;
++
++  copy = (GSSubqueryExpression *)[super copyWithZone: zone];
++  copy->_source = [_source copyWithZone: zone];
++  copy->_iterator = [_iterator copyWithZone: zone];
++  copy->_predicate = [_predicate copyWithZone: zone];
++  return copy;
++}
++
++- (void) dealloc
++{
++  DESTROY(_source);
++  DESTROY(_iterator);
++  DESTROY(_predicate);
++  DEALLOC
++}
++
++- (NSString *) description
++{
++  return [NSString stringWithFormat: @"SUBQUERY(%@, $%@, %@)",
++    _source, _iterator, [_predicate predicateFormat]];
++}
++
++- (id) expressionValueWithObject: (id)object
++			 context: (NSMutableDictionary *)context
++{
++  id                    source;
++  NSMutableArray        *result;
++  NSMutableDictionary   *variables;
++
++  source = [_source expressionValueWithObject: object context: context];
++  if (nil == source || [NSNull null] == source)
++    {
++      return nil;
++    }
++  if ([source isKindOfClass: [NSDictionary class]])
++    {
++      source = [source allValues];
++    }
++  if (![source respondsToSelector:
++    @selector(countByEnumeratingWithState:objects:count:)])
++    {
++      [NSException raise: NSInvalidArgumentException
++                  format: @"Can't look for elements in %@ (not a collection)",
++        source];
++    }
++  result = [NSMutableArray array];
++  variables = [NSMutableDictionary dictionary];
++  if (context != nil)
++    {
++      [variables addEntriesFromDictionary: context];
++    }
++  FOR_IN(id, element, source)
++    {
++      [variables setObject: element forKey: _iterator];
++      if ([_predicate evaluateWithObject: object
++                   substitutionVariables: variables])
++        {
++          [result addObject: element];
++        }
++    }
++  END_FOR_IN(source);
++  return result;
++}
++
++- (NSPredicate *) predicate
++{
++  return _predicate;
++}
++
++- (NSString *) variable
++{
++  return _iterator;
++}
++
++- (id) _expressionWithSubstitutionVariables: (NSDictionary *)variables
++{
++  if ([variables objectForKey: _iterator] != nil)
++    {
++      // The name means something else in here.
++      variables = AUTORELEASE([variables mutableCopy]);
++      [(NSMutableDictionary*)variables removeObjectForKey: _iterator];
++    }
++  return [NSExpression
++    expressionForSubquery:
++      [_source _expressionWithSubstitutionVariables: variables]
++    usingIteratorVariable: _iterator
++    predicate: [_predicate predicateWithSubstitutionVariables: variables]];
++}
++
+ @end
+ 
+ @implementation GSAggregateExpression
+@@ -1893,7 +2149,8 @@ do { \
+ 
+ - (NSString *) description
+ {
+-  return [NSString stringWithFormat: @"%@", _collection];
++  return [NSString stringWithFormat: @"{%@}",
++    [_collection componentsJoinedByString: @", "]];
+ }
+ 
+ - (id) collection
+@@ -1959,7 +2216,8 @@ do { \
+ 
+       return [NSString stringWithFormat: @"%@ %@ %@", a0, _op, a1];
+     }
+-  return [NSString stringWithFormat: @"%@(%@)", [self function], _args];
++  return [NSString stringWithFormat: @"%@(%@)", [self function],
++    [_args componentsJoinedByString: @", "]];
+ }
+ 
+ - (NSString *) function
+@@ -1981,8 +2239,20 @@ do { \
  
    for (i = 0; i < _argc; i++)
      {
@@ -3038,7 +3422,7 @@ index d07557d..629b7b3 100644
      }
    // apply method selector
    return [self performSelector: _selector
-@@ -2132,40 +2227,105 @@ do { \
+@@ -2132,40 +2402,105 @@ do { \
    return [NSNumber numberWithDouble: sum / count];
  }
  
@@ -3165,7 +3549,7 @@ index d07557d..629b7b3 100644
  }
  
  - (id) _eval_sum: (NSArray *)expressions
-@@ -2196,7 +2356,7 @@ do { \
+@@ -2196,7 +2531,7 @@ do { \
    return nil;
  }
  
@@ -3174,7 +3558,7 @@ index d07557d..629b7b3 100644
  
  @end
  
-@@ -2427,8 +2587,56 @@ do { \
+@@ -2427,8 +2762,56 @@ do { \
    return l;
  }
  
@@ -3231,7 +3615,154 @@ index d07557d..629b7b3 100644
    if ([self scanString: @"(" intoString: NULL])
      {
        NSPredicate *r = [self parsePredicate];
-@@ -2833,32 +3041,20 @@ do { \
+@@ -2529,7 +2912,6 @@ do { \
+   NSExpression *right;
+   NSPredicate *p;
+   BOOL negate = NO;
+-  BOOL swap = NO;
+ 
+   if ([self scanPredicateKeyword: @"ANY"])
+     {
+@@ -2601,41 +2983,11 @@ do { \
+     }
+   else if ([self scanPredicateKeyword: @"CONTAINS"])
+     {
+-      type = NSInPredicateOperatorType;
+-      swap = YES;
++      type = NSContainsPredicateOperatorType;
+     }
+   else if ([self scanPredicateKeyword: @"BETWEEN"])
+     {
+-      // Requires special handling to transfer into AND of
+-      // two normal comparison predicates
+-      NSExpression *exp = [self parseSimpleExpression];
+-      NSArray *a = (NSArray *)[exp constantValue];
+-      NSNumber *lower, *upper;
+-      NSExpression *lexp, *uexp;
+-      NSPredicate *lp, *up;
+-
+-      if (![a isKindOfClass: [NSArray class]])
+-        {
+-          [NSException raise: NSInvalidArgumentException
+-                       format: @"BETWEEN operator requires array argument"];
+-        }
+-
+-      lower = [a objectAtIndex: 0];
+-      upper = [a objectAtIndex: 1];
+-      lexp = [NSExpression expressionForConstantValue: lower];
+-      uexp = [NSExpression expressionForConstantValue: upper];
+-      lp = [NSComparisonPredicate predicateWithLeftExpression: left 
+-                                  rightExpression: lexp
+-                                  modifier: modifier 
+-                                  type: NSGreaterThanOrEqualToPredicateOperatorType 
+-                                  options: opts];
+-      up = [NSComparisonPredicate predicateWithLeftExpression: left 
+-                                  rightExpression: uexp
+-                                  modifier: modifier 
+-                                  type: NSLessThanOrEqualToPredicateOperatorType 
+-                                  options: opts];
+-      return [NSCompoundPredicate andPredicateWithSubpredicates: 
+-                                       [NSArray arrayWithObjects: lp, up, nil]];
++      type = NSBetweenPredicateOperatorType;
+     }
+   else
+     {
+@@ -2659,14 +3011,6 @@ do { \
+     }
+ 
+   right = [self parseExpression];
+-  if (swap == YES)
+-    {
+-      NSExpression      *tmp = left;
+-
+-      left = right;
+-      right = tmp;
+-    }
+-
+   p = [NSComparisonPredicate predicateWithLeftExpression: left 
+                              rightExpression: right
+                              modifier: modifier 
+@@ -2704,6 +3048,38 @@ do { \
+   return [NSExpression expressionForKeyPath: ident];
+ }
+ 
++/* The rest of a text in quotes, whose first quote is behind us
++ */
++- (NSString *) parseLiteralUpTo: (unichar)quote from: (unsigned)location
++{
++  NSString              *all = [self string];
++  NSUInteger            i = [self scanLocation];
++  NSUInteger            length = [all length];
++  NSMutableString       *text = [NSMutableString string];
++
++  for (; i < length; i++)
++    {
++      unichar   c = [all characterAtIndex: i];
++
++      if (c == quote)
++        {
++          [self setScanLocation: i + 1];
++          return AUTORELEASE([text copy]);
++        }
++      if (c == '\\' && i + 1 < length)
++        {
++          c = [all characterAtIndex: ++i];
++          if (c == 'n') c = '\n';
++          else if (c == 't') c = '\t';
++          else if (c == 'r') c = '\r';
++        }
++      [text appendString: [NSString stringWithCharacters: &c length: 1]];
++    }
++  [NSException raise: NSInvalidArgumentException
++              format: @"Unterminated quoted literal at %u", location];
++  return nil;
++}
++
+ - (NSExpression *) parseSimpleExpression
+ {
+   unsigned      location;
+@@ -2780,6 +3156,40 @@ do { \
+     {
+       return [NSExpression expressionForEvaluatedObject];
+     }
++  if ([self scanPredicateKeyword: @"SUBQUERY"])
++    {
++      NSExpression      *source;
++      NSString          *variable;
++      NSPredicate       *predicate;
++
++      if (![self scanString: @"(" intoString: NULL])
++        {
++          [NSException raise: NSInvalidArgumentException
++                      format: @"Missing ( after SUBQUERY"];
++        }
++      source = [self parseExpression];
++      if (![self scanString: @"," intoString: NULL]
++        || ![self scanString: @"$" intoString: NULL])
++        {
++          [NSException raise: NSInvalidArgumentException
++                      format: @"Missing variable in SUBQUERY"];
++        }
++      variable = [[self parseIdentifierExpression] keyPath];
++      if (![self scanString: @"," intoString: NULL])
++        {
++          [NSException raise: NSInvalidArgumentException
++                      format: @"Missing predicate in SUBQUERY"];
++        }
++      predicate = [self parsePredicate];
++      if (![self scanString: @")" intoString: NULL])
++        {
++          [NSException raise: NSInvalidArgumentException
++                      format: @"Missing ) after SUBQUERY"];
++        }
++      return [NSExpression expressionForSubquery: source
++                           usingIteratorVariable: variable
++                                       predicate: predicate];
++    }
+   if ([self scanString: @"$" intoString: NULL])
+     {
+       // variable
+@@ -2833,32 +3243,20 @@ do { \
                  return [NSExpression expressionForConstantValue:
                    [self nextArg]];
  
@@ -3278,6 +3809,65 @@ index d07557d..629b7b3 100644
                  break;
              }
          }
+@@ -2868,44 +3266,13 @@ do { \
+ 	
+   if ([self scanString: @"\"" intoString: NULL])
+     {
+-      NSCharacterSet	*skip = [self charactersToBeSkipped];
+-      NSString *str = nil;
+-
+-      [self setCharactersToBeSkipped: nil];
+-      if ([self scanUpToString: @"\"" intoString: &str] == NO)
+-	{
+-	  [self setCharactersToBeSkipped: skip];
+-          [NSException raise: NSInvalidArgumentException 
+-                      format: @"Invalid double quoted literal at %u", location];
+-	}
+-      [self setCharactersToBeSkipped: skip];
+-      if (NO == [self scanString: @"\"" intoString: NULL])
+-        {
+-          [NSException raise: NSInvalidArgumentException 
+-            format: @"Unterminated double quoted literal at %u", location];
+-        }
+-      return [NSExpression expressionForConstantValue: str];
++      return [NSExpression expressionForConstantValue:
++        [self parseLiteralUpTo: '"' from: location]];
+     }
+-	
+   if ([self scanString: @"'" intoString: NULL])
+     {
+-      NSCharacterSet	*skip = [self charactersToBeSkipped];
+-      NSString *str = nil;
+-
+-      [self setCharactersToBeSkipped: nil];
+-      if ([self scanUpToString: @"'" intoString: &str] == NO)
+-	{
+-	  [self setCharactersToBeSkipped: skip];
+-          [NSException raise: NSInvalidArgumentException 
+-                      format: @"Invalid single quoted literal at %u", location];
+-	}
+-      [self setCharactersToBeSkipped: skip];
+-      if (NO == [self scanString: @"'" intoString: NULL])
+-        {
+-          [NSException raise: NSInvalidArgumentException 
+-            format: @"Unterminated single quoted literal at %u", location];
+-        }
+-      return [NSExpression expressionForConstantValue: str];
++      return [NSExpression expressionForConstantValue:
++        [self parseLiteralUpTo: '\'' from: location]];
+     }
+ 
+   if ([self scanString: @"@" intoString: NULL])
+@@ -3007,7 +3374,8 @@ do { \
+           if (evaluatedObjectExpression != left)
+             {
+ 	      // if both are simple key expressions (identifiers)
+-	      if ([left keyPath] && [right keyPath])
++	      if ([left expressionType] == NSKeyPathExpressionType
++		&& [right expressionType] == NSKeyPathExpressionType)
+ 	        {
+                   // concatenate
+                   left = [NSExpression expressionForKeyPath:
 diff --git a/Source/NSProcessInfo.m b/Source/NSProcessInfo.m
 index ca33bdb..12d5dd8 100644
 --- a/Source/NSProcessInfo.m
