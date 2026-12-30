@@ -4,7 +4,7 @@ import Foundation
 import FoundationAdditions
 
 // As in Apple's simulator, there is no camera: apps find no device, and their sessions run empty. Asking to use the camera asks the user, or SIM_CAMERA
-// ("allow" or "deny") answers. There is no microphone either, and asking for one is declined.
+// ("allow" or "deny") answers. SIM_MICROPHONE does the same for the microphone, or names a sound file to hear there instead of silence.
 
 public enum AVAuthorizationStatus: Int, Sendable { case notDetermined, restricted, denied, authorized }
 open class AVFrameRateRange: NSObject, @unchecked Sendable {
@@ -28,19 +28,31 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   nonisolated(unsafe) private static var answers: [AVMediaType: AVAuthorizationStatus] = [:]
   override init() { super.init() }
   open class func authorizationStatus(for t: AVMediaType) -> AVAuthorizationStatus { lock.lock(); defer { lock.unlock() }; return answers[t] ?? kept(t) ?? .notDetermined }
-  private class func kept(_ t: AVMediaType) -> AVAuthorizationStatus? { t == .video && ProcessInfo.processInfo.environment["SIM_CAMERA"] == nil ? (UserDefaults.standard.object(forKey: "simulator.AVCameraAccess") as? Int).flatMap(AVAuthorizationStatus.init) : nil }
+  /// What answers for a device, and where the user's answer is kept
+  private class func names(_ t: AVMediaType) -> (setting: String, key: String, thing: String, purpose: String)? {
+    switch t {
+    case .video: ("SIM_CAMERA", "simulator.AVCameraAccess", "camera", "NSCameraUsageDescription")
+    case .audio: ("SIM_MICROPHONE", "simulator.AVMicrophoneAccess", "microphone", "NSMicrophoneUsageDescription")
+    default: nil
+    }
+  }
+  private class func fixed(_ setting: String) -> String? { ProcessInfo.processInfo.environment[setting].flatMap { $0.isEmpty ? nil : $0 } }
+  private class func kept(_ t: AVMediaType) -> AVAuthorizationStatus? {
+    guard let names = names(t), fixed(names.setting) == nil else { return nil }
+    return (UserDefaults.standard.object(forKey: names.key) as? Int).flatMap(AVAuthorizationStatus.init)
+  }
+  /// Whoever starts to listen asks too, if the app hasn't. Until the answer there is silence.
+  class func listens() { if authorizationStatus(for: .audio) == .notDetermined { requestAccess(for: .audio) { _ in } } }
   open class func requestAccess(for t: AVMediaType, completionHandler h: @escaping @Sendable (Bool) -> Void) {
-    if t == .video, authorizationStatus(for: t) == .notDetermined {
+    if let names = names(t), authorizationStatus(for: t) == .notDetermined {
       let finish: @Sendable (Bool, Bool) -> Void = { yes, keep in
-        let new: AVAuthorizationStatus = yes ? .authorized : .denied; if keep { UserDefaults.standard.set(new.rawValue, forKey: "simulator.AVCameraAccess") }
+        let new: AVAuthorizationStatus = yes ? .authorized : .denied; if keep { UserDefaults.standard.set(new.rawValue, forKey: names.key) }
         lock.lock(); answers[t] = new; lock.unlock(); DispatchQueue.global().async { h(yes) }
       }
-      if let fixed = ProcessInfo.processInfo.environment["SIM_CAMERA"] { return finish(fixed != "deny", false) }
-      return simulatorAsk(forAccessTo: "camera", purposes: ["NSCameraUsageDescription"], title: "“\(simulatorAppName)” Would Like to Access the Camera") { finish($0, true) }
+      if let fixed = fixed(names.setting) { return finish(fixed != "deny", false) }
+      return simulatorAsk(forAccessTo: names.thing, purposes: [names.purpose], title: "“\(simulatorAppName)” Would Like to Access the \(names.thing.capitalized)") { finish($0, true) }
     }
-    if t == .video { let ok = authorizationStatus(for: t) == .authorized; return DispatchQueue.global().async { h(ok) } }
-    lock.lock(); let ok = answers[t] ?? .denied == .authorized; if answers[t] == nil { answers[t] = .denied }; lock.unlock()
-    DispatchQueue.global().async { h(ok) }
+    let ok = authorizationStatus(for: t) == .authorized; DispatchQueue.global().async { h(ok) }
   }
   open class func requestAccess(for t: AVMediaType) async -> Bool { await withCheckedContinuation { c in requestAccess(for: t) { c.resume(returning: $0) } } }
   open class func `default`(for t: AVMediaType) -> AVCaptureDevice? { nil }
