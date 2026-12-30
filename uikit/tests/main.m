@@ -2349,6 +2349,12 @@ static void TestControls(void) {
   SIMHostAdvance(0);
   NEAR(CGRectGetMaxX(w.frame), 202, 1e-6); NEAR(w.frame.origin.y, 400, 1e-6);
   NEAR(w.bounds.size.width, w.intrinsicContentSize.width + 2, 1e-6);
+  // layoutIfNeeded goes up as long as the views above need layout, and leaves alone what waits beyond one that doesn't.
+  UIView *far = [UIView new], *near = [UIView new], *own = [UIView new]; [far addSubview:near]; [near addSubview:own]; [far layoutIfNeeded];
+  [far setNeedsLayout]; [own setNeedsLayout]; [own layoutIfNeeded];
+  CHECK(far.layer.needsLayout && !own.layer.needsLayout);
+  [near setNeedsLayout]; [own layoutIfNeeded];
+  CHECK(!far.layer.needsLayout && !near.layer.needsLayout);
   // A view that no constraint mentions keeps its frame, though it takes part in Auto Layout.
   UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(30, 450, 200, 60)];
   t.translatesAutoresizingMaskIntoConstraints = NO;

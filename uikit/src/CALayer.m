@@ -539,7 +539,8 @@ NSUInteger SIMLayoutStamp;
 // Lays out the subtree, starting at the topmost ancestor that needs it.
 - (void)layoutIfNeeded {
   CALayer *top = self;
-  for (CALayer *p = _superlayer; p; p = p->_superlayer) if (p->_needsLayout) top = p;
+  // Up to the first one that needs no layout. What waits further up may be in the middle of its own update.
+  for (CALayer *p = _superlayer; p && p->_needsLayout; p = p->_superlayer) top = p;
   [top simLayoutTree];
 }
 - (void)simLayoutTree {
