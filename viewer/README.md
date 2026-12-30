@@ -34,7 +34,7 @@ bin/simview --help                # every action and option
 ```
 
 With `run --background` the command returns once the app is on screen, and `simview stop` ends it. `simview help tap` lists
-the inputs of `tap`. Recordings need `ffmpeg`. They show touches as dots and cut still periods to one second.
+the inputs of `tap`. Recordings need `ffmpeg`. They show touches as dots, have the app's sound, and cut still and quiet periods to one second.
 
 `simview run` without an app waits for one started elsewhere, such as in a debugger.
 

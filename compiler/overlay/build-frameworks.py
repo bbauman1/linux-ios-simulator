@@ -26,6 +26,9 @@ def commoncrypto(crypto):
     modules('CommonCrypto'); d = f'{fw}/Sources/CommonCrypto'
     subprocess.run(['clang', '-O2', '-fPIC', '-shared', '-I', f'{fw}/modules', '-I', crypto + '/include', *(f'{d}/{f}' for f in os.listdir(d) if f.endswith('.c')), '-o',
                     f'{out}/lib/libCommonCrypto.so', '-Wl,-Bsymbolic', '-Wl,--exclude-libs,ALL', crypto + '/libCCryptoBoringSSL.a', '-lstdc++', '-lpthread'], check=True)
+def simsound():
+    modules('SimSound'); d = f'{fw}/Sources/SimSound'
+    subprocess.run([*CLANG, '-shared', '-I', f'{fw}/modules', *(f'{d}/{f}' for f in os.listdir(d)), '-o', f'{out}/lib/libSimSound.so', '-lm', '-lpthread'], check=True)
 def cryptokit():
     crypto = script('crypto'); commoncrypto(crypto)
     return ['@' + crypto + '/swift-flags', *hide(), crypto + '/libCryptoSupport.a', crypto + '/libCCryptoBoringSSL.a', '-lstdc++', *swift_files(crypto + '/CryptoKit')]
@@ -74,11 +77,11 @@ def gameplay():
     subprocess.run(['clang', '-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblocks', '-fexceptions', '-fobjc-exceptions', '-fobjc-arc', '-w', '-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-D_NATIVE_OBJC_EXCEPTIONS',
                     '-isystem', G + '/include', '-c', d + '/StateMachine.m', '-o', tmp + '/GKState.o'], check=True)
     return ['-import-underlying-module', tmp + '/GKState.o']
-def midi(): modules('CoreMIDITypes'); return []
+def coremidi(): modules('CoreMIDITypes'); return []
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'simd': simd, 'Metal': metal,
-           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'CoreMIDI': midi, 'GameplayKit': gameplay, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'), 'Accelerate': sameas('Accelerate'),
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
+           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'), 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
 
@@ -92,7 +95,7 @@ needs = {n: imports(n) for n in names}
 if not only: shutil.rmtree(tmp, ignore_errors=True)
 os.makedirs(tmp, exist_ok=True)
 if not only:   # C libraries that Swift code imports by name
-    modules('SQLite3', 'zlib')
+    modules('SQLite3', 'zlib'); simsound()
     if os.path.isdir('/usr/include/libxml2/libxml'):
         modules('libxml'); shutil.copytree('/usr/include/libxml2/libxml', f'{inc}/libxml', dirs_exist_ok=True)
 

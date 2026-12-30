@@ -1,6 +1,7 @@
 import Foundation
+internal import SimSound
 
-// A player with a clock of its own that shows real frames in its layers. It makes no sound.
+// A player with a clock of its own. It shows frames in its layers and plays the sound that belongs to them.
 
 open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   public enum Status: Int, Sendable { case unknown, readyToPlay, failed }
@@ -106,7 +107,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   public override init() { super.init() }
   public init(playerItem: AVPlayerItem?) { super.init(); currentItem = playerItem; attach(nil) }
   public convenience init(url: URL) { self.init(playerItem: AVPlayerItem(url: url)) }
-  deinit { frames?.stop(); let c = clock; if Thread.isMainThread { c?.stop() } else { DispatchQueue.main.async { c?.stop() } } }
+  deinit { simsound_player_close(sound); frames?.stop(); let c = clock; if Thread.isMainThread { c?.stop() } else { DispatchQueue.main.async { c?.stop() } } }
 
   open var status: Status { currentItem?.status == .failed ? .failed : .readyToPlay }
   open var error: (any Error)? { currentItem?.error }
@@ -114,8 +115,8 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   open var rate: Float { get { wanted } set { guard newValue != wanted else { return }; wanted = newValue; update(); NotificationCenter.default.post(name: Self.rateDidChangeNotification, object: self) } }
   open var timeControlStatus: TimeControlStatus { wanted == 0 ? .paused : currentItem?.status == .readyToPlay ? .playing : .waitingToPlayAtSpecifiedRate }
   open var reasonForWaitingToPlay: WaitingReason? { timeControlStatus != .waitingToPlayAtSpecifiedRate ? nil : currentItem == nil ? .noItemToPlay : .toMinimizeStalls }
-  open var volume: Float = 1 { didSet { changed() } }
-  open var isMuted = false { didSet { changed() } }
+  open var volume: Float = 1 { didSet { mix(); changed() } }
+  open var isMuted = false { didSet { mix(); changed() } }
   open var actionAtItemEnd = ActionAtItemEnd.pause
   open var automaticallyWaitsToMinimizeStalling = true, allowsExternalPlayback = true, usesExternalPlaybackWhileExternalScreenIsActive = false, preventsDisplaySleepDuringVideoPlayback = true, appliesMediaSelectionCriteriaAutomatically = true
   open var audiovisualBackgroundPlaybackPolicy = AVPlayerAudiovisualBackgroundPlaybackPolicy.automatic
@@ -155,6 +156,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
     currentItem?.owner = self
     currentItem?.prepare()
     last = nil; frames?.stop(); frames = nil; framesFor = nil
+    simsound_player_close(sound); sound = nil; soundFor = nil
     update()
   }
   override func changed() {
@@ -169,7 +171,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
       changed()
       let runs = timeControlStatus == .playing
       if runs { if clock == nil { clock = _Clock(self) } } else { clock?.stop(); clock = nil; last = nil }
-      if !runs { draw() }
+      if runs { sing() } else { simsound_player_pause(sound); soundFor = nil; draw() }
     }
   }
   /// After a seek: the new place shows and is reported, also while paused.
@@ -180,7 +182,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
     last = now
     item.at = max(0, item.at + step * Double(wanted))
     let ended = item.end.map { item.at >= $0 } ?? false
-    if ended { item.at = item.end! }
+    if ended { item.at = item.end!; simsound_player_pause(sound) } else { sing() }
     draw(); tell()
     guard ended, wanted > 0, !item.ended else { if !ended { item.ended = false }; return }
     item.ended = true
@@ -200,6 +202,22 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
       let call = _Sent(w.call)
       if let q = w.queue, q !== DispatchQueue.main { q.async { call.value(time) } } else { w.call(time) }
     }
+  }
+
+  // MARK: Sound
+
+  private var sound: OpaquePointer?, soundFor: (jumps: Int, rate: Float)?
+  private func mix() { if sound != nil { simsound_player_set_volume(sound, isMuted ? 0 : volume, 0, 0) } }
+  /// Starts the sound at the picture's place, or keeps it there. Backwards there is none.
+  private func sing() {
+    guard let item = currentItem, item.status == .readyToPlay, item.asset.info?.tracks.contains(where: { $0.kind == .audio }) == true else { return }
+    if sound == nil {
+      guard let url = item.asset.source.location() else { return }
+      sound = simsound_player_open(url.isFileURL ? url.path : url.absoluteString); mix()
+    }
+    if soundFor?.jumps == item.jumps, soundFor?.rate == wanted { return simsound_player_follow(sound, item.at) }
+    soundFor = (item.jumps, wanted)
+    if wanted > 0 { simsound_player_play(sound, item.at, Double(wanted), 0) } else { simsound_player_pause(sound) }
   }
 
   // MARK: Pictures

@@ -121,7 +121,9 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 
 - These compile and change nothing: pointer and hover effects,
   `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
-  accessibility actions, focus and hints (`Modifiers/Accessibility.swift`).
+  accessibility actions, focus, hints, headings, rotors and custom content (`Modifiers/Accessibility.swift`, `AccessibilityRotors.swift`), and `writingDirection`.
+- `focusedObject` and `focusedValue` always read nil. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
+- `ConcentricRectangle` follows shapes that the app names with `containerShape`. The screen's own round corners, sheets and glass don't count. `listSectionMargins` was written from Apple's documentation, not measured.
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
   (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
 - An app with several windows opens the first one.
@@ -161,6 +163,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - `reorderable` and `reorderContainer` (iOS 27) move items by dragging, also between collections. The item takes the place of the one under the finger when it is let go;
   nothing makes room before that, and an empty collection takes no items yet.
 - `TextEditor` edits an `AttributedString` with an `AttributedTextSelection`. Formatting definitions, and the menu for bold and italic, are missing.
+- The start screen of apps for documents (`DocumentGroup`) is a guess, shows only the app's own folder, and has no renaming or undo. `DocumentGroup` for SwiftData is missing.
 - A form with the columns style doesn't line up its titles, a cross fade between screens is drawn as the usual push, and `inlineLarge` titles as large ones. Behaviors of an app's own for the end of a scroll
   get a speed worked out from the distance. Pencils, find in text, background tasks and the order in which symbols draw their values are accepted without effect.
 - A context menu can show a preview of its own. An index at the side of a list isn't drawn (`sectionIndexLabel` does nothing).

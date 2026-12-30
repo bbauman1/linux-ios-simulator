@@ -35,6 +35,9 @@ import SwiftUI
             case "spacing-inside": SpacingInsidePage()
             case "image-paint": ImagePaintPage()
             case "text-renderer": TextRendererPage()
+            case "sliders": SlidersPage()
+            case "section-margins": SectionMarginsPage()
+            case "concentric": ConcentricPage()
             default: WrapPage()
             }
         }
@@ -753,5 +756,64 @@ struct TextRendererPage: View {
             Text("Big \(Text("letters").customAttribute(MarkedText()))").font(.largeTitle).textRenderer(BoxRenderer(part: .letters)).border(.gray)
         }
         .frame(width: 260)
+    }
+}
+
+/// Where ticks go, how they look, and what a step alone draws.
+struct SlidersPage: View {
+    @State private var a = 0.3
+    @State private var b = 0.5
+    @State private var c = 0.75
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text("Plain")
+            Slider(value: $a)
+            Text("Step of a quarter")
+            Slider(value: $b, in: 0...1, step: 0.25)
+            if #available(iOS 26, *) {
+                Text("Three ticks")
+                Slider(value: $a, in: 0...1) { Text("Level") } ticks: { SliderTick(0.0); SliderTick(0.5); SliderTick(1.0) }
+                Text("Ticks with names")
+                Slider(value: $c, in: 0...1, step: 0.25) { Text("Level") } tick: { value in SliderTick(value) { Text("\(Int(value * 100))") } }
+                Text("Filled from the middle")
+                Slider(value: $c, in: 0...1, neutralValue: 0.5) { Text("Level") } currentValueLabel: { Text("Now") }
+                Text("Limited to 0.2 ... 0.6")
+                Slider(value: $a, in: 0...1, enabledBounds: 0.2...0.6) { Text("Level") } currentValueLabel: { Text("Now") }
+                Text("Without a thumb")
+                Slider(value: $c).sliderThumbVisibility(.hidden)
+            }
+        }
+        .padding()
+    }
+}
+struct SectionMarginsPage: View {
+    var body: some View {
+        if #available(iOS 26, *) {
+            List {
+                Section("Usual") { Text("Row") }
+                Section("No sides") { Text("Row") }.listSectionMargins(.horizontal, 0)
+                Section("Wide sides") { Text("Row") }.listSectionMargins(.horizontal, 60)
+                Section("Top 0") { Text("Row") }.listSectionMargins(.top, 0)
+                Section { Text("Row") } header: { Text("Bottom 40") } footer: { Text("Footer") }.listSectionMargins(.bottom, 40)
+                Section { Text("Row") } header: { Text("All 30") } footer: { Text("Footer") }.listSectionMargins(.all, 30)
+                Section("Last") { Text("Row") }
+            }
+        }
+    }
+}
+struct ConcentricPage: View {
+    var body: some View {
+        if #available(iOS 26, *) {
+            VStack(spacing: 16) {
+                ConcentricRectangle().fill(.orange).padding(12).frame(height: 120).background(.blue).containerShape(.rect(cornerRadius: 40)).clipShape(.rect(cornerRadius: 40))
+                VStack { ConcentricRectangle().fill(.orange).frame(width: 120, height: 60); Spacer() }.frame(maxWidth: .infinity, alignment: .leading).padding(12).frame(height: 120).background(.blue).containerShape(.rect(cornerRadius: 40)).clipShape(.rect(cornerRadius: 40))
+                VStack { ConcentricRectangle(corners: .concentric(minimum: 12)).fill(.orange).frame(width: 120, height: 60); Spacer() }.frame(maxWidth: .infinity, alignment: .leading).padding(12).frame(height: 120).background(.blue).containerShape(.rect(cornerRadius: 40)).clipShape(.rect(cornerRadius: 40))
+                VStack { ConcentricRectangle(corners: .concentric, isUniform: true).fill(.orange).frame(width: 120, height: 60); Spacer() }.frame(maxWidth: .infinity, alignment: .leading).padding(12).frame(height: 120).background(.blue).containerShape(.rect(cornerRadius: 40)).clipShape(.rect(cornerRadius: 40))
+                Spacer()
+                ConcentricRectangle().fill(.green).frame(height: 160)
+            }
+            .padding(16)
+            .ignoresSafeArea(edges: .bottom)
+        }
     }
 }

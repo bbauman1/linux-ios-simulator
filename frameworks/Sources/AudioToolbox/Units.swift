@@ -2,9 +2,10 @@ import CoreAudioTypes
 import CoreFoundation
 import Dispatch
 import Foundation
+internal import SimSound
 
 // Audio units, versions 2: outputs, mixers, the converter, a low-pass and a high-pass filter and the file player work. Other effects let sound pass
-// unchanged, and instruments are silent. An output asks for sound at the pace of a real one and drops it.
+// unchanged, and instruments are silent. An output plays what it gets.
 
 public typealias AudioUnit = OpaquePointer
 public typealias AudioComponent = OpaquePointer
@@ -165,31 +166,47 @@ private final class Unit: @unchecked Sendable {
       done += many; playing += many
     }
   }
-  /// The loop of an output that is running.
-  func run() {
-    let rate = max(format(kAudioUnitScope_Input, 0).mSampleRate, 8000), frames = min(most, UInt32(rate * 0.01)); var due = DispatchTime.now(), at = AudioTimeStamp(); at.mFlags = [.sampleTimeValid, .hostTimeValid]; at.mRateScalar = 1
-    while running {
-      var flags = AudioUnitRenderActionFlags(); at.mHostTime = DispatchTime.now().uptimeNanoseconds
-      if takesInput, let call = inputCall { _ = call.inputProc?(call.inputProcRefCon ?? UnsafeMutableRawPointer(bitPattern: 8)!, &flags, &at, 1, frames, nil) }
-      if gives, case let source = sources[0] ?? .none { if case .none = source {} else { let about = format(kAudioUnitScope_Input, 0); buffers(about, Int(frames)) { _ = render(&flags, &at, 0, frames, $0.unsafeMutablePointer) } } }
-      at.mSampleTime += Double(frames); due = due + .nanoseconds(Int(Double(frames) / rate * 1e9)); let now = DispatchTime.now(); if due > now { usleep(UInt32((due.uptimeNanoseconds - now.uptimeNanoseconds) / 1000)) } else { due = now }
-    }
+  /// The mixer asks an output that is running for sound, 10 ms at a time.
+  private var voice: OpaquePointer?, time = AudioTimeStamp()
+  func start() {
+    let rate = max(format(kAudioUnitScope_Input, 0).mSampleRate, 8000); time.mSampleTime = 0; time.mFlags = [.sampleTimeValid, .hostTimeValid]; time.mRateScalar = 1
+    let new = simsound_voice_start_with_rate({ context, out, frames, now in Unmanaged<Unit>.fromOpaque(context!).takeUnretainedValue().ask(out!, frames, UInt64(now)) }, Unmanaged.passRetained(self).toOpaque(), rate, min(most, UInt32(rate * 0.01)))
+    lock.withLock { voice = new }
+  }
+  /// Called without the lock, which the mixer may be waiting for.
+  func stop() {
+    running = false
+    guard let old = lock.withLock({ defer { voice = nil }; return voice }) else { return }
+    simsound_voice_stop(old); Unmanaged.passUnretained(self).release()
+  }
+  private func ask(_ out: UnsafeMutablePointer<Float>, _ frames: UInt32, _ now: UInt64) {
+    guard running else { return }
+    var flags = AudioUnitRenderActionFlags(); time.mHostTime = now
+    if takesInput, let call = inputCall { _ = call.inputProc?(call.inputProcRefCon ?? UnsafeMutableRawPointer(bitPattern: 8)!, &flags, &time, 1, frames, nil) }
+    if gives, case let source = sources[0] ?? .none { if case .none = source {} else {
+      let about = format(kAudioUnitScope_Input, 0)
+      buffers(about, Int(frames)) { list in
+        guard render(&flags, &time, 0, frames, list.unsafeMutablePointer) == noErr, let sound = Channels(about, list) else { return }
+        let right = sound.starts.count > 1 ? 1 : 0; for i in 0..<Int(frames) { out[i * 2] = Float(sound.read(0, i)); out[i * 2 + 1] = Float(sound.read(right, i)) }
+      }
+    } }
+    time.mSampleTime += Double(frames)
   }
 }
 public func AudioComponentInstanceNew(_ component: AudioComponent, _ out: UnsafeMutablePointer<AudioComponentInstance?>) -> OSStatus { out.pointee = OpaquePointer(Unmanaged.passRetained(Unit(Component.of(component))).toOpaque()); return noErr }
 public func AudioComponentInstantiate(_ component: AudioComponent, _ options: AudioComponentInstantiationOptions, _ done: @escaping (AudioComponentInstance?, OSStatus) -> Void) { var made: AudioComponentInstance?; let status = AudioComponentInstanceNew(component, &made); nonisolated(unsafe) let done = done, one = made; DispatchQueue.global().async { done(one, status) } }
-@discardableResult public func AudioComponentInstanceDispose(_ unit: AudioComponentInstance) -> OSStatus { Unit.of(unit).running = false; Unmanaged<Unit>.fromOpaque(UnsafeRawPointer(unit)).release(); return noErr }
+@discardableResult public func AudioComponentInstanceDispose(_ unit: AudioComponentInstance) -> OSStatus { Unit.of(unit).stop(); Unmanaged<Unit>.fromOpaque(UnsafeRawPointer(unit)).release(); return noErr }
 public func AudioComponentInstanceGetComponent(_ unit: AudioComponentInstance) -> AudioComponent? { Unit.of(unit).component.id }
 @discardableResult public func AudioUnitInitialize(_ unit: AudioUnit) -> OSStatus { Unit.of(unit).ready = true; return noErr }
-@discardableResult public func AudioUnitUninitialize(_ unit: AudioUnit) -> OSStatus { let one = Unit.of(unit); one.running = false; one.ready = false; return noErr }
+@discardableResult public func AudioUnitUninitialize(_ unit: AudioUnit) -> OSStatus { let one = Unit.of(unit); one.stop(); one.ready = false; return noErr }
 @discardableResult public func AudioUnitReset(_ unit: AudioUnit, _ scope: AudioUnitScope, _ element: AudioUnitElement) -> OSStatus { let one = Unit.of(unit); one.lock.withLock { one.converters = [:]; one.memory = []; one.regions = []; one.playing = 0; one.begun = false }; return noErr }
 public func AudioUnitRender(_ unit: AudioUnit, _ flags: UnsafeMutablePointer<AudioUnitRenderActionFlags>?, _ at: UnsafePointer<AudioTimeStamp>, _ bus: UInt32, _ frames: UInt32, _ out: UnsafeMutablePointer<AudioBufferList>) -> OSStatus { var own = flags?.pointee ?? []; let status = Unit.of(unit).render(&own, at, bus, frames, out); flags?.pointee = own; return status }
 /// Core Audio asks for a time that starts at zero.
 @discardableResult public func AudioOutputUnitStart(_ unit: AudioUnit) -> OSStatus {
   let one = Unit.of(unit); guard one.component.about.componentType == kAudioUnitType_Output, one.kind != kAudioUnitSubType_GenericOutput else { return kAudioUnitErr_InvalidProperty }; guard one.ready else { return kAudioUnitErr_Uninitialized }; guard !one.running else { return noErr }
-  one.running = true; Thread.detachNewThread { one.run() }; one.changed(kAudioOutputUnitProperty_IsRunning, 0, 0); return noErr
+  one.running = true; one.start(); one.changed(kAudioOutputUnitProperty_IsRunning, 0, 0); return noErr
 }
-@discardableResult public func AudioOutputUnitStop(_ unit: AudioUnit) -> OSStatus { let one = Unit.of(unit); guard one.running else { return noErr }; one.running = false; one.lock.withLock {}; one.changed(kAudioOutputUnitProperty_IsRunning, 0, 0); return noErr }
+@discardableResult public func AudioOutputUnitStop(_ unit: AudioUnit) -> OSStatus { let one = Unit.of(unit); guard one.running else { return noErr }; one.stop(); one.changed(kAudioOutputUnitProperty_IsRunning, 0, 0); return noErr }
 
 public func AudioUnitSetProperty(_ unit: AudioUnit, _ property: AudioUnitPropertyID, _ scope: AudioUnitScope, _ element: AudioUnitElement, _ data: UnsafeRawPointer?, _ size: UInt32) -> OSStatus {
   let one = Unit.of(unit), key = Unit.Key(id: 0, scope: scope, element: element); one.lock.lock(); defer { one.lock.unlock() }

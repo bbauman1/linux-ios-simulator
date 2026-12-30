@@ -1,11 +1,182 @@
 import Foundation
-#if canImport(FoundationNetworking)
 import FoundationNetworking
-#endif
 
-// Web sockets for URLSessionWebSocketTask: RFC 6455, over the Network module's TCP and TLS. That library is only loaded by the first
-// task. Used in two places: WebSocketFixes.swift puts it into Linux Foundation's task, and compiler/overlay/Foundation/WebSocketTask.swift
-// is the task for the compiler that knows Objective-C.
+// Linux Foundation has URLSessionWebSocketTask, but its libcurl is built without web sockets, so every task ended with
+// "unsupported URL". The task's methods are replaced here (see MethodFixes.swift) and speak RFC 6455 themselves, over the
+// Network module's TCP and TLS. That library is only loaded by the first task.
+
+private typealias Task = URLSessionWebSocketTask
+
+#if !SIM_OBJC_RUNTIME
+private struct FieldInfo { var name: UnsafePointer<CChar>?, release: (@convention(c) (UnsafePointer<CChar>?) -> Void)?, isStrong = false, isVar = false }
+@_silgen_name("swift_reflectionMirror_recursiveCount") private func fieldCount(_: Any.Type) -> Int
+@_silgen_name("swift_reflectionMirror_recursiveChildMetadata") private func fieldType(_: Any.Type, index: Int, fieldMetadata: UnsafeMutablePointer<FieldInfo>) -> Any.Type
+@_silgen_name("swift_reflectionMirror_recursiveChildOffset") private func fieldOffset(_: Any.Type, index: Int) -> Int
+/// Where the task keeps its properties. Foundation's setters for them are private, and left out of its library, so the values
+/// are stored in place. Mirror finds properties the same way.
+private let fields: [String: (type: Any.Type, offset: Int)] = {
+  var all: [String: (Any.Type, Int)] = [:]
+  for i in 0..<fieldCount(URLSessionWebSocketTask.self) {
+    var info = FieldInfo()
+    let type = fieldType(URLSessionWebSocketTask.self, index: i, fieldMetadata: &info)
+    if let name = info.name { all[String(cString: name)] = (type, fieldOffset(URLSessionWebSocketTask.self, index: i)) }
+    info.release?(info.name)
+  }
+  return all
+}()
+extension URLSessionWebSocketTask {
+  private func place<T>(_ name: String, _ type: T.Type) -> UnsafeMutablePointer<T>? {
+    guard let field = fields[name], field.type == type else { return nil }
+    return (Unmanaged.passUnretained(self).toOpaque() + field.offset).assumingMemoryBound(to: type)
+  }
+  fileprivate func store<T>(_ name: String, _ value: T) {
+    guard let place = place(name, T.self) else { return }
+    if name.hasPrefix("_"), let queue = self.place("syncQ", DispatchQueue.self)?.pointee { queue.sync { place.pointee = value } } else { place.pointee = value }
+  }
+  fileprivate var itsQueue: DispatchQueue { place("workQueue", DispatchQueue.self)!.pointee }
+  /// Foundation doesn't use this property when its methods are replaced. Here it says that the task has nothing more to do,
+  /// because `state` only changes later, on the delegate's queue. Guarded by the lock in Socket.
+  fileprivate var isOver: Bool { get { place("handshakeCompleted", Bool.self)?.pointee ?? false } set { store("handshakeCompleted", newValue) } }
+  /// What sending and receiving end with once the task is over
+  fileprivate var errorAfterwards: Error { if let error, (error as? URLError)?.code != .networkConnectionLost { error } else { Socket.notConnected } }
+  /// Foundation's type for this isn't public. Its first word is the object.
+  fileprivate var itsSession: URLSession? {
+    guard let field = fields["session"] else { return nil }
+    return (Unmanaged.passUnretained(self).toOpaque() + field.offset).load(as: AnyObject?.self) as? URLSession
+  }
+  @_silgen_name("tapsim_ws_resume") public func _socketResume() { Socket.of(self)?.resume() }
+  @_silgen_name("tapsim_ws_cancel") public func _socketCancel() { Socket.of(self)?.cancel() }
+  @_silgen_name("tapsim_ws_close") public func _socketClose(with code: CloseCode, reason: Data?) { Socket.of(self)?.close(code, reason) }
+  @_silgen_name("tapsim_ws_send") public func _socketSend(_ message: Message, completionHandler: @Sendable @escaping (Error?) -> Void) {
+    guard let socket = Socket.of(self) else { return completionHandler(errorAfterwards) }
+    socket.send(message, completionHandler)
+  }
+  @_silgen_name("tapsim_ws_receive") public func _socketReceive(completionHandler: @Sendable @escaping (Result<Message, Error>) -> Void) {
+    guard let socket = Socket.of(self) else { return completionHandler(.failure(errorAfterwards)) }
+    socket.receive(completionHandler)
+  }
+  @_silgen_name("tapsim_ws_ping") public func _socketPing(pongReceiveHandler: @Sendable @escaping (Error?) -> Void) {
+    guard let socket = Socket.of(self) else { return pongReceiveHandler(errorAfterwards) }
+    socket.ping(pongReceiveHandler)
+  }
+  // Foundation's own async versions call its handler versions directly, not through the method table.
+  @_silgen_name("tapsim_ws_send_async") public func _socketSend(_ message: Message) async throws {
+    try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in _socketSend(message) { if let e = $0 { c.resume(throwing: e) } else { c.resume() } } }
+  }
+  @_silgen_name("tapsim_ws_receive_async") public func _socketReceive() async throws -> Message {
+    try await withCheckedThrowingContinuation { c in _socketReceive { c.resume(with: $0) } }
+  }
+  @_silgen_name("tapsim_ws_ping_async") public func _socketPing() async throws {
+    try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in _socketPing { if let e = $0 { c.resume(throwing: e) } else { c.resume() } } }
+  }
+}
+let socketMethods: [(type: AnyClass, old: String, new: String)] = {
+  let task = "$s20FoundationNetworking23URLSessionWebSocketTaskC"
+  return [
+    ("6resumeyyF", "resume"), ("6cancelyyF", "cancel"), ("6cancel4with6reasonyAC9CloseCodeO_0A10Essentials4DataVSgtF", "close"),
+    ("4send_17completionHandleryAC7MessageO_ys5Error_pSgYbctF", "send"), ("7receive17completionHandleryys6ResultOyAC7MessageOs5Error_pGYbc_tF", "receive"),
+    ("8sendPing18pongReceiveHandleryys5Error_pSgYbc_tF", "ping"), ("4sendyyAC7MessageOYaKFTu", "send_asyncTu"),
+    ("7receiveAC7MessageOyYaKFTu", "receive_asyncTu"), ("8sendPingyyYaKFTu", "ping_asyncTu"),
+  ].map { (URLSessionWebSocketTask.self, task + $0.0, "tapsim_ws_" + $0.1) }
+}()
+extension URLSessionWebSocketTask {
+  /// Foundation's own way to call the delegate and to let go of the task. It has to happen on Foundation's queue, where
+  /// the session also adds a new task to its list.
+  private func report(_ body: (URLProtocolClient, URLProtocol) -> Void) {
+    itsQueue.sync { let p = URLProtocol(task: self, cachedResponse: nil, client: nil); if let client = p.client { body(client, p) } }
+  }
+  fileprivate func tellOpened(_ response: HTTPURLResponse) { report { $0.urlProtocol($1, didReceive: response, cacheStoragePolicy: .notAllowed) } }  // calls didOpenWithProtocol
+  /// Calls didCloseWith and didCompleteWithError.
+  fileprivate func tellEnded(_ error: Error?) { report { if let error { $0.urlProtocol($1, didFailWithError: error) } else { $0.urlProtocolDidFinishLoading($1) } } }
+}
+private let networkLibrary = "libNetwork.so"
+#else
+// GNUstep has no such task, so this is the whole of it.
+@objc public protocol URLSessionWebSocketDelegate: URLSessionTaskDelegate {
+  @objc(URLSession:webSocketTask:didOpenWithProtocol:) optional func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?)
+  @objc(URLSession:webSocketTask:didCloseWithCode:reason:) optional func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?)
+}
+open class URLSessionWebSocketTask: URLSessionTask, @unchecked Sendable {
+  @objc(NSURLSessionWebSocketCloseCode) public enum CloseCode: Int, Sendable {
+    case invalid = 0, normalClosure = 1000, goingAway, protocolError, unsupportedData, noStatusReceived = 1005, abnormalClosure, invalidFramePayloadData
+    case policyViolation, messageTooBig, mandatoryExtensionMissing, internalServerError, tlsHandshakeFailure = 1015
+  }
+  public enum Message: Sendable { case data(Data), string(String) }
+
+  private let lock = NSRecursiveLock()
+  private var values: [String: Any] = [:]
+  private var request: URLRequest?, number = 0, limit = 1 << 20, over = false
+  fileprivate var itsSession: URLSession?
+  private func value<T>(_ name: String) -> T? { lock.lock(); defer { lock.unlock() }; return values[name] as? T }
+  fileprivate func store(_ name: String, _ value: Any?) { lock.lock(); values[name] = value; lock.unlock() }
+  fileprivate var isOver: Bool { get { lock.lock(); defer { lock.unlock() }; return over } set { lock.lock(); over = newValue; lock.unlock() } }
+  fileprivate var errorAfterwards: Error { if let error, (error as? URLError)?.code != .networkConnectionLost { error } else { Socket.notConnected } }
+
+  fileprivate convenience init(_ request: URLRequest, _ session: URLSession) {
+    self.init()
+    self.request = request; itsSession = session; number = Int(session._addForeignTask(self))
+  }
+  open override var taskIdentifier: Int { number }
+  open override var originalRequest: URLRequest? { request }
+  open override var currentRequest: URLRequest? { request }
+  open override var state: URLSessionTask.State { value("_state") ?? .suspended }
+  open override var response: URLResponse? { value("_response") }
+  open override var error: Error? { value("error") }
+  open var closeCode: CloseCode { value("closeCode") ?? .invalid }
+  open var closeReason: Data? { value("closeReason") }
+  open var maximumMessageSize: Int { get { lock.lock(); defer { lock.unlock() }; return limit } set { lock.lock(); limit = newValue; lock.unlock() } }
+
+  open override func resume() { Socket.of(self)?.resume() }
+  open override func suspend() {}
+  open override func cancel() { Socket.of(self)?.cancel() }
+  open func cancel(with closeCode: CloseCode, reason: Data?) { Socket.of(self)?.close(closeCode, reason) }
+  open func send(_ message: Message, completionHandler: @escaping @Sendable (Error?) -> Void) {
+    guard let socket = Socket.of(self) else { return completionHandler(errorAfterwards) }
+    socket.send(message, completionHandler)
+  }
+  open func receive(completionHandler: @escaping @Sendable (Result<Message, Error>) -> Void) {
+    guard let socket = Socket.of(self) else { return completionHandler(.failure(errorAfterwards)) }
+    socket.receive(completionHandler)
+  }
+  open func sendPing(pongReceiveHandler: @escaping @Sendable (Error?) -> Void) {
+    guard let socket = Socket.of(self) else { return pongReceiveHandler(errorAfterwards) }
+    socket.ping(pongReceiveHandler)
+  }
+  public func send(_ message: Message) async throws {
+    try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in send(message) { if let e = $0 { c.resume(throwing: e) } else { c.resume() } } }
+  }
+  public func receive() async throws -> Message { try await withCheckedThrowingContinuation { c in receive { c.resume(with: $0) } } }
+  public func sendPing() async throws {
+    try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in sendPing { if let e = $0 { c.resume(throwing: e) } else { c.resume() } } }
+  }
+
+  private var listener: (any URLSessionWebSocketDelegate)? { delegate as? any URLSessionWebSocketDelegate ?? itsSession?.delegate as? any URLSessionWebSocketDelegate }
+  fileprivate func tellOpened(_ response: HTTPURLResponse) {
+    store("_response", response)
+    let name: String? = value("protocolPicked")
+    itsSession?.delegateQueue.addOperation { [self] in if let session = itsSession { listener?.urlSession?(session, webSocketTask: self, didOpenWithProtocol: name) } }
+  }
+  fileprivate func tellEnded(_ error: Error?) {
+    store("_state", URLSessionTask.State.completed)
+    itsSession?.delegateQueue.addOperation { [self] in
+      guard let session = itsSession else { return }
+      if error == nil { listener?.urlSession?(session, webSocketTask: self, didCloseWith: closeCode, reason: closeReason) }
+      (delegate ?? session.delegate as? any URLSessionTaskDelegate)?.urlSession?(session, task: self, didCompleteWithError: error)
+      session._dropForeignTask(self)
+    }
+  }
+}
+extension URLSession {
+  public func webSocketTask(with request: URLRequest) -> URLSessionWebSocketTask { URLSessionWebSocketTask(request, self) }
+  public func webSocketTask(with url: URL) -> URLSessionWebSocketTask { webSocketTask(with: URLRequest(url: url)) }
+  public func webSocketTask(with url: URL, protocols: [String]) -> URLSessionWebSocketTask {
+    var request = URLRequest(url: url)
+    if !protocols.isEmpty { request.setValue(protocols.joined(separator: ", "), forHTTPHeaderField: "Sec-WebSocket-Protocol") }
+    return webSocketTask(with: request)
+  }
+}
+private let networkLibrary = "libswiftNetwork.so"
+#endif
 
 private typealias PipeHandler = @convention(c) (UnsafeMutableRawPointer, Int32, UnsafeRawPointer?, Int, Int32) -> Void
 /// Pipe.swift in the Network module, which lies next to this library.
@@ -14,7 +185,7 @@ private struct Pipes: @unchecked Sendable {
   let send: @convention(c) (UnsafeMutableRawPointer, UnsafeRawPointer, Int) -> Void
   let close: @convention(c) (UnsafeMutableRawPointer) -> Void
   static let shared: Pipes? = {
-    guard let library = dlopen("libNetwork.so", RTLD_NOW) ?? dlopen("libswiftNetwork.so", RTLD_NOW), let open = dlsym(library, "tapsim_pipe_open"), let send = dlsym(library, "tapsim_pipe_send"), let close = dlsym(library, "tapsim_pipe_close") else { return nil }
+    guard let library = dlopen(networkLibrary, RTLD_NOW), let open = dlsym(library, "tapsim_pipe_open"), let send = dlsym(library, "tapsim_pipe_send"), let close = dlsym(library, "tapsim_pipe_close") else { return nil }
     return Pipes(open: unsafeBitCast(open, to: (@convention(c) (UnsafePointer<CChar>, UInt16, Int32, UnsafePointer<CChar>?, UInt16, UnsafePointer<CChar>?, UnsafeMutableRawPointer, PipeHandler) -> UnsafeMutableRawPointer).self),
                  send: unsafeBitCast(send, to: (@convention(c) (UnsafeMutableRawPointer, UnsafeRawPointer, Int) -> Void).self),
                  close: unsafeBitCast(close, to: (@convention(c) (UnsafeMutableRawPointer) -> Void).self))
@@ -22,8 +193,7 @@ private struct Pipes: @unchecked Sendable {
 }
 
 /// What one task does. Everything but `of` happens on `work`.
-final class Socket: @unchecked Sendable {
-  typealias Task = URLSessionWebSocketTask
+private final class Socket: @unchecked Sendable {
   static let notConnected = NSError(domain: NSPOSIXErrorDomain, code: 57, userInfo: [NSLocalizedDescriptionKey: "Socket is not connected"])  // Apple's number for ENOTCONN, which apps compare with
   private static let tooLong = NSError(domain: NSPOSIXErrorDomain, code: 40, userInfo: [NSLocalizedDescriptionKey: "Message too long"])
   private static let lock = NSLock()
@@ -98,7 +268,7 @@ final class Socket: @unchecked Sendable {
   private func connect() {
     guard let request = task.originalRequest, let url = request.url, let host = url.host, !host.isEmpty, let scheme = url.scheme?.lowercased(), ["ws", "wss", "http", "https"].contains(scheme),
           (1...65535).contains(url.port ?? 80) else { return finish(urlError(.unsupportedURL)) }
-    guard let pipes = Pipes.shared else { return finish(urlError(.unsupportedURL, "Web sockets need the Network module's library, libNetwork.so, next to libFoundationAdditions.so")) }
+    guard let pipes = Pipes.shared else { return finish(urlError(.unsupportedURL, "Web sockets need the Network module's library, \(networkLibrary), next to Foundation's")) }
     let isSecure = scheme == "wss" || scheme == "https", port = url.port ?? (isSecure ? 443 : 80)
     let seconds = request.timeoutInterval > 0 ? request.timeoutInterval : 60
     let item = DispatchWorkItem { [weak self] in guard let self else { return }; finish(urlError(.timedOut)) }
@@ -197,7 +367,6 @@ final class Socket: @unchecked Sendable {
     parts?.scheme = ["wss", "https"].contains(url.scheme?.lowercased()) ? "https" : "http"
     return parts?.url
   }
-
   // MARK: Frames
 
   private func write(_ bytes: [UInt8]) { if let pipe { Pipes.shared?.send(pipe, bytes, bytes.count) } }
@@ -326,8 +495,8 @@ final class Socket: @unchecked Sendable {
     deliver()
     if let error {
       task.store("error", error as Error?)
-      task.tellEnded(error)
-    } else { task.tellEnded(nil) }
+    }
+    task.tellEnded(error)
   }
   private func forget() { Self.lock.withLock { task.isOver = true; Self.all[ObjectIdentifier(task)] = nil } }
 

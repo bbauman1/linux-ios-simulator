@@ -365,16 +365,16 @@ extension AnyShapeStyle {
 }
 extension EnvironmentValues {
     /// The colors for the layers of a symbol, front first. Empty for a single color. Measured on iOS 27.2 with test app 18.
+    /// The icon library tells which of them a layer takes: a solid shape behind a mark takes the third, or else the last.
     func symbolLayers(_ mode: SymbolRenderingMode?, _ name: String) -> [Paint] {
         let style = foregroundStyle?.style, paint = ForegroundStyle().paint(in: self), mode = mode ?? symbolRenderingMode
-        // A filled shape is the third layer, even where there are only two. A badge is in front of the rest.
-        let isFilled = [".circle.fill", ".square.fill", ".rectangle.fill"].contains(where: name.hasSuffix), hasBadge = !isFilled && name.contains(".badge")
-        func layers(_ colors: [Paint]) -> [Paint] { [colors[0], colors[min(isFilled ? 2 : 1, colors.count - 1)]] }
-        if let leveled = style as? LeveledStyles, mode ?? .palette == .palette { return layers(leveled.styles.map { $0.paint(in: withoutForeground) }) }
+        if let leveled = style as? LeveledStyles, mode ?? .palette == .palette { return leveled.styles.map { $0.paint(in: withoutForeground) } }
         switch mode {
-        case .hierarchical?: return layers([paint, paint.opacity(0.5), paint.opacity(0.25)])
+        case .hierarchical?: return [paint, paint.opacity(0.5), paint.opacity(0.25)]
         case .palette?: return [paint, paint]
         case .multicolor?:
+            // These have a mark on a solid shape. A badge is in front of the rest.
+            let isFilled = [".circle.fill", ".square.fill", ".rectangle.fill", ".triangle.fill", ".octagon.fill"].contains(where: name.hasSuffix), hasBadge = !isFilled && name.contains(".badge")
             if name.hasSuffix(".badge") || name.hasSuffix(".badge.fill") { return [.color(Color.red.resolve(in: self)), paint] }
             if name.contains(".badge.minus") { return [.color(Color.red.resolve(in: self)), paint] }
             if name.contains(".badge.plus") { return [.color(Color.green.resolve(in: self)), paint] }

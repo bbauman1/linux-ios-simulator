@@ -38,6 +38,8 @@ import Foundation
     public var name: String, font: ResolvedFont
     /// 1 small, 2 medium, 3 large.
     public var scale: Int
+    /// From 0 to 1, how many parts of the symbol are on. The others are drawn faintly.
+    public var value: Double? = nil
 }
 @_spi(Host) public struct SymbolMetrics: Hashable, Sendable {
     /// Baseline is measured up from the bottom edge.
@@ -183,6 +185,8 @@ struct DrawingStep {
         case .named(let name): spaces[name] ?? origin
         }
     }
+    /// Stands for a gesture recognizer of UIKit, which gets the touches itself.
+    var recognizer: AnyObject?
     public var onPress: ((Bool) -> Void)?
     /// Whether a finger that came down here is still on the screen. It only watches, whoever else takes the touch. Scrolling ends it.
     var onTouch: ((Bool) -> Void)?
@@ -254,6 +258,8 @@ struct DrawingStep {
     public var isDisabled = false
     /// List rows: a single button or text inside is reported with the row's frame.
     var givesFrameToContent = false
+    /// Where the app says that activating the element taps, for a view of a size.
+    var activation: ((CGSize) -> CGPoint)?
     /// Text fields: how much larger than the text the field looks. Nil reports what is drawn.
     var fieldMargins: EdgeInsets?
 }
@@ -338,6 +344,7 @@ extension RenderNode {
             container.children = result
             result = [container]
         }
+        if let place = properties.activation?(rect.size) { for i in result.indices { result[i].activationPoint = CGPoint(x: rect.minX + place.x, y: rect.minY + place.y) } }
         for index in result.indices {
             if properties.removedRoles.contains(result[index].role) { result[index].role = "staticText" }
             if properties.element == .inherit, let role = properties.role { result[index].role = role }

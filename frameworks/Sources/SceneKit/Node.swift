@@ -4,8 +4,8 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open var name: String?
   private var kept: [String: Any] = [:]
   /// Nodes keep any value under any name. The names of their own properties don't change the properties.
-  open func setValue(_ value: Any?, forKey key: String) { kept[key] = value }
-  open func value(forKey key: String) -> Any? { kept[key] }
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { kept[key] = value }
+  /*override*/ open func value(forKey key: String) -> Any? { kept[key] }
   open var geometry: SCNGeometry? { didSet { Changes.note() } }
   open var light: SCNLight? { didSet { Changes.note() } }
   open var camera: SCNCamera? { didSet { Changes.note() } }
@@ -215,6 +215,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open func action(forKey key: String) -> SCNAction? { actions.first { $0.key == key }?.action }
   open func removeAction(forKey key: String) { actions.removeAll { $0.key == key } }
   open func removeAllActions() { actions = [] }
+  open internal(set) var audioPlayers: [SCNAudioPlayer] = []
   /// Goes on with the actions of this node and those below it. Returns whether something moves.
   func step(_ seconds: Double, at time: Double) -> Bool {
     if isPaused { return false }
