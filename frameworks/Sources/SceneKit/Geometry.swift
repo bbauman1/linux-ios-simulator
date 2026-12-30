@@ -289,9 +289,13 @@ open class SCNBox: SCNGeometry {
       let across = lines([0, 2].contains(i) || i > 3 ? widthSegmentCount : lengthSegmentCount), down = lines(i > 3 ? lengthSegmentCount : heightSegmentCount)
       m.net(across.count - 1, down.count - 1) { u, v in
         let a = across[Int((u * Float(across.count - 1)).rounded())], b = down[down.count - 1 - Int((v * Float(down.count - 1)).rounded())]
-        let flat = x * a.0 * simd_dot(abs(x), inner) + y * b.0 * simd_dot(abs(y), inner) + z * simd_dot(abs(z), inner)
-        let n = simd_normalize(z + x * tan(a.1 * .pi / 4) + y * tan(b.1 * .pi / 4)), p = flat + n * r
-        return (p, n, SIMD2(simd_dot(p, x) / simd_dot(abs(x), half) / 2 + 0.5, 0.5 - simd_dot(p, y) / simd_dot(abs(y), half) / 2))
+        let ax: SIMD3<Float> = simd_abs(x), ay: SIMD3<Float> = simd_abs(y), az: SIMD3<Float> = simd_abs(z)
+        let right: Float = a.0 * simd_dot(ax, inner), up: Float = b.0 * simd_dot(ay, inner), front: Float = simd_dot(az, inner)
+        let flat: SIMD3<Float> = x * right + y * up + z * front
+        let leanX: Float = tan(a.1 * Float.pi / 4), leanY: Float = tan(b.1 * Float.pi / 4)
+        let n: SIMD3<Float> = simd_normalize(z + x * leanX + y * leanY), p: SIMD3<Float> = flat + n * r
+        let s: Float = simd_dot(p, x) / simd_dot(ax, half), t: Float = simd_dot(p, y) / simd_dot(ay, half)
+        return (p, n, SIMD2<Float>(s / 2 + 0.5, 0.5 - t / 2))
       }
     }
   }
