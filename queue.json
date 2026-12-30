@@ -25,22 +25,6 @@
    "ok": "02dfd0304a991a95d6d977b4dba3320f5978973a"
   },
   {
-   "pr": 435,
-   "branch": "metal/measured",
-   "sha": "eceec1ab3e7f088be3ea7e201afc8340da8b1a51",
-   "title": "Metal: run Memola and ImmersiveMap, texture sets, faster shaders with derivatives",
-   "since": 1798647590.9887338,
-   "ok": "eceec1ab3e7f088be3ea7e201afc8340da8b1a51"
-  },
-  {
-   "pr": 463,
-   "branch": "mapkit/review-fixes",
-   "sha": "2ae9fe597b0da35457ba504c09d58a9fcc9f38e1",
-   "title": "Cancelled map snapshots free their memory, and bookmarks find the right file",
-   "since": 1798649924.861211,
-   "ok": "2ae9fe597b0da35457ba504c09d58a9fcc9f38e1"
-  },
-  {
    "pr": 465,
    "branch": "telegram/order",
    "sha": "920ee4d8f58076d4e9c9663ab695bb27141fe466",
@@ -306,6 +290,9 @@
   473,
   470,
   464,
-  471
+  471,
+  471,
+  463,
+  435
  ]
 }
