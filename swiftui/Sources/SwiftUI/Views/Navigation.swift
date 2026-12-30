@@ -40,6 +40,8 @@ struct BarContent {
     var items: [ToolbarEntry] = []
     var isHidden = false, hidesBack = false
     var search: SearchContent?
+    /// Shown over the content while someone searches.
+    var suggestions: AnyView?
     /// The content's headers stay under the bar and continue its look.
     var hasPinnedHeaders = false
     /// The content is a grouped list, whose background continues under the bar.
@@ -57,6 +59,7 @@ struct BarKey: PreferenceKey {
         value.isHidden = value.isHidden || next.isHidden
         value.hidesBack = value.hidesBack || next.hidesBack
         value.search = value.search ?? next.search
+        value.suggestions = value.suggestions ?? next.suggestions
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
         value.background = value.background ?? next.background
@@ -65,6 +68,7 @@ struct BarKey: PreferenceKey {
 }
 extension View {
     nonisolated public func navigationTitle(_ title: Text) -> some View { transformPreference(BarKey.self) { $0.title = title } }
+    nonisolated public func navigationTitle(_ title: Binding<String>) -> some View { navigationTitle(Text(verbatim: title.wrappedValue)) }
     nonisolated public func navigationTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(Text(title)) }
     @_disfavoredOverload nonisolated public func navigationTitle<S: StringProtocol>(_ title: S) -> some View { navigationTitle(Text(title)) }
     nonisolated public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode } }
@@ -210,6 +214,8 @@ public struct NavigationStack<Data, Root: View>: View {
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil), transaction: .current)
                 }
                 .modifyItems { ContentEndItem($0, id: $1, env: $2) }
+                // Outside of what is observed, since the list has settings for the bar of its own.
+                .overlay { SuggestionList(bar: bar, title: title) }
             FloatingSearch(bar: bar, title: title, floats: floats).zIndex(1)
         }
         .background(Color.systemBackground.opacity(1 - sheetFloat))
@@ -354,7 +360,16 @@ private struct NavigationBarHost: View {
         }
     }
 }
-public typealias NavigationView = NavigationStack
+/// The older form. Its views are columns, and a phone shows only the first until a link opens another.
+public struct NavigationView<Content: View>: View {
+    private let content: Content
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    public var body: some View {
+        NavigationStack { if let columns = content as? any ColumnsOfViews, let first = columns.views.first { AnyView(first) } else { content } }
+    }
+}
+private protocol ColumnsOfViews { var views: [any View] { get } }
+extension TupleView: ColumnsOfViews {}
 
 extension View {
     /// Reports a preference on each update of this view, for values that cannot be compared.
@@ -556,6 +571,14 @@ extension NavigationLink where Label == Text, Destination == Never {
 
 // MARK: - Presentations
 
+/// Keeps the view of the window apart from what is shown over it. Otherwise a sheet that opens would run it again, and a
+/// root view with closures would never settle.
+struct RootContent<Content: View>: View {
+    private final class Box { let content: Content; init(_ content: Content) { self.content = content } }
+    private let box: Box
+    init(_ content: Content) { box = Box(content) }
+    var body: Content { box.content }
+}
 struct Presentation: Identifiable {
     enum Kind { case sheet, popover, cover, alert, dialog, floating }
     let id: Int, kind: Kind, anchor: FloatingAnchor?, content: AnyView

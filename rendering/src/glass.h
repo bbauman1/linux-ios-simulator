@@ -39,4 +39,5 @@ struct GlassCache {
 // Draws glass over what `canvas` already holds. The canvas may be clipped; its
 // matrix is ignored. Returns false when the pixels cannot be read.
 SkColor4f plain_glass(const GlassStyle &, float alpha);  // for when it does
+constexpr float kGlassReach = 60;  // points around a shape that its glass reads or draws in
 bool draw_glass(SkCanvas *, const std::vector<GlassShape> &, const GlassStyle &, float alpha, GlassCache &);
