@@ -203,12 +203,21 @@ public struct vImage_CGImageFormat {
 }
 @discardableResult public func vImageBuffer_InitWithCGImage(_ buf: UnsafeMutablePointer<vImage_Buffer>, _ format: UnsafeMutablePointer<vImage_CGImageFormat>, _ backgroundColor: UnsafePointer<CGFloat>?, _ image: CGImage, _ flags: vImage_Flags) -> vImage_Error {
   if format.pointee.bitsPerComponent == 0 { guard let own = vImage_CGImageFormat(cgImage: image) else { return kvImageInvalidParameter }; format.pointee = own }
-  let f = format.pointee, status = vImageBuffer_Init(buf, UInt(image.height), UInt(image.width), f.bitsPerPixel, flags); if status != 0 { return status }
+  let f = format.pointee, given = flags & UInt32(kvImageNoAllocate) != 0
+  if given { guard buf.pointee.data != nil, Int(buf.pointee.width) == image.width, Int(buf.pointee.height) == image.height else { return kvImageInvalidParameter } } else { let status = vImageBuffer_Init(buf, UInt(image.height), UInt(image.width), f.bitsPerPixel, flags); if status != 0 { return status } }
   // Memory in the picture's own layout is copied. Everything else is drawn.
   if Int(f.bitsPerPixel) == image.bitsPerPixel, Int(f.bitsPerComponent) == image.bitsPerComponent, f.bitmapInfo == image.bitmapInfo, let data = image.dataProvider?.data as Data? { let row = min(image.bytesPerRow, buf.pointee.rowBytes); if data.count >= image.bytesPerRow * (image.height - 1) + row { data.withUnsafeBytes { raw in for y in 0..<image.height { (buf.pointee.data + y * buf.pointee.rowBytes).copyMemory(from: raw.baseAddress! + y * image.bytesPerRow, byteCount: row) } }; return kvImageNoError } }
   // Where the alpha comes first in memory, it is drawn behind the colors and moved: not every Core Graphics here draws on such pixels.
   let info = f.bitmapInfo.rawValue, alpha = info & 0x1f, little = info & 0x7000 == 0x2000, leads = f.bitsPerPixel == 32 && f.bitsPerComponent == 8 && (1...6).contains(alpha) && (alpha % 2 == 0) != little
-  guard let context = CGContext(data: buf.pointee.data, width: image.width, height: image.height, bitsPerComponent: Int(f.bitsPerComponent), bytesPerRow: buf.pointee.rowBytes, space: f.colorSpace?.takeUnretainedValue() ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: leads ? (alpha % 2 == 0 ? info - 1 : info + 1) : info) else { free(buf.pointee.data); buf.pointee.data = nil; return kvImageInvalidParameter }
+  guard let context = CGContext(data: buf.pointee.data, width: image.width, height: image.height, bitsPerComponent: Int(f.bitsPerComponent), bytesPerRow: buf.pointee.rowBytes, space: f.colorSpace?.takeUnretainedValue() ?? CGColorSpaceCreateDeviceRGB(), bitmapInfo: leads ? (alpha % 2 == 0 ? info - 1 : info + 1) : info) else {
+    // Core Graphics doesn't draw on such pixels. The picture is drawn on others and converted.
+    var status = kvImageInvalidParameter
+    if let plain = vImage_CGImageFormat(bitsPerComponent: 8, bitsPerPixel: 32, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: 1)), plain.bitsPerPixel != f.bitsPerPixel || plain.bitsPerComponent != f.bitsPerComponent || plain.bitmapInfo != f.bitmapInfo {
+      var from = vImage_Buffer(), a = plain; status = vImageBuffer_InitWithCGImage(&from, &a, nil, image, 0)
+      if status == 0 { status = vImageConverter_CreateWithCGImageFormat(&a, format, backgroundColor, 0, &status)?.takeRetainedValue().run([from], [buf.pointee]) ?? status; free(from.data) }
+    }
+    if status != 0, !given { free(buf.pointee.data); buf.pointee.data = nil }; return status
+  }
   let box = CGRect(x: 0, y: 0, width: image.width, height: image.height); context.clear(box); context.draw(image, in: box)
   if leads { for y in 0..<image.height { let row = (buf.pointee.data + y * buf.pointee.rowBytes).assumingMemoryBound(to: UInt32.self); for x in 0..<image.width { row[x] = row[x] << 8 | row[x] >> 24 } } }
   return kvImageNoError

@@ -285,13 +285,15 @@ public func vImageMultidimensionalTable_Create(_ tableData: UnsafePointer<UInt16
 @discardableResult public func vImageMultidimensionalTable_Retain(_ table: vImage_MultidimensionalTable!) -> vImage_Error { guard let table else { return kvImageNullPointerArgument }; _ = Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(table)).retain(); return kvImageNoError }
 @discardableResult public func vImageMultidimensionalTable_Release(_ table: vImage_MultidimensionalTable!) -> vImage_Error { guard let table else { return kvImageNullPointerArgument }; Unmanaged<AnyObject>.fromOpaque(UnsafeRawPointer(table)).release(); return kvImageNoError }
 /// Mixes the corners of the cell that a color lies in. The first channel moves through the table in the largest steps.
-func space<C: Component>(_: C.Type, _ src: Buffers, _ dest: Buffers, _ table: vImage_MultidimensionalTable) -> vImage_Error {
-  let s = held(UnsafeRawPointer(table), Space.self); var steps = [Int](repeating: s.to, count: s.from); for i in (0..<max(s.from - 1, 0)).reversed() { steps[i] = steps[i + 1] * s.counts[i + 1] }; var sum = [Float](repeating: 0, count: s.to), low = [Int](repeating: 0, count: s.from), part = [Float](repeating: 0, count: s.from)
-  return copy(src, dest, s.from * C.size, s.to * C.size) { a, b, _ in
-    for i in 0..<s.from { let top = Float(s.counts[i] - 1), v = min(max(C.load(a + i * C.size) / C.full, 0), 1) * top; low[i] = min(Int(v), max(s.counts[i] - 2, 0)); part[i] = v - Float(low[i]) }; for i in sum.indices { sum[i] = 0 }
+func space<C: Component>(_: C.Type, _ src: Buffers, _ dest: Buffers, _ table: vImage_MultidimensionalTable, _ method: vImage_InterpolationMethod) -> vImage_Error {
+  let s = held(UnsafeRawPointer(table), Space.self), from = (0..<s.from).map { src[$0] }, to = (0..<s.to).map { dest[$0] }; guard (from + to).allSatisfy({ $0.data != nil }) else { return kvImageNullPointerArgument }
+  let w = to[0].width, h = to[0].height; guard from.allSatisfy({ $0.width >= w && $0.height >= h }) else { return kvImageRoiLargerThanInputBuffer }; guard to.allSatisfy({ $0.width == w && $0.height == h }) else { return kvImageBufferSizeMismatch }
+  var steps = [Int](repeating: s.to, count: s.from); for i in (0..<max(s.from - 1, 0)).reversed() { steps[i] = steps[i + 1] * s.counts[i + 1] }; var sum = [Float](repeating: 0, count: s.to), low = [Int](repeating: 0, count: s.from), part = [Float](repeating: 0, count: s.from)
+  for y in 0..<Int(h) { for x in 0..<Int(w) {
+    for i in 0..<s.from { let top = Float(s.counts[i] - 1); var v = min(max(C.load(from[i].data + y * from[i].rowBytes + x * C.size) / C.full, 0), 1) * top; if method == kvImageNoInterpolation { v = v.rounded() }; low[i] = min(Int(v), max(s.counts[i] - 2, 0)); part[i] = v - Float(low[i]) }; for i in sum.indices { sum[i] = 0 }
     for corner in 0..<(1 << s.from) { var k: Float = 1, at = 0; for i in 0..<s.from { let up = corner >> i & 1; k *= up == 1 ? part[i] : 1 - part[i]; at += (low[i] + up) * steps[i] }; if k > 0 { for i in sum.indices { sum[i] += k * s.cells[at + i] } } }
-    for i in sum.indices { C.store(sum[i] * C.full, b + i * C.size) }
-  }
+    for i in sum.indices { C.store(sum[i] * C.full, to[i].data + y * to[i].rowBytes + x * C.size) }
+  } }; return kvImageNoError
 }
 /// Every plane of the result is a mix of the planes of the source.
 func matrix<C: Component>(_: C.Type, _ srcs: UnsafeMutablePointer<UnsafePointer<vImage_Buffer>?>, _ dests: UnsafeMutablePointer<UnsafePointer<vImage_Buffer>?>, _ from: UInt32, _ to: UInt32, _ m: [Float], _ divisor: Float, _ before: [Float]?, _ after: [Float]?) -> vImage_Error {
@@ -328,7 +330,7 @@ func over(_ top: Buffers, _ bottom: Buffers, _ dest: Buffers, _ map: SIMD4<Int>,
 }
 func overwrite<C: Component>(_: C.Type, _ new: Buffers, _ old: Buffers, _ dest: Buffers, _ mask: UInt8) -> vImage_Error {
   guard let from = new.pointee.data, let start = old.pointee.data else { return kvImageNullPointerArgument }; guard new.pointee.width >= dest.pointee.width, new.pointee.height >= dest.pointee.height else { return kvImageRoiLargerThanInputBuffer }
-  return copy(old, dest, 4 * C.size) { a, b, _ in let at = a - UnsafeRawPointer(start); var p = read(C.self, 4, a); let q = read(C.self, 4, from + at / old.pointee.rowBytes * new.pointee.rowBytes + at % old.pointee.rowBytes); for i in 0..<4 where mask & (8 >> UInt8(i)) != 0 { p[i] = q[i] }; write(C.self, 4, p, b) }
+  return copy(old, dest, 4 * C.size) { a, b, _ in let at = a - UnsafeRawPointer(start); var p = read(C.self, 4, a); let q = C.load(from + at / old.pointee.rowBytes * new.pointee.rowBytes + at % old.pointee.rowBytes / 4); for i in 0..<4 where mask & (8 >> UInt8(i)) != 0 { p[i] = q }; write(C.self, 4, p, b) }
 }
 /// A color in the order of a picture, as alpha, red, green and blue
 func placed<O: Order>(_ color: UnsafePointer<UInt8>, _: O.Type) -> Four { ordered(tint(color, 4), O.self) }

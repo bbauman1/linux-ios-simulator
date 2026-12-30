@@ -124,7 +124,7 @@ let none = vImage_Flags(kvImageNoFlags), extend = vImage_Flags(kvImageEdgeExtend
     let back = bytes(2, 1), half = floats(2, 1, 1, [0, 1]); vImageLookupTable_PlanarFtoPlanar8(&half.buffer, &back.buffer, (0..<4096).map { UInt8($0 / 16) }, none); same(back.all, [0, 255], "4,096 entries")
     // Colors turned around: a table with two entries for each channel
     var data = [UInt16](); for r in 0..<2 { for g in 0..<2 { for b in 0..<2 { data += [UInt16(b * 65535), UInt16(g * 65535), UInt16(r * 65535)] } } }; var error = 0; let cube = vImageMultidimensionalTable_Create(data, 3, 3, [2, 2, 2], kvImageMDTableHint_Float, 0, &error); same(error, 0, "cube")
-    let c = floats(1, 1, 3, [0.1, 0.5, 0.9]), d = floats(1, 1, 3); vImageMultiDimensionalInterpolatedLookupTable_PlanarF(&c.buffer, &d.buffer, nil, cube!, kvImageFullInterpolation, none); check(close(d.all, [0.9, 0.5, 0.1]), "cube \(d.all)"); vImageMultidimensionalTable_Release(cube)
+    let c = ([0.1, 0.5, 0.9] as [Float]).map { floats(1, 1, 1, [$0]) }, d = (0..<3).map { _ in floats(1, 1) }; vImageMultiDimensionalInterpolatedLookupTable_PlanarF(c.map(\.buffer), d.map(\.buffer), nil, cube!, kvImageFullInterpolation, none); let turned = d.flatMap(\.all); check(close(turned, [0.9, 0.5, 0.1]), "cube \(turned)"); vImageMultidimensionalTable_Release(cube)
   }
 
   static func alpha() {
@@ -165,7 +165,7 @@ let none = vImage_Flags(kvImageNoFlags), extend = vImage_Flags(kvImageEdgeExtend
   static func channels() {
     let a = words(1, 1, 4, [1, 2, 3, 4]), one = words(1, 1); vImageExtractChannel_ARGB16U(&a.buffer, &one.buffer, 2, none); same(one.all, [3], "one channel"); vImagePermuteChannels_ARGB16F(&a.buffer, &a.buffer, [3, 2, 1, 0], none); same(a.all, [4, 3, 2, 1], "order"); vImageOverwriteChannelsWithPixel_ARGB16U([9, 8, 7, 6], &a.buffer, &a.buffer, 0b1010, none); same(a.all, [9, 3, 7, 1], "a pixel's channels")
     vImageOverwriteChannelsWithScalar_Planar16U(5, &one.buffer, none); same(one.all, [5], "one value"); let h = words(1, 1); vImageOverwriteChannelsWithScalar_Planar16F(Float16(0.5).bitPattern, &h.buffer, none); same(h.all, [Float16(0.5).bitPattern], "a half")
-    let x = bytes(1, 1, 4, [1, 2, 3, 4]), y = bytes(1, 1, 4, [5, 6, 7, 8]), z = bytes(1, 1, 4); vImageOverwriteChannels_ARGB8888(&x.buffer, &y.buffer, &z.buffer, 0b0101, none); same(z.all, [5, 2, 7, 4], "channels of two"); vImagePermuteChannelsWithMaskedInsert_ARGB8888(&x.buffer, &z.buffer, [3, 2, 1, 0], 0b0001, [0, 0, 0, 99], none); same(z.all, [4, 3, 2, 99], "order and mask")
+    let x = bytes(1, 1, 4, [1, 2, 3, 4]), y = bytes(1, 1, 4, [5, 6, 7, 8]), z = bytes(1, 1, 4); let plane = bytes(1, 1, 1, [9]); vImageOverwriteChannels_ARGB8888(&plane.buffer, &y.buffer, &z.buffer, 0b0101, none); same(z.all, [5, 9, 7, 9], "a plane in two channels"); vImageSelectChannels_ARGB8888(&x.buffer, &y.buffer, &z.buffer, 0b0101, none); same(z.all, [5, 2, 7, 4], "channels of two"); vImagePermuteChannelsWithMaskedInsert_ARGB8888(&x.buffer, &z.buffer, [3, 2, 1, 0], 0b0001, [0, 0, 0, 99], none); same(z.all, [4, 3, 2, 99], "order and mask")
     same(vImageBuffer_GetSize(&x.buffer), CGSize(width: 1, height: 1), "size")
   }
 }

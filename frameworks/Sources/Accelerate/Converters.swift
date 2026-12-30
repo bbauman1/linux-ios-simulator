@@ -297,7 +297,7 @@ private func planes(_ b: CVPixelBuffer) -> [vImage_Buffer] {
   let own = cvImageFormat ?? vImageCVImageFormat_CreateWithCVPixelBuffer(cvPixelBuffer).takeRetainedValue(); if desiredFormat.pointee.bitsPerComponent == 0, let same = own.picture { desiredFormat.pointee = same }
   if own.space == nil { own.space = CGColorSpaceCreateDeviceRGB() }; var error = 0; guard let converter = vImageConverter_CreateForCVToCGImageFormat(own, desiredFormat, backgroundColor, flags, &error)?.takeRetainedValue() else { return error }
   let size = desiredFormat.pointee.bitsPerPixel, count = converter.to.buffers.count, noMemory = flags & UInt32(kvImageNoAllocate) != 0
-  for i in 0..<count { let status = vImageBuffer_Init(buffer + i, UInt(CVPixelBufferGetHeight(cvPixelBuffer)), UInt(CVPixelBufferGetWidth(cvPixelBuffer)), size, flags); if status != 0 && !noMemory { return status } }; if noMemory { return 0 }
+  for i in 0..<count { if noMemory { guard buffer[i].data != nil else { return kvImageNullPointerArgument }; continue }; let status = vImageBuffer_Init(buffer + i, UInt(CVPixelBufferGetHeight(cvPixelBuffer)), UInt(CVPixelBufferGetWidth(cvPixelBuffer)), size, flags); if status != 0 { return status } }
   CVPixelBufferLockBaseAddress(cvPixelBuffer, .readOnly); defer { CVPixelBufferUnlockBaseAddress(cvPixelBuffer, .readOnly) }; return converter.run(planes(cvPixelBuffer), (0..<count).map { buffer[$0] })
 }
 @discardableResult public func vImageBuffer_CopyToCVPixelBuffer(_ buffer: UnsafePointer<vImage_Buffer>, _ bufferFormat: UnsafePointer<vImage_CGImageFormat>, _ cvPixelBuffer: CVPixelBuffer, _ cvImageFormat: vImageCVImageFormat!, _ backgroundColor: UnsafePointer<CGFloat>!, _ flags: vImage_Flags) -> vImage_Error {
