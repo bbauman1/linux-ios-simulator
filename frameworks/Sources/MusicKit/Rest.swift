@@ -93,11 +93,6 @@ extension MusicDataRequest {
 extension MusicDataRequest.Error { public enum Source: Sendable {
   case parameter(String)
 } }
-extension ApplicationMusicPlayer.Queue {
-  public convenience init(album: Album, startingAt: Track) { self.init() }
-  public convenience init(arrayLiteral: any PlayableMusicItem...) { self.init() }
-  public convenience init(playlist: Playlist, startingAt: Playlist.Entry) { self.init() }
-}
 extension ApplicationMusicPlayer.Queue.Entries {
 }
 extension MusicPlayer {
@@ -162,7 +157,6 @@ extension MusicSubscriptionOffer { public struct Options: @unchecked Sendable {
   public init(action: MusicSubscriptionOffer.Action, messageIdentifier: MusicSubscriptionOffer.MessageIdentifier, itemID: MusicItemID? = nil, affiliateToken: String? = nil, campaignToken: String? = nil) { self.action = action; self.messageIdentifier = messageIdentifier; self.itemID = itemID; self.affiliateToken = affiliateToken; self.campaignToken = campaignToken }
   init() {}
 } }
-public typealias MusicTokenProvider = DefaultMusicTokenProvider
 public protocol MusicDeveloperTokenProvider {
   func developerToken(options: MusicTokenRequestOptions) async throws -> String
 }

@@ -99,7 +99,7 @@ for name in Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_modu
 clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 (swift_module _MapData Sources/_MapData -swift-version 6 -suppress-warnings -Xcc -fmodule-map-file=Sources/_MapData/module.modulemap "$objects/mapdata.o" -lz
  after FoundationAdditions  # which asks for permission
- for name in CoreLocation Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
+ for name in CoreLocation Contacts; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
 for name in StoreKit BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
