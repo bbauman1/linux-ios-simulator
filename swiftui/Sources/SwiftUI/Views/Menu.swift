@@ -421,7 +421,7 @@ private struct MenuColumnStyle: ButtonStyle {
     @Environment(\.usesGlass) private var usesGlass
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.labelStyle(MenuColumnLabelStyle(usesGlass: usesGlass)).font(usesGlass ? .system(size: 12, weight: .medium) : .system(size: 13)).lineLimit(1)
-            .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red : .primary)
+            .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red.steady : .primary)
             .frame(maxWidth: .infinity).frame(height: usesGlass ? 77 : 64, alignment: usesGlass ? .top : .center).background(configuration.isPressed ? Color.fill : Color.clear)
     }
 }
@@ -476,7 +476,7 @@ private struct MenuRowStyle: ButtonStyle {
     @ViewBuilder func makeBody(configuration: Configuration) -> some View { if usesGlass { glass(configuration) } else { opaque(configuration) } }
     private func glass(_ configuration: Configuration) -> some View {
         configuration.label.font(.body).lineLimit(2)
-            .foregroundStyle(!isEnabled ? Color.adaptive(0x000000, 0xFFFFFF, 0.31, 0.23) : configuration.role == .destructive ? .red : Color.primary.opacity(0.96))
+            .foregroundStyle(!isEnabled ? Color.adaptive(0x000000, 0xFFFFFF, 0.31, 0.23) : configuration.role == .destructive ? .red.steady : Color.primary.opacity(0.96))
             .padding(EdgeInsets(top: 65 / 6, leading: 0, bottom: 65 / 6, trailing: 24))
             .frame(maxWidth: .infinity, minHeight: FloatingMetrics.glassRow, alignment: .leading)
             // A capsule inside the panel. Not measured, because a tap doesn't show it.
@@ -484,7 +484,7 @@ private struct MenuRowStyle: ButtonStyle {
     }
     private func opaque(_ configuration: Configuration) -> some View {
         configuration.label.font(.body).lineLimit(2)
-            .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red : .primary)
+            .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red.steady : .primary)
             .padding(EdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16))
             .frame(maxWidth: .infinity, minHeight: FloatingMetrics.rowHeight, alignment: .leading)
             .background(configuration.isPressed ? Color.fill : Color.clear)

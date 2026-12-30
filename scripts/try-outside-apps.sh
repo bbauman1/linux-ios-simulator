@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds and opens the open source apps of outside-apps.txt, to notice when apps that worked no longer do.
+# Builds and opens the open source apps of outside-apps.txt, or of the list in OUTSIDE_LIST, to notice when apps that worked no longer do.
 #   scripts/try-outside-apps.sh [--build | --open] [name...]      all apps without a name, both steps without an option
 # It uses the installed tapsim, or the one in TAPSIM, and keeps the apps in the folder OUTSIDE_APPS if that is set.
 # Building needs a network, for the apps and their packages. They are opened without one, because their servers and
@@ -7,7 +7,7 @@
 # Ends with 1 if an app is broken, and with 3 if none could be downloaded.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-tapsim=${TAPSIM:-tapsim}
+tapsim=${TAPSIM:-tapsim} list=${OUTSIDE_LIST:-outside-apps.txt}
 step=both; case ${1:-} in --build|--open) step=${1#--}; shift;; esac
 
 if [ $step = both ]; then
@@ -71,8 +71,8 @@ while read -r name address commit folder text <&3; do
     [ $opened -ne 0 ] || { echo "$name opens ($((SECONDS - start)) s)"; continue; }
   fi
   broken+=("$name"); echo "$name worked before and no longer does:"; tail -n 60 "$log"
-done 3< "$here/outside-apps.txt"
+done 3< "$here/$list"
 
-[ $tried -gt 0 ] || { echo "No such app in outside-apps.txt: $*"; exit 2; }
+[ $tried -gt 0 ] || { echo "No such app in $list: $*"; exit 2; }
 [ $skipped -lt $tried ] || { echo "None of the apps could be downloaded, so nothing was tried."; exit 3; }
 [ ${#broken[@]} -eq 0 ] || { echo "Broken: ${broken[*]}"; exit 1; }
