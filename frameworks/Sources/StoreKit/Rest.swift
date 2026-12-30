@@ -11,9 +11,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-public struct ProductView: @unchecked Sendable {
-  init() {}
-}
 public enum ProductIconPhase: Sendable {
   case loading
   case unavailable
@@ -23,48 +20,11 @@ public enum ProductIconPhase: Sendable {
 public struct AutomaticProductPlaceholderIcon: @unchecked Sendable {
   init() {}
 }
-public struct StoreView: @unchecked Sendable {
-  init() {}
-}
-public struct SubscriptionStoreView: @unchecked Sendable {
-  public init<C>(subscriptions: some Collection<Product>, content: @escaping () -> C) {  }
-  init() {}
-}
-public struct AutomaticSubscriptionStoreMarketingContent: @unchecked Sendable {
-  init() {}
-}
-public struct SubscriptionStoreContentView: @unchecked Sendable {
-  init() {}
-}
 public struct SubscriptionOfferView: @unchecked Sendable {
   public init(_ a: SubscriptionOfferViewStyleConfiguration) {  }
-  public init(groupID: String, visibleRelationship: Product.SubscriptionRelationship) {  }
-  public init(groupID: String, visibleRelationship: Product.SubscriptionRelationship, useAppIcon: Bool) {  }
   public init(_ a: Product, prefersPromotionalIcon: Bool) {  }
   init() {}
 }
-public protocol ProductViewStyle {
-  static var automatic: AutomaticProductViewStyle { get }
-  static var compact: CompactProductViewStyle { get }
-  static var large: LargeProductViewStyle { get }
-  static var regular: RegularProductViewStyle { get }
-  associatedtype Body
-}
-public struct AutomaticProductViewStyle: @unchecked Sendable {
-}
-public struct CompactProductViewStyle: @unchecked Sendable {
-}
-public struct RegularProductViewStyle: @unchecked Sendable {
-}
-public struct LargeProductViewStyle: @unchecked Sendable {
-}
-public struct ProductViewStyleConfiguration: @unchecked Sendable {
-  private var _icon: ProductViewStyleConfiguration.Icon?; public var icon: ProductViewStyleConfiguration.Icon { get { _icon ?? ProductViewStyleConfiguration.Icon() } set { _icon = newValue } }
-  init() {}
-}
-extension ProductViewStyleConfiguration { public struct Icon: @unchecked Sendable {
-  init() {}
-} }
 public protocol SubscriptionStoreControlStyle {
   static var automatic: AutomaticSubscriptionStoreControlStyle { get }
   static var buttons: ButtonsSubscriptionStoreControlStyle { get }
@@ -188,7 +148,6 @@ public struct CompactSubscriptionOfferViewStyle: @unchecked Sendable {
 public struct SubscriptionOfferViewStyleConfiguration: @unchecked Sendable {
   public var activeOffer: Product.SubscriptionOffer? = nil
   private var _icon: SubscriptionOfferViewStyleConfiguration.Icon?; public var icon: SubscriptionOfferViewStyleConfiguration.Icon { get { _icon ?? SubscriptionOfferViewStyleConfiguration.Icon() } set { _icon = newValue } }
-  public var state: Product.CollectionTaskState = .loading
   public var subscriptionGroupDisplayName: String = ""
   public var subscriptionStatus: [Product.SubscriptionInfo.Status] = []
   public var subscriptions: [Product]? = nil
@@ -205,10 +164,6 @@ public protocol SubscriptionOfferViewStyle {
   static var automatic: AutomaticSubscriptionOfferViewStyle { get }
   static var compact: CompactSubscriptionOfferViewStyle { get }
 }
-public struct SubscriptionStoreButtonLabel: @unchecked Sendable {
-  private var _which = ""
-  init() {}
-}
 public struct SubscriptionStoreButton: @unchecked Sendable {
   public init(_ a: SubscriptionStoreControlStyleConfiguration.Option) {  }
   init() {}
@@ -222,11 +177,6 @@ public struct SubscriptionStorePickerOption: @unchecked Sendable {
   init() {}
 }
 public struct AutomaticSubscriptionStorePickerOptionLabel: @unchecked Sendable {
-  init() {}
-}
-public struct SubscriptionOptionGroup: @unchecked Sendable {
-  public init(_ a: some StringProtocol, isIncluded: @escaping (Product) -> Bool) {  }
-  public init(isIncluded: @escaping (Product) -> Bool) {  }
   init() {}
 }
 public struct AutomaticSubscriptionOptionGroupLabel: @unchecked Sendable {
@@ -247,16 +197,8 @@ public struct SubscriptionBillingPlanTypeGroupSet: @unchecked Sendable {
 public struct SubscriptionOptionSection: @unchecked Sendable {
   init() {}
 }
-public protocol StoreContent {
-  var body: Self.Body { get }
-  associatedtype Body
-}
 public struct IdentifiedStoreContent: @unchecked Sendable {
   init() {}
-}
-public struct StoreContentBuilder: @unchecked Sendable {
-  init() {}
-  public static func buildIf<Content>(_ a: Content?) -> Content? { _idle(); return nil }
 }
 public struct TupleStoreContent: @unchecked Sendable {
   init() {}
@@ -285,17 +227,9 @@ public struct SubscriptionStoreControlBackground: @unchecked Sendable {
   public static var gradientMaterialOnScroll: SubscriptionStoreControlBackground { var it = SubscriptionStoreControlBackground(); it._which = "gradientMaterialOnScroll"; return it }
   init() {}
 }
-public struct StoreButtonKind: @unchecked Sendable {
-  private var _which = ""
-  init() {}
-}
 public struct SubscriptionOfferViewButtonKind: @unchecked Sendable {
   private var _which = ""
   public static var detailLink: SubscriptionOfferViewButtonKind { var it = SubscriptionOfferViewButtonKind(); it._which = "detailLink"; return it }
-  init() {}
-}
-public struct SubscriptionStorePolicyKind: @unchecked Sendable {
-  private var _which = ""
   init() {}
 }
 public struct MultiSeatInvitationBehavior: @unchecked Sendable {
@@ -303,20 +237,6 @@ public struct MultiSeatInvitationBehavior: @unchecked Sendable {
   public static var automatic: MultiSeatInvitationBehavior { var it = MultiSeatInvitationBehavior(); it._which = "automatic"; return it }
   public static var manual: MultiSeatInvitationBehavior { var it = MultiSeatInvitationBehavior(); it._which = "manual"; return it }
   init() {}
-}
-extension Product { public enum CollectionTaskState: Sendable {
-  case loading
-  case failure(any Error)
-} }
-extension Product { public enum TaskState: Sendable {
-  case loading
-  case success(Product)
-  case unavailable
-  case failure(any Error)
-} }
-public enum EntitlementTaskState: Sendable {
-  case loading
-  case failure(any Error)
 }
 extension Product.PurchaseOption { public enum SubscriptionRenewalBehavior: Sendable {
   case cancelImmediately
@@ -441,14 +361,7 @@ extension Product.PromotionInfo { public enum Visibility: Sendable {
   case hidden
   case visible
 } }
-extension Product { public struct SubscriptionRelationship: @unchecked Sendable {
-  private var _which = ""
-  init() {}
-} }
 public typealias SubscriptionInfo = Product.SubscriptionInfo
-public struct PurchaseAction: @unchecked Sendable {
-  init() {}
-}
 extension Transaction { public struct MultiSeatInfo: @unchecked Sendable {
   public var invitationManagement: Transaction.MultiSeatInfo.InvitationManagement? = nil
   public var priceTiers: [Transaction.MultiSeatInfo.PriceTier] = []
@@ -576,9 +489,6 @@ extension AppStore { public struct Platform: @unchecked Sendable {
   public static var managed: AppStore.Platform { var it = Platform(); it._which = "managed"; return it }
   init() {}
 } }
-public struct RequestReviewAction: @unchecked Sendable {
-  init() {}
-}
 public struct AppStoreMerchandisingKind: @unchecked Sendable {
   init() {}
   public static func subscriptionBundle(_ a: String) -> AppStoreMerchandisingKind { _idle(); return AppStoreMerchandisingKind() }
@@ -663,9 +573,6 @@ extension SKError {
 extension Message { public struct Messages: @unchecked Sendable {
   init() {}
 } }
-public struct DisplayMessageAction: @unchecked Sendable {
-  init() {}
-}
 public protocol SKStoreProductViewControllerDelegate: NSObjectProtocol {
 }
 open class SKOverlay: NSObject, @unchecked Sendable {

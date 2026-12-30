@@ -405,7 +405,6 @@ public protocol CustomStage {
 }
 extension CustomStage {
   public static var name: String { "" }
-  public static var description: String { "" }
   public static var inputTypes: [SearchPipelineDataType] { [] }
   public static var outputType: SearchPipelineDataType { .items }
   public func execute(items: [SearchableItem]) async throws -> SearchPipelineData { throw _unavailable() }
@@ -572,8 +571,6 @@ open class CSUserQueryContext: NSObject, @unchecked Sendable {
   open var enableRankedResults: Bool = false
   open var maxRankedResultCount: Int = 0
   public convenience init(currentSuggestion: CSSuggestion? = nil) { self.init() }
-}
-extension CSSearchQuery {
 }
 extension CSSearchQuery { public struct Results: @unchecked Sendable {
   init() {}

@@ -1009,9 +1009,6 @@ extension NetworkDecoder {
 public protocol NetworkEncoder {
   func encode<T>(_ a: T) throws -> Data
 }
-extension NetworkEncoder {
-  public func encode<T>(_ a: T) throws -> Data { throw _unavailable() }
-}
 public protocol NetworkFixedWidthInteger {
   var bigEndian: Self { get }
 }

@@ -4065,12 +4065,6 @@ extension PhysicsSimulationComponent { public struct SolverIterations: @unchecke
   public init(positionIterations: Int, velocityIterations: Int) { self.positionIterations = positionIterations; self.velocityIterations = velocityIterations }
   init() {}
 } }
-extension PhysicsBodyComponent {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }
-}
-extension PhysicsMassProperties {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }
-}
 public struct ParticleEmitterComponent: @unchecked Sendable {
   public var birthDirection: ParticleEmitterComponent.BirthDirection = .local
   public var birthLocation: ParticleEmitterComponent.BirthLocation = .surface
@@ -4391,7 +4385,6 @@ public protocol ForceEffectProtocol {
 extension ForceEffectProtocol {
   public var forceMode: ForceMode { .acceleration }
   public var parameterTypes: PhysicsBodyParameterTypes { [] }
-  public func update(parameters: inout ForceEffectParameters) {  }
 }
 public struct PhysicsBodyParameterTypes: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32

@@ -43,9 +43,6 @@ extension BackingData {
   public func setValue<Value>(forKey: KeyPath<Self.Model, Value>, to: Value) {  }
   public func setValue<Value>(forKey: KeyPath<Self.Model, Value?>, to: Value?) {  }
 }
-extension ModelConfiguration {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }; public func hash(into h: inout Hasher) { _idle(); return h.combine(String(describing: self)) }
-}
 extension Schema {
   public func save(to: URL) throws { throw _unavailable() }
   public static func load(from: URL) throws -> Schema { throw _unavailable() }
@@ -90,9 +87,6 @@ extension Schema.Unique { public enum CodingKeys: Sendable {
 } }
 public struct HistoryDescriptor: @unchecked Sendable {
   public var fetchLimit: UInt64 = 0
-  init() {}
-}
-public struct Query: @unchecked Sendable {
   init() {}
 }
 open class DefaultStore: NSObject, @unchecked Sendable {

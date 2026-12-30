@@ -188,10 +188,6 @@ open class HKDiscreteQuantitySample: NSObject, @unchecked Sendable {
   private var _mostRecentQuantity: HKQuantity?; open var mostRecentQuantity: HKQuantity { get { if let it = _mostRecentQuantity { return it }; let it: HKQuantity = HKQuantity(unit: .count(), doubleValue: 0); _mostRecentQuantity = it; return it } set { _mostRecentQuantity = newValue } }
   private var _mostRecentQuantityDateInterval: DateInterval?; open var mostRecentQuantityDateInterval: DateInterval { get { if let it = _mostRecentQuantityDateInterval { return it }; let it: DateInterval = DateInterval(); _mostRecentQuantityDateInterval = it; return it } set { _mostRecentQuantityDateInterval = newValue } }
 }
-extension HKQuantitySample {
-}
-extension HKCategorySample {
-}
 public enum HKCategoryValueCervicalMucusQuality: Int, Sendable {
   case dry
   case sticky
@@ -256,8 +252,6 @@ public enum HKCategoryValueProgesteroneTestResult: Int, Sendable {
 }
 public enum HKCategoryValueAudioExposureEvent: Int, Sendable {
   case loudEnvironment
-}
-extension HKCorrelation {
 }
 extension HKUnit {
   public static func energyFormatterUnit(from: HKUnit) -> EnergyFormatter.Unit { _missing("energyFormatterUnit") }
@@ -583,8 +577,6 @@ public protocol HKAsyncSequenceQuery {
   associatedtype Sequence
   func results(for a: HKHealthStore) -> Self.Sequence
 }
-extension HKSampleQuery {
-}
 open class HKCorrelationQuery: NSObject, @unchecked Sendable {
   open var samplePredicates: [HKSampleType : NSPredicate]? = nil
   public convenience init(type: HKCorrelationType, predicate: NSPredicate? = nil, samplePredicates: [HKSampleType : NSPredicate]? = nil, completion: @escaping (HKCorrelationQuery, [HKCorrelation]?, (any Error)?) -> Void) { self.init(); self.samplePredicates = samplePredicates }
@@ -733,15 +725,9 @@ extension HKAnchoredObjectQueryDescriptor { public struct Results: @unchecked Se
 extension HKAnchoredObjectQueryDescriptor.Results { public struct Iterator: @unchecked Sendable {
   init() {}
 } }
-extension HKAnchoredObjectQuery {
-}
 public struct HKSourceQueryDescriptor: @unchecked Sendable {
   init() {}
   public func result(for a: HKHealthStore) async throws -> [HKSource] { throw _unavailable() }
-}
-extension HKSourceRevision {
-}
-extension HKDevice {
 }
 extension HKStatisticsCollectionQueryDescriptor { public struct Results: @unchecked Sendable {
   init() {}
@@ -904,8 +890,6 @@ extension HKWorkoutBuilder {
 public enum HKWorkoutSessionType: Int, Sendable {
   case mirrored
   case primary
-}
-extension HKWorkoutEvent {
 }
 open class HKWorkoutSession: NSObject, @unchecked Sendable {
   open weak var delegate: (any HKWorkoutSessionDelegate)? = nil

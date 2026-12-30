@@ -231,10 +231,6 @@ extension LanguageModelSession { public struct Profile: @unchecked Sendable {
   public init(_ a: @escaping () -> some DynamicInstructions) {  }
   init() {}
 } }
-extension InstructionsBuilder {
-}
-extension GenerationOptions {
-}
 extension GenerationOptions.SamplingMode { public enum Kind: Sendable {
   case greedy
   case randomProbabilityThreshold(Double, seed: UInt64?)
@@ -265,8 +261,6 @@ extension ContextOptions { public enum ReasoningLevel: Sendable {
   case moderate
   case custom(String)
 } }
-extension PromptBuilder {
-}
 public struct GenerationSchema: @unchecked Sendable {
   public var name: String = ""
   public init(type: any Generable.Type, description: String? = nil, properties: [GenerationSchema.Property]) {  }
@@ -441,8 +435,6 @@ extension Transcript { public struct AttachmentSegment: @unchecked Sendable {
 public protocol LanguageModel {
   var capabilities: LanguageModelCapabilities { get }
   associatedtype Executor
-}
-extension LanguageModel {
 }
 public struct LanguageModelCapabilities: @unchecked Sendable {
   public init(_ a: [LanguageModelCapabilities.Capability]) {  }

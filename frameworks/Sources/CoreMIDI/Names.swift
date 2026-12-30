@@ -70,8 +70,6 @@ open class MIDICIResponder: NSObject, @unchecked Sendable {
 }
 public protocol MIDICIProfileResponderDelegate: NSObjectProtocol {
 }
-extension MIDICIProfileResponderDelegate {
-}
 public struct MIDICIDeviceIdentification: @unchecked Sendable {
   private var _manufacturer: (UInt8, UInt8, UInt8)?; public var manufacturer: (UInt8, UInt8, UInt8) { get { _manufacturer ?? _missing() } set { _manufacturer = newValue } }
   private var _modelNumber: (UInt8, UInt8)?; public var modelNumber: (UInt8, UInt8) { get { _modelNumber ?? _missing() } set { _modelNumber = newValue } }

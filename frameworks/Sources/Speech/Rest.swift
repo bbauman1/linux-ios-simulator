@@ -263,14 +263,8 @@ extension SFCustomLanguageModelData { public struct CompoundTemplate: @unchecked
 public protocol DataInsertable {
   func insert(data: SFCustomLanguageModelData)
 }
-extension DataInsertable {
-  public func insert(data: SFCustomLanguageModelData) {  }
-}
 public protocol TemplateInsertable {
   func insert(generator: SFCustomLanguageModelData.TemplatePhraseCountGenerator)
-}
-extension TemplateInsertable {
-  public func insert(generator: SFCustomLanguageModelData.TemplatePhraseCountGenerator) {  }
 }
 public enum SpeechModels: Sendable {
   public static func endRetention() async { _idle() }

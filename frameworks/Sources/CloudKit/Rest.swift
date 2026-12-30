@@ -17,7 +17,6 @@ extension CKRecordZone { public enum EncryptionScope: Int, Sendable {
   case perZone
 } }
 extension CKRecord {
-  public func makeIterator() -> CKRecordKeyValueIterator { _idle(); return CKRecordKeyValueIterator() }
   public func allTokens() -> [String] { _idle(); return [] }
 }
 public struct CKRecordKeyValueIterator: @unchecked Sendable {

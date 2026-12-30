@@ -1436,9 +1436,6 @@ public struct AppShortcutParameterPresentationTitleString: @unchecked Sendable {
   public init(_ a: String) {  }
   init() {}
 }
-public struct ShortcutsLink: @unchecked Sendable {
-  init() {}
-}
 public struct ShortcutsLinkStyle: @unchecked Sendable {
   private var _which = ""
   public static var automatic: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "automatic"; return it }
@@ -1447,13 +1444,6 @@ public struct ShortcutsLinkStyle: @unchecked Sendable {
   public static var darkOutline: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "darkOutline"; return it }
   public static var light: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "light"; return it }
   public static var lightOutline: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "lightOutline"; return it }
-  init() {}
-}
-public struct SiriTipViewStyle: @unchecked Sendable {
-  private var _which = ""
-  init() {}
-}
-public struct SiriTipView: @unchecked Sendable {
   init() {}
 }
 public struct ConfirmationActionName: @unchecked Sendable {

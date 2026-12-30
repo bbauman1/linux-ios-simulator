@@ -200,8 +200,6 @@ extension CMBlockBufferCustomBlockSource {
 extension CMBlockBuffer {
   public static var typeID: CFTypeID { _missing() }
   public convenience init(referencing: CMBlockBuffer) { self.init() }
-  public func append(length: Int, allocator: CFAllocator? = nil, range: Range<Int>? = nil, flags: CMBlockBuffer.Flags) throws { throw _unavailable() }
-  public func append(buffer: UnsafeMutableRawBufferPointer, allocator: CFAllocator? = nil, flags: CMBlockBuffer.Flags) throws { throw _unavailable() }
   public func assureBlockMemory() throws { throw _unavailable() }
 }
 extension CMBlockBuffer { public struct Error: Swift.Error, @unchecked Sendable {
@@ -241,8 +239,6 @@ extension CMBlockBufferProtocol {
   public func makeContiguous(allocator: CFAllocator?, flags: CMBlockBuffer.Flags) throws -> CMBlockBuffer { throw _unavailable() }
   @discardableResult public func withContiguousStorage<R>(_ a: @escaping (UnsafeRawBufferPointer) throws -> R) throws -> R { throw _unavailable() }
   public var dataLength: Int { 0 }
-  public var startIndex: Int { 0 }
-  public var endIndex: Int { 0 }
 }
 public struct CMSoundDescriptionFlavor: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: CFString

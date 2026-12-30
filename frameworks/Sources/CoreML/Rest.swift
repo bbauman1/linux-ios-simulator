@@ -210,7 +210,6 @@ public protocol MLShapedArrayProtocol {
 extension MLShapedArrayProtocol {
   public var shape: [Int] { [] }
   public var strides: [Int] { [] }
-  public var count: Int { 0 }
   public var isScalar: Bool { false }
   public var scalarCount: Int { 0 }
   public var scalar: Self.Scalar? { nil }
@@ -498,7 +497,6 @@ extension MLModelError {
   public static var modelCollection: MLModelError.Code { .modelCollection }
   public static var modelDecryptionKeyFetch: MLModelError.Code { .modelDecryptionKeyFetch }
   public static var modelDecryption: MLModelError.Code { .modelDecryption }
-  public static var update: MLModelError.Code { .update }
   public static var customLayer: MLModelError.Code { .customLayer }
   public static var customModel: MLModelError.Code { .customModel }
   public static var predictionCancelled: MLModelError.Code { .predictionCancelled }

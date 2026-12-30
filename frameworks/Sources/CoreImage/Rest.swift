@@ -46,17 +46,12 @@ extension CIContext {
   public func depthBlurEffectFilter(for a: CIImage, disparityImage: CIImage, portraitEffectsMatte: CIImage? = nil, orientation: CGImagePropertyOrientation, options: [AnyHashable : Any]? = nil) -> CIFilter? { _idle(); return nil }
   public func depthBlurEffectFilter(forImageData: Data, options: [AnyHashable : Any]? = nil) -> CIFilter? { _idle(); return nil }
   public func depthBlurEffectFilter(forImageURL: URL, options: [AnyHashable : Any]? = nil) -> CIFilter? { _idle(); return nil }
-  public func prepareRender(_ a: CIImage, from: CGRect, to: CIRenderDestination, at: CGPoint) throws { throw _unavailable() }
-  public func startTask(toClear: CIRenderDestination) throws -> CIRenderTask { throw _unavailable() }
-  public func startTask(toRender: CIImage, from: CGRect, to: CIRenderDestination, at: CGPoint) throws -> CIRenderTask { throw _unavailable() }
-  public func startTask(toRender: CIImage, to: CIRenderDestination) throws -> CIRenderTask { throw _unavailable() }
   public func createCGLayer(with: CGSize, info: CFDictionary? = nil) -> CGLayer? { _idle(); return nil }
   public func draw(_ a: CIImage, at: CGPoint, from: CGRect) { _idle() }
   public func calculateHDRStats(for a: CGImage) -> CGImage { _missing("calculateHDRStats") }
   public func calculateHDRStats(for a: CVPixelBuffer) { _idle() }
   public func calculateHDRStats(for a: CIImage) -> CIImage? { _idle(); return nil }
   public func createCGImage(_ a: CIImage, from: CGRect, format: CIFormat, colorSpace: CGColorSpace? = nil, deferred: Bool, calculateHDRStats: Bool) -> CGImage? { _idle(); return nil }
-  public func estimateRender(_ a: CIImage, from: CGRect, to: CIRenderDestination, at: CGPoint) throws -> CIRenderTask { throw _unavailable() }
 }
 extension CIImage {
   public func matchedToWorkingSpace(from: CGColorSpace) -> CIImage? { _idle(); return nil }
@@ -249,7 +244,6 @@ extension CIFilter {
   public func apply(_ a: CIKernel, arguments: [Any]? = nil, options: [String : Any]? = nil) -> CIImage? { _idle(); return nil }
   public static func localizedName(forFilterName: String) -> String? { _idle(); return nil }
   public static func localizedName(forCategory: String) -> String { _idle(); return "" }
-  public static func localizedDescription(forFilterName: String) -> String? { _idle(); return nil }
   public static func localizedReferenceDocumentation(forFilterName: String) -> URL? { _idle(); return nil }
   public static func serializedXMP(from: [CIFilter], inputImageExtent: CGRect) -> Data? { _idle(); return nil }
   public static func filterArray(fromSerializedXMP: Data, inputImageExtent: CGRect, error: UnsafeMutablePointer<NSError?>? = nil) -> [CIFilter] { _idle(); return [] }
@@ -1212,7 +1206,6 @@ public protocol CIAreaHistogram {
   var scale: Float { get }
 }
 extension CIAreaHistogram {
-  public var count: Int { 0 }
   public var scale: Float { 0 }
 }
 public protocol CIAreaLogarithmicHistogram {
@@ -1222,7 +1215,6 @@ public protocol CIAreaLogarithmicHistogram {
   var scale: Float { get }
 }
 extension CIAreaLogarithmicHistogram {
-  public var count: Int { 0 }
   public var maximumStop: Float { 0 }
   public var minimumStop: Float { 0 }
   public var scale: Float { 0 }
@@ -1268,7 +1260,6 @@ public protocol CIKMeans {
   var perceptual: Bool { get }
 }
 extension CIKMeans {
-  public var count: Int { 0 }
   public var inputMeans: CIImage? { nil }
   public var passes: Float { 0 }
   public var perceptual: Bool { false }
@@ -1573,7 +1564,6 @@ public protocol CIKaleidoscope {
 extension CIKaleidoscope {
   public var angle: Float { 0 }
   public var center: CGPoint { .zero }
-  public var count: Int { 0 }
   public var inputImage: CIImage? { nil }
 }
 public protocol CIOpTile {
@@ -2028,43 +2018,6 @@ extension CIImageProcessorOutput {
   public var digest: UInt64 { 0 }
   public func temporaryPixelBuffer(identifier: String, format: OSType, width: Int, height: Int, attributes: [AnyHashable : Any]?) -> CVPixelBuffer? { nil }
 }
-open class CIRenderDestination: NSObject, @unchecked Sendable {
-  open var alphaMode: CIRenderDestinationAlphaMode = .none
-  open var blendKernel: CIBlendKernel? = nil
-  open var blendsInDestinationColorSpace: Bool = false
-  open var colorSpace: CGColorSpace? = nil
-  open var width: Int = 0
-  open var height: Int = 0
-  open var isClamped: Bool = false
-  open var isDithered: Bool = false
-  open var isFlipped: Bool = false
-  open var captureTraceURL: URL? = nil
-  public convenience init(pixelBuffer: CVPixelBuffer) { self.init() }
-  public convenience init(mtlTexture: any MTLTexture, commandBuffer: (any MTLCommandBuffer)? = nil) { self.init() }
-  public convenience init(width: Int, height: Int, pixelFormat: MTLPixelFormat, commandBuffer: (any MTLCommandBuffer)? = nil, mtlTextureProvider: (() -> any MTLTexture)? = nil) { self.init(); self.width = width; self.height = height }
-  public convenience init(glTexture: UInt32, target: UInt32, width: Int, height: Int) { self.init(); self.width = width; self.height = height }
-  public convenience init(bitmapData: UnsafeMutableRawPointer, width: Int, height: Int, bytesPerRow: Int, format: CIFormat) { self.init(); self.width = width; self.height = height }
-  public convenience init(GLTexture: UInt32, target: UInt32, width: Int, height: Int) { self.init(); self.width = width; self.height = height }
-  public convenience init(MTLTexture: any MTLTexture, commandBuffer: (any MTLCommandBuffer)? = nil) { self.init() }
-}
-public enum CIRenderDestinationAlphaMode: UInt, Sendable {
-  case none
-  case premultiplied
-  case unpremultiplied
-}
-open class CIRenderInfo: NSObject, @unchecked Sendable {
-  open var kernelExecutionTime: TimeInterval = 0
-  open var passCount: Int = 0
-  open var pixelsProcessed: Int = 0
-  open var kernelCompileTime: TimeInterval = 0
-}
-open class CIRenderTask: NSObject, @unchecked Sendable {
-  open var plannedPassCount: Int = 0
-  open var plannedPeakMemory: Int = 0
-  open var plannedPixelsOverdrawn: Int = 0
-  open var plannedPixelsProcessed: Int = 0
-  open func waitUntilCompleted() throws -> CIRenderInfo { throw _unavailable() }
-}
 open class CIImageAccumulator: NSObject, @unchecked Sendable {
   open var extent: CGRect = .zero
   open func setImage(_ a: CIImage) { _idle() }
@@ -2141,9 +2094,6 @@ extension CIPlugInRegistration {
 }
 public protocol CIFilterConstructor {
   func filter(withName: String) -> CIFilter?
-}
-extension CIFilterConstructor {
-  public func filter(withName: String) -> CIFilter? { nil }
 }
 public protocol CIAreaBoundsRed {
 }

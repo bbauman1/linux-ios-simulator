@@ -166,6 +166,24 @@ extension CGContext {
         same("\(cut)".contains("(kCGContextTypeBitmap)"), true, "description")
     var kinds: [CGPathElementType] = []; withUnsafeMutablePointer(to: &kinds) { CGPath(rect: CGRect(x: 0, y: 0, width: 1, height: 1), transform: nil).apply(info: $0) { $0!.assumingMemoryBound(to: [CGPathElementType].self).pointee.append($1.pointee.type) } }
     same(kinds, [.moveToPoint, .addLineToPoint, .addLineToPoint, .addLineToPoint, .closeSubpath], "with a C function")
+        // The older functions
+        same(CGRectMake(1, 2, 3, 4), CGRect(x: 1, y: 2, width: 3, height: 4), "a rectangle by function"); same(CFGetTypeID(CGColorSpaceCreateDeviceRGB()), CGColorSpace.typeID, "type numbers"); check(CGImage.typeID != CGPath.typeID, "that differ")
+        let format = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue); check(format.alpha == .premultipliedFirst && format.byteOrder == .order32Little && format.contains(.byteOrder32Little), "the parts of a format")
+        check(CGColorSpace(name: CGColorSpace.itur_2100_PQ)!.isPQBased() && !CGColorSpace(name: CGColorSpace.sRGB)!.isHDR(), "wide brightness")
+        var found = CGRect.zero; check(CGPath(rect: CGRect(x: 1, y: 2, width: 3, height: 4), transform: nil).isRect(&found) && found == CGRect(x: 1, y: 2, width: 3, height: 4), "a path that is a rectangle"); check(!CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 3, height: 4), transform: nil).isRect(nil), "one that isn't")
+        func board() -> CGContext { CGContext(data: nil, width: 20, height: 4, bitsPerComponent: 8, bytesPerRow: 80, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)! }
+        func at(_ c: CGContext, _ x: Int) -> [UInt8] { let p = c.data!.assumingMemoryBound(to: UInt8.self) + 80 + x * 4; return (0..<4).map { p[$0] } }
+        var gone = 0; do {
+            var calls = CGFunctionCallbacks(version: 0, evaluate: { _, x, out in out[0] = x[0]; out[1] = 0; out[2] = 1 - x[0]; out[3] = 1 }, releaseInfo: { $0!.assumingMemoryBound(to: Int.self).pointee += 1 })
+            let function = CGFunction(info: &gone, domainDimension: 1, domain: [0, 1], rangeDimension: 4, range: nil, callbacks: &calls)!
+            let shading = CGShading(axialSpace: CGColorSpaceCreateDeviceRGB(), start: CGPoint(x: 5, y: 0), end: CGPoint(x: 15, y: 0), function: function, extendStart: true, extendEnd: false)!, c = board()
+            c.drawShading(shading); same(at(c, 1), [0, 0, 255, 255], "a shading goes on before its start"); same(at(c, 18), [0, 0, 0, 0], "and ends at its end"); let middle = at(c, 10); check(abs(Int(middle[0]) - 140) < 6 && abs(Int(middle[2]) - 115) < 6, "its middle \(middle)")
+            check(CGShading(axialSpace: CGColorSpaceCreateDeviceGray(), start: .zero, end: .zero, function: function, extendStart: true, extendEnd: true) == nil, "a function with the wrong number of colors")
+        }
+        same(gone, 1, "the function lets go of its data")
+        let green = CGContext(data: nil, width: 20, height: 4, bitsPerComponent: 8, bytesPerRow: 80, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        green.setFillColor(red: 0, green: 1, blue: 0, alpha: 1); green.fill(CGRect(x: 0, y: 0, width: 10, height: 4)); green.setFillColor(red: 1, green: 0, blue: 0, alpha: 1); green.fill(CGRect(x: 10, y: 0, width: 10, height: 4))
+        let holed = board(); holed.draw(green.makeImage()!.copy(maskingColorComponents: [0, 40, 200, 255, 0, 40])!, in: CGRect(x: 0, y: 0, width: 20, height: 4)); check(at(holed, 3)[3] == 0 && at(holed, 15) == [255, 0, 0, 255], "a color taken out of a picture")
         finish("CoreGraphics, ImageIO")
     }
 }
