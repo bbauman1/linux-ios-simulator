@@ -41,7 +41,7 @@ public struct BuildPlan: Codable, Sendable {
     public func ninjaFile() -> String {
         func path(_ text: String) -> String {
             text.replacingOccurrences(of: "$", with: "$$").replacingOccurrences(of: " ", with: "$ ")
-                .replacingOccurrences(of: ":", with: "$:")
+                .replacingOccurrences(of: ":", with: "$:").replacingOccurrences(of: "|", with: "${bar}")
         }
         func value(_ text: String) -> String {
             text.replacingOccurrences(of: "$", with: "$$").replacingOccurrences(of: "\n", with: " ")
@@ -49,6 +49,7 @@ public struct BuildPlan: Codable, Sendable {
         var text = """
         # Written by simbuild. Run it again after changing the project.
         ninja_required_version = 1.8
+        bar = |
         rule run
           command = $cmd
           description = $desc

@@ -115,7 +115,13 @@ private final class Unit: @unchecked Sendable {
     let channels = output.starts.count
     if component.about.componentType == kAudioUnitType_MusicDevice { return noErr }
     if kind == kAudioUnitSubType_AudioFilePlayer { play(output, frames, at.pointee.mSampleTime); return noErr }
-    if kind == kAudioUnitSubType_ScheduledSoundPlayer || (bus == 1 && elements[kAudioUnitScope_Output] == 2) { return noErr }
+    if kind == kAudioUnitSubType_ScheduledSoundPlayer { return noErr }
+    if bus == 1, elements[kAudioUnitScope_Output] == 2 {
+      guard takesInput else { return noErr }
+      var heard = [Float](repeating: 0, count: frames); simsound_microphone_read(&heard, UInt32(frames), Int64(at.pointee.mSampleTime), format(kAudioUnitScope_Output, 1).mSampleRate)
+      for channel in 0..<channels { for i in 0..<min(frames, output.frames) { output.write(Double(heard[i]), channel, i) } }
+      return noErr
+    }
     if component.about.componentType == kAudioUnitType_Mixer {
       var sum = Array(repeating: [Double](repeating: 0, count: frames), count: channels)
       for element in 0..<(elements[kAudioUnitScope_Input] ?? 1) {
@@ -170,6 +176,7 @@ private final class Unit: @unchecked Sendable {
   private var voice: OpaquePointer?, time = AudioTimeStamp()
   func start() {
     let rate = max(format(kAudioUnitScope_Input, 0).mSampleRate, 8000); time.mSampleTime = 0; time.mFlags = [.sampleTimeValid, .hostTimeValid]; time.mRateScalar = 1
+    if takesInput { simsound_microphone_prepare(format(kAudioUnitScope_Output, 1).mSampleRate) }
     let new = simsound_voice_start_with_rate({ context, out, frames, now in Unmanaged<Unit>.fromOpaque(context!).takeUnretainedValue().ask(out!, frames, UInt64(now)) }, Unmanaged.passRetained(self).toOpaque(), rate, min(most, UInt32(rate * 0.01)))
     lock.withLock { voice = new }
   }
