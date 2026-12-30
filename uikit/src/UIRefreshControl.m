@@ -39,7 +39,7 @@ static const CGFloat kRoom = 60, kPull = 80;
   UIScrollView *s = _scroll;
   if (!s) return;
   CGFloat rest = s.adjustedContentInset.top + s.simTopSlack - self.simRoom, y = s.contentOffset.y;
-  CGFloat large = [s.simBarOwner simLargeHeight];
+  CGFloat large = [s.simBarOwner simLargeHeight] + [s.simBarOwner simSearchFold];
   _pulled = MAX(0, -y - rest);
   CGRect f = CGRectMake(0, y + rest - large + MIN(0, (_pulled - kRoom) / 2), s.bounds.size.width, kRoom);
   if (!CGRectEqualToRect(f, self.frame)) self.frame = f;

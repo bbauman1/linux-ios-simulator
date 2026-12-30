@@ -195,6 +195,8 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 @protocol SIMBarOwner <NSObject>
 - (void)simContentScrolled:(UIScrollView *)s;
 @property(nonatomic, readonly) CGFloat simLargeHeight;
+/// The search field above the content that folds away before the large title does.
+@property(nonatomic, readonly) CGFloat simSearchFold;
 @end
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
@@ -373,6 +375,10 @@ extern UIWindow *SIMKeyboardWindow(void);
 @interface UISearchBar ()
 /// Looks like a piece of glass at the bottom of the screen, as on iOS 26 and later.
 @property(nonatomic) BOOL simFloats;
+/// Fading in with its page.
+@property(nonatomic) BOOL simComing;
+/// Room for the scope buttons, 0 without.
+@property(nonatomic, readonly) CGFloat simScopeHeight;
 @end
 @interface UITextPosition () { @public NSInteger _at; }
 @end
@@ -412,6 +418,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 @end
 @interface UINavigationController (SIMSearch)
 - (void)simSearchChanged:(UISearchController *)search;
+/// Shows, hides or dims for the text there is now.
+- (void)simUpdateResults:(UISearchController *)search;
 @end
 
 /// The system's side margin: 16 points, or 20 on the wider phones.
