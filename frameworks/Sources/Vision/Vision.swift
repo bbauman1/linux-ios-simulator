@@ -42,7 +42,7 @@ public struct VNBarcodeSymbology: RawRepresentable, Hashable, Sendable {
 }
 open class VNBarcodeObservation: VNRectangleObservation, @unchecked Sendable {
   private let code: _QRCode, extent: CGRect
-  fileprivate init(_ code: _QRCode, in extent: CGRect) {
+  public init(_ code: _QRCode, in extent: CGRect) {
     self.code = code; self.extent = extent
     super.init(boundingBox: CGRect(x: (code.bounds.minX - extent.minX) / extent.width, y: (code.bounds.minY - extent.minY) / extent.height, width: code.bounds.width / extent.width, height: code.bounds.height / extent.height))
   }
@@ -52,7 +52,7 @@ open class VNBarcodeObservation: VNRectangleObservation, @unchecked Sendable {
   open override var topRight: CGPoint { part(code.topRight) }
   open override var bottomLeft: CGPoint { part(code.bottomLeft) }
   open override var bottomRight: CGPoint { part(code.bottomRight) }
-  open var symbology: VNBarcodeSymbology { .qr }
+  open var symbology: VNBarcodeSymbology { VNBarcodeSymbology(rawValue: "VNBarcodeSymbology" + code.kind) }
   open var payloadStringValue: String? { code.text }
   open var payloadData: Data? { Data(code.bytes) }
 }
@@ -115,15 +115,15 @@ func _noteNothing(_ kind: String) {
 }
 private func perform(_ requests: [VNRequest], on image: CIImage?) {
   for request in requests {
-    let kind = "\(type(of: request))", barcodes = (request as? VNDetectBarcodesRequest).map { $0.symbologies.isEmpty || $0.symbologies.contains(.qr) } ?? false
-    if !barcodes { _noteNothing(kind) }
+    let kind = "\(type(of: request))", barcodes = (request as? VNDetectBarcodesRequest).map { Set($0.symbologies.map { String($0.rawValue.dropFirst("VNBarcodeSymbology".count)) }) }
+    if barcodes == nil { _noteNothing(kind) }
     guard !request.isCancelled else { request.completionHandler?(request, NSError(domain: VNErrorDomain, code: VNErrorCode.requestCancelled.rawValue)); continue }
     let region = (request as? VNImageBasedRequest)?.regionOfInterest ?? VNNormalizedIdentityRect
     func part(_ image: CIImage) -> CIImage {
       let all = image.extent
       return region == VNNormalizedIdentityRect ? image : image.cropped(to: CGRect(x: all.minX + region.minX * all.width, y: all.minY + region.minY * all.height, width: region.width * all.width, height: region.height * all.height))
     }
-    request.found = barcodes ? image.map { image in _qrCodes(in: part(image)).map { VNBarcodeObservation($0, in: image.extent) } } ?? [] : []
+    request.found = barcodes.flatMap { kinds in image.map { image in _barcodes(in: part(image), kinds.isEmpty ? nil : kinds).map { VNBarcodeObservation($0, in: image.extent) } } } ?? []
     request.completionHandler?(request, nil)
   }
 }

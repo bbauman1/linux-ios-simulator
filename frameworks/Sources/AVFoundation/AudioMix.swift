@@ -91,7 +91,7 @@ open class AVAssetReaderVideoCompositionOutput: AVAssetReaderOutput, @unchecked 
   override func stop() { process?.terminate() }
   open override func copyNextSampleBuffer() -> CMSampleBuffer? {
     guard !isDone, let reader, reader.status == .reading, let c = composer, let out else { return nil }
-    guard let data = Media.read(out, c.bytes) else { isDone = true; process?.waitUntilExit(); reader.ended(); return nil }
+    guard let data = Media.read(out, c.bytes) else { isDone = true; process?.finish(); reader.ended(); return nil }
     do {
       let at = from + Double(count) / c.rate
       count += 1

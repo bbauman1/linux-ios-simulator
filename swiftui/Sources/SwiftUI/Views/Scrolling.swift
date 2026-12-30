@@ -78,6 +78,33 @@ final class ScrollNode<Content: View>: EvaluatingNode {
         super.willUnmount()
         refreshing?.cancel()
     }
+    /// On the way to `offset`, when the app scrolls far with an animation.
+    private var glide: AnimatedValue?
+    private var shownOffset: CGPoint { glide.map { $0.current(offset) as! CGPoint } ?? offset }
+    private func move(to new: CGPoint) {
+        guard offset != new else { return }
+        let transaction = Transaction.current, animation = transaction.disablesAnimations ? nil : transaction.animation, page = container.size.current ?? .zero
+        // Over a short way what was in view and what comes into view move together. Over more than a page, there would be a gap between
+        // the two, so the content is laid out at each place on the way, as under a finger.
+        if host.playsAnimatedValues, let animation, glide != nil || abs(new.x - offset.x) > page.width || abs(new.y - offset.y) > page.height {
+            let glide = glide ?? AnimatedValue.make(for: new)
+            glide?.change(from: offset, to: new, animation)
+            (self.glide, offset) = (glide, new)
+            host.play(self)
+            withTransaction(Transaction()) { host.layoutAgain() }
+        } else {
+            (glide, offset) = (nil, new)
+            host.layoutAgain()
+        }
+    }
+    override func startAnimation(at time: Double) { glide?.start(at: time) }
+    override func advanceAnimation(to time: Double) -> Bool {
+        guard let glide, isMounted else { return false }
+        glide.advance(to: time)
+        if glide.isOver { self.glide = nil }
+        withTransaction(Transaction()) { host.layoutAgain() }
+        return self.glide != nil
+    }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         guard let content = child?.singleItem() else { return [] }
@@ -87,11 +114,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             memory.flashes = env.scrollFlash
             host.scrollBars.flash(host.itemID(id, 0))
         }
-        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in offset }, setOffset: { [unowned self] in
-            guard offset != $0 else { return }
-            offset = $0
-            host.layoutAgain()
-        }, stretch: { [unowned self] in stretch }, setStretch: { [unowned self] in
+        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in shownOffset }, setOffset: { [unowned self] in move(to: $0) }, stretch: { [unowned self] in stretch }, setStretch: { [unowned self] in
             guard stretch != $0 else { return }
             stretch = $0
             host.layoutAgain()
@@ -377,7 +400,7 @@ extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollM
 
 // MARK: - List
 
-struct ListTraits { var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false; var badge: Text?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped, sidebar }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct ListRowSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
@@ -483,7 +506,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let isPlain = style == .plain || isMiddle, isInset = !isPlain && style != .grouped && !isSidebar
         let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
-        let hasTitle = title != nil, hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
+        let hasBar = isWide && !usesGlass || title.map { !$0.hasNoBar.get() } ?? false, hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
         ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass && isRegular ? 20 : usesGlass || isWide ? 16 : 20
             // On iOS 27.2 a footer at the end has no margin below it.
@@ -521,7 +544,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                     if let bottom = margins[.bottom], bottom > 0, isPlain || group.id == groups.last?.id { Color.clear.frame(height: bottom) }
                 }
             }
-            .padding(EdgeInsets(top: isSidebar || usesGlass && !hasTitle && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0))
+            .padding(EdgeInsets(top: isSidebar || !hasBar && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0))
         })
         .environment(\.isOnPanel, isOnPanel)
         // Without a size of its own, so that a popover goes by the size that the app gives it.
@@ -633,7 +656,7 @@ private struct ListRow: View {
             }
             // What is too wide doesn't make the list wider, and sticks out on both sides.
             row.frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
-            if let badge = row.traits.list.badge, !row.traits.list.showsBadge { RowBadgeLabel(label: badge) }
+            if let badge = row.traits.list.badge, !row.traits.list.showsBadge { badge }
             if isEditing, row.traits.rowDrop?.move != nil {
                 Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder")
             }

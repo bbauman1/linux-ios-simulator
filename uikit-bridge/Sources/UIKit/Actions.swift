@@ -3,7 +3,7 @@ import SimObjC
 // (simrewrite) collects them in copies of the app's sources and registers them here.
 
 let _actionImp: _P = unsafeBitCast({ (o, s, a, b, c) -> _P? in
-    guard let live = _live(o) else { return nil }
+    guard let live = _wrap(o) else { return nil }
     let name = String(cString: so_sel_name(s)), count = name.utf8.count { $0 == UInt8(ascii: ":") }
     let r = _run(live, name, [a, b, c].prefix(count).map(_fromAny))
     return _returned_any(r)
@@ -53,6 +53,7 @@ public func _simMembers<T>(_ type: T.Type, _ names: [String], _ actions: [String
         m.actions[name] = { o, a in f(o as! T, _SIMArguments(a: a)) }
     }
     if _classes.members.updateValue(m, forKey: ObjectIdentifier(c)) == nil { _classes.registered.append(c) }
+    if !actions.isEmpty { _classes.extend(c, actions.keys.map { $0 }) }
 }
 public struct _SIMArguments {
     var a: [Any?]

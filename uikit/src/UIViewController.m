@@ -41,12 +41,18 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
   if (!_tellAppearing || _appearance != Appearing || !_view.window) return;
   _tellAppearing = NO;
   [self viewIsAppearing:_animated];
+  [self simTakeInput];
+}
+// As on iOS, a page that can be the first responder becomes it without asking, which is how a bar above the keyboard (inputAccessoryView)
+// comes up with its page.
+- (void)simTakeInput {
+  if (!UIApplication.sharedApplication.simFirstResponder && _view.window && self.canBecomeFirstResponder) [self becomeFirstResponder];
 }
 - (void)simWillLayout { [self simIsAppearing]; }
 - (void)simClearMoves { _beingPresented = _beingDismissed = _movingToParentViewController = _movingFromParentViewController = NO; }
 - (void)simEndAppear {
   if (_appearance == Appearing || (_appearance == Shown && _byHand)) {
-    if (_appearance == Appearing) { [self simIsAppearing]; _appearance = Shown; if (!SIMAppearsQuietly) [self viewDidAppear:_animated]; }
+    if (_appearance == Appearing) { [self simIsAppearing]; _appearance = Shown; if (!SIMAppearsQuietly) { [self viewDidAppear:_animated]; [self simTakeInput]; } }
     _byHand = NO;
     for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simEndAppear];
   }
@@ -55,7 +61,11 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 - (void)simBeginDisappear:(BOOL)a {
   if (_appearance == Disappearing || _appearance == Gone) return;
   _appearance = Disappearing; _animated = a;
-  if (!SIMAppearsQuietly) [self viewWillDisappear:a];
+  if (!SIMAppearsQuietly) {  // a page that only changes its place keeps the keyboard
+    [self viewWillDisappear:a];
+    if (self.isFirstResponder) [self resignFirstResponder];
+    SIMDropBarOf(self);
+  }
   for (UIViewController *c in [self simForwarded]) [c simBeginDisappear:a];
 }
 - (void)simEndDisappear { if (_appearance == Disappearing) { _appearance = Gone; if (!SIMAppearsQuietly) [self viewDidDisappear:_animated]; for (UIViewController *c in [self simForwarded]) [c simEndDisappear]; } [self simClearMoves]; }

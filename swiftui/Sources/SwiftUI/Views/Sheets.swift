@@ -262,7 +262,7 @@ final class BubbleItem: UnaryItem {
         super.init(base, id: id, env: env)
     }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
-    /// The edge of the anchor that the bubble is at. On an iPad with iOS 18.0 one without a wish goes to the trailing side, and one whose wish doesn't fit above.
+    /// The edge of the anchor that the bubble is at. On an iPad with iOS 18.0 one without a wish goes to the trailing side, or above if there is no room, and one whose wish doesn't fit above.
     private func side(_ size: CGSize, in area: CGRect) -> Edge {
         let from = anchor.frame, arrow = Self.arrow.height
         let isAbove = from.minY - arrow - size.height >= area.minY || from.minY - area.minY > area.maxY - from.maxY
@@ -274,7 +274,7 @@ final class BubbleItem: UnaryItem {
             case .leading, .trailing: (edge == .leading) != isRightToLeft ? from.minX - arrow - size.width >= area.minX : from.maxX + arrow + size.width <= area.maxX
             }
         }
-        let order: [Edge] = anchor.edge.map { [$0, .top, .bottom, .trailing, .leading] } ?? [.trailing, .bottom, .top, .leading]
+        let order: [Edge] = anchor.edge.map { [$0, .top, .bottom, .trailing, .leading] } ?? [.trailing, .top, .bottom, .leading]
         return order.first(where: fits) ?? (isAbove ? .top : .bottom)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {

@@ -299,7 +299,7 @@ final class _Classes: @unchecked Sendable {
         guard let parent = _getSuperclass(t) else { return so_class("NSObject")! }
         let above = objc(for: parent)
         loadMembers()
-        let c = so_peer_class(String(reflecting: t), above)
+        let c = so_peer_class(_typeName(t), above)
         bySwift[ObjectIdentifier(t)] = c
         types[c] = t
         add(to: c, t)
@@ -341,7 +341,15 @@ final class _Classes: @unchecked Sendable {
             so_add_method(c, so_sel("respondsToSelector:"), _answersImp, "B@::", nil)
             so_add_method(c, so_sel("forwardingTargetForSelector:"), _targetImp, "@@::", nil)
         }
-        for name in (own?.actions ?? [:]).keys { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments
+        addActions(own?.actions.keys.map { $0 } ?? [], to: c)
+    }
+    private func addActions(_ names: [String], to c: _P) {
+        for name in names { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments
+    }
+    /// What an app adds to one of UIKit's own classes in an extension: Objective-C has to find it as well, as it would find a category.
+    func extend(_ t: AnyClass, _ names: [String]) {
+        lock.lock(); defer { lock.unlock() }
+        if let c = bySwift[ObjectIdentifier(t)], byClass[c] != nil { addActions(names, to: c) }
     }
 
     // MARK: Swift objects that aren't UIKit's, such as a data source
@@ -363,7 +371,7 @@ final class _Classes: @unchecked Sendable {
         var parent = so_class("NSObject")!
         if let s = _getSuperclass(t), s != NSObject.self { parent = boxClass(s) }
         loadMembers()
-        let c = so_peer_class(String(reflecting: t), parent)
+        let c = so_peer_class(_typeName(t), parent)
         boxes[ObjectIdentifier(t)] = c
         types[c] = t
         add(to: c, t)
