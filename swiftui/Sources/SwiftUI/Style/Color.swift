@@ -428,6 +428,8 @@ public struct Material: PaintableStyle {
     let level: Int
     public static let ultraThin = Self(level: 0), thin = Self(level: 1), regular = Self(level: 2), thick = Self(level: 3), ultraThick = Self(level: 4)
     public static let bar = Self(level: 5)
+    /// Sidebars over a page on an iPad, iOS 26 and later.
+    static let sidebar = Self(level: 7)
     /// The veil over what scrolls under a bar on iOS 27. It is made of the screen's own background, which its color carries.
     static func scrollEdge(in env: EnvironmentValues, isGrouped: Bool = false) -> Paint {
         .material(6, (isGrouped ? Color.groupedBackground : Color.systemBackground).resolve(in: env))

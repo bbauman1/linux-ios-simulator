@@ -105,6 +105,8 @@ private final class SafeAreaPaddingItem: UnaryItem {
         return CGSize(width: size.width + insets.width, height: size.height + insets.height)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        // Setting the safe area forgets the room for bars, which no padding must not do.
+        if insets == EdgeInsets() { return super.render(in: rect, p, context) }
         let inner = childRect(rect, p).offsetBy(dx: context.origin.x, dy: context.origin.y), safe = context.safeArea
         let (left, right) = isRightToLeft ? (insets.trailing, insets.leading) : (insets.leading, insets.trailing)
         var context = context

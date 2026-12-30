@@ -126,7 +126,8 @@ extern CGFloat SIMTopRow(void);
 /// Whether the view is in a column that lies over the last one. Lists are clear there, on the column's material.
 /// Of readableContentGuide at the usual text size.
 extern CGFloat SIMReadableWidth(void);
-extern UIColor *SIMSidebarColor(BOOL over);  // of iOS 27, beside a page or over one
+extern UIColor *SIMSidebarColor(void);  // of iOS 27, beside a page
+extern void SIMSetSidebar(UIView *view, BOOL over);  // the same as a background, or see-through over a page
 UIColor *SIMSidebarHeaderColor(void);
 extern BOOL SIMInFloatingColumn(UIView *view);
 @interface SIMPanelShadow : UIView

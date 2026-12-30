@@ -29,7 +29,7 @@ struct TopTabs<Pages: View>: View {
             if showsSidebar, covers { ColumnShade { setSidebar?(false) } }
             if showsSidebar {
                 sidebar.frame(width: look.sidebarWidth).frame(maxHeight: .infinity)
-                    .background { if usesGlass { (covers ? ColumnLook.coveringPanel : ColumnLook.panel).ignoresSafeArea() } else { Rectangle().fill(Material.thick).ignoresSafeArea() } }
+                    .background { if usesGlass { Rectangle().fill(covers ? AnyShapeStyle(ColumnLook.coveringPanel) : AnyShapeStyle(ColumnLook.panel)).ignoresSafeArea() } else { Rectangle().fill(Material.thick).ignoresSafeArea() } }
                     .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: !usesGlass) }.transition(.move(edge: .leading))
             }
         }

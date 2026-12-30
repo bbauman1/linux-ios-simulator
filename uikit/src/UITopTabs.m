@@ -243,7 +243,7 @@ static const CGFloat kRow = 44, kSide = 16;
   }
   return self;
 }
-- (void)simMaterial { if (Glass()) self.backgroundColor = SIMSidebarColor(_covers); else SIMSetMaterial(self.layer, SR_MATERIAL_THICK, self.traitCollection, YES); }
+- (void)simMaterial { if (Glass()) SIMSetSidebar(self, _covers); else SIMSetMaterial(self.layer, SR_MATERIAL_THICK, self.traitCollection, YES); }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
 - (void)setCovers:(BOOL)c { if (c != _covers) { _covers = c; [self simMaterial]; [self setNeedsLayout]; } }
 // A group is a section of its own, with its tabs.

@@ -10,7 +10,7 @@ enum ColumnLook {
     static let glassContentWidth: CGFloat = 340, glassInspectorWidth: CGFloat = 280, glassFirstOfThree: CGFloat = 280
     /// The last column keeps at least this on iOS 27.2, or the first one stays away.
     static let leastDetail: CGFloat = 400
-    static let panel = Color.adaptive(0xE6EAEE, 0x181D20), coveringPanel = Color.adaptive(0xDFE3E7, 0x1E2326)
+    static let panel = Color.adaptive(0xE6EAEE, 0x181D20), coveringPanel = Material.sidebar
     /// A last column narrower than this counts as compact. One of 514 points is regular.
     static let regularWidth: CGFloat = 500
 }
@@ -123,13 +123,13 @@ struct SplitColumns: View {
                 Color.adaptive(0x000000, 0x545458, 0.09, 0.5).frame(width: 1).ignoresSafeArea().padding(.leading, max(place + second, 0)).opacity(shown.content ? 1 : 0).allowsHitTesting(false)
             }
             if isCovered { ColumnShade(close: close) }
-            column(AnyView(sidebar.navigator(sidebarNavigator).observeDestinations(sidebarStore)), width: first, toggle: shown.sidebar ? toggle : nil, kind: .sidebar, panel: isCovered ? ColumnLook.coveringPanel : ColumnLook.panel, isFirstOfThree: content != nil, report: { sidebarWidth = $0 })
+            column(AnyView(sidebar.navigator(sidebarNavigator).observeDestinations(sidebarStore)), width: first, toggle: shown.sidebar ? toggle : nil, kind: .sidebar, panel: isCovered ? AnyShapeStyle(ColumnLook.coveringPanel) : AnyShapeStyle(ColumnLook.panel), isFirstOfThree: content != nil, report: { sidebarWidth = $0 })
                 .modifier(HiddenColumn(isHidden: !shown.sidebar)).padding(.leading, shown.sidebar ? 0 : -first - 1)
         }
         .frame(width: width, alignment: .topLeading)
         .animation(ColumnLook.motion, value: shown)
     }
-    private func column(_ view: AnyView, width: CGFloat, sizeClass: UserInterfaceSizeClass = .compact, toggle: SplitToggle?, kind: ColumnKind = .none, floats: Bool = false, panel: Color? = nil, isFirstOfThree: Bool = false, report: (@MainActor (ColumnWidth?) -> Void)? = nil) -> some View {
+    private func column(_ view: AnyView, width: CGFloat, sizeClass: UserInterfaceSizeClass = .compact, toggle: SplitToggle?, kind: ColumnKind = .none, floats: Bool = false, panel: AnyShapeStyle? = nil, isFirstOfThree: Bool = false, report: (@MainActor (ColumnWidth?) -> Void)? = nil) -> some View {
         NavigationStack { view.environment(\.splitColumn, SplitColumn(back: nil, open: { _ in })) }
             .environment(\.splitToggle, toggle).environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats || panel != nil).environment(\.isFirstOfThree, isFirstOfThree)
             .environment(\.horizontalSizeClass, sizeClass)
@@ -137,7 +137,7 @@ struct SplitColumns: View {
             .transformPreference(ColumnWidthKey.self) { $0 = nil }
             .frame(width: width)
             .frame(maxHeight: .infinity)
-            .background { if floats { Rectangle().fill(Material.thick).ignoresSafeArea() } else if let panel { panel.ignoresSafeArea() } }
+            .background { if floats { Rectangle().fill(Material.thick).ignoresSafeArea() } else if let panel { Rectangle().fill(panel).ignoresSafeArea() } }
             .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: !usesGlass && kind != .none) }
     }
 

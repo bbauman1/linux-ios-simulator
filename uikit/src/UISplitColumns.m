@@ -3,10 +3,15 @@
 
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 
-UIColor *SIMSidebarColor(BOOL over) {
+/// Beside a page it is a flat color. Over one, colors of the page shine through.
+void SIMSetSidebar(UIView *v, BOOL over) {
+  v.backgroundColor = over ? nil : SIMSidebarColor();
+  SIMSetMaterial(v.layer, SR_MATERIAL_SIDEBAR, v.traitCollection, over);
+}
+UIColor *SIMSidebarColor(void) {
   return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) {
     BOOL dark = t.userInterfaceStyle == UIUserInterfaceStyleDark;
-    int r = dark ? 24 + over : 230 - 7 * over, g = dark ? 29 + over : 234 - 7 * over, b = dark ? 32 + over : 238 - 7 * over;
+    int r = dark ? 24 : 230, g = dark ? 29 : 234, b = dark ? 32 : 238;
     return [UIColor colorWithRed:r / 255.0 green:g / 255.0 blue:b / 255.0 alpha:1];
   }];
 }
@@ -32,7 +37,7 @@ static const CGFloat kRegular = 500;  // a last column narrower than this counts
   if (p == _panel) return;
   BOOL was = _panel > 0;
   _panel = p;
-  self.backgroundColor = SIMSidebarColor(p == 2);
+  [self simMaterial];
   if (!was) [self simTell:self];
 }
 - (void)setFloats:(BOOL)f {
@@ -46,7 +51,9 @@ static const CGFloat kRegular = 500;  // a last column narrower than this counts
   if ([v respondsToSelector:@selector(simColumnChanged)]) [(id)v simColumnChanged];
   for (UIView *s in v.subviews) [self simTell:s];
 }
-- (void)simMaterial { SIMSetMaterial(self.layer, SR_MATERIAL_REGULAR, self.traitCollection, _floats); }
+- (void)simMaterial {
+  if (_panel) SIMSetSidebar(self, _panel == 2); else SIMSetMaterial(self.layer, SR_MATERIAL_REGULAR, self.traitCollection, _floats);
+}
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
 @end
 CGFloat SIMReadableWidth(void) { return !SIMIsPad() ? 672 : Glass() ? 896 : 664; }  // measured on an 11-inch iPad with iOS 18.0 and 27.2; the other from memory
