@@ -148,19 +148,6 @@ extension View {
 // MARK: - Bar backgrounds and the window's look
 
 extension View {
-    /// Navigation bars and bars at the bottom change. Tab bars keep their own background.
-    nonisolated public func toolbarBackground<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View {
-        let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
-        return transformPreference(BarKey.self) { if applies { $0.background = AnyShapeStyle(style) }; if bars.contains(.bottomBar) { $0.bottomBackground = AnyShapeStyle(style) } }
-    }
-    nonisolated public func toolbarBackgroundVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
-        let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
-        return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility }; if bars.contains(.bottomBar) { $0.bottomVisibility = visibility } }
-    }
-    nonisolated public func toolbarBackground(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
-        let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
-        return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility }; if bars.contains(.bottomBar) { $0.bottomVisibility = visibility } }
-    }
     /// Sets the look of the whole window, or of the sheet that the view is in.
     nonisolated public func preferredColorScheme(_ scheme: ColorScheme?) -> some View { preference(key: PreferredSchemeKey.self, value: scheme) }
 }

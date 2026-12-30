@@ -34,7 +34,7 @@ import Foundation
         for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
     }
 
-    func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor) -> OpaquePointer {
+    func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor, statusBar: StatusBar? = nil) -> OpaquePointer {
         // Kept between frames, since getting this much memory from the system takes a while.
         if canvas?.size != size || canvas?.scale != scale {
             if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
@@ -44,6 +44,7 @@ import Foundation
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
         draw(root, in: context)
+        statusBar?.draw(in: context)
         return sr_context_copy_image(context)!
     }
     /// Draws one whole frame.

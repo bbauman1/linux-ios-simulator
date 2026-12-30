@@ -68,7 +68,7 @@ private func isRightToLeft() -> Bool {
     let environment = ProcessInfo.processInfo.environment
     let isDark: Bool, size: CGSize, insets: EdgeInsets, scale: CGFloat = 3
     let text: RenderTextEngine, assets: AssetCatalog, drawing: Drawing
-    var host: ViewHost!
+    var host: ViewHost!, statusBar: StatusBar!
     var failures = 0, held: CGPoint?
     var animator = Animator(), frames = 0, lastStep = ""
     static var recordingClock = 0.0
@@ -113,7 +113,9 @@ private func isRightToLeft() -> Bool {
     private func launch() {
         host?.close()
         animator = Animator()
-        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: launchValues(isDark: isDark), imageSize: { [assets] in assets.size($0) }, 
+        let values = launchValues(isDark: isDark)
+        statusBar = StatusBar(size: size, safeTop: insets.top, version: values.systemVersion, isDark: isDark)
+        host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) }, 
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = isRecording
         settle(0.2)
@@ -132,7 +134,7 @@ private func isRightToLeft() -> Bool {
             animator.update(host.render(at: time), animation: host.animation, at: time)
             let tree = animator.frame(at: time)
             mark()
-            let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1))
+            let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1), statusBar: statusBar)
             mark()
             pixels.withUnsafeMutableBytes { _ = sr_image_read_rgba(image, $0.baseAddress, Int64(sr_image_pixel_width(image)) * 4, true) }
             sr_release(UnsafeMutableRawPointer(image))
@@ -232,7 +234,7 @@ private func isRightToLeft() -> Bool {
             if host.needsUpdate { update() }
             frames += 1
             if timing {
-                sr_release(UnsafeMutableRawPointer(drawing.image(of: animator.frame(at: clock), size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1))))
+                sr_release(UnsafeMutableRawPointer(drawing.image(of: animator.frame(at: clock), size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1), statusBar: statusBar)))
                 times.append((ProcessInfo.processInfo.systemUptime - began) * 1000)
                 continue
             }
@@ -258,7 +260,15 @@ private func isRightToLeft() -> Bool {
         let folder = URL(fileURLWithPath: environment["SIM_OUT"] ?? ".")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let gray = isDark ? 0.0 : 1.0
-        let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1))
+        statusBar.update(host.statusBar)
+        func draw() -> OpaquePointer { drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), statusBar: statusBar) }
+        var image = draw()
+        let row = Int(sr_image_pixel_width(image)) * 4
+        var pixels = [UInt8](repeating: 0, count: row * Int(sr_image_pixel_height(image)))
+        if pixels.withUnsafeMutableBytes({ _ = sr_image_read_rgba(image, $0.baseAddress, Int64(row), true); return statusBar.changes(with: $0.baseAddress!, bytesPerRow: row, scale: scale) }) {
+            sr_release(UnsafeMutableRawPointer(image))
+            image = draw()
+        }
         defer { sr_release(UnsafeMutableRawPointer(image)) }
         var png = Data()
         withUnsafeMutablePointer(to: &png) {
