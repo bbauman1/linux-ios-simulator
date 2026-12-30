@@ -37,15 +37,15 @@ final class RenderTextEngine: TextEngine {
     /// A laid-out text, to be released by the caller.
     func layout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
         let layout = plainLayout(text, width: width, lines: lines)
-        guard text.avoidsOrphans, let width, sr_text_layout_line_count(layout) > 1, let moved = pushingWordsDown(text, layout, Double(width)) else { return layout }
+        guard text.avoidsOrphans, width != nil, sr_text_layout_line_count(layout) > 1, let moved = pushingWordsDown(text, layout) else { return layout }
         let new = plainLayout(moved, width: width, lines: lines)
         guard sr_text_layout_line_count(new) == sr_text_layout_line_count(layout) else { sr_release(UnsafeMutableRawPointer(new)); return layout }
         sr_release(UnsafeMutableRawPointer(layout))
         return new
     }
-    /// A single word on the last line of a paragraph takes the word before it along, if the line above stays at least half
-    /// full. That limit is an estimate: iOS leaves "Keep your playlists | together" alone at 43%, and moves a word at 54%.
-    private func pushingWordsDown(_ text: ResolvedText, _ layout: OpaquePointer, _ width: Double) -> ResolvedText? {
+    /// A single word on the last line of a paragraph takes the word before it along, unless the line above gets much shorter
+    /// than the last one. That limit is an estimate: iOS moves words at 75% of its width, and leaves them at 57%.
+    private func pushingWordsDown(_ text: ResolvedText, _ layout: OpaquePointer) -> ResolvedText? {
         let string = text.runs.map(\.string).joined() as NSString, count = sr_text_layout_line_count(layout), space = 0x20 as unichar, newline = 0x0A as unichar
         var breaks: [Int] = [], above = SrTextLine(), line = SrTextLine()
         _ = sr_text_layout_line(layout, 0, &above)
@@ -60,7 +60,10 @@ final class RenderTextEngine: TextEngine {
             var place = start - 1
             while place > first, string.character(at: place) == space { place -= 1 }
             while place > first, string.character(at: place) != space { place -= 1 }
-            guard place > first, filled(sr_text_layout_caret(layout, Int64(place)).origin.x, above.rect) >= width / 2 else { continue }
+            guard place > first else { continue }
+            func width(_ index: Int) -> Double { filled(sr_text_layout_caret(layout, Int64(index)).origin.x, above.rect) }
+            let left = width(place), last = width(start - 1) - left + line.rect.size.width
+            guard left >= last * 0.66 else { continue }
             breaks.append(place)
         }
         if breaks.isEmpty { return nil }

@@ -46,7 +46,19 @@ final class FlexibleFrameItem: UnaryItem {
         super.init(base, id: id, env: env)
         traits.isSpacer = false
     }
-    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: width.offer(p.width), height: height.offer(p.height)) }
+    override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize {
+        var offer = ProposedViewSize(width: width.offer(p.width), height: height.offer(p.height))
+        // Without a proposal, a child that goes past a limit is asked again to keep to it.
+        if offer.width == nil, width.minimum != nil || width.maximum != nil {
+            let child = base.size(offer).width, kept = width.offer(child)
+            if let kept, abs(kept - child) > 0.01 { offer.width = kept }
+        }
+        if offer.height == nil, height.minimum != nil || height.maximum != nil {
+            let child = base.size(offer).height, kept = height.offer(child)
+            if let kept, abs(kept - child) > 0.01 { offer.height = kept }
+        }
+        return offer
+    }
     override func computeSize(_ p: ProposedViewSize) -> CGSize {
         let child = base.size(childProposal(p))
         return CGSize(width: width.resolve(p.width, child: child.width), height: height.resolve(p.height, child: child.height))

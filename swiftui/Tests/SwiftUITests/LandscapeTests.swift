@@ -27,3 +27,12 @@ import Testing
         #expect(h.labels.filter { $0 == "Inner" }.count == 1)
     }
 }
+
+@MainActor @Suite struct FrameLimitTests {
+    /// In a scroll view nothing proposes a height, yet a limit still holds for what is inside.
+    @Test func limitsHoldWithoutAProposal() throws {
+        let h = host(200, 400, ScrollView { Color.clear.aspectRatio(2, contentMode: .fit).accessibilityElement().accessibilityLabel("box").frame(maxHeight: 50) })
+        let box = try #require(h.element(label: "box"))
+        #expect(box.frame[2] == 100 && box.frame[3] == 50)
+    }
+}
