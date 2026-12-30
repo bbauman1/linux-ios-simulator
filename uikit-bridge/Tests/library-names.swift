@@ -28,7 +28,11 @@ final class Batches: UITableView {
   override func performBatchUpdates(_ updates: (() -> Void)?, completion: ((Bool) -> Void)? = nil) { asked += 1; super.performBatchUpdates(updates, completion: completion) }
 }
 final class Owner: NSObject { @objc func stopped() {} }
+#if _runtime(_ObjC)  // as Apple's compiler asks for it in an NSHashTable
+@objc protocol Watching: AnyObject {}
+#else
 protocol Watching: AnyObject {}
+#endif
 final class Watcher: Watching {}
 final class Spinner: UIView { var kind = ""; @available(*, unavailable, message: "For Interface Builder") @IBInspectable var kindName: String { get { kind } set { kind = newValue } } }
 nonisolated(unsafe) var inks: [String] = []
@@ -70,11 +74,15 @@ typealias Face = UIFont
     let h: UITableViewHeaderFooterView? = UITableView().headerView(forSection: 0); check(h == nil, "headerView")
     let b = Batches(); var own = 0; b.now { own += 1 }; check(own == 1 && b.ran == 2 && b.asked == 4, "batches \(own) \(b.ran) \(b.asked)")
     check(List().index(ofAccessibilityElement: 1) == 5, "index")
+    #if !_runtime(_ObjC)  // The rewriter turns these casts into calls. The compiler for Objective-C uses no rewriter.
     let wide = UIFont.systemFont(ofSize: 17, weight: .bold) as CTFont, face = CTFontCreateCopyWithAttributes(wide, 20, nil, nil) as Face
     check(face.pointSize == 20 && face.fontDescriptor.symbolicTraits.contains(.traitBold) && [wide].map { $0 as UIFont }.first?.pointSize == 17, "fonts of both kinds")
+    #endif
     check(UIKeyboardHIDUsage.keyboardLockingCapsLock.rawValue == 0x82 && UIKeyboardHIDUsage.keyboardLANG9.rawValue == 0x98 && UIButton(type: .roundedRect).buttonType == .system, "keys and buttons")
     check(UITapGestureRecognizer().modifierFlags.isEmpty && UIPointerRegionRequest().modifiers.isEmpty, "modifiers"); _ = UIPointerStyle(shape: .verticalBeam(length: 10))
+    #if !_runtime(_ObjC)
     check(width(UIFont.systemFont(ofSize: 9)) == 9 && width(wide) == 17, "either font as a CTFont")
+    #endif
     let base = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular), line = CTLineCreateWithAttributedString(NSAttributedString(string: "漢", attributes: [.font: base, .underlineStyle: 1]))
     for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
       let own = CTRunGetAttributes(run) as NSDictionary, all = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]
