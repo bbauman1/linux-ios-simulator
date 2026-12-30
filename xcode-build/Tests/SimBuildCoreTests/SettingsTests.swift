@@ -93,6 +93,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
 
     @Test func filesWithAnUnfairLockSeeDarwin() {
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
+        #expect(ToolSteps.showDarwin("import OSLog\nvar info = mach_task_basic_info()") == "import Darwin; import OSLog\nvar info = mach_task_basic_info()")
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
