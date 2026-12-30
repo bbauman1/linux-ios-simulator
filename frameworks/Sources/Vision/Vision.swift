@@ -105,12 +105,6 @@ open class VNFaceLandmarkRegion2D: VNFaceLandmarkRegion, @unchecked Sendable {
   open func pointsInImage(imageSize: CGSize) -> [CGPoint] { [] }
 }
 open class VNTextObservation: VNRectangleObservation, @unchecked Sendable { var characters: [VNRectangleObservation]?; open var characterBoxes: [VNRectangleObservation]? { characters } }
-open class VNRecognizedText: NSObject, NSCopying, VNRequestRevisionProviding, @unchecked Sendable {
-  open var string: String { "" }; open var confidence: VNConfidence { 0 }; open var requestRevision: Int { 3 }
-  open func boundingBox(for range: Range<String.Index>) throws -> VNRectangleObservation? { nil }
-  open func copy(with zone: NSZone? = nil) -> Any { self }
-}
-open class VNRecognizedTextObservation: VNRectangleObservation, @unchecked Sendable { open func topCandidates(_ maxCandidateCount: Int) -> [VNRecognizedText] { [] } }
 open class VNClassificationObservation: VNObservation, @unchecked Sendable {
   private let name: String
   init(_ name: String, _ confidence: Float) { self.name = name; super.init(_confidence: confidence) }
@@ -398,14 +392,6 @@ public protocol VNFaceObservationAccepting { var inputFaceObservations: [VNFaceO
 public protocol VNRequestProgressProviding { var progressHandler: VNRequestProgressHandler { get set }; var indeterminate: Bool { get } }
 
 public enum VNRequestTextRecognitionLevel: Int, Sendable { case accurate, fast }
-open class VNRecognizeTextRequest: VNImageBasedRequest, VNRequestProgressProviding, @unchecked Sendable {
-  open override class var supportedRevisions: IndexSet { [1, 2, 3] }
-  open var recognitionLanguages = ["en-US"], customWords: [String] = [], recognitionLevel = VNRequestTextRecognitionLevel.accurate, usesLanguageCorrection = true, automaticallyDetectsLanguage = false, minimumTextHeight: Float = 0
-  open var progressHandler: VNRequestProgressHandler = { _, _, _ in }; open var indeterminate: Bool { true }
-  open func supportedRecognitionLanguages() throws -> [String] { ["en-US"] }
-  open class func supportedRecognitionLanguages(for level: VNRequestTextRecognitionLevel, revision: Int) throws -> [String] { ["en-US"] }
-}
-extension VNRecognizeTextRequest { public var results: [VNRecognizedTextObservation]? { found as? [VNRecognizedTextObservation] } }
 open class VNDetectTextRectanglesRequest: VNImageBasedRequest, @unchecked Sendable {
   open var reportCharacterBoxes = false
   override func work(_ picture: _Picture, _ region: CGRect, _ moment: _Moment) -> [VNObservation]? {
@@ -780,7 +766,7 @@ func _perform(_ requests: [VNRequest], on picture: _Picture?, time: CMTime? = ni
     guard region.minX >= 0, region.minY >= 0, region.maxX <= 1.000001, region.maxY <= 1.000001, region.width > 0, region.height > 0 else { finish(nil, _error(.invalidArgument, "The region of interest must be inside of the picture, from 0 to 1")); continue }
     do {
       let found = try request.work(picture, region, _Moment(time: time, sequence: sequence)), kind = "\(type(of: request))"
-      if found == nil, noted.withLock({ kinds.insert(kind).inserted }) { FileHandle.standardError.write(Data("Vision: \(kind) finds nothing, because Apple's trained models are not available on Linux.\n".utf8)) }
+      if found == nil, noted.withLock({ kinds.insert(kind).inserted }) { FileHandle.standardError.write(Data("Vision: \(kind) finds nothing, \(kind == "VNRecognizeTextRequest" ? "because Tesseract is not installed (apt-get install tesseract-ocr)" : "because Apple's trained models are not available on Linux").\n".utf8)) }
       for o in found ?? [] { o.madeBy = request.revision; if let time, !(o is VNTrajectoryObservation) { o.during = CMTimeRange(start: time, duration: .zero) } }
       finish(found ?? [], nil)
     } catch { finish(nil, error) }

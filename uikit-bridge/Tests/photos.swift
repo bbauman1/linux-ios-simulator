@@ -85,7 +85,7 @@ class Page: UIViewController, PHPickerViewControllerDelegate, UIImagePickerContr
             let since = Array(try PHPhotoLibrary.shared().fetchPersistentChanges(since: kept!))
             let pictures = try since.first?.changeDetails(for: .asset), albums = try since.first?.changeDetails(for: .assetCollection)
             check("history", since.count == 1 && pictures?.insertedLocalIdentifiers == [new!] && pictures?.deletedLocalIdentifiers == [] && albums?.insertedLocalIdentifiers == [album!], since)
-            check("nothing new", try PHPhotoLibrary.shared().fetchPersistentChanges(since: since[0].changeToken).makeIterator().next() == nil)
+            check("nothing new", Array(try PHPhotoLibrary.shared().fetchPersistentChanges(since: since[0].changeToken)).isEmpty)
         } catch { check("history", false, error) }
         do { try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets([made!] as NSArray) } } catch { check("deleting", false, error) }
         check("deleted", PHAsset.fetchAssets(with: nil).count == 8 && favorites.estimatedAssetCount == 0)

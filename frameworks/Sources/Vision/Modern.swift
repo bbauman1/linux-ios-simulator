@@ -584,7 +584,7 @@ public struct RecognizeTextRequest: ImageProcessingRequest, _Bridge, Sendable {
   public var description: String { "RecognizeTextRequest(\(revision))" }
   public var regionOfInterest = NormalizedRect.fullImage
   public var recognitionLanguages = [Locale.Language(identifier: "en-US")], customWords: [String] = [], recognitionLevel = RecognitionLevel.accurate, usesLanguageCorrection = true, automaticallyDetectsLanguage = false, minimumTextHeightFraction: Float = 0
-  public var supportedRecognitionLanguages: [Locale.Language] { [Locale.Language(identifier: "en-US")] }
+  public var supportedRecognitionLanguages: [Locale.Language] { VNRecognizeTextRequest.languages.map { Locale.Language(identifier: $0) } }
   public init(_ revision: Revision? = nil) { self.revision = revision ?? .revision3 }
   func _work(_ picture: _Picture, _ time: CMTime?, from still: _Picture?) throws -> Result {
     let r = VNRecognizeTextRequest(); r.recognitionLanguages = recognitionLanguages.map(\.maximalIdentifier); r.customWords = customWords; r.recognitionLevel = recognitionLevel == .fast ? .fast : .accurate; r.usesLanguageCorrection = usesLanguageCorrection; r.automaticallyDetectsLanguage = automaticallyDetectsLanguage; r.minimumTextHeight = minimumTextHeightFraction

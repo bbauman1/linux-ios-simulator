@@ -66,6 +66,20 @@ func scene(_ c: CGContext, _ t: CGAffineTransform = .identity) {
     }
     let words = VNDetectTextRectanglesRequest(); words.reportCharacterBoxes = true; try VNImageRequestHandler(cgImage: text).perform([words]); let found = words.results!
     same(found.count, 3, "lines of text"); if found.count == 3 { check(found[0].boundingBox.minY > found[1].boundingBox.minY, "from the top"); check(abs(found[2].boundingBox.minX - 0.077) < 0.02, "left \(found[2].boundingBox)"); same(found[2].characterBoxes!.count, 8, "characters of Thank you") }
+    // Reading them, if Tesseract is installed
+    let reads = VNRecognizeTextRequest(); try VNImageRequestHandler(cgImage: text).perform([reads]); let readLines = reads.results ?? []
+    if !readLines.isEmpty {
+      same(readLines.map { $0.topCandidates(1)[0].string }, ["Invoice for March", "Total due in thirty days", "Thank you"], "text that was read")
+      let first = readLines[0].topCandidates(3)[0], box = try first.boundingBox(for: first.string.range(of: "March")!)!.boundingBox
+      check(box.minX > readLines[0].boundingBox.midX && box.maxX <= readLines[0].boundingBox.maxX + 0.01, "place of a word \(box) in \(readLines[0].boundingBox)")
+      check(first.confidence > 0.7, "sure: \(first.confidence)"); check(abs(readLines[2].boundingBox.minX - 0.077) < 0.02, "where the line starts")
+      var modern = RecognizeTextRequest(); modern.regionOfInterest = NormalizedRect(x: 0, y: 0, width: 1, height: 0.35)
+      let part = try await modern.perform(on: text); same(part.map(\.transcript), ["Thank you"], "only a part of the picture")
+      check(abs(part[0].boundingBox.origin.y - readLines[2].boundingBox.minY) < 0.02, "place in the whole picture")
+      let dark = picture(800, 200, ground: 0.1) { c in c.setFillColor(red: 1, green: 1, blue: 1, alpha: 1); c.textPosition = CGPoint(x: 60, y: 80); CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: "Good evening", attributes: [NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica" as CFString, 40, nil), NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true])), c) }
+      let night = VNRecognizeTextRequest(); try VNImageRequestHandler(cgImage: dark).perform([night]); same(night.results!.first?.topCandidates(1).first?.string, "Good evening", "light on dark")
+      let empty = VNRecognizeTextRequest(); try VNImageRequestHandler(cgImage: ring).perform([empty]); same(empty.results!.count, 0, "nothing to read on a ring")
+    } else { print("Tesseract is not installed: reading text was not tested") }
     let none = VNDetectTextRectanglesRequest(); try VNImageRequestHandler(cgImage: ring).perform([none]); same(none.results!.count, 0, "no text on a ring")
 
     // The horizon, tilted by 5 degrees

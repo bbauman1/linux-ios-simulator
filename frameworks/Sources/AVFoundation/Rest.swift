@@ -7,7 +7,6 @@ import CoreVideo
 import CoreMedia
 import CoreAudioTypes
 import UniformTypeIdentifiers
-import simd
 import CoreImage
 import CoreFoundation
 import ImageIO

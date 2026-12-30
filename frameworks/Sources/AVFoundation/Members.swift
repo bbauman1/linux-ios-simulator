@@ -7,7 +7,6 @@ import CoreVideo
 import CoreMedia
 import CoreAudioTypes
 import UniformTypeIdentifiers
-@_exported import simd
 import CoreImage
 import Contacts
 import CoreFoundation
@@ -1233,9 +1232,7 @@ extension AVCaptureAudioDataOutput {
   public var spatialAudioChannelLayoutTag: AudioChannelLayoutTag { get { _simKept(self, "spatialAudioChannelLayoutTag") ?? _missing() } set { _simKeep(self, "spatialAudioChannelLayoutTag", newValue) } }
 }
 extension AVCameraCalibrationData {
-  public var intrinsicMatrix: matrix_float3x3 { get { _simKept(self, "intrinsicMatrix") ?? _missing() } set { _simKeep(self, "intrinsicMatrix", newValue) } }
   public var intrinsicMatrixReferenceDimensions: CGSize { get { _simKept(self, "intrinsicMatrixReferenceDimensions") ?? .zero } set { _simKeep(self, "intrinsicMatrixReferenceDimensions", newValue) } }
-  public var extrinsicMatrix: matrix_float4x3 { get { _simKept(self, "extrinsicMatrix") ?? _missing() } set { _simKeep(self, "extrinsicMatrix", newValue) } }
   public var pixelSize: Float { get { _simKept(self, "pixelSize") ?? 0 } set { _simKeep(self, "pixelSize", newValue) } }
   public var lensDistortionLookupTable: Data? { get { _simKept(self, "lensDistortionLookupTable") ?? nil } set { _simKeep(self, "lensDistortionLookupTable", newValue) } }
   public var inverseLensDistortionLookupTable: Data? { get { _simKept(self, "inverseLensDistortionLookupTable") ?? nil } set { _simKeep(self, "inverseLensDistortionLookupTable", newValue) } }
