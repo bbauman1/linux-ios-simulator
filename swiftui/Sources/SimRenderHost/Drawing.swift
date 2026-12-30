@@ -343,9 +343,36 @@ import Foundation
         sr_context_restore(context)
         sr_context_end_layer(context)
     }
+    /// The engine mixes colors without their opacity, which would turn a color that fades to clear gray on the way.
+    /// SwiftUI weighs them by it, so stops in between follow that curve.
+    static func premultiplied(_ stops: [Paint.Stop]) -> [Paint.Stop] {
+        guard stops.count > 1, zip(stops, stops.dropFirst()).contains(where: { $0.color.opacity != $1.color.opacity }) else { return stops }
+        var result = [stops[0]]
+        for (a, b) in zip(stops, stops.dropFirst()) {
+            let (p, q) = (a.color, b.color)
+            if p.opacity != q.opacity, p.red != q.red || p.green != q.green || p.blue != q.blue {
+                if p.opacity == 0 { var stop = b; stop.color.opacity = 0; stop.location = a.location; result.append(stop) }
+                // A clear end just takes the other color. Otherwise the mix isn't even.
+                if p.opacity > 0, q.opacity > 0 {
+                    for i in 1..<8 {
+                        let t = Float(i) / 8, alpha = p.opacity + (q.opacity - p.opacity) * t
+                        func mix(_ x: Float, _ y: Float) -> Float { (x * p.opacity * (1 - t) + y * q.opacity * t) / alpha }
+                        var stop = a
+                        (stop.color.red, stop.color.green, stop.color.blue, stop.color.opacity) = (mix(p.red, q.red), mix(p.green, q.green), mix(p.blue, q.blue), alpha)
+                        stop.location = a.location + (b.location - a.location) * CGFloat(t)
+                        result.append(stop)
+                    }
+                }
+                if q.opacity == 0 { var stop = a; stop.color.opacity = 0; stop.location = b.location; result.append(stop) }
+            }
+            result.append(b)
+        }
+        return result
+    }
     private func gradient(_ paint: Paint, _ size: CGSize, _ context: OpaquePointer) {
         func point(_ p: UnitPoint) -> SrPoint { SrPoint(x: Double(p.x * size.width), y: Double(p.y * size.height)) }
-        func draw(_ type: SrGradientType, _ stops: [Paint.Stop], _ p0: SrPoint, _ r0: Double, _ p1: SrPoint, _ r1: Double) {
+        func draw(_ type: SrGradientType, _ given: [Paint.Stop], _ p0: SrPoint, _ r0: Double, _ p1: SrPoint, _ r1: Double) {
+            let stops = Self.premultiplied(given)
             sr_context_draw_gradient(context, type, stops.map { SrColor($0.color) }, stops.map { Double($0.location) }, Int32(stops.count), p0, r0, p1, r1,
                                      UInt32(SR_GRADIENT_DRAW_BEFORE | SR_GRADIENT_DRAW_AFTER))
         }

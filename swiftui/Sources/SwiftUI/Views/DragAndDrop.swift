@@ -75,17 +75,17 @@ private struct DragSource<Preview: View>: ViewModifier {
     }
 }
 extension View {
-    public func onDrag(_ data: @escaping () -> NSItemProvider) -> some View {
+    nonisolated public func onDrag(_ data: @escaping () -> NSItemProvider) -> some View {
         modifier(DragSource<EmptyView>(payload: { DragPayload(providers: [data()]) }, preview: nil))
     }
-    public func onDrag<V: View>(_ data: @escaping () -> NSItemProvider, @ViewBuilder preview: () -> V) -> some View {
+    nonisolated public func onDrag<V: View>(_ data: @escaping () -> NSItemProvider, @ViewBuilder preview: () -> V) -> some View {
         modifier(DragSource(payload: { DragPayload(providers: [data()]) }, preview: preview()))
     }
-    public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some View { modifier(DragSource<EmptyView>(payload: { .holding(payload()) }, preview: nil)) }
-    public func draggable<V: View, T: Transferable>(_ payload: @autoclosure @escaping () -> T, @ViewBuilder preview: () -> V) -> some View { modifier(DragSource(payload: { .holding(payload()) }, preview: preview())) }
+    nonisolated public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some View { modifier(DragSource<EmptyView>(payload: { .holding(payload()) }, preview: nil)) }
+    nonisolated public func draggable<V: View, T: Transferable>(_ payload: @autoclosure @escaping () -> T, @ViewBuilder preview: () -> V) -> some View { modifier(DragSource(payload: { .holding(payload()) }, preview: preview())) }
 
-    public func onDrop(of types: [UTType], delegate: any DropDelegate) -> some View { onDrop(of: types.map(\.identifier), delegate: delegate) }
-    public func onDrop(of types: [String], delegate: any DropDelegate) -> some View {
+    nonisolated public func onDrop(of types: [UTType], delegate: any DropDelegate) -> some View { onDrop(of: types.map(\.identifier), delegate: delegate) }
+    nonisolated public func onDrop(of types: [String], delegate: any DropDelegate) -> some View {
         func info(_ point: DropPoint) -> DropInfo { DropInfo(location: point.location, providers: point.payload.items) }
         return dropTarget(DropTarget(accepts: { !$0.items(types).isEmpty && delegate.validateDrop(info: DropInfo(location: .zero, providers: $0.items)) },
                                      entered: { delegate.dropEntered(info: info($0)) }, moved: {
@@ -95,10 +95,10 @@ extension View {
             }
         }, exited: { delegate.dropExited(info: info($0)) }, dropped: { delegate.performDrop(info: info($0)) }))
     }
-    public func onDrop(of types: [UTType], isTargeted: Binding<Bool>?, perform action: @escaping (_ providers: [NSItemProvider], _ location: CGPoint) -> Bool) -> some View { onDrop(of: types.map(\.identifier), isTargeted: isTargeted, perform: action) }
-    public func onDrop(of types: [UTType], isTargeted: Binding<Bool>?, perform action: @escaping (_ providers: [NSItemProvider]) -> Bool) -> some View { onDrop(of: types.map(\.identifier), isTargeted: isTargeted) { providers, _ in action(providers) } }
-    public func onDrop(of types: [String], isTargeted: Binding<Bool>?, perform action: @escaping (_ providers: [NSItemProvider]) -> Bool) -> some View { onDrop(of: types, isTargeted: isTargeted) { providers, _ in action(providers) } }
-    public func onDrop(of types: [String], isTargeted: Binding<Bool>?, perform action: @escaping (_ providers: [NSItemProvider], _ location: CGPoint) -> Bool) -> some View {
+    nonisolated public func onDrop(of types: [UTType], isTargeted: Binding<Bool>?, perform action: @escaping (_ providers: [NSItemProvider], _ location: CGPoint) -> Bool) -> some View { onDrop(of: types.map(\.identifier), isTargeted: isTargeted, perform: action) }
+    nonisolated public func onDrop(of types: [UTType], isTargeted: Binding<Bool>?, perform action: @escaping (_ providers: [NSItemProvider]) -> Bool) -> some View { onDrop(of: types.map(\.identifier), isTargeted: isTargeted) { providers, _ in action(providers) } }
+    nonisolated public func onDrop(of types: [String], isTargeted: Binding<Bool>?, perform action: @escaping (_ providers: [NSItemProvider]) -> Bool) -> some View { onDrop(of: types, isTargeted: isTargeted) { providers, _ in action(providers) } }
+    nonisolated public func onDrop(of types: [String], isTargeted: Binding<Bool>?, perform action: @escaping (_ providers: [NSItemProvider], _ location: CGPoint) -> Bool) -> some View {
         dropTarget(DropTarget(accepts: { !$0.items(types).isEmpty }, entered: { _ in isTargeted?.wrappedValue = true }, exited: { _ in isTargeted?.wrappedValue = false }, dropped: {
             isTargeted?.wrappedValue = false
             return action($0.payload.items(types), $0.location)
@@ -120,7 +120,7 @@ extension View {
         }
     }
     /// For drags out of a list. The same as `onDrag`.
-    @_disfavoredOverload public func itemProvider(_ action: (() -> NSItemProvider?)?) -> some View {
+    @_disfavoredOverload nonisolated public func itemProvider(_ action: (() -> NSItemProvider?)?) -> some View {
         modifier(DragSource<EmptyView>(payload: { DragPayload(providers: [action?()].compactMap { $0 }) }, preview: nil))
     }
 }

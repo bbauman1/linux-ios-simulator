@@ -64,25 +64,25 @@ struct BarKey: PreferenceKey {
     }
 }
 extension View {
-    public func navigationTitle(_ title: Text) -> some View { transformPreference(BarKey.self) { $0.title = title } }
-    public func navigationTitle(_ title: Binding<String>) -> some View { navigationTitle(Text(verbatim: title.wrappedValue)) }
-    public func navigationTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(Text(title)) }
-    @_disfavoredOverload public func navigationTitle<S: StringProtocol>(_ title: S) -> some View { navigationTitle(Text(title)) }
-    public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode } }
-    public func navigationBarHidden(_ hidden: Bool) -> some View { transformPreference(BarKey.self) { $0.isHidden = hidden } }
-    public func navigationDestination<D: Hashable, C: View>(for data: D.Type, @ViewBuilder destination: @escaping (D) -> C) -> some View {
+    nonisolated public func navigationTitle(_ title: Text) -> some View { transformPreference(BarKey.self) { $0.title = title } }
+    nonisolated public func navigationTitle(_ title: Binding<String>) -> some View { navigationTitle(Text(verbatim: title.wrappedValue)) }
+    nonisolated public func navigationTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(Text(title)) }
+    @_disfavoredOverload nonisolated public func navigationTitle<S: StringProtocol>(_ title: S) -> some View { navigationTitle(Text(title)) }
+    nonisolated public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode } }
+    nonisolated public func navigationBarHidden(_ hidden: Bool) -> some View { transformPreference(BarKey.self) { $0.isHidden = hidden } }
+    nonisolated public func navigationDestination<D: Hashable, C: View>(for data: D.Type, @ViewBuilder destination: @escaping (D) -> C) -> some View {
         PreferenceView<Self, DestinationKey>(content: self) { value, revision in
             var value = value ?? [:]
             value[ObjectIdentifier(D.self)] = NavigationDestination(revision: revision) { AnyView(destination($0.base as! D)) }
             return value
         }
     }
-    public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View {
+    nonisolated public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View {
         let entries = content().entries
         let bar = entries.filter { $0.placement.side != .keyboard }, keyboard = entries.filter { $0.placement.side == .keyboard }
         return transformPreference(BarKey.self) { $0.items += bar }.transformPreference(KeyboardBarKey.self) { $0 += keyboard }
     }
-    public func toolbar<C: View>(@ViewBuilder content: () -> C) -> some View {
+    nonisolated public func toolbar<C: View>(@ViewBuilder content: () -> C) -> some View {
         let entry = ToolbarEntry(placement: .automatic, content: AnyView(content()))
         return transformPreference(BarKey.self) { $0.items.append(entry) }
     }
@@ -862,19 +862,19 @@ extension View {
         AnyView(PresentationSource(content: self, isPresented: isPresented, kind: kind, anchor: anchor, dismiss: dismiss, presented: content)
             .onChange(of: isPresented) { _, new in if !new { onDismiss?() } })
     }
-    public func sheet<V: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
+    nonisolated public func sheet<V: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
         modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .sheet, dismiss: { isPresented.wrappedValue = false }, onDismiss: onDismiss, content: content) })
     }
-    public func popover<V: View>(isPresented: Binding<Bool>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds), arrowEdge: Edge? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
+    nonisolated public func popover<V: View>(isPresented: Binding<Bool>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds), arrowEdge: Edge? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
         modifier(PopoverSource(isPresented: isPresented, presented: content))
     }
-    public func popover<Item: Identifiable, V: View>(item: Binding<Item?>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds), arrowEdge: Edge? = nil, @ViewBuilder content: @escaping (Item) -> V) -> some View {
+    nonisolated public func popover<Item: Identifiable, V: View>(item: Binding<Item?>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds), arrowEdge: Edge? = nil, @ViewBuilder content: @escaping (Item) -> V) -> some View {
         modifier(PopoverSource(isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })) { if let value = item.wrappedValue { content(value).id(value.id) } })
     }
-    public func fullScreenCover<V: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
+    nonisolated public func fullScreenCover<V: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
         modifier(BoolPresentation(isPresented: isPresented) { $0.present($1, .cover, dismiss: { isPresented.wrappedValue = false }, onDismiss: onDismiss, content: content) })
     }
-    public func sheet<Item: Identifiable, V: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (Item) -> V) -> some View {
+    nonisolated public func sheet<Item: Identifiable, V: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (Item) -> V) -> some View {
         modifier(ItemPresentation(item: item) { view, value in
             view.present(value != nil, .sheet, dismiss: { item.wrappedValue = nil }, onDismiss: onDismiss) { if let value { content(value).id(value.id) } }
         })
@@ -887,42 +887,42 @@ extension View {
             view.present(value != nil, kind, dismiss: { item.wrappedValue = nil }) { if let value { content(value).id(value.id) } }
         })
     }
-    public func alert<A: View, M: View>(_ title: Text, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
+    nonisolated public func alert<A: View, M: View>(_ title: Text, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
         presentation(isPresented, .alert) { AlertBody(title: title, message: message(), actions: actions(), isDialog: false) }
     }
-    public func alert<A: View>(_ title: Text, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(title, isPresented: isPresented, actions: actions) { EmptyView() } }
-    public func alert<A: View, M: View, T>(_ title: Text, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
+    nonisolated public func alert<A: View>(_ title: Text, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(title, isPresented: isPresented, actions: actions) { EmptyView() } }
+    nonisolated public func alert<A: View, M: View, T>(_ title: Text, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
         alert(title, isPresented: isPresented) { if let data { actions(data) } } message: { if let data { message(data) } }
     }
-    public func alert<A: View, T>(_ title: Text, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { alert(title, isPresented: isPresented) { if let data { actions(data) } } }
-    public func alert<A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { alert(Text(title), isPresented: isPresented, actions: actions, message: message) }
-    public func alert<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(Text(title), isPresented: isPresented, actions: actions) }
-    public func alert<A: View, M: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions, message: message) }
-    public func alert<A: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions) }
-    @_disfavoredOverload public func alert<A: View, M: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { alert(Text(title), isPresented: isPresented, actions: actions, message: message) }
-    @_disfavoredOverload public func alert<A: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(Text(title), isPresented: isPresented, actions: actions) }
-    @_disfavoredOverload public func alert<A: View, M: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions, message: message) }
-    @_disfavoredOverload public func alert<A: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions) }
-    public func confirmationDialog<A: View, M: View>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
+    nonisolated public func alert<A: View, T>(_ title: Text, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { alert(title, isPresented: isPresented) { if let data { actions(data) } } }
+    nonisolated public func alert<A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { alert(Text(title), isPresented: isPresented, actions: actions, message: message) }
+    nonisolated public func alert<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(Text(title), isPresented: isPresented, actions: actions) }
+    nonisolated public func alert<A: View, M: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions, message: message) }
+    nonisolated public func alert<A: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions) }
+    @_disfavoredOverload nonisolated public func alert<A: View, M: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { alert(Text(title), isPresented: isPresented, actions: actions, message: message) }
+    @_disfavoredOverload nonisolated public func alert<A: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, @ViewBuilder actions: @escaping () -> A) -> some View { alert(Text(title), isPresented: isPresented, actions: actions) }
+    @_disfavoredOverload nonisolated public func alert<A: View, M: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions, message: message) }
+    @_disfavoredOverload nonisolated public func alert<A: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { alert(Text(title), isPresented: isPresented, presenting: data, actions: actions) }
+    nonisolated public func confirmationDialog<A: View, M: View>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View {
         modifier(DialogSource(isPresented: isPresented) { AlertBody(title: titleVisibility == .visible ? title : nil, message: message(), actions: actions(), isDialog: true, anchor: $0) })
     }
-    public func confirmationDialog<A: View>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View { confirmationDialog(title, isPresented: isPresented, titleVisibility: titleVisibility, actions: actions) { EmptyView() } }
-    public func confirmationDialog<A: View, M: View, T>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
+    nonisolated public func confirmationDialog<A: View>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View { confirmationDialog(title, isPresented: isPresented, titleVisibility: titleVisibility, actions: actions) { EmptyView() } }
+    nonisolated public func confirmationDialog<A: View, M: View, T>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View {
         confirmationDialog(title, isPresented: isPresented, titleVisibility: titleVisibility) { if let data { actions(data) } } message: { if let data { message(data) } }
     }
-    public func confirmationDialog<A: View, T>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { confirmationDialog(title, isPresented: isPresented, titleVisibility: titleVisibility) { if let data { actions(data) } } }
-    public func confirmationDialog<A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions, message: message) }
-    public func confirmationDialog<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions) }
-    public func confirmationDialog<A: View, M: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions, message: message) }
-    public func confirmationDialog<A: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions) }
-    @_disfavoredOverload public func confirmationDialog<A: View, M: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions, message: message) }
-    @_disfavoredOverload public func confirmationDialog<A: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions) }
-    @_disfavoredOverload public func confirmationDialog<A: View, M: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions, message: message) }
-    @_disfavoredOverload public func confirmationDialog<A: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions) }
-    public func alert<E: LocalizedError, A: View>(isPresented: Binding<Bool>, error: E?, @ViewBuilder actions: @escaping () -> A) -> some View {
+    nonisolated public func confirmationDialog<A: View, T>(_ title: Text, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { confirmationDialog(title, isPresented: isPresented, titleVisibility: titleVisibility) { if let data { actions(data) } } }
+    nonisolated public func confirmationDialog<A: View, M: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions, message: message) }
+    nonisolated public func confirmationDialog<A: View>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions) }
+    nonisolated public func confirmationDialog<A: View, M: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions, message: message) }
+    nonisolated public func confirmationDialog<A: View, T>(_ title: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions) }
+    @_disfavoredOverload nonisolated public func confirmationDialog<A: View, M: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A, @ViewBuilder message: @escaping () -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions, message: message) }
+    @_disfavoredOverload nonisolated public func confirmationDialog<A: View, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, @ViewBuilder actions: @escaping () -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, actions: actions) }
+    @_disfavoredOverload nonisolated public func confirmationDialog<A: View, M: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A, @ViewBuilder message: @escaping (T) -> M) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions, message: message) }
+    @_disfavoredOverload nonisolated public func confirmationDialog<A: View, T, S: StringProtocol>(_ title: S, isPresented: Binding<Bool>, titleVisibility: Visibility = .automatic, presenting data: T?, @ViewBuilder actions: @escaping (T) -> A) -> some View { confirmationDialog(Text(title), isPresented: isPresented, titleVisibility: titleVisibility, presenting: data, actions: actions) }
+    nonisolated public func alert<E: LocalizedError, A: View>(isPresented: Binding<Bool>, error: E?, @ViewBuilder actions: @escaping () -> A) -> some View {
         alert(Text(verbatim: error?.errorDescription ?? ""), isPresented: isPresented, actions: actions)
     }
-    public func alert<E: LocalizedError, A: View, M: View>(isPresented: Binding<Bool>, error: E?, @ViewBuilder actions: @escaping (E) -> A, @ViewBuilder message: @escaping (E) -> M) -> some View {
+    nonisolated public func alert<E: LocalizedError, A: View, M: View>(isPresented: Binding<Bool>, error: E?, @ViewBuilder actions: @escaping (E) -> A, @ViewBuilder message: @escaping (E) -> M) -> some View {
         alert(Text(verbatim: error?.errorDescription ?? ""), isPresented: isPresented, presenting: error, actions: actions, message: message)
     }
 }
@@ -973,7 +973,7 @@ struct TabItemKey: PreferenceKey {
     static func reduce(value: inout [Item], nextValue: () -> [Item]) { value += nextValue() }
 }
 extension View {
-    public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> some View {
+    nonisolated public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> some View {
         let label = AnyView(label())
         return Single(content: self).preference(key: TabItemKey.self, value: [.init(label: label)])
     }
@@ -1094,16 +1094,16 @@ private struct PushedScreen<Destination: View>: ViewModifier {
     }
 }
 extension View {
-    public func navigationDestination<V: View>(isPresented: Binding<Bool>, @ViewBuilder destination: @escaping () -> V) -> some View { modifier(PushedScreen(isPresented: isPresented, destination: destination)) }
-    public func navigationDestination<D: Hashable, C: View>(item: Binding<D?>, @ViewBuilder destination: @escaping (D) -> C) -> some View {
+    nonisolated public func navigationDestination<V: View>(isPresented: Binding<Bool>, @ViewBuilder destination: @escaping () -> V) -> some View { modifier(PushedScreen(isPresented: isPresented, destination: destination)) }
+    nonisolated public func navigationDestination<D: Hashable, C: View>(item: Binding<D?>, @ViewBuilder destination: @escaping (D) -> C) -> some View {
         navigationDestination(isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })) { if let value = item.wrappedValue { destination(value) } }
     }
-    public func fullScreenCover<Item: Identifiable, V: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (Item) -> V) -> some View {
+    nonisolated public func fullScreenCover<Item: Identifiable, V: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (Item) -> V) -> some View {
         modifier(ItemPresentation(item: item) { view, value in
             view.present(value != nil, .cover, dismiss: { item.wrappedValue = nil }, onDismiss: onDismiss) { if let value { content(value).id(value.id) } }
         })
     }
-    public func navigationBarBackButtonHidden(_ hidesBackButton: Bool = true) -> some View { transformPreference(BarKey.self) { $0.hidesBack = hidesBackButton } }
+    nonisolated public func navigationBarBackButtonHidden(_ hidesBackButton: Bool = true) -> some View { transformPreference(BarKey.self) { $0.hidesBack = hidesBackButton } }
 }
 extension ToolbarContent {
     /// The iOS 18 look has no shared background, and the newer one keeps it.

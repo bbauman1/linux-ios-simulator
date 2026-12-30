@@ -11,6 +11,8 @@ struct ChartModel {
     var isHorizontal = false
     /// From 0 to 1 around a pie.
     var turn = (0.0, 0.0)
+    /// Whether nothing is stacked on its end, which is then round.
+    var isLast = true
   }
   var marks: [Placed] = [], x: Scale, y: Scale, hasPlane: Bool
   let styleNames: [_ChartValue], symbolNames: [_ChartValue], strokeNames: [_ChartValue], placeNames: [_ChartValue], options: ChartOptions
@@ -46,6 +48,7 @@ struct ChartModel {
     for mark in source { if let (pile, n) = pile(mark) { sums[pile, default: 0] += abs(n) } }
     let circle = source.filter { $0.kind == .sector }.compactMap { $0.y?.value.number }.reduce(0, +)
     var turned = 0.0
+    var ends: [(index: Int, pile: Pile, isUp: Bool)] = []
     for mark in source {
       var placed = Placed(mark: mark)
       func span(_ a: _ChartDatum?, _ b: _ChartDatum?) -> (_ChartValue, _ChartValue)? { a.map { ($0.value, b.map { $0.end ?? $0.value } ?? $0.end ?? $0.value) } }
@@ -58,16 +61,19 @@ struct ChartModel {
       } else if let (pile, n) = pile(mark) {
         var (up, down) = totals[pile] ?? (0, 0)
         let sum = sums[pile] ?? 0, isNormal = mark.stacking == .normalized, part = isNormal && sum > 0 ? n / sum : n
-        var ends = part >= 0 ? (up, up + part) : (down, down + part)
+        var span = part >= 0 ? (up, up + part) : (down, down + part)
+        ends.append((marks.count, pile, part >= 0))
         if part >= 0 { up += part } else { down += part }
         totals[pile] = (up, down)
-        if mark.stacking == .center { ends = (ends.0 - sum / 2, ends.1 - sum / 2) }
-        if placed.isHorizontal { placed.x = (.number(ends.0), .number(ends.1)) } else { placed.y = (.number(ends.0), .number(ends.1)) }
+        if mark.stacking == .center { span = (span.0 - sum / 2, span.1 - sum / 2) }
+        if placed.isHorizontal { placed.x = (.number(span.0), .number(span.1)) } else { placed.y = (.number(span.0), .number(span.1)) }
       } else if mark.kind == .bar || mark.kind == .area, mark.xEnd == nil, mark.yEnd == nil {
         if placed.isHorizontal { if let end = placed.x?.1 { placed.x = (.number(0), end) } } else if let y = mark.y, y.end == nil, case .number = y.value { placed.y = (.number(0), y.value) }
       }
       marks.append(placed)
     }
+    var finished = Set<[AnyHashable]>()
+    for end in ends.reversed() { marks[end.index].isLast = finished.insert([end.pile, end.isUp]).inserted }
     let flat = marks.filter { $0.mark.kind != .sector }
     hasPlane = !flat.isEmpty
     func data(_ ends: (Placed) -> (_ChartValue, _ChartValue)?, _ own: (_ChartMark) -> _ChartDatum?) -> [_ChartDatum] {
@@ -76,13 +82,30 @@ struct ChartModel {
     func bands(_ key: (_ChartMark) -> _ChartDatum?) -> Bool { source.contains { ($0.kind == .bar || $0.kind == .rectangle) && key($0)?.unit != nil } }
     x = Scale(data(\.x, \.x), options.x, isVertical: false, startsAtZero: true, hasBands: bands(\.x))
     y = Scale(data(\.y, \.y), options.y, isVertical: true, startsAtZero: true, hasBands: bands(\.y))
+    // Names beside lying bars stand above them, inside the plot, unless the app wants them elsewhere.
+    if y.isNames {
+      switch options.yAxis {
+      case .hidden: break
+      case .automatic: y.inset = Self.labelRoom
+      case .sets(let sets): if sets.contains(where: { $0.position == .automatic }) { y.inset = Self.labelRoom }
+      }
+    }
   }
 
+  /// The height of an axis label with the gap before it.
+  static let labelRoom: CGFloat = 4 + 13.33
+  /// The colors that numbers get: from pale in the light and nearly black in the dark, to blue.
+  static func ramp(_ scheme: ColorScheme) -> [Color] { [scheme == .dark ? Color(red: 8 / 255, green: 14 / 255, blue: 33 / 255) : Color(red: 210 / 255, green: 231 / 255, blue: 1), .blue] }
+  struct RampStyle: ShapeStyle {
+    let part: Double
+    func resolve(in environment: EnvironmentValues) -> Color { let colors = ChartModel.ramp(environment.colorScheme); return colors[0].mix(with: colors[1], by: part) }
+  }
   static let palette: [Color] = [.blue, .green, .orange, .purple, .red, .cyan, .yellow]
   func style(for value: _ChartValue) -> AnyShapeStyle {
     if let own = options.style.styles[value] ?? options.style.make?(value) { return own }
     if let range = styleRange, options.style.names.isEmpty, let n = value.number {
-      let colors = options.style.gradient ?? [Color.blue.mix(with: .white, by: 0.7), .blue], part = range.upperBound > range.lowerBound ? (n - range.lowerBound) / (range.upperBound - range.lowerBound) : 1
+      let part = range.upperBound > range.lowerBound ? (n - range.lowerBound) / (range.upperBound - range.lowerBound) : 1
+      guard let colors = options.style.gradient else { return AnyShapeStyle(RampStyle(part: part)) }
       guard colors.count > 1 else { return AnyShapeStyle(colors.first ?? .blue) }
       let at = part * Double(colors.count - 1), index = min(Int(at), colors.count - 2)
       return AnyShapeStyle(colors[index].mix(with: colors[index + 1], by: at - Double(index)))
@@ -117,15 +140,15 @@ struct ChartModel {
   /// Where a mark with a thickness lies along the axis across its length.
   private func across(_ placed: Placed, _ scale: Scale, _ ends: (Placed) -> (_ChartValue, _ChartValue)?, _ size: MarkDimension, hasEnd: Bool, in length: CGFloat) -> (CGFloat, CGFloat)? {
     guard let (a, b) = ends(placed), let start = scale.position(a, in: length), let end = scale.position(b, in: length) else { return nil }
-    let isBar = placed.mark.kind == .bar, room: CGFloat, middle = (start + end) / 2
+    let room: CGFloat, middle = (start + end) / 2
     if hasEnd { return (min(start, end), max(start, end)) }
     if a != b { room = abs(end - start) } else { room = scale.band(in: length) ?? gap(scale, ends, in: length) ?? 24 }
     if let place = placed.mark.place, placeNames.count > 0, let index = placeNames.firstIndex(of: place.by.value) {
-      let all = place.span.size(in: room, automatic: room * 0.8), each = all / CGFloat(placeNames.count), thick = size.size(in: each, automatic: each * 0.95)
+      let all = place.span.size(in: room, automatic: room * 0.7), each = all / CGFloat(placeNames.count), thick = size.size(in: each, automatic: each * 0.7)
       let center = middle - all / 2 + each * (CGFloat(index) + 0.5)
       return (center - thick / 2, center + thick / 2)
     }
-    let thick = max(size.size(in: room, automatic: isBar ? room * 0.8 : room), 1)
+    let thick = max(size.size(in: room, automatic: room * 0.7), 1)
     return (middle - thick / 2, middle + thick / 2)
   }
   /// The place of a bar or rectangle, and of the others the box around them.
@@ -170,7 +193,7 @@ struct ChartModel {
     if let datum = mark.x { guard let place = x.position(datum.center, in: size.width) else { return nil }; center.x = place }
     if let ends = placed.y { guard let place = y.position(mark.kind == .area ? ends.1 : mark.y!.center, in: size.height) else { return nil }; center.y = place }
     if let place = mark.place, let index = placeNames.firstIndex(of: place.by.value), let room = x.band(in: size.width) {
-      let all = place.span.size(in: room, automatic: room * 0.8)
+      let all = place.span.size(in: room, automatic: room * 0.7)
       center.x += -all / 2 + all / CGFloat(placeNames.count) * (CGFloat(index) + 0.5)
     }
     return center

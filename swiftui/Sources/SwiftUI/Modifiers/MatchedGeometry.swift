@@ -6,7 +6,7 @@ import Foundation
 extension View {
     /// When a view with this name goes and another one appears, the new one starts where the old one was. A view that is no
     /// source also takes the place and size of the source, for as long as both are there.
-    public func matchedGeometryEffect<ID: Hashable>(id: ID, in namespace: Namespace.ID, properties: MatchedGeometryProperties = .frame, anchor: UnitPoint = .center, isSource: Bool = true) -> some View {
+    nonisolated public func matchedGeometryEffect<ID: Hashable>(id: ID, in namespace: Namespace.ID, properties: MatchedGeometryProperties = .frame, anchor: UnitPoint = .center, isSource: Bool = true) -> some View {
         modifyItems { MatchedItem($0, id: $1, env: $2, key: MatchKey(id: id, namespace: namespace), properties: properties, anchor: anchor, isSource: isSource) }
     }
 }
