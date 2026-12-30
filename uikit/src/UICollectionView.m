@@ -62,6 +62,7 @@
 @interface UICollectionView () <SIMSwipeOwner>
 @end
 @implementation UICollectionView {
+  void (^_interactive)(BOOL, BOOL);
   UIContextMenuInteraction *_held;
   NSIndexPath *_heldItem;
   NSMutableArray<NSNumber *> *_counts;  // nil: not loaded
@@ -95,6 +96,28 @@
   return self;
 }
 - (void)setCollectionViewLayout:(UICollectionViewLayout *)l { [self setCollectionViewLayout:l animated:NO]; }
+- (void)setCollectionViewLayout:(UICollectionViewLayout *)l animated:(BOOL)a completion:(void (^)(BOOL))done {
+  [self setCollectionViewLayout:l animated:a];
+  if (done) [UIView animateWithDuration:a && self.window ? 0.3 : 0 animations:^{} completion:done];
+}
+- (UICollectionViewTransitionLayout *)startInteractiveTransitionToCollectionViewLayout:(UICollectionViewLayout *)l completion:(UICollectionViewLayoutInteractiveTransitionCompletion)done {
+  id<UICollectionViewDelegate> d = self.delegate;
+  UICollectionViewLayout *old = _collectionViewLayout;
+  UICollectionViewTransitionLayout *t = [d respondsToSelector:@selector(collectionView:transitionLayoutForOldLayout:newLayout:)] ? [d collectionView:self transitionLayoutForOldLayout:old newLayout:l] : nil;
+  if (!t) t = [[UICollectionViewTransitionLayout alloc] initWithCurrentLayout:old nextLayout:l];
+  _interactive = [done copy];
+  [self setCollectionViewLayout:t animated:NO];
+  return t;
+}
+- (void)simEndInteractive:(BOOL)completed {
+  UICollectionViewTransitionLayout *t = (id)_collectionViewLayout;
+  if (![t isKindOfClass:[UICollectionViewTransitionLayout class]]) return;
+  void (^done)(BOOL, BOOL) = _interactive;
+  _interactive = nil;
+  [self setCollectionViewLayout:completed ? t.nextLayout : t.currentLayout animated:YES completion:^(BOOL f) { if (done) done(completed, f); }];
+}
+- (void)finishInteractiveTransition { [self simEndInteractive:YES]; }
+- (void)cancelInteractiveTransition { [self simEndInteractive:NO]; }
 - (void)setCollectionViewLayout:(UICollectionViewLayout *)l animated:(BOOL)a {
   if (l == _collectionViewLayout) return;
   [_collectionViewLayout simAttach:nil];
@@ -245,7 +268,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   if (a.simScroller >= 0) { CGPoint o = _scrollers[@(a.simScroller)].simInfo->_frame.origin; c.x -= o.x; c.y -= o.y; }
   CGRect b = v.bounds;
   b.size = a.size;
-  if (!CGAffineTransformEqualToTransform(v.transform, a.transform)) v.transform = a.transform;
+  if (!CATransform3DEqualToTransform(v.transform3D, a.transform3D)) v.transform3D = a.transform3D;
   if (!CGRectEqualToRect(b, v.bounds)) v.bounds = b;
   if (!CGPointEqualToPoint(c, v.center)) v.center = c;
   if (v.alpha != a.alpha) v.alpha = a.alpha;
@@ -434,7 +457,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 
 #pragma mark Swipe actions
 - (UIView *)simSwipeCellAt:(CGPoint)q { UICollectionViewCell *c = _cells[[self indexPathForItemAtPoint:q] ?: IP(-1, -1)]; return [c isKindOfClass:[UICollectionViewListCell class]] ? c : nil; }
-- (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)c { return [_collectionViewLayout simSwipeActionsAt:[self indexPathForCell:(UICollectionViewCell *)c]]; }
+- (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)c leading:(BOOL)leading { return [_collectionViewLayout simSwipeActionsAt:[self indexPathForCell:(UICollectionViewCell *)c] leading:leading]; }
 - (BOOL)simShowsCell:(UIView *)c { return [self indexPathForCell:(UICollectionViewCell *)c] != nil; }
 - (void)simPerform:(UIContextualAction *)a from:(UIView *)v { [_swipe perform:a from:v]; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }

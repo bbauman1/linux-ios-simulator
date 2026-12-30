@@ -480,7 +480,11 @@ const CGFloat UITableViewAutomaticDimension = -1;
       }] ]];
 }
 - (UIView *)simSwipeCellAt:(CGPoint)q { NSIndexPath *p = [self indexPathForRowAtPoint:q]; return p ? _cells[p] : nil; }
-- (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)c { return _editing ? nil : [self simActionsAt:[self indexPathForCell:(UITableViewCell *)c]]; }
+- (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)c leading:(BOOL)leading {
+  id<UITableViewDelegate> d = self.delegate;
+  if (leading) return !_editing && [d respondsToSelector:@selector(tableView:leadingSwipeActionsConfigurationForRowAtIndexPath:)] ? [d tableView:self leadingSwipeActionsConfigurationForRowAtIndexPath:[self indexPathForCell:(UITableViewCell *)c]] : nil;
+  return _editing ? nil : [self simActionsAt:[self indexPathForCell:(UITableViewCell *)c]];
+}
 - (BOOL)simShowsCell:(UIView *)c { return [self indexPathForCell:(UITableViewCell *)c] != nil; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { if (_drag) return NO; return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }
 - (void)simPerform:(UIContextualAction *)a from:(UIView *)source { [_swipe perform:a from:source]; }
