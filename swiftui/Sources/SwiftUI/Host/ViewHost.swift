@@ -53,7 +53,7 @@ import Foundation
 
     /// How many drawings `render()` has handed out.
     private(set) var drawingCount = 0
-    private var tree: RenderNode
+    private(set) var tree: RenderNode
     private var root: RootNode!
     private(set) var editing: TextEditing!
     private var drawn = DrawnContent()
@@ -65,6 +65,8 @@ import Foundation
     func drew(_ node: any DrawnNode) { if drawn.drew(node) { scheduleAfterLayout { [weak node] in node?.appear() } } }
     /// Whether text fields bring up a keyboard on the screen, as on a device without a hardware keyboard.
     public var showsKeyboard: Bool { get { editing.showsKeyboard } set { editing.showsKeyboard = newValue } }
+    /// Whether a text field has focus.
+    public var isEditingText: Bool { editing.input != nil }
     /// How much of the window a keyboard outside this host covers, from the bottom. The content makes room, and what
     /// the app puts above the keyboard shows there.
     public var outsideKeyboardHeight: CGFloat {
@@ -352,8 +354,8 @@ import Foundation
             guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }
             guard interaction.isEnabled else { return true }
             if let text = interaction.text, let place = place(of: interaction) { editing.tap(text, at: CGPoint(x: point.x - place.x, y: point.y - place.y), count: 1) }
-            if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
             interaction.onPress?(true)
+            if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
             update()
             interaction.onPress?(false)
             interaction.onTap?()
@@ -431,7 +433,15 @@ import Foundation
         func find(in node: RenderNode) -> Interaction? {
             node.children.reversed().lazy.compactMap(find).first ?? (node.shortcut == wanted ? tap(in: node) : nil)
         }
-        guard let found = find(in: update()), found.isEnabled else { return false }
+        // Closed menus come after everything on the screen. They are drawn just to find the button.
+        func findInMenus(_ node: RenderNode, _ values: FocusedValues) -> Interaction? {
+            if let drawn = node.keyExtras?.menu?(self, values) {
+                for node in drawn { if let found = find(in: node) ?? findInMenus(node, values) { return found } }
+            }
+            return node.children.reversed().lazy.compactMap { findInMenus($0, values) }.first
+        }
+        let tree = update()
+        guard let found = find(in: tree) ?? findInMenus(tree, focusedValues(in: tree)), found.isEnabled else { return false }
         found.onTap?()
         update()
         return true

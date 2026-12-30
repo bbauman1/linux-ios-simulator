@@ -22,10 +22,10 @@ enum Media {
     guard ["http", "https"].contains(url.scheme?.lowercased()) else { return ["-i", "/dev/null"] }
     return ["-protocol_whitelist", "http,https,tcp,tls,crypto,httpproxy"] + (url.scheme?.lowercased() == "https" ? ["-tls_verify", "1", "-ca_file", certificates] : []) + ["-i", url.absoluteString]
   }
-  static func start(_ name: String, _ arguments: [String], errors: Pipe? = nil) -> (Process, FileHandle)? {
+  static func start(_ name: String, _ arguments: [String], errors: Pipe? = nil, folder: URL? = nil) -> (Process, FileHandle)? {
     guard let path = tool(name) else { return nil }
     let p = Process(), out = Pipe()
-    p.executableURL = URL(fileURLWithPath: path); p.arguments = arguments
+    p.executableURL = URL(fileURLWithPath: path); p.arguments = arguments; if let folder { p.currentDirectoryURL = folder }
     p.standardInput = FileHandle.nullDevice; p.standardError = errors ?? FileHandle.nullDevice; p.standardOutput = out
     do { try p.run() } catch { return nil }
     return (p, out.fileHandleForReading)

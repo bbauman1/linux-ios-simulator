@@ -1471,6 +1471,26 @@ static void TestPresenting(NSString *dir) {
   SIMHostAdvance(0.5);
   CHECK([typed isEqual:@"Bob"], "%@", typed);
 
+  if (SIMSystemVersion() >= 27) {
+    // The preferred action's fill isn't the plain tint. These are the colours in test app 11's prompt on iOS 27.2.
+    UIAlertController *r = [UIAlertController alertControllerWithTitle:@"New Folder" message:nil preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertAction *save = [UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:nil];
+    [r addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [r addAction:save];
+    r.preferredAction = save;
+    [a presentViewController:r animated:YES completion:nil];
+    SIMHostAdvance(0.5);
+    UIView *button = [a.view.window hitTest:Center(@"Save") withEvent:nil];
+    const CGFloat want[2][3] = {{0, 130, 247}, {24, 169, 255}};
+    for (int dark = 0; dark < 2; dark++) {
+      CGFloat c[4] = {-1, -1, -1, -1};
+      [[button.backgroundColor resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight]] getRed:c green:c + 1 blue:c + 2 alpha:c + 3];
+      for (int i = 0; i < 3; i++) NEAR(c[i] * 255, want[dark][i], 1.5);
+    }
+    SIMHostTap(Center(@"Save"));
+    SIMHostAdvance(0.5);
+  }
+
   UIAlertController *s = [UIAlertController alertControllerWithTitle:nil message:@"Pick one" preferredStyle:UIAlertControllerStyleActionSheet];
   [s addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:nil]];
   __block BOOL cancelled = NO;
@@ -2138,7 +2158,14 @@ static void TestScrollDistance(void) {
   double end = 10000 - v.bounds.size.height, most = 0;
   v.contentOffset = CGPointMake(0, end - 548);
   CaptureSwipe(CGPointMake(200, 700), CGPointMake(200, 300));
-  for (t = 0; v.decelerating && t < 4; t += 1 / 60.0) { SIMHostAdvance(1 / 60.0); most = MAX(most, v.contentOffset.y - end); }
+  double off = 0;  // from whole pixels
+  for (t = 0; v.decelerating && t < 4; t += 1 / 60.0) {
+    SIMHostAdvance(1 / 60.0);
+    most = MAX(most, v.contentOffset.y - end);
+    double y = v.contentOffset.y * UIScreen.mainScreen.scale;
+    if (v.decelerating) off = MAX(off, fabs(y - round(y)));
+  }
+  CHECK(off < 1e-6, "%g", off);
   CHECK(most > 5 && most < 13 && v.contentOffset.y == end, "%g %g", most, t);
 }
 extern int SIMSystemVersion(void);
@@ -7306,6 +7333,9 @@ static void TestNewToolbar(NSString *dir) {
   CHECK(CGRectEqualToRect(place(@"Delete"), CGRectMake(28, 798, 48, 48)) && fabs(CGRectGetMaxX(place(@"Done")) - 374) < 0.01 && fabs(CGRectGetMidX(place(@"2 selected")) - 201) < 0.5, "%@ %@ %@", NSStringFromCGRect(place(@"Delete")), NSStringFromCGRect(place(@"Done")), NSStringFromCGRect(place(@"2 selected")));
   CHECK(CGRectIsNull(place(@"Like")) && CGRectIsNull(place(@"Select")));
   WriteOutput(dir, @"toolbar-glass-done");
+  page.toolbarItems = @[ [[UIBarButtonItem alloc] initWithTitle:@"Select" style:0 target:nil action:nil] ];
+  SIMHostAdvance(1);
+  CHECK(fabs(CGRectGetMidX(place(@"Select")) - 201) < 0.5, "%@", NSStringFromCGRect(place(@"Select")));
   FreshRoot();
 }
 // The glass edit menu. The places are Apple's, from test app 12.
@@ -7513,6 +7543,12 @@ static void TestLayerContents(void) {
   // A scroll view's own layers don't show up among the sublayers, so an index from there fits insertSubview:atIndex:.
   UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   scroll.contentSize = CGSizeMake(100, 900); [scroll layoutIfNeeded]; [scroll flashScrollIndicators];
+  // Its bars are views that apps can ask for, but not subviews.
+  UIView *bar = [scroll valueForKey:@"_verticalScrollIndicator"];
+  NEAR(CGRectGetMaxX(bar.frame), 94 + 3, 0.001); NEAR(bar.alpha, 1, 0); CHECK(scroll.subviews.count == 0);
+  bar.transform = CGAffineTransformMakeScale(-1, 1); scroll.contentOffset = CGPointMake(0, 400);
+  NEAR(CGRectGetMaxX(bar.frame), 97, 0.001); CHECK(bar.frame.origin.y > 400);
+  CHECK([[scroll valueForKey:@"_horizontalScrollIndicator"] isKindOfClass:UIView.class]);
   UIView *one = [UIView new], *two = [UIView new], *between = [UIView new];
   [scroll addSubview:one]; [scroll addSubview:two];
   CHECK(scroll.layer.sublayers.count == 2 && [scroll.layer.sublayers indexOfObjectIdenticalTo:two.layer] == 1);

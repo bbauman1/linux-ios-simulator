@@ -13,13 +13,23 @@ import UniformTypeIdentifiers
         init(configuration: ReadConfiguration) throws { text = String(decoding: configuration.file.regularFileContents ?? Data(), as: UTF8.self) }
         func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: Data(text.utf8)) }
     }
+    private struct Greeting: Transferable {
+        let text: String
+        static var transferRepresentation: some TransferRepresentation {
+            DataRepresentation(exportedContentType: .plainText) { Data($0.text.utf8) }.suggestedFileName { $0.text + ".txt" }
+        }
+    }
     private final class Log { var urls: [URL] = [], cancelled = 0 }
     private struct Picker: View {
         let log: Log, many: Bool
         @State var opens = false
         @State var saves = false
+        @State var exports = false
+        @State var exportsAll = false
         var body: some View {
-            VStack { Button("Open it") { opens = true }; Button("Save it") { saves = true } }
+            VStack { Button("Open it") { opens = true }; Button("Save it") { saves = true }; Button("Export it") { exports = true }; Button("Write all") { exportsAll = true } }
+                .fileExporter(isPresented: $exports, item: Greeting(text: "Hi"), contentTypes: [.plainText], defaultFilename: "greeting") { log.urls = (try? $0.get()).map { [$0] } ?? [] }
+                .fileExporter(isPresented: $exportsAll, items: [Greeting(text: "One"), Greeting(text: "Two")]) { log.urls = (try? $0.get()) ?? [] }
                 .fileImporter(isPresented: $opens, allowedContentTypes: [.text], allowsMultipleSelection: many) { log.urls = (try? $0.get()) ?? [] } onCancellation: { log.cancelled += 1 }
                 .fileExporter(isPresented: $saves, document: Note(text: "Hello"), contentType: .plainText, defaultFilename: "note") { log.urls = (try? $0.get()).map { [$0] } ?? [] }
         }
@@ -61,6 +71,16 @@ import UniformTypeIdentifiers
         tap(host, "Save it"); tap(host, "Save")
         for _ in 0..<100 where log.urls.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         #expect(try String(contentsOf: folder.appendingPathComponent("note.txt"), encoding: .utf8) == "Hello")
+    }
+    @Test func exportsValues() async throws {
+        let (folder, log, host) = try setUp(false)
+        tap(host, "Export it"); tap(host, "Save")
+        for _ in 0..<100 where log.urls.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(try String(contentsOf: folder.appendingPathComponent("greeting.txt"), encoding: .utf8) == "Hi")
+        log.urls = []
+        tap(host, "Write all"); tap(host, "Save")
+        for _ in 0..<100 where log.urls.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(log.urls.map(\.lastPathComponent) == ["One.txt", "Two.txt"])
     }
 }
 #endif

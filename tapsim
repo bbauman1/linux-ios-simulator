@@ -12,13 +12,15 @@ usage() {
   echo "usage: $SIMVIEW_NAME <command>"; echo
   if [ ! "$packaged" ]; then
     echo "  setup                      Install and build everything. Run again after pulling changes"
-    echo "  test [app ...]             Play the test apps' scripts and compare them with Apple's simulator"
+    echo "  test [test-apps/name ...]  Play our own test apps' scripts and compare them with Apple's simulator"
   fi
   cat <<TEXT
   run [app folder] [options] [-- args]
                              Build an app from its Xcode project and open it in the viewer
   stop                       Stop the running app
   build [app folder]         Only build it, or list what the app needs that is missing here
+  test <app folder> [--filter <text>] [--target <name>]
+                             Run an app's own unit tests and UI tests (XCTest, XCUITest and Swift Testing)
   mcp                        MCP server for coding agents, for the running app
   <action> [name=value ...]  Use the running app. $SIMVIEW_NAME help lists the actions
 
@@ -39,16 +41,22 @@ app_folder() { [ -e "$1" ] || { echo "There is no $1. Name your app's folder, th
 simbuild() {  # command, app folder, options of simbuild
   local action=$1 app=$2 id; shift 2; id=$(basename "$app")-$(printf %s "$app $*" | sha256sum | cut -c1-8); mkdir -p "$sim/apps/$id"
   command=("$sim/build/simbuild/release/simbuild" "$action" "$app" --toolchain "$sim/toolchain.json" -o "$sim/apps/$id" "$@")
-  [ "$action" = run ] || command=(node "$here/viewer/src/build.ts" "$sim/apps/$id/build.log" -- "${command[@]}" --keep-going)
+  [ "$action" != build ] || command=(node "$here/viewer/src/build.ts" "$sim/apps/$id/build.log" -- "${command[@]}" --keep-going)
+}
+has_project() { compgen -G "$1/*.xcodeproj" > /dev/null || compgen -G "$1/*.xcworkspace" > /dev/null || [ -f "$1/Package.swift" ] || [[ $1 =~ \.(xcodeproj|xcworkspace)/?$ ]]; }
+# Whether `test` got an app of the user's. Our own test apps, which have a script to play, can be named with or without their folder.
+tests_app() {
+  case ${1:-} in ''|-*) has_project . && return; [ "$packaged" ] ;; *) [ ! -f "$here/test-apps/$(basename "$1")/flow.json" ] && [ -e "$1" ] ;; esac
 }
 # Splits the arguments of build and run into: app, building (for simbuild), options (for the viewer), arguments (for the app).
 read_arguments() {
-  app=. building=() options=() arguments=()
+  app=. building=() options=() arguments=() filter=()
   case ${1:-} in ''|-*) ;; *) app=$1; shift ;; esac
   app=$(app_folder "$app") || { echo "$app"; exit 1; }
   while [ $# -gt 0 ]; do
     case $1 in
       --) shift; arguments=("$@"); return ;;
+      --filter) filter=("$1" "${2:?$1 needs a value}"); shift 2 ;;
       --scheme|--target|--configuration|--set) building+=("$1" "${2:?$1 needs a value}"); shift 2 ;;
       *) options+=("$1"); shift ;;
     esac
@@ -59,7 +67,7 @@ case ${1:-} in
   '') usage; exit 1 ;;
   -h|--help) usage ;;
   help) if [ $# = 1 ]; then usage; echo; set -- help actions; fi; need_setup; exec "$simview" "$@" ;;
-  setup|test) if [ "$packaged" ]; then echo "'$1' needs a checkout of the repo. To update tapsim, run its installer again"; exit 1; fi ;;&
+  setup) if [ "$packaged" ]; then echo "'$1' needs a checkout of the repo. To update tapsim, run its installer again"; exit 1; fi ;;&
   setup) exec "$here/scripts/setup.sh" ;;
   build) need_setup; shift; read_arguments "$@"; simbuild build "$app" "${building[@]}"; exec "${command[@]}" ;;
   run)
@@ -69,6 +77,14 @@ case ${1:-} in
     simbuild run "$app" "${building[@]}"
     [ ${#arguments[@]} = 0 ] || command+=(-- "${arguments[@]}")
     exec "$simview" run "${options[@]}" -- "${command[@]}" ;;
-  test) need_setup; shift; exec python3 "$here/scripts/test-apps.py" "$@" ;;
+  test)
+    need_setup; shift
+    if tests_app "$@"; then
+      read_arguments "$@"; simbuild test "$app" "${building[@]}"
+      # In a session of its own, beside an app that may be running.
+      [[ " ${options[*]} " = *" --session "* ]] || options+=(--session tests)
+      exec "$simview" uitest "${options[@]}" -- "${command[@]}" "${filter[@]}"
+    fi
+    exec python3 "$here/scripts/test-apps.py" "$@" ;;
   *) need_setup; exec "$simview" "$@" ;;
 esac

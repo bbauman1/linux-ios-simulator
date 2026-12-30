@@ -40,10 +40,11 @@ final class Browser: @unchecked Sendable {
     }
     try? files.createDirectory(at: folder, withIntermediateDirectories: true)
     var arguments = ["chromium", "--headless=new", "--remote-debugging-pipe", "--hide-scrollbars", "--disable-gpu", "--no-first-run", "--disable-background-networking", "--disable-component-update",
-                     "--disable-sync", "--disable-domain-reliability", "--disable-client-side-phishing-detection", "--disable-extensions", "--disable-default-apps", "--mute-audio", "--password-store=basic", "--disable-features=Translate,MediaRouter,OptimizationHints,OptimizationGuideModelDownloading",
+                     "--disable-sync", "--disable-domain-reliability", "--disable-client-side-phishing-detection", "--disable-extensions", "--disable-default-apps", "--password-store=basic", "--disable-features=Translate,MediaRouter,OptimizationHints,OptimizationGuideModelDownloading",
                      "--force-device-scale-factor=\(MainActor.assumeIsolated { UIScreen.main.scale })", "--user-data-dir=\(folder.path)"]
     // Chromium's sandbox doesn't work for root, which is who runs things in a cloud container.
     if geteuid() == 0 { arguments.append("--no-sandbox") }
+    let sound = PageSound.shared; arguments += sound == nil ? ["--mute-audio"] : ["--alsa-output-device=default"]
     arguments.append("about:blank")
     var toBrowser: [Int32] = [0, 0], fromBrowser: [Int32] = [0, 0]
     guard pipe(&toBrowser) == 0, pipe(&fromBrowser) == 0 else { return nil }
@@ -59,6 +60,7 @@ final class Browser: @unchecked Sendable {
     var argv = arguments.map { strdup($0) } + [nil]; defer { argv.forEach { free($0) } }
     // Chromium makes a socket in TMPDIR, and Linux allows a socket's path about 107 characters. An app's own folder is often longer.
     var environment = ProcessInfo.processInfo.environment; environment["TMPDIR"] = "/tmp"
+    if let sound { environment["ALSA_CONFIG_PATH"] = sound.settings; environment["PULSE_SERVER"] = "unix:/nonexistent" }  // It asks PulseAudio first.
     // Certificates that the person's computer trusts are in their home folder, and HOME is the app's. The profile has its own folder.
     if let home = getpwuid(getuid())?.pointee.pw_dir { environment["HOME"] = String(cString: home) }
     var variables = environment.map { strdup("\($0)=\($1)") } + [nil]; defer { variables.forEach { free($0) } }

@@ -1,0 +1,49 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		B00000000000000000000002 /* Project configurations */ = {isa = XCConfigurationList; buildConfigurations = (B00000000000000000000001, ); defaultConfigurationName = Debug; };
+		B00000000000000000000001 /* Project Debug */ = {isa = XCBuildConfiguration; name = Debug; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = "18.0"; SDKROOT = "iphoneos"; SWIFT_VERSION = "5.0"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG"; ENABLE_TESTABILITY = "YES"; CODE_SIGNING_ALLOWED = "NO"; TARGETED_DEVICE_FAMILY = "1"; GENERATE_INFOPLIST_FILE = "YES"; PRODUCT_NAME = "$(TARGET_NAME)";}; };
+		B00000000000000000000009 /* Project */ = {isa = PBXProject; attributes = {LastUpgradeCheck = 2600; TargetAttributes = {B00000000000000000000003 = {TestTargetID = B00000000000000000000004; }; B00000000000000000000005 = {TestTargetID = B00000000000000000000006; }; }; }; buildConfigurationList = B00000000000000000000002; developmentRegion = en; knownRegions = (en, Base, ); mainGroup = B00000000000000000000007; productRefGroup = B00000000000000000000008; projectDirPath = ""; projectRoot = ""; targets = (B00000000000000000000004, B00000000000000000000006, B00000000000000000000003, B00000000000000000000005, ); };
+		B00000000000000000000007 /* Main */ = {isa = PBXGroup; children = (B0000000000000000000000A, B0000000000000000000000B, B0000000000000000000000C, B00000000000000000000008, ); sourceTree = "<group>"; };
+		B00000000000000000000008 /* Products */ = {isa = PBXGroup; children = (B0000000000000000000000D, B0000000000000000000000E, B0000000000000000000000F, B00000000000000000000010, ); name = Products; sourceTree = "<group>"; };
+		B0000000000000000000000A /* folder UIKitApp */ = {isa = PBXFileSystemSynchronizedRootGroup; path = UIKitApp; sourceTree = "<group>"; };
+		B0000000000000000000000B /* folder SwiftUIApp */ = {isa = PBXFileSystemSynchronizedRootGroup; path = SwiftUIApp; sourceTree = "<group>"; };
+		B0000000000000000000000C /* folder Tests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Tests; sourceTree = "<group>"; };
+		B00000000000000000000011 /* UIKitApp Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B00000000000000000000012 /* UIKitApp Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B00000000000000000000013 /* UIKitApp Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0000000000000000000000D /* product UIKitApp */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = UIKitApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00000000000000000000004 /* UIKitApp */ = {isa = PBXNativeTarget; buildConfigurationList = B00000000000000000000014; buildPhases = (B00000000000000000000011, B00000000000000000000012, B00000000000000000000013, ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (B0000000000000000000000A, ); name = UIKitApp; productName = UIKitApp; productReference = B0000000000000000000000D; productType = "com.apple.product-type.application"; };
+		B00000000000000000000014 /* UIKitApp configurations */ = {isa = XCConfigurationList; buildConfigurations = (B00000000000000000000015, ); defaultConfigurationName = Debug; };
+		B00000000000000000000015 /* UIKitApp Debug */ = {isa = XCBuildConfiguration; name = Debug; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = "dev.simref.UIKitApp"; INFOPLIST_KEY_UILaunchScreen_Generation = "YES"; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES"; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";}; };
+		B00000000000000000000016 /* SwiftUIApp Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B00000000000000000000017 /* SwiftUIApp Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B00000000000000000000018 /* SwiftUIApp Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0000000000000000000000E /* product SwiftUIApp */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftUIApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00000000000000000000006 /* SwiftUIApp */ = {isa = PBXNativeTarget; buildConfigurationList = B00000000000000000000019; buildPhases = (B00000000000000000000016, B00000000000000000000017, B00000000000000000000018, ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (B0000000000000000000000B, ); name = SwiftUIApp; productName = SwiftUIApp; productReference = B0000000000000000000000E; productType = "com.apple.product-type.application"; };
+		B00000000000000000000019 /* SwiftUIApp configurations */ = {isa = XCConfigurationList; buildConfigurations = (B0000000000000000000001A, ); defaultConfigurationName = Debug; };
+		B0000000000000000000001A /* SwiftUIApp Debug */ = {isa = XCBuildConfiguration; name = Debug; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = "dev.simref.SwiftUIApp"; INFOPLIST_KEY_UILaunchScreen_Generation = "YES"; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = "YES"; INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";}; };
+		B0000000000000000000001B /* UIKitAppUITests Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0000000000000000000001C /* UIKitAppUITests Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0000000000000000000001D /* UIKitAppUITests Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B0000000000000000000000F /* product UIKitAppUITests */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = UIKitAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0000000000000000000001E /* UIKitAppUITests proxy */ = {isa = PBXContainerItemProxy; containerPortal = B00000000000000000000009; proxyType = 1; remoteGlobalIDString = B00000000000000000000004; remoteInfo = UIKitApp; };
+		B0000000000000000000001F /* UIKitAppUITests dependency */ = {isa = PBXTargetDependency; target = B00000000000000000000004; targetProxy = B0000000000000000000001E; };
+		B00000000000000000000003 /* UIKitAppUITests */ = {isa = PBXNativeTarget; buildConfigurationList = B00000000000000000000020; buildPhases = (B0000000000000000000001B, B0000000000000000000001C, B0000000000000000000001D, ); buildRules = (); dependencies = (B0000000000000000000001F, ); fileSystemSynchronizedGroups = (B0000000000000000000000C, ); name = UIKitAppUITests; productName = UIKitAppUITests; productReference = B0000000000000000000000F; productType = "com.apple.product-type.bundle.ui-testing"; };
+		B00000000000000000000020 /* UIKitAppUITests configurations */ = {isa = XCConfigurationList; buildConfigurations = (B00000000000000000000021, ); defaultConfigurationName = Debug; };
+		B00000000000000000000021 /* UIKitAppUITests Debug */ = {isa = XCBuildConfiguration; name = Debug; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = "dev.simref.UIKitAppUITests"; TEST_TARGET_NAME = "UIKitApp";}; };
+		B00000000000000000000022 /* SwiftUIAppUITests Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B00000000000000000000023 /* SwiftUIAppUITests Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B00000000000000000000024 /* SwiftUIAppUITests Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B00000000000000000000010 /* product SwiftUIAppUITests */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SwiftUIAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B00000000000000000000025 /* SwiftUIAppUITests proxy */ = {isa = PBXContainerItemProxy; containerPortal = B00000000000000000000009; proxyType = 1; remoteGlobalIDString = B00000000000000000000006; remoteInfo = SwiftUIApp; };
+		B00000000000000000000026 /* SwiftUIAppUITests dependency */ = {isa = PBXTargetDependency; target = B00000000000000000000006; targetProxy = B00000000000000000000025; };
+		B00000000000000000000005 /* SwiftUIAppUITests */ = {isa = PBXNativeTarget; buildConfigurationList = B00000000000000000000027; buildPhases = (B00000000000000000000022, B00000000000000000000023, B00000000000000000000024, ); buildRules = (); dependencies = (B00000000000000000000026, ); fileSystemSynchronizedGroups = (B0000000000000000000000C, ); name = SwiftUIAppUITests; productName = SwiftUIAppUITests; productReference = B00000000000000000000010; productType = "com.apple.product-type.bundle.ui-testing"; };
+		B00000000000000000000027 /* SwiftUIAppUITests configurations */ = {isa = XCConfigurationList; buildConfigurations = (B00000000000000000000028, ); defaultConfigurationName = Debug; };
+		B00000000000000000000028 /* SwiftUIAppUITests Debug */ = {isa = XCBuildConfiguration; name = Debug; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = "dev.simref.SwiftUIAppUITests"; TEST_TARGET_NAME = "SwiftUIApp";}; };
+	};
+	rootObject = B00000000000000000000009;
+}
