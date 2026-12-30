@@ -2799,6 +2799,32 @@ static void TestMemberNames(void) {
 static NSURL *gTakenLink;
 static BOOL gTakesLinks;
 static BOOL TakeLink(const char *u, BOOL web) { if (gTakesLinks) gTakenLink = [NSURL URLWithString:@(u)]; return gTakesLinks; }
+static void TestTimedPaths(void) {
+  CALayer *l = [CALayer layer];
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+  [v.layer addSublayer:l];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  [w addSubview:v];
+  w.hidden = NO;
+  CGMutablePathRef p = CGPathCreateMutable();
+  CGPathMoveToPoint(p, NULL, 0, 0); CGPathAddLineToPoint(p, NULL, 100, 0); CGPathAddLineToPoint(p, NULL, 100, 50); CGPathCloseSubpath(p);
+  CAKeyframeAnimation *k = [CAKeyframeAnimation animationWithKeyPath:@"position"];
+  k.path = p;
+  CGPathRelease(p);
+  k.duration = 1; k.speed = 0; k.fillMode = kCAFillModeBoth;
+  k.keyTimes = @[ @0, @0.8, @1 ];
+  k.timingFunctions = @[ [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn], [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear] ];
+  k.timeOffset = 0.4;
+  [l addAnimation:k forKey:@"a"];
+  SIMHostAdvance(0.05);
+  CGPoint half = l.presentationLayer.position;
+  k.timeOffset = 0.9;
+  [l addAnimation:k forKey:@"a"];
+  SIMHostAdvance(0.05);
+  CGPoint late = l.presentationLayer.position;
+  CHECK(half.x > 28 && half.x < 34 && fabs(half.y) < 0.01 && fabs(late.x - 100) < 0.01 && fabs(late.y - 25) < 0.1, "%g %g / %g %g", half.x, half.y, late.x, late.y);
+  w.hidden = YES;
+}
 static void TestLongSubtitles(void) {
   UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
   c.textLabel.text = @"Title";
@@ -2815,6 +2841,7 @@ static void TestLongSubtitles(void) {
 }
 static void TestLinks(void) {
   TestLongSubtitles();
+  TestTimedPaths();
   UIScene *s = UIApplication.sharedApplication.connectedScenes.anyObject;
   id was = s.delegate;
   LinkDelegate *d = [LinkDelegate new];

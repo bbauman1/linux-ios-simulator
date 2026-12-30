@@ -269,28 +269,48 @@ static void WalkPath(void *user, SrPathElement e, const SrPoint *p) {
   }
   w->ends[++w->segments] = w->count - 1;
 }
+static double Bezier(double a, double b, double t) { double u = 1 - t; return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t; }
+static double Eased(CAMediaTimingFunction *f, double x) {
+  if (!f || x <= 0 || x >= 1) return x;
+  float p[2], q[2];
+  [f getControlPointAtIndex:1 values:p]; [f getControlPointAtIndex:2 values:q];
+  double lo = 0, hi = 1;
+  for (int i = 0; i < 40; i++) { double m = (lo + hi) / 2; if (Bezier(p[0], q[0], m) < x) lo = m; else hi = m; }
+  return Bezier(p[1], q[1], lo);
+}
 static void AddPathKeys(SrAnimation *a, CAKeyframeAnimation *k) {
   Walk *w = calloc(1, sizeof *w);
   sr_path_visit(SIMPath(k.path), WalkPath, w);
   BOOL paced = [k.calculationMode isEqual:kCAAnimationPaced] || [k.calculationMode isEqual:kCAAnimationCubicPaced];
-  double total = 0, run = 0;
-  for (int i = 1; i < w->count; i++) total += hypot(w->points[i].x - w->points[i - 1].x, w->points[i].y - w->points[i - 1].y);
-  int seg = 0;
-  for (int i = 0; i < w->count; i++) {
-    double t;
-    if (paced) {
+  if (paced) {
+    double total = 0, run = 0;
+    for (int i = 1; i < w->count; i++) total += hypot(w->points[i].x - w->points[i - 1].x, w->points[i].y - w->points[i - 1].y);
+    for (int i = 0; i < w->count; i++) {
       if (i) run += hypot(w->points[i].x - w->points[i - 1].x, w->points[i].y - w->points[i - 1].y);
-      t = total > 0 ? run / total : 0;
-    } else {
-      while (seg < w->segments - 1 && i > w->ends[seg + 1]) seg++;
-      double lo = w->ends[seg], hi = w->ends[seg + 1], f = hi > lo ? (i - lo) / (hi - lo) : 0;
-      NSArray *kt = k.keyTimes;
-      BOOL own = kt.count == (NSUInteger)w->segments + 1;
-      double t0 = own ? [kt[seg] doubleValue] : (double)seg / MAX(1, w->segments), t1 = own ? [kt[seg + 1] doubleValue] : (double)(seg + 1) / MAX(1, w->segments);
-      t = t0 + (t1 - t0) * f;
+      sr_animation_add_keyframe(a, total > 0 ? run / total : 0, &w->points[i].x, 2);
     }
-    sr_animation_add_keyframe(a, MIN(1, t), &w->points[i].x, 2);
+    free(w);
+    return;
   }
+  // Stretches of the path for which there is no time aren't travelled. So a path that is closed only at the end keeps its times.
+  NSArray *kt = k.keyTimes;
+  BOOL own = kt.count > 1 && kt.count <= (NSUInteger)w->segments + 1;
+  int segments = own ? (int)kt.count - 1 : w->segments, key = 0;
+  if (w->count) sr_animation_add_keyframe(a, own ? [kt[0] doubleValue] : 0, &w->points[0].x, 2);
+  for (int s = 0; s < segments; s++) {
+    double t0 = own ? [kt[s] doubleValue] : (double)s / segments, t1 = own ? [kt[s + 1] doubleValue] : (double)(s + 1) / segments;
+    CAMediaTimingFunction *f = s < (int)k.timingFunctions.count ? k.timingFunctions[s] : nil;
+    int lo = w->ends[s], steps = w->ends[s + 1] - lo;
+    if (steps == 1) SetCurve(a, key, f);
+    for (int i = 1; i <= steps; i++) {
+      double at = steps == 1 ? 1 : MAX(0, MIN(1, Eased(f, (double)i / steps))) * steps;
+      int n = MIN((int)at, steps - 1);
+      SrPoint p = w->points[lo + n], q = w->points[lo + n + 1], v = sr_point(p.x + (q.x - p.x) * (at - n), p.y + (q.y - p.y) * (at - n));
+      sr_animation_add_keyframe(a, MIN(1, t0 + (t1 - t0) * i / steps), &v.x, 2);
+      key++;
+    }
+  }
+  if ([k.calculationMode isEqual:kCAAnimationDiscrete]) sr_animation_set_calculation_mode(a, SR_CALC_DISCRETE);
   free(w);
 }
 static CFTimeInterval DurationOf(CAAnimation *a, CFTimeInterval inherited) {
