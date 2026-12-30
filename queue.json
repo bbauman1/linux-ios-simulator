@@ -83,6 +83,13 @@
    "sha": "601d92bc72267066c18f19766732412193e1c3a5",
    "title": "Go on drawing animations while an app is busy",
    "since": 1798647780.580345
+  },
+  {
+   "pr": 454,
+   "branch": "telegram/appearance",
+   "sha": "954c86f1d0275a60f1e0b0fe6cf7b664840c269c",
+   "title": "Say once that a page appears, keep animations of moved layers, and place snapshots by content mode",
+   "since": 1798647915.970366
   }
  ],
  "refused": {
