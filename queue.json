@@ -59,7 +59,9 @@
    "branch": "xcode-build/library-order",
    "sha": "2837bb4b69cb058319b962d4a013288ce17c28d9",
    "title": "Compiled libraries that use each other, errno after clearing it, and linking with Swiftly",
-   "since": 1798658268.555838
+   "since": 1798658268.555838,
+   "ok": "2837bb4b69cb058319b962d4a013288ce17c28d9",
+   "on": "df01bd883753fd230b960462754c38df71db5fbf"
   },
   {
    "pr": 495,
@@ -91,26 +93,13 @@
    491,
    492,
    493,
-   494,
    495
   ],
-  "since": 1798658273.9096882,
-  "beat": 1798659020.2262526
+  "since": 1798658383.781224,
+  "beat": 1798659026.201463
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "b57469ff",
-   "kind": "check",
-   "prs": [
-    494
-   ],
-   "shas": [
-    "2837bb4b69cb058319b962d4a013288ce17c28d9"
-   ],
-   "since": 1798658273.9096882,
-   "beat": 1798658951.6831884
-  },
   {
    "by": "47bd7bd3",
    "kind": "train",
