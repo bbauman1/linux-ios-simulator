@@ -34,6 +34,13 @@
    "sha": "d96cf4fc0b6d3d6d83f7dd3ac94dc29c743a7852",
    "title": "Round markers, room for them on the map, and faster close-up streets in MapKit",
    "since": 1798628975.478934
+  },
+  {
+   "pr": 368,
+   "branch": "metal/numbers",
+   "sha": "d579d309ae9ac46d9ea225fba2b2102d74a33845",
+   "title": "Metal 4, arrays for Performance Shaders, and numbers from Apple's simulator",
+   "since": 1798629059.2089806
   }
  ],
  "refused": {},
