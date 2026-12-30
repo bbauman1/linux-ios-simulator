@@ -4,6 +4,7 @@
 #include "frame.h"
 #include "glass.h"
 
+#include "include/utils/SkNWayCanvas.h"
 #include "include/core/SkBBHFactory.h"
 #include "include/core/SkBitmap.h"
 #include "include/core/SkDrawable.h"
@@ -589,6 +590,34 @@ void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const do
 }
 
 // ---------------------------------------------------------------- context
+namespace {
+// Finds where a recording draws, leaving out layers that only take away from what is there.
+class WithoutMasks final : public SkNWayCanvas {
+public:
+    static SkRect bounds(const SkRect &most, const std::function<void(SkCanvas *)> &draw) {
+        const SkIRect all = most.roundOut();
+        KnownBounds known;
+        SkPictureRecorder recorder;
+        WithoutMasks c(all, recorder.beginRecording(SkRect::Make(all), &known));
+        const auto held = known.all;
+        draw(&c);
+        c.removeAll();
+        recorder.finishRecordingAsPicture();
+        return *held;
+    }
+
+private:
+    WithoutMasks(const SkIRect &all, SkCanvas *to) : SkNWayCanvas(1, 1), to_(to) { this->resetCanvas(all); this->addCanvas(to); }
+    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
+        if (!rec.fPaint || rec.fPaint->asBlendMode() != SkBlendMode::kDstIn) return SkNWayCanvas::getSaveLayerStrategy(rec);
+        to_->save();
+        to_->clipRect(SkRect::MakeEmpty());
+        return kNoLayer_SaveLayerStrategy;
+    }
+    SkCanvas *to_;
+};
+}  // namespace
+
 struct SrContext : SrObject {
     struct State {
         SkColor4f fill = SkColors::kBlack, stroke = SkColors::kBlack;
@@ -658,6 +687,7 @@ struct SrContext : SrObject {
         SkRect least = SkRect::MakeEmpty();  // changes this much even if nothing is drawn there
         SkImageFilter *shader = nullptr;     // held by the paint
         bool live = false;  // holds drawing that has to see the real pixels
+        bool masked = false;  // a layer in it only takes away
     };
     std::vector<Group> groups;
     bool live = false;  // the same for a whole recording
@@ -675,6 +705,7 @@ struct SrContext : SrObject {
         const SkM44 m = canvas->getLocalToDevice();
         SkRect local = canvas->getLocalClipBounds();
         if (needs_everything(p) || m.asM33().hasPerspective() || !m.asM33().invert() || local.isEmpty()) {
+            if (!groups.empty() && p.asBlendMode() == SkBlendMode::kDstIn) groups.back().masked = true;
             canvas->saveLayer(nullptr, &p);
         } else {
             // Things outside the clip can still throw a shadow or blur into it.
@@ -710,6 +741,8 @@ struct SrContext : SrObject {
             picture = g.recorder->finishRecordingAsPicture();
             box = picture->cullRect();
         }
+        // For Skia, a mask fills everything.
+        if (g.masked) box = WithoutMasks::bounds(box, [&](SkCanvas *c) { if (drawable) drawable->draw(c); else picture->playback(c); });
         auto inverse = canvas->getLocalToDeviceAs3x3().invert();
         if (g.shader && !box.isEmpty()) shader_filter_add(g.shader, inverse->mapRect(box));
         box.join(g.least);
@@ -739,6 +772,7 @@ struct SrContext : SrObject {
         auto d = sk_make_sp<Live>();
         d->draw = std::move(draw);
         d->box = canvas->getLocalClipBounds();
+        if (!d->box.intersect(area)) return true;
         canvas->drawDrawable(d.get());
         (groups.empty() ? live : groups.back().live) = true;
         return true;
@@ -1026,7 +1060,7 @@ void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, cons
     c->canvas->clipPath(path, c->s().aa);
     const float alpha = (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha);
     auto draw = [m = *m, area = path.getBounds(), alpha](SkCanvas *canvas) { draw_material(canvas, m, area, alpha); };
-    if (!c->draw_live(draw)) draw(c->canvas);
+    if (!c->draw_live(draw, path.getBounds().makeOutset(1, 1))) draw(c->canvas);
     c->canvas->restore();
 }
 void sr_context_begin_layer(SrContext *c) { NEED_CANVAS(); c->begin_group(c->image_paint()); }

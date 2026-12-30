@@ -143,6 +143,8 @@ void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps
 sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, bool turns);  // under the picture
 sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> input = nullptr);
 bool is_soft(const SkImageFilter *);  // one of these, with nothing before it
+SkIRect soft_beyond(const SkImageFilter *, const SkMatrix &, SkIRect clear);  // the part of a clear area that the shadow around it doesn't reach
+bool casts_shadow(const SkImageFilter *);  // a soft_shadow, which leaves the picture itself as it is
 // The same filter for a picture at `at`, with the blur done. Draw a rect with it, without a matrix. `seen`: what may be asked for.
 bool is_shader(const SkImageFilter *);  // one of SwiftUI's shader effects, on what is drawn itself
 sk_sp<SkImage> shader_applied(const SkImageFilter *, const SkMatrix &, const SkImage *, SkIPoint at, SkIRect seen, SkIPoint *where);

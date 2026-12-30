@@ -189,6 +189,48 @@ void draw_whole(SkCanvas *canvas, sk_sp<SkPicture> p) {
     canvas->drawDrawable(d.get());
 }
 
+namespace {
+// A large part around the middle of the picture where all pixels are solid, or else where all are clear. Empty if there is none.
+SkIRect even_middle(const SkImage &image, bool *clear) {
+    SkPixmap all;
+    if (!image.peekPixels(&all) || all.info().bytesPerPixel() != 4 || (int64_t)all.width() * all.height() < 200000) return SkIRect::MakeEmpty();
+    const int w = all.width(), h = all.height(), kRows = 32, bands = (h + kRows - 1) / kRows;
+    const uint32_t want = *all.addr32(w / 2, h / 2) >> 24;
+    if (want != 0 && want != 255) return SkIRect::MakeEmpty();
+    *clear = want == 0;
+    const uint32_t flip = want ? ~0u : 0;
+    // Of the rows in each band: where they are all as wanted, going out from the middle column
+    std::vector<std::pair<int, int>> span(bands);
+    in_parallel(bands, [&](int i) {
+        int left = 0, right = w;
+        for (int y = i * kRows; y < std::min(h, (i + 1) * kRows) && left < right; y++) {
+            const uint32_t *p = all.addr32(0, y);
+            uint32_t any = 0;
+            for (int x = left; x < right; x++) any |= p[x] ^ flip;
+            if (any >> 24 == 0) continue;
+            int a = w / 2, b = w / 2;
+            while (a > left && p[a - 1] >> 24 == want) a--;
+            while (b < right && p[b] >> 24 == want) b++;
+            left = std::max(left, a), right = std::min(right, b);
+        }
+        span[i] = {left, right};
+    });
+    const auto [left, right] = span[bands / 2];
+    auto fits = [&, l = left, r = right](int i) { return span[i].first <= l && span[i].second >= r; };
+    int first = bands / 2, last = first + 1;
+    while (first > 0 && fits(first - 1)) first--;
+    while (last < bands && fits(last)) last++;
+    const SkIRect r = SkIRect::MakeLTRB(left, first * kRows, right, std::min(h, last * kRows));
+    return left < right && (int64_t)r.width() * r.height() > 100000 ? r : SkIRect::MakeEmpty();
+}
+sk_sp<SkImage> solid_part(const sk_sp<SkImage> &image, const SkIRect &r) {
+    SkPixmap all, part;
+    if (!image->peekPixels(&all) || !all.extractSubset(&part, r)) return nullptr;
+    part.reset(part.info().makeAlphaType(kOpaque_SkAlphaType), part.addr(), part.rowBytes());
+    return SkImages::RasterFromPixmap(part, [](const void *, void *image) { ((SkImage *)image)->unref(); }, SkRef(image.get()));
+}
+}  // namespace
+
 // ----------------------------------------------------------------- canvas
 class FrameCanvas final : public SkNWayCanvas {
 public:
@@ -304,6 +346,18 @@ private:
         }
         TRACE(trace, "layer%s", soft && image ? " with its blur" : "");
         sk_sp<SkImageFilter> done = soft && image ? soft_prepared(outer_.paint.getImageFilter(), matrix.asM33(), image, area.topLeft(), outer_.clip) : nullptr;
+        // Nothing shows through the solid middle of a picture, so it is copied without looking at the shadow under it. In the clear
+        // middle of a frame, there is nothing to draw where its shadow doesn't reach.
+        SkIRect middle = SkIRect::MakeEmpty();
+        sk_sp<SkImage> solid;
+        if (done && casts_shadow(outer_.paint.getImageFilter()) && outer_.paint.isSrcOver()) {
+            bool clear = false;
+            middle = even_middle(*image, &clear);
+            if (middle.isEmpty()) {}
+            else if (clear) middle = soft_beyond(outer_.paint.getImageFilter(), flat, middle);
+            else if (!(solid = solid_part(image, middle))) middle.setEmpty();
+            if (!middle.isEmpty()) middle.offset(area.topLeft());
+        }
         SkIPoint where = {0, 0};
         sk_sp<SkImage> shaded;
         if (shader && known && (image || area.isEmpty())) {
@@ -322,7 +376,21 @@ private:
                 SkPaint paint = outer_.paint;
                 paint.setImageFilter(done);
                 c->setMatrix(SkM44());
-                c->drawRect(done->computeFastBounds({}), paint);
+                const SkIRect all = done->computeFastBounds({}).roundOut();
+                auto part = [&](SkIRect r) { if (r.intersect(all)) c->drawRect(SkRect::Make(r), paint); };
+                if (!SkIRect::Intersects(middle, all)) { part(all); return; }
+                part(SkIRect::MakeLTRB(all.left(), all.top(), all.right(), middle.top()));
+                part(SkIRect::MakeLTRB(all.left(), middle.top(), middle.left(), middle.bottom()));
+                part(SkIRect::MakeLTRB(middle.right(), middle.top(), all.right(), middle.bottom()));
+                part(SkIRect::MakeLTRB(all.left(), middle.bottom(), all.right(), all.bottom()));
+                paint.setImageFilter(nullptr);
+                if (solid) c->drawImage(solid, (float)middle.left(), (float)middle.top(), SkSamplingOptions(), &paint);
+                return;
+            }
+            // A finished picture needs no layer around it.
+            if (image && outer_.paint.isSrcOver() && !outer_.paint.getImageFilter() && !outer_.flags) {
+                c->setMatrix(SkM44());
+                c->drawImage(image, (float)area.left(), (float)area.top(), SkSamplingOptions(), &outer_.paint);
                 return;
             }
             c->setMatrix(matrix);

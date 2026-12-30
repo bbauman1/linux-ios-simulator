@@ -358,6 +358,16 @@ sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk
     return sk_make_sp<PreparedFilter>(std::move(image), in, at, mapped, soft->color_, seen);
 }
 bool is_soft(const SkImageFilter *f) { return f && f->getTypeName() && !std::strcmp(f->getTypeName(), "SrSoftFilter") && !f->getInput(0); }
+bool casts_shadow(const SkImageFilter *f) { return is_soft(f) && static_cast<const SoftFilter *>(f)->color_; }
+SkIRect soft_beyond(const SkImageFilter *f, const SkMatrix &m, SkIRect r) {
+    auto *soft = static_cast<const SoftFilter *>(f);
+    const Mapped to(m, soft->sigma_, soft->offset_);
+    const SkIRect all = r;
+    // Cells and the blending between them reach a little further than the blur.
+    r = r.makeOffset(to.offset.x(), to.offset.y()).makeInset(to.rx + (int)to.sx + 2, to.ry + (int)to.sy + 2);
+    if (r.isEmpty() || !r.intersect(all)) return SkIRect::MakeEmpty();
+    return r;
+}
 sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, bool turns) {
     return sk_make_sp<SoftFilter>(SkSize{sigma, sigma}, offset, color, turns, nullptr);
 }
