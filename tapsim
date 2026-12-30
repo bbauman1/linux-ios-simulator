@@ -40,7 +40,7 @@ need_setup() { [ -f "$sim/toolchain.json" ] || { echo "Run ./tapsim setup first"
 # The app to use: a folder with a project, workspace or package, or one of those itself. Without a name, the current folder.
 app_folder() { [ -e "$1" ] || { echo "There is no $1. Name your app's folder, the one with its Xcode project"; exit 1; }; realpath "$1"; }
 simbuild() {  # command, app folder, options of simbuild
-  local action=$1 app=$2 id; shift 2; id=$(basename "$app")-$(printf %s "$app $*" | sha256sum | cut -c1-8); mkdir -p "$sim/apps/$id"
+  local action=$1 app=$2; shift 2; id=$(basename "$app")-$(printf %s "$app $*" | sha256sum | cut -c1-8); mkdir -p "$sim/apps/$id"
   command=("$sim/build/simbuild/release/simbuild" "$action" "$app" --toolchain "$sim/toolchain.json" -o "$sim/apps/$id" "$@")
   [ "$action" != build ] || command=(node "$here/viewer/src/build.ts" "$sim/apps/$id/build.log" -- "${command[@]}" --keep-going)
 }
@@ -83,8 +83,8 @@ case ${1:-} in
     need_setup; shift
     if tests_app "$@"; then
       read_arguments "$@"; simbuild test "$app" "${building[@]}"
-      # In a session of its own, beside an app that may be running.
-      [[ " ${options[*]} " = *" --session "* ]] || options+=(--session tests)
+      # In a session of its own, beside an app that may be running and the tests of other apps.
+      [[ " ${options[*]} " = *" --session "* ]] || options+=(--session "tests-${id//[^A-Za-z0-9_-]/-}")
       exec "$simview" uitest "${options[@]}" -- "${command[@]}" "${filter[@]}"
     fi
     exec python3 "$here/scripts/test-apps.py" "$@" ;;

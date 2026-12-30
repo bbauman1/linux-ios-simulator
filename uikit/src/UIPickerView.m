@@ -13,6 +13,9 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 @property(nonatomic) NSTextAlignment align;
 @property(nonatomic) CGFloat inset;
 @end
+@interface UIPickerView (SIMComponents)
+- (NSInteger)simComponentOf:(UIView *)column;
+@end
 @implementation _UIPickerColumn { NSMutableDictionary<NSNumber *, UIView *> *_shown; NSMutableArray<UIView *> *_spare; BOOL _placed; NSInteger _told; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -108,6 +111,17 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (NSString *)simAccessibilityRole { return @"slider"; }
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)accessibilityValue { return [NSString stringWithFormat:@"%ld", (long)_chosen]; }
+- (NSString *)simSaid:(BOOL)hint {
+  UIPickerView *p = (id)self.superview;
+  while (p && ![p isKindOfClass:[UIPickerView class]]) p = (id)p.superview;
+  NSInteger i = p ? [p simComponentOf:self] : NSNotFound;
+  id<UIPickerViewAccessibilityDelegate> d = (id)p.delegate;
+  if (i == NSNotFound) return nil;
+  if (hint) return [d respondsToSelector:@selector(pickerView:accessibilityHintForComponent:)] ? [d pickerView:p accessibilityHintForComponent:i] : nil;
+  return [d respondsToSelector:@selector(pickerView:accessibilityLabelForComponent:)] ? [d pickerView:p accessibilityLabelForComponent:i] : nil;
+}
+- (NSString *)accessibilityLabel { return super.accessibilityLabel ?: [self simSaid:NO]; }
+- (NSString *)accessibilityHint { return super.accessibilityHint ?: [self simSaid:YES]; }
 - (NSString *)simTestDetails {  // a test asks for the row's words
   UIView *v = _shown[@(_chosen)];
   NSString *words = [v isKindOfClass:[UILabel class]] ? ((UILabel *)v).text : v.accessibilityLabel;
@@ -124,6 +138,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   return self;
 }
 - (instancetype)initWithCoder:(NSCoder *)c { if ((self = [super initWithCoder:c])) [self simSetUp]; return self; }
+- (NSInteger)simComponentOf:(UIView *)column { return (NSInteger)[_columns indexOfObjectIdenticalTo:column]; }
 - (void)simSetUp {
   _columns = [NSMutableArray new];
   self.clipsToBounds = YES;

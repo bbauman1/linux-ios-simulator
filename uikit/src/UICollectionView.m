@@ -642,9 +642,10 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 - (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p { [_collectionViewLayout simPrepare]; return [_collectionViewLayout layoutAttributesForItemAtIndexPath:p]; }
 - (NSIndexPath *)indexPathForItemAtPoint:(CGPoint)q {
   [_collectionViewLayout simPrepare];
+  UICollectionViewLayoutAttributes *top = nil;  // of cells that overlap, the one in front
   for (UICollectionViewLayoutAttributes *a in [_collectionViewLayout layoutAttributesForElementsInRect:CGRectMake(q.x, q.y, 1, 1)])
-    if (a.representedElementCategory == UICollectionElementCategoryCell && CGRectContainsPoint(a.frame, CGPointMake(q.x + (a.simScroller >= 0 ? [self simSidewaysOffset:a.simScroller] : 0), q.y))) return a.indexPath;
-  return nil;
+    if (a.representedElementCategory == UICollectionElementCategoryCell && (!top || a.zIndex > top.zIndex) && CGRectContainsPoint(a.frame, CGPointMake(q.x + (a.simScroller >= 0 ? [self simSidewaysOffset:a.simScroller] : 0), q.y))) top = a;
+  return top.indexPath;
 }
 - (void)scrollToItemAtIndexPath:(NSIndexPath *)p atScrollPosition:(UICollectionViewScrollPosition)at animated:(BOOL)animated {
   [self layoutIfNeeded];

@@ -50,9 +50,12 @@ struct PressableButton<S: ButtonStyle>: View {
     @Environment(\.showsMenu) private var showsMenu
     var body: some View {
         PressStyleBody(box: StyleBox(style: style), configuration: .init(role: configuration.role, label: configuration.label, isPressed: isPressed || showsMenu))
+            .environment(\.isInButton, true)
             .buttonBehavior(configuration.action) { isPressed = $0 }
     }
 }
+private struct InButtonKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isInButton: Bool { get { self[InButtonKey.self] } set { self[InButtonKey.self] = newValue } } }
 private struct TriggerStyleBody<S: PrimitiveButtonStyle>: View {
     var box: StyleBox<S>
     /// The style around the one that draws, which `Button(configuration)` uses.

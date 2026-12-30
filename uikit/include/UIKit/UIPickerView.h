@@ -15,6 +15,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (UIView *)pickerView:(UIPickerView *)pickerView viewForRow:(NSInteger)row forComponent:(NSInteger)component reusingView:(nullable UIView *)view;
 - (void)pickerView:(UIPickerView *)pickerView didSelectRow:(NSInteger)row inComponent:(NSInteger)component;
 @end
+@protocol UIPickerViewAccessibilityDelegate <UIPickerViewDelegate>
+@optional
+- (nullable NSString *)pickerView:(UIPickerView *)pickerView accessibilityLabelForComponent:(NSInteger)component;
+- (nullable NSString *)pickerView:(UIPickerView *)pickerView accessibilityHintForComponent:(NSInteger)component;
+@end
 @interface UIPickerView : UIView <NSCoding>
 @property(nullable, nonatomic, weak) id<UIPickerViewDataSource> dataSource;
 @property(nullable, nonatomic, weak) id<UIPickerViewDelegate> delegate;
