@@ -32,4 +32,9 @@ open class PHLivePhotoView: UIView, @unchecked Sendable {
   open func stopPlayback() {}
   open class func livePhotoBadgeImage(options: PHLivePhotoBadgeOptions = []) -> UIImage { UIImage(systemName: options.contains(.liveOff) ? "livephoto.slash" : "livephoto") ?? UIImage() }
 }
+extension PHPhotoLibrary {
+  /// Lets the person choose more pictures when the app may see only some. Access is to all or none here, so there is nothing to choose.
+  @MainActor public func presentLimitedLibraryPicker(from controller: UIViewController) {}
+  @MainActor public func presentLimitedLibraryPicker(from controller: UIViewController, completionHandler: @escaping ([String]) -> Void) { completionHandler([]) }
+}
 #endif

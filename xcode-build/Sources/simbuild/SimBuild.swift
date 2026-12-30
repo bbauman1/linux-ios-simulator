@@ -351,7 +351,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -386,6 +386,14 @@ struct Tool: ParsableCommand {
         @Flag var package = false
         @Argument var catalogs: [String]
         func run() throws { try ToolSteps.assetSymbols(catalogs: catalogs, output: output, extensions: extensions, isPackage: package) }
+    }
+
+    struct StringSymbolNames: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "string-symbols")
+        @Option var output: String
+        @Flag var package = false
+        @Argument var catalogs: [String]
+        func run() throws { try ToolSteps.stringSymbols(catalogs: catalogs, output: output, isPackage: package) }
     }
 
     struct Strings: ParsableCommand {

@@ -269,6 +269,9 @@ open class MTLRenderPipelineDescriptor: NSObject, NSCopying {
   open func reset() { (MTLRenderPipelineDescriptor().copy() as! MTLRenderPipelineDescriptor).take(self) }
 }
 open class MTLComputePipelineDescriptor: NSObject, NSCopying {
+  open var contentionRelief: MTLContentionRelief = .none
+  open var forwardProgressUsage: MTLForwardProgressUsage = .automatic
+  open var optimizeForPersistentKernel: Bool = false
   public private(set) var buffers = MTLPipelineBufferDescriptorArray()
   open var label: String? = nil
   open var computeFunction: (any MTLFunction)? = nil
@@ -399,9 +402,10 @@ open class MTLRenderPassDescriptor: NSObject, NSCopying {
   open var tileHeight: Int = 0
   open var defaultRasterSampleCount: Int = 0
   open var rasterizationRateMap: (any MTLRasterizationRateMap)? = nil
+  open var supportColorAttachmentMapping: Bool = false
   public required override init() { super.init() }
   open func copy(with zone: NSZone? = nil) -> Any { let c = Self(); take(c); return c }
-  private func take(_ c: MTLRenderPassDescriptor) { c.depthAttachment = depthAttachment?.copy() as? MTLRenderPassDepthAttachmentDescriptor; c.stencilAttachment = stencilAttachment?.copy() as? MTLRenderPassStencilAttachmentDescriptor; c.visibilityResultBuffer = visibilityResultBuffer; c.visibilityResultType = visibilityResultType; c.renderTargetArrayLength = renderTargetArrayLength; c.renderTargetWidth = renderTargetWidth; c.renderTargetHeight = renderTargetHeight; c.imageblockSampleLength = imageblockSampleLength; c.threadgroupMemoryLength = threadgroupMemoryLength; c.tileWidth = tileWidth; c.tileHeight = tileHeight; c.defaultRasterSampleCount = defaultRasterSampleCount; c.rasterizationRateMap = rasterizationRateMap; c.colorAttachments = colorAttachments.copied(); c.sampleBufferAttachments = sampleBufferAttachments.copied() }
+  private func take(_ c: MTLRenderPassDescriptor) { c.supportColorAttachmentMapping = supportColorAttachmentMapping; c.depthAttachment = depthAttachment?.copy() as? MTLRenderPassDepthAttachmentDescriptor; c.stencilAttachment = stencilAttachment?.copy() as? MTLRenderPassStencilAttachmentDescriptor; c.visibilityResultBuffer = visibilityResultBuffer; c.visibilityResultType = visibilityResultType; c.renderTargetArrayLength = renderTargetArrayLength; c.renderTargetWidth = renderTargetWidth; c.renderTargetHeight = renderTargetHeight; c.imageblockSampleLength = imageblockSampleLength; c.threadgroupMemoryLength = threadgroupMemoryLength; c.tileWidth = tileWidth; c.tileHeight = tileHeight; c.defaultRasterSampleCount = defaultRasterSampleCount; c.rasterizationRateMap = rasterizationRateMap; c.colorAttachments = colorAttachments.copied(); c.sampleBufferAttachments = sampleBufferAttachments.copied() }
   private var positions: [MTLSamplePosition] = []
   open func setSamplePositions(_ positions: [MTLSamplePosition]) { self.positions = positions }
   open func getSamplePositions() -> [MTLSamplePosition] { positions }
@@ -426,9 +430,10 @@ open class MTLHeapDescriptor: NSObject, NSCopying {
   open var hazardTrackingMode: MTLHazardTrackingMode = .default
   open var size: Int = 0
   open var sparsePageSize: MTLSparsePageSize = .size16
+  open var maxCompatiblePlacementSparsePageSize: MTLSparsePageSize = .size16
   public required override init() { super.init() }
   open func copy(with zone: NSZone? = nil) -> Any { let c = Self(); fill(c); return c }
-  func fill(_ c: MTLHeapDescriptor) { c.type = type; c.storageMode = storageMode; c.cpuCacheMode = cpuCacheMode; c.hazardTrackingMode = hazardTrackingMode; c.size = size; c.sparsePageSize = sparsePageSize }
+  func fill(_ c: MTLHeapDescriptor) { c.maxCompatiblePlacementSparsePageSize = maxCompatiblePlacementSparsePageSize; c.type = type; c.storageMode = storageMode; c.cpuCacheMode = cpuCacheMode; c.hazardTrackingMode = hazardTrackingMode; c.size = size; c.sparsePageSize = sparsePageSize }
   open var resourceOptions: MTLResourceOptions {
     get { .init(rawValue: cpuCacheMode.rawValue | storageMode.rawValue << 4 | hazardTrackingMode.rawValue << 8) }
     set {
@@ -453,9 +458,10 @@ open class MTLCompileOptions: NSObject, NSCopying {
   open var maxTotalThreadsPerThreadgroup: Int = 0
   open var requiredThreadsPerThreadgroup: MTLSize = .init()
   open var enableLogging: Bool = false
+  open var floatingPointConversionRoundingMode: MTLFloatingPointConversionRoundingMode = .toNearestEven
   public required override init() { super.init() }
   open func copy(with zone: NSZone? = nil) -> Any { let c = Self(); fill(c); return c }
-  func fill(_ c: MTLCompileOptions) { c.preprocessorMacros = preprocessorMacros; c.fastMathEnabled = fastMathEnabled; c.mathMode = mathMode; c.mathFloatingPointFunctions = mathFloatingPointFunctions; c.languageVersion = languageVersion; c.libraryType = libraryType; c.installName = installName; c.libraries = libraries; c.preserveInvariance = preserveInvariance; c.optimizationLevel = optimizationLevel; c.compileSymbolVisibility = compileSymbolVisibility; c.allowReferencingUndefinedSymbols = allowReferencingUndefinedSymbols; c.maxTotalThreadsPerThreadgroup = maxTotalThreadsPerThreadgroup; c.requiredThreadsPerThreadgroup = requiredThreadsPerThreadgroup; c.enableLogging = enableLogging }
+  func fill(_ c: MTLCompileOptions) { c.floatingPointConversionRoundingMode = floatingPointConversionRoundingMode; c.preprocessorMacros = preprocessorMacros; c.fastMathEnabled = fastMathEnabled; c.mathMode = mathMode; c.mathFloatingPointFunctions = mathFloatingPointFunctions; c.languageVersion = languageVersion; c.libraryType = libraryType; c.installName = installName; c.libraries = libraries; c.preserveInvariance = preserveInvariance; c.optimizationLevel = optimizationLevel; c.compileSymbolVisibility = compileSymbolVisibility; c.allowReferencingUndefinedSymbols = allowReferencingUndefinedSymbols; c.maxTotalThreadsPerThreadgroup = maxTotalThreadsPerThreadgroup; c.requiredThreadsPerThreadgroup = requiredThreadsPerThreadgroup; c.enableLogging = enableLogging }
 }
 open class MTLFunctionDescriptor: NSObject, NSCopying {
   open var name: String? = nil
@@ -496,9 +502,13 @@ open class MTLIndirectCommandBufferDescriptor: NSObject, NSCopying {
   open var maxKernelThreadgroupMemoryBindCount: Int = 0
   open var supportRayTracing: Bool = false
   open var supportDynamicAttributeStride: Bool = false
+  open var maxObjectBufferBindCount: Int = 0
+  open var maxMeshBufferBindCount: Int = 0
+  open var maxObjectThreadgroupMemoryBindCount: Int = 0
+  open var supportColorAttachmentMapping: Bool = false
   public required override init() { super.init() }
   open func copy(with zone: NSZone? = nil) -> Any { let c = Self(); fill(c); return c }
-  func fill(_ c: MTLIndirectCommandBufferDescriptor) { c.commandTypes = commandTypes; c.inheritPipelineState = inheritPipelineState; c.inheritBuffers = inheritBuffers; c.inheritDepthStencilState = inheritDepthStencilState; c.inheritDepthBias = inheritDepthBias; c.inheritDepthClipMode = inheritDepthClipMode; c.inheritCullMode = inheritCullMode; c.inheritFrontFacingWinding = inheritFrontFacingWinding; c.inheritTriangleFillMode = inheritTriangleFillMode; c.maxVertexBufferBindCount = maxVertexBufferBindCount; c.maxFragmentBufferBindCount = maxFragmentBufferBindCount; c.maxKernelBufferBindCount = maxKernelBufferBindCount; c.maxKernelThreadgroupMemoryBindCount = maxKernelThreadgroupMemoryBindCount; c.supportRayTracing = supportRayTracing; c.supportDynamicAttributeStride = supportDynamicAttributeStride }
+  func fill(_ c: MTLIndirectCommandBufferDescriptor) { c.maxObjectBufferBindCount = maxObjectBufferBindCount; c.maxMeshBufferBindCount = maxMeshBufferBindCount; c.maxObjectThreadgroupMemoryBindCount = maxObjectThreadgroupMemoryBindCount; c.supportColorAttachmentMapping = supportColorAttachmentMapping; c.commandTypes = commandTypes; c.inheritPipelineState = inheritPipelineState; c.inheritBuffers = inheritBuffers; c.inheritDepthStencilState = inheritDepthStencilState; c.inheritDepthBias = inheritDepthBias; c.inheritDepthClipMode = inheritDepthClipMode; c.inheritCullMode = inheritCullMode; c.inheritFrontFacingWinding = inheritFrontFacingWinding; c.inheritTriangleFillMode = inheritTriangleFillMode; c.maxVertexBufferBindCount = maxVertexBufferBindCount; c.maxFragmentBufferBindCount = maxFragmentBufferBindCount; c.maxKernelBufferBindCount = maxKernelBufferBindCount; c.maxKernelThreadgroupMemoryBindCount = maxKernelThreadgroupMemoryBindCount; c.supportRayTracing = supportRayTracing; c.supportDynamicAttributeStride = supportDynamicAttributeStride }
 }
 open class MTLBinaryArchiveDescriptor: NSObject, NSCopying {
   open var url: URL? = nil

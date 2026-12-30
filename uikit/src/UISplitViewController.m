@@ -127,8 +127,9 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
     if (v != _nav && [v isKindOfClass:[UINavigationController class]] && page != v && page.navigationController == v) [(UINavigationController *)v setViewControllers:@[]];
     [pages addObject:page];
   }
-  if (!pages.count) [pages addObject:[self simPage:first]];
-  [_nav setViewControllers:pages animated:animated];
+  // An empty navigation controller in the first column gets its pages later
+  if (!pages.count && first != _nav) [pages addObject:[self simPage:first]];
+  if (pages.count) [_nav setViewControllers:pages animated:animated];
   [self simPut:_nav];
 }
 - (void)simPut:(UIViewController *)c {

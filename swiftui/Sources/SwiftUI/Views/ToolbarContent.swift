@@ -87,6 +87,12 @@ public struct ToolbarVerticalBehavior: Hashable, Sendable {
     public static let automatic = Self(name: "automatic"), disabled = Self(name: "disabled")
 }
 extension View { nonisolated public func toolbarVerticalBehavior(_ behavior: ToolbarVerticalBehavior) -> some View { self } }
+/// What a bar on the side leaves out first when there is too little room.
+public struct ToolbarVerticalCompressionBehavior: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), prefersToolbarItems = Self(name: "prefersToolbarItems"), prefersTabBar = Self(name: "prefersTabBar")
+}
+extension View { nonisolated public func toolbarVerticalCompressionBehavior(_ behavior: ToolbarVerticalCompressionBehavior) -> some View { self } }
 extension EnvironmentValues {
     /// The side of a vertical bar: always `nil`, as on every device without one.
     public var toolbarVerticalEdge: HorizontalEdge? { nil }

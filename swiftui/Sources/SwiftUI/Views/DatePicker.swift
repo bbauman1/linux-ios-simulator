@@ -36,17 +36,13 @@ public struct DatePicker<Label: View>: View {
         self.init(selection, min(range.upperBound, .distantPast) ... range.upperBound, displayedComponents, label())
     }
     private var dates: DateFormats { DateFormats(calendar: calendar, locale: locale, timeZone: timeZone) }
-    private func field(_ string: String, _ isOpen: Binding<Bool>) -> some View {
+    private func field(_ string: String, _ isOpen: Binding<Bool>, name: String? = nil) -> some View {
         Text(verbatim: string).foregroundStyle(!isEnabled ? AnyShapeStyle(Color.tertiary) : isOpen.wrappedValue ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(ForegroundStyle()))
             .lineLimit(1).fixedSize().padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 7 : 0, leading: 12, bottom: typeSize.isAccessibilitySize ? 7 : 0, trailing: 12)).frame(minHeight: isInList ? 34.67 : 36).background(Color.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: usesGlass ? 17 : 6))
             .contentShape(Rectangle())
             // Not a button, because only the field itself opens it, not the whole list row.
             .onTapGesture { isOpen.wrappedValue = true }
-            // The only field of its picker is named after what it picks, as on iOS.
-            .accessible { [isOnly = components != [.date, .hourAndMinute], isDate = components.contains(.date)] in
-                $0.element = .combineChildren; $0.role = "button"
-                if isOnly { $0.label = isDate ? "Date Picker" : "Time Picker"; $0.value = string }
-            }
+            .accessible { $0.element = .combineChildren; $0.role = "button"; if let name { ($0.label, $0.value) = (name, string) } }
     }
     @ViewBuilder private var content: some View {
         let dates = dates, limited = Binding(get: { selection }, set: { selection = min(max($0, range.lowerBound), range.upperBound) })
@@ -54,10 +50,10 @@ public struct DatePicker<Label: View>: View {
         case .automatic, .compact:
             LabeledRow(title: label, control: HStack(spacing: 4) {
                 if components.contains(.date) {
-                    field(dates.string(selection, date: .medium), $showsDate)
+                    field(dates.string(selection, date: .medium), $showsDate, name: components.contains(.hourAndMinute) ? nil : "Date Picker")
                 }
                 if components.contains(.hourAndMinute) {
-                    field(dates.string(selection, time: .short), $showsTime)
+                    field(dates.string(selection, time: .short), $showsTime, name: components.contains(.date) ? nil : "Time Picker")
                 }
             }
             // Both hang from the whole control.
@@ -72,7 +68,7 @@ public struct DatePicker<Label: View>: View {
                     HStack {
                         Text(verbatim: "Time")
                         Spacer()
-                        field(dates.string(selection, time: .short), $showsTime)
+                        field(dates.string(selection, time: .short), $showsTime, name: components.contains(.date) ? nil : "Time Picker")
                             .floating(isPresented: $showsTime, width: 232, gap: -12, glassRadius: 28.5) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }
                     }
                     .padding(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))

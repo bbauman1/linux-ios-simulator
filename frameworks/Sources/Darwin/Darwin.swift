@@ -43,6 +43,7 @@ public func pthread_threadid_np(_ thread: pthread_t, _ identifier: UnsafeMutable
 }
 
 // MARK: Structures
+/// A plain number on Apple's systems, as `funopen` has it.
 extension stat {
   public var st_atimespec: timespec { get { st_atim } set { st_atim = newValue } }
   public var st_mtimespec: timespec { get { st_mtim } set { st_mtim = newValue } }
@@ -64,3 +65,7 @@ public func OSSwapInt64(_ value: UInt64) -> UInt64 { value.byteSwapped }
 
 public var XATTR_CREATE: Int32 { 2 }
 public var XATTR_REPLACE: Int32 { 4 }
+
+// Apple's headers don't say whether these can give nothing. FoundationShadow.swift has them too, for code that also imports Foundation.
+public func localtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Glibc.localtime(time) }
+public func gmtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Glibc.gmtime(time) }

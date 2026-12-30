@@ -198,6 +198,8 @@ struct DecorationView<Content: View, Decoration: View>: View, PrimitiveView {
     let alignment: Alignment, isBehind: Bool
     /// Edges on which the decoration grows under the bars, if it touches them.
     var ignoredEdges: Edge.Set = []
+    /// Collects the layouts of the texts in the content.
+    var layouts: TextLayouts? = nil
     func makeNode(_ context: NodeContext) -> Node { DecorationNode<Content, Decoration>(context) }
 }
 final class DecorationNode<Content: View, Decoration: View>: Node {
@@ -214,17 +216,18 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
         let view = view as! DecorationView<Content, Decoration>
         let decoration = decoration?.singleItem(alignment: view.alignment)
         return (content?.items ?? []).wrapped { [host, id, env] in
-            DecorationItem($0, id: host.itemID(id, $0.id), env: env, decoration: decoration, alignment: view.alignment, isBehind: view.isBehind, ignoredEdges: view.ignoredEdges)
+            DecorationItem($0, id: host.itemID(id, $0.id), env: env, decoration: decoration, alignment: view.alignment, isBehind: view.isBehind, ignoredEdges: view.ignoredEdges, layouts: view.layouts)
         }
     }
 }
 final class DecorationItem: UnaryItem {
-    let decoration: LayoutItem?, alignment: Alignment, isBehind: Bool, ignoredEdges: Edge.Set
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, decoration: LayoutItem?, alignment: Alignment, isBehind: Bool, ignoredEdges: Edge.Set) {
-        (self.decoration, self.alignment, self.isBehind, self.ignoredEdges) = (decoration, alignment, isBehind, ignoredEdges)
+    let decoration: LayoutItem?, alignment: Alignment, isBehind: Bool, ignoredEdges: Edge.Set, layouts: TextLayouts?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, decoration: LayoutItem?, alignment: Alignment, isBehind: Bool, ignoredEdges: Edge.Set, layouts: TextLayouts? = nil) {
+        (self.decoration, self.alignment, self.isBehind, self.ignoredEdges, self.layouts) = (decoration, alignment, isBehind, ignoredEdges, layouts)
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        layouts?.collect(context.host)
         let content = super.render(in: rect, p, context)
         guard let decoration else { return content }
         let area = context.extended(rect, edges: ignoredEdges, beyond: context.barArea), offer = ProposedViewSize(area.size)

@@ -5,6 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { actions } from "./actions.ts";
+import { explain } from "./crash.ts";
 import { devices } from "./devices.ts";
 import { serveMcp } from "./mcp.ts";
 import { play } from "./play.ts";
@@ -225,7 +226,7 @@ async function runInBackground(args: string[], name: string): Promise<Session> {
     if (json.data.status === "exited") break;
   }
   if (!ended) child.kill("SIGTERM");
-  throw new Error(`The app did not start. Its output:\n${readFileSync(logFile(name), "utf8").trim().split("\n").slice(-20).join("\n")}`);
+  throw new Error(`The app did not start. Its output:\n${explain(readFileSync(logFile(name), "utf8").trim().split("\n")).join("\n")}`);
 }
 
 /** Command line values are strings. Turn them into what each input expects. */

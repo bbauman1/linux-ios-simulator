@@ -206,6 +206,7 @@ public final class MTLStructMember: NSObject, @unchecked Sendable {
   public func structType() -> MTLStructType? { dataType == .struct ? MTLStructType(field.fields, field.fieldCount) : nil }
   public func arrayType() -> MTLArrayType? { field.count > 0 ? MTLArrayType(field) : nil }
   public func pointerType() -> MTLPointerType? { dataType == .pointer ? MTLPointerType(field) : nil }
+  public func tensorReferenceType() -> MTLTensorReferenceType? { nil }
   public func textureReferenceType() -> MTLTextureReferenceType? { dataType == .texture ? MTLTextureReferenceType(field) : nil }
 }
 public final class MTLArrayType: MTLType, @unchecked Sendable {
@@ -218,6 +219,7 @@ public final class MTLArrayType: MTLType, @unchecked Sendable {
   public func element() -> MTLArrayType? { nil }
   public func elementStructType() -> MTLStructType? { elementType == .struct ? MTLStructType(field.fields, field.fieldCount) : nil }
   public func elementPointerType() -> MTLPointerType? { elementType == .pointer ? MTLPointerType(field) : nil }
+  public func elementTensorReferenceType() -> MTLTensorReferenceType? { nil }
   public func elementTextureReferenceType() -> MTLTextureReferenceType? { elementType == .texture ? MTLTextureReferenceType(field) : nil }
 }
 public final class MTLPointerType: MTLType, @unchecked Sendable {
@@ -340,7 +342,7 @@ final class ArgumentEncoder: NSObject, MTLArgumentEncoder {
     guard let target, let (id, p) = places.last(where: { $0.id <= index && index < $0.id + $0.1.count }) else { return nil }
     return (target + p.offset + (index - id) * p.stride, p)
   }
-  private func put(_ v: UInt64, _ index: Int) { find(index)?.at.storeBytes(of: v, as: UInt64.self) }
+  func put(_ v: UInt64, _ index: Int) { find(index)?.at.storeBytes(of: v, as: UInt64.self) }
   var device: any MTLDevice { Device.shared }
   func setArgumentBuffer(_ b: (any MTLBuffer)?, offset: Int) { target = b.map { $0.contents() + offset }; held = b }
   func setArgumentBuffer(_ b: (any MTLBuffer)?, startOffset: Int, arrayElement: Int) { setArgumentBuffer(b, offset: startOffset + arrayElement * encodedLength) }

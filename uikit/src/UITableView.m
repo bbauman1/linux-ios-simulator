@@ -281,6 +281,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   UIView *v = nil;
   if (!foot && [d respondsToSelector:@selector(tableView:viewForHeaderInSection:)]) v = [d tableView:self viewForHeaderInSection:i];
   if (foot && [d respondsToSelector:@selector(tableView:viewForFooterInSection:)]) v = [d tableView:self viewForFooterInSection:i];
+  BOOL made = NO;
   if (!v) {
     NSString *t = nil;
     if (!foot && [ds respondsToSelector:@selector(tableView:titleForHeaderInSection:)]) t = [ds tableView:self titleForHeaderInSection:i];
@@ -295,13 +296,18 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
       // Measured on iOS 18.0: the first title is 17.33 points lower, except under a large title.
       if (!foot && i == 0 && self.simGrouped && SIMSystemVersion() < 26 && self.simViewController.navigationController.simLargeHeight <= 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.top += 52 / 3.0; c.directionalLayoutMargins = m; }
       h.contentConfiguration = c;
-      v = h;
+      v = h; made = YES;
     }
   }
   CGFloat h = foot ? _sectionFooterHeight : _sectionHeaderHeight;
   if (!foot && [d respondsToSelector:@selector(tableView:heightForHeaderInSection:)]) h = [d tableView:self heightForHeaderInSection:i];
   if (foot && [d respondsToSelector:@selector(tableView:heightForFooterInSection:)]) h = [d tableView:self heightForFooterInSection:i];
-  if (h < 0) {
+  // Storyboards give every table heights for its titles: 28 in plain ones, where sections without a title still have none, and 10 or 18 in grouped ones,
+  // whose titles take the place that they need.
+  BOOL own = foot ? ![d respondsToSelector:@selector(tableView:heightForFooterInSection:)] : ![d respondsToSelector:@selector(tableView:heightForHeaderInSection:)];
+  if (own && h > 0 && !v && !self.simGrouped) h = 0;
+  CGFloat least = own && h > 0 && v && self.simGrouped && made ? h : 0;
+  if (h < 0 || least > 0) {
     UIEdgeInsets edges = self.simEdges;
     CGFloat w = MAX(0, self.bounds.size.width - edges.left - edges.right - 2 * self.simTitleSide);
     if ([v isKindOfClass:[UITableViewHeaderFooterView class]]) h = [(UITableViewHeaderFooterView *)v simHeightForWidth:w];
@@ -315,6 +321,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
       h = !asks && c.navigationController.simLargeHeight > 0 ? 0 : 35;
     } else h = self.simGrouped ? 17.5 : 0;
     if (v) h = SIMCeilToPixel(h);
+    h = MAX(h, least);
   }
   *out = h;
   return v;
@@ -586,7 +593,10 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   }
   return a;
 }
-- (UIView *)footerViewForSection:(NSInteger)s { return s < (NSInteger)_sections.count && _sections[s]->footerView.superview ? _sections[s]->footerView : nil; }
+- (UITableViewHeaderFooterView *)footerViewForSection:(NSInteger)s {
+  UIView *v = s < (NSInteger)_sections.count ? _sections[s]->footerView : nil;
+  return v.superview && [v isKindOfClass:[UITableViewHeaderFooterView class]] ? (UITableViewHeaderFooterView *)v : nil;  // others have it from their delegate
+}
 - (void)scrollToNearestSelectedRowAtScrollPosition:(UITableViewScrollPosition)at animated:(BOOL)a {
   CGFloat middle = CGRectGetMidY(self.bounds), best = CGFLOAT_MAX;
   NSIndexPath *to = nil;
@@ -603,7 +613,10 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (NSIndexPath *)indexPathForCell:(UITableViewCell *)c { return [_cells allKeysForObject:c].firstObject; }
 - (UITableViewCell *)cellForRowAtIndexPath:(NSIndexPath *)p { return _cells[p]; }
-- (UIView *)headerViewForSection:(NSInteger)s { return s < (NSInteger)_sections.count && _sections[s]->headerView.superview ? _sections[s]->headerView : nil; }
+- (UITableViewHeaderFooterView *)headerViewForSection:(NSInteger)s {
+  UIView *v = s < (NSInteger)_sections.count ? _sections[s]->headerView : nil;
+  return v.superview && [v isKindOfClass:[UITableViewHeaderFooterView class]] ? (UITableViewHeaderFooterView *)v : nil;  // others have it from their delegate
+}
 - (NSArray *)indexPathsForVisibleRows { return [_cells.allKeys sortedArrayUsingSelector:@selector(compare:)]; }
 - (NSArray *)visibleCells { NSMutableArray *a = [NSMutableArray new]; for (NSIndexPath *p in self.indexPathsForVisibleRows) [a addObject:_cells[p]]; return a; }
 - (void)scrollToRowAtIndexPath:(NSIndexPath *)p atScrollPosition:(UITableViewScrollPosition)at animated:(BOOL)a {
