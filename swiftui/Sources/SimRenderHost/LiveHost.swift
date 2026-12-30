@@ -91,14 +91,14 @@ import Foundation
     }
     private func present(_ tree: RenderNode) {
         let gray = isDark ? 0.0 : 1.0
-        let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), statusBar: statusBar)
+        let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw)
         defer { sr_release(UnsafeMutableRawPointer(image)) }
         let width = Int(sr_image_pixel_width(image)), height = Int(sr_image_pixel_height(image))
         if pixels.count != width * height * 4 { pixels = [UInt8](repeating: 0, count: width * height * 4) }
         pixels.withUnsafeMutableBytes { buffer in
             _ = sr_image_read_rgba(image, buffer.baseAddress, Int64(width * 4), true)
             if statusBar.changes(with: buffer.baseAddress!, bytesPerRow: width * 4, scale: scale) {
-                let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), statusBar: statusBar)
+                let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw)
                 _ = sr_image_read_rgba(image, buffer.baseAddress, Int64(width * 4), true)
                 sr_release(UnsafeMutableRawPointer(image))
             }

@@ -46,6 +46,8 @@ struct BarContent {
     var titleMenu: AnyView?
     /// Shown over the content while someone searches.
     var suggestions: AnyView?
+    /// The choice below the search field.
+    var scopes: SearchScopes?
     /// The content's headers stay under the bar and continue its look.
     var hasPinnedHeaders = false
     /// The content is a grouped list, whose background continues under the bar.
@@ -69,6 +71,7 @@ struct BarKey: PreferenceKey {
         value.search = value.search ?? next.search
         value.titleMenu = value.titleMenu ?? next.titleMenu
         value.suggestions = value.suggestions ?? next.suggestions
+        value.scopes = value.scopes ?? next.scopes
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
         value.background = value.background ?? next.background
@@ -387,6 +390,9 @@ private struct NavigationBarHost: View {
                 .transformPreference(StatusBarKey.self) { if isOverContent, let scheme = content.scheme { $0.scheme = scheme } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
                 .padding(.top, isInSheet || usesGlass ? 0 : -5 - 1 / 3)
+        } else if !content.isHidden, let search = content.search, let scopes = content.scopes {
+            // The field is at the bottom, and the choice stays at the top.
+            ScopeBar(scopes: scopes, search: search).padding(.top, 8)
         }
     }
 }
@@ -531,6 +537,7 @@ struct NavigationBar: View {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
                 .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, TitleCollapse.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? 8 + 2 / 3 : 1, leading: 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: 16))
+                if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }
     }
@@ -1202,4 +1209,11 @@ extension View {
 extension ToolbarContent {
     /// The iOS 18 look has no shared background, and the newer one keeps it.
     public func sharedBackgroundVisibility(_ visibility: Visibility) -> some ToolbarContent { self }
+    /// A screen can grow out of these items. Items of an app's own `ToolbarContent` type need the modifier inside.
+    public func matchedTransitionSource<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some ToolbarContent {
+        _ToolbarList(_entries: .init(list: _entries.list.map { entry in
+            if entry.isSpacer || entry.isCustom { return entry }
+            return ToolbarEntry(placement: entry.placement, content: AnyView(entry.content.matchedTransitionSource(id: id, in: namespace)))
+        }))
+    }
 }

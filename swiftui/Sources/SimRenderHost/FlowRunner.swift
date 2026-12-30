@@ -134,7 +134,7 @@ private func isRightToLeft() -> Bool {
             animator.update(host.render(at: time), animation: host.animation, at: time)
             let tree = animator.frame(at: time)
             mark()
-            let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1), statusBar: statusBar)
+            let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1), over: statusBar.draw)
             mark()
             pixels.withUnsafeMutableBytes { _ = sr_image_read_rgba(image, $0.baseAddress, Int64(sr_image_pixel_width(image)) * 4, true) }
             sr_release(UnsafeMutableRawPointer(image))
@@ -234,7 +234,7 @@ private func isRightToLeft() -> Bool {
             if host.needsUpdate { update() }
             frames += 1
             if timing {
-                sr_release(UnsafeMutableRawPointer(drawing.image(of: animator.frame(at: clock), size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1), statusBar: statusBar)))
+                sr_release(UnsafeMutableRawPointer(drawing.image(of: animator.frame(at: clock), size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1), over: statusBar.draw)))
                 times.append((ProcessInfo.processInfo.systemUptime - began) * 1000)
                 continue
             }
@@ -261,7 +261,7 @@ private func isRightToLeft() -> Bool {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let gray = isDark ? 0.0 : 1.0
         statusBar.update(host.statusBar)
-        func draw() -> OpaquePointer { drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), statusBar: statusBar) }
+        func draw() -> OpaquePointer { drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw) }
         var image = draw()
         let row = Int(sr_image_pixel_width(image)) * 4
         var pixels = [UInt8](repeating: 0, count: row * Int(sr_image_pixel_height(image)))

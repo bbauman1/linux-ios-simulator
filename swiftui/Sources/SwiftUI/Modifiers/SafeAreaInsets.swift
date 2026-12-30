@@ -62,10 +62,19 @@ final class SafeAreaInsetItem: UnaryItem {
 }
 
 private struct HidesEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
+private struct SoftEdgeEffectKey: EnvironmentKey { static var defaultValue: Edge.Set { [] } }
+extension EnvironmentValues { var softEdgeEffects: Edge.Set { get { self[SoftEdgeEffectKey.self] } set { self[SoftEdgeEffectKey.self] = newValue } } }
 extension EnvironmentValues { var hiddenEdgeEffects: Edge.Set { get { self[HidesEdgeEffectKey.self] } set { self[HidesEdgeEffectKey.self] = newValue } } }
 extension View {
     nonisolated public func scrollEdgeEffectHidden(_ hidden: Bool = true, for edges: Edge.Set = .all) -> some View {
         transformEnvironment(\.hiddenEdgeEffects) { if hidden { $0.formUnion(edges) } else { $0.subtract(edges) } }
+    }
+}
+
+extension View {
+    /// `.automatic` looks like `.hard` on iOS 27.2.
+    nonisolated public func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View {
+        transformEnvironment(\.softEdgeEffects) { if style == .soft { $0.formUnion(edges) } else { $0.subtract(edges) } }
     }
 }
 
@@ -81,7 +90,17 @@ extension RenderNode {
     }
 }
 enum EdgeFade {
-    /// How far the blur reaches in each third of the way under the bar. Estimated from one picture of iOS 27.2.
+    /// The same veil as under a navigation bar, from `top` up and from `bottom` down, where there is content.
+    static func veils(in area: CGRect, top: CGFloat?, bottom: CGFloat?, paint: Paint, id: Int) -> [RenderNode] {
+        func veil(_ step: Int, _ from: CGFloat, _ to: CGFloat) -> RenderNode {
+            var node = RenderNode(id: -id - (step << 41), frame: CGRect(x: 0, y: from, width: area.width, height: to - from),
+                                  content: .shape(Path(CGRect(x: 0, y: 0, width: area.width, height: to - from)), paint, ShapeDrawing()))
+            node.allowsHitTesting = false
+            return node
+        }
+        return (top.map { $0 > 0.5 ? [veil(31, 0, $0)] : [] } ?? []) + (bottom.map { $0 < area.height - 0.5 ? [veil(35, $0, area.height)] : [] } ?? [])
+    }
+    /// How far the blur reaches in each third of the way under the bar, for `.soft`. An estimate.
     static let blurs: [CGFloat] = [1, 2.5, 4]
     /// Draws `children` sharp up to `limits`, and blurred and fading out from there to the ends of `area`.
     static func apply(_ children: [RenderNode], in area: CGRect, top: CGFloat?, bottom: CGFloat?, id: Int) -> [RenderNode] {

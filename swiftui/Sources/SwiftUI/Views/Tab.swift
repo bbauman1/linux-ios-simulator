@@ -88,6 +88,15 @@ extension Tab where Label == DefaultTabLabel {
     nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, image: ImageResource, value: T, role: TabRole?, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), role) }
 }
 /// Kept for the app to read. Tabs can't be rearranged.
+public struct AdaptableTabBarPlacement: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), tabBar = Self(name: "tabBar"), sidebar = Self(name: "sidebar")
+}
+extension View {
+    /// Tabs are always in the bar at the bottom here, also with `.sidebar`.
+    nonisolated public func defaultTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement) -> some View { self }
+    nonisolated public func defaultAdaptableTabBarPlacement(_ defaultPlacement: AdaptableTabBarPlacement = .automatic) -> some View { self }
+}
 public struct TabPlacement: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), pinned = Self(name: "pinned"), sidebarOnly = Self(name: "sidebarOnly") }
 extension Tab {
     public func tabPlacement(_ placement: TabPlacement) -> Self { self }

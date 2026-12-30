@@ -45,7 +45,7 @@ extension EnvironmentValues {
     public var symbolRenderingMode: SymbolRenderingMode? { get { self[SymbolModeKey.self] } set { self[SymbolModeKey.self] = newValue } }
 }
 extension View {
-    /// Symbols in a circle, square or rectangle have two layers. The rest has one, and there are no multicolor symbols.
+    /// Symbols in a circle, square or rectangle have two layers. The rest has one. A few symbols have colors of their own for `.multicolor`.
     nonisolated public func symbolRenderingMode(_ mode: SymbolRenderingMode?) -> some View { environment(\.symbolRenderingMode, mode) }
     nonisolated public func symbolVariant(_ variant: SymbolVariants) -> some View { environment(\.symbolVariants, variant) }
 }
@@ -70,7 +70,7 @@ extension Image {
         case .system(let name):
             let request = SymbolRequest(name: env.directed(name), font: font, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2), side = (font.size * 1.2).rounded()
             let metrics = host.symbolMetrics(request) ?? SymbolMetrics(size: CGSize(width: side, height: side), baseline: side / 5)
-            return .init(source: .system(request), drawing: ImageDrawing(tint: renderingMode == .original ? nil : paint, layers: env.symbolLayers(symbolMode)), size: metrics.size, baseline: metrics.baseline)
+            return .init(source: .system(request), drawing: ImageDrawing(tint: renderingMode == .original ? nil : paint, layers: env.symbolLayers(symbolMode, name)), size: metrics.size, baseline: metrics.baseline)
         case .named(let name):
             guard let size = host.imageSize(name) else { return nil }
             return .init(source: .named(name), drawing: ImageDrawing(tint: tint), size: size, baseline: 0)
@@ -85,7 +85,9 @@ extension Image: PrimitiveView {
         LeafNode(context) { node, view in
             let image = view as! Image, env = node.env
             let natural: CGSize, content: RenderContent
-            var baseline: CGFloat?
+            var baseline: CGFloat?, outline: CGRect?
+            // How far a symbol reaches into the margins of its list row at the top and bottom, so that the text sets the row's height.
+            var reach: CGFloat = 0
             switch image.source {
             case .system(let plain):
                 // The variants that the environment asks for, where the symbol has them.
@@ -98,12 +100,14 @@ extension Image: PrimitiveView {
                 let request = SymbolRequest(name: env.directed(usesFilled ? filled : name), font: resolved, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2)
                 if let metrics = node.host.symbolMetrics(request) {
                     natural = metrics.size
-                    baseline = metrics.baseline
+                    outline = metrics.outline
+                    if env.isInList, !env.usesGlass, !image.isResizable { reach = min(max((natural.height - 22) / 2, 0), 2) }
+                    baseline = metrics.baseline - reach
                 } else {
                     let side = (resolved.size * 1.2 * [0.8, 1, 1.28][request.scale - 1]).rounded()
                     natural = CGSize(width: side, height: side)
                 }
-                content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env), layers: env.symbolLayers(image.symbolMode)))
+                content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env), outline: outline, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name)))
             case .pixels(let pixels, let scale, let label):
                 natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
                 content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
@@ -113,8 +117,8 @@ extension Image: PrimitiveView {
                 content = .image(.named(name), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,
                                                               capInsets: image.capInsets.map { [$0.top, $0.leading, $0.bottom, $0.trailing] }, isTiled: image.isTiled))
             }
-            let item = ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : natural },
-                                   content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline)
+            let item = ContentItem(id: node.host.itemID(node.id, 0), size: { image.isResizable ? $0.replacingUnspecifiedDimensions(by: natural) : CGSize(width: natural.width, height: natural.height - 2 * reach) },
+                                   content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
             if env.placeholder != nil { item.opacity = placeholderOpacity }
             return item
         }
@@ -144,7 +148,7 @@ public struct Label<Title: View, Icon: View>: View {
         case .both where isInMenu && usesGlass:
             // The menu leaves room before the titles of all its rows.
             title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: -44) }.trait { $0.menu.hasIcon = true }
-        case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.accessibilityHidden(true) }
+        case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.padding(.vertical, -6).accessibilityHidden(true) }
         case .both:
             HStack(spacing: isInList ? 16 : 8) {
                 Group { if isInList { icon.foregroundStyle(.tint).frame(width: 28) } else { icon } }.accessibilityHidden(true)
