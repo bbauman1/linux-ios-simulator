@@ -68,6 +68,11 @@ static void Then(double m[20], const double then[20]) {
 // The weights of red, green and blue in how bright a colour looks.
 static const double kRed = 0.2126, kGreen = 0.7152, kBlue = 0.0722;
 
+id SIMFilter(NSString *type) {
+  CAFilter *f = [CAFilter filterWithType:type];
+  f.name = type;
+  return f;
+}
 void SIMApplyFilters(CALayer *layer, NSArray *filters) {
   static const double kIdentity[20] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0};
   BOOL backdrop = [layer isKindOfClass:[CABackdropLayer class]];

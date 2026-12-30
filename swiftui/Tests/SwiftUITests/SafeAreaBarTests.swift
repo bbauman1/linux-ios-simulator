@@ -26,6 +26,27 @@ import Testing
             #expect(all(phone(page(isBar: isBar)).render()).allSatisfy { $0.blurRadius == 0 })
         }
     }
+    @Test func touchesReachWhatFades() {
+        var row = RenderNode(id: 1, frame: CGRect(x: 0, y: 100, width: 300, height: 300))
+        row.contentShape = Path(CGRect(x: 0, y: 0, width: 300, height: 300))
+        row.interaction = Interaction()
+        var whole = RenderNode(id: 2, frame: CGRect(x: 0, y: 0, width: 300, height: 800))
+        whole.children = EdgeFade.apply([row], in: whole.frame, top: 116, bottom: nil, topFade: (begins: -32, length: 81), id: 3)
+        #expect(whole.children.count == 2)
+        #expect([130, 300, 500].map { whole.hitTest(CGPoint(x: 50, y: $0))?.count ?? 0 } == [1, 1, 0])  // the first is in the fade
+    }
+    @Test func onlyRectanglesClipAsRectangles() {
+        let box = CGRect(x: 0, y: 0, width: 100, height: 100)
+        #expect(Path(box).plainRect == box)
+        #expect(Path(roundedRect: box, cornerRadius: 0.001).plainRect != nil)
+        #expect(Path(roundedRect: box, cornerRadius: 5).plainRect == nil && Path(ellipseIn: box).plainRect == nil)
+        var bowed = Path()
+        bowed.move(to: .zero)
+        bowed.addLine(to: CGPoint(x: 100, y: 0))
+        bowed.addQuadCurve(to: CGPoint(x: 0, y: 100), control: CGPoint(x: 100, y: 100))
+        bowed.closeSubpath()
+        #expect(bowed.plainRect == nil)
+    }
     @Test func disabledPlainButtonsFade() {
         let nodes = all(phone(VStack { Button("A") {}.buttonStyle(.plain).disabled(true) }).render())
         #expect(nodes.contains { $0.opacity == 0.5 })

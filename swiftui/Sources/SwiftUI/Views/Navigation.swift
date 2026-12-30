@@ -688,6 +688,8 @@ struct PresentationKey: PreferenceKey {
 /// Shows what the content presents, above it and with the presenter's environment.
 struct PresentationRoot<Content: View>: View {
     let content: Content
+    /// The window shows the one keyboard, above everything presented. In a menu it would also widen the panel.
+    var isWindow = false
     @State private var presented: [Presentation] = []
     @State private var motion = Animation.present
     @State private var editMode = EditMode.inactive
@@ -731,7 +733,7 @@ struct PresentationRoot<Content: View>: View {
                 // The status bar goes by what is behind a sheet.
                 .transformPreference(StatusBarKey.self) { if item.kind != .cover { $0 = StatusBarWish() } }
             }
-            KeyboardHost()
+            if isWindow { KeyboardHost() }
         }
         .animation(motion, value: presented.map(\.id))
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
@@ -757,7 +759,7 @@ private struct PresentationView: View {
             if let anchor = item.anchor {
                 ZStack {
                     Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture { item.dismiss(); anchor.cancel?() }.accessibilityElement().accessibilityLabel("dismiss popup")
-                    item.content.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor) }
+                    item.content.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor) }.avoidsKeyboard()
                 }
             }
         case .alert, .dialog:
@@ -769,7 +771,7 @@ private struct PresentationView: View {
         case .floating:
             ZStack {
                 Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityHidden(true)
-                if let anchor = item.anchor { item.content.modifyItems { FloatingItem($0, id: $1, env: $2, anchor: anchor) } }
+                if let anchor = item.anchor { item.content.modifyItems { FloatingItem($0, id: $1, env: $2, anchor: anchor) }.avoidsKeyboard() }
             }
         }
     }

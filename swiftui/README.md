@@ -36,7 +36,7 @@ with Apple's iOS 18.0 screenshots (iPhone 16) in light and dark and match closel
 
 Set `SIM_IOS=27` when running an app to get glass tab bars, bar buttons, alerts, menus and sheets, and the iOS 26 system colors. Without it
 apps look like iOS 18. `glassEffect(_:in:)`, `GlassEffectContainer` and the `.glass` and `.glassProminent` button styles work
-in either look. The glass itself is drawn by SimRender, described in `rendering/README.md`.
+in either look. Glass buttons and `interactive()` glass grow and light up under a finger. The glass itself is drawn by SimRender, described in `rendering/README.md`.
 
 Measured on test apps 06 and 14 against iOS 27.2 in light and dark. In a tab bar, the selection lifts
 into a lens that follows the finger, and so do the handles of sliders, switches and segmented controls. Pieces of glass in a
