@@ -4,6 +4,20 @@ NSNotificationName const UITextFieldTextDidBeginEditingNotification = @"UITextFi
 NSNotificationName const UITextFieldTextDidEndEditingNotification = @"UITextFieldTextDidEndEditingNotification";
 NSNotificationName const UITextFieldTextDidChangeNotification = @"UITextFieldTextDidChangeNotification";
 
+#define CONTENT(n, v) UITextContentType const UITextContentType##n = @v;
+CONTENT(Name, "name") CONTENT(NamePrefix, "name-prefix") CONTENT(GivenName, "given-name") CONTENT(MiddleName, "middle-name")
+CONTENT(FamilyName, "family-name") CONTENT(NameSuffix, "name-suffix") CONTENT(Nickname, "nickname") CONTENT(JobTitle, "organization-title")
+CONTENT(OrganizationName, "organization") CONTENT(Location, "location") CONTENT(FullStreetAddress, "street-address") CONTENT(StreetAddressLine1, "address-line1")
+CONTENT(StreetAddressLine2, "address-line2") CONTENT(AddressCity, "address-level2") CONTENT(AddressState, "address-level1") CONTENT(AddressCityAndState, "address-level1+2")
+CONTENT(Sublocality, "address-level3") CONTENT(CountryName, "country-name") CONTENT(PostalCode, "postal-code") CONTENT(TelephoneNumber, "tel")
+CONTENT(EmailAddress, "email") CONTENT(URL, "url") CONTENT(CreditCardNumber, "cc-number") CONTENT(CreditCardName, "cc-name")
+CONTENT(CreditCardGivenName, "cc-given-name") CONTENT(CreditCardMiddleName, "cc-middle-name") CONTENT(CreditCardFamilyName, "cc-family-name") CONTENT(CreditCardSecurityCode, "cc-csc")
+CONTENT(CreditCardExpiration, "cc-exp") CONTENT(CreditCardExpirationMonth, "cc-exp-month") CONTENT(CreditCardExpirationYear, "cc-exp-year") CONTENT(CreditCardType, "cc-type")
+CONTENT(Username, "username") CONTENT(Password, "password") CONTENT(NewPassword, "new-password") CONTENT(OneTimeCode, "one-time-code")
+CONTENT(DateTime, "DateTime") CONTENT(FlightNumber, "FlightNumber") CONTENT(ShipmentTrackingNumber, "ShipmentTrackingNumber") CONTENT(Birthdate, "bday")
+CONTENT(BirthdateDay, "bday-day") CONTENT(BirthdateMonth, "bday-month") CONTENT(BirthdateYear, "bday-year") CONTENT(CellularEID, "CellularEID")
+CONTENT(CellularIMEI, "CellularIMEI")
+
 @implementation UITextPosition
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:[UITextPosition class]] && ((UITextPosition *)o)->_at == _at; }
 - (NSUInteger)hash { return (NSUInteger)_at; }
@@ -218,7 +232,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
     self.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? (inAlert ? [UIColor colorWithRed:28 / 255.0 green:28 / 255.0 blue:30 / 255.0 alpha:1] : UIColor.blackColor) : UIColor.whiteColor; }];  // also in a sheet
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBorderColor]; [_editor setNeedsDisplay]; }
-- (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = self.tintColor; }
+- (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = SIMCaretColor(self); }
 - (void)setEnabled:(BOOL)e { [super setEnabled:e]; if (!e) [self resignFirstResponder]; }
 
 - (NSAttributedString *)simVisible {
@@ -239,6 +253,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   }
   return a;
 }
+- (UIView *)simEditor { return _editor; }
 - (UIColor *)simPlaceholderColor { return UIColor.placeholderTextColor; }
 - (UIColor *)simClearColor { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 1 : 0 alpha:0.2]; }]; }
 - (SrTextLayout *)simLayoutText { return SIMCreateTextLayout([self simVisible], CGSizeZero, 1, NSTextAlignmentLeft, NSLineBreakByClipping); }
@@ -312,7 +327,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)simPlaceCaret {
   BOOL on = _editing && _selection.length == 0;
   _caret.hidden = !on;
-  _caret.backgroundColor = self.tintColor;
+  _caret.backgroundColor = SIMCaretColor(self);
   SrTextLayout *l = [self simLayoutText];
   CGRect r = _editor.frame;
   double x = _shown.length ? sr_text_layout_caret(l, (int64_t)NSMaxRange(_selection)).origin.x : 0;

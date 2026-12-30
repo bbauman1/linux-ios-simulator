@@ -62,6 +62,7 @@
 @interface UICollectionView () <SIMSwipeOwner>
 @end
 @implementation UICollectionView {
+ UITableViewIndex *_index; BOOL _indexLoaded;
   void (^_interactive)(BOOL, BOOL);
   UIContextMenuInteraction *_held;
   NSIndexPath *_heldItem;
@@ -218,16 +219,47 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   for (NSIndexPath *p in _cells.allKeys) [self simRecycle:_cells[p] at:p];
   for (NSArray *k in _others) [self simRecycle:_others[k] at:nil];
   [_cells removeAllObjects]; [_others removeAllObjects]; [_selected removeAllObjects];
+  _indexLoaded = NO;
   _pressed = nil; _counts = nil; _dragFrom = _dragTo = nil; [_ahead removeAllObjects];
   [_collectionViewLayout simMoveItems:^NSIndexPath *(NSIndexPath *p) { return nil; } sections:^NSInteger(NSInteger s) { return -1; }];
   [_collectionViewLayout invalidateLayout];
   [self setNeedsLayout];
 }
 
+#pragma mark Index
+- (void)simLoadIndex {
+  id<UICollectionViewDataSource> d = _dataSource;
+  NSArray *t = [d respondsToSelector:@selector(indexTitlesForCollectionView:)] ? [d indexTitlesForCollectionView:self] : nil;
+  _indexLoaded = YES;
+  if (!t.count) { [_index removeFromSuperview]; _index = nil; return; }
+  if (!_index) {
+    _index = [[UITableViewIndex alloc] initWithFrame:CGRectZero];
+    _index.layer.zPosition = 1000;
+    __weak UICollectionView *me = self;
+    _index.picked = ^(NSInteger i) { [me simIndexPicked:i]; };
+    [self addSubview:_index];
+  }
+  _index.titles = t;
+}
+- (void)simPlaceIndex {
+  if (!_indexLoaded && _dataSource) [self simLoadIndex];
+  if (!_index) return;
+  UIEdgeInsets e = self.adjustedContentInset;
+  CGRect v = self.bounds, f = CGRectMake(CGRectGetMaxX(v) - kIndexWidth - self.safeAreaInsets.right, v.origin.y + e.top, kIndexWidth, MAX(0, v.size.height - e.top - e.bottom));
+  if (!CGRectEqualToRect(f, _index.frame)) [UIView performWithoutAnimation:^{ self->_index.frame = f; }];
+}
+- (void)simIndexPicked:(NSInteger)i {
+  id<UICollectionViewDataSource> d = _dataSource;
+  if (![d respondsToSelector:@selector(collectionView:indexPathForIndexTitle:atIndex:)]) return;
+  NSIndexPath *p = [d collectionView:self indexPathForIndexTitle:_index.titles[(NSUInteger)i] atIndex:i];
+  if (p && p.section < self.numberOfSections && p.item < [self numberOfItemsInSection:p.section]) [self scrollToItemAtIndexPath:p atScrollPosition:UICollectionViewScrollPositionTop animated:NO];
+}
+
 #pragma mark Layout
 - (void)layoutSubviews {
   [super layoutSubviews];
   if (self.bounds.size.width <= 0) return;
+  [self simPlaceIndex];
   if (_updating || SIMAnimationState.current) { [self simPlace]; return; }
   [UIView performWithoutAnimation:^{ [self simPlace]; }];
   [self simPrefetch];
@@ -632,7 +664,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 - (BOOL)simShowsCell:(UIView *)c { return [self indexPathForCell:(UICollectionViewCell *)c] != nil; }
 - (void)simOpenActionsOf:(UIView *)c { UISwipeActionsConfiguration *k = [self simSwipeActionsFor:c leading:NO]; if (k) [_swipe openCell:(id)c with:k]; }
 - (void)simPerform:(UIContextualAction *)a from:(UIView *)v { [_swipe perform:a from:v]; }
-- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { if (_dragFrom && (g == self.panGestureRecognizer || g == _swipe.pan)) return NO; return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { if (_index.tracking) return NO; if (_dragFrom && (g == self.panGestureRecognizer || g == _swipe.pan)) return NO; return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }
 
 #pragma mark Updates
 - (void)simBeginUpdates {

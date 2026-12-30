@@ -49,6 +49,7 @@ extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitColl
 
 extern void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *traits, BOOL on);
 /// Turns the view's own rounded rectangle into Liquid Glass. Call again when its traits change.
+extern UIColor *SIMCaretColor(UIView *view);
 extern void SIMSetGlass(UIView *view, SrGlass kind, UIColor *tint);
 /// Lets the light of the glass below through: for coloured labels, or (fill) the capsule that marks a selection.
 /// Call again when the traits change.
@@ -399,6 +400,7 @@ extern UIWindow *SIMKeyboardWindow(void);
 @end
 @interface UITextField () <SIMKeyboardClient>
 @property(nonatomic, readonly) UIColor *simPlaceholderColor, *simClearColor;
+@property(nonatomic, readonly) UIView *simEditor;  // draws the text
 @end
 @interface UISearchBar ()
 /// Looks like a piece of glass at the bottom of the screen, as on iOS 26 and later.
@@ -406,6 +408,7 @@ extern UIWindow *SIMKeyboardWindow(void);
 /// Fading in with its page.
 @property(nonatomic) BOOL simComing;
 /// Room for the scope buttons, 0 without.
+@property(nonatomic) BOOL simFoldsAway;
 @property(nonatomic, readonly) CGFloat simScopeHeight;
 @end
 @interface UITextPosition () { @public NSInteger _at; }
@@ -492,4 +495,12 @@ extern void SIMApplyAppearance(id object, UIResponder *container);
 @end
 @interface UIViewController (SIMTraits)
 - (void)simUpdateTraits;
+@end
+// The letters down the side of a plain table or of a collection view.
+static const CGFloat kIndexWidth = 15;
+@interface UITableViewIndex : UIControl
+@property(nonatomic, copy) NSArray<NSString *> *titles;
+@property(nonatomic, copy) void (^picked)(NSInteger index);
+@property(nonatomic, strong) UIColor *rest, *touched;
+- (void)remake;
 @end

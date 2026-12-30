@@ -19,7 +19,7 @@ Apple's iOS Simulator.
 | 11 | `11-sheets-uikit`, `11-sheets-swiftui` | Sheet, sheet with three heights, full screen cover, alert, alert with a text field, action sheet, popover; closing by button and by dragging |
 | 12 | `12-text-uikit`, `12-text-swiftui` | Name, email, password and number keyboards, Return moving to the next field, a Done bar above the keyboard, text selection and edit menu, an editor that grows |
 | 13 | `13-grids-uikit`, `13-grids-swiftui` | `-page sections`: cards that snap sideways, grids, badges, pinned headers. `-page waterfall`: a custom layout. `-page outline`: a list with folders that open and close |
-| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so. `-page search`: search in an ordinary tab and in a search tab. `-page find`: search without a tab bar. In UIKit the field in a tab shows only after pulling down, as in `search-tab-field`. `find-keyboard` needs the on-screen keyboard, which typing in an earlier scenario hides, so capture it by itself with `--shot find-keyboard` |
+| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so. `-page search`: search in an ordinary tab and in a search tab. `-page find`: search without a tab bar. `-page expand`: a search tab whose field belongs to the whole tab view (SwiftUI) or that starts the search itself (UIKit). In UIKit the field in a tab shows only after pulling down, as in `search-tab-field`. `find-keyboard` and `expand-keyboard` need the on-screen keyboard, which typing in an earlier scenario hides, so capture them by themselves with `--shot`; the others need it hidden. In `-page expand` a tap turns the UIKit tab bar into a search field. The SwiftUI page does that only with `.tabViewSearchActivation(.searchTabSelection)` after `.searchable`; captures of that, with the UIKit app's taps, are in `reference-data/14-glass-search-activation` |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
@@ -142,10 +142,16 @@ overlay on iOS 18.0. `scripts/capture_alignment.sh` writes `alignment-probe/refe
 `shader-probe/reference/iphone16-ios18.0/shaders-<light|dark>.png`. A `colorEffect` whose shader doesn't exist leaves the
 text "Missing" as it is.
 
+## Paths
+
+`path-probe` records the points of paths that Core Graphics, UIKit and SwiftUI make on iOS 18.0, also trimmed ones. They decide
+how dashes fall and what a progress ring shows. `scripts/capture_path.sh` writes
+`path-probe/reference/iphone16-ios18.0/path-probe.json`.
+
 ## flow.json
 
 `scenarios` each start from a fresh install, with optional launch `args`. An optional `devices` list, such as `["ios27"]`,
-limits an app to those simulators. Steps run in order:
+limits an app to those simulators. A scenario with `"keyboard": true` needs the on-screen keyboard. Steps run in order:
 
 | Step | Value |
 | --- | --- |
@@ -175,3 +181,6 @@ scripts/capture.py --app 01-hello
 ```
 
 `project.yml` is the XcodeGen source for each `.xcodeproj`; `scripts/new_app.sh` writes it. Linux only needs the `.xcodeproj`.
+
+`canvas-probe` is one screen of 40 cells: text and icons painted with gradients and a shader, and most of what `Canvas` can draw.
+`scripts/capture_canvas.sh` writes `canvas-probe/reference/iphone16-ios18.0/canvas-<light|dark>.png`.

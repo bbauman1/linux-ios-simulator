@@ -41,6 +41,18 @@ final class Page: UIViewController {
             check("made by UIKit", row?.text == "row")
             withExtendedLifetime(cell) {}
         }
+        // UIKit gave the button its label before Swift saw it. The label must stay, and the button must still go away.
+        weak var button: UIView?
+        autoreleasepool {
+            let bar = UINavigationBar(frame: CGRect(x: 0, y: 0, width: 320, height: 44)), item = UINavigationItem()
+            item.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: nil, action: nil)
+            bar.items = [item]; bar.layoutIfNeeded()
+            func find(_ v: UIView) -> UIView? { v is UIControl ? v : v.subviews.lazy.compactMap(find).first }
+            button = find(bar)
+            check("keeps its accessibility label", button?.accessibilityLabel == "Done" && button?.superview != nil)
+            withExtendedLifetime(bar) {}
+        }
+        check("bar button freed", button == nil)
         let shown = UIView()
         weak var inside: UIView?
         autoreleasepool { let v = UIView(); shown.addSubview(v); inside = v }
