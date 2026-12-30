@@ -122,14 +122,23 @@
     if (s.width > r.size.width) { k = MAX(_minimumScaleFactor > 0 ? _minimumScaleFactor : 0.05, r.size.width / s.width * 0.998); full = s.height; }
   }
   if (k < 1) {
-    NSMutableAttributedString *t = [[self simStyled] mutableCopy];
-    for (NSUInteger i = 0; i < t.length;) {
-      NSRange run;
-      UIFont *f = [t attributesAtIndex:i effectiveRange:&run][NSFontAttributeName];
-      [t addAttribute:NSFontAttributeName value:[f fontWithSize:f.pointSize * k] range:run];
-      i = NSMaxRange(run);
+    // Smaller letters stand further apart, so the first guess can still be too wide.
+    CGFloat least = _minimumScaleFactor > 0 ? _minimumScaleFactor : 0.05;
+    NSAttributedString *styled = [self simStyled];
+    for (int tries = 0;; tries++) {
+      NSMutableAttributedString *t = [styled mutableCopy];
+      for (NSUInteger i = 0; i < t.length;) {
+        NSRange run;
+        UIFont *f = [t attributesAtIndex:i effectiveRange:&run][NSFontAttributeName];
+        [t addAttribute:NSFontAttributeName value:[f fontWithSize:f.pointSize * k] range:run];
+        i = NSMaxRange(run);
+      }
+      SrTextLayout *free = SIMCreateTextLayout(t, CGSizeZero, 1, _textAlignment, _lineBreakMode);
+      CGFloat width = sr_text_layout_size(free).width;
+      sr_release(free);
+      if (width <= r.size.width || k <= least || tries == 4) { l = SIMCreateTextLayout(t, r.size, 1, _textAlignment, _lineBreakMode); break; }
+      k = MAX(least, k * r.size.width / width * 0.998);
     }
-    l = SIMCreateTextLayout(t, r.size, 1, _textAlignment, _lineBreakMode);
   } else l = [self simLayout:r.size lines:_numberOfLines];
   CGFloat h = sr_text_layout_size(l).height;
   CGFloat y = r.origin.y + round(MAX(0, r.size.height - h) / 2 * scale + 1e-6) / scale;  // halves go down

@@ -14,7 +14,7 @@ import SwiftSyntax
 //  - gives optional members of @objc protocols a default, and calls them without the question mark
 //  - adds, after the last line of a file, the table with which UIKit finds each class's methods
 
-struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = "" }
+struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = "", throwing = false }
 struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [String] = []; var condition = ""
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
     var extended: [String] = [], replaced: Set<String> = [], replacedInExtension: Set<String> = []
@@ -217,7 +217,7 @@ final class Collector: SyntaxVisitor {
             let given = argument(of: n.attributes, "objc") ?? ""
             let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
             types[key]!.actions.append(Function(name: base, selector: given.isEmpty ? objcName(base, l) : given, labels: l, returnsValue: r != "Void" && r != "()",
-                                                isStatic: n.modifiers.contains { ["static", "class"].contains($0.name.text) }, condition: condition(n)))
+                                                isStatic: n.modifiers.contains { ["static", "class"].contains($0.name.text) }, condition: condition(n), throwing: n.signature.effectSpecifiers?.throwsClause != nil))
         }
         return .skipChildren
     }
@@ -285,9 +285,13 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: DeclModifierSyntax) -> SyntaxVisitorContinueKind {
         if n.name.text == "dynamic" { blank(n) }
         // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
-        if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), labels(i.signature.parameterClause) == ["entity", "insertInto"] { edits.append((range(n), "required")) }
+        if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), [["entity", "insertInto"], ["request", "cachedResponse", "client"]].contains(labels(i.signature.parameterClause)) { edits.append((range(n), "required")) }
         // A class below may stop being private, and its members can use the private types next to it
         if n.name.text == "private", n.detail == nil, !path.isEmpty, let d = n.parent?.parent, d.is(TypeAliasDeclSyntax.self) || d.is(StructDeclSyntax.self) || d.is(EnumDeclSyntax.self) || d.is(ProtocolDeclSyntax.self) { edits.append((range(n), "fileprivate")) }
+        if n.name.text == "private", n.detail == nil, !path.isEmpty, let d = n.parent?.parent {
+            let c = d.as(ClassDeclSyntax.self), t = c.flatMap { module[path.joined(separator: ".")] ?? module[(path + [$0.name.text]).joined(separator: ".")] }
+            if d.is(ActorDeclSyntax.self) || c != nil && t?.inherits != true && t?.actions.isEmpty != false { edits.append((range(n), "fileprivate")) }
+        }
         // The table at the end of the file has to name the class
         if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1, !(t.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
         return .visitChildren
@@ -435,6 +439,19 @@ final class Rewriter: SyntaxVisitor {
         if t == "AnyObject" || value?.value.trimmedDescription.hasSuffix(" AnyObject") == true { objects.insert(name) }
     }
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
+    /// An app delegate's window is optional twice on Apple's platforms, once because the delegate may not have the property.
+    private func isDelegatesWindow(_ e: ExprSyntax) -> Bool {
+        guard let m = e.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "window", let base = m.base?.trimmedDescription else { return false }
+        return base.hasSuffix("delegate?") || base.hasSuffix("delegate!")
+    }
+    override func visit(_ n: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
+        if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
+        return .visitChildren
+    }
+    override func visit(_ n: ForceUnwrapExprSyntax) -> SyntaxVisitorContinueKind {
+        if let inner = n.expression.as(ForceUnwrapExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.exclamationMark), "")) }
+        return .visitChildren
+    }
     override func visit(_ n: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
         // This mode of the run loop is UIKit's, and apps use it with SwiftUI alone
         if n.declName.baseName.text == "tracking", n.base?.trimmedDescription == "RunLoop.Mode" || n.parent?.as(LabeledExprSyntax.self)?.label?.text == "in" { usesUIKitNames = true }
@@ -486,7 +503,14 @@ final class Rewriter: SyntaxVisitor {
     override func visitPost(_ n: StructDeclSyntax) { path.removeLast() }
     override func visit(_ n: EnumDeclSyntax) -> SyntaxVisitorContinueKind { path.append(n.name.text); return .visitChildren }
     override func visitPost(_ n: EnumDeclSyntax) { path.removeLast() }
-    override func visit(_ n: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { path.append(n.extendedType.trimmedDescription); return .visitChildren }
+    override func visit(_ n: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { share(n); path.append(n.extendedType.trimmedDescription); return .visitChildren }
+    /// An Objective-C protocol conforms to itself, so `extension Array where Element: MKAnnotation` also serves [MKAnnotation]. Here it gets an extension of its own.
+    private func share(_ n: ExtensionDeclSyntax) {
+        guard let list = n.genericWhereClause?.requirements, list.count == 1, case .conformanceRequirement(let c) = list.first!.requirement, ["MKAnnotation", "MKOverlay"].contains(c.rightType.trimmedDescription) else { return }
+        let text = n.trimmedDescription
+        guard n.inheritanceClause == nil, !text.contains("@objc"), !text.contains("#selector") else { return }
+        defaults += text.replacingOccurrences(of: c.trimmedDescription, with: "\(c.leftType.trimmedDescription) == any \(c.rightType.trimmedDescription)") + "\n"
+    }
     override func visitPost(_ n: ExtensionDeclSyntax) { path.removeLast() }
 
     // UIKit is one module here, without Apple's parts such as UIKit.UIApplication
@@ -571,6 +595,7 @@ final class Rewriter: SyntaxVisitor {
     // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
+        if !["CoreData", "SpriteKit"].contains(moduleName), ["NSClassFromString", "Foundation.NSClassFromString"].contains(n.calledExpression.trimmedDescription) { edits.append((range(n.calledExpression), "_simClass")) }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
         // Foundation for Linux answers with NSURL
@@ -594,6 +619,9 @@ final class Rewriter: SyntaxVisitor {
             while let q = p, !q.is(FunctionDeclSyntax.self) { p = q.parent }
             if p?.as(FunctionDeclSyntax.self)?.genericParameterClause?.trimmedDescription.contains(": NSError") == true { edits.append((range(m), "_simError")) }
         }
+        // Any class of Objective-C can make its objects, in Swift only `required` allows it.
+        if moduleName != "MapKit", let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "init", let base = m.base?.trimmedDescription, base != "super", base != "self", base.first?.isUppercase == false,
+           n.trailingClosure == nil, n.arguments.map({ $0.label?.text }) == ["annotation", "reuseIdentifier"] { edits.append((range(m).lowerBound..<range(n.arguments).lowerBound, "MapKit._simMake(\(base), ")) }
         // An error without anything, common in previews and examples. Linux's has no such initializer.
         if n.calledExpression.trimmedDescription == "NSError", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "NSError(domain: \"\", code: 0)")) }
         // The methods of URLSession's delegates are optional on Apple's platforms. On Linux they all exist.
@@ -712,7 +740,7 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         // One statement for each method: the compiler takes too long over a long list of closures
         var actions = t.actions.filter { !$0.isStatic }.map { a -> String in
             let args = a.labels.enumerated().map { ($1 == "_" ? "" : $1 + ": ") + "a(\($0))" }.joined(separator: ", ")
-            return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
+            return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : "")\(a.throwing ? "try? " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
@@ -737,6 +765,12 @@ while let a = arguments.next() {
 }
 // Written by scripts/generate.py: the optional methods of UIKit's delegates
 for (name, value) in framework.removeValue(forKey: "?") ?? [:] { optionals[name] = value == "value" }
+// MapKit is written in Swift, so these are not in that file.
+for (name, givesValue) in ["viewFor": true, "rendererFor": true, "clusterAnnotationForMemberAnnotations": true, "selectionAccessoryFor": true, "didAdd": false, "regionWillChangeAnimated": false, "regionDidChangeAnimated": false,
+                           "didSelect": false, "didDeselect": false, "annotationView:calloutAccessoryControlTapped": false, "annotationView:didChange:fromOldState": false, "didUpdate": false, "didFailToLocateUserWithError": false, "didChange:animated": false] {
+    optionals["mapView(_:\(name):)"] = givesValue
+}
+for name in ["mapViewDidChangeVisibleRegion(_:)", "mapViewWillStartLoadingMap(_:)", "mapViewDidFinishLoadingMap(_:)", "mapViewDidFailLoadingMap(_:withError:)", "mapViewDidFinishRenderingMap(_:fullyRendered:)", "mapViewWillStartLocatingUser(_:)", "mapViewDidStopLocatingUser(_:)", "mapViewWillStartRenderingMap(_:)"] { optionals[name] = false }
 files = files.filter { $0.hasSuffix(".swift") }
 var copies: [String: String] = [:]
 var all: [String: TypeInfo] = [:]

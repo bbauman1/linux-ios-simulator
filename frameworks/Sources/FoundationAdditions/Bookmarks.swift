@@ -1,7 +1,6 @@
 import Foundation
-import Glibc
 
-// Bookmarks: data that finds a file again.
+/// A bookmark finds a file again, also after it was renamed inside its folder. It holds the path and the file's number on its disk.
 extension URL {
   public struct BookmarkCreationOptions: OptionSet, Sendable {
     public let rawValue: UInt
@@ -13,20 +12,24 @@ extension URL {
     public init(rawValue: UInt) { self.rawValue = rawValue }
     public static let withoutUI = Self(rawValue: 1 << 8), withoutMounting = Self(rawValue: 1 << 9), withoutImplicitStartAccessing = Self(rawValue: 1 << 15)
   }
-  private struct Bookmark: Codable { var path: String, device: UInt64, file: UInt64 }
-  private static func identity(_ path: String) -> (device: UInt64, file: UInt64)? {
-    var s = stat()
-    return lstat(path, &s) == 0 ? (UInt64(s.st_dev), UInt64(s.st_ino)) : nil
-  }
-  /// The path, and which file it was. Unlike Apple's, a bookmark doesn't find a file that has moved.
+  private struct Bookmark: Codable { var path: String, isFolder: Bool, number: UInt64 }
+  private static func number(_ path: String) -> UInt64? { (try? FileManager.default.attributesOfItem(atPath: path))?[.systemFileNumber].flatMap { ($0 as? NSNumber)?.uint64Value } }
+
   public func bookmarkData(options: BookmarkCreationOptions = [], includingResourceValuesForKeys keys: Set<URLResourceKey>? = nil, relativeTo url: URL? = nil) throws -> Data {
-    guard isFileURL, let id = Self.identity(path) else { throw CocoaError(.fileNoSuchFile, userInfo: [NSURLErrorKey: self]) }
-    return try JSONEncoder().encode(Bookmark(path: path, device: id.device, file: id.file))
+    let path = standardizedFileURL.path
+    guard isFileURL, let number = Self.number(path) else { throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: path]) }
+    var isFolder: ObjCBool = false
+    _ = FileManager.default.fileExists(atPath: path, isDirectory: &isFolder)
+    return try PropertyListEncoder().encode(Bookmark(path: path, isFolder: isFolder.boolValue, number: number))
   }
-  public init(resolvingBookmarkData data: Data, options: BookmarkResolutionOptions = [], relativeTo url: URL? = nil, bookmarkDataIsStale: inout Bool) throws {
-    guard let mark = try? JSONDecoder().decode(Bookmark.self, from: data) else { throw CocoaError(.fileReadCorruptFile) }
-    guard let id = Self.identity(mark.path) else { throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: mark.path]) }
-    bookmarkDataIsStale = id != (mark.device, mark.file)
-    self.init(fileURLWithPath: mark.path)
+  public init(resolvingBookmarkData data: Data, options: BookmarkResolutionOptions = [], relativeTo url: URL? = nil, bookmarkDataIsStale isStale: inout Bool) throws {
+    guard let mark = try? PropertyListDecoder().decode(Bookmark.self, from: data) else { throw CocoaError(.fileReadCorruptFile) }
+    isStale = false
+    if FileManager.default.fileExists(atPath: mark.path) { self.init(fileURLWithPath: mark.path, isDirectory: mark.isFolder); return }
+    let folder = (mark.path as NSString).deletingLastPathComponent
+    guard let name = (try? FileManager.default.contentsOfDirectory(atPath: folder))?.first(where: { Self.number(folder + "/" + $0) == mark.number })
+    else { throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: mark.path]) }
+    isStale = true
+    self.init(fileURLWithPath: folder + "/" + name, isDirectory: mark.isFolder)
   }
 }
