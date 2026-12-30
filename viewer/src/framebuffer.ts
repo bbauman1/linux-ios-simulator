@@ -14,18 +14,35 @@ export function union(a: Rect | null, b: Rect): Rect {
   return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y];
 }
 
+/** What is new in a frame. First, each moved area takes the pixels that were `shift` rows below it. Then come new pixels. */
+export interface Change {
+  shift: number;
+  moved: Rect[];
+  rects: Rect[];
+  /** The pixels of `rects`, one after the other, as opaque RGBA. */
+  data: Buffer;
+  /** Compressed for viewers, once for all of them. */
+  packed?: Promise<Buffer[]>;
+}
+
+/** Moved areas in the order in which none overwrites what a later one reads. */
+export function inOrder(moved: Rect[], shift: number): Rect[] {
+  return [...moved].sort((a, b) => shift > 0 ? a[1] - b[1] : b[1] - a[1]);
+}
+
 export class Framebuffer {
   width = 0;
   height = 0;
   /** Opaque RGBA, tightly packed. */
   pixels: Buffer = Buffer.alloc(0);
 
-  apply(width: number, height: number, rect: Rect, payload: Buffer): void {
-    const [x, y, w, h] = rect;
-    const whole = x === 0 && y === 0 && w === width && h === height;
-    const valid = [width, height, x, y, w, h].every(Number.isInteger) &&
-      width > 0 && height > 0 && x >= 0 && y >= 0 && w > 0 && h > 0 &&
-      x + w <= width && y + h <= height && payload.length === w * h * 4;
+  apply(width: number, height: number, change: Change): void {
+    const { shift, moved, rects, data } = change;
+    const fits = ([x, y, w, h]: Rect) => [x, y, w, h].every(Number.isInteger) && x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= width && y + h <= height;
+    const whole = rects.length === 1 && fits(rects[0]!) && rects[0]![2] === width && rects[0]![3] === height;
+    const valid = [width, height, shift].every(Number.isInteger) && width > 0 && height > 0 && rects.every(fits) &&
+      moved.every(([x, y, w, h]) => fits([x, y, w, h]) && fits([x, y + shift, w, h])) &&
+      data.length === rects.reduce((sum, [, , w, h]) => sum + w * h * 4, 0);
     if (!valid) throw new Error("frame size and payload do not match");
     if (width !== this.width || height !== this.height) {
       if (!whole) throw new Error("the first frame after a size change must cover the screen");
@@ -33,8 +50,17 @@ export class Framebuffer {
       this.height = height;
       this.pixels = Buffer.alloc(width * height * 4);
     }
-    for (let row = 0; row < h; row++) {
-      payload.copy(this.pixels, ((y + row) * width + x) * 4, row * w * 4, (row + 1) * w * 4);
+    for (const [x, y, w, h] of inOrder(moved, shift)) {
+      // Rows that are still to be read must not be written yet.
+      for (let i = 0; i < h; i++) {
+        const row = shift > 0 ? y + i : y + h - 1 - i;
+        const from = ((row + shift) * width + x) * 4;
+        this.pixels.copy(this.pixels, (row * width + x) * 4, from, from + w * 4);
+      }
+    }
+    let from = 0;
+    for (const [x, y, w, h] of rects) {
+      for (let row = y; row < y + h; row++, from += w * 4) data.copy(this.pixels, (row * width + x) * 4, from, from + w * 4);
     }
   }
 
@@ -94,24 +120,20 @@ function chunk(type: string, data: Buffer): Buffer {
   return out;
 }
 
-const STRIP_ROWS = 256;
+/** Bytes that are compressed as one part. Parts are compressed at the same time, on Node's thread pool. */
+const PART = 1 << 20;
 
-/**
- * One viewer message: u32 header length, JSON header, then compressed strips.
- * Strips compress in parallel on Node's thread pool. The copy of each strip is
- * taken before the first await, so all strips show the same moment.
- */
-export async function encodeForViewer(fb: Framebuffer, rect: Rect): Promise<Buffer> {
-  const [x, top, w, h] = rect;
-  const strips: Rect[] = [];
-  for (let y = top; y < top + h; y += STRIP_ROWS) {
-    strips.push([x, y, w, Math.min(STRIP_ROWS, top + h - y)]);
-  }
-  const { width, height } = fb;
-  const data = await Promise.all(
-    strips.map((r) => deflateRawAsync(fb.crop(r), { level: constants.Z_BEST_SPEED })),
-  );
-  return packFrame({ width, height, strips: strips.map((r, i) => ({ rect: r, bytes: data[i]!.length })) }, data);
+function compress(change: Change): Promise<Buffer[]> {
+  const parts: Buffer[] = [];
+  for (let at = 0; at < change.data.length; at += PART) parts.push(change.data.subarray(at, at + PART));
+  return change.packed ??= Promise.all(parts.map((part) => deflateRawAsync(part, { level: constants.Z_BEST_SPEED })));
+}
+
+/** One viewer message with some changes, in order. */
+export async function encodeForViewer({ width, height }: { width: number; height: number }, changes: Change[]): Promise<Buffer> {
+  const packed = await Promise.all(changes.map(compress));
+  const steps = changes.map(({ shift, moved, rects }, i) => ({ shift, moved: inOrder(moved, shift), rects, parts: packed[i]!.map((part) => part.length) }));
+  return packFrame({ width, height, steps }, packed.flat());
 }
 
 /** The length of the JSON header, the header, then the data. */

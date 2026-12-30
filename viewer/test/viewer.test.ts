@@ -118,9 +118,31 @@ async function slowProxy(port: number, bitsPerSecond: number) {
   return proxy;
 }
 
+test("scrolling sends what is new, and moves the rest", options, async () => {
+  const fast = await browser.newPage();
+  const steps: { moved: unknown[]; rects: number[][] }[] = [];
+  fast.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => {
+    if (typeof payload !== "string") steps.push(...(JSON.parse(payload.subarray(4, 4 + payload.readUInt32LE()).toString()).steps ?? []));
+  }));
+  try {
+    await fast.goto(server.viewerUrl);
+    await fast.getByRole("treeitem", { name: "Apples" }).waitFor();
+    steps.length = 0;
+    for (const direction of ["up", "down", "down"]) await perform(sim, "swipe", { direction, duration: 500 });
+    await assertSamePixels(fast);
+    const moves = steps.filter((step) => step.moved.length);
+    assert.ok(moves.length > 10, `${moves.length} of ${steps.length} frames moved something`);
+    const sent = moves.map((step) => step.rects.reduce((sum, [, , w, h]) => sum + w! * h!, 0)).sort((a, b) => a - b)[moves.length >> 1]!;
+    assert.ok(sent < sim.framebuffer.width * sim.framebuffer.height / 4, `${sent} pixels were sent`);
+    await perform(sim, "scroll_to", { label: "Apples", direction: "up" }); // for the next test
+  } finally {
+    await fast.close();
+  }
+});
+
 test("a slow connection gets video while the screen moves, then the exact screen", options, async () => {
   const link = new URL(server.viewerUrl);
-  const proxy = await slowProxy(Number(link.port), 5_000_000);
+  const proxy = await slowProxy(Number(link.port), 2_000_000);
   link.port = String((proxy.address() as { port: number }).port);
   const slow = await browser.newPage();
   const kinds: string[] = [];
