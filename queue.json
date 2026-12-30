@@ -103,6 +103,14 @@
    "title": "Repair Core Graphics, UIKit and framework modules for the Objective-C compiler, and check them in the queue",
    "body": "The change that completed names in about 40 frameworks (PR 426) didn't build with the compiler for Objective-C, which apps with Objective-C code use. The merge queue didn't notice, because its check stopped at Foundation. This joins the remaining repairs with those of PR 524.\n\n- Core Graphics: named, custom, CMYK, Lab and ICC color spaces with true conversion, tiling patterns, and video frames as pictures. `compiler/overlay/coregraphics-shared.py` takes the parts of `frameworks/Sources/CoreGraphics` that fit both compilers. PDF writing is still missing there.\n- Accelerate, AVFoundation, CarPlay, ClockKit, Core Data, FileProvider, GameplayKit, HealthKit, MetricKit and Social build again.\n- Foundation: units of the mass, length and energy formatters, and progress keys.\n- `scripts/check-objc-compiler.sh`, which the queue runs, now also builds Core Graphics and UIKit's Swift half, names the file that broke, and fails when the script that fetches the compiler does.\n- Patch 0017 for the next compiler release: `SomeProtocol.self` reaches Objective-C code as libobjc2's own protocol, which Firebase needs. The release is built without assertions, which stopped on code that Apple's compiler accepts.\n\nTested with the local build: all 248 framework modules build, the language checks pass, and 38 test apps play their flows. That was before main as of PR 527 came in. The new protocol test needs the next release: it fails with compiler-1.",
    "since": 1798668327.7315469
+  },
+  {
+   "pr": 1000040,
+   "branch": "uikit/core",
+   "sha": "ec79e73dad523acd2eb726951394525dfee05393",
+   "title": "Layouts that refill themselves, moving masks, links in running apps, and what library examples need",
+   "body": "Found by building and running the example apps of open source UIKit libraries, unedited: NVActivityIndicatorView, Charts, Lottie, Tabman, SwipeCellKit, InputBarAccessoryView and others.\n\n**Fixes**\n- A view that takes its subviews out and puts new ones in during its own layout no longer starts the next layout pass with that. NVActivityIndicatorView's example needed 5.2 GB and over a minute to come up, and now needs 211 MB.\n- Animations on a layer's mask run. They never started, so shimmering placeholders stood still.\n- Library views in storyboards and XIBs are found when only their base class's file imports UIKit. Charts' pages stopped with an error before.\n- `mutableCopy()` of a paragraph style gives an `NSMutableParagraphStyle` in Swift.\n- Objects made from a class held in a variable get that class.\n- A back button whose title doesn't fit beside the page's title reads \"Back\", or shows only its arrow.\n- Bars are as high as the constraints inside them ask, second texts of rows wrap when they may, and reused cells have their size before they are filled.\n- Keyframe animations along a path keep their key times and curves, translations move by keyframes and along paths, and a presentation layer knows its layer's animations.\n\n**New**\n- Links open in the running app: app and scene delegates, web activities, `onOpenURL` and `onContinueUserActivity`. An app that isn't running yet is not started by a link, and with the Objective-C compiler web links don't reach delegates yet.\n\nThe toolbar test now expects 49 points, the height measured on iOS 18.0; it failed on main since the bars were corrected.\n\nChecked: 3,623 Objective-C checks pass. Ten UIKit test apps compared with Apple's iOS 18 pictures look as they did before.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798668812.6885788
   }
  ],
  "refused": {
@@ -113,8 +121,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798668804.9323719,
-  "beat": 1798668804.9323719
+  "since": 1798668815.183151,
+  "beat": 1798668815.183151
  },
  "limit": 8,
  "runs": [
@@ -411,7 +419,7 @@
   1000030,
   482
  ],
- "last": 1000039,
+ "last": 1000040,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
