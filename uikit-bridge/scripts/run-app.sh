@@ -15,6 +15,8 @@ if [ -z "${NOBUILD:-}" ] && [ -d "$out/build" ] && [ -n "$(find "$lib" -maxdepth
 [ ! -d "$out/build" ] || touch "$out/build/.built"
 bundle=$(ls -d "$out"/build/Products/*/*.app | head -1); program=$bundle/$(basename "$bundle" .app)
 count=$(python3 -Ic 'import json,sys; print(len(json.load(open(sys.argv[1]))["scenarios"]))' "$app/flow.json")
+# The references were made without a keyboard on the screen, unless the flow presses its keys
+keyboard=$(grep -q '"keys"' "$app/flow.json" && echo 0 || echo 1)
 status=0; pids=()
 for scheme in $schemes; do
   for ((i = 0; i < count; i++)); do
@@ -23,7 +25,7 @@ for scheme in $schemes; do
     (
       home=$(mktemp -d); trap 'rm -rf "$home"' EXIT   # a fresh install
       mkdir -p "$home/Documents" "$home/Library/Caches" "$home/tmp"
-      HOME=$home CFFIXED_USER_HOME=$home SIM_FLOW=$app/flow.json SIM_SCENARIO=$i SIM_OUT=$out SIM_SCHEME=$scheme SIM_DEVICE=$device \
+      HOME=$home CFFIXED_USER_HOME=$home SIM_FLOW=$app/flow.json SIM_SCENARIO=$i SIM_OUT=$out SIM_SCHEME=$scheme SIM_DEVICE=$device SIM_HARDWARE_KEYBOARD=${SIM_HARDWARE_KEYBOARD:-$keyboard} \
         SIM_LABEL=$(basename "$app") timeout 100 "$program" "${args[@]}" 2>&1 | { grep -v "unable to determine version of library" || true; }
       exit "${PIPESTATUS[0]}"
     ) & pids+=($!)

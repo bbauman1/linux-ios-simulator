@@ -28,6 +28,7 @@ typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideSafeArea, GuideMargins, Guide
 @end
 
 @interface NSLayoutConstraint () {
+  SIM_SWIFT_HALF
  @public
   __weak UIView *_holder;
 }
@@ -382,7 +383,7 @@ static id Anchor(Class c, id item, NSLayoutAttribute a) { NSLayoutAnchor *x = [c
   X(rightAnchor, NSLayoutAttributeRight) X(centerXAnchor, NSLayoutAttributeCenterX) Y(topAnchor, NSLayoutAttributeTop) \
   Y(bottomAnchor, NSLayoutAttributeBottom) Y(centerYAnchor, NSLayoutAttributeCenterY) D(widthAnchor, NSLayoutAttributeWidth) D(heightAnchor, NSLayoutAttributeHeight)
 
-@implementation UILayoutGuide
+@implementation UILayoutGuide { SIM_SWIFT_HALF }
 - (instancetype)init { if ((self = [super init])) _identifier = @""; return self; }
 ANCHORS
 @end
