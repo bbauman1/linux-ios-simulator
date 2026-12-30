@@ -267,6 +267,7 @@ final class _Classes: @unchecked Sendable {
     var members: [ObjectIdentifier: _SIMMembers] = [:], registered: [AnyClass] = []
     private var boxes: [ObjectIdentifier: _P] = [:]  // classes of Swift objects that aren't UIKit's
     private var loaded = 0
+    private lazy var conformances = _Conformances(_generatedProtocols.map(\.type))
 
     init() {
         for k in _generatedClasses() {
@@ -332,7 +333,7 @@ final class _Classes: @unchecked Sendable {
         }
         var s: AnyClass? = _getSuperclass(t)
         while let k = s { if let list = entries[ObjectIdentifier(k)] { take(list, from: nil) }; s = _getSuperclass(k) }
-        for p in _generatedProtocols where p.matches(t) {
+        for p in conformances.candidates(t).map({ _generatedProtocols[$0] }) where p.matches(t) {
             take(p.entries, from: p.name)
             so_add_protocol(c, p.name)
         }

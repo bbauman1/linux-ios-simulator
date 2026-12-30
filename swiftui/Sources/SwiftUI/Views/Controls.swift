@@ -404,7 +404,7 @@ extension EnvironmentValues {
     @_spi(Host) public var focusBinding: Binding<Bool>? { get { self[FocusKey.self] } set { self[FocusKey.self] = newValue } }
 }
 extension View {
-    nonisolated public func onSubmit(of triggers: SubmitTriggers = .text, _ action: @escaping () -> Void) -> some View { environment(\.submit, action) }
+    nonisolated public func onSubmit(of triggers: SubmitTriggers = .text, _ action: @escaping () -> Void) -> some View { modifier(SteadyAction(keyPath: \.submit, action: action) { newest in { MainActor.assumeIsolated { newest() }() } }) }
     nonisolated public func focused(_ condition: FocusState<Bool>.Binding) -> some View { environment(\.focusBinding, condition.binding) }
     nonisolated public func focused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {
         environment(\.focusBinding, Binding(get: { binding.wrappedValue == value }, set: { isFocused in
