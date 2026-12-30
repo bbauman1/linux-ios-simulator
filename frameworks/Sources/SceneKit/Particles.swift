@@ -78,13 +78,16 @@ open class SCNParticleSystem: NSObject, NSCopying, @unchecked Sendable {
   open var emitterShape: SCNGeometry?, birthLocation = SCNParticleBirthLocation.surface, birthDirection = SCNParticleBirthDirection.constant, emittingDirection = SCNVector3(0, 1, 0), spreadingAngle: CGFloat = 0
   open var particleAngle: CGFloat = 0, particleAngleVariation: CGFloat = 0, particleVelocity: CGFloat = 0, particleVelocityVariation: CGFloat = 0, particleAngularVelocity: CGFloat = 0, particleAngularVelocityVariation: CGFloat = 0
   open var particleLifeSpan: CGFloat = 1, particleLifeSpanVariation: CGFloat = 0, particleSize: CGFloat = 1, particleSizeVariation: CGFloat = 0, particleIntensity: CGFloat = 1, particleIntensityVariation: CGFloat = 0
-  open var particleColor: UIColor = .white, particleColorVariation = SCNVector4(0, 0, 0, 0), particleImage: Any? { didSet { made = nil } }, fresnelExponent: CGFloat = 0, stretchFactor: CGFloat = 0
+  open var particleColor: UIColor = .white, particleColorVariation = SCNVector4(0, 0, 0, 0), fresnelExponent: CGFloat = 0, stretchFactor: CGFloat = 0
+  open var particleImage: Any? { didSet { made = nil } }
   open var imageSequenceRowCount = 1, imageSequenceColumnCount = 1, imageSequenceInitialFrame: CGFloat = 0, imageSequenceInitialFrameVariation: CGFloat = 0, imageSequenceFrameRate: CGFloat = 0, imageSequenceFrameRateVariation: CGFloat = 0
   open var imageSequenceAnimationMode = SCNParticleImageSequenceAnimationMode.repeat
   open var isAffectedByGravity = false, isAffectedByPhysicsFields = false, colliderNodes: [SCNNode]?, particleDiesOnCollision = false, acceleration = SCNVector3(0, 0, 0), dampingFactor: CGFloat = 0
   open var particleMass: CGFloat = 1, particleMassVariation: CGFloat = 0, particleCharge: CGFloat = 0, particleChargeVariation: CGFloat = 0, particleBounce: CGFloat = 0.7, particleBounceVariation: CGFloat = 0, particleFriction: CGFloat = 1, particleFrictionVariation: CGFloat = 0
   open var systemSpawnedOnCollision: SCNParticleSystem?, systemSpawnedOnDying: SCNParticleSystem?, systemSpawnedOnLiving: SCNParticleSystem?
-  open var blendMode = SCNParticleBlendMode.additive { didSet { made = nil } }, isLightingEnabled = false { didSet { made = nil } }, writesToDepthBuffer = false { didSet { made = nil } }
+  open var blendMode = SCNParticleBlendMode.additive { didSet { made = nil } }
+  open var isLightingEnabled = false { didSet { made = nil } }
+  open var writesToDepthBuffer = false { didSet { made = nil } }
   open var orientationMode = SCNParticleOrientationMode.billboardScreenAligned, sortingMode = SCNParticleSortingMode.none, orientationDirection = SCNVector3(0, 0, 0), isBlackPassEnabled = false
   open var isLocal = false, speedFactor: CGFloat = 1, propertyControllers: [ParticleProperty: SCNParticlePropertyController]?
 

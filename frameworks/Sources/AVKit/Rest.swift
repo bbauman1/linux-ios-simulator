@@ -587,10 +587,10 @@ public struct AVKitError: CustomNSError, Hashable, Sendable {
 }
 extension AVKitError { public enum Code: Int, Sendable {
   case unknown = -1000
-  case contentRatingUnknown
-  case contentDisallowedByPasscode
+  case contentRatingUnknown = -1100
+  case contentDisallowedByPasscode = -1101
   case pictureInPictureStartFailed = -1001
-  case contentDisallowedByProfile
+  case contentDisallowedByProfile = -1102
 } }
 public let AVKitMetadataIdentifierExactStartDate: String = "AVKitMetadataIdentifierExactStartDate"
 public let AVKitMetadataIdentifierExactEndDate: String = "AVKitMetadataIdentifierExactEndDate"
