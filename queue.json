@@ -20,6 +20,13 @@
    "sha": "a451374f3f929670a5331714057d25ac2435e835",
    "title": "Repeat layers, and fix backdrop blurs and moving photos",
    "since": 1798603831.9355352
+  },
+  {
+   "pr": 244,
+   "branch": "frameworks/system-modules",
+   "sha": "e146d7d18269eec91b7db4b3660c9fffd147fe51",
+   "title": "Frameworks: CloudKit, TipKit, HealthKit, EventKit, Speech and more, and location and pushes in running apps",
+   "since": 1798603953.6071327
   }
  ],
  "refused": {},
