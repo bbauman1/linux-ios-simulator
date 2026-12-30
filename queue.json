@@ -85,7 +85,8 @@
    "branch": "glass/speed",
    "sha": "d6ec87384326094ca4461062e179cc6d29e2f9a0",
    "title": "Glass in the iOS 27 look: light over what fills it, menus that take a bar's place or open upwards",
-   "since": 1798651929.4694755
+   "since": 1798651929.4694755,
+   "ok": "d6ec87384326094ca4461062e179cc6d29e2f9a0"
   },
   {
    "pr": 471,
@@ -143,14 +144,13 @@
    465,
    466,
    467,
-   470,
    471,
    472,
    473,
    474
   ],
   "since": 1798652496.754339,
-  "beat": 1798653143.0246165
+  "beat": 1798653145.5177252
  },
  "limit": 8,
  "runs": [
@@ -177,18 +177,6 @@
    ],
    "since": 1798652543.932314,
    "beat": 1798653074.9508471
-  },
-  {
-   "by": "b3bfdf4a",
-   "kind": "check",
-   "prs": [
-    470
-   ],
-   "shas": [
-    "d6ec87384326094ca4461062e179cc6d29e2f9a0"
-   ],
-   "since": 1798652608.716746,
-   "beat": 1798653101.3477569
   },
   {
    "by": "add1437b",
