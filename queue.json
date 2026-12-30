@@ -13,6 +13,13 @@
    "sha": "468624f611e51898bb56d51966518718e1e99132",
    "title": "Closer iOS 27 match: selected tabs, pinned headers and settings screens",
    "since": 1798606341.773652
+  },
+  {
+   "pr": 253,
+   "branch": "swiftui/merge",
+   "sha": "74b99509aba1c5bc30903544150d1e62c9fb58d1",
+   "title": "Let gestures work together, and add text selections and more shapes",
+   "since": 1798606342.991371
   }
  ],
  "refused": {},
