@@ -711,7 +711,7 @@ func losses() -> Section {
     func picture(_ v: [Float]) -> MPSImage { image(2, 2, 3) { v[($1 * 2 + $0) * 3 + $2] } }
     let kinds: [(String, MPSCNNLossType)] = [("absolute", .meanAbsoluteError), ("squared", .meanSquaredError), ("softmax", .softMaxCrossEntropy), ("sigmoid", .sigmoidCrossEntropy), ("categories", .categoricalCrossEntropy), ("hinge", .hinge), ("huber", .huber), ("cosine", .cosineDistance), ("log", .log), ("divergence", .kullbackLeiblerDivergence)]
     let sums: [(String, MPSCNNReductionType)] = [("none", .none), ("sum", .sum), ("mean", .mean), ("used", .sumByNonZeroWeights)]
-    func about(_ type: MPSCNNLossType, _ how: MPSCNNReductionType) -> MPSCNNLossDescriptor { let d = MPSCNNLossDescriptor(type: type, reductionType: how); d.numberOfClasses = 3; d.delta = 0.25; return d }
+    func about(_ type: MPSCNNLossType, _ how: MPSCNNReductionType) -> MPSCNNLossDescriptor { let d = MPSCNNLossDescriptor(type: type, reductionType: how); if type == .softMaxCrossEntropy { d.numberOfClasses = 3 }; if type == .huber { d.delta = 0.25 }; return d }
     func first(_ d: MPSCNNLossDescriptor, weights: Bool = false, _ n: Int = 1) -> Section {
         let l = (0..<n).map { _ in MPSCNNLossLabels(device: device, lossImageSize: d.reductionType == .none ? size : whole, labelsDescriptor: bytes(t), weightsDescriptor: weights ? bytes(w) : nil) }
         let k = MPSCNNLoss(device: device, lossDescriptor: d), to = (0..<n).map { _ in image(2, 2, 3) }
