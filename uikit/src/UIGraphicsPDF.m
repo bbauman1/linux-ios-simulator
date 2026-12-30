@@ -199,18 +199,12 @@ void UIGraphicsSetPDFContextDestinationForRect(NSString *name, CGRect r) { [Writ
 
 #pragma mark The renderer
 
-@interface UIGraphicsPDFRendererFormat ()
-@property(nonatomic) CGRect bounds;
-@end
 @implementation UIGraphicsPDFRendererFormat
 - (instancetype)init { if ((self = [super init])) _documentInfo = @{}; return self; }
-+ (instancetype)defaultFormat { return [self new]; }
-+ (instancetype)preferredFormat { return [self new]; }
-- (id)copyWithZone:(NSZone *)z { UIGraphicsPDFRendererFormat *f = [self.class new]; f.documentInfo = _documentInfo; f.bounds = _bounds; return f; }
+- (id)copyWithZone:(NSZone *)z { UIGraphicsPDFRendererFormat *f = [super copyWithZone:z]; f.documentInfo = _documentInfo; return f; }
 @end
 
 @interface UIGraphicsPDFRendererContext () { @public SIMPDFWriter *_writer; }
-@property(nonatomic) UIGraphicsPDFRendererFormat *format;
 @end
 @implementation UIGraphicsPDFRendererContext
 - (CGContextRef)CGContext { return _writer.CGContext; }
@@ -220,19 +214,17 @@ void UIGraphicsSetPDFContextDestinationForRect(NSString *name, CGRect r) { [Writ
 - (void)setURL:(NSURL *)url forRect:(CGRect)r { [_writer link:url rect:r]; }
 - (void)addDestinationWithName:(NSString *)name atPoint:(CGPoint)p { [_writer destination:name point:p]; }
 - (void)setDestinationWithName:(NSString *)name forRect:(CGRect)r { [_writer link:name rect:r]; }
-- (void)fillRect:(CGRect)r { CGContextFillRect(self.CGContext, r); }
-- (void)strokeRect:(CGRect)r { CGContextStrokeRect(self.CGContext, r); }
-- (void)clipToRect:(CGRect)r { CGContextClipToRect(self.CGContext, r); }
 @end
 
 @implementation UIGraphicsPDFRenderer
 - (instancetype)initWithBounds:(CGRect)b { return [self initWithBounds:b format:[UIGraphicsPDFRendererFormat new]]; }
 - (instancetype)initWithBounds:(CGRect)b format:(UIGraphicsPDFRendererFormat *)f {
-  if ((self = [super init])) { _format = [f copy]; _format.bounds = b; }
+  if ((self = [super initWithBounds:b])) { self.format = [f copy]; [self.format setBounds:b]; }
   return self;
 }
 - (NSData *)PDFDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsPDFRendererContext *))actions {
   UIGraphicsPDFRendererContext *c = [UIGraphicsPDFRendererContext new];
+  UIGraphicsPDFRendererFormat *_format = self.format;
   c.format = _format;
   c->_writer = [[SIMPDFWriter alloc] initWithBounds:_format.bounds info:_format.documentInfo];
   actions(c);

@@ -4,8 +4,20 @@
 #import <UIKit/NSText.h>
 NS_ASSUME_NONNULL_BEGIN
 @protocol UIContentView;
+typedef UIColor *_Nonnull (^UIConfigurationColorTransformer)(UIColor *color);
+/// What a cell or header is like at the moment. The app can add states of its own.
+typedef NSString *UIConfigurationStateCustomKey NS_TYPED_EXTENSIBLE_ENUM;
+NS_SWIFT_UNAVAILABLE("written in Swift")
+@protocol UIConfigurationState <NSObject, NSCopying>
+@property(nonatomic, strong, readonly) UITraitCollection *traitCollection;
+- (nullable id)customStateForKey:(UIConfigurationStateCustomKey)key;
+- (void)setCustomState:(nullable id)customState forKey:(UIConfigurationStateCustomKey)key;
+@end
 @protocol UIContentConfiguration <NSObject, NSCopying>
 - (__kindof UIView<UIContentView> *)makeContentView;
+@optional
+/// Asked when the content is set and whenever the cell's state changes.
+- (instancetype)updatedConfigurationForState:(id<UIConfigurationState>)state NS_SWIFT_UNAVAILABLE("updated(for:) is written in Swift");
 @end
 @protocol UIContentView <NSObject>
 @property(nonatomic, copy) id<UIContentConfiguration> configuration;
