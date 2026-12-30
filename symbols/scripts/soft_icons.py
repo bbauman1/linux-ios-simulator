@@ -1061,3 +1061,78 @@ def photo_over_text(w, solid):
     picture = subtract(frame, union(disc(46, -72, 14), subtract(grown(hill, 9), hill))) if solid else \
         union(shell(frame, w, False), hill)
     return union(picture, line(t, (-92, 56), (92, 56)), line(t, (-92, 102), (30, 102)))
+
+
+def magazine(w, solid):
+    """A cover with a title, a picture and a spine."""
+    t = fine(w, 22)
+    cover = rect(-86, -110, 172, 220, 32)
+    marks = union(line(t, (-34, -68), (52, -68)), rect(-36, -36, 90, 76, 16), line(t, (-34, 72), (26, 72)))
+    spine = line(t, (-62, -84), (-62, 84))
+    if solid:
+        return subtract(cover, union(marks, line(fine(w, 14), (-62, -112), (-62, 112))))
+    return union(shell(cover, w, False), marks) if w > 26 else union(shell(cover, w, False), marks, clip(spine, cover))
+
+
+def swirl_crossed(w, solid):
+    """A swirl in a circle, crossed by three lines."""
+    t = fine(w, 20)
+    swirl = own.stroke(own.smooth([(128 + (8 + a * 0.085) * math.cos(math.radians(a)), 128 + (8 + a * 0.085) * math.sin(math.radians(a))) for a in range(0, 631, 30)]), t)
+    lines = [line(t, (-46 + d, 46 + d), (46 + d, -46 + d)) for d in (-30, 0, 30)]
+    return union(shell(disc(0, 0, 104), w, False), subtract(swirl, grown(union(*lines), 11)), *lines)
+
+
+def lever_keypad(w, solid):
+    """A door plate with keys above a lever."""
+    t = fine(w, 24)
+    plate = shell(rect(-104, -112, 112, 224, 34), w, False)
+    keys = [disc(x, y, 5 + t * 0.35) for y in (-74, -42, -10) for x in (-76, -48, -20)]
+    lever = union(disc(-48, 58, 10 + t * 0.6), line(w, (-48, 58), (104, 58)))
+    return union(subtract(plate, grown(lever, 11)), *keys, lever)
+
+
+def globe_asia(w, solid):
+    """A globe with rough outlines of Asia, the islands south of it and Australia."""
+    ball = disc(0, 0, 104)
+    inner = disc(0, 0, 104 - (10 if solid else w * 0.5))
+    asia = polygon((-120, -60, 4), (-60, -110, 4), (30, -110, 10), (62, -62, 14), (34, -40, 10), (40, -14, 12), (12, 4, 10), (2, 34, 9), (-14, 6, 8), (-34, 0, 8), (-46, 32, 10), (-66, -6, 10), (-110, -14, 4))
+    australia = polygon((14, 56, 12), (44, 42, 10), (74, 50, 14), (66, 82, 16), (30, 78, 12))
+    land = union(clip(asia, inner), clip(australia, inner), disc(30, 24, 8), disc(56, 14, 7), disc(68, -30, 6))
+    return subtract(ball, land) if solid else union(shell(ball, w, False), land)
+
+
+def pollen(w, solid):
+    """A grain with spikes, and small ones around it."""
+    t = fine(w, 23)
+    body = disc(-18, 14, 56)
+    spikes = _burst(t, 52, 82, range(0, 360, 45), -18, 14)
+    dots = [disc(-36, 0, 9), disc(2, 6, 9), disc(-20, 38, 9)]
+    grains = [disc(84, -78, 9 + t * 0.55), disc(34, -100, 6 + t * 0.4), disc(102, -28, 6 + t * 0.4)]
+    grain = union(shell(body, w, solid), subtract(spikes, body))
+    return union(subtract(grain, union(*dots)) if solid else union(grain, *(dots if w < 27 else [])), *grains)
+
+
+def television(w, solid):
+    """A set with two aerials."""
+    t = fine(w, 26)
+    body = rect(-118, -62, 236, 164, 38)
+    aerials = line(t, (-44, -108), (0, -64), (44, -108))
+    return union(subtract(aerials, body), shell(body, w, solid))
+
+
+def phone(w, solid):
+    return detail(shell(rect(-60, -108, 120, 216, 34), w, solid), line(fine(w * 0.8, 15), (-16, -76 + w * 0.3), (16, -76 + w * 0.3)), solid)
+
+
+def phone_button(w, solid):
+    return union(shell(rect(-60, -108, 120, 216, 28), w, False), disc(0, 70 - w * 0.3, 8 + fine(w) * 0.25), line(fine(w * 0.7, 13), (-12, -76 + w * 0.3), (12, -76 + w * 0.3)))
+
+
+def tablet(w, solid):
+    return union(shell(rect(-84, -108, 168, 216, 34), w, False), line(fine(w * 0.7, 13), (-26, 78 - w * 0.4), (26, 78 - w * 0.4)))
+
+
+def cellular(w, solid):
+    """Four bars, each taller than the one before."""
+    t = min(w * 1.5, 34)
+    return union(*(line(t, (x, 84), (x, 84 - rise)) for x, rise in ((-84, 22), (-28, 66), (28, 112), (84, 160))))
