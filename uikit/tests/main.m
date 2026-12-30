@@ -2825,6 +2825,23 @@ static void TestTimedPaths(void) {
   CALayer *shown = l.presentationLayer;
   CHECK([shown animationForKey:@"a"] && [shown.animationKeys isEqual:@[ @"a" ]] && shown.presentationLayer == shown && ![shown animationForKey:@"b"], "%s", shown.animationKeys.description.UTF8String);
   CHECK(half.x > 28 && half.x < 34 && fabs(half.y) < 0.01 && fabs(late.x - 100) < 0.01 && fabs(late.y - 25) < 0.1, "%g %g / %g %g", half.x, half.y, late.x, late.y);
+  [l removeAllAnimations];
+  k.keyPath = @"transform.translation";
+  CAAnimationGroup *g = [CAAnimationGroup animation];
+  k.speed = 1; k.timeOffset = 0;
+  g.animations = @[ k ];
+  g.duration = 1; g.speed = 0; g.timeOffset = 0.9; g.fillMode = kCAFillModeBoth;
+  [l addAnimation:g forKey:@"a"];
+  SIMHostAdvance(0.05);
+  CATransform3D m = l.presentationLayer.transform;
+  CHECK(fabs(m.m41 - 100) < 0.01 && fabs(m.m42 - 25) < 0.1, "path %g %g", m.m41, m.m42);
+  k.path = NULL;
+  k.values = @[ [NSValue valueWithCGPoint:CGPointZero], [NSValue valueWithCGPoint:CGPointMake(100, 0)], [NSValue valueWithCGPoint:CGPointMake(100, 50)] ];
+  g.animations = @[ k ];
+  [l addAnimation:g forKey:@"a"];
+  SIMHostAdvance(0.05);
+  m = l.presentationLayer.transform;
+  CHECK(fabs(m.m41 - 100) < 0.01 && fabs(m.m42 - 25) < 0.1, "values %g %g", m.m41, m.m42);
   w.hidden = YES;
 }
 static void TestLongSubtitles(void) {

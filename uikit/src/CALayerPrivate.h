@@ -71,6 +71,9 @@ extern void SIMWhenFreshAnimationsStart(void (^clock)(double later));
 @interface CABasicAnimation ()
 @property(nonatomic, strong, nullable) id simModelPath;
 @end
+@interface CAKeyframeAnimation ()
+@property(nonatomic) int simPart;  // which number of its points it moves; -1: all
+@end
 @interface CASpringAnimation ()
 - (double)simDamping;
 @end

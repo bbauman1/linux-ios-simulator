@@ -60,12 +60,12 @@ static NSString *PathOf(CAPropertyAnimation *a) {
 - (id)copyWithZone:(NSZone *)z { CABasicAnimation *a = [super copyWithZone:z]; a.fromValue = _fromValue; a.toValue = _toValue; a.byValue = _byValue; return a; }
 @end
 @implementation CAKeyframeAnimation
-- (instancetype)init { if ((self = [super init])) _calculationMode = kCAAnimationLinear; return self; }
+- (instancetype)init { if ((self = [super init])) { _calculationMode = kCAAnimationLinear; _simPart = -1; } return self; }
 - (void)dealloc { CGPathRelease(_path); }
 - (void)setPath:(CGPathRef)p { CGPathRef c = p ? CGPathCreateCopy(p) : NULL; CGPathRelease(_path); _path = c; }
 - (id)copyWithZone:(NSZone *)z {
   CAKeyframeAnimation *a = [super copyWithZone:z];
-  a.values = _values; a.path = _path; a.keyTimes = _keyTimes; a.timingFunctions = _timingFunctions; a.calculationMode = _calculationMode;
+  a.values = _values; a.path = _path; a.keyTimes = _keyTimes; a.timingFunctions = _timingFunctions; a.calculationMode = _calculationMode; a.simPart = _simPart;
   return a;
 }
 @end
@@ -278,7 +278,9 @@ static double Eased(CAMediaTimingFunction *f, double x) {
   for (int i = 0; i < 40; i++) { double m = (lo + hi) / 2; if (Bezier(p[0], q[0], m) < x) lo = m; else hi = m; }
   return Bezier(p[1], q[1], lo);
 }
-static void AddPathKeys(SrAnimation *a, CAKeyframeAnimation *k) {
+// `numbers` is 2 for a property that is a point, and 1 for one number of it, which simPart names.
+static void AddPathKeys(SrAnimation *a, CAKeyframeAnimation *k, int numbers) {
+  int part = numbers == 1 ? k.simPart : 0;
   Walk *w = calloc(1, sizeof *w);
   sr_path_visit(SIMPath(k.path), WalkPath, w);
   BOOL paced = [k.calculationMode isEqual:kCAAnimationPaced] || [k.calculationMode isEqual:kCAAnimationCubicPaced];
@@ -287,7 +289,7 @@ static void AddPathKeys(SrAnimation *a, CAKeyframeAnimation *k) {
     for (int i = 1; i < w->count; i++) total += hypot(w->points[i].x - w->points[i - 1].x, w->points[i].y - w->points[i - 1].y);
     for (int i = 0; i < w->count; i++) {
       if (i) run += hypot(w->points[i].x - w->points[i - 1].x, w->points[i].y - w->points[i - 1].y);
-      sr_animation_add_keyframe(a, total > 0 ? run / total : 0, &w->points[i].x, 2);
+      sr_animation_add_keyframe(a, total > 0 ? run / total : 0, &w->points[i].x + part, numbers);
     }
     free(w);
     return;
@@ -296,7 +298,7 @@ static void AddPathKeys(SrAnimation *a, CAKeyframeAnimation *k) {
   NSArray *kt = k.keyTimes;
   BOOL own = kt.count > 1 && kt.count <= (NSUInteger)w->segments + 1;
   int segments = own ? (int)kt.count - 1 : w->segments, key = 0;
-  if (w->count) sr_animation_add_keyframe(a, own ? [kt[0] doubleValue] : 0, &w->points[0].x, 2);
+  if (w->count) sr_animation_add_keyframe(a, own ? [kt[0] doubleValue] : 0, &w->points[0].x + part, numbers);
   for (int s = 0; s < segments; s++) {
     double t0 = own ? [kt[s] doubleValue] : (double)s / segments, t1 = own ? [kt[s + 1] doubleValue] : (double)(s + 1) / segments;
     CAMediaTimingFunction *f = s < (int)k.timingFunctions.count ? k.timingFunctions[s] : nil;
@@ -306,7 +308,7 @@ static void AddPathKeys(SrAnimation *a, CAKeyframeAnimation *k) {
       double at = steps == 1 ? 1 : MAX(0, MIN(1, Eased(f, (double)i / steps))) * steps;
       int n = MIN((int)at, steps - 1);
       SrPoint p = w->points[lo + n], q = w->points[lo + n + 1], v = sr_point(p.x + (q.x - p.x) * (at - n), p.y + (q.y - p.y) * (at - n));
-      sr_animation_add_keyframe(a, MIN(1, t0 + (t1 - t0) * i / steps), &v.x, 2);
+      sr_animation_add_keyframe(a, MIN(1, t0 + (t1 - t0) * i / steps), &v.x + part, numbers);
       key++;
     }
   }
@@ -344,7 +346,7 @@ static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval
   int keys = 0;
   if ([p isKindOfClass:[CAKeyframeAnimation class]]) {
     CAKeyframeAnimation *f = (id)p;
-    if (f.path && k.key == SR_POSITION) { AddPathKeys(a, f); keys = 2; }
+    if (f.path && k.key != SR_KEY_PATH && ((k.count == 2 && k.part < 0) || (k.count == 1 && f.simPart >= 0))) { AddPathKeys(a, f, k.count); keys = 2; }
     else {
       NSUInteger count = f.values.count;
       BOOL discrete = [f.calculationMode isEqual:kCAAnimationDiscrete];
@@ -403,12 +405,28 @@ static void TellStop(SIMRecord *r) {
   if ([a.delegate respondsToSelector:@selector(animationDidStop:finished:)]) [a.delegate animationDidStop:a finished:r->_finished];
 }
 
-static CAPropertyAnimation *Half(CABasicAnimation *b, NSString *path, int part) {
-  CABasicAnimation *h = [b copy];
+// The renderer moves one number at a time for a translation, so an animation of both becomes two.
+static CAPropertyAnimation *Half(CAPropertyAnimation *p, NSString *path, int part) {
+  CAPropertyAnimation *h = [p copy];
   h.keyPath = path;
   id (^one)(id) = ^id(id v) { double n[kMax]; return Numbers(v, n, kMax) > part ? @(n[part]) : nil; };
-  h.fromValue = one(b.fromValue); h.toValue = one(b.toValue); h.byValue = one(b.byValue);
+  if ([h isKindOfClass:[CABasicAnimation class]]) {
+    CABasicAnimation *b = (id)h;
+    b.fromValue = one(b.fromValue); b.toValue = one(b.toValue); b.byValue = one(b.byValue);
+  } else if ([h isKindOfClass:[CAKeyframeAnimation class]]) {
+    CAKeyframeAnimation *k = (id)h;
+    k.simPart = part;
+    if (k.values) {
+      NSMutableArray *v = [NSMutableArray new];
+      for (id x in k.values) [v addObject:one(x) ?: @0];
+      k.values = v;
+    }
+  }
   return h;
+}
+static NSArray<CAPropertyAnimation *> *Parts(CAPropertyAnimation *p) {
+  if (![p.keyPath isEqual:@"transform.translation"] && ![p.keyPath isEqual:@"sublayerTransform.translation"]) return @[ p ];
+  return @[ Half(p, [p.keyPath stringByAppendingString:@".x"], 0), Half(p, [p.keyPath stringByAppendingString:@".y"], 1) ];
 }
 // A group whose members differ in length, start or repetition, or lie in groups of their own, is worked out in steps and played as one.
 
@@ -437,7 +455,7 @@ static BOOL OfItsOwn(CAAnimation *a, CALayer *layer) {
   SIMKey k;
   if (![a isKindOfClass:[CAPropertyAnimation class]] || !((CAPropertyAnimation *)a).keyPath) return NO;
   NSString *p = PathOf((CAPropertyAnimation *)a);
-  return ![p hasPrefix:@"transform.translation"] && !KeyNamed(p, &k) && !FilterKey(layer, p, &k);
+  return ![p hasPrefix:@"transform.translation"] && ![p isEqual:@"sublayerTransform.translation"] && !KeyNamed(p, &k) && !FilterKey(layer, p, &k);
 }
 // One property animation somewhere in a group.
 @interface SIMLeaf : NSObject { @public CAPropertyAnimation *_animation; SIMKey _key; Level _levels[kLevels]; int _depth; SrLayer *_spare; NSArray *_values; NSString *_name; BOOL _scalar; } @end
@@ -460,10 +478,7 @@ static void Leaves(CAAnimation *a, CFTimeInterval inherited, const Level *around
   l[depth] = LevelOf(a, inherited);
   if ([a isKindOfClass:[CAAnimationGroup class]]) { for (CAAnimation *c in ((CAAnimationGroup *)a).animations) Leaves(c, l[depth].duration, l, depth + 1, into, layer, own); return; }
   if (![a isKindOfClass:[CAPropertyAnimation class]]) return;
-  NSArray *all = @[ a ];
-  if ([a isKindOfClass:[CABasicAnimation class]] && [((CABasicAnimation *)a).keyPath isEqual:@"transform.translation"])
-    all = @[ Half((id)a, @"transform.translation.x", 0), Half((id)a, @"transform.translation.y", 1) ];
-  for (CAPropertyAnimation *p in all) {
+  for (CAPropertyAnimation *p in Parts((id)a)) {
     SIMLeaf *f = [SIMLeaf new];
     if (!p.keyPath || (!KeyNamed(PathOf(p), &f->_key) && !FilterKey(layer, PathOf(p), &f->_key)) != own) continue;
     if (own) f->_name = p.keyPath;
@@ -739,11 +754,8 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
   if ([anim isKindOfClass:[CAAnimationGroup class]]) {
     [self simAddGroup:(id)anim into:r key:key begin:begin];
   } else if ([anim isKindOfClass:[CAPropertyAnimation class]]) {
-    NSArray *all = @[ anim ];
-    if ([anim isKindOfClass:[CABasicAnimation class]] && [((CABasicAnimation *)anim).keyPath isEqual:@"transform.translation"])
-      all = @[ Half((id)anim, @"transform.translation.x", 0), Half((id)anim, @"transform.translation.y", 1) ];
     int i = 0;
-    for (CAPropertyAnimation *p in all) {
+    for (CAPropertyAnimation *p in Parts((id)anim)) {
       SrAnimation *a = Build(p, self, 0, 0);
       if (!a) continue;
       [self simStart:a part:i++ of:r key:key begin:begin];
