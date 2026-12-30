@@ -52,6 +52,13 @@ extension Page { @objc func more() { log.append("more \(item)") } }
         if v.zoomScale != 2 || !log.contains("zooming") { print("zoom \(v.zoomScale) \(log)"); exit(1) }
         log = []; c.perform(#selector(Zoomable<Text>.Inner<Int>.Coordinator.tapped), with: UITapGestureRecognizer())
         check(["tapped Int"])
-        print("generic: passed"); exit(0)
+        // Allowed in an async function on iOS, and a type that comes with UIKit
+        check(UTType.jpeg.preferredMIMEType == "image/jpeg" ? [] : ["no type"])
+        Task { @MainActor in await self.wait() }
+        return true
+    }
+    func wait() async {
+        await Task.yield()
+        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: false) { _ in print("generic: passed"); exit(0) }
     }
 }

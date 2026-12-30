@@ -117,6 +117,7 @@ SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double 
 SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
 SR_API SrImage *sr_image_copy_with_scale(const SrImage *, double scale);  // shares the pixels
+SR_API SrImage *sr_image_copy_from_display_p3(const SrImage *);  // its pixels were Display P3 values: now the same colours in sRGB
 SR_API SrImage *sr_image_create_from_picture(const SrPicture *, SrSize size, double scale, bool opaque);
 SR_API int32_t sr_image_pixel_width(const SrImage *);
 SR_API int32_t sr_image_pixel_height(const SrImage *);
@@ -166,7 +167,10 @@ typedef enum {  // same numbering as CGBlendMode
     // The shadow of iOS 18's menus, which changes the colours behind more than black does. For a layer that holds only the
     // shadow, in black, with the panel's own area masked out. Its place and size, also measured: a shadow path of the panel's
     // rectangle grown by 44.4 points on each side, shadow opacity 0.087, radius 37.5, no offset.
-    SR_BLEND_MENU_SHADOW = 110
+    SR_BLEND_MENU_SHADOW = 110,
+    // For a layer: cuts its shape out of the siblings below it, and nothing further back (CALayer's compositingFilter
+    // "destOut"). SR_BLEND_DESTINATION_OUT cuts everything up to the next group, or the whole screen.
+    SR_BLEND_CUT_SIBLINGS = 111
 } SrBlendMode;
 typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
 typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
@@ -184,7 +188,8 @@ SR_API SrPicture *sr_context_finish_recording(SrContext *);  // +1; the context 
 SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
 SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
 // The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate.
-typedef enum { SR_PIXELS_RGBA = 0, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY } SrPixelFormat;  // in memory order; premultiplied
+typedef enum { SR_PIXELS_RGBA = 0, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY,
+               SR_PIXELS_DISPLAY_P3 = 16 } SrPixelFormat;  // in memory order; premultiplied. Add the last one for pixels in Display P3 instead of sRGB
 SR_API SrContext *sr_context_create_bitmap_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, SrPixelFormat, double scale);
 
 SR_API void sr_context_save(SrContext *);
@@ -569,6 +574,7 @@ typedef enum {
     SR_INSTANCE_TRANSFORM,  // 16: identity
     SR_INSTANCE_COLOR,      // 4: opaque white
     SR_INSTANCE_COLOR_OFFSETS, // 4: 0, for red, green, blue and alpha
+    SR_BACKDROP_COLOR_MATRIX, // 20: identity, 4x5 row-major, on what is behind this layer's rounded bounds, after blur and saturation
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).

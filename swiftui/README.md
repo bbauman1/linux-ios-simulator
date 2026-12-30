@@ -137,12 +137,13 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   each step can start a frame late. Still missing: bar titles that move separately from their screen. How long pushes, sheets and
   menus take is an estimate, not measured on iOS.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
-- Lists, lazy stacks and lazy grids draw only the children near the screen, but build and measure all of them, so thousands of rows open slowly. Footers do not stay at the bottom, and grids do not pin headers.
+- Lists, `LazyVStack` and `LazyVGrid` build only the rows near the screen when a `ForEach` has more than 20 (`Layout/LazyRows.swift`). They build all of them if a row turns out to be several views, or none. `LazyHStack` and `LazyHGrid` always build all of them. Footers do not stay at the bottom, and grids do not pin headers.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
 - In right-to-left layouts, only the arrow symbols turn around, not others such as lists and text symbols. The keyboard stays English.
-- When a lone last word takes another one along is an estimate that fits about 40 measured cases. How content fades under a `safeAreaBar` with `scrollEdgeEffectStyle(.soft)` is a guess; the usual look is measured.
+- When a lone last word takes another one along is an estimate that fits about 40 measured cases.
 - The choice of `searchScopes` appears with the first letter, as Apple documents, but its place and distances are estimates.
+- A `Table` shows its first column on a phone, as on iOS. The look of its columns and headers on wide screens is a guess.
 - The own preview of a `contextMenu` is a still picture, taken when the menu opens.
 - On iOS 18, symbols at body size are up to a point lower than Apple's.
 - The Sign in with Apple button leaves the logo's place empty, because the logo is Apple's.

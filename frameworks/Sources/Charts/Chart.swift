@@ -1,5 +1,5 @@
 import Foundation
-import SwiftUI
+@_spi(Host) import SwiftUI
 
 public struct Chart<Content: ChartContent>: View {
   let content: Content
@@ -91,11 +91,15 @@ private struct ChartBodyView: View {
       }
     } else { frame(parts(options.xAxis, model.x), parts(options.yAxis, model.y)) }
   }
+  @Environment(\.systemVersion) private var systemVersion
   private var visiblePart: Double? {
     guard options.scrolls.contains(.horizontal) else { return nil }
     switch model.x.domain {
     case .continuous(let a, let b, _): let span = abs(b - a); return options.visibleX.flatMap { $0 < span && span > 0 ? $0 / span : nil }
-    case .names(let names): let count = options.visibleX ?? 5; return Double(names.count) > count ? count / Double(names.count) : nil
+    case .names(let names):
+      let count = options.visibleX ?? 5, all = Double(names.count)
+      // iOS 27 shows a little more: it counts from the first name to the last, as it does for numbers.
+      return all > count ? count / (systemVersion >= 27 ? all - 1 : all) : nil
     }
   }
   private func frame(_ xParts: [AxisPart], _ yParts: [AxisPart], isAxisOnly: Bool = false) -> some View {
