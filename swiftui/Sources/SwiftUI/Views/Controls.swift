@@ -270,7 +270,8 @@ private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)
 private struct FocusKey: EnvironmentKey { static var defaultValue: Binding<Bool>? { nil } }
 extension EnvironmentValues {
     var submit: (() -> Void)? { get { self[SubmitKey.self] } set { self[SubmitKey.self] = newValue } }
-    var focusBinding: Binding<Bool>? { get { self[FocusKey.self] } set { self[FocusKey.self] = newValue } }
+    /// What `focused` says of the view inside
+    @_spi(Host) public var focusBinding: Binding<Bool>? { get { self[FocusKey.self] } set { self[FocusKey.self] = newValue } }
 }
 extension View {
     nonisolated public func onSubmit(of triggers: SubmitTriggers = .text, _ action: @escaping () -> Void) -> some View { environment(\.submit, action) }

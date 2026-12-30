@@ -1,0 +1,42 @@
+import SwiftUI
+import UIKit
+
+// `focused` around UIKit's text views and fields: SwiftUI gives and takes the keyboard, and hears when the person does.
+struct Editor: UIViewRepresentable {
+    let view: UITextView
+    func makeUIView(context: Context) -> UITextView { view }
+    func updateUIView(_ uiView: UITextView, context: Context) {}
+}
+final class FieldPage: UIViewController { let field = UITextField(frame: CGRect(x: 0, y: 0, width: 200, height: 40)); override func viewDidLoad() { super.viewDidLoad(); view.addSubview(field) } }
+struct Field: UIViewControllerRepresentable {
+    let page: FieldPage
+    func makeUIViewController(context: Context) -> FieldPage { page }
+    func updateUIViewController(_ uiViewController: FieldPage, context: Context) {}
+}
+@MainActor let text = UITextView(), page = FieldPage()
+@MainActor var set: (Int?) -> Void = { _ in }, now: () -> Int? = { nil }
+struct Content: View {
+    @FocusState private var focus: Int?
+    var body: some View {
+        VStack {
+            Editor(view: text).frame(height: 100).focused($focus, equals: 1)
+            Field(page: page).frame(height: 40).focused($focus, equals: 2)
+        }
+        .onAppear { focus = 1; set = { focus = $0 }; now = { focus }; Task { await run() } }
+    }
+}
+@MainActor func run() async {
+    var failures = 0
+    func check(_ name: String, _ ok: Bool) { if !ok { failures += 1; print("FAILED \(name): \(now() as Any) \(text.isFirstResponder) \(page.field.isFirstResponder)") } }
+    func turn() async { try? await Task.sleep(nanoseconds: 200_000_000) }
+    await turn(); check("focused as it appears", text.isFirstResponder && now() == 1)
+    text.insertText("typed"); check("typing", text.text == "typed")
+    set(2); await turn(); check("moves on", page.field.isFirstResponder && !text.isFirstResponder && now() == 2)
+    set(nil); await turn(); check("gives it up", !page.field.isFirstResponder && !text.isFirstResponder && now() == nil)
+    _ = page.field.becomeFirstResponder(); await turn(); check("hears of a tap", now() == 2 && page.field.isFirstResponder)
+    _ = text.becomeFirstResponder(); await turn(); check("and of the next one", now() == 1 && text.isFirstResponder)
+    _ = text.resignFirstResponder(); await turn(); check("and of the end", now() == nil && !text.isFirstResponder)
+    set(1); await turn(); check("again", text.isFirstResponder && now() == 1)
+    print(failures == 0 ? "focus: all passed" : "\(failures) failed"); exit(failures == 0 ? 0 : 1)
+}
+@main struct Test: App { var body: some Scene { WindowGroup { Content() } } }
