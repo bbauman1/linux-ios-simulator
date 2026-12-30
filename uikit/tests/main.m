@@ -4738,6 +4738,9 @@ static void TestDocuments(void) {
 @implementation MenuControl
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
   UIContextMenuConfiguration *c = [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *s) {
+    __block id from = nil; UIAction *asked = [UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(UIAction *a) { from = a.sender; }];
+    [asked performWithSender:@"me" target:nil]; CHECK([from isEqual:@"me"]);
+    NSMutableArray *heard = NSMutableArray.new; [[UICommand commandWithTitle:@"" image:nil action:@selector(addObject:) propertyList:nil] performWithSender:@"you" target:heard]; CHECK([heard isEqual:@[ @"you" ]]);
     UIAction *one = [UIAction actionWithTitle:@"One" image:nil identifier:nil handler:^(UIAction *a) {}], *two = [UIAction actionWithTitle:@"Two" image:nil identifier:nil handler:^(UIAction *a) {}];
     one.accessibilityIdentifier = @"first-row";
     return [UIMenu menuWithTitle:@"" children:@[ one, two ]];
