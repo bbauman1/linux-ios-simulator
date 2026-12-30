@@ -80,7 +80,9 @@ public struct PlainButtonStyle: PrimitiveButtonStyle {
     public func makeBody(configuration: Configuration) -> some View { PressableButton(style: PlainLook(), configuration: configuration) }
 }
 private struct PlainLook: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.75 : 1) }
+    @Environment(\.isEnabled) private var isEnabled
+    /// Disabled, all of the label is at half strength, also colors that the app chose. Measured on iOS 27.2.
+    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(!isEnabled ? 0.5 : configuration.isPressed ? 0.75 : 1) }
 }
 public struct BorderlessButtonStyle: PrimitiveButtonStyle {
     public init() {}
