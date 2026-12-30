@@ -173,6 +173,13 @@ import Foundation
     func waitForWindow(_ node: any DrawnNode) { if !outOfWindow.contains(where: { $0 === node }) { outOfWindow.append(node) } }
     func stopWaiting(_ node: any DrawnNode) { outOfWindow.removeAll { $0 === node } }
     /// Ends the views' lifetime: runs `onDisappear` and cancels tasks.
+    /// Tells the views that the app comes to the front, leaves it or goes to the background. What they do then, such as saving, is done on return.
+    public func enter(_ phase: ScenePhase) {
+        guard environment.scenePhase != phase else { return }
+        updateEnvironment { $0.scenePhase = phase }
+        update()
+        requestUpdate()
+    }
     public func close() {
         root.unmount()
         runAfterLayout()

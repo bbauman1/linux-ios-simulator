@@ -66,6 +66,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         isDark = traitCollection.userInterfaceStyle == .dark
         _simUseTypedText(self)
         _SIMFrames.add(self)
+        for (name, phase) in [(UIApplication.didBecomeActiveNotification, ScenePhase.active), (UIApplication.willResignActiveNotification, .inactive), (UIApplication.didEnterBackgroundNotification, .background), (UIApplication.willEnterForegroundNotification, .inactive)] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.enter(phase) } }
+        }
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in MainActor.assumeIsolated { self?.keyboardMoves(note) } }
         }
@@ -129,7 +132,13 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: What the platform provides
 
+    private func enter(_ phase: ScenePhase) {
+        guard isMade else { return }
+        host.enter(phase)
+        needsRender = true
+    }
     private func fill(_ values: inout EnvironmentValues) {
+        values.scenePhase = switch UIApplication.shared.applicationState { case .active: .active; case .background: .background; default: .inactive }
         values.colorScheme = isDark ? .dark : .light
         // UIKit's sheets, whose backgrounds are lighter in dark mode and whose navigation bars are lower
         if surrounding == nil, environmentAround() == nil { values.isInSheet = traitCollection.userInterfaceLevel == .elevated }

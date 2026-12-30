@@ -48,6 +48,7 @@ import SwiftUI
             case "ignoring": IgnoringPage()
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
             case "underlines": UnderlinesPage()
+            case "phases": PhasesPage()
             case "spaces": SpacesPage()
             case "bar-places": BarPlacesPage()
             case "spinners": SpinnersPage()
@@ -923,6 +924,24 @@ struct UnderlinesPage: View {
             Text("Large gypsum").font(.largeTitle).underline(color: .orange)
             Text("Both of them").underline(color: .green).strikethrough(color: .blue)
         }
+    }
+}
+/// Lists when an app learns that it comes to the front.
+struct PhasesPage: View {
+    @MainActor final class Log { var lines: [String] = [] }
+    @Environment(\.scenePhase) private var phase
+    @State private var log = Log()
+    @State private var shown: [String] = []
+    private func note(_ text: String) { log.lines.append("\(log.lines.count + 1). \(text)") }
+    private func body(_ phase: ScenePhase) -> some View {
+        if log.lines.isEmpty { note("first body, \(phase)") }
+        return VStack(alignment: .leading, spacing: 8) { ForEach(shown, id: \.self) { Text($0) } }
+    }
+    var body: some View {
+        body(phase)
+            .onAppear { note("appears, \(phase)") }
+            .task { note("task, \(phase)"); try? await Task.sleep(for: .milliseconds(300)); shown = log.lines }
+            .onChange(of: phase, initial: true) { old, new in note("phase \(old) to \(new)") }
     }
 }
 /// How wide spaces are at the start and end of texts, and in texts of nothing else.

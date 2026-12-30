@@ -80,6 +80,20 @@ import Testing
         #expect(backdrops(animator.frame(at: 0.3)) == [0])
         #expect(animator.isAnimating)
     }
+    @Test func viewsHearOfEachPhase() {
+        final class Log { var phases: [ScenePhase] = [] }
+        struct Page: View {
+            let log: Log
+            @Environment(\.scenePhase) var phase
+            var body: some View { Text("\(phase)").onChange(of: phase) { log.phases.append($1) } }
+        }
+        let log = Log(), h = phone(Page(log: log))
+        h.enter(.active)
+        #expect(log.phases == [])
+        h.enter(.inactive); h.enter(.background)
+        #expect(log.phases == [.inactive, .background])
+        #expect(h.labels == ["background"])
+    }
     @Test func changesInOnAppearAnimate() {
         struct Letter: View {
             @State var isGone = false
