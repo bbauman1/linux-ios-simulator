@@ -681,11 +681,11 @@ private:
         start();
         return waiting_.empty();
     }
-    void take(sk_sp<SkSurface> pixels) {
-        surface_ = std::move(pixels);
-        old_.clear();
+    void take(FrameCanvas &from) {
+        surface_ = from.surface_;
+        old_ = std::move(from.old_);
         untouched_ = false;
-        used_ = SkIRect::MakeWH(surface_->width(), surface_->height());
+        used_ = from.used_;
         SkPictureRecorder erase;
         SkRTreeFactory bounds;
         SkCanvas *c = erase.beginRecording(SkRect::Make(used_), &bounds);
@@ -696,7 +696,7 @@ private:
             c->restore();
         }
         finish();
-        if (!clips_.empty()) waiting_.push_back({erase.finishRecordingAsDrawable(), used_, false});
+        if (!clips_.empty() && !used_.isEmpty()) waiting_.push_back({erase.finishRecordingAsDrawable(), used_, false});
         start();
     }
 
@@ -817,8 +817,8 @@ private:
                 FrameCanvas inside(own, false, true, old);
                 inside.translate(-(float)area.left(), -(float)area.top());
                 content->draw(&inside);
-                inside.flush(kept || take_it);
-                if (take_it) { take(inside.surface()); return; }
+                inside.flush(kept);
+                if (take_it) { take(inside); return; }
                 own = inside.surface();
                 image = own->makeImageSnapshot();
                 if (const SkIRect used = inside.used(); !kept && inside.is_small(used)) {
