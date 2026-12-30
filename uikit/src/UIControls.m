@@ -614,12 +614,12 @@ static NSString *FirstText(UIView *v) {
   CGFloat widest = 0, set = 0;
   NSUInteger equal = 0;
   for (UISegment *s in _segments) if (s.width > 0) set += s.width; else if (_apportionsSegmentWidthsByContent) set += [self simContent:s]; else equal++;
-  if (set > 0) { for (UISegment *s in _segments) if (!(s.width > 0)) widest = MAX(widest, [self simContent:s]); return CGSizeMake(set + widest * equal, Now() ? 32 : 31); }
+  if (set > 0) { for (UISegment *s in _segments) if (!(s.width > 0)) widest = MAX(widest, [self simContent:s]); return CGSizeMake(set + widest * equal, 31); }
   for (UISegment *s in _segments) widest = MAX(widest, s.label ? s.label.intrinsicContentSize.width : s.image.intrinsicContentSize.width);
-  return CGSizeMake((ceil(widest) + 20) * _segments.count, Now() ? 32 : 31);
+  return CGSizeMake((ceil(widest) + 20) * _segments.count, 31);
 }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(self.intrinsicContentSize.width, 32); }
-- (UIEdgeInsets)alignmentRectInsets { return Now() ? UIEdgeInsetsZero : UIEdgeInsetsMake(0, 0, 1, 0); }
+- (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, 1, 0); }
 - (CGPoint)simTouch:(NSSet *)ts { CGPoint p = [[ts anyObject] locationInView:self]; p.x = [self simAcross:p.x]; return p; }
 - (NSInteger)simAt:(CGPoint)p {
   for (NSInteger i = 0; i < (NSInteger)_segments.count; i++) if (p.x < CGRectGetMaxX([self simRect:i])) return i;

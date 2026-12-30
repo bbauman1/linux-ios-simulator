@@ -288,8 +288,8 @@ struct TextFieldBody: View {
     var body: some View {
         // Reading the text here subscribes this view to it.
         let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure, isMultiline: isMultiline)
-        // A text field is a little taller than its line.
-        let padded = field.padding(.vertical, 5 / 6)
+        // A text field is a little taller than its line. On iOS 27.2 it is at least 22 points, and large text gets less room.
+        let grows = usesGlass && !isMultiline, padded = field.padding(.vertical, grows ? 1 / 6 : 5 / 6).frame(minHeight: grows ? 22 : nil)
         if isInAlert, usesGlass {
             padded.padding(.horizontal, 15).frame(minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()).trait { $0.isTextInput = true }
                 .tint(alertTint.map { Color($0) })

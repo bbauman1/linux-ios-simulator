@@ -722,6 +722,17 @@ static void glass_layers() {
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
     CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
     CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));
+    // The selection capsule makes the colour behind stronger, not only darker.
+    auto on_color = [&](SrColor behind, int mode) {
+        SrLayer *r = box(sr_rect(0, 0, 20, 20), behind), *top = box(sr_rect(5, 5, 10, 10), black, r);
+        sr_layer_set_number(top, SR_BLEND_MODE, mode);
+        auto px = render(r, 20, 20, 1).at(10, 10);
+        std::array<int, 4> out = {px[0], px[1], px[2], px[3]};
+        sr_release(r);
+        return out;
+    };
+    CHECK(near4(on_color({1, 140 / 255.0, 1, 1}, SR_BLEND_GLASS_FILL_LIGHT), 243, 107, 243));
+    CHECK(near4(on_color({231 / 255.0, 65 / 255.0, 1, 1}, SR_BLEND_GLASS_FILL_DARK), 222, 23, 251));
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_LABEL_LIGHT), 151, 151, 151));
     CHECK(near4(on_grey(43 / 255.0, {1, 1, 1, 1}, SR_BLEND_GLASS_LABEL_DARK), 127, 127, 127));
 
