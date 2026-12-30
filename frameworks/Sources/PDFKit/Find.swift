@@ -4,14 +4,13 @@ import UIKit
 // The bar that finds words in a document. PDFView shows all places in yellow through its highlighted selections, and the
 // current one as its selection.
 
-@MainActor private final class PDFFindSession: UIFindSession {
+@MainActor private final class Finds {
   private weak var view: PDFView?
-  private var found: [PDFSelection] = [], at = 0, before: [PDFSelection]?
-  init(_ view: PDFView) { self.view = view; before = view.highlightedSelections; super.init() }
+  var found: [PDFSelection] = [], at = 0
+  private var before: [PDFSelection]?
+  init(_ view: PDFView) { self.view = view; before = view.highlightedSelections }
 
-  override var resultCount: Int { found.count }
-  override var highlightedResultIndex: Int { found.isEmpty ? NSNotFound : at }
-  override func performSearch(query: String, options: UITextSearchOptions?) {
+  func performSearch(query: String, options: UITextSearchOptions?) {
     guard let view, let document = view.document, !query.isEmpty else { return invalidateFoundResults() }
     found = document.findString(query, withOptions: options?.stringCompareOptions ?? .caseInsensitive)
     if let method = options?.wordMatchMethod, method != .contains {
@@ -27,19 +26,30 @@ import UIKit
     let page = view.currentPage.map(document.index(for:)) ?? 0
     at = found.firstIndex { $0.pages.first.map(document.index(for:)) ?? 0 >= page } ?? 0; show()
   }
-  override func highlightNextResult(in direction: UITextStorageDirection) {
+  func highlightNextResult(in direction: UITextStorageDirection) {
     guard !found.isEmpty else { return }
     at = (at + (direction == .backward ? found.count - 1 : 1)) % found.count; show()
   }
-  override func invalidateFoundResults() { found = []; at = 0; view?.highlightedSelections = before; view?.clearSelection() }
+  func invalidateFoundResults() { found = []; at = 0; view?.highlightedSelections = before; view?.clearSelection() }
   private func show() { guard let view else { return }; if found.isEmpty { view.clearSelection() } else { view.setCurrentSelection(found[at], animate: true); view.go(to: found[at]) } }
+}
+
+/// UIKit calls this on the main thread, which its header doesn't say.
+private final class PDFFindSession: UIFindSession {
+  private let finds: Finds
+  init(_ finds: Finds) { self.finds = finds; super.init() }
+  override var resultCount: Int { MainActor.assumeIsolated { finds.found.count } }
+  override var highlightedResultIndex: Int { MainActor.assumeIsolated { finds.found.isEmpty ? NSNotFound : finds.at } }
+  override func performSearch(query: String, options: UITextSearchOptions?) { nonisolated(unsafe) let options = options; MainActor.assumeIsolated { finds.performSearch(query: query, options: options) } }
+  override func highlightNextResult(in direction: UITextStorageDirection) { MainActor.assumeIsolated { finds.highlightNextResult(in: direction) } }
+  override func invalidateFoundResults() { MainActor.assumeIsolated { finds.invalidateFoundResults() } }
 }
 
 @MainActor private final class PDFFinder: NSObject, @preconcurrency UIFindInteractionDelegate {
   weak var view: PDFView?
   lazy var interaction = UIFindInteraction(sessionDelegate: self)
   init(_ view: PDFView) { self.view = view }
-  func findInteraction(_ interaction: UIFindInteraction, sessionFor view: UIView) -> UIFindSession? { self.view.map(PDFFindSession.init) }
+  func findInteraction(_ interaction: UIFindInteraction, sessionFor view: UIView) -> UIFindSession? { self.view.map { PDFFindSession(Finds($0)) } }
   func findInteraction(_ interaction: UIFindInteraction, didEnd session: UIFindSession) { session.invalidateFoundResults() }
 }
 
