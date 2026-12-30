@@ -3660,6 +3660,12 @@ static void TestCollectionMembers(NSString *dir) {
 @implementation NamedThing
 @end
 extern void SIMReadTimeZone(void);
+static void TestLooseCoordinateSpaces(void) {
+  UIView *top = [[UIView alloc] initWithFrame:CGRectMake(5, 5, 100, 100)], *mid = [[UIView alloc] initWithFrame:CGRectMake(16, 8, 60, 60)], *low = [[UIView alloc] initWithFrame:CGRectMake(1, 2, 10, 10)];
+  [top addSubview:mid]; [mid addSubview:low];
+  CHECK(CGRectEqualToRect([low convertRect:low.bounds toCoordinateSpace:top], CGRectMake(17, 10, 10, 10)));
+  CHECK(CGPointEqualToPoint([low convertPoint:CGPointMake(17, 10) fromCoordinateSpace:top], CGPointZero));
+}
 static void TestMovedCaret(void) {
   // An empty text has its caret where the container puts its first line.
   NSTextStorage *t = [NSTextStorage new]; NSLayoutManager *l = [NSLayoutManager new]; [t addLayoutManager:l];
@@ -6750,6 +6756,7 @@ int main(int argc, char **argv) {
     TestTextItems(dir);
     TestTimeZone();
     TestMovedCaret();
+    TestLooseCoordinateSpaces();
     TestDrawingState();
     TestSeparators(dir);
     TestDocuments();

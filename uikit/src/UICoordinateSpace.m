@@ -4,6 +4,8 @@
 static UIView *ViewOf(id<UICoordinateSpace> s) { return [(id)s isKindOfClass:UIView.class] ? (UIView *)s : nil; }
 static CGRect Convert(CGRect r, UIView *from, UIView *to) {
   if (from == to) return r;
+  // Swift picks these methods over convertRect:toView: for two plain views, also for ones that aren't in a window yet.
+  if (from && to && from.window == to.window) return [from convertRect:r toView:to];
   if (from) r = UIAccessibilityConvertFrameToScreenCoordinates(r, from);
   if (!to) return r;
   UIWindow *w = [to isKindOfClass:UIWindow.class] ? (UIWindow *)to : to.window;

@@ -30,6 +30,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
 }
 SIM_FOCUS(@[])
 + (Class)layerClass { return [CALayer class]; }
+- (void)setOpaque:(BOOL)o { _opaque = o; _layer.opaque = o; }
 - (instancetype)init { return [self initWithFrame:CGRectZero]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super init])) {

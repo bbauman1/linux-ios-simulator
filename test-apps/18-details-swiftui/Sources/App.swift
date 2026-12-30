@@ -26,6 +26,8 @@ import SwiftUI
             case "styles": StylesPage()
             case "tables": TablesPage()
             case "wrap-short": WrapShortPage()
+            case "edges": EdgesPage()
+            case "grids": GridsPage()
             default: WrapPage()
             }
         }
@@ -417,5 +419,66 @@ struct OrderPage: View {
             Spacer()
         }
         .padding(.horizontal)
+    }
+}
+
+// MARK: Room around scenes, shapes of containers, and titles in the accent color
+
+struct EdgesPage: View {
+    private func box(_ name: String, _ color: Color) -> some View { color.opacity(0.4).frame(height: 24).accessibilityElement().accessibilityLabel(name) }
+    var body: some View {
+        VStack(spacing: 10) {
+            box("scene", .red).scenePadding(.horizontal)
+            box("scene minimum", .orange).scenePadding(.minimum, edges: .horizontal)
+            box("scene vertical", .green).scenePadding(.vertical).background(.gray.opacity(0.2))
+            box("padding", .blue).padding(.horizontal)
+            box("safe area", .purple).safeAreaPadding(.horizontal)
+            HStack {
+                Button("Accent") {}.buttonStyle(.borderedProminent).foregroundColor(.accentColor).tint(.white)
+                Button("Green") {}.buttonStyle(.borderedProminent).foregroundStyle(.green).tint(.black)
+                Button("Bordered") {}.buttonStyle(.bordered).foregroundStyle(.green).tint(.red)
+            }
+            .padding(8).background(.gray)
+            HStack(spacing: 12) {
+                VStack { Text("Plain").padding(20) }.frame(width: 110, height: 90).background()
+                VStack { Text("Clip").frame(width: 90, height: 70).background(.yellow).clipShape(ContainerRelativeShape()) }.frame(width: 110, height: 90).background(.white, in: ContainerRelativeShape())
+                VStack { Text("In").frame(width: 60, height: 40).background(.mint, in: .containerRelative) }.frame(width: 110, height: 90).background(.background)
+            }
+            .padding(8).background(.gray).containerShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            HStack(spacing: 20) {
+                ForEach(["person.badge.plus", "person.badge.minus", "folder.badge.plus", "wifi.exclamationmark", "bell.badge.fill", "checkmark.square.fill"], id: \.self) { Image(systemName: $0).symbolRenderingMode(.multicolor) }
+            }
+            .font(.title)
+            Rectangle().fill(Gradient(colors: [.orange, .pink])).frame(height: 30)
+            Gauge(value: 0.6) { Text("Supply") }.tint(Gradient(colors: [.cyan, .blue])).padding(.horizontal)
+        }
+    }
+}
+
+// MARK: Columns of grids that don't fit, and backgrounds in a container
+
+struct GridsPage: View {
+    private func grid(_ name: String, _ width: CGFloat, _ items: [GridItem]) -> some View {
+        LazyVGrid(columns: items) { ForEach(0..<items.count * 4, id: \.self) { i in Color.blue.opacity(0.4).frame(height: 14).overlay { Text("\(i)").font(.caption2) }.accessibilityElement().accessibilityLabel("\(name) \(i)") } }
+            .frame(width: width).border(.red)
+    }
+    var body: some View {
+        VStack(spacing: 10) {
+            grid("too wide", 300, [.init(.adaptive(minimum: 400))])
+            grid("with a limit", 300, [.init(.adaptive(minimum: 80, maximum: 90))])
+            grid("two", 300, [.init(.adaptive(minimum: 60)), .init(.adaptive(minimum: 100))])
+            grid("fixed and adaptive", 300, [.init(.fixed(100)), .init(.adaptive(minimum: 50))])
+            grid("flexible too wide", 300, [.init(.flexible(minimum: 200)), .init(.flexible(minimum: 200))])
+            HStack {
+                Text("Name").padding(8).background().padding(8).frame(width: 110, height: 70, alignment: .topLeading).background(.orange).containerShape(.rect(cornerRadius: 20))
+                Text("Style").frame(width: 90, height: 70).background(.fill.tertiary).containerShape(.circle)
+                Text("View").frame(width: 90, height: 70).background { Color.green }.containerShape(.rect(cornerRadius: 20))
+            }
+            HStack {
+                Text("Over").frame(width: 90, height: 50).overlay(.red.opacity(0.3)).containerShape(.rect(cornerRadius: 20))
+                Text("Fill").frame(width: 90, height: 50).background(Color.yellow).containerShape(.rect(cornerRadius: 20))
+                Text("Bar").frame(width: 90, height: 50).background(.regularMaterial).containerShape(.capsule)
+            }
+        }
     }
 }

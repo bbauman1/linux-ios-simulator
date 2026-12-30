@@ -4,31 +4,24 @@ import Foundation
 import UIKit
 // SwiftUI values made from UIKit ones, and the other way round.
 
-/// SwiftUI looks up named colors when it draws, with the appearance at that moment. UIKit's dynamic colors pass through there
-/// under a name that spells out both of their values.
-enum DynamicColor {
-    static let prefix = "_UIColor:"
+/// SwiftUI looks up the app's named colors when it draws, with the appearance at that moment.
+enum NamedColors {
     static let install: Void = {
-        SwiftUI.Color.lookUp = { name, isDark in
-            name.hasPrefix(prefix) ? parse(name, isDark) : MainActor.assumeIsolated { Shared.drawing(isDark: isDark).assets.color(name, isDark: isDark) }
-        }
+        SwiftUI.Color.lookUp = { name, isDark in MainActor.assumeIsolated { Shared.drawing(isDark: isDark).assets.color(name, isDark: isDark) } }
     }()
-    static func parse(_ name: String, _ isDark: Bool) -> SwiftUI.Color.Resolved? {
-        let v = name.dropFirst(prefix.count).split(separator: ",").compactMap { Float($0) }, i = isDark ? 4 : 0
-        return v.count == 8 ? .init(red: v[i], green: v[i + 1], blue: v[i + 2], opacity: v[i + 3]) : nil
-    }
-    static func parts(_ c: UIColor, _ style: UIUserInterfaceStyle) -> [Double] {
-        var (r, g, b, a) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
-        c.resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).getRed(&r, green: &g, blue: &b, alpha: &a)
-        return [r, g, b, a].map { Double($0) }
-    }
 }
 extension SwiftUI.Color {
+    /// UIKit's dynamic colors keep their values for light and dark screens and for sheets on dark ones.
     public init(uiColor color: UIColor) {
-        let light = DynamicColor.parts(color, .light), dark = DynamicColor.parts(color, .dark)
-        if light == dark { self.init(red: light[0], green: light[1], blue: light[2], opacity: light[3]); return }
-        _ = DynamicColor.install
-        self.init(DynamicColor.prefix + (light + dark).map { String(Float($0)) }.joined(separator: ","))
+        func value(_ style: UIUserInterfaceStyle, _ level: UIUserInterfaceLevel) -> Resolved {
+            var (r, g, b, a) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+            let traits = UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceStyle: style), UITraitCollection(userInterfaceLevel: level)])
+            color.resolvedColor(with: traits).getRed(&r, green: &g, blue: &b, alpha: &a)
+            return Resolved(red: Float(r), green: Float(g), blue: Float(b), opacity: Float(a))
+        }
+        let light = value(.light, .base), dark = value(.dark, .base), raised = value(.dark, .elevated)
+        if light == dark, light == raised { self.init(red: Double(light.red), green: Double(light.green), blue: Double(light.blue), opacity: Double(light.opacity)) }
+        else { self.init(light: light, dark: dark, elevated: raised) }
     }
     // As with Xcode, `Color(.label)` means the app's own color of that name if there is one.
     @_disfavoredOverload public init(_ color: UIColor) { self.init(uiColor: color) }
