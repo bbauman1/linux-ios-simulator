@@ -111,6 +111,13 @@
    "sha": "9154e6fe73f50312590daac21d587f93e6a06e68",
    "title": "Draw the shadows of menus, banners and popovers again",
    "since": 1798649630.095895
+  },
+  {
+   "pr": 462,
+   "branch": "ipad/ios27",
+   "sha": "ad8a33fe2c0edd1984ac5aa736b8af340f04ab34",
+   "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
+   "since": 1798649677.9050047
   }
  ],
  "refused": {
