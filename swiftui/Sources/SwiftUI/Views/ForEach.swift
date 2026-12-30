@@ -250,7 +250,7 @@ final class ScreenItem: UnaryItem {
     }
 }
 extension View {
-    func screen(isCovered: Bool, by parts: [TransitionPart], resetsAnimation: Bool = true) -> some View { modifyItems { ScreenItem($0, id: $1, env: $2, covered: isCovered ? parts : nil, resetsAnimation: resetsAnimation) } }
+    func screen(isCovered: Bool, by parts: [TransitionPart], resetsAnimation: Bool = true) -> some View { ShownScreens(content: Single(content: self)) { isCovered ? nil : 0 }.modifyItems { ScreenItem($0, id: $1, env: $2, covered: isCovered ? parts : nil, resetsAnimation: resetsAnimation) } }
     func culled(_ isCulled: Bool) -> some View { modifyItems { isCulled ? CulledItem($0, id: $1, env: $2) : $0 } }
 }
 

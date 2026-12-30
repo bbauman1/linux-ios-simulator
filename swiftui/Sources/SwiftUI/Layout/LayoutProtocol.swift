@@ -2,11 +2,12 @@ import Foundation
 
 public struct ViewSpacing: Sendable {
     var isFlexibleGap = false
+    var spacerEdges: Edge.Set = []
     var textLeading: CGFloat?
     public static let zero = ViewSpacing()
     public init() {}
     public func distance(to next: ViewSpacing, along axis: Axis) -> CGFloat {
-        if isFlexibleGap || next.isFlexibleGap { return 0 }
+        if isFlexibleGap || next.isFlexibleGap || spacerEdges.contains(axis == .horizontal ? .trailing : .bottom) || next.spacerEdges.contains(axis == .horizontal ? .leading : .top) { return 0 }
         if axis == .vertical, textLeading != nil, let leading = next.textLeading { return (leading * 3 - 0.001).rounded(.up) / 3 }
         return 8
     }
@@ -28,6 +29,7 @@ public struct LayoutSubview: Equatable {
     public var spacing: ViewSpacing {
         var spacing = ViewSpacing()
         spacing.isFlexibleGap = MainActor.assumeIsolated { item.traits.isSpacer }
+        spacing.spacerEdges = MainActor.assumeIsolated { item.traits.spacerEdges }
         spacing.textLeading = MainActor.assumeIsolated { item.traits.textLeading }
         return spacing
     }
@@ -157,6 +159,13 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
                                   layoutDirection: env.layoutDirection)
         cache = layout.makeCache(subviews: subviews)
         super.init(id: id)
+        if let first = items.first, let last = items.last {
+            let ends: (Edge.Set, Edge.Set)? = layout is HStackLayout ? (.leading, .trailing) : layout is VStackLayout ? (.top, .bottom) : nil
+            if let ends {
+                if first.traits.isSpacer || first.traits.spacerEdges.contains(ends.0) { traits.spacerEdges.formUnion(ends.0) }
+                if last.traits.isSpacer || last.traits.spacerEdges.contains(ends.1) { traits.spacerEdges.formUnion(ends.1) }
+            }
+        }
     }
 
     /// The version of the rows inside that the caches are for.

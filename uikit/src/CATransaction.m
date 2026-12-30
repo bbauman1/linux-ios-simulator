@@ -41,9 +41,9 @@ NSString *const kCATransactionAnimationDuration = @"animationDuration", *const k
 @end
 
 // The first is the implicit transaction, which lasts until the end of the frame.
-static NSMutableArray<SIMTransaction *> *gTransactions;
+#define gTransactions SIMThreadStack(SIMStackTransactions)
 static SIMTransaction *Top(void) {
-  if (!gTransactions.count) gTransactions = [NSMutableArray arrayWithObject:[SIMTransaction new]];
+  if (!gTransactions.count) [gTransactions addObject:[SIMTransaction new]];
   return gTransactions.lastObject;
 }
 static void Close(SIMTransaction *t) {

@@ -71,8 +71,40 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithAcceptableTypeIdentifiers:(NSArray<NSString *> *)acceptableTypeIdentifiers;
 - (void)addAcceptableTypeIdentifiers:(NSArray<NSString *> *)acceptableTypeIdentifiers;
 @end
+@protocol UIPasteConfigurationSupporting <NSObject>
+@property(nullable, nonatomic, copy) UIPasteConfiguration *pasteConfiguration;
+@optional
+- (void)pasteItemProviders:(NSArray *)itemProviders;
+- (BOOL)canPasteItemProviders:(NSArray *)itemProviders;
+@end
 @interface UIResponder (UIPasteConfigurationSupporting)
 @property(nullable, nonatomic, copy) UIPasteConfiguration *pasteConfiguration;
+@end
+
+/// What a text view of an app's own is asked when something is pasted. Our text views paste plain and styled text themselves and don't ask yet.
+@protocol UITextPasteDelegate, UITextPasteItem;
+@protocol UITextPasteConfigurationSupporting <UIPasteConfigurationSupporting>
+@property(nullable, nonatomic, weak) id<UITextPasteDelegate> pasteDelegate;
+@end
+@protocol UITextPasteItem <NSObject>
+@property(nonatomic, readonly) id itemProvider NS_SWIFT_NAME(simProvider);
+@property(nullable, nonatomic, readonly) id localObject;
+@property(nonatomic, readonly) NSDictionary<NSAttributedStringKey, id> *defaultAttributes;
+- (void)setStringResult:(NSString *)string;
+- (void)setAttributedStringResult:(NSAttributedString *)string;
+- (void)setAttachmentResult:(NSTextAttachment *)textAttachment;
+- (void)setNoResult;
+- (void)setDefaultResult;
+@end
+@protocol UITextPasteDelegate <NSObject>
+@optional
+- (void)textPasteConfigurationSupporting:(id<UITextPasteConfigurationSupporting>)supporting transformPasteItem:(id<UITextPasteItem>)item;
+@end
+
+/// There is no dictation, so no phrases arrive.
+@interface UIDictationPhrase : NSObject
+@property(nonatomic, readonly) NSString *text;
+@property(nullable, nonatomic, readonly) NSArray<NSString *> *alternativeInterpretations;
 @end
 
 /// An input controller's view takes the keyboard's place.

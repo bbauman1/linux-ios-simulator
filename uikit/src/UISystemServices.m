@@ -107,6 +107,10 @@
 @end
 
 #pragma mark Paste
+@implementation UIDictationPhrase
+@end
+@implementation UIConversationContext
+@end
 @implementation UIPasteConfiguration
 - (instancetype)init { return [self initWithAcceptableTypeIdentifiers:@[]]; }
 - (instancetype)initWithAcceptableTypeIdentifiers:(NSArray *)a { if ((self = [super init])) _acceptableTypeIdentifiers = [a copy]; return self; }

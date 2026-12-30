@@ -111,38 +111,143 @@ public struct MKMapRect: Hashable, Sendable {
   }
 }
 
-/// How a part of the world fills a view.
-@_spi(SwiftUI) public struct Projection {
-  public var rect: MKMapRect  // what is visible
-  public var size: CGSize
+/// How a part of the world fills a view: what is in the middle, how large it is, and how the map is turned and tilted.
+@_spi(SwiftUI) public struct Projection: Hashable, Sendable {
+  public var size: CGSize, center: MKMapPoint
+  /// Map points for each point, in the middle.
+  public var scale: Double
+  /// The direction that is up, in degrees, and how far the map leans back.
+  public private(set) var heading: Double, pitch: Double
+  /// How far the eye is from the middle, in points.
+  public var eye: Double
+  private var turn = SIMD2(1.0, 0.0), lean = SIMD2(1.0, 0.0)  // cosine and sine
+  /// The distance of a camera, for a height of 1. Apple's camera sees 30 degrees from top to bottom.
+  public static let distance = 1.866
 
   /// Shows all of `wanted`, in the middle.
-  public init(_ wanted: MKMapRect, in size: CGSize) {
-    self.size = size
-    guard size.width > 0, size.height > 0, !wanted.isNull else { rect = wanted; return }
-    var scale = max(max(wanted.width, 1) / size.width, max(wanted.height, 1) / size.height)  // map points for each point
-    scale = min(scale, MKMapSize.world.width / max(size.width, size.height) * 1.5)
-    rect = .init(x: wanted.midX - size.width * scale / 2, y: wanted.midY - size.height * scale / 2, width: size.width * scale, height: size.height * scale)
+  public init(_ wanted: MKMapRect, in size: CGSize, heading: Double = 0, pitch: Double = 0) {
+    var scale = 1.0
+    if size.width > 0, size.height > 0, !wanted.isNull {
+      scale = max(max(wanted.width, 1) / size.width, max(wanted.height, 1) / size.height)
+      scale = min(scale, MKMapSize.world.width / max(size.width, size.height) * 1.5)
+    }
+    self.init(center: wanted.isNull ? MKMapPoint(x: MKMapSize.world.width / 2, y: MKMapSize.world.height / 2) : .init(x: wanted.midX, y: wanted.midY), scale: scale, size: size, heading: heading, pitch: pitch)
   }
-  public var scale: Double { rect.width / max(size.width, 1) }
-  public func point(_ coordinate: CLLocationCoordinate2D) -> CGPoint { point(MKMapPoint(coordinate)) }
-  public func point(_ p: MKMapPoint) -> CGPoint { .init(x: (p.x - rect.minX) / scale, y: (p.y - rect.minY) / scale) }
-  public func coordinate(_ p: CGPoint) -> CLLocationCoordinate2D { MKMapPoint(x: rect.minX + p.x * scale, y: rect.minY + p.y * scale).coordinate }
-  public func moved(by offset: CGSize) -> MKMapRect { rect.offsetBy(dx: -offset.width * scale, dy: -offset.height * scale) }
-  public func zoomed(by factor: Double, at p: CGPoint) -> MKMapRect {
-    let fixed = MKMapPoint(x: rect.minX + p.x * scale, y: rect.minY + p.y * scale)
-    return .init(x: fixed.x - (fixed.x - rect.minX) / factor, y: fixed.y - (fixed.y - rect.minY) / factor, width: rect.width / factor, height: rect.height / factor)
+  public init(center: MKMapPoint, scale: Double, size: CGSize, heading: Double = 0, pitch: Double = 0) {
+    self.center = center; self.size = size; self.scale = min(max(scale, 0.05), 4_000_000)
+    self.heading = heading; self.pitch = pitch; eye = size.height * Self.distance
+    set(heading: heading, pitch: pitch)
+  }
+  /// Seen from a camera, `meters` away.
+  public init(lookingAt place: CLLocationCoordinate2D, from meters: Double, in size: CGSize, heading: Double = 0, pitch: Double = 0) {
+    self.init(center: .init(place), scale: meters / Self.distance / max(size.height, 1) / MKMetersPerMapPointAtLatitude(min(max(place.latitude, -85), 85)), size: size, heading: heading, pitch: pitch)
+  }
+  public mutating func set(heading: Double, pitch: Double) {
+    self.heading = heading - (heading / 360).rounded(.down) * 360; self.pitch = min(max(pitch, 0), 70)
+    turn = SIMD2(cos(self.heading * .pi / 180), sin(self.heading * .pi / 180)); lean = SIMD2(cos(self.pitch * .pi / 180), sin(self.pitch * .pi / 180))
+    if self.heading == 0 { turn = SIMD2(1, 0) }
+  }
+  public var meters: Double { scale * size.height * Self.distance * MKMetersPerMapPointAtLatitude(center.coordinate.latitude) }
+  /// As the levels of map servers count, whose world at level 0 is 512 points wide.
+  public var zoom: Double { log2(MKMapSize.world.width / scale / 512) }
+  /// What shows, around the middle of the view.
+  public var region: MKCoordinateRegion { var region = MKCoordinateRegion(bounds); region.center = center.coordinate; return region }
+  /// What shows when the map isn't turned.
+  public var rect: MKMapRect { .init(x: center.x - size.width * scale / 2, y: center.y - size.height * scale / 2, width: size.width * scale, height: size.height * scale) }
+  /// The box around what shows.
+  public var bounds: MKMapRect {
+    if heading == 0, pitch == 0 { return rect }
+    return [CGPoint.zero, CGPoint(x: size.width, y: 0), CGPoint(x: 0, y: size.height), CGPoint(x: size.width, y: size.height)].map(mapPoint).reduce(MKMapRect.null) { $0.union(.init(origin: $1, size: .init())) }
   }
 
-  /// There are no map pictures, so the map shows lines of latitude and longitude, at a round distance.
+  public func point(_ coordinate: CLLocationCoordinate2D) -> CGPoint {
+    // The copy of the place that is nearest, where the world begins again
+    var p = MKMapPoint(coordinate)
+    let world = MKMapSize.world.width
+    if p.x - center.x > world / 2 { p.x -= world } else if p.x - center.x < -world / 2 { p.x += world }
+    return point(p)
+  }
+  public func point(_ p: MKMapPoint) -> CGPoint { onScreen(flat(p)) }
+  /// Points from the middle, before the map leans back.
+  public func flat(_ p: MKMapPoint) -> SIMD2<Double> {
+    let dx = (p.x - center.x) / scale, dy = (p.y - center.y) / scale
+    return SIMD2(dx * turn.x + dy * turn.y, dy * turn.x - dx * turn.y)
+  }
+  public func onScreen(_ p: SIMD2<Double>) -> CGPoint {
+    if pitch == 0 { return CGPoint(x: size.width / 2 + p.x, y: size.height / 2 + p.y) }
+    let near = eye / max(eye - p.y * lean.y, eye * 0.05)
+    return CGPoint(x: size.width / 2 + p.x * near, y: size.height / 2 + p.y * lean.x * near)
+  }
+  /// The same, for something above the ground. Heights are in points.
+  func onScreen(_ p: SIMD2<Double>, height: Double) -> CGPoint {
+    let near = eye / max(eye - p.y * lean.y - height * lean.x, eye * 0.05)
+    return CGPoint(x: size.width / 2 + p.x * near, y: size.height / 2 + (p.y * lean.x - height * lean.y) * near)
+  }
+  /// How much larger things look at a point than in the middle.
+  func magnification(_ p: SIMD2<Double>) -> Double { pitch == 0 ? 1 : eye / max(eye - p.y * lean.y, eye * 0.05) }
+  /// Everything below this, in flat points, is too close to the eye or behind it.
+  var nearest: Double { pitch == 0 ? .infinity : eye * 0.6 }
+  public func mapPoint(_ p: CGPoint) -> MKMapPoint {
+    var x = p.x - size.width / 2, y = p.y - size.height / 2
+    if pitch != 0 { y = y * eye / max(eye * lean.x + y * lean.y, eye * 0.1); x *= (eye - y * lean.y) / eye }
+    return .init(x: center.x + (x * turn.x - y * turn.y) * scale, y: center.y + (x * turn.y + y * turn.x) * scale)
+  }
+  public func coordinate(_ p: CGPoint) -> CLLocationCoordinate2D {
+    var place = mapPoint(p).coordinate
+    if place.longitude > 180 { place.longitude -= 360 } else if place.longitude < -180 { place.longitude += 360 }
+    return place
+  }
+
+  /// The rectangle around a region whose middle is the region's own. North of it, the same degrees take up more of the map than south of it.
+  public static func rect(around region: MKCoordinateRegion) -> MKMapRect {
+    let rect = region.mapRect, y = MKMapPoint(region.center).y, half = max(y - rect.minY, rect.maxY - y)
+    return .init(x: rect.minX, y: y - half, width: rect.width, height: 2 * half)
+  }
+  /// Shows all of a rectangle in the part of the view that is left free at the edges.
+  public static func fitting(_ rect: MKMapRect, in size: CGSize, top: Double, left: Double, bottom: Double, right: Double) -> Projection {
+    var new = Projection(rect, in: CGSize(width: max(1, size.width - left - right), height: max(1, size.height - top - bottom)))
+    new = Projection(center: new.center, scale: new.scale, size: size)
+    return new.inside(top: top, left: left, bottom: bottom, right: right)
+  }
+  /// What was in the middle goes to the middle of the part that is left free.
+  public func inside(top: Double, left: Double, bottom: Double, right: Double) -> Projection {
+    top == bottom && left == right ? self : holding(center, at: CGPoint(x: (size.width + left - right) / 2, y: (size.height + top - bottom) / 2))
+  }
+  /// Moved, so that what was at one point is at another.
+  public func dragged(from a: CGPoint, to b: CGPoint) -> Projection { holding(mapPoint(a), at: b) }
+  public func holding(_ place: MKMapPoint, at p: CGPoint) -> Projection {
+    var new = self
+    let there = mapPoint(p)
+    new.center.x += place.x - there.x
+    new.center.y = min(max(new.center.y + place.y - there.y, 0), MKMapSize.world.height)
+    // The world goes around.
+    if new.center.x < 0 { new.center.x += MKMapSize.world.width } else if new.center.x > MKMapSize.world.width { new.center.x -= MKMapSize.world.width }
+    return new
+  }
+  /// Larger by a factor, and turned, around a point of the view.
+  public func zoomed(by factor: Double, turnedBy degrees: Double = 0, at p: CGPoint) -> Projection {
+    let fixed = mapPoint(p)
+    var new = self
+    new.scale = min(max(scale / factor, 0.15), MKMapSize.world.width / max(size.width, size.height, 1) * 1.5)
+    if degrees != 0 { new.set(heading: heading + degrees, pitch: pitch) }
+    return new.holding(fixed, at: p)
+  }
+  /// What a picture that was made for another projection has to go through to fit this one. Exact when neither leans back.
+  public func transform(from old: Projection) -> CGAffineTransform {
+    let c = point(old.center), k = old.scale / scale
+    // Around the middle of the view
+    return CGAffineTransform(translationX: c.x - size.width / 2, y: c.y - size.height / 2).rotated(by: (old.heading - heading) * .pi / 180).scaledBy(x: k, y: k)
+  }
+
+  /// Where nothing is known in detail, the map shows lines of latitude and longitude, at a round distance.
   public func grid() -> (vertical: [CGFloat], horizontal: [CGFloat]) {
-    guard size.width > 0, size.height > 0, rect.width > 0, rect.width.isFinite else { return ([], []) }
+    guard size.width > 0, size.height > 0, scale.isFinite, heading == 0, pitch == 0 else { return ([], []) }
     let across = rect.width / MKMapSize.world.width * 360
     let step = [30, 10, 5, 2, 1].first { across / $0 >= 4 } ?? pow(10, (log10(across / 4)).rounded(.down))
-    let west = MKMapPoint(x: rect.minX, y: rect.midY).coordinate.longitude, north = coordinate(.zero).latitude
-    let south = coordinate(.init(x: 0, y: size.height)).latitude
+    let west = MKMapPoint(x: rect.minX, y: rect.midY).coordinate.longitude, north = mapPoint(.zero).coordinate.latitude
+    let south = mapPoint(.init(x: 0, y: size.height)).coordinate.latitude
     let columns = stride(from: (west / step).rounded(.up), through: ((west + across) / step).rounded(.down), by: 1).prefix(200)
     let rows = stride(from: (south / step).rounded(.up), through: (north / step).rounded(.down), by: 1).prefix(200)
-    return (columns.map { point(.init(latitude: 0, longitude: $0 * step)).x }, rows.map { point(.init(latitude: $0 * step, longitude: 0)).y })
+    return (columns.map { point(MKMapPoint(.init(latitude: 0, longitude: $0 * step))).x }, rows.map { point(MKMapPoint(.init(latitude: $0 * step, longitude: 0))).y })
   }
 }

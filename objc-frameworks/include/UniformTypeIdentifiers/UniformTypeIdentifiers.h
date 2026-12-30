@@ -17,6 +17,8 @@ FOUNDATION_EXPORT UTType *SIM_UT_CONST UTTypeData __attribute__((swift_name("UTT
 FOUNDATION_EXPORT UTType *SIM_UT_CONST UTTypeImage __attribute__((swift_name("UTType.image")));
 FOUNDATION_EXPORT UTType *SIM_UT_CONST UTTypeJPEG __attribute__((swift_name("UTType.jpeg")));
 FOUNDATION_EXPORT UTType *SIM_UT_CONST UTTypePNG __attribute__((swift_name("UTType.png")));
+FOUNDATION_EXPORT UTType *SIM_UT_CONST UTTypeRTF __attribute__((swift_name("UTType.rtf")));
+FOUNDATION_EXPORT UTType *SIM_UT_CONST UTTypeFlatRTFD __attribute__((swift_name("UTType.flatRTFD")));
 FOUNDATION_EXPORT UTType *SIM_UT_CONST UTTypeGIF __attribute__((swift_name("UTType.gif")));
 FOUNDATION_EXPORT UTType *SIM_UT_CONST UTTypeHEIC __attribute__((swift_name("UTType.heic")));
 FOUNDATION_EXPORT UTType *SIM_UT_CONST UTTypeHEIF __attribute__((swift_name("UTType.heif")));
