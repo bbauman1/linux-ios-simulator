@@ -22,6 +22,8 @@ nonisolated(unsafe) private var _withRole: Set<_P> = []
     v.frame = frame
     if v.safeAreaInsets != before { so_safe_area_changed(v._o) }
 }
+/// For a view that has another safe area now.
+@MainActor public func _simSafeAreaChanged(_ v: UIView) { so_safe_area_changed(v._o) }
 private final class _Dismisser { let run: () -> Bool; init(_ run: @escaping () -> Bool) { self.run = run } }
 /// Asked when `c`, or a view controller inside it, is to be dismissed and UIKit has not presented anything from it.
 @MainActor public func _simDismissOutside(_ c: UIViewController, _ run: @escaping () -> Bool) {

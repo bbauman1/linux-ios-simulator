@@ -7553,6 +7553,16 @@ static void TestPlainColumns(void) {
   CHECK(n.topViewController == list && list.view.window);
   FreshRoot();
 }
+@interface LateView : UIView @end
+@implementation LateView
+- (void)layoutSubviews { self.subviews[0].frame = self.bounds; }
+@end
+// A view that was never on screen is laid out before its layer is drawn into a picture.
+static void TestDrawnUnseen(void) {
+  LateView *v = [[LateView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)]; UIView *in = [UIView new]; in.backgroundColor = UIColor.redColor; [v addSubview:in];
+  (void)[[[UIGraphicsImageRenderer alloc] initWithSize:v.bounds.size] imageWithActions:^(UIGraphicsImageRendererContext *c) { [v.layer renderInContext:c.CGContext]; }];
+  CHECK(CGRectEqualToRect(in.frame, v.bounds));
+}
 static void TestBundles(NSString *dir) {
   NSString *folder = [dir stringByAppendingPathComponent:@"Some.bundle"], *language = [folder stringByAppendingPathComponent:@"en.lproj"];
   [NSFileManager.defaultManager createDirectoryAtPath:language withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -8149,7 +8159,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestBundles(dir); TestPlainColumns();
+    TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);

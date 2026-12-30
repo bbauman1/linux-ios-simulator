@@ -303,7 +303,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .background(Color.systemBackground.opacity(1 - sheetFloat))
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = DismissAction(action: pop) } }
-        .environment(\.isPresented, previous != nil)
+        .transformEnvironment(\.isPresented) { if previous != nil { $0 = true } }  // a stack in a sheet stays presented
         .environment(\.previousBar, previous.map(store.bar(for:)))
     }
     /// On iOS 27.2 the search field is at the bottom of the screen, unless there is a tab bar or the app asks for the top.

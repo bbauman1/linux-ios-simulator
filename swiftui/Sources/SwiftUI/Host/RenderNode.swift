@@ -139,6 +139,8 @@ struct DrawingStep {
     /// Nothing inside takes touches outside of this.
     var touchArea: CGRect?
     public var interaction: Interaction?
+    /// How far bars and cutouts reach over the view. Only from `_tellingCoveredEdges`.
+    public var coveredEdges: EdgeInsets?
     /// Isn't drawn, and still has accessibility elements.
     var standsForAnother = false
     /// A key that taps the first button inside.

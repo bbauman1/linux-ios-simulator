@@ -63,6 +63,8 @@ protocol _SIMActing: UIView { func _acted() }
   v.frame = frame
   if v.safeAreaInsets != before { _ = v.perform(Selector("simSafeAreaChanged")) }
 }
+/// For a view that has another safe area now.
+@MainActor func _simSafeAreaChanged(_ v: UIView) { _ = v.perform(Selector("simSafeAreaChanged")) }
 /// Asked when `c`, or a view controller inside it, is to be dismissed and UIKit has not presented anything from it.
 @MainActor func _simDismissOutside(_ c: UIViewController, _ run: @escaping () -> Bool) {
   let block: @convention(block) () -> Bool = run
