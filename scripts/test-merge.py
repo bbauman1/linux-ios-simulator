@@ -52,6 +52,23 @@ def last_suspect():
     assert (kind, [e["pr"] for e in chosen]) == ("train", [9]), (kind, chosen)
     assert not m.pointless(queue, run("a", 9)) and m.pointless(queue, run("b", 9, 10)), "the last suspect must be tested, and nothing longer with it"
 
+def lists():
+    """What merge-lists.py joins, and what it leaves as a conflict."""
+    def merge(base, ours, theirs):
+        with tempfile.TemporaryDirectory() as folder:
+            files = [pathlib.Path(folder) / name for name in ("base", "ours", "theirs")]
+            for file, text in zip(files, (base, ours, theirs)): file.write_bytes(text.encode())
+            status = subprocess.run([sys.executable, "-I", HERE / "merge-lists.py", *files]).returncode
+            return status, files[1].read_bytes().decode()
+    for end in ("\n", "\r\n"):
+        lines = lambda *all: end.join(all) + end
+        assert merge(lines("| a | b c d |"), lines("| x | b c d |"), lines("| a | b c y |")) == (0, lines("| x | b c y |"))
+        assert merge(lines("T", ""), lines("T", "", "- one"), lines("T", "", "- two")) == (0, lines("T", "", "- one", "- two"))
+        for case in ((lines("hello"), lines("ours"), lines("theirs")), (lines("| a |"), lines("| b |"), lines("| c |")),
+                     (lines("```", "x", "```"), lines("```", "x", "- (int)v;", "```"), lines("```", "x", "- (id)v;", "```"))):
+            status, text = merge(*case)
+            assert status == 1 and "<<<<<<<" in text, (case, status, text)
+
 def main(few):
     count = 14
     with tempfile.TemporaryDirectory() as folder:
@@ -97,5 +114,5 @@ def main(few):
 
 if sys.argv[1:2] == ["machine"]: machine(pathlib.Path(sys.argv[2]), int(sys.argv[3]), len(sys.argv) > 4)
 else:
-    last_suspect()
+    last_suspect(); lists()
     for few in (False, True): main(few)
