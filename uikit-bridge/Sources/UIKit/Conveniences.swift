@@ -10,7 +10,6 @@ extension UIAction {
         if state != .off { self.state = state }
     }
 }
-extension UITabBarItem { public typealias SystemItem = UITabBar.SystemItem }
 extension UIBarButtonItem {
     public convenience init(systemItem: SystemItem, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
         self.init(barButtonSystemItem: systemItem, menu: menu)
@@ -92,10 +91,9 @@ extension UIInterfaceOrientation {
     public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
     public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
 }
-extension UITextInput {
-    /// Apple's protocol doesn't ask for it, so code may treat it as optional.
-    @_disfavoredOverload public var textInputView: UIView? { let view: UIView = textInputView; return view }
-}
+/// Apple's text input protocol doesn't ask for `textInputView`, so code writes `input.textInputView?.`. The rewriter makes that `_optional(input.textInputView)?.`
+public func _optional<T>(_ value: T) -> T? { value }
+public func _optional<T>(_ value: T?) -> T? { value }
 extension UIDevice { public typealias BatteryState = UIDeviceBatteryState }
 extension UIDeviceOrientation {
     public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }

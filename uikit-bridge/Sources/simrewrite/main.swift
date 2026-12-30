@@ -449,6 +449,9 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
         if let inner = n.expression.as(OptionalChainingExprSyntax.self), isDelegatesWindow(inner.expression) { edits.append((range(n.questionMark), "")) }
+        if let member = n.expression.as(MemberAccessExprSyntax.self), member.base != nil, member.declName.baseName.text == "textInputView" {
+            let start = range(n.expression).lowerBound; edits.append((start..<start, "_optional(")); edits.append((range(n.questionMark), ")?"))
+        }
         return .visitChildren
     }
     override func visit(_ n: ForceUnwrapExprSyntax) -> SyntaxVisitorContinueKind {
