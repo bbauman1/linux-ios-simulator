@@ -1,27 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 342,
-   "branch": "uikit-bridge/media",
-   "sha": "fb372a0386dfbc81b0f6029ff66c0aae0e04c53a",
-   "title": "Follow the simulated iOS in version checks, and fix sheets with their own background",
-   "since": 1798622958.9838228
-  },
-  {
-   "pr": 343,
-   "branch": "swiftui/merge",
-   "sha": "70341d79dd879503da9f092d32d3fe3fdcd0ee8f",
-   "title": "Build only the visible part of sideways lazy rows, and match wide chart labels",
-   "since": 1798622970.7118592
-  },
-  {
-   "pr": 345,
-   "branch": "glass/speed",
-   "sha": "d512edc42feb6214444074cace1f08a9181918ec",
-   "title": "Soft bar edges in one pass, and a lens closer to Apple's",
-   "since": 1798623070.589151
-  },
-  {
    "pr": 318,
    "branch": "frameworks/system-modules",
    "sha": "3bf558849faa3b2078fcb27d39262a136d2ea180",
@@ -29,32 +8,11 @@
    "since": 1798623369.334159
   },
   {
-   "pr": 347,
-   "branch": "metal/surfaces",
-   "sha": "3d308beea2bb3f47d08cf5b38d45b646e0e9d45c",
-   "title": "Share picture memory between Metal and Core Video, and fix Core Image kernels that run Metal",
-   "since": 1798623408.7594998
-  },
-  {
-   "pr": 348,
-   "branch": "viewer/scroll-rtl",
-   "sha": "8a02d8a4241a42d9d0bf7205be53248f562ab157",
-   "title": "Scroll to items in sideways rows of right-to-left languages",
-   "since": 1798623759.0134835
-  },
-  {
    "pr": 349,
    "branch": "telegram/blur-emitters",
    "sha": "ccde955da7c37962d977a8e0d317d9707b46bf7a",
    "title": "Add variable blurs, emitter behaviors and iOS font names, and convert Display P3 pictures faster",
    "since": 1798623815.4352522
-  },
-  {
-   "pr": 350,
-   "branch": "mapkit/imagery",
-   "sha": "3f98126e657c08c5ae3106e098ec69bf0e2c6199",
-   "title": "Satellite pictures and faster maps in MapKit",
-   "since": 1798623883.2740464
   },
   {
    "pr": 352,
@@ -93,20 +51,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "f094e2dd",
-  "prs": [
-   342,
-   343,
-   345,
-   318,
-   347,
-   348,
-   349,
-   350
-  ],
-  "since": 1798626056.2619548,
-  "beat": 1798626522.3492742
- },
+ "test": null,
  "limit": null
 }
