@@ -435,6 +435,12 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
 - (void)setSelectedDates:(NSArray *)d animated:(BOOL)a { self.selectedDates = d; }
 @end
 
+@implementation UICalendarSelectionWeekOfYear
+- (instancetype)initWithDelegate:(id<UICalendarSelectionWeekOfYearDelegate>)d { if ((self = [super init])) _delegate = d; return self; }
+- (void)setSelectedWeekOfYear:(NSDateComponents *)d { _selectedWeekOfYear = [d copy]; [self updateSelectableDates]; }
+- (void)setSelectedWeekOfYear:(NSDateComponents *)d animated:(BOOL)a { self.selectedWeekOfYear = d; }
+@end
+
 @implementation UICalendarView { SIMMonthView *_view; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -468,7 +474,17 @@ static NSArray<NSDateComponents *> *Selected(UICalendarSelection *s) {
   if ([s isKindOfClass:[UICalendarSelectionSingleDate class]]) { id d = ((UICalendarSelectionSingleDate *)s).selectedDate; return d ? @[ d ] : @[]; }
   return @[];
 }
+- (NSDateComponents *)simWeek:(NSDate *)d {
+  NSCalendar *c = _view.dates.calendar;
+  NSDateComponents *p = [c components:NSCalendarUnitYearForWeekOfYear | NSCalendarUnitWeekOfYear fromDate:d];
+  p.calendar = c;
+  return p;
+}
 - (NSDateComponents *)simFind:(NSDate *)d {
+  if ([_selectionBehavior isKindOfClass:[UICalendarSelectionWeekOfYear class]]) {
+    NSDateComponents *w = ((UICalendarSelectionWeekOfYear *)_selectionBehavior).selectedWeekOfYear, *p = w ? [self simWeek:d] : nil;
+    return w && w.weekOfYear == p.weekOfYear && w.yearForWeekOfYear == p.yearForWeekOfYear ? w : nil;
+  }
   NSArray *all = Selected(_selectionBehavior);
   if (!all.count) return nil;
   NSDateComponents *p = [self simParts:d];
@@ -485,6 +501,10 @@ static NSArray<NSDateComponents *> *Selected(UICalendarSelection *s) {
     id<UICalendarSelectionMultiDateDelegate> g = [s delegate];
     return ![g respondsToSelector:@selector(multiDateSelection:canSelectDate:)] || [g multiDateSelection:s canSelectDate:[self simParts:d]];
   }
+  if ([s isKindOfClass:[UICalendarSelectionWeekOfYear class]]) {
+    id<UICalendarSelectionWeekOfYearDelegate> g = [s delegate];
+    return ![g respondsToSelector:@selector(weekOfYearSelection:canSelectWeekOfYear:)] || [g weekOfYearSelection:s canSelectWeekOfYear:[self simWeek:d]];
+  }
   return YES;
 }
 - (void)simTap:(NSDate *)d {
@@ -494,6 +514,11 @@ static NSArray<NSDateComponents *> *Selected(UICalendarSelection *s) {
     if (old) return;
     ((UICalendarSelectionSingleDate *)s).selectedDate = p;
     [((UICalendarSelectionSingleDate *)s).delegate dateSelection:s didSelectDate:p];
+  } else if ([s isKindOfClass:[UICalendarSelectionWeekOfYear class]]) {
+    if (old) return;
+    p = [self simWeek:d];
+    ((UICalendarSelectionWeekOfYear *)s).selectedWeekOfYear = p;
+    [((UICalendarSelectionWeekOfYear *)s).delegate weekOfYearSelection:s didSelectWeekOfYear:p];
   } else if ([s isKindOfClass:[UICalendarSelectionMultiDate class]]) {
     UICalendarSelectionMultiDate *m = s;
     id<UICalendarSelectionMultiDateDelegate> g = m.delegate;

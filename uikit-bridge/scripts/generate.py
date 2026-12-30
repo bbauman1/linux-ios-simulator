@@ -14,7 +14,7 @@ from sourcekit import module_info
 MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
 SKIP = set("""UIConfigurationState UITextPasteItem UITextPasteDelegate UITextPasteConfigurationSupporting UIPasteConfigurationSupporting UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitUserInterfaceIdiom UITraitDisplayGamut UIActivityItemProvider UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast UITraitForceTouchCapability UITraitActiveAppearance UITraitSceneCaptureState
-UIEdgeInsets NSDirectionalEdgeInsets UIOffset NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
+UIEdgeInsets NSDirectionalEdgeInsets UIOffset UIFloatRange UIPointerAccessoryPosition NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
 UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIDocument UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
 STRUCT_CLASSES = """UIButton.Configuration UIListContentConfiguration UIListContentConfiguration.TextProperties UIListContentConfiguration.ImageProperties
@@ -59,6 +59,9 @@ DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"ide
                 {"springDuration": "0.5", "bounce": "0", "initialSpringVelocity": "0", "delay": "0", "options": "[]", "completion": "nil"}}
 MAIN_METHODS = {"makeContentView()"}
 NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment", "CALayerDelegate", "CAAnimationDelegate", "CAMediaTiming", "CAAction"}
+# A class that names a main actor protocol in its declaration belongs to the main actor as a whole. These are for any thread,
+# as in Apple's UIKit, so they adopt the protocol in an extension.
+ANY_THREAD = {"UIImage": {"UIAccessibilityIdentification"}}
 # Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
@@ -73,7 +76,7 @@ MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._und
 CODER = {"UIView", "UIViewController", "UICollectionViewLayout"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem"]
 
-STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",
+STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "UIFloatRange": "2", "UIPointerAccessoryPosition": "2", "UIPointerAccessory.Position": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",
            "CGAffineTransform": "6", "CATransform3D": "16"}
 SCALARS = {"Int": "q", "UInt": "Q", "Int32": "i", "UInt32": "I", "Int64": "q", "UInt64": "Q", "Float": "f", "Double": "d"}
 VALUES = {"NSString": ("String", "_string"), "NSIndexPath": ("IndexPath", "_indexPath"), "NSIndexSet": ("IndexSet", "_indexSet"), "NSDate": ("Date", "_date"),
@@ -646,7 +649,7 @@ class Generator:
         if outer: self.line(f"extension {outer} {{")
         # `extension` members can't be overridden in Swift, so categories are part of the class here.
         copies = "NSCopying" in self.conforms[name] and not name.startswith("_") and not any("NSCopying" in self.conforms[a] for a in chain)
-        self.line(f"{iso}open class {short}{gen}: {', '.join([base] + protocols + SWIFT_PROTOCOLS.get(name, []) + (['NSCopying'] if copies else []))}, @unchecked Sendable {{")
+        self.line(f"{iso}open class {short}{gen}: {', '.join([base] + [p for p in protocols if p not in ANY_THREAD.get(name, ())] + SWIFT_PROTOCOLS.get(name, []) + (['NSCopying'] if copies else []))}, @unchecked Sendable {{")
         for member in SWIFT_MEMBERS.get(name, []): self.line("  " + member)
         if copies: self.line("  nonisolated open func copy(with zone: NSZone? = nil) -> Any { _frameworkCopy() }")
         own = [d for d in self.class_decls[name]]
@@ -666,6 +669,7 @@ class Generator:
         if name in MEMBERS: self.line("  " + MEMBERS[name])
         if name in LITERALS: self.line("  public required convenience " + LITERALS[name])
         self.line("}")
+        for p in ANY_THREAD.get(name, ()): self.line(f"extension {name}: {p} {{}}")
         if name in NARROWED:
             # Subclasses give this property a narrower type, which Swift only allows for a property that isn't a member of the class.
             d = next(d for d in own if d.name == NARROWED[name]); start = len(self.out)

@@ -721,6 +721,7 @@ struct PresentationRoot<Content: View>: View {
             // A cover takes the whole window, so what is under it stays alive without drawing.
             Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
                 .environment(\.isTintDimmed, !usesGlass && presented.contains { $0.kind != .floating })
+                .environment(\.areControlsDimmed, presented.contains { $0.kind != .floating })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }] in
                     // Changes of the content have their own animations.
                     $0.resetsAnimation = true
@@ -865,6 +866,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.isInMenu = false
                     $0.isInBar = false
                     $0.isTintDimmed = false
+                    $0.areControlsDimmed = false
                     $0.isInList = false
                 }
             list.append(Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss))

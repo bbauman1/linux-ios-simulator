@@ -5,7 +5,6 @@
 #include "glass.h"
 
 #include "include/utils/SkNWayCanvas.h"
-#include "include/utils/SkPaintFilterCanvas.h"
 #include "include/core/SkBBHFactory.h"
 #include "include/core/SkBitmap.h"
 #include "include/core/SkDrawable.h"
@@ -789,12 +788,35 @@ private:
     int count_ = 0;
     bool fits_ = false;
 };
-class AsMask final : public SkPaintFilterCanvas {
+// Plays a recording of plain shapes and pictures with other paints. SkPaintFilterCanvas is as large as the canvas it draws to and
+// begins at 0, 0. Recordings can lie anywhere, and everything in them that is outside of that would be missing.
+class Changed : public SkNWayCanvas {
 public:
-    explicit AsMask(SkCanvas *c) : SkPaintFilterCanvas(c) {}
+    static constexpr int kSize = 1 << 16;
+    static bool reaches(const SkRect &r) { return SkRect::MakeWH(kSize, kSize).contains(r); }
+
+protected:
+    explicit Changed(SkCanvas *c) : SkNWayCanvas(kSize, kSize) { addCanvas(c); }
+    virtual void change(SkPaint &) const = 0;
 
 private:
-    bool onFilter(SkPaint &p) const override { p.setBlendMode(SkBlendMode::kDstIn); return true; }
+    using Base = SkNWayCanvas;
+    SkPaint with(SkPaint p) const { change(p); return p; }
+    void onDrawPaint(const SkPaint &p) override { Base::onDrawPaint(with(p)); }
+    void onDrawRect(const SkRect &r, const SkPaint &p) override { Base::onDrawRect(r, with(p)); }
+    void onDrawOval(const SkRect &r, const SkPaint &p) override { Base::onDrawOval(r, with(p)); }
+    void onDrawRRect(const SkRRect &r, const SkPaint &p) override { Base::onDrawRRect(r, with(p)); }
+    void onDrawDRRect(const SkRRect &a, const SkRRect &b, const SkPaint &p) override { Base::onDrawDRRect(a, b, with(p)); }
+    void onDrawPath(const SkPath &path, const SkPaint &p) override { Base::onDrawPath(path, with(p)); }
+    void onDrawImage2(const SkImage *i, SkScalar x, SkScalar y, const SkSamplingOptions &s, const SkPaint *p) override { const SkPaint n = with(p ? *p : SkPaint()); Base::onDrawImage2(i, x, y, s, &n); }
+    void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &to, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override { const SkPaint n = with(p ? *p : SkPaint()); Base::onDrawImageRect2(i, from, to, s, &n, c); }
+};
+class AsMask final : public Changed {
+public:
+    explicit AsMask(SkCanvas *c) : Changed(c) {}
+
+private:
+    void change(SkPaint &p) const override { p.setBlendMode(SkBlendMode::kDstIn); }
 };
 // Whether a recording draws only one shape or picture. Then its opacity can go into that, and no layer is needed.
 class OneDrawing final : public SkNWayCanvas {
@@ -831,12 +853,12 @@ private:
     void onDrawEdgeAAImageSet2(const ImageSetEntry[], int, const SkPoint[], const SkMatrix[], const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { count_ += kMany; }
     int count_ = 0;
 };
-class Fainter final : public SkPaintFilterCanvas {
+class Fainter final : public Changed {
 public:
-    Fainter(SkCanvas *c, float alpha) : SkPaintFilterCanvas(c), alpha_(alpha) {}
+    Fainter(SkCanvas *c, float alpha) : Changed(c), alpha_(alpha) {}
 
 private:
-    bool onFilter(SkPaint &p) const override { p.setAlphaf(p.getAlphaf() * alpha_); return true; }
+    void change(SkPaint &p) const override { p.setAlphaf(p.getAlphaf() * alpha_); }
     float alpha_;
 };
 bool only_alpha(const SkPaint &p) { return p.isSrcOver() && !p.getImageFilter() && !p.getColorFilter() && !p.getShader() && !p.getMaskFilter(); }
@@ -971,7 +993,7 @@ struct SrContext : SrObject {
             sk_sp<SkPicture> p;
             sk_sp<SkDrawable> d;
             if (g.live) d = g.recorder->finishRecordingAsDrawable(), (groups.empty() ? live : groups.back().live) = true; else p = g.recorder->finishRecordingAsPicture();
-            const bool plain = p && OneCover::in(p.get(), *g.mask);
+            const bool plain = p && Changed::reaches(SkRect::Make(*g.mask)) && OneCover::in(p.get(), *g.mask);
             if (plain) canvas->save(); else canvas->saveLayer(nullptr, &g.paint);
             canvas->setMatrix(SkM44());
             if (plain) { AsMask with(canvas); p->playback(&with); } else if (d) canvas->drawDrawable(d.get()); else canvas->drawPicture(p);
@@ -995,7 +1017,7 @@ struct SrContext : SrObject {
         if (g.shader && !box.isEmpty()) shader_filter_add(g.shader, inverse->mapRect(box));
         box.join(g.least);
         if (box.isEmpty()) return;
-        if (picture && picture->approximateOpCount() <= 12 && only_alpha(g.paint) && OneDrawing::in(picture.get())) {
+        if (picture && picture->approximateOpCount() <= 12 && only_alpha(g.paint) && Changed::reaches(box) && OneDrawing::in(picture.get())) {
             canvas->save();
             canvas->setMatrix(SkM44());
             Fainter fainter(canvas, g.paint.getAlphaf());
