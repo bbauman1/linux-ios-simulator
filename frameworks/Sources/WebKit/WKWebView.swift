@@ -198,7 +198,7 @@ import FoundationNetworking
     pages[u.absoluteString] = (data, "\(mimeType); charset=\(characterEncodingName.isEmpty ? "utf-8" : characterEncodingName)")
     return begin(URLRequest(url: baseURL), .other) { self.navigate(u) }
   }
-  /*@objc(loadHTMLString:baseURL:)*/ @discardableResult open func loadHTMLString(_ string: String, baseURL: URL?) -> WKNavigation? { load(Data(inside(string).utf8), mimeType: "text/html", characterEncodingName: "utf-8", baseURL: baseURL ?? URL(string: "about:blank")!) }
+  /*@objc(loadHTMLString:baseURL:)*/ @discardableResult open func loadHTMLString(_ string: String, baseURL: URL?) -> WKNavigation? { load(Data(inside(string, page: baseURL?.scheme ?? "about").utf8), mimeType: "text/html", characterEncodingName: "utf-8", baseURL: baseURL ?? URL(string: "about:blank")!) }
   /*@objc(loadFileURL:allowingReadAccessToURL:)*/ @discardableResult open func loadFileURL(_ URL: URL, allowingReadAccessTo readAccessURL: URL) -> WKNavigation? { load(URLRequest(url: URL)) }
   @discardableResult open func loadFileRequest(_ request: URLRequest, allowingReadAccessTo readAccessURL: URL) -> WKNavigation { load(request) ?? WKNavigation() }
   @discardableResult open func loadSimulatedRequest(_ request: URLRequest, responseHTML string: String) -> WKNavigation { loadHTMLString(string, baseURL: request.url) ?? WKNavigation() }
@@ -225,12 +225,14 @@ import FoundationNetworking
     return URL(string: scheme.hasSuffix(".plain") ? scheme.dropLast(".plain".count) + ":" + rest.dropFirst() : scheme + ":/" + rest)
   }
   /// The same for addresses in what the app gives the page: `app://host/path`, and `app:name`, which has a host of its own.
-  private func inside(_ text: String) -> String {
-    configuration.schemes.keys.reduce(text) { text, s in
+  /// A page whose own address is https gets https ones: Chromium keeps others out of it.
+  private func inside(_ text: String, page: String? = nil) -> String {
+    let web = (page ?? url?.scheme) == "https" ? "https" : "http"
+    return configuration.schemes.keys.reduce(text) { text, s in
       guard text.range(of: s + ":", options: .caseInsensitive) != nil else { return text }
       let name = NSRegularExpression.escapedPattern(for: s), from = "(?i)(?<![a-z0-9+.-])" + name
-      return text.replacingOccurrences(of: from + "://", with: "http://\(s).scheme.tapsim.invalid/", options: .regularExpression)
-        .replacingOccurrences(of: "(?i)(?<=[\"'(=])" + name + ":(?=[^\\s\"'/])", with: "http://\(s).plain.scheme.tapsim.invalid/", options: .regularExpression)
+      return text.replacingOccurrences(of: from + "://", with: "\(web)://\(s).scheme.tapsim.invalid/", options: .regularExpression)
+        .replacingOccurrences(of: "(?i)(?<=[\"'(=])" + name + ":(?=[^\\s\"'/])", with: "\(web)://\(s).plain.scheme.tapsim.invalid/", options: .regularExpression)
     }
   }
   /// `app://host/path` becomes an address that Chromium takes, and that a WKURLSchemeHandler answers.
