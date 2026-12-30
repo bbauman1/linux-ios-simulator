@@ -918,7 +918,7 @@ public enum CMStillImageLensStabilization: Sendable {
   case outOfRange
   case unavailable
 }
-public func CMSampleBufferTrackDataReadiness(_ a: CMSampleBuffer, sampleBufferToTrack: CMSampleBuffer) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMSampleBufferTrackDataReadiness(_ a: CMSampleBuffer, sampleBufferToTrack: CMSampleBuffer) -> OSStatus { _idle(); return -4 }
 nonisolated(unsafe) public let kCMSampleAttachmentKey_PostDecodeProcessingMetadata: CFString = "kCMSampleAttachmentKey_PostDecodeProcessingMetadata"
 nonisolated(unsafe) public let kCMSampleBufferAttachmentKey_DisplayEmptyMediaImmediately: CFString = "kCMSampleBufferAttachmentKey_DisplayEmptyMediaImmediately"
 nonisolated(unsafe) public let kCMSampleBufferAttachmentKey_DroppedFrameReasonInfo: CFString = "kCMSampleBufferAttachmentKey_DroppedFrameReasonInfo"
@@ -958,7 +958,7 @@ public let kCMSampleBufferError_InvalidMediaTypeForOperation: OSStatus = -12741
 public let kCMSampleBufferError_SampleTimingInfoInvalid: OSStatus = -12740
 // let kCMPersistentTrackID_Invalid: CMPersistentTrackID
 public func CMTimeFoldIntoRange(_ a: CMTime, foldRange: CMTimeRange) -> CMTime { _idle(); return .invalid }
-public func CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(_ a: CMFormatDescription, parameterSetIndex: Int, parameterSetPointerOut: UnsafeMutablePointer<UnsafePointer<UInt8>?>? = nil, parameterSetSizeOut: UnsafeMutablePointer<Int>? = nil, parameterSetCountOut: UnsafeMutablePointer<Int>? = nil, nalUnitHeaderLengthOut: UnsafeMutablePointer<Int32>? = nil) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(_ a: CMFormatDescription, parameterSetIndex: Int, parameterSetPointerOut: UnsafeMutablePointer<UnsafePointer<UInt8>?>? = nil, parameterSetSizeOut: UnsafeMutablePointer<Int>? = nil, parameterSetCountOut: UnsafeMutablePointer<Int>? = nil, nalUnitHeaderLengthOut: UnsafeMutablePointer<Int32>? = nil) -> OSStatus { _idle(); return -4 }
 // let kCMBlockBufferAssureMemoryNowFlag: CMBlockBufferFlags
 // let kCMBlockBufferAlwaysCopyDataFlag: CMBlockBufferFlags
 // let kCMBlockBufferDontOptimizeDepthFlag: CMBlockBufferFlags
@@ -966,22 +966,22 @@ public func CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(_ a: CMFormatDesc
 public let kCMBlockBufferCustomBlockSourceVersion: UInt32 = 0
 public func CMFormatDescriptionEqualIgnoringExtensionKeys(_ a: CMFormatDescription?, otherFormatDescription: CMFormatDescription? = nil, extensionKeysToIgnore: CFTypeRef? = nil, sampleDescriptionExtensionAtomKeysToIgnore: CFTypeRef? = nil) -> Bool { _idle(); return false }
 public func CMDoesBigEndianSoundDescriptionRequireLegacyCBRSampleTableLayout(_ a: CMBlockBuffer, flavor: CMSoundDescriptionFlavor? = nil) -> Bool { _idle(); return false }
-public func CMSwapBigEndianSoundDescriptionToHost(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMSwapBigEndianSoundDescriptionToHost(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
 public func CMSwapHostEndianSoundDescriptionToBig(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
 public func CMVideoFormatDescriptionGetExtensionKeysCommonWithImageBuffers() -> CFArray { _idle(); return NSArray() }
-public func CMVideoFormatDescriptionCreateFromHEVCParameterSets(allocator: CFAllocator? = nil, parameterSetCount: Int, parameterSetPointers: UnsafePointer<UnsafePointer<UInt8>>, parameterSetSizes: UnsafePointer<Int>, nalUnitHeaderLength: Int32, extensions: CFDictionary? = nil, formatDescriptionOut: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMVideoFormatDescriptionCreateFromHEVCParameterSets(allocator: CFAllocator? = nil, parameterSetCount: Int, parameterSetPointers: UnsafePointer<UnsafePointer<UInt8>>, parameterSetSizes: UnsafePointer<Int>, nalUnitHeaderLength: Int32, extensions: CFDictionary? = nil, formatDescriptionOut: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus { _idle(); return -4 }
 public func CMSwapBigEndianImageDescriptionToHost(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
-public func CMSwapHostEndianImageDescriptionToBig(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMSwapHostEndianImageDescriptionToBig(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
 public func CMSwapBigEndianMetadataDescriptionToHost(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
-public func CMSwapHostEndianMetadataDescriptionToBig(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMSwapHostEndianMetadataDescriptionToBig(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
 public func CMTextFormatDescriptionGetDefaultStyle(_ a: CMFormatDescription, localFontIDOut: UnsafeMutablePointer<UInt16>? = nil, boldOut: UnsafeMutablePointer<DarwinBoolean>? = nil, italicOut: UnsafeMutablePointer<DarwinBoolean>? = nil, underlineOut: UnsafeMutablePointer<DarwinBoolean>? = nil, fontSizeOut: UnsafeMutablePointer<CGFloat>? = nil, colorComponentsOut: UnsafeMutablePointer<CGFloat>? = nil) -> OSStatus { _idle(); return -4 }
-public func CMTextFormatDescriptionGetDefaultTextBox(_ a: CMFormatDescription, originIsAtTopLeft: Bool, heightOfTextTrack: CGFloat, defaultTextBoxOut: UnsafeMutablePointer<CGRect>) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMTextFormatDescriptionGetDefaultTextBox(_ a: CMFormatDescription, originIsAtTopLeft: Bool, heightOfTextTrack: CGFloat, defaultTextBoxOut: UnsafeMutablePointer<CGRect>) -> OSStatus { _idle(); return -4 }
 public func CMTextFormatDescriptionGetFontName(_ a: CMFormatDescription, localFontID: UInt16, fontNameOut: UnsafeMutablePointer<CFString?>) -> OSStatus { _idle(); return -4 }
-public func CMSwapBigEndianTextDescriptionToHost(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMSwapBigEndianTextDescriptionToHost(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
 public func CMSwapHostEndianTextDescriptionToBig(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
-public func CMSwapBigEndianTimeCodeDescriptionToHost(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMSwapBigEndianTimeCodeDescriptionToHost(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
 public func CMSwapHostEndianTimeCodeDescriptionToBig(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
-public func CMSwapHostEndianClosedCaptionDescriptionToBig(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMSwapHostEndianClosedCaptionDescriptionToBig(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
 public func CMSwapBigEndianClosedCaptionDescriptionToHost(_ a: UnsafeMutablePointer<UInt8>, _ b: Int) -> OSStatus { _idle(); return -4 }
 nonisolated(unsafe) public let kCMFormatDescriptionExtension_ContentColorVolume: CFString = "kCMFormatDescriptionExtension_ContentColorVolume"
 nonisolated(unsafe) public let kCMFormatDescriptionExtension_HasAdditionalViews: CFString = "kCMFormatDescriptionExtension_HasAdditionalViews"
@@ -1310,7 +1310,7 @@ public func CMTimeMappingCopyDescription(allocator: CFAllocator? = nil, mapping:
 public func CMTimeMappingShow(_ a: CMTimeMapping) { _idle() }
 nonisolated(unsafe) public let kCMTimeMappingSourceKey: CFString = "kCMTimeMappingSourceKey"
 nonisolated(unsafe) public let kCMTimeMappingTargetKey: CFString = "kCMTimeMappingTargetKey"
-public func CMClockGetAnchorTime(_ a: CMClock, clockTimeOut: UnsafeMutablePointer<CMTime>, referenceClockTimeOut: UnsafeMutablePointer<CMTime>) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMClockGetAnchorTime(_ a: CMClock, clockTimeOut: UnsafeMutablePointer<CMTime>, referenceClockTimeOut: UnsafeMutablePointer<CMTime>) -> OSStatus { _idle(); return -4 }
 public func CMClockGetTypeID() -> CFTypeID { _missing("CMClockGetTypeID") }
 public let kCMClockError_MissingRequiredParameter: OSStatus = -12745
 public let kCMClockError_InvalidParameter: OSStatus = -12746
@@ -1320,30 +1320,30 @@ public let kCMTimebaseError_TimerIntervalTooShort: OSStatus = -12751
 public let kCMTimebaseError_ReadOnly: OSStatus = -12757
 nonisolated(unsafe) public let kCMTimebaseNotification_EffectiveRateChanged: CFString = "kCMTimebaseNotification_EffectiveRateChanged"
 nonisolated(unsafe) public let kCMTimebaseNotification_TimeJumped: CFString = "kCMTimebaseNotification_TimeJumped"
-public func CMAudioClockCreate(allocator: CFAllocator? = nil, clockOut: UnsafeMutablePointer<CMClock?>) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMAudioClockCreate(allocator: CFAllocator? = nil, clockOut: UnsafeMutablePointer<CMClock?>) -> OSStatus { _idle(); return -4 }
 public func CMAudioDeviceClockCreate(allocator: CFAllocator? = nil, deviceUID: CFString? = nil, clockOut: UnsafeMutablePointer<CMClock?>) -> OSStatus { _idle(); return -4 }
-public func CMAudioDeviceClockSetAudioDeviceUID(_ a: CMClock, deviceUID: CFString? = nil) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMAudioDeviceClockSetAudioDeviceUID(_ a: CMClock, deviceUID: CFString? = nil) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseGetTimeAndRate(_ a: CMTimebase, timeOut: UnsafeMutablePointer<CMTime>? = nil, rateOut: UnsafeMutablePointer<Float64>? = nil) -> OSStatus { timeOut?.pointee = a.time; rateOut?.pointee = a.rate; return 0 }
-public func CMTimebaseSetSourceClock(_ a: CMTimebase, _ b: CMClock) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMTimebaseSetSourceClock(_ a: CMTimebase, _ b: CMClock) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetSourceTimebase(_ a: CMTimebase, _ b: CMTimebase) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseAddTimer(_ a: CMTimebase, timer: CFRunLoopTimer, runloop: CFRunLoop) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMTimebaseAddTimer(_ a: CMTimebase, timer: CFRunLoopTimer, runloop: CFRunLoop) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseRemoveTimer(_ a: CMTimebase, timer: CFRunLoopTimer) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseSetTimerNextFireTime(_ a: CMTimebase, timer: CFRunLoopTimer, fireTime: CMTime, flags: UInt32) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMTimebaseSetTimerNextFireTime(_ a: CMTimebase, timer: CFRunLoopTimer, fireTime: CMTime, flags: UInt32) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetTimerToFireImmediately(_ a: CMTimebase, timer: CFRunLoopTimer) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseNotificationBarrier(_ a: CMTimebase) -> OSStatus { 0 }
+@discardableResult public func CMTimebaseNotificationBarrier(_ a: CMTimebase) -> OSStatus { 0 }
 public func CMTimebaseGetTypeID() -> CFTypeID { _missing("CMTimebaseGetTypeID") }
 nonisolated(unsafe) public let kCMTimebaseNotificationKey_EventTime: CFString = "kCMTimebaseNotificationKey_EventTime"
 public func CMTimebaseSetRateAndAnchorTime(_ a: CMTimebase, rate: Double, anchorTime: CMTime, immediateMasterTime: CMTime) { try? a.setRate(rate, anchorTime: anchorTime, immediateSourceTime: immediateMasterTime) }
 public func CMTimebaseGetMasterTimebase(_ a: CMTimebase) -> CMTimebase? { a.sourceTimebase }
 public func CMTimebaseGetMasterClock(_ a: CMTimebase) -> CMClock? { a.sourceClock }
 public func CMTimebaseGetUltimateMasterClock(_ a: CMTimebase) -> CMClock? { a.ultimateSourceClock }
-public func CMTimebaseSetMasterClock(_ a: CMTimebase, _ b: CMClock) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMTimebaseSetMasterClock(_ a: CMTimebase, _ b: CMClock) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetMasterTimebase(_ a: CMTimebase, _ b: CMTimebase) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetAnchorTime(_ a: CMTimebase, timebaseTime: CMTime, immediateMasterTime: CMTime) { try? a.setAnchorTime(timebaseTime, immediateSourceTime: immediateMasterTime) }
 public func CMTimebaseCopyMasterClock(_ a: CMTimebase) -> CMClock? { a.sourceClock }
 public func CMTimebaseCopyMasterTimebase(_ a: CMTimebase) -> CMTimebase? { a.sourceTimebase }
 public func CMTimebaseCopyUltimateMasterClock(_ a: CMTimebase) -> CMClock { a.ultimateSourceClock }
-public func CMTimebaseCreateWithMasterTimebase(allocator: CFAllocator? = nil, masterTimebase: CMTimebase, timebaseOut: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { CMTimebaseCreateWithSourceTimebase(allocator: allocator, sourceTimebase: masterTimebase, timebaseOut: timebaseOut) }
+@discardableResult public func CMTimebaseCreateWithMasterTimebase(allocator: CFAllocator? = nil, masterTimebase: CMTimebase, timebaseOut: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { CMTimebaseCreateWithSourceTimebase(allocator: allocator, sourceTimebase: masterTimebase, timebaseOut: timebaseOut) }
 nonisolated(unsafe) public let kCMTextMarkupAttribute_FontFamilyName: CFString = "kCMTextMarkupAttribute_FontFamilyName"
 nonisolated(unsafe) public let kCMTextMarkupAttribute_GenericFontFamilyName: CFString = "kCMTextMarkupAttribute_GenericFontFamilyName"
 nonisolated(unsafe) public let kCMTextMarkupGenericFontName_Default: CFString = "kCMTextMarkupGenericFontName_Default"
@@ -1384,11 +1384,11 @@ nonisolated(unsafe) public let kCMTextMarkupAlignmentType_Right: CFString = "kCM
 nonisolated(unsafe) public let kCMTextMarkupAttribute_TextPositionPercentageRelativeToWritingDirection: CFString = "kCMTextMarkupAttribute_TextPositionPercentageRelativeToWritingDirection"
 nonisolated(unsafe) public let kCMTextMarkupAttribute_OrthogonalLinePositionPercentageRelativeToWritingDirection: CFString = "kCMTextMarkupAttribute_OrthogonalLinePositionPercentageRelativeToWritingDirection"
 nonisolated(unsafe) public let kCMTextMarkupAttribute_WritingDirectionSizePercentage: CFString = "kCMTextMarkupAttribute_WritingDirectionSizePercentage"
-public func CMMetadataCreateIdentifierForKeyAndKeySpace(allocator: CFAllocator? = nil, key: CFTypeRef, keySpace: CFString, identifierOut: UnsafeMutablePointer<CFString?>) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMMetadataCreateIdentifierForKeyAndKeySpace(allocator: CFAllocator? = nil, key: CFTypeRef, keySpace: CFString, identifierOut: UnsafeMutablePointer<CFString?>) -> OSStatus { _idle(); return -4 }
 public func CMMetadataCreateKeyFromIdentifier(allocator: CFAllocator? = nil, identifier: CFString, keyOut: UnsafeMutablePointer<CFTypeRef?>) -> OSStatus { _idle(); return -4 }
-public func CMMetadataCreateKeyFromIdentifierAsCFData(allocator: CFAllocator? = nil, identifier: CFString, keyOut: UnsafeMutablePointer<CFData?>) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMMetadataCreateKeyFromIdentifierAsCFData(allocator: CFAllocator? = nil, identifier: CFString, keyOut: UnsafeMutablePointer<CFData?>) -> OSStatus { _idle(); return -4 }
 public func CMMetadataCreateKeySpaceFromIdentifier(allocator: CFAllocator? = nil, identifier: CFString, keySpaceOut: UnsafeMutablePointer<CFString?>) -> OSStatus { _idle(); return -4 }
-public func CMMetadataDataTypeRegistryRegisterDataType(_ a: CFString, description: CFString, conformingDataTypes: CFArray) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMMetadataDataTypeRegistryRegisterDataType(_ a: CFString, description: CFString, conformingDataTypes: CFArray) -> OSStatus { _idle(); return -4 }
 public func CMMetadataDataTypeRegistryDataTypeIsRegistered(_ a: CFString) -> Bool { _idle(); return false }
 public func CMMetadataDataTypeRegistryGetDataTypeDescription(_ a: CFString) -> CFString { _idle(); return "CMMetadataDataTypeRegistryGetDataTypeDescription" as NSString }
 public func CMMetadataDataTypeRegistryGetConformingDataTypes(_ a: CFString) -> CFArray { _idle(); return NSArray() }
@@ -1450,10 +1450,10 @@ nonisolated(unsafe) public let kCMMetadataBaseDataType_PolylineF32: CFString = "
 nonisolated(unsafe) public let kCMMetadataBaseDataType_JSON: CFString = "kCMMetadataBaseDataType_JSON"
 nonisolated(unsafe) public let kCMMetadataDataType_QuickTimeMetadataLocation_ISO6709: CFString = "kCMMetadataDataType_QuickTimeMetadataLocation_ISO6709"
 nonisolated(unsafe) public let kCMMetadataDataType_QuickTimeMetadataDirection: CFString = "kCMMetadataDataType_QuickTimeMetadataDirection"
-public func CMSimpleQueueCreate(allocator: CFAllocator? = nil, capacity: Int32, queueOut: UnsafeMutablePointer<CMSimpleQueue?>) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMSimpleQueueCreate(allocator: CFAllocator? = nil, capacity: Int32, queueOut: UnsafeMutablePointer<CMSimpleQueue?>) -> OSStatus { _idle(); return -4 }
 public func CMSimpleQueueEnqueue(_ a: CMSimpleQueue, element: UnsafeRawPointer) -> OSStatus { _idle(); return -4 }
 public func CMSimpleQueueDequeue(_ a: CMSimpleQueue) -> UnsafeRawPointer? { _idle(); return nil }
-public func CMSimpleQueueReset(_ a: CMSimpleQueue) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMSimpleQueueReset(_ a: CMSimpleQueue) -> OSStatus { _idle(); return -4 }
 public func CMSimpleQueueGetHead(_ a: CMSimpleQueue) -> UnsafeRawPointer? { _idle(); return nil }
 public func CMSimpleQueueGetCapacity(_ a: CMSimpleQueue) -> Int32 { _idle(); return 0 }
 public func CMSimpleQueueGetCount(_ a: CMSimpleQueue) -> Int32 { _idle(); return 0 }
@@ -1462,7 +1462,7 @@ public let kCMSimpleQueueError_AllocationFailed: OSStatus = -12770
 public let kCMSimpleQueueError_QueueIsFull: OSStatus = -12773
 public let kCMSimpleQueueError_ParameterOutOfRange: OSStatus = -12772
 public let kCMSimpleQueueError_RequiredParameterMissing: OSStatus = -12771
-public func CMBufferQueueMarkEndOfData(_ a: CMBufferQueue) -> OSStatus { _idle(); return -4 }
+@discardableResult public func CMBufferQueueMarkEndOfData(_ a: CMBufferQueue) -> OSStatus { _idle(); return -4 }
 public func CMBufferQueueReset(_ a: CMBufferQueue) -> OSStatus { _idle(); return -4 }
 // let kCMBufferQueueTrigger_WhenDurationBecomesLessThan: CMBufferQueueTriggerCondition
 // let kCMBufferQueueTrigger_WhenDurationBecomesLessThanOrEqualTo: CMBufferQueueTriggerCondition

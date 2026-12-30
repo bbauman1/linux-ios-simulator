@@ -105,6 +105,7 @@ public final class Planner {
             if foreign.count == roots.count { diagnostics.error(message) } else { diagnostics.warn(message) }
         }
         let roots = roots.filter { !foreign.contains($0) }
+        plan.roots = roots
         let targets = try graph.closure(of: roots)
         usedTargets = Set(targets.flatMap { $0.dependencies.map(\.id) })
         // Each brings along what it depends on. Programs that only run during the build are not made for the simulator.
@@ -511,7 +512,7 @@ public final class Planner {
         }
 
         // Any header in the target can be included by its name alone.
-        if settings.bool("USE_HEADERMAP", default: true), !target.headers.isEmpty {
+        if settings.bool("USE_HEADERMAP", default: true), !target.headers.isEmpty || !target.projectHeaders.isEmpty {
             var entries: [String: String] = [:]
             let hasModule = target.kind.isFramework && layout.wrapper != nil && settings.bool("DEFINES_MODULE")
             for header in target.headers {
@@ -525,6 +526,7 @@ public final class Planner {
                     if header.visibility != .project { entries["\(target.productName)/\(name)"] = header.path }
                 }
             }
+            for path in target.projectHeaders where entries[path.lastPathComponent] == nil { entries[path.lastPathComponent] = path }
             let path = layout.intermediates.appending(path: target.name + ".hmap")
             try Files.writeIfChanged(HeaderMap.data(entries), to: path)
             result.internal.append("-I" + path)
@@ -704,6 +706,11 @@ public final class Planner {
                 if sources.contains(where: { notes.isTrue("needs CoreText", about: $0) { $0.contains("CT") && $0.contains(#/\bCT(Font|Line|Frame|Run|Paragraph)[A-Z]?/#) && $0.contains(#/import (UIKit|SwiftUI)/#) } }),
                    simulatorModules.contains(where: { $0.contains("/CoreText.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CoreText"]
+                }
+                // And the notification center, in apps that forget the import in some files.
+                if sources.contains(where: { notes.isTrue("needs UserNotifications", about: $0) { $0.contains("UNUserNotificationCenter") && !$0.contains("import UserNotifications") && $0.contains(#/import (UIKit|SwiftUI)/#) } }),
+                   simulatorModules.contains(where: { $0.contains("/UserNotifications.swiftmodule") }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UserNotifications"]
                 }
                 // What Linux's XCTest lacks, such as XCTAttachment
                 if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), imported.contains("XCTest") {
@@ -910,6 +917,14 @@ public final class Planner {
         // Without -fmodules a module map only gets in the way: Clang refuses headers that abseil includes inside a namespace.
         arguments += arguments.contains("-fmodules") ? flags : flags.filter { !$0.hasPrefix("-fmodule-map-file=") }
         if !host { arguments += toolchain.clangFlags }
+        // C++ next to Objective-C++ is written for Apple's systems, and has to agree with it on what it calls. SIMFoundation.h defines
+        // __APPLE__ for Objective-C++. The version lets such code use all of the C++ library.
+        if !host, isCxx, toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) {
+            arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
+                          "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
+        }
+        // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.
+        if isCxx, toolchain.objcInterop, source.path.hasSuffix("/absl/synchronization/mutex.cc") { arguments.append("-DABSL_BUILD_DLL=1") }
         arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
         if isCxx { arguments += settings.list("OTHER_CPLUSPLUSFLAGS").filter { !settings.list("OTHER_CFLAGS").contains($0) } }
         arguments += source.flags

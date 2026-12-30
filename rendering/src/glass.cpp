@@ -771,6 +771,7 @@ struct Shade {
     float edge[3];   // the rim light of other glass: strength, how much of it bright glass loses, and how vivid it is
     float tint[4], tint_base[3], tint_gain[3];
     bool clear, frosted, dark;  // clear: reads S only
+    float glow;      // for pick_up(), 0 for none
     float alpha;
 };
 constexpr int kPlanes = 8;  // base, gain, one lift, and the luminance for the tint
@@ -818,10 +819,39 @@ struct Run {
     const float *knots;  // kPlanes rows, `stride` apart
     const float *wide;   // the wide blur there, in three such rows
     int stride;
+    float glow[3][kRun];     // what large light glass picks up along its rim, see pick_up()
 };
 SR_CLONES void widen_bytes(const uint8_t *in, float scale, float *out) { for (int i = 0; i < kRun; i++) out[i] = (float)(int)in[i] * scale; }
 
 // Colour, light, outline and packing, premultiplied. `solid`: covered everywhere, without rim light.
+// Along its rim, large light glass picks up light from further in: where W, read as far inwards as the bevel reads S, is brighter
+// than W in place, up to 0.4 of the difference comes on top. Where it is darker, nothing changes, and dark glass doesn't do it.
+// Measured on the pages "scene", "ramp" and -page glass-menus, 3 to 20 points deep. `per` is 1.25 through the bevel's reach.
+SR_CLONES void pick_up(const float *px, int w, int h, float x, float y, float per_cell, float per, const int16_t *__restrict sx, const int16_t *__restrict sy, const float *here, int stride, float glow[3][kRun]) {
+    alignas(64) float fx[kRun], fy[kRun], k[kRun];
+    alignas(64) int at[kRun];
+    const float top_x = (float)(w - 1), top_y = (float)(h - 1);
+    for (int i = 0; i < kRun; i++) {
+        const float dx = (float)sx[i] * (1 / 64.f), dy = (float)sy[i] * (1 / 64.f);
+        const float u = std::min(std::max((x + (float)i + dx + 0.5f) * per_cell - 0.5f, 0.f), top_x), v = std::min(std::max((y + dy + 0.5f) * per_cell - 0.5f, 0.f), top_y);
+        const int ix = std::min((int)u, w - 2), iy = std::min((int)v, h - 2);
+        fx[i] = u - (float)ix, fy[i] = v - (float)iy;
+        at[i] = iy * 3 * w + ix;
+        k[i] = std::min(std::sqrt(dx * dx + dy * dy) * per, 0.4f);
+    }
+    for (int c = 0; c < 3; c++) {
+        const float *p = px + c * w, *q = p + 3 * w;
+        for (int j = 0; j < kRun / kKnot; j++) {
+            const Eight v = here[c * stride + j] + (here[c * stride + j + 1] - here[c * stride + j]) * kRamp;
+            std::memcpy(&glow[c][j * kKnot], &v, sizeof v);
+        }
+        for (int i = 0; i < kRun; i++) {
+            const float a = p[at[i]] + (p[at[i] + 1] - p[at[i]]) * fx[i], b = q[at[i]] + (q[at[i] + 1] - q[at[i]]) * fx[i];
+            glow[c][i] = k[i] * std::max(a + (b - a) * fy[i] - glow[c][i], 0.f);
+        }
+    }
+}
+
 SR_CLONES void shade(const Shade &f, const Run &q, bool solid, uint32_t *out) {
     alignas(64) float s[3][kRun], c[3][kRun], a[kRun], light[kRun];
     for (int ch = 0; ch < 3; ch++) for (int i = 0; i < kRun; i++) s[ch][i] = (float)(int)((q.s[i] >> (8 * ch)) & 255) * (1 / 255.f);
@@ -855,6 +885,7 @@ SR_CLONES void shade(const Shade &f, const Run &q, bool solid, uint32_t *out) {
         const float kaa = f.k[3], kss = f.k[8];
         for (int ch = 0; ch < 3; ch++) {
             for (int i = 0; i < kRun; i++) c[ch][i] = plane[ch][i] + a[i] * (plane[6][i] + kaa * a[i]) + s[ch][i] * (plane[3 + ch][i] + kss * s[ch][i]);
+            if (f.glow > 0 && !solid) for (int i = 0; i < kRun; i++) c[ch][i] += q.glow[ch][i];
             if (t <= 0) continue;
             const float base = t * f.tint_base[ch], gain = t * f.tint_gain[ch];
             for (int i = 0; i < kRun; i++) c[ch][i] = rest * std::min(std::max(c[ch][i], 0.f), 1.f) + base + gain * (plane[7][i] + 0.35f * a[i]);
@@ -1094,6 +1125,7 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
         f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : table[1][i];
     f.k[3] = mix(f.k[3], f.large[9], f.deep);
     f.k[8] *= 1 - f.deep;
+    if (!clear && !f.frosted && !style.dark && d.wide.w > 1 && d.wide.h > 1) f.glow = f.deep * 1.25f / (std::min(mix(0.5f, 0.65f, big) * size, 59.2f) * style.scale);
     return f;
 }
 
@@ -1198,6 +1230,10 @@ static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int 
             q.knots = &l.knots[(size_t)(x / kKnot)];
             q.stride = d.knots;
             q.wide = &l.wide_knots[(size_t)(x / kKnot)];
+            if (f.glow > 0 && !solid) {
+                if (flat) std::memset(q.glow, 0, sizeof q.glow);
+                else pick_up(wide.v.data(), wide.w, wide.h, (float)(x + ox), (float)(y + oy), 1 / (float)wide.cell, f.glow, &m.sx[at], &m.sy[at], q.wide, q.stride, q.glow);
+            }
         }
         if (y % 8 == 0)
             for (int i = 0; i < kRun; i += 8)

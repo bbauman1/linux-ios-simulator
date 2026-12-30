@@ -110,7 +110,7 @@ private func reported(_ rows: [Int], _ layout: [Layout], _ height: Int) -> (row:
   return (row, row * height)
 }
 
-public func CVPixelBufferCreate(_ allocator: CFAllocator?, _ width: Int, _ height: Int, _ pixelFormatType: OSType, _ attributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
+@discardableResult public func CVPixelBufferCreate(_ allocator: CFAllocator?, _ width: Int, _ height: Int, _ pixelFormatType: OSType, _ attributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
   guard width > 0, height > 0, width < 1 << 20, height < 1 << 20 else { return kCVReturnInvalidSize }
   guard let layout = Layout.of(pixelFormatType) else { return kCVReturnInvalidPixelFormat }
   let align = max(64, whole(attributes, kCVPixelBufferBytesPerRowAlignmentKey) ?? 64), planeAlign = max(1, whole(attributes, kCVPixelBufferPlaneAlignmentKey) ?? 1)
@@ -144,13 +144,13 @@ extension CVBuffer {
   guard let layout = Layout.of(surface.pixelFormat), layout.count == max(1, surface.planeCount) else { return kCVReturnInvalidPixelFormat }
   pixelBufferOut.pointee = .passRetained(CVPixelBuffer(on: surface, format: surface.pixelFormat)); return kCVReturnSuccess
 }
-public func CVPixelBufferCreateWithBytes(_ allocator: CFAllocator?, _ width: Int, _ height: Int, _ pixelFormatType: OSType, _ baseAddress: UnsafeMutableRawPointer, _ bytesPerRow: Int, _ releaseCallback: CVPixelBufferReleaseBytesCallback?, _ releaseRefCon: UnsafeMutableRawPointer?, _ attributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
+@discardableResult public func CVPixelBufferCreateWithBytes(_ allocator: CFAllocator?, _ width: Int, _ height: Int, _ pixelFormatType: OSType, _ baseAddress: UnsafeMutableRawPointer, _ bytesPerRow: Int, _ releaseCallback: CVPixelBufferReleaseBytesCallback?, _ releaseRefCon: UnsafeMutableRawPointer?, _ attributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
   guard width > 0, height > 0 else { return kCVReturnInvalidSize }
   guard let layout = Layout.of(pixelFormatType), layout.count == 1 else { return kCVReturnInvalidPixelFormat }
   out.pointee = CVPixelBuffer(width: width, height: height, format: pixelFormatType, planes: [.init(width: width, height: height, rowBytes: bytesPerRow, start: baseAddress)], isPlanar: false, size: bytesPerRow * height) { releaseCallback?(releaseRefCon, baseAddress) }
   return kCVReturnSuccess
 }
-public func CVPixelBufferCreateWithPlanarBytes(_ allocator: CFAllocator?, _ width: Int, _ height: Int, _ pixelFormatType: OSType, _ dataPtr: UnsafeMutableRawPointer?, _ dataSize: Int, _ numberOfPlanes: Int, _ planeBaseAddress: UnsafeMutablePointer<UnsafeMutableRawPointer?>, _ planeWidth: UnsafeMutablePointer<Int>, _ planeHeight: UnsafeMutablePointer<Int>, _ planeBytesPerRow: UnsafeMutablePointer<Int>, _ releaseCallback: CVPixelBufferReleasePlanarBytesCallback?, _ releaseRefCon: UnsafeMutableRawPointer?, _ attributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
+@discardableResult public func CVPixelBufferCreateWithPlanarBytes(_ allocator: CFAllocator?, _ width: Int, _ height: Int, _ pixelFormatType: OSType, _ dataPtr: UnsafeMutableRawPointer?, _ dataSize: Int, _ numberOfPlanes: Int, _ planeBaseAddress: UnsafeMutablePointer<UnsafeMutableRawPointer?>, _ planeWidth: UnsafeMutablePointer<Int>, _ planeHeight: UnsafeMutablePointer<Int>, _ planeBytesPerRow: UnsafeMutablePointer<Int>, _ releaseCallback: CVPixelBufferReleasePlanarBytesCallback?, _ releaseRefCon: UnsafeMutableRawPointer?, _ attributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
   let planes = (0..<numberOfPlanes).compactMap { i in planeBaseAddress[i].map { CVBuffer.Plane(width: planeWidth[i], height: planeHeight[i], rowBytes: planeBytesPerRow[i], start: $0) } }
   guard width > 0, height > 0, !planes.isEmpty, planes.count == numberOfPlanes else { return kCVReturnInvalidArgument }
   let size = dataSize > 0 ? dataSize : planes.reduce(0) { $0 + $1.rowBytes * $1.height }
@@ -243,11 +243,11 @@ public final class CVPixelBufferPool: @unchecked Sendable {
 }
 public struct CVPixelBufferPoolFlushFlags: OptionSet, Sendable { public let rawValue: CVOptionFlags; public init(rawValue: CVOptionFlags) { self.rawValue = rawValue }; public static let excessBuffers = Self(rawValue: 1) }
 nonisolated(unsafe) public let kCVPixelBufferPoolMinimumBufferCountKey: CFString = "MinimumBufferCount", kCVPixelBufferPoolMaximumBufferAgeKey: CFString = "MaximumBufferAge", kCVPixelBufferPoolAllocationThresholdKey: CFString = "BufferPoolAllocationThreshold"
-public func CVPixelBufferPoolCreate(_ allocator: CFAllocator?, _ poolAttributes: CFDictionary?, _ pixelBufferAttributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBufferPool?>) -> CVReturn {
+@discardableResult public func CVPixelBufferPoolCreate(_ allocator: CFAllocator?, _ poolAttributes: CFDictionary?, _ pixelBufferAttributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBufferPool?>) -> CVReturn {
   guard let a = pixelBufferAttributes, whole(a, kCVPixelBufferWidthKey) != nil, whole(a, kCVPixelBufferHeightKey) != nil, whole(a, kCVPixelBufferPixelFormatTypeKey) != nil else { return kCVReturnInvalidPixelBufferAttributes }
   out.pointee = CVPixelBufferPool(a, poolAttributes); return kCVReturnSuccess
 }
-public func CVPixelBufferPoolCreatePixelBuffer(_ allocator: CFAllocator?, _ pool: CVPixelBufferPool, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn { CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(allocator, pool, nil, out) }
+@discardableResult public func CVPixelBufferPoolCreatePixelBuffer(_ allocator: CFAllocator?, _ pool: CVPixelBufferPool, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn { CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(allocator, pool, nil, out) }
 public func CVPixelBufferPoolCreatePixelBufferWithAuxAttributes(_ allocator: CFAllocator?, _ pool: CVPixelBufferPool, _ aux: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
   let (r, b) = pool.give(aux.flatMap { whole($0, kCVPixelBufferPoolAllocationThresholdKey) }) {
     var b: CVPixelBuffer?; return (CVPixelBufferCreate(allocator, whole(pool.attributes, kCVPixelBufferWidthKey)!, whole(pool.attributes, kCVPixelBufferHeightKey)!, OSType(whole(pool.attributes, kCVPixelBufferPixelFormatTypeKey)!), pool.attributes, &b), b)

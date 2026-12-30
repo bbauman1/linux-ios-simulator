@@ -38,7 +38,9 @@ public struct SCNetworkReachabilityContext {
     }
 }
 
-public final class SCNetworkReachability: @unchecked Sendable {
+public final class SCNetworkReachability: @unchecked Sendable, Hashable {
+    public static func == (a: SCNetworkReachability, b: SCNetworkReachability) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
     let isLoopback: Bool
     fileprivate let lock = NSLock()
     fileprivate var callback: SCNetworkReachabilityCallBack?

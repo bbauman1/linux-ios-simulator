@@ -20,11 +20,3 @@ extension CLPlacemark {
 }
 extension CLError {
 }
-extension CLBeaconRegion {
-  public var beaconIdentityConstraint: CLBeaconIdentityConstraint { get { _simKept(self, "beaconIdentityConstraint") ?? _missing() } set { _simKeep(self, "beaconIdentityConstraint", newValue) } }
-  public var notifyEntryStateOnDisplay: Bool { get { _simKept(self, "notifyEntryStateOnDisplay") ?? false } set { _simKeep(self, "notifyEntryStateOnDisplay", newValue) } }
-}
-extension CLBeaconIdentityConstraint {
-  public var major: UInt16? { get { _simKept(self, "major") ?? nil } set { _simKeep(self, "major", newValue) } }
-  public var minor: UInt16? { get { _simKept(self, "minor") ?? nil } set { _simKeep(self, "minor", newValue) } }
-}

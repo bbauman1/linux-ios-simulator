@@ -28,6 +28,8 @@ NS_SWIFT_UNAVAILABLE("written in Swift")
 @property(nonatomic) NSInteger numberOfLines;
 @property(nonatomic) NSTextAlignment alignment;
 @property(nonatomic) NSLineBreakMode lineBreakMode;
+@property(nonatomic) BOOL adjustsFontSizeToFitWidth, adjustsFontForContentSizeCategory, allowsDefaultTighteningForTruncation;
+@property(nonatomic) CGFloat minimumScaleFactor;
 @end
 @interface UIListContentImageProperties : NSObject <NSCopying>
 @property(nullable, nonatomic, strong) UIImageSymbolConfiguration *preferredSymbolConfiguration;
