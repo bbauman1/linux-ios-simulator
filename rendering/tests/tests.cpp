@@ -1776,6 +1776,9 @@ static void shaders() {
     SrShader *s = make("swapped", {{SR_SHADER_FLOATS, &one, 1}});
     Pixels p = draw(2, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
     CHECK(is(p.at(30, 20), 0, 51, 255) && is(p.at(10, 20), 0, 0, 0, 0));
+    // What the view draws outside of its frame is changed too, and isn't cut off.
+    p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{10, 5}, {10, 10}}, {0, 0}); fill(c, {{5, 2}, {30, 16}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(7, 3), 0, 51, 255) && is(p.at(33, 16), 0, 51, 255) && is(p.at(15, 10), 0, 51, 255) && is(p.at(2, 10), 0, 0, 0, 0) && is(p.at(37, 10), 0, 0, 0, 0));
     // A shader of another kind changes nothing.
     p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
     CHECK(is(p.at(15, 10), 255, 51, 0));
