@@ -72,12 +72,6 @@ enum Media {
     return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
   }
-  /// One frame's bytes
-  static func pixels(_ url: URL, at seconds: Double, _ w: Int, _ h: Int, _ kind: PixelKind, turned: Bool) -> Data? {
-    guard let (p, out) = start("ffmpeg", ["-v", "error"] + (turned ? [] : ["-noautorotate"]) + ["-ss", String(max(0, seconds))] + source(url) + ["-frames:v", "1", "-an", "-vf", "scale=\(w):\(h):out_range=\(kind.full ? "full" : "limited")", "-pix_fmt", kind.name, "-f", "rawvideo", "pipe:1"]) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
-    return data.count == kind.bytes(w, h) ? data : nil
-  }
   static func frame(_ url: URL, at seconds: Double, _ w: Int, _ h: Int) -> CGImage? {
     guard let (p, out) = start("ffmpeg", ["-v", "error", "-ss", String(max(0, seconds))] + source(url) + ["-frames:v", "1", "-an", "-vf", "scale=\(w):\(h)", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { return nil }
     let data = out.readDataToEndOfFile(); p.waitUntilExit()
@@ -95,13 +89,17 @@ final class Frames<Picture>: @unchecked Sendable {
   /// The frame that was taken last
   private(set) var last: (at: Double, picture: Picture)?
   /// `turned` applies the camera's turn. `kind` says how pixels lie in memory.
-  init(_ url: URL, from start: Double, _ w: Int, _ h: Int, rate: Double, _ kind: PixelKind, turned: Bool, _ make: @escaping (Data, Double) -> Picture?) {
+  convenience init(_ url: URL, from start: Double, _ w: Int, _ h: Int, rate: Double, _ kind: PixelKind, turned: Bool, _ make: @escaping (Data, Double) -> Picture?) {
+    self.init(["-v", "error"] + (turned ? [] : ["-noautorotate"]) + ["-ss", String(max(0, start))] + Media.source(url) + ["-an", "-vf", "fps=\(rate),scale=\(w):\(h):out_range=\(kind.full ? "full" : "limited")", "-pix_fmt", kind.name, "-f", "rawvideo", "pipe:1"], bytes: kind.bytes(w, h), from: start, rate: rate, make)
+  }
+  /// `arguments` make ffmpeg write frames of so many bytes.
+  init(_ arguments: [String], bytes: Int, from start: Double, rate: Double, _ make: @escaping (Data, Double) -> Picture?) {
     let make = _Sent(make)
     Thread.detachNewThread { [weak self] in
-      guard let (p, out) = Media.start("ffmpeg", ["-v", "error"] + (turned ? [] : ["-noautorotate"]) + ["-ss", String(max(0, start))] + Media.source(url) + ["-an", "-vf", "fps=\(rate),scale=\(w):\(h):out_range=\(kind.full ? "full" : "limited")", "-pix_fmt", kind.name, "-f", "rawvideo", "pipe:1"]) else { self?.end(); return }
+      guard let (p, out) = Media.start("ffmpeg", arguments) else { self?.end(); return }
       guard self?.began(p) == true else { p.terminate(); return }
       var n = 0
-      while let data = Media.read(out, kind.bytes(w, h)) {
+      while let data = Media.read(out, bytes) {
         let t = start + Double(n) / rate
         n += 1
         if let picture = make.value(data, t) { guard self?.add(t, picture) == true else { break } } else if self == nil { break }

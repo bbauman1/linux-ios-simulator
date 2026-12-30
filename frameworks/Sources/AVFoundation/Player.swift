@@ -32,9 +32,15 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   /// The player's clock: when `at` was right, and how fast it goes on from there
   var clock: (host: Double, rate: Double)?
   open var videoComposition: AVVideoComposition? { didSet { composer = nil; jumps += 1; let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.shows() } } }
-  open var audioMix: AVAudioMix? { didSet { let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.mix() } } }
+  open var audioMix: AVAudioMix? { didSet {
+    if sounds != nil { DispatchQueue.global().async { self.mixSound(); DispatchQueue.main.async { (self.owner as? AVPlayer)?.sounds() } } }
+    else { let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.mix() } }
+  } }
   open var customVideoCompositor: (any AVVideoCompositing)? { compose()?.custom }
   private var composer: Composer?
+  /// All sound tracks of a composition in one file. Then the volumes are already in it.
+  private(set) var sounds: URL?
+  private func mixSound() { sounds = (asset.source as? AVComposition)?.sound(audioMix) }
   private let making = NSLock()
   func compose() -> Composer? {
     making.withLock { if composer == nil, let c = videoComposition { composer = Composer(c, asset) }; return composer }
@@ -49,7 +55,8 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
     guard !asked else { return }
     asked = true
     DispatchQueue.global().async {
-      let ok = self.asset.info != nil
+      let ok = self.asset.info != nil && self.asset.source.location() != nil  // a composition is made into a file here
+      self.mixSound()
       DispatchQueue.main.async {
         if ok { self.isPlaybackLikelyToKeepUp = true; self.status = .readyToPlay } else { self.error = AVError(.fileFormatNotRecognized); self.status = .failed }
       }
@@ -58,7 +65,7 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   private var isReady: Bool { status == .readyToPlay }
   open var duration: CMTime { isReady ? asset.duration : .indefinite }
   open var presentationSize: CGSize { isReady ? videoComposition?.renderSize ?? asset.info!.shown : .zero }
-  open var tracks: [AVPlayerItemTrack] { isReady ? asset.tracks.map(AVPlayerItemTrack.init) : [] }
+  open var tracks: [AVPlayerItemTrack] { isReady ? asset._tracks.map(AVPlayerItemTrack.init) : [] }
   open var loadedTimeRanges: [NSValue] { [] }
   open var seekableTimeRanges: [NSValue] { [] }
   open var canPlayFastForward: Bool { true }
@@ -222,16 +229,18 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   private var sound: OpaquePointer?, soundFor: (jumps: Int, rate: Float)?
   func mix() {
     guard sound != nil else { return }
-    let own = currentItem.flatMap { i in i.audioMix.flatMap { m in i.asset.info?.tracks.first { $0.kind == .audio }.map { m.volume(of: $0.id, at: i.at) } } } ?? 1
+    let own = currentItem.flatMap { i in i.sounds != nil ? 1 : i.audioMix.flatMap { m in i.asset.info?.tracks.first { $0.kind == .audio }.map { m.volume(of: $0.id, at: i.at) } } } ?? 1
     simsound_player_set_volume(sound, isMuted ? 0 : volume * own, 0, 0)
   }
+  /// Another file with sound
+  func sounds() { simsound_player_close(sound); sound = nil; soundFor = nil; if timeControlStatus == .playing { sing() } }
   /// Another composition: the picture is made again.
   func shows() { draw(); changed() }
   /// Starts the sound at the picture's place, or keeps it there. Backwards there is none.
   private func sing() {
     guard let item = currentItem, item.status == .readyToPlay, item.asset.info?.tracks.contains(where: { $0.kind == .audio }) == true else { return }
     if sound == nil {
-      guard let url = item.asset.source.location() else { return }
+      guard let url = item.sounds ?? item.asset.source.location() else { return }
       sound = simsound_player_open(url.isFileURL ? url.path : url.absoluteString); mix()
     }
     if soundFor?.jumps == item.jumps, soundFor?.rate == wanted { return simsound_player_follow(sound, item.at) }
@@ -250,7 +259,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
       let (w, h) = Media.fit(info.shown, CGSize(width: 1280, height: 1280))
       if item.videoComposition != nil {
         guard let c = item.compose() else { return }
-        frames = Frames(url, from: item.at, c.size.0, c.size.1, rate: c.rate, c.kind, turned: c.upright) { (try? c.frame($0, at: $1))?._picture() }
+        frames = Frames(c.arguments(url, from: item.at), bytes: c.bytes, from: item.at, rate: c.rate) { (try? c.frame($0, at: $1))?._picture() }
       } else { frames = Frames(url, from: item.at, w, h, rate: 30, PixelKind.of(kCVPixelFormatType_32RGBA)!, turned: true) { data, _ in Media.image(data, w, h) } }
       framesFor = (item, item.jumps)
     }

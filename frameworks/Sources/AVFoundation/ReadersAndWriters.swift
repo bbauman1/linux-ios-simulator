@@ -113,7 +113,7 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     return text.split(separator: "\n").compactMap { line in let parts = line.split(separator: ","); return parts.count > 1 && parts[1].contains("D") ? nil : parts.first.flatMap { Double($0) } }.sorted()
   }
   override func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool {
-    let index = Int(track.trackID) - 1, video = mediaType == .video
+    let index = track.stream, video = mediaType == .video
     var a = ["-v", "error", "-copyts", "-noautorotate"] + Media.source(url) + ["-map", "0:\(index)"]
     let range = (start > 0 ? ["start=\(start)"] : []) + (end < .infinity ? ["end=\(end)"] : [])
     if video {

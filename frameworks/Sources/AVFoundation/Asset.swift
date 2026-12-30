@@ -29,7 +29,7 @@ public struct AVError: Error, CustomNSError, LocalizedError, Hashable, Sendable 
   public enum Code: Int, Sendable {
     case unknown = -11800, outOfMemory = -11801, sessionNotRunning = -11803, deviceAlreadyUsedByAnotherSession = -11804, noDataCaptured = -11805, sessionConfigurationChanged = -11806, diskFull = -11807, deviceWasDisconnected = -11808
     case mediaServicesWereReset = -11819, exportFailed = -11820, decodeFailed = -11821, invalidSourceMedia = -11822, fileAlreadyExists = -11823, contentIsProtected = -11831, noImageAtTime = -11832, decoderNotFound = -11833, encoderNotFound = -11834
-    case contentIsNotAuthorized = -11835, applicationIsNotAuthorized = -11836, operationNotSupportedForAsset = -11838, serverIncorrectlyConfigured = -11850, applicationIsNotAuthorizedToUseDevice = -11852, fileFormatNotRecognized = -11828, operationCancelled = -11878, invalidVideoComposition = -11841
+    case contentIsNotAuthorized = -11835, applicationIsNotAuthorized = -11836, operationNotSupportedForAsset = -11838, serverIncorrectlyConfigured = -11850, applicationIsNotAuthorizedToUseDevice = -11852, fileFormatNotRecognized = -11828, operationCancelled = -11878, invalidVideoComposition = -11841, compositionTrackSegmentsNotContiguous = -11824
   }
   public let code: Code
   public init(_ code: Code) { self.code = code }
@@ -129,6 +129,8 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   init(_ track: Probe.Track, _ asset: AVAsset) { self.track = track; self.asset = asset }
   public func _ready() async throws {}
   open var trackID: CMPersistentTrackID { track.id }
+  /// The number of the stream for ffmpeg
+  var stream: Int { Int(track.id) - 1 }
   open var mediaType: AVMediaType { track.kind }
   open var naturalSize: CGSize { track.size }
   open var nominalFrameRate: Float { Float(track.rate) }
@@ -181,7 +183,7 @@ open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable
   open var duration: CMTime { info.map { $0.isLive ? .indefinite : CMTime(seconds: $0.duration, preferredTimescale: 600) } ?? .zero }
   var info: Probe? { (inner ?? self).probe }
   var source: AVAsset { inner ?? self }
-  open var tracks: [AVAssetTrack] { info?.tracks.map { AVAssetTrack($0, self) } ?? [] }
+  var _tracks: [AVAssetTrack] { info?.tracks.map { AVAssetTrack($0, self) } ?? [] }
   open var isPlayable: Bool { info != nil }
   open var isReadable: Bool { info != nil }
   open var isExportable: Bool { info != nil }
@@ -200,12 +202,6 @@ open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable
   }
   open var metadata: [AVMetadataItem] { commonMetadata }
   open var creationDate: AVMetadataItem? { commonMetadata.first { $0.commonKey == .commonKeyCreationDate } }
-  open func tracks(withMediaType t: AVMediaType) -> [AVAssetTrack] { tracks.filter { $0.mediaType == t } }
-  open func track(withTrackID id: CMPersistentTrackID) -> AVAssetTrack? { tracks.first { $0.trackID == id } }
-  open func loadTracks(withMediaType t: AVMediaType) async throws -> [AVAssetTrack] { try await _ready(); return tracks(withMediaType: t) }
-  open func loadTracks(withMediaType t: AVMediaType, completionHandler: @escaping @Sendable ([AVAssetTrack]?, (any Error)?) -> Void) {
-    DispatchQueue.global().async { self.info == nil ? completionHandler(nil, AVError(.fileFormatNotRecognized)) : completionHandler(self.tracks(withMediaType: t), nil) }
-  }
   open func loadValuesAsynchronously(forKeys keys: [String], completionHandler: (@Sendable () -> Void)? = nil) { DispatchQueue.global().async { _ = self.info; completionHandler?() } }
   open func statusOfValue(forKey key: String, error: UnsafeMutablePointer<NSError?>?) -> AVKeyValueStatus {
     guard source.isLoaded else { return .unknown }
@@ -213,6 +209,21 @@ open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable
     return .loaded
   }
   open func cancelLoading() {}
+}
+// In extensions of a protocol, because a composition gives its own kind of tracks under the same names.
+public protocol _HasTracks: AnyObject {}
+extension AVAsset: _HasTracks {}
+extension _HasTracks where Self: AVAsset {
+  public var tracks: [AVAssetTrack] { _tracks }
+  public func tracks(withMediaType t: AVMediaType) -> [AVAssetTrack] { _tracks.filter { $0.mediaType == t } }
+  public func track(withTrackID id: CMPersistentTrackID) -> AVAssetTrack? { _tracks.first { $0.trackID == id } }
+  public func tracks(withMediaCharacteristic c: AVMediaCharacteristic) -> [AVAssetTrack] { _tracks.filter { $0.hasMediaCharacteristic(c) } }
+  public func loadTracks(withMediaCharacteristic c: AVMediaCharacteristic) async throws -> [AVAssetTrack] { try await _ready(); return tracks(withMediaCharacteristic: c) }
+  public func loadTrack(withTrackID id: CMPersistentTrackID) async throws -> AVAssetTrack? { try await _ready(); return track(withTrackID: id) }
+  public func loadTracks(withMediaType t: AVMediaType) async throws -> [AVAssetTrack] { try await _ready(); return tracks(withMediaType: t) }
+  public func loadTracks(withMediaType t: AVMediaType, completionHandler: @escaping @Sendable ([AVAssetTrack]?, (any Error)?) -> Void) {
+    DispatchQueue.global().async { self.info == nil ? completionHandler(nil, AVError(.fileFormatNotRecognized)) : completionHandler(self._tracks.filter { $0.mediaType == t }, nil) }
+  }
 }
 public let AVURLAssetPreferPreciseDurationAndTimingKey = "AVURLAssetPreferPreciseDurationAndTimingKey", AVURLAssetHTTPCookiesKey = "AVURLAssetHTTPCookiesKey", AVURLAssetAllowsCellularAccessKey = "AVURLAssetAllowsCellularAccessKey"
 open class AVURLAsset: AVAsset, @unchecked Sendable {
@@ -305,7 +316,7 @@ open class AVAssetImageGenerator: NSObject, @unchecked Sendable {
     if videoComposition != nil {
       guard let c = composer else { throw AVError(.invalidVideoComposition) }
       let at = (at * c.rate + 1e-6).rounded(.down) / c.rate
-      guard let data = Media.pixels(url, at: at, c.size.0, c.size.1, c.kind, turned: c.upright), let image = try c.frame(data, at: at)?._picture(maximumSize) else { throw AVError(.noImageAtTime) }
+      guard let data = c.data(url, at: at), let image = try c.frame(data, at: at)?._picture(maximumSize) else { throw AVError(.noImageAtTime) }
       actualTime?.pointee = CMTime(seconds: at, preferredTimescale: 600)
       return image
     }
@@ -390,8 +401,8 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
       if start > 0 { a += ["-ss", String(start)] }
       if timeRange.duration.isNumeric { a += ["-t", String(timeRange.duration.seconds)] }
       a += Media.source(from)
-      if presetName == AVAssetExportPresetPassthrough { a += ["-c", "copy"] }
-      else if presetName == AVAssetExportPresetAppleM4A { a += ["-vn", "-c:a", "aac", "-aac_coder", "fast"] }
+      if presetName == AVAssetExportPresetPassthrough, !(asset.source is AVComposition) { a += ["-c", "copy"] }
+      else if presetName == AVAssetExportPresetAppleM4A { a += ["-vn"] + AVAudioMix.filters(audioMix, asset, info, from: start) + ["-c:a", "aac", "-aac_coder", "fast"] }
       else {
         if let c = videoComposition, info.video != nil {
           guard let made = Composer(c, asset, tool: true) else { throw AVError(.invalidVideoComposition) }
@@ -402,7 +413,8 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
           let tall = info.shown.height > info.shown.width, (w, h) = Media.fit(info.shown, CGSize(width: tall ? s.2 : s.1, height: tall ? s.1 : s.2))
           a += ["-vf", "scale=\(w):\(h)", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
         }
-        if let audioMix { a += audioMix.filters(info, from: start) }
+        let mix = presetName == AVAssetExportPresetAppleM4A ? [] : AVAudioMix.filters(audioMix, asset, info, from: start)
+        a += mix + (mix.contains("-map") && info.video != nil ? ["-map", "0:v:0"] : [])
         a += ["-c:a", "aac", "-aac_coder", "fast"]
       }
       if shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
@@ -417,13 +429,12 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
   /// Makes every frame with the composition and gives them to the encoder, which takes the sound from the source.
   private func compose(_ c: Composer, url: URL, to: URL, type: AVFileType, start: Double, _ info: Probe) throws {
     let length = min(timeRange.duration.isNumeric ? timeRange.duration.seconds : .infinity, max(0, info.duration - start))
-    guard let (reader, frames) = Media.start("ffmpeg", ["-v", "error"] + (c.upright ? [] : ["-noautorotate"]) + ["-ss", String(start)] + (length.isFinite ? ["-t", String(length)] : []) + Media.source(url)
-      + ["-an", "-vf", "fps=\(c.rate),scale=\(c.size.0):\(c.size.1):out_range=\(c.kind.full ? "full" : "limited")", "-pix_fmt", c.kind.name, "-f", "rawvideo", "pipe:1"]) else { throw AVError(.decoderNotFound) }
+    guard let (reader, frames) = Media.start("ffmpeg", c.arguments(url, from: start, length: length)) else { throw AVError(.decoderNotFound) }
     process = reader
     var encoder: (Process, FileHandle)?, pipe: Int32 = -1, n = 0, ok = true
     defer { reader.terminate(); c.stop(); if pipe >= 0 { close(pipe) } }
     do {
-      while status != .cancelled, let data = Media.read(frames, c.kind.bytes(c.size.0, c.size.1)) {
+      while status != .cancelled, let data = Media.read(frames, c.bytes) {
         guard let b = try c.frame(data, at: start + Double(n) / c.rate) else { throw AVError(.exportFailed) }
         guard let k = PixelKind.of(CVPixelBufferGetPixelFormatType(b)) else { throw AVError(.exportFailed) }
         let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b)
@@ -439,7 +450,7 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
           if sound { a += ["-ss", String(start)] + (length.isFinite ? ["-t", String(length)] : []) + Media.source(url) }
           a += ["-map", "0:v"]
           if sound {
-            let mix = audioMix?.filters(info, from: start, input: 1) ?? []
+            let mix = AVAudioMix.filters(audioMix, asset, info, from: start, input: 1)
             a += (mix.isEmpty ? ["-map", "1:a:0"] : mix) + ["-c:a", "aac", "-aac_coder", "fast"]
           }
           a += ["-vf", "scale=\(W):\(H):in_range=\(k.full ? "full" : "limited"):out_range=limited", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]

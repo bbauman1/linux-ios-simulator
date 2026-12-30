@@ -39,10 +39,12 @@ open class AVAudioMix: NSObject, NSCopying, NSMutableCopying, @unchecked Sendabl
   open var inputParameters: [AVAudioMixInputParameters] { held }
   func volume(of track: CMPersistentTrackID, at t: Double) -> Float { held.first { $0.id == track }?.volume(at: t) ?? 1 }
   func expression(_ track: CMPersistentTrackID, from start: Double) -> String { held.first { $0.id == track }?.expression(from: start) ?? "1" }
-  /// ffmpeg's arguments for an export, which takes the first sound track
-  func filters(_ info: Probe, from start: Double, input: Int = 0) -> [String] {
-    guard let t = info.tracks.first(where: { $0.kind == .audio }), held.contains(where: { $0.id == t.id }) else { return [] }
-    return (input > 0 ? ["-map", "\(input):a:0"] : []) + ["-af", "asetnsamples=n=64:p=0,volume='\(expression(t.id, from: start))':eval=frame"]
+  /// ffmpeg's arguments for the sound of an export: the first track of a file, or all tracks of a composition
+  static func filters(_ m: AVAudioMix?, _ asset: AVAsset, _ info: Probe, from start: Double, input: Int = 0) -> [String] {
+    let sounds = info.tracks.filter { $0.kind == .audio }, all = asset.source is AVComposition ? sounds : Array(sounds.prefix(1))
+    guard all.count > 1 || m?.held.contains(where: { $0.id == all.first?.id }) == true else { return [] }
+    let parts = all.enumerated().map { i, t in "[\(input):a:\(i)]asetnsamples=n=64:p=0,volume='\(m?.expression(t.id, from: start) ?? "1")':eval=frame[m\(i)]" }
+    return ["-filter_complex", parts.joined(separator: ";") + ";" + all.indices.map { "[m\($0)]" }.joined() + "amix=inputs=\(all.count):normalize=0[sound]", "-map", "[sound]"]
   }
   open func copy(with zone: NSZone? = nil) -> Any { let m = AVAudioMix(); m.held = held; return m }
   open func mutableCopy(with zone: NSZone? = nil) -> Any { let m = AVMutableAudioMix(); m.held = held; return m }
@@ -62,7 +64,7 @@ open class AVAssetReaderAudioMixOutput: AVAssetReaderOutput, @unchecked Sendable
   }
   override func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool {
     guard let inner else { return false }
-    inner.reader = reader; inner.mixing = audioTracks.map { (Int($0.trackID) - 1, audioMix?.expression($0.trackID, from: 0) ?? "1") }
+    inner.reader = reader; inner.mixing = audioTracks.map { ($0.stream, audioMix?.expression($0.trackID, from: 0) ?? "1") }
     return inner.begin(url, start, end)
   }
   override func stop() { inner?.stop() }
@@ -83,15 +85,13 @@ open class AVAssetReaderVideoCompositionOutput: AVAssetReaderOutput, @unchecked 
   override func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool {
     _ = made()
     guard let c = composer else { return false }
-    let a = ["-v", "error"] + (c.upright ? [] : ["-noautorotate"]) + ["-ss", String(start)] + (end < .infinity ? ["-t", String(end - start)] : []) + Media.source(url)
-      + ["-an", "-vf", "fps=\(c.rate),scale=\(c.size.0):\(c.size.1):out_range=\(c.kind.full ? "full" : "limited")", "-pix_fmt", c.kind.name, "-f", "rawvideo", "pipe:1"]
-    guard let (p, o) = Media.start("ffmpeg", a) else { return false }
+    guard let (p, o) = Media.start("ffmpeg", c.arguments(url, from: start, length: end - start)) else { return false }
     process = p; out = o; from = start; count = 0; return true
   }
   override func stop() { process?.terminate() }
   open override func copyNextSampleBuffer() -> CMSampleBuffer? {
     guard !isDone, let reader, reader.status == .reading, let c = composer, let out else { return nil }
-    guard let data = Media.read(out, c.kind.bytes(c.size.0, c.size.1)) else { isDone = true; process?.waitUntilExit(); reader.ended(); return nil }
+    guard let data = Media.read(out, c.bytes) else { isDone = true; process?.waitUntilExit(); reader.ended(); return nil }
     do {
       let at = from + Double(count) / c.rate
       count += 1

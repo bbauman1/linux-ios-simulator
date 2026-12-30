@@ -179,7 +179,7 @@ open class AVVideoComposition: NSObject, NSCopying, NSMutableCopying, @unchecked
       frameDuration = video.rate > 0 ? CMTime(seconds: 1 / video.rate, preferredTimescale: 60000) : CMTime(value: 1, timescale: 30)
       var i = prototype?.held ?? AVVideoCompositionInstruction.Configuration()
       i.timeRange = CMTimeRange(start: .zero, duration: asset.duration)
-      i.layerInstructions = asset.tracks.filter { $0.mediaType == .video }.map { t in
+      i.layerInstructions = asset._tracks.filter { $0.mediaType == .video }.map { t in
         var l = AVVideoCompositionLayerInstruction.Configuration(assetTrack: t)
         if !t.preferredTransform.isIdentity { l.setTransform(t.preferredTransform, at: .zero) }
         return AVVideoCompositionLayerInstruction(configuration: l)
@@ -243,7 +243,7 @@ open class AVVideoComposition: NSObject, NSCopying, NSMutableCopying, @unchecked
     if end.isNumeric, end > at, !found(d?.videoComposition(self, shouldContinueValidatingAfterFindingEmptyTimeRange: CMTimeRange(start: at, end: end))) { return false }
     return fine
   }
-  open func isValid(for asset: AVAsset?, timeRange: CMTimeRange, validationDelegate d: (any AVVideoCompositionValidationHandling)?) -> Bool { check(asset.map { Set($0.tracks.map(\.trackID)) }, asset, timeRange, d) }
+  open func isValid(for asset: AVAsset?, timeRange: CMTimeRange, validationDelegate d: (any AVVideoCompositionValidationHandling)?) -> Bool { check(asset.map { Set($0._tracks.map(\.trackID)) }, asset, timeRange, d) }
   open func determineValidity(for asset: AVAsset?, timeRange: CMTimeRange, validationDelegate d: (any AVVideoCompositionValidationHandling)?, completionHandler h: @escaping @Sendable (Bool, (any Error)?) -> Void) {
     let d = _Sent(d); DispatchQueue.global().async { h(self.isValid(for: asset, timeRange: timeRange, validationDelegate: d.value), nil) }
   }
@@ -468,7 +468,10 @@ final class Composer: @unchecked Sendable {
   /// The app's compositor, or nil for those that are built in
   var custom: (any AVVideoCompositing)? { compositor is Layering || compositor is Filtering ? nil : compositor }
   private let lock = NSLock()  // one frame at a time, also when a player and an output both ask
-  let upright: Bool, size: (Int, Int), rate: Double, track: CMPersistentTrackID
+  let upright: Bool, rate: Double
+  /// The tracks that the frames come from, with their places in the file and their sizes
+  let parts: [(id: CMPersistentTrackID, stream: Int, w: Int, h: Int)]
+  private let movie: AVComposition?, end: Double
   private let context: AVVideoCompositionRenderContext, tool: AVVideoCompositionCoreAnimationTool?
   private static func kind(_ a: [String: any Sendable]?) -> PixelKind {
     let v = a?[kCVPixelBufferPixelFormatTypeKey as String] as Any?
@@ -479,8 +482,10 @@ final class Composer: @unchecked Sendable {
     guard let info = asset.info, let video = info.video else { return nil }
     composition = c.copy() as! AVVideoComposition
     upright = c.held.filter != nil
-    let shown = upright ? info.shown : video.size
-    size = (Int(shown.width), Int(shown.height)); track = video.id
+    movie = asset.source as? AVComposition; end = info.duration
+    let all = asset._tracks.filter { $0.mediaType == .video && $0.naturalSize.width > 0 }, needed = Set(c.instructions.flatMap { i in i.requiredSourceTrackIDs?.compactMap { ($0 as? NSNumber)?.int32Value } ?? all.map(\.trackID) } + c.instructions.map(\.passthroughTrackID))
+    if upright { parts = all.prefix(1).map { ($0.trackID, $0.stream, Int(info.shown.width), Int(info.shown.height)) } }
+    else { let used = all.filter { needed.contains($0.trackID) }; parts = (used.isEmpty ? Array(all.prefix(1)) : used).map { ($0.trackID, $0.stream, Int($0.naturalSize.width), Int($0.naturalSize.height)) } }
     rate = c.frameDuration.isNumeric && c.frameDuration > .zero ? 1 / c.frameDuration.seconds : video.rate > 0 ? video.rate : 30
     if let given { compositor = given }
     else if let f = c.held.filter { compositor = Filtering(f) }
@@ -492,17 +497,49 @@ final class Composer: @unchecked Sendable {
     tool = usesTool ? c.animationTool : nil
     compositor.renderContextChanged(context)
   }
+  // With several tracks, ffmpeg puts their pictures below each other into one, so that they stay together.
+  private var sheet: (w: Int, h: Int) { (parts.map(\.w).max()! + parts.map(\.w).max()! % 2, parts.map(\.h).max()! + parts.map(\.h).max()! % 2) }
+  var bytes: Int { parts.count == 1 ? kind.bytes(parts[0].w, parts[0].h) : kind.bytes(sheet.w, sheet.h * parts.count) }
+  func arguments(_ url: URL, from start: Double, length: Double = .infinity, frames: Int? = nil) -> [String] {
+    let range = "out_range=\(kind.full ? "full" : "limited")", length = parts.count > 1 ? min(length, max(0.001, end - start)) : length
+    var a = ["-v", "error"] + (upright ? [] : ["-noautorotate"]) + ["-ss", String(max(0, start))] + Media.source(url)
+    if parts.count == 1 { a += ["-map", "0:\(parts[0].stream)", "-vf", "fps=\(rate),scale=\(parts[0].w):\(parts[0].h):\(range)"] } else {
+      let one = parts.enumerated().map { i, p in "[0:\(p.stream)]fps=\(rate),scale=\(p.w):\(p.h):\(range),format=\(kind.name),pad=\(sheet.w):\(sheet.h):0:0,tpad=stop_duration=\(end + 1)[p\(i)]" }
+      a += ["-filter_complex", one.joined(separator: ";") + ";" + parts.indices.map { "[p\($0)]" }.joined() + "vstack=inputs=\(parts.count)[out]", "-map", "[out]"]
+    }
+    if let frames { a += ["-frames:v", String(frames)] }
+    return a + (length.isFinite ? ["-t", String(length)] : []) + ["-pix_fmt", kind.name, "-f", "rawvideo", "pipe:1"]
+  }
+  /// One frame's bytes
+  func data(_ url: URL, at seconds: Double) -> Data? {
+    guard let (p, out) = Media.start("ffmpeg", arguments(url, from: seconds, frames: 1)) else { return nil }
+    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    return data.count == bytes ? data : nil
+  }
+  private func sources(_ data: Data, _ t: Double) -> [CMPersistentTrackID: CVPixelBuffer] {
+    var all: [CMPersistentTrackID: CVPixelBuffer] = [:]
+    for (i, p) in parts.enumerated() where movie?.shows(p.id, at: t) ?? true {
+      if parts.count == 1 { all[p.id] = kind.buffer(data, p.w, p.h); continue }
+      var part = Data(capacity: kind.bytes(p.w, p.h)), at = 0
+      for ((row, rows), (wide, high)) in zip(kind.planes(p.w, p.h), kind.planes(sheet.w, sheet.h)) {
+        for y in 0..<rows { let from = at + (i * high + y) * wide; part.append(data[from..<from + row]) }
+        at += wide * high * parts.count
+      }
+      all[p.id] = kind.buffer(part, p.w, p.h)
+    }
+    return all
+  }
   func frame(_ data: Data, at seconds: Double) throws -> CVPixelBuffer? {
     lock.lock(); defer { lock.unlock() }
-    guard let source = kind.buffer(data, size.0, size.1) else { return nil }
     let n = (seconds * rate).rounded(), step = composition.frameDuration
     let time = abs(n / rate - seconds) < 1e-4 && step.isNumeric && step > .zero ? CMTimeMultiply(step, multiplier: Int32(n)) : CMTime(seconds: seconds, preferredTimescale: 90000)
     guard let i = composition.instructions.first(where: { $0.timeRange.containsTime(time) }) ?? (composition.held.filter != nil ? composition.instructions.last : nil) else { throw AVError(.invalidVideoComposition) }
-    var out: CVPixelBuffer? = source
+    let given = sources(data, seconds)
+    var out = given[i.passthroughTrackID] ?? given.min { $0.key < $1.key }?.value
     if composition.held.filter != nil || i.passthroughTrackID == kCMPersistentTrackID_Invalid {
       let wanted = i.requiredSourceTrackIDs.map { Set($0.compactMap { ($0 as? NSNumber)?.int32Value }) }
       let answer = AVAsynchronousVideoCompositionRequest.Answer()
-      compositor.startRequest(AVAsynchronousVideoCompositionRequest(time, context, i, wanted == nil || wanted!.contains(track) ? [track: source] : [:], answer))
+      compositor.startRequest(AVAsynchronousVideoCompositionRequest(time, context, i, given.filter { wanted?.contains($0.key) ?? true }, answer))
       out = try answer.wait()
     }
     if let tool, let parent = tool.held.parent, let picture = out?._picture(), let b = context.newPixelBuffer() {

@@ -59,7 +59,7 @@ open class AVPlayerItemVideoOutput: AVPlayerItemOutput, @unchecked Sendable {
     if let c = item.videoComposition {
       guard c.renderSize.width > 0, let made = item.compose() else { return nil }
       let kind = self.kind, size = self.size
-      frames = Frames(url, from: start, made.size.0, made.size.1, rate: made.rate, made.kind, turned: made.upright) { data, t in (try? made.frame(data, at: t)).flatMap { Self.convert($0, kind, size) } }
+      frames = Frames(made.arguments(url, from: start), bytes: made.bytes, from: start, rate: made.rate) { data, t in (try? made.frame(data, at: t)).flatMap { Self.convert($0, kind, size) } }
     } else {
       // As stored: an app turns the picture itself, with the track's preferredTransform.
       let (w, h) = size ?? (Int(video.size.width), Int(video.size.height)), kind = self.kind

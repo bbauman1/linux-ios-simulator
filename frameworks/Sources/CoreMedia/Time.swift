@@ -174,4 +174,15 @@ public struct CMVideoDimensions: Equatable, Sendable { public var width: Int32, 
 extension NSValue {
   public convenience init(time t: CMTime) { self.init(rect: NSRect(x: Double(bitPattern: UInt64(bitPattern: t.value)), y: Double(t.timescale), width: Double(t.flags.rawValue), height: Double(t.epoch))) }
   public var timeValue: CMTime { let r = rectValue; return CMTime(value: Int64(bitPattern: Double(r.origin.x).bitPattern), timescale: Int32(r.origin.y), flags: CMTimeFlags(rawValue: UInt32(r.size.width)), epoch: Int64(r.size.height)) }
+  /// Both values, both scales in one number, and both flags with small epochs in the last
+  public convenience init(timeRange r: CMTimeRange) {
+    func small(_ t: CMTime) -> UInt64 { UInt64(t.flags.rawValue & 0xff) | UInt64(truncatingIfNeeded: t.epoch) & 0xffff << 8 }
+    self.init(rect: NSRect(x: Double(bitPattern: UInt64(bitPattern: r.start.value)), y: Double(bitPattern: UInt64(bitPattern: r.duration.value)),
+      width: Double(bitPattern: UInt64(UInt32(bitPattern: r.start.timescale)) << 32 | UInt64(UInt32(bitPattern: r.duration.timescale))), height: Double(small(r.start) << 24 | small(r.duration))))
+  }
+  public var timeRangeValue: CMTimeRange {
+    let r = rectValue, scales = Double(r.size.width).bitPattern, rest = UInt64(r.size.height)
+    func time(_ v: Double, _ scale: UInt32, _ s: UInt64) -> CMTime { CMTime(value: Int64(bitPattern: v.bitPattern), timescale: Int32(bitPattern: scale), flags: CMTimeFlags(rawValue: UInt32(s & 0xff)), epoch: Int64(s >> 8 & 0xffff)) }
+    return CMTimeRange(start: time(Double(r.origin.x), UInt32(scales >> 32), rest >> 24), duration: time(Double(r.origin.y), UInt32(truncatingIfNeeded: scales), rest & 0xffffff))
+  }
 }
