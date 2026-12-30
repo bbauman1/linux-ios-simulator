@@ -643,8 +643,10 @@ class Generator:
         outer, _, short = name.rpartition(".")
         if outer: self.line(f"extension {outer} {{")
         # `extension` members can't be overridden in Swift, so categories are part of the class here.
-        self.line(f"{iso}open class {short}{gen}: {', '.join([base] + protocols + SWIFT_PROTOCOLS.get(name, []))}, @unchecked Sendable {{")
+        copies = "NSCopying" in self.conforms[name] and not name.startswith("_") and not any("NSCopying" in self.conforms[a] for a in chain)
+        self.line(f"{iso}open class {short}{gen}: {', '.join([base] + protocols + SWIFT_PROTOCOLS.get(name, []) + (['NSCopying'] if copies else []))}, @unchecked Sendable {{")
         for member in SWIFT_MEMBERS.get(name, []): self.line("  " + member)
+        if copies: self.line("  nonisolated open func copy(with zone: NSZone? = nil) -> Any { _frameworkCopy() }")
         own = [d for d in self.class_decls[name]]
         members, seen = [], set()
         for d in own:
@@ -670,6 +672,7 @@ class Generator:
         if outer: self.line("}")
         if generics: return
         pairs = [x for d in members if not (d.cls and d.kind != "var") for x in self.forwarder(name, d, False)] + entries
+        if copies: pairs.append(f'_Entry(name: "copy(with:)", selector: {self.sel("copyWithZone:")}, types: "@@:^v", imp: unsafeBitCast(_copyThunk, to: _P.self))')
         self.class_tables.append((name, pairs))
 
     def emit_struct(self, full):

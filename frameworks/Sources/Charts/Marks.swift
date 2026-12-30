@@ -26,7 +26,8 @@ public struct MarkStackingMethod: Hashable, Sendable {
   let name: String
   public static let standard = Self(name: "standard"), normalized = Self(name: "normalized"), center = Self(name: "center"), unstacked = Self(name: "unstacked")
 }
-public struct InterpolationMethod: Hashable, Sendable {
+public struct InterpolationMethod: Hashable, Sendable, CustomStringConvertible {
+  public var description: String { switch kind { case .linear: "linear"; case .monotone: "monotone"; case .catmullRom: "catmullRom"; case .cardinal: "cardinal"; case .stepStart: "stepStart"; case .stepCenter: "stepCenter"; case .stepEnd: "stepEnd" } }
   enum Kind: Hashable { case linear, monotone, catmullRom(CGFloat), cardinal(CGFloat), stepStart, stepCenter, stepEnd }
   let kind: Kind
   public static let linear = Self(kind: .linear), monotone = Self(kind: .monotone), catmullRom = Self(kind: .catmullRom(0.5)), cardinal = Self(kind: .cardinal(0))

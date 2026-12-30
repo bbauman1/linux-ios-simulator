@@ -26,6 +26,11 @@ final class Page: UIViewController, UIViewControllerTransitioningDelegate {
     override func didReceiveMemoryWarning() { super.didReceiveMemoryWarning() }
     func animationController(forPresented presented: UIViewController, presenting: UIViewController, source: UIViewController) -> UIViewControllerAnimatedTransitioning? { Fade() }
 }
+final class TallAttributes: UICollectionViewLayoutAttributes {
+    var extra: CGFloat = 0
+    override func copy(with zone: NSZone?) -> Any { let copy = super.copy(with: zone) as! TallAttributes; copy.extra = extra; return copy }
+    override func isEqual(_ object: Any?) -> Bool { (object as? TallAttributes)?.extra == extra && super.isEqual(object) }
+}
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?, observation: NSKeyValueObservation?, changes = 0
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -42,7 +47,14 @@ final class Page: UIViewController, UIViewControllerTransitioningDelegate {
         a.endIgnoringInteractionEvents()
         let hosting = UIHostingController(rootView: Text("A"))
         hosting.safeAreaRegions = []
-        let names = row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
+        let tall = TallAttributes(forCellWith: IndexPath(item: 1, section: 0))
+        (tall.extra, tall.alpha) = (7, 0.5)
+        let twin = tall.copy() as! TallAttributes, plain = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: 2, section: 0)), second = plain.copy() as! UICollectionViewLayoutAttributes
+        second.alpha = 0.2
+        let line = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 5, height: 5)), longer = line.copy() as! UIBezierPath
+        longer.addLine(to: CGPoint(x: 50, y: 0))
+        let copies = twin !== tall && twin.extra == 7 && twin.alpha == 0.5 && twin == tall && plain.alpha == 1 && second.indexPath.item == 2 && line.bounds.width == 5 && longer.bounds.width == 50
+        let names = copies && row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
             && UIPointerEffect.highlight(UITargetedPreview(view: tiles)) is UIPointerHighlightEffect && RunLoop.Mode.tracking != .default
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
             image.image = UIImage(systemName: "star")

@@ -122,6 +122,7 @@ extension NSValue {
 
 public let MAXFLOAT: Float = .greatestFiniteMagnitude
 extension UIPointerEffect {
+    public typealias TintMode = UIPointerEffectTintMode
     public static func highlight(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerHighlightEffect(preview: preview) }
     public static func lift(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerLiftEffect(preview: preview) }
     public static func hover(_ preview: UITargetedPreview, preferredTintMode: UIPointerEffect.TintMode = .overlay, prefersShadow: Bool = false, prefersScaledContent: Bool = true) -> UIPointerEffect {
