@@ -5,6 +5,10 @@ import FoundationNetworking
 #if canImport(ImageIO)
 import ImageIO
 #endif
+#if canImport(CoreTransferable)
+import CoreTransferable
+import UniformTypeIdentifiers
+#endif
 
 public enum AsyncImagePhase: Sendable {
     case empty, success(Image), failure(any Error)
@@ -20,6 +24,24 @@ extension PixelImage {
         throw CocoaError(.fileReadCorruptFile)
     }
 }
+#if canImport(CoreTransferable) && canImport(ImageIO)
+extension Image: Transferable {
+    /// Reads pictures of any format. An image that is only known by its name cannot be written.
+    public static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(contentType: .png) { (image: Image) in
+            guard case .pixels(let pixels?, _, _) = image.source, let provider = CGDataProvider(data: pixels.rgba as CFData),
+                  let picture = CGImage(width: pixels.width, height: pixels.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: pixels.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { throw CocoaError(.fileWriteUnknown) }
+            let data = NSMutableData()
+            guard let target = CGImageDestinationCreateWithData(data as CFMutableData, "public.png" as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
+            CGImageDestinationAddImage(target, picture, nil)
+            guard CGImageDestinationFinalize(target) else { throw CocoaError(.fileWriteUnknown) }
+            return data as Data
+        } importing: { Image(pixels: try PixelImage.decode($0), scale: 1, label: nil) }
+        DataRepresentation(importedContentType: .image) { Image(pixels: try PixelImage.decode($0), scale: 1, label: nil) }
+    }
+}
+#endif
 /// Loads an image from the web and shows it when it is there.
 public struct AsyncImage<Content: View>: View {
     let url: URL?, scale: CGFloat, transaction: Transaction, content: (AsyncImagePhase) -> Content
