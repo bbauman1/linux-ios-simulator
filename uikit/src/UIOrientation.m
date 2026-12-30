@@ -36,7 +36,7 @@ NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
 @implementation UIApplication (UIOrientation)
 - (void)setStatusBarStyle:(UIStatusBarStyle)s animated:(BOOL)a { SIMSetAppStatusBar(s, SIMOwnStatusBarHidden()); }
 - (void)setStatusBarStyle:(UIStatusBarStyle)s { [self setStatusBarStyle:s animated:NO]; }
-- (void)setStatusBarHidden:(BOOL)h withAnimation:(UIStatusBarAnimation)a { SIMSetAppStatusBar(SIMOwnStatusBarStyle(), h); }
+- (void)setStatusBarHidden:(BOOL)h withAnimation:(UIStatusBarAnimation)a { extern void SIMStatusBarWay(UIStatusBarAnimation way); SIMSetAppStatusBar(SIMOwnStatusBarStyle(), h); SIMStatusBarWay(a); }
 - (void)setStatusBarHidden:(BOOL)h { [self setStatusBarHidden:h withAnimation:UIStatusBarAnimationNone]; }
 - (UIInterfaceOrientation)statusBarOrientation { return SIMOrientation(); }
 - (CGRect)statusBarFrame { return CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, SIMAppStatusBarHidden() ? 0 : SIMStatusBarHeight()); }

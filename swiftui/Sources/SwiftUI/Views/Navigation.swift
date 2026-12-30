@@ -228,6 +228,7 @@ public struct NavigationStack<Data, Root: View>: View {
         }
         .coversInPlace()
         .animation(.push, value: screens.map(\.id))
+        .modifyItems { TouchAreaItem($0, id: $1, env: $2) }
         .modifier(TabFieldReport(edge: fillsTabBar ? tabBarEdge : nil, screen: screens.last?.id ?? 0, store: store))
         .environment(\.navigator, Navigator(push: push, remove: remove))
         .transformEnvironment(\.splitColumn) { $0 = $0?.inside }

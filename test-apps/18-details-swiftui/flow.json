@@ -22,6 +22,7 @@
     {"args": ["-page", "behind-filled"], "keyboard": true, "steps": [{"wait": 0.5}, {"shot": "behind-filled"}, {"tap": "name"}, {"wait": 1.5}, {"shot": "behind-filled-keyboard"}]},
     {"args": ["-page", "order"], "steps": [{"wait": 1}, {"tap": "change"}, {"wait": 1}, {"tap": "show"}, {"wait": 0.5}, {"shot": "order"}]},
     {"args": ["-page", "edges"], "steps": [{"wait": 0.5}, {"shot": "edges"}]},
-    {"args": ["-page", "grids"], "steps": [{"wait": 0.5}, {"shot": "grids"}]}
+    {"args": ["-page", "grids"], "steps": [{"wait": 0.5}, {"shot": "grids"}]},
+    {"args": ["-page", "spacing"], "steps": [{"wait": 0.5}, {"shot": "spacing"}]}
   ]
 }
