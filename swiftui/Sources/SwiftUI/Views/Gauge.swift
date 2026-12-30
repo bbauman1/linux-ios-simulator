@@ -15,6 +15,8 @@ public struct GaugeStyleConfiguration {
     typealias Configuration = GaugeStyleConfiguration
     @ViewBuilder func makeBody(configuration: Configuration) -> Body
 }
+// Sizes and colors are measured on iOS 18.0 with test app 16.
+
 /// A bar that fills up, with the labels around it.
 public struct DefaultGaugeStyle: GaugeStyle {
     public init() {}
@@ -23,14 +25,14 @@ public struct DefaultGaugeStyle: GaugeStyle {
 public struct LinearCapacityGaugeStyle: GaugeStyle {
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
-        VStack(spacing: 6) {
-            configuration.label
+        VStack(spacing: 0) {
+            configuration.label.padding(.bottom, 10.57)
             HStack(spacing: 8) {
                 configuration.minimumValueLabel
-                GaugeBar(value: configuration.value, isDot: false)
+                GaugeBar(value: configuration.value, height: 16, track: .tertiaryFill)
                 configuration.maximumValueLabel
             }
-            configuration.currentValueLabel
+            if let current = configuration.currentValueLabel { current.padding(.top, 6.51) }
         }
     }
 }
@@ -38,21 +40,22 @@ public struct AccessoryLinearCapacityGaugeStyle: GaugeStyle {
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            configuration.label.font(.headline)
-            GaugeBar(value: configuration.value, isDot: false)
-            configuration.currentValueLabel.font(.caption)
+            configuration.label
+            GaugeBar(value: configuration.value, height: 4, track: .fill)
+            configuration.currentValueLabel.font(.caption).foregroundStyle(Color.secondary)
         }
     }
 }
 public struct AccessoryLinearGaugeStyle: GaugeStyle {
     public init() {}
     public func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             configuration.minimumValueLabel
-            GaugeBar(value: configuration.value, isDot: true)
+            GaugeLine(value: configuration.value)
             configuration.maximumValueLabel
         }
-        .font(.headline)
+        // Only the line counts for the layout around it.
+        .font(.headline).frame(height: 8)
     }
 }
 public struct AccessoryCircularGaugeStyle: GaugeStyle {
@@ -71,40 +74,58 @@ extension GaugeStyle where Self == AccessoryCircularGaugeStyle { public static v
 extension GaugeStyle where Self == AccessoryCircularCapacityGaugeStyle { public static var accessoryCircularCapacity: Self { .init() } }
 
 private struct GaugeBar: View {
-    let value: Double, isDot: Bool
+    let value: Double, height: CGFloat, track: Color
     var body: some View {
         GeometryReader { space in
             ZStack(alignment: .leading) {
-                Capsule().fill(.tint.opacity(isDot ? 1 : 0.2))
-                if isDot { Circle().fill(Color.systemBackground).padding(-2).overlay { Circle().fill(.tint) }.frame(width: 6, height: 6).offset(x: value * (space.size.width - 6)) }
-                else { Capsule().fill(.tint).frame(width: space.size.width * value) }
+                RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(track)
+                RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(.tint).frame(width: space.size.width * value)
             }
         }
-        .frame(height: 6)
+        .frame(height: height)
+    }
+}
+/// A line with a dot at the value. Without a tint these gauges have the color of text.
+private struct GaugeLine: View {
+    let value: Double
+    @Environment(\.tint) private var tint
+    var body: some View {
+        let style = tint ?? AnyShapeStyle(Color.primary)
+        GeometryReader { space in
+            let x = 4 + value * (space.size.width - 8)
+            Capsule().fill(style).mask { Rectangle().overlay { Circle().frame(width: 16, height: 16).position(x: x, y: 4).blendMode(.destinationOut) }.compositingGroup() }
+            Circle().fill(style).frame(width: 8, height: 8).position(x: x, y: 4)
+        }
+        .frame(height: 8)
     }
 }
 /// The round gauges of widgets, 58 points wide. Open ones have a gap below for the ends or the label.
 private struct GaugeRing: View {
     let configuration: GaugeStyleConfiguration, isClosed: Bool
+    @Environment(\.tint) private var tint
     var body: some View {
-        let line = StrokeStyle(lineWidth: isClosed ? 6 : 5, lineCap: .round), start = isClosed ? 0.0 : 0.125, length = isClosed ? 1.0 : 0.75
+        let style = tint ?? AnyShapeStyle(Color.primary), line = StrokeStyle(lineWidth: 5.5, lineCap: .round)
+        let hasEnds = configuration.minimumValueLabel != nil || configuration.maximumValueLabel != nil
+        // Labels for the ends need a wider gap.
+        let gap = isClosed ? 0.0 : hasEnds ? 120.0 : 90.0, turn = Angle.degrees(gap / 2 + (360 - gap) * configuration.value)
         ZStack {
-            Circle().trim(from: start, to: start + length).stroke(.tint.opacity(isClosed ? 0.3 : 1), style: line).rotationEffect(.degrees(isClosed ? -90 : 90))
-            if isClosed { Circle().trim(from: 0, to: configuration.value).stroke(.tint, style: line).rotationEffect(.degrees(-90)) }
-            else {
-                Circle().fill(Color.systemBackground).frame(width: 9, height: 9).overlay { Circle().fill(.tint).frame(width: 5, height: 5) }
-                    .offset(y: 26.5).rotationEffect(.degrees(45 + 270 * configuration.value))
+            if isClosed {
+                Circle().stroke(style, style: line).opacity(0.35)
+                Circle().trim(from: 0, to: configuration.value).stroke(style, style: line).rotationEffect(.degrees(-90))
+            } else {
+                Circle().trim(from: 0, to: 1 - gap / 360).stroke(style, style: line).rotationEffect(.degrees(90 + gap / 2))
+                    .overlay { Circle().frame(width: 11, height: 11).offset(y: 26.25).rotationEffect(turn).blendMode(.destinationOut) }.compositingGroup()
+                Circle().fill(style).frame(width: 5.5, height: 5.5).offset(y: 26.25).rotationEffect(turn)
             }
-            (configuration.currentValueLabel ?? configuration.label).font(.system(size: 20)).minimumScaleFactor(0.5).lineLimit(1).padding(8)
+            (configuration.currentValueLabel ?? configuration.label).font(.system(size: 24, weight: .medium)).minimumScaleFactor(0.5).lineLimit(1).padding(6)
             if !isClosed {
-                HStack(spacing: 4) {
-                    if configuration.minimumValueLabel == nil, configuration.maximumValueLabel == nil { if configuration.currentValueLabel != nil { configuration.label } }
-                    else { configuration.minimumValueLabel; configuration.maximumValueLabel }
+                HStack(spacing: 6.5) {
+                    if hasEnds { configuration.minimumValueLabel; configuration.maximumValueLabel } else if configuration.currentValueLabel != nil { configuration.label }
                 }
-                .font(.system(size: 11, weight: .medium)).lineLimit(1).offset(y: 24)
+                .font(.system(size: 11, weight: .medium)).lineLimit(1).offset(y: 19)
             }
         }
-        .frame(width: 53, height: 53).padding(2.5)
+        .frame(width: 52.5, height: 52.5).padding(2.75)
     }
 }
 

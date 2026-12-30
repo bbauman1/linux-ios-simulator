@@ -6,7 +6,7 @@ extension EnvironmentValues {
     var barHeight: CGFloat { get { self[BarHeightKey.self] } set { self[BarHeightKey.self] = newValue } }
 }
 
-/// The bar for `ToolbarItem(placement: .bottomBar)`. The one with glass is measured on iOS 27.2 with test app 14.
+/// The bar for `ToolbarItem(placement: .bottomBar)`, measured on iOS 18.0 with test app 16 and on iOS 27.2 with 14.
 struct BottomBar: View {
     let bar: StateLocation<BarContent>, title: TitleCollapse
     @Environment(\.usesGlass) private var usesGlass
@@ -19,8 +19,11 @@ struct BottomBar: View {
 
     private func plain(_ entries: Entries, _ content: BarContent) -> some View {
         ChildrenReader(ForEach(entries.filter { !$0.element.isSpacer }, id: \.offset) { $0.element.content }) { children in
-            // Buttons without spacers around them stay together in the middle.
-            HStack(spacing: 16) { ForEach(children, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child } } }.frame(maxWidth: .infinity).frame(height: 44).padding(.horizontal, 16)
+            // Texts keep 24 points from the edges and icons 16. Without a spacer, everything is at the leading end.
+            let first = children.first?.traits.textLeading != nil, last = children.last?.traits.textLeading != nil
+            HStack(spacing: 0) { ForEach(children, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child.padding(.horizontal, 8) } } }
+                .frame(maxWidth: .infinity, alignment: .leading).frame(height: 44)
+                .padding(EdgeInsets(top: 5, leading: first ? 16 : 8, bottom: 0, trailing: last ? 16 : 8))
         }
         .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
         .imageScale(.large)

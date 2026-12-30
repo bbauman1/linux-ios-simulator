@@ -120,18 +120,31 @@ public struct ControlGroup<Content: View>: View {
     @_disfavoredOverload public init<C: View, S: StringProtocol>(_ title: S, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, Text> { self.content = LabeledControlGroupContent(content: content()) }
     @Environment(\.isInMenu) private var isInMenu
     public var body: some View {
-        if isInMenu { content } else {
-            ChildrenReader(content) { children in
+        if isInMenu { MenuColumns(content: content) } else {
+            // Measured on iOS 18.0 with test app 16. It is drawn a point taller than the room it takes.
+            ChildrenReader(content.buttonStyle(ControlGroupButtonStyle())) { children in
                 HStack(spacing: 0) {
                     ForEach(children) { child in
-                        if child.id != children.first?.id { Divider().frame(height: 20) }
-                        child.padding(.horizontal, 12).frame(minHeight: 34)
+                        if child.id != children.first?.id { Color.adaptive(0xD6D6D9, 0x3D3D42).frame(width: 1, height: 18).clipShape(Capsule()) }
+                        child
                     }
                 }
             }
-            .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 8)).fixedSize()
+            .frame(height: 32).background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 9)).padding(.bottom, -1)
         }
     }
+}
+/// Labels show only their icon, and the buttons share the width.
+private struct ControlGroupButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.labelStyle(ControlGroupLabelStyle()).font(.system(size: 13, weight: .medium)).lineLimit(1)
+            .foregroundStyle(!isEnabled ? Color.primary.opacity(0.3) : configuration.role == .destructive ? .red : .primary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.3 : 1)
+    }
+}
+private struct ControlGroupLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.icon.font(.system(size: 17)) }
 }
 public struct LabeledControlGroupContent<Content: View, Label: View>: View { let content: Content; public var body: some View { content } }
 @MainActor @preconcurrency public protocol ControlGroupStyle {}

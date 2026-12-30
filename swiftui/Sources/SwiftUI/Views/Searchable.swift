@@ -48,11 +48,14 @@ extension View {
 }
 private struct SearchTextKey: EnvironmentKey { static var defaultValue: Binding<String>? { nil } }
 extension EnvironmentValues { fileprivate var searchText: Binding<String>? { get { self[SearchTextKey.self] } set { self[SearchTextKey.self] = newValue } } }
+private struct TakenKey: EnvironmentKey { static var defaultValue: StateLocation<String?>? { nil } }
+extension EnvironmentValues { fileprivate var takenSuggestion: StateLocation<String?>? { get { self[TakenKey.self] } set { self[TakenKey.self] = newValue } } }
 private struct SearchCompletion: ViewModifier {
     let text: String
     @Environment(\.searchText) private var search
+    @Environment(\.takenSuggestion) private var taken
     func body(content: Content) -> some View {
-        if let search { Button { search.wrappedValue = text } label: { content.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain) } else { content }
+        if let search { Button { search.wrappedValue = text; taken?.set(text, transaction: .current) } label: { content.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) } } else { content }
     }
 }
 /// Ties the focus state to the search.
@@ -70,11 +73,11 @@ private struct SearchFocus: ViewModifier {
 struct SuggestionList: View {
     let bar: StateLocation<BarContent>, title: TitleCollapse
     var body: some View {
-        if title.isSearching.get(), let search = bar.get().search, let suggestions = bar.get().suggestions {
+        if title.isSearching.get(), let search = bar.get().search, let suggestions = bar.get().suggestions, title.takenSuggestion.get() != search.text.wrappedValue {
             ChildrenReader(suggestions) { children in
-                if !children.isEmpty { List { ForEach(children) { $0 } }.listStyle(.plain) }
+                if !children.isEmpty { List { ForEach(children) { $0 } }.listStyle(.plain).background(Color.systemBackground, ignoresSafeAreaEdges: .all) }
             }
-            .environment(\.searchText, search.text)
+            .environment(\.searchText, search.text).environment(\.takenSuggestion, title.takenSuggestion)
         }
     }
 }

@@ -176,7 +176,7 @@ private struct FloatingSource<Content: View, Presented: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         let binding = $isPresented, anchor = given ?? own, isLifted = isPresented && (style == .preview || usesGlass && style == .menu), previewShape = previewShape
-        let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : gap, style, isInBar ? 44 : 0)
+        let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : gap, style, isInBar ? 44 : style == .menu && !usesGlass ? 34 : 0)
         let _ = anchor.barMargin = usesGlass && isInBar ? 10 : 0
         PresentationSource(content: content.modifyItems { FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor, isLifted: isLifted) }.trait { if isLifted { $0.isUnderMenu = true } }, isPresented: isPresented, kind: .floating, anchor: anchor,
                            dismiss: { binding.wrappedValue = false }, presented: { [presented] in
@@ -199,6 +199,8 @@ struct MenuTraits {
     var opensSubmenu = false
     /// Set for labels with an icon, on glass.
     var hasIcon = false
+    /// A control group: buttons beside each other, with a thick line before and after them.
+    var isColumns = false
 }
 /// A submenu that is open above the menu it belongs to.
 struct OpenSubmenu {
@@ -269,7 +271,7 @@ struct MenuRows<Content: View>: View {
     }
     private static func startsGroup(_ children: [ChildView], _ index: Int) -> Bool {
         let before = children[index - 1].traits, this = children[index].traits
-        return before.menu.isDivider || before.section?.id != this.section?.id
+        return before.menu.isDivider || before.section?.id != this.section?.id || before.menu.isColumns || this.menu.isColumns
     }
     @ViewBuilder var body: some View { if usesGlass { glass } else { opaque } }
     /// Icons and check marks come before the titles, which all start at the same place. Lines separate only groups.
@@ -292,7 +294,7 @@ struct MenuRows<Content: View>: View {
                 }
                 ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                     if index > 0, dividers.contains(child.id) || Self.startsGroup(children, index) { line.padding(.vertical, 10) }
-                    if child.traits.section?.role == .header {
+                    if child.traits.menu.isColumns { child } else if child.traits.section?.role == .header {
                         child.font(.system(size: 12)).foregroundStyle(Color.secondary).padding(.horizontal, 24).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
                     } else {
                         child.padding(.leading, start)
@@ -320,7 +322,7 @@ struct MenuRows<Content: View>: View {
                     if index > 0 {
                         if dividers.contains(child.id) || Self.startsGroup(children, index) { Rectangle().fill(Color.black.opacity(scheme == .dark ? 0.16 : 0.08)).frame(height: 8) } else { Rectangle().fill(line).frame(height: 1 / 3) }
                     }
-                    if child.traits.section?.role == .header {
+                    if child.traits.menu.isColumns { child } else if child.traits.section?.role == .header {
                         child.font(.system(size: 12)).foregroundStyle(Color.secondary).padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
                     } else {
                         HStack(spacing: 0) {
@@ -333,6 +335,32 @@ struct MenuRows<Content: View>: View {
             }
             ViewThatFits(in: .vertical) { rows; ScrollView { rows } }
         }
+    }
+}
+/// A control group in a menu, with the icons above small titles.
+struct MenuColumns<Content: View>: View {
+    let content: Content
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ChildrenReader(content.buttonStyle(MenuColumnStyle())) { children in
+            HStack(spacing: 0) {
+                ForEach(children) { child in child.modifyItems { [dismiss] in MenuActionItem($0, id: $1, env: $2, dismiss: child.traits.menu.staysOpen ? nil : dismiss) } }
+            }
+        }
+        .trait { $0.menu.isColumns = true }
+    }
+}
+private struct MenuColumnStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.labelStyle(MenuColumnLabelStyle()).font(.system(size: 13)).lineLimit(1)
+            .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red : .primary)
+            .frame(maxWidth: .infinity).frame(height: 64).background(configuration.isPressed ? Color.fill : Color.clear)
+    }
+}
+private struct MenuColumnLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: 2.87) { configuration.icon.font(.system(size: 15)).frame(height: 18); configuration.title }.padding(.top, 5)
     }
 }
 /// Makes the whole row run its action, and closes the menu first.
