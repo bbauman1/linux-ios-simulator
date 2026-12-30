@@ -125,8 +125,8 @@ extension Tab {
 extension View {
     nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
     nonisolated public func badge(_ label: LocalizedStringKey?) -> some View { badge(label.map { Text($0) }) }
-    /// Shown on tabs. List rows do not show theirs yet.
-    nonisolated public func badge(_ label: Text?) -> some View { transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].badge = label } } }
+    /// Shown on tabs, and at the end of rows.
+    nonisolated public func badge(_ label: Text?) -> some View { transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].badge = label } }.modifier(RowBadge(label: label)) }
 }
 
 // MARK: - Bar visibility
@@ -220,3 +220,14 @@ extension View {
     /// Mirrors content under a sidebar, which a phone has not.
     nonisolated public func backgroundExtensionEffect() -> some View { self }
 }
+
+/// A badge in a list. A link draws it in front of its arrow, other rows at their end.
+private struct RowBadge: ViewModifier {
+    let label: Text?
+    @Environment(\.isInList) private var isInList
+    func body(content: Content) -> some View {
+        content.environment(\.rowBadge, isInList ? label : nil).trait { [isInList] in if isInList, label != nil { $0.rowBadge = label } }
+    }
+}
+private struct RowBadgeKey: EnvironmentKey { static var defaultValue: Text? { nil } }
+extension EnvironmentValues { var rowBadge: Text? { get { self[RowBadgeKey.self] } set { self[RowBadgeKey.self] = newValue } } }

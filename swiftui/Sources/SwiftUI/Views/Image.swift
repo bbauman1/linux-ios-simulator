@@ -146,6 +146,7 @@ public struct Label<Title: View, Icon: View>: View {
     @Environment(\.appForeground) private var own
     @Environment(\.listItemTint) private var itemTint
     @Environment(\.isTabLabel) private var isTabLabel
+    @Environment(\.columnKind) private var column
     @Environment(\.hasLowBars) private var isLow
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.usesGlass) private var usesGlass
@@ -169,7 +170,7 @@ public struct Label<Title: View, Icon: View>: View {
             title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: -44) }.trait { $0.menu.hasIcon = true }
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.padding(.vertical, -6).accessibilityHidden(true) }
         case .both:
-            HStack(spacing: isInList ? 16 : 8) {
+            HStack(spacing: !isInList ? 8 : column == .sidebar && !usesGlass ? 10.5 : 16) {
                 Group { if isInList, usesGlass {
                     ListIconLayout { icon.imageScale(.large).foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())) }
                 } else if isInList { icon.foregroundStyle(own ?? itemTint ?? AnyShapeStyle(TintShapeStyle())).frame(width: 28) } else { icon } }.accessibilityHidden(true)

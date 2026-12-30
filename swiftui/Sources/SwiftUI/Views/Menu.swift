@@ -6,6 +6,8 @@ import Foundation
 final class FloatingAnchor {
     enum Style { case popover, menu, preview }
     nonisolated(unsafe) var frame = CGRect.zero, gap: CGFloat = 6, style = Style.popover
+    /// The side of it where a popover should be, if there is room.
+    nonisolated(unsafe) var edge: Edge?
     /// Trailing edge of the title in a button that shows the current choice. The menu lines up with it.
     nonisolated(unsafe) var titleEnd: CGFloat?
     /// Bar buttons take touches in the bar's whole height.
@@ -53,7 +55,7 @@ extension RenderNode {
     }
     /// The wide, soft shadow of floating panels. It leaves the panel's own area free, because the panel's material would
     /// show it.
-    @MainActor static func panelShadow(id: Int, frame: CGRect, cornerRadius: CGFloat, isBubble: Bool = false) -> RenderNode {
+    @MainActor static func panelShadow(id: Int, frame: CGRect, cornerRadius: CGFloat, isBubble: Bool = false, strength: CGFloat = 1) -> RenderNode {
         let reach: CGFloat = 170
         var node = RenderNode(id: id, frame: frame)
         let shape = RoundedRectangle(cornerRadius: cornerRadius).path(in: node.bounds)
@@ -66,7 +68,7 @@ extension RenderNode {
             let grown = CGRect(x: -44.4, y: -44.4, width: frame.width + 88.8, height: frame.height + 88.8), away: CGFloat = 3000
             panel.frame.origin.x -= away
             panel.content = .shape(Path(grown), .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
-            panel.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: 0.087), radius: 37.5, offset: CGSize(width: away, height: 0))
+            panel.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: 0.087 * Float(strength)), radius: 37.5, offset: CGSize(width: away, height: 0))
             node.glassBlend = GlassBlend(isFill: false, isDark: false, isPanelShadow: true)
         }
         var around = Path(node.bounds.insetBy(dx: -reach, dy: -reach))

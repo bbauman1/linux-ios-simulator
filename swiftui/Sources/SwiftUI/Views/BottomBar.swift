@@ -8,6 +8,7 @@ struct BottomBar: View {
     @Environment(\.tintColor) private var tintColor
     @Environment(\.tabBarEdge) private var tabBarEdge
     @Environment(\.editing) private var editing
+    @Environment(\.isWideWindow) private var isWide
     var body: some View {
         let content = bar.get(), entries = Array(content.items.filter { $0.placement.side == .bottom }.enumerated())
         if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
@@ -52,12 +53,14 @@ struct BottomBar: View {
         .padding(.top, tabBarEdge == nil ? 10 : 0)
         .frame(height: tabBarEdge == nil ? 52 : 56, alignment: .top)
     }
-    private func plain(_ children: [ChildView], _ content: BarContent) -> some View {
+    @ViewBuilder private func plain(_ children: [ChildView], _ content: BarContent) -> some View {
         // Texts keep 24 points from the edges and icons 16. Without a spacer, everything is at the leading end.
         let items = children.filter { !$0.traits.splitsBarGlass }
         let first = items.first?.traits.textLeading != nil, last = items.last?.traits.textLeading != nil
-        return HStack(spacing: 0) { ForEach(items, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child.padding(.horizontal, 8) } } }
-            .frame(maxWidth: .infinity, alignment: .leading).frame(height: 44)
+        // On an iPad everything is in the middle, unless spacers push it apart.
+        let hasSpacer = items.contains(where: \.traits.isSpacer)
+        HStack(spacing: 0) { ForEach(items, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child.padding(.horizontal, 8) } } }
+            .frame(maxWidth: .infinity, alignment: isWide && !hasSpacer ? .center : .leading).frame(height: isWide ? 45 : 44)
             .padding(EdgeInsets(top: 5, leading: first ? 16 : 8, bottom: 0, trailing: last ? 16 : 8))
             .modifier(TabBarBackground(edge: title.bottom, style: content.bottomBackground, visibility: content.bottomVisibility, scheme: content.bottomScheme))
     }

@@ -245,32 +245,66 @@ struct PopoverView: View {
         .observePreference(PresentationSettingsKey.self) { staysBubble = [.popover, .none].contains($0.adaptation) }
     }
 }
-/// Places the content above the anchor, or below it when there is no room, on a bubble that points at it.
+/// Places the content above the anchor, or below it when there is no room, on a bubble that points at it. In a wide window it can also be at the sides.
 final class BubbleItem: UnaryItem {
     let anchor: FloatingAnchor, fill: Paint, usesGlass: Bool, isDark: Bool, isWide: Bool
     static let arrow = CGSize(width: 26, height: 13)
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor) { (self.anchor, usesGlass, isDark, isWide) = (anchor, env.usesGlass, env.colorScheme == .dark, env.isWideWindow); var raised = env; raised.isInSheet = true; fill = .color(Color.systemBackground.resolve(in: raised)); super.init(base, id: id, env: env) }
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isMenu: Bool = false) {
+        (self.anchor, usesGlass, isDark, isWide) = (anchor, env.usesGlass, env.colorScheme == .dark, env.isWideWindow)
+        var raised = env
+        raised.isInSheet = true
+        fill = isMenu ? Material.regular.paint(in: env) : .color(Color.systemBackground.resolve(in: raised))
+        super.init(base, id: id, env: env)
+    }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+    /// The edge of the anchor that the bubble is at. On an iPad with iOS 18.0 one without a wish goes to the trailing side, and one whose wish doesn't fit above.
+    private func side(_ size: CGSize, in area: CGRect) -> Edge {
+        let from = anchor.frame, arrow = Self.arrow.height
+        let isAbove = from.minY - arrow - size.height >= area.minY || from.minY - area.minY > area.maxY - from.maxY
+        guard isWide else { return isAbove ? .top : .bottom }
+        func fits(_ edge: Edge) -> Bool {
+            switch edge {
+            case .top: from.minY - arrow - size.height >= area.minY
+            case .bottom: from.maxY + arrow + size.height <= area.maxY
+            case .leading, .trailing: (edge == .leading) != isRightToLeft ? from.minX - arrow - size.width >= area.minX : from.maxX + arrow + size.width <= area.maxX
+            }
+        }
+        let order: [Edge] = anchor.edge.map { [$0, .top, .bottom, .trailing, .leading] } ?? [.trailing, .bottom, .top, .leading]
+        return order.first(where: fits) ?? (isAbove ? .top : .bottom)
+    }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let area = context.safeArea.insetBy(dx: 10, dy: 10), arrow = Self.arrow, from = anchor.frame
+        let area = isWide ? context.safeArea.insetBy(dx: 19, dy: 10) : context.safeArea.insetBy(dx: 10, dy: 10), arrow = Self.arrow, from = anchor.frame
         // In a wide window the content says how large it is.
         let wish = isWide ? base.size(.unspecified) : base.size(ProposedViewSize(width: area.width, height: area.height))
-        let size = CGSize(width: min(wish.width, area.width), height: min(wish.height, area.height))
-        let isAbove = from.minY - arrow.height - size.height >= area.minY || from.minY - area.minY > area.maxY - from.maxY
+        let size = CGSize(width: min(wish.width, area.width), height: min(wish.height, area.height)), side = side(size, in: area)
+        let radius = usesGlass ? min(34, size.width / 2, size.height / 2) : 13
+        if side == .leading || side == .trailing {
+            let isLeft = (side == .leading) != isRightToLeft
+            let x = isLeft ? from.minX - arrow.height - size.width : from.maxX + arrow.height
+            let y = min(max(((from.midY - size.height / 2) * 2).rounded(.down) / 2, area.minY), max(area.minY, area.maxY - size.height))
+            let tip = min(max(from.midY - y, radius + arrow.width / 2), size.height - radius - arrow.width / 2)
+            return bubble(CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size), radius, side: isLeft ? .trailing : .leading, tip: tip, context)
+        }
+        let isAbove = side == .top
         let x = min(max(((from.midX - size.width / 2) * 3).rounded(.down) / 3, area.minX), max(area.minX, area.maxX - size.width))
         let y = isAbove ? from.minY - arrow.height - size.height : from.maxY + arrow.height
-        let frame = CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size)
-        let radius = usesGlass ? min(34, size.width / 2, size.height / 2) : 13, tip = min(max(from.midX - x, radius + arrow.width / 2), size.width - radius - arrow.width / 2)
+        let tip = min(max(from.midX - x, radius + arrow.width / 2), size.width - radius - arrow.width / 2)
+        return bubble(CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size), radius, side: isAbove ? .bottom : .top, tip: tip, context)
+    }
+    /// `side` is the edge of the bubble that has the arrow, whatever the direction of reading.
+    private func bubble(_ frame: CGRect, _ radius: CGFloat, side: Edge, tip: CGFloat, _ context: RenderContext) -> [RenderNode] {
+        let size = frame.size, arrow = Self.arrow, isFar = side == .bottom || side == .trailing, isSideways = side == .leading || side == .trailing
         var node = RenderNode(id: id, frame: frame)
         var shape = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
-        let edge = isAbove ? size.height : 0, point = isAbove ? size.height + arrow.height : -arrow.height, inside = isAbove ? edge - 1 : edge + 1
+        let edge = !isFar ? 0 : isSideways ? size.width : size.height, out: CGFloat = isFar ? 1 : -1, point = edge + out * arrow.height, inside = edge - out
+        func at(_ along: CGFloat, _ away: CGFloat) -> CGPoint { isSideways ? CGPoint(x: away, y: along) : CGPoint(x: along, y: away) }
         // Slightly hollow sides and a blunt tip.
-        shape.move(to: CGPoint(x: tip - arrow.width / 2, y: inside))
-        shape.addLine(to: CGPoint(x: tip - arrow.width / 2, y: edge))
-        shape.addQuadCurve(to: CGPoint(x: tip - 2, y: point + (isAbove ? -1 : 1)), control: CGPoint(x: tip - arrow.width / 4 - 1, y: edge + (point - edge) * 0.35))
-        shape.addQuadCurve(to: CGPoint(x: tip + 2, y: point + (isAbove ? -1 : 1)), control: CGPoint(x: tip, y: point + (isAbove ? 1 : -1)))
-        shape.addQuadCurve(to: CGPoint(x: tip + arrow.width / 2, y: edge), control: CGPoint(x: tip + arrow.width / 4 + 1, y: edge + (point - edge) * 0.35))
-        shape.addLine(to: CGPoint(x: tip + arrow.width / 2, y: inside))
+        shape.move(to: at(tip - arrow.width / 2, inside))
+        shape.addLine(to: at(tip - arrow.width / 2, edge))
+        shape.addQuadCurve(to: at(tip - 2, point - out), control: at(tip - arrow.width / 4 - 1, edge + (point - edge) * 0.35))
+        shape.addQuadCurve(to: at(tip + 2, point - out), control: at(tip, point + out))
+        shape.addQuadCurve(to: at(tip + arrow.width / 2, edge), control: at(tip + arrow.width / 4 + 1, edge + (point - edge) * 0.35))
+        shape.addLine(to: at(tip + arrow.width / 2, inside))
         shape.closeSubpath()
         var back = RenderNode(id: -id, frame: node.bounds)
         back.content = .shape(shape, fill, ShapeDrawing())
@@ -278,13 +312,13 @@ final class BubbleItem: UnaryItem {
         content.clip = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
         content.children = base.render(in: node.bounds, ProposedViewSize(width: size.width, height: size.height), context.moved(by: frame.origin))
         if usesGlass {
-            back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: .init(x: tip, height: arrow.height, pointsUp: !isAbove))]))
+            back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: isSideways ? nil : .init(x: tip, height: arrow.height, pointsUp: !isFar))]))
             node.children = [back, content]
-        } else { node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: radius, isBubble: true), back, content] }
+        } else { node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: radius, isBubble: !isWide), back, content] }
         // Keeps taps beside the content from closing it.
         node.contentShape = Path(node.bounds)
         // On glass it comes out of its arrow.
-        let parts: [TransitionPart] = usesGlass ? [.opacity, .scale(x: 0.1, y: 0.1, anchor: UnitPoint(x: tip / max(size.width, 1), y: point / max(size.height, 1)))] : [.opacity]
+        let parts: [TransitionPart] = usesGlass ? [.opacity, .scale(x: 0.1, y: 0.1, anchor: isSideways ? UnitPoint(x: point / max(size.width, 1), y: tip / max(size.height, 1)) : UnitPoint(x: tip / max(size.width, 1), y: point / max(size.height, 1)))] : [.opacity]
         node.transition = NodeTransition(insertion: parts, removal: parts)
         return [node]
     }

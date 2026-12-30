@@ -18,6 +18,8 @@ struct ItemTraits {
     var textLeading: CGFloat?
     var top: TextEdge?, bottom: TextEdge?
     var tag: AnyHashable?
+    /// Shown at the end of a row in a list.
+    var rowBadge: Text?, isRowLink = false
     var buttonRole: ButtonRole?
     var layoutValues: [ObjectIdentifier: Any] = [:]
     var container = ContainerValues()

@@ -4,7 +4,7 @@ import Foundation
 
 enum TopTabsLook {
     /// The row under the status bar that the tabs share with the buttons of a navigation bar.
-    static let rowHeight: CGFloat = 50, height: CGFloat = 40, sidebarWidth: CGFloat = 320
+    static let rowHeight: CGFloat = 64, height: CGFloat = 40.5, sidebarWidth: CGFloat = 320
 }
 struct TopTabs<Pages: View>: View {
     let labels: [TabItemKey.Item], current: Int, isHidden: Bool, showsSidebar: Bool
@@ -18,7 +18,7 @@ struct TopTabs<Pages: View>: View {
                 .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: false) }
                 .padding(.leading, showsSidebar ? TopTabsLook.sidebarWidth : 0)
             if !isHidden, !showsSidebar {
-                bar.frame(maxWidth: .infinity).frame(height: TopTabsLook.rowHeight).transition(.opacity)
+                bar.frame(maxWidth: .infinity).padding(.top, 5).frame(height: TopTabsLook.rowHeight, alignment: .top).transition(.opacity)
             }
             if showsSidebar {
                 sidebar.frame(width: TopTabsLook.sidebarWidth).frame(maxHeight: .infinity)
@@ -27,28 +27,33 @@ struct TopTabs<Pages: View>: View {
         }
     }
     private func toggleButton(_ new: Bool) -> some View {
-        Button { setSidebar?(new) } label: { Image(systemName: "sidebar.leading").imageScale(.large).accessibilityLabel("Toggle Sidebar") }.accessibilityIdentifier("ToggleSidebar")
+        Button { setSidebar?(new) } label: { Image(systemName: "sidebar.leading").imageScale(.large).accessibilityLabel("Toggle sidebar") }.accessibilityIdentifier("ToggleSidebar")
+    }
+    /// Those in the capsule. A section has one tab there, which opens its first page, and search comes last.
+    private var shownTabs: [Int] {
+        var sections: Set<Int> = []
+        let shown = labels.indices.filter { labels[$0].section.map { sections.insert($0.id).inserted } ?? true }
+        return shown.filter { !labels[$0].isSearch } + shown.filter { labels[$0].isSearch }
     }
     private var bar: some View {
         HStack(spacing: 0) {
-            if setSidebar != nil { toggleButton(true).buttonStyle(.plain).frame(width: 48, height: TopTabsLook.height - 8) }
-            ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
-                if item.section == nil {
+            if setSidebar != nil { toggleButton(true).buttonStyle(.plain).frame(width: 56, height: TopTabsLook.height - 8) }
+            ForEach(shownTabs, id: \.self) { offset in
+                let item = labels[offset], isChosen = offset == current || item.section.map { $0.id == labels[current].section?.id } == true
                     Button { select(offset) } label: {
-                        TopTabLabel(content: item.label, part: item.isSearch ? .icon : .title)
-                            .fontWeight(offset == current ? .semibold : .medium)
+                        Group { if let section = item.section { section.title } else { TopTabLabel(content: item.label, part: item.isSearch ? .icon : .title) } }
+                            .fontWeight(isChosen ? .semibold : .medium)
                             .padding(.horizontal, 16).frame(height: TopTabsLook.height - 8)
-                            .foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
-                            .background { if offset == current { Capsule().fill(Color.secondaryFill) } }
-                            .overlay(alignment: .topTrailing) { if let badge = item.badge { TabBadge(label: badge) } }
+                            .foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+                            .background { if isChosen { Capsule().fill(usesGlass ? Color.secondaryFill : Color.adaptive(0xFFFFFF, 0x636366)).shadow(color: .black.opacity(usesGlass ? 0 : 0.06), radius: 6, y: 1) } }
+                            .overlay(alignment: .topTrailing) { if let badge = item.badge { TabBadge(label: badge).offset(y: -2) } }
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain).accessibilityValue(item.badge ?? Text(verbatim: ""))
-                }
             }
         }
-        .font(.system(size: 15)).padding(4)
-        .background { if usesGlass { Color.clear.glassEffect(.regular, in: Capsule()) } else { Capsule().fill(Material.regular) } }
+        .font(.system(size: 17)).padding(4)
+        .background { if usesGlass { Color.clear.glassEffect(.regular, in: Capsule()) } else { Capsule().fill(Color.tertiaryFill) } }
     }
     private var sidebar: some View {
         let sections = labels.enumerated().reduce(into: [(id: Int, title: AnyView?, rows: [Int])]()) { all, tab in

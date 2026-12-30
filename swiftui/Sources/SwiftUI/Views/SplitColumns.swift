@@ -4,10 +4,10 @@ import Foundation
 
 /// The sizes and colors that differ between the looks. Those of iOS 18 on an 11-inch iPad.
 private enum ColumnLook {
-    static let width: CGFloat = 320, inspectorWidth: CGFloat = 320
+    static let width: CGFloat = 320, contentWidth: CGFloat = 375, inspectorWidth: CGFloat = 320, dim = 0.2
     static let motion = Animation.spring(response: 0.35, dampingFraction: 1)
-    /// A last column narrower than this counts as compact.
-    static let regularWidth: CGFloat = 600
+    /// A last column narrower than this counts as compact. One of 514 points is regular.
+    static let regularWidth: CGFloat = 500
 }
 
 struct SplitColumns: View {
@@ -20,8 +20,11 @@ struct SplitColumns: View {
     @State private var openedContent: OpenedColumn?
     @State private var openedDetail: OpenedColumn?
     @State private var toggle = SplitToggle()
+    /// The one in the second column while it covers the last, which goes back to the first.
+    @State private var backToggle = SplitToggle()
     @State private var contentStore = NavigationStore()
     @State private var sidebarStore = NavigationStore()
+    @State private var sidebarBar = StateLocation(BarContent())
     @Environment(\.splitStyle) private var style
     @Environment(\.tabRow) private var tabRow
 
@@ -57,7 +60,7 @@ struct SplitColumns: View {
     }
     private func columns(_ width: CGFloat, isSideways: Bool) -> some View {
         let shown = shown(isSideways: isSideways), tiles = tiles(shown, isSideways: isSideways)
-        let first = sidebarWidth?.ideal ?? ColumnLook.width, second = content == nil ? 0 : contentWidth?.ideal ?? ColumnLook.width
+        let first = sidebarWidth?.ideal ?? ColumnLook.width, second = content == nil ? 0 : contentWidth?.ideal ?? ColumnLook.contentWidth
         let taken = (shown.sidebar ? first : 0) + (content != nil && shown.content ? second : 0)
         // Two columns over a third push it aside, and one column covers it.
         let moves = tiles ? taken : content != nil && shown.sidebar && isSideways ? first : 0
@@ -67,35 +70,36 @@ struct SplitColumns: View {
             if shown.sidebar || content != nil && shown.content && !tiles { set(content != nil && isSideways ? .doubleColumn : .detailOnly) }
             else if content != nil { set(shown.content ? .all : .doubleColumn) } else { set(.all) }
         }
+        let _ = (backToggle.action = { [self] in set(.all) }, backToggle.backBar = sidebarBar)
         return ZStack(alignment: .topLeading) {
-            column(openedDetail.map { AnyView($0.view.id($0.id)) } ?? detail, width: detailWidth, sizeClass: detailWidth < ColumnLook.regularWidth ? .compact : .regular, holdsToggle: !shown.sidebar && (content == nil || !shown.content))
+            column(openedDetail.map { AnyView($0.view.id($0.id)) } ?? detail, width: detailWidth, sizeClass: detailWidth < ColumnLook.regularWidth ? .compact : .regular, toggle: !shown.sidebar && (content == nil || !shown.content) || isCovered ? toggle : nil)
                 .padding(.leading, tiles ? taken : moves + (content != nil && shown.sidebar && isSideways ? second : 0))
             if isCovered {
-                Color.black.opacity(0.1).ignoresSafeArea().contentShape(Rectangle())
+                Color.black.opacity(ColumnLook.dim).ignoresSafeArea().contentShape(Rectangle())
                     .onTapGesture { set(content != nil && isSideways ? .doubleColumn : .detailOnly) }
                     .accessibilityElement().accessibilityLabel("dismiss popup").transition(.opacity)
             }
             if let content {
                 let place = shown.content ? (shown.sidebar ? first : 0) : -second - 1
-                column(openedContent.map { AnyView($0.view.id($0.id)) } ?? content.navigator(contentNavigator).observeDestinations(contentStore), width: second, holdsToggle: shown.content && !shown.sidebar, hasEdge: true) { contentWidth = $0 }
+                column(openedContent.map { AnyView($0.view.id($0.id)) } ?? content.navigator(contentNavigator).observeDestinations(contentStore), width: second, toggle: shown.content && !shown.sidebar ? (isCovered ? backToggle : toggle) : nil, kind: .content, floats: isCovered) { contentWidth = $0 }
                     .modifier(HiddenColumn(isHidden: !shown.content)).padding(.leading, place)
             }
-            column(sidebar.navigator(sidebarNavigator).observeDestinations(sidebarStore), width: first, holdsToggle: shown.sidebar, hasEdge: true) { sidebarWidth = $0 }
-                .environment(\.isSidebar, true)
+            column(AnyView(sidebar.navigator(sidebarNavigator).observeDestinations(sidebarStore).observePreference(BarKey.self) { [sidebarBar] in sidebarBar.set($0, transaction: .current) }), width: first, toggle: shown.sidebar && !isCovered ? toggle : nil, kind: .sidebar, floats: isCovered) { sidebarWidth = $0 }
                 .modifier(HiddenColumn(isHidden: !shown.sidebar)).padding(.leading, shown.sidebar ? 0 : -first - 1)
         }
         .frame(width: width, alignment: .topLeading)
         .animation(ColumnLook.motion, value: shown)
     }
-    private func column(_ view: AnyView, width: CGFloat, sizeClass: UserInterfaceSizeClass = .compact, holdsToggle: Bool, hasEdge: Bool = false, report: (@MainActor (ColumnWidth?) -> Void)? = nil) -> some View {
+    private func column(_ view: AnyView, width: CGFloat, sizeClass: UserInterfaceSizeClass = .compact, toggle: SplitToggle?, kind: ColumnKind = .none, floats: Bool = false, report: (@MainActor (ColumnWidth?) -> Void)? = nil) -> some View {
         NavigationStack { view.environment(\.splitColumn, SplitColumn(back: nil, open: { _ in })) }
-            .environment(\.splitToggle, holdsToggle ? toggle : nil)
+            .environment(\.splitToggle, toggle).environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats)
             .environment(\.horizontalSizeClass, sizeClass)
             .observePreference(ColumnWidthKey.self) { report?($0) }
             .transformPreference(ColumnWidthKey.self) { $0 = nil }
             .frame(width: width)
             .frame(maxHeight: .infinity)
-            .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: hasEdge) }
+            .background { if floats { Rectangle().fill(Material.thick).ignoresSafeArea() } }
+            .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: kind != .none) }
     }
 
     // MARK: Links
@@ -172,11 +176,18 @@ final class ColumnItem: UnaryItem {
     fileprivate(set) var action: @MainActor () -> Void = {}
     /// How many views links have opened, for their identity.
     fileprivate var count = 0
+    /// Set if the button looks like one that goes back, to the screen with this bar.
+    fileprivate(set) var backBar: StateLocation<BarContent>?
     nonisolated init() {}
 }
 struct SplitToggleButton: View {
     let toggle: SplitToggle
-    var body: some View { Button { [toggle] in toggle.action() } label: { Image(systemName: "sidebar.leading").accessibilityLabel("Toggle Sidebar") }.accessibilityIdentifier("ToggleSidebar") }
+    var body: some View {
+        if let bar = toggle.backBar {
+            Button { [toggle] in toggle.action() } label: { HStack(spacing: 7.5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); bar.get().title ?? Text("Back") } }
+        } else { button }
+    }
+    private var button: some View { Button { [toggle] in toggle.action() } label: { Image(systemName: "sidebar.leading").accessibilityLabel("Toggle Sidebar") }.accessibilityIdentifier("ToggleSidebar") }
 }
 
 // MARK: - What the views in a column can ask for
@@ -190,13 +201,17 @@ enum SplitStyle: Hashable, Sendable { case automatic, balanced, prominentDetail 
 private struct SplitStyleKey: EnvironmentKey { static var defaultValue: SplitStyle { .automatic } }
 private struct SplitToggleKey: EnvironmentKey { static var defaultValue: SplitToggle? { nil } }
 private struct WideWindowKey: EnvironmentKey { static var defaultValue: Bool? { nil } }
-private struct SidebarKey: EnvironmentKey { static var defaultValue: Bool { false } }
+/// Which column of a wide split view a view is in. Lists look different in the first two.
+enum ColumnKind { case none, sidebar, content }
+private struct ColumnKindKey: EnvironmentKey { static var defaultValue: ColumnKind { .none } }
+private struct ColumnFloatsKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
     var splitStyle: SplitStyle { get { self[SplitStyleKey.self] } set { self[SplitStyleKey.self] = newValue } }
     /// For the bar that has the button. Only the first column that shows has one.
     var splitToggle: SplitToggle? { get { self[SplitToggleKey.self] } set { self[SplitToggleKey.self] = newValue } }
-    /// Whether this is the first column of a wide split view, where lists look different.
-    var isSidebar: Bool { get { self[SidebarKey.self] } set { self[SidebarKey.self] = newValue } }
+    var columnKind: ColumnKind { get { self[ColumnKindKey.self] } set { self[ColumnKindKey.self] = newValue } }
+    /// Whether the column lies over the last one, on a material that its content leaves in sight.
+    var columnFloats: Bool { get { self[ColumnFloatsKey.self] } set { self[ColumnFloatsKey.self] = newValue } }
     /// Whether the window is as large as an iPad's, where sheets are cards and popovers are bubbles.
     var isWideWindow: Bool { get { self[WideWindowKey.self] ?? (horizontalSizeClass == .regular && verticalSizeClass == .regular) } set { self[WideWindowKey.self] = newValue } }
 }
@@ -212,14 +227,21 @@ struct InspectorView<Content: View, Panel: View>: View {
         if sizeClass == .regular {
             let wide = width?.ideal ?? ColumnLook.inspectorWidth, shows = isPresented.wrappedValue
             GeometryReader { proxy in
+                // Upright the panel covers the content.
+                let covers = proxy.size.width < proxy.size.height, taken = shows && !covers ? wide : 0
                 ZStack(alignment: .topLeading) {
-                    content.frame(width: max(proxy.size.width - (shows ? wide : 0), 0)).frame(maxHeight: .infinity).modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: shows) }
+                    content.frame(width: max(proxy.size.width - taken, 0)).frame(maxHeight: .infinity).modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: taken > 0) }
+                    if shows, covers {
+                        Color.black.opacity(ColumnLook.dim).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { withAnimation(ColumnLook.motion) { isPresented.wrappedValue = false } }
+                            .accessibilityElement().accessibilityLabel("dismiss popup").transition(.opacity)
+                    }
                     if shows {
-                        panel().environment(\.horizontalSizeClass, .compact)
+                        panel()
                             .observePreference(ColumnWidthKey.self) { width = $0 }
                             .transformPreference(ColumnWidthKey.self) { $0 = nil }
                             .frame(width: wide).frame(maxHeight: .infinity).background(Color.systemBackground)
                             .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: false) }
+                            .background { if covers { Color.systemBackground.ignoresSafeArea().shadow(color: .black.opacity(0.25), radius: 8) } }
                             .padding(.leading, proxy.size.width - wide)
                             .transition(.move(edge: .trailing))
                     }

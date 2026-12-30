@@ -19,7 +19,8 @@ extension View {
     nonisolated public func geometryGroup() -> some View { self }
     nonisolated public func onContinuousHover(coordinateSpace: CoordinateSpace = .local, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
     nonisolated public func onContinuousHover(coordinateSpace: some CoordinateSpaceProtocol, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
-    nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View { self }
+    /// Matters in wide windows, where an editor has its title at the leading end and its secondary actions in the middle.
+    nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View { transformPreference(BarKey.self) { $0.isEditor = role == .editor } }
     /// A menu that opens from the small title of a screen.
     nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { let menu = AnyView(content()); return transformPreference(BarKey.self) { $0.titleMenu = menu } }
     nonisolated public func defersSystemGestures(on edges: Edge.Set) -> some View { self }

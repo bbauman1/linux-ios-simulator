@@ -80,7 +80,7 @@ private func isRightToLeft() -> Bool {
         let device = environment["SIM_DEVICE"] ?? ""
         scale = device.hasPrefix("ipad") ? 2 : 3
         if device.hasPrefix("ipadpro11") {
-            (size, insets) = (device.hasSuffix("-landscape") ? CGSize(width: 1210, height: 834) : CGSize(width: 834, height: 1210), EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0))
+            (size, insets) = (device.hasSuffix("-landscape") ? CGSize(width: 1210, height: 834) : CGSize(width: 834, height: 1210), EdgeInsets(top: 24, leading: 0, bottom: 25, trailing: 0))
         } else if device == "iphone16-landscape" {
             (size, insets) = (CGSize(width: 852, height: 393), EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59))
         } else if device == "iphone17-landscape" {

@@ -7,6 +7,8 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
+#include <time.h>
 #include <simrender.h>
 
 /// Whether the bar's contents should be light, for an app that leaves that to the system. iOS then goes by the page under
@@ -50,9 +52,64 @@ static inline SrPath *sim__box(double x, double y, double w, double h, double r)
     return p;
 }
 
+/// An iPad's bar, from iOS 18.0 on an 11-inch iPad Pro: time and date at the left, the dots for several windows in the middle.
+static inline bool sim_status_bar_is_pad(double width, double safe_top) { return width >= 700 && safe_top > 0 && safe_top < 40; }
+static inline void sim__status_text(SrContext *c, SrFont *font, SrColor ink, const char *text, double x, double foot) {
+    SrTextAttributes a = sr_text_attributes_default();
+    a.font = font; a.color = ink;
+    SrText *t = sr_text_create();
+    sr_text_append(t, text, (int64_t)strlen(text), &a);
+    SrParagraphStyle style = sr_paragraph_style_default();
+    SrTextLayout *l = sr_text_layout_create(t, &style);
+    SrTextLine line;
+    if (sr_text_layout_line(l, 0, &line)) sr_context_draw_text(c, l, sr_point(x, foot - line.baseline));
+    sr_release(l); sr_release(t);
+}
+static inline void sim__status_bar_draw_pad(SrContext *c, double width, bool light) {
+    double v = light ? 1 : 0;
+    SrColor ink = sr_rgba(v, v, v, 1);
+    sr_context_save(c);
+    char day[32] = "";
+    time_t now = time(NULL);
+    struct tm parts;
+    if (localtime_r(&now, &parts)) strftime(day, sizeof day, "%a %b %e", &parts);
+    char *gap = strstr(day, "  ");  // %e fills days below 10 with a space
+    if (gap) memmove(gap, gap + 1, strlen(gap));
+    SrFont *font = sr_font_create(NULL, 12, 600, false);
+    sim__status_text(c, font, ink, "9:41", 25, 16);
+    sim__status_text(c, font, ink, "AM", 51.2, 16);
+    sim__status_text(c, font, ink, day, 81, 16);
+    sr_release(font);
+
+    sr_context_set_fill_color(c, sr_rgba(v, v, v, 0.4));
+    for (int i = -1; i <= 1; i++) sim__fill(c, sim__box(width / 2 + 8 * i - 2.5, 9.5, 5, 5, 2.5));
+
+    sr_context_set_fill_color(c, ink);
+    const double bars[4] = {4.5, 6, 8, 10};
+    for (int i = 0; i < 4; i++) sim__fill(c, sim__box(width - 91 + 4.5 * i, 17 - bars[i], 3, bars[i], 0.7));
+    const double rings[3][2] = {{8.1, 10.1}, {4.65, 6.6}, {0, 3.1}};
+    for (int i = 0; i < 3; i++) sim__fill(c, sim__fan(width - 63.5, 17, rings[i][0], rings[i][1], 0.768));
+
+    double left = width - 52.5, top = 6;
+    SrPath *ring = sim__box(left, top, 24, 12, 3.8), *hole = sim__box(left + 1, top + 1, 22, 10, 2.8);
+    sr_context_set_fill_color(c, sr_rgba(v, v, v, 0.4));
+    sim__fill(c, sr_path_copy_op(ring, hole, SR_OP_SUBTRACT));
+    sr_release(ring); sr_release(hole);
+    SrPath *tip = sr_path_create();
+    sr_path_move(tip, left + 25, top + 4);
+    sr_path_cubic(tip, left + 26.6, top + 4.7, left + 26.6, top + 7.3, left + 25, top + 8);
+    sr_path_close(tip);
+    sr_context_set_fill_color(c, sr_rgba(v, v, v, 0.5));
+    sim__fill(c, tip);
+    sr_context_set_fill_color(c, ink);
+    sim__fill(c, sim__box(left + 2, top + 2, 20, 8, 2));
+    sr_context_restore(c);
+}
+
 /// Draws the bar across the top of a screen `width` points wide. `safe_top` is the height of the safe area at the top, and
 /// `ios` the major version. On its side, a phone shows no status bar, so don't call this then.
 static inline void sim_status_bar_draw(SrContext *c, double width, double safe_top, int ios, bool light) {
+    if (sim_status_bar_is_pad(width, safe_top)) { sim__status_bar_draw_pad(c, width, light); return; }
     bool glass = ios >= 26;
     double v = light ? 1 : 0;
     SrColor ink = sr_rgba(v, v, v, 1);
@@ -131,6 +188,16 @@ static inline void sim_status_bar_draw(SrContext *c, double width, double safe_t
 /// `light` is for a dark page. Devices with a home button have a `safe_bottom` of 0, and no such bar.
 static inline void sim_home_indicator_draw(SrContext *c, double width, double height, double safe_bottom, int ios, bool light) {
     if (ios >= 27 || safe_bottom <= 0) return;
+    if (fmin(width, height) >= 700) {  // Measured upright on an 11-inch iPad Pro, where it stays black. Sideways is a guess.
+        double v = light ? 1 : 0, long_side = floor(width * 0.3275);
+        SrPath *bar = sr_path_create();
+        sr_path_add_corner_rect(bar, sr_rect((width - long_side) / 2, height - 13, long_side, 5.5), 2.75, SR_CORNER_ALL, SR_CORNER_CIRCULAR);
+        sr_context_save(c);
+        sr_context_set_fill_color(c, sr_rgba(v, v, v, 1));
+        sim__fill(c, bar);
+        sr_context_restore(c);
+        return;
+    }
     double w = width > height ? 219 : 140, top = height - 13;
     const double ends[2] = {0, 1};
     // Over white it goes from gray 0.31 to 0.48, over black from 0.2 to 0.155.
