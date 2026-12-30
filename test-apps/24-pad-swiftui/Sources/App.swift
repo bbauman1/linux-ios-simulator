@@ -16,6 +16,7 @@ import SwiftUI
             case "lists": Lists(isPlain: false)
             case "lists-plain": Lists(isPlain: true)
             case "form": FormPage()
+            case "menus": Menus()
             case "bars": Bars()
             default: TwoColumns(style: .automatic)
             }
@@ -351,5 +352,52 @@ struct Bars: View {
                     ToolbarItem(placement: .bottomBar) { Button("Export") {} }
                 }
         }
+    }
+}
+
+// MARK: - Menus
+
+/// Buttons with menus from the top to the bottom, at the left and at the right.
+struct Menus: View {
+    @State private var order = "Name"
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                ForEach(Array([140.0, 480, 600, 720, 900, 1080].enumerated()), id: \.offset) { index, y in
+                    HStack {
+                        menu(index + 1).accessibilityIdentifier("left-\(index + 1)")
+                        Spacer()
+                        picker.accessibilityIdentifier("right-\(index + 1)")
+                    }
+                    .frame(height: 44)
+                    .padding(.horizontal, 40)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .offset(y: y)
+                }
+            }
+            .ignoresSafeArea()
+            .navigationTitle("Menus")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+    private func menu(_ number: Int) -> some View {
+        Menu("Menu \(number)") {
+            Section("Edit") {
+                Button("Copy", systemImage: "doc.on.doc") {}
+                Button("Share", systemImage: "square.and.arrow.up") {}
+            }
+            Menu("Sort by", systemImage: "arrow.up.arrow.down") {
+                Button("Name") {}
+                Button("Date") {}
+            }
+            Button("Delete", systemImage: "trash", role: .destructive) {}
+        }
+    }
+    private var picker: some View {
+        Picker("Order", selection: $order) {
+            ForEach(["Name", "Date", "Size"], id: \.self) { Text($0) }
+        }
+        .pickerStyle(.menu)
     }
 }

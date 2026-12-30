@@ -15,6 +15,8 @@ import UIKit
     case "margins": return UINavigationController(rootViewController: MarginsPage())
     case "lists": return UINavigationController(rootViewController: TablePage(style: .insetGrouped))
     case "lists-plain": return UINavigationController(rootViewController: TablePage(style: .plain))
+    case "keys": return UINavigationController(rootViewController: KeysPage())
+    case "menus": return UINavigationController(rootViewController: MenusPage())
     case "bars": return UINavigationController(rootViewController: BarsPage())
     default: return SplitPage(style: .doubleColumn)
     }
@@ -391,6 +393,58 @@ final class BarsPage: MeasuredPage {
         navigationItem.searchController = UISearchController()
         toolbarItems = [UIBarButtonItem(title: "Export"), .flexibleSpace(), UIBarButtonItem(systemItem: .trash)]
         navigationController?.isToolbarHidden = false
+    }
+}
+
+// MARK: - Keyboards and menus
+
+/// One field. The launch argument `-keys <name>` chooses its keyboard, `-return <name>` its return key.
+final class KeysPage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Keys"
+        let types: [String: UIKeyboardType] = [
+            "email": .emailAddress, "url": .URL, "web": .webSearch, "twitter": .twitter, "numbers": .numbersAndPunctuation,
+            "number": .numberPad, "decimal": .decimalPad, "phone": .phonePad, "name": .namePhonePad, "ascii": .asciiCapable,
+        ]
+        let returns: [String: UIReturnKeyType] = ["go": .go, "search": .search, "send": .send, "done": .done, "continue": .continue]
+        let field = UITextField(frame: CGRect(x: 40, y: 140, width: 400, height: 44)), defaults = UserDefaults.standard
+        field.borderStyle = .roundedRect
+        field.placeholder = "Text"
+        field.accessibilityIdentifier = "field"
+        field.isSecureTextEntry = defaults.string(forKey: "keys") == "secure"
+        field.keyboardType = types[defaults.string(forKey: "keys") ?? ""] ?? .default
+        field.returnKeyType = returns[defaults.string(forKey: "return") ?? ""] ?? .default
+        view.addSubview(field)
+    }
+}
+
+/// Buttons with menus from the top to the bottom, at the left and at the right.
+final class MenusPage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Menus"
+        for (index, y) in [140, 480, 600, 720, 900, 1080].enumerated() {
+            for isRight in [false, true] {
+                let button = UIButton(type: .system)
+                button.setTitle("Menu \(index + 1)", for: .normal)
+                button.accessibilityIdentifier = "\(isRight ? "right" : "left")-\(index + 1)"
+                button.frame = CGRect(x: isRight ? view.bounds.width - 140 : 40, y: CGFloat(y), width: 100, height: 44)
+                if isRight { button.autoresizingMask = .flexibleLeftMargin }
+                button.showsMenuAsPrimaryAction = true
+                button.menu = UIMenu(children: [
+                    UIMenu(title: "Edit", options: .displayInline, children: [
+                        UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { _ in },
+                        UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up")) { _ in },
+                    ]),
+                    UIMenu(title: "Sort by", image: UIImage(systemName: "arrow.up.arrow.down"), children: [
+                        UIAction(title: "Name", state: .on) { _ in }, UIAction(title: "Date") { _ in },
+                    ]),
+                    UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in },
+                ])
+                view.addSubview(button)
+            }
+        }
     }
 }
 

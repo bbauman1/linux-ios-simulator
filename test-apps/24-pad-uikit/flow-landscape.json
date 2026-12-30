@@ -26,6 +26,9 @@
     {"args": ["-page", "lists-plain"], "steps": [{"shot": "lists-plain"}]},
     {"args": ["-page", "bars"], "steps": [{"shot": "bars"}]},
     {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-bar"}]},
-    {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-keyboard"}], "keyboard": true}
+    {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-keyboard"}], "keyboard": true},
+    {"args": ["-page", "keys"], "steps": [{"tap": "field"}, {"wait": 1.2}, {"shot": "keys-default"}, {"tapLabel": "numbers"}, {"wait": 0.6}, {"shot": "keys-default-numbers"}, {"tapAt": [50, 696]}, {"wait": 0.6}, {"shot": "keys-default-symbols"}], "keyboard": true},
+    {"args": ["-page", "keys", "-keys", "email"], "steps": [{"tap": "field"}, {"wait": 1.2}, {"shot": "keys-email"}, {"tapLabel": "numbers"}, {"wait": 0.6}, {"shot": "keys-email-numbers"}, {"tapAt": [50, 696]}, {"wait": 0.6}, {"shot": "keys-email-symbols"}], "keyboard": true},
+    {"args": ["-page", "keys", "-keys", "url"], "steps": [{"tap": "field"}, {"wait": 1.2}, {"shot": "keys-url"}, {"tapLabel": "numbers"}, {"wait": 0.6}, {"shot": "keys-url-numbers"}, {"tapAt": [50, 696]}, {"wait": 0.6}, {"shot": "keys-url-symbols"}], "keyboard": true}
   ]
 }

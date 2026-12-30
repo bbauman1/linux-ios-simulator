@@ -32,6 +32,15 @@
     {"args": ["-page", "form"], "steps": [{"tap": "name"}, {"wait": 1.2}, {"shot": "form-bar"}]},
     {"args": ["-page", "form"], "steps": [{"tap": "name"}, {"wait": 1.2}, {"shot": "form-keyboard"}], "keyboard": true},
     {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-bar"}]},
-    {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-keyboard"}], "keyboard": true}
+    {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-keyboard"}], "keyboard": true},
+    {"args": ["-page", "menus"], "steps": [{"tap": "left-1"}, {"wait": 1.2}, {"shot": "menus-left-1"}]},
+    {"args": ["-page", "menus"], "steps": [{"tap": "right-1"}, {"wait": 1.2}, {"shot": "menus-right-1"}]},
+    {"args": ["-page", "menus"], "steps": [{"tap": "left-2"}, {"wait": 1.2}, {"shot": "menus-left-2"}]},
+    {"args": ["-page", "menus"], "steps": [{"tap": "left-3"}, {"wait": 1.2}, {"shot": "menus-left-3"}]},
+    {"args": ["-page", "menus"], "steps": [{"tap": "left-4"}, {"wait": 1.2}, {"shot": "menus-left-4"}]},
+    {"args": ["-page", "menus"], "steps": [{"tap": "left-5"}, {"wait": 1.2}, {"shot": "menus-left-5"}]},
+    {"args": ["-page", "menus"], "steps": [{"tap": "left-6"}, {"wait": 1.2}, {"shot": "menus-left-6"}]},
+    {"args": ["-page", "menus"], "steps": [{"tap": "right-6"}, {"wait": 1.2}, {"shot": "menus-right-6"}]},
+    {"args": ["-page", "menus"], "steps": [{"tap": "right-3"}, {"wait": 1.2}, {"shot": "menus-right-3"}]}
   ]
 }
