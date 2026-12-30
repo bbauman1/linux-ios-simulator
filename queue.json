@@ -90,6 +90,13 @@
    "sha": "75d4964c6bb29c2d21967a6b2f98d7092b052895",
    "title": "Apps with Objective-C from the ready-made install, and calls and names that packages need on stock Swift",
    "since": 1798656137.473902
+  },
+  {
+   "pr": 488,
+   "branch": "viewer/clean-merges",
+   "sha": "f1e3e30d6caa7b7611cd54699dce913818c2ad99",
+   "title": "Leave clean merges of documents as git made them",
+   "since": 1798656182.301199
   }
  ],
  "refused": {
