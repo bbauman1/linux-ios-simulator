@@ -110,6 +110,13 @@
    "sha": "95b23ed7e359cdf745bd504a6725d88856b724da",
    "title": "Every iOS framework has its names; widgets, CarPlay, NFC, migrations and Apple's true constants",
    "since": 1798654189.8556626
+  },
+  {
+   "pr": 478,
+   "branch": "metal/eight",
+   "sha": "e011c92b222b41c2a28eeafe3b59d7353340cbc6",
+   "title": "Metal: eight pixels at once in shaders of larger engines",
+   "since": 1798654298.1730375
   }
  ],
  "refused": {
