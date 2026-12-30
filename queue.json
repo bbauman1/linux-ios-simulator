@@ -13,6 +13,13 @@
    "sha": "4b6ab8228cdd375bfb86151a5d3a33089ddb0413",
    "title": "Free closed long lists, and place rows and headers right after a jump",
    "since": 1798628339.755095
+  },
+  {
+   "pr": 352,
+   "branch": "rendering/engine",
+   "sha": "6cf9e1da21039a38acacbc65559f27afb60301b1",
+   "title": "Faster moving pages: fewer layers and copies, and pictures scaled as iOS does",
+   "since": 1798628431.6839345
   }
  ],
  "refused": {},
