@@ -13,7 +13,7 @@ final class EffectItem: UnaryItem {
         if let space { inner.spaces[space] = inner.origin }
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: CGRect(origin: .zero, size: rect.size), p, inner)
-        configure(&node)
+        ContainerArea.drawing(context.containerShape, at: inner.origin) { configure(&node) }
         if let interaction = node.interaction, !(inner.spaces.isEmpty && interaction.spaces.isEmpty) { interaction.spaces = inner.spaces }
         return [node]
     }
