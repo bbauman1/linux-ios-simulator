@@ -86,7 +86,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 - (instancetype)initWithBarButtonItems:(NSArray<UIBarButtonItem *> *)barButtonItems representativeItem:(nullable UIBarButtonItem *)representativeItem;
 + (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items NS_SWIFT_NAME(fixedGroup(representativeItem:items:));
 + (UIBarButtonItemGroup *)movableGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items NS_SWIFT_NAME(movableGroup(customizationIdentifier:representativeItem:items:));
-+ (UIBarButtonItemGroup *)optionalGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier inDefaultCustomization:(BOOL)inDefaultCustomization representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
++ (UIBarButtonItemGroup *)optionalGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier inDefaultCustomization:(BOOL)inDefaultCustomization representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items NS_SWIFT_NAME(optionalGroup(customizationIdentifier:isInDefaultCustomization:representativeItem:items:));
 @property(nonatomic, copy) NSArray<UIBarButtonItem *> *barButtonItems;
 @property(nullable, nonatomic, strong) UIBarButtonItem *representativeItem;
 @property(nonatomic) BOOL alwaysAvailable;
