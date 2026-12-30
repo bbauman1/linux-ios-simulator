@@ -304,11 +304,42 @@ struct ProgressBody: View {
             }
         } else {
             VStack(spacing: 8) {
-                Circle().stroke(tint ?? AnyShapeStyle(Color.secondary), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [3, 4])).frame(width: 20, height: 20)
+                Spinner()
                     .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator"; $0.value = text }
                 configuration.label
             }
         }
+    }
+}
+/// Eight spokes that light up one after the other, once around in a second. The numbers are those of UIKit's
+/// `UIActivityIndicatorView`, measured on iOS 18.
+struct Spinner: View {
+    @Environment(\.tint) private var tint
+    @Environment(\.controlSize) private var controlSize
+    var body: some View {
+        let isLarge = controlSize == .large || controlSize == .extraLarge, side: CGFloat = isLarge ? 37 : 20
+        ZStack {
+            ForEach(0..<8, id: \.self) { spoke in
+                // The large one is a little smaller than its frame, and not in the middle.
+                Spoke(index: spoke, radius: isLarge ? 17.5 : 10, shift: isLarge ? -1 : 0).fill(tint ?? AnyShapeStyle(Color.gray))
+                    .effect { $0.spoke = spoke; $0.opacity = Self.opacity(of: spoke) }
+            }
+        }
+        .frame(width: side, height: side)
+    }
+    /// The newest spoke fades until the next one lights up, down to what the oldest ones show. Without a time, as in pictures
+    /// for tests, it stands still.
+    nonisolated static func opacity(of spoke: Int, at time: Double? = nil) -> Double {
+        let turn = time.map { Int($0 * 32) & 31 } ?? 24
+        return max(0.283, 0.876 - 0.1475 * (Double((turn / 4 - spoke + 8) % 8) + Double(turn % 4) / 4))
+    }
+}
+private struct Spoke: Shape {
+    let index: Int, radius: CGFloat, shift: CGFloat
+    func path(in rect: CGRect) -> Path {
+        let width = radius * 0.25, inner = radius * 0.33
+        return Path(roundedRect: CGRect(x: -width / 2, y: -radius, width: width, height: radius - inner), cornerRadius: width / 2)
+            .applying(CGAffineTransform(translationX: rect.midX + shift, y: rect.midY + shift).rotated(by: Double(index) * .pi / 4))
     }
 }
 /// The progress through a range of time.

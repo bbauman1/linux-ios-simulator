@@ -49,6 +49,8 @@ import SwiftUI
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
             case "underlines": UnderlinesPage()
             case "bar-places": BarPlacesPage()
+            case "spinners": SpinnersPage()
+            case "field-rows": FieldRowsPage()
             case "levels": LevelsPage()
             case "tall-page": TallPage()
             default: WrapPage()
@@ -935,5 +937,69 @@ struct BarPlacesPage: View {
                     ToolbarItem(placement: .topBarLeading) { Button("Left") {} }
                 }
         }
+    }
+}
+
+/// Loading views. What is measured are sizes, distances and the color of the labels. The spokes turn, so they differ.
+struct SpinnersPage: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 20) {
+                ProgressView().border(.red)
+                ProgressView().controlSize(.mini).border(.red)
+                ProgressView().controlSize(.small).border(.red)
+                ProgressView().controlSize(.large).border(.red)
+                ProgressView().controlSize(.extraLarge).border(.red)
+                ProgressView().tint(.green).border(.red)
+            }
+            ProgressView("Loading").border(.red)
+            ProgressView("Loading").controlSize(.large).border(.red)
+            ProgressView("Loading").tint(.green).font(.title).border(.red)
+            ProgressView(value: 0.3).progressViewStyle(.circular).border(.red)
+            ProgressView("Of three", value: 1, total: 3).progressViewStyle(.circular).border(.red)
+            ProgressView("Copying", value: 0.4).border(.red)
+            ProgressView(value: 0.4) { Text("Copying") } currentValueLabel: { Text("40 of 100") }.tint(.green).border(.red)
+            Button {} label: { HStack { ProgressView(); Text("Wait") } }.buttonStyle(.borderedProminent).border(.red)
+        }
+        .padding()
+    }
+}
+
+/// Text fields between texts, to measure their heights and the distances around them.
+struct FieldRowsPage: View {
+    @State private var name = "Some name"
+    @State private var note = "A short note"
+    @State private var empty = ""
+    private func rows(_ spacing: CGFloat?) -> some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            TextField("Name", text: $name).font(.subheadline)
+            Text("Between two fields").font(.subheadline)
+            TextField("Note", text: $note).font(.footnote)
+        }
+        .lineLimit(1).border(.red)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) { rows(6); rows(0); rows(nil) }
+            HStack(alignment: .top, spacing: 12) {
+                TextField("Title", text: $name).font(.title).border(.blue)
+                TextField("Body", text: $name).border(.blue)
+                TextField("Caption", text: $name).font(.caption2).border(.blue)
+                TextField("Empty", text: $empty).font(.footnote).border(.blue)
+            }
+            HStack(alignment: .top, spacing: 12) {
+                TextField("Semibold", text: $name).font(.subheadline.weight(.semibold)).border(.blue)
+                TextField("Two lines", text: $note, axis: .vertical).font(.footnote).border(.blue)
+                TextField("Rounded", text: $name).font(.footnote).textFieldStyle(.roundedBorder).border(.blue)
+                SecureField("Secret", text: $note).font(.subheadline).border(.blue)
+            }
+            HStack(spacing: 12) {
+                Color.orange.frame(width: 90, height: 90)
+                rows(6)
+            }
+            .padding(12).background(Color(white: 0.9))
+            Text("Below").border(.blue)
+        }
+        .padding()
     }
 }

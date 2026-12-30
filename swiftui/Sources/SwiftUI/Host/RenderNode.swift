@@ -144,6 +144,7 @@ struct DrawingStep {
         var isLeftOut = false
         var cameFrom: CGPoint?
         var morph: ShapeMorph?
+        var spoke: Int?
     }
     private final class Shared {
         var values: Rare
@@ -164,6 +165,11 @@ struct DrawingStep {
         self.morph = morph
     }
 
+    /// Which spoke of a spinner this is, clockwise from the top. The animator lights them up in turn.
+    var spoke: Int? {
+        get { rare.spoke }
+        set { if newValue == rare.spoke { return }; rare.spoke = newValue }
+    }
     /// Only in the root of a drawing: what `Animator.update` takes first.
     var earlier: [DrawingStep] {
         get { rare.earlier }
