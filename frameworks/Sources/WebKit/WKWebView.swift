@@ -239,13 +239,15 @@ import FoundationNetworking
     isLoading = true
     ready {
       self.ask(WKNavigationAction(source: frame, target: frame, type: type, request: request)) { allowed in
-        guard allowed else { self.isLoading = false; return }
+        guard allowed else { self.isLoading = false; self._refused?(n, NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted", NSURLErrorFailingURLErrorKey: request.url as Any])); return }
         self.isAllowed = true; self.pending = request
         self.start(n); work()
       }
     }
     return n
   }
+  /// Navigation delegates don't hear of a page that they refused before it started. SwiftUI's WebPage has someone waiting for it.
+  public var _refused: ((WKNavigation, NSError) -> Void)?
   private func ask(_ action: WKNavigationAction, _ then: @escaping (Bool) -> Void) {
     guard let d = navigationDelegate else { then(true); return }
     var asked = false

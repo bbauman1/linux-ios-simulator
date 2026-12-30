@@ -104,8 +104,8 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("archived dynamic color", again(UIColor.systemBackground)?.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)) == UIColor(red: 0, green: 0, blue: 0, alpha: 1))
         check("scaled value", UIFontMetrics(forTextStyle: .body).scaledValue(for: 10) == 10 && UIFontMetrics.default.scaledValue(for: 10, compatibleWith: nil) == 10)
         // A color that both frameworks have is SwiftUI's
-        var words = AttributedString("Hello"); words.backgroundColor = .yellow; words.foregroundColor = .systemRed
-        check("colors of both", words.swiftUI.backgroundColor == Color.yellow && words.uiKit.foregroundColor == UIColor.systemRed)
+        var both = AttributedString("Hello"); both.backgroundColor = .yellow; both.foregroundColor = .systemRed
+        check("colors of both", both.swiftUI.backgroundColor == Color.yellow && both.uiKit.foregroundColor == UIColor.systemRed)
         let marked = NSAttributedString(string: "a", attributes: [.foregroundColor: UIColor.red])
         check("attributes of a scope", (try? AttributedString(marked, including: \.uiKit))?.uiKit.foregroundColor == .red)
         let names = [NSDictionary(dictionary: ["name": "b"]), NSDictionary(dictionary: ["name": "a10"]), NSDictionary(dictionary: ["name": "A9"])]

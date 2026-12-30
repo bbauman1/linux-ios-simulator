@@ -31,7 +31,7 @@ struct Tap: UIGestureRecognizerRepresentable {
     func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer { UITapGestureRecognizer() }
     func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) { Log.shared.taps += 1 }
 }
-@MainActor @Observable final class Model { var step = 1, isShown = true; static let shared = Model() }
+@MainActor @Observable final class Model { var step = 1; var isShown = true; static let shared = Model() }
 struct Page: View {
     var body: some View {
         VStack(spacing: 0) {
@@ -52,7 +52,7 @@ struct Page: View {
     var window: UIWindow?
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         window = UIWindow(frame: UIScreen.main.bounds)
-        window!.rootViewController = UIHostingController(rootView: Page().ignoresSafeArea())
+        window!.rootViewController = UIHostingController(rootView: Page().frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea())
         window!.makeKeyAndVisible()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.run() }
         return true

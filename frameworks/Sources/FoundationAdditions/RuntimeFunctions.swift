@@ -3,7 +3,8 @@
 import Foundation
 
 public typealias Method = OpaquePointer
-public typealias IMP = OpaquePointer
+/// The implementation of a method. It can only be called through a closure type of one of the shapes in UIKit's `unsafeBitCast`.
+public struct IMP { public let object: AnyObject, name: String; public init(object: AnyObject, name: String) { self.object = object; self.name = name } }
 public typealias objc_property_t = OpaquePointer
 public typealias Ivar = OpaquePointer
 
@@ -30,9 +31,9 @@ public func class_copyPropertyList(_ type: AnyClass?, _ count: UnsafeMutablePoin
 public func class_copyMethodList(_ type: AnyClass?, _ count: UnsafeMutablePointer<UInt32>?) -> UnsafeMutablePointer<Method>? { count?.pointee = 0; return nil }
 
 // Nobody can have a method to pass to these.
-public func method_getImplementation(_ method: Method) -> IMP { method }
+public func method_getImplementation(_ method: Method) -> IMP { IMP(object: NSNull(), name: "") }
 public func method_getTypeEncoding(_ method: Method) -> UnsafePointer<CChar>? { nil }
-@discardableResult public func method_setImplementation(_ method: Method, _ implementation: IMP) -> IMP { method }
+@discardableResult public func method_setImplementation(_ method: Method, _ implementation: IMP) -> IMP { method_getImplementation(method) }
 public func method_exchangeImplementations(_ first: Method, _ second: Method) {}
 
 private struct Name: @unchecked Sendable { let text: UnsafePointer<CChar>; init(_ text: UnsafePointer<CChar>) { self.text = text } }

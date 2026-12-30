@@ -339,8 +339,17 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         set { super.gestureRecognizers = newValue }
     }
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        if !represented.isEmpty { reached = Set((whole?.hitTest(point) ?? []).flatMap(\.interaction.recognizers).map { ObjectIdentifier($0) }) }
+        if !represented.isEmpty { reached = wanted(whole?.hitTest(point) ?? []) }
         return hit(point, with: event)
+    }
+    /// Taps go to the innermost view that takes them, so a button is pressed without the tap recognizers around it.
+    private func wanted(_ hit: [(interaction: Interaction, unit: CGPoint)]) -> Set<ObjectIdentifier> {
+        var all: Set<ObjectIdentifier> = [], isTaken = false
+        for (interaction, _) in hit {
+            for one in interaction.recognizers where !(isTaken && one is UITapGestureRecognizer) { all.insert(ObjectIdentifier(one)) }
+            if interaction.isEnabled, interaction.onTap != nil { isTaken = true }
+        }
+        return all
     }
     private func hit(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let hit = super.hitTest(point, with: event), hit !== self else { return super.hitTest(point, with: event) }
