@@ -128,7 +128,7 @@ for another compiler.
 <a id="places"></a>
 - **Places and routes.** Searches, addresses and directions are worked out on this machine from the same tiles as the map, so names, addresses and routes
   differ from Apple's. What a person types is sent nowhere. The map server sees only which tiles are fetched: those around the place that is searched, and those along a route.
-  A search looks a few kilometers around its region; cities and countries are built in and are found from everywhere, also with `SIM_MAPS=none`. How much
+  A search looks a few kilometers around its region; cities, countries, large airports and about 200 famous places are built in and are found from everywhere, also with `SIM_MAPS=none`. How much
   is known about a place depends on the source: Overture has phone numbers and web pages, OpenFreeMap has not. Travel times come from the kind of road, not from traffic.
   - `SIM_MAP_SEARCH=https://…`: your own [Photon](https://github.com/komoot/photon) server for searches and addresses. It gets the text and the place on the map.
   - `SIM_MAP_ROUTES=https://…`: your own [OSRM](https://project-osrm.org) server for directions. It gets both ends of the route.
