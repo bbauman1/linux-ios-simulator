@@ -121,6 +121,7 @@ SkSamplingOptions sampling(int filter);
 extern thread_local bool g_exact_pictures;  // pictures get their exact places right away
 extern std::atomic<uint64_t> g_moved_pictures;  // see sr_moved_picture_count
 // `screen` is the part of a recording canvas that will be seen, if the canvas itself doesn't end there.
+inline constexpr const char *kPiecesBegin = "SrPieces", *kPiecesEnd = "SrPiecesEnd";  // notes in a recording around the pieces of one image
 void draw_pixels(SkCanvas *, const SkImage *, const SkPaint *, bool opaque = false);  // at 0, 0, in whole pixels. `opaque`: all but the edges is
 void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &, bool in_pixels = false, const SkIRect *screen = nullptr);
 // A picture whose rows need only two rows of its own each, straight into pixels; false if it is another kind (draw_rows.cpp).
