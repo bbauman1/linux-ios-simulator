@@ -53,6 +53,13 @@
    "since": 1798658940.6227596,
    "ok": "7520b931da2202f60e65bc7a7373a15b1bdd449a",
    "on": "ba8723839c2b1fc77ab8fbcf40eb010630ab9f05"
+  },
+  {
+   "pr": 499,
+   "branch": "compiler/interop",
+   "sha": "524de6f311218d7b481a10957754bd9066bb72c3",
+   "title": "Objective-C classes with a superclass in Swift",
+   "since": 1798659699.7326133
   }
  ],
  "refused": {
