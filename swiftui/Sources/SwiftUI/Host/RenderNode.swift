@@ -76,6 +76,8 @@ import Foundation
     public var shadow: ShadowEffect?
     public var blurRadius: CGFloat = 0
     public var colors: ColorMatrix?
+    /// The first one gets the content, and the next ones what came out of the one before.
+    public var shaders: [ShaderEffect] = []
     /// How it mixes with what is behind it.
     public var blendMode: BlendMode?
     /// How it mixes with the glass it sits on.

@@ -6,7 +6,7 @@
 #import <UIKit/UIContentConfiguration.h>
 #import <UIKit/UIContextMenuInteraction.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UINib;
+@class UINib, UITableViewRowAction, UIVisualEffect;
 @interface NSIndexPath (UIKitAdditions)
 + (instancetype)indexPathForRow:(NSInteger)row inSection:(NSInteger)section;
 + (instancetype)indexPathForItem:(NSInteger)item inSection:(NSInteger)section;
@@ -56,6 +56,8 @@ UIKIT_EXTERN const CGFloat UITableViewAutomaticDimension;
 - (void)setEditing:(BOOL)editing animated:(BOOL)animated;
 @property(nonatomic, readonly) UITableViewCellEditingStyle editingStyle;
 @property(nonatomic) BOOL showsReorderControl, shouldIndentWhileEditing;
+@property(nonatomic) NSInteger indentationLevel;
+@property(nonatomic) CGFloat indentationWidth;
 @property(nonatomic) UITableViewCellAccessoryType editingAccessoryType;
 @property(nullable, nonatomic, strong) UIView *editingAccessoryView;
 @end
@@ -83,6 +85,15 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 @property(nonatomic) BOOL performsFirstActionWithFullSwipe;
 @end
 
+typedef NS_ENUM(NSInteger, UITableViewRowActionStyle) { UITableViewRowActionStyleDefault, UITableViewRowActionStyleDestructive = UITableViewRowActionStyleDefault, UITableViewRowActionStyleNormal };
+@interface UITableViewRowAction : NSObject <NSCopying>
++ (instancetype)rowActionWithStyle:(UITableViewRowActionStyle)style title:(nullable NSString *)title handler:(void (^)(UITableViewRowAction *action, NSIndexPath *indexPath))handler;
+@property(nonatomic, readonly) UITableViewRowActionStyle style;
+@property(nullable, nonatomic, copy) NSString *title;
+@property(nullable, nonatomic, copy) UIColor *backgroundColor;
+@property(nullable, nonatomic, copy) UIVisualEffect *backgroundEffect;
+@end
+
 @class UITableView;
 @protocol UITableViewDataSource <NSObject>
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section;
@@ -95,6 +106,15 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 - (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)indexPath;
 - (BOOL)tableView:(UITableView *)tableView canMoveRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)tableView:(UITableView *)tableView moveRowAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to;
+/// The letters down the side, for plain tables.
+- (nullable NSArray<NSString *> *)sectionIndexTitlesForTableView:(UITableView *)tableView;
+- (NSInteger)tableView:(UITableView *)tableView sectionForSectionIndexTitle:(NSString *)title atIndex:(NSInteger)index;
+@end
+/// Hears about rows a screen before they are shown.
+@protocol UITableViewDataSourcePrefetching <NSObject>
+- (void)tableView:(UITableView *)tableView prefetchRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
+@optional
+- (void)tableView:(UITableView *)tableView cancelPrefetchingForRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
 @end
 @protocol UITableViewDelegate <UIScrollViewDelegate>
 @optional
@@ -102,6 +122,22 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 - (void)tableView:(UITableView *)tableView didEndDisplayingCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath;
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath;
 - (CGFloat)tableView:(UITableView *)tableView estimatedHeightForRowAtIndexPath:(NSIndexPath *)indexPath;
+/// Headers and footers are measured at once, so these two are never asked.
+- (CGFloat)tableView:(UITableView *)tableView estimatedHeightForHeaderInSection:(NSInteger)section;
+- (CGFloat)tableView:(UITableView *)tableView estimatedHeightForFooterInSection:(NSInteger)section;
+- (void)tableView:(UITableView *)tableView willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section;
+- (void)tableView:(UITableView *)tableView willDisplayFooterView:(UIView *)view forSection:(NSInteger)section;
+- (void)tableView:(UITableView *)tableView didEndDisplayingHeaderView:(UIView *)view forSection:(NSInteger)section;
+- (void)tableView:(UITableView *)tableView didEndDisplayingFooterView:(UIView *)view forSection:(NSInteger)section;
+- (void)tableView:(UITableView *)tableView didHighlightRowAtIndexPath:(NSIndexPath *)indexPath;
+- (void)tableView:(UITableView *)tableView didUnhighlightRowAtIndexPath:(NSIndexPath *)indexPath;
+- (nullable NSIndexPath *)tableView:(UITableView *)tableView willDeselectRowAtIndexPath:(NSIndexPath *)indexPath;
+- (NSInteger)tableView:(UITableView *)tableView indentationLevelForRowAtIndexPath:(NSIndexPath *)indexPath;
+/// The older way to give swipe actions.
+- (nullable NSArray<UITableViewRowAction *> *)tableView:(UITableView *)tableView editActionsForRowAtIndexPath:(NSIndexPath *)indexPath;
+/// A row was swiped open, or closed again.
+- (void)tableView:(UITableView *)tableView willBeginEditingRowAtIndexPath:(NSIndexPath *)indexPath;
+- (void)tableView:(UITableView *)tableView didEndEditingRowAtIndexPath:(nullable NSIndexPath *)indexPath;
 - (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section;
 - (CGFloat)tableView:(UITableView *)tableView heightForFooterInSection:(NSInteger)section;
 - (nullable UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section;
@@ -123,6 +159,12 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 - (nullable UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath;
 @end
 
+typedef NS_ENUM(NSInteger, UITableViewSeparatorInsetReference) { UITableViewSeparatorInsetFromCellEdges, UITableViewSeparatorInsetFromAutomaticInsets };
+typedef NS_ENUM(NSInteger, UITableViewSelfSizingInvalidation) { UITableViewSelfSizingInvalidationDisabled, UITableViewSelfSizingInvalidationEnabled, UITableViewSelfSizingInvalidationEnabledIncludingConstraints };
+/// Shows a magnifying glass in the index.
+UIKIT_EXTERN NSString *const UITableViewIndexSearch;
+UIKIT_EXTERN NSNotificationName const UITableViewSelectionDidChangeNotification;
+
 @interface UITableView : UIScrollView
 - (instancetype)initWithFrame:(CGRect)frame style:(UITableViewStyle)style NS_DESIGNATED_INITIALIZER;
 @property(nonatomic, readonly) UITableViewStyle style;
@@ -138,6 +180,20 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 - (void)setEditing:(BOOL)editing animated:(BOOL)animated;
 - (void)registerNib:(nullable UINib *)nib forCellReuseIdentifier:(NSString *)identifier;
 - (void)registerClass:(nullable Class)cellClass forCellReuseIdentifier:(NSString *)identifier;
+@property(nullable, nonatomic, weak) id<UITableViewDataSourcePrefetching> prefetchDataSource;
+@property(nonatomic, getter=isPrefetchingEnabled) BOOL prefetchingEnabled;
+/// The index bar. The last two colours are behind it, at rest and while touched.
+@property(nonatomic) NSInteger sectionIndexMinimumDisplayRowCount;
+@property(nullable, nonatomic, strong) UIColor *sectionIndexColor, *sectionIndexBackgroundColor, *sectionIndexTrackingBackgroundColor;
+- (void)reloadSectionIndexTitles;
+/// Kept, but without effect here.
+@property(nonatomic) CGFloat estimatedSectionHeaderHeight, estimatedSectionFooterHeight, fillerRowHeight;
+@property(nonatomic) BOOL cellLayoutMarginsFollowReadableWidth, insetsContentViewsToSafeArea, selectionFollowsFocus, allowsFocus, allowsFocusDuringEditing, remembersLastFocusedIndexPath;
+@property(nonatomic) UITableViewSeparatorInsetReference separatorInsetReference;
+@property(nonatomic) UITableViewSelfSizingInvalidation selfSizingInvalidation;
+@property(nullable, nonatomic, copy) UIVisualEffect *separatorEffect;
+@property(nonatomic, readonly) BOOL hasUncommittedUpdates;
+- (void)registerNib:(nullable UINib *)nib forHeaderFooterViewReuseIdentifier:(NSString *)identifier;
 - (void)registerClass:(nullable Class)viewClass forHeaderFooterViewReuseIdentifier:(NSString *)identifier;
 - (nullable __kindof UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)identifier;
 - (__kindof UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)identifier forIndexPath:(NSIndexPath *)indexPath;
@@ -147,10 +203,15 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 - (NSInteger)numberOfRowsInSection:(NSInteger)section;
 - (CGRect)rectForRowAtIndexPath:(NSIndexPath *)indexPath;
 - (CGRect)rectForSection:(NSInteger)section;
+- (CGRect)rectForHeaderInSection:(NSInteger)section;
+- (CGRect)rectForFooterInSection:(NSInteger)section;
+- (nullable NSArray<NSIndexPath *> *)indexPathsForRowsInRect:(CGRect)rect;
 - (nullable NSIndexPath *)indexPathForRowAtPoint:(CGPoint)point;
 - (nullable NSIndexPath *)indexPathForCell:(UITableViewCell *)cell;
 - (nullable __kindof UITableViewCell *)cellForRowAtIndexPath:(NSIndexPath *)indexPath;
 - (nullable UIView *)headerViewForSection:(NSInteger)section;
+- (nullable UIView *)footerViewForSection:(NSInteger)section;
+- (void)scrollToNearestSelectedRowAtScrollPosition:(UITableViewScrollPosition)position animated:(BOOL)animated;
 @property(nonatomic, readonly) NSArray<__kindof UITableViewCell *> *visibleCells;
 @property(nullable, nonatomic, readonly) NSArray<NSIndexPath *> *indexPathsForVisibleRows;
 - (void)scrollToRowAtIndexPath:(NSIndexPath *)indexPath atScrollPosition:(UITableViewScrollPosition)position animated:(BOOL)animated;
@@ -164,6 +225,9 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 - (void)insertSections:(NSIndexSet *)sections withRowAnimation:(UITableViewRowAnimation)animation;
 - (void)deleteSections:(NSIndexSet *)sections withRowAnimation:(UITableViewRowAnimation)animation;
 - (void)reloadSections:(NSIndexSet *)sections withRowAnimation:(UITableViewRowAnimation)animation;
+- (void)moveSection:(NSInteger)section toSection:(NSInteger)newSection;
+/// Fills rows again in place, keeping their cells.
+- (void)reconfigureRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
 - (void)insertRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths withRowAnimation:(UITableViewRowAnimation)animation;
 - (void)deleteRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths withRowAnimation:(UITableViewRowAnimation)animation;
 - (void)reloadRowsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths withRowAnimation:(UITableViewRowAnimation)animation;

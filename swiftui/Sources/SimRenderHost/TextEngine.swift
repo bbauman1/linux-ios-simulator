@@ -153,6 +153,7 @@ extension Paint {
         case .color(let c), .material(_, let c): return SrColor(c)
         case .linear(let s, _, _), .radial(let s, _, _, _), .angular(let s, _, _, _): return s.first.map { SrColor($0.color) } ?? SrColor()
         case .mesh(let mesh): return SrColor(mesh.firstColor)
+        case .shader(_, let opacity): return SrColor(r: 0, g: 0, b: 0, a: opacity)  // drawn only in shapes
         }
     }
 }

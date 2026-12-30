@@ -1,7 +1,7 @@
 @testable @_spi(Host) import SwiftUI
 import Testing
 
-@MainActor private func glassPhone(_ view: some View) -> ViewHost { phone(view.environment(\.systemVersion, 27)) }
+@MainActor private func glassPhone(_ view: some View) -> ViewHost { phone(view, ios: 27) }
 private func panes(_ node: RenderNode) -> [GlassDrawing] {
     let node = node.collectingGlass()
     guard node.opacity > 0 else { return [] }
@@ -53,8 +53,62 @@ private struct Bars: View {
         }
     }
 }
+private struct Actions: View {
+    @State private var done = "Nothing"
+    @State private var asks = false
+    var body: some View {
+        VStack(spacing: 40) {
+            Text(done)
+            Menu("Options") {
+                Section { Button("Copy") { done = "Copied" }; Button("Move") {} }
+                Button("Delete", role: .destructive) {}
+            }
+            Button("Ask") { asks = true }.confirmationDialog("Sure?", isPresented: $asks) {
+                Button("Save") { done = "Saved" }
+                Button("Cancel", role: .cancel) { done = "Cancelled" }
+            }
+        }
+    }
+}
+private struct Resizing: View {
+    let detents: Set<PresentationDetent>
+    var body: some View { Text("Behind").sheet(isPresented: .constant(true)) { Box("card").ignoresSafeArea().presentationDetents(detents) } }
+}
 
 @MainActor @Suite struct GlassTests {
+    @Test func aMenuGrowsOverItsButton() {
+        let host = glassPhone(Actions()), animator = Animator()
+        let button = host.frame(label: "Options")!
+        animator.update(host.render(), animation: nil, at: 0)
+        host.tap(host.element(label: "Options"))
+        animator.update(host.render(), animation: .linear(duration: 1), at: 1)
+        // It starts as a drop no larger than the button.
+        #expect(panes(animator.frame(at: 1)).first?.shapes.first.map { $0.rect.width <= button[3] + 0.5 && $0.rect.height <= button[3] + 0.5 } == true)
+        let glass = panes(host.render())
+        // Two groups: three rows, a line with its margins, and the ends.
+        #expect(glass.map(\.kind) == [.frosted] && glass.first?.shapes.first?.rect.size == CGSize(width: 250, height: 3 * 42 + 21 + 20))
+        #expect(abs(host.frame(label: "Copy")![1] - button[1] - 10) < 0.01, "\(host.frame(label: "Copy")!) \(button)")
+        host.tap(host.element(label: "Copy"))
+        #expect(host.labels.contains("Copied") && panes(host.render()).isEmpty)
+    }
+    @Test func choicesPointAtTheirButtonAndATapElsewhereCancels() {
+        let host = glassPhone(Actions())
+        host.tap(host.element(label: "Ask"))
+        #expect(host.element(label: "Cancel") == nil)
+        #expect(panes(host.render()).first?.shapes.first.map { $0.rect.width == 240 && $0.arrow?.pointsUp == false } == true)
+        host.tap(at: CGPoint(x: 200, y: 800))
+        #expect(host.labels.contains("Cancelled") && panes(host.render()).isEmpty)
+        host.tap(host.element(label: "Ask"))
+        host.tap(host.element(label: "Save"))
+        #expect(host.labels.contains("Saved"))
+    }
+    @Test func aSheetThatIsNotFullFloats() {
+        let half = glassPhone(Resizing(detents: [.medium])), card = half.frame("card")!
+        #expect(abs(card[0] - 8) < 0.01 && abs(card[2] - 386) < 0.01 && abs(card[1] + card[3] - 866) < 0.01, "\(card)")
+        #expect(panes(half.render()).first?.shapes.first?.bottomRadius.map { abs($0 - 54 * 402 / 386) < 0.01 } == true)
+        let full = glassPhone(Resizing(detents: [.large]))
+        #expect(full.frame("card") == [0, 62, 402, 812] && panes(full.render()).isEmpty, "\(full.frame("card")!)")
+    }
     @Test func aNewPieceComesOutOfItsNeighbourAndGoesBack() {
         let view = host(300, 200, Opening()), animator = Animator()
         func xs(_ time: Double) -> [CGFloat] { panes(animator.frame(at: time)).flatMap { $0.shapes.map { $0.rect.midX } } }

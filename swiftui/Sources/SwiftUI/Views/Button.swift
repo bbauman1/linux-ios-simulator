@@ -119,10 +119,12 @@ struct FilledButtonBody: View {
     @Environment(\.controlSize) private var size
     @Environment(\.colorScheme) private var scheme
     @Environment(\.tint) private var ownTint
+    @Environment(\.usesGlass) private var usesGlass
     @Environment(\.buttonBorderShape) private var border
     var body: some View {
         let padding: (h: CGFloat, v: CGFloat, radius: CGFloat) = size == .large || size == .extraLarge ? (20, 15, 12) : size == .regular ? (12, 7, 7) : (10, 5, 14)
-        let shape = border.kind == .automatic || border.kind == .rounded(nil) ? ButtonBorderShape.roundedRectangle(radius: padding.radius) : border
+        // Next to glass, buttons are capsules.
+        let shape = border.kind == .automatic || border.kind == .rounded(nil) ? (usesGlass && border.kind == .automatic ? .capsule : .roundedRectangle(radius: padding.radius)) : border
         let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())
         let label = isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(Color.tertiary)
         let fill = !isEnabled ? AnyShapeStyle(Color.fill) : isProminent ? tint : ownTint != nil || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
@@ -152,8 +154,10 @@ extension ButtonStyle where Self == BorderedProminentButtonStyle { public static
 
 struct AnyButtonStyle {
     let make: @MainActor (PrimitiveButtonStyleConfiguration) -> AnyView
+    /// Whether it is the grey `.bordered` style.
+    var isBordered = false
     @MainActor init<S: PrimitiveButtonStyle>(_ style: S) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), configuration: $0)) } }
-    @MainActor init<S: ButtonStyle>(_ style: S) { self.init(PressStyleAdapter(style: style)) }
+    @MainActor init<S: ButtonStyle>(_ style: S) { self.init(PressStyleAdapter(style: style)); isBordered = style is BorderedButtonStyle }
 }
 private struct ButtonStyleKey: EnvironmentKey { static var defaultValue: AnyButtonStyle? { nil } }
 extension EnvironmentValues { var buttonStyle: AnyButtonStyle? { get { self[ButtonStyleKey.self] } set { self[ButtonStyleKey.self] = newValue } } }
@@ -169,9 +173,10 @@ public struct Button<Label: View>: View {
     let role: ButtonRole?, action: @MainActor () -> Void, label: Label
     @Environment(\.buttonStyle) private var style
     @Environment(\.isInAlert) private var isInAlert
+    @Environment(\.usesGlass) private var usesGlass
     public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
-        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && role == .cancel ? AnyView(label.fontWeight(.semibold)) : AnyView(label)), action: action))
+        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(label.fontWeight(.semibold)) : AnyView(label)), action: action))
             .trait { if let role { $0.buttonRole = role } }
     }
 }

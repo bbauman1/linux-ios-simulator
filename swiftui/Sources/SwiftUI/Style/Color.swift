@@ -152,6 +152,7 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     /// what it looks like without a backdrop, dark or light, and its opacity fades the material.
     case material(Int, Color.Resolved)
     case mesh(Mesh)
+    case shader(ResolvedShader, opacity: Double)
 
     public func opacity(_ value: Double) -> Paint {
         func fade(_ c: Color.Resolved) -> Color.Resolved { var c = c; c.opacity *= Float(value); return c }
@@ -166,6 +167,7 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
             mesh.colors = mesh.colors.map(fade)
             mesh.background = fade(mesh.background)
             return .mesh(mesh)
+        case .shader(let s, let o): return .shader(s, opacity: o * value)
         }
     }
 }

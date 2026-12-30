@@ -363,8 +363,15 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   BOOL tiles = c.simPattern || _backgroundColor.simPattern;
   _backgroundColor = c;
   if (tiles) { [self simTile]; [self setNeedsLayout]; }
-  if (c.simPattern) { _layer.backgroundColor = NULL; return; }
-  _layer.backgroundColor = [c resolvedColorWithTraitCollection:self.traitCollection].CGColor; }
+  [self simPaint];
+}
+- (void)simPaint {
+  if (_backgroundColor.simPattern) { _layer.backgroundColor = NULL; return; }
+  UIColor *c = [_backgroundColor resolvedColorWithTraitCollection:self.traitCollection];
+  if (_simSheer > 0) c = [c colorWithAlphaComponent:CGColorGetAlpha(c.CGColor) * (1 - _simSheer)];
+  _layer.backgroundColor = c.CGColor;
+}
+- (void)setSimSheer:(CGFloat)s { if (s != _simSheer) { _simSheer = s; [self simPaint]; } }
 - (CGFloat)alpha { return _layer.opacity; }
 - (void)setAlpha:(CGFloat)a { _layer.opacity = MAX(0, MIN(1, a)); }
 - (BOOL)isHidden { return _layer.hidden; }
@@ -413,7 +420,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   _traits = now;
   BOOL resized = old && old.preferredContentSizeCategory != now.preferredContentSizeCategory;
   [now performAsCurrentTraitCollection:^{
-    self->_layer.backgroundColor = self->_backgroundColor.CGColor;
+    [self simPaint];
     [self setNeedsDisplay];
     if (resized) [self simTextSizeChanged];
     [self.simViewController traitCollectionDidChange:old];

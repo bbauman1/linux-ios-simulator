@@ -422,8 +422,17 @@ template <class T, access A> bool is_null_texture(const texture2d<T, A> &t) { re
 namespace fast { using namespace metal; }
 namespace precise { using namespace metal; }
 }  // namespace metal
+namespace SwiftUI {
+struct Layer {
+  metal::texture2d<half> tex;
+  float2 origin;
+  float scale;
+  half4 sample(float2 p) const { return metal::tm_sample(tex.t, TMSampler{4, 4, 1, 1, 0, 1, 0}, p * scale + origin, 0); }
+};
+}  // namespace SwiftUI
 
 // What metalc's wrappers use
+template <class T> inline T tm_value(const TMValue &v) { T o; __builtin_memcpy(&o, v.data, sizeof(T) < 16 ? sizeof(T) : 16); return o; }
 struct tm_reference { void *p; template <class T> operator T &() const { return *(T *)p; } };
 struct tm_pointer { void *p; template <class T> operator T *() const { return (T *)p; } };
 struct tm_texture_argument { const TMTexture *t; template <class T, metal::access A> operator metal::texture2d<T, A>() const { return {t}; } };
