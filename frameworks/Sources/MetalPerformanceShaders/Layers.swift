@@ -26,19 +26,19 @@ open class MPSCNNKernel: MPSKernel {
 
   open func destinationImageDescriptor(sourceImages all: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor {
     let s = all[0], m = padding.paddingMethod(), step = (strideInPixelsX, strideInPixelsY), window = ((kernelWidth - 1) * dilationRateX + 1, (kernelHeight - 1) * dilationRateY + 1)
-    func size(_ n: Int, _ step: Int, _ k: Int, _ grow: Int) -> Int {
-      if grow > 1 { return n * grow }
+    func size(_ n: Int, _ step: Int, _ k: Int) -> Int {
       if m.contains(.sizeFull) { return (n + k - 2) / step + 1 }
       return m.contains(.sizeSame) ? (n + step - 1) / step : max(0, n - k) / step + 1
     }
-    let w = size(s.width, step.0, window.0, growth.0), h = size(s.height, step.1, window.1, growth.1)
-    if growth == (1, 1) {
+    // A layer that makes its picture larger does so after its windows.
+    let across = size(s.width, step.0, window.0), down = size(s.height, step.1, window.1), w = across * growth.0, h = down * growth.1
+    do {
       func start(_ n: Int, _ out: Int, _ step: Int, _ k: Int, extraFirst: Bool) -> Int {
         let missing = (out - 1) * step + k - n, before = m.contains(.alignTopLeft) ? 0 : m.contains(.alignBottomRight) ? missing : Int((Double(missing) / 2).rounded(extraFirst ? .up : .down))
         return k / 2 - before
       }
       let rest = m.rawValue >> 2 & 3
-      offset = MPSOffset(x: start(s.width, w, step.0, window.0, extraFirst: rest & 1 == 0), y: start(s.height, h, step.1, window.1, extraFirst: rest & 2 == 0), z: 0)
+      offset = MPSOffset(x: start(s.width, across, step.0, window.0, extraFirst: rest & 1 == 0), y: start(s.height, down, step.1, window.1, extraFirst: rest & 2 == 0), z: 0)
     }
     if m.contains(.excludeEdges) { edgeMode = .clamp }
     let format = s.featureChannelFormat == .none ? .float16 : s.featureChannelFormat, d = MPSImageDescriptor(channelFormat: format, width: w, height: h, featureChannels: resultChannels(min(sourceFeatureChannelMaxCount, s.featureChannels - sourceFeatureChannelOffset)), numberOfImages: s.numberOfImages, usage: [.shaderRead, .shaderWrite])
@@ -577,6 +577,7 @@ open class MPSCNNUpsampling: MPSCNNKernel {
   let smooth: Bool
   init(_ device: any MTLDevice, _ x: Int, _ y: Int, _ align: Bool, _ smooth: Bool) { scaleFactorX = Double(x); scaleFactorY = Double(y); alignCorners = align; self.smooth = smooth; super.init(device: device) }
   override var growth: (Int, Int) { (Int(scaleFactorX), Int(scaleFactorY)) }
+  override func note(_ t: MPSNNGradientState, _ s: MPSImage, _ d: MPSImage) { super.note(t, s, d); t.aligned = alignCorners }
   override var layer: Layer {
     let sx = Float(scaleFactorX), sy = Float(scaleFactorY), align = alignCorners, smooth = smooth
     return { s, f in let n = s.channels
