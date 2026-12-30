@@ -20,7 +20,7 @@ public struct Text: View, Equatable, Sendable {
     indirect enum Storage: Equatable, Sendable {
         case verbatim(String), localized(LocalizedStringKey, table: String?, bundle: Bundle?), concat(Text, Text)
         case attributed(AttributedString), image(Image)
-        case date(Date, DateStyle), timer(TimerInterval)
+        case date(Date, DateStyle), timer(TimerInterval), live(LiveValue)
     }
     public enum DateStyle: Hashable, Sendable { case time, date, relative, offset, timer }
     var storage: Storage
@@ -94,6 +94,9 @@ public struct Text: View, Equatable, Sendable {
             run.image = image.inline(run.font, run.paint, env)
             return [run]
         case .timer(let timer): return run(timer.text(at: Date()), env, all)
+        case .live(let value):
+            let string = value.text(at: Date())
+            return string.runs.flatMap { run(String(string[$0.range].characters), env, all + Self.modifiers($0.attributes, env)) }
         case .date(let date, let style): return run(Self.format(date, style, env), env, all)
         }
     }

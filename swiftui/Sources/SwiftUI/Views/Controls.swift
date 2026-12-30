@@ -103,6 +103,7 @@ public struct Slider<Label: View>: View {
     private var ends: (low: AnyView, high: AnyView)?
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.sliderThumbVisibility) private var thumb
     @State private var isPressed = false
     public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
         self.label = label()
@@ -131,7 +132,13 @@ public struct Slider<Label: View>: View {
         let fraction = fraction, current = min(max(fraction.wrappedValue, 0), 1)
         GeometryReader { proxy in
             let knob: CGFloat = usesGlass ? 37 : 27, x = current * (proxy.size.width - knob)
-            if usesGlass {
+            if thumb == .hidden {
+                ZStack(alignment: .leading) {
+                    Capsule().fill(usesGlass ? Color.primary.opacity(0.1) : Color.fill)
+                    Capsule().fill(.tint).frame(width: current * proxy.size.width)
+                }
+                .frame(height: usesGlass ? 6 : 4).frame(height: proxy.size.height)
+            } else if usesGlass {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(0.1)).frame(height: 6)
                     Capsule().fill(ControlTintShapeStyle()).frame(width: x + knob / 2, height: 6)

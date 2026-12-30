@@ -10,7 +10,7 @@ Apple's other frameworks. Use the app in your browser, or let a coding agent tap
 *[Telegram's open source iOS app](https://github.com/TelegramMessenger/Telegram-iOS), in Apple's simulator and in tapsim on Linux, with made-up chats.*
 
 - **It runs Telegram.** That is 772 Swift modules plus a lot of Objective-C. Across 39 screenshots next to Apple's simulator, typically about 1% of the pixels clearly differ.
-- **22 open source apps open without a single change**, among them Ice Cubes and Apple's Food Truck sample. So do all the sample projects of Hacking with Swift.
+- **21 open source apps open without a single change**, among them MovieSwiftUI and Apple's Food Truck sample. So do all the sample projects of Hacking with Swift.
 - **It keeps up with a Mac.** On a 4-core cloud machine, our shop app and lists of 5,000 rows scroll more smoothly than in Apple's simulator on an M1 Max. A one-line change to a small app builds in 0.5 seconds, against 1.9 on the Mac.
 - **It goes deep.** iOS 18 and Liquid Glass, Swift Charts, SwiftData, maps, web views, Metal, SpriteKit and SceneKit.
 
@@ -51,17 +51,17 @@ The install downloads about 250 MB and usually takes about a minute. Run the sam
 
 ### Will my app run?
 
-If it is written in Swift with SwiftUI or UIKit, there is a good chance, and the smaller it is, the better. These are some of the 22 open source apps that open unchanged:
-Apple's [Food Truck](https://github.com/apple/sample-food-truck) sample, [Ice Cubes](https://github.com/Dimillian/IceCubesApp), a large Mastodon app, [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
+If it is written in Swift with SwiftUI or UIKit, there is a good chance, and the smaller it is, the better. These are some of the 21 open source apps that open unchanged:
+Apple's [Food Truck](https://github.com/apple/sample-food-truck) sample, [MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit), [PetNote](https://github.com/XunMengWinter/PetNote-oss),
 [ExpenseTracker](https://github.com/alfianlosari/SwiftUICDExpenseTrackerCompleted), [clean-architecture-swiftui](https://github.com/nalexn/clean-architecture-swiftui) and
 [swift-2048](https://github.com/austinzheng/swift-2048). All the sample projects of [Hacking with Swift](https://github.com/twostraws/HackingWithSwift) open too, games included.
 So do the demo apps of six SwiftUI libraries, such as [ScrollKit](https://github.com/danielsaidi/ScrollKit) and [SwiftUIPager](https://github.com/fermoya/SwiftUIPager).
-We checked most of them only on their first screen, and Ice Cubes without signing in. The weather and sign-in in Food Truck are stand-ins.
+We checked most of them only on their first screen. The weather and sign-in in Food Truck are stand-ins.
 
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
 - Apps that mix Swift with Objective-C, or that use prebuilt binary frameworks
-- Sound. As in Apple's simulator, there is no camera
+- Sound that an app computes with `AVAudioEngine`, and speech. As in Apple's simulator, there is no camera
 - Widgets and other extensions, which are skipped
 
 Web views need Chromium on your machine. Maps have a world map built in and load closer views from open map servers, which see
@@ -105,9 +105,9 @@ Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim ru
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
 | Liquid Glass (iOS 26 and later) | 🟡 Tab bars, toolbars, buttons, controls, alerts, menus, sheets, search, the keyboard and date pickers, in SwiftUI and UIKit |
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
-| Games | 🟡 SpriteKit and SceneKit, with physics. No sound |
+| Games | 🟡 SpriteKit and SceneKit, with physics and sound |
 | Metal | 🟡 Shaders, `MTKView`, `CAMetalLayer`, compute, Metal 4, Metal Performance Shaders (filters, matrices, trained networks) and Model I/O, in Swift and Objective-C, all on the processor. Heavy scenes are slow. No ray tracing, tessellation or mesh shaders |
-| Third-party apps | 🟡 22 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet. Telegram runs in our own setup, [see below](#telegram) |
+| Third-party apps | 🟡 21 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet. Telegram runs in our own setup, [see below](#telegram) |
 | Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Our shop app scrolls there at 43 to 52 new pictures a second, against 39 to 40 in Apple's simulator on an M1 Max. A full-screen shader runs at 30 to 40 frames a second there, against 60 on the Mac |
 
 ### Telegram
@@ -153,7 +153,7 @@ Everything below was drawn by tapsim on Linux.
 
 - [ ] Larger open source apps
 - [ ] Apps that mix Swift with Objective-C
-- [ ] Sound
+- [ ] Sound from `AVAudioEngine`
 - [ ] Speed: full-screen shaders and heavy Metal scenes
 - [ ] React Native
 

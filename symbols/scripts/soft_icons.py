@@ -153,8 +153,8 @@ def portrait(w, solid):
 
 
 def two_squares(w, solid):
-    front = rect(-115, -49, 156, 156, 38)
-    back = subtract(shell(rect(-41, -107, 156, 156, 38), w, solid), grown(front))
+    front = rect(-41, -49, 156, 156, 38)
+    back = subtract(shell(rect(-115, -107, 156, 156, 38), w, solid), grown(front))
     return union(back, shell(front, w, solid))
 
 
@@ -1557,3 +1557,11 @@ def live_photo_play(w, solid):
     t = fine(w, 14)
     dots = union(*(disc(*_polar(108, a), 3 + t * 0.35) for a in range(0, 360, 12)))
     return union(dots, own.ring(128, 128, 82, w), polygon((-22, -36, 9), (40, 0, 9), (-22, 36, 9)))
+
+
+def wifi_warning(w, solid):
+    """Waves with an exclamation mark in front of their middle."""
+    mark = union(line(w * 1.1, (0, -22), (0, 38)), disc(0, 80, 6 + w * 0.62))
+    waves = union(*(curve(w, 0, 80, r, r, -90 - a, -90 + a) for r, a in ((68, 42), (118, 44), (168, 44))))
+    room = union(own.stroke(own.polyline((128, 128 - 30), (128, 128 + 90)), w * 1.1 + 34), disc(0, 80, 26 + w * 0.5))
+    return own.layered(mark, subtract(waves, room))
