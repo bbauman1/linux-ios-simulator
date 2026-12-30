@@ -12,7 +12,15 @@ build/render-app: render-app/main.c link/simlink.c link/simlink.h
 	$(CC) $(CFLAGS) -I$(SIMRENDER) -o $@ render-app/main.c link/simlink.c \
 		-L$(SIMRENDER) -lsimrender -Wl,-rpath,$(abspath $(SIMRENDER)) -lm
 
+# Only needed after a change to halve.c, because the result is in the repository. Needs clang and lld.
+halve:
+	mkdir -p build
+	clang --target=wasm32 -msimd128 -O3 -nostdlib -ffreestanding -Wall -Wextra -Werror -Wl,--no-entry -Wl,--import-memory -Wl,--strip-all \
+		-o build/halve.wasm halve/halve.c
+	echo '// Made from halve/halve.c by `make halve`.' > src/halve.ts
+	echo "export default \"$$(base64 -w0 build/halve.wasm)\";" >> src/halve.ts
+
 clean:
 	rm -f build/fake-app build/render-app
 
-.PHONY: clean
+.PHONY: clean halve
