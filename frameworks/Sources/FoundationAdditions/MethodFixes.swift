@@ -41,7 +41,7 @@ extension Progress {
     (NSNumber.self, "$s10Foundation8NSNumberC11stringValueSSvg", "tapsim_number_string"),
     (Progress.self, "$s10Foundation8ProgressC14totalUnitCounts5Int64Vvs", "tapsim_progress_total"),
   ]
-  for (type, old, new) in methods {
+  for (type, old, new) in methods + socketMethods {
     guard let old = dlsym(nil, old), let new = dlsym(nil, new) else { continue }
     let metadata = unsafeBitCast(type, to: UnsafeMutableRawPointer.self)
     let size = Int(metadata.load(fromByteOffset: 32, as: UInt32.self)) - Int(metadata.load(fromByteOffset: 36, as: UInt32.self))

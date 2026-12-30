@@ -85,6 +85,10 @@ for another compiler.
 - **Changed methods.** `FoundationAdditions/MethodFixes.swift` replaces a few methods of Linux Foundation's classes when it is loaded:
   reading `streamError` without an error and setting `Progress.totalUnitCount` back to 0 stopped the program, and whole numbers in
   `NSNumber` were written as "1.0". Subclasses that an app defines keep the original methods.
+- **Web sockets.** Linux's libcurl has none, so `URLSessionWebSocketTask` always failed. `FoundationAdditions/WebSocket.swift` replaces the task's
+  methods and speaks the protocol over the Network module, for `ws://` and `wss://`, with the proxy that `https_proxy` or `http_proxy` names.
+  `libNetwork.so` has to lie next to `libFoundationAdditions.so`. Errors carry Apple's numbers: 57 after the close, 40 for a message above
+  `maximumMessageSize`. Redirects, authentication challenges and compression are missing.
 - **URLSession** is Linux Foundation's. It doesn't report metrics or resume data, doesn't ask the app about a server's certificate, and
   asks for a new body stream on the wrong queue. Alamofire's tests against its own server show these gaps and few others.
 - **Predicates.** `NSPredicate(format:)`, `NSExpression` and `NSSortDescriptor(key:ascending:)` work on dictionaries, on managed
