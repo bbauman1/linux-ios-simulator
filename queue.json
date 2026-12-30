@@ -31,7 +31,7 @@
   {
    "pr": 412,
    "branch": "xcode-build/libraries",
-   "sha": "65a6394cc44f4ff6b47f558843e5179f431ffc58",
+   "sha": "bc8554c60eae1b57d9fe7e80b977378f12acdbeb",
    "title": "Build projects in Xcode's new format, and add what they need",
    "since": 1798642011.0207155
   },
