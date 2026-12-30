@@ -5223,10 +5223,11 @@ static void TestWeeks(void) {
   CHECK(![v simFind:day(2026, 1, 1)]);
 }
 // The usual way to make a picture as wide as its text.
-@interface WidePicture : NSTextAttachment { @public CGRect line; NSUInteger index; __weak NSTextContainer *box; } @end
+@interface WidePicture : NSTextAttachment { @public CGRect line; NSUInteger index; __weak NSTextContainer *box; void (^meanwhile)(void); } @end
 @implementation WidePicture
 - (CGRect)attachmentBoundsForTextContainer:(NSTextContainer *)c proposedLineFragment:(CGRect)r glyphPosition:(CGPoint)p characterIndex:(NSUInteger)i {
   line = r; index = i; box = c;
+  if (meanwhile) meanwhile();
   return CGRectMake(0, 0, r.size.width - 2 * c.lineFragmentPadding, (r.size.width - 2 * c.lineFragmentPadding) / 2);
 }
 @end
@@ -5251,6 +5252,23 @@ static void TestWidePictures(void) {
   t.textContainer.exclusionPaths = @[ [UIBezierPath bezierPathWithRect:CGRectMake(80, 0, 30, 10)] ];  // lines one by one
   [t.layoutManager ensureLayoutForTextContainer:t.textContainer];
   CHECK(a->index == 3 && a->box == t.textContainer, "%lu", (unsigned long)a->index);
+  // Measuring other text on the way changes nothing for the pictures after it, and that text counts from its own start.
+  WidePicture *b = [WidePicture new], *inner = [WidePicture new];
+  b.image = inner.image = a.image;
+  [s appendAttributedString:[[NSAttributedString alloc] initWithString:@"\n"]];
+  [s appendAttributedString:[NSAttributedString attributedStringWithAttachment:b]];
+  a->meanwhile = ^{
+    UILabel *other = [UILabel new];
+    other.attributedText = [NSAttributedString attributedStringWithAttachment:inner];
+    [other sizeThatFits:CGSizeMake(50, 50)];
+    NSTextStorage *x = [[NSTextStorage alloc] initWithString:@"other text"];
+    NSLayoutManager *m = [NSLayoutManager new];
+    NSTextContainer *k = [[NSTextContainer alloc] initWithSize:CGSizeMake(40, 100)];
+    [m addTextContainer:k]; [x addLayoutManager:m]; [m ensureLayoutForTextContainer:k];
+  };
+  t.attributedText = s;
+  [t.layoutManager ensureLayoutForTextContainer:t.textContainer];
+  CHECK(a->index == 3 && b->index == 5 && b->box == t.textContainer && inner->index == 0 && !inner->box, "%lu %lu %lu", (unsigned long)a->index, (unsigned long)b->index, (unsigned long)inner->index);
 }
 static void TestRareNames(void) {
   UIMutableApplicationShortcutItem *m = [[UIMutableApplicationShortcutItem alloc] initWithType:@"new" localizedTitle:@"New"];
