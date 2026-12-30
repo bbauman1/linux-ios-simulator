@@ -11,7 +11,7 @@ public struct Text: View, Equatable, Sendable {
     }
     enum Modifier: Equatable, Sendable {
         case font(Font?), weight(Font.Weight?), italic(Bool), color(AnyTextStyle), underline(Bool), strikethrough(Bool)
-        case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design)
+        case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design), spoken(Text)
     }
     struct AnyTextStyle: Equatable, Sendable {
         let style: AnyShapeStyle?
@@ -50,10 +50,25 @@ public struct Text: View, Equatable, Sendable {
     nonisolated public func tracking(_ tracking: CGFloat) -> Text { with(.kerning(tracking)) }
     nonisolated public func baselineOffset(_ offset: CGFloat) -> Text { with(.baselineOffset(offset)) }
     nonisolated public func monospacedDigit() -> Text { with(.monospacedDigit) }
+    nonisolated public func monospaced(_ isActive: Bool = true) -> Text { isActive ? with(.design(.monospaced)) : self }
+    /// Read out instead of this text, also where it is part of a longer one.
+    nonisolated public func accessibilityLabel(_ label: Text) -> Text { with(.spoken(label)) }
+    nonisolated public func accessibilityLabel(_ key: LocalizedStringKey) -> Text { with(.spoken(Text(key))) }
+    @_disfavoredOverload nonisolated public func accessibilityLabel<S: StringProtocol>(_ label: S) -> Text { with(.spoken(Text(label))) }
+    // Nothing reads texts out here, so how to do that changes nothing.
+    nonisolated public func speechAlwaysIncludesPunctuation(_ value: Bool = true) -> Text { self }
+    nonisolated public func speechSpellsOutCharacters(_ value: Bool = true) -> Text { self }
+    nonisolated public func speechAdjustedPitch(_ value: Double) -> Text { self }
+    nonisolated public func speechAnnouncementsQueued(_ value: Bool = true) -> Text { self }
     nonisolated public static func + (a: Text, b: Text) -> Text { Text(storage: .concat(a, b)) }
 
     /// Modifiers closest to the string win, as they were applied first.
     private func runs(_ env: EnvironmentValues, outer: [Modifier]) -> [ResolvedText.Run] {
+        var runs = shownRuns(env, outer: outer)
+        for case .spoken(let label) in modifiers { for index in runs.indices { runs[index].spoken = index == 0 ? label.runs(env, outer: []).map(\.string).joined() : "" } }
+        return runs
+    }
+    private func shownRuns(_ env: EnvironmentValues, outer: [Modifier]) -> [ResolvedText.Run] {
         let all = outer + modifiers.reversed()
         switch storage {
         case .concat(let a, let b): return a.runs(env, outer: all) + b.runs(env, outer: all)
@@ -90,6 +105,7 @@ public struct Text: View, Equatable, Sendable {
             case .strikethrough(let value): run.strikethrough = value
             case .kerning(let value): run.kerning = value
             case .baselineOffset(let value): run.baselineOffset = value
+            case .spoken: break
             }
         }
         if let weight { font.weight = weight }
@@ -232,6 +248,8 @@ extension View {
         public var kerning: CGFloat = 0, baselineOffset: CGFloat = 0
         /// Drawn instead of the string, which is then one character that stands for it.
         public var image: InlineImage?
+        /// Read out instead of the string.
+        var spoken: String?
         public init(string: String, font: ResolvedFont, paint: Paint) { (self.string, self.font, self.paint) = (string, font, paint) }
     }
     public struct InlineImage: Hashable, Sendable {
@@ -256,7 +274,10 @@ extension View {
     public var avoidsOrphans = false
     public var string: String { runs.map(\.string).joined() }
     /// Without the characters that stand for images.
-    public var spoken: String { runs.contains { $0.image != nil } ? runs.filter { $0.image == nil }.map(\.string).joined().trimmingCharacters(in: .whitespaces) : string }
+    public var spoken: String {
+        if runs.contains(where: { $0.spoken != nil }) { return runs.map { $0.spoken ?? ($0.image == nil ? $0.string : "") }.joined() }
+        return runs.contains { $0.image != nil } ? runs.filter { $0.image == nil }.map(\.string).joined().trimmingCharacters(in: .whitespaces) : string
+    }
 }
 @_spi(Host) public struct TextMetrics: Hashable, Sendable {
     public var size: CGSize, firstBaseline: CGFloat, lastBaseline: CGFloat
