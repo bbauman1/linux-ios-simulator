@@ -54,7 +54,7 @@ We checked most of them only on their first screen, and Ice Cubes without signin
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
 - Apps that mix Swift with Objective-C, or that use prebuilt binary frameworks
-- Sound that an app computes with `AVAudioEngine`, and speech. As in Apple's simulator, there is no camera
+- The sound of web pages. As in Apple's simulator, there is no camera
 - Widgets and other extensions, which are skipped
 
 Web views need Chromium on your machine. Maps have a world map built in and load closer views from open map servers, which see
@@ -139,7 +139,6 @@ It isn't part of the normal install yet. It needs our own Swift compiler, becaus
 
 - [ ] Larger open source apps
 - [ ] Apps that mix Swift with Objective-C
-- [ ] Sound from `AVAudioEngine`
 - [ ] Speed: full-screen shaders and heavy Metal scenes
 - [ ] React Native
 

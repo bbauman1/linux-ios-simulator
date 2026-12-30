@@ -38,6 +38,17 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
     heard = hear(0.8) { AudioServicesPlaySystemSoundWithCompletion(id) { DispatchQueue.main.async { done += 1 } } }; near(heard.seconds, 0.4, 0.06, "sound"); check(heard.tone(1300) > 0.15, "tone"); same(done, 1, "told")
     heard = hear(0.5) { AudioServicesPlaySystemSound(1104) }; check(heard.seconds > 0.01, "a key's tick")
 
+    // Speech
+    final class Talk: NSObject, AVSpeechSynthesizerDelegate { var words: [NSRange] = [], ends = 0
+      func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { ends += 1 }
+      func speechSynthesizer(_ s: AVSpeechSynthesizer, willSpeakRangeOfSpeechString r: NSRange, utterance: AVSpeechUtterance) { words.append(r) }
+    }
+    let talk = Talk(), person = AVSpeechSynthesizer(); person.delegate = talk
+    heard = hear(2.2) { person.speak(AVSpeechUtterance(string: "Hello from the app")) }; check(heard.seconds > 0.7 && heard.seconds < 2, "speaks: \(heard.seconds)"); same(talk.words.count, 4, "words"); same(talk.ends, 1, "said it")
+    heard = hear(1.5) { person.speak(AVSpeechUtterance(string: "你好")) }; same(heard.seconds, 0, "no voice for it"); same(talk.ends, 2, "but goes on")
+    heard = hear(1) { let fast = AVSpeechUtterance(string: "One two three four five six seven"); fast.rate = 0.6; fast.pitchMultiplier = 1.3; person.speak(fast) }; check(heard.seconds > 0.3, "faster and higher")
+    heard = hear(0.4) { person.pauseSpeaking(at: .immediate) }; check(heard.seconds < 0.05 && person.isPaused, "holds its breath"); heard = hear(0.4) { person.continueSpeaking() }; check(heard.seconds > 0.1, "goes on"); heard = hear(0.3) { person.stopSpeaking(at: .immediate) }; check(heard.seconds < 0.05 && !person.isSpeaking, "stops")
+
     // AVPlayer
     let item = AVPlayerItem(url: b), film = AVPlayer(playerItem: item)
     heard = hear(1.2) { film.play() }; check(heard.tone(800, from: 0.7) > 0.4, "AVPlayer")
