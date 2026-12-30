@@ -190,9 +190,6 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 /// The look of the list that the cell or header is in.
 + (instancetype)listCellConfiguration;
 + (instancetype)listHeaderConfiguration;
-/// A sidebar of a phone looks like a grouped list.
-+ (instancetype)listSidebarCellConfiguration;
-+ (instancetype)listAccompaniedSidebarCellConfiguration;
 + (instancetype)listFooterConfiguration;
 + (instancetype)listPlainHeaderFooterConfiguration;
 + (instancetype)listGroupedHeaderFooterConfiguration;

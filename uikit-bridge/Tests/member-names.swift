@@ -125,8 +125,7 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     page.viewRespectsSystemMinimumLayoutMargins = false; check(page.systemMinimumLayoutMargins.leading == 16 && page.tab == nil, "page margins")
     check(page.targetViewController(forAction: #selector(UIViewController.show(_:sender:)), sender: nil) !== x, "targets")
     var header = UIListContentConfiguration.prominentInsetGroupedHeader(); header.alpha = 0.5; check(header.alpha == 0.5, "headers")
-    _ = [UIListContentConfiguration.header(), .footer(), .plainFooter(), .extraProminentInsetGroupedHeader(), .sidebarHeader(), .sidebarCell(), .sidebarSubtitleCell(), .accompaniedSidebarCell(), .accompaniedSidebarSubtitleCell()]
-    _ = [UIBackgroundConfiguration.listSidebarCell(), .listAccompaniedSidebarCell()]
+    _ = [UIListContentConfiguration.header(), .footer(), .plainFooter(), .extraProminentInsetGroupedHeader()]
     _ = [UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification, UIWindow.didBecomeKeyNotification, UIWindow.didResignKeyNotification]
     let bars = UINavigationItem(title: "T"); bars.subtitle = "S"; bars.largeTitle = "L"; bars.largeSubtitle = "LS"; bars.subtitleView = nil; bars.largeSubtitleView = UIView()
     bars.attributedSubtitle = AttributedString("Styled"); bars.attributedTitle = nil; check(bars.attributedSubtitle.map { String($0.characters) } == "Styled" && bars.largeAttributedSubtitle == nil, "subtitles")

@@ -94,11 +94,6 @@ static UIListContentConfiguration *Large(UIListContentConfiguration *c, UIFontTe
 + (instancetype)plainFooterConfiguration { return [self groupedFooterConfiguration]; }
 + (instancetype)prominentInsetGroupedHeaderConfiguration { return (id)Large([self groupedHeaderConfiguration], UIFontTextStyleTitle3); }
 + (instancetype)extraProminentInsetGroupedHeaderConfiguration { return (id)Large([self groupedHeaderConfiguration], UIFontTextStyleTitle2); }
-+ (instancetype)sidebarHeaderConfiguration { return (id)Large([self plainHeaderConfiguration], UIFontTextStyleTitle3); }
-+ (instancetype)sidebarCellConfiguration { return [self cellConfiguration]; }
-+ (instancetype)sidebarSubtitleCellConfiguration { return [self subtitleCellConfiguration]; }
-+ (instancetype)accompaniedSidebarCellConfiguration { return [self cellConfiguration]; }
-+ (instancetype)accompaniedSidebarSubtitleCellConfiguration { return [self subtitleCellConfiguration]; }
 - (id)copyWithZone:(NSZone *)z {
   UIListContentConfiguration *c = [UIListContentConfiguration new];
   c.image = _image; c.text = _text; c.secondaryText = _secondaryText;
