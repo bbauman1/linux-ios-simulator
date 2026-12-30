@@ -3195,6 +3195,100 @@ static UITableViewController *RowsPage(NSString *title, RowsSource *rows) {
   t.title = title; t.tableView.dataSource = rows;
   return t;
 }
+#pragma mark Table members
+@interface LettersPage : NSObject <UITableViewDataSource, UITableViewDelegate, UITableViewDataSourcePrefetching>
+@property(nonatomic, strong) NSMutableArray<NSString *> *letters, *heard;
+@property(nonatomic, strong) NSMutableSet *ahead;
+@property(nonatomic) int made, cancelled;
+@property(nonatomic) BOOL second;
+@end
+@implementation LettersPage
+- (instancetype)init {
+  if ((self = [super init])) {
+    _letters = [NSMutableArray new]; _heard = [NSMutableArray new]; _ahead = [NSMutableSet new];
+    for (char c = 'A'; c <= 'Z'; c++) [_letters addObject:[NSString stringWithFormat:@"%c", c]];
+  }
+  return self;
+}
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return (NSInteger)_letters.count; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 4; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return _letters[s]; }
+- (NSArray *)sectionIndexTitlesForTableView:(UITableView *)t { return _letters; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  _made++;
+  UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"c" forIndexPath:p];
+  c.textLabel.text = [NSString stringWithFormat:@"%@%d%@", _letters[p.section], (int)p.row, _second ? @" again" : @""];
+  return c;
+}
+- (void)tableView:(UITableView *)t prefetchRowsAtIndexPaths:(NSArray *)p { [_ahead addObjectsFromArray:p]; }
+- (void)tableView:(UITableView *)t cancelPrefetchingForRowsAtIndexPaths:(NSArray *)p { _cancelled += p.count; }
+- (void)tableView:(UITableView *)t willDisplayHeaderView:(UIView *)v forSection:(NSInteger)s { [_heard addObject:[@"show " stringByAppendingString:_letters[s]]]; }
+- (void)tableView:(UITableView *)t didEndDisplayingHeaderView:(UIView *)v forSection:(NSInteger)s { [_heard addObject:[@"hide " stringByAppendingString:_letters[s]]]; }
+- (void)tableView:(UITableView *)t didHighlightRowAtIndexPath:(NSIndexPath *)p { [_heard addObject:@"down"]; }
+- (void)tableView:(UITableView *)t didUnhighlightRowAtIndexPath:(NSIndexPath *)p { [_heard addObject:@"up"]; }
+- (NSIndexPath *)tableView:(UITableView *)t willDeselectRowAtIndexPath:(NSIndexPath *)p { [_heard addObject:@"leaving"]; return p; }
+- (NSInteger)tableView:(UITableView *)t indentationLevelForRowAtIndexPath:(NSIndexPath *)p { return p.row == 1 ? 2 : 0; }
+- (void)tableView:(UITableView *)t willBeginEditingRowAtIndexPath:(NSIndexPath *)p { [_heard addObject:@"open"]; }
+- (void)tableView:(UITableView *)t didEndEditingRowAtIndexPath:(NSIndexPath *)p { [_heard addObject:@"shut"]; }
+- (NSArray *)tableView:(UITableView *)t editActionsForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewRowAction *a = [UITableViewRowAction rowActionWithStyle:UITableViewRowActionStyleNormal title:@"Flag" handler:^(UITableViewRowAction *a, NSIndexPath *q) { [self.heard addObject:[NSString stringWithFormat:@"flag %d", (int)q.row]]; }];
+  return @[ a ];
+}
+@end
+static void TestTableMembers(NSString *dir) {
+  LettersPage *m = [LettersPage new];
+  UITableViewController *page = [[UITableViewController alloc] initWithStyle:UITableViewStylePlain];
+  UITableView *t = page.tableView;
+  [t registerClass:[UITableViewCell class] forCellReuseIdentifier:@"c"];
+  t.dataSource = m; t.delegate = m; t.prefetchDataSource = m;
+  gWindow.rootViewController = page; SIMHostAdvance(0.3);
+  WriteOutput(dir, @"table-index");
+  CHECK([m.heard containsObject:@"show A"] && ![m.heard containsObject:@"show Z"]);
+  CHECK(m.ahead.count > 5 && ![m.ahead containsObject:[NSIndexPath indexPathForRow:0 inSection:0]]);
+  CGFloat plain = [t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].textLabel.frame.origin.x;
+  NEAR([t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]].textLabel.frame.origin.x, plain + 20, 0.01);
+  NEAR(CGRectGetMaxY([t rectForHeaderInSection:2]), [t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:2]].origin.y, 0.01);
+  CHECK([t indexPathsForRowsInRect:[t rectForSection:3]].count == 4);
+  // Row touches.
+  [m.heard removeAllObjects];
+  UITableViewCell *first = [t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]], *third = [t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:0]];
+  SIMHostTap([first convertPoint:CGPointMake(100, 20) toView:nil]); SIMHostAdvance(0.2);
+  SIMHostTap([third convertPoint:CGPointMake(100, 20) toView:nil]); SIMHostAdvance(0.2);
+  CHECK([m.heard isEqual:(@[ @"down", @"up", @"down", @"leaving", @"up" ])]);
+  // The old kind of swipe action.
+  [m.heard removeAllObjects];
+  CGPoint at = [third convertPoint:CGPointMake(300, 20) toView:nil];
+  SIMHostSwipe(at, CGPointMake(at.x - 120, at.y), 0.3); SIMHostAdvance(0.6);
+  CHECK([m.heard containsObject:@"open"]);
+  SIMHostTap(CGPointMake(gWindow.bounds.size.width - 30, at.y)); SIMHostAdvance(0.6);
+  CHECK([m.heard containsObject:@"flag 2"]);
+  SIMHostTap(CGPointMake(100, at.y + 200)); SIMHostAdvance(0.6);
+  CHECK([m.heard containsObject:@"shut"]);
+  // Filling a row again keeps its cell.
+  m.second = YES;
+  int made = m.made;
+  [t reconfigureRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:0 inSection:0] ]]; SIMHostAdvance(0.1);
+  CHECK([t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]] == first && [first.textLabel.text isEqual:@"A0 again"] && m.made == made + 1);
+  // Sections change places, with their cells.
+  NSString *a = m.letters[0];
+  [m.letters removeObjectAtIndex:0]; [m.letters insertObject:a atIndex:1];
+  [t moveSection:0 toSection:1]; SIMHostAdvance(0.6);
+  CHECK([t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:1]] == first);
+  CHECK([[t cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]].textLabel.text hasPrefix:@"B0"]);
+  // The index: near its end is Z, the last section.
+  [m.heard removeAllObjects];
+  UIView *index = nil;
+  for (UIView *v in t.subviews) if ([v.accessibilityLabel isEqual:@"Section index"]) index = v;
+  CHECK(index != nil);
+  CGFloat edge = gWindow.bounds.size.width - 6, mid = [index convertPoint:CGPointMake(0, CGRectGetMidY(index.bounds)) toView:nil].y;
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(edge, mid));
+  CGFloat half = t.contentOffset.y;
+  CHECK(half > [t rectForSection:10].origin.y && half < [t rectForSection:15].origin.y);
+  SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(edge, mid + 300)); SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(edge, mid + 300)); SIMHostAdvance(0.3);
+  CHECK([t.indexPathsForVisibleRows.lastObject section] == 25);
+  CHECK([m.heard containsObject:@"hide A"] && [m.heard containsObject:@"show Z"] && m.cancelled > 0);
+  FreshRoot();
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -3336,6 +3430,12 @@ int main(int argc, char **argv) {
       SIMHostSetDevice(SIMDeviceIPhone16);
       SIMHostSetHardwareKeyboard(YES);
       SIMHostLaunch(@"AppDelegate");
+      if (argc > 3) {  // one test alone, while working on it
+        gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
+        if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
+        printf("%d checks, %d failed\n", gChecks, gFailures);
+        return gFailures != 0;
+      }
       TestHello(dir);
       TestCanvas(dir);
       TestContacts(dir);
@@ -3345,7 +3445,8 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTextInput(); TestMoreNames(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
+    TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }
