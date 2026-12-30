@@ -12,6 +12,7 @@ import { type Change, Framebuffer, type Rect } from "./framebuffer.ts";
 import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
 import { SharedPictures } from "./shared.ts";
 import { Recorder } from "./recorder.ts";
+import { type Heard, type Sound, SoundInput } from "./sound.ts";
 import { type Element, parseTree } from "./tree.ts";
 
 const PROTOCOL_VERSION = 1;
@@ -37,6 +38,8 @@ interface Pending { resolve: (reply: LinkMessage) => void; reject: (e: Error) =>
 interface Events {
   state: [State];
   frame: [rect: Rect, change: Change];
+  /** Comes only while the app can be heard. */
+  sound: [Sound];
   log: [LogLine];
   touch: [Touch];
   /** Touches made through the agent API, so a viewer can show them. */
@@ -60,6 +63,7 @@ export class Simulator extends EventEmitter<Events> {
   #nextId = 1;
   #nextLog = 1;
   #pictures: SharedPictures | null = null;
+  #sound: SoundInput | null = null;
   #viewers = 0;
 
   readonly #upright: Device;
@@ -83,6 +87,7 @@ export class Simulator extends EventEmitter<Events> {
         this.#server!.once("error", reject).listen(this.socketPath, resolve);
       });
     }
+    this.#sound ??= new SoundInput(join(this.#directory, "sound.sock"), (sound) => this.emit("sound", sound));
     this.#wantedTurn = undefined;
     this.#update({ status: "starting", app: null, exit: null });
     if (this.#command.length) this.#spawn();
@@ -152,8 +157,13 @@ export class Simulator extends EventEmitter<Events> {
     await this.#stopApp();
     this.#server?.close();
     this.#server = null;
+    this.#sound?.close();
+    this.#sound = null;
     rmSync(this.#directory, { recursive: true, force: true });
   }
+
+  /** When the app could be heard, oldest first. */
+  get heard(): readonly Heard[] { return this.#sound?.heard ?? []; }
 
   touch(touch: Touch): void {
     this.#requireRunning().write(encodeMessage({ type: "touch", ...touch }));
@@ -238,7 +248,7 @@ export class Simulator extends EventEmitter<Events> {
       this.#pictures.welcome = !this.#viewers;
     } catch {} // all frames come through the socket then
     const child = spawn(file, args, {
-      env: { ...process.env, ...this.#environment, SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "" },
+      env: { ...process.env, ...this.#environment, SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.#child = child;

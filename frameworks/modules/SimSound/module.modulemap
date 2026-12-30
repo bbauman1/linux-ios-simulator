@@ -1,0 +1,5 @@
+module SimSound [extern_c] {
+  header "simsound.h"
+  export *
+  link "SimSound"
+}
