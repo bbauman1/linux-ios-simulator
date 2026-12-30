@@ -35,7 +35,7 @@ private func isRSA(_ attributes: [String: Any]) -> Bool? {
     }
 }
 
-public func SecKeyCreateRandomKey(_ parameters: CFDictionary, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> SecKey? {
+@discardableResult public func SecKeyCreateRandomKey(_ parameters: CFDictionary, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> SecKey? {
     let attributes = parameters as? [String: Any] ?? [:]
     // There is no Secure Enclave here; saying so lets apps take the path they have for devices without one.
     guard attributes["tkid"] == nil else { return fail(error, errSecUnimplemented) }
@@ -51,18 +51,18 @@ public func SecKeyCreateRandomKey(_ parameters: CFDictionary, _ error: UnsafeMut
     }
     return key
 }
-public func SecKeyCreateWithData(_ keyData: CFData, _ attributes: CFDictionary, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> SecKey? {
+@discardableResult public func SecKeyCreateWithData(_ keyData: CFData, _ attributes: CFDictionary, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> SecKey? {
     let values = attributes as? [String: Any] ?? [:]
     guard let rsa = isRSA(values), let kind = (values["kcls"] as? String) ?? (values["kcls"] as? Int).map(String.init),
           let key = SecKey(data: keyData as Data, isRSA: rsa, isPrivate: kind == "1", attributes: values) else { return fail(error, errSecParam) }
     return key
 }
-public func SecKeyCopyExternalRepresentation(_ key: SecKey, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? { key.data as NSData }
-public func SecKeyCopyPublicKey(_ key: SecKey) -> SecKey? {
+@discardableResult public func SecKeyCopyExternalRepresentation(_ key: SecKey, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? { key.data as NSData }
+@discardableResult public func SecKeyCopyPublicKey(_ key: SecKey) -> SecKey? {
     key.isPrivate ? SecKey(data: key.publicData, isRSA: key.isRSA, isPrivate: false) : key
 }
-public func SecKeyGetBlockSize(_ key: SecKey) -> Int { key.blockSize }
-public func SecKeyCopyAttributes(_ key: SecKey) -> CFDictionary? {
+@discardableResult public func SecKeyGetBlockSize(_ key: SecKey) -> Int { key.blockSize }
+@discardableResult public func SecKeyCopyAttributes(_ key: SecKey) -> CFDictionary? {
     var out = key.attributes.filter { $0.key != "private" && $0.key != "public" }
     out["type"] = key.isRSA ? "42" : "73"
     out["kcls"] = key.isPrivate ? "1" : "0"
@@ -133,7 +133,7 @@ public struct SecKeyAlgorithm: RawRepresentable, Hashable, Sendable {
     public static let ecdhKeyExchangeCofactor = Self(rawValue: "algid:keyexchange:ECDHC")
 }
 
-public func SecKeyIsAlgorithmSupported(_ key: SecKey, _ operation: SecKeyOperationType, _ algorithm: SecKeyAlgorithm) -> Bool {
+@discardableResult public func SecKeyIsAlgorithmSupported(_ key: SecKey, _ operation: SecKeyOperationType, _ algorithm: SecKeyAlgorithm) -> Bool {
     guard let parts = algorithm.parts else { return false }
     switch (parts.kind, operation) {
     case (.signature(let rsa, _), .sign): return key.isRSA == rsa && key.isPrivate

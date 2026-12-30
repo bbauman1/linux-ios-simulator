@@ -29,7 +29,7 @@ NSURLAuthenticationChallengeSender NSStreamDelegate NSXMLParserDelegate NSNetSer
 SPECIAL = {'NSTask': 'Process', 'NSDirectoryEnumerator': 'NSFileManager.DirectoryEnumerator'}
 # NSFileManager, NSNotificationCenter and NSProcessInfo get their names in Foundation/Names.swift instead, because
 # FoundationEssentials has classes with the short names and only a Swift declaration hides those.
-TAGS = '''NSFileWrapperReadingOptions FileWrapper.ReadingOptions|NSFileWrapperWritingOptions FileWrapper.WritingOptions|NSJSONReadingOptions JSONSerialization.ReadingOptions|NSJSONWritingOptions JSONSerialization.WritingOptions
+TAGS = '''NSHTTPCookieAcceptPolicy HTTPCookie.AcceptPolicy|NSFileWrapperReadingOptions FileWrapper.ReadingOptions|NSFileWrapperWritingOptions FileWrapper.WritingOptions|NSJSONReadingOptions JSONSerialization.ReadingOptions|NSJSONWritingOptions JSONSerialization.WritingOptions
 NSPropertyListMutabilityOptions PropertyListSerialization.MutabilityOptions|NSPropertyListFormat PropertyListSerialization.PropertyListFormat|NSRegularExpressionOptions NSRegularExpression.Options
 NSMatchingOptions NSRegularExpression.MatchingOptions|NSMatchingFlags NSRegularExpression.MatchingFlags
 NSSearchPathDirectory NSFileManager.SearchPathDirectory|NSSearchPathDomainMask NSFileManager.SearchPathDomainMask

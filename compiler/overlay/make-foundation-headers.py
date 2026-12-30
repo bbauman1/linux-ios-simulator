@@ -203,7 +203,7 @@ ENUM_MACROS = """
 """
 
 # Types whose values GNUstep declares away from the typedef: (header, type, how the value names start).
-LOOSE = [('NSURLRequest.h', 'NSURLRequestCachePolicy', 'NSURLRequestUseProtocolCachePolicy'), ('NSJSONSerialization.h', 'NSJSONReadingOptions', 'NSJSONReading'), ('NSJSONSerialization.h', 'NSJSONWritingOptions', 'NSJSONWriting'),
+LOOSE = [('NSHTTPCookieStorage.h', 'NSHTTPCookieAcceptPolicy', 'NSHTTPCookieAcceptPolicyAlways'), ('NSURLRequest.h', 'NSURLRequestCachePolicy', 'NSURLRequestUseProtocolCachePolicy'), ('NSJSONSerialization.h', 'NSJSONReadingOptions', 'NSJSONReading'), ('NSJSONSerialization.h', 'NSJSONWritingOptions', 'NSJSONWriting'),
          ('NSPropertyList.h', 'NSPropertyListFormat', 'NSPropertyListOpenStepFormat'), ('NSPropertyList.h', 'NSPropertyListMutabilityOptions', 'NSPropertyList(Immutable|Mutable)'),
          ('NSRegularExpression.h', 'NSRegularExpressionOptions', None), ('NSRegularExpression.h', 'NSMatchingFlags', None),
          ('NSRegularExpression.h', 'NSMatchingOptions', None),
