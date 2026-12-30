@@ -503,6 +503,12 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   for (UIView *v in _subviews) if (!v->_tint) [v simTintChanged];
 }
 - (void)tintColorDidChange {}
+- (NSString *)simActivation {
+  NSValue *v = objc_getAssociatedObject(self, @selector(accessibilityActivationPoint));
+  if (!v) return nil;
+  CGPoint p = [self convertPoint:self.accessibilityActivationPoint fromView:nil];
+  return [NSString stringWithFormat:@"{%f, %f}", p.x, p.y];
+}
 - (NSString *)simAccessibilityRole {
   UIAccessibilityTraits t = self.accessibilityTraits;
   return t & UIAccessibilityTraitHeader ? @"heading" : t & UIAccessibilityTraitButton ? @"button" : t & UIAccessibilityTraitLink ? @"link" : t & UIAccessibilityTraitImage ? @"image" : @"view";
