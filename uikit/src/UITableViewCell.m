@@ -248,7 +248,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   _accessory = _editing ? _editingAccessoryView : _accessoryView;
   BOOL detail = type == UITableViewCellAccessoryDetailButton || type == UITableViewCellAccessoryDetailDisclosureButton;
   if (!_accessory && type != UITableViewCellAccessoryNone) {
-    NSString *n = detail ? @"info.circle" : type == UITableViewCellAccessoryCheckmark ? @"checkmark" : @"chevron.right";
+    NSString *n = detail ? @"info.circle" : type == UITableViewCellAccessoryCheckmark ? @"checkmark" : @"chevron.forward";
     UIImageView *v = [[_UITableViewCellAccessory alloc] initWithImage:[UIImage systemImageNamed:n]];
     v.accessibilityLabel = [n hasPrefix:@"chevron"] ? @"chevron" : n;
     v.preferredSymbolConfiguration = detail ? [UIImageSymbolConfiguration configurationWithPointSize:22]
@@ -308,7 +308,8 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 - (void)setSimTopSeparator:(BOOL)t { _topSeparator.hidden = !t; }
 - (BOOL)simTopSeparator { return !_topSeparator.hidden; }
 - (void)setSimSeparatorHidden:(BOOL)h { _simSeparatorHidden = h; _separator.hidden = h; }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITableViewCell]; }]; }
+- (void)simPlaceUITableViewCell {
   [super layoutSubviews];
   CGRect b = self.bounds;
   CGFloat w = b.size.width, h = b.size.height, dx = -_simSwipe, k = UIScreen.mainScreen.scale;
@@ -346,6 +347,13 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
       _text.frame = _style == UITableViewCellStyleDefault ? CGRectMake(left, 0, tr, h) : CGRectMake(left, PX((h - t.height) / 2), MIN(tr, t.width), t.height);
       _detail.frame = CGRectMake(cw - m - d.width, PX((h - d.height) / 2), d.width, d.height);
     }
+  }
+  if (self.simRTL && !_content) {
+    NSMutableArray *parts = [NSMutableArray new];
+    if (_image.superview == _contentView) [parts addObject:_image];
+    if (_text) [parts addObject:_text];
+    if (_detail) [parts addObject:_detail];
+    [_contentView simMirrorParts:parts];
   }
   if (left == m) left = 20;
   left += ind;
@@ -464,7 +472,8 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   if (_label) return MAX(28, _label.intrinsicContentSize.height + 8);
   return _contentView.subviews.count ? SIMFitHeight(_contentView, w) : 28;
 }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITableViewHeaderFooterView]; }]; }
+- (void)simPlaceUITableViewHeaderFooterView {
   [super layoutSubviews];
   CGSize s = _label.intrinsicContentSize;
   CGRect b = self.bounds;

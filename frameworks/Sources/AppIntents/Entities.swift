@@ -15,6 +15,8 @@ public struct DisplayRepresentation: ExpressibleByStringInterpolation, Hashable,
     enum Source: Hashable, Sendable { case system(String), named(String), url(URL), data(Data) }
     let source: Source
     public init(systemName: String, isTemplate: Bool? = nil, displayStyle: DisplayStyle = .default) { source = .system(systemName) }
+    /// Apple's take a UIColor and a UIImage.SymbolConfiguration. This module doesn't know UIKit, and nothing draws the image.
+    public init(systemName: String, tintColor: Any?, symbolConfiguration: Any? = nil) { source = .system(systemName) }
     public init(named name: String, isTemplate: Bool? = nil, displayStyle: DisplayStyle = .default) { source = .named(name) }
     public init(url: URL, isTemplate: Bool? = nil, displayStyle: DisplayStyle = .default) { source = .url(url) }
     public init(data: Data, isTemplate: Bool? = nil, displayStyle: DisplayStyle = .default) { source = .data(data) }

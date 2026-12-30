@@ -14,6 +14,7 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
  @public
   CGRect _frame;       // in the collection view's content
   CGFloat _width;      // of its own content
+  BOOL _flipped;       // begins on the right; the groups are still counted from the left
   UICollectionLayoutSectionOrthogonalScrollingBehavior _behavior;
   NSMutableArray<NSValue *> *_groups;  // x and width of each group
 }

@@ -26,6 +26,7 @@ module AVFoundation
 module AVKit
 module MediaPlayer
 module AuthenticationServices
+module LinkPresentation
 if [ -f "$lib/libSwiftUI.so" ]; then
   module _AuthenticationServices_SwiftUI
   module _QuickLook_SwiftUI
