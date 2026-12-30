@@ -138,13 +138,14 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   each step can start a frame late. Still missing: bar titles that move separately from their screen. How long pushes, sheets and
   menus take is an estimate, not measured on iOS.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
-- Lists and lazy stacks and grids build only the rows near the screen when a `ForEach` has more than 20 (`Layout/LazyRows.swift`). They build all of them if a row turns out to be several views, or none. `LazyHStack` builds all when it aligns baselines, and sideways ones do from right to left. Footers do not stay at the bottom, and grids do not pin headers.
+- Lists and lazy stacks and grids build only the rows near the screen when a `ForEach` has more than 20 (`Layout/LazyRows.swift`). They build all of them if a row turns out to be several views, or none. `LazyHStack` builds all when it aligns baselines, and sideways ones do from right to left.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
 - In right-to-left layouts, only the arrow symbols turn around, not others such as lists and text symbols. The keyboard stays English.
 - When a lone last word takes another one along is an estimate that fits about 40 measured cases.
 - The choice of `searchScopes` appears with the first letter, as Apple documents, but its place and distances are estimates.
 - A `Table` shows its first column on a phone, as on iOS. The look of its columns and headers on wide screens is a guess.
+- Pinned headers and footers only stay in view when scrolling up and down, not sideways. That a pinned footer never covers its header is a guess.
 - The own preview of a `contextMenu` is a still picture, taken when the menu opens.
 - On iOS 18, symbols at body size are up to a point lower than Apple's.
 - The Sign in with Apple button leaves the logo's place empty, because the logo is Apple's.
@@ -155,11 +156,13 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - An app's own symbols (`.symbolset`) have one layer, so palette and hierarchical colors draw them in the first color.
 - Symbols have at most two layers for palette and hierarchical colors, for shapes such as `.circle`. A badge has the color of the symbol it sits on, and `.multicolor` knows only a few symbols. A gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
-- Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. Swiping back
-  from the edge pops the screen but does not follow the finger.
+- Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. How far a swipe
+  back from the edge has to go is a guess. `badgeProminence` changes nothing.
 - `reorderable` and `reorderContainer` (iOS 27) move items by dragging, also between collections. The item takes the place of the one under the finger when it is let go;
   nothing makes room before that, and an empty collection takes no items yet.
 - `TextEditor` edits an `AttributedString` with an `AttributedTextSelection`. Formatting definitions, and the menu for bold and italic, are missing.
+- A form with the columns style doesn't line up its titles, a cross fade between screens is drawn as the usual push, and `inlineLarge` titles as large ones. Behaviors of an app's own for the end of a scroll
+  get a speed worked out from the distance. Pencils, find in text, background tasks and the order in which symbols draw their values are accepted without effect.
 - A context menu can show a preview of its own. An index at the side of a list isn't drawn (`sectionIndexLabel` does nothing).
 - Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.

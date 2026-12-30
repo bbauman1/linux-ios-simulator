@@ -1,0 +1,108 @@
+import Foundation
+import Testing
+@_spi(Host) @testable import SwiftUI
+
+@MainActor @Suite struct StyleGapTests {
+    struct Boxed: LabeledContentStyle {
+        @Environment(\.isEnabled) private var isEnabled
+        func makeBody(configuration: Configuration) -> some View {
+            VStack { configuration.label; Text(isEnabled ? "on" : "off"); LabeledContent(configuration) }
+        }
+    }
+    @Test func labeledContentCanHaveAStyle() {
+        let h = phone(LabeledContent("Size", value: "Large").labeledContentStyle(Boxed()))
+        #expect(h.labels.contains("on") && h.labels.contains("Size"))
+        #expect(phone(LabeledContent("Size", value: "Large").labeledContentStyle(.automatic)).labels == phone(LabeledContent("Size", value: "Large")).labels)
+    }
+    struct Titled: FormStyle {
+        func makeBody(configuration: Configuration) -> some View { VStack { Text("Header"); Form(configuration) } }
+    }
+    @Test func formsCanHaveAStyle() {
+        let h = phone(Form { Text("One") }.formStyle(Titled()))
+        #expect(h.labels == ["Header", "One"])
+        #expect(phone(Form { Text("One") }.formStyle(.grouped)).labels == ["One"])
+        #expect(phone(Form { Text("One") }.formStyle(.columns)).labels == ["One"])
+    }
+    struct SearchScreen: View {
+        @State var text = ""
+        struct Results: View {
+            @Environment(\.isSearching) private var isSearching
+            @Environment(\.dismissSearch) private var dismissSearch
+            var body: some View { Text(isSearching ? "searching" : "resting"); Button("Stop") { dismissSearch() } }
+        }
+        var body: some View { NavigationStack { List { Results(); Text("query \(text)") }.searchable(text: $text).toolbarTitleDisplayMode(.inline).navigationTitle("Fruit") } }
+    }
+    @Test func aViewKnowsAboutTheSearchAndEndsIt() throws {
+        let h = phone(SearchScreen())
+        #expect(h.labels.contains("resting"))
+        let field = try #require(h.element(label: "Search"))
+        h.tap(field)
+        #expect(h.labels.contains("searching"))
+        let stop = try #require(h.element(label: "Stop"))
+        h.tap(stop)
+        #expect(h.labels.contains("resting"))
+    }
+    @Test func rowsCanBeCards() throws {
+        func gap(_ spacing: CGFloat?) throws -> Double {
+            let h = phone(List { Text("One"); Text("Two") }.listRowSpacing(spacing))
+            return try #require(h.element(label: "Two")).frame[1] - #require(h.element(label: "One")).frame[1]
+        }
+        #expect(try abs(gap(12) - gap(nil) - 12) < 0.01)
+    }
+    struct PickScreen: View {
+        @State var fruit = "Apple"
+        var body: some View {
+            NavigationStack { Form {
+                Picker("Fruit", selection: $fruit) { Text("Apple").tag("Apple"); Text("Pear").tag("Pear") }.pickerStyle(.navigationLink)
+                Text("chose \(fruit)")
+            } }
+        }
+    }
+    @Test func aPickerCanOpenAScreen() throws {
+        let h = phone(PickScreen())
+        func press(_ label: String) throws { let e = try #require(h.element(label: label)); h.tap(e) }
+        try press(#require(h.labels.first { $0.contains("Fruit") }))
+        try press("Pear")
+        #expect(h.labels.contains("chose Pear"))
+    }
+    struct Halves: ScrollTargetBehavior {
+        func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+            #expect(context.axes == .vertical && context.containerSize.height == 400)
+            target.rect.origin.y = (target.rect.minY / 200).rounded() * 200
+        }
+    }
+    @Test func anAppCanChooseWhereAFlickEnds() throws {
+        let h = host(300, 400, ScrollView { ForEach(0..<40) { Text("Row \($0)").frame(height: 50) } }.scrollTargetBehavior(Halves()))
+        let before = try #require(h.element(label: "Row 6")).frame[1]
+        h.scroll(at: CGPoint(x: 150, y: 300), by: CGSize(width: 0, height: -110), isFlick: true)
+        #expect(try abs(before - #require(h.element(label: "Row 6")).frame[1] - 200) < 0.5)
+    }
+    @Test func anEllipticalGradientFillsItsBox() {
+        let paint = EllipticalGradient(colors: [.red, .blue]).paint(in: EnvironmentValues())
+        guard case .elliptical(let stops, let center, let start, let end) = paint else { Issue.record("not elliptical"); return }
+        #expect(stops.count == 2 && center == .center && start == .zero && end == CGSize(width: 0.5, height: 0.5))
+        let moved = paint.moved(from: CGRect(x: 0, y: 0, width: 100, height: 50), to: CGRect(x: 0, y: 0, width: 200, height: 200))
+        guard case .elliptical(_, let there, _, let size) = moved else { return }
+        #expect(there == UnitPoint(x: 0.25, y: 0.125) && size == CGSize(width: 0.25, height: 0.125))
+    }
+    @Test func aTransactionTellsWhenItIsOver() async throws {
+        var isDone = false, transaction = Transaction(animation: .linear(duration: 0.05))
+        transaction.addAnimationCompletion { isDone = true }
+        withTransaction(transaction) {}
+        #expect(!isDone)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(isDone)
+    }
+    @Test func labelsAndButtonsTakeTheirSizes() throws {
+        func gap(_ spacing: CGFloat) throws -> Double { try #require(phone(Label("Title", systemImage: "star").labelIconToTitleSpacing(spacing)).element(label: "Title")).frame[0] }
+        #expect(try abs(gap(30) - gap(10) - 10) < 0.01)
+        let h = phone(Button("Go") {}.buttonStyle(.bordered).buttonSizing(.flexible))
+        #expect(try #require(h.element(label: "Go")).frame[2] > 390)
+    }
+    @Test func linearColorsGoBothWays() {
+        var color = Color.Resolved(red: 0.5, green: 0, blue: 1)
+        #expect(abs(color.linearRed - 0.2140) < 0.001 && color.linearBlue == 1)
+        color.linearRed = 1
+        #expect(abs(color.red - 1) < 0.0001)
+    }
+}

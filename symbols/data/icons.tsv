@@ -91,8 +91,8 @@ airplayvideo	match	airplay	Phosphor Icons 2.1.1 (MIT)
 airpods	match	earbuds	this project
 alarm	match	alarm	Phosphor Icons 2.1.1 (MIT)
 alarm.fill	match	alarm	Phosphor Icons 2.1.1 (MIT)
-allergens	stand-in	virus	Phosphor Icons 2.1.1 (MIT)
-allergens.fill	stand-in	virus	Phosphor Icons 2.1.1 (MIT)
+allergens	match	pollen	this project
+allergens.fill	match	pollen	this project
 alternatingcurrent	match	wave-sine	Phosphor Icons 2.1.1 (MIT)
 ant	match	ant	this project
 ant.fill	match	ant	this project
@@ -110,8 +110,8 @@ apple.terminal.fill	match	terminal-window	Phosphor Icons 2.1.1 (MIT)
 applewatch	match	watch	Phosphor Icons 2.1.1 (MIT)
 applewatch.radiowaves.left.and.right	match	watch, side_waves	Phosphor Icons 2.1.1 (MIT); this project
 applewatch.slash	match	watch, slash	Phosphor Icons 2.1.1 (MIT); this project
-apps.iphone	match	device-mobile, squares-four	Phosphor Icons 2.1.1 (MIT)
-apps.iphone.badge.plus	match	device-mobile, badge, plus, squares-four	Phosphor Icons 2.1.1 (MIT); this project
+apps.iphone	match	phone, squares-four	this project; Phosphor Icons 2.1.1 (MIT)
+apps.iphone.badge.plus	match	phone, badge, plus, squares-four	this project; Phosphor Icons 2.1.1 (MIT)
 archivebox	match	archive_box	this project
 archivebox.fill	match	archive_box	this project
 arkit	match	cube-focus	Phosphor Icons 2.1.1 (MIT)
@@ -408,7 +408,7 @@ case	match	briefcase	Phosphor Icons 2.1.1 (MIT)
 case.fill	match	briefcase	Phosphor Icons 2.1.1 (MIT)
 cat	match	cat	Phosphor Icons 2.1.1 (MIT)
 cat.fill	match	cat	Phosphor Icons 2.1.1 (MIT)
-cellularbars	match	cell-signal-full	Phosphor Icons 2.1.1 (MIT)
+cellularbars	match	cellular	this project
 centsign	match	cent	this project
 chair	match	chair	Phosphor Icons 2.1.1 (MIT)
 chair.fill	match	chair	Phosphor Icons 2.1.1 (MIT)
@@ -672,7 +672,7 @@ ellipsis.rectangle	match	rectangle, dots-three	this project; Phosphor Icons 2.1.
 ellipsis.rectangle.fill	match	rectangle, dots-three	this project; Phosphor Icons 2.1.1 (MIT)
 engine.combustion	match	engine	Phosphor Icons 2.1.1 (MIT)
 engine.combustion.fill	match	engine	Phosphor Icons 2.1.1 (MIT)
-entry.lever.keypad	stand-in	numpad	Phosphor Icons 2.1.1 (MIT)
+entry.lever.keypad	match	lever_keypad	this project
 envelope	match	envelope	this project
 envelope.badge	match	envelope, badge	this project
 envelope.badge.fill	match	envelope, badge	this project
@@ -842,8 +842,8 @@ giftcard.fill	match	rectangle, gift	this project; Phosphor Icons 2.1.1 (MIT)
 globe	match	globe	Phosphor Icons 2.1.1 (MIT)
 globe.americas	match	globe-hemisphere-west	Phosphor Icons 2.1.1 (MIT)
 globe.americas.fill	match	globe-hemisphere-west	Phosphor Icons 2.1.1 (MIT)
-globe.asia.australia	stand-in	globe-hemisphere-east	Phosphor Icons 2.1.1 (MIT)
-globe.asia.australia.fill	stand-in	globe-hemisphere-east	Phosphor Icons 2.1.1 (MIT)
+globe.asia.australia	match	globe_asia	this project
+globe.asia.australia.fill	match	globe_asia	this project
 globe.badge.chevron.backward	match	globe, back_badge	Phosphor Icons 2.1.1 (MIT); this project
 globe.desk	match	globe-stand	Phosphor Icons 2.1.1 (MIT)
 globe.desk.fill	match	globe-stand	Phosphor Icons 2.1.1 (MIT)
@@ -962,11 +962,11 @@ info.bubble	match	bubble, info	this project
 info.bubble.fill	match	bubble, info	this project
 internaldrive	match	drive	this project
 internaldrive.fill	match	drive	this project
-ipad	match	device-tablet	Phosphor Icons 2.1.1 (MIT)
+ipad	match	tablet	this project
 ipad.and.iphone	match	devices	Phosphor Icons 2.1.1 (MIT)
-ipad.landscape	match	device-tablet	Phosphor Icons 2.1.1 (MIT)
+ipad.landscape	match	tablet	this project
 iphone	match	device-mobile-camera	Phosphor Icons 2.1.1 (MIT)
-iphone.gen1	match	device-mobile	Phosphor Icons 2.1.1 (MIT)
+iphone.gen1	match	phone_button	this project
 iphone.gen2	match	device-mobile-speaker	Phosphor Icons 2.1.1 (MIT)
 iphone.gen3	match	device-mobile-camera	Phosphor Icons 2.1.1 (MIT)
 iphone.landscape	match	device-mobile-camera	Phosphor Icons 2.1.1 (MIT)
@@ -1025,7 +1025,7 @@ lightbulb.slash	match	lightbulb, slash	Phosphor Icons 2.1.1 (MIT); this project
 lightbulb.slash.fill	match	lightbulb, slash	Phosphor Icons 2.1.1 (MIT); this project
 lightrail	match	train	Phosphor Icons 2.1.1 (MIT)
 lightrail.fill	match	train	Phosphor Icons 2.1.1 (MIT)
-line.3.crossed.swirl.circle	stand-in	spiral	Phosphor Icons 2.1.1 (MIT)
+line.3.crossed.swirl.circle	match	swirl_crossed	this project
 line.3.horizontal	match	three_lines	this project
 line.3.horizontal.decrease	match	funnel-simple	Phosphor Icons 2.1.1 (MIT)
 line.diagonal	match	slash	this project
@@ -1078,8 +1078,8 @@ macbook	match	laptop	this project
 macbook.and.iphone	match	devices	Phosphor Icons 2.1.1 (MIT)
 macwindow	match	app-window	Phosphor Icons 2.1.1 (MIT)
 macwindow.on.rectangle	match	browsers	Phosphor Icons 2.1.1 (MIT)
-magazine	stand-in	book-open	Phosphor Icons 2.1.1 (MIT)
-magazine.fill	stand-in	book-open	Phosphor Icons 2.1.1 (MIT)
+magazine	match	magazine	this project
+magazine.fill	match	magazine	this project
 magnifyingglass	match	magnifying-glass	Phosphor Icons 2.1.1 (MIT)
 map	match	map-trifold	Phosphor Icons 2.1.1 (MIT)
 map.fill	match	map-trifold	Phosphor Icons 2.1.1 (MIT)
@@ -1138,8 +1138,8 @@ music.note	match	music-note	Phosphor Icons 2.1.1 (MIT)
 music.note.house	match	house, music-note	this project; Phosphor Icons 2.1.1 (MIT)
 music.note.house.fill	match	house, music-note	this project; Phosphor Icons 2.1.1 (MIT)
 music.note.list	match	playlist	Phosphor Icons 2.1.1 (MIT)
-music.note.tv	match	television-simple, music-note	Phosphor Icons 2.1.1 (MIT)
-music.note.tv.fill	match	television-simple, music-note	Phosphor Icons 2.1.1 (MIT)
+music.note.tv	match	television, music-note	this project; Phosphor Icons 2.1.1 (MIT)
+music.note.tv.fill	match	television, music-note	this project; Phosphor Icons 2.1.1 (MIT)
 music.quarternote.3	match	music-notes	Phosphor Icons 2.1.1 (MIT)
 network	match	globe-simple	Phosphor Icons 2.1.1 (MIT)
 network.badge.shield.half.filled	match	globe-simple, shield	Phosphor Icons 2.1.1 (MIT)
@@ -1543,8 +1543,8 @@ sparkles	match	sparkle	Phosphor Icons 2.1.1 (MIT)
 sparkles.2	match	sparkle	Phosphor Icons 2.1.1 (MIT)
 sparkles.rectangle.stack	match	rect_stack, star-four	this project; Phosphor Icons 2.1.1 (MIT)
 sparkles.rectangle.stack.fill	match	rect_stack, star-four	this project; Phosphor Icons 2.1.1 (MIT)
-sparkles.tv	match	television-simple, star-four	Phosphor Icons 2.1.1 (MIT)
-sparkles.tv.fill	match	television-simple, star-four	Phosphor Icons 2.1.1 (MIT)
+sparkles.tv	match	television, star-four	this project; Phosphor Icons 2.1.1 (MIT)
+sparkles.tv.fill	match	television, star-four	this project; Phosphor Icons 2.1.1 (MIT)
 speaker	match	speaker	this project
 speaker.3	match	speaker_3	this project
 speaker.3.fill	match	speaker_3	this project
@@ -1785,10 +1785,10 @@ truck.pickup.side	match	pickup	this project
 truck.pickup.side.fill	match	pickup	this project
 tshirt	match	t-shirt	Phosphor Icons 2.1.1 (MIT)
 tshirt.fill	match	t-shirt	Phosphor Icons 2.1.1 (MIT)
-tv	match	television-simple	Phosphor Icons 2.1.1 (MIT)
-tv.fill	match	television-simple	Phosphor Icons 2.1.1 (MIT)
-tv.music.note	match	television-simple, music-note	Phosphor Icons 2.1.1 (MIT)
-tv.music.note.fill	match	television-simple, music-note	Phosphor Icons 2.1.1 (MIT)
+tv	match	television	this project
+tv.fill	match	television	this project
+tv.music.note	match	television, music-note	this project; Phosphor Icons 2.1.1 (MIT)
+tv.music.note.fill	match	television, music-note	this project; Phosphor Icons 2.1.1 (MIT)
 umbrella	match	umbrella	Phosphor Icons 2.1.1 (MIT)
 umbrella.fill	match	umbrella	Phosphor Icons 2.1.1 (MIT)
 underline	match	text-underline	Phosphor Icons 2.1.1 (MIT)
