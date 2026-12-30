@@ -296,7 +296,8 @@ public struct _ShapeView<S: Shape, Style: ShapeStyle>: View, PrimitiveView {
                 return shape.path(in: rect)
             }
         }
-        return ContentItem(id: node.host.itemID(node.id, 0), size: { shape.sizeThatFits($0) }, content: { .shape(shape.path(in: $0), paint, drawing) }, morph: morph)
+        let item = ContentItem(id: node.host.itemID(node.id, 0), size: { shape.sizeThatFits($0) }, content: { .shape(shape.path(in: $0), paint, drawing) }, morph: morph)
+        return AnyShapeStyle(style).effects(in: node.env).applied(to: item, node)
     }
 }
 @MainActor private protocol StrokedShape { func item<Style: ShapeStyle>(_ node: LeafNode, _ paint: Style) -> LayoutItem }
