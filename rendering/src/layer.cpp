@@ -466,6 +466,14 @@ struct Renderer {
         }
         return false;
     }
+    // The outlines of the backdrops in a layer, in its own coordinates.
+    void add_backdrops(const SrLayer *l, const Presentation &p, const SkMatrix &at, SkPathBuilder *out) const {
+        if (has_backdrop(p)) out->addPath(shape(p).makeTransform(at));
+        for (auto &c : l->children) {
+            const Presentation q(c.get(), time);
+            if (!q.num(SR_HIDDEN) && q.num(SR_OPACITY) > 0) add_backdrops(c.get(), q, at * to_parent(q, &p).asM33(), out);
+        }
+    }
     // False if nothing of the layer can be seen. Apps keep such layers with a mask, as places for what is shown only at times.
     bool draws(const SrLayer *l, const Presentation &p) const {
         if (l->image || l->picture || l->portal || l->kind != SR_LAYER_PLAIN || !clear(p.color(SR_BACKGROUND_COLOR)) || p.num(SR_BORDER_WIDTH) > 0 || p.num(SR_GLASS) ||
@@ -556,6 +564,14 @@ struct Renderer {
             }
         }
         *out = shape(p);
+        return true;
+    }
+    // A layer that sees what is behind it can't be drawn apart to find its shadow, so its outline casts one.
+    bool backdrop_shadow(const SrLayer *l, const Presentation &p, SkPath *out) {
+        if (!has_backdrop(p) && !holds_backdrop(l)) return false;
+        SkPathBuilder b;
+        add_backdrops(l, p, SkMatrix::I(), &b);
+        *out = b.detach();
         return true;
     }
 
@@ -702,6 +718,8 @@ struct Renderer {
         // With a backdrop further inside, the group begins as a copy of what is behind it. Then the two are mixed.
         const bool see = early && holds_backdrop(l);
         if (see) early = false;
+        // Behind a mask, the group begins as such a copy too. The mask cuts it, and it goes back over what it was copied from.
+        const bool copies_behind = masked && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL && (has_backdrop(p) || holds_backdrop(l));
         const float around = fade;
         fade = group ? 1 : opacity;
         if (early) draw_backdrop(l, p, opacity);
@@ -719,7 +737,7 @@ struct Renderer {
             SkRect b = extent(l, p);
             // Skia takes a blender of its own kind to change everything it can reach.
             if (!paint.asBlendMode()) canvas->clipRect(b);
-            canvas->saveLayer(SkCanvas::SaveLayerRec(&b, &paint, see ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
+            canvas->saveLayer(SkCanvas::SaveLayerRec(&b, &paint, see || copies_behind ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
             opacity = 1;
         }
         if (!early) draw_backdrop(l, p, opacity);
@@ -729,7 +747,7 @@ struct Renderer {
             c.a *= std::clamp(p.num(SR_SHADOW_OPACITY), 0.0, 1.0) * opacity;
             auto &o = p.get(SR_SHADOW_OFFSET);
             float sigma = (float)std::max(0.0, p.num(SR_SHADOW_RADIUS));
-            if (simple_shadow(l, p, &cast)) {
+            if (simple_shadow(l, p, &cast) || backdrop_shadow(l, p, &cast)) {
                 SkPaint paint;
                 paint.setAntiAlias(true);
                 paint.setColor4f(sk(c));

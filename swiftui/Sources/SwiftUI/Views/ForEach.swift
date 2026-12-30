@@ -46,12 +46,21 @@ extension ForEach: PrimitiveView where Content: View {
 }
 final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: View>: EvaluatingNode {
     override var isExchangeable: Bool { true }
+    override var runsAppCode: Bool { true }
     private var nodes: [(id: AnyHashable, node: Node)] = []
     override var children: [Node] { nodes.map(\.node) }
     private struct Repeated: Hashable { let id: AnyHashable, count: Int }
     override func update(_ view: any View, _ env: EnvironmentValues) {
+        let new = view as! ForEach<Data, ID, Content>, old = self.view as! ForEach<Data, ID, Content>?
+        let isSame = !needsEvaluation && !(new.data is any DeferredElements) && (host.passesSameViews || !host.passesNewAppViews && old.map { valuesMatch($0, new) } == true)
         super.update(view, env)
-        reevaluate()
+        guard isSame, nodes.isEmpty || nodes[0].node is Row == env.appearsWhenDrawn else { return reevaluate() }
+        if env.appearsWhenDrawn {
+            for entry in nodes { (entry.node as! Row).update(view, env) }
+            if !defersRows { for entry in nodes { (entry.node as! Row).build() } }
+        } else {
+            for entry in nodes { _ = reconcile(entry.node, entry.node.view!, env) }
+        }
     }
     override func reevaluate() {
         let view = view as! ForEach<Data, ID, Content>
