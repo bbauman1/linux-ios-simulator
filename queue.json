@@ -27,6 +27,13 @@
    "sha": "3f939fab3f779948850b76666390e6a7a2177c5e",
    "title": "Free closed long lists, and place rows and headers right after a jump",
    "since": 1798628849.267211
+  },
+  {
+   "pr": 359,
+   "branch": "mapkit/room",
+   "sha": "d96cf4fc0b6d3d6d83f7dd3ac94dc29c743a7852",
+   "title": "Round markers, room for them on the map, and faster close-up streets in MapKit",
+   "since": 1798628975.478934
   }
  ],
  "refused": {},
