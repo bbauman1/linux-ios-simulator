@@ -1,4 +1,5 @@
 // Text, scroll and tiled layers, text lists, focus and saved state from Swift.
+import CoreText
 import UIKit
 
 final class Tiles: UIView {
@@ -8,7 +9,7 @@ final class Tiles: UIView {
 }
 final class Page: UIViewController, UIInputViewAudioFeedback {
     let guide = UIFocusGuide()
-    override var preferredFocusEnvironments: [any UIFocusEnvironment] { [view] }
+    override var preferredFocusEnvironments: [any UIFocusEnvironment] { [view!] }
     override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool { super.shouldUpdateFocus(in: context) }
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) { coordinator.addCoordinatedAnimations({}, completion: nil) }
     override func encodeRestorableState(with coder: NSCoder) { super.encodeRestorableState(with: coder) }
@@ -26,6 +27,8 @@ final class Page: UIViewController, UIInputViewAudioFeedback {
         page.view.layer.addSublayer(text)
         (tiles.layer as! CATiledLayer).tileSize = CGSize(width: 300, height: 300)
         page.view.addSubview(tiles)
+        let byName = CATextLayer()
+        byName.font = CTFontCreateUIFontForLanguage(.emphasizedSystem, 12, nil)!
         let scroll = CAScrollLayer()
         scroll.scrollMode = .vertically; scroll.frame = CGRect(x: 0, y: 0, width: 10, height: 10); scroll.scroll(to: CGPoint(x: 5, y: 7))
         let field = UITextField()
@@ -40,7 +43,7 @@ final class Page: UIViewController, UIInputViewAudioFeedback {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             let drawn = tiles.rects.count >= 12 && tiles.rects.count < 20 && tiles.rects.allSatisfy { abs($0.width - 100) < 0.01 }
             let rest = scroll.bounds.origin == CGPoint(x: 0, y: 7) && text.preferredFrameSize().width > 40 && list.marker(forItemNumber: 4) == "4" && style.textLists.count == 1
-                && field.passwordRules?.passwordRulesDescriptor == "minlength: 8;" && page.preferredFocusEnvironments.count == 1 && UIFocusSystem.focusSystem(for: page) == nil
+                && field.passwordRules?.passwordRulesDescriptor == "minlength: 8;" && page.preferredFocusEnvironments.count == 1 && UIFocusSystem(for: page) == nil && (byName.font as? UIFont)?.fontName.contains("Bold") == true
             print(drawn && rest ? "layers: all passed" : "layers: FAILED \(tiles.rects) \(rest)")
             exit(drawn && rest ? 0 : 1)
         }

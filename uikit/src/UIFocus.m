@@ -1,17 +1,5 @@
 #import "UIKitPrivate.h"
 #import <objc/runtime.h>
-#define ENVIRONMENT(empty) \
-  - (NSArray *)preferredFocusEnvironments { return empty; } \
-  - (void)setNeedsFocusUpdate {} \
-  - (void)updateFocusIfNeeded {} \
-  - (BOOL)shouldUpdateFocusInContext:(UIFocusUpdateContext *)c { return YES; } \
-  - (void)didUpdateFocusInContext:(UIFocusUpdateContext *)c withAnimationCoordinator:(UIFocusAnimationCoordinator *)a {}
-@implementation UIView (UIFocus)
-ENVIRONMENT(@[])
-@end
-@implementation UIViewController (UIFocus)
-ENVIRONMENT(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
-@end
 @implementation UIFocusUpdateContext
 @end
 @implementation UIFocusAnimationCoordinator

@@ -166,8 +166,15 @@ CG_EXTERN CAGradientLayerType const kCAGradientLayerAxial, kCAGradientLayerRadia
 @end
 typedef NSString *CATextLayerTruncationMode NS_TYPED_ENUM;
 typedef NSString *CATextLayerAlignmentMode NS_TYPED_ENUM;
-CG_EXTERN CATextLayerTruncationMode const kCATruncationNone, kCATruncationStart, kCATruncationEnd, kCATruncationMiddle;
-CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentNatural, kCAAlignmentLeft, kCAAlignmentRight, kCAAlignmentCenter, kCAAlignmentJustified;
+CG_EXTERN CATextLayerTruncationMode const kCATruncationNone NS_SWIFT_NAME(CATextLayerTruncationMode.none);
+CG_EXTERN CATextLayerTruncationMode const kCATruncationStart NS_SWIFT_NAME(CATextLayerTruncationMode.start);
+CG_EXTERN CATextLayerTruncationMode const kCATruncationEnd NS_SWIFT_NAME(CATextLayerTruncationMode.end);
+CG_EXTERN CATextLayerTruncationMode const kCATruncationMiddle NS_SWIFT_NAME(CATextLayerTruncationMode.middle);
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentNatural NS_SWIFT_NAME(CATextLayerAlignmentMode.natural);
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentLeft NS_SWIFT_NAME(CATextLayerAlignmentMode.left);
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentRight NS_SWIFT_NAME(CATextLayerAlignmentMode.right);
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentCenter NS_SWIFT_NAME(CATextLayerAlignmentMode.center);
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentJustified NS_SWIFT_NAME(CATextLayerAlignmentMode.justified);
 /// Shows a text. `string` is an NSString, or an NSAttributedString, which ignores the other properties of the text's look.
 @interface CATextLayer : CALayer
 @property(nullable, nonatomic, copy) id string;
@@ -181,7 +188,10 @@ CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentNatural, kCAAlignmentLeft, 
 @property(nonatomic) BOOL allowsFontSubpixelQuantization;
 @end
 typedef NSString *CAScrollLayerScrollMode NS_TYPED_ENUM;
-CG_EXTERN CAScrollLayerScrollMode const kCAScrollNone, kCAScrollVertically, kCAScrollHorizontally, kCAScrollBoth;
+CG_EXTERN CAScrollLayerScrollMode const kCAScrollNone NS_SWIFT_NAME(CAScrollLayerScrollMode.none);
+CG_EXTERN CAScrollLayerScrollMode const kCAScrollVertically NS_SWIFT_NAME(CAScrollLayerScrollMode.vertically);
+CG_EXTERN CAScrollLayerScrollMode const kCAScrollHorizontally NS_SWIFT_NAME(CAScrollLayerScrollMode.horizontally);
+CG_EXTERN CAScrollLayerScrollMode const kCAScrollBoth NS_SWIFT_NAME(CAScrollLayerScrollMode.both);
 @interface CAScrollLayer : CALayer
 @property(nonatomic, copy) CAScrollLayerScrollMode scrollMode;
 - (void)scrollToPoint:(CGPoint)point;

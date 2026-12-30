@@ -28,6 +28,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
   UIViewTintAdjustmentMode _tintAdjustmentMode;
   UITraitCollection *_traits;  // in effect when last checked
 }
+SIM_FOCUS(@[])
 + (Class)layerClass { return [CALayer class]; }
 - (instancetype)init { return [self initWithFrame:CGRectZero]; }
 - (instancetype)initWithFrame:(CGRect)f {
