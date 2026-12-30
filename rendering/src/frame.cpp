@@ -122,6 +122,8 @@ bool has_shader(const SkImageFilter *f) {
     for (int i = 0; i < f->countInputs(); i++) if (has_shader(f->getInput(i))) return true;
     return false;
 }
+// A wide blur draws a lot around each strip, so it is better done once.
+bool blurs(const SkCanvas::SaveLayerRec &rec) { return rec.fPaint && is_soft(rec.fPaint->getImageFilter()); }
 bool needs_all(const SkCanvas::SaveLayerRec &rec) { return rec.fBackdrop || (rec.fPaint && has_shader(rec.fPaint->getImageFilter())); }
 
 // Finds out whether a recording holds something that can't be drawn in strips.
@@ -132,7 +134,7 @@ public:
     static bool in(const SkPicture *p) { Search s; p->playback(&s); return s.found; }
 
 private:
-    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { found |= needs_all(rec); return SkNWayCanvas::getSaveLayerStrategy(rec); }
+    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { found |= needs_all(rec) || blurs(rec); return SkNWayCanvas::getSaveLayerStrategy(rec); }
     void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { if (is_whole(d)) found |= in(((Whole *)d)->picture.get()); else found = true; }
     void onDrawPicture(const SkPicture *p, const SkMatrix *, const SkPaint *) override { found |= in(p); }
 };
@@ -299,7 +301,7 @@ private:
     void willSave() override { push(false); Base::willSave(); }
     SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
         const bool outermost = layers_++ == 0;
-        if (outermost) begin_layer(rec); else alone_ |= needs_all(rec);
+        if (outermost) begin_layer(rec); else alone_ |= needs_all(rec) || blurs(rec);
         push(true);
         return outermost ? kNoLayer_SaveLayerStrategy : Base::getSaveLayerStrategy(rec);
     }

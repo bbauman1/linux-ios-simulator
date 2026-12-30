@@ -16,7 +16,10 @@
 #include "include/effects/SkImageFilters.h"
 #include "include/effects/SkLumaColorFilter.h"
 #include "include/effects/SkRuntimeEffect.h"
+#include "src/core/SkBitmapCache.h"
 #include "src/core/SkCanvasPriv.h"
+#include "src/core/SkMipmap.h"
+#include "src/image/SkImage_Base.h"
 #include "include/encode/SkJpegEncoder.h"
 #include "include/encode/SkPngEncoder.h"
 
@@ -266,7 +269,18 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
             }
         }
     }
-    canvas->drawImageRect(image, r, smp, &paint);
+    SkSamplingOptions how = smp;
+    if (in_pixels && upright && smp.mipmap != SkMipmapMode::kNone) {
+        const SkRect d = m.mapRect(r);
+        // Smaller copies of a large image take long to make, and only smaller drawings need them. Made here they are made once,
+        // while several strips of a frame would each start to.
+        if (d.width() >= (float)image->width() && d.height() >= (float)image->height()) how = SkSamplingOptions(smp.filter);
+        else if (auto *base = as_IB(image); !canvas->quickReject(r) && base->isRasterBacked() && !base->hasMipmaps()) {
+            const auto desc = SkBitmapCacheDesc::Make(image);
+            if (!sk_sp<const SkMipmap>(SkMipmapCache::FindAndRef(desc))) sk_sp<const SkMipmap>(SkMipmapCache::AddAndRef(base));
+        }
+    }
+    canvas->drawImageRect(image, r, how, &paint);
 }
 sk_sp<SkColorFilter> tint_filter(SkColor4f c) { return SkColorFilters::Blend(c, SkColorSpace::MakeSRGB(), SkBlendMode::kSrcIn); }
 sk_sp<SkColorFilter> matrix_filter(const double *m) {
@@ -681,7 +695,13 @@ void sr_context_draw_gradient(SrContext *c, SrGradientType type, const SrColor *
     // Recorded, a paint counts as covering everything, and so would a shadow or blur around it.
     const SkRect area = c->canvas->getLocalClipBounds();
     if (p.getImageFilter() || c->canvas->getTotalMatrix().hasPerspective()) c->canvas->drawPaint(p);
-    else if (!area.isEmpty()) c->canvas->drawRect(area.makeOutset(1, 1), p);
+    else if (SkRect r = area.makeOutset(1, 1); !area.isEmpty()) {
+        // Glows often end clear, long before the screen does.
+        const bool ends = n > 0 && (colors[n - 1].a <= 0 || !(options & SR_GRADIENT_DRAW_AFTER)) && (n < 2 || !loc || loc[n - 1] >= loc[0]);
+        const SkPoint middle = sk(p0);
+        if (type == SR_GRADIENT_RADIAL && p.isSrcOver() && middle == sk(p1) && r1 > r0 && ends && !r.intersect(SkRect::MakeLTRB(middle.x(), middle.y(), middle.x(), middle.y()).makeOutset((float)r1 + 1, (float)r1 + 1))) return;
+        c->canvas->drawRect(r, p);
+    }
 }
 void sr_context_draw_text(SrContext *c, const SrTextLayout *t, SrPoint origin) {
     NEED_CANVAS();

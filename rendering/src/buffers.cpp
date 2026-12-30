@@ -21,7 +21,7 @@ extern "C" void NAME(__real_, FREE)(void *);
 extern "C" void *NAME(__real_, REALLOC)(void *, size_t);
 
 namespace {
-constexpr size_t kLarge = 256 << 10, kPage = 4096, kKept = 160 << 20;
+constexpr size_t kLarge = 256 << 10, kPage = 4096, kLargePage = 2 << 20, kKept = 160 << 20;
 struct Buffers {
     std::mutex lock;
     std::map<void *, size_t> used;
@@ -50,11 +50,22 @@ struct Buffers {
             if (clear) in_parallel((int)((size + kPart - 1) / kPart), [&](int i) { std::memset((char *)p + (size_t)i * kPart, 0, std::min(kPart, size - (size_t)i * kPart)); });
             return p;
         }
-        p = mmap(nullptr, whole, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-        if (p == MAP_FAILED) return nullptr;
+        if (!(p = map(whole))) return nullptr;
         std::lock_guard<std::mutex> hold(lock);
         used[p] = whole;
         return p;
+    }
+    // New memory. The first touch of each page is slow, most of all from several cores at once, so large buffers ask for large pages.
+    static void *map(size_t size) {
+        const size_t extra = size >= kLargePage ? kLargePage : 0;
+        void *p = mmap(nullptr, size + extra, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (p == MAP_FAILED) return nullptr;
+        if (!extra) return p;
+        char *from = (char *)p, *at = (char *)(((uintptr_t)p + extra - 1) / extra * extra);
+        if (at > from) munmap(from, (size_t)(at - from));
+        if (char *end = from + size + extra; end > at + size) munmap(at + size, (size_t)(end - at - size));
+        madvise(at, size, MADV_HUGEPAGE);
+        return at;
     }
     // 0 if it isn't one of these. They start at a page, which hardly any others do.
     size_t size_of(void *p) {
