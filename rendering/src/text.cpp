@@ -579,7 +579,10 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
 
 void SrTextLayout::arrange(int max_lines, double max_width) {
     // A long text by its paragraphs, so that a change in one leaves the others as they are
-    if ((int64_t)text.size() > kLong && max_lines == 0 && std::isfinite(max_width) && text.find(u'\n') != text.npos) return arrange_paragraphs(0, max_width + 0.01, false);
+    if ((int64_t)text.size() > kLong && std::isfinite(max_width) && text.find(u'\n') != text.npos) {
+        arrange_paragraphs(0, max_width + 0.01, false);
+        if (max_lines <= 0 || (int)lines.size() <= max_lines) return;
+    }
     if (!formats.empty() || !hyphens.empty() || text.find(kSoftHyphen) != text.npos || style.line_break == SR_BREAK_CHAR_WRAP || text.find(u'\t') != text.npos ||
         (style.align == SR_ALIGN_JUSTIFIED && style.direction == SR_DIRECTION_NATURAL && is_rtl(text, 0, (int64_t)text.size(), style.direction))) {
         if (std::isfinite(max_width)) return arrange_paragraphs(max_lines, max_width + 0.01, false);
