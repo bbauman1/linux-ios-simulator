@@ -30,7 +30,7 @@ private struct Fruit: Identifiable { let id: Int, name: String, weight: Double }
         func y(_ label: String) throws -> Double { try #require(h.element(label: label)).frame[1] }
         #expect(try y("Apple") < y("Pear"))
         #expect(try y("3 kg") == y("Pear"))
-        #expect(try #require(h.element(label: "more 1")).frame[0] == 900 - 20 - 80)
+        #expect(try #require(h.element(label: "more 1")).frame[0] == 900 - 16 - 80)
         _ = h.element(label: "Weight").map { h.tap($0) }
         #expect(try y("Apple") > y("Pear"))
         _ = h.element(label: "Weight").map { h.tap($0) }

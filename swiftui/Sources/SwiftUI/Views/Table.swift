@@ -236,6 +236,7 @@ public struct Table<Value: Identifiable, Rows: TableRowContent, Columns: TableCo
     var sort: (@MainActor (Any) -> Void)?, order: (@MainActor (Any) -> SortOrder?)?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.tableHeaders) private var headers
+    @Environment(\.usesGlass) private var usesGlass
 
     private init(_ rows: Rows, _ columns: Columns, _ selection: ListSelection?) { (self.rows, self.columns, self.selection) = (rows, columns._columns.filter { !$0.isHidden }, selection) }
     private init<Sort: SortComparator>(_ rows: Rows, _ columns: Columns, _ selection: ListSelection?, _ sortOrder: Binding<[Sort]>) {
@@ -280,7 +281,7 @@ public struct Table<Value: Identifiable, Rows: TableRowContent, Columns: TableCo
                 HStack(spacing: 4) { column.label; if let order { Image(systemName: order == .forward ? "chevron.up" : "chevron.down").imageScale(.small).accessibilityHidden(true) } }
             }.buttonStyle(.plain))
         }
-        .font(.subheadline.weight(.medium)).padding(.horizontal, 20).padding(.vertical, 8)
+        .font(.subheadline.weight(.medium)).padding(.horizontal, usesGlass ? 20 : 16).padding(.vertical, 8)
     }
     public var body: some View {
         let isWide = isWide

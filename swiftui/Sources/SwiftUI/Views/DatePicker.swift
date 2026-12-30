@@ -42,7 +42,11 @@ public struct DatePicker<Label: View>: View {
             .contentShape(Rectangle())
             // Not a button, because only the field itself opens it, not the whole list row.
             .onTapGesture { isOpen.wrappedValue = true }
-            .accessible { $0.element = .combineChildren; $0.role = "button" }
+            // The only field of its picker is named after what it picks, as on iOS.
+            .accessible { [isOnly = components != [.date, .hourAndMinute], isDate = components.contains(.date)] in
+                $0.element = .combineChildren; $0.role = "button"
+                if isOnly { $0.label = isDate ? "Date Picker" : "Time Picker"; $0.value = string }
+            }
     }
     @ViewBuilder private var content: some View {
         let dates = dates, limited = Binding(get: { selection }, set: { selection = min(max($0, range.lowerBound), range.upperBound) })
