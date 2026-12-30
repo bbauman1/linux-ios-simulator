@@ -34,6 +34,13 @@
    "sha": "26990695a070081721aae81237e9b38bc070809d",
    "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
    "since": 1798661294.6156738
+  },
+  {
+   "pr": 503,
+   "branch": "glass/speed",
+   "sha": "a0816abb10f8d42ccf6d3cb918bbc8206ce1824b",
+   "title": "Draw glass, blur and the rest of a page side by side",
+   "since": 1798661295.2057242
   }
  ],
  "refused": {
