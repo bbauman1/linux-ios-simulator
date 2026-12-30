@@ -23,7 +23,9 @@
    "branch": "metal/eight",
    "sha": "e011c92b222b41c2a28eeafe3b59d7353340cbc6",
    "title": "Metal: eight pixels at once in shaders of larger engines",
-   "since": 1798654298.1730375
+   "since": 1798654298.1730375,
+   "ok": "e011c92b222b41c2a28eeafe3b59d7353340cbc6",
+   "on": "9aa58b397767c64f1a8b51e9cb57b76c9ad9f6e1"
   },
   {
    "pr": 446,
@@ -78,28 +80,15 @@
    459,
    462,
    465,
-   478,
    480,
    481,
    482
   ],
-  "since": 1798654306.319407,
-  "beat": 1798654770.0541103
+  "since": 1798654519.8671963,
+  "beat": 1798654778.429689
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "5f805378",
-   "kind": "check",
-   "prs": [
-    478
-   ],
-   "shas": [
-    "e011c92b222b41c2a28eeafe3b59d7353340cbc6"
-   ],
-   "since": 1798654306.319407,
-   "beat": 1798654743.512294
-  },
   {
    "by": "8ace5fb8",
    "kind": "check",
