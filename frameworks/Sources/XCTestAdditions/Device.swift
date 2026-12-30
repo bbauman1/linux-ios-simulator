@@ -41,8 +41,12 @@ open class XCUISystem: NSObject, @unchecked Sendable {
   open func open(_ url: URL) { XCUIApplication().open(url) }
 }
 
+open class XCUISiriService: NSObject, @unchecked Sendable {
+  open func activate(voiceRecognitionText: String) { Activities.log("The simulator has no Siri, so nothing happens") }
+}
+
 open class XCUIDevice: NSObject, @unchecked Sendable {
-  public enum Button: Int, Sendable { case home = 1, volumeUp, volumeDown, action, camera }
+  public enum Button: Int, Sendable { case home = 1, action = 4 }  // a simulator has no volume buttons, as Apple's
   public enum Appearance: Int, Sendable { case unspecified, light, dark }
   public static let shared = XCUIDevice()
   public let system = XCUISystem()
@@ -71,6 +75,8 @@ open class XCUIDevice: NSObject, @unchecked Sendable {
   open func press(_ button: Button) { Activities.log("The simulator has no \(button) button yet, so nothing happens") }
   open func hasHardwareButton(_ button: Button) -> Bool { false }
   open var supportsPointerInteraction: Bool { false }
+  open var supportsHandGestures: Bool { false }
+  public let siriService = XCUISiriService()
 }
 
 open class XCTApplicationLaunchMetric: NSObject, XCTMetric {

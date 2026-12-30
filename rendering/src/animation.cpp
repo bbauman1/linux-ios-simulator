@@ -311,7 +311,7 @@ void sr_layer_add_animation(SrLayer *l, SrAnimation *a, const char *key, double 
     a->begin = begin;
     a->done = false;
     l->animations.push_back(keep);
-    g_tree_version++;
+    changed(l, SrLayer::ANIMATIONS);
 }
 void sr_layer_remove_animation(SrLayer *l, const char *key) {
     if (!l || !key) return;
@@ -319,7 +319,7 @@ void sr_layer_remove_animation(SrLayer *l, const char *key) {
         if (l->animations[i]->key != key) continue;
         auto a = l->animations[i];
         l->animations.erase(l->animations.begin() + (long)i);
-        g_tree_version++;
+        changed(l, SrLayer::ANIMATIONS);
         complete(a, false);
         return;
     }
@@ -328,7 +328,7 @@ void sr_layer_remove_all_animations(SrLayer *l) {
     if (!l || l->animations.empty()) return;
     auto all = std::move(l->animations);
     l->animations.clear();
-    g_tree_version++;
+    changed(l, SrLayer::ANIMATIONS);
     for (auto &a : all) complete(a, false);
 }
 bool sr_layer_has_animation(const SrLayer *l, const char *key) {
@@ -343,7 +343,7 @@ static bool tick(SrLayer *l, double time, std::vector<Ref<SrAnimation>> &ended) 
         auto a = v[i];
         if (!a->finished(local)) { live = true; i++; continue; }
         if (!a->done) ended.push_back(a);
-        if (a->removed) { v.erase(v.begin() + (long)i); g_tree_version++; } else i++;
+        if (a->removed) { v.erase(v.begin() + (long)i); changed(l, SrLayer::ANIMATIONS); } else i++;
     }
     for (auto &c : l->children) live |= tick(c.get(), time, ended);
     if (l->mask) live |= tick(l->mask.get(), time, ended);
@@ -363,9 +363,10 @@ double sr_layer_convert_time(const SrLayer *l, double time) {
     time = sr_layer_convert_time(l->parent ? l->parent : l->masked, time);
     return (time - l->props[SR_BEGIN_TIME][0]) * l->props[SR_SPEED][0] + l->props[SR_TIME_OFFSET][0];
 }
-bool tree_animating(const SrLayer *l, bool moving_only) {
+bool tree_animating(const SrLayer *l, bool moving_only, int portals) {
     if (moving_only && l->props[SR_SPEED][0] == 0) return false;
     for (auto &a : l->animations) if (!a->done) return true;
-    for (auto &c : l->children) if (tree_animating(c.get(), moving_only)) return true;
-    return l->mask && tree_animating(l->mask.get(), moving_only);
+    for (auto &c : l->children) if (tree_animating(c.get(), moving_only, portals)) return true;
+    if (l->portal && portals < 3 && tree_animating(seen_through(l), moving_only, portals + 1)) return true;
+    return l->mask && tree_animating(l->mask.get(), moving_only, portals);
 }
