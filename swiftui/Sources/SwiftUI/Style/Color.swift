@@ -126,6 +126,9 @@ public struct Color: Hashable, Sendable {
 }
 extension EnvironmentValues {
     var withoutTint: EnvironmentValues { var copy = self; copy.tint = nil; return copy }
+    /// For the style around a view, which must not refer to itself, as in `.foregroundStyle(.primary.opacity(0.5))`.
+    var withoutForeground: EnvironmentValues { var copy = self; copy.foregroundStyle = nil; return copy }
+    var withoutBackground: EnvironmentValues { var copy = self; copy.backgroundStyle = nil; return copy }
 }
 extension Color: View, PrimitiveView {
     public typealias Body = Never
@@ -245,8 +248,13 @@ extension Never: ShapeStyle {
     public func resolve(in environment: EnvironmentValues) -> Never { fatalError() }
 }
 /// Styles the core knows how to paint directly.
-protocol PaintableStyle: ShapeStyle where Resolved == Never { func paint(in env: EnvironmentValues) -> Paint }
+protocol PaintableStyle: ShapeStyle where Resolved == Never {
+    func paint(in env: EnvironmentValues) -> Paint
+    /// The shadows and the blend mode that the style brings along.
+    func effects(in env: EnvironmentValues) -> StyleEffects
+}
 extension PaintableStyle {
+    func effects(in env: EnvironmentValues) -> StyleEffects { .init() }
     public func resolve(in environment: EnvironmentValues) -> Never { fatalError("\(Self.self) is painted directly") }
 }
 extension Color: ShapeStyle {}
@@ -256,6 +264,8 @@ public struct AnyShapeStyle: PaintableStyle {
     let style: any ShapeStyle
     /// Set by a container for its texts, such as a list header. Buttons inside keep their tint.
     var isContainers = false
+    /// A tint that comes from `accentColor`, which leaves bordered buttons gray.
+    var isAccent = false
     public init<S: ShapeStyle>(_ style: S) { self.style = (style as? AnyShapeStyle)?.style ?? style }
     func paint(in env: EnvironmentValues) -> Paint {
         func open<S: ShapeStyle>(_ style: S) -> Paint {
@@ -264,10 +274,17 @@ public struct AnyShapeStyle: PaintableStyle {
         }
         return open(style)
     }
+    func effects(in env: EnvironmentValues) -> StyleEffects {
+        func open<S: ShapeStyle>(_ style: S) -> StyleEffects {
+            if let style = style as? any PaintableStyle { return style.effects(in: env) }
+            return AnyShapeStyle(style.resolve(in: env)).effects(in: env)
+        }
+        return open(style)
+    }
 }
 extension AnyShapeStyle: ViewValueComparable {
     func isSameViewValue(as other: Any) -> Bool {
-        if (other as? AnyShapeStyle)?.isContainers != isContainers { return false }
+        guard let known = other as? AnyShapeStyle, known.isContainers == isContainers, known.isAccent == isAccent else { return false }
         func open<S: ShapeStyle>(_ mine: S) -> Bool { ((other as? AnyShapeStyle)?.style as? S).map { valuesMatch(mine, $0) } ?? false }
         return open(style)
     }
@@ -275,7 +292,8 @@ extension AnyShapeStyle: ViewValueComparable {
 
 public struct ForegroundStyle: PaintableStyle {
     public init() {}
-    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.paint(in: env) ?? .color(Color.primary.resolve(in: env)) }
+    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.paint(in: env.withoutForeground) ?? .color(Color.primary.resolve(in: env)) }
+    func effects(in env: EnvironmentValues) -> StyleEffects { env.foregroundStyle?.effects(in: env.withoutForeground) ?? .init() }
 }
 private struct TintDimmedKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isTintDimmed: Bool { get { self[TintDimmedKey.self] } set { self[TintDimmedKey.self] = newValue } } }
@@ -287,7 +305,8 @@ public struct TintShapeStyle: PaintableStyle {
 public struct BackgroundStyle: PaintableStyle {
     public init() {}
     /// What `backgroundStyle` has set, otherwise the system's background.
-    func paint(in env: EnvironmentValues) -> Paint { env.backgroundStyle?.paint(in: env) ?? .color(Color.systemBackground.resolve(in: env)) }
+    func paint(in env: EnvironmentValues) -> Paint { env.backgroundStyle?.paint(in: env.withoutBackground) ?? .color(Color.systemBackground.resolve(in: env)) }
+    func effects(in env: EnvironmentValues) -> StyleEffects { env.backgroundStyle?.effects(in: env.withoutBackground) ?? .init() }
 }
 private struct BackgroundStyleKey: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
 extension EnvironmentValues { public var backgroundStyle: AnyShapeStyle? { get { self[BackgroundStyleKey.self] } set { self[BackgroundStyleKey.self] = newValue } } }
@@ -300,12 +319,14 @@ public struct HierarchicalShapeStyle: PaintableStyle {
     let level: Int
     public static let primary = Self(level: 0), secondary = Self(level: 1), tertiary = Self(level: 2), quaternary = Self(level: 3)
     /// A level of the style around the view, such as half of its red. Without one, the system's label colors.
-    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.level(level)?.paint(in: env) ?? .color(Color(.hierarchical(level)).resolve(in: env)) }
+    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.level(level)?.paint(in: env.withoutForeground) ?? .color(Color(.hierarchical(level)).resolve(in: env)) }
+    func effects(in env: EnvironmentValues) -> StyleEffects { env.foregroundStyle?.level(level)?.effects(in: env.withoutForeground) ?? .init() }
 }
 /// What `foregroundStyle` with two or three styles sets: a style for everything, and those for `.secondary` and `.tertiary`.
 struct LeveledStyles: PaintableStyle, ViewValueComparable {
     let styles: [AnyShapeStyle]
     func paint(in env: EnvironmentValues) -> Paint { styles[0].paint(in: env) }
+    func effects(in env: EnvironmentValues) -> StyleEffects { styles[0].effects(in: env) }
     func isSameViewValue(as other: Any) -> Bool {
         guard let other = other as? LeveledStyles, other.styles.count == styles.count else { return false }
         return zip(styles, other.styles).allSatisfy { $0.isSameViewValue(as: $1) }
@@ -365,6 +386,7 @@ public struct _LevelShapeStyle<Base: ShapeStyle>: PaintableStyle {
         if base is BackgroundStyle { return color([Color.SystemColor.secondarySystemBackground.color, Color.SystemColor.tertiarySystemBackground.color]) }
         return AnyShapeStyle(base).paint(in: env).opacity([0.5, 0.25, 0.18, 0.1][min(level, 4) - 1])
     }
+    func effects(in env: EnvironmentValues) -> StyleEffects { AnyShapeStyle(base).effects(in: env) }
 }
 extension ShapeStyle {
     public var secondary: some ShapeStyle { _LevelShapeStyle(base: self, level: 1) }
@@ -375,6 +397,7 @@ extension ShapeStyle {
 public struct _OpacityShapeStyle<S: ShapeStyle>: PaintableStyle {
     let base: S, value: Double
     func paint(in env: EnvironmentValues) -> Paint { AnyShapeStyle(base).paint(in: env).opacity(value) }
+    func effects(in env: EnvironmentValues) -> StyleEffects { AnyShapeStyle(base).effects(in: env) }
 }
 public struct Material: PaintableStyle {
     let level: Int

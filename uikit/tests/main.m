@@ -3625,6 +3625,22 @@ static void TestCollectionMembers(NSString *dir) {
 @end
 @implementation NamedThing
 @end
+extern void SIMReadTimeZone(void);
+static void TestTimeZone(void) {
+  const char *was = getenv("TZ");
+  NSString *before = was ? @(was) : nil;
+  setenv("TZ", "Asia/Tokyo", 1);
+  SIMReadTimeZone();
+  NSDateFormatter *f = [NSDateFormatter new];
+  f.dateFormat = @"HH:mm";
+  CHECK([NSTimeZone.systemTimeZone.name isEqual:@"Asia/Tokyo"] && [[f stringFromDate:[NSDate dateWithTimeIntervalSince1970:0]] isEqual:@"09:00"]);
+  setenv("TZ", "Nowhere/Land", 1);
+  SIMReadTimeZone();
+  CHECK([NSTimeZone.systemTimeZone.name isEqual:@"Asia/Tokyo"]);  // a name nobody knows changes nothing
+  setenv("TZ", "Etc/UTC", 1);
+  SIMReadTimeZone();
+  if (before) { setenv("TZ", before.UTF8String, 1); SIMReadTimeZone(); } else unsetenv("TZ");
+}
 static CGFloat PixelAt(UIImage *i, int x, int y, int channel) {
   uint8_t p[4] = {0};
   CGColorSpaceRef s = CGColorSpaceCreateDeviceRGB();
@@ -3679,6 +3695,18 @@ static void TestDrawingState(void) {
   CHECK([l valueForKey:@"contentsMultiplyColor"] == (id)UIColor.redColor.CGColor || CGColorEqualToColor((__bridge CGColorRef)[l valueForKey:@"contentsMultiplyColor"], UIColor.redColor.CGColor));
   [l setValue:nil forKey:@"contentsMultiplyColor"];
   CHECK(PixelAt(shown(), 5, 10, 1) == 1);
+  // Compositing filters by name. "destOut" cuts what its siblings drew and leaves the parent.
+  CALayer *parent = [CALayer layer], *drawn = [CALayer layer], *cut = [CALayer layer];
+  parent.frame = drawn.frame = CGRectMake(0, 0, 20, 20); cut.frame = CGRectMake(0, 0, 10, 20);
+  parent.backgroundColor = UIColor.greenColor.CGColor; drawn.backgroundColor = UIColor.redColor.CGColor; cut.backgroundColor = UIColor.blackColor.CGColor;
+  [parent addSublayer:drawn]; [parent addSublayer:cut];
+  cut.compositingFilter = @"destOut";
+  UIImage *holed = draw(^(CGContextRef c) { [parent renderInContext:c]; });
+  CHECK(PixelAt(holed, 5, 10, 1) == 1 && PixelAt(holed, 5, 10, 0) == 0 && PixelAt(holed, 15, 10, 0) == 1);
+  cut.compositingFilter = @"multiplyBlendMode";
+  holed = draw(^(CGContextRef c) { [parent renderInContext:c]; });
+  CHECK(PixelAt(holed, 5, 10, 0) == 0 && PixelAt(holed, 5, 10, 1) == 0 && [cut.compositingFilter isEqual:@"multiplyBlendMode"]);
+  cut.compositingFilter = nil;
   [l setValue:(id)UIColor.redColor.CGColor forKey:@"contentsMultiplyColor"];
   [l setValue:NSNull.null forKey:@"contentsMultiplyColor"];
   CHECK(PixelAt(shown(), 5, 10, 1) == 1);
@@ -6362,6 +6390,7 @@ int main(int argc, char **argv) {
     TestDragging(dir);
     TestPlaceholders(dir);
     TestTextItems(dir);
+    TestTimeZone();
     TestDrawingState();
     TestSeparators(dir);
     TestDocuments();
