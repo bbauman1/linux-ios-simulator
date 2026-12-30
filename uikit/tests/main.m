@@ -8004,6 +8004,103 @@ static void TestTurning(NSString *dir) {
   w.hidden = YES;
 }
 
+// How much of a view is covered, from what is on the screen: white under a black symbol.
+static double Covered(UIView *v) {
+  NSString *path = @"/tmp/uikit-symbol-effects.png";
+  SIMHostWritePNG(path);
+  UIImage *i = [UIImage imageWithContentsOfFile:path];
+  CGRect r = [v convertRect:CGRectInset(v.bounds, -30, -30) toView:nil];
+  double sum = 0;
+  size_t w = CGImageGetWidth(i.CGImage), h = CGImageGetHeight(i.CGImage);
+  NSMutableData *d = [NSMutableData dataWithLength:w * h * 4];
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(d.mutableBytes, w, h, 8, w * 4, rgb, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), i.CGImage);
+  const uint8_t *p = d.bytes;
+  for (int y = CGRectGetMinY(r) * 3; y < CGRectGetMaxY(r) * 3; y++) for (int x = CGRectGetMinX(r) * 3; x < CGRectGetMaxX(r) * 3; x++) sum += 1 - p[(y * w + x) * 4 + 1] / 255.0;
+  CGContextRelease(c);
+  return sum / 9;
+}
+static void TestSymbolEffects(void) {
+  UIViewController *host = [UIViewController new];
+  host.view.backgroundColor = UIColor.whiteColor;
+  gWindow.rootViewController = host;
+  UIImage *square = [UIImage systemImageNamed:@"square.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:52]];
+  if (!square) return;
+  UIImageView *v = [[UIImageView alloc] initWithImage:square];
+  v.tintColor = UIColor.blackColor;
+  v.center = CGPointMake(200, 400);
+  [host.view addSubview:v];
+  SIMHostAdvance(0.1);
+  double rest = Covered(v);
+  CHECK(rest > 500);
+  __block int done = 0, finished = 0;
+  void (^count)(UISymbolEffectCompletionContext *) = ^(UISymbolEffectCompletionContext *c) { done++; finished += c.finished; CHECK(c.sender == v); };
+  NSSymbolEffectOptions *plain = [NSSymbolEffectOptions options];
+  // A bounce grows, ends, and leaves the view as it was.
+  [v addSymbolEffect:[NSSymbolBounceEffect effect] options:plain animated:YES completion:count];
+  SIMHostAdvance(0.2);
+  CHECK(Covered(v) > rest * 1.4, "%g %g", Covered(v), rest);
+  CHECK(!done);
+  SIMHostAdvance(0.8);
+  NEAR(Covered(v), rest, rest * 0.01);
+  CHECK(done == 1 && finished == 1 && v.layer.contents);
+  // Without animation there is nothing to see of it.
+  __block int skipped = 0;
+  [v addSymbolEffect:[NSSymbolPulseEffect effect] options:plain animated:NO completion:^(UISymbolEffectCompletionContext *c) { skipped++; }];
+  SIMHostAdvance(1);
+  NEAR(Covered(v), rest, rest * 0.01);
+  CHECK(skipped == 1);
+  // Gone until it appears.
+  [v addSymbolEffect:[NSSymbolDisappearEffect effect] options:plain animated:YES completion:count];
+  SIMHostAdvance(0.5);
+  NEAR(Covered(v), 0, 1);
+  CHECK(done == 2);
+  [v addSymbolEffect:[NSSymbolAppearEffect effect]];
+  SIMHostAdvance(0.5);
+  NEAR(Covered(v), rest, rest * 0.01);
+  [v addSymbolEffect:[NSSymbolDrawOffEffect effect] options:plain animated:NO];
+  SIMHostAdvance(0.05);
+  NEAR(Covered(v), 0, 1);
+  [v removeAllSymbolEffectsWithOptions:plain animated:NO];
+  NEAR(Covered(v), rest, rest * 0.01);
+  // Scaled until it is removed.
+  [v addSymbolEffect:[NSSymbolScaleEffect scaleUpEffect]];
+  SIMHostAdvance(3);
+  NEAR(Covered(v), rest * 1.5625, rest * 0.01);
+  [v removeSymbolEffectOfType:[NSSymbolScaleEffect effect] options:plain animated:YES completion:count];
+  SIMHostAdvance(0.5);
+  NEAR(Covered(v), rest, rest * 0.01);
+  CHECK(done == 3);
+  // Goes on until it is removed, and then ends its round.
+  [v addSymbolEffect:[NSSymbolPulseEffect effect]];
+  SIMHostAdvance(5);
+  NEAR(Covered(v), rest * 0.3, rest * 0.02);
+  [v removeAllSymbolEffects];
+  SIMHostAdvance(0.5);
+  CHECK(Covered(v) < rest * 0.8);
+  SIMHostAdvance(1);
+  NEAR(Covered(v), rest, rest * 0.01);
+  // The new image is there at once for the app, and on the screen after the old one has shrunk.
+  UIImage *circle = [UIImage systemImageNamed:@"circle.fill" withConfiguration:square.configuration];
+  [v setSymbolImage:circle withContentTransition:[NSSymbolReplaceContentTransition transition] options:plain completion:count];
+  CHECK(v.image == circle);
+  SIMHostAdvance(0.2);
+  CHECK(Covered(v) < rest * 0.5);
+  SIMHostAdvance(0.6);
+  double round = Covered(v);
+  CHECK(done == 4 && round > rest * 0.7);
+  v.image = square; v.image = circle;
+  NEAR(Covered(v), round, round * 0.01);
+  // Pictures that aren't symbols stay as they are.
+  v.image = [UIImage imageNamed:@"Pattern"];
+  [v addSymbolEffect:[NSSymbolBounceEffect effect] options:plain animated:YES completion:count];
+  CHECK(done == 5 && finished == 4);
+  // Values are compared by what they ask for.
+  CHECK([[[NSSymbolBounceEffect effect] effectWithWholeSymbol] isEqual:[[NSSymbolBounceEffect effect] effectWithWholeSymbol]]);
+  CHECK(![[NSSymbolBounceEffect effect] isEqual:[NSSymbolBounceEffect bounceDownEffect]]);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -8165,7 +8262,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
