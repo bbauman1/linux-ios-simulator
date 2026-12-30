@@ -19,5 +19,11 @@ def there(line):
     return bool(m and re.search(r'\b' + m[1] + r'\b', headers)) or 'func resetClip()' in line
 for file, name in [('Rest', 'SharedNames'), ('HighRange', 'SharedHighRange')]:
     (out / (name + '.swift')).write_text('\n'.join(l for l in (source / (file + '.swift')).read_text().split('\n') if not there(l)))
-more = (source / 'More.swift').read_text(); a = more.index('public final class CGColorConversionInfo')
-(out / 'SharedConversion.swift').write_text('import Foundation\n\n' + more[a:])
+own = (here / 'CoreGraphics.swift').read_text() + ''.join(p.read_text() for p in sorted((here / 'CoreGraphics').glob('*.swift')))
+def has(line):  # in a header or in our own Swift files
+    m = re.match(r'public (func|let|typealias) (\w+)', line)
+    return bool(m and (re.search(r'\b(?:func|let|var|typealias) ' + m[2] + r'\b', own) or m[1] == 'typealias' and re.search(r'\b' + m[2] + r'\b', headers)))
+more = [l for l in (source / 'More.swift').read_text().split('\n') if not there(l) and not has(l) and ': _CFTyped {' not in l]
+(out / 'SharedMore.swift').write_text('\n'.join(more))
+names = [l for l in (source / 'Color.swift').read_text().split('\n') if (m := re.search(r'public static let (\w+): CFString', l)) and m[1] not in taken]
+(out / 'SharedSpaceNames.swift').write_text('import Foundation\n\nextension CGColorSpace {\n' + '\n'.join(names) + '\n}\n')
