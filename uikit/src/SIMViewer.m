@@ -48,10 +48,8 @@ static BOOL LandscapeOnly(NSString *device) {
 __attribute__((constructor)) static void PrepareFonts(void) { if (getenv("SIMLINK_SOCKET")) sr_fonts_prepare(); }
 
 static simlink *gLink;
-static _Atomic BOOL gDrawing;     // from the start of a frame until the viewer has it
 static _Atomic double gLastFrame;  // when the main thread last began one, or 0 while it hasn't
 static void *Memory(int32_t width, int32_t height) {
-  gDrawing = YES;
   gLastFrame = SIMNow();
   return simlink_begin_frame(gLink, width, height);
 }
@@ -59,24 +57,24 @@ static double gDrawStart, gDrawTime;  // of the last frame; the main thread look
 static void Drawn(void *link) {
   gDrawTime = SIMNow() - gDrawStart;
   simlink_end_frame(link);
-  gDrawing = NO;
+  SIMDrawingFrame = NO;
 }
 
 // While the main thread is busy for longer than a frame, animations go on from what it showed last, as Apple's render server does.
 // Touches, scrolling and what display links do still wait for it.
 static double gCarriedFrom;
-static void *MoreMemory(int32_t width, int32_t height) { gDrawing = YES; return simlink_begin_frame(gLink, width, height); }
-static BOOL StillBusy(void) { return gLastFrame == gCarriedFrom && !gDrawing; }  // looked at with the surface held
+static void *MoreMemory(int32_t width, int32_t height) { return simlink_begin_frame(gLink, width, height); }
+static BOOL StillBusy(void) { return gLastFrame == gCarriedFrom && !SIMDrawingFrame; }  // looked at with the surface held
 static void *CarryOn(void *link) {
   prctl(PR_SET_NAME, "animations");
   double idle = 0;  // nothing moves in the frame of that time
   for (;;) {
     usleep(4000);
     const double last = gLastFrame, now = SIMNow();
-    if (!last || last == idle || now - last < 0.025 || gDrawing) continue;
+    if (!last || last == idle || now - last < 0.025 || SIMDrawingFrame) continue;
     gCarriedFrom = last;
     const int r = SIMRenderCarryOn(StillBusy, MoreMemory, Drawn, link);
-    if (!r) gDrawing = NO, idle = last;
+    if (!r) idle = last;
     const double left = 1 / 60.0 - (SIMNow() - now);
     if (r > 0 && left > 0) usleep((useconds_t)(left * 1e6));
   }
@@ -160,7 +158,6 @@ static BOOL Turn(void) {
     double t2 = SIMNow(), drawTime = gDrawTime;
     gDrawStart = t2;
     BOOL drew = SIMRenderStart(Memory, Drawn, link);
-    if (!drew) gDrawing = NO;
     if (tapped) SIMServeMainQueue();
     if (drew) FrameTimes(t1 - t0, drawTime, SIMNow() - t1);
     quiet = drew || SIMFiniteAnimations > 0 || !SIMFrameWorkIsIdle() ? 0 : quiet + 1;

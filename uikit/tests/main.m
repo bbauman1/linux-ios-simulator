@@ -3631,6 +3631,20 @@ static void TestFreshAnimations(void) {
   SIMSetClockOverride(now + 0.5);
   SIMStartFreshAnimations();  // only once
   NEAR(l.presentationLayer.opacity, 0.5, 0.01);
+  // An animator counts from there too, or it would jump when it is paused.
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+  SIMSetClockOverride(now);
+  [w addSubview:v]; SIMHostAdvance(0.1);
+  const double then = CACurrentMediaTime();
+  UIViewPropertyAnimator *mover = [[UIViewPropertyAnimator alloc] initWithDuration:1 curve:UIViewAnimationCurveLinear animations:^{ v.alpha = 0; }];
+  [mover startAnimation];
+  SIMSetClockOverride(then + 0.3); SIMStartFreshAnimations();
+  NEAR(mover.fractionComplete, 0, 0.001);
+  SIMSetClockOverride(then + 0.7); SIMStartFreshAnimations();
+  NEAR(mover.fractionComplete, 0.4, 0.001);
+  [mover pauseAnimation];
+  NEAR(v.layer.presentationLayer.opacity, 0.6, 0.01);
+  [mover stopAnimation:YES];
   SIMSetClockOverride(now);
   [l removeAllAnimations]; [own removeAllAnimations];
   w.hidden = YES;

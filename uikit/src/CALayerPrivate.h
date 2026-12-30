@@ -20,6 +20,8 @@ extern NSInteger SIMFiniteAnimations;
 /// Set while animations are added that say themselves when they begin. All others begin with the frame that shows them first.
 extern BOOL SIMAnimationsStartExactly;
 extern void SIMStartFreshAnimations(void);
+/// For who keeps the time of animations that were just added: tells how much later they started.
+extern void SIMWhenFreshAnimationsStart(void (^clock)(double later));
 
 /// First in the root classes whose objects live as long as someone holds their Swift half: see so_share in uikit-bridge/.
 /// Always NULL for apps that don't use that module.
