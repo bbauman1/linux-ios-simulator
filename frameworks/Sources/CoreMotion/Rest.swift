@@ -207,12 +207,6 @@ extension CMFallDetectionDelegate {
   public func fallDetectionManager(_ a: CMFallDetectionManager, didDetect: CMFallDetectionEvent, completionHandler: @escaping () -> Void) { completionHandler() }
   public func fallDetectionManagerDidChangeAuthorization(_ a: CMFallDetectionManager) {  }
 }
-extension CMFallDetectionEvent { public enum UserResolution: Int, Sendable {
-  case confirmed
-  case dismissed
-  case rejected
-  case unresponsive
-} }
 open class CMBatchedSensorManager: NSObject, @unchecked Sendable {
   public static var authorizationStatus: CMAuthorizationStatus { .notDetermined }
   public static var isAccelerometerSupported: Bool { false }
