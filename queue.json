@@ -1,27 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 352,
-   "branch": "rendering/engine",
-   "sha": "6cf9e1da21039a38acacbc65559f27afb60301b1",
-   "title": "Faster moving pages: fewer layers and copies, and pictures scaled as iOS does",
-   "since": 1798628431.6839345
-  },
-  {
-   "pr": 318,
-   "branch": "frameworks/system-modules",
-   "sha": "379a7f7d4c54ae6a8ccff7ba070e8f13d1696157",
-   "title": "Audio Toolbox, Core Foundation, Accelerate, RealityKit, GameKit, permission questions and more",
-   "since": 1798628468.9469187
-  },
-  {
-   "pr": 364,
-   "branch": "swiftui/merge",
-   "sha": "0156a51043a16f8da70819afd057a6f03afda6e2",
-   "title": "Add containers that read their children, own gestures, image paint, text renderers and shortcuts",
-   "since": 1798628670.6364295
-  },
-  {
    "pr": 366,
    "branch": "viewer/lazy-notes",
    "sha": "3f939fab3f779948850b76666390e6a7a2177c5e",
@@ -44,15 +23,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "b6f36490",
-  "prs": [
-   352,
-   318,
-   364
-  ],
-  "since": 1798628811.7221599,
-  "beat": 1798629183.8047416
- },
+ "test": null,
  "limit": null
 }
