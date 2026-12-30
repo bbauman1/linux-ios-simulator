@@ -55,16 +55,19 @@ private nonisolated(unsafe) let sortKeyPath = malloc(1)!
 extension NSSortDescriptor {
   /// Only properties that Objective-C sees have the name that sorting needs.
   public convenience init<Root, Value>(keyPath: KeyPath<Root, Value>, ascending: Bool) {
-    self.init(key: Self.key(of: keyPath), ascending: ascending)
+    self.init(key: name(of: keyPath), ascending: ascending)
     objc_setAssociatedObject(self, sortKeyPath, keyPath, .OBJC_ASSOCIATION_RETAIN)
   }
   public convenience init<Root, Value>(keyPath: KeyPath<Root, Value>, ascending: Bool, comparator: @escaping (Any, Any) -> ComparisonResult) {
-    self.init(key: Self.key(of: keyPath), ascending: ascending, comparator: comparator)
+    self.init(key: name(of: keyPath), ascending: ascending, comparator: comparator)
     objc_setAssociatedObject(self, sortKeyPath, keyPath, .OBJC_ASSOCIATION_RETAIN)
   }
   public var keyPath: AnyKeyPath? { objc_getAssociatedObject(self, sortKeyPath) as? AnyKeyPath }
-  private static func key(of path: AnyKeyPath) -> String {
-    guard let key = path._kvcKeyPathString else { fatalError("NSSortDescriptor needs a key path of @objc properties, and \(path) isn't") }
-    return key
-  }
+}
+extension NSExpression {
+  public convenience init<Root, Value>(forKeyPath path: KeyPath<Root, Value>) { self.init(forKeyPath: name(of: path)) }
+}
+private func name(of path: AnyKeyPath) -> String {
+  guard let name = path._kvcKeyPathString else { fatalError("\(path) has no name, because it goes through properties that aren't @objc") }
+  return name
 }
