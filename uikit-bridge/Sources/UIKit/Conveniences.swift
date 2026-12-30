@@ -153,8 +153,7 @@ extension UIColor {
 
 extension Bundle {
     @MainActor @discardableResult public func loadNibNamed(_ name: String, owner: Any?, options: [UINib.OptionsKey: Any]? = nil) -> [Any]? {
-        guard path(forResource: name, ofType: "nib") != nil else { return nil }
-        return UINib(nibName: name, bundle: self).instantiate(withOwner: owner, options: options)
+        UINib(nibName: name, bundle: self).instantiate(withOwner: owner, options: options)
     }
 }
 

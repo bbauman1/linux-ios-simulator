@@ -39,5 +39,8 @@ mapfile -t F < "$OV/flags"; mkdir -p "$OUT/names"
 "$SWIFTC" "${F[@]}" -Xfrontend -simulate-ios -L "$UIKIT_LIB" -Xlinker -rpath-link -Xlinker "$LIBS" -lUIKit "$(dirname "$APPS")/compiler/tests/uikit_names.swift" -o "$OUT/names/names" > "$OUT/names/build.log" 2>&1 ||
   { grep -m5 'error:' "$OUT/names/build.log"; exit 1; }
 LD_LIBRARY_PATH=$LIBS "$OUT/names/names"
+"$SWIFTC" -parse-as-library "${F[@]}" -Xfrontend -simulate-ios -L "$UIKIT_LIB" -Xlinker -rpath-link -Xlinker "$LIBS" -lUIKit "$(dirname "$APPS")/uikit-bridge/Tests/library-names.swift" -o "$OUT/names/library" > "$OUT/names/library.log" 2>&1 ||
+  { grep -m5 'error:' "$OUT/names/library.log"; exit 1; }
+LD_LIBRARY_PATH=$LIBS "$OUT/names/library"
 (cd "$APPS"; ls -d $pattern-uikit $pattern-swiftui) | xargs -P4 -I{} bash -c 'one {}' | tee "$OUT/results"
 ! grep -q FAIL "$OUT/results"
