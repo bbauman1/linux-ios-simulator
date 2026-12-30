@@ -57,6 +57,7 @@ func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
     c[AttributeScopes.FoundationAttributes.LanguageIdentifierAttribute.self] = d[.languageIdentifier] as? String
     return c
 }
+extension NSAttributedString.Key { public static let languageIdentifier = Self(rawValue: "NSLanguage") }
 // Foundation's AttributedStrings.swift looks these up when an app has UIKit.
 @_cdecl("tapsim_attributes_to_objc") public func _attributesToObjC(_ from: UnsafeRawPointer, _ to: UnsafeMutableRawPointer) {
     to.assumingMemoryBound(to: [NSAttributedString.Key: Any].self).pointee = _dictionary(from.assumingMemoryBound(to: AttributeContainer.self).pointee)

@@ -14,3 +14,14 @@ static inline int pthread_threadid_np(pthread_t thread, uint64_t *number) {
   return 0;
 }
 #endif
+
+// From Apple's AvailabilityMacros.h
+#ifndef DEPRECATED_ATTRIBUTE
+#define DEPRECATED_ATTRIBUTE __attribute__((__deprecated__))
+#endif
+#ifndef DEPRECATED_MSG_ATTRIBUTE
+#define DEPRECATED_MSG_ATTRIBUTE(msg) __attribute__((__deprecated__(msg)))
+#endif
+#ifndef UNAVAILABLE_ATTRIBUTE
+#define UNAVAILABLE_ATTRIBUTE __attribute__((unavailable))
+#endif

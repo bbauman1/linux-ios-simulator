@@ -38,6 +38,7 @@ final class StandInTests: XCTestCase {
           var name: Swift.String { get }
           func read() throws -> Kit.File
         }
+        extension Kit.Mode : Swift.Hashable {}
         extension Kit.Source {
           public func twice() -> Kit.Point
           @inlinable public func plain() -> Swift.Int {
@@ -58,6 +59,7 @@ final class StandInTests: XCTestCase {
         has("func twice() -> Kit.Point { _standIn(\"Source.twice\") }")
         has("func read() throws -> Kit.File\n")
         has("return 2")
+        has("extension Kit.Mode : Swift.Hashable {\n}")
         has("static let main: Kit.File = _standIn(\"File.main\")")
         for gone in ["rawValue", "deinit", "== (a:", "import Kit"] { XCTAssertFalse(text.contains(gone), gone) }
     }

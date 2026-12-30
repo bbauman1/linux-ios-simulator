@@ -116,7 +116,8 @@ enum SwiftInterface {
     static func sources(from text: String, module: String, hasHeaders: Bool) -> String {
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)[...]
         // Names of Apple's modules that ours don't have
-        lines = lines.map { $0.replacingOccurrences(of: "SwiftUICore.", with: "SwiftUI.").replacingOccurrences(of: "CoreFoundation.CG", with: "CoreGraphics.CG") }[...]
+        lines = lines.map { $0.replacingOccurrences(of: "SwiftUICore.", with: "SwiftUI.").replacingOccurrences(of: "CoreFoundation.CG", with: "CoreGraphics.CG")
+            .replacingOccurrences(of: "Foundation.ObservableObject", with: "Combine.ObservableObject") }[...]
         let nodes = parse(&lines)
         var writer = Writer(module: module, hasHeaders: hasHeaders)
         writer.collect(nodes, in: "")
@@ -124,7 +125,7 @@ enum SwiftInterface {
         return """
             // Written by simbuild from the interface of \(module), which only exists as a finished library for Apple's machines.
             import CoreGraphics
-            import Foundation
+            import Foundation\(text.contains("Combine.") ? "\nimport Combine" : "")
             \(writer.output.joined(separator: "\n"))
             struct _StandInError: Foundation.LocalizedError {
               var errorDescription: Swift.String? { "\(module) only exists as a finished library for Apple's machines, so it does nothing here." }
@@ -150,7 +151,10 @@ enum SwiftInterface {
             own.removeAll { a in dropped.contains { a == $0 || a.hasPrefix($0 + "(") } }
             if declaration.isEmpty { attributes += own; continue }
             node.attributes = attributes + own; attributes = []
-            if declaration.hasSuffix("{") {
+            if declaration.hasSuffix("{}") {
+                node.hasBlock = true
+                declaration = String(declaration.dropLast(2)).trimmingCharacters(in: .whitespaces)
+            } else if declaration.hasSuffix("{") {
                 node.hasBlock = true
                 declaration = String(declaration.dropLast()).trimmingCharacters(in: .whitespaces)
                 let before = lines
@@ -329,6 +333,8 @@ enum SwiftInterface {
             case "#", "typealias", "associatedtype", "case", "operator", "precedencegroup", "macro":
                 if node.keyword == "typealias", let kind, kind.keyword == "enum",
                    kind.rawEnum && node.rest.hasPrefix("RawValue ") || node.rest.hasPrefix("AllCases ") && !kind.hasPayload { return }
+                // The compiler finds these by itself, and representables have another body here.
+                if node.keyword == "typealias", node.rest == "Body = Swift.Never" || node.line.contains("@_opaqueReturnTypeOf") { return }
                 put(node.line); if node.hasBlock { output += node.raw }
             case "import":
                 if node.rest == module { if hasHeaders { put(node.line) } } else { put(node.line) }
@@ -339,7 +345,7 @@ enum SwiftInterface {
                 write(node.children, in: inner, path: here, indent: indent + "  ", isProtocol: node.keyword == "protocol")
                 if let inner, node.keyword == "class" || node.keyword == "actor", !inner.hasInit,
                    inner.stored.contains(where: { value($0.type) == nil || $0.isConstant }) {
-                    output.append(indent + "  init(_standIn: Swift.Void) { _standIn(\"\(here)\") }")
+                    output.append(indent + "  init(_noValues: Swift.Void) { _standIn(\"\(here)\") }")
                 }
                 output.append(indent + "}")
             case "deinit": break
