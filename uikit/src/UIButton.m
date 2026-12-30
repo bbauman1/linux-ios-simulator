@@ -461,7 +461,8 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 }
 - (CGSize)intrinsicContentSize { return [self simSizeFor:CGFLOAT_MAX]; }
 - (CGSize)sizeThatFits:(CGSize)s { return [self simSizeFor:s.width > 0 ? s.width : CGFLOAT_MAX]; }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButton]; }]; }
+- (void)simPlaceUIButton {
   [super layoutSubviews];
   CGRect b = self.bounds;
   _backImage.frame = [self backgroundRectForBounds:b];

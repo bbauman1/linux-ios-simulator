@@ -114,7 +114,8 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
 - (CGSize)sizeForNumberOfPages:(NSInteger)n { return CGSizeMake(n > 0 ? (_progress ? Bar : Dot) + (n - 1) * Pitch + 2 * Side : 0, Height); }
 - (CGSize)intrinsicContentSize { return [self sizeForNumberOfPages:_numberOfPages]; }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIPageControl]; }]; }
+- (void)simPlaceUIPageControl {
   [super layoutSubviews];
   CGRect b = self.bounds;
   CGFloat x = CGRectGetMidX(b) - (_numberOfPages - 1) * Pitch / 2;
@@ -138,7 +139,7 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
   [super endTrackingWithTouch:t withEvent:e];
   if (!t || !_numberOfPages) return;
   NSInteger old = _currentPage;
-  self.currentPage = old + ([t locationInView:self].x < _dots[old].center.x ? -1 : 1);
+  self.currentPage = old + ([self simAcross:[t locationInView:self].x] < [self simAcross:_dots[old].center.x] ? -1 : 1);
   if (_currentPage != old) [self sendActionsForControlEvents:UIControlEventValueChanged];
 }
 - (BOOL)isAccessibilityElement { return YES; }

@@ -243,6 +243,7 @@ static int32_t LineStyle(NSNumber *n) {
 static SrParagraphFormat Format(NSParagraphStyle *p, NSTextAlignment align, CGFloat gap, SrTabStop *tabs, int most) {
   SrParagraphFormat f = sr_paragraph_format_default();
   f.align = (SrTextAlign)align;
+  if (align == NSTextAlignmentNatural && SIMAppIsRightToLeft() && (!p || p.baseWritingDirection == NSWritingDirectionNatural)) f.align = SR_ALIGN_RIGHT;
   f.line_spacing = gap;
   if (!p) return f;
   if (p.alignment != NSTextAlignmentNatural) f.align = (SrTextAlign)p.alignment;
@@ -318,6 +319,8 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
       i = NSMaxRange(r);
     }
   }
+  // Natural is the side where the app's language begins.
+  if (p.align == SR_ALIGN_NATURAL && SIMAppIsRightToLeft()) p.align = SR_ALIGN_RIGHT;
   SrTextLayout *l = sr_text_layout_create(t, &p);
   sr_release(t);
   return l;

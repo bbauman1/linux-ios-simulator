@@ -380,7 +380,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 
 #pragma mark Layout
 - (CGRect)simRowRect:(SIMSection *)s row:(NSInteger)r { CGFloat x = self.simSide; return CGRectMake(x, s->rowY[r], self.bounds.size.width - 2 * x, s->height[r]); }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITableView]; }]; }
+- (void)simPlaceUITableView {
   [super layoutSubviews];
   if (self.bounds.size.width <= 0) return;
   if (_width != self.bounds.size.width) {

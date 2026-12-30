@@ -34,6 +34,11 @@
     [stops addObject:@(MAX(0, MIN(x, most)))];
   }
   BOOL paging = b != UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuousGroupLeadingBoundary;
+  if (_simInfo->_flipped) {  // the same stops, counted from the right
+    NSMutableArray *turned = [NSMutableArray new];
+    for (NSNumber *n in stops.reverseObjectEnumerator) [turned addObject:@(most - n.doubleValue)];
+    stops = turned;
+  }
   CGFloat from = paging ? now : t->x, best = stops[0].doubleValue;
   if (paging && fabs(v.x) > 0.2) {  // a flick goes to the next stop
     if (v.x > 0) { best = stops.lastObject.doubleValue; for (NSNumber *n in stops) if (n.doubleValue > now + 0.5) { best = n.doubleValue; break; } }
@@ -321,7 +326,16 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   UICollectionViewLayout *l = _collectionViewLayout;
   [l simPrepare];
   CGSize z = l.collectionViewContentSize;
-  if (!CGSizeEqualToSize(z, self.contentSize)) { self.contentSize = z; [self simStayInside]; }
+  if (!CGSizeEqualToSize(z, self.contentSize)) {
+    CGFloat more = z.width - self.contentSize.width;
+    self.contentSize = z;
+    // Contents that begin on the right grow to the left.
+    if (self.simRTL && l.flipsHorizontallyInOppositeLayoutDirection && z.width > self.bounds.size.width && more != 0) {
+      CGFloat most = z.width - self.bounds.size.width + self.adjustedContentInset.right, was = self.contentOffset.x + more;
+      [self setContentOffset:CGPointMake(more == z.width || was > most ? most : MAX(was, -self.adjustedContentInset.left), self.contentOffset.y)];
+    }
+    [self simStayInside];
+  }
   NSDictionary<NSNumber *, SIMSideways *> *side = l.simSideways;
   for (NSNumber *n in _scrollers.allKeys) if (!side[n]) { [_scrollers[n] removeFromSuperview]; [_scrollers removeObjectForKey:n]; }
   for (NSNumber *n in side) {
@@ -334,7 +348,11 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
     s.simInfo = side[n];
     if (!CGRectEqualToRect(s.frame, side[n]->_frame)) s.frame = side[n]->_frame;
     CGSize c = CGSizeMake(side[n]->_width, side[n]->_frame.size.height);
-    if (!CGSizeEqualToSize(c, s.contentSize)) s.contentSize = c;
+    if (!CGSizeEqualToSize(c, s.contentSize)) {
+      CGFloat left = s.contentSize.width > 0 ? s.contentSize.width - s.bounds.size.width - s.contentOffset.x : 0;  // still to go to the right
+      s.contentSize = c;
+      if (side[n]->_flipped) s.contentOffset = CGPointMake(MAX(0, c.width - s.bounds.size.width - left), 0);
+    }
     s.decelerationRate = side[n]->_behavior == UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous ? UIScrollViewDecelerationRateNormal : UIScrollViewDecelerationRateFast;
   }
 }
