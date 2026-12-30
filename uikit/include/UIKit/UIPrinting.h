@@ -14,7 +14,7 @@ typedef NS_ENUM(NSInteger, UIPrintInfoOutputType) { UIPrintInfoOutputGeneral, UI
 typedef NS_ENUM(NSInteger, UIPrintInfoOrientation) { UIPrintInfoOrientationPortrait, UIPrintInfoOrientationLandscape };
 typedef NS_ENUM(NSInteger, UIPrintInfoDuplex) { UIPrintInfoDuplexNone, UIPrintInfoDuplexLongEdge, UIPrintInfoDuplexShortEdge };
 @interface UIPrintInfo : NSObject <NSCopying>
-+ (UIPrintInfo *)printInfo;
++ (UIPrintInfo *)printInfo NS_SWIFT_NAME(printInfo());
 + (UIPrintInfo *)printInfoWithDictionary:(nullable NSDictionary *)dictionary;
 @property(nonatomic, readonly) NSDictionary *dictionaryRepresentation;
 @property(nonatomic, copy) NSString *jobName;
@@ -99,7 +99,7 @@ typedef void (^UIPrintInteractionCompletionHandler)(UIPrintInteractionController
 /// Printing isn't available, and showing the panel returns NO.
 @interface UIPrintInteractionController : NSObject
 @property(class, nonatomic, readonly, getter=isPrintingAvailable) BOOL printingAvailable;
-@property(class, nonatomic, readonly) UIPrintInteractionController *sharedPrintController;
+@property(class, nonatomic, readonly) UIPrintInteractionController *sharedPrintController NS_SWIFT_NAME(shared);
 + (BOOL)canPrintURL:(NSURL *)url;
 + (BOOL)canPrintData:(NSData *)data;
 @property(nullable, nonatomic, weak) id<UIPrintInteractionControllerDelegate> delegate;

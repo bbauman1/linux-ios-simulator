@@ -114,6 +114,7 @@ import _SwiftUI_UIKit
     self.decider = decider
     watcher = Watcher(self)
     view.navigationDelegate = watcher
+    view._refused = { [weak self] navigation, error in MainActor.assumeIsolated { self?.fail(navigation, error) } }
     // Each of them only tells when the page's value is another one.
     tokens = [
       view.observe(\.title) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } }, view.observe(\.url) { [weak self] _, _ in MainActor.assumeIsolated { self?.look() } },

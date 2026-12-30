@@ -81,6 +81,15 @@ extension View {
     func accessible(_ change: @escaping (inout AccessibilityProperties) -> Void) -> some View {
         effect { var properties = $0.accessibility ?? .init(); change(&properties); $0.accessibility = properties }
     }
+    /// Names a control by its title when that isn't drawn.
+    @ViewBuilder nonisolated func accessibilityTitle(_ title: Text?) -> some View {
+        if let title {
+            modifyItems { base, id, env in
+                let string = title.resolve(in: env).string
+                return EffectItem(base, id: id, env: env) { $0.accessibility = AccessibilityProperties(title: string) }
+            }
+        } else { self }
+    }
     /// For UI tests, which look for bars, rows and alerts by their type.
     @ViewBuilder func testContainer(_ type: String, identifier: Text? = nil, label: Text? = nil) -> some View {
         if AccessibilityElement.isTested {
