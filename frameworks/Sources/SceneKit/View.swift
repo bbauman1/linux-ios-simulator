@@ -26,7 +26,7 @@ extension SCNSceneRendererDelegate {
 }
 
 public protocol SCNSceneRenderer: NSObjectProtocol {
-  var scene: SCNScene? { get set }
+  var scene: SCNScene! { get set }
   var sceneTime: TimeInterval { get set }
   var pointOfView: SCNNode? { get set }
   var delegate: (any SCNSceneRendererDelegate)? { get set }
@@ -106,7 +106,7 @@ public final class _SCNCore: NSObject {
 open class SCNRenderer: NSObject, SCNSceneRenderer {
   public let _core = _SCNCore(), device: Any?
   public init(device: Any?, options: [AnyHashable: Any]? = nil) { self.device = device; super.init(); _core.owner = self; _core.size = CGSize(width: 1, height: 1) }
-  open var scene: SCNScene? { get { _core.scene } set { _core.scene = newValue } }
+  open var scene: SCNScene! { get { _core.scene } set { _core.scene = newValue } }
   open var pointOfView: SCNNode? { get { _core.pointOfView } set { _core.eye = newValue } }
   open var sceneTime: TimeInterval { get { _core.time } set { _core.time = newValue } }
   open weak var delegate: (any SCNSceneRendererDelegate)?
