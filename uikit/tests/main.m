@@ -3639,6 +3639,21 @@ static void TestCollectionMembers(NSString *dir) {
 @implementation NamedThing
 @end
 extern void SIMReadTimeZone(void);
+// A quick swipe on a row inside a scrolling page: both pans wait for the same press to fail, and the row's wins.
+static void TestInnerPanGoesFirst(void) {
+  for (int i = 0; i < 12; i++) {
+    UIView *root = FreshRoot(), *row = [[UIView alloc] initWithFrame:CGRectMake(0, 300, 400, 100)];
+    [root addSubview:row];
+    UILongPressGestureRecognizer *press = [[UILongPressGestureRecognizer alloc] initWithTarget:nil action:NULL];
+    UIPanGestureRecognizer *a = [[UIPanGestureRecognizer alloc] initWithTarget:nil action:NULL], *b = [[UIPanGestureRecognizer alloc] initWithTarget:nil action:NULL], *page = i % 2 ? a : b, *mine = i % 2 ? b : a;
+    for (UIGestureRecognizer *g in i % 4 < 2 ? @[ page, mine ] : @[ mine, page ]) [g requireGestureRecognizerToFail:press];
+    [root addGestureRecognizer:page]; [root addGestureRecognizer:press]; [row addGestureRecognizer:mine];
+    SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(300, 350)); SIMHostAdvance(0.02);
+    SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(270, 350)); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(240, 350));
+    CHECK(mine.state == UIGestureRecognizerStateChanged && page.state != UIGestureRecognizerStateChanged, "%d: %d %d", i, (int)mine.state, (int)page.state);
+    SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(240, 350)); SIMHostAdvance(0.02);
+  }
+}
 static void TestLooseCoordinateSpaces(void) {
   UIView *top = [[UIView alloc] initWithFrame:CGRectMake(5, 5, 100, 100)], *mid = [[UIView alloc] initWithFrame:CGRectMake(16, 8, 60, 60)], *low = [[UIView alloc] initWithFrame:CGRectMake(1, 2, 10, 10)];
   [top addSubview:mid]; [mid addSubview:low];
@@ -6736,6 +6751,7 @@ int main(int argc, char **argv) {
     TestTimeZone();
     TestMovedCaret();
     TestLooseCoordinateSpaces();
+    TestInnerPanGoesFirst();
     TestDrawingState();
     TestSeparators(dir);
     TestDocuments();
