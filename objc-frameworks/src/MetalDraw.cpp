@@ -864,33 +864,38 @@ void tm_draw(const TMDraw *d, const uint32_t *indices, uint32_t start, uint32_t 
     if (n > 1u << 24) return;
   }
   size = (size + 15) & ~15u;
+  // Small shapes many times over, such as particles, are collected, so that all cores draw them.
+  const uint32_t together = Min(instances, Max(4096u / n, 1u));
   uint8_t *results = nullptr;
-  if (posix_memalign((void **)&results, 64, (size_t)size * n)) return;
+  if (!together || posix_memalign((void **)&results, 64, (size_t)size * n * together)) return;
   Assembler all(*d);
-  for (uint32_t instance = 0; instance < instances; instance++) {
-    const uint32_t piece = 256;
-    Parallel(n > 1024 ? (n + piece - 1) / piece : 1, [&](uint32_t k) {
-      uint32_t a = n > 1024 ? k * piece : 0, b = n > 1024 ? Min(n, a + piece) : n;
+  for (uint32_t begun = 0; begun < instances; begun += together) {
+    const uint32_t copies = Min(together, instances - begun), piece = 256, total = n * copies;
+    Parallel(total > 1024 ? (total + piece - 1) / piece : 1, [&](uint32_t k) {
+      uint32_t a = total > 1024 ? k * piece : 0, b = total > 1024 ? Min(total, a + piece) : total;
       TMArguments given = *d->vertexArguments;
       given.vertexBase = d->vertexStart, given.instanceBase = d->instanceStart;
       float set[TMBuffers][4];
       for (uint32_t i = a; i < b; i++) {
-        Attributes(d, given, first + i, instance, set);
-        d->vertex->vertex(&given, first + i, d->instanceStart + instance, results + (size_t)size * i);
+        const uint32_t instance = begun + i / n, vertex = first + i % n;
+        Attributes(d, given, vertex, instance, set);
+        d->vertex->vertex(&given, vertex, d->instanceStart + instance, results + (size_t)size * i);
       }
     });
     if (d->vertex->position < 0) continue;  // it only writes to buffers
-    auto v = [&](uint32_t i) { return results + (size_t)size * (indices ? indices[i] - first : i); };
-    switch (d->primitive) {
-      case 0: for (uint32_t i = 0; i < count; i++) all.point(v(i), i); break;
-      case 1: for (uint32_t i = 0; i + 1 < count; i += 2) all.line(v(i), v(i + 1), i / 2); break;
-      case 2: for (uint32_t i = 0; i + 1 < count; i++) all.line(v(i), v(i + 1), i); break;
-      case 3: for (uint32_t i = 0; i + 2 < count; i += 3) all.triangle(v(i), v(i + 1), v(i + 2), i / 3); break;
-      default:
-        for (uint32_t i = 0, k = 0; i + 2 < count; i++) {
-          if (indices && indices[i + 2] == UINT32_MAX) { i += 2, k = 0; continue; }  // starts a new strip
-          if (k++ & 1) all.triangle(v(i), v(i + 2), v(i + 1), i); else all.triangle(v(i), v(i + 1), v(i + 2), i);
-        }
+    for (uint32_t copy = 0; copy < copies; copy++) {
+      auto v = [&](uint32_t i) { return results + (size_t)size * ((size_t)n * copy + (indices ? indices[i] - first : i)); };
+      switch (d->primitive) {
+        case 0: for (uint32_t i = 0; i < count; i++) all.point(v(i), i); break;
+        case 1: for (uint32_t i = 0; i + 1 < count; i += 2) all.line(v(i), v(i + 1), i / 2); break;
+        case 2: for (uint32_t i = 0; i + 1 < count; i++) all.line(v(i), v(i + 1), i); break;
+        case 3: for (uint32_t i = 0; i + 2 < count; i += 3) all.triangle(v(i), v(i + 1), v(i + 2), i / 3); break;
+        default:
+          for (uint32_t i = 0, k = 0; i + 2 < count; i++) {
+            if (indices && indices[i + 2] == UINT32_MAX) { i += 2, k = 0; continue; }  // starts a new strip
+            if (k++ & 1) all.triangle(v(i), v(i + 2), v(i + 1), i); else all.triangle(v(i), v(i + 1), v(i + 2), i);
+          }
+      }
     }
     all.flush();
   }
@@ -962,6 +967,25 @@ void tm_resolve(const TMTexture *planes, uint32_t samples, const TMTexture *out,
       float4 c = 0;
       for (uint32_t s = 0; s < samples; s++) c += metal::tm_load(planes[s].bytes[0] + y * planes[s].stride[0], planes[s].format, x);
       metal::tm_store(out->bytes[l] + y * out->stride[l], out->format, x, c / (float)samples);
+    }
+  });
+}
+template <class T> static void Fill(uint8_t *to, T v, uint32_t n) { for (uint32_t x = 0; x < n; x++) ((T *)to)[x] = v; }
+void tm_clear_depth(const TMDraw *d, const double *depth, const uint8_t *stencil) {
+  const uint32_t layers = Max(d->layers, 1u), bands = (d->height + 63) / 64;
+  Parallel(d->samples * layers * bands, [&](uint32_t part) {
+    const uint32_t s = part % d->samples, l = part / d->samples % layers, first = part / d->samples / layers * 64;
+    for (uint32_t y = first; y < Min(first + 64, d->height); y++) {
+      if (depth && d->depth[s]) {
+        uint8_t *p = d->depth[s] + l * d->depthSlice + y * d->depthStride;
+        if (d->depthPixel == 2) Fill(p, (uint16_t)(*depth * 65535 + .5), d->width);
+        else if (d->depthPixel == 4) Fill(p, (float)*depth, d->width);
+        else for (uint32_t x = 0; x < d->width; x++, p += d->depthPixel) *(float *)p = (float)*depth;
+      }
+      if (stencil && d->stencil[s]) {
+        uint8_t *p = d->stencil[s] + l * d->stencilSlice + y * d->stencilStride + d->stencilAt;
+        for (uint32_t x = 0; x < d->width; x++, p += d->stencilPixel) *p = *stencil;
+      }
     }
   });
 }

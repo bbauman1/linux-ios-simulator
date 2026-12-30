@@ -150,6 +150,8 @@ static NSString *const Soft = @"\
 #include <metal_stdlib>\n\
 using namespace metal;\n\
 struct S { float4 position [[position]]; float2 uv; };\n\
+vertex S many(uint id [[vertex_id]], uint i [[instance_id]]) { S v; v.position = float4((float2(id & 1, id >> 1) + float2(i * 37 % 100, i * 61 % 90)) * 0.02 - 1, (i * 7 % 11) / 11.0, 1); v.uv = float2(i % 5, i % 3) * 0.2; return v; }\n\
+fragment float4 tinted(S in [[stage_in]]) { return float4(in.uv, 0.3, 0.5) * 0.5; }\n\
 vertex S whole(uint id [[vertex_id]], constant float &tilt [[buffer(0)]]) { float2 c = float2(id & 1, id >> 1) * 2 - 1; c.x += c.y * tilt; S v; v.position = float4(c, 0, 1); v.uv = c; return v; }\n\
 fragment float4 cloud(S in [[stage_in]]) { float2 p = in.uv * 3; for (int i = 1; i < 5; i++) p += 0.6 / i * sin(p.yx * i + float2(1, 2)); return float4(0.5 + 0.5 * sin(p.xyx + float3(0, 1, 2)), 1); }\n\
 fragment float4 edges(S in [[stage_in]]) { float2 p = in.uv; return float4(p * 0.4 + 0.5, length(p) < 0.5 ? 1.0 : 0.0, 1); }\n\
@@ -594,6 +596,35 @@ int main(void) {
       if (bad || missed) printf("soft %d: %d wrong, %d missed\n", k, bad, missed), wrong++;
     }
     CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // Many small see-through shapes with depth: all in one draw, and one by one
+    id<MTLLibrary> soft = [device newLibraryWithSource:Soft options:nil error:NULL];
+    enum { W = 320, H = 300, Count = 5000 };
+    static uint8_t px[2][W * H * 4];
+    MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+    d.vertexFunction = [soft newFunctionWithName:@"many"], d.fragmentFunction = [soft newFunctionWithName:@"tinted"];
+    d.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm, d.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+    d.colorAttachments[0].blendingEnabled = YES, d.colorAttachments[0].destinationRGBBlendFactor = d.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+    id<MTLRenderPipelineState> state = [device newRenderPipelineStateWithDescriptor:d error:NULL];
+    MTLDepthStencilDescriptor *nearer = [MTLDepthStencilDescriptor new];
+    nearer.depthCompareFunction = MTLCompareFunctionLessEqual, nearer.depthWriteEnabled = YES;
+    for (int each = 0; each < 2; each++) {
+      id<MTLTexture> out = Target(MTLPixelFormatRGBA8Unorm, W, H, 1);
+      MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
+      pass.colorAttachments[0].texture = out, pass.colorAttachments[0].loadAction = MTLLoadActionClear, pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+      pass.depthAttachment.texture = Target(MTLPixelFormatDepth32Float, W, H, 1), pass.depthAttachment.loadAction = MTLLoadActionClear, pass.depthAttachment.clearDepth = .8;
+      id<MTLCommandBuffer> b = [queue commandBuffer];
+      id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:pass];
+      [e setRenderPipelineState:state]; [e setDepthStencilState:[device newDepthStencilStateWithDescriptor:nearer]];
+      for (int i = 0; i < (each ? Count : 1); i++) [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:each ? 1 : Count baseInstance:i];
+      [e endEncoding]; [b commit]; [b waitUntilCompleted];
+      [out getBytes:px[each] bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+    }
+    int drawn = 0;
+    for (int i = 0; i < W * H; i++) drawn += px[0][i * 4 + 3] != 0;
+    CHECK(!memcmp(px[0], px[1], sizeof px[0]));
+    CHECK(drawn > W * H / 2);
   }
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;
