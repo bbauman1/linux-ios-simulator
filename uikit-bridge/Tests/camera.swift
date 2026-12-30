@@ -157,7 +157,18 @@ import UIKit
         // The other camera shows itself mirrored in the preview; then all is quiet
         session.beginConfiguration(); session.removeInput(input); session.addInput(try! AVCaptureDeviceInput(device: front)); session.commitConfiguration()
         check(video.connection(with: .video) != nil, "the outputs go on")
+        func decoders() -> Int {  // ffmpeg processes that this one has started
+            let all = (try? FileManager.default.contentsOfDirectory(atPath: "/proc")) ?? []
+            return all.filter { id in
+                guard Int(id) != nil, let s = try? String(contentsOfFile: "/proc/\(id)/stat", encoding: .utf8), let end = s.lastIndex(of: ")") else { return false }
+                let rest = s[end...].split(separator: " "); return s.contains("(ffmpeg)") && rest[1] != "Z" && rest[2] == "\(ProcessInfo.processInfo.processIdentifier)"
+            }.count
+        }
+        wait { decoders() > 1 }; let busy = decoders()
+        session.removeOutput(video); wait(3) { decoders() < busy }; check(decoders() < busy, "an output that is taken out ends its decoder: \(decoders()) of \(busy)")
+        session.addOutput(video); wait(5) { decoders() == busy }
         session.stopRunning(); RunLoop.main.run(until: Date() + 0.3)
+        wait(3) { decoders() == 0 }; check(decoders() == 0, "no decoder is left: \(decoders())")
         let end = eyes.frames; RunLoop.main.run(until: Date() + 0.5); check(eyes.frames == end, "stopped")
         session.outputs.forEach(session.removeOutput); check(video.connection(with: .video) == nil, "no connection left")
         print(failed == 0 ? "camera: all passed" : "camera: \(failed) FAILED")
