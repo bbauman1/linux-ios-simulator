@@ -2251,6 +2251,7 @@ static void TestMissedMembers(void) {
   CHECK([told.lastObject isEqual:UIWindowDidBecomeHiddenNotification] && [told containsObject:UIWindowDidResignKeyNotification], "windows tell at the end: %s", told.description.UTF8String);
   for (id x in tokens) [NSNotificationCenter.defaultCenter removeObserver:x];
 }
+static BOOL AtAbout(CGFloat a, CGFloat b) { return fabs(a - b) < 0.1; }
 static void TestSubtitles(NSString *dir) {
   UIWindow *before = UIApplication.sharedApplication.keyWindow;
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
@@ -2267,12 +2268,15 @@ static void TestSubtitles(NSString *dir) {
   nav.navigationBar.accessibilityIdentifier = @"bar";  // it answers to the title otherwise
   CGRect a = FrameOf(@"Trips"), b = FrameOf(@"3 this week");
   CHECK(!CGRectIsNull(b) && nav.navigationBar.frame.size.height == plain && fabs(CGRectGetMidX(a) - CGRectGetMidX(b)) < 1 && fabs(CGRectGetMaxY(a) - CGRectGetMinY(b)) < 1, "small title and subtitle: %g %g", CGRectGetMaxY(a), CGRectGetMinY(b));
+  // As Apple's on iOS 27.2, between the tops, the page's start and the heights of the lines
+  CHECK(SIMSystemVersion() < 27 || (fabs(a.size.height - 18.33) < 0.4 && fabs(b.size.height - 14.67) < 0.4 && fabs((CGRectGetMinY(a) + CGRectGetMaxY(b)) / 2 - 84) < 0.4), "%g %g, middle %g", a.size.height, b.size.height, (CGRectGetMinY(a) + CGRectGetMaxY(b)) / 2);
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"subtitle-small.png"]);
   nav.navigationBar.prefersLargeTitles = YES;
   page.navigationItem.largeTitle = @"All trips"; page.navigationItem.largeSubtitle = @"In the whole year";
   SIMHostAdvance(0.1); SIMHostAdvance(0.1);
   a = FrameOf(@"All trips"); b = FrameOf(@"In the whole year");
   CHECK(!CGRectIsNull(b) && a.origin.x == b.origin.x && page.view.safeAreaInsets.top > first + 60 && CGRectGetMaxY(b) <= page.view.safeAreaInsets.top, "large title and subtitle: %g, page from %g", CGRectGetMaxY(b), page.view.safeAreaInsets.top);
+  CHECK(SIMSystemVersion() < 27 || (AtAbout(b.origin.y - a.origin.y, 38.33) && AtAbout(a.origin.y, 122.67) && AtAbout(page.view.safeAreaInsets.top, 116 + 71.33)), "%g %g, page %g", a.origin.y, b.origin.y, page.view.safeAreaInsets.top);
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"subtitle-large.png"]);
   w.hidden = YES;
   [before makeKeyWindow];
@@ -3063,6 +3067,14 @@ static void TestFirstLayout(void) {
   [bar layoutIfNeeded];
   bar.frame = CGRectMake(0, 0, 393, 44); [bar layoutIfNeeded];
   CHECK(wide > 50 && s.bounds.size.width == wide);
+  // Long content of a scroll view that leaves the insets to the app isn't inset by all that lies past the edge.
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIScrollView *all = [[UIScrollView alloc] initWithFrame:w.bounds];
+  all.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  UIView *tall = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w.bounds.size.width, 6000)];
+  w.hidden = NO; [w addSubview:all]; [all addSubview:tall]; [w layoutIfNeeded];
+  CHECK(tall.safeAreaInsets.bottom <= w.safeAreaInsets.bottom && tall.safeAreaInsets.top == w.safeAreaInsets.top);
+  w.hidden = YES;
   s.bounds = CGRectMake(0, 0, 90, 31); [bar setNeedsLayout]; [bar layoutIfNeeded];
   for (UIView *v in bar.subviews) { [v setNeedsLayout]; [v layoutIfNeeded]; }
   CHECK(s.bounds.size.width == 90);
@@ -9200,7 +9212,7 @@ static void TestNewToolbar(NSString *dir) {
   SIMHostAdvance(0.5);
   CGRect field = [find.searchBar convertRect:find.searchBar.bounds toView:nil], title = [FindLabel(n.navigationBar, @"Unread") convertRect:FindLabel(n.navigationBar, @"Unread").bounds toView:nil], under = place(@"12 articles");
   CHECK(CGRectEqualToRect(field, CGRectMake(88, 798, 226, 48)) && place(@"Like").origin.x == 326, "%@ %@", NSStringFromCGRect(field), NSStringFromCGRect(place(@"Like")));
-  CHECK(CGRectGetMinY(under) == CGRectGetMaxY(title) && fabs(CGRectGetMidX(under) - CGRectGetMidX(title)) < 0.5 && fabs((title.origin.y + CGRectGetMaxY(under)) / 2 - 84) < 1, "%@ %@", NSStringFromCGRect(title), NSStringFromCGRect(under));
+  CHECK(fabs(CGRectGetMinY(under) - CGRectGetMaxY(title)) < 0.01 && fabs(CGRectGetMidX(under) - CGRectGetMidX(title)) < 0.5 && fabs((title.origin.y + CGRectGetMaxY(under)) / 2 - 84) < 1, "%@ %@", NSStringFromCGRect(title), NSStringFromCGRect(under));
   WriteOutput(dir, @"toolbar-glass-search");
   SIMHostSetHardwareKeyboard(NO);
   find.active = YES; SIMHostAdvance(1);
@@ -9731,7 +9743,6 @@ static void TestLayerContents(void) {
 }
 - (void)updateSearchResultsForSearchController:(UISearchController *)s {}
 @end
-static BOOL AtAbout(CGFloat a, CGFloat b) { return fabs(a - b) < 0.1; }
 static void TestSideways(NSString *dir) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 852, 393)];
   for (int grouped = 0; grouped < 2; grouped++) {

@@ -147,17 +147,20 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (UIEdgeInsets)simSafeAreaAt:(CGRect)f in:(CGRect)b with:(UIEdgeInsets)s {
   UIView *p = _superview;
   if (p) {
+    UIEdgeInsets most = UIEdgeInsetsMake(CGFLOAT_MAX, CGFLOAT_MAX, CGFLOAT_MAX, CGFLOAT_MAX);
     if ([p isKindOfClass:[UIScrollView class]]) {  // what a scroll view already keeps clear by insetting its content
       UIEdgeInsets all = ((UIScrollView *)p).adjustedContentInset, own = ((UIScrollView *)p).contentInset;
       s.left -= all.left - own.left; s.right -= all.right - own.right;
       // Before the first layout its content has no height yet, so the inset for the bars is still to come.
       if (((UIScrollView *)p).contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) { s.top -= all.top - own.top; s.bottom -= all.bottom - own.bottom; }
       else s.top = s.bottom = 0;
+      most = s;  // content that goes on far past an edge doesn't get all of that as an inset, or its margins would make it longer still
     }
     if (s.top > 0) s.top = MAX(0, s.top - (CGRectGetMinY(f) - CGRectGetMinY(b)));
     if (s.left > 0) s.left = MAX(0, s.left - (CGRectGetMinX(f) - CGRectGetMinX(b)));
     if (s.bottom > 0) s.bottom = MAX(0, s.bottom - (CGRectGetMaxY(b) - CGRectGetMaxY(f)));
     if (s.right > 0) s.right = MAX(0, s.right - (CGRectGetMaxX(b) - CGRectGetMaxX(f)));
+    s = UIEdgeInsetsMake(MIN(s.top, most.top), MIN(s.left, most.left), MIN(s.bottom, most.bottom), MIN(s.right, most.right));
   }
   UIEdgeInsets a = self.simViewController.additionalSafeAreaInsets, c = _simBarInsets;
   return UIEdgeInsetsMake(s.top + a.top + c.top, s.left + a.left + c.left, s.bottom + a.bottom + c.bottom, s.right + a.right + c.right);

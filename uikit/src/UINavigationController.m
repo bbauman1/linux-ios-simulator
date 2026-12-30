@@ -520,6 +520,7 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
 // The parts that belong to one navigation item; a push cross-fades two of them.
 @interface _UINavigationBarContentView : UIView
 @end
+static const CGFloat kLargeSubDrop = 115 / 3.0;
 static CGSize SubSize(UIView *v, CGFloat room) {
   CGSize s = [v isKindOfClass:[UILabel class]] ? v.intrinsicContentSize : v.bounds.size;
   if (CGSizeEqualToSize(s, CGSizeZero)) s = [v sizeThatFits:CGSizeMake(room, 44)];
@@ -535,6 +536,7 @@ static CGSize TitleViewSize(UIView *v) {
   @package
   UILabel *_title, *_large;
   UIView *_sub, *_largeSub;  // the small text under each
+  BOOL _ownSub, _ownLargeSub;  // the app's views, which keep their looks
   UIView *_largeClip, *_titleView;
   _UINavigationBarTitleControl *_opener;
   UITextField *_rename;
@@ -617,7 +619,12 @@ static CGSize TitleViewSize(UIView *v) {
   CGSize g = _large.intrinsicContentSize;
   CGSize gu = _largeSub ? SubSize(_largeSub, w - 2 * m) : CGSizeZero;
   _large.frame = CGRectMake(m, shown - LargeBottom() - g.height - gu.height, MIN(g.width, w - 2 * m), g.height);
-  _largeSub.frame = CGRectMake(m, CGRectGetMaxY(_large.frame), gu.width, gu.height);
+  if (_largeSub) {
+    // Measured on iOS 27.2 in SwiftUI: 38.33 points from one top to the other. An app's own view is in the middle and has less room under it.
+    CGFloat y = shown - (_ownLargeSub ? 8 : 13) - gu.height;
+    _largeSub.frame = CGRectMake(_ownLargeSub ? PxRound((w - gu.width) / 2) : m, y, gu.width, gu.height);
+    CGRect f = _large.frame; f.origin.y = y - kLargeSubDrop; _large.frame = f;
+  }
   if (_opener) {
     // On the title that shows.
     if (_large && _title.alpha == 0) {
@@ -794,11 +801,11 @@ static void FitCustomView(UIView *v) {
     l.font = new[NSFontAttributeName] ?: old[NSFontAttributeName] ?: font;
     l.textColor = new[NSForegroundColorAttributeName] ?: old[NSForegroundColorAttributeName] ?: plain;
   };
-  if (_content->_title) style(_content->_title, _titleTextAttributes, a.titleTextAttributes, [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]);
+  if (_content->_title) style(_content->_title, _titleTextAttributes, a.titleTextAttributes, [UIFont systemFontOfSize:_content->_sub && Glass() ? 15 : 17 weight:UIFontWeightSemibold]);
   if (_content->_large) style(_content->_large, _largeTitleTextAttributes, a.largeTitleTextAttributes, LargeFont());
   plain = _barStyle != UIBarStyleDefault ? [UIColor colorWithWhite:1 alpha:0.6] : UIColor.secondaryLabelColor;
-  if ([_content->_sub isKindOfClass:[UILabel class]]) style((UILabel *)_content->_sub, nil, a.subtitleTextAttributes, [UIFont systemFontOfSize:12]);
-  if ([_content->_largeSub isKindOfClass:[UILabel class]]) style((UILabel *)_content->_largeSub, nil, a.largeSubtitleTextAttributes, [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline]);
+  if (_content->_sub && !_content->_ownSub) style((UILabel *)_content->_sub, nil, a.subtitleTextAttributes, [UIFont systemFontOfSize:12]);
+  if (_content->_largeSub && !_content->_ownLargeSub) style((UILabel *)_content->_largeSub, nil, a.largeSubtitleTextAttributes, [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleCaption2].pointSize weight:UIFontWeightMedium]);
   for (UIView *v in [_content->_lefts ?: @[] arrayByAddingObjectsFromArray:_content->_rights ?: @[]]) if ([v isKindOfClass:[_UIButtonBarButton class]]) [(_UIButtonBarButton *)v simStateChanged];
 }
 - (void)setSimShowsBackground:(BOOL)s { if (s != _simShowsBackground) { _simShowsBackground = s; [self simBackground]; if (SIMBarLook(self, self.topItem, YES) || SIMBarLook(self, self.topItem, NO)) [self simStyleTitles]; } }
@@ -853,7 +860,7 @@ static void FitCustomView(UIView *v) {
 - (CGFloat)simMargin { return [objc_getAssociatedObject(self, @selector(simMargin)) doubleValue]; }
 - (void)setSimMargin:(CGFloat)m { if (m == self.simMargin) return; objc_setAssociatedObject(self, @selector(simMargin), @(m), OBJC_ASSOCIATION_RETAIN_NONATOMIC); _content->_margin = m; [_content setNeedsLayout]; }
 // What the text under the large title adds to the bar.
-- (CGFloat)simLargeSub { UIView *v = [self simWantsLarge] ? _content->_largeSub : nil; return v ? SubSize(v, self.bounds.size.width).height : 0; }
+- (CGFloat)simLargeSub { UIView *v = [self simWantsLarge] ? _content->_largeSub : nil; return v ? SubSize(v, self.bounds.size.width).height + 58 - LargeHeight() : 0; }
 - (void)simReload { [self simShow:_items direction:0 animated:NO]; [_simOwner.viewIfLoaded setNeedsLayout]; }
 
 - (UIView *)simViewFor:(UIBarButtonItem *)b {
@@ -926,6 +933,7 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
     if (top.attributedTitle) c->_title.attributedText = top.attributedTitle; else c->_title.text = top.title;
     [c addSubview:c->_title];
     c->_sub = Sub(top.subtitleView, top.attributedSubtitle, top.subtitle);
+    c->_ownSub = top.subtitleView != nil;
     if (c->_sub) [c addSubview:c->_sub];
   } else [c addSubview:top.titleView];
   if ([self simWantsLarge]) {
@@ -935,6 +943,7 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
     c->_large.text = top.largeTitle ?: top.title ?: top.attributedTitle.string;
     [c->_largeClip addSubview:c->_large];
     c->_largeSub = Sub(top.largeSubtitleView, top.largeAttributedSubtitle ?: (top.largeSubtitle ? nil : top.attributedSubtitle), top.largeSubtitle ?: top.subtitle);
+    c->_ownLargeSub = top.largeSubtitleView != nil;
     if (c->_largeSub) [c->_largeClip addSubview:c->_largeSub];
     [c addSubview:c->_largeClip];
   }
