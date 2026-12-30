@@ -365,6 +365,10 @@ struct DataModel {
 }
 
 extension ToolSteps {
+    public static func mappingModel(_ path: String, moduleName: String, output: String) throws {
+        try Files.writeIfChanged(JSONSerialization.data(withJSONObject: MappingModel(path, moduleName: moduleName).compiled, options: .sortedKeys), to: output)
+    }
+
     /// Writes `Model.momd`, or `Model.mom` for a model without versions.
     public static func dataModel(_ path: String, moduleName: String, output: String, stamp: String) throws {
         let versions = try DataModel.versions(path)
