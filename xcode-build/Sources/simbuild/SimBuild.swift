@@ -394,11 +394,12 @@ struct Tool: ParsableCommand {
         @Option var sources: String
         @Option var folder: String
         @Option var overlay: String
+        @Option var outputMap = ""
         @Flag var keepConditions = false
         @Option var module = ""
         @Argument(parsing: .postTerminator) var rewriter: [String] = []
         func run() throws {
-            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, keepConditions: keepConditions,
+            try ToolSteps.prepareSources(list: sources, folder: folder, overlay: overlay, outputMap: outputMap, keepConditions: keepConditions,
                                          module: module, rewriter: rewriter)
         }
     }

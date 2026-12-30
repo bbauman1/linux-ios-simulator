@@ -111,7 +111,7 @@ SR_API void sr_path_visit(const SrPath *, SrPathVisitor, void *user);
 // ----------------------------------------------------------------- images
 // RGBA, 8 bits per channel. `scale` is pixels per point.
 SR_API SrImage *sr_image_create_rgba(const void *pixels, int32_t width, int32_t height, int64_t bytes_per_row, bool premultiplied, double scale);
-SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP; pixels as stored
+SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP, HEIC, AVIF; pixels as stored
 // The Exif orientation of encoded data, 1 (upright) to 8. 0 if it is not an image.
 SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
@@ -128,10 +128,10 @@ SR_API bool sr_image_encode(const SrImage *, double jpeg_quality, SrDataWriter w
 // Turns pixels that are stored in one of Exif's orientations (1 to 8) upright.
 SR_API SrImage *sr_image_copy_upright(const SrImage *, int32_t orientation);
 
-// An image file that may have several frames: PNG (first frame only), JPEG, WebP or GIF. Reads as much as there is of a file
+// An image file that may have several frames: PNG and HEIC (first frame only), JPEG, WebP, AVIF or GIF. Reads as much as there is of a file
 // that is still loading; NULL until the size is known. Frames are complete pictures, with earlier frames already drawn under them.
 typedef struct SrImageFile SrImageFile;
-typedef enum { SR_IMAGE_UNKNOWN = 0, SR_IMAGE_PNG, SR_IMAGE_JPEG, SR_IMAGE_WEBP, SR_IMAGE_GIF } SrImageFormat;
+typedef enum { SR_IMAGE_UNKNOWN = 0, SR_IMAGE_PNG, SR_IMAGE_JPEG, SR_IMAGE_WEBP, SR_IMAGE_GIF, SR_IMAGE_HEIC, SR_IMAGE_AVIF } SrImageFormat;
 SR_API SrImageFile *sr_image_file_open(const void *data, size_t length);  // copies the data; free with sr_release
 SR_API SrImageFormat sr_image_file_format(const SrImageFile *);
 SR_API bool sr_image_file_is_complete(const SrImageFile *);

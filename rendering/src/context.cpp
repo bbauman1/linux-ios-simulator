@@ -1,5 +1,6 @@
 // Images and drawing contexts.
 #include "internal.h"
+#include "heif.h"
 #include "glass.h"
 
 #include "include/core/SkBBHFactory.h"
@@ -58,6 +59,12 @@ std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     return SkCodec::MakeFromData(SkData::MakeWithCopy(data, length), decoders);
 }
 SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) {
+    if (HeifFile::is_heif(data, length)) {
+        SrImageFile *f = sr_image_file_open(data, length);
+        SrImage *i = f ? sr_image_file_copy_frame(f, 0, 0) : nullptr, *out = sr_image_copy_with_scale(i, scale);
+        sr_release(i), sr_release(f);
+        return out;
+    }
     auto codec = open_codec(data, length);
     if (!codec) return nullptr;
     // Decode now, so that errors show here and drawing is cheap.
@@ -70,6 +77,7 @@ SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) 
     return wrap_image(b.asImage(), scale);
 }
 int32_t sr_image_encoded_orientation(const void *data, size_t length) {
+    if (auto f = HeifFile::open(data, length)) return f->orientation;
     auto codec = open_codec(data, length);
     return codec ? (int32_t)codec->getOrigin() : 0;
 }
