@@ -218,9 +218,5 @@ NS_ASSUME_NONNULL_BEGIN
 @interface NSObject (AppleDebugDescription)
 @property(readonly, copy) NSString *debugDescription;
 @end
-typedef NSString *NSFileAttributeKey;
-typedef NSString *NSFileProtectionType;
-FOUNDATION_EXPORT NSFileAttributeKey const NSFileProtectionKey;
-FOUNDATION_EXPORT NSFileProtectionType const NSFileProtectionNone, NSFileProtectionComplete, NSFileProtectionCompleteUnlessOpen, NSFileProtectionCompleteUntilFirstUserAuthentication;
 NS_ASSUME_NONNULL_END
 #endif

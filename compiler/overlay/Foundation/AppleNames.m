@@ -104,7 +104,3 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 - (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex { return NO; }
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
 @end
-NSFileAttributeKey const NSFileProtectionKey = @"NSFileProtectionKey";
-NSFileProtectionType const NSFileProtectionNone = @"NSFileProtectionNone", NSFileProtectionComplete = @"NSFileProtectionComplete";
-NSFileProtectionType const NSFileProtectionCompleteUnlessOpen = @"NSFileProtectionCompleteUnlessOpen";
-NSFileProtectionType const NSFileProtectionCompleteUntilFirstUserAuthentication = @"NSFileProtectionCompleteUntilFirstUserAuthentication";
