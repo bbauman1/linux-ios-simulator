@@ -516,9 +516,9 @@ static double N(NSArray *a, NSUInteger i) { return i < a.count ? [a[i] doubleVal
     // Outwards from the source: its parents, whoever presented it, and what those hold.
     for (UIViewController *c = source; c;) {
       c = c.parentViewController ?: c.presentingViewController;
-      UIViewController *found = [c respondsToSelector:action] ? c : nil;
+      UIViewController *found = [c canPerformUnwindSegueAction:action fromViewController:source sender:sender] ? c : nil;
       for (UIViewController *child in c.childViewControllers.reverseObjectEnumerator)
-        if (!found && child != source && [child respondsToSelector:action]) found = child;
+        if (!found && child != source && [child canPerformUnwindSegueAction:action fromViewController:source sender:sender]) found = child;
       if (!found) continue;
       UIStoryboardSegue *segue = [[UIStoryboardSegue alloc] initWithIdentifier:identifier source:source destination:found];
       [source prepareForSegue:segue sender:sender];
@@ -527,6 +527,8 @@ static double N(NSArray *a, NSUInteger i) { return i < a.count ? [a[i] doubleVal
       BOOL covered = found.presentedViewController != nil;
       if (n && n.topViewController != found && [n.viewControllers containsObject:found]) [n popToViewController:found animated:!covered];
       if (covered) [found dismissViewControllerAnimated:YES completion:nil];
+      [segue perform];
+      for (UIViewController *p = found.parentViewController, *to = found; p; to = p, p = p.parentViewController) [p unwindForSegue:segue towardsViewController:to];
       return;
     }
     return;
@@ -774,6 +776,8 @@ static NSDictionary *Read(NSData *data) {
 }
 - (BOOL)shouldPerformSegueWithIdentifier:(NSString *)identifier sender:(id)sender { return YES; }
 - (void)prepareForSegue:(UIStoryboardSegue *)segue sender:(id)sender {}
+- (BOOL)canPerformUnwindSegueAction:(SEL)action fromViewController:(UIViewController *)from sender:(id)sender { return [self respondsToSelector:action]; }
+- (void)unwindForSegue:(UIStoryboardSegue *)segue towardsViewController:(UIViewController *)to {}
 @end
 
 #pragma mark For UIKit

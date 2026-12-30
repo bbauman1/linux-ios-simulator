@@ -9,7 +9,7 @@
 
 @implementation UIGestureRecognizer { SIM_SWIFT_HALF
   NSMutableArray<SIMTargetAction *> *_targets;
-  NSHashTable<UIGestureRecognizer *> *_mustFail, *_dependents;
+  NSHashTable<UIGestureRecognizer *> *_mustFail, *_dependents, *_nowFail;  // _nowFail: for this touch only
   UIGestureRecognizerState _state, _held;  // _held: recognized, waiting for others to fail
   BOOL _isHeld;
 }
@@ -51,8 +51,9 @@
   if (self.simFinished) return;
   if (_state == UIGestureRecognizerStatePossible && (s == UIGestureRecognizerStateBegan || s == UIGestureRecognizerStateEnded)) {
     if (![self simMayBegin]) { [self simFail]; return; }
-    for (UIGestureRecognizer *g in _mustFail)
-      if (g.simBlocksDependents) { _isHeld = YES; _held = s; return; }
+    for (UIGestureRecognizer *g in [self simPeers])
+      if (g.simBlocksDependents && [self simWaitsFor:g]) { _nowFail = _nowFail ?: [NSHashTable weakObjectsHashTable]; [_nowFail addObject:g]; [g->_dependents addObject:self]; }
+    if ([self simIsBlocked]) { _isHeld = YES; _held = s; return; }
     [self simPreventOthers];
   }
   if (_state == UIGestureRecognizerStatePossible && s == UIGestureRecognizerStateChanged) return;
@@ -63,17 +64,31 @@
   _state = s;
   for (SIMTargetAction *ta in [_targets copy]) { id t = ta.target; if (t) SIMPerform(t, ta.action, self, nil); }
   if (s == UIGestureRecognizerStateBegan || self.simFinished)
-    for (UIGestureRecognizer *g in _dependents.allObjects) if (g->_isHeld) [g simFail];
+    for (UIGestureRecognizer *g in _dependents.allObjects) if (g->_isHeld && ([g->_mustFail containsObject:self] || [g->_nowFail containsObject:self])) [g simFail];
 }
 - (void)simFail {
   _isHeld = NO;
   _state = UIGestureRecognizerStateFailed;
   for (UIGestureRecognizer *g in _dependents.allObjects) [g simDependencyFailed];
 }
+- (BOOL)simIsBlocked {
+  for (UIGestureRecognizer *g in _mustFail) if (g.simBlocksDependents) return YES;
+  for (UIGestureRecognizer *g in _nowFail) if (g.simBlocksDependents) return YES;
+  return NO;
+}
+- (BOOL)simWaitsFor:(UIGestureRecognizer *)o {
+  id<UIGestureRecognizerDelegate> a = self.delegate, b = o.delegate;
+  return [self shouldRequireFailureOfGestureRecognizer:o] || [o shouldBeRequiredToFailByGestureRecognizer:self] ||
+         ([a respondsToSelector:@selector(gestureRecognizer:shouldRequireFailureOfGestureRecognizer:)] && [a gestureRecognizer:self shouldRequireFailureOfGestureRecognizer:o]) ||
+         ([b respondsToSelector:@selector(gestureRecognizer:shouldBeRequiredToFailByGestureRecognizer:)] && [b gestureRecognizer:o shouldBeRequiredToFailByGestureRecognizer:self]);
+}
+- (BOOL)shouldRequireFailureOfGestureRecognizer:(UIGestureRecognizer *)o { return NO; }
+- (BOOL)shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)o { return NO; }
+- (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)o { return YES; }
 - (BOOL)simBlocksDependents { return _enabled && self.view && _state == UIGestureRecognizerStatePossible && _simInSequence; }
 - (void)simDependencyFailed {
   if (!_isHeld) return;
-  for (UIGestureRecognizer *g in _mustFail) if (g.simBlocksDependents) return;
+  if ([self simIsBlocked]) return;
   _isHeld = NO;
   self.state = _held;
 }
@@ -86,7 +101,7 @@
   if ([d respondsToSelector:@selector(gestureRecognizerShouldBegin:)] && ![d gestureRecognizerShouldBegin:self]) return NO;
   for (UIGestureRecognizer *g in [self simPeers]) {
     BOOL active = g->_state == UIGestureRecognizerStateBegan || g->_state == UIGestureRecognizerStateChanged || g->_state == UIGestureRecognizerStateEnded;
-    if (active && [g canPreventGestureRecognizer:self] && ![self simWorksWith:g]) return NO;
+    if (active && [g canPreventGestureRecognizer:self] && [self canBePreventedByGestureRecognizer:g] && ![self simWorksWith:g]) return NO;
   }
   return YES;
 }
@@ -104,7 +119,7 @@
 }
 - (void)simPreventOthers {
   for (UIGestureRecognizer *g in [self simPeers])
-    if (g->_state == UIGestureRecognizerStatePossible && [self canPreventGestureRecognizer:g] && ![self simWorksWith:g]) [g simFail];
+    if (g->_state == UIGestureRecognizerStatePossible && [self canPreventGestureRecognizer:g] && [g canBePreventedByGestureRecognizer:self] && ![self simWorksWith:g]) [g simFail];
 }
 - (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)o { return YES; }
 
@@ -139,6 +154,7 @@
 - (void)simReset {
   _state = UIGestureRecognizerStatePossible;
   _isHeld = _simInSequence = NO;
+  [_nowFail removeAllObjects];
   [self reset];
 }
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
@@ -303,7 +319,7 @@ static const NSTimeInterval kSwipeTime = 0.5;
   if (_count < 2 || now - _samples[first].t > 0.1) return CGPointZero;
   while (first > 0 && now - _samples[first - 1].t <= 0.1) first--;
   NSTimeInterval dt = _samples[_count - 1].t - _samples[first].t;
-  if (dt <= 0) return CGPointZero;
+  if (dt <= 0) dt = 1 / 60.0;  // two events in one frame still have a direction
   CGPoint a = [self simConvert:_samples[first].p to:v], b = [self simConvert:_samples[_count - 1].p to:v];
   return CGPointMake((b.x - a.x) / dt, (b.y - a.y) / dt);
 }
