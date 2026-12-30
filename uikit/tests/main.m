@@ -6787,6 +6787,13 @@ static void TestRightToLeft(NSString *dir) {
   WriteOutput(out, @"store");
   gWindow.rootViewController = [[CalendarPage alloc] initWithPage:@"inline"]; SIMHostAdvance(0.5);
   WriteOutput(out, @"calendar");
+  // The Cancel button moves to the left, and the field makes room for it there.
+  UISearchBar *seeker = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 100, 390, 56)];
+  [FreshRoot() addSubview:seeker];
+  seeker.showsCancelButton = YES; SIMHostAdvance(0.5);
+  UITextField *inner = seeker.searchTextField;
+  CGRect at = [inner convertRect:inner.bounds toView:seeker];
+  CHECK(fabs(CGRectGetMaxX(at) - 382) < 0.5 && at.origin.x > 60, "%@", NSStringFromCGRect(at));
   SIMHostSetRightToLeft(NO);
   FreshRoot();
 }
