@@ -2819,10 +2819,10 @@ index 74130b1..327ce91 100644
    for (idx = 0; idx < MAX_SYMBOLS; ++idx)
      {
 diff --git a/Source/NSObjCRuntime.m b/Source/NSObjCRuntime.m
-index 96ded4d..d650c5a 100644
+index 96ded4d..b9c8c45 100644
 --- a/Source/NSObjCRuntime.m
 +++ b/Source/NSObjCRuntime.m
-@@ -105,13 +105,32 @@ NSClassFromString(NSString *aClassName)
+@@ -105,13 +105,52 @@ NSClassFromString(NSString *aClassName)
  {
    if (aClassName != nil)
      {
@@ -2857,11 +2857,31 @@ index 96ded4d..d650c5a 100644
 +	    }
 +	  found = objc_lookUpClass(mangled);
 +	}
++      if (Nil == found && 0 == dot && name[0] >= 'A' && name[0] <= 'Z')
++	{
++	  /* The classes of Apple's own frameworks have no module in their
++	   * names there.  Those that are written in Swift here do.
++	   */
++	  static const char	*modules[] = {"UIKit", "MapKit", "WebKit", "AVKit",
++	    "AVFoundation", "QuartzCore", "SpriteKit", "SceneKit", "MetalKit",
++	    "PhotosUI", "CoreLocation"};
++	  unsigned		i;
++
++	  for (i = 0; Nil == found && i < sizeof(modules)/sizeof(*modules); i++)
++	    {
++	      size_t	size = strlen(name) + 48;
++	      char	mangled[size];
++
++	      snprintf(mangled, size, "_TtC%d%s%d%s", (int)strlen(modules[i]),
++		modules[i], (int)strlen(name), name);
++	      found = objc_lookUpClass(mangled);
++	    }
++	}
 +      return found;
      }
    return (Class)0;
  }
-@@ -124,7 +143,38 @@ GS_DECLARE NSString *
+@@ -124,7 +163,38 @@ GS_DECLARE NSString *
  NSStringFromClass(Class aClass)
  {
    if (aClass != (Class)0)
@@ -3249,9 +3269,20 @@ index 522563e..df18727 100644
  }
  
 diff --git a/Source/NSPathUtilities.m b/Source/NSPathUtilities.m
-index 77f84ad..5dce813 100644
+index 77f84ad..a800135 100644
 --- a/Source/NSPathUtilities.m
 +++ b/Source/NSPathUtilities.m
+@@ -535,8 +535,8 @@ static void ExtractValuesFromConfig(NSDictionary *config)
+     @GNUSTEP_TARGET_USER_DIR_ADMIN_TOOLS);
+   ASSIGN_USER(gnustepUserDirLibrary, c,
+     @"GNUSTEP_USER_DIR_LIBRARY");
+-  TEST_ASSIGN(gnustepUserDirLibrary,
+-    @GNUSTEP_TARGET_USER_DIR_LIBRARY);
++  /* Where apps on Apple's systems have it, whatever the configuration says. */
++  ASSIGN(gnustepUserDirLibrary, @"Library");
+   ASSIGN_USER(gnustepUserDirLibraries, c,
+     @"GNUSTEP_USER_DIR_LIBRARIES");
+   TEST_ASSIGN(gnustepUserDirLibraries,
 @@ -1740,6 +1740,12 @@ NSHomeDirectoryForUser(NSString *loginName)
  #ifdef __ANDROID__
    s = [[NSProcessInfo processInfo] androidFilesDir];
@@ -5758,7 +5789,7 @@ index 5d06cc0..43a4485 100644
 +}
 +@end
 diff --git a/Source/NSThread.m b/Source/NSThread.m
-index cfbe95e..1edd235 100644
+index cfbe95e..170758f 100644
 --- a/Source/NSThread.m
 +++ b/Source/NSThread.m
 @@ -824,6 +824,21 @@ gnustep_base_thread_callback(void)
@@ -5783,6 +5814,34 @@ index cfbe95e..1edd235 100644
  static void
  setThreadForCurrentThread(NSThread *t)
  {
+@@ -1559,12 +1574,24 @@ nsthreadLauncher(void *thread)
+     {
+       pthread_attr_setstacksize(&attr, _stackSize);
+     }
+-  if (pthread_create(&pthreadID, &attr, nsthreadLauncher, self))
++  int problem = pthread_create(&pthreadID, &attr, nsthreadLauncher, self);
++  /* The C library puts thread-local variables on the stack, and refuses one
++   * that is too small for those of all loaded libraries. Apple's doesn't.
++   */
++  for (NSUInteger size = MAX(_stackSize, 1 << 16);
++    problem == EINVAL && _stackSize > 0 && size < (8 << 20); )
++    {
++      size *= 2;
++      pthread_attr_setstacksize(&attr, size);
++      problem = pthread_create(&pthreadID, &attr, nsthreadLauncher, self);
++    }
++  pthread_attr_destroy(&attr);
++  if (problem)
+     {
+       DESTROY(self);
+       [NSException raise: NSInternalInconsistencyException
+-                  format: @"Unable to detach thread (last error %@)",
+-                  [NSError _last]];
++                  format: @"Unable to detach thread (%s)",
++                  strerror(problem)];
+     }
+ #endif
+ }
 diff --git a/Source/NSURL.m b/Source/NSURL.m
 index 6bbe80a..bb4964d 100644
 --- a/Source/NSURL.m

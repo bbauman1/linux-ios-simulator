@@ -48,7 +48,7 @@ UITraitDefinition UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTr
 """.split() + ["UITrait" + t for t in """UserInterfaceStyle UserInterfaceLevel PreferredContentSizeCategory HorizontalSizeClass VerticalSizeClass LayoutDirection DisplayScale
 LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouchCapability ActiveAppearance SceneCaptureState VerticalBarEdge""".split()]
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
-DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:"}
+DESIGNATED = {"UIViewController": ("initWithNibName", "initWithCoder"), "UITableViewController": ("initWithStyle", "initWithNibName", "initWithCoder")}
 # Classes at the top of a family that belongs to the main actor (subclasses inherit that), and the protocols that don't.
 MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIMenuElement UIEvent UITouch UINavigationItem UIScreen UILayoutGuide NSLayoutConstraint
 NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout
@@ -118,8 +118,7 @@ for path in (inc / "UIKit").glob("*.h"):
     text = path.read_text()
     text = re.sub(r"^@(interface|protocol) (\w+)(?! *\()(?! *;)", rename, text, flags=re.M)
     text = re.sub(r"(id<UIContentConfiguration> contentConfiguration)(?=;)", r"\1 __attribute__((swift_private))", text)
-    for cls, start in DESIGNATED.items():
-        first = start.split(":")[0]
+    for cls, first in ((cls, first) for cls, all in DESIGNATED.items() for first in all):
         text = re.sub(r"(^@interface " + cls + r"\b(?:(?!^@end).)*?^- \([^)]*\)" + first + r":[^;]*?)(\s*NS_DESIGNATED_INITIALIZER)?;", r"\1 NS_DESIGNATED_INITIALIZER;", text, flags=re.M | re.S)
     for start, swift in NAMED.items():
         text, k = re.subn(r"(^[-+] \([^()]*\)" + start + r"[^;]*);", rf'\1 __attribute__((swift_name("{swift}")));', text, flags=re.M)

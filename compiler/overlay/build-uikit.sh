@@ -34,6 +34,7 @@ clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGN
   -c "$root/uikit-bridge/Sources/SimObjC/Flow.m" -o "$out/maps/Flow.o"
 # The framework classes that apps watch, such as AVPlayer, tell their watchers themselves. Observing.swift needs Combine.
 [ -e "$inc/Combine.swiftmodule" ] || build Combine -wmo -swift-version 5 -suppress-warnings $(find "$root/swiftui/Sources/Combine" -name "*.swift" | sort)
+build Symbols -wmo -swift-version 5 -suppress-warnings "$fw"/Sources/Symbols/*.swift
 sed 's/_SIMObject/NSObject/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
 sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Traits.swift" > "$out/maps/Traits.swift"
-build UIKit "$here"/UIKit/*.swift "$out/maps/Traits.swift" "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames}.swift "$out/maps/Observing.swift" "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$out/maps/Traits.swift" "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames,SymbolEffects}.swift "$out/maps/Observing.swift" "$out/maps/Flow.o"
