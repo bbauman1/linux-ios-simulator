@@ -128,3 +128,13 @@ text = re.sub(r"^- Name: (\w+)\n  SwiftName: [^\n]*\n", lambda m: f"- Name: {m[1
 text, k = re.subn(r"'animate\(springDuration:bounce:initial", "'__animate(springDuration:bounce:initial", text)
 assert k == 1
 notes.write_text(text)
+
+# Apple keeps these without an async form. With one, a plain call in an async function would need an "await".
+PLAIN = re.compile(r"^([-+] *\(void\)(?:presentViewController|dismissViewControllerAnimated|animateWithDuration|animateKeyframesWithDuration|transitionWithView|transitionFromView|transitionFromViewController"
+                   r"|performSystemAnimation):.*completion:.*\)completion);", re.M)
+found = 0
+for name in ("UIViewController.h", "UIView.h", "UIViewMore.h"):
+    path = inc / "UIKit" / name
+    text, k = PLAIN.subn(r"\1 __attribute__((swift_async(none)));", path.read_text())
+    path.write_text(text); found += k
+assert found >= 10, found

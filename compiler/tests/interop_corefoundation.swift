@@ -1,0 +1,69 @@
+// Core Foundation's functions on Foundation's classes: collections, data, text, numbers, addresses and property lists.
+import Foundation
+
+nonisolated(unsafe) var failed = 0
+func check(_ ok: Bool, _ what: String, line: Int = #line) { if ok { print("ok \(what)") } else { failed += 1; print("FAIL \(what), line \(line)") } }
+func p(_ x: AnyObject) -> UnsafeRawPointer { UnsafeRawPointer(Unmanaged.passUnretained(x).toOpaque()) }
+func o(_ p: UnsafeRawPointer?) -> AnyObject? { p.map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() } }
+
+do {
+  let query = CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks)!, key = "class" as NSString, value = "generic" as NSString
+  CFDictionaryAddValue(query, p(key), p(value)); CFDictionaryAddValue(query, p(key), p("other" as NSString))
+  check(o(CFDictionaryGetValue(query, p(key))) as? String == "generic" && CFDictionaryGetCount(query) == 1, "add leaves what is there")
+  CFDictionarySetValue(query, p(key), p(NSNumber(value: 5))); check((query as NSDictionary)["class"] as? Int == 5, "set")
+  var found: UnsafeRawPointer?; check(CFDictionaryGetValueIfPresent(query, p(key), &found) && found != nil && !CFDictionaryGetValueIfPresent(query, p(value), nil), "if present")
+  CFDictionaryRemoveValue(query, p(key)); check(CFDictionaryGetCount(query) == 0, "removed")
+}
+do {
+  let list = CFArrayCreateMutable(nil, 0, &kCFTypeArrayCallBacks)!
+  let words = ["pear", "apple", "fig"].map { $0 as NSString }; for word in words { CFArrayAppendValue(list, p(word)) }
+  CFArraySortValues(list, CFRange(location: 0, length: 3), { a, b, _ in CFStringCompare(Unmanaged<NSString>.fromOpaque(a!).takeUnretainedValue(), Unmanaged<NSString>.fromOpaque(b!).takeUnretainedValue(), []).rawValue }, nil)
+  check(list as? [String] == ["apple", "fig", "pear"], "sorted"); check(CFArrayGetFirstIndexOfValue(list, CFRangeMake(0, 3), p("fig" as NSString)) == 1, "index")
+  var new: [UnsafeRawPointer?] = [p(words[0])]; CFArrayReplaceValues(list, CFRangeMake(0, 2), &new, 1); check(list as? [String] == ["pear", "pear"], "replaced")
+  check(CFArrayContainsValue(list, CFRangeMake(0, 2), p("pear" as NSString)) && CFArrayGetCountOfValue(list, CFRangeMake(0, 2), p("pear" as NSString)) == 2, "contains")
+}
+do {
+  let data = CFDataCreateMutable(nil, 0)!, bytes: [UInt8] = [1, 2, 3, 4]; CFDataAppendBytes(data, bytes, 4); CFDataReplaceBytes(data, CFRangeMake(1, 2), [9], 1)
+  check(Array(data as Data) == [1, 9, 4], "bytes"); check(CFDataFind(data, CFDataCreate(nil, [4], 1), CFRangeMake(0, 3), []).location == 2, "find bytes"); CFDataSetLength(data, 1); check(data.length == 1, "length")
+}
+do {
+  let text = CFStringCreateMutableCopy(nil, 0, "Grüße aus Köln" as NSString)!, utf8 = CFStringConvertNSStringEncodingToEncoding(4)
+  check(CFStringFind(text, "KÖLN" as NSString, .compareCaseInsensitive).location == 10 && CFStringFind(text, "x" as NSString, []).location == kCFNotFound, "find")
+  var buffer = [CChar](repeating: 0, count: 32); check(CFStringGetCString(text, &buffer, 32, utf8) && String(cString: buffer) == "Grüße aus Köln" && !CFStringGetCString(text, &buffer, 5, utf8), "C string")
+  var room = [UInt8](repeating: 0, count: 4), used = 0; check(CFStringGetBytes(text, CFRangeMake(0, 5), utf8, 0, false, &room, 4, &used) == 3 && used == 4, "whole characters that fit")
+  CFStringUppercase(text, nil); CFStringTrim(text, "N" as NSString); CFStringPad(text, "." as NSString, 15, 0); check(text as String == "GRÜSSE AUS KÖL.", "changed: \(text)")
+  CFStringNormalize(text, .D); check(CFStringGetLength(text) == 17, "taken apart"); check(CFStringCreateWithCString(nil, "héy", utf8) as String == "héy", "from C")
+}
+do {
+  var small: Int8 = 0, wide = 3.5; check(!CFNumberGetValue(NSNumber(value: 300), .sInt8Type, &small) && CFNumberGetValue(NSNumber(value: -7), .sInt8Type, &small) && small == -7, "narrow number")
+  let number = CFNumberCreate(nil, .doubleType, &wide)!; check(CFNumberIsFloatType(number) && number.doubleValue == 3.5 && CFNumberGetType(number) == .float64Type, "number")
+  let url = CFURLCreateWithString(nil, "https://me:x@example.com:81/a%20b/c.txt?q=1#z" as NSString, nil)!
+  check(CFURLCopyHostName(url) as String == "example.com" && CFURLGetPortNumber(url) == 81 && CFURLCopyPath(url) as String == "/a%20b/c.txt" && CFURLCopyPathExtension(url) as String == "txt" && CFURLCopyUserName(url) as String == "me", "address")
+  check(CFURLCreateStringByAddingPercentEscapes(nil, "a b&c/ü" as NSString, nil, "&/" as NSString, 0x0800_0100) as String == "a%20b%26c%2F%C3%BC", "escapes")
+  let uuid = CFUUIDCreate(nil)!; check(CFUUIDCreateFromUUIDBytes(nil, CFUUIDGetUUIDBytes(uuid)) == uuid && CFUUIDCreateFromString(nil, CFUUIDCreateString(nil, uuid)) == uuid, "UUID")
+  check(CFGetTypeID(uuid) == CFUUIDGetTypeID() && CFGetTypeID(NSSet()) == CFSetGetTypeID() && CFGetTypeID(kCFBooleanTrue) == CFBooleanGetTypeID(), "types")
+}
+do {
+  let data = CFPropertyListCreateData(nil, ["a": [1, 2]] as NSDictionary, .binaryFormat_v1_0, 0, nil)!.takeRetainedValue(); var format = CFPropertyListFormat.xmlFormat_v1_0
+  let back = CFPropertyListCreateWithData(nil, data, 0, &format, nil)!.takeRetainedValue() as? [String: [Int]]; check(back == ["a": [1, 2]] && format == .binaryFormat_v1_0, "property list")
+  var error: Unmanaged<CFError>?; check(CFPropertyListCreateWithData(nil, CFDataCreate(nil, [1, 2], 2), 0, nil, &error) == nil && error != nil, "not a property list"); error?.release()
+  let calendar = CFCalendarCreateWithIdentifier(nil, CFCalendarIdentifier("gregorian" as NSString))!; CFCalendarSetTimeZone(calendar, CFTimeZoneCreateWithName(nil, "Europe/Berlin" as NSString, false))
+  check(CFCalendarGetRangeOfUnit(calendar, .day, .month, 0).length == 31 && CFTimeZoneGetName(CFCalendarCopyTimeZone(calendar)) as String == "Europe/Berlin", "calendar")
+  check(CFCharacterSetIsCharacterMember(CFCharacterSetGetPredefined(.decimalDigit), 0x35), "digits")
+  let mutable = NSMutableData(); mutable.length = 3; mutable.append([7] as [UInt8], length: 1); check(Array(mutable as Data) == [0, 0, 0, 7], "NSMutableData")
+}
+do { // NSCalendar's own methods
+  let c = NSCalendar(calendarIdentifier: .gregorian)!; c.timeZone = TimeZone(identifier: "Europe/Berlin")!
+  let day = c.date(era: 1, year: 2024, month: 2, day: 10, hour: 15, minute: 30, second: 0, nanosecond: 0)!
+  check(c.range(of: .day, in: .month, for: day) == NSRange(location: 1, length: 29) && c.ordinality(of: .day, in: .year, for: day) == 41, "range and position")
+  let start = c.startOfDay(for: day); check(day.timeIntervalSince(start) == 15.5 * 3600, "start of day")
+  check(c.date(byAdding: .month, value: 1, to: day, options: [])! == c.date(era: 1, year: 2024, month: 3, day: 10, hour: 15, minute: 30, second: 0, nanosecond: 0)!, "a month later")
+  check(c.isDate(day, inSameDayAs: start) && !c.isDateInToday(day) && c.isDateInToday(Date()) && c.isDateInWeekend(day), "which day")
+  check(c.compare(day, to: start, toUnitGranularity: .day) == .orderedSame && c.compare(day, to: start, toUnitGranularity: .hour) == .orderedDescending, "comparing")
+  var parts = DateComponents(); parts.hour = 9
+  var found = 0; c.enumerateDates(startingAfter: day, matching: parts, options: .matchNextTime) { _, exact, stop in found += 1; if !exact || found == 3 { stop.pointee = true } }
+  check(found == 3 && c.nextDate(after: day, matching: parts, options: .matchNextTime)!.timeIntervalSince(start) == 33 * 3600, "searching")
+  var from: NSDate?; var length: TimeInterval = 0
+  check(c.range(of: .month, start: &from, interval: &length, for: day) && length == 29 * 86400, "a month's length")
+}
+exit(failed == 0 ? 0 : 1)

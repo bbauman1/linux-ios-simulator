@@ -19,6 +19,7 @@ extension NSCalendar {
   }
   public convenience init?(identifier: Identifier) { self.init(calendarIdentifier: identifier.rawValue) }
   public convenience init?(calendarIdentifier identifier: Identifier) { self.init(calendarIdentifier: identifier.rawValue) }
+  public var calendarIdentifier: Identifier { Identifier(__calendarIdentifier) }
   public class var current: Calendar { .current }
   public class var autoupdatingCurrent: Calendar { .autoupdatingCurrent }
 }
@@ -188,3 +189,5 @@ extension NSURL: NSItemProviderReading, NSItemProviderWriting {
     (self as URL).loadData(withTypeIdentifier: type, forItemProviderCompletionHandler: handler)
   }
 }
+
+extension PropertyListSerialization { public typealias ReadOptions = MutabilityOptions; public typealias WriteOptions = Int }

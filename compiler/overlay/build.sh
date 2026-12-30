@@ -54,9 +54,16 @@ for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{Questions
 done
 # On Apple's systems, Foundation brings Core Foundation's types and functions along. Its run
 # loops are in Foundation/CFRunLoop.swift.
-for f in "$A"/CoreFoundation/[!R]*.swift; do
-  sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
+# The others call the C part of swift-corelibs-foundation, which isn't here. Foundation/CFFunctions.swift has the most used ones.
+rm -f "$out"/tmp/types/CF*.swift
+for f in "$A"/CoreFoundation/{ByteOrder,CoreFoundation,Encodings,Types,Calendars,ObjectiveCPointer}.swift; do
+  sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; /as _CFObject/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
 done
+# Of these two only the types and plain values
+{ echo 'import CoreFoundation'; sed -n '/^public typealias CFMutableAttributedString/,$p' "$A/CoreFoundation/Objects.swift"
+  sed -n -e '/^public typealias CFComparatorFunction/,/^public typealias CFBagCallBacks/p' -e '/^public func CFErrorCreate/,/^public let kCFErrorDomainPOSIX/p' \
+    -e '/^public let kCFAbsoluteTimeIntervalSince1970/,/^public var kCFBundleExecutableArchitectureARM64/p' -e '/^public struct CFGregorianDate/,/^\/\/\/ libFoundation leaves/p' "$A/CoreFoundation/Collections.swift"
+} > "$out/tmp/types/CFOnlyTypes.swift"
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "$here"/Foundation/{,corelibs/}*.swift  "$out"/tmp/types/*.swift \
   "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o"
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"

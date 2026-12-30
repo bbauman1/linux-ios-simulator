@@ -4267,6 +4267,319 @@ index d910b9c..1264414 100644
  }
  
  // Type methods
+diff --git a/Source/NSPropertyList.m b/Source/NSPropertyList.m
+index 3d418d9..4104b92 100644
+--- a/Source/NSPropertyList.m
++++ b/Source/NSPropertyList.m
+@@ -25,6 +25,8 @@
+ #import "common.h"
+ #import "GNUstepBase/GSMime.h"
+ 
++#import "Foundation/FoundationErrors.h"
++#import "Foundation/NSSet.h"
+ #import "Foundation/NSArray.h"
+ #import "Foundation/NSAutoreleasePool.h"
+ #import "Foundation/NSByteOrder.h"
+@@ -2365,7 +2367,7 @@ OAppend(id obj, NSDictionary *loc, unsigned lev, unsigned step,
+ static inline NSError*
+ create_error(int code, NSString* desc)
+ {
+-  return [NSError errorWithDomain: @"NSPropertyListSerialization"
++  return [NSError errorWithDomain: NSCocoaErrorDomain
+                   code: code 
+                   userInfo: [NSDictionary 
+                                 dictionaryWithObjectsAndKeys: desc,
+@@ -2373,6 +2375,242 @@ create_error(int code, NSString* desc)
+ }
+ 
+ 
++/* Reads Apple's binary format. Whatever is wrong with the data ends in nil,
++ * with no exception: it can come from anywhere.
++ */
++typedef struct {
++  const uint8_t *bytes;
++  NSUInteger    end;            /* where the table of offsets starts */
++  const uint8_t *table;
++  unsigned      offsetSize;
++  unsigned      indexSize;
++  uint64_t      count;
++  id            *made;          /* what is known already, retained */
++  BOOL          containers;     /* mutable? */
++  BOOL          leaves;
++} BinaryList;
++
++static uint64_t
++bigEndian(const uint8_t *p, unsigned size)
++{
++  uint64_t      v = 0;
++
++  while (size-- > 0)
++    {
++      v = (v << 8) | *p++;
++    }
++  return v;
++}
++
++static id
++binaryObject(BinaryList *l, uint64_t index, unsigned depth)
++{
++  const uint8_t *p;
++  const uint8_t *end = l->bytes + l->end;
++  uint64_t      offset;
++  uint64_t      n;
++  unsigned      kind;
++  unsigned      low;
++  id            result = nil;
++
++  if (index >= l->count || depth > 512)
++    {
++      return nil;
++    }
++  if (l->made[index] != nil)
++    {
++      return l->made[index];
++    }
++  offset = bigEndian(l->table + index * l->offsetSize, l->offsetSize);
++  if (offset < 8 || offset >= l->end)
++    {
++      return nil;
++    }
++  p = l->bytes + offset;
++  kind = *p >> 4;
++  low = *p & 15;
++  p++;
++  n = low;
++  if (15 == low && kind >= 4 && kind != 8)
++    {
++      /* The count follows as a number */
++      unsigned  size;
++
++      if (p >= end || (*p >> 4) != 1 || (*p & 15) > 3)
++        {
++          return nil;
++        }
++      size = 1 << (*p++ & 15);
++      if ((uint64_t)(end - p) < size)
++        {
++          return nil;
++        }
++      n = bigEndian(p, size);
++      p += size;
++    }
++  if (n > l->end)
++    {
++      return nil;
++    }
++#define NEED(X) if ((uint64_t)(end - p) < (uint64_t)(X)) return nil
++  switch (kind)
++    {
++      case 0:
++        if (8 == low) result = boolN;
++        else if (9 == low) result = boolY;
++        break;
++      case 1:
++        if (low > 4) return nil;
++        NEED(1 << low);
++        if (low < 4)
++          result = [NSNumber numberWithLongLong:
++            (int64_t)bigEndian(p, 1 << low)];
++        else
++          result = [NSNumber numberWithUnsignedLongLong: bigEndian(p + 8, 8)];
++        break;
++      case 2:
++        if (2 == low)
++          {
++            uint32_t    bits;
++            float       f;
++
++            NEED(4);
++            bits = bigEndian(p, 4);
++            memcpy(&f, &bits, 4);
++            result = [NSNumber numberWithFloat: f];
++            break;
++          }
++        /* fall through */
++      case 3:
++        if (3 == low)
++          {
++            uint64_t    bits;
++            double      d;
++
++            NEED(8);
++            bits = bigEndian(p, 8);
++            memcpy(&d, &bits, 8);
++            result = (2 == kind) ? (id)[NSNumber numberWithDouble: d]
++              : (id)[NSDate dateWithTimeIntervalSinceReferenceDate: d];
++          }
++        break;
++      case 4:
++        NEED(n);
++        result = [(l->leaves ? [NSMutableData class] : [NSData class])
++          dataWithBytes: p length: n];
++        break;
++      case 5:
++      case 6:
++      case 7:
++        {
++          unsigned      unit = (6 == kind) ? 2 : 1;
++
++          NEED(n * unit);
++          result = AUTORELEASE([[(l->leaves ? [NSMutableString class]
++            : [NSString class]) alloc] initWithBytes: p
++            length: n * unit
++            encoding: (6 == kind) ? NSUTF16BigEndianStringEncoding
++              : NSUTF8StringEncoding]);
++        }
++        break;
++      case 8:
++        NEED(low + 1);
++        result = [NSDictionary dictionaryWithObject:
++          [NSNumber numberWithUnsignedLongLong: bigEndian(p, low + 1)]
++          forKey: @"CF$UID"];
++        break;
++      case 10:
++      case 12:
++        {
++          id            made = (10 == kind) ? (id)[NSMutableArray array]
++            : (id)[NSMutableSet set];
++          uint64_t      i;
++
++          NEED(n * l->indexSize);
++          for (i = 0; i < n; i++)
++            {
++              id        o = binaryObject(l,
++                bigEndian(p + i * l->indexSize, l->indexSize), depth + 1);
++
++              if (nil == o) return nil;
++              [made addObject: o];
++            }
++          result = l->containers ? made : AUTORELEASE([made copy]);
++        }
++        break;
++      case 13:
++        {
++          NSMutableDictionary   *made = [NSMutableDictionary dictionary];
++          uint64_t              i;
++
++          NEED(n * 2 * l->indexSize);
++          for (i = 0; i < n; i++)
++            {
++              id        k = binaryObject(l,
++                bigEndian(p + i * l->indexSize, l->indexSize), depth + 1);
++              id        o = binaryObject(l, bigEndian(
++                p + (n + i) * l->indexSize, l->indexSize), depth + 1);
++
++              if (nil == o || ![k isKindOfClass: [NSString class]]) return nil;
++              [made setObject: o forKey: k];
++            }
++          result = l->containers ? (id)made : AUTORELEASE([made copy]);
++        }
++        break;
++    }
++#undef NEED
++  /* Something that can change is made anew for each place it is used in.
++   */
++  if (result != nil && (!l->containers || kind < 4))
++    {
++      l->made[index] = RETAIN(result);
++    }
++  return result;
++}
++
++static id
++binaryPropertyList(NSData *data, NSPropertyListReadOptions options)
++{
++  const uint8_t *bytes = [data bytes];
++  NSUInteger    length = [data length];
++  const uint8_t *tail;
++  BinaryList    l;
++  uint64_t      root;
++  uint64_t      start;
++  uint64_t      i;
++  id            result;
++
++  if (length < 8 + 32)
++    {
++      return nil;
++    }
++  tail = bytes + length - 32;
++  l.bytes = bytes;
++  l.offsetSize = tail[6];
++  l.indexSize = tail[7];
++  l.count = bigEndian(tail + 8, 8);
++  root = bigEndian(tail + 16, 8);
++  start = bigEndian(tail + 24, 8);
++  if (l.offsetSize < 1 || l.offsetSize > 8 || l.indexSize < 1
++    || l.indexSize > 8 || start < 9 || start > length - 32
++    || l.count > (length - 32 - start) / l.offsetSize || root >= l.count)
++    {
++      return nil;
++    }
++  l.end = start;
++  l.table = bytes + start;
++  l.containers = (options != NSPropertyListImmutable);
++  l.leaves = (options == NSPropertyListMutableContainersAndLeaves);
++  l.made = calloc(l.count, sizeof(id));
++  result = RETAIN(binaryObject(&l, root, 0));
++  for (i = 0; i < l.count; i++)
++    {
++      RELEASE(l.made[i]);
++    }
++  free(l.made);
++  return AUTORELEASE(result);
++}
++
+ @implementation	NSPropertyListSerialization
+ 
+ static BOOL	classInitialized = NO;
+@@ -2663,7 +2901,9 @@ GSPropertyListMake(id obj, NSDictionary *loc, BOOL xml,
+         }
+       else if (bytes[0] == 0 || bytes[0] == 1)
+         {
+-          format = NSPropertyListGNUstepBinaryFormat;
++          // GNUstep's own binary format can name any class to decode, and
++          // Apple's systems don't read it.
++          errorStr = @"not a property list";
+         }
+       else
+         {
+@@ -2676,7 +2916,8 @@ GSPropertyListMake(id obj, NSDictionary *loc, BOOL xml,
+             }
+           
+           if (length - index > 2
+-            && bytes[index] == '<' && bytes[index+1] == '?')
++            && bytes[index] == '<' && (bytes[index+1] == '?'
++              || bytes[index+1] == '!' || bytes[index+1] == 'p'))
+             {
+               // It begins with '<?' so it is xml
+               format = NSPropertyListXMLFormat_v1_0;
+@@ -2754,12 +2995,11 @@ GSPropertyListMake(id obj, NSDictionary *loc, BOOL xml,
+           
+         case NSPropertyListBinaryFormat_v1_0:
+           {
+-            GSBinaryPLParser	*p = [GSBinaryPLParser alloc];
+-            
+-            p = [p initWithData: data mutability: anOption];
+-	    /* to avoid a leak on exception, autorelease before parse
+-	     */
+-            result = [AUTORELEASE(p) rootObject];
++            result = binaryPropertyList(data, anOption);
++            if (nil == result)
++              {
++                errorStr = @"the binary property list is damaged";
++              }
+           }
+           break;
+           
+@@ -2774,7 +3014,7 @@ GSPropertyListMake(id obj, NSDictionary *loc, BOOL xml,
+    */
+   if ((errorStr != nil) && (error != NULL))
+     {
+-      *error = create_error(0, errorStr);
++      *error = create_error(NSPropertyListReadCorruptError, errorStr);
+     }
+   if (aFormat != 0)
+     {
 diff --git a/Source/NSRunLoop.m b/Source/NSRunLoop.m
 index 9b13b56..04394ed 100644
 --- a/Source/NSRunLoop.m
