@@ -231,6 +231,7 @@ struct EdgePage: View {
             switch kind {
             case "hard": rows.scrollEdgeEffectStyle(.hard, for: .all).safeAreaBar(edge: .bottom) { bar }
             case "top": rows.safeAreaBar(edge: .top) { bar }
+            case "tilted": TiltedPage()
             default: rows.safeAreaBar(edge: .bottom) { bar }
             }
         } else { Text("Needs iOS 26") }
@@ -1037,5 +1038,30 @@ struct FieldRowsPage: View {
             Text("Below").border(.blue)
         }
         .padding()
+    }
+}
+
+/// Turns about each axis, past the edge of the frame, and an image that doesn't exist.
+struct TiltedPage: View {
+    private var box: some View {
+        ZStack {
+            Circle().stroke(.orange, lineWidth: 4).frame(width: 60, height: 60)
+            Text("AB")
+            Circle().fill(.blue).frame(width: 12, height: 12).offset(x: 40)
+        }
+    }
+    var body: some View {
+        VStack(spacing: 14) {
+            box
+            ForEach([20, 60, 120, 180, 300], id: \.self) { degrees in
+                HStack(spacing: 50) {
+                    box.rotation3DEffect(.degrees(degrees), axis: (x: 1, y: 0, z: 0))
+                    box.rotation3DEffect(.degrees(degrees), axis: (x: 0, y: 1, z: 0))
+                    box.rotation3DEffect(.degrees(degrees), axis: (x: 1, y: 1, z: 0), perspective: 0.5)
+                }
+            }
+            HStack(spacing: 0) { Text("no"); Image("nothing-here").border(.red); Text("image") }
+            Image("nothing-here").resizable().frame(width: 60, height: 30).border(.red)
+        }
     }
 }

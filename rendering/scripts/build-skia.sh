@@ -19,6 +19,11 @@ fi
 sed -i '/^ *fShift += cluster->getHalfLetterSpacing();$/d' "$dir/modules/skparagraph/src/TextLine.cpp"
 # Pictures have red first here, and Skia has its fast ways of drawing for only one order.
 sed -i 's/"SK_R32_SHIFT=16"/"SK_R32_SHIFT=0"/' "$dir/BUILD.gn"
+# What a recording finds out about where its commands draw was wrong inside a save in perspective, so tilted layers vanished:
+# rectangles went back and forth through the matrix of each save, and perspective cuts them on the way. Only saves with a paint need it.
+draw=$dir/src/core/SkRecordDraw.cpp
+grep -q 'only saves with a paint' "$draw" || sed -i 's|^\( *\)auto inverse = fSaveStack\[i\].ctm.invert();$|\1if (!fSaveStack[i].paint) continue;  // only saves with a paint\n\1if (fSaveStack[i].ctm.hasPerspective()) return false;\n&|' "$draw"
+grep -q 'only saves with a paint' "$draw"
 out=$dir/out/simrender
 mkdir -p "$out"
 cp "$here/scripts/skia-args.gn" "$out/args.gn"

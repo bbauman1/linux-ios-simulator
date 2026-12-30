@@ -402,8 +402,9 @@ import Foundation
         case .matrix(let m): (matrix, anchor) = ([m[0], m[1], 0, m[2], m[3], m[4], 0, m[5], 0, 0, 1, 0, m[6], m[7], 0, m[8]], .topLeading)
         default: return
         }
-        let bounds = SrRect(CGRect(origin: .zero, size: node.frame.size))
-        let recorder = sr_context_create_recording_rect(bounds)!
+        // Strokes, shadows and moved parts reach over the edge of the frame.
+        let around = max(node.frame.width, node.frame.height) + 100
+        let recorder = sr_context_create_recording_rect(SrRect(CGRect(origin: .zero, size: node.frame.size).insetBy(dx: -around, dy: -around)))!
         var plain = node
         plain.transforms = rest
         plain.frame.origin = .zero
@@ -671,7 +672,7 @@ import Foundation
             // Shown at the screen's scale. Cap insets of such images count in pixels.
             if let image = EngineImage.of(pixels) { show(image) }
         case .named(let name):
-            guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
+            guard let image = assets.image(name) else { return }
             show(image)
         case .system(let request) where !drawing.effectsNow.isEmpty: drawMoving(request, drawing, rect, context)
         case .system(let request) where CustomSymbol.variant(request) != nil:
@@ -837,15 +838,6 @@ import Foundation
         } else if width > 0, symbol.height > 0 {
             sr_context_scale(context, Double(size.width) / width, Double(size.height) / symbol.height)
             sr_context_translate(context, -room.left, 0)
-        }
-    }
-    /// Stands in for missing images.
-    private func placeholder(_ rect: CGRect, _ tint: Paint?, _ context: OpaquePointer) {
-        let inset = min(rect.width, rect.height) * 0.12
-        withPath(Path(roundedRect: rect.insetBy(dx: inset, dy: inset), cornerRadius: inset * 1.5, style: .circular)) {
-            sr_context_set_stroke_color(context, tint?.averageColor ?? SrColor(r: 0.5, g: 0.5, b: 0.5, a: 1))
-            sr_context_set_line_width(context, 1.5)
-            sr_context_draw_path(context, $0, UInt32(SR_DRAW_STROKE))
         }
     }
 }

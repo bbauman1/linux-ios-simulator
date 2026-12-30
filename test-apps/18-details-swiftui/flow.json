@@ -53,6 +53,7 @@
     { "args": ["-page", "underlines"], "steps": [{ "wait": 0.5 }, { "shot": "underlines" }] },
     { "args": ["-page", "bar-places"], "steps": [{ "wait": 0.5 }, { "shot": "bar-places" }] },
     { "args": ["-page", "spinners"], "steps": [{ "wait": 0.5 }, { "shot": "spinners" }] },
+    { "args": ["-page", "tilted"], "steps": [{ "wait": 0.5 }, { "shot": "tilted" }] },
     { "args": ["-page", "field-rows"], "steps": [{ "wait": 0.5 }, { "shot": "field-rows" }] }
   ]
 }

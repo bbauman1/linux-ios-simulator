@@ -3756,6 +3756,31 @@ static void backdrop_in_a_fade() {
         sr_release(i); sr_release(c); sr_release(root);
     }
 }
+// A recording of a layer in perspective knows where it draws, on both sides of the screen's middle.
+static void tilted_layers() {
+    const int w = 1200;
+    for (int axis = 0; axis < 2; axis++) for (double degrees : {20.0, -20.0, 60.0, 150.0}) {
+        const double a = degrees * M_PI / 180, c = std::cos(a), s = std::sin(a), d = 60;
+        const double x[16] = {1, 0, 0, 0, 0, c, s, -s / d, 0, -s, c, -c / d, 0, 0, 0, 1}, y[16] = {c, 0, -s, s / d, 0, 1, 0, 0, s, 0, c, -c / d, 0, 0, 0, 1};
+        SrContext *r = sr_context_create_recording_rect(sr_rect(0, 0, 60, 60));
+        sr_context_set_fill_color(r, sr_rgba(1, 0, 0, 1));
+        sr_context_fill_rect(r, sr_rect(10, 10, 40, 40));
+        SrPicture *p = sr_context_finish_recording(r);
+        SrLayer *layer = sr_layer_create(SR_LAYER_PLAIN), *box = sr_layer_create(SR_LAYER_PLAIN);
+        const double bounds[4] = {0, 0, 60, 60}, middle[2] = {30, 30};
+        sr_layer_set(box, SR_BOUNDS, bounds, 4), sr_layer_set(layer, SR_BOUNDS, bounds, 4);
+        sr_layer_set(layer, SR_POSITION, middle, 2), sr_layer_set(layer, SR_TRANSFORM, axis ? y : x, 16);
+        sr_layer_set_picture(layer, p), sr_layer_insert(box, layer, -1);
+        std::vector<uint32_t> pixels(w * w);
+        SrContext *f = sr_context_create_frame_on(pixels.data(), w, w, w * 4, 3);
+        sr_context_translate(f, 200, 200);
+        sr_layer_render(box, f, 0);
+        sr_context_flush(f);
+        CHECK(pixels[690 * w + 690] != 0);
+        for (void *o : {(void *)f, (void *)r, (void *)p, (void *)layer, (void *)box}) sr_release(o);
+    }
+}
+
 int main() {
     ios_font_names();
     display_p3();
@@ -3830,6 +3855,7 @@ int main() {
     blended_rows();
     blending_layers();
     empty_masked_layers();
+    tilted_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
