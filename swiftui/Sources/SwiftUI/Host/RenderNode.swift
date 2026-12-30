@@ -202,7 +202,7 @@ extension RenderNode {
         if properties?.isHidden == true { return [] }
         var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
         switch content {
-        case .text(let text): result.insert(element("staticText", label: text.string), at: 0)
+        case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
         case .image(.system(let symbol), _): result.insert(element("image", label: symbol.name), at: 0)
         case .image(.named(let name), _): result.insert(element("image", label: name), at: 0)
         case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)

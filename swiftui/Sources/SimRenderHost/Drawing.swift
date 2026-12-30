@@ -95,7 +95,13 @@ import Foundation
         case .group: break
         case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)
         case .glass(let glass): draw(glass, id: node.id, context)
-        case .text(let string): text.draw(string, size: node.frame.size, in: context)
+        case .text(let string):
+            text.draw(string, size: node.frame.size, in: context) { image, rect in
+                sr_context_save(context)
+                sr_context_translate(context, Double(rect.minX), Double(rect.minY))
+                draw(image.source, image.drawing, CGRect(origin: .zero, size: rect.size), context)
+                sr_context_restore(context)
+            }
         case .image(let source, let drawing): draw(source, drawing, CGRect(origin: .zero, size: node.frame.size), context)
         }
         for child in node.children { draw(child, context) }

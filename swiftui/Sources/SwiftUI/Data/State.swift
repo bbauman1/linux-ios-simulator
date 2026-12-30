@@ -324,19 +324,35 @@ final class AppStorageLocations: @unchecked Sendable {
     static let shared = AppStorageLocations()
     private struct Key: Hashable { let store: ObjectIdentifier; let key: String }
     private let lock = NSLock()
-    private var locations: [Key: StateLocation<Int>] = [:]
+    private struct Entry { let location: StateLocation<Int>; weak var store: UserDefaults?; var last: AnyHashable? }
+    private var entries: [Key: Entry] = [:]
+    /// Settings can also change without a view, as in `UserDefaults.standard.set(...)`.
+    private init() {
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: nil) { [weak self] note in
+            guard let self, let store = note.object as? UserDefaults else { return }
+            let id = ObjectIdentifier(store)
+            for key in lock.withLock({ entries.keys.filter { $0.store == id } }) { changed(key.key, store) }
+        }
+    }
+    private static func value(_ key: String, _ store: UserDefaults) -> AnyHashable? {
+        store.object(forKey: key).map { $0 as? AnyHashable ?? AnyHashable(UUID()) }
+    }
     func location(_ key: String, _ store: UserDefaults) -> StateLocation<Int> {
-        lock.withLock {
-            let id = Key(store: ObjectIdentifier(store), key: key)
-            if let known = locations[id] { return known }
-            let location = StateLocation(0)
-            locations[id] = location
-            return location
+        let id = Key(store: ObjectIdentifier(store), key: key)
+        return lock.withLock {
+            if let known = entries[id], known.store === store { return known.location }
+            let entry = Entry(location: StateLocation(0), store: store, last: Self.value(key, store))
+            entries[id] = entry
+            return entry.location
         }
     }
     func changed(_ key: String, _ store: UserDefaults) {
-        let location = location(key, store)
-        location.set(location.current + 1, transaction: .current)
+        let location = location(key, store), id = Key(store: ObjectIdentifier(store), key: key), now = Self.value(key, store)
+        let isNew = lock.withLock {
+            defer { entries[id]?.last = now }
+            return entries[id]?.last != now
+        }
+        if isNew { location.set(location.current + 1, transaction: .current) }
     }
 }
 public protocol _AppStorageValue {}
