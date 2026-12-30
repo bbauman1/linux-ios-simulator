@@ -109,6 +109,8 @@ int main(int argc, char **argv) {
     BadgeViewController *b = [BadgeViewController new];
     [b loadViewIfNeeded];
     CHECK([b.badge.text isEqual:@"Badge"] && b.view.bounds.size.width == 120);
+    UIVisualEffectView *blur = (UIVisualEffectView *)b.view.subviews.lastObject;
+    CHECK([blur isKindOfClass:[UIVisualEffectView class]] && [blur.effect isEqual:[UIBlurEffect effectWithStyle:UIBlurEffectStyleLight]] && blur.frame.origin.x == 60);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

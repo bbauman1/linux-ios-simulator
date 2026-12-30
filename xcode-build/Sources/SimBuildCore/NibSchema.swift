@@ -79,7 +79,13 @@ enum NibSchema {
                               "bold": 0.4, "heavy": 0.56, "black": 0.62]
     static let blurStyles = ["extraLight": 0, "light": 1, "dark": 2, "extraDark": 3, "regular": 4, "prominent": 5,
                              "systemUltraThinMaterial": 6, "systemThinMaterial": 7, "systemMaterial": 8, "systemThickMaterial": 9,
-                             "systemChromeMaterial": 10]
+                             "systemChromeMaterial": 10,
+                             "systemUltraThinMaterialLight": 11, "systemThinMaterialLight": 12, "systemMaterialLight": 13,
+                             "systemThickMaterialLight": 14, "systemChromeMaterialLight": 15,
+                             "systemUltraThinMaterialDark": 16, "systemThinMaterialDark": 17, "systemMaterialDark": 18,
+                             "systemThickMaterialDark": 19, "systemChromeMaterialDark": 20]
+    static let vibrancyStyles = ["label": 0, "secondaryLabel": 1, "tertiaryLabel": 2, "quaternaryLabel": 3,
+                                 "fill": 4, "secondaryFill": 5, "tertiaryFill": 6, "separator": 7]
     static let presentationStyles = ["automatic": -2, "fullScreen": 0, "pageSheet": 1, "formSheet": 2, "currentContext": 3, "custom": 4,
                                      "overFullScreen": 5, "overCurrentContext": 6, "popover": 7]
     static let transitionStyles = ["coverVertical": 0, "flipHorizontal": 1, "crossDissolve": 2, "partialCurl": 3]

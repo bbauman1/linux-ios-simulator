@@ -1,5 +1,6 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
+#import "SIMNib.h"
 
 @implementation UIVisualEffect
 - (id)copyWithZone:(NSZone *)z { return self; }
@@ -236,6 +237,17 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
 @implementation UIVisualEffectView { UIView *_back; BOOL _capsule; SIMGlassPress *_press; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initSim:nil frame:f]; }
 - (instancetype)initWithEffect:(UIVisualEffect *)e { return [self initSim:e frame:CGRectZero]; }
+- (instancetype)initWithCoder:(NSCoder *)coder {
+  if ((self = [self initSim:nil frame:SIMNibFrame(coder)])) {
+    SIMNibDecode(coder, self);
+    NSNumber *blur = SIMNibCreationValue(coder, @"blurEffectStyle"), *vibrancy = SIMNibCreationValue(coder, @"vibrancyEffectStyle");
+    if (blur) {
+      UIBlurEffect *b = [UIBlurEffect effectWithStyle:blur.integerValue];
+      self.effect = vibrancy ? [UIVibrancyEffect effectForBlurEffect:b style:vibrancy.integerValue] : b;
+    }
+  }
+  return self;
+}
 - (instancetype)initSim:(UIVisualEffect *)e frame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     // The effect sits on a view of its own, so that the content is always above it.

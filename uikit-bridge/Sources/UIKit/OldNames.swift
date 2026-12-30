@@ -108,5 +108,3 @@ extension NSNotification.Name {
 @available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.cropRect") public var UIImagePickerControllerCropRect: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.cropRect }
 @available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.mediaURL") public var UIImagePickerControllerMediaURL: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.mediaURL }
 @available(swift, obsoleted: 4.2, renamed: "UIImagePickerController.InfoKey.mediaMetadata") public var UIImagePickerControllerMediaMetadata: UIImagePickerController.InfoKey { UIImagePickerController.InfoKey.mediaMetadata }
-@available(swift, obsoleted: 4.2, renamed: "UIEdgeInsets(top:left:bottom:right:)") public func UIEdgeInsetsMake(_ top: CGFloat, _ left: CGFloat, _ bottom: CGFloat, _ right: CGFloat) -> UIEdgeInsets { UIEdgeInsets(top: top, left: left, bottom: bottom, right: right) }
-@available(swift, obsoleted: 4.2, renamed: "CGRect.inset(self:by:)") public func UIEdgeInsetsInsetRect(_ rect: CGRect, _ insets: UIEdgeInsets) -> CGRect { rect.inset(by: insets) }

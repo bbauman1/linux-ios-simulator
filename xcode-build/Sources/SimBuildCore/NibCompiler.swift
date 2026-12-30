@@ -174,8 +174,14 @@ public final class NibCompiler {
                                                             properties: &properties, create: &create) }
             case "extendedEdge": properties["edgesForExtendedLayout"] = flags(child, NibSchema.edges)
             case "dataDetectorType": properties["dataDetectorTypes"] = flags(child, NibSchema.dataDetectors)
-            case "blurEffect":
-                let name = child.attributes["style"] ?? ""
+            case "blurEffect", "vibrancyEffect":
+                // Vibrancy holds the blur that it belongs to.
+                var blur = child
+                if child.name == "vibrancyEffect" {
+                    create["vibrancyEffectStyle"] = .int(child.attributes["style"].flatMap { NibSchema.vibrancyStyles[$0] } ?? 0)
+                    blur = child.children.first { $0.name == "blurEffect" } ?? child
+                }
+                let name = blur.attributes["style"] ?? "regular"
                 if NibSchema.blurStyles[name] == nil { warn("blur style \(name) is not supported") }
                 create["blurEffectStyle"] = .int(NibSchema.blurStyles[name] ?? 4)
             default:

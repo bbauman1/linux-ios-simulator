@@ -90,6 +90,18 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
         #expect(inner?["subviews"]?[1]?["properties"]?["frame"]?["rect"] == .array([.number(20), .number(155), .number(250), .number(40)]))
     }
 
+    @Test func readsBlursAndVibrancy() throws {
+        let (view, warnings) = try view("""
+        <subviews>
+          <visualEffectView id="a"><rect key="frame" x="0" y="0" width="30" height="20"/><blurEffect style="systemThinMaterialDark"/></visualEffectView>
+          <visualEffectView id="b"><rect key="frame" x="0" y="0" width="30" height="20"/><vibrancyEffect style="separator"><blurEffect style="light"/></vibrancyEffect></visualEffectView>
+        </subviews>
+        """)
+        #expect(warnings.isEmpty)
+        #expect(view["subviews"]?[0]?["create"] == .object(["blurEffectStyle": .int(17)]))
+        #expect(view["subviews"]?[1]?["create"] == .object(["blurEffectStyle": .int(1), "vibrancyEffectStyle": .int(7)]))
+    }
+
     @Test func saysWhatIsNotSupported() throws {
         let warnings = try view(#"<subviews><holographicView id="x"><rect key="frame" x="0" y="0" width="1" height="1"/></holographicView></subviews>"#).1
         #expect(warnings.map(\.message) == ["<holographicView> is not supported; using UIView"])
