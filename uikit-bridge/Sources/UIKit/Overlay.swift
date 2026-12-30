@@ -128,6 +128,23 @@ extension NSValue {
     public var cgPointValue: CGPoint { pointValue }
     public var cgSizeValue: CGSize { sizeValue }
 }
+private nonisolated(unsafe) var transformKey: UInt8 = 0
+func _transform(_ v: NSValue) -> CATransform3D? { objc_getAssociatedObject(v, &transformKey) as? CATransform3D }
+extension NSValue {
+    /// Swift's NSValue for Linux holds only a few kinds of values, so the transform is kept beside a number.
+    public convenience init(caTransform3D t: CATransform3D) {
+        self.init(point: CGPoint(x: t.m41, y: t.m42))
+        objc_setAssociatedObject(self, &transformKey, t, .OBJC_ASSOCIATION_RETAIN)
+    }
+    public var caTransform3DValue: CATransform3D { _transform(self) ?? CATransform3D() }
+}
+extension UIWindow.Level: Comparable {
+    public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+    public static func + (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue + b) }
+    public static func - (a: Self, b: CGFloat) -> Self { Self(rawValue: a.rawValue - b) }
+    public static func += (a: inout Self, b: CGFloat) { a = a + b }
+    public static func -= (a: inout Self, b: CGFloat) { a = a - b }
+}
 
 // Lists of numbers, as Apple writes them
 extension UIEdgeInsets: Codable {

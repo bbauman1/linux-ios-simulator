@@ -14,6 +14,9 @@ open class AVFrameRateRange: NSObject, @unchecked Sendable {
 open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   public struct DeviceType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
     public static let builtInWideAngleCamera = Self(rawValue: "WideAngle"), builtInUltraWideCamera = Self(rawValue: "UltraWide"), builtInTelephotoCamera = Self(rawValue: "Telephoto"), builtInDualCamera = Self(rawValue: "Dual"), builtInDualWideCamera = Self(rawValue: "DualWide"), builtInTripleCamera = Self(rawValue: "Triple"), builtInTrueDepthCamera = Self(rawValue: "TrueDepth"), builtInLiDARDepthCamera = Self(rawValue: "LiDAR"), microphone = Self(rawValue: "Microphone"), external = Self(rawValue: "External") }
+  /// The camera that the person chose in the app, which iOS remembers.
+  nonisolated(unsafe) public static var userPreferredCamera: AVCaptureDevice?
+  public class var systemPreferredCamera: AVCaptureDevice? { userPreferredCamera ?? `default`(for: .video) }
   public enum Position: Int, Sendable { case unspecified, back, front }
   public enum FlashMode: Int, Sendable { case off, on, auto }
   public enum TorchMode: Int, Sendable { case off, on, auto }
