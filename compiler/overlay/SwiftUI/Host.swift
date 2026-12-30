@@ -89,5 +89,4 @@ protocol _SIMActing: UIView { func _acted() }
   return getenv("SIM_FLOW") != nil ? playFlow(name as NSString) : UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, name)
 }
 func _new<T: NSObject>(_ type: T.Type) -> AnyObject { type.init() }
-extension UIFont { var _simRef: UnsafeMutableRawPointer { perform(Selector("srFont"))!.toOpaque() } }
 extension CGContext { var _simLive: UnsafeMutableRawPointer { renderer(of: self) } }
