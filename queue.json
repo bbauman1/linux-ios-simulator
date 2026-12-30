@@ -27,6 +27,13 @@
    "sha": "dedc21bc06ddafc8d399252db53c33c6c2694ac0",
    "title": "Give each thread its own drawing state, and fix what a large app found",
    "since": 1798611529.7333665
+  },
+  {
+   "pr": 276,
+   "branch": "glass/bottom-bar",
+   "sha": "959ab9dc069dd52a6fffb9acc0bf220544394604",
+   "title": "Closer glass buttons: edge light, fading, tints, system styles",
+   "since": 1798611547.8801758
   }
  ],
  "refused": {},
