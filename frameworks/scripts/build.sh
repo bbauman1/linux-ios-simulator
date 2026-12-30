@@ -95,3 +95,5 @@ swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=S
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 for job in $(jobs -p); do wait "$job"; done
 swift_module AppIntents Sources/AppIntents -swift-version 5
+swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
+swift_module PhotosUI Sources/PhotosUI -swift-version 6
