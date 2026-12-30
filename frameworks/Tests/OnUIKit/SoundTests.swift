@@ -14,10 +14,12 @@ final class Ends: NSObject, AVAudioPlayerDelegate {
 @main struct SoundTests {
   @MainActor static func main() {
     let ear = Ear(), a = Ear.file("a.wav", 500, 0.5), b = Ear.file("b.wav", 800, 3), c = Ear.file("c.wav", 1300, 0.4)
+    let first = Ear.now; var frames = 0.0
     /// Does something, lets time pass, and gives back what was heard meanwhile.
     func hear(_ seconds: Double, _ what: () -> Void = {}) -> Ear.Heard {
       let start = Ear.now; what()
-      while Ear.now < start + Int64(seconds * 1e9) { clock(1.0 / 60); RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.0 / 60)) }
+      // One frame of the simulator's clock for each sixtieth of a second that went by, or films would jump to keep up with it.
+      while Ear.now < start + Int64(seconds * 1e9) { while frames / 60 < Double(Ear.now - first) / 1e9 { clock(1.0 / 60); frames += 1 }; RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.0 / 120)) }
       let end = Ear.now; usleep(80_000); return ear.heard(start, end)
     }
     func near(_ a: Double, _ b: Double, _ by: Double, _ what: String, line: Int = #line) { check(abs(a - b) <= by, "\(what): \(a), not \(b)", line: line) }
