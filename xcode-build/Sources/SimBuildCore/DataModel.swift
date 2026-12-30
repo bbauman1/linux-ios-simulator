@@ -254,11 +254,21 @@ struct DataModel {
     var generatesSwift: Bool { entities.contains { $0.generation != nil } && root.attributes["sourceLanguage"] == "Swift" }
     var generatesObjectiveC: Bool { entities.contains { $0.generation != nil } && root.attributes["sourceLanguage"] != "Swift" }
 
+    /// The generated classes that some of the app's own code declares `Identifiable`, which can be said only once.
+    func identifiable(in sources: [String]) -> [String] {
+        let names = entities.filter { $0.generation != nil }.map(\.className)
+        let texts = sources.compactMap(readText).filter { $0.contains("Identifiable") }
+        return names.filter { name in
+            texts.contains { $0.range(of: "(extension|class)\\s+\(NSRegularExpression.escapedPattern(for: name))\\s*:[^{]*\\bIdentifiable\\b", options: .regularExpression) != nil }
+        }
+    }
+
     /// The classes and extensions that Xcode generates for this model, in one file.
+    /// `identifiable` names the classes that the app itself declares `Identifiable`.
     /// With `macros`, for compilers without Objective-C: `CoreData` from frameworks/ has macros that do what `@NSManaged` does.
-    func swiftSource(macros: Bool = false) -> String {
+    func swiftSource(macros: Bool = false, identifiable: Set<String> = []) -> String {
         var text = "// Generated from \(name).xcdatamodel. Changes are overwritten.\n\npublic import Foundation\npublic import CoreData\n"
-        for entity in entities where entity.generation != nil { text += "\n" + source(entity) }
+        for entity in entities where entity.generation != nil { text += "\n" + source(entity, declaresIdentifiable: !identifiable.contains(entity.className)) }
         guard macros else { return text }
         return text.split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("@objc(") }
@@ -269,7 +279,7 @@ struct DataModel {
             }.joined(separator: "\n")
     }
 
-    private func source(_ entity: Entity) -> String {
+    private func source(_ entity: Entity, declaresIdentifiable: Bool) -> String {
         let type = entity.className
         var text = ""
         if entity.generation == "class" {
@@ -296,7 +306,7 @@ struct DataModel {
         text += "}\n"
         for node in byName("relationship") where isToMany(node) { text += "\n" + accessors(node, of: type) }
         // A child already conforms through its parent.
-        if entity.parent == nil { text += "\nextension \(type): Identifiable {}\n" }
+        if entity.parent == nil, declaresIdentifiable { text += "\nextension \(type): Identifiable {}\n" }
         return text
     }
 
@@ -387,7 +397,7 @@ extension ToolSteps {
         try touch(stamp)
     }
 
-    public static func dataModelClasses(_ path: String, output: String, macros: Bool = false) throws {
-        try Files.writeIfChanged(DataModel(DataModel.versions(path).current).swiftSource(macros: macros), to: output)
+    public static func dataModelClasses(_ path: String, output: String, macros: Bool = false, identifiable: [String] = []) throws {
+        try Files.writeIfChanged(DataModel(DataModel.versions(path).current).swiftSource(macros: macros, identifiable: Set(identifiable)), to: output)
     }
 }

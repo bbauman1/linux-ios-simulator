@@ -245,3 +245,162 @@ vImage_Error vImageConvert_420Yp8_CbCr8ToARGB8888(const vImage_Buffer *yp, const
 vImage_Error vImageConvert_420Yp8_Cb8_Cr8ToARGB8888(const vImage_Buffer *yp, const vImage_Buffer *b, const vImage_Buffer *r, const vImage_Buffer *d, const vImage_YpCbCrToARGB *i, const uint8_t map[4], uint8_t a, vImage_Flags f) { return toRGB(yp, b, r, 1, 0, d, i, map, a); }
 vImage_Error vImageConvert_ARGB8888To420Yp8_CbCr8(const vImage_Buffer *s, const vImage_Buffer *yp, const vImage_Buffer *c, const vImage_ARGBToYpCbCr *i, const uint8_t map[4], vImage_Flags f) { return toYUV(s, yp, c, c, 2, 1, i, map); }
 vImage_Error vImageConvert_ARGB8888To420Yp8_Cb8_Cr8(const vImage_Buffer *s, const vImage_Buffer *yp, const vImage_Buffer *b, const vImage_Buffer *r, const vImage_ARGBToYpCbCr *i, const uint8_t map[4], vImage_Flags f) { return toYUV(s, yp, b, r, 1, 0, i, map); }
+
+#pragma mark One channel
+#define NEED(...) do { const vImage_Buffer *all[] = {__VA_ARGS__}; for (size_t i = 0; i < sizeof all / sizeof *all; i++) if (!all[i] || !all[i]->data) return kvImageNullPointerArgument; } while (0)
+#define FITS(small, big) if ((small)->width > (big)->width || (small)->height > (big)->height) return kvImageRoiLargerThanInputBuffer
+vImage_Error vImageBuffer_Init(vImage_Buffer *b, vImagePixelCount h, vImagePixelCount w, uint32_t bits, vImage_Flags flags) {
+  if (!b) return kvImageNullPointerArgument;
+  *b = (vImage_Buffer){NULL, h, w, ((w * bits + 7) / 8 + 63) & ~63ul};
+  if (flags & kvImageNoAllocate) return 64;  // the alignment to use
+  return posix_memalign(&b->data, 64, MAX(b->rowBytes * h, 1)) ? kvImageMemoryAllocationError : kvImageNoError;
+}
+// Runs a filter over the rows, then over the columns of what that gave.
+static vImage_Error planar(const vImage_Buffer *src, const vImage_Buffer *dst, vImagePixelCount x0, vImagePixelCount y0, long kh, long kw, vImage_Flags flags, bool max) {
+  if (flags & kvImageGetTempBufferSize) return 0;
+  NEED(src, dst);
+  if (!(kh & 1) || !(kw & 1)) return kvImageInvalidKernelSize;
+  if (x0 + dst->width > src->width || y0 + dst->height > src->height) return kvImageRoiLargerThanInputBuffer;
+  long w = dst->width, h = dst->height, n = src->height, rx = kw / 2, ry = kh / 2;
+  uint32_t *rows = malloc(MAX(n * w, 1) * sizeof *rows);
+  if (!rows) return kvImageMemoryAllocationError;
+  for (long y = 0; y < n; y++) {
+    const uint8_t *in = ROW(src, y);
+    uint32_t sum = 0;
+    for (long x = 0; x < w; x++) {
+      long at = x + (long)x0;
+      if (max) { sum = 0; for (long j = at - rx; j <= at + rx; j++) sum = MAX(sum, in[clamp(j, 0, src->width - 1)]); }
+      else if (!x) for (long j = at - rx; j <= at + rx; j++) sum += in[clamp(j, 0, src->width - 1)];
+      else sum += in[clamp(at + rx, 0, src->width - 1)] - in[clamp(at - rx - 1, 0, src->width - 1)];
+      rows[y * w + x] = sum;
+    }
+  }
+  uint64_t area = (uint64_t)kh * kw;
+  for (long x = 0; x < w; x++) {
+    uint64_t sum = 0;
+    for (long y = 0; y < h; y++) {
+      long at = y + (long)y0;
+      if (max) { sum = 0; for (long j = at - ry; j <= at + ry; j++) sum = MAX(sum, rows[clamp(j, 0, n - 1) * w + x]); }
+      else if (!y) for (long j = at - ry; j <= at + ry; j++) sum += rows[clamp(j, 0, n - 1) * w + x];
+      else sum += (uint64_t)rows[clamp(at + ry, 0, n - 1) * w + x] - rows[clamp(at - ry - 1, 0, n - 1) * w + x];
+      ((uint8_t *)dst->data + y * dst->rowBytes)[x] = max ? sum : (sum + area / 2) / area;
+    }
+  }
+  free(rows);
+  return kvImageNoError;
+}
+vImage_Error vImageBoxConvolve_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x, vImagePixelCount y, uint32_t kh, uint32_t kw, Pixel_8 background, vImage_Flags flags) {
+  return planar(src, dst, x, y, kh, kw, flags, false);
+}
+vImage_Error vImageMax_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x, vImagePixelCount y, vImagePixelCount kh, vImagePixelCount kw, vImage_Flags flags) {
+  return planar(src, dst, x, y, kh, kw, flags, true);
+}
+vImage_Error vImagePremultiplyData_Planar8(const vImage_Buffer *src, const vImage_Buffer *alpha, const vImage_Buffer *dst, vImage_Flags flags) {
+  NEED(src, alpha, dst); FITS(dst, src); FITS(dst, alpha);
+  for (size_t y = 0; y < dst->height; y++) {
+    const uint8_t *s = ROW(src, y), *a = ROW(alpha, y); uint8_t *d = (uint8_t *)dst->data + y * dst->rowBytes;
+    for (size_t x = 0; x < dst->width; x++) d[x] = (s[x] * a[x] + 127) / 255;
+  }
+  return kvImageNoError;
+}
+vImage_Error vImageConvert_PlanarToChunky8(const vImage_Buffer **planes, void **channels, unsigned count, size_t stride, vImagePixelCount width, vImagePixelCount height, size_t rowBytes, vImage_Flags flags) {
+  if (!planes || !channels) return kvImageNullPointerArgument;
+  for (unsigned c = 0; c < count; c++) {
+    NEED(planes[c]);
+    if (!channels[c]) return kvImageNullPointerArgument;
+    if (planes[c]->width < width || planes[c]->height < height) return kvImageRoiLargerThanInputBuffer;
+    for (size_t y = 0; y < height; y++) {
+      const uint8_t *s = ROW(planes[c], y); uint8_t *d = (uint8_t *)channels[c] + y * rowBytes;
+      for (size_t x = 0; x < width; x++) d[x * stride] = s[x];
+    }
+  }
+  return kvImageNoError;
+}
+vImage_Error vImageHistogramCalculation_ARGB8888(const vImage_Buffer *src, vImagePixelCount **histogram, vImage_Flags flags) {
+  NEED(src);
+  if (!histogram) return kvImageNullPointerArgument;
+  for (int c = 0; c < 4; c++) if (histogram[c]) memset(histogram[c], 0, 256 * sizeof **histogram);
+  for (size_t y = 0; y < src->height; y++) {
+    const uint8_t *s = ROW(src, y);
+    for (size_t x = 0; x < src->width; x++) for (int c = 0; c < 4; c++) if (histogram[c]) histogram[c][s[x * 4 + c]]++;
+  }
+  return kvImageNoError;
+}
+vImage_Error vImageConvert_BGRA8888toRGB565(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags) {
+  NEED(src, dst); FITS(dst, src);
+  for (size_t y = 0; y < dst->height; y++) {
+    const uint8_t *s = ROW(src, y); uint16_t *d = (void *)((uint8_t *)dst->data + y * dst->rowBytes);
+    for (size_t x = 0; x < dst->width; x++, s += 4) d[x] = (s[2] * 31 + 127) / 255 << 11 | (s[1] * 63 + 127) / 255 << 5 | (s[0] * 31 + 127) / 255;
+  }
+  return kvImageNoError;
+}
+vImage_Error vImageConvert_RGB565toBGRA8888(Pixel_8 alpha, const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags) {
+  NEED(src, dst); FITS(dst, src);
+  for (size_t y = 0; y < dst->height; y++) {
+    const uint16_t *s = (const void *)ROW(src, y); uint8_t *d = (uint8_t *)dst->data + y * dst->rowBytes;
+    for (size_t x = 0; x < dst->width; x++, d += 4) d[0] = ((s[x] & 31) * 255 + 15) / 31, d[1] = ((s[x] >> 5 & 63) * 255 + 31) / 63, d[2] = ((s[x] >> 11) * 255 + 15) / 31, d[3] = alpha;
+  }
+  return kvImageNoError;
+}
+
+#pragma mark Fourier transforms
+struct OpaqueFFTSetup { unsigned long log2n; double *cosine, *sine; };  // a full turn in 2^log2n steps
+FFTSetup vDSP_create_fftsetup(unsigned long log2n, FFTRadix radix) {
+  if (radix != kFFTRadix2 || log2n > 24) return NULL;
+  size_t n = 1ul << log2n;
+  FFTSetup s = malloc(sizeof *s);
+  *s = (struct OpaqueFFTSetup){log2n, malloc(n * sizeof(double)), malloc(n * sizeof(double))};
+  for (size_t i = 0; i < n; i++) s->cosine[i] = cos(2 * M_PI * i / n), s->sine[i] = sin(2 * M_PI * i / n);
+  return s;
+}
+void vDSP_destroy_fftsetup(FFTSetup s) { if (s) { free(s->cosine); free(s->sine); free(s); } }
+// In place, without scaling. sign is -1 forward and 1 back.
+static void fft(FFTSetup s, double *re, double *im, unsigned long log2n, int sign) {
+  size_t n = 1ul << log2n;
+  for (size_t i = 1, j = 0; i < n; i++) {
+    size_t bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { double t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (unsigned long l = 1; l <= log2n; l++) {
+    size_t half = 1ul << (l - 1), turn = 1ul << (s->log2n - l);
+    for (size_t at = 0; at < n; at += half * 2)
+      for (size_t k = 0; k < half; k++) {
+        double c = s->cosine[k * turn], d = sign * s->sine[k * turn], *ar = re + at + k, *ai = im + at + k;
+        double br = ar[half] * c - ai[half] * d, bi = ar[half] * d + ai[half] * c;
+        ar[half] = *ar - br; ai[half] = *ai - bi; *ar += br; *ai += bi;
+      }
+  }
+}
+void vDSP_fft_zrip(FFTSetup s, const DSPSplitComplex *c, long stride, unsigned long log2n, FFTDirection direction) {
+  if (!s || !c || !log2n || log2n > s->log2n) return;
+  size_t n = 1ul << log2n, half = n / 2;
+  double *re = calloc(n * 2, sizeof *re), *im = re + n;
+  if (direction == kFFTDirection_Forward) {
+    for (size_t i = 0; i < half; i++) re[2 * i] = c->realp[i * stride], re[2 * i + 1] = c->imagp[i * stride];
+    fft(s, re, im, log2n, -1);
+    for (size_t i = 0; i < half; i++) c->realp[i * stride] = 2 * re[i], c->imagp[i * stride] = 2 * im[i];
+    c->imagp[0] = 2 * re[half];
+  } else {
+    re[0] = c->realp[0]; re[half] = c->imagp[0];
+    for (size_t i = 1; i < half; i++) re[i] = re[n - i] = c->realp[i * stride], im[i] = c->imagp[i * stride], im[n - i] = -im[i];
+    fft(s, re, im, log2n, 1);
+    for (size_t i = 0; i < half; i++) c->realp[i * stride] = re[2 * i], c->imagp[i * stride] = re[2 * i + 1];
+  }
+  free(re);
+}
+void vDSP_ctoz(const DSPComplex *c, long ic, const DSPSplitComplex *z, long iz, unsigned long n) {
+  for (unsigned long i = 0; i < n; i++) z->realp[i * iz] = c[i * ic / 2].real, z->imagp[i * iz] = c[i * ic / 2].imag;
+}
+void vDSP_ztoc(const DSPSplitComplex *z, long iz, DSPComplex *c, long ic, unsigned long n) {
+  for (unsigned long i = 0; i < n; i++) c[i * ic / 2] = (DSPComplex){z->realp[i * iz], z->imagp[i * iz]};
+}
+void vDSP_zvabs(const DSPSplitComplex *a, long ia, float *c, long ic, unsigned long n) { for (unsigned long i = 0; i < n; i++) c[i * ic] = hypotf(a->realp[i * ia], a->imagp[i * ia]); }
+void vDSP_zvmags(const DSPSplitComplex *a, long ia, float *c, long ic, unsigned long n) {
+  for (unsigned long i = 0; i < n; i++) { float r = a->realp[i * ia], m = a->imagp[i * ia]; c[i * ic] = r * r + m * m; }
+}
+void vDSP_hann_window(float *c, unsigned long n, int flags) {
+  double scale = flags & vDSP_HANN_NORM ? 0.8165 : 0.5;  // the scale Apple documents for a window that keeps the signal's power
+  for (unsigned long i = 0, m = flags & vDSP_HALF_WINDOW ? (n + 1) / 2 : n; i < m; i++) c[i] = scale * (1 - cos(2 * M_PI * i / n));
+}
