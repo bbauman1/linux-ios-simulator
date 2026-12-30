@@ -738,9 +738,10 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                             Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
-                        .padding(.vertical, isInList && typeSize.isAccessibilitySize ? 14 : 0)
+                        .padding(.vertical, isInList ? (typeSize.isAccessibilitySize ? 14 : 0) : 7).padding(.horizontal, isInList ? 0 : 12)
+                        .opacity(isOpen && !isInList ? 0.5 : 1)
                     }
-                    .environment(\.showsMenu, isOpen)
+                    .environment(\.showsMenu, isOpen && isInList)
                     .accessibilityTitle(isInList && !labelsAreHidden ? nil : label as? Text)
                     .menu(isPresented: $isOpen, anchor: anchor) { options }.menuOrder(.fixed))
             }

@@ -152,6 +152,7 @@ public struct Label<Title: View, Icon: View>: View {
     @Environment(\.columnKind) private var column
     @Environment(\.hasLowBars) private var isLow
     @Environment(\.isInMenu) private var isInMenu
+    @Environment(\.isWideWindow) private var isWide
     @Environment(\.usesGlass) private var usesGlass
     public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
     public var body: some View {
@@ -170,7 +171,7 @@ public struct Label<Title: View, Icon: View>: View {
             }
         case .both where isInMenu && usesGlass:
             // The menu leaves room before the titles of all its rows.
-            title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: -44) }.trait { $0.menu.hasIcon = true }
+            title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: isWide ? -42 : -44) }.trait { $0.menu.hasIcon = true }
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.padding(.vertical, -6).accessibilityHidden(true) }
         case .both:
             HStack(spacing: iconSpacing ?? (!isInList ? 8 : column == .sidebar && !usesGlass ? 10.5 : 16)) {

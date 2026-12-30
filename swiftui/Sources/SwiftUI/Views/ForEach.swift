@@ -205,7 +205,7 @@ final class SectionNode<Parent: View, Content: View, Footer: View>: Node {
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         func label(_ content: some View, isHeader: Bool) -> AnyView {
-            env.isInList ? AnyView(ListSectionLabel(content: content, isHeader: isHeader)) : AnyView(content)
+            env.isInList ? AnyView(ListSectionLabel(content: content, isHeader: isHeader)) : env.isInMenu && isHeader ? AnyView(content.font(.system(size: 12)).foregroundStyle(Color.secondary)) : AnyView(content)
         }
         let folds = env.foldsSections
         let views: (AnyView, (any View)?, AnyView) = apart {
