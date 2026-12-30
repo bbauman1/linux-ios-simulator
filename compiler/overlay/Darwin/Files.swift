@@ -164,3 +164,5 @@ public typealias _File = UnsafeMutablePointer<FILE>
 @_disfavoredOverload @discardableResult public func fgets(_ to: UnsafeMutablePointer<CChar>!, _ size: Int32, _ file: _File!) -> UnsafeMutablePointer<CChar>? { Glibc.fgets(to!, size, file!) }
 /// A plain number on Apple's systems, as `funopen` has it. Glibc's is a structure.
 public typealias fpos_t = Int64
+/// Opens a file only to watch it. Linux has no such mode, so it opens for reading.
+public let O_EVTONLY: Int32 = O_RDONLY
