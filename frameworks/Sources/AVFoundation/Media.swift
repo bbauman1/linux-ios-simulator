@@ -74,7 +74,7 @@ enum Media {
   }
   static func frame(_ url: URL, at seconds: Double, _ w: Int, _ h: Int) -> CGImage? {
     guard let (p, out) = start("ffmpeg", ["-v", "error", "-ss", String(max(0, seconds))] + source(url) + ["-frames:v", "1", "-an", "-vf", "scale=\(w):\(h)", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    let data = out.readDataToEndOfFile(); p.finish()
     return image(data, w, h)
   }
 }
