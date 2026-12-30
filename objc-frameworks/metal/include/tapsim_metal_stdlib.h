@@ -18,6 +18,7 @@ typedef unsigned int uint;
 TM_VECTORS(float, float) TM_VECTORS(int, int) TM_VECTORS(unsigned, uint) TM_VECTORS(short, short) TM_VECTORS(unsigned short, ushort) TM_VECTORS(signed char, char) TM_VECTORS(unsigned char, uchar)
 typedef float2 half2; typedef float3 half3; typedef float4 half4;
 typedef int2 bool2; typedef int3 bool3; typedef int4 bool4;  // what comparing vectors gives
+template <class T, int N> using vec = T __attribute__((ext_vector_type(N)));
 #define TM_SIMD(N) typedef N##2 vector_##N##2; typedef N##3 vector_##N##3; typedef N##4 vector_##N##4; typedef N##2 simd_##N##2; typedef N##3 simd_##N##3; typedef N##4 simd_##N##4; typedef N simd_##N##1;
 TM_SIMD(float) TM_SIMD(int) TM_SIMD(uint) TM_SIMD(short) TM_SIMD(ushort) TM_SIMD(char) TM_SIMD(uchar)
 #define METAL_FUNC inline __attribute__((always_inline))
@@ -102,6 +103,8 @@ template <class V, class... A> __attribute__((always_inline)) constexpr V tm_mak
 }
 template <class T> T tm_make() { return T{}; }
 
+template <bool, class T = void> struct tm_only {};
+template <class T> struct tm_only<true, T> { typedef T type; };
 template <int C, int R> struct tm_matrix {
   typedef float V __attribute__((ext_vector_type(R)));
   typedef float H __attribute__((ext_vector_type(C)));
@@ -115,6 +118,11 @@ template <int C, int R> struct tm_matrix {
     tm_put(t, n, a), tm_put(t, n, b), (tm_put(t, n, d), ...);
     for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c][r] = t[c * R + r];
   }
+  // Columns in braces: {{1, 0}, {0, 1}}
+  typedef float Column[R];
+  template <int K = C, class = typename tm_only<K == 2>::type> tm_matrix(const Column &a, const Column &b) { const Column *all[] = {&a, &b}; for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c][r] = (*all[c])[r]; }
+  template <int K = C, class = typename tm_only<K == 3>::type> tm_matrix(const Column &a, const Column &b, const Column &c) { const Column *all[] = {&a, &b, &c}; for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c][r] = (*all[c])[r]; }
+  template <int K = C, class = typename tm_only<K == 4>::type> tm_matrix(const Column &a, const Column &b, const Column &c, const Column &d) { const Column *all[] = {&a, &b, &c, &d}; for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c][r] = (*all[c])[r]; }
   template <int C2, int R2> explicit tm_matrix(const tm_matrix<C2, R2> &m) : tm_matrix(1.f) { for (int c = 0; c < C && c < C2; c++) for (int r = 0; r < R && r < R2; r++) columns[c][r] = m.columns[c][r]; }
   V &operator[](int c) { return columns[c]; }
   const V &operator[](int c) const { return columns[c]; }
@@ -126,6 +134,7 @@ template <int C, int R> struct tm_matrix {
   friend tm_matrix operator-(const tm_matrix &a, const tm_matrix &b) { tm_matrix o; for (int c = 0; c < C; c++) o.columns[c] = a.columns[c] - b.columns[c]; return o; }
 };
 template <int C, int R, int K> tm_matrix<K, R> operator*(const tm_matrix<C, R> &a, const tm_matrix<K, C> &b) { tm_matrix<K, R> o; for (int k = 0; k < K; k++) o.columns[k] = a * b.columns[k]; return o; }
+template <class T, int C, int R> using matrix = tm_matrix<C, R>;
 #define TM_MATRIX(C, R) typedef tm_matrix<C, R> float##C##x##R, half##C##x##R, matrix_float##C##x##R, simd_float##C##x##R;
 TM_MATRIX(2, 2) TM_MATRIX(2, 3) TM_MATRIX(2, 4) TM_MATRIX(3, 2) TM_MATRIX(3, 3) TM_MATRIX(3, 4) TM_MATRIX(4, 2) TM_MATRIX(4, 3) TM_MATRIX(4, 4)
 

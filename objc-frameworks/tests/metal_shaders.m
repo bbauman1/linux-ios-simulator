@@ -31,6 +31,31 @@ kernel void math(device float *o [[buffer(0)]]) {\n\
   o[5] = mix(1.0, 3.0, 0.25); o[6] = smoothstep(0.0, 2.0, 0.5); o[7] = fract(-0.25); o[8] = dot(float3(1, 2, 3), float3(4, 5, 6)); float4 q = float4(1, float2(2, 3), 4); q.xw = q.wx; o[9] = q.x * 10 + q.w; o[10] = length(float2(3, 4));\n\
   o[11] = any(float2(1, 2) > float2(1, 1)) ? 1 : 0; o[12] = all(float2(1, 2) > float2(1, 1)) ? 1 : 0; o[13] = clamp(5, 0, 3); o[14] = sign(-2.0); o[15] = refract(float2(0, -1), float2(0, 1), 1.5).y; float2 size(6, 7); size += 1; o[16] = size.x * size.y; }\n";
 
+// As shader libraries write them: matrices in braces, vec<T, N>, and the same function for float and half
+static NSString *const Libraries = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+constant float4x4 table = { { 1.0f, 1.0f, 1.0f, 0.0f }, { 0.0f, -0.3f, 1.7f, 0.0f }, { 1.4f, -0.7f, 0.0f, 0.0f }, { -0.7f, 0.5f, -0.8f, 1.0f } };\n\
+constant float3x3 small = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 } };\n\
+constant half3x3 flat = half3x3(1, 0, 0, 0, 2, 0, 0, 0, 3);\n\
+METAL_FUNC half3 twice(half3 c) { return c * 2.0h; }\n\
+METAL_FUNC float3 twice(float3 c) { return c * 2.0f; }\n\
+namespace lib {\n\
+METAL_FUNC float grow(float a, const float by) { return a + by; }\n\
+METAL_FUNC half grow(half b, half by) { half c = b; { c += by; } return c; }\n\
+template <typename T> METAL_FUNC T zero(T a) { return a; }\n\
+template <> METAL_FUNC half zero<half>(half a) { return 0; }\n\
+template <> METAL_FUNC float zero<float>(float a) { return 0; }\n\
+template <typename T> METAL_FUNC vec<T, 4> pre(vec<T, 4> c) { return vec<T, 4>(c.rgb * c.a, c.a); }\n\
+template <typename T, int N> METAL_FUNC T total(vec<T, N> v) { T s = 0; for (int i = 0; i < N; i++) s += v[i]; return s; }\n\
+struct Op { float k; float run(float a) const { return a * k; } half run(half a) const { return a * k; } int run(int a) const { return a; } };\n\
+}\n\
+kernel void gaps(device float *o [[buffer(0)]]) {\n\
+  o[0] = (table * float4(1, 0, 0, 1)).y; o[1] = small[2].x; o[2] = flat[1].y; o[3] = twice(float3(1, 2, 3)).z; o[4] = twice(half3(1, 2, 3)).y;\n\
+  o[5] = lib::grow(1.0, 2.0); o[6] = lib::pre(float4(1, 2, 3, 0.5)).z; o[7] = lib::pre(half4(1, 2, 3, 0.5h)).y; o[8] = lib::total(int3(1, 2, 3)); lib::Op op = {3}; o[9] = op.run(2.0) + op.run(4);\n\
+  vec<float, 2> size(6, 7); o[10] = size.x * size.y; matrix<float, 2, 2> m = { { 1, 2 }, { 3, 4 } }; o[11] = m[1][0]; o[12] = lib::zero(5.0) + lib::zero(5);\n\
+}\n";
+
 typedef struct { float p[2], z, w; } In;
 static id<MTLDevice> device;
 static id<MTLCommandQueue> queue;
@@ -238,6 +263,21 @@ int main(void) {
     [to getBytes:px bytesPerRow:4 fromRegion:MTLRegionMake2D(1, 2, 1, 1) mipmapLevel:0]; CHECK(px[0] == 204 && px[1] == 255 && px[2] == 0 && px[3] == 128);
     const float want[17] = {15, 18, 23, -3, 16, 1.5f, .15625f, .75f, 32, 41, 5, 1, 0, 3, -1, -1, 56};
     for (int i = 0; i < 17; i++) if (!Near(r[i], want[i], 1e-4)) { printf("math %d: %g, not %g\n", i, r[i], want[i]); wrong++; }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    NSError *error = nil;
+    id<MTLLibrary> more = [device newLibraryWithSource:Libraries options:nil error:&error];
+    if (!more) printf("%s\n", error.localizedDescription.UTF8String);
+    id<MTLBuffer> numbers = [device newBufferWithLength:80 options:0];
+    id<MTLCommandBuffer> b = [queue commandBuffer];
+    id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+    [e setComputePipelineState:[device newComputePipelineStateWithFunction:[more newFunctionWithName:@"gaps"] error:NULL]];
+    [e setBuffer:numbers offset:0 atIndex:0]; [e dispatchThreadgroups:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+    [e endEncoding]; [b commit];
+    const float want[13] = {1.5f, 7, 2, 6, 4, 3, 1.5f, 1, 6, 10, 42, 3, 5}, *r = numbers.contents;
+    int wrong = 0;
+    for (int i = 0; i < 13; i++) if (!Near(r[i], want[i], 1e-4)) { printf("gaps %d: %g, not %g\n", i, r[i], want[i]); wrong++; }
     CHECK(wrong == 0);
   }
   @autoreleasepool {

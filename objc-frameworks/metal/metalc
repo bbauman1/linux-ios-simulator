@@ -104,6 +104,81 @@ def number(text):
     return text if text.isdigit() else f"(int)({text})"
 
 
+def one_of_two(text):
+    """Leaves out functions that exist again with float where they have half: half is a float here, so both would be the same."""
+    ts, seen, drop = tokens(text), {}, []
+    scopes, start, i = [""], 0, 0
+    while i < len(ts):
+        t = ts[i]
+        if t.startswith("#"):
+            start = i + 1
+        elif t in ("(", "[", "[["):
+            i = closing(ts, i)
+        elif t == "}":
+            if len(scopes) > 1:
+                scopes.pop()
+            start = i + 1
+        elif t == ";" or t == ":" and ts[solid(ts, i - 1, -1)] in ("public", "private", "protected"):
+            start = i + 1
+        elif t == "{":
+            words = [w for w in ts[start:i] if not blank(w)]
+            kind = next((k for k, w in enumerate(words) if w in ("namespace", "struct", "class", "union")), None)
+            if words[:1] == ["extern"] and len(words) == 2 or kind is not None and "(" not in words:
+                scopes.append(f"{scopes[-1]}::{join(words[kind or 0:])}")
+                start = i + 1
+            else:
+                end = closing(ts, i)
+                if "(" in words and "=" not in words[:words.index("(")]:
+                    opening = start + next(k for k, w in enumerate(ts[start:i]) if w == "(")
+                    if ts[solid(ts, opening - 1, -1)] == "operator":  # operator()
+                        opening = solid(ts, closing(ts, opening) + 1)
+                    name = solid(ts, opening - 1, -1)
+                    first = start
+                    given = []
+                    if ts[solid(ts, start)] == "template":
+                        first = solid(ts, solid(ts, start) + 1)
+                        level, k = 0, first
+                        while level or k == first:
+                            level += {"<": 1, ">": -1, ">>": -2}.get(ts[k], 0)
+                            k += 1
+                        given = [w for w in ts[first:k] if not blank(w)]
+                    parameters = []
+                    for part in split(ts[opening + 1:closing(ts, opening)]):
+                        kinds = attributes(part)[1]
+                        kinds = kinds[:kinds.index("=")] if "=" in kinds else kinds
+                        kinds = [w for w in kinds if w != "const"] if not {"*", "&"} & set(kinds) else kinds
+                        if len(kinds) > 1 and re.fullmatch(r"[A-Za-z_]\w*", kinds[-1]) and kinds[-2] not in ("const", "unsigned", "::", *SPACES, "thread"):
+                            kinds = kinds[:-1]
+                        parameters.append(join(kinds))
+                    called, level = ts[name], -1
+                    while called[-1] == ">" and level and name > start:  # f<half>(...)
+                        name = solid(ts, name - 1, -1)
+                        level += {"<": 1, ">": -1}.get(ts[name], 0)
+                        called = ts[name] + called
+                    if called[-1] == ">":
+                        name = solid(ts, name - 1, -1)
+                        called = ts[name] + called
+                    before = ts[solid(ts, name - 1, -1)]
+                    after = ts[closing(ts, opening) + 1:i]
+                    exact = (scopes[-1], before if before in ("operator", "::", "~") else "", called, join(given), tuple(parameters), "const" in after)
+                    key = tuple(re.sub(r"\bhalf", "float", str(e)) for e in exact)
+                    if key not in seen:
+                        seen[key] = (exact, start, end)
+                    elif seen[key][0] != exact:
+                        # The one with fewer halves stays.
+                        mine, other = (str(e).count("half") for e in (exact, seen[key][0]))
+                        if mine < other:
+                            drop.append(seen[key][1:])
+                            seen[key] = (exact, start, end)
+                        else:
+                            drop.append((start, end))
+                i, start = end, end + 1
+        i += 1
+    for a, b in drop:
+        ts[a:b + 1] = ["\n" * sum(t.count("\n") for t in ts[a:b + 1])] + [""] * (b - a)
+    return "".join(ts)
+
+
 class Library:
     def __init__(self, plain=False):
         self.structs, self.functions, self.constants, self.effects = {}, [], [], {}
@@ -201,6 +276,15 @@ class Library:
                 before = solid(ts, i - 1, -1)
                 if depth and ts[before] in ("{", ";", "}"):
                     out.append("static thread_local")
+            elif t == "vec" and self.vector(ts, i):  # vec<float, 3>(...)
+                end, called = self.vector(ts, i)
+                kind = "".join(ts[i:end])
+                if not called and depth and self.declares(ts, end - 1):  # vec<float, 2> size(w, h);
+                    end = solid(ts, end)
+                    kind, end = f"{kind} {ts[end]} = tm_make<{kind}>", end + 1
+                out.append(f"tm_make<{kind}>" if called else kind)
+                i = end
+                continue
             elif t in VECTORS and ts[min(solid(ts, i + 1), len(ts) - 1)] == "(":
                 out.append(f"tm_make<{t}>")
             elif t in VECTORS and depth and self.declares(ts, i):  # float2 size(w, h);
@@ -226,6 +310,17 @@ class Library:
         """Is this the `half` of texture2d<half>?"""
         k = solid(ts, i - 1, -1)
         return ts[k] == "<" and ts[solid(ts, k - 1, -1)].startswith(("texture", "depth"))
+
+    def vector(self, ts, i):
+        """Where `vec<...>` at i ends, and whether a constructor's arguments follow."""
+        k = solid(ts, i + 1)
+        if k >= len(ts) or ts[k] != "<":
+            return None
+        end, level = k, 0
+        while level or end == k:
+            level += {"<": 1, ">": -1}.get(ts[end], 0)
+            end += 1
+        return end, ts[min(solid(ts, end), len(ts) - 1)] == "("
 
     def declares(self, ts, i):
         name = solid(ts, i + 1)
@@ -868,15 +963,19 @@ def compile_file(path, args, folder, index):
                          + [f"-I{i}" for i in args.I] + [f"-D{d}" for d in args.D] + [path], capture_output=True, text=True)
     if pre.returncode:
         raise Problem(pre.stderr)
+    try:
+        whole = one_of_two(pre.stdout)
+    except (Problem, ValueError, IndexError, StopIteration):
+        whole = pre.stdout
     library = Library()
-    library.find_bodies(pre.stdout)
-    text = library.rewrite(pre.stdout, path)
+    library.find_bodies(whole)
+    text = library.rewrite(whole, path)
     body = ('#include "tapsim_metal_runtime.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
             "namespace tm_file {\nusing namespace metal;\n" + text + "\nusing namespace metal;\n" + (library.wrappers() if library.functions else "") + "}\n")
     eights = {}
     for name in library.effects:
         try:
-            eights[name] = library.wide(pre.stdout, name)
+            eights[name] = library.wide(whole, name)
         except (Problem, ValueError, IndexError):
             pass
     return library, body, eights
