@@ -212,7 +212,7 @@ public enum ToolSteps {
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg"].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle"].contains { text.contains($0) }
             || text.contains("#Predicate") && text.contains(".evaluate(")
             || text.contains(#/\bNS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#)
             || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#)
@@ -224,6 +224,8 @@ public enum ToolSteps {
             || text.contains("some ") && text.contains("return ") && text.contains(#/#(un)?available\s*\(/#)
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
+            // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4
+            || text.contains("struct ") && text.contains(#/(?m)^[ \t]+(file)?private var \w+ *(:[^=\{\n]*)?(=|\?[ \t]*$)/#)
             // These bring UIKit along, and their delegates need it.
             || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|MetalKit|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }
@@ -361,7 +363,7 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info"].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "task_vm_info_data_t"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }

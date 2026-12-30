@@ -28,6 +28,22 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(try String(contentsOfFile: String(arguments), encoding: .utf8).contains("-lUIKit"))
     }
 
+    /// An App Clip is part of its app. Only when it is named does it start.
+    @Test func startsTheAppAndNotItsClip() throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("clip-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output))
+        let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
+        let app = try #require(graph.targets["HelloObjC/HelloObjC"]), clip = BuildTarget(id: "HelloObjC/Clip", name: "Clip", kind: .application, container: app.container, settings: app.settings)
+        clip.sources = app.sources
+        graph.add(clip); app.addDependency(clip.id, link: false)
+        #expect(graph.startingApps.map(\.id) == [app.id])
+        for id in [app.id, clip.id] {
+            let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [id])
+            #expect(plan.startingApps.map(\.target) == [id])
+        }
+    }
+
     @Test(arguments: [false, true]) func buildsExtensionsOnlyWhenAsked(extensions: Bool) throws {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("extension-\(UUID().uuidString)").path
         defer { try? FileManager.default.removeItem(atPath: output) }

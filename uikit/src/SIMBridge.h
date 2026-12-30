@@ -17,7 +17,7 @@ static inline SrColor SIMColor(CGColorRef _Nullable c) {
 enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMTypeContext, SIMTypePattern, SIMTypeLayer };
 #define SIM_TYPE_ID(n) - (unsigned long)sim_cfTypeID { return n; }
 
-@interface SIMCGColor : NSObject { @public CGFloat c[4]; }
+@interface SIMCGColor : NSObject { @public CGFloat c[4]; /* in sRGB */ id _space; CGFloat _own[5]; /* what a color of another space was made from */ }
 @end
 @interface SIMCGPath : NSObject { @public SrPath *_p; }
 - (instancetype)initTaking:(SrPath *)p;
