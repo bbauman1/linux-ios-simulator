@@ -2,7 +2,7 @@
 #import <UIKit/UIResponder.h>
 #import <UIKit/UIOrientation.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
+@class UIApplicationShortcutItem, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
 UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication;
 typedef NS_ENUM(NSInteger, UISceneActivationState) {
@@ -36,6 +36,9 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 @end
 @interface UISceneConnectionOptions : NSObject
 @property(nonatomic, readonly, copy) NSSet<UIOpenURLContext *> *URLContexts;
+// Nothing else starts the app here, so these are always nil.
+@property(nullable, nonatomic, readonly) UIApplicationShortcutItem *shortcutItem;
+@property(nullable, nonatomic, readonly) NSString *sourceApplication, *handoffUserActivityType;
 @end
 @protocol UISceneDelegate <NSObject>
 @optional
