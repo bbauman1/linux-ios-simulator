@@ -1,6 +1,13 @@
 {
  "waiting": [
   {
+   "pr": 491,
+   "branch": "viewer/stopped-tests",
+   "sha": "e85faaf54f39d7748f07f75c8108559d2f4497ab",
+   "title": "Test again what something outside the merge test stopped",
+   "since": 1798657307.6317804
+  },
+  {
    "pr": 486,
    "branch": "telegram/key-paths",
    "sha": "1349e4e47a094f1cb81b70df435bcea6524c2518",
@@ -54,13 +61,6 @@
    "sha": "7ee76d3b62817860116f5fea6f08258453f5b192",
    "title": "Build tool plugins of packages, XcodeGen and CocoaPods modules, and what more open source apps need",
    "since": 1798657112.4983747
-  },
-  {
-   "pr": 491,
-   "branch": "viewer/stopped-tests",
-   "sha": "e85faaf54f39d7748f07f75c8108559d2f4497ab",
-   "title": "Test again what something outside the merge test stopped",
-   "since": 1798657307.6317804
   },
   {
    "pr": 492,
