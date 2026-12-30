@@ -1,5 +1,6 @@
 // Headless UIKit tests. Usage: uikit_tests [output folder for screenshots] [iphone16]
 // With iphone16 it only takes the test apps' screenshots, on iOS 18.
+#import "../src/UICollectionViewPrivate.h"
 #import <SIMHost.h>
 #import "../src/CALayerPrivate.h"
 #include <sys/stat.h>
@@ -2119,6 +2120,27 @@ static void TestSubtitles(NSString *dir) {
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"subtitle-large.png"]);
   w.hidden = YES;
   [before makeKeyWindow];
+}
+@interface _LinesLayout : UICollectionViewFlowLayout
+@end
+@implementation _LinesLayout
+- (UICollectionViewLayoutAttributes *)layoutAttributesForDecorationViewOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
+  UICollectionViewLayoutAttributes *a = [UICollectionViewLayoutAttributes layoutAttributesForDecorationViewOfKind:k withIndexPath:p];
+  a.frame = CGRectMake(0, 40, 200, 1); a.zIndex = p.item ? NSIntegerMax - 1 : NSIntegerMax;
+  return a;
+}
+- (NSArray *)layoutAttributesForElementsInRect:(CGRect)r {
+  return @[ [self layoutAttributesForDecorationViewOfKind:@"line" atIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]], [self layoutAttributesForDecorationViewOfKind:@"line" atIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]] ];
+}
+@end
+static void TestHugeOrder(void) {
+  _LinesLayout *l = [_LinesLayout new];
+  [l registerClass:[UICollectionReusableView class] forDecorationViewOfKind:@"line"];
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 200, 50) collectionViewLayout:l];
+  [c layoutIfNeeded];
+  NSMutableArray *order = [NSMutableArray new];
+  for (UIView *v in c.subviews) if ([v isKindOfClass:[UICollectionReusableView class]]) [order addObject:@([(UICollectionReusableView *)v simOrder] == NSIntegerMax)];
+  CHECK([order isEqual:(@[ @NO, @YES ])], "huge orders: %s", order.description.UTF8String);
 }
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
@@ -8513,7 +8535,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();

@@ -360,6 +360,7 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
   if (v.alpha != a.alpha) v.alpha = a.alpha;
   if (a.hidden || v.simHiddenByLayout) v.hidden = v.simHiddenByLayout = a.hidden;  // apps hide views themselves too
   v.layer.zPosition = a.zIndex;
+  v.simOrder = a.zIndex;
   SIMListRow r = a.simRow;
   if (r.on) { v.simSeparator = a.simSeparator; v.simRow = r; }
   [v applyLayoutAttributes:a];
@@ -430,6 +431,9 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
           v.alpha = 1;
           [self simApply:a to:v];
           if (cell || a.zIndex < 0) [into insertSubview:v atIndex:into == self && self->_backgroundView ? 1 : 0]; else [into addSubview:v];
+          // NSIntegerMax and the number before it are the same to a layer, so the views have to be in order.
+          if (a.zIndex >= 1LL << 53)
+            for (UICollectionReusableView *o in into.subviews) if (o != v && [o isKindOfClass:[UICollectionReusableView class]] && o.simOrder > a.zIndex) { [into insertSubview:v belowSubview:o]; break; }
         }];
       }
       if (new || a.simSelfWidth || a.simSelfHeight) {
