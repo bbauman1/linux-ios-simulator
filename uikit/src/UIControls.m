@@ -15,9 +15,9 @@ static UIColor *Pair(UIColor *light, UIColor *dark) {
 }
 static void Shadow(UIView *v, CGFloat alpha, CGFloat radius, CGFloat y) { v.layer.shadowOpacity = alpha; v.layer.shadowRadius = radius; v.layer.shadowOffset = CGSizeMake(0, y); }
 
-static NSString *FirstText(UIView *v) {
+NSString *SIMFirstText(UIView *v) {
   if ([v isKindOfClass:[UILabel class]] && ((UILabel *)v).text.length) return ((UILabel *)v).text;
-  for (UIView *s in v.subviews) { NSString *t = FirstText(s); if (t) return t; }
+  for (UIView *s in v.subviews) { NSString *t = SIMFirstText(s); if (t) return t; }
   return nil;
 }
 
@@ -109,7 +109,7 @@ static NSString *FirstText(UIView *v) {
   if (super.accessibilityLabel) return super.accessibilityLabel;
   UIView *c = self.superview;
   while (c && ![c isKindOfClass:[UITableViewCell class]]) c = c.superview;
-  return c ? FirstText(((UITableViewCell *)c).contentView) : nil;
+  return c ? SIMFirstText(((UITableViewCell *)c).contentView) : nil;
 }
 - (NSString *)accessibilityValue { return _on ? @"1" : @"0"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }

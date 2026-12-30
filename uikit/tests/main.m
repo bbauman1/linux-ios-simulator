@@ -2802,14 +2802,14 @@ static void TestTableEditing(NSString *root) {
   CHECK(CGRectGetMaxY(n.toolbar.frame) == w.bounds.size.height - w.safeAreaInsets.bottom);
   SIMHostTap(Center(@"Tool")); SIMHostAdvance(0.5);
   CHECK([v.rows[0][0] isEqual:@"tooled"] && SIMHostFindElement(@"tooled"));
-  CHECK(!SIMHostFindElement(@"Remove"));
+  CHECK(!SIMHostFindElement(@"Remove tooled"));
   SIMHostTap(Center(@"Edit")); SIMHostAdvance(0.5);
-  CHECK(v.editing && v.tableView.editing && SIMHostFindElement(@"Remove") && SIMHostFindElement(@"Done") && SIMHostFindElement(@"Reorder One"));
+  CHECK(v.editing && v.tableView.editing && SIMHostFindElement(@"Remove tooled") && SIMHostFindElement(@"Done") && SIMHostFindElement(@"Reorder One"));
   UITableViewCell *one = [v.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
-  CHECK(one.editing && one.contentView.frame.origin.x == 38 && one.editingStyle == UITableViewCellEditingStyleDelete);
+  CHECK(one.editing && one.contentView.frame.origin.x == 40 && one.editingStyle == UITableViewCellEditingStyleDelete);
   WriteOutput(root, @"table-editing");
   // The minus of the first row opens its delete button.
-  SIMHostTap(Center(@"Remove")); SIMHostAdvance(0.5);
+  SIMHostTap(Center(@"Remove tooled")); SIMHostAdvance(0.5);
   SIMHostTap(Center(@"Delete")); SIMHostAdvance(0.6);
   CHECK(v.rows[0].count == 4 && !SIMHostFindElement(@"tooled") && !SIMHostFindElement(@"Delete"));
   // One goes under Three.
@@ -5607,6 +5607,17 @@ static void TestServices(NSString *dir) {
   CHECK([p indicatorImageForPage:0] && ![p indicatorImageForPage:1]);
   p.direction = UIPageControlDirectionTopToBottom;
   CHECK(p.intrinsicContentSize.height > p.intrinsicContentSize.width);
+  // Sizes measured on iOS 18. With many pages, eight dots move along.
+  UIPageControl *many = [[UIPageControl alloc] initWithFrame:CGRectMake(0, 0, 200, 26)];
+  many.numberOfPages = 5;
+  NEAR(many.intrinsicContentSize.width, 108.33, 0.01); NEAR(many.intrinsicContentSize.height, 25.67, 0.01);
+  many.numberOfPages = 20;
+  NEAR(many.intrinsicContentSize.width, 161.33, 0.01);
+  many.currentPage = 10;
+  [many layoutIfNeeded];
+  NSMutableString *seen = [NSMutableString new];
+  for (UIView *d in many.subviews) [seen appendString:d.alpha == 0 ? @"-" : d.transform.a == 1 ? @"O" : d.transform.a > 0.6 ? @"o" : @"."];
+  CHECK([seen isEqual:@"-----.oOOOOo.-------"], "%@", seen);
 
   CHECK(!UIPrintInteractionController.isPrintingAvailable && ![UIReferenceLibraryViewController dictionaryHasDefinitionForTerm:@"tree"]);
   CHECK([[UITextChecker new] rangeOfMisspelledWordInString:@"teh" range:NSMakeRange(0, 3) startingAt:0 wrap:NO language:@"en"].location == NSNotFound);

@@ -670,3 +670,5 @@ extern BOOL SIMAppIsRightToLeft(void);
 /// Sets the layer's corners from the view's `cornerConfiguration`, and has that done again after a move.
 void SIMRoundCorners(UIView *_Nonnull v);
 void SIMMovedCorners(UIView *_Nonnull v);
+/// The first words in a view.
+NSString *_Nullable SIMFirstText(UIView *_Nonnull v);
