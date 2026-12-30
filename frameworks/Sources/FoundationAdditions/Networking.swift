@@ -15,6 +15,12 @@ extension URLSessionTaskDelegate {
   public func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask) {}
 }
 
+/// Linux only has the forms with a delegate, which don't fulfil a protocol that asks for these.
+extension URLSession {
+  public func data(from url: URL) async throws -> (Data, URLResponse) { try await data(from: url, delegate: nil) }
+  public func data(for request: URLRequest) async throws -> (Data, URLResponse) { try await data(for: request, delegate: nil) }
+}
+
 // MARK: Responses that arrive piece by piece
 
 extension URLSession {
