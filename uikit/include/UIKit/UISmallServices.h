@@ -41,23 +41,6 @@ typedef NS_ENUM(NSInteger, UISpringLoadedInteractionEffectState) {
 @interface UIButton (UISpringLoading) <UISpringLoadedInteractionSupporting>
 @end
 
-#pragma mark Hinges
-/// Devices that fold tell their hinge's angle, in radians. None of the devices here folds, so nothing makes one.
-typedef NS_ENUM(NSInteger, UIHingeStatus) { UIHingeStatusClosed, UIHingeStatusPartiallyOpen, UIHingeStatusFullyOpen } NS_SWIFT_NAME(UIHinge.Status);
-@interface UIHinge : NSObject <NSCopying>
-@property(nonatomic, readonly) CGFloat angle;
-@property(nonatomic, readonly) UIHingeStatus status;
-@end
-NS_SWIFT_NAME(UIHingeInteraction.Update)
-@interface UIHingeInteractionUpdate : NSObject
-@property(nullable, nonatomic, readonly) UIHinge *hinge;
-@end
-/// Its handler is never called, because no device here has a hinge.
-@interface UIHingeInteraction : NSObject <UIInteraction>
-- (instancetype)initWithUpdateHandler:(void (^)(UIHingeInteraction *interaction, UIHingeInteractionUpdate *update))updateHandler;
-@property(nonatomic, getter=isEnabled) BOOL enabled;
-@end
-
 #pragma mark Sharing
 typedef NSString *UIActivityItemsConfigurationMetadataKey NS_TYPED_EXTENSIBLE_ENUM;
 UIKIT_EXTERN UIActivityItemsConfigurationMetadataKey const UIActivityItemsConfigurationMetadataKeyTitle, UIActivityItemsConfigurationMetadataKeyMessageBody;
