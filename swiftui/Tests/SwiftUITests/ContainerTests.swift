@@ -178,3 +178,42 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         #expect(h.labels.contains("found pear") && !h.labels.contains("Pears"))
     }
 }
+
+private struct OwnBarItem: ToolbarContent {
+    @Environment(\.locale) private var locale
+    @State private var count = 0
+    let isExtra: Bool
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) { Button("Add \(count)") { count += 1 } }
+        if isExtra { NestedBarItem(name: "Extra \(locale.identifier.isEmpty ? "none" : "here")") }
+    }
+}
+private struct NestedBarItem: ToolbarContent {
+    let name: String
+    var body: some ToolbarContent { ToolbarItem(placement: .topBarLeading) { Text(name) } }
+}
+private struct OwnBarScreen: View {
+    @State private var isExtra = false
+    @State private var kept = 0
+    var body: some View {
+        NavigationStack {
+            VStack { Button("Toggle") { isExtra.toggle() }; Button("Kept \(kept)") { kept += 1 } }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { Text("First") }
+                    OwnBarItem(isExtra: isExtra)
+                }
+        }
+    }
+}
+extension ContainerTests {
+    @Test func appsWriteTheirOwnToolbarContent() {
+        let h = phone(OwnBarScreen())
+        #expect(h.labels.contains("First") && h.labels.contains("Add 0"))
+        _ = h.element(label: "Add 0").map { h.tap($0) }
+        _ = h.element(label: "Kept 0").map { h.tap($0) }
+        #expect(h.labels.contains("Add 1") && !h.labels.contains("Extra here"))
+        _ = h.element(label: "Toggle").map { h.tap($0) }
+        #expect(h.labels.contains("Extra here") && h.labels.contains("Add 1") && h.labels.contains("Kept 1"))
+        if let first = h.element(label: "First")?.frame, let own = h.element(label: "Add 1")?.frame { #expect(first[0] < own[0]) }
+    }
+}
