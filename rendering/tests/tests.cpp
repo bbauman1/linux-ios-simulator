@@ -895,39 +895,6 @@ static SrAnimation *number(SrLayerProperty p, double from, double to, double dur
     sr_animation_add_keyframe(a, 1, &to, 1);
     return a;
 }
-static void replicated() {
-    SrLayer *root = box(sr_rect(0, 0, 100, 100), {1, 1, 1, 1}), *many = sr_layer_create(SR_LAYER_PLAIN), *dot = box(sr_rect(0, 45, 10, 10), {1, 1, 1, 1});
-    sr_layer_set_frame(many, sr_rect(0, 0, 100, 100));
-    sr_layer_insert(root, many, -1); sr_layer_insert(many, dot, -1);
-    sr_layer_set_color(root, SR_BACKGROUND_COLOR, {0, 0, 0, 1});
-    auto shown = [&](int x, int y, double time = 0) {
-        SrContext *c = sr_context_create_bitmap(100, 100, 1);
-        sr_layer_render(root, c, time);
-        SrImage *i = sr_context_copy_image(c);
-        Pixels px = read(i);
-        sr_release(i); sr_release(c);
-        return (px.at(x, y)[0] << 16) | (px.at(x, y)[1] << 8) | px.at(x, y)[2];
-    };
-    CHECK(shown(5, 50) == 0xffffff && shown(50, 5) == 0);
-    // Four, each a quarter turn about the middle from the one before
-    sr_layer_set_number(many, SR_REPLICATOR_COUNT, 4);
-    double turn[16] = {0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    sr_layer_set(many, SR_REPLICATOR_TRANSFORM, turn, 16);
-    CHECK(shown(5, 50) == 0xffffff && shown(50, 5) == 0xffffff && shown(95, 50) == 0xffffff && shown(50, 95) == 0xffffff && shown(50, 50) == 0);
-    double less[4] = {0, -1, -1, 0};
-    sr_layer_set(many, SR_REPLICATOR_COLOR_OFFSET, less, 4);
-    CHECK(shown(5, 50) == 0xffffff && shown(50, 5) == 0xff0000);
-    double none[4] = {0, 0, 0, 0};
-    sr_layer_set(many, SR_REPLICATOR_COLOR_OFFSET, none, 4);
-    // One second behind each other
-    sr_layer_set_number(many, SR_REPLICATOR_DELAY, 1);
-    SrAnimation *a = number(SR_OPACITY, 0, 0, 1);
-    sr_layer_add_animation(dot, a, "off", 10);
-    CHECK(shown(5, 50, 10.5) == 0 && shown(50, 5, 10.5) == 0xffffff && shown(5, 50, 11.5) == 0xffffff && shown(50, 5, 11.5) == 0);
-    sr_layer_set_number(many, SR_REPLICATOR_COUNT, 0);
-    CHECK(shown(5, 50, 20) == 0);
-    sr_release(a); sr_release(dot); sr_release(many); sr_release(root);
-}
 static void clocks() {
     auto one = [](SrLayer *l, SrLayerProperty p, double v) { sr_layer_set(l, p, &v, 1); };
     SrLayer *root = box(sr_rect(0, 0, 40, 40), blue), *mid = box(sr_rect(0, 0, 40, 40), red), *leaf = box(sr_rect(0, 0, 10, 10), green);
@@ -1629,6 +1596,36 @@ static void shaders() {
     sr_release(s);
 }
 
+// What a layer's drawing clears or replaces is its own, not what is behind it.
+static void erasing() {
+    for (int how = 0; how < 3; how++) {
+        SrContext *c = sr_context_create_recording({20, 20});
+        if (how == 0) sr_context_clear_rect(c, sr_rect(0, 0, 20, 20));
+        else {
+            sr_context_set_blend_mode(c, SR_BLEND_COPY);
+            sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 0));
+            sr_context_fill_rect(c, sr_rect(0, 0, 20, 20));
+            sr_context_set_blend_mode(c, SR_BLEND_NORMAL);
+        }
+        sr_context_set_fill_color(c, sr_rgba(0, 0, 1, 1));
+        sr_context_fill_rect(c, sr_rect(0, 0, 5, 5));
+        SrPicture *p = sr_context_finish_recording(c);
+        sr_release(c);
+        if (how == 2) {  // within another drawing
+            c = sr_context_create_recording({20, 20});
+            sr_context_draw_picture(c, p);
+            sr_release(p);
+            p = sr_context_finish_recording(c);
+            sr_release(c);
+        }
+        SrLayer *root = box(sr_rect(0, 0, 20, 20), sr_rgba(1, 0, 0, 1)), *l = box(sr_rect(0, 0, 20, 20), sr_rgba(0, 0, 0, 0), root);
+        sr_layer_set_picture(l, p);
+        Pixels out = render(root, 20, 20, 1);
+        CHECK(is(out.at(2, 2), 0, 0, 255) && is(out.at(12, 12), 255, 0, 0));
+        sr_release(p); sr_release(root);
+    }
+}
+
 // A large picture is drawn in strips on several cores. It has the pixels of one drawn at once, up to rounding: layers are
 // put together in other steps.
 static void strips() {
@@ -1738,7 +1735,7 @@ static void strips() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); replicated(); repeated_images(); shaders(); strips();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

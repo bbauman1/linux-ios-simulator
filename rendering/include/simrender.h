@@ -552,13 +552,6 @@ typedef enum {
     // A popover's arrow, outside the layer's bounds: side (as UIPopoverArrowDirection: 1 up, 2 down, 4 left, 8 right; 0 for
     // none), where along that side its tip is, in the layer's coordinates, and how far it sticks out.
     SR_GLASS_ARROW,         // 3: 0, 0, 0
-    // CAReplicatorLayer: the sublayers are drawn this many times. Each copy is moved by the transform, about the middle of the
-    // bounds, from the one before it, changed by the offsets, and shows what was there `delay` seconds earlier.
-    SR_REPLICATOR_COUNT,        // 1: 1
-    SR_REPLICATOR_TRANSFORM,    // 16: identity
-    SR_REPLICATOR_COLOR,        // 4: opaque white, multiplied with the first copy
-    SR_REPLICATOR_COLOR_OFFSET, // 4: 0 0 0 0, added for each further copy
-    SR_REPLICATOR_DELAY,        // 1: 0
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
