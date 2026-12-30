@@ -3,7 +3,12 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-extension UIFont: _CTFontConvertible { public var _ctFont: CTFont { CTFont._sim(retaining: _simRef) } }
+extension UIFont: _CTFontConvertible {
+    public var _ctFont: CTFont { CTFont._sim(retaining: _simRef) }
+    /// What the rewriter puts in place of `as UIFont`.
+    public var _uiFont: UIFont { self }
+}
+extension CTFont { public var _uiFont: UIFont { UIFont._sim(_simRef) } }
 extension UIColor: _CGColorConvertible { public var _cgColor: CGColor { cgColor } }
 extension NSParagraphStyle: _CTParagraphStyleConvertible {
     public var _ctParagraphStyle: CTParagraphStyle {

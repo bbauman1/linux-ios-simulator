@@ -580,8 +580,11 @@ final class Rewriter: SyntaxVisitor {
         } }
         for i in e.indices.dropFirst().dropLast() {
             // UIFont and CTFont are one class at Apple
-            if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "CTFont" {
-                edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._ctFont")); continue
+            if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil {
+                let to = e[i + 1].trimmedDescription, names = [to] + (aliases[to] ?? [])
+                if let property = names.contains("CTFont") ? "._ctFont" : names.contains("UIFont") || names.contains("UIKit.UIFont") ? "._uiFont" : nil {
+                    edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, property)); continue
+                }
             }
             guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["NSCopying", "any NSCopying"].contains(e[i + 1].trimmedDescription) else { continue }
             edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._asNSCopying"))

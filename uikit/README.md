@@ -225,9 +225,17 @@ page control and "nothing here" parts are measured on iOS 18, and so is how the 
 Attributed text can be read from and written to HTML and RTF (`NSAttributedStringDocuments`): fonts, colours, paragraphs, lists and links,
 but not tables or pictures. Outlined text draws with `.strokeWidth` and `.strokeColor`.
 
+Leaving and coming back: when `tapsim stop` or a relaunch ends an app, the app first goes to the background, with its delegate, scene
+and notifications told as on iOS, and gets up to a second to finish background tasks. The host keys `background` and `foreground` do
+the same without ending it. Nothing on the screen changes meanwhile.
+
+Lists pick many rows with two fingers, or with one over the circles while editing. Near an edge the list doesn't scroll by itself.
+Controls that an app makes itself open their menu on touch down with `showsMenuAsPrimaryAction`, at `menuAttachmentPoint(for:)`.
+
 ## Not yet
 
-Reading PDF and SVG files while an app runs (those in asset catalogs are turned into pictures when it is built),
+Saving and restoring a scene's state (`stateRestorationActivity(for:)` is not called), looks for the preferred placement of search
+bars, title alignment and sheets on an iPad (these properties are only kept). Reading PDF and SVG files while an app runs (those in asset catalogs are turned into pictures when it is built),
 `UITextFormattingViewController`, `UIManagedDocument`, `UICloudSharingController` and `UIVideoEditorController`. The text caret
 doesn't blink, so that pictures of a page stay the same.
 

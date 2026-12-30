@@ -77,6 +77,11 @@ nonisolated(unsafe) private var _acting: Set<_P> = []
     return _start(principal: nil, delegate: type(of: delegate))
 }
 extension UIFont {
+    /// A font with the renderer's font, which it keeps.
+    static func _sim(_ font: UnsafeMutableRawPointer) -> UIFont {
+        let c = _class(UIFont.self), s = so_sel("simFontWithRenderer:")
+        return _w(UIFont.self, unsafeBitCast(so_class_lookup(c, s), to: (@convention(c) (_P, _P, UnsafeMutableRawPointer) -> _P?).self)(c, s, font))!
+    }
     /// The renderer's font.
     public var _simRef: UnsafeMutableRawPointer { let s = so_sel("srFont"); return unsafeBitCast(so_lookup(_o, nil, s), to: (@convention(c) (_P, _P) -> _P?).self)(_o, s)! }
 }

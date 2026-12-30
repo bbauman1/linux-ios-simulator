@@ -1,6 +1,7 @@
 #pragma once
 #import <UIKit/UIControl.h>
 #import <UIKit/UIContextMenuInteraction.h>
+#import <UIKit/UIKey.h>
 NS_ASSUME_NONNULL_BEGIN
 // What a view does under a trackpad's pointer. An iPhone has none, so apps can set all of this up but nothing calls it.
 @class UIPointerInteraction, UIPointerRegion, UIPointerStyle, UIPointerShape, UIPointerEffect, UIPointerAccessory, UIBezierPath;
@@ -9,6 +10,7 @@ typedef NS_ENUM(NSInteger, UIPointerEffectTintMode) { UIPointerEffectTintModeNon
 
 @interface UIPointerRegionRequest : NSObject
 @property(nonatomic, readonly) CGPoint location;
+@property(nonatomic, readonly) UIKeyModifierFlags modifiers;
 @end
 @protocol UIPointerInteractionAnimating <NSObject>
 - (void)addAnimations:(void (^)(void))animations;

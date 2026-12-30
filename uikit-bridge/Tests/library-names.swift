@@ -1,3 +1,4 @@
+import CoreText
 import UIKit
 // Spellings that open source libraries use
 final class Swipe: NSObject {}
@@ -27,6 +28,7 @@ final class Batches: UITableView {
   override func performBatchUpdates(_ updates: (() -> Void)?, completion: ((Bool) -> Void)? = nil) { asked += 1; super.performBatchUpdates(updates, completion: completion) }
 }
 final class Owner: NSObject { @objc func stopped() {} }
+typealias Face = UIFont
 @main @MainActor struct Main {
   static var failed = 0
   static func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAILED: \(what)") } }
@@ -56,6 +58,10 @@ final class Owner: NSObject { @objc func stopped() {} }
     let h: UITableViewHeaderFooterView? = UITableView().headerView(forSection: 0); check(h == nil, "headerView")
     let b = Batches(); var own = 0; b.now { own += 1 }; check(own == 1 && b.ran == 2 && b.asked == 4, "batches \(own) \(b.ran) \(b.asked)")
     check(List().index(ofAccessibilityElement: 1) == 5, "index")
+    let wide = UIFont.systemFont(ofSize: 17, weight: .bold) as CTFont, face = CTFontCreateCopyWithAttributes(wide, 20, nil, nil) as Face
+    check(face.pointSize == 20 && face.fontDescriptor.symbolicTraits.contains(.traitBold) && [wide].map { $0 as UIFont }.first?.pointSize == 17, "fonts of both kinds")
+    check(UIKeyboardHIDUsage.keyboardLockingCapsLock.rawValue == 0x82 && UIKeyboardHIDUsage.keyboardLANG9.rawValue == 0x98 && UIButton(type: .roundedRect).buttonType == .system, "keys and buttons")
+    check(UITapGestureRecognizer().modifierFlags.isEmpty && UIPointerRegionRequest().modifiers.isEmpty, "modifiers"); _ = UIPointerStyle(shape: .verticalBeam(length: 10))
     print(failed == 0 ? "library names: passed" : "library names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

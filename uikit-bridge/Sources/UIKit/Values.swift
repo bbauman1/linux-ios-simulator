@@ -162,7 +162,7 @@ func _any(_ v: Any?) -> _P? {
     case let v as Data: return _ns(v)
     case let v as CGColor: return _ns(v)
     // A CTFont is a UIFont for Objective-C, as on iOS.
-    case let v as CTFont: return _returned(UIFont(name: CTFontCopyPostScriptName(v) as String, size: CTFontGetSize(v)) ?? .systemFont(ofSize: CTFontGetSize(v)))
+    case let v as CTFont: return _returned(v._uiFont)
     case let v as CGPath: return _ns(v)
     case let v as CGImage: return _ns(v)
     case is NSNull: return so_null()
