@@ -16,6 +16,8 @@ import Foundation
         public var arrow: Arrow? = nil
         /// The round ends of a capsule ease into its long sides.
         public var isEased = false
+        /// In a container, pieces with the same one become a single piece.
+        var union: GlassUnion?
     }
     public var kind: Kind, isDark: Bool
     public var tint: Color.Resolved?
@@ -25,6 +27,16 @@ import Foundation
     public var opacity = 1.0
 }
 
+struct GlassUnion: Hashable, @unchecked Sendable { let id: AnyHashable, namespace: Namespace.ID }
+extension GlassDrawing.Shape {
+    fileprivate mutating func grow(to other: Self) {
+        let isRound = cornerRadius >= min(rect.width, rect.height) / 2 - 0.01
+        rect = rect.union(other.rect)
+        if isRound { cornerRadius = min(rect.width, rect.height) / 2 }
+    }
+}
+private struct GlassUnionKey: EnvironmentKey { static var defaultValue: GlassUnion? { nil } }
+extension EnvironmentValues { fileprivate var glassUnion: GlassUnion? { get { self[GlassUnionKey.self] } set { self[GlassUnionKey.self] = newValue } } }
 private struct SystemVersionKey: EnvironmentKey { static var defaultValue: Int { 18 } }
 extension EnvironmentValues {
     /// The iOS version whose look the bars and alerts take: 18 or 27.
@@ -130,6 +142,10 @@ public struct GlassEffectTransition: Sendable {
 extension View {
     /// Pieces of glass keep their identity with their view, so the ID has no effect of its own yet.
     nonisolated public func glassEffectID<ID: Hashable & Sendable>(_ id: ID?, in namespace: Namespace.ID) -> some View { self }
+    /// In a `GlassEffectContainer`, all glass of the same kind with this ID is one piece, which reaches around all of it.
+    nonisolated public func glassEffectUnion<ID: Hashable & Sendable>(id: ID?, namespace: Namespace.ID) -> some View {
+        environment(\.glassUnion, id.map { GlassUnion(id: AnyHashable($0), namespace: namespace) })
+    }
     @ViewBuilder nonisolated public func glassEffectTransition(_ transition: GlassEffectTransition) -> some View { if let value = transition.value { self.transition(value) } else { self } }
 }
 
@@ -201,9 +217,9 @@ extension EnvironmentValues {
 // MARK: - Items
 
 private final class GlassItem: UnaryItem {
-    let glass: Glass, isDark: Bool, tint: Color.Resolved?, shape: any Shape
+    let glass: Glass, isDark: Bool, tint: Color.Resolved?, shape: any Shape, union: GlassUnion?
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, glass: Glass, shape: any Shape) {
-        (self.glass, self.shape, isDark, tint) = (glass, (shape as? AnyShape)?.base ?? shape, env.colorScheme == .dark, glass.tint?.resolve(in: env))
+        (self.glass, self.shape, isDark, tint, union) = (glass, (shape as? AnyShape)?.base ?? shape, env.colorScheme == .dark, glass.tint?.resolve(in: env), env.glassUnion)
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
@@ -243,7 +259,7 @@ private final class GlassItem: UnaryItem {
         }
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
-        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: isEased)], opacity: glass.opacity))
+        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: isEased, union: union)], opacity: glass.opacity))
         pane.clip = cut
         node.children.insert(pane, at: 0)
         return [node]
@@ -318,8 +334,19 @@ extension RenderNode {
             // A lens lies on top of what it magnifies.
             if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow {
                 node.content = .group
-                let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased) }
+                let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased, union: $0.union) }
                 var look = glass
+                // One that joins an earlier piece makes that larger.
+                if let new = shapes.first, new.union != nil {
+                    for i in panes.indices {
+                        var other = panes[i]
+                        (other.shapes, look.shapes, look.spacing) = ([], [], glassSpacing)
+                        guard other == look, let j = panes[i].shapes.firstIndex(where: { $0.union == new.union }) else { continue }
+                        panes[i].shapes[j].grow(to: new)
+                        for index in node.children.indices { collect(&node.children[index], origin, scale) }
+                        return
+                    }
+                }
                 (look.shapes, look.spacing) = ([], glassSpacing)
                 if let index = panes.firstIndex(where: { var other = $0; other.shapes = []; return other == look }) { panes[index].shapes += shapes } else { look.shapes = shapes; panes.append(look) }
             }
