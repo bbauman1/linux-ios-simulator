@@ -293,7 +293,3 @@ extension Measurement : Codable {
         }
     }
 }
-
-extension MeasurementFormatter {
-    public func string<UnitType>(from measurement: Measurement<UnitType>) -> String { string(from: measurement._bridgeToObjectiveC()) }
-}

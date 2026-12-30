@@ -39,6 +39,7 @@ swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -s
 clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Compression/compression.c -o "$objects/compression.o"
 swift_module Compression Sources/Compression -swift-version 6 -import-underlying-module "$objects/compression.o" -lz -ldl &
 swift_module CoreFoundation Sources/CoreFoundation -swift-version 6
+swift_module IOSurface Sources/IOSurface -swift-version 5
 # Darwin has a folder of its own, because packages that also support Linux ask whether Darwin exists. It is two levels down,
 # since clang also looks for modules one level below each search path.
 # Darwin shows os_unfair_lock, which comes with the os module of xcode-build/. A copy goes to darwin/os, for those who have no other.

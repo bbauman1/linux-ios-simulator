@@ -135,7 +135,8 @@ final class LayoutNode<L: Layout, Content: View>: Node {
     override func makeItems() -> [LayoutItem] {
         let view = view as! LayoutView<L, Content>, items = super.makeItems(), id = host.itemID(id, 0), env = env
         func complete() -> LayoutItem { LayoutContainerItem(id: id, layout: view.layout, items: items, env: env) }
-        if view.isLazy, let layout = view.layout as? any LineLayout, items.contains(where: { $0 is DeferredItem }) {
+        // Sideways from right to left, everything would move when a length changes.
+        if view.isLazy, let layout = view.layout as? any LineLayout, layout.axis == .vertical || env.layoutDirection == .leftToRight, items.contains(where: { $0 is DeferredItem }) {
             return [LazyLinesItem(id: id, layout: layout, items: items, env: env, memory: memory, complete: complete)]
         }
         return [complete()]

@@ -147,6 +147,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
+        if isMade, previous != traitCollection { host.updateEnvironment { $0._traitChanges += 1 } }  // for keys that read traits
         readTraits()
     }
     private func readTraits() {
@@ -299,7 +300,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private func placeEmbedded(_ tree: RenderNode) -> RenderNode {
         guard !embedded.isEmpty || !placeViews.isEmpty else { return tree }
         let ids = Set(embedded.keys), places = tree.places(of: ids), parts = places.isEmpty ? [tree] : tree.cut(at: ids)
-        for (id, view) in placeViews where !places.contains(where: { $0.id == id }) || embedded[id] !== view.inner { view.removeFromSuperview(); placeViews[id] = nil }
+        for (id, view) in placeViews where !places.contains(where: { $0.id == id }) || embedded[id] !== view.inner { view.shadowViews.forEach { $0.removeFromSuperview() }; view.removeFromSuperview(); placeViews[id] = nil }
         above = Array(parts.dropFirst())
         while layerViews.count > above.count { layerViews.removeLast().removeFromSuperview() }
         while layerViews.count < above.count { layerViews.append(LayerView(frame: .zero)) }
@@ -307,7 +308,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for (i, p) in places.enumerated() {
             let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
             placeViews[p.id] = view
-            view.move(to: p); order.append(view)
+            view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral
             layer.isHidden = area.isNull || area.isEmpty
@@ -316,7 +317,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             if layer.frame != area { layer.frame = area }
             layer.setNeedsDisplay(); order.append(layer)
         }
-        let now = subviews.filter { $0 is PlaceView || $0 is LayerView }
+        let all = Set(order.map { ObjectIdentifier($0) }), now = subviews.filter { $0 is PlaceView || $0 is LayerView || all.contains(ObjectIdentifier($0)) }
         if now.count != order.count || zip(now, order).contains(where: { $0 !== $1 }) { for v in now where v is LayerView { v.removeFromSuperview() }; for v in order { addSubview(v) } }
         return parts[0]
     }
@@ -330,7 +331,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
 /// Stands for a SwiftUI element in UIKit's accessibility tree. It draws nothing and takes no touches.
 @MainActor final class ElementView: UIView, _SIMAccessibilityRole {
-    private(set) var _role = "genericElement"
+    private(set) var _role = "genericElement", _activation: CGPoint?
     private var parts: [ElementView] = []
     override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; isOpaque = false }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -338,6 +339,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         _role = e.role
         isAccessibilityElement = e.children.isEmpty
         accessibilityLabel = e.label; accessibilityIdentifier = e.identifier; accessibilityValue = e.value
+        _activation = e.activationPoint.map { CGPoint(x: $0.x - e.frame[0], y: $0.y - e.frame[1]) }
         let new = CGRect(x: e.frame[0] - origin.x, y: e.frame[1] - origin.y, width: e.frame[2], height: e.frame[3])
         if frame != new { frame = new }
         while parts.count > e.children.count { parts.removeLast().removeFromSuperview() }
