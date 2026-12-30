@@ -488,6 +488,22 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 #pragma mark Animation
 + (BOOL)areAnimationsEnabled { return gAnimationsEnabled; }
 + (void)setAnimationsEnabled:(BOOL)e { gAnimationsEnabled = e; }
++ (void)modifyAnimationsWithRepeatCount:(CGFloat)count autoreverses:(BOOL)back animations:(void (NS_NOESCAPE ^)(void))actions {
+  SIMAnimationState *outer = SIMAnimationState.current;
+  if (!outer || outer.recorder) { actions(); return; }
+  SIMAnimationState *s = [SIMAnimationState new];
+  s.duration = outer.duration; s.delay = outer.delay;
+  s.c1x = outer.c1x; s.c1y = outer.c1y; s.c2x = outer.c2x; s.c2y = outer.c2y;
+  s.spring = outer.spring; s.stiffness = outer.stiffness; s.damping = outer.damping; s.initialVelocity = outer.initialVelocity;
+  s.beginFromCurrentState = outer.beginFromCurrentState; s.allowsUserInteraction = outer.allowsUserInteraction;
+  s.repeats = isinf(count); s.repeatCount = s.repeats ? 0 : MAX(0, count); s.autoreverses = back;
+  [outer retainPending];
+  s.completion = ^(BOOL f) { [outer releasePendingFinished:f]; };
+  [s retainPending];
+  [SIMAnimationState push:s];
+  @try { actions(); } @finally { [SIMAnimationState pop]; }
+  SIMAfterLayout(^{ [s releasePendingFinished:YES]; });
+}
 + (void)performWithoutAnimation:(void (NS_NOESCAPE ^)(void))actions {
   [SIMAnimationState push:nil];
   @try { actions(); } @finally { [SIMAnimationState pop]; }
