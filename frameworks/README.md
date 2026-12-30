@@ -274,12 +274,28 @@ that it supports, its controls, and the Live Activities that the app has running
 Widgets follow their timelines and get new ones when the app calls `WidgetCenter`, if both run with the same home folder. A tap opens the widget's link, and buttons run their intents.
 `SIM_WIDGET=<kind>` shows one widget, `SIM_WIDGET_FAMILY=systemSmall,systemMedium` some sizes, and `SIM_WIDGETS_OUT=<folder>` writes each one as a picture at three times its size and ends.
 
+## NFC tags
+
+`SIM_NFC` holds a tag to the phone: an address, some words, or a file with an NDEF message (`.ndef`), which is written too when the app writes the tag.
+`NFCNDEFReaderSession` and `NFCTagReaderSession` find it as an NTAG216 sticker, and an app can read, write and lock it, or send it the sticker's own commands.
+Messages and records are packed as the NFC Forum's rules say. Without `SIM_NFC` the phone has no reader. Cards for payment, FeliCa and ISO 7816 are never found.
+
+## CarPlay
+
+```sh
+SIM_CARPLAY=1 ./tapsim run MyApp
+```
+
+This connects a car: the app's scene for `CPTemplateApplicationSceneSessionRoleApplication` opens, and its templates are drawn as a car's display of 400 by 240 points in the middle of the phone's screen.
+Lists, grids, information, tab bars, alerts, action sheets and what is playing are drawn and answer taps. Maps, points of interest, contacts, voice control and messages are not drawn yet.
+The look follows iOS 18's from memory, not from pictures of Apple's simulator.
+
 ## Frameworks for things that are not here
 
-NFC, augmented reality, HomeKit, CarPlay, Screen Time and others need a sensor, a service of Apple or another device. `scripts/services.txt` lists them. Their files were made from the names in Apple's public documentation, and then changed by hand where an app waits for an answer. They follow these rules:
+Augmented reality, HomeKit, Screen Time and others need a sensor, a service of Apple or another device. `scripts/services.txt` lists them. Their files were made from the names in Apple's public documentation, and then changed by hand where an app waits for an answer. They follow these rules:
 
 - `isSupported`, `isAvailable` and the like are false, lists are empty, and permissions are not determined.
-- A function that throws, or that ends with an error, does so with `CocoaError(.featureUnsupported)`, or with the framework's own error where an app looks for it: an `ARSession` fails with `unsupportedConfiguration`, an NFC session with `readerErrorUnsupportedFeature`.
+- A function that throws, or that ends with an error, does so with `CocoaError(.featureUnsupported)`, or with the framework's own error where an app looks for it: an `ARSession` fails with `unsupportedConfiguration`, an NFC session without `SIM_NFC` with `readerErrorUnsupportedFeature`.
 - Homes and rooms in HomeKit, and VPN settings in NetworkExtension, are kept while the app runs.
 - A few functions have nothing to give back. They stop the app and say which one it was.
 

@@ -168,10 +168,10 @@ open class MTROptionalQRCodeInfo: NSObject, @unchecked Sendable {
   open var type: MTROptionalQRCodeInfoType = .unknown
   public convenience init(tag: NSNumber, int32Value: Int32) { self.init(); self.tag = tag }
   public convenience init(tag: NSNumber, stringValue: String) { self.init(); self.tag = tag; self.stringValue = stringValue }
-  open func setIntegerValue(_ a: NSNumber) {  }
-  open func setStringValue(_ a: String) {  }
-  open func setTag(_ a: NSNumber) {  }
-  open func setType(_ a: MTROptionalQRCodeInfoType) {  }
+  open func setIntegerValue(_ a: NSNumber) { integerValue = a }
+  open func setStringValue(_ a: String) { stringValue = a }
+  open func setTag(_ a: NSNumber) { tag = a }
+  open func setType(_ a: MTROptionalQRCodeInfoType) { type = a }
 }
 open class MTROperationalCertificateChain: NSObject, @unchecked Sendable {
   open var adminSubject: NSNumber? = nil

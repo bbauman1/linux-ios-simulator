@@ -10,12 +10,7 @@ import MapKit
 func _missing<T>(_ what: String = #function) -> T { fatalError("CarPlay: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class CPTemplateApplicationScene: UIScene {
-  private var _interfaceController: CPInterfaceController?; open var interfaceController: CPInterfaceController { get { if let it = _interfaceController { return it }; let it: CPInterfaceController = CPInterfaceController(); _interfaceController = it; return it } set { _interfaceController = newValue } }
-  private var _carWindow: CPWindow?; open var carWindow: CPWindow { get { if let it = _carWindow { return it }; let it: CPWindow = CPWindow(); _carWindow = it; return it } set { _carWindow = newValue } }
-  private var _contentStyle: UIUserInterfaceStyle?; open var contentStyle: UIUserInterfaceStyle { get { if let it = _contentStyle { return it }; let it: UIUserInterfaceStyle = .unspecified; _contentStyle = it; return it } set { _contentStyle = newValue } }
-}
-public protocol CPTemplateApplicationSceneDelegate: UISceneDelegate {
+@MainActor public protocol CPTemplateApplicationSceneDelegate: UISceneDelegate {
   func templateApplicationScene(_ a: CPTemplateApplicationScene, didConnect: CPInterfaceController)
   func templateApplicationScene(_ a: CPTemplateApplicationScene, didConnect: CPInterfaceController, to: CPWindow)
   func templateApplicationScene(_ a: CPTemplateApplicationScene, didDisconnectInterfaceController: CPInterfaceController)
@@ -33,41 +28,7 @@ extension CPTemplateApplicationSceneDelegate {
   public func templateApplicationScene(_ a: CPTemplateApplicationScene, didSelect: CPNavigationAlert) {  }
   public func contentStyleDidChange(_ a: UIUserInterfaceStyle) {  }
 }
-open class CPInterfaceController: NSObject, @unchecked Sendable {
-  open weak var delegate: (any CPInterfaceControllerDelegate)? = nil
-  open var prefersDarkUserInterfaceStyle: Bool = false
-  private var _carTraitCollection: UITraitCollection?; open var carTraitCollection: UITraitCollection { get { _carTraitCollection ?? _missing() } set { _carTraitCollection = newValue } }
-  private var _rootTemplate: CPTemplate?; open var rootTemplate: CPTemplate { get { if let it = _rootTemplate { return it }; let it: CPTemplate = CPTemplate(); _rootTemplate = it; return it } set { _rootTemplate = newValue } }
-  open var topTemplate: CPTemplate? = nil
-  open var templates: [CPTemplate] = []
-  open var presentedTemplate: CPTemplate? = nil
-  open func setRootTemplate(_ a: CPTemplate, animated: Bool, completion: ((Bool, (any Error)?) -> Void)? = nil) { completion?(false, _unavailable()) }
-  open func pushTemplate(_ a: CPTemplate, animated: Bool, completion: ((Bool, (any Error)?) -> Void)? = nil) { completion?(false, _unavailable()) }
-  open func popTemplate(animated: Bool, completion: ((Bool, (any Error)?) -> Void)? = nil) { completion?(false, _unavailable()) }
-  open func popToRootTemplate(animated: Bool, completion: ((Bool, (any Error)?) -> Void)? = nil) { completion?(false, _unavailable()) }
-  open func pop(to: CPTemplate, animated: Bool, completion: ((Bool, (any Error)?) -> Void)? = nil) { completion?(false, _unavailable()) }
-  open func presentTemplate(_ a: CPTemplate, animated: Bool, completion: ((Bool, (any Error)?) -> Void)? = nil) { completion?(false, _unavailable()) }
-  open func dismissTemplate(animated: Bool, completion: ((Bool, (any Error)?) -> Void)? = nil) { completion?(false, _unavailable()) }
-  open func showOverlayTemplate(_ a: CPTemplate, animated: Bool, completion: ((Bool, (any Error)?) -> Void)? = nil) { completion?(false, _unavailable()) }
-  open func hideOverlayTemplate(animated: Bool, completion: ((Bool, (any Error)?) -> Void)? = nil) { completion?(false, _unavailable()) }
-  open func dismissTemplate(animated: Bool) {  }
-  open func pop(to: CPTemplate, animated: Bool) {  }
-  open func popTemplate(animated: Bool) {  }
-  open func popToRootTemplate(animated: Bool) {  }
-  open func presentTemplate(_ a: CPTemplate, animated: Bool) {  }
-  open func pushTemplate(_ a: CPTemplate, animated: Bool) {  }
-  open func setRootTemplate(_ a: CPTemplate, animated: Bool) {  }
-  @discardableResult open func setRootTemplate(_ a: CPTemplate, animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in setRootTemplate(a, animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
-  @discardableResult open func pushTemplate(_ a: CPTemplate, animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in pushTemplate(a, animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
-  @discardableResult open func popTemplate(animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in popTemplate(animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
-  @discardableResult open func popToRootTemplate(animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in popToRootTemplate(animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
-  @discardableResult open func pop(to: CPTemplate, animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in pop(to: to, animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
-  @discardableResult open func presentTemplate(_ a: CPTemplate, animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in presentTemplate(a, animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
-  @discardableResult open func dismissTemplate(animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in dismissTemplate(animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
-  @discardableResult open func showOverlayTemplate(_ a: CPTemplate, animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in showOverlayTemplate(a, animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
-  @discardableResult open func hideOverlayTemplate(animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in hideOverlayTemplate(animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
-}
-public protocol CPInterfaceControllerDelegate: NSObjectProtocol {
+@MainActor public protocol CPInterfaceControllerDelegate: NSObjectProtocol {
   func templateWillAppear(_ a: CPTemplate, animated: Bool)
   func templateDidAppear(_ a: CPTemplate, animated: Bool)
   func templateWillDisappear(_ a: CPTemplate, animated: Bool)
@@ -79,14 +40,7 @@ extension CPInterfaceControllerDelegate {
   public func templateWillDisappear(_ a: CPTemplate, animated: Bool) {  }
   public func templateDidDisappear(_ a: CPTemplate, animated: Bool) {  }
 }
-open class CPSessionConfiguration: NSObject, @unchecked Sendable {
-  open weak var delegate: (any CPSessionConfigurationDelegate)? = nil
-  open var contentStyle: CPContentStyle = []
-  open var limitedUserInterfaces: CPLimitableUserInterface = []
-  open var supportsVideoPlayback: Bool = false
-  public convenience init(delegate: any CPSessionConfigurationDelegate) { self.init() }
-}
-public protocol CPSessionConfigurationDelegate: NSObjectProtocol {
+@MainActor public protocol CPSessionConfigurationDelegate: NSObjectProtocol {
   func sessionConfiguration(_ a: CPSessionConfiguration, contentStyleChanged: CPContentStyle)
   func sessionConfiguration(_ a: CPSessionConfiguration, limitedUserInterfacesChanged: CPLimitableUserInterface)
 }
@@ -94,76 +48,43 @@ extension CPSessionConfigurationDelegate {
   public func sessionConfiguration(_ a: CPSessionConfiguration, contentStyleChanged: CPContentStyle) {  }
   public func sessionConfiguration(_ a: CPSessionConfiguration, limitedUserInterfacesChanged: CPLimitableUserInterface) {  }
 }
-public struct CPContentStyle: OptionSet, @unchecked Sendable {
+public struct CPContentStyle: OptionSet {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let dark = CPContentStyle(rawValue: 1 << 0)
   public static let light = CPContentStyle(rawValue: 1 << 1)
 }
-public struct CPLimitableUserInterface: OptionSet, @unchecked Sendable {
+public struct CPLimitableUserInterface: OptionSet {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let keyboard = CPLimitableUserInterface(rawValue: 1 << 0)
   public static let lists = CPLimitableUserInterface(rawValue: 1 << 1)
 }
-open class CPWindow: UIWindow {
+@MainActor open class CPWindow: UIWindow {
   open var templateApplicationScene: CPTemplateApplicationScene? = nil
   private var _mapButtonSafeAreaLayoutGuide: UILayoutGuide?; open var mapButtonSafeAreaLayoutGuide: UILayoutGuide { get { _mapButtonSafeAreaLayoutGuide ?? _missing() } set { _mapButtonSafeAreaLayoutGuide = newValue } }
 }
-open class CPTabBarTemplate: CPTemplate, @unchecked Sendable {
-  open weak var delegate: (any CPTabBarTemplateDelegate)? = nil
-  open var templates: [CPTemplate] = []
-  public static var maximumTabCount: Int { 0 }
-  open var selectedTemplate: CPTemplate? = nil
-  public convenience init(templates: [CPTemplate]) { self.init(); self.templates = templates }
-  open func updateTemplates(_ a: [CPTemplate]) {  }
-  open func select(_ a: CPTemplate) {  }
-  open func selectTemplate(at: Int) {  }
-}
-public protocol CPTabBarTemplateDelegate: NSObjectProtocol {
+@MainActor public protocol CPTabBarTemplateDelegate: NSObjectProtocol {
   func tabBarTemplate(_ a: CPTabBarTemplate, didSelect: CPTemplate)
 }
 extension CPTabBarTemplateDelegate {
   public func tabBarTemplate(_ a: CPTabBarTemplate, didSelect: CPTemplate) {  }
 }
-open class CPListTemplate: CPTemplate, @unchecked Sendable {
-  public static var maximumSectionCount: Int { 0 }
-  public static var maximumItemCount: Int { 0 }
-  public static var maximumGridButtonImageSize: CGSize { .zero }
-  public static var maximumHeaderGridButtonCount: Int { 0 }
-  open var sectionCount: Int = 0
-  open var sections: [CPListSection] = []
-  open var itemCount: Int = 0
-  open var title: String? = nil
-  open var listHeader: CPListTemplateDetailsHeader? = nil
-  open var headerGridButtons: [CPGridButton]? = nil
-  open var assistantCellConfiguration: CPAssistantCellConfiguration? = nil
-  open var showsSpinnerWhileEmpty: Bool = false
-  open var emptyViewTitleVariants: [String] = []
-  open var emptyViewSubtitleVariants: [String] = []
-  open weak var delegate: (any CPListTemplateDelegate)? = nil
-  public convenience init(title: String? = nil, sections: [CPListSection]) { self.init(); self.title = title; self.sections = sections }
-  public convenience init(title: String? = nil, sections: [CPListSection], assistantCellConfiguration: CPAssistantCellConfiguration? = nil) { self.init(); self.title = title; self.sections = sections; self.assistantCellConfiguration = assistantCellConfiguration }
-  public convenience init(title: String? = nil, listHeader: CPListTemplateDetailsHeader? = nil, sections: [CPListSection], assistantCellConfiguration: CPAssistantCellConfiguration? = nil) { self.init(); self.title = title; self.listHeader = listHeader; self.sections = sections; self.assistantCellConfiguration = assistantCellConfiguration }
-  public convenience init(title: String? = nil, sections: [CPListSection], assistantCellConfiguration: CPAssistantCellConfiguration? = nil, headerGridButtons: [CPGridButton]? = nil) { self.init(); self.title = title; self.sections = sections; self.assistantCellConfiguration = assistantCellConfiguration; self.headerGridButtons = headerGridButtons }
-  open func updateSections(_ a: [CPListSection]) {  }
-  open func indexPath(for a: any CPListTemplateItem) -> IndexPath? { nil }
-}
-public protocol CPListTemplateDelegate: NSObjectProtocol {
+@MainActor public protocol CPListTemplateDelegate: NSObjectProtocol {
   func listTemplate(_ a: CPListTemplate, didSelect: CPListItem, completionHandler: @escaping () -> Void)
 }
 extension CPListTemplateDelegate {
   public func listTemplate(_ a: CPListTemplate, didSelect: CPListItem, completionHandler: @escaping () -> Void) { completionHandler() }
 }
-open class CPGridTemplate: CPTemplate, @unchecked Sendable {
+@MainActor open class CPGridTemplate: CPTemplate {
   public static var maximumGridButtonImageSize: CGSize { .zero }
   open var title: String = ""
   open var gridButtons: [CPGridButton] = []
-  public convenience init(title: String? = nil, gridButtons: [CPGridButton]) { self.init(); self.gridButtons = gridButtons }
-  open func updateTitle(_ a: String) {  }
-  open func updateGridButtons(_ a: [CPGridButton]) {  }
+  public convenience init(title: String? = nil, gridButtons: [CPGridButton]) { self.init(); self.gridButtons = gridButtons; if let title { self.title = title } }
+  open func updateTitle(_ a: String) { title = a }
+  open func updateGridButtons(_ a: [CPGridButton]) { gridButtons = a }
 }
-open class CPMapTemplate: CPTemplate, @unchecked Sendable {
+@MainActor open class CPMapTemplate: CPTemplate {
   open var automaticallyHidesNavigationBar: Bool = false
   open var hidesButtonsWithNavigationBar: Bool = false
   open var guidanceBackgroundColor: UIColor = .clear
@@ -193,7 +114,7 @@ open class CPMapTemplate: CPTemplate, @unchecked Sendable {
   @discardableResult open func pushPanel(_ a: CPMapPanel) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in pushPanel(a, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
   @discardableResult open func popPanel() async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in popPanel(completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
-public protocol CPMapTemplateDelegate: NSObjectProtocol {
+@MainActor public protocol CPMapTemplateDelegate: NSObjectProtocol {
   func mapTemplate(_ a: CPMapTemplate, displayStyleFor: CPManeuver) -> CPManeuverDisplayStyle
   func mapTemplateDidShowPanningInterface(_ a: CPMapTemplate)
   func mapTemplateWillDismissPanningInterface(_ a: CPMapTemplate)
@@ -283,7 +204,7 @@ extension CPMapTemplateDelegate {
   public func mapTemplate(_ a: CPMapTemplate, willDismiss: CPNavigationAlert, dismissalContext: CPNavigationAlert.DismissalContext) {  }
   public func mapTemplate(_ a: CPMapTemplate, didDismiss: CPNavigationAlert, dismissalContext: CPNavigationAlert.DismissalContext) {  }
 }
-public struct CPManeuverDisplayStyle: OptionSet, @unchecked Sendable {
+public struct CPManeuverDisplayStyle: OptionSet {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let leadingSymbol = CPManeuverDisplayStyle(rawValue: 1 << 0)
@@ -291,7 +212,7 @@ public struct CPManeuverDisplayStyle: OptionSet, @unchecked Sendable {
   public static let instructionOnly = CPManeuverDisplayStyle(rawValue: 1 << 2)
   public static let symbolOnly = CPManeuverDisplayStyle(rawValue: 1 << 3)
 }
-extension CPMapTemplate { public struct PanDirection: OptionSet, @unchecked Sendable {
+extension CPMapTemplate { public struct PanDirection: OptionSet {
   public let rawValue: Int
   public init(rawValue: Int) { self.rawValue = rawValue }
   public static let down = PanDirection(rawValue: 1 << 0)
@@ -304,7 +225,7 @@ extension CPNavigationAlert { public enum DismissalContext: UInt, Sendable {
   case systemDismissed
   case userDismissed
 } }
-open class CPTripPreviewTextConfiguration: NSObject, @unchecked Sendable {
+@MainActor open class CPTripPreviewTextConfiguration: NSObject {
   open var startButtonTitle: String? = nil
   open var additionalRoutesButtonTitle: String? = nil
   open var overviewButtonTitle: String? = nil
@@ -320,19 +241,7 @@ public enum CPTripEstimateStyle: UInt, Sendable {
   case light
   case dark
 }
-open class CPNowPlayingTemplate: CPTemplate, @unchecked Sendable {
-  public static let shared: CPNowPlayingTemplate = CPNowPlayingTemplate()
-  open var nowPlayingMode: CPNowPlayingMode? = nil
-  open var isUpNextButtonEnabled: Bool = false
-  open var upNextTitle: String = ""
-  open var isAlbumArtistButtonEnabled: Bool = false
-  open var allowsMiniPlayer: Bool = false
-  open var nowPlayingButtons: [CPNowPlayingButton] = []
-  open func updateNowPlayingButtons(_ a: [CPNowPlayingButton]) {  }
-  open func add(_ a: any CPNowPlayingTemplateObserver) {  }
-  open func remove(_ a: any CPNowPlayingTemplateObserver) {  }
-}
-open class CPPointOfInterestTemplate: CPTemplate, @unchecked Sendable {
+@MainActor open class CPPointOfInterestTemplate: CPTemplate {
   open var pointOfInterestDelegate: (any CPPointOfInterestTemplateDelegate)? = nil
   open var title: String = ""
   open var pointsOfInterest: [CPPointOfInterest] = []
@@ -340,7 +249,7 @@ open class CPPointOfInterestTemplate: CPTemplate, @unchecked Sendable {
   public convenience init(title: String, pointsOfInterest: [CPPointOfInterest], selectedIndex: Int) { self.init(); self.title = title; self.pointsOfInterest = pointsOfInterest; self.selectedIndex = selectedIndex }
   open func setPointsOfInterest(_ a: [CPPointOfInterest], selectedIndex: Int) {  }
 }
-open class CPPointOfInterest: NSObject, @unchecked Sendable {
+@MainActor open class CPPointOfInterest: NSObject {
   public static var pinImageSize: CGSize { .zero }
   public static var selectedPinImageSize: CGSize { .zero }
   private var _location: MKMapItem?; open var location: MKMapItem { get { _location ?? _missing() } set { _location = newValue } }
@@ -358,7 +267,7 @@ open class CPPointOfInterest: NSObject, @unchecked Sendable {
   public convenience init(location: MKMapItem, title: String, subtitle: String? = nil, summary: String? = nil, detailTitle: String? = nil, detailSubtitle: String? = nil, detailSummary: String? = nil, pinImage: UIImage? = nil) { self.init(); self.location = location; self.title = title; self.subtitle = subtitle; self.summary = summary; self.detailTitle = detailTitle; self.detailSubtitle = detailSubtitle; self.detailSummary = detailSummary; self.pinImage = pinImage }
   public convenience init(location: MKMapItem, title: String, subtitle: String? = nil, summary: String? = nil, detailTitle: String? = nil, detailSubtitle: String? = nil, detailSummary: String? = nil, pinImage: UIImage? = nil, selectedPinImage: UIImage? = nil) { self.init(); self.location = location; self.title = title; self.subtitle = subtitle; self.summary = summary; self.detailTitle = detailTitle; self.detailSubtitle = detailSubtitle; self.detailSummary = detailSummary; self.pinImage = pinImage; self.selectedPinImage = selectedPinImage }
 }
-public protocol CPPointOfInterestTemplateDelegate: NSObjectProtocol {
+@MainActor public protocol CPPointOfInterestTemplateDelegate: NSObjectProtocol {
   func pointOfInterestTemplate(_ a: CPPointOfInterestTemplate, didChangeMapRegion: MKCoordinateRegion)
   func pointOfInterestTemplate(_ a: CPPointOfInterestTemplate, didSelectPointOfInterest: CPPointOfInterest)
 }
@@ -366,7 +275,7 @@ extension CPPointOfInterestTemplateDelegate {
   public func pointOfInterestTemplate(_ a: CPPointOfInterestTemplate, didChangeMapRegion: MKCoordinateRegion) {  }
   public func pointOfInterestTemplate(_ a: CPPointOfInterestTemplate, didSelectPointOfInterest: CPPointOfInterest) {  }
 }
-open class CPInformationTemplate: CPTemplate, @unchecked Sendable {
+@MainActor open class CPInformationTemplate: CPTemplate {
   open var layout: CPInformationTemplateLayout = .leading
   open var title: String = ""
   open var items: [CPInformationItem] = []
@@ -377,21 +286,21 @@ public enum CPInformationTemplateLayout: Int, Sendable {
   case leading
   case twoColumn
 }
-open class CPInformationItem: NSObject, @unchecked Sendable {
+@MainActor open class CPInformationItem: NSObject {
   open var title: String? = nil
   open var detail: String? = nil
   public convenience init(title: String? = nil, detail: String? = nil) { self.init(); self.title = title; self.detail = detail }
 }
-open class CPInformationRatingItem: CPInformationItem, @unchecked Sendable {
+@MainActor open class CPInformationRatingItem: CPInformationItem {
   open var rating: NSNumber? = nil
   open var maximumRating: NSNumber? = nil
   public convenience init(rating: NSNumber? = nil, maximumRating: NSNumber? = nil, title: String? = nil, detail: String? = nil) { self.init(); self.rating = rating; self.maximumRating = maximumRating }
 }
-open class CPContactTemplate: CPInformationTemplate, @unchecked Sendable {
+@MainActor open class CPContactTemplate: CPInformationTemplate {
   private var _contact: CPContact?; open var contact: CPContact { get { if let it = _contact { return it }; let it: CPContact = CPContact(); _contact = it; return it } set { _contact = newValue } }
   public convenience init(contact: CPContact) { self.init(); self.contact = contact }
 }
-open class CPContact: CPInformationItem, @unchecked Sendable {
+@MainActor open class CPContact: CPInformationItem {
   open var image: UIImage = UIImage()
   open var name: String = ""
   open var subtitle: String? = nil
@@ -399,20 +308,20 @@ open class CPContact: CPInformationItem, @unchecked Sendable {
   open var actions: [CPButton]? = nil
   public convenience init(name: String, image: UIImage) { self.init(); self.name = name; self.image = image }
 }
-open class CPContactCallButton: CPButton, @unchecked Sendable {
+@MainActor open class CPContactCallButton: CPButton {
   public convenience init(handler: ((CPButton) -> Void)? = nil) { self.init() }
 }
-open class CPContactDirectionsButton: CPButton, @unchecked Sendable {
+@MainActor open class CPContactDirectionsButton: CPButton {
   public convenience init(handler: ((CPButton) -> Void)? = nil) { self.init() }
 }
-open class CPContactMessageButton: CPButton, @unchecked Sendable {
+@MainActor open class CPContactMessageButton: CPButton {
   open var phoneOrEmail: String = ""
   public convenience init(phoneOrEmail: String) { self.init(); self.phoneOrEmail = phoneOrEmail }
 }
-open class CPSearchTemplate: CPTemplate, @unchecked Sendable {
+@MainActor open class CPSearchTemplate: CPTemplate {
   open weak var delegate: (any CPSearchTemplateDelegate)? = nil
 }
-public protocol CPSearchTemplateDelegate: NSObjectProtocol {
+@MainActor public protocol CPSearchTemplateDelegate: NSObjectProtocol {
   func searchTemplate(_ a: CPSearchTemplate, updatedSearchText: String, completionHandler: @escaping ([CPListItem]) -> Void)
   func searchTemplate(_ a: CPSearchTemplate, selectedResult: CPListItem, completionHandler: @escaping () -> Void)
   func searchTemplateSearchButtonPressed(_ a: CPSearchTemplate)
@@ -422,7 +331,7 @@ extension CPSearchTemplateDelegate {
   public func searchTemplate(_ a: CPSearchTemplate, selectedResult: CPListItem, completionHandler: @escaping () -> Void) { completionHandler() }
   public func searchTemplateSearchButtonPressed(_ a: CPSearchTemplate) {  }
 }
-open class CPVoiceControlTemplate: CPTemplate, @unchecked Sendable {
+@MainActor open class CPVoiceControlTemplate: CPTemplate {
   open var activeStateIdentifier: String? = nil
   open var voiceControlStates: [CPVoiceControlState] = []
   open var backButton: CPBarButton? = nil
@@ -431,7 +340,7 @@ open class CPVoiceControlTemplate: CPTemplate, @unchecked Sendable {
   public convenience init(voiceControlStates: [CPVoiceControlState]) { self.init(); self.voiceControlStates = voiceControlStates }
   open func activateVoiceControlState(withIdentifier: String) {  }
 }
-open class CPVoiceControlState: NSObject, @unchecked Sendable {
+@MainActor open class CPVoiceControlState: NSObject {
   open var identifier: String = ""
   open var titleVariants: [String]? = nil
   open var image: UIImage? = nil
@@ -442,85 +351,25 @@ open class CPVoiceControlState: NSObject, @unchecked Sendable {
   public convenience init(identifier: String, titleVariants: [String]? = nil, image: UIImage? = nil, repeats: Bool) { self.init(); self.identifier = identifier; self.titleVariants = titleVariants; self.image = image; self.repeats = repeats }
   public convenience init(identifier: String, titleVariants: [String]? = nil, image: UIImage? = nil, backgroundImage: UIImage? = nil, repeats: Bool) { self.init(); self.identifier = identifier; self.titleVariants = titleVariants; self.image = image; self.backgroundImage = backgroundImage; self.repeats = repeats }
 }
-open class CPActionSheetTemplate: CPTemplate, @unchecked Sendable {
+@MainActor open class CPActionSheetTemplate: CPTemplate {
   open var title: String? = nil
   open var message: String? = nil
   open var actions: [CPAlertAction] = []
   public convenience init(title: String? = nil, message: String? = nil, actions: [CPAlertAction]) { self.init(); self.title = title; self.message = message; self.actions = actions }
 }
-open class CPAlertTemplate: CPTemplate, @unchecked Sendable {
+@MainActor open class CPAlertTemplate: CPTemplate {
   public static var maximumActionCount: Int { 0 }
   open var titleVariants: [String] = []
   open var actions: [CPAlertAction] = []
   public convenience init(titleVariants: [String], actions: [CPAlertAction]) { self.init(); self.titleVariants = titleVariants; self.actions = actions }
-}
-public protocol CPBarButtonProviding: NSObjectProtocol {
-  var backButton: CPBarButton? { get }
-  var leadingNavigationBarButtons: [CPBarButton] { get }
-  var trailingNavigationBarButtons: [CPBarButton] { get }
-}
-extension CPBarButtonProviding {
-  public var backButton: CPBarButton? { nil }
-  public var leadingNavigationBarButtons: [CPBarButton] { [] }
-  public var trailingNavigationBarButtons: [CPBarButton] { [] }
-}
-open class CPBarButton: UIView {
-  open var image: UIImage? = nil
-  open var title: String? = nil
-  open var isEnabled: Bool = false
-  open var buttonStyle: CPBarButtonStyle = .none
-  private var _buttonType: CPBarButton.Type?; open var buttonType: CPBarButton.Type { get { _buttonType ?? _missing() } set { _buttonType = newValue } }
-  public convenience init(image: UIImage, handler: CPBarButtonHandler? = nil) { self.init(); self.image = image }
-  public convenience init(title: String, handler: CPBarButtonHandler? = nil) { self.init(); self.title = title }
-  public convenience init(type: CPBarButton.Type, handler: CPBarButtonHandler? = nil) { self.init() }
 }
 public typealias CPBarButtonHandler = (CPBarButton) -> Void
 public enum CPBarButtonStyle: Int, Sendable {
   case none
   case rounded
 }
-open class CPMessageComposeBarButton: CPBarButton, @unchecked Sendable {
+@MainActor open class CPMessageComposeBarButton: CPBarButton {
   public convenience init(image: UIImage) { self.init() }
-}
-open class CPListSection: NSObject, @unchecked Sendable {
-  open var header: String? = nil
-  open var headerSubtitle: String? = nil
-  open var headerButton: CPButton? = nil
-  open var headerImage: UIImage? = nil
-  open var items: [any CPListTemplateItem] = []
-  open var sectionIndexTitle: String? = nil
-  public convenience init(items: [any CPListTemplateItem]) { self.init(); self.items = items }
-  public convenience init(items: [any CPListTemplateItem], header: String? = nil, sectionIndexTitle: String? = nil) { self.init(); self.items = items; self.header = header; self.sectionIndexTitle = sectionIndexTitle }
-  public convenience init(items: [any CPListTemplateItem], header: String, headerSubtitle: String? = nil, headerImage: UIImage? = nil, headerButton: CPButton? = nil, sectionIndexTitle: String? = nil) { self.init(); self.items = items; self.header = header; self.headerSubtitle = headerSubtitle; self.headerImage = headerImage; self.headerButton = headerButton; self.sectionIndexTitle = sectionIndexTitle }
-  public convenience init(items: [CPListItem]) { self.init() }
-  public convenience init(items: [CPListItem], header: String? = nil, sectionIndexTitle: String? = nil) { self.init(); self.header = header; self.sectionIndexTitle = sectionIndexTitle }
-  open func index(of: any CPListTemplateItem) -> Int { 0 }
-  open func item(at: Int) -> any CPListTemplateItem { _missing("item") }
-}
-open class CPListItem: NSObject, @unchecked Sendable {
-  open var text: String? = nil
-  open var detailText: String? = nil
-  open var image: UIImage? = nil
-  open var userInfo: Any? = nil
-  public static var maximumImageSize: CGSize { .zero }
-  open var handler: ((any CPSelectableListItem, () -> Void) -> Void)? = nil
-  open var isEnabled: Bool = false
-  open var accessoryType: CPListItemAccessoryType = .none
-  open var accessoryImage: UIImage? = nil
-  open var isPlaying: Bool = false
-  open var playbackProgress: CGFloat = 0
-  open var playingIndicatorLocation: CPListItemPlayingIndicatorLocation = .leading
-  open var isExplicitContent: Bool = false
-  open var showsDisclosureIndicator: Bool = false
-  open var showsExplicitLabel: Bool = false
-  public convenience init(text: String? = nil, detailText: String? = nil) { self.init(); self.text = text; self.detailText = detailText }
-  public convenience init(text: String? = nil, detailText: String? = nil, image: UIImage? = nil) { self.init(); self.text = text; self.detailText = detailText; self.image = image }
-  public convenience init(text: String? = nil, detailText: String? = nil, image: UIImage? = nil, accessoryImage: UIImage? = nil, accessoryType: CPListItemAccessoryType) { self.init(); self.text = text; self.detailText = detailText; self.image = image; self.accessoryImage = accessoryImage; self.accessoryType = accessoryType }
-  public convenience init(text: String? = nil, detailText: String? = nil, image: UIImage? = nil, showsDisclosureIndicator: Bool) { self.init(); self.text = text; self.detailText = detailText; self.image = image; self.showsDisclosureIndicator = showsDisclosureIndicator }
-  open func setText(_ a: String) {  }
-  open func setDetailText(_ a: String?) {  }
-  open func setImage(_ a: UIImage?) {  }
-  open func setAccessoryImage(_ a: UIImage?) {  }
 }
 public enum CPListItemAccessoryType: Int, Sendable {
   case none
@@ -531,27 +380,7 @@ public enum CPListItemPlayingIndicatorLocation: Int, Sendable {
   case leading
   case trailing
 }
-open class CPListImageRowItem: NSObject, @unchecked Sendable {
-  open var text: String? = nil
-  open var elements: [CPListImageRowItemElement] = []
-  open var allowsMultipleLines: Bool = false
-  open var userInfo: Any? = nil
-  open var listImageRowHandler: ((CPListImageRowItem, Int, () -> Void) -> Void)? = nil
-  open var handler: ((any CPSelectableListItem, () -> Void) -> Void)? = nil
-  open var isEnabled: Bool = false
-  open var gridImages: [UIImage] = []
-  open var imageTitles: [String] = []
-  public static var maximumImageSize: CGSize { .zero }
-  public convenience init(text: String? = nil, elements: [CPListImageRowItemRowElement], allowsMultipleLines: Bool) { self.init(); self.text = text; self.allowsMultipleLines = allowsMultipleLines }
-  public convenience init(text: String? = nil, cardElements: [CPListImageRowItemCardElement], allowsMultipleLines: Bool) { self.init(); self.text = text; self.allowsMultipleLines = allowsMultipleLines }
-  public convenience init(text: String? = nil, condensedElements: [CPListImageRowItemCondensedElement], allowsMultipleLines: Bool) { self.init(); self.text = text; self.allowsMultipleLines = allowsMultipleLines }
-  public convenience init(text: String? = nil, gridElements: [CPListImageRowItemGridElement], allowsMultipleLines: Bool) { self.init(); self.text = text; self.allowsMultipleLines = allowsMultipleLines }
-  public convenience init(text: String? = nil, imageGridElements: [CPListImageRowItemImageGridElement], allowsMultipleLines: Bool) { self.init(); self.text = text; self.allowsMultipleLines = allowsMultipleLines }
-  public convenience init(text: String, images: [UIImage]) { self.init(); self.text = text }
-  public convenience init(text: String, images: [UIImage], imageTitles: [String]) { self.init(); self.text = text; self.imageTitles = imageTitles }
-  open func update(_ a: [UIImage]) {  }
-}
-open class CPMessageListItem: NSObject, @unchecked Sendable {
+@MainActor open class CPMessageListItem: NSObject {
   open var conversationIdentifier: String? = nil
   open var phoneOrEmailAddress: String? = nil
   open var text: String? = nil
@@ -561,26 +390,26 @@ open class CPMessageListItem: NSObject, @unchecked Sendable {
   private var _leadingConfiguration: CPMessageListItemLeadingConfiguration?; open var leadingConfiguration: CPMessageListItemLeadingConfiguration { get { if let it = _leadingConfiguration { return it }; let it: CPMessageListItemLeadingConfiguration = CPMessageListItemLeadingConfiguration(); _leadingConfiguration = it; return it } set { _leadingConfiguration = newValue } }
   open var trailingConfiguration: CPMessageListItemTrailingConfiguration? = nil
   open var userInfo: Any? = nil
-  open var isEnabled: Bool = false
+  open var isEnabled: Bool = true
   public convenience init(conversationIdentifier: String, text: String, leadingConfiguration: CPMessageListItemLeadingConfiguration, trailingConfiguration: CPMessageListItemTrailingConfiguration? = nil, detailText: String? = nil, trailingText: String? = nil) { self.init(); self.conversationIdentifier = conversationIdentifier; self.text = text; self.leadingConfiguration = leadingConfiguration; self.trailingConfiguration = trailingConfiguration; self.detailText = detailText; self.trailingText = trailingText }
   public convenience init(fullName: String, phoneOrEmailAddress: String, leadingConfiguration: CPMessageListItemLeadingConfiguration, trailingConfiguration: CPMessageListItemTrailingConfiguration? = nil, detailText: String? = nil, trailingText: String? = nil) { self.init(); self.phoneOrEmailAddress = phoneOrEmailAddress; self.leadingConfiguration = leadingConfiguration; self.trailingConfiguration = trailingConfiguration; self.detailText = detailText; self.trailingText = trailingText }
 }
-open class CPListImageRowItemRowElement: CPListImageRowItemElement, @unchecked Sendable {
+@MainActor open class CPListImageRowItemRowElement: CPListImageRowItemElement {
   open var title: String? = nil
   open var subtitle: String? = nil
   public convenience init(image: UIImage, title: String? = nil, subtitle: String? = nil) { self.init(); self.title = title; self.subtitle = subtitle }
 }
-open class CPListImageRowItemCardElement: CPListImageRowItemElement, @unchecked Sendable {
+@MainActor open class CPListImageRowItemCardElement: CPListImageRowItemElement {
   open var title: String = ""
   open var subtitle: String? = nil
   open var tintColor: UIColor? = nil
   open var thumbnail: CPThumbnailImage? = nil
   open var showsImageFullHeight: Bool = false
   public static var maximumFullHeightImageSize: CGSize { .zero }
-  public convenience init(image: UIImage, showsImageFullHeight: Bool, title: String? = nil, subtitle: String? = nil, tintColor: UIColor? = nil) { self.init(); self.showsImageFullHeight = showsImageFullHeight; self.subtitle = subtitle; self.tintColor = tintColor }
-  public convenience init(thumbnail: CPThumbnailImage, title: String? = nil, subtitle: String? = nil, tintColor: UIColor? = nil) { self.init(); self.thumbnail = thumbnail; self.subtitle = subtitle; self.tintColor = tintColor }
+  public convenience init(image: UIImage, showsImageFullHeight: Bool, title: String? = nil, subtitle: String? = nil, tintColor: UIColor? = nil) { self.init(); self.showsImageFullHeight = showsImageFullHeight; self.subtitle = subtitle; self.tintColor = tintColor; if let title { self.title = title } }
+  public convenience init(thumbnail: CPThumbnailImage, title: String? = nil, subtitle: String? = nil, tintColor: UIColor? = nil) { self.init(); self.thumbnail = thumbnail; self.subtitle = subtitle; self.tintColor = tintColor; if let title { self.title = title } }
 }
-open class CPListImageRowItemCondensedElement: CPListImageRowItemElement, @unchecked Sendable {
+@MainActor open class CPListImageRowItemCondensedElement: CPListImageRowItemElement {
   open var title: String = ""
   open var subtitle: String? = nil
   open var accessorySymbolName: String? = nil
@@ -591,10 +420,7 @@ extension CPListImageRowItemCondensedElement { public enum Shape: Int, Sendable 
   case circular
   case roundedRectangle
 } }
-open class CPListImageRowItemGridElement: CPListImageRowItemElement, @unchecked Sendable {
-  public convenience init(image: UIImage) { self.init() }
-}
-open class CPListImageRowItemImageGridElement: CPListImageRowItemElement, @unchecked Sendable {
+@MainActor open class CPListImageRowItemImageGridElement: CPListImageRowItemElement {
   open var title: String = ""
   open var accessorySymbolName: String? = nil
   open var imageShape: CPListImageRowItemImageGridElement.Shape = .circular
@@ -604,7 +430,7 @@ extension CPListImageRowItemImageGridElement { public enum Shape: Int, Sendable 
   case circular
   case roundedRectangle
 } }
-open class CPMessageListItemLeadingConfiguration: NSObject, @unchecked Sendable {
+@MainActor open class CPMessageListItemLeadingConfiguration: NSObject {
   open var leadingItem: CPMessageLeadingItem = .none
   open var leadingImage: UIImage? = nil
   open var isUnread: Bool = false
@@ -615,7 +441,7 @@ public enum CPMessageLeadingItem: Int, Sendable {
   case pin
   case star
 }
-open class CPMessageListItemTrailingConfiguration: NSObject, @unchecked Sendable {
+@MainActor open class CPMessageListItemTrailingConfiguration: NSObject {
   open var trailingItem: CPMessageTrailingItem = .none
   open var trailingImage: UIImage? = nil
   public convenience init(trailingItem: CPMessageTrailingItem, trailingImage: UIImage? = nil) { self.init(); self.trailingItem = trailingItem; self.trailingImage = trailingImage }
@@ -624,7 +450,7 @@ public enum CPMessageTrailingItem: Int, Sendable {
   case none
   case mute
 }
-open class CPAssistantCellConfiguration: NSObject, @unchecked Sendable {
+@MainActor open class CPAssistantCellConfiguration: NSObject {
   open var assistantAction: CPAssistantCellActionType = .playMedia
   open var position: CPListItem.AssistantCellPosition = .bottom
   open var visibility: CPListItem.AssistantCellVisibility = .always
@@ -643,7 +469,7 @@ extension CPListItem { public enum AssistantCellVisibility: Int, Sendable {
   case off
   case whileLimitedUIActive
 } }
-open class CPListTemplateDetailsHeader: NSObject, @unchecked Sendable {
+@MainActor open class CPListTemplateDetailsHeader: NSObject {
   public static var maximumActionButtonCount: Int { 0 }
   public static var maximumActionButtonSize: CGSize { .zero }
   private var _thumbnail: CPThumbnailImage?; open var thumbnail: CPThumbnailImage { get { if let it = _thumbnail { return it }; let it: CPThumbnailImage = CPThumbnailImage(); _thumbnail = it; return it } set { _thumbnail = newValue } }
@@ -655,7 +481,7 @@ open class CPListTemplateDetailsHeader: NSObject, @unchecked Sendable {
   public convenience init(thumbnail: CPThumbnailImage, title: String? = nil, subtitle: String? = nil, actionButtons: [CPButton]) { self.init(); self.thumbnail = thumbnail; self.title = title; self.subtitle = subtitle; self.actionButtons = actionButtons }
   public convenience init(thumbnail: CPThumbnailImage, title: String? = nil, subtitle: String? = nil, bodyVariants: [NSAttributedString], actionButtons: [CPButton]) { self.init(); self.thumbnail = thumbnail; self.title = title; self.subtitle = subtitle; self.bodyVariants = bodyVariants; self.actionButtons = actionButtons }
 }
-open class CPImageOverlay: NSObject, @unchecked Sendable {
+@MainActor open class CPImageOverlay: NSObject {
   open var image: UIImage? = nil
   open var text: String? = nil
   open var textColor: UIColor? = nil
@@ -669,13 +495,13 @@ extension CPImageOverlay { public enum Alignment: Int, Sendable {
   case leading
   case trailing
 } }
-open class CPSportsOverlay: NSObject, @unchecked Sendable {
+@MainActor open class CPSportsOverlay: NSObject {
   private var _leftTeam: CPNowPlayingSportsTeam?; open var leftTeam: CPNowPlayingSportsTeam { get { if let it = _leftTeam { return it }; let it: CPNowPlayingSportsTeam = CPNowPlayingSportsTeam(); _leftTeam = it; return it } set { _leftTeam = newValue } }
   private var _rightTeam: CPNowPlayingSportsTeam?; open var rightTeam: CPNowPlayingSportsTeam { get { if let it = _rightTeam { return it }; let it: CPNowPlayingSportsTeam = CPNowPlayingSportsTeam(); _rightTeam = it; return it } set { _rightTeam = newValue } }
   open var eventStatus: CPNowPlayingSportsEventStatus? = nil
   public convenience init(leftTeam: CPNowPlayingSportsTeam, rightTeam: CPNowPlayingSportsTeam, eventStatus: CPNowPlayingSportsEventStatus? = nil) { self.init(); self.leftTeam = leftTeam; self.rightTeam = rightTeam; self.eventStatus = eventStatus }
 }
-open class CPThumbnailImage: NSObject, @unchecked Sendable {
+@MainActor open class CPThumbnailImage: NSObject {
   open var image: UIImage = UIImage()
   open var imageOverlay: CPImageOverlay? = nil
   open var sportsOverlay: CPSportsOverlay? = nil
@@ -683,21 +509,15 @@ open class CPThumbnailImage: NSObject, @unchecked Sendable {
   public convenience init(image: UIImage, imageOverlay: CPImageOverlay? = nil, sportsOverlay: CPSportsOverlay? = nil) { self.init(); self.image = image; self.imageOverlay = imageOverlay; self.sportsOverlay = sportsOverlay }
   public static func maximumImageSize(forAspectRatio: CGFloat) -> CGSize { .zero }
 }
-open class CPListImageRowItemElement: NSObject, @unchecked Sendable {
+@MainActor open class CPListImageRowItemElement: NSObject {
   open var image: UIImage = UIImage()
   public static var maximumImageSize: CGSize { .zero }
   #if !SIM_OBJC_RUNTIME   // Otherwise every object has it.
   open var accessibilityLabel: String? = nil
   #endif
-  open var isEnabled: Bool = false
+  open var isEnabled: Bool = true
 }
-public protocol CPSelectableListItem: CPListTemplateItem {
-  var handler: ((any CPSelectableListItem, () -> Void) -> Void)? { get }
-}
-extension CPSelectableListItem {
-  public var handler: ((any CPSelectableListItem, () -> Void) -> Void)? { nil }
-}
-public protocol CPListTemplateItem: NSObjectProtocol {
+@MainActor public protocol CPListTemplateItem: NSObjectProtocol {
   var text: String? { get }
   var userInfo: Any? { get }
   var isEnabled: Bool { get }
@@ -707,28 +527,18 @@ extension CPListTemplateItem {
   public var userInfo: Any? { nil }
   public var isEnabled: Bool { false }
 }
-open class CPGridButton: UIView {
-  open var image: UIImage = UIImage()
-  open var titleVariants: [String] = []
-  open var isEnabled: Bool = false
-  open var messageConfiguration: CPMessageGridItemConfiguration? = nil
-  public convenience init(titleVariants: [String], image: UIImage, handler: ((CPGridButton) -> Void)? = nil) { self.init(); self.titleVariants = titleVariants; self.image = image }
-  public convenience init(titleVariants: [String], image: UIImage, messageConfiguration: CPMessageGridItemConfiguration? = nil, handler: ((CPGridButton) -> Void)? = nil) { self.init(); self.titleVariants = titleVariants; self.image = image; self.messageConfiguration = messageConfiguration }
-  open func updateImage(_ a: UIImage) {  }
-  open func updateTitleVariants(_ a: [String]) {  }
-}
-open class CPMessageGridItemConfiguration: NSObject, @unchecked Sendable {
+@MainActor open class CPMessageGridItemConfiguration: NSObject {
   open var conversationIdentifier: String = ""
   open var isUnread: Bool = false
   public convenience init(conversationIdentifier: String, unread: Bool) { self.init(); self.conversationIdentifier = conversationIdentifier }
 }
-open class CPMapButton: UIView {
+@MainActor open class CPMapButton: UIView {
   open var image: UIImage? = nil
   open var focusedImage: UIImage? = nil
-  open var isEnabled: Bool = false
+  open var isEnabled: Bool = true
   public convenience init(handler: ((CPMapButton) -> Void)? = nil) { self.init() }
 }
-open class CPMapPanel: NSObject, @unchecked Sendable {
+@MainActor open class CPMapPanel: NSObject {
   open weak var delegate: (any CPMapPanel.Delegate)? = nil
   open var title: String? = nil
   open var sections: [CPMapPanelSection] = []
@@ -743,12 +553,12 @@ extension CPMapPanel.Delegate {
   public func panelDidShow(_ a: CPMapPanel) {  }
   public func panelDidHide(_ a: CPMapPanel) {  }
 }
-open class CPMapPanelSection: NSObject, @unchecked Sendable {
+@MainActor open class CPMapPanelSection: NSObject {
   open var title: String? = nil
   open var items: [CPMapPanelItem] = []
   public convenience init(title: String? = nil, items: [CPMapPanelItem]) { self.init(); self.title = title; self.items = items }
 }
-open class CPMapPanelItem: NSObject, @unchecked Sendable {
+@MainActor open class CPMapPanelItem: NSObject {
   public convenience init(trip: CPTrip, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
   public convenience init(travelEstimates: CPTravelEstimates, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
   public convenience init(routeChoice: CPRouteChoice, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
@@ -756,12 +566,12 @@ open class CPMapPanelItem: NSObject, @unchecked Sendable {
   public convenience init(chargingStationConnection: CPChargingStationConnection, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
   public convenience init(mapTemplateWaypoint: CPMapTemplateWaypoint, image: UIImage? = nil, handler: ((CPMapPanelItem, () -> Void) -> Void)? = nil) { self.init() }
 }
-open class CPMapPanelButtonConfiguration: NSObject, @unchecked Sendable {
+@MainActor open class CPMapPanelButtonConfiguration: NSObject {
   open var secondaryButton: CPButton? = nil
   open var travelEstimates: CPTravelEstimates? = nil
   public convenience init(primaryAction: CPTextButton, secondaryButton: CPButton? = nil, travelEstimates: CPTravelEstimates) { self.init(); self.secondaryButton = secondaryButton; self.travelEstimates = travelEstimates }
 }
-open class CPChargingStationConnection: NSObject, @unchecked Sendable {
+@MainActor open class CPChargingStationConnection: NSObject {
   open var connector: CPChargingStationConnection.Connector = .ccs1
   private var _voltage: Measurement<UnitElectricPotentialDifference>?; open var voltage: Measurement<UnitElectricPotentialDifference> { get { if let it = _voltage { return it }; let it: Measurement<UnitElectricPotentialDifference> = Measurement(value: 0, unit: .baseUnit()); _voltage = it; return it } set { _voltage = newValue } }
   private var _power: Measurement<UnitPower>?; open var power: Measurement<UnitPower> { get { if let it = _power { return it }; let it: Measurement<UnitPower> = Measurement(value: 0, unit: .baseUnit()); _power = it; return it } set { _power = newValue } }
@@ -778,7 +588,7 @@ extension CPChargingStationConnection { public enum Connector: Int, Sendable {
   case nacsAC
   case nacsDC
 } }
-public protocol CPNowPlayingTemplateObserver {
+@MainActor public protocol CPNowPlayingTemplateObserver {
   func nowPlayingTemplateAlbumArtistButtonTapped(_ a: CPNowPlayingTemplate)
   func nowPlayingTemplateUpNextButtonTapped(_ a: CPNowPlayingTemplate)
 }
@@ -786,36 +596,27 @@ extension CPNowPlayingTemplateObserver {
   public func nowPlayingTemplateAlbumArtistButtonTapped(_ a: CPNowPlayingTemplate) {  }
   public func nowPlayingTemplateUpNextButtonTapped(_ a: CPNowPlayingTemplate) {  }
 }
-open class CPNowPlayingModeSports: CPNowPlayingMode, @unchecked Sendable {
+@MainActor open class CPNowPlayingModeSports: CPNowPlayingMode {
   private var _leftTeam: CPNowPlayingSportsTeam?; open var leftTeam: CPNowPlayingSportsTeam { get { if let it = _leftTeam { return it }; let it: CPNowPlayingSportsTeam = CPNowPlayingSportsTeam(); _leftTeam = it; return it } set { _leftTeam = newValue } }
   private var _rightTeam: CPNowPlayingSportsTeam?; open var rightTeam: CPNowPlayingSportsTeam { get { if let it = _rightTeam { return it }; let it: CPNowPlayingSportsTeam = CPNowPlayingSportsTeam(); _rightTeam = it; return it } set { _rightTeam = newValue } }
   open var eventStatus: CPNowPlayingSportsEventStatus? = nil
   open var backgroundArtwork: UIImage? = nil
   public convenience init(leftTeam: CPNowPlayingSportsTeam, rightTeam: CPNowPlayingSportsTeam, eventStatus: CPNowPlayingSportsEventStatus? = nil, backgroundArtwork: UIImage? = nil) { self.init(); self.leftTeam = leftTeam; self.rightTeam = rightTeam; self.eventStatus = eventStatus; self.backgroundArtwork = backgroundArtwork }
 }
-open class CPNowPlayingMode: NSObject, @unchecked Sendable {
+@MainActor open class CPNowPlayingMode: NSObject {
   public static let `default`: CPNowPlayingMode = CPNowPlayingMode()
 }
-open class CPNowPlayingShuffleButton: CPNowPlayingButton, @unchecked Sendable {
+@MainActor open class CPNowPlayingShuffleButton: CPNowPlayingButton {
 }
-open class CPNowPlayingRepeatButton: CPNowPlayingButton, @unchecked Sendable {
+@MainActor open class CPNowPlayingRepeatButton: CPNowPlayingButton {
 }
-open class CPNowPlayingPlaybackRateButton: CPNowPlayingButton, @unchecked Sendable {
+@MainActor open class CPNowPlayingPlaybackRateButton: CPNowPlayingButton {
 }
-open class CPNowPlayingAddToLibraryButton: CPNowPlayingButton, @unchecked Sendable {
+@MainActor open class CPNowPlayingAddToLibraryButton: CPNowPlayingButton {
 }
-open class CPNowPlayingMoreButton: CPNowPlayingButton, @unchecked Sendable {
+@MainActor open class CPNowPlayingMoreButton: CPNowPlayingButton {
 }
-open class CPNowPlayingImageButton: CPNowPlayingButton, @unchecked Sendable {
-  open var image: UIImage? = nil
-  public convenience init(image: UIImage, handler: ((CPNowPlayingButton) -> Void)? = nil) { self.init(); self.image = image }
-}
-open class CPNowPlayingButton: UIView {
-  open var isEnabled: Bool = false
-  open var isSelected: Bool = false
-  public convenience init(handler: ((CPNowPlayingButton) -> Void)? = nil) { self.init() }
-}
-open class CPNowPlayingSportsTeam: NSObject, @unchecked Sendable {
+@MainActor open class CPNowPlayingSportsTeam: NSObject {
   open var name: String = ""
   private var _logo: CPNowPlayingSportsTeamLogo?; open var logo: CPNowPlayingSportsTeamLogo { get { if let it = _logo { return it }; let it: CPNowPlayingSportsTeamLogo = CPNowPlayingSportsTeamLogo(); _logo = it; return it } set { _logo = newValue } }
   open var isFavorite: Bool = false
@@ -824,32 +625,24 @@ open class CPNowPlayingSportsTeam: NSObject, @unchecked Sendable {
   open var possessionIndicator: UIImage? = nil
   public convenience init(name: String, logo: CPNowPlayingSportsTeamLogo, teamStandings: String? = nil, eventScore: String, possessionIndicator: UIImage? = nil, favorite: Bool) { self.init(); self.name = name; self.logo = logo; self.teamStandings = teamStandings; self.eventScore = eventScore; self.possessionIndicator = possessionIndicator }
 }
-open class CPNowPlayingSportsTeamLogo: NSObject, @unchecked Sendable {
+@MainActor open class CPNowPlayingSportsTeamLogo: NSObject {
   open var logo: UIImage? = nil
   open var initials: String? = nil
   public convenience init(teamLogo: UIImage) { self.init() }
   public convenience init(teamInitials: String) { self.init() }
 }
-open class CPNowPlayingSportsEventStatus: NSObject, @unchecked Sendable {
+@MainActor open class CPNowPlayingSportsEventStatus: NSObject {
   open var eventStatusText: [String]? = nil
   open var eventStatusImage: UIImage? = nil
   open var eventClock: CPNowPlayingSportsClock? = nil
   public convenience init(eventStatusText: [String]? = nil, eventStatusImage: UIImage? = nil, eventClock: CPNowPlayingSportsClock? = nil) { self.init(); self.eventStatusText = eventStatusText; self.eventStatusImage = eventStatusImage; self.eventClock = eventClock }
 }
-open class CPNowPlayingSportsClock: NSObject, @unchecked Sendable {
+@MainActor open class CPNowPlayingSportsClock: NSObject {
   open var timeValue: TimeInterval = 0
   open var countsUp: Bool = false
   open var isPaused: Bool = false
   public convenience init(elapsedTime: TimeInterval, paused: Bool) { self.init() }
   public convenience init(timeRemaining: TimeInterval, paused: Bool) { self.init() }
-}
-open class CPAlertAction: NSObject, @unchecked Sendable {
-  open var title: String = ""
-  open var style: CPAlertAction.Style = .`default`
-  open var color: UIColor? = nil
-  private var _handler: CPAlertActionHandler?; open var handler: CPAlertActionHandler { get { _handler ?? _missing() } set { _handler = newValue } }
-  public convenience init(title: String, style: CPAlertAction.Style, handler: @escaping CPAlertActionHandler) { self.init(); self.title = title; self.style = style; self.handler = handler }
-  public convenience init(title: String, color: UIColor, handler: @escaping CPAlertActionHandler) { self.init(); self.title = title; self.color = color; self.handler = handler }
 }
 extension CPAlertAction { public enum Style: UInt, Sendable {
   case `default`
@@ -857,50 +650,33 @@ extension CPAlertAction { public enum Style: UInt, Sendable {
   case destructive
 } }
 public typealias CPAlertActionHandler = (CPAlertAction) -> Void
-open class CPTemplate: NSObject, @unchecked Sendable {
-  open var tabTitle: String? = nil
-  open var tabImage: UIImage? = nil
-  open var showsTabBadge: Bool = false
-  open var userInfo: Any? = nil
-}
-open class CPTextButton: UIView {
-  open var title: String = ""
-  open var textStyle: CPTextButtonStyle = .normal
-  public convenience init(title: String, textStyle: CPTextButtonStyle, handler: ((CPTextButton) -> Void)? = nil) { self.init(); self.title = title; self.textStyle = textStyle }
-}
 public enum CPTextButtonStyle: Int, Sendable {
   case normal
   case confirm
   case cancel
 }
-open class CPButton: UIView {
-  open var image: UIImage? = nil
-  open var title: String? = nil
-  open var isEnabled: Bool = false
-  public convenience init(image: UIImage, handler: ((CPButton) -> Void)? = nil) { self.init(); self.image = image }
-}
-open class CPImageSet: NSObject, @unchecked Sendable {
+@MainActor open class CPImageSet: NSObject {
   open var lightContentImage: UIImage = UIImage()
   open var darkContentImage: UIImage = UIImage()
   public convenience init(lightContentImage: UIImage, darkContentImage: UIImage) { self.init(); self.lightContentImage = lightContentImage; self.darkContentImage = darkContentImage }
 }
-open class CPPanel: NSObject, @unchecked Sendable {
+@MainActor open class CPPanel: NSObject {
   open var showsCloseButton: Bool = false
   public static var maximumPanelItemsCount: Int { 0 }
 }
-open class CPPanelItem: NSObject, @unchecked Sendable {
-  open var isEnabled: Bool = false
+@MainActor open class CPPanelItem: NSObject {
+  open var isEnabled: Bool = true
   open var showsBottomSeparator: Bool = false
   open var userInfo: Any? = nil
   public convenience init(listItem: CPListItem) { self.init() }
   public convenience init(gridButtons: [CPGridButton]) { self.init() }
 }
-open class CPPanelButtonConfiguration: NSObject, @unchecked Sendable {
+@MainActor open class CPPanelButtonConfiguration: NSObject {
   private var _primaryAction: CPTextButton?; open var primaryAction: CPTextButton { get { _primaryAction ?? _missing() } set { _primaryAction = newValue } }
   open var secondaryAction: CPTextButton? = nil
   public convenience init(primaryAction: CPTextButton, secondaryAction: CPTextButton? = nil) { self.init(); self.primaryAction = primaryAction; self.secondaryAction = secondaryAction }
 }
-open class CPPlaybackConfiguration: NSObject, @unchecked Sendable {
+@MainActor open class CPPlaybackConfiguration: NSObject {
   open var duration: CMTime = .invalid
   open var elapsedTime: CMTime = .invalid
   open var playbackAction: CPPlaybackConfiguration.Action = .none
@@ -918,26 +694,26 @@ extension CPPlaybackConfiguration { public enum Presentation: Int, Sendable {
   case none
   case video
 } }
-public protocol CPPlayableItem {
+@MainActor public protocol CPPlayableItem {
   var playbackConfiguration: CPPlaybackConfiguration? { get }
 }
 extension CPPlayableItem {
   public var playbackConfiguration: CPPlaybackConfiguration? { nil }
 }
-open class CPDashboardController: NSObject, @unchecked Sendable {
+@MainActor open class CPDashboardController: NSObject {
   open var shortcutButtons: [CPDashboardButton] = []
 }
-open class CPDashboardButton: UIView {
+@MainActor open class CPDashboardButton: UIView {
   open var titleVariants: [String] = []
   open var subtitleVariants: [String] = []
   open var image: UIImage = UIImage()
   public convenience init(titleVariants: [String], subtitleVariants: [String], image: UIImage, handler: ((CPDashboardButton) -> Void)? = nil) { self.init(); self.titleVariants = titleVariants; self.subtitleVariants = subtitleVariants; self.image = image }
 }
-open class CPTemplateApplicationDashboardScene: UIScene {
+@MainActor open class CPTemplateApplicationDashboardScene: UIScene {
   private var _dashboardController: CPDashboardController?; open var dashboardController: CPDashboardController { get { if let it = _dashboardController { return it }; let it: CPDashboardController = CPDashboardController(); _dashboardController = it; return it } set { _dashboardController = newValue } }
   private var _dashboardWindow: UIWindow?; open var dashboardWindow: UIWindow { get { _dashboardWindow ?? _missing() } set { _dashboardWindow = newValue } }
 }
-public protocol CPTemplateApplicationDashboardSceneDelegate: UISceneDelegate {
+@MainActor public protocol CPTemplateApplicationDashboardSceneDelegate: UISceneDelegate {
   func templateApplicationDashboardScene(_ a: CPTemplateApplicationDashboardScene, didConnect: CPDashboardController, to: UIWindow)
   func templateApplicationDashboardScene(_ a: CPTemplateApplicationDashboardScene, didDisconnect: CPDashboardController, from: UIWindow)
 }
@@ -945,11 +721,11 @@ extension CPTemplateApplicationDashboardSceneDelegate {
   public func templateApplicationDashboardScene(_ a: CPTemplateApplicationDashboardScene, didConnect: CPDashboardController, to: UIWindow) {  }
   public func templateApplicationDashboardScene(_ a: CPTemplateApplicationDashboardScene, didDisconnect: CPDashboardController, from: UIWindow) {  }
 }
-open class CPTemplateApplicationInstrumentClusterScene: UIScene {
+@MainActor open class CPTemplateApplicationInstrumentClusterScene: UIScene {
   private var _instrumentClusterController: CPInstrumentClusterController?; open var instrumentClusterController: CPInstrumentClusterController { get { if let it = _instrumentClusterController { return it }; let it: CPInstrumentClusterController = CPInstrumentClusterController(); _instrumentClusterController = it; return it } set { _instrumentClusterController = newValue } }
   private var _contentStyle: UIUserInterfaceStyle?; open var contentStyle: UIUserInterfaceStyle { get { if let it = _contentStyle { return it }; let it: UIUserInterfaceStyle = .unspecified; _contentStyle = it; return it } set { _contentStyle = newValue } }
 }
-public protocol CPTemplateApplicationInstrumentClusterSceneDelegate: UISceneDelegate {
+@MainActor public protocol CPTemplateApplicationInstrumentClusterSceneDelegate: UISceneDelegate {
   func templateApplicationInstrumentClusterScene(_ a: CPTemplateApplicationInstrumentClusterScene, didConnect: CPInstrumentClusterController)
   func templateApplicationInstrumentClusterScene(_ a: CPTemplateApplicationInstrumentClusterScene, didDisconnectInstrumentClusterController: CPInstrumentClusterController)
   func contentStyleDidChange(_ a: UIUserInterfaceStyle)
@@ -959,7 +735,7 @@ extension CPTemplateApplicationInstrumentClusterSceneDelegate {
   public func templateApplicationInstrumentClusterScene(_ a: CPTemplateApplicationInstrumentClusterScene, didDisconnectInstrumentClusterController: CPInstrumentClusterController) {  }
   public func contentStyleDidChange(_ a: UIUserInterfaceStyle) {  }
 }
-open class CPInstrumentClusterController: NSObject, @unchecked Sendable {
+@MainActor open class CPInstrumentClusterController: NSObject {
   open var instrumentClusterWindow: UIWindow? = nil
   open var inactiveDescriptionVariants: [String] = []
   open var attributedInactiveDescriptionVariants: [NSAttributedString] = []
@@ -967,7 +743,7 @@ open class CPInstrumentClusterController: NSObject, @unchecked Sendable {
   open var compassSetting: CPInstrumentClusterSetting = .disabled
   open weak var delegate: (any CPInstrumentClusterControllerDelegate)? = nil
 }
-public protocol CPInstrumentClusterControllerDelegate: NSObjectProtocol {
+@MainActor public protocol CPInstrumentClusterControllerDelegate: NSObjectProtocol {
   func instrumentClusterControllerDidConnect(_ a: UIWindow)
   func instrumentClusterControllerDidDisconnectWindow(_ a: UIWindow)
   func instrumentClusterController(_ a: CPInstrumentClusterController, didChangeSpeedLimitSetting: CPInstrumentClusterSetting)
@@ -989,7 +765,7 @@ public enum CPInstrumentClusterSetting: UInt, Sendable {
   case unspecified
   case userPreference
 }
-open class CPNavigationSession: NSObject, @unchecked Sendable {
+@MainActor open class CPNavigationSession: NSObject {
   private var _trip: CPTrip?; open var trip: CPTrip { get { if let it = _trip { return it }; let it: CPTrip = CPTrip(); _trip = it; return it } set { _trip = newValue } }
   open var upcomingManeuvers: [CPManeuver] = []
   open var maneuverState: CPManeuverState = .prepare
@@ -1019,7 +795,7 @@ extension CPNavigationSession { public enum PauseReason: UInt, Sendable {
   case proceedToRoute
   case rerouting
 } }
-open class CPManeuver: NSObject, @unchecked Sendable {
+@MainActor open class CPManeuver: NSObject {
   open var instructionVariants: [String] = []
   open var dashboardInstructionVariants: [String] = []
   open var notificationInstructionVariants: [String] = []
@@ -1044,7 +820,7 @@ open class CPManeuver: NSObject, @unchecked Sendable {
   open var userInfo: Any? = nil
   open var cardBackgroundColor: UIColor? = nil
 }
-open class CPTravelEstimates: NSObject, @unchecked Sendable {
+@MainActor open class CPTravelEstimates: NSObject {
   private var _distanceRemaining: Measurement<UnitLength>?; open var distanceRemaining: Measurement<UnitLength> { get { if let it = _distanceRemaining { return it }; let it: Measurement<UnitLength> = Measurement(value: 0, unit: .baseUnit()); _distanceRemaining = it; return it } set { _distanceRemaining = newValue } }
   private var _distanceRemainingToDisplay: Measurement<UnitLength>?; open var distanceRemainingToDisplay: Measurement<UnitLength> { get { if let it = _distanceRemainingToDisplay { return it }; let it: Measurement<UnitLength> = Measurement(value: 0, unit: .baseUnit()); _distanceRemainingToDisplay = it; return it } set { _distanceRemainingToDisplay = newValue } }
   open var timeRemaining: TimeInterval = 0
@@ -1053,7 +829,7 @@ open class CPTravelEstimates: NSObject, @unchecked Sendable {
   public convenience init(distanceRemaining: Measurement<UnitLength>, distanceRemainingToDisplay: Measurement<UnitLength>, timeRemaining: TimeInterval) { self.init(); self.distanceRemaining = distanceRemaining; self.distanceRemainingToDisplay = distanceRemainingToDisplay; self.timeRemaining = timeRemaining }
   public convenience init(distanceRemaining: Measurement<UnitLength>, distanceRemainingToDisplay: Measurement<UnitLength>, timeRemaining: TimeInterval, routeDetails: [CPRouteDetail]) { self.init(); self.distanceRemaining = distanceRemaining; self.distanceRemainingToDisplay = distanceRemainingToDisplay; self.timeRemaining = timeRemaining; self.routeDetails = routeDetails }
 }
-open class CPTrip: NSObject, @unchecked Sendable {
+@MainActor open class CPTrip: NSObject {
   private var _originWaypoint: CPNavigationWaypoint?; open var originWaypoint: CPNavigationWaypoint { get { if let it = _originWaypoint { return it }; let it: CPNavigationWaypoint = CPNavigationWaypoint(); _originWaypoint = it; return it } set { _originWaypoint = newValue } }
   private var _destinationWaypoint: CPNavigationWaypoint?; open var destinationWaypoint: CPNavigationWaypoint { get { if let it = _destinationWaypoint { return it }; let it: CPNavigationWaypoint = CPNavigationWaypoint(); _destinationWaypoint = it; return it } set { _destinationWaypoint = newValue } }
   open var routeChoices: [CPRouteChoice] = []
@@ -1066,12 +842,12 @@ open class CPTrip: NSObject, @unchecked Sendable {
   public convenience init(originWaypoint: CPNavigationWaypoint, destinationWaypoint: CPNavigationWaypoint, routeChoices: [CPRouteChoice]) { self.init(); self.originWaypoint = originWaypoint; self.destinationWaypoint = destinationWaypoint; self.routeChoices = routeChoices }
   public convenience init(origin: MKMapItem, destination: MKMapItem, routeChoices: [CPRouteChoice]) { self.init(); self.origin = origin; self.destination = destination; self.routeChoices = routeChoices }
 }
-open class CPMapTemplateWaypoint: NSObject, @unchecked Sendable {
+@MainActor open class CPMapTemplateWaypoint: NSObject {
   private var _waypoint: CPNavigationWaypoint?; open var waypoint: CPNavigationWaypoint { get { if let it = _waypoint { return it }; let it: CPNavigationWaypoint = CPNavigationWaypoint(); _waypoint = it; return it } set { _waypoint = newValue } }
   private var _travelEstimates: CPTravelEstimates?; open var travelEstimates: CPTravelEstimates { get { if let it = _travelEstimates { return it }; let it: CPTravelEstimates = CPTravelEstimates(); _travelEstimates = it; return it } set { _travelEstimates = newValue } }
   public convenience init(waypoint: CPNavigationWaypoint, travelEstimates: CPTravelEstimates) { self.init(); self.waypoint = waypoint; self.travelEstimates = travelEstimates }
 }
-open class CPNavigationWaypoint: NSObject, @unchecked Sendable {
+@MainActor open class CPNavigationWaypoint: NSObject {
   open var addressVariants: [String] = []
   open var nameVariants: [String] = []
   private var _centerPoint: CPLocationCoordinate3D?; open var centerPoint: CPLocationCoordinate3D { get { if let it = _centerPoint { return it }; let it: CPLocationCoordinate3D = CPLocationCoordinate3D(); _centerPoint = it; return it } set { _centerPoint = newValue } }
@@ -1084,14 +860,14 @@ open class CPNavigationWaypoint: NSObject, @unchecked Sendable {
   public convenience init(centerPoint: CPLocationCoordinate3D, locationThreshold: Measurement<UnitLength>? = nil, nameVariants: [String], addressVariants: [String], entryPoints: [CPLocationCoordinate3D], timeZone: TimeZone? = nil) { self.init(); self.centerPoint = centerPoint; self.locationThreshold = locationThreshold; self.nameVariants = nameVariants; self.addressVariants = addressVariants; self.entryPoints = entryPoints; self.timeZone = timeZone }
   public convenience init(mapItem: MKMapItem, locationThreshold: Measurement<UnitLength>? = nil, entryPoints: [CPLocationCoordinate3D]) { self.init(); self.locationThreshold = locationThreshold; self.entryPoints = entryPoints }
 }
-open class CPMultiStopCardConfiguration: NSObject, @unchecked Sendable {
+@MainActor open class CPMultiStopCardConfiguration: NSObject {
   open var title: String? = nil
   open var image: UIImage? = nil
   open var buttons: [CPTextButton] = []
   public convenience init(title: String? = nil, buttons: [CPTextButton]) { self.init(); self.title = title; self.buttons = buttons }
   public convenience init(title: String? = nil, buttons: [CPTextButton], image: UIImage? = nil) { self.init(); self.title = title; self.buttons = buttons; self.image = image }
 }
-open class CPRouteChoice: NSObject, @unchecked Sendable {
+@MainActor open class CPRouteChoice: NSObject {
   open var summaryVariants: [String] = []
   open var additionalInformationVariants: [String]? = nil
   open var selectionSummaryVariants: [String]? = nil
@@ -1100,7 +876,7 @@ open class CPRouteChoice: NSObject, @unchecked Sendable {
   public convenience init(summaryVariants: [String], additionalInformationVariants: [String], selectionSummaryVariants: [String]) { self.init(); self.summaryVariants = summaryVariants; self.additionalInformationVariants = additionalInformationVariants; self.selectionSummaryVariants = selectionSummaryVariants }
   public convenience init(summaryVariants: [String], additionalInformationVariants: [String], selectionSummaryVariants: [String], travelEstimates: CPTravelEstimates? = nil) { self.init(); self.summaryVariants = summaryVariants; self.additionalInformationVariants = additionalInformationVariants; self.selectionSummaryVariants = selectionSummaryVariants; self.travelEstimates = travelEstimates }
 }
-open class CPRouteInformation: NSObject, @unchecked Sendable {
+@MainActor open class CPRouteInformation: NSObject {
   private var _currentLaneGuidance: CPLaneGuidance?; open var currentLaneGuidance: CPLaneGuidance { get { if let it = _currentLaneGuidance { return it }; let it: CPLaneGuidance = CPLaneGuidance(); _currentLaneGuidance = it; return it } set { _currentLaneGuidance = newValue } }
   open var currentManeuvers: [CPManeuver] = []
   open var laneGuidances: [CPLaneGuidance] = []
@@ -1110,7 +886,7 @@ open class CPRouteInformation: NSObject, @unchecked Sendable {
   public convenience init(maneuvers: [CPManeuver], laneGuidances: [CPLaneGuidance], currentManeuvers: [CPManeuver], currentLaneGuidance: CPLaneGuidance, trip: CPTravelEstimates, maneuverTravelEstimates: CPTravelEstimates) { self.init(); self.maneuvers = maneuvers; self.laneGuidances = laneGuidances; self.currentManeuvers = currentManeuvers; self.currentLaneGuidance = currentLaneGuidance; self.maneuverTravelEstimates = maneuverTravelEstimates }
   public convenience init(maneuvers: [CPManeuver], laneGuidances: [CPLaneGuidance], currentManeuvers: [CPManeuver], currentLaneGuidance: CPLaneGuidance, tripTravelEstimates: CPTravelEstimates, maneuverTravelEstimates: CPTravelEstimates) { self.init(); self.maneuvers = maneuvers; self.laneGuidances = laneGuidances; self.currentManeuvers = currentManeuvers; self.currentLaneGuidance = currentLaneGuidance; self.tripTravelEstimates = tripTravelEstimates; self.maneuverTravelEstimates = maneuverTravelEstimates }
 }
-open class CPRouteDetail: NSObject, @unchecked Sendable {
+@MainActor open class CPRouteDetail: NSObject {
   open var symbolTintColor: UIColor? = nil
   public convenience init(HOV: String) { self.init() }
   public convenience init(batteryLevel: Double) { self.init() }
@@ -1130,7 +906,7 @@ open class CPRouteDetail: NSObject, @unchecked Sendable {
   public convenience init(trafficLights: Int) { self.init() }
   public convenience init(warning: String) { self.init() }
 }
-open class CPRouteSegment: NSObject, @unchecked Sendable {
+@MainActor open class CPRouteSegment: NSObject {
   open var coordinates: [CPLocationCoordinate3D] = []
   private var _currentLaneGuidance: CPLaneGuidance?; open var currentLaneGuidance: CPLaneGuidance { get { if let it = _currentLaneGuidance { return it }; let it: CPLaneGuidance = CPLaneGuidance(); _currentLaneGuidance = it; return it } set { _currentLaneGuidance = newValue } }
   open var currentManeuvers: [CPManeuver] = []
@@ -1228,7 +1004,7 @@ public struct CPLocationCoordinate3D: @unchecked Sendable {
   public init() {  }
   public init(latitude: CLLocationDegrees, longitude: CLLocationDegrees, altitude: CLLocationDistance) { self.latitude = latitude; self.longitude = longitude; self.altitude = altitude }
 }
-open class CPLane: NSObject, @unchecked Sendable {
+@MainActor open class CPLane: NSObject {
   private var _primaryAngle: Measurement<UnitAngle>?; open var primaryAngle: Measurement<UnitAngle> { get { if let it = _primaryAngle { return it }; let it: Measurement<UnitAngle> = Measurement(value: 0, unit: .baseUnit()); _primaryAngle = it; return it } set { _primaryAngle = newValue } }
   open var secondaryAngles: [Measurement<UnitAngle>] = []
   open var status: CPLaneStatus = .notGood
@@ -1242,7 +1018,7 @@ public enum CPLaneStatus: Int, Sendable {
   case good
   case preferred
 }
-open class CPLaneGuidance: NSObject, @unchecked Sendable {
+@MainActor open class CPLaneGuidance: NSObject {
   open var instructionVariants: [String] = []
   open var lanes: [CPLane] = []
 }
@@ -1254,7 +1030,7 @@ public enum CPTrafficSide: UInt, Sendable {
   case right
   case left
 }
-open class CPNavigationAlert: NSObject, @unchecked Sendable {
+@MainActor open class CPNavigationAlert: NSObject {
   open var titleVariants: [String] = []
   open var subtitleVariants: [String] = []
   open var image: UIImage? = nil
@@ -1269,14 +1045,14 @@ open class CPNavigationAlert: NSObject, @unchecked Sendable {
   public static var maximumActionsCount: Int { 0 }
   open var showsCloseButton: Bool = false
   open var duration: TimeInterval = 0
-  public convenience init(titleVariants: [String], subtitleVariants: [String]? = nil, image: UIImage? = nil, primaryAction: CPAlertAction, secondaryAction: CPAlertAction? = nil, duration: TimeInterval) { self.init(); self.titleVariants = titleVariants; self.image = image; self.primaryAction = primaryAction; self.secondaryAction = secondaryAction; self.duration = duration }
+  public convenience init(titleVariants: [String], subtitleVariants: [String]? = nil, image: UIImage? = nil, primaryAction: CPAlertAction, secondaryAction: CPAlertAction? = nil, duration: TimeInterval) { self.init(); self.titleVariants = titleVariants; self.image = image; self.primaryAction = primaryAction; self.secondaryAction = secondaryAction; self.duration = duration; if let subtitleVariants { self.subtitleVariants = subtitleVariants } }
   public convenience init(titleVariants: [String], subtitleVariants: [String], avatarImage: UIImage? = nil, alert: UIImage? = nil, actions: [CPAlertAction], duration: TimeInterval) { self.init(); self.titleVariants = titleVariants; self.subtitleVariants = subtitleVariants; self.avatarImage = avatarImage; self.actions = actions; self.duration = duration }
   public convenience init(titleVariants: [String], subtitleVariants: [String], avatarImage: UIImage? = nil, alertImage: UIImage? = nil, actions: [CPAlertAction], duration: TimeInterval) { self.init(); self.titleVariants = titleVariants; self.subtitleVariants = subtitleVariants; self.avatarImage = avatarImage; self.alertImage = alertImage; self.actions = actions; self.duration = duration }
-  public convenience init(titleVariants: [String], subtitleVariants: [String]? = nil, imageSet: CPImageSet? = nil, primaryAction: CPAlertAction, secondaryAction: CPAlertAction? = nil, duration: TimeInterval) { self.init(); self.titleVariants = titleVariants; self.imageSet = imageSet; self.primaryAction = primaryAction; self.secondaryAction = secondaryAction; self.duration = duration }
+  public convenience init(titleVariants: [String], subtitleVariants: [String]? = nil, imageSet: CPImageSet? = nil, primaryAction: CPAlertAction, secondaryAction: CPAlertAction? = nil, duration: TimeInterval) { self.init(); self.titleVariants = titleVariants; self.imageSet = imageSet; self.primaryAction = primaryAction; self.secondaryAction = secondaryAction; self.duration = duration; if let subtitleVariants { self.subtitleVariants = subtitleVariants } }
   open func updateTitleVariants(_ a: [String], subtitleVariants: [String]) {  }
   open func updateTitleVariants(_ a: [String], subtitleVariants: [String], avatarImage: UIImage? = nil, alert: UIImage? = nil, actions: [CPAlertAction], duration: TimeInterval) {  }
 }
-public protocol CPApplicationDelegate: UIApplicationDelegate {
+@MainActor public protocol CPApplicationDelegate: UIApplicationDelegate {
   func application(_ a: UIApplication, didConnectCarInterfaceController: CPInterfaceController, to: CPWindow)
   func application(_ a: UIApplication, didDisconnectCarInterfaceController: CPInterfaceController, from: CPWindow)
   func application(_ a: UIApplication, didSelect: CPNavigationAlert)

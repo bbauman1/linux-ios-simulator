@@ -381,7 +381,7 @@ open class ComputeGraphSimulation: NSObject, @unchecked Sendable {
   private var _graphUniforms: (any MTLBuffer)?; open var graphUniforms: any MTLBuffer { get { _graphUniforms ?? _missing() } set { _graphUniforms = newValue } }
   private var _pipelines: ComputeNodeGraph.Pipelines?; open var pipelines: ComputeNodeGraph.Pipelines { get { if let it = _pipelines { return it }; let it: ComputeNodeGraph.Pipelines = ComputeNodeGraph.Pipelines(); _pipelines = it; return it } set { _pipelines = newValue } }
   private var _simulationRate: ComputeGraphSimulation.SimulationRate?; open var simulationRate: ComputeGraphSimulation.SimulationRate { get { if let it = _simulationRate { return it }; let it: ComputeGraphSimulation.SimulationRate = ComputeGraphSimulation.SimulationRate(); _simulationRate = it; return it } set { _simulationRate = newValue } }
-  public convenience init(pipelines: ComputeNodeGraph.Pipelines? = nil) { self.init() }
+  public convenience init(pipelines: ComputeNodeGraph.Pipelines? = nil) { self.init(); if let pipelines { self.pipelines = pipelines } }
   public convenience init(pipelines: ComputeNodeGraph.Pipelines, commandQueue: any MTLCommandQueue) { self.init(); self.pipelines = pipelines; self.commandQueue = commandQueue }
   open func addUserResource(_ a: any MTLResource) {  }
   open func advance(_ a: ComputeGraphSimulation.AdvanceParams) {  }

@@ -304,7 +304,7 @@ open class HMCameraStreamControl: HMCameraControl, @unchecked Sendable {
 open class HMCameraStream: HMCameraSource, @unchecked Sendable {
   open var audioStreamSetting: HMCameraAudioStreamSetting = .muted
   open func updateAudioStreamSetting(_ a: HMCameraAudioStreamSetting, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func setAudioStreamSetting(_ a: HMCameraAudioStreamSetting) {  }
+  open func setAudioStreamSetting(_ a: HMCameraAudioStreamSetting) { audioStreamSetting = a }
   open func updateAudioStreamSetting(_ a: HMCameraAudioStreamSetting) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateAudioStreamSetting(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum HMCameraAudioStreamSetting: UInt, Sendable {
@@ -812,7 +812,7 @@ open class HMEventTrigger: HMTrigger, @unchecked Sendable {
   open var predicate: NSPredicate? = nil
   public convenience init(name: String, events: [HMEvent], predicate: NSPredicate? = nil) { self.init(); self.events = events; self.predicate = predicate }
   public convenience init(name: String, events: [HMEvent], end: [HMEvent]? = nil, recurrences: [DateComponents]? = nil, predicate: NSPredicate? = nil) { self.init(); self.events = events; self.recurrences = recurrences; self.predicate = predicate }
-  public convenience init(name: String, events: [HMEvent], endEvents: [HMEvent]? = nil, recurrences: [DateComponents]? = nil, predicate: NSPredicate? = nil) { self.init(); self.events = events; self.recurrences = recurrences; self.predicate = predicate }
+  public convenience init(name: String, events: [HMEvent], endEvents: [HMEvent]? = nil, recurrences: [DateComponents]? = nil, predicate: NSPredicate? = nil) { self.init(); self.events = events; self.recurrences = recurrences; self.predicate = predicate; if let endEvents { self.endEvents = endEvents } }
   open func updateEvents(_ a: [HMEvent], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func updateEndEvents(_ a: [HMEvent], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func updateRecurrences(_ a: [DateComponents]?, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }

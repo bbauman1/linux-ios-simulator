@@ -538,7 +538,7 @@ open class ObjectTrackingProvider: NSObject, @unchecked Sendable {
   private var _trackingConfiguration: ObjectTrackingProvider.TrackingConfiguration?; open var trackingConfiguration: ObjectTrackingProvider.TrackingConfiguration { get { if let it = _trackingConfiguration { return it }; let it: ObjectTrackingProvider.TrackingConfiguration = ObjectTrackingProvider.TrackingConfiguration(); _trackingConfiguration = it; return it } set { _trackingConfiguration = newValue } }
   open var state: DataProviderState = .initialized
   open var allAnchors: [ObjectAnchor] = []
-  public convenience init(referenceObjects: [ReferenceObject], trackingConfiguration: ObjectTrackingProvider.TrackingConfiguration? = nil) { self.init() }
+  public convenience init(referenceObjects: [ReferenceObject], trackingConfiguration: ObjectTrackingProvider.TrackingConfiguration? = nil) { self.init(); if let trackingConfiguration { self.trackingConfiguration = trackingConfiguration } }
 }
 extension ObjectTrackingProvider { public struct TrackingConfiguration: @unchecked Sendable {
   public var detectionRate: Float = 0

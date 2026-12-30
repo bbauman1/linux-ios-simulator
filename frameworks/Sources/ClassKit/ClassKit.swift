@@ -63,7 +63,7 @@ open class CLSContext: NSObject, @unchecked Sendable {
   open var navigationChildContexts: [CLSContext] = []
   open var universalLinkURL: URL? = nil
   public convenience init(type: CLSContextType, identifier: String, title: String) { self.init(); self.type = type; self.identifier = identifier; self.title = title }
-  open func setType(_ a: CLSContextType) {  }
+  open func setType(_ a: CLSContextType) { type = a }
   open func addProgressReportingCapabilities(_ a: Set<CLSProgressReportingCapability>) {  }
   open func resetProgressReportingCapabilities() {  }
   open func becomeActive() {  }

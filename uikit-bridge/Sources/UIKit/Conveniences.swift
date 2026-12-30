@@ -9,6 +9,7 @@ extension UIAction {
         if state != .off { self.state = state }
     }
 }
+extension UITabBarItem { public typealias SystemItem = UITabBar.SystemItem }
 extension UIBarButtonItem {
     public convenience init(systemItem: SystemItem, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
         self.init(barButtonSystemItem: systemItem, menu: menu)
