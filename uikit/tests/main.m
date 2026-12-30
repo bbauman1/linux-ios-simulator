@@ -5035,6 +5035,36 @@ static void TestWeeks(void) {
   s.selectedWeekOfYear = nil;
   CHECK(![v simFind:day(2026, 1, 1)]);
 }
+// The usual way to make a picture as wide as its text.
+@interface WidePicture : NSTextAttachment { @public CGRect line; NSUInteger index; __weak NSTextContainer *box; } @end
+@implementation WidePicture
+- (CGRect)attachmentBoundsForTextContainer:(NSTextContainer *)c proposedLineFragment:(CGRect)r glyphPosition:(CGPoint)p characterIndex:(NSUInteger)i {
+  line = r; index = i; box = c;
+  return CGRectMake(0, 0, r.size.width - 2 * c.lineFragmentPadding, (r.size.width - 2 * c.lineFragmentPadding) / 2);
+}
+@end
+static void TestWidePictures(void) {
+  WidePicture *a = [WidePicture new];
+  a.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(400, 200)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.redColor setFill]; [c fillRect:CGRectMake(0, 0, 400, 200)]; }];
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:@"ab\n" attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:17]}];
+  [s appendAttributedString:[NSAttributedString attributedStringWithAttachment:a]];
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, 210, 400)];
+  t.attributedText = s;
+  [t layoutIfNeeded];
+  CGRect r = [t.layoutManager boundingRectForGlyphRange:NSMakeRange(3, 1) inTextContainer:t.textContainer];
+  CHECK(a->line.size.width == 210 && a->index == 3 && a->box == t.textContainer && fabs(r.size.width - 200) < 0.5 && r.size.height >= 100, "%@ %@ %lu", NSStringFromCGRect(a->line), NSStringFromCGRect(r), (unsigned long)a->index);
+  t.frame = CGRectMake(0, 0, 110, 400);
+  [t layoutIfNeeded];
+  r = [t.layoutManager boundingRectForGlyphRange:NSMakeRange(3, 1) inTextContainer:t.textContainer];
+  CHECK(fabs(r.size.width - 100) < 0.5, "%@", NSStringFromCGRect(r));
+  UILabel *l = [UILabel new];
+  l.numberOfLines = 0; l.attributedText = s;
+  CGSize z = [l sizeThatFits:CGSizeMake(120, 1000)];
+  CHECK(a->line.size.width == 120 && z.height > 75 && z.height < 95 && z.width <= 120.5, "%@", NSStringFromCGSize(z));
+  t.textContainer.exclusionPaths = @[ [UIBezierPath bezierPathWithRect:CGRectMake(80, 0, 30, 10)] ];  // lines one by one
+  [t.layoutManager ensureLayoutForTextContainer:t.textContainer];
+  CHECK(a->index == 3 && a->box == t.textContainer, "%lu", (unsigned long)a->index);
+}
 static void TestRareNames(void) {
   UIMutableApplicationShortcutItem *m = [[UIMutableApplicationShortcutItem alloc] initWithType:@"new" localizedTitle:@"New"];
   UIApplicationShortcutItem *was = [m copy];
@@ -7506,6 +7536,7 @@ int main(int argc, char **argv) {
     TestSeparators(dir);
     TestRareNames();
     TestWeeks();
+    TestWidePictures();
     TestPrinting();
     TestDocuments();
     TestTicksAndBadges(dir);
