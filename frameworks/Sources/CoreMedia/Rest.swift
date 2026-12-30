@@ -725,22 +725,6 @@ public struct CMTaggedDynamicBuffer: @unchecked Sendable {
 }
 extension CMTaggedDynamicBuffer { public enum Content: Sendable {
 } }
-open class CMClock: NSObject, @unchecked Sendable {
-  open var time: CMTime = .invalid
-  public static var typeID: CFTypeID { _missing() }
-  public static let hostTimeClock: CMClock = CMClock()
-  open var implementsPreferredStartTimePattern: Bool = false
-  public static var genlockClock: CMClock? { nil }
-  public static var isAnyDisplaySynchronizedToLockedGenlockSignal: Bool { false }
-  public convenience init(referencing: CMClock) { self.init() }
-  open func invalidate() { _idle() }
-  open func anchorTime() throws -> (anchorTime: CMTime, referenceTime: CMTime) { throw _unavailable() }
-  open func setAudioDeviceUID(_ a: String?) throws { throw _unavailable() }
-  open func mightDrift(relativeTo: CMClock) -> Bool { _idle(); return false }
-  public static func convertHostTimeToSystemUnits(_ a: CMTime) -> UInt64 { _idle(); return 0 }
-  public static func convertSystemUnitsToHostTime(_ a: UInt64) -> CMTime { _idle(); return .invalid }
-  open func nextPreferredStartTimePattern() -> CMClock.StartTimePattern? { _idle(); return nil }
-}
 extension CMClock { public struct Error: Swift.Error, @unchecked Sendable {
   public static var allocationFailed: NSError { _missing() }
   public static var invalidParameter: NSError { _missing() }
@@ -760,39 +744,6 @@ extension CMClock { public struct StartTimePattern: @unchecked Sendable {
   public init(clockStartTime: CMTime, hostClockStartTime: CMTime, deltaBetweenPreferredStartTimes: CMTime) { self.clockStartTime = clockStartTime; self.hostClockStartTime = hostClockStartTime; self.deltaBetweenPreferredStartTimes = deltaBetweenPreferredStartTimes }
   init() {}
 } }
-open class CMTimebase: NSObject, @unchecked Sendable {
-  public static var farFuture: CFAbsoluteTime { _missing() }
-  public static var veryLongTimeInterval: CFTimeInterval { 0 }
-  open var time: CMTime = .invalid
-  open var rate: Double = 0
-  private var _source: (any CMSyncProtocol)?; open var source: any CMSyncProtocol { get { _source ?? _missing() } set { _source = newValue } }
-  open var sourceClock: CMClock? = nil
-  open var sourceTimebase: CMTimebase? = nil
-  open var effectiveRate: Double = 0
-  private var _timeAndRate: (time: CMTime, rate: Double)?; open var timeAndRate: (time: CMTime, rate: Double) { get { _timeAndRate ?? _missing() } set { _timeAndRate = newValue } }
-  private var _ultimateSourceClock: CMClock?; open var ultimateSourceClock: CMClock { get { if let it = _ultimateSourceClock { return it }; let it: CMClock = CMClock(); _ultimateSourceClock = it; return it } set { _ultimateSourceClock = newValue } }
-  public static var effectiveRateChanged: NSNotification.Name { Notification.Name("effectiveRateChanged") }
-  public static var timeJumped: NSNotification.Name { Notification.Name("timeJumped") }
-  public static var typeID: CFTypeID { _missing() }
-  private var _master: (any CMSyncProtocol)?; open var master: any CMSyncProtocol { get { _master ?? _missing() } set { _master = newValue } }
-  open var masterClock: CMClock? = nil
-  open var masterTimebase: CMTimebase? = nil
-  private var _ultimateMasterClock: CMClock?; open var ultimateMasterClock: CMClock { get { if let it = _ultimateMasterClock { return it }; let it: CMClock = CMClock(); _ultimateMasterClock = it; return it } set { _ultimateMasterClock = newValue } }
-  public convenience init(referencing: CMTimebase) { self.init() }
-  open func addTimer(_ a: Timer, on: RunLoop) throws { throw _unavailable() }
-  open func addTimer<T>(_ a: T) throws { throw _unavailable() }
-  open func removeTimer(_ a: Timer) throws { throw _unavailable() }
-  open func removeTimer<T>(_ a: T) throws { throw _unavailable() }
-  open func setTime(_ a: CMTime) throws { throw _unavailable() }
-  open func setRate(_ a: Double) throws { throw _unavailable() }
-  open func setRateAndAnchorTime(rate: Double, anchorTime: CMTime, referenceTime: CMTime) throws { throw _unavailable() }
-  open func setTimerNextFireTime(_ a: Timer, fireTime: CMTime) throws { throw _unavailable() }
-  open func setTimerNextFireTime<T>(_ a: T, fireTime: CMTime) throws { throw _unavailable() }
-  open func setTimerToFireImmediately(_ a: Timer) throws { throw _unavailable() }
-  open func setTimerToFireImmediately<T>(_ a: T) throws { throw _unavailable() }
-  open func notificationBarrier() throws { throw _unavailable() }
-  open func setAnchorTime(_ a: CMTime, referenceTime: CMTime) throws { throw _unavailable() }
-}
 extension CMTimebase { public struct Error: Swift.Error, @unchecked Sendable {
   public static var allocationFailed: NSError { _missing() }
   public static var invalidParameter: NSError { _missing() }
@@ -816,13 +767,6 @@ extension CMSync { public struct Error: Swift.Error, @unchecked Sendable {
   public static var rateMustBeNonZero: NSError { _missing() }
   init() {}
 } }
-public protocol CMSyncProtocol {
-  var time: CMTime { get }
-  func convertTime<T>(_ a: CMTime, to: T) -> CMTime
-  func rate<T>(relativeTo: T) -> Double
-  func rateAndAnchorTime<T>(relativeTo: T) throws -> (rate: Double, anchorTime: CMTime, referenceTime: CMTime)
-  func mightDrift<T>(relativeTo: T) -> Bool
-}
 extension CMSyncProtocol {
   public var time: CMTime { .invalid }
   public func convertTime<T>(_ a: CMTime, to: T) -> CMTime { .invalid }
@@ -1372,47 +1316,22 @@ public func CMTimeMappingCopyDescription(allocator: CFAllocator? = nil, mapping:
 public func CMTimeMappingShow(_ a: CMTimeMapping) { _idle() }
 nonisolated(unsafe) public let kCMTimeMappingSourceKey: CFString = "kCMTimeMappingSourceKey"
 nonisolated(unsafe) public let kCMTimeMappingTargetKey: CFString = "kCMTimeMappingTargetKey"
-public func CMClockGetHostTimeClock() -> CMClock { _idle(); return CMClock() }
-public func CMClockInvalidate(_ a: CMClock) { _idle() }
-public func CMClockGetTime(_ a: CMClock) -> CMTime { _idle(); return .invalid }
 public func CMClockGetAnchorTime(_ a: CMClock, clockTimeOut: UnsafeMutablePointer<CMTime>, referenceClockTimeOut: UnsafeMutablePointer<CMTime>) -> OSStatus { _idle(); return -4 }
-public func CMClockConvertHostTimeToSystemUnits(_ a: CMTime) -> UInt64 { _idle(); return 0 }
-public func CMClockMakeHostTimeFromSystemUnits(_ a: UInt64) -> CMTime { _idle(); return .invalid }
-public func CMClockMightDrift(_ a: CMClock, otherClock: CMClock) -> Bool { _idle(); return false }
 public func CMClockGetTypeID() -> CFTypeID { _missing("CMClockGetTypeID") }
 public let kCMClockError_MissingRequiredParameter: OSStatus = 0
 public let kCMClockError_InvalidParameter: OSStatus = 0
 public let kCMClockError_AllocationFailed: OSStatus = 0
 public let kCMClockError_UnsupportedOperation: OSStatus = 0
-public let kCMTimebaseError_MissingRequiredParameter: OSStatus = 0
-public let kCMTimebaseError_InvalidParameter: OSStatus = 0
-public let kCMTimebaseError_AllocationFailed: OSStatus = 0
-public let kCMTimebaseError_TimerIntervalTooShort: OSStatus = 0
-public let kCMTimebaseError_ReadOnly: OSStatus = 0
-public let kCMSyncError_MissingRequiredParameter: OSStatus = 0
-public let kCMSyncError_InvalidParameter: OSStatus = 0
-public let kCMSyncError_AllocationFailed: OSStatus = 0
-public let kCMSyncError_RateMustBeNonZero: OSStatus = 0
+public let kCMTimebaseError_TimerIntervalTooShort: OSStatus = -12751
+public let kCMTimebaseError_ReadOnly: OSStatus = -12757
 nonisolated(unsafe) public let kCMTimebaseNotification_EffectiveRateChanged: CFString = "kCMTimebaseNotification_EffectiveRateChanged"
 nonisolated(unsafe) public let kCMTimebaseNotification_TimeJumped: CFString = "kCMTimebaseNotification_TimeJumped"
 public func CMAudioClockCreate(allocator: CFAllocator? = nil, clockOut: UnsafeMutablePointer<CMClock?>) -> OSStatus { _idle(); return -4 }
 public func CMAudioDeviceClockCreate(allocator: CFAllocator? = nil, deviceUID: CFString? = nil, clockOut: UnsafeMutablePointer<CMClock?>) -> OSStatus { _idle(); return -4 }
 public func CMAudioDeviceClockSetAudioDeviceUID(_ a: CMClock, deviceUID: CFString? = nil) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseCreateWithSourceClock(allocator: CFAllocator? = nil, sourceClock: CMClock, timebaseOut: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseCreateWithSourceTimebase(allocator: CFAllocator? = nil, sourceTimebase: CMTimebase, timebaseOut: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseCopySourceClock(_ a: CMTimebase) -> CMClock? { _idle(); return nil }
-public func CMTimebaseCopySourceTimebase(_ a: CMTimebase) -> CMTimebase? { _idle(); return nil }
-public func CMTimebaseCopyUltimateSourceClock(_ a: CMTimebase) -> CMClock { _idle(); return CMClock() }
-public func CMTimebaseGetTime(_ a: CMTimebase) -> CMTime { _idle(); return .invalid }
 public func CMTimebaseGetTimeAndRate(_ a: CMTimebase, timeOut: UnsafeMutablePointer<CMTime>? = nil, rateOut: UnsafeMutablePointer<Float64>? = nil) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseSetTime(_ a: CMTimebase, time: CMTime) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetSourceClock(_ a: CMTimebase, _ b: CMClock) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetSourceTimebase(_ a: CMTimebase, _ b: CMTimebase) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseSetAnchorTime(_ a: CMTimebase, timebaseTime: CMTime, immediateSourceTime: CMTime) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseGetRate(_ a: CMTimebase) -> Float64 { _missing("CMTimebaseGetRate") }
-public func CMTimebaseGetEffectiveRate(_ a: CMTimebase) -> Float64 { _missing("CMTimebaseGetEffectiveRate") }
-public func CMTimebaseSetRate(_ a: CMTimebase, rate: Float64) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseSetRateAndAnchorTime(_ a: CMTimebase, rate: Float64, anchorTime: CMTime, immediateSourceTime: CMTime) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseAddTimer(_ a: CMTimebase, timer: CFRunLoopTimer, runloop: CFRunLoop) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseRemoveTimer(_ a: CMTimebase, timer: CFRunLoopTimer) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetTimerNextFireTime(_ a: CMTimebase, timer: CFRunLoopTimer, fireTime: CMTime, flags: UInt32) -> OSStatus { _idle(); return -4 }
@@ -1421,16 +1340,15 @@ public func CMTimebaseNotificationBarrier(_ a: CMTimebase) -> OSStatus { _idle()
 public func CMTimebaseGetTypeID() -> CFTypeID { _missing("CMTimebaseGetTypeID") }
 nonisolated(unsafe) public let kCMTimebaseNotificationKey_EventTime: CFString = "kCMTimebaseNotificationKey_EventTime"
 public func CMTimebaseSetRateAndAnchorTime(_ a: CMTimebase, rate: Double, anchorTime: CMTime, immediateMasterTime: CMTime) { _idle() }
-public func CMTimebaseGetMasterTimebase(_ a: CMTimebase) -> CMTimebase? { _idle(); return nil }
-public func CMTimebaseGetMasterClock(_ a: CMTimebase) -> CMClock? { _idle(); return nil }
-public func CMTimebaseGetUltimateMasterClock(_ a: CMTimebase) -> CMClock? { _idle(); return nil }
+public func CMTimebaseGetMasterTimebase(_ a: CMTimebase) -> CMTimebase? { a.sourceTimebase }
+public func CMTimebaseGetMasterClock(_ a: CMTimebase) -> CMClock? { a.sourceClock }
+public func CMTimebaseGetUltimateMasterClock(_ a: CMTimebase) -> CMClock? { a.ultimateSourceClock }
 public func CMTimebaseSetMasterClock(_ a: CMTimebase, _ b: CMClock) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetMasterTimebase(_ a: CMTimebase, _ b: CMTimebase) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetAnchorTime(_ a: CMTimebase, timebaseTime: CMTime, immediateMasterTime: CMTime) { _idle() }
-public func CMTimebaseCopyMasterClock(_ a: CMTimebase) -> CMClock? { _idle(); return nil }
-public func CMTimebaseCopyMasterTimebase(_ a: CMTimebase) -> CMTimebase? { _idle(); return nil }
-public func CMTimebaseCopyUltimateMasterClock(_ a: CMTimebase) -> CMClock { _idle(); return CMClock() }
-public func CMTimebaseCreateWithMasterClock(allocator: CFAllocator? = nil, masterClock: CMClock, timebaseOut: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { _idle(); return -4 }
+public func CMTimebaseCopyMasterClock(_ a: CMTimebase) -> CMClock? { a.sourceClock }
+public func CMTimebaseCopyMasterTimebase(_ a: CMTimebase) -> CMTimebase? { a.sourceTimebase }
+public func CMTimebaseCopyUltimateMasterClock(_ a: CMTimebase) -> CMClock { a.ultimateSourceClock }
 public func CMTimebaseCreateWithMasterTimebase(allocator: CFAllocator? = nil, masterTimebase: CMTimebase, timebaseOut: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { _idle(); return -4 }
 nonisolated(unsafe) public let kCMTextMarkupAttribute_FontFamilyName: CFString = "kCMTextMarkupAttribute_FontFamilyName"
 nonisolated(unsafe) public let kCMTextMarkupAttribute_GenericFontFamilyName: CFString = "kCMTextMarkupAttribute_GenericFontFamilyName"

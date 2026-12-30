@@ -70,7 +70,7 @@ Pods can be static libraries or frameworks (`use_frameworks!`). CocoaPods copies
 scripts that need a Mac, so simbuild does that itself from the lists that belong to those scripts. Pods that come as
 `.xcframework` files cannot run on Linux. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
 Masonry works once our UIKit has the few names that it lacks.
-Swift that uses Objective-C pods, or the other way round, also needs a compiler with interop, and has not been tried.
+Swift that uses Objective-C pods, or the other way round, also needs a compiler with interop, see below.
 
 If the CocoaPods CDN cannot be reached, name the pod's repository in the Podfile with `:git` and `:tag`.
 
@@ -136,6 +136,11 @@ simbuild run ../test-apps/03-contacts-uikit --toolchain out/toolchain.json -o bu
 
 In the SwiftUI example, `headerSearchPaths` holds stand-ins for the Foundation and UIKit headers, in `runtime/umbrella-headers`. Xcode's template
 for a framework includes one of them, and there is no Objective-C Foundation with this compiler.
+
+Stock Swift knows no Objective-C. When something that goes into the app has `.m` files with Objective-C in them, simbuild takes the
+toolchain that `objcToolchain` names instead, and says which file made it do so. `fetchObjcToolchain` is a command that makes that
+file; it runs before each such build and should be quick when there is nothing to do. `./tapsim setup` points both at
+`scripts/get-objc-compiler.sh`. `--keep-toolchain` stays with the first toolchain, for apps that can do without that code.
 
 `examples/interop-toolchain.json` uses the Swift compiler from `compiler/`, which has Objective-C interop, for targets that mix
 Swift and Objective-C. It expects the packaged compiler in `/opt/sim-swift`. `Fixtures/Mixed` is an example. That compiler's

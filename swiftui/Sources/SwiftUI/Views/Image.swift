@@ -13,11 +13,18 @@ public struct Image: View, Equatable, Sendable {
     var isTiled = false
     var renderingMode: TemplateRenderingMode?
     var symbolMode: SymbolRenderingMode?
+    /// What is read out instead of the name
+    var title: Text?
     nonisolated public init(systemName: String) { source = .system(systemName) }
     /// Draws all of the symbol, whatever the value.
     nonisolated public init(systemName: String, variableValue: Double?) { source = .system(systemName) }
     nonisolated init(pixels: PixelImage?, scale: CGFloat, label: Text?) { source = .pixels(pixels, scale: scale, label: label) }
     nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)) }
+    nonisolated public init(_ name: String, bundle: Bundle? = nil, label: Text) { source = .named(BundledName.join(name, bundle)); title = label }
+    // As for the system's symbols: all of it is drawn, whatever the value.
+    nonisolated public init(_ name: String, variableValue: Double?, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)) }
+    nonisolated public init(_ name: String, variableValue: Double?, bundle: Bundle? = nil, label: Text) { source = .named(BundledName.join(name, bundle)); title = label }
+    nonisolated public init(decorative name: String, variableValue: Double?, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)) }
     nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)) }
     nonisolated public func resizable(capInsets: EdgeInsets = EdgeInsets(), resizingMode: ResizingMode = .stretch) -> Image { var copy = self; copy.isResizable = true; copy.capInsets = capInsets == EdgeInsets() ? nil : capInsets; copy.isTiled = resizingMode == .tile; return copy }
     nonisolated public func renderingMode(_ mode: TemplateRenderingMode?) -> Image { var copy = self; copy.renderingMode = mode; return copy }
@@ -125,7 +132,9 @@ extension Image: PrimitiveView {
                                    content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
             if env.placeholder != nil { item.opacity = placeholderOpacity }
             item.traits.isImage = true
-            return image.isTinted ? ForegroundStyle().effects(in: env).applied(to: item, node) : item
+            let drawn = image.isTinted ? ForegroundStyle().effects(in: env).applied(to: item, node) : item
+            guard let title = image.title?.resolve(in: env).string else { return drawn }
+            return EffectItem(drawn, id: node.host.itemID(node.id, 1), env: env) { $0.accessibility = AccessibilityProperties(label: title) }
         }
     }
 }
