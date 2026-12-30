@@ -307,8 +307,10 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (void)simMarkLayoutDirty {
   UIView *r = RootOf(self);
   r.simLayout->_dirty = YES;
+  r.simLayout->_changes++;
   [r setNeedsLayout];
 }
+- (NSUInteger)simLayoutChanges { return RootOf(self).simLayout->_changes; }
 - (UIEdgeInsets)simEffectiveMargins {
   UIView *up = self.preservesSuperviewLayoutMargins ? self.superview : nil;
   return MarginsIn(self, self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? up.simEffectiveMargins : UIEdgeInsetsZero);

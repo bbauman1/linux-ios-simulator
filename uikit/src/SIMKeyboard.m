@@ -582,12 +582,21 @@ static CGFloat HeightOf(UIView *v, CGFloat fallback) {
   if (h <= 0) h = [v systemLayoutSizeFittingSize:CGSizeMake(UIScreen.mainScreen.bounds.size.width, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
   return h > 0 ? h : fallback;
 }
+// The height that the constraints inside a bar ask for. It is asked every frame, so it is worked out only when something changed.
+static CGFloat FittingHeight(UIView *v) {
+  static __weak UIView *last, *lastWindow; static NSUInteger changes; static CGFloat width, height;
+  CGFloat w = UIScreen.mainScreen.bounds.size.width;
+  if (last == v && lastWindow == v.window && changes == v.simLayoutChanges && width == w) return height;
+  height = [v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
+  last = v; lastWindow = v.window; width = w; changes = v.simLayoutChanges;
+  return height;
+}
 // A bar with a flexible height, or one laid out by constraints, is as high as its contents want at any time. Others keep their frame.
 static CGFloat HeightOfBar(UIView *v) {
   if (v.autoresizingMask & UIViewAutoresizingFlexibleHeight || !v.translatesAutoresizingMaskIntoConstraints) {
+    // The bar's own size can be too small, as when it was worked out before the views inside had one.
     CGFloat h = v.intrinsicContentSize.height;
-    if (h > 0) return h;
-    if (!v.translatesAutoresizingMaskIntoConstraints) h = [v systemLayoutSizeFittingSize:CGSizeMake(UIScreen.mainScreen.bounds.size.width, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
+    if (v.constraints.count) h = MAX(h, FittingHeight(v));
     if (h > 0) return h;
   }
   return HeightOf(v, 44);
