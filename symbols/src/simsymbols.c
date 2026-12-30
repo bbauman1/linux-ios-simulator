@@ -520,7 +520,9 @@ static void emit_filled(Pen pen, Polygon *edges, int count, int kind, double val
     emit_polygon(pen, &on);
 }
 
-static void visit(const SimSymbol *symbol, int32_t layer, bool off, SimSymbolVisitor visitor, void *user) {
+// Only the parts of one step, or ANY_STEP.
+#define ANY_STEP -1
+static void visit(const SimSymbol *symbol, int32_t layer, int32_t only, bool screens, bool off, SimSymbolVisitor visitor, void *user) {
     Pen pen = {symbol, visitor, user};
     int32_t shape = symbol->impl.enclosure & 7;
     bool sign = layer == SIM_SYMBOL_BADGE_SIGN;
@@ -552,11 +554,12 @@ static void visit(const SimSymbol *symbol, int32_t layer, bool off, SimSymbolVis
         int step = parts[p].step >= FILL_FROM_TOP ? 0 : parts[p].step;
         bool shown = off == (step > symbol->impl.steps_on), fills = parts[p].step >= FILL_FROM_TOP && symbol->impl.fill >= 0 && !sign && !shape;
         if (fills) shown = true;
+        if (only != ANY_STEP && step != only) shown = false;
         if (sign) {
             shown = shown && (parts[p].layer & PART_SIGN);
             if (shown) find_outside(values, verbs, start, end, &from, &to);
         } else {
-            shown = shown && (layer < 0 ? !(parts[p].layer & PART_SCREEN) : layer == (parts[p].layer & PART_LAYER));
+            shown = shown && (screens || !(parts[p].layer & PART_SCREEN)) && (layer < 0 || layer == (parts[p].layer & PART_LAYER));
         }
         if (fills && shown) {
             int contours = flatten(values, verbs, start, end, edges, 2);
@@ -575,11 +578,55 @@ static void visit(const SimSymbol *symbol, int32_t layer, bool off, SimSymbolVis
 }
 
 void sim_symbol_visit(const SimSymbol *symbol, int32_t layer, SimSymbolVisitor visitor, void *user) {
-    visit(symbol, layer, false, visitor, user);
+    visit(symbol, layer, ANY_STEP, layer >= 0, false, visitor, user);
 }
 
 void sim_symbol_visit_off(const SimSymbol *symbol, int32_t layer, SimSymbolVisitor visitor, void *user) {
-    visit(symbol, layer, true, visitor, user);
+    visit(symbol, layer, ANY_STEP, layer >= 0, true, visitor, user);
+}
+
+// The pieces of a drawing: every pair of a layer and a step. Those of a variable value go in its order, the others from the back
+// to the front.
+static int pieces(const SimSymbol *symbol, bool colored, int32_t layer[], int32_t step[]) {
+    int found = 0;
+    if (symbol->impl.enclosure & 7) {
+        for (int l = 1; l >= 0; l--) { layer[found] = l; step[found++] = 0; }
+        return found;
+    }
+    const Outline *glyph = symbol->impl.glyph;
+    const Part *parts = parts_of(glyph);
+    for (int s = 0; s < FILL_FROM_TOP; s++) {
+        for (int l = symbol->layer_count - 1; l >= 0; l--) {
+            bool here = false;
+            for (int p = 0; p < glyph->part_count; p++) {
+                int of = parts[p].step >= FILL_FROM_TOP ? 0 : parts[p].step;
+                here |= of == s && (parts[p].layer & PART_LAYER) == l && (colored || !(parts[p].layer & PART_SCREEN));
+            }
+            if (here && found < SIM_SYMBOL_MOST_PIECES) { layer[found] = l; step[found++] = s; }
+        }
+        if (s >= symbol->variable_steps || symbol->variable_steps == 100) break;
+    }
+    if (!found) { layer[0] = 0; step[0] = 0; found = 1; }
+    return found;
+}
+
+int32_t sim_symbol_piece_count(const SimSymbol *symbol, bool colored) {
+    int32_t layer[SIM_SYMBOL_MOST_PIECES], step[SIM_SYMBOL_MOST_PIECES];
+    return pieces(symbol, colored, layer, step);
+}
+
+SimSymbolPiece sim_symbol_piece(const SimSymbol *symbol, bool colored, int32_t index) {
+    int32_t layer[SIM_SYMBOL_MOST_PIECES], step[SIM_SYMBOL_MOST_PIECES], count = pieces(symbol, colored, layer, step);
+    if (index < 0 || index >= count) return (SimSymbolPiece){0};
+    return (SimSymbolPiece){.layer = layer[index], .step = step[index]};
+}
+
+void sim_symbol_visit_piece(const SimSymbol *symbol, bool colored, int32_t index, SimSymbolVisitor visitor, void *user) {
+    SimSymbolPiece piece = sim_symbol_piece(symbol, colored, index);
+    SimSymbol whole = *symbol;  // an effect decides what is off, not a value
+    whole.impl.steps_on = ALL_ON;
+    whole.impl.fill = -1;
+    visit(&whole, piece.layer, piece.step, colored, false, visitor, user);
 }
 
 const char *sim_symbol_name_at(int32_t index) {

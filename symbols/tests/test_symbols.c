@@ -48,6 +48,16 @@ int main(int argc, char **argv) {
                 printf("%s weight %d: outline outside its image\n", name, weight);
                 failures++;
             }
+            Box pieces = {0};
+            pieces.l = pieces.t = 1e9; pieces.r = pieces.b = -1e9;
+            int n = sim_symbol_piece_count(&s, false);
+            CHECK(n >= 1 && n <= SIM_SYMBOL_MOST_PIECES);
+            for (int i = 0; i < n; i++) {
+                int before = pieces.elements;
+                sim_symbol_visit_piece(&s, false, i, grow, &pieces);
+                CHECK(pieces.elements > before);
+            }
+            CHECK(pieces.elements == box.elements);  // together the whole icon
         }
     }
     CHECK(count > 1000);

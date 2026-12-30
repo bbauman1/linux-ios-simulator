@@ -93,6 +93,15 @@ typedef struct {
 // `point_size` is the one given to sim_symbol_lookup.
 SIM_SYMBOL_API SimSymbolLayout sim_symbol_layout(const SimSymbol *, double point_size);
 
+// The pieces that symbol effects move one by one: the layers, and in them the parts that a variable value turns on.
+// Drawn in this order, or together in one even-odd path if they share a colour, they make the whole icon.
+// `colored`: the layers have colours of their own, so screens (`iphone`, `tv`) are drawn too.
+#define SIM_SYMBOL_MOST_PIECES 16
+typedef struct { int32_t layer, step; } SimSymbolPiece;  // step: as in variable_steps, from 1; 0 for a piece that is always on
+SIM_SYMBOL_API int32_t sim_symbol_piece_count(const SimSymbol *, bool colored);
+SIM_SYMBOL_API SimSymbolPiece sim_symbol_piece(const SimSymbol *, bool colored, int32_t index);
+SIM_SYMBOL_API void sim_symbol_visit_piece(const SimSymbol *, bool colored, int32_t index, SimSymbolVisitor, void *user);
+
 // Every listed name, in byte order; NULL past the end. Names ending in .circle and so on also work without being listed.
 SIM_SYMBOL_API const char *sim_symbol_name_at(int32_t index);
 

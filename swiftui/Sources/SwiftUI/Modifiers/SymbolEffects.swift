@@ -66,6 +66,9 @@ private struct SymbolEffectSwitch: ViewModifier {
         content.modifier(SymbolEffectPlayer(effect: effect, options: options, plays: 0, isActive: hasStarted && isActive && !isRemoved)).onAppear { hasStarted = true }
     }
 }
+extension WiggleSymbolEffect {
+    public func custom(angle: Angle) -> WiggleSymbolEffect { custom(angle: angle.degrees) }
+}
 private struct EffectsRemovedKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { fileprivate var symbolEffectsRemoved: Bool { get { self[EffectsRemovedKey.self] } set { self[EffectsRemovedKey.self] = newValue } } }
 extension View {
