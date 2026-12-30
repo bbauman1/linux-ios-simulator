@@ -76,7 +76,9 @@
    "sha": "9a5d9300209823027a7a56527a8d65107b012798",
    "title": "Getting the compiler for Objective-C knows its option again",
    "body": "A merge dropped the line that sets `only` in `scripts/get-objc-compiler.sh`. Since then the script stops with \"only: unbound variable\", so apps with Objective-C code can't be built, and the queue's check for that compiler reports that it couldn't be fetched. This brings the line back. Tested with `--only-compiler`.",
-   "since": 1798667221.6578834
+   "since": 1798667221.6578834,
+   "ok": "9a5d9300209823027a7a56527a8d65107b012798",
+   "on": "d2b5c42935da5d28b2425e53871bc02618d2e45d"
   },
   {
    "pr": 1000033,
@@ -113,23 +115,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798668126.90878,
-  "beat": 1798668126.9087803
+  "since": 1798668130.8201451,
+  "beat": 1798668130.8201451
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "817bbe26",
-   "kind": "check",
-   "prs": [
-    1000031
-   ],
-   "shas": [
-    "9a5d9300209823027a7a56527a8d65107b012798"
-   ],
-   "since": 1798667229.5313663,
-   "beat": 1798668103.9712553
-  },
   {
    "by": "05252c03",
    "kind": "check",
