@@ -113,7 +113,7 @@
   if (done) [UIView animateWithDuration:a && self.window ? 0.3 : 0 animations:^{} completion:done];
 }
 - (UICollectionViewTransitionLayout *)startInteractiveTransitionToCollectionViewLayout:(UICollectionViewLayout *)l completion:(UICollectionViewLayoutInteractiveTransitionCompletion)done {
-  id<UICollectionViewDelegate> d = self.delegate;
+  id<UICollectionViewDelegate> d = self.simAsked;
   UICollectionViewLayout *old = _collectionViewLayout;
   UICollectionViewTransitionLayout *t = [d respondsToSelector:@selector(collectionView:transitionLayoutForOldLayout:newLayout:)] ? [d collectionView:self transitionLayoutForOldLayout:old newLayout:l] : nil;
   if (!t) t = [[UICollectionViewTransitionLayout alloc] initWithCurrentLayout:old nextLayout:l];
@@ -146,7 +146,7 @@
   [_collectionViewLayout invalidateLayout];
 }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
-  id<UICollectionViewDelegate> d = self.delegate;
+  id<UICollectionViewDelegate> d = self.simAsked;
   _heldItem = [self indexPathForItemAtPoint:p];
   if ([d respondsToSelector:@selector(collectionView:contextMenuConfigurationForItemsAtIndexPaths:point:)]) return [d collectionView:self contextMenuConfigurationForItemsAtIndexPaths:_heldItem ? @[ _heldItem ] : @[] point:p];
   return _heldItem && [d respondsToSelector:@selector(collectionView:contextMenuConfigurationForItemAtIndexPath:point:)] ? [d collectionView:self contextMenuConfigurationForItemAtIndexPath:_heldItem point:p] : nil;
@@ -156,7 +156,7 @@
   return cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
-  id<UICollectionViewDelegate> d = self.delegate;
+  id<UICollectionViewDelegate> d = self.simAsked;
   if ([d respondsToSelector:@selector(collectionView:willPerformPreviewActionForMenuWithConfiguration:animator:)]) [d collectionView:self willPerformPreviewActionForMenuWithConfiguration:c animator:a];
 }
 - (void)setBackgroundView:(UIView *)v { if (v == _backgroundView) return; [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) { [self insertSubview:v atIndex:0]; v.frame = self.bounds; } [self setNeedsLayout]; }
@@ -205,14 +205,14 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
     if (!_spare[k]) _spare[k] = [NSMutableArray new];
     [_spare[k] addObject:v];
   }
-  if (p && [v isKindOfClass:[UICollectionViewCell class]] && [self.delegate respondsToSelector:@selector(collectionView:didEndDisplayingCell:forItemAtIndexPath:)])
-    [self.delegate collectionView:self didEndDisplayingCell:(UICollectionViewCell *)v forItemAtIndexPath:p];
+  if (p && [v isKindOfClass:[UICollectionViewCell class]] && [self.simAsked respondsToSelector:@selector(collectionView:didEndDisplayingCell:forItemAtIndexPath:)])
+    [self.simAsked collectionView:self didEndDisplayingCell:(UICollectionViewCell *)v forItemAtIndexPath:p];
 }
 
 #pragma mark Data
 - (void)simCount {
   if (_counts) return;
-  id<UICollectionViewDataSource> d = _dataSource;
+  id<UICollectionViewDataSource> d = self.simSource;
   NSInteger n = !d ? 0 : [d respondsToSelector:@selector(numberOfSectionsInCollectionView:)] ? [d numberOfSectionsInCollectionView:self] : 1;
   _counts = [NSMutableArray new];
   for (NSInteger i = 0; i < n; i++) [_counts addObject:@([d collectionView:self numberOfItemsInSection:i])];
@@ -221,6 +221,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 - (NSInteger)numberOfItemsInSection:(NSInteger)s { [self simCount]; return _counts[s].integerValue; }
 - (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
 - (void)reloadData {
+  _simPlaceholders = nil;
   for (NSIndexPath *p in _cells.allKeys) [self simRecycle:_cells[p] at:p];
   for (NSArray *k in _others) [self simRecycle:_others[k] at:nil];
   [_cells removeAllObjects]; [_others removeAllObjects]; [_selected removeAllObjects];
@@ -233,7 +234,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 
 #pragma mark Index
 - (void)simLoadIndex {
-  id<UICollectionViewDataSource> d = _dataSource;
+  id<UICollectionViewDataSource> d = self.simSource;
   NSArray *t = [d respondsToSelector:@selector(indexTitlesForCollectionView:)] ? [d indexTitlesForCollectionView:self] : nil;
   _indexLoaded = YES;
   if (!t.count) { [_index removeFromSuperview]; _index = nil; return; }
@@ -247,14 +248,14 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   _index.titles = t;
 }
 - (void)simPlaceIndex {
-  if (!_indexLoaded && _dataSource) [self simLoadIndex];
+  if (!_indexLoaded && self.simSource) [self simLoadIndex];
   if (!_index) return;
   UIEdgeInsets e = self.adjustedContentInset;
   CGRect v = self.bounds, f = CGRectMake(CGRectGetMaxX(v) - kIndexWidth - self.safeAreaInsets.right, v.origin.y + e.top, kIndexWidth, MAX(0, v.size.height - e.top - e.bottom));
   if (!CGRectEqualToRect(f, _index.frame)) [UIView performWithoutAnimation:^{ self->_index.frame = f; }];
 }
 - (void)simIndexPicked:(NSInteger)i {
-  id<UICollectionViewDataSource> d = _dataSource;
+  id<UICollectionViewDataSource> d = self.simSource;
   if (![d respondsToSelector:@selector(collectionView:indexPathForIndexTitle:atIndex:)]) return;
   NSIndexPath *p = [d collectionView:self indexPathForIndexTitle:_index.titles[(NSUInteger)i] atIndex:i];
   if (p && p.section < self.numberOfSections && p.item < [self numberOfItemsInSection:p.section]) [self scrollToItemAtIndexPath:p atScrollPosition:UICollectionViewScrollPositionTop animated:NO];
@@ -284,16 +285,16 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   UICollectionReusableView *v = nil;
   switch (a.representedElementCategory) {
     case UICollectionElementCategoryCell: {
-      UICollectionViewCell *c = [_dataSource collectionView:self cellForItemAtIndexPath:p];
+      UICollectionViewCell *c = [self.simSource collectionView:self cellForItemAtIndexPath:p];
       if (!c) [NSException raise:NSInternalInconsistencyException format:@"the collection view's data source did not return a valid cell from -collectionView:cellForItemAtIndexPath: for index path %@", p];
       c.selected = [_selected containsObject:p];
       v = c;
       break;
     }
     case UICollectionElementCategorySupplementaryView:
-      if (![_dataSource respondsToSelector:@selector(collectionView:viewForSupplementaryElementOfKind:atIndexPath:)])
+      if (![self.simSource respondsToSelector:@selector(collectionView:viewForSupplementaryElementOfKind:atIndexPath:)])
         [NSException raise:NSInternalInconsistencyException format:@"The collection view's data source must provide a view for supplementary elements of kind %@", a.representedElementKind];
-      v = [_dataSource collectionView:self viewForSupplementaryElementOfKind:a.representedElementKind atIndexPath:p];
+      v = [self.simSource collectionView:self viewForSupplementaryElementOfKind:a.representedElementKind atIndexPath:p];
       if (!v) [NSException raise:NSInternalInconsistencyException format:@"the collection view's data source did not return a valid view for supplementary elements of kind %@ at %@", a.representedElementKind, p];
       break;
     case UICollectionElementCategoryDecorationView: {
@@ -395,10 +396,10 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
       if (again) continue;  // everything is placed in the round where nothing changes any more
       if ([fresh containsObject:v]) [UIView performWithoutAnimation:^{ [self simApply:a to:v]; [v layoutIfNeeded]; }];
       else [self simApply:a to:v];
-      if (new && cell && [self.delegate respondsToSelector:@selector(collectionView:willDisplayCell:forItemAtIndexPath:)])
-        [self.delegate collectionView:self willDisplayCell:(UICollectionViewCell *)v forItemAtIndexPath:a.indexPath];
-      if (new && a.representedElementCategory == UICollectionElementCategorySupplementaryView && [self.delegate respondsToSelector:@selector(collectionView:willDisplaySupplementaryView:forElementKind:atIndexPath:)])
-        [self.delegate collectionView:self willDisplaySupplementaryView:v forElementKind:a.representedElementKind atIndexPath:a.indexPath];
+      if (new && cell && [self.simAsked respondsToSelector:@selector(collectionView:willDisplayCell:forItemAtIndexPath:)])
+        [self.simAsked collectionView:self willDisplayCell:(UICollectionViewCell *)v forItemAtIndexPath:a.indexPath];
+      if (new && a.representedElementCategory == UICollectionElementCategorySupplementaryView && [self.simAsked respondsToSelector:@selector(collectionView:willDisplaySupplementaryView:forElementKind:atIndexPath:)])
+        [self.simAsked collectionView:self willDisplaySupplementaryView:v forElementKind:a.representedElementKind atIndexPath:a.indexPath];
     }
   }
   if (_dragFrom && _cells[_dragFrom] && ![keepCells containsObject:_dragFrom]) {  // its place may be out of sight
@@ -417,7 +418,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   }
   for (NSIndexPath *p in _cells.allKeys) if (![keepCells containsObject:p]) { UICollectionViewCell *c = _cells[p]; [_cells removeObjectForKey:p]; [self simRecycle:c at:p]; }
   for (NSArray *k in _others.allKeys) if (![keepOthers containsObject:k]) { UICollectionReusableView *v = _others[k]; [_others removeObjectForKey:k]; [self simRecycle:v at:nil];
-    if ([self.delegate respondsToSelector:@selector(collectionView:didEndDisplayingSupplementaryView:forElementOfKind:atIndexPath:)]) [self.delegate collectionView:self didEndDisplayingSupplementaryView:v forElementOfKind:k[0] atIndexPath:k[1]];
+    if ([self.simAsked respondsToSelector:@selector(collectionView:didEndDisplayingSupplementaryView:forElementOfKind:atIndexPath:)]) [self.simAsked collectionView:self didEndDisplayingSupplementaryView:v forElementOfKind:k[0] atIndexPath:k[1]];
   }
 }
 #pragma mark Prefetching
@@ -471,7 +472,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   return a;
 }
 - (BOOL)beginInteractiveMovementForItemAtIndexPath:(NSIndexPath *)p {
-  id<UICollectionViewDataSource> d = _dataSource;
+  id<UICollectionViewDataSource> d = self.simSource;
   if (_dragFrom || !_cells[p] || ![d respondsToSelector:@selector(collectionView:moveItemAtIndexPath:toIndexPath:)]) return NO;
   if ([d respondsToSelector:@selector(collectionView:canMoveItemAtIndexPath:)] && ![d collectionView:self canMoveItemAtIndexPath:p]) return NO;
   if (_swipe.open) [_swipe close];
@@ -486,7 +487,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 - (void)updateInteractiveMovementTargetPosition:(CGPoint)q {
   if (!_dragFrom) return;
   _dragAt = q;
-  id<UICollectionViewDelegate> d = self.delegate;
+  id<UICollectionViewDelegate> d = self.simAsked;
   UICollectionViewLayout *l = _collectionViewLayout;
   [l simPrepare];
   NSIndexPath *was = _dragTo, *to = [l targetIndexPathForInteractivelyMovingItem:was withPosition:q];
@@ -518,7 +519,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   NSIndexPath *from = _dragFrom, *to = _dragTo;
   if (!from) return;
   BOOL moved = keep && ![from isEqual:to];
-  if (moved) [_dataSource collectionView:self moveItemAtIndexPath:from toIndexPath:to];
+  if (moved) [self.simSource collectionView:self moveItemAtIndexPath:from toIndexPath:to];
   [self simShiftSizes:to to:from];  // simMove takes them from where they started
   _dragFrom = _dragTo = nil; _gapOnly = NO;
   _counts = nil;
@@ -562,7 +563,6 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 }
 - (BOOL)simCanSelect { return _editing ? _allowsSelectionDuringEditing || _allowsMultipleSelectionDuringEditing : _allowsSelection; }
 - (BOOL)simMulti { return _editing ? _allowsMultipleSelectionDuringEditing : _allowsMultipleSelection; }
-- (BOOL)hasUncommittedUpdates { return _nesting > 0; }
 - (NSString *)simAccessibilityRole { return @"scrollView"; }
 
 #pragma mark Queries
@@ -639,11 +639,11 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 - (void)simUnhighlight:(NSIndexPath *)p {
   if (!p) return;
   _cells[p].highlighted = NO;
-  if ([self.delegate respondsToSelector:@selector(collectionView:didUnhighlightItemAtIndexPath:)]) [self.delegate collectionView:self didUnhighlightItemAtIndexPath:p];
+  if ([self.simAsked respondsToSelector:@selector(collectionView:didUnhighlightItemAtIndexPath:)]) [self.simAsked collectionView:self didUnhighlightItemAtIndexPath:p];
 }
 - (void)simCell:(UICollectionViewCell *)c touch:(UITouchPhase)phase {
   NSIndexPath *p = [self indexPathForCell:c];
-  id<UICollectionViewDelegate> d = self.delegate;
+  id<UICollectionViewDelegate> d = self.simAsked;
   if (phase == UITouchPhaseBegan) {
     _pressed = nil;
     if (_swipe.open) { [_swipe close]; return; }
@@ -684,6 +684,13 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 - (void)simPerform:(UIContextualAction *)a from:(UIView *)v { [_swipe perform:a from:v]; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { if (_index.tracking) return NO; if (_dragFrom && (g == self.panGestureRecognizer || g == _swipe.pan)) return NO; return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }
 
+#pragma mark Placeholders
+- (id<UICollectionViewDataSource>)simSource { id<UICollectionViewDataSource> d = _dataSource; return _simPlaceholders ? [_simPlaceholders sourceFor:d] : d; }
+- (id<UICollectionViewDelegate>)simAsked { id<UICollectionViewDelegate> d = self.delegate; return _simPlaceholders ? [_simPlaceholders delegateFor:d] : d; }
+- (BOOL)hasUncommittedUpdates { return _nesting > 0 || _simPlaceholders; }
+- (NSIndexPath *)dataSourceIndexPathForPresentationIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders told:p] : p; }
+- (NSIndexPath *)presentationIndexPathForDataSourceIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders shown:p] : p; }
+
 #pragma mark Updates
 - (void)simBeginUpdates {
   if (_nesting++) return;
@@ -703,6 +710,10 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 - (void)performBatchUpdates:(void (NS_NOESCAPE ^)(void))u completion:(void (^)(BOOL))done { [self simBeginUpdates]; if (u) u(); [self simEndUpdates:done]; }
 - (void)simEndUpdates:(void (^)(BOOL))done {
   if (--_nesting) return;
+  if (_simPlaceholders) {
+    [_simPlaceholders deletes:_del inserts:_ins reloads:_reload moves:_moves sections:_delS.count || _insS.count || _reloadS.count || _movesS.count];
+    if (!_simPlaceholders.simAny) _simPlaceholders = nil;
+  }
   NSArray<NSNumber *> *old = _counts;
   _counts = nil;
   [self simCount];
@@ -816,7 +827,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
     UICollectionViewCell *c = _cells[p];
     if (!c) continue;
     if (c.simReuse) { if (!_spare[c.simReuse]) _spare[c.simReuse] = [NSMutableArray new]; [_spare[c.simReuse] addObject:c]; }
-    UICollectionViewCell *d = [_dataSource collectionView:self cellForItemAtIndexPath:p];
+    UICollectionViewCell *d = [self.simSource collectionView:self cellForItemAtIndexPath:p];
     if (d != c) { _cells[p] = d; [c.superview insertSubview:d aboveSubview:c]; [c removeFromSuperview]; }
     d.selected = [_selected containsObject:p];
     d.simNeedsMeasure = YES;

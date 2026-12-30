@@ -13,6 +13,20 @@ import Testing
         for p in [CGPoint(x: 60, y: 70), CGPoint(x: 80, y: 120)] { h.touchBegan(at: p, time: 1); h.touchEnded(at: p, time: 1.05) }
         #expect(local == CGPoint(x: 10, y: 20) && global == CGPoint(x: 80, y: 120))
     }
+    @Test func placesCountFromANamedSpace() {
+        var tap = CGPoint.zero, drag = CGPoint.zero
+        let h = host(200, 200, VStack(spacing: 0) {
+            Color.red.frame(width: 100, height: 50)
+            Color.blue.frame(width: 100, height: 50).gesture(DragGesture(coordinateSpace: .named("stack")).onChanged { drag = $0.location })
+            Color.green.frame(width: 100, height: 50).onTapGesture(coordinateSpace: .named("stack")) { tap = $0 }
+        }.coordinateSpace(.named("stack")))
+        _ = h.render()
+        h.touchBegan(at: CGPoint(x: 60, y: 140), time: 1); h.touchEnded(at: CGPoint(x: 60, y: 140), time: 1.05)
+        #expect(tap == CGPoint(x: 10, y: 115))
+        h.touchBegan(at: CGPoint(x: 60, y: 90), time: 2); h.touchMoved(at: CGPoint(x: 60, y: 110), time: 2.1); h.touchMoved(at: CGPoint(x: 80, y: 110), time: 2.2)
+        #expect(drag == CGPoint(x: 30, y: 85))
+        h.touchEnded(at: CGPoint(x: 80, y: 110), time: 2.3)
+    }
     // Markdown is read by the frameworks beside this package.
     #if canImport(FoundationAdditions)
     @Test func linksInTextOpen() {
