@@ -219,12 +219,7 @@ private struct Weights: @unchecked Sendable {
     bias = s.biasTerms().map { Array(UnsafeBufferPointer(start: $0, count: d.outputFeatureChannels)) }; s.purge()
   }
 }
-@inline(__always) private func dot(_ a: UnsafePointer<Float>, _ b: UnsafePointer<Float>, _ n: Int) -> Float {
-  var sum = SIMD8<Float>.zero, i = 0; let p = UnsafeRawPointer(a), q = UnsafeRawPointer(b)
-  while i + 8 <= n { sum += p.loadUnaligned(fromByteOffset: i * 4, as: SIMD8<Float>.self) * q.loadUnaligned(fromByteOffset: i * 4, as: SIMD8<Float>.self); i += 8 }
-  var rest = sum.sum(); while i < n { rest += a[i] * b[i]; i += 1 }
-  return rest
-}
+@inline(__always) private func dot(_ a: UnsafePointer<Float>, _ b: UnsafePointer<Float>, _ n: Int) -> Float { _simDot(a, b, n) }
 open class MPSCNNConvolution: MPSCNNKernel {
   let descriptor: MPSCNNConvolutionDescriptor
   private var weights: Weights
