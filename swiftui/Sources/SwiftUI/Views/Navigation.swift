@@ -38,7 +38,7 @@ struct BarContent {
     var title: Text?
     var mode = NavigationBarItemTitleDisplayMode.automatic
     var items: [ToolbarEntry] = []
-    var isHidden = false, hidesBack = false
+    var isHidden = false, hidesBack = false, hidesBottomBar = false
     var search: SearchContent?
     /// The content's headers stay under the bar and continue its look.
     var hasPinnedHeaders = false
@@ -56,6 +56,7 @@ struct BarKey: PreferenceKey {
         value.items += next.items
         value.isHidden = value.isHidden || next.isHidden
         value.hidesBack = value.hidesBack || next.hidesBack
+        value.hidesBottomBar = value.hidesBottomBar || next.hidesBottomBar
         value.search = value.search ?? next.search
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
@@ -97,7 +98,7 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom)
 }
-struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false }
+struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false }
 @MainActor @preconcurrency public protocol ToolbarContent { var _entries: _ToolbarEntries { get } }
 public struct _ToolbarEntries { let list: [ToolbarEntry] }
 extension ToolbarContent { var entries: [ToolbarEntry] { _entries.list } }
@@ -114,9 +115,9 @@ public struct ToolbarItemGroup<Content: View>: ToolbarContent {
 public struct SpacerSizing: Equatable, Sendable { let name: String; public static let fixed = Self(name: "fixed"), flexible = Self(name: "flexible") }
 /// Splits the buttons on one side of a bar into separate pieces of glass. In the iOS 18 look it does nothing.
 public struct ToolbarSpacer: ToolbarContent {
-    let placement: ToolbarItemPlacement
-    public init(_ sizing: SpacerSizing = .flexible, placement: ToolbarItemPlacement = .automatic) { self.placement = placement }
-    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(EmptyView()), isSpacer: true)]) }
+    let sizing: SpacerSizing, placement: ToolbarItemPlacement
+    public init(_ sizing: SpacerSizing = .flexible, placement: ToolbarItemPlacement = .automatic) { (self.sizing, self.placement) = (sizing, placement) }
+    public var _entries: _ToolbarEntries { .init(list: [ToolbarEntry(placement: placement, content: AnyView(EmptyView()), isSpacer: true, isFlexible: sizing == .flexible)]) }
 }
 public struct _ToolbarList: ToolbarContent { public let _entries: _ToolbarEntries }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
@@ -217,6 +218,7 @@ public struct NavigationStack<Data, Root: View>: View {
                 }
                 .modifyItems { ContentEndItem($0, id: $1, env: $2) }
             if !fillsTabBar { FloatingSearch(bar: bar, title: title, floats: floats).zIndex(1) }
+            BottomBar(bar: bar).zIndex(1)
         }
         .background(Color.systemBackground.opacity(1 - sheetFloat))
         .interactive { if previous != nil { $0.goBack = pop } }
@@ -454,7 +456,7 @@ struct NavigationBar: View {
         return ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
             ChildrenReader(ForEach(group, id: \.offset) { $0.element.content.environment(\.fontWeight, .medium) }) { children in
                 let shared = children.filter { !$0.traits.drawsOwnGlass }
-                if !shared.isEmpty { HStack(spacing: 32) { ForEach(shared, id: \.id) { $0 } }.padding(.horizontal, shared.contains { $0.traits.textLeading != nil } ? 16.5 : shared.count > 1 ? 12 + 1 / 3 : 10).barButtonGlass().opacity(shared.allSatisfy(\.traits.isUnderMenu) ? 0 : 1) }
+                if !shared.isEmpty { SharedBarGlass(children: shared) }
                 ForEach(children.filter { $0.traits.drawsOwnGlass }, id: \.id) { $0 }
             }
         }
@@ -494,6 +496,80 @@ struct NavigationBar: View {
     }
 }
 
+/// Bar buttons next to each other on one piece of glass.
+private struct SharedBarGlass: View {
+    let children: [ChildView]
+    var body: some View {
+        HStack(spacing: 32) { ForEach(children, id: \.id) { $0 } }
+            .padding(.horizontal, children.contains { $0.traits.textLeading != nil } ? 16.5 : children.count > 1 ? 12 + 1 / 3 : 10)
+            .barButtonGlass()
+            .opacity(children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
+    }
+}
+/// The toolbar items at the bottom of a screen. Like Apple's, it stays behind the keyboard.
+private struct BottomBar: View {
+    let bar: StateLocation<BarContent>
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.tintColor) private var tintColor
+    @Environment(\.tabBarEdge) private var tabBarEdge
+    @Environment(\.editing) private var editing
+    private enum Piece { case shared([ChildView]), own(ChildView), space }
+    var body: some View {
+        let content = bar.get(), entries = Array(content.items.filter { $0.placement.side == .bottom }.enumerated())
+        if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
+            ChildrenReader(ForEach(entries, id: \.offset) { _, entry in
+                if !entry.isSpacer { entry.content.environment(\.fontWeight, usesGlass ? .medium : nil) }
+                else if entry.isFlexible { Spacer(minLength: 0) }
+                else { Color.clear.frame(width: 0, height: 0).trait { $0.splitsBarGlass = true } }
+            }.environment(\.stackAxis, .horizontal)) { children in
+                if usesGlass { glass(children) } else { plain(children) }
+            }
+            .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
+            .imageScale(.large)
+            .transformEnvironment(\.tint) { if usesGlass { $0 = AnyShapeStyle(Color.primary) } }
+            .environment(\.prominentTint, tintColor)
+        }
+    }
+    private func glass(_ children: [ChildView]) -> some View {
+        var pieces: [Piece] = [], run: [ChildView] = []
+        func close() { if !run.isEmpty { pieces.append(.shared(run)); run = [] } }
+        for child in children {
+            if child.traits.isSpacer { close(); pieces.append(.space) }
+            else if child.traits.splitsBarGlass { close() }
+            else if child.traits.drawsOwnGlass { close(); pieces.append(.own(child)) }
+            else { run.append(child) }
+        }
+        close()
+        return HStack(spacing: 12) {
+            ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                switch piece {
+                case .shared(let children): SharedBarGlass(children: children)
+                case .own(let child): child
+                case .space: Spacer(minLength: 0)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, tabBarEdge == nil ? 28 : 16)
+        // It reaches into the safe area at the bottom, but stays clear of a tab bar.
+        .frame(height: tabBarEdge == nil ? 42 : 52, alignment: .top)
+    }
+    private func plain(_ children: [ChildView]) -> some View {
+        // Without spaces of its own, the bar spreads its items out and centres a single one.
+        let items = children.filter { !$0.traits.splitsBarGlass }, spreads = !items.contains(where: \.traits.isSpacer)
+        return HStack(spacing: spreads ? 0 : 16) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                if spreads, index > 0 { Spacer(minLength: 16) }
+                item
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+        .background(Material.bar)
+        .overlay(alignment: .top) { Divider() }
+    }
+}
 /// The leading buttons, the trailing buttons and the title. The title is centred when there is room for that,
 /// and otherwise follows the leading buttons.
 private struct GlassBarLayout: Layout {

@@ -114,7 +114,7 @@ struct TabBarHiddenKey: PreferenceKey {
 extension View {
     public func toolbarVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
         let hides = visibility == .hidden
-        return transformPreference(BarKey.self) { if hides, bars.contains(where: { $0.bar != .tab && $0.bar != .bottom }) { $0.isHidden = true } }
+        return transformPreference(BarKey.self) { if hides, bars.contains(where: { $0.bar != .tab && $0.bar != .bottom }) { $0.isHidden = true }; if hides, bars.contains(.bottomBar) { $0.hidesBottomBar = true } }
             .transformPreference(TabBarHiddenKey.self) { if hides, bars.contains(.tabBar) { $0 = true } }
     }
     public func toolbar(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View { toolbarVisibility(visibility, for: bars.first ?? .automatic) }

@@ -302,6 +302,31 @@ private struct Resizing: View {
         let done = host.control(label: "Done")?.frame ?? []
         #expect(host.element(label: "[] [7]") != nil && host.keyboardFrame.height == 350 && done.count == 4 && done[1] > 524 && done[1] < 572, "\(done)")
     }
+    @Test func bottomBarGroupsItsButtons() {
+        struct Page: View {
+            @State private var isShown = true
+            var body: some View {
+                NavigationStack {
+                    ScrollView { Button("Toggle") { isShown.toggle() }; Color.red.frame(height: 2000) }
+                        .toolbar {
+                            ToolbarItemGroup(placement: .bottomBar) { Button("Like", systemImage: "heart") {}; Button("Share", systemImage: "square.and.arrow.up") {} }
+                            ToolbarSpacer(.flexible, placement: .bottomBar)
+                            ToolbarItem(placement: .bottomBar) { Button("Select") {} }
+                            ToolbarSpacer(.fixed, placement: .bottomBar)
+                            ToolbarItem(placement: .bottomBar) { Button("New", systemImage: "plus") {} }
+                        }
+                        .toolbar(isShown ? .automatic : .hidden, for: .bottomBar)
+                }
+            }
+        }
+        let host = glassPhone(Page())
+        func places() -> [Double] { ["Like", "Share", "Select", "New"].compactMap { host.control(label: $0)?.frame.first } }
+        // Like and Share share a piece, the space pushes the others to the end, and a fixed space keeps those two apart.
+        #expect(panes(host.render()).filter { $0.kind == .regular }.count == 3)
+        #expect(places().count == 4 && places() == places().sorted() && places()[1] < 140 && places()[2] > 200, "\(places())")
+        host.tap(host.element(label: "Toggle"))
+        #expect(places().isEmpty && !panes(host.render()).contains { $0.kind == .regular })
+    }
     @Test func editMenuIsGlass() {
         struct Page: View {
             @State private var text = "some words here"
