@@ -76,6 +76,7 @@ public class CVBuffer: Hashable, @unchecked Sendable {
   struct Plane { var width: Int, height: Int, rowBytes: Int, start: UnsafeMutableRawPointer }
   let width: Int, height: Int, format: OSType, planes: [Plane], isPlanar: Bool, size: Int
   let surface: IOSurface?  // whose memory it is, if somebody asked for one
+  fileprivate(set) var made = false  // by CVPixelBufferCreate, so the memory is laid out as there
   private let release: () -> Void
   private let lock = NSLock()
   private var attachments: [String: (value: CFTypeRef, mode: CVAttachmentMode)] = [:]
@@ -98,6 +99,12 @@ private func whole(_ d: CFDictionary?, _ key: CFString) -> Int? { (d?.object(for
 
 // MARK: Making them
 
+/// What Apple's say about a picture in several planes: each plane has room for a multiple of eight rows, half a kilobyte more, and a row is the whole's share for one.
+private func reported(_ rows: [Int], _ layout: [Layout], _ height: Int) -> (row: Int, size: Int) {
+  let all = zip(rows, layout).reduce(512) { $0 + $1.0 * ((height + 7) / 8 * 8 / $1.1.down) }, row = ((all + height - 1) / height + 3) / 4 * 4
+  return (row, row * height)
+}
+
 public func CVPixelBufferCreate(_ allocator: CFAllocator?, _ width: Int, _ height: Int, _ pixelFormatType: OSType, _ attributes: CFDictionary?, _ out: UnsafeMutablePointer<CVPixelBuffer?>) -> CVReturn {
   guard width > 0, height > 0, width < 1 << 20, height < 1 << 20 else { return kCVReturnInvalidSize }
   guard let layout = Layout.of(pixelFormatType) else { return kCVReturnInvalidPixelFormat }
@@ -105,14 +112,16 @@ public func CVPixelBufferCreate(_ allocator: CFAllocator?, _ width: Int, _ heigh
   var total = 0; let parts = layout.map { l -> (Int, Int, Int, Int) in
     let w = (width + l.across - 1) / l.across, h = (height + l.down - 1) / l.down, row = (w * l.bytes + align - 1) / align * align; defer { total += row * h }; return (w, h, row, total)
   }
+  if parts.count > 1 { total = max(total, reported(parts.map(\.2), layout, height).size) }
   if attributes?.object(forKey: kCVPixelBufferIOSurfacePropertiesKey) != nil {
     var p: [IOSurfacePropertyKey: Any] = [.width: width, .height: height, .pixelFormat: Int(pixelFormatType), .bytesPerElement: layout[0].bytes, .bytesPerRow: parts[0].2]
+    if parts.count > 1 { p[.allocSize] = total }
     if layout.count > 1 { p[.planeInfo] = zip(layout, parts).map { l, q in ["IOSurfacePlaneWidth": q.0, "IOSurfacePlaneHeight": q.1, "IOSurfacePlaneBytesPerRow": q.2, "IOSurfacePlaneOffset": q.3, "IOSurfacePlaneBytesPerElement": l.bytes] as [String: Any] } }
     guard let surface = IOSurface(properties: p) else { return kCVReturnAllocationFailed }
-    out.pointee = CVPixelBuffer(on: surface, format: pixelFormatType); return kCVReturnSuccess
+    let b = CVPixelBuffer(on: surface, format: pixelFormatType); b.made = true; out.pointee = b; return kCVReturnSuccess
   }
   let memory = UnsafeMutableRawPointer.allocate(byteCount: total, alignment: 64); memset(memory, 0, total)
-  out.pointee = CVPixelBuffer(width: width, height: height, format: pixelFormatType, planes: parts.map { .init(width: $0.0, height: $0.1, rowBytes: $0.2, start: memory + $0.3) }, isPlanar: layout.count > 1, size: total) { memory.deallocate() }
+  let b = CVPixelBuffer(width: width, height: height, format: pixelFormatType, planes: parts.map { .init(width: $0.0, height: $0.1, rowBytes: $0.2, start: memory + $0.3) }, isPlanar: layout.count > 1, size: total) { memory.deallocate() }; b.made = true; out.pointee = b
   return kCVReturnSuccess
 }
 extension CVBuffer {
@@ -151,8 +160,8 @@ public func CVPixelBufferGetWidth(_ b: CVPixelBuffer) -> Int { b.width }
 public func CVPixelBufferGetHeight(_ b: CVPixelBuffer) -> Int { b.height }
 public func CVPixelBufferGetPixelFormatType(_ b: CVPixelBuffer) -> OSType { b.format }
 public func CVPixelBufferGetBaseAddress(_ b: CVPixelBuffer) -> UnsafeMutableRawPointer? { b.planes[0].start }
-public func CVPixelBufferGetBytesPerRow(_ b: CVPixelBuffer) -> Int { b.planes[0].rowBytes }
-public func CVPixelBufferGetDataSize(_ b: CVPixelBuffer) -> Int { b.size }
+public func CVPixelBufferGetBytesPerRow(_ b: CVPixelBuffer) -> Int { b.made && b.isPlanar ? Layout.of(b.format).map { reported(b.planes.map(\.rowBytes), $0, b.height).row } ?? b.planes[0].rowBytes : b.planes[0].rowBytes }
+public func CVPixelBufferGetDataSize(_ b: CVPixelBuffer) -> Int { b.made ? CVPixelBufferGetBytesPerRow(b) * b.height : b.size }
 public func CVPixelBufferIsPlanar(_ b: CVPixelBuffer) -> Bool { b.isPlanar }
 public func CVPixelBufferGetPlaneCount(_ b: CVPixelBuffer) -> Int { b.isPlanar ? b.planes.count : 0 }
 public func CVPixelBufferGetWidthOfPlane(_ b: CVPixelBuffer, _ i: Int) -> Int { b.planes.indices.contains(i) ? b.planes[i].width : 0 }

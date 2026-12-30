@@ -28,7 +28,7 @@ private func weighted(_ x: [Float], _ y: [Float]) -> Work {
 private func bell(_ sigma: Float, _ r: Int) -> [Float] {
   let k = 1 / (Double(sigma) * 2.0.squareRoot())
   // Very narrow ones take the height in the middle of a pixel.
-  let w = (-r...r).map { (i: Int) -> Double in let x = Double(i); return sigma < 0.75 ? exp(-x * x * k * k) : erf((x + 0.5) * k) - erf((x - 0.5) * k) }
+  let w = (-r...r).map { (i: Int) -> Double in let x = Double(i); return sigma < 1 ? exp(-x * x * k * k) : erf((x + 0.5) * k) - erf((x - 0.5) * k) }
   let all = w.reduce(0, +); return w.map { Float($0 / all) }
 }
 /// Blurs averages of a few pixels, and draws lines between the results. The averages and the lines blur a little too, which is taken off.
@@ -203,9 +203,9 @@ public final class MPSImageThresholdToZeroInverse: MPSImageThreshold {
 public class MPSImageScale: MPSUnaryImageKernel {
   /// The app keeps the transform's memory; its numbers are read when the filter is encoded.
   open var scaleTransform: UnsafePointer<MPSScaleTransform>?
-  /// Places and weights in the source for each of n pixels
+  /// Places and weights in the source for each of n pixels. Apple's simulator takes the mean of a pixel and the one before it, and goes from mean to mean.
   func weights(_ from: Int, _ first: Int, _ n: Int, _ scale: Double, _ move: Double) -> [(at: Int, by: [Float])] {
-    (first..<first + n).map { let c = (Double($0) + 0.5 - move) / scale - 0.5, k = c.rounded(.down), f = Float(c - k); return (Int(k), [1 - f, f]) }
+    (first..<first + n).map { let c = (Double($0) + 0.5 - move) / scale - 0.5, k = c.rounded(.down), f = Float(c - k); return (Int(k) - 1, [(1 - f) / 2, 0.5, f / 2]) }
   }
   override var work: Work {
     let given = scaleTransform?.pointee; nonisolated(unsafe) let me = self

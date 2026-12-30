@@ -230,13 +230,15 @@ func matrices() -> Section {
     }
     return out
 }
-/// Every point and every triangle of small shapes
+/// Every point, normal, texture coordinate and triangle of small shapes
 func shapes() -> Section {
     var out = Section()
     let a = MTKMeshBufferAllocator(device: device)
     func add(_ name: String, _ m: MDLMesh) {
         let v = m.vertexAttributeData(forAttributeNamed: MDLVertexAttributePosition, as: .float3)!
         out[name + ", points"] = (0..<m.vertexCount).flatMap { i in (0..<3).map { Double((v.dataStart + i * v.stride).loadUnaligned(fromByteOffset: $0 * 4, as: Float.self)) } }
+        if let v = m.vertexAttributeData(forAttributeNamed: MDLVertexAttributeNormal, as: .float3) { out[name + ", normals"] = (0..<m.vertexCount).flatMap { i in (0..<3).map { Double((v.dataStart + i * v.stride).loadUnaligned(fromByteOffset: $0 * 4, as: Float.self)) } } }
+        if let v = m.vertexAttributeData(forAttributeNamed: MDLVertexAttributeTextureCoordinate, as: .float2) { out[name + ", places in a picture"] = (0..<m.vertexCount).flatMap { i in (0..<2).map { Double((v.dataStart + i * v.stride).loadUnaligned(fromByteOffset: $0 * 4, as: Float.self)) } } }
         for (k, s) in (m.submeshes as! [MDLSubmesh]).enumerated() {
             let map = s.indexBuffer(asIndexType: .uInt32).map(), p = map.bytes
             out["\(name), triangles \(k)"] = withExtendedLifetime(map) { (0..<s.indexCount).map { Double(p.loadUnaligned(fromByteOffset: $0 * 4, as: UInt32.self)) } }
@@ -247,6 +249,11 @@ func shapes() -> Section {
     add("cylinder", MDLMesh(cylinderWithExtent: [2, 4, 6], segments: [4, 2], inwardNormals: false, topCap: true, bottomCap: true, geometryType: .triangles, allocator: a)); add("cylinder, open", MDLMesh(cylinderWithExtent: [2, 4, 6], segments: [4, 2], inwardNormals: false, topCap: false, bottomCap: false, geometryType: .triangles, allocator: a))
     add("cone", MDLMesh(coneWithExtent: [2, 4, 6], segments: [4, 2], inwardNormals: false, cap: true, geometryType: .triangles, allocator: a)); add("capsule", MDLMesh(capsuleWithExtent: [2, 6, 2], cylinderSegments: [4, 2], hemisphereSegments: 2, inwardNormals: false, geometryType: .triangles, allocator: a))
     add("hemisphere", MDLMesh(hemisphereWithExtent: [2, 4, 6], segments: [4, 2], inwardNormals: false, cap: true, geometryType: .triangles, allocator: a)); add("icosahedron", MDLMesh(icosahedronWithExtent: [2, 2, 2], inwardNormals: false, geometryType: .triangles, allocator: a))
+    // Seen from the inside, other counts, and a sheet
+    add("box, inside", MDLMesh(boxWithExtent: [2, 4, 6], segments: [2, 3, 1], inwardNormals: true, geometryType: .triangles, allocator: a)); add("sphere, inside", MDLMesh(sphereWithExtent: [2, 4, 6], segments: [3, 4], inwardNormals: true, geometryType: .triangles, allocator: a))
+    add("cylinder, inside", MDLMesh(cylinderWithExtent: [2, 4, 6], segments: [3, 1], inwardNormals: true, topCap: true, bottomCap: false, geometryType: .triangles, allocator: a)); add("cone, inside", MDLMesh(coneWithExtent: [2, 4, 6], segments: [3, 1], inwardNormals: true, cap: false, geometryType: .triangles, allocator: a))
+    add("capsule, inside", MDLMesh(capsuleWithExtent: [2, 6, 2], cylinderSegments: [3, 1], hemisphereSegments: 3, inwardNormals: true, geometryType: .triangles, allocator: a)); add("hemisphere, open", MDLMesh(hemisphereWithExtent: [2, 4, 6], segments: [3, 3], inwardNormals: false, cap: false, geometryType: .triangles, allocator: a))
+    add("sheet", MDLMesh(planeWithExtent: [2, 4, 0], segments: [2, 3], geometryType: .triangles, allocator: a)); add("icosahedron, inside", MDLMesh(icosahedronWithExtent: [2, 2, 2], inwardNormals: true, geometryType: .triangles, allocator: a))
     return out
 }
 

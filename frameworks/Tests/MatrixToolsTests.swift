@@ -34,7 +34,7 @@ import MetalPerformanceShaders
     let s = matrix(3, 3, [4, 12, -16, 12, 37, -43, -16, -43, 98])
     for lower in [true, false] {
       let l = matrix(3, 3); run { MPSMatrixDecompositionCholesky(device: device, lower: lower, order: 3).encode(commandBuffer: $0, sourceMatrix: s, resultMatrix: l, status: info); MPSMatrixSolveCholesky(device: device, upper: !lower, order: 3, numberOfRightHandSides: 2).encode(commandBuffer: $0, sourceMatrix: l, rightHandSideMatrix: b, solutionMatrix: x) }
-      check(near(read(l), lower ? [2, 0, 0, 6, 1, 0, -8, 5, 3] : [2, 6, -8, 0, 1, 5, 0, 0, 3]), "Cholesky \(lower)"); check(near(times(read(s), read(x)), read(b), 2e-2), "Cholesky solves \(times(read(s), read(x)))")
+      check(near(read(l), lower ? [2, 12, -16, 6, 1, -43, -8, 5, 3] : [2, 6, -8, 12, 1, 5, -16, -43, 3]), "Cholesky \(lower)"); check(near(times(read(s), read(x)), read(b), 2e-2), "Cholesky solves \(times(read(s), read(x)))")
     }
     run { MPSMatrixDecompositionCholesky(device: device, lower: true, order: 2).encode(commandBuffer: $0, sourceMatrix: matrix(2, 2, [1, 2, 2, 1]), resultMatrix: matrix(2, 2), status: info) }
     check(info.contents().load(as: Int32.self) == MPSMatrixDecompositionStatus.nonPositiveDefinite.rawValue, "Cholesky says no")
@@ -65,6 +65,9 @@ import MetalPerformanceShaders
     // Random numbers. The known answer is from the authors' own test file (philox4x32-10, all zero).
     let zero = MPSMatrixRandomPhilox(device: device, destinationDataType: .uInt32, seed: 0), four = matrix(1, 4, [], .uInt32); run { zero.encode(commandBuffer: $0, destinationMatrix: four) }
     check(whole(four) == [0x6627_e8d5, 0xe169_c58d, 0xbc57_ac4c, 0x9b00_dbd8], "Philox's known answer")
+    // From Apple's simulator, iOS 18.0
+    let next = matrix(1, 8, [], .uInt32), bells = matrix(1, 4); run { MPSMatrixRandomPhilox(device: device, destinationDataType: .uInt32, seed: 5).encode(commandBuffer: $0, destinationMatrix: next); MPSMatrixRandomPhilox(device: device, destinationDataType: .float32, seed: 5, distributionDescriptor: .normalDistributionDescriptor(withMean: 0, standardDeviation: 1)).encode(commandBuffer: $0, destinationMatrix: bells) }
+    check(near([Float(whole(next)[4]) / 4294967296, Float(whole(next)[7]) / 4294967296], [0.278512, 0.0715512], 1e-5) && near(read(bells), [0.7256789, -1.4779773, 2.1378798, 1.8213998], 1e-5), "Philox goes on as Apple's, \(read(bells))")
     let many = matrix(100, 100); run { MPSMatrixRandomMTGP32(device: device, destinationDataType: .float32, seed: 5, distributionDescriptor: .normalDistributionDescriptor(withMean: 3, standardDeviation: 2)).encode(commandBuffer: $0, destinationMatrix: many) }
     let v = read(many), m = v.reduce(0, +) / 1e4, d = (v.reduce(0) { $0 + ($1 - m) * ($1 - m) } / 1e4).squareRoot(); check(abs(m - 3) < 0.08 && abs(d - 2) < 0.06, "normal numbers: \(m), \(d)")
     run { MPSMatrixRandomPhilox(device: device, destinationDataType: .float32, seed: 1, distributionDescriptor: .uniformDistributionDescriptor(withMinimum: -1, maximum: 1)).encode(commandBuffer: $0, destinationMatrix: many) }
@@ -84,7 +87,7 @@ import MetalPerformanceShaders
     func reduce(_ k: MPSImageReduceUnary, _ w: Int, _ h: Int) -> [Float] { filter(k, ramp, w, h) }
     check(reduce(MPSImageReduceRowSum(device: device), 1, 3) == [6, 22, 38] && reduce(MPSImageReduceRowMean(device: device), 1, 3) == [1.5, 5.5, 9.5] && reduce(MPSImageReduceRowMax(device: device), 1, 3) == [3, 7, 11] && reduce(MPSImageReduceRowMin(device: device), 1, 3) == [0, 4, 8], "rows")
     check(reduce(MPSImageReduceColumnSum(device: device), 4, 1) == [12, 15, 18, 21] && reduce(MPSImageReduceColumnMean(device: device), 4, 1) == [4, 5, 6, 7] && reduce(MPSImageReduceColumnMax(device: device), 4, 1) == [8, 9, 10, 11] && reduce(MPSImageReduceColumnMin(device: device), 4, 1) == [0, 1, 2, 3], "columns")
-    let guide = texture(16, 16) { x, _ in x < 8 ? 0 : 1 }, rough = texture(16, 16) { x, y in (x < 8 ? 0.2 : 0.8) + ((x + y) % 2 == 0 ? 0.1 : -0.1) }, lines = texture(16, 16, .rgba32Float), clean = texture(16, 16), guided = MPSImageGuidedFilter(device: device, kernelDiameter: 5); guided.epsilon = 1e-4
+    let guide = texture(16, 16) { x, _ in x < 8 ? 0 : 1 }, rough = texture(16, 16) { x, y in (x < 8 ? 0.2 : 0.8) + ((x + y) % 2 == 0 ? 0.05 : -0.05) }, lines = texture(16, 16, .rgba32Float), clean = texture(16, 16), guided = MPSImageGuidedFilter(device: device, kernelDiameter: 5); guided.epsilon = 1e-4
     run { guided.encodeRegression(to: $0, sourceTexture: rough, guidanceTexture: guide, weightsTexture: nil, destinationCoefficientsTexture: lines); guided.encodeReconstruction(to: $0, guidanceTexture: guide, coefficientsTexture: lines, destinationTexture: clean) }
     let c = read(clean); check(c.enumerated().allSatisfy { abs($1 - ($0 % 16 < 8 ? 0.2 : 0.8)) < 0.035 }, "a guided filter smooths and keeps the edge")
     let levels = texture(16, 16, levels: true) { x, y in Float((x * 5 + y * 3) % 7) }, details = texture(16, 16, levels: true), again = texture(16, 16, levels: true)

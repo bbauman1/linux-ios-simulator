@@ -72,7 +72,7 @@ public final class MPSMatrixDecompositionLU: MPSMatrixUnaryKernel {
     }
   }
 }
-/// A = L Lᵀ, or Uᵀ U. The other triangle of the result is left alone.
+/// A = L Lᵀ, or Uᵀ U. The other triangle of the result holds what the source had there.
 public final class MPSMatrixDecompositionCholesky: MPSMatrixUnaryKernel {
   private let lower: Bool, order: Int
   public init(device: any MTLDevice, lower: Bool, order: Int) { self.lower = lower; self.order = order; super.init(device: device) }
@@ -86,6 +86,7 @@ public final class MPSMatrixDecompositionCholesky: MPSMatrixUnaryKernel {
           guard d > 0 else { state = .nonPositiveDefinite; break work }
           a[j, j] = d.squareRoot(); for r in j + 1..<max(j + 1, n) { var v = a[r, j]; for k in 0..<j { v -= a[r, k] * a[j, k] }; a[r, j] = v / a[j, j] }
         }
+        for r in 0..<n { for c in r + 1..<max(r + 1, n) { store(lower ? o.place(m, r + to.x, c + to.y) : o.place(m, c + to.x, r + to.y), o.dataType, Float(a[r, c])) } }
         for r in 0..<n { for c in 0...r { store(lower ? o.place(m, r + to.x, c + to.y) : o.place(m, c + to.x, r + to.y), o.dataType, Float(a[r, c])) } }
         status?.contents().storeBytes(of: state.rawValue, toByteOffset: (m - all.lowerBound) * 4, as: Int32.self)
       }
@@ -341,9 +342,9 @@ struct Philox {
     for _ in 0..<10 { let a = UInt64(0xD251_1F53) * UInt64(c.x), b = UInt64(0xCD9E_8D57) * UInt64(c.z); c = .init(UInt32(b >> 32) ^ c.y ^ k.x, UInt32(truncatingIfNeeded: b), UInt32(a >> 32) ^ c.w ^ k.y, UInt32(truncatingIfNeeded: a)); k = k &+ .init(0x9E37_79B9, 0xBB67_AE85) }
     return c
   }
-  mutating func next() -> SIMD4<UInt32> { defer { count += 1 }; return Self.block(.init(UInt32(truncatingIfNeeded: count), UInt32(count >> 32), 0, 0), key) }
+  mutating func next() -> SIMD4<UInt32> { defer { count += 1 }; return Self.block(.init(0, 0, UInt32(count >> 32), UInt32(truncatingIfNeeded: count)), key) }
 }
-/// The same seed gives the same numbers here, but not the ones that Apple's give.
+/// Philox gives the numbers that Apple's does for a seed. MTGP32 stands on Philox here, so its numbers differ from Apple's.
 public class MPSMatrixRandom: MPSKernel {
   private final class State: @unchecked Sendable { var random: Philox; init(_ r: Philox) { random = r } }
   public final let destinationDataType: MPSDataType
@@ -354,10 +355,21 @@ public class MPSMatrixRandom: MPSKernel {
   init(_ device: any MTLDevice, _ t: MPSDataType, _ seed: Int, _ kind: UInt32, _ d: MPSMatrixRandomDistributionDescriptor) {
     destinationDataType = t; shape = d.copy() as! MPSMatrixRandomDistributionDescriptor; state = State(Philox(key: .init(UInt32(truncatingIfNeeded: seed), UInt32(truncatingIfNeeded: seed >> 32) ^ kind))); super.init(device: device)
   }
+  /// Where a normal distribution has p of itself below: Acklam's approximation, made exact by one step of Halley's
+  private static func normal(_ p: Double) -> Double {
+    func tail(_ q: Double) -> Double { let n = ((((-7.784894002430293e-03 * q - 3.223964580411365e-01) * q - 2.400758277161838) * q - 2.549732539343734) * q + 4.374664141464968) * q + 2.938163982698783, d = (((7.784695709041462e-03 * q + 3.224671290700398e-01) * q + 2.445134137142996) * q + 3.754408661907416) * q + 1; return n / d }
+    var x: Double
+    if p < 0.02425 { x = tail((-2 * log(p)).squareRoot()) } else if p > 0.97575 { x = -tail((-2 * log(1 - p)).squareRoot()) } else {
+      let q = p - 0.5, r = q * q
+      let n = ((((-3.969683028665376e+01 * r + 2.209460984245205e+02) * r - 2.759285104469687e+02) * r + 1.383577518672690e+02) * r - 3.066479806614716e+01) * r + 2.506628277459239
+      let d = ((((-5.447609879822406e+01 * r + 1.615858368580409e+02) * r - 1.556989798598866e+02) * r + 6.680131188771972e+01) * r - 1.328068155288572e+01) * r + 1; x = q * n / d
+    }
+    let e = 0.5 * erfc(-x / 2.0.squareRoot()) - p, u = e * (2 * .pi).squareRoot() * exp(x * x / 2); x -= u / (1 + x * u / 2); return x
+  }
   private func fill(_ b: any MTLCommandBuffer, _ count: Int, _ place: @escaping @Sendable (Int) -> UnsafeMutableRawPointer) {
     let state = state, t = destinationDataType, kind = shape.distributionType, low = shape.minimum, high = shape.maximum, mean = shape.mean, wide = shape.standardDeviation
     _simRun(b) {
-      func unit(_ v: UInt32) -> Float { Float(v >> 8) * 0x1p-24 }
+      func unit(_ v: UInt32) -> Float { Float(v >> 9) * 0x1p-23 }
       var i = 0
       while i < count {
         let r = state.random.next()
@@ -365,8 +377,7 @@ public class MPSMatrixRandom: MPSKernel {
           let p = place(i)
           if t != .float32, t != .float16 { switch t.bytes { case 1: p.storeBytes(of: UInt8(truncatingIfNeeded: r[k]), as: UInt8.self); case 2: p.storeBytes(of: UInt16(truncatingIfNeeded: r[k]), as: UInt16.self); default: p.storeBytes(of: r[k], as: UInt32.self) } }
           else if kind == .normal {
-            // Two uniform numbers give two normal ones (Box and Muller). What falls outside is drawn again.
-            let u = 1 - unit(r[k & 2]), v = unit(r[k | 1]), z = (-2 * log(u)).squareRoot() * (k & 1 == 0 ? cos(2 * .pi * v) : sin(2 * .pi * v)), x = mean + wide * z
+            let x = mean + wide * Float(Self.normal(max(Double(unit(r[k])), 0x1p-24)))
             if low < high, x < low || x > high { continue }; store(p, t, x)
           } else { let x = kind == .uniform ? low + (high - low) * unit(r[k]) : unit(r[k]); store(p, t, x) }
           i += 1

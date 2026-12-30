@@ -91,14 +91,14 @@ final class Shifted: NSObject, MPSNNPadding {
     let corner: Float = at(0, 0, 0) + at(1, 0, 0) + at(0, 1, 0) + at(1, 1, 0)
     let mean = MPSCNNPoolingAverage(device: device, kernelWidth: 3, kernelHeight: 3); check(abs(read(run(mean, s))[0] - corner / 4) < 1e-5, "the mean of what is inside"); mean.edgeMode = .zero; check(abs(read(run(mean, s))[0] - corner / 9) < 1e-5, "or with zeros around")
 
-    // Back from a convolution. The numbers are worked out by hand: 1 2 / 3 4 with the kernel 1 2 / 3 4
+    // Back from a convolution, with the rules measured on Apple's simulator: 1 2 / 3 4 with the kernel 1 2 / 3 4, which is turned
     func grown(_ stride: Int) -> MPSImage {
       let source = Source({ let d = MPSCNNConvolutionDescriptor(kernelWidth: 2, kernelHeight: 2, inputFeatureChannels: 1, outputFeatureChannels: 1); d.strideInPixelsX = stride; d.strideInPixelsY = stride; return d }()); for i in 0..<4 { source.w[i] = Float(i + 1) }
       let l = MPSCNNConvolutionTranspose(device: device, weights: source)
-      l.padding = MPSNNDefaultPadding(method: .validOnly); l.destinationImageAllocator = MPSImage.defaultAllocator()
+      l.padding = MPSNNDefaultPadding(method: .sizeFull); l.destinationImageAllocator = MPSImage.defaultAllocator()
       let small = image(2, 2, 1); var v: [Float] = [1, 2, 3, 4]; small.writeBytes(&v, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0); return run { l.encode(commandBuffer: $0, sourceImage: small) }
     }
-    check(near(read(grown(1)), [1, 4, 4, 6, 20, 16, 9, 24, 16]), "transposed: \(read(grown(1)))"); check(near(read(grown(2)), [1, 2, 2, 4, 3, 4, 6, 8, 3, 6, 4, 8, 9, 12, 12, 16]), "transposed, two apart: \(read(grown(2)))")
+    check(near(read(grown(1)), [4, 11, 6, 14, 30, 14, 6, 11, 4]), "transposed: \(read(grown(1)))"); check(near(read(grown(2)), [4, 3, 8, 6, 2, 1, 4, 2, 12, 9, 16, 12, 6, 3, 8, 4]), "transposed, two apart: \(read(grown(2)))")
 
     // One pixel at a time
     check(near(Array(read(run(MPSCNNSoftMax(device: device), s))[48..<54]), softmax), "softmax"); check(near(Array(read(run(MPSCNNLogSoftMax(device: device), s))[48..<54]), softmax.map { log($0) }), "its logarithm")

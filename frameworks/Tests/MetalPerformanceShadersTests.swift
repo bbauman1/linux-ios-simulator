@@ -54,7 +54,7 @@ import MetalPerformanceShaders
     same(filter(MPSImageThresholdToZeroInverse(device: device, thresholdValue: limit, linearGrayColorTransform: nil), ramp)[6...8].map { $0 }, [6, 7, 0], "to zero inverse")
 
     // Sizes
-    let small = filter(MPSImageBilinearScale(device: device), ramp, 2, 2); check(near(small, [2.5, 4.5, 10.5, 12.5]), "half the size \(small)")
+    let small = filter({ let k = MPSImageBilinearScale(device: device); k.edgeMode = .clamp; return k }(), ramp, 2, 2); check(near(small, [1.25, 3, 8.25, 10]), "half the size \(small)")
     let lanczos = MPSImageLanczosScale(device: device); lanczos.edgeMode = .clamp; let wide = filter(lanczos, even, 9, 7); check(near(wide, .init(repeating: 1, count: 63)), "Lanczos keeps an even picture even")
     let turned = filter(MPSImageTranspose(device: device), ramp); check(turned[1] == 4 && turned[4] == 1, "transpose")
     let sums = filter(MPSImageIntegral(device: device), ramp); check(sums[0] == 0 && sums[5] == 10 && sums[15] == 120, "integral \(sums)")

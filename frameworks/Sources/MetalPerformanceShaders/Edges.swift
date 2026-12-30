@@ -13,9 +13,9 @@ public final class MPSImageCanny: MPSUnaryImageKernel {
   public let sigma: Float
   private let color: SIMD4<Float>, kept: UnsafeMutablePointer<Float>
   public var colorTransform: UnsafePointer<Float> { UnsafePointer(kept) }
-  public var lowThreshold: Float = 0.2, highThreshold: Float = 0.4, useFastMode = true
+  public var lowThreshold: Float = 0.2, highThreshold: Float = 0.4, useFastMode = false
   public init(device: any MTLDevice, linearToGrayScaleTransform t: UnsafePointer<Float>, sigma: Float) {
-    self.sigma = sigma; color = vector(t); kept = .allocate(capacity: 3); for i in 0..<3 { kept[i] = t[i] }; super.init(device: device); edgeMode = .clamp
+    self.sigma = sigma; color = vector(t); kept = .allocate(capacity: 3); for i in 0..<3 { kept[i] = t[i] }; super.init(device: device)
   }
   public override convenience init(device: any MTLDevice) { self.init(device: device, linearToGrayScaleTransform: [0.299, 0.587, 0.114], sigma: Float(2).squareRoot()) }
   deinit { kept.deallocate() }
@@ -32,14 +32,14 @@ public final class MPSImageCanny: MPSUnaryImageKernel {
       for y in 0..<h { for x in 0..<w {
         let across = at(g, x + 1, y - 1) - at(g, x - 1, y - 1) + 2 * (at(g, x + 1, y) - at(g, x - 1, y)) + at(g, x + 1, y + 1) - at(g, x - 1, y + 1)
         let down = at(g, x - 1, y + 1) - at(g, x - 1, y - 1) + 2 * (at(g, x, y + 1) - at(g, x, y - 1)) + at(g, x + 1, y + 1) - at(g, x + 1, y - 1)
-        steep[y * w + x] = (across * across + down * down).squareRoot(); let eighth = Int((atan2(down, across) / (.pi / 4)).rounded()); way[y * w + x] = UInt8((eighth + 8) % 4)
+        steep[y * w + x] = (across * across + down * down).squareRoot(); let eighth = Int((atan2(down, across) / (.pi / 4)).rounded()); way[y * w + x] = UInt8((eighth + 8) % 8)
       } }
-      let steps = [(1, 0), (1, 1), (0, 1), (-1, 1)]; var out = Pixels(w, h), next: [Int] = [], weak = [Bool](repeating: false, count: w * h)
+      let steps = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]; var out = Pixels(w, h), next: [Int] = [], weak = [Bool](repeating: false, count: w * h)
       for y in 0..<h { for x in 0..<w {
         let i = y * w + x, v = steep[i], (dx, dy) = steps[Int(way[i])]; guard v >= low else { continue }
         func there(_ a: Int, _ b: Int) -> Float { a >= 0 && b >= 0 && a < w && b < h ? steep[b * w + a] : 0 }
-        // Of two that are equally steep, the first one stays.
-        guard v > there(x - dx, y - dy), v >= there(x + dx, y + dy) else { continue }
+        // Of two that are equally steep, the brighter one stays, as with Apple's.
+        guard v >= there(x - dx, y - dy) - v * 1e-5, v > there(x + dx, y + dy) + v * 1e-5 else { continue }
         if v >= high { out.data[i] = .one; next.append(i) } else { weak[i] = true }
       } }
       while let i = next.popLast() {
@@ -110,19 +110,19 @@ public final class MPSImageReduceColumnMax: MPSImageReduceUnary { public overrid
 
 // MARK: Guided filter
 
-/// Smooths a picture, or sharpens a rough mask, along the edges of another one (He, Sun and Tang). First a line is fitted in every window, then the lines are drawn with the guidance.
+/// Smooths a picture, or sharpens a rough mask, along the edges of another one (He, Sun and Tang). First a line is fitted in every window, then each pixel's line is drawn with the guidance. As Apple's do, it doesn't average the lines in between.
 public final class MPSImageGuidedFilter: MPSKernel {
   public let kernelDiameter: Int
   public var epsilon: Float = 0, reconstructScale: Float = 1, reconstructOffset: Float = 0
   public init(device: any MTLDevice, kernelDiameter: Int) { precondition(kernelDiameter % 2 == 1, "the diameter must be odd"); self.kernelDiameter = kernelDiameter; super.init(device: device) }
-  /// The mean over the part of a window that lies in the picture
+  /// The mean over each window, where the picture's edge goes on outside
   private static func mean(_ s: Pixels, _ r: Int) -> Pixels {
     func rows(_ s: Pixels) -> Pixels {
-      var out = Pixels(s.width, s.height)
+      var out = Pixels(s.width, s.height); let n = Double(2 * r + 1), w = s.width
       for y in 0..<s.height {
-        var sum = SIMD4<Double>.zero, n = 0.0; func at(_ x: Int) -> SIMD4<Double> { SIMD4<Double>(s.data[y * s.width + x]) }
-        for x in 0..<min(r, s.width) { sum += at(x); n += 1 }
-        for x in 0..<s.width { if x + r < s.width { sum += at(x + r); n += 1 }; if x - r > 0 { sum -= at(x - r - 1); n -= 1 }; out.data[y * s.width + x] = SIMD4<Float>(sum / n) }
+        func at(_ x: Int) -> SIMD4<Double> { SIMD4<Double>(s.data[y * w + min(max(x, 0), w - 1)]) }
+        var sum = SIMD4<Double>.zero; for x in -r...r { sum += at(x) }
+        for x in 0..<w { out.data[y * w + x] = SIMD4<Float>(sum / n); sum += at(x + r + 1) - at(x - r) }
       }
       return out
     }
@@ -150,7 +150,7 @@ public final class MPSImageGuidedFilter: MPSKernel {
         let a = SIMD4<Float>(c0 * v.x + c1 * v.y + c2 * v.z, c1 * v.x + (xx * zz - xz * xz) * v.y + (xy * xz - xx * yz) * v.z, c2 * v.x + (xy * xz - xx * yz) * v.y + (xx * yy - xy * xy) * v.z, 0) / det
         return .init(a.x, a.y, a.z, m.w - (a * m).x - (a * m).y - (a * m).z)
       }
-      Self.mean(lines, r).write(to)
+      lines.write(to)
     }
   }
   /// The coefficients may be smaller than the guidance.
@@ -181,7 +181,7 @@ public final class MPSImageGuidedFilter: MPSKernel {
       let g = average { a, _ in a }, v = average { $1 }, gv = average { $0 * $1 }, gg = average { a, _ in a * a }
       let slopes = Pixels(guide.width, guide.height) { x, y in let n = y * guide.width + x; let q = gg.data[n] - g.data[n] * g.data[n] + e; return ((gv.data[n] - g.data[n] * v.data[n]) / q).replacing(with: 0, where: q .<= 0) }
       let heights = Pixels(guide.width, guide.height) { x, y in let n = y * guide.width + x; return v.data[n] - slopes.data[n] * g.data[n] }
-      Self.mean(slopes, r).write(toA); Self.mean(heights, r).write(toB)
+      slopes.write(toA); heights.write(toB)
     }
   }
   public func encodeReconstruction(commandBuffer b: any MTLCommandBuffer, guidance: any MTLTexture, coefficientsA: any MTLTexture, coefficientsB: any MTLTexture, destination: any MTLTexture) {
