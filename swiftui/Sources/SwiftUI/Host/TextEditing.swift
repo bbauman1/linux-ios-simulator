@@ -14,6 +14,8 @@ struct KeyboardTraits: Hashable {
     var isSecure = false, isMultiline = false
     /// The look of iOS 26 and later.
     var usesGlass = false
+    /// While a menu is open on iOS 27, the suggestions are gone, the keyboard is lower and the letters are small.
+    var isUnderMenu = false
     var hasPad: Bool { [.number, .decimal, .phone].contains(kind) }
 }
 /// Where the text of a field was last drawn. Offsets count characters.
@@ -75,6 +77,8 @@ struct KeyboardTraits: Hashable {
     /// The buttons above the keyboard, and whether they show anything.
     let bar = StateLocation<[ToolbarEntry]>([]), hasBar = StateLocation(false)
     var showsKeyboard = false { didSet { update() } }
+    /// The menus that are open, by the anchors they belong to.
+    var openMenus: Set<ObjectIdentifier> = [] { didSet { if openMenus.isEmpty != oldValue.isEmpty { update() } } }
     /// Used for cut, copy and paste.
     static var clipboard: (read: () -> String, write: (String) -> Void) = {
         final class Box { var text = "" }
@@ -110,7 +114,8 @@ struct KeyboardTraits: Hashable {
     }
     /// The keyboard to show for the focused field.
     func update() {
-        let new = showsKeyboard ? input?.traits() : nil
+        var new = showsKeyboard ? input?.traits() : nil
+        if new?.usesGlass == true { new!.isUnderMenu = !openMenus.isEmpty }
         if new != keyboard.current { withAnimation(.keyboard) { keyboard.set(new, transaction: .current) } }
         refresh()
     }
@@ -141,7 +146,7 @@ struct KeyboardTraits: Hashable {
         if shift.current != .locked { shift.set(startsCapital(after: before, traits) ? .on : .off, transaction: .current) }
     }
     private func startsCapital(after before: String, _ traits: KeyboardTraits) -> Bool {
-        if traits.isSecure || traits.kind != .text { return false }
+        if traits.isSecure || traits.kind != .text || keyboard.current?.isUnderMenu == true { return false }
         switch traits.capitalization {
         case .never: return false
         case .characters: return true

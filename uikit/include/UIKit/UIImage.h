@@ -149,7 +149,7 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 @property(nonatomic, readonly) BOOL allowsImageOutput;
 @end
 @interface UIGraphicsImageRendererFormat : UIGraphicsRendererFormat
-// Again, because Swift would give the superclass otherwise.
+// Again, so that Swift knows them as formats of images
 + (instancetype)defaultFormat;
 + (instancetype)preferredFormat;
 @property(nonatomic) CGFloat scale;

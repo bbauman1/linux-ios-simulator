@@ -62,6 +62,9 @@ nonisolated func pixels(_ image: UIImage) -> CGFloat { image.size.width * image.
     check(abs(white - 0.2126) < 0.01)
     check(NSAttributedString.Key.accessibilitySpeechPitch.rawValue == "UIAccessibilitySpeechAttributePitch")
     check(UIApplication.openNotificationSettingsURLString == "app-settings:notifications")
+    let imageFormat: UIGraphicsImageRendererFormat = .default(), pdfFormat: UIGraphicsPDFRendererFormat = .preferred()
+    imageFormat.opaque = true
+    check(imageFormat.opaque && pdfFormat.documentInfo.isEmpty)
     let view = UIView(frame: CGRect(x: 10, y: 20, width: 5, height: 5))
     check(UIAccessibility.convertToScreenCoordinates(view.bounds, in: view).width == 5)
     check(UIAccessibility.convertToScreenCoordinates(UIBezierPath(rect: view.bounds), in: view).bounds.height == 5)
