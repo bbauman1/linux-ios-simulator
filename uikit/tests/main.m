@@ -2635,6 +2635,21 @@ static void TestAccessoryPages(void) {
   high.constant = 20;
   SIMHostAdvance(1);
   CHECK(growing.bounds.size.height == 90);
+  // Also through a view that only stretches along, as an effect view's content does.
+  UIVisualEffectView *shell = [[UIVisualEffectView alloc] initWithEffect:nil];
+  shell.translatesAutoresizingMaskIntoConstraints = NO;
+  [growing addSubview:shell];
+  UIView *deep = [UIView new];
+  deep.translatesAutoresizingMaskIntoConstraints = NO;
+  [shell.contentView addSubview:deep];
+  [deep.heightAnchor constraintEqualToConstant:140].active = YES;
+  [deep.topAnchor constraintEqualToAnchor:shell.contentView.topAnchor].active = YES;
+  [deep.bottomAnchor constraintEqualToAnchor:shell.contentView.bottomAnchor].active = YES;
+  [shell.topAnchor constraintEqualToAnchor:growing.topAnchor].active = YES;
+  [shell.bottomAnchor constraintEqualToAnchor:growing.bottomAnchor].active = YES;
+  [shell.leadingAnchor constraintEqualToAnchor:growing.leadingAnchor].active = YES;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 140 && shell.contentView.bounds.size.height == 140 && deep.bounds.size.height == 140, "%g %g %g", growing.bounds.size.height, shell.contentView.bounds.size.height, deep.bounds.size.height);
   [nav popViewControllerAnimated:NO];
   w.rootViewController = was;
   SIMHostAdvance(1);
