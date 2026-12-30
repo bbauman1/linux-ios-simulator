@@ -41,7 +41,39 @@ static void ReadStart(void) {
   if ([style isEqual:@"UIStatusBarStyleDarkContent"]) gAppStyle = UIStatusBarStyleDarkContent;
 }
 
-void SIMStatusBarChanged(void) { gAsk = YES; }
+static double gTime;  // how long the next change of being hidden takes
+static UIStatusBarAnimation gAppWay;
+static BOOL gAway;  // hidden, or on its way there
+void SIMStatusBarChanged(void) { gAsk = YES; gTime = SIMAnimationState.current.duration; }
+void SIMStatusBarWay(UIStatusBarAnimation way) { gAppWay = way; gTime = way == UIStatusBarAnimationNone ? 0 : 0.35; }
+static UIViewController *PageThatHides(void);
+static BOOL PagesDecide(void);
+/// Fades or slides, as the page wants, if it was asked for inside an animation.
+static void SetAway(BOOL away, BOOL side) {
+  double time = side ? 0 : gTime;
+  gTime = 0;
+  if (gAway == away) return;
+  gAway = away;
+  UIStatusBarAnimation way = PagesDecide() ? PageThatHides().preferredStatusBarUpdateAnimation : gAppWay;
+  _UIStatusBarLayer *bar = gBar;
+  CATransform3D up = CATransform3DMakeTranslation(0, -bar.bounds.size.height, 0);
+  if (time <= 0 || way == UIStatusBarAnimationNone) {
+    [bar removeAllAnimations];
+    bar.opacity = 1; bar.transform = CATransform3DIdentity; bar.hidden = away;
+    return;
+  }
+  if (bar.hidden) {
+    [UIView performWithoutAnimation:^{
+      bar.opacity = way == UIStatusBarAnimationFade ? 0 : 1;
+      bar.transform = way == UIStatusBarAnimationSlide ? up : CATransform3DIdentity;
+    }];
+    bar.hidden = NO;
+  }
+  [UIView animateWithDuration:time delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
+    bar.opacity = away && way == UIStatusBarAnimationFade ? 0 : 1;
+    bar.transform = away && way == UIStatusBarAnimationSlide ? up : CATransform3DIdentity;
+  } completion:^(BOOL done) { if (gAway) bar.hidden = YES; }];
+}
 static BOOL PagesDecide(void) { id v = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIViewControllerBasedStatusBarAppearance"]; return !v || [v boolValue]; }
 
 // Presented pages that don't fill the screen leave the bar to the page below, unless they ask for it.
@@ -82,23 +114,26 @@ static void Show(BOOL light) {
   gBar->_light = light;
   [gBar setNeedsDisplay];
 }
+static UIViewController *PageThatHides(void) { return SIMStatusBarPage(UIApplication.sharedApplication.keyWindow, @selector(childViewControllerForStatusBarHidden)); }
 /// Before a frame is drawn.
 void SIMUpdateStatusBar(CALayer *screen) {
   if (!gBar) {
     gBar = [_UIStatusBarLayer layer];
+    gBar.simFollowsViews = YES;
     gBar.anchorPoint = CGPointZero;
     gBar.zPosition = UIWindowLevelStatusBar;
     gBar.contentsScale = UIScreen.mainScreen.scale;
     ReadStart();
     [gBar setNeedsDisplay];
     gHome = [_UIHomeIndicatorLayer layer];
+    gHome.simFollowsViews = YES;
     gHome.anchorPoint = CGPointZero;
     gHome.zPosition = 15000;  // Over the keyboard's window.
     gHome.contentsScale = UIScreen.mainScreen.scale;
   }
   CGRect place = CGRectMake(0, 0, screen.bounds.size.width, MAX(SIMScreenSafeArea().top, 20));
   if (gBar.superlayer != screen) [screen addSublayer:gBar];
-  if (!CGRectEqualToRect(gBar.frame, place)) { gBar.frame = place; [gBar setNeedsDisplay]; }
+  if (!CGSizeEqualToSize(gBar.bounds.size, place.size)) { gBar.bounds = place; [gBar setNeedsDisplay]; }
   if (gHome.superlayer != screen) [screen addSublayer:gHome];
   CGRect low = CGRectMake(0, screen.bounds.size.height - 14, screen.bounds.size.width, 14);
   if (!CGRectEqualToRect(gHome.frame, low)) { gHome.frame = low; [gHome setNeedsDisplay]; }
@@ -114,7 +149,7 @@ void SIMUpdateStatusBar(CALayer *screen) {
   }
   // A phone on its side shows no status bar.
   BOOL side = !SIMIsPad() && screen.bounds.size.width > screen.bounds.size.height;
-  gBar.hidden = gHidden || side;
+  SetAway(gHidden || side, side);
   gHome.hidden = gHomeAway;
   if (gStyle != UIStatusBarStyleDefault) Show(gStyle == UIStatusBarStyleLightContent);
 }
@@ -139,5 +174,10 @@ BOOL SIMAppStatusBarHidden(void) { ReadStart(); return PagesDecide() ? gHidden :
 void SIMSetAppStatusBar(UIStatusBarStyle style, BOOL hidden) { ReadStart(); gAppStyle = style; gAppHidden = hidden; gAsk = YES; }
 UIStatusBarStyle SIMOwnStatusBarStyle(void) { ReadStart(); return gAppStyle; }
 BOOL SIMOwnStatusBarHidden(void) { ReadStart(); return gAppHidden; }
+/// For tests: how much of the bar shows (0 to 1), and how far it is moved.
+CGPoint SIMHostStatusBarMove(void) {
+  CALayer *now = gBar.presentationLayer ?: gBar;
+  return CGPointMake(gBar.hidden ? 0 : now.opacity, now.transform.m42);
+}
 /// For tests: hidden, dark or light.
-NSString *SIMHostStatusBar(void) { return !gBar || gBar.hidden ? @"hidden" : gBar->_light ? @"light" : @"dark"; }
+NSString *SIMHostStatusBar(void) { return !gBar || gAway ? @"hidden" : gBar->_light ? @"light" : @"dark"; }

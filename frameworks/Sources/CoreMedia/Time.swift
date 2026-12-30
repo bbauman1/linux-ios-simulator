@@ -125,6 +125,7 @@ extension CMTime: Codable {
   }
 }
 public func CMTimeMake(value: Int64, timescale: Int32) -> CMTime { CMTime(value: value, timescale: timescale) }
+public func CMTimeMakeWithEpoch(value: Int64, timescale: Int32, epoch: Int64) -> CMTime { CMTime(value: value, timescale: timescale, flags: .valid, epoch: epoch) }
 public func CMTimeMakeWithSeconds(_ seconds: Double, preferredTimescale: Int32) -> CMTime { CMTime(seconds: seconds, preferredTimescale: preferredTimescale) }
 public func CMTimeGetSeconds(_ t: CMTime) -> Double { t.seconds }
 public func CMTimeAdd(_ a: CMTime, _ b: CMTime) -> CMTime { a + b }

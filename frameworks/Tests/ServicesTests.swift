@@ -46,6 +46,21 @@ nonisolated(unsafe) var banners: [[String]] = []
     try await Task.sleep(for: .milliseconds(100)); center.removeAllDeliveredNotifications(); banners = []; delegate.answers = []; delegate.options = .banner
     try await center.add(request("brief", nil)); try await Task.sleep(for: .milliseconds(100)); same(await center.deliveredNotifications().count, 0, "only a banner")
     answer("brief", nil); answer("brief", nil); try await Task.sleep(for: .milliseconds(100)); same(delegate.answers, [UNNotificationDefaultActionIdentifier], "tapped once")
+    // A picture and actions, for a host that shows them
+    let details = unsafeBitCast(dlsym(nil, "tapsim_banner_details"), to: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?).self)
+    let answerText = unsafeBitCast(dlsym(nil, "tapsim_answer_banner_text"), to: (@convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void).self)
+    same(details("nothing") == nil, true, "no such banner")
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("banner-\(getpid()).png"); try Data([1]).write(to: file); defer { try? FileManager.default.removeItem(at: file) }
+    center.setNotificationCategories([UNNotificationCategory(identifier: "tea", actions: [
+      UNNotificationAction(identifier: "stop", title: "Stop", options: .destructive, icon: UNNotificationActionIcon(systemImageName: "xmark")),
+      UNTextInputNotificationAction(identifier: "say", title: "Reply", textInputButtonTitle: "Send", textInputPlaceholder: "Message")], intentIdentifiers: [])])
+    let rich = UNMutableNotificationContent(); rich.title = "Tea"; rich.categoryIdentifier = "tea"; rich.attachments = [try UNNotificationAttachment(identifier: "", url: file)]
+    try await center.add(UNNotificationRequest(identifier: "rich", content: rich, trigger: nil)); try await Task.sleep(for: .milliseconds(100))
+    let json = details("rich").map { text in defer { free(text) }; return Data(String(cString: text).utf8) } ?? Data()
+    let shown = try JSONSerialization.jsonObject(with: json) as? [String: Any], actions = shown?["actions"] as? [[String: Any]]
+    same(shown?["picture"] as? String, file.path, "picture"); same(actions?.map { $0["title"] as? String }, ["Stop", "Reply"], "actions")
+    check(actions?[0]["destructive"] as? Bool == true && actions?[0]["icon"] as? String == "xmark" && actions?[1]["textButton"] as? String == "Send" && actions?[1]["placeholder"] as? String == "Message", "what they show")
+    delegate.answers = []; answerText("rich", "say", "two sugars"); try await Task.sleep(for: .milliseconds(100)); same(delegate.answers, ["say:two sugars"], "typed answer")
     var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "UTC")!
     let daily = UNCalendarNotificationTrigger(dateMatching: DateComponents(calendar: calendar, timeZone: calendar.timeZone, hour: 9, minute: 30), repeats: true).nextTriggerDate()!
     check(calendar.component(.hour, from: daily) == 9 && calendar.component(.minute, from: daily) == 30 && daily > Date() && daily.timeIntervalSinceNow <= 86_400, "next half past nine")
