@@ -66,6 +66,8 @@ import Foundation
     /// Whether text fields bring up a keyboard on the screen, as on a device without a hardware keyboard.
     public var showsKeyboard: Bool { get { editing.showsKeyboard } set { editing.showsKeyboard = newValue } }
     public var showsTypingBar: Bool { get { editing.showsTypingBar } set { editing.showsTypingBar = newValue } }
+    /// Whether a text field has focus.
+    public var isEditingText: Bool { editing.input != nil }
     /// How much of the window a keyboard outside this host covers, from the bottom. The content makes room, and what
     /// the app puts above the keyboard shows there.
     public var outsideKeyboardHeight: CGFloat {
@@ -306,7 +308,9 @@ import Foundation
         guard let item = root.singleItem() else { return }
         let proposal = ProposedViewSize(safe.size), content = item.size(proposal)
         let rect = CGRect(x: safe.midX - content.width / 2, y: safe.midY - content.height / 2, width: content.width, height: content.height)
-        tree.children = item.render(in: rect, proposal, RenderContext(host: self, container: window, safeArea: safe)) + drawDrag()
+        var context = RenderContext(host: self, container: window, safeArea: safe)
+        if environment.usesGlass { context.containerShape = .screen(size) }
+        tree.children = item.render(in: rect, proposal, context) + drawDrag()
     }
     private func runAfterLayout() {
         let actions = afterLayout

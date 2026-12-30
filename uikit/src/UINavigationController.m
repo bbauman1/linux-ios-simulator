@@ -1610,6 +1610,8 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
     CGFloat first = (w - middle) / 2 - before;
     if (first >= 0 && first <= 2 * each) { spaces[0] = first; spaces[1] = 2 * each - first; }
   }
+  // Without flexible spaces everything is in the middle, as a single button is on iOS 27.2 (test app 14, page flip).
+  if (_simFloats && !loose && !over) x = e.left + round((w - used) / 2 / px) * px;
   int space = 0;
   for (NSUInteger i = 0; i < _views.count; i++) {
     UIView *v = _views[i];

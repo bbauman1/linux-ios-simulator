@@ -133,7 +133,10 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         case SIMLINK_TOUCH: touch(event)
         case SIMLINK_TEXT: type(String(cString: event.text), id)
         case SIMLINK_KEY:
-            if host.pressKey(String(cString: event.text)) { simlink_reply_ok(link, id) } else { simlink_reply_error(link, id, "nothing on this screen uses this key") }
+            let key = String(cString: event.text)
+            if key == "keyboard" { host.showsKeyboard.toggle(); simlink_reply_ok(link, id); break }
+            if host.isEditingText { host.showsKeyboard = false }
+            if host.pressKey(key) { simlink_reply_ok(link, id) } else { simlink_reply_error(link, id, "nothing on this screen uses this key") }
         case SIMLINK_TREE:
             let tree = host.accessibilityTree(label: ProcessInfo.processInfo.processName)
             if let data = try? JSONSerialization.data(withJSONObject: json(tree)) {
@@ -179,7 +182,8 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
         host.showsTypingBar = true
-        host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_KEYBOARD"] == "1"
+        // As in Apple's simulator and in our UIKit: until someone types on a hardware keyboard.
+        host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_HARDWARE_KEYBOARD"] != "1"
         needsRender = true
     }
     private func insets(_ event: simlink_event) -> EdgeInsets {
@@ -207,6 +211,7 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         needsRender = true
     }
     private func type(_ text: String, _ id: Int64) {
+        if host.isEditingText { host.showsKeyboard = false }
         if host.type(text) { simlink_reply_ok(link, id) } else { simlink_reply_error(link, id, "no text field has focus") }
     }
     private func json(_ element: AccessibilityElement) -> [String: Any] {

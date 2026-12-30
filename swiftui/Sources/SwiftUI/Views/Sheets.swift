@@ -98,7 +98,7 @@ extension View {
 /// The background that the content asks for now. The sheet compares its settings, and two views can't be compared: handing over
 /// the background itself would count as a new setting on each update of the content, which updates the sheet and its content again.
 @MainActor final class LatestBackground {
-    fileprivate let view = StateLocation<AnyView?>(nil)
+    let view = StateLocation<AnyView?>(nil)
     nonisolated init() {}
 }
 struct LatestBackgroundView: View {
