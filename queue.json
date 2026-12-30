@@ -80,7 +80,7 @@
   {
    "pr": 457,
    "branch": "swiftui/merge",
-   "sha": "503a1530240db8ff315e633ac7f0022e389bd439",
+   "sha": "d2a75fc4a9198c358ec062dd1afe1bf23f653c8f",
    "title": "Bars, list rows and masks that open source apps showed wrong",
    "since": 1798648908.3978531
   },
