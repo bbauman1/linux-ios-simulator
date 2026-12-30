@@ -7,6 +7,13 @@ class Named: UIView {
     override init(frame: CGRect) { super.init(frame: frame); k += 1 }
     required init?(coder: NSCoder) { fatalError() }
 }
+// As a library for iOS and the Mac has it.
+#if canImport(UIKit)
+open class BothView: UIView { var both: CALayer? { layer } }
+#else
+open class BothView: NSView { private let role = 3 }
+#endif
+class Chart: BothView { override var intrinsicContentSize: CGSize { CGSize(width: 5, height: 6) } }
 struct Item { let `class`: AnyClass }
 func generic<T: UIView>(_ t: T.Type) -> T { t.init() }
 @MainActor func plain(_ t: UIView.Type) -> UIView { t.init() }
@@ -29,6 +36,12 @@ func generic<T: UIView>(_ t: T.Type) -> T { t.init() }
         check(all[1].init() is Named && all[0].init() is UILabel, "a list")
         check(plain(Named.self) is Named && plain(UILabel.self) is UILabel, "a parameter")
         check(generic(Named.self).k == 8, "a generic parameter")
+        let chart = UIStackView(arrangedSubviews: [Chart()])
+        check(chart.systemLayoutSizeFitting(.zero) == CGSize(width: 5, height: 6), "UIKit asks a class whose base class is declared twice: \(chart.systemLayoutSizeFitting(.zero))")
+        let centred = NSParagraphStyle.default.mutableCopy() as? NSMutableParagraphStyle
+        centred?.alignment = .center
+        check(centred?.alignment == .center && NSParagraphStyle.default.alignment == .natural, "a paragraph style's mutable copy can be changed")
+        check((centred?.mutableCopy() as? NSMutableParagraphStyle)?.alignment == .center && (centred?.copy() as? NSParagraphStyle)?.alignment == .center, "copies of a copy")
         check(UIView().subviews.isEmpty, "a plain view")
         print(bad == 0 ? "all fine" : "\(bad) failed")
         exit(bad == 0 ? 0 : 1)

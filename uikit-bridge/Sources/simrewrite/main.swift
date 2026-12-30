@@ -160,7 +160,8 @@ final class Collector: SyntaxVisitor {
         if let c = n.as(ClassDeclSyntax.self) {
             types[key, default: TypeInfo()].isPrivate = path.count > 1 && c.modifiers.contains { $0.name.text == "private" }
             types[key, default: TypeInfo()].body = c.memberBlock.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset
-            if let p = c.inheritanceClause?.inheritedTypes.first?.type {
+            // Of two declarations, one for iOS and one for the Mac, the one for iOS counts
+            if let p = c.inheritanceClause?.inheritedTypes.first?.type, !types[key]!.parent.hasPrefix("UI") {
                 types[key]!.parent = p.trimmedDescription
                 types[key]!.parentRange = p.positionAfterSkippingLeadingTrivia.utf8Offset..<p.endPositionBeforeTrailingTrivia.utf8Offset
             }
@@ -1116,6 +1117,12 @@ for (name, t) in all where t.isClass && !t.overrides.isEmpty {
     }
     all[name]!.replaced.formUnion(moved); all[name]!.overrides.removeAll { moved.contains($0.name) }
 }
+/// Whether a class of the app comes from one of UIKit's in the end, also where only the file of its base class imports UIKit.
+func isFromUIKit(_ name: String) -> Bool {
+    var at = name, seen: Set<String> = []
+    while let next = all[at]?.parent, !next.isEmpty, seen.insert(at).inserted { at = next }
+    return at != name && at.hasPrefix("UI") && isFramework(at)
+}
 let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? in
     let r = Rewriter(all, declared, framework)
     r.usesErrorKeys = String(decoding: bytes, as: UTF8.self).contains("NSError.UserInfoKey")
@@ -1125,7 +1132,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     let wantsUIKit = r.usesUIKitNames && !r.imports.isDisjoint(with: ["SwiftUI", "StoreKit"]) || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI", "StoreKit"])
     // These bring UIKit with them, so their delegates can be written without importing it
     let bringUIKit: Set = ["AuthenticationServices", "AVFoundation", "AVKit", "MediaPlayer", "MessageUI", "MetalKit", "Photos", "PhotosUI", "QuartzCore", "QuickLook", "SafariServices", "WebKit"]
-    let usesUIKit = original.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) }
+    let usesUIKit = original.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) || $0.value.isClass && isFromUIKit($0.key) }
     if usesUIKit {
         for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {
             // See _SIMResponder. A subclass of it could not call its `super.init()`

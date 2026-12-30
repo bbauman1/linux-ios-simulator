@@ -42,8 +42,8 @@ open class _SIMObject: NSObject, @unchecked Sendable {
     }
     /// Swift's Foundation returns the object itself from `copy()` unless its class is NSCopying in Swift too.
     open override func copy() -> Any { (self as? any NSCopying)?.copy(with: nil) ?? _frameworkCopy() }
-    public final func _frameworkCopy() -> Any {
-        let sel = so_sel("copyWithZone:")
+    public final func _frameworkCopy(mutable: Bool = false) -> Any {
+        let sel = so_sel(mutable ? "mutableCopyWithZone:" : "copyWithZone:")
         guard let p = _p, so_responds(p, sel) else { return self }
         let new = unsafeBitCast(so_lookup(p, _super, sel), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, sel, nil)
         defer { if let new { so_release(new) } }
