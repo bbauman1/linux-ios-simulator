@@ -107,7 +107,6 @@ isValidJSONObject: isValidJSONObject(_:)''',
 removeCharactersInString: removeCharacters(in:)|formIntersectionWithCharacterSet: formIntersection(with:)|formUnionWithCharacterSet: formUnion(with:)''',
 'NSDateFormatter': 'localizedStringFromDate:dateStyle:timeStyle: localizedString(from:dateStyle:timeStyle:)',
 'NSDirectoryEnumerator': 'fileAttributes __fileAttributes()',
-'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)',
 'NSTimer': 'initWithFireDate:interval:target:selector:userInfo:repeats: init(fireAt:interval:target:selector:userInfo:repeats:)|scheduledTimerWithTimeInterval:target:selector:userInfo:repeats: scheduledTimer(timeInterval:target:selector:userInfo:repeats:)'}
 SETS = '''controlCharacterSet controlCharacters|whitespaceCharacterSet whitespaces|whitespaceAndNewlineCharacterSet whitespacesAndNewlines
 decimalDigitCharacterSet decimalDigits|letterCharacterSet letters|lowercaseLetterCharacterSet lowercaseLetters|uppercaseLetterCharacterSet uppercaseLetters
