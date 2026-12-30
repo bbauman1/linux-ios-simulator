@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # x86_64 variant of OpenSwiftProject/toolchain-docker's build-swift-toolchain.sh,
 # reduced to compiler + stdlib + libdispatch.
-# usage: build-swift-x86_64.sh [SOURCES] [BOOTSTRAP_USR] [INSTALL]. With CCACHE_DIR set, compiled C++ is kept there for the next run.
-# GNUSTEP_PREFIX says where libobjc2 and GNUstep Base are installed.
+# usage: build-swift-x86_64.sh [SOURCES] [BOOTSTRAP_USR] [INSTALL]. GNUSTEP_PREFIX is where libobjc2 and GNUstep are. With CCACHE_DIR set, compiled C++ is kept there for the next run.
 set -euo pipefail
 S=${1:-/root/work/osp/swift-projects} B=${2:-/opt/openswift-bootstrap/usr} I=${3:-/opt/openswift/swift-6.3-gnustep}
 cache=(); [ -z "${CCACHE_DIR:-}" ] || cache=(--cmake-c-launcher "$(command -v ccache)" --cmake-cxx-launcher "$(command -v ccache)")
