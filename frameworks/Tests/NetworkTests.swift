@@ -1,4 +1,5 @@
-import FoundationNetworking
+import class FoundationNetworking.URLSession
+import class FoundationNetworking.URLSessionConfiguration
 import Foundation
 import FoundationNetworking
 import Network

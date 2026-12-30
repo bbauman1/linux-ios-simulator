@@ -18,5 +18,5 @@ extension DispatchTime {
   public func advanced(by n: DispatchTimeInterval) -> DispatchTime { self + n }
 }
 
-/// From Apple's math.h.
-public var HUGE: Double { .infinity }
+/// From Apple's math.h, where it is the largest Float.
+public var HUGE: Float { .greatestFiniteMagnitude }
