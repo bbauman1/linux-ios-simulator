@@ -114,6 +114,21 @@ func crypt(_ op: Int, _ alg: Int, _ options: Int, key: Data, iv: Data?, _ input:
         check(CCCalibratePBKDF(CCPBKDFAlgorithm(kCCPBKDF2), 10, 16, CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), 32, 100) > 1000, "calibration")
         var a = Data(count: 32), b = a
         check(a.withUnsafeMutableBytes { CCRandomGenerateBytes($0.baseAddress, 32) } == 0 && b.withUnsafeMutableBytes { CCRandomGenerateBytes($0.baseAddress, 32) } == 0 && a != b, "random")
+        // Counter mode counts in the last 8 bytes, which start again at zero without a carry.
+        let secret = [UInt8](0..<16), high = [UInt8](repeating: 0xab, count: 8), counters = [UInt64.max - 1, .max, 0, 1, 2].flatMap { n in high + (0..<8).map { UInt8(truncatingIfNeeded: n >> (56 - 8 * $0)) } }
+        var expected = [UInt8](repeating: 0, count: 80), wrote = 0
+        CCCrypt(CCOperation(kCCEncrypt), CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionECBMode), secret, 16, nil, counters, 80, &expected, 80, &wrote)
+        for step in [80, 7, 16, 32, 33] {
+            var cryptor: CCCryptorRef?, got: [UInt8] = []
+            CCCryptorCreateWithMode(CCOperation(kCCEncrypt), CCMode(kCCModeCTR), CCAlgorithm(kCCAlgorithmAES), CCPadding(ccNoPadding), Array(counters[..<16]), secret, 16, nil, 0, 0, 0, &cryptor)
+            for round in 0..<2 {
+                got = []
+                while got.count < 80 { let n = min(step, 80 - got.count); var part = [UInt8](repeating: 0, count: n); CCCryptorUpdate(cryptor, [UInt8](repeating: 0, count: n), n, &part, n, &wrote); got += part }
+                same(got, expected, "counter mode in steps of \(step), round \(round)")
+                CCCryptorReset(cryptor, Array(counters[..<16]))
+            }
+            CCCryptorRelease(cryptor)
+        }
         finish("CommonCrypto")
     }
 }

@@ -4,6 +4,7 @@
 #import <UIKit/UIImageView.h>
 #import <UIKit/UICollectionView.h>
 NS_ASSUME_NONNULL_BEGIN
+typedef NS_ENUM(NSInteger, UIButtonRole) { UIButtonRoleNormal, UIButtonRolePrimary, UIButtonRoleCancel, UIButtonRoleDestructive };
 typedef NS_ENUM(NSInteger, UIButtonType) {
   UIButtonTypeCustom = 0, UIButtonTypeSystem = 1, UIButtonTypeDetailDisclosure, UIButtonTypeInfoLight, UIButtonTypeInfoDark, UIButtonTypeContactAdd, UIButtonTypeClose = 7,
 };
@@ -65,6 +66,8 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 - (instancetype)initWithFrame:(CGRect)frame NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithFrame:(CGRect)frame primaryAction:(nullable UIAction *)action;
 @property(nonatomic, readonly) UIButtonType buttonType;
+/// Destructive buttons with a configuration are red; the other roles look the same.
+@property(nonatomic) UIButtonRole role;
 /// YES by default. Whether the image fades while pressed or disabled.
 @property(nonatomic) BOOL adjustsImageWhenHighlighted, adjustsImageWhenDisabled;
 /// With one set, it decides the whole look; without, the titles and images below do.
@@ -74,6 +77,11 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 - (void)setNeedsUpdateConfiguration;
 - (void)updateConfiguration;
 @property(nonatomic) UIEdgeInsets contentEdgeInsets, titleEdgeInsets, imageEdgeInsets;
+/// For subclasses to override. Buttons with a configuration don't ask.
+- (CGRect)backgroundRectForBounds:(CGRect)bounds;
+- (CGRect)contentRectForBounds:(CGRect)bounds;
+- (CGRect)titleRectForContentRect:(CGRect)contentRect;
+- (CGRect)imageRectForContentRect:(CGRect)contentRect;
 - (void)setTitle:(nullable NSString *)title forState:(UIControlState)state;
 - (void)setAttributedTitle:(nullable NSAttributedString *)title forState:(UIControlState)state;
 - (void)setTitleColor:(nullable UIColor *)color forState:(UIControlState)state;
