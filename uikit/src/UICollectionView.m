@@ -310,7 +310,8 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 }
 // On iOS 27 a pinned header with the system background lets 7% of the colours behind it through, blurred. Measured on
 // test-apps/13-grids-uikit; only that background was captured, so others stay as the app sets them.
-static void Veil(UICollectionReusableView *v, BOOL pinned) {
+void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
+  v.simPinned = pinned;
   pinned = pinned && SIMSystemVersion() >= 26 && [v.backgroundColor isEqual:UIColor.systemBackgroundColor];
   NSInteger veil = !pinned ? 0 : v.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? 2 : 1;
   if (veil == v.simVeil) return;
@@ -337,7 +338,7 @@ static void Veil(UICollectionReusableView *v, BOOL pinned) {
   SIMListRow r = a.simRow;
   if (r.on) { v.simSeparator = a.simSeparator; v.simRow = r; }
   [v applyLayoutAttributes:a];
-  Veil(v, a.simPinned);
+  if (a.simPinned || v.simPinned) SIMVeil(v, a.simPinned);
 }
 - (void)simSizeContent {
   UICollectionViewLayout *l = _collectionViewLayout;

@@ -9,7 +9,7 @@ private struct RefreshKey: EnvironmentKey { static var defaultValue: RefreshActi
 extension EnvironmentValues { public internal(set) var refresh: RefreshAction? { get { self[RefreshKey.self] } set { self[RefreshKey.self] = newValue } } }
 extension View {
     /// Pulling a scroll view inside down runs `action`, with a spinner above the content until it returns.
-    nonisolated public func refreshable(action: @escaping @Sendable () async -> Void) -> some View { environment(\.refresh, RefreshAction(action: action)) }
+    nonisolated public func refreshable(@_inheritActorContext action: @escaping @Sendable () async -> Void) -> some View { environment(\.refresh, RefreshAction(action: action)) }
 }
 /// The content of a scroll view that can be refreshed.
 struct RefreshableContent<Content: View>: View {

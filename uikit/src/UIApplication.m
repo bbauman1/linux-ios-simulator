@@ -318,6 +318,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
 - (NSArray *)windows {
   NSMutableArray *a = [_visible mutableCopy];
   if (SIMKeyboardWindow()) [a removeObjectIdenticalTo:SIMKeyboardWindow()];
+  if (SIMBannerWindow()) [a removeObjectIdenticalTo:SIMBannerWindow()];
   return a;
 }
 - (BOOL)supportsAlternateIcons { return YES; }
@@ -380,6 +381,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 }
 
 - (void)simLaunch:(id<UIApplicationDelegate>)d {
+  SIMListenForBanners();
   _delegateOwner = d;
   self.delegate = d;
   NSBundle *b = NSBundle.mainBundle;

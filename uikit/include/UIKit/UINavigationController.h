@@ -104,7 +104,7 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @property(nonatomic, copy) NSArray<UIBarButtonItemGroup *> *leadingItemGroups, *trailingItemGroups, *centerItemGroups;
 @property(nullable, nonatomic, strong) UIBarButtonItemGroup *pinnedTrailingGroup;
 @property(nonatomic) UINavigationItemStyle style;
-/// Kept for the app; not shown yet.
+/// A line of small text above the title, which makes the bar taller.
 @property(nullable, nonatomic, copy) NSString *prompt;
 /// Opens from the title. The suggested actions are renaming, for an item with a rename delegate, and duplicate:, move:,
 /// export: and print: where something in the responder chain has them.

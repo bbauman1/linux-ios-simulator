@@ -66,6 +66,7 @@ struct BarKey: PreferenceKey {
         value.bottomBackground = value.bottomBackground ?? next.bottomBackground
         if value.bottomVisibility == .automatic { value.bottomVisibility = next.bottomVisibility }
         value.search = value.search ?? next.search
+        value.titleMenu = value.titleMenu ?? next.titleMenu
         value.suggestions = value.suggestions ?? next.suggestions
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
@@ -1076,7 +1077,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         VStack(spacing: 0) {
             ChildrenReader(content.environment(\.tabBarEdge, edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)) { children in
                 let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
-                ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(maxWidth: .infinity, maxHeight: .infinity).culled($0 != current) } }
+                // A page larger than the screen must not push the bar out of it.
+                ZStack { ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity).culled($0 != current) } }
                     .avoidsKeyboard()
                     .modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) }
                 let select: @MainActor (Int) -> Void = { offset in

@@ -40,9 +40,12 @@ public struct Animation: Hashable, Sendable {
     public func repeatForever(autoreverses: Bool = true) -> Animation { Animation(curve: .repeating(count: nil, autoreverses: autoreverses, curve)) }
 }
 
+public struct ScrollContentOffsetAdjustmentBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), disabled = Self(name: "disabled") }
 public struct Transaction: Sendable {
     public var animation: Animation?
     public var disablesAnimations = false
+    /// Whether a scroll view keeps its place when the content above changes size. Ours never moves by itself.
+    public var scrollContentOffsetAdjustmentBehavior = ScrollContentOffsetAdjustmentBehavior.automatic
     var values = Values()
     public init() {}
     public init(animation: Animation?) { self.animation = animation }

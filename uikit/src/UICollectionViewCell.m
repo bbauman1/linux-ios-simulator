@@ -26,6 +26,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 @implementation UICollectionReusableView
 - (instancetype)initWithCoder:(NSCoder *)c { if ((self = [super initWithCoder:c])) _simReuse = [[c decodeObjectForKey:@"reuseIdentifier"] copy]; return self; }
 - (NSString *)reuseIdentifier { return _simReuse; }
+- (void)setBackgroundColor:(UIColor *)c { [super setBackgroundColor:c]; if (self.simPinned) SIMVeil(self, YES); }
 - (void)prepareForReuse {}
 - (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)a {}
 - (UIView *)simFitted { return self; }
