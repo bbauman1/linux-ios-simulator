@@ -157,6 +157,12 @@ how dashes fall and what a progress ring shows. `scripts/capture_path.sh` writes
 appearance and without clips. Fixed positions in `flow.json` are mirrored too.
 In `03-contacts-swiftui` the mirrored full swipe stops at the Delete button instead of deleting the row.
 
+## On its side
+
+`scripts/capture.py --landscape` runs the apps that have a `flow-landscape.json`. Turn the simulator on its side first
+(Device > Rotate Left) and back afterwards. The apps allow only upright, so the script builds them apart with a setting that
+lets them turn. It writes `<app>/reference/<device>-landscape`, in light appearance and without clips.
+
 ## flow.json
 
 `scenarios` each start from a fresh install, with optional launch `args`. An optional `devices` list, such as `["ios27"]`,

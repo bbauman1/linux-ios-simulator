@@ -140,6 +140,7 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 @end
 @interface UIGraphicsImageRenderer : NSObject
 - (instancetype)initWithSize:(CGSize)size;
+- (instancetype)initWithBounds:(CGRect)bounds;
 - (instancetype)initWithSize:(CGSize)size format:(UIGraphicsImageRendererFormat *)format;
 - (instancetype)initWithBounds:(CGRect)bounds format:(UIGraphicsImageRendererFormat *)format;
 - (BOOL)runDrawingActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))drawingActions completionActions:(nullable void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))completionActions error:(NSError *_Nullable *_Nullable)error;
