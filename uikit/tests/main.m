@@ -2138,6 +2138,14 @@ static void TestSmallNames(void) {
   SIMHostAdvance(1.0 / 60);
   UIImage *two = shot();
   CHECK(green(two, CGRectMake(10, 90, 80, 40)) > 10 && green(two, CGRectMake(290, 590, 80, 40)) > 10 && !green(two, CGRectMake(120, 300, 150, 200)));
+  // Far more colors than are kept exactly: none of them has any blue, though the picture does.
+  c.view.backgroundColor = UIColor.blackColor;
+  cell.color = [UIColor colorWithRed:0.5 green:0.5 blue:0 alpha:1].CGColor; cell.redRange = cell.greenRange = 1; cell.birthRate = 8000;
+  for (int i = 0; i < 40; i++) SIMHostAdvance(1.0 / 60);
+  UIImage *many = shot(); int blue = 0, lit = 0;
+  for (int y = 100; y < 120; y++) for (int x = 20; x < 80; x++) { blue += PixelAt(many, x * px, y * px, 2) > 0.1; lit += PixelAt(many, x * px, y * px, 0) > 0.3; }
+  CHECK(born() > 3000 && !blue && lit > 100, "%d of %d", blue, lit);
+  c.view.backgroundColor = nil; cell.color = UIColor.greenColor.CGColor; cell.redRange = cell.greenRange = 0;
   e.birthRate = 0; for (int i = 0; i < 80; i++) SIMHostAdvance(1.0 / 60);
   CHECK(!born() && !green(shot(), c.view.bounds), "%ld left", born());
 }
