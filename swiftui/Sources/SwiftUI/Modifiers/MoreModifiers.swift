@@ -19,7 +19,8 @@ extension View {
     nonisolated public func geometryGroup() -> some View { self }
     nonisolated public func onContinuousHover(coordinateSpace: CoordinateSpace = .local, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
     nonisolated public func onContinuousHover(coordinateSpace: some CoordinateSpaceProtocol, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
-    nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View { self }
+    /// Matters in wide windows, where an editor has its title at the leading end and its secondary actions in the middle.
+    nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View { transformPreference(BarKey.self) { $0.isEditor = role == .editor } }
     /// A menu that opens from the small title of a screen.
     nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { let menu = AnyView(content()); return transformPreference(BarKey.self) { $0.titleMenu = menu } }
     nonisolated public func defersSystemGestures(on edges: Edge.Set) -> some View { self }
@@ -30,6 +31,8 @@ extension View {
     nonisolated public func handlesExternalEvents(preferring: Set<String>, allowing: Set<String>) -> some View { self }
     #if canImport(FoundationAdditions)
     nonisolated public func onContinueUserActivity(_ activityType: String, perform action: @escaping (NSUserActivity) -> Void) -> some View { self }
+    nonisolated public func userActivity(_ activityType: String, isActive: Bool = true, _ update: @escaping (NSUserActivity) -> Void) -> some View { self }
+    nonisolated public func userActivity<P>(_ activityType: String, element: P?, _ update: @escaping (P, NSUserActivity) -> Void) -> some View { self }
     #endif
     nonisolated public func accessibilityZoomAction(_ handler: @escaping (AccessibilityZoomGestureAction) -> Void) -> some View { self }
     nonisolated public func accessibilityActions<C: View>(category: AccessibilityActionCategory, @ViewBuilder _ content: () -> C) -> some View { self }

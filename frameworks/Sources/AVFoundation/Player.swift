@@ -108,7 +108,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   public enum TimeControlStatus: Int, Sendable { case paused, waitingToPlayAtSpecifiedRate, playing }
   public enum ActionAtItemEnd: Int, Sendable { case advance, pause, none }
   public struct WaitingReason: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-    public static let toMinimizeStalls = Self(rawValue: "ToMinimizeStalls"), evaluatingBufferingRate = Self(rawValue: "EvaluatingBufferingRate"), noItemToPlay = Self(rawValue: "NoItemToPlay") }
+    public static let toMinimizeStalls = Self(rawValue: "AVPlayerWaitingToMinimizeStallsReason"), evaluatingBufferingRate = Self(rawValue: "AVPlayerWaitingWhileEvaluatingBufferingRateReason"), noItemToPlay = Self(rawValue: "AVPlayerWaitingWithNoItemToPlayReason") }
   public static let rateDidChangeNotification = Notification.Name("AVPlayerRateDidChangeNotification")
   public static let eligibleForHDRPlaybackDidChangeNotification = Notification.Name("AVPlayerEligibleForHDRPlaybackDidChangeNotification")
 

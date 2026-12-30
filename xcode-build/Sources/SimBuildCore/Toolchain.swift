@@ -61,6 +61,9 @@ public struct Toolchain: Codable, Sendable {
     public var objcToolchain = ""
     /// A program, and arguments for it, that makes that file when it isn't there.
     public var fetchObjcToolchain: [String] = []
+    /// A program, and arguments for it, that prints where XcodeGen is, after building it if necessary. It runs when a folder has a
+    /// `project.yml` and no Xcode project.
+    public var xcodeGen: [String] = []
 
     /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form, and
     /// the rules go into `.plurals` files instead.
@@ -87,6 +90,7 @@ public struct Toolchain: Codable, Sendable {
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
         try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
         try read(.objcToolchain, \.objcToolchain); try read(.fetchObjcToolchain, \.fetchObjcToolchain)
+        try read(.xcodeGen, \.xcodeGen)
         try read(.objcInterop, \.objcInterop); try read(.nativePlatformConditions, \.nativePlatformConditions)
     }
 
@@ -118,6 +122,7 @@ public struct Toolchain: Codable, Sendable {
         func located(_ value: String) -> String { value.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base) }
         toolchain.objcToolchain = located(toolchain.objcToolchain)
         toolchain.fetchObjcToolchain = toolchain.fetchObjcToolchain.map(located)
+        toolchain.xcodeGen = toolchain.xcodeGen.map(located)
         toolchain.sourceRewriter = toolchain.sourceRewriter.map {
             $0.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base)
         }
@@ -140,18 +145,19 @@ public struct Toolchain: Codable, Sendable {
 
 public struct ProcessResult {
     public var status: Int32
+    public var data: Data
     public var output: String
     public var errors: String
 }
 
 @discardableResult
-public func runProcess(_ arguments: [String], directory: String? = nil) throws -> ProcessResult {
+public func runProcess(_ arguments: [String], directory: String? = nil, input: String? = nil) throws -> ProcessResult {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     process.arguments = arguments
     if let directory { process.currentDirectoryURL = URL(fileURLWithPath: directory) }
     let output = Pipe(), errors = Pipe()
-    process.standardInput = FileHandle.nullDevice
+    process.standardInput = input.flatMap(FileHandle.init(forReadingAtPath:)) ?? FileHandle.nullDevice
     process.standardOutput = output
     process.standardError = errors
     try process.run()
@@ -167,6 +173,6 @@ public func runProcess(_ arguments: [String], directory: String? = nil) throws -
     let outputData = output.fileHandleForReading.readDataToEndOfFile()
     group.wait()
     process.waitUntilExit()
-    return ProcessResult(status: process.terminationStatus, output: String(decoding: outputData, as: UTF8.self),
+    return ProcessResult(status: process.terminationStatus, data: outputData, output: String(decoding: outputData, as: UTF8.self),
                          errors: String(decoding: errorData, as: UTF8.self))
 }

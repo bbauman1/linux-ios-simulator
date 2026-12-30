@@ -7,8 +7,8 @@ import Foundation
 /// Glass over whatever is drawn before it, in the node's own coordinates.
 @_spi(Host) public struct GlassDrawing: Hashable, Sendable {
     public enum Kind: Int, Sendable { case regular = 1, clear, frosted, lens, keyboard, lensBelow }
-    /// Of a popover. Its middle, from the left edge of the glass.
-    public struct Arrow: Hashable, Sendable { public var x: CGFloat, height: CGFloat, pointsUp: Bool }
+    /// Of a popover. Where its middle is along that side of the glass, from the left or the top. The sides are 1 above, 2 below, 4 left and 8 right.
+    public struct Arrow: Hashable, Sendable { public var at: CGFloat, height: CGFloat, side: Int32 }
     public struct Shape: Hashable, Sendable {
         public var rect: CGRect, cornerRadius: CGFloat
         /// Nil for the same as at the top.

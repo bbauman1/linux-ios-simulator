@@ -28,6 +28,8 @@ export interface Change {
   data: Buffer;
   /** Whether `data` is in the short form that web/pixels.js reads. */
   packed: boolean;
+  /** Rows of the picture at half the size, as wide as in ReducedImage, if the app has made one. Only while the frame arrives. */
+  half?: (to: Buffer, y: number, rows: number) => void;
   /** `data` compressed for viewers, once for all of them. */
   parts?: Promise<Buffer[]>;
 }
@@ -40,19 +42,29 @@ export function inOrder(moved: Rect[], shift: number): Rect[] {
 export class Framebuffer {
   width = 0;
   height = 0;
-  /** Opaque RGBA, tightly packed. */
-  pixels: Buffer = Buffer.alloc(0);
+  #pixels: Buffer = Buffer.alloc(0);
+  /** Reads the newest picture, which the app has kept so far. */
+  #late: ((to: Buffer) => void) | null = null;
   /** Room for a picture of half the size, behind the pixels in the same memory. */
   #half: Buffer = Buffer.alloc(0);
   #halve!: Halve;
 
+  /** Opaque RGBA, tightly packed. */
+  get pixels(): Buffer {
+    const late = this.#late;
+    this.#late = null;
+    late?.(this.#pixels);
+    return this.#pixels;
+  }
+
   #resize(width: number, height: number): void {
+    this.#late = null;
     this.width = width;
     this.height = height;
     const size = width * height * 4;
     const half = (width >> 1) * (height >> 1) * 4;
     const memory = new WebAssembly.Memory({ initial: Math.max(2, Math.ceil((size + half) / 65536)) }); // the module asks for two pages
-    this.pixels = Buffer.from(memory.buffer, 0, size);
+    this.#pixels = Buffer.from(memory.buffer, 0, size);
     this.#half = Buffer.from(memory.buffer, size, half);
     this.#halve = new WebAssembly.Instance(halver, { env: { memory } }).exports.halve as Halve;
   }
@@ -97,6 +109,13 @@ export class Framebuffer {
     for (const [x, y, w, h] of rects) {
       for (let row = y; row < y + h; row++, from += w * 4) data.copy(this.pixels, (row * width + x) * 4, from, from + w * 4);
     }
+  }
+
+  /** There is a new picture, and `read` gets it once somebody wants to see it. */
+  postpone(width: number, height: number, read: (to: Buffer) => void): void {
+    if (![width, height].every(Number.isInteger) || width <= 0 || height <= 0) throw new Error("the frame has no size");
+    if (width !== this.width || height !== this.height) this.#resize(width, height);
+    this.#late = read;
   }
 
   /** Lets `read` fill whole rows, from `y` on. */
