@@ -143,7 +143,7 @@ extension SubmitLabel {
         }
     }
     /// On glass.
-    fileprivate var symbol: String {
+    var symbol: String {
         switch self {
         case .done: "checkmark"
         case .go, .route, .join: "arrow.right"

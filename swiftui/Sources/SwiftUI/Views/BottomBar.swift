@@ -20,7 +20,7 @@ struct BottomBar: View {
                 if usesGlass { glass(children) } else { plain(children, content) }
             }
             .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
-            .environment(\.barButtonSize, 48)
+            .environment(\.barButtonSize, isWide ? 44 : 48)
             .environment(\.leavesGlassToBar, usesGlass)
             .imageScale(.large)
             .transformEnvironment(\.tint) { if usesGlass { $0 = AnyShapeStyle(Color.primary) } }
@@ -47,11 +47,11 @@ struct BottomBar: View {
         // The glass has its own pace, whatever the app's animation is.
         .transaction { if $0.animation != nil { $0.animation = .spring(duration: 0.35, bounce: 0.1) } }
         .frame(maxWidth: .infinity)
-        .frame(height: 48)
+        .frame(height: isWide ? 44 : 48)
         .padding(.horizontal, tabBarEdge == nil ? 28 : 16)
         // It reaches into the safe area at the bottom, but stays clear of a tab bar. A list ends 10 points above it.
         .padding(.top, tabBarEdge == nil ? 10 : 0)
-        .frame(height: tabBarEdge == nil ? 52 : 56, alignment: .top)
+        .frame(height: isWide ? 54 : tabBarEdge == nil ? 52 : 56, alignment: .top)
     }
     @ViewBuilder private func plain(_ children: [ChildView], _ content: BarContent) -> some View {
         // Texts keep 24 points from the edges and icons 16. Without a spacer, everything is at the leading end.

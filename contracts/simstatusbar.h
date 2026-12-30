@@ -54,7 +54,7 @@ static inline SrPath *sim__box(double x, double y, double w, double h, double r)
 
 /// An iPad's bar, from iOS 18.0 on an 11-inch iPad Pro: time and date at the left, upright the dots for several windows in the middle.
 static inline bool sim_status_bar_is_pad(double width, double safe_top) { return width >= 700 && safe_top > 0 && safe_top < 40; }
-static inline void sim__status_text(SrContext *c, SrFont *font, SrColor ink, const char *text, double x, double foot) {
+static inline double sim__status_text(SrContext *c, SrFont *font, SrColor ink, const char *text, double x, double foot) {
     SrTextAttributes a = sr_text_attributes_default();
     a.font = font; a.color = ink;
     SrText *t = sr_text_create();
@@ -63,7 +63,9 @@ static inline void sim__status_text(SrContext *c, SrFont *font, SrColor ink, con
     SrTextLayout *l = sr_text_layout_create(t, &style);
     SrTextLine line;
     if (sr_text_layout_line(l, 0, &line)) sr_context_draw_text(c, l, sr_point(x, foot - line.baseline));
+    double wide = sr_text_layout_size(l).width;
     sr_release(l); sr_release(t);
+    return wide;
 }
 static inline void sim__status_bar_draw_pad(SrContext *c, double width, bool light) {
     double v = light ? 1 : 0;
@@ -107,9 +109,47 @@ static inline void sim__status_bar_draw_pad(SrContext *c, double width, bool lig
     sr_context_restore(c);
 }
 
+/// The same on iOS 27.2: higher, with the app's name after the date, and without dots. Apple's shows a full battery as charging
+/// on a computer with a power cord, in green; ours is plain.
+static inline void sim__status_bar_draw_glass_pad(SrContext *c, double width, bool light, const char *name) {
+    double v = light ? 1 : 0;
+    SrColor ink = sr_rgba(v, v, v, 1);
+    sr_context_save(c);
+    char day[32] = "";
+    time_t now = time(NULL);
+    struct tm parts;
+    if (localtime_r(&now, &parts)) strftime(day, sizeof day, "%a %b %e", &parts);
+    char *gap = strstr(day, "  ");
+    if (gap) memmove(gap, gap + 1, strlen(gap));
+    SrFont *font = sr_font_create(NULL, 14, 500, false);
+    sim__status_text(c, font, ink, "9:41", 25, 21.25);
+    sim__status_text(c, font, ink, "AM", 55.7, 21.25);
+    double end = 87.7 + sim__status_text(c, font, ink, day, 87.7, 21.25);
+    sr_release(font);
+    if (name && *name) {
+        font = sr_font_create(NULL, 14, 700, false);
+        sim__status_text(c, font, ink, name, end + 11.5, 21.25);
+        sr_release(font);
+    }
+    sr_context_set_fill_color(c, ink);
+    const double bars[4] = {5.7, 7.5, 9.5, 11.5};
+    for (int i = 0; i < 4; i++) sim__fill(c, sim__box(width - 95 + 4.5 * i, 21.8 - bars[i], 3, bars[i], 1.2));
+    const double rings[3][2] = {{8.7, 10.7}, {5, 7}, {0, 3.3}};
+    for (int i = 0; i < 3; i++) sim__fill(c, sim__rounded(sim__fan(width - 66.5, 20.6, rings[i][0], rings[i][1], 0.76), 0.5));
+    sim__fill(c, sim__box(width - 53, 10, 24, 12, 4.5));
+    SrPath *tip = sr_path_create();
+    sr_path_move(tip, width - 28, 13.8);
+    sr_path_cubic(tip, width - 25.4, 14.4, width - 25.4, 17.6, width - 28, 18.2);
+    sr_path_close(tip);
+    sim__fill(c, tip);
+    sr_context_restore(c);
+}
+
 /// Draws the bar across the top of a screen `width` points wide. `safe_top` is the height of the safe area at the top, and
 /// `ios` the major version. On its side, a phone shows no status bar, so don't call this then.
-static inline void sim_status_bar_draw(SrContext *c, double width, double safe_top, int ios, bool light) {
+/// `name` is the app's, which an iPad shows on iOS 27.
+static inline void sim_status_bar_draw(SrContext *c, double width, double safe_top, int ios, bool light, const char *name) {
+    if (ios >= 26 && sim_status_bar_is_pad(width, safe_top)) { sim__status_bar_draw_glass_pad(c, width, light, name); return; }
     if (sim_status_bar_is_pad(width, safe_top)) { sim__status_bar_draw_pad(c, width, light); return; }
     bool glass = ios >= 26;
     double v = light ? 1 : 0;
@@ -185,11 +225,36 @@ static inline void sim_status_bar_draw(SrContext *c, double width, double safe_t
 }
 
 /// The bar at the bottom for swiping home, on iOS 18 as it rests: it is fainter than right after a new page comes up, when
-/// Apple's is black or white. iOS 27.2 shows none in the captures. Draw it above everything, like the status bar.
+/// Apple's is black or white. iOS 27.2 shows none on iPhones in the captures, and on an iPad also a handle for the window's size. Draw it above everything, like the status bar.
 /// `light` is for a dark page. Devices with a home button have a `safe_bottom` of 0, and no such bar.
 static inline void sim_home_indicator_draw(SrContext *c, double width, double height, double safe_bottom, int ios, bool light) {
-    if (ios >= 27 || safe_bottom <= 0) return;
-    if (fmin(width, height) >= 700) {  // Measured on an 11-inch iPad Pro, where it stays black.
+    bool pad = fmin(width, height) >= 700;
+    if ((ios >= 27 && !pad) || safe_bottom <= 0) return;
+    if (pad && ios >= 26) {
+        double v = light ? 1 : 0, long_side = floor(width * 0.3275), x = (width - long_side) / 2, top = height - 13;
+        const double ends[2] = {0, 1};
+        const SrColor dark[2] = {sr_rgba(0, 0, 0, 0.71), sr_rgba(0, 0, 0, 0.51)}, pale[2] = {sr_rgba(0.324, 0.324, 0.324, 0.63), sr_rgba(0.245, 0.245, 0.245, 0.63)};
+        SrPath *bar = sr_path_create();
+        sr_path_add_corner_rect(bar, sr_rect(x, top, long_side, 5.5), 2.75, SR_CORNER_ALL, SR_CORNER_CIRCULAR);
+        sr_context_save(c);
+        sr_context_clip_path(c, bar, false);
+        // On its side Apple's has faded out in the captures, and only the handle is left.
+        if (width < height) sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, light ? pale : dark, ends, 2, sr_point(0, top), 0, sr_point(0, top + 5.5), 0, 3);
+        sr_context_restore(c);
+        sr_release(bar);
+        SrPath *line = sr_path_create();
+        for (int i = 0; i <= 24; i++) {
+            double a = 0.175 + (1.41 - 0.175) * i / 24, px = width - 30 + 24 * cos(a), py = height - 30 + 24 * sin(a);
+            if (i) sr_path_line(line, px, py); else sr_path_move(line, px, py);
+        }
+        sr_context_save(c);
+        sr_context_set_fill_color(c, sr_rgba(v, v, v, 0.5));
+        sim__fill(c, sr_path_copy_stroked(line, 3, SR_CAP_ROUND, SR_JOIN_ROUND, 10));
+        sr_context_restore(c);
+        sr_release(line);
+        return;
+    }
+    if (pad) {  // Measured on an 11-inch iPad Pro, where it stays black.
         double v = light ? 1 : 0, long_side = floor(width * (width > height ? 0.26 : 0.3275));
         SrPath *bar = sr_path_create();
         sr_path_add_corner_rect(bar, sr_rect((width - long_side) / 2, height - 13, long_side, 5.5), 2.75, SR_CORNER_ALL, SR_CORNER_CIRCULAR);

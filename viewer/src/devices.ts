@@ -22,6 +22,11 @@ export const devices: Record<string, Device> = {
   "ipad-pro-11": { name: "iPad Pro 11-inch", width: 834, height: 1210, scale: 2, safeTop: 24, safeBottom: 25, sideways: [24, 0, 25], cornerRadius: 30 },
 };
 
+/** With the look of iOS 27 an iPad's status bar is higher. */
+export function forLook(device: Device, ios: string): Device {
+  return isPad(device) && ios === "27" ? { ...device, safeTop: 32, safeBottom: 20, sideways: [32, 0, 20] } : device;
+}
+
 /** The device on its side. */
 export function turned(device: Device): Device {
   const [safeTop, sides, safeBottom] = device.sideways;

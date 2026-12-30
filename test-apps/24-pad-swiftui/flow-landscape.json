@@ -1,9 +1,9 @@
 {
   "devices": ["ipad18", "ipad27"],
   "scenarios": [
-    {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"tapLabel": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
-    {"args": ["-page", "split-balanced"], "steps": [{"shot": "balanced"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "balanced-sidebar"}]},
-    {"args": ["-page", "split-prominent"], "steps": [{"shot": "prominent"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "prominent-sidebar"}]},
+    {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"tapAt": [32, 46], "tapAt27": [288, 54]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"tapLabel": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
+    {"args": ["-page", "split-balanced"], "steps": [{"shot": "balanced"}, {"tapAt": [32, 46], "tapAt27": [288, 54]}, {"wait": 1.2}, {"shot": "balanced-sidebar"}]},
+    {"args": ["-page", "split-prominent"], "steps": [{"shot": "prominent"}, {"tapAt": [32, 46], "tapAt27": []}, {"wait": 1.2}, {"shot": "prominent-sidebar"}]},
     {"args": ["-page", "split-three"], "steps": [{"shot": "three"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "three-content"}]},
     {"args": ["-page", "split-three"], "steps": [{"tapLabel": "All columns"}, {"wait": 1.2}, {"shot": "three-all"}]},
     {"args": ["-page", "tabs"], "steps": [{"shot": "tabs"}, {"tapLabel": "Library"}, {"wait": 1.2}, {"shot": "tabs-second"}, {"swipe": [600, 700, 600, 300]}, {"wait": 1.2}, {"shot": "tabs-scrolled"}]},

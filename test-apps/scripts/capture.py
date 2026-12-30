@@ -64,7 +64,7 @@ class StepFailed(Exception): pass
 RTL_ARGS = ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
 
 class Runner:
-    def __init__(self, udid, rtl=False, still=False): self.udid, self.clip, self.rtl, self.still = udid, None, rtl, still
+    def __init__(self, udid, rtl=False, still=False, is27=False): self.udid, self.clip, self.rtl, self.still, self.is27 = udid, None, rtl, still, is27
     def sim(self, *a, check=True): return run("xcrun", "simctl", *a, check=check)
     def axe(self, *a): return run("axe", *a, "--udid", self.udid)
 
@@ -155,7 +155,9 @@ class Runner:
             if mode == "light":
                 data = pathlib.Path(self.sim("get_app_container", self.udid, self.bundle, "data").strip())
                 (out / value).write_bytes((data / "Documents" / value).read_bytes())
-        elif kind == "tapAt": self.axe("tap", "-x", self.x(value[0]), "-y", value[1])
+        elif kind == "tapAt":
+            value = step.get("tapAt27", value) if self.is27 else value
+            if value: self.axe("tap", "-x", self.x(value[0]), "-y", value[1])
         elif kind == "type": self.axe("type", value)
         elif kind == "keys":  # taps the on-screen keyboard, which "type" would hide
             for key in value: self.tap("AXLabel", {" ": "space", "\n": "return"}.get(key, key))
@@ -207,7 +209,7 @@ def main():
     for key in keys:
         name, folder = DEVICES[key]
         dev, rt = find_device(name)
-        r = Runner(dev["udid"], args.rtl, bool(variant))
+        r = Runner(dev["udid"], args.rtl, bool(variant), "27" in key)
         folder += variant
         if dev["state"] != "Booted": r.sim("boot", r.udid)
         r.sim("bootstatus", r.udid, "-b")

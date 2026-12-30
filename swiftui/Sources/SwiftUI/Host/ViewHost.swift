@@ -17,7 +17,13 @@ import Foundation
     /// Values the platform provides, such as the color scheme.
     public private(set) var environment: EnvironmentValues
     /// Whether the app wants to see the status bar, and how. Up to date after `render()`.
-    public private(set) var statusBar = StatusBarWish()
+    private var wantedStatusBar = StatusBarWish()
+    /// On iOS 27.2 the keyboard covers the bar for swiping home.
+    public var statusBar: StatusBarWish {
+        var bar = wantedStatusBar
+        if environment.usesGlass, editing.coveredHeight > 0 { bar.hidesHomeIndicator = true }
+        return bar
+    }
     /// The animation of the changes since the previous `render()`, if any.
     public private(set) var animation: Animation?
 
@@ -130,7 +136,7 @@ import Foundation
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in statusBar = $0 }, environment)
+        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }

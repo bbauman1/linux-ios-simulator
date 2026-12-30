@@ -50,8 +50,11 @@ int SOPlayFlow(NSString *delegate) {
         if ([key isEqual:@"swipeLeft"]) SIMHostSwipe(CGPointMake([e[@"frame"][0] doubleValue] + [e[@"frame"][2] doubleValue] - 20, p.y), CGPointMake(10, p.y), 0.3);
         else if ([key isEqual:@"longPress"]) { SIMHostTouch(UITouchPhaseBegan, 0, p); Wait(1); SIMHostTouch(UITouchPhaseEnded, 0, p); SIMHostAdvance(1 / 60.0); }
         else SIMHostTap(p);
+      } else if ([key isEqual:@"tapAt27"]) {
       } else if ([key isEqual:@"tapAt"]) {
-        SIMHostTap(CGPointMake([v[0] doubleValue], [v[1] doubleValue]));
+        // With the look of iOS 27 the place may be another one, or none.
+        if (step[@"tapAt27"] && [Setting("SIM_IOS", @"18") intValue] >= 27) v = step[@"tapAt27"];
+        if ([v count] == 2) SIMHostTap(CGPointMake([v[0] doubleValue], [v[1] doubleValue]));
       } else if ([key isEqual:@"drag"]) {
         // A slow drag that rests before it lets go, so nothing coasts. The same as in swiftui/Sources/SimRenderHost/FlowRunner.swift.
         CGPoint a = CGPointMake([v[0] doubleValue], [v[1] doubleValue]), b = CGPointMake([v[2] doubleValue], [v[3] doubleValue]);

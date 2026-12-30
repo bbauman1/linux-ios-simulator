@@ -511,7 +511,7 @@ extension Animator {
                 code(&rect.origin.x); code(&rect.origin.y); code(&w); code(&h); code(&glass.shapes[i].cornerRadius)
                 mark(glass.shapes[i].bottomRadius == nil ? 0 : 1); mark(glass.shapes[i].arrow == nil ? 0 : 1); mark(glass.shapes[i].isEased ? 1 : 0)
                 if var bottom = glass.shapes[i].bottomRadius { code(&bottom); glass.shapes[i].bottomRadius = bottom }
-                if var arrow = glass.shapes[i].arrow { code(&arrow.x); glass.shapes[i].arrow = arrow }
+                if var arrow = glass.shapes[i].arrow { code(&arrow.at); glass.shapes[i].arrow = arrow }
                 rect.size = CGSize(width: max(w, 0), height: max(h, 0))
                 glass.shapes[i].rect = rect
             }

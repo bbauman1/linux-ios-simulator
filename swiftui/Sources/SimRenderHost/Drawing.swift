@@ -256,9 +256,9 @@ import Foundation
         // Typed step by step, because the compiler gives up on one long expression.
         let shapes = drawing.shapes.map { shape -> SrGlassShape in
             let bottom: Double = shape.bottomRadius.map { max(Double($0), 0.01) } ?? 0
-            let at = Double(shape.arrow?.x ?? 0), height = Double(shape.arrow?.height ?? 0)
+            let at = Double(shape.arrow?.at ?? 0), height = Double(shape.arrow?.height ?? 0)
             return SrGlassShape(rect: SrRect(shape.rect), corner_radius: Double(shape.cornerRadius), bottom_radius: bottom,
-                                arrow_side: shape.arrow.map { $0.pointsUp ? 1 : 2 } ?? 0, arrow_at: at, arrow_height: height,
+                                arrow_side: shape.arrow?.side ?? 0, arrow_at: at, arrow_height: height,
                                 corner_curve: shape.isEased ? SR_CORNER_CONTINUOUS : SR_CORNER_CIRCULAR)
         }
         let kind = SrGlass(UInt32(drawing.kind.rawValue)), tint: SrColor = drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0)

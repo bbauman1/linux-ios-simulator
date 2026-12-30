@@ -169,7 +169,7 @@ extension [ToolbarEntry] {
         return isWide ? others + [button] : [button] + others
     }
 }
-struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true }
+struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0 }
 extension ToolbarEntry {
     /// The content, with a note if it goes without the bar's glass.
     @MainActor var barContent: some View { content.trait { [sharesGlass] in if !sharesGlass { $0.drawsOwnGlass = true; $0.hasNoGlass = $0.barGlass == nil } } }
@@ -227,6 +227,8 @@ public struct NavigationStack<Data, Root: View>: View {
     @State private var nextID = 1
     @Environment(\.sheetFloat) private var sheetFloat
     @Environment(\.columnFloats) private var columnFloats
+    @Environment(\.isWideWindow) private var isWide
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.splitColumn) private var column
     @Environment(\.previousBar) private var previousBar
     @Environment(\.usesGlass) private var usesGlass
@@ -311,7 +313,7 @@ public struct NavigationStack<Data, Root: View>: View {
                     if id == 0, column == nil, content.search == nil { content.search = outerSearch?.content }
                     bar.set(content, transaction: .current)
                     title.hasFixedSearch.set(content.search?.placement.isAlwaysShown == true, transaction: .current)
-                    title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) } == true, transaction: .current)
+                    title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) && (!isWide || sizeClass != .regular || $0.placement.isDrawer) } == true, transaction: .current)
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil) && !hasSmallTitles, transaction: .current)
                 }
                 // Outside of what is observed, since the list has settings for the bar of its own.
@@ -327,7 +329,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .environment(\.previousBar, previous.map(store.bar(for:)))
     }
     /// On iOS 27.2 the search field is at the bottom of the screen, unless there is a tab bar or the app asks for the top.
-    private func floats(_ search: SearchContent) -> Bool { fillsTabBar || usesGlass && tabBarEdge == nil && !search.placement.isDrawer }
+    private func floats(_ search: SearchContent) -> Bool { fillsTabBar || usesGlass && tabBarEdge == nil && !search.placement.isDrawer && !(isWide && sizeClass == .regular) }
     private var fillsTabBar: Bool { usesGlass && isInSearchTab && tabBarEdge?.activatesSearch == true }
 }
 /// Tells the tab bar whose search field it is.
@@ -469,7 +471,7 @@ private struct NavigationBarHost: View {
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
     var body: some View {
-        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && !content.hasInlineSearch(isPad: isWide && !usesGlass, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
+        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
         let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), TitleCollapse.searchHeight) : 0, floats = content.search.map(floats) ?? false
         if !content.isHidden, !(floats && isSearching) {
             let isSoft = usesGlass && (content.hasSoftEdge ?? softEdges.contains(.top))
@@ -572,17 +574,20 @@ struct NavigationBar: View {
     private var toggle: SplitToggle? { bar.hidesSplitToggle ? nil : splitToggle }
     /// The measures of an iPad's bar on iOS 18.
     private var isPad: Bool { isWide && !usesGlass }
-    private var margin: CGFloat { !isPad ? 16 : column == .none ? 20 : 24 }
-    private var isEditor: Bool { isPad && sizeClass == .regular && bar.isEditor }
-    private var shownItems: [ToolbarEntry] { isEditor ? bar.items.filter { !$0.placement.isSecondary } : bar.items.withOverflowMenu(isWide: isPad, usesGlass: usesGlass) }
-    var hasInlineSearch: Bool { bar.hasInlineSearch(isPad: isPad, sizeClass) }
+    private var margin: CGFloat { isWide && usesGlass ? (column == .none ? 20 : 16) : !isPad ? 16 : column == .none ? 20 : 24 }
+    private var isEditor: Bool { isWide && sizeClass == .regular && bar.isEditor }
+    private var shownItems: [ToolbarEntry] { isEditor ? entries.filter { !$0.placement.isSecondary } : entries.withOverflowMenu(isWide: isWide && !isInSheet, usesGlass: usesGlass) }
+    /// In a wide window the buttons that a view gets from the outside come before its own.
+    private var entries: [ToolbarEntry] { isWide ? bar.items.enumerated().sorted { ($1.element.layer, $0.offset) < ($0.element.layer, $1.offset) }.map(\.element) : bar.items }
+    var hasInlineSearch: Bool { bar.hasInlineSearch(isPad: isWide, sizeClass) }
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, fold: CGFloat, floats: Bool, backTitle: Text?, back: @MainActor () -> Void
     private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(shownItems.filter { $0.placement.side == side && !$0.isSpacer }.enumerated()) }
     /// Buttons on glass: one capsule for each side, and a tinted one for the main action.
     private var glassButtons: some View {
         GlassBarLayout {
             HStack(spacing: 12) {
-                if let toggle { SplitToggleButton(toggle: toggle).barButtonGlass() }
+                if let toggle, !hasLeadingTitle { SplitToggleButton(toggle: toggle).barButtonGlass() }
+                if hasLeadingTitle { titleView.padding(.leading, 6).fixedSize() }
                 if !isRoot, !bar.hidesBack {
                     Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass()
                 }
@@ -591,12 +596,18 @@ struct NavigationBar: View {
             HStack(spacing: 12) {
                 glassGroups(.trailing)
                 ForEach(items(.trailing).filter { $0.element.placement.isEmphasized }, id: \.offset) { $0.element.content.environment(\.fontWeight, .semibold).padding(.horizontal, 16).barButtonGlass() }
+                if hasInlineSearch, let content = bar.search {
+                    SearchRow(search: content, title: search, isSearching: search.isSearching.get()).frame(width: search.isSearching.get() ? 310 : 240).environment(\.isInBar, false).imageScale(.medium)
+                }
+                if let toggle, hasLeadingTitle { SplitToggleButton(toggle: toggle).barButtonGlass() }
             }
-            ZStack { titleView }
+            ZStack { if !hasLeadingTitle { titleView } }
         }
         .tint(Color.primary)
         .environment(\.prominentTint, tintColor)
     }
+    /// In a sidebar on iOS 27.2 the title is small, at the start, and the button that closes the column is at the end.
+    private var hasLeadingTitle: Bool { usesGlass && column == .sidebar && isWide && isRoot }
     private var titleView: some View { titleView(isTitle: false) }
     @ViewBuilder private func titleView(isTitle: Bool) -> some View {
         if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle {
@@ -644,18 +655,18 @@ struct NavigationBar: View {
             .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
             .environment(\.isInBar, true)
             .imageScale(.large)
-            .padding(.horizontal, margin)
+            .padding(.horizontal, usesGlass && isWide ? 10 : margin)
             .frame(height: isInSheet && !usesGlass ? 56 : isPad ? 50 : 44)
-            .frame(height: topTabsHeight > 0 ? topTabsHeight : nil, alignment: .top)
+            .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)
             .overlay {
                 if !usesGlass { titleView }
             }
-            .padding(EdgeInsets(top: usesGlass && isInSheet ? 16 : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
+            .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
             }
             if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
                 title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
                     .padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 0 : 3 + 2 / 3, leading: margin, bottom: typeSize.isAccessibilitySize ? 4 + 1 / 3 : 7 + 2 / 3, trailing: margin)).frame(minHeight: TitleCollapse.height, alignment: .bottom)
-                    .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : isPad && !typeSize.isAccessibilitySize ? TitleCollapse.height : nil, alignment: .bottom).clipped()
+                    .frame(height: collapsed > 0 ? TitleCollapse.height - collapsed : isWide && !typeSize.isAccessibilitySize ? TitleCollapse.height : nil, alignment: .bottom).clipped()
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < TitleCollapse.searchHeight {
                 // Searching replaces the title and buttons until Cancel.
@@ -803,6 +814,7 @@ struct PresentationRoot<Content: View>: View {
     @Environment(\.editing) private var editing
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.cardRadius) private var cardRadius
+    @Environment(\.cardFoot) private var cardFoot
     var body: some View {
         let holdsPreview = presented.contains { $0.anchor?.style == .preview }
         ZStack {
@@ -831,7 +843,7 @@ struct PresentationRoot<Content: View>: View {
                 }
                 .transformPreference(KeyboardBarKey.self) { [isBehind = presented.contains { $0.kind == .cover || $0.kind == .sheet }] in if isBehind { $0 = [] } }
                 .screen(isCovered: presented.contains { $0.kind == .cover }, by: [], resetsAnimation: false)
-                .modifyItems { [cardRadius] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0) }
+                .modifyItems { [cardRadius, cardFoot] in cardRadius == nil ? $0 : CardClipItem($0, id: $1, env: $2, radius: cardRadius ?? 0, foot: cardFoot) }
                 .environment(\.cardRadius, nil)
             // Behind a held view.
             if holdsPreview { (usesGlass ? Color.black.opacity(scheme == .dark ? 0.48 : 0.2) : Color(red: 24 / 255, green: 19 / 255, blue: 42 / 255).opacity(0.212)).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
@@ -948,12 +960,13 @@ struct PresentationSource<Content: View, Presented: View>: View {
             guard isPresented else { return }
             let view = PresentationRoot(content: Deferred(make: presented))
                 .transformEnvironment(\.self) {
-                    let float = $0.sheetFloat, radius = $0.cardRadius, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
+                    let float = $0.sheetFloat, radius = $0.cardRadius, foot = $0.cardFoot, isWide = $0.isWideWindow, width = $0.horizontalSizeClass
                     $0 = environment
                     $0.sheetFloat = float
                     // A card or bubble is narrow, whatever it was opened from.
                     if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, width) }
-                    $0.cardRadius = radius
+                    ($0.cardRadius, $0.cardFoot) = (radius, foot)
+                    ($0.isFirstOfThree, $0.isOnPanel) = (false, false)
                     $0.dismiss = DismissAction(action: dismiss)
                     $0.isPresented = true
                     $0.navigator = nil
@@ -1046,7 +1059,7 @@ struct AlertBody<Message: View, Actions: View>: View {
                 .padding(EdgeInsets(top: 0, leading: 16, bottom: 16, trailing: 16))
             }
         }
-        .frame(width: isDialog ? 240 : 320)
+        .frame(width: isDialog ? (isWide ? 288 : 240) : 320)
         .fixedSize(horizontal: false, vertical: true)
         .glassEffect(isDialog ? .identity : .frosted, in: RoundedRectangle(cornerRadius: 34))
     }
@@ -1282,7 +1295,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     }
     /// What the pages know about the bar around them.
     private var tabPages: some View {
-        let row: CGFloat = isWide && !isBarHidden ? TopTabsLook.rowHeight : 0
+        let row: CGFloat = isWide && !isBarHidden ? TopTabsLook.of(usesGlass).rowHeight : 0
         return content.holdsTabs().environment(\.topTabsHeight, row).environment(\.tabRow, row).environment(\.hasTabsInSidebar, showsSidebar).environment(\.tabPlacement, TabsPlacement())
             .environment(\.tabBarEdge, isWide ? nil : edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)
     }
@@ -1399,7 +1412,7 @@ extension HStack: StackedContent { nonisolated fileprivate var stacked: AnyView 
 private struct TabLabelKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
     /// On a phone held sideways, titles are always small. Before iOS 26, tab bars are lower too, with labels beside the icons.
-    var hasSmallTitles: Bool { verticalSizeClass == .compact }
+    var hasSmallTitles: Bool { verticalSizeClass == .compact || usesGlass && columnKind == .sidebar }
     var hasLowBars: Bool { hasSmallTitles && !usesGlass }
 }
 extension EnvironmentValues { var isTabLabel: Bool { get { self[TabLabelKey.self] } set { self[TabLabelKey.self] = newValue } } }

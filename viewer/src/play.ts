@@ -14,6 +14,8 @@ const step = z.strictObject({
   tapLabel: z.string(),
   longPress: z.string(),
   tapAt: z.tuple([z.number(), z.number()]),
+  /** instead of `tapAt` with the look of iOS 27; [] for no tap */
+  tapAt27: z.array(z.number()).max(2),
   swipe: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   /** from, to, and how many seconds the finger rests before it moves */
   drag: z.tuple([z.number(), z.number(), z.number(), z.number()]).or(z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()])),
@@ -62,7 +64,7 @@ export async function play(file: string, out: string, app: string[], device: Dev
       for (const s of steps) {
         current = JSON.stringify(s);
         await sim.settle();
-        await perform(sim, s, join(out, `${s.shot}-${dark ? "dark" : "light"}`), rtl);
+        await perform(sim, s, join(out, `${s.shot}-${dark ? "dark" : "light"}`), rtl, environment.SIM_IOS === "27");
         if (dark) continue; // the rest is only for light mode
         if (s.record) {
           clip = s.record;
@@ -126,7 +128,7 @@ async function tapKey(sim: Simulator, character: string): Promise<void> {
   await tap({ label });
 }
 
-async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rtl: boolean): Promise<void> {
+async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rtl: boolean, is27: boolean): Promise<void> {
   const at = (x: number, y: number): [number, number] => [rtl ? sim.state.device.width - x : x, y];
   if (s.tap !== undefined || s.tapLabel !== undefined) {
     const { element, frame } = await find(sim, { identifier: s.tap, label: s.tapLabel });
@@ -136,7 +138,8 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rt
     const { element, frame } = await find(sim, { identifier: s.longPress });
     await press(sim, tapPoint(element, frame), 1000);
   }
-  if (s.tapAt) await press(sim, at(...s.tapAt), 50);
+  const place = is27 && s.tapAt27 ? s.tapAt27 : s.tapAt;
+  if (place?.length === 2) await press(sim, at(place[0], place[1]), 50);
   if (s.swipe) {
     await drag(sim, capturedSwipe(at(s.swipe[0], s.swipe[1]), at(s.swipe[2], s.swipe[3])));
     await sleep(600);  // the capture tool returns about this long after the finger lifts, and lists keep moving meanwhile

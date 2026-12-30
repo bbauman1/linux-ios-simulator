@@ -125,6 +125,8 @@ struct KeyboardTraits: Hashable {
         let isOnPad = min(host.size.width, host.size.height) >= 700
         var new = showsKeyboard || showsTypingBar && isOnPad ? input?.traits() : nil
         if isOnPad { new?.padWidth = host.size.width; new?.isBarOnly = !showsKeyboard }
+        // iOS 27.2 shows nothing while someone types on a keyboard of their own.
+        if let bar = new, bar.isBarOnly, bar.usesGlass { new = nil }
         if new?.usesGlass == true { new!.isUnderMenu = !openMenus.isEmpty }
         if new != keyboard.current { withAnimation(.keyboard) { keyboard.set(new, transaction: .current) } }
         refresh()

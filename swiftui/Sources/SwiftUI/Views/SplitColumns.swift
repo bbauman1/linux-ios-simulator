@@ -3,9 +3,14 @@ import Foundation
 // `NavigationSplitView` and `inspector` where the window is wide, as on an iPad: columns beside each other, or over the last one.
 
 /// The sizes and colors that differ between the looks. Those of iOS 18 on an 11-inch iPad.
-private enum ColumnLook {
+enum ColumnLook {
     static let width: CGFloat = 320, contentWidth: CGFloat = 375, inspectorWidth: CGFloat = 320, dim = 0.2
     static let motion = Animation.spring(response: 0.35, dampingFraction: 1)
+    /// On iOS 27.2 the second column and the inspector are narrower, and so is the first beside a second.
+    static let glassContentWidth: CGFloat = 340, glassInspectorWidth: CGFloat = 280, glassFirstOfThree: CGFloat = 280
+    /// The last column keeps at least this on iOS 27.2, or the first one stays away.
+    static let leastDetail: CGFloat = 400
+    static let panel = Color.adaptive(0xE6EAEE, 0x1C1C1E), coveringPanel = Color.adaptive(0xDFE3E7, 0x1C1C1E)
     /// A last column narrower than this counts as compact. One of 514 points is regular.
     static let regularWidth: CGFloat = 500
 }
@@ -26,6 +31,9 @@ struct SplitColumns: View {
     @State private var sidebarStore = NavigationStore()
     @State private var sidebarBar = StateLocation(BarContent())
     @Environment(\.splitStyle) private var style
+    @Environment(\.usesGlass) private var usesGlass
+    /// Whether the button opened the first of three columns where it has no room beside the others, so that it covers them.
+    @State private var covers = false
     @Environment(\.tabRow) private var tabRow
 
     private struct OpenedColumn { let id: Int, view: AnyView, onPop: (@MainActor () -> Void)? }
@@ -33,7 +41,7 @@ struct SplitColumns: View {
 
     private var wanted: NavigationSplitViewVisibility { visibility?.wrappedValue ?? ownVisibility }
     private func set(_ new: NavigationSplitViewVisibility) {
-        withAnimation(ColumnLook.motion) { if let visibility { visibility.wrappedValue = new } else { ownVisibility = new } }
+        withAnimation(ColumnLook.motion) { covers = false; if let visibility { visibility.wrappedValue = new } else { ownVisibility = new } }
     }
     private func shown(isSideways: Bool) -> Shown {
         switch wanted {
@@ -48,7 +56,7 @@ struct SplitColumns: View {
         switch style {
         case .balanced: true
         case .prominentDetail: false
-        case .automatic: isSideways
+        case .automatic: isSideways || usesGlass
         }
     }
 
@@ -58,7 +66,10 @@ struct SplitColumns: View {
             .ignoresSafeArea(.keyboard)
             .safeAreaPadding(.top, -tabRow).environment(\.tabRow, 0)
     }
-    private func columns(_ width: CGFloat, isSideways: Bool) -> some View {
+    @ViewBuilder private func columns(_ width: CGFloat, isSideways: Bool) -> some View {
+        if usesGlass, style != .prominentDetail || content == nil { glassColumns(width, isSideways: isSideways) } else { plainColumns(width, isSideways: isSideways) }
+    }
+    private func plainColumns(_ width: CGFloat, isSideways: Bool) -> some View {
         let shown = shown(isSideways: isSideways), tiles = tiles(shown, isSideways: isSideways)
         let first = sidebarWidth?.ideal ?? ColumnLook.width, second = content == nil ? 0 : contentWidth?.ideal ?? ColumnLook.contentWidth
         let taken = (shown.sidebar ? first : 0) + (content != nil && shown.content ? second : 0)
@@ -88,16 +99,46 @@ struct SplitColumns: View {
         .frame(width: width, alignment: .topLeading)
         .animation(ColumnLook.motion, value: shown)
     }
-    private func column(_ view: AnyView, width: CGFloat, sizeClass: UserInterfaceSizeClass = .compact, toggle: SplitToggle?, kind: ColumnKind = .none, floats: Bool = false, report: (@MainActor (ColumnWidth?) -> Void)? = nil) -> some View {
+    /// On iOS 27.2 the columns take their room from the last one also in an upright window. If there is too little for three, the first stays away.
+    private func glassColumns(_ width: CGFloat, isSideways: Bool) -> some View {
+        let wanted = shown(isSideways: isSideways), second = content == nil ? 0 : contentWidth?.ideal ?? ColumnLook.glassContentWidth
+        let first = sidebarWidth?.ideal ?? (content != nil && wanted.content ? ColumnLook.glassFirstOfThree : ColumnLook.width)
+        let hasRoom = content == nil || width - first - second >= ColumnLook.leastDetail
+        let isCovered = wanted.sidebar && (hasRoom ? !tiles(wanted, isSideways: isSideways) : covers)
+        let shown = Shown(sidebar: wanted.sidebar && (hasRoom || covers), content: wanted.content)
+        // A line of one point is between the second and the last column.
+        let taken = (shown.sidebar && !isCovered ? first : 0) + (content != nil && shown.content ? second + 1 : 0), detailWidth = max(width - taken, 0)
+        let close = { [self] in set(content != nil ? .doubleColumn : .detailOnly) }
+        let _ = toggle.isOpen = shown.sidebar
+        let _ = toggle.action = { [self] in
+            if shown.sidebar { close() } else if content != nil, !shown.content { set(.doubleColumn) } else { set(.all); if !hasRoom { withAnimation(ColumnLook.motion) { covers = true } } }
+        }
+        return ZStack(alignment: .topLeading) {
+            column(openedDetail.map { AnyView($0.view.id($0.id)) } ?? detail, width: detailWidth, sizeClass: detailWidth < ColumnLook.regularWidth && !(content != nil && shown.content) ? .compact : .regular, toggle: !shown.sidebar && (content == nil || !shown.content) ? toggle : nil)
+                .padding(.leading, taken)
+            if let content {
+                let place = shown.content ? taken - second - 1 : -second - 2
+                column(openedContent.map { AnyView($0.view.id($0.id)) } ?? content.navigator(contentNavigator).observeDestinations(contentStore), width: second, toggle: shown.content && !shown.sidebar ? toggle : nil, kind: .content, report: { contentWidth = $0 })
+                    .modifier(HiddenColumn(isHidden: !shown.content)).padding(.leading, place)
+                Color.adaptive(0x000000, 0x545458, 0.09, 0.5).frame(width: 1).ignoresSafeArea().padding(.leading, max(place + second, 0)).opacity(shown.content ? 1 : 0).allowsHitTesting(false)
+            }
+            if isCovered { ColumnShade(close: close) }
+            column(AnyView(sidebar.navigator(sidebarNavigator).observeDestinations(sidebarStore)), width: first, toggle: shown.sidebar ? toggle : nil, kind: .sidebar, panel: isCovered ? ColumnLook.coveringPanel : ColumnLook.panel, isFirstOfThree: content != nil, report: { sidebarWidth = $0 })
+                .modifier(HiddenColumn(isHidden: !shown.sidebar)).padding(.leading, shown.sidebar ? 0 : -first - 1)
+        }
+        .frame(width: width, alignment: .topLeading)
+        .animation(ColumnLook.motion, value: shown)
+    }
+    private func column(_ view: AnyView, width: CGFloat, sizeClass: UserInterfaceSizeClass = .compact, toggle: SplitToggle?, kind: ColumnKind = .none, floats: Bool = false, panel: Color? = nil, isFirstOfThree: Bool = false, report: (@MainActor (ColumnWidth?) -> Void)? = nil) -> some View {
         NavigationStack { view.environment(\.splitColumn, SplitColumn(back: nil, open: { _ in })) }
-            .environment(\.splitToggle, toggle).environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats)
+            .environment(\.splitToggle, toggle).environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats || panel != nil).environment(\.isFirstOfThree, isFirstOfThree)
             .environment(\.horizontalSizeClass, sizeClass)
             .observePreference(ColumnWidthKey.self) { report?($0) }
             .transformPreference(ColumnWidthKey.self) { $0 = nil }
             .frame(width: width)
             .frame(maxHeight: .infinity)
-            .background { if floats { Rectangle().fill(Material.thick).ignoresSafeArea() } }
-            .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: kind != .none) }
+            .background { if floats { Rectangle().fill(Material.thick).ignoresSafeArea() } else if let panel { panel.ignoresSafeArea() } }
+            .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: !usesGlass && kind != .none) }
     }
 
     // MARK: Links
@@ -147,6 +188,8 @@ extension EnvironmentValues {
         guard let chosen = sidebarChosen, chosen.contains(tag()) else { return self }
         var env = self
         (env.sidebarChosen, env.foregroundStyle, env.fontWeight) = (nil, AnyShapeStyle(TintShapeStyle()), .medium)
+        // On iOS 27.2 the box has the tint, and everything on it is white.
+        if usesGlass { (env.foregroundStyle, env.fontWeight, env.tint) = (AnyShapeStyle(Color.white), fontWeight, AnyShapeStyle(Color.white)) }
         return env
     }
 }
@@ -199,6 +242,8 @@ final class ColumnItem: UnaryItem {
 
 @MainActor final class SplitToggle {
     fileprivate(set) var action: @MainActor () -> Void = {}
+    /// Whether the first column is open. On iOS 27.2 it has the button then.
+    fileprivate(set) var isOpen = false
     /// How many views links have opened, for their identity.
     fileprivate var count = 0
     /// Set if the button looks like one that goes back, to the screen with this bar.
@@ -207,12 +252,13 @@ final class ColumnItem: UnaryItem {
 }
 struct SplitToggleButton: View {
     let toggle: SplitToggle
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         if let bar = toggle.backBar {
             Button { [toggle] in toggle.action() } label: { HStack(spacing: 7.5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); bar.get().title ?? Text("Back") } }
         } else { button }
     }
-    private var button: some View { Button { [toggle] in toggle.action() } label: { Image(systemName: "sidebar.leading").accessibilityLabel("Toggle Sidebar") }.accessibilityIdentifier("ToggleSidebar") }
+    private var button: some View { Button { [toggle] in toggle.action() } label: { Image(systemName: "sidebar.leading").accessibilityLabel(!usesGlass ? "Toggle Sidebar" : toggle.isOpen ? "Hide Sidebar" : "Show Sidebar") }.accessibilityIdentifier("ToggleSidebar") }
 }
 
 // MARK: - What the views in a column can ask for
@@ -230,7 +276,13 @@ private struct WideWindowKey: EnvironmentKey { static var defaultValue: Bool? { 
 enum ColumnKind { case none, sidebar, content }
 private struct ColumnKindKey: EnvironmentKey { static var defaultValue: ColumnKind { .none } }
 private struct ColumnFloatsKey: EnvironmentKey { static var defaultValue: Bool { false } }
+private struct FirstOfThreeKey: EnvironmentKey { static var defaultValue: Bool { false } }
+private struct OnPanelKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
+    /// The chosen row is gray in a sidebar with a second column.
+    var isFirstOfThree: Bool { get { self[FirstOfThreeKey.self] } set { self[FirstOfThreeKey.self] = newValue } }
+    /// Whether a list is on an inspector or a glass sheet, where cards are darker than what is around them.
+    var isOnPanel: Bool { get { self[OnPanelKey.self] } set { self[OnPanelKey.self] = newValue } }
     var splitStyle: SplitStyle { get { self[SplitStyleKey.self] } set { self[SplitStyleKey.self] = newValue } }
     /// For the bar that has the button. Only the first column that shows has one.
     var splitToggle: SplitToggle? { get { self[SplitToggleKey.self] } set { self[SplitToggleKey.self] = newValue } }
@@ -248,14 +300,15 @@ struct InspectorView<Content: View, Panel: View>: View {
     let content: Content, isPresented: Binding<Bool>, panel: () -> Panel
     @State private var width: ColumnWidth?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         if sizeClass == .regular {
-            let wide = width?.ideal ?? ColumnLook.inspectorWidth, shows = isPresented.wrappedValue
+            let wide = width?.ideal ?? (usesGlass ? ColumnLook.glassInspectorWidth : ColumnLook.inspectorWidth), shows = isPresented.wrappedValue
             GeometryReader { proxy in
                 // Upright the panel covers the content.
-                let covers = proxy.size.width < proxy.size.height, taken = shows && !covers ? wide : 0
+                let covers = proxy.size.width < proxy.size.height && !usesGlass, taken = shows && !covers ? wide : 0
                 ZStack(alignment: .topLeading) {
-                    content.frame(width: max(proxy.size.width - taken, 0)).frame(maxHeight: .infinity).modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: taken > 0) }
+                    content.frame(width: max(proxy.size.width - taken, 0)).frame(maxHeight: .infinity).modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: taken > 0 && !usesGlass) }
                     if shows, covers {
                         ColumnShade { withAnimation(ColumnLook.motion) { isPresented.wrappedValue = false } }
                     }
@@ -263,7 +316,7 @@ struct InspectorView<Content: View, Panel: View>: View {
                         panel()
                             .observePreference(ColumnWidthKey.self) { width = $0 }
                             .transformPreference(ColumnWidthKey.self) { $0 = nil }
-                            .frame(width: wide).frame(maxHeight: .infinity).background(Color.systemBackground)
+                            .frame(width: wide).frame(maxHeight: .infinity).background(usesGlass ? ColumnLook.panel : Color.systemBackground).environment(\.isOnPanel, usesGlass)
                             .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: false) }
                             .background { if covers { Color.systemBackground.ignoresSafeArea().shadow(color: .black.opacity(0.25), radius: 8) } }
                             .padding(.leading, proxy.size.width - wide)

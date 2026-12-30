@@ -110,7 +110,11 @@ extension View {
         // With an app's own content among them, all go through the background, which keeps their order.
         let hasCustom = entries.contains(where: \.isCustom), direct = hasCustom ? [] : entries
         let bar = direct.filter { $0.placement.side != .keyboard }, keyboard = direct.filter { $0.placement.side == .keyboard }
-        return transformPreference(BarKey.self) { $0.items += bar }
+        return transformPreference(BarKey.self) { value in
+                // Which views they came with, from the innermost out.
+                let layer = (value.items.last?.layer ?? 0) + 1
+                value.items += bar.map { var entry = $0; entry.layer = layer; return entry }
+            }
             .transformPreference(KeyboardBarKey.self) { $0 += keyboard }
             .background {
                 ForEach(Array((hasCustom ? entries : []).enumerated()), id: \.offset) { _, entry in

@@ -59,21 +59,21 @@ extension RenderNode {
     }
     /// The wide, soft shadow of floating panels. It leaves the panel's own area free, because the panel's material would
     /// show it.
-    @MainActor static func panelShadow(id: Int, frame: CGRect, cornerRadius: CGFloat, isBubble: Bool = false, strength: CGFloat = 1) -> RenderNode {
+    @MainActor static func panelShadow(id: Int, frame: CGRect, cornerRadius: CGFloat, isBubble: Bool = false, isGlass: Bool = false, foot: CGFloat? = nil, strength: CGFloat = 1) -> RenderNode {
         let reach: CGFloat = 170
         var node = RenderNode(id: id, frame: frame)
-        let shape = RoundedRectangle(cornerRadius: cornerRadius).path(in: node.bounds)
+        let shape = SheetShape(radius: cornerRadius, bottomRadius: foot ?? cornerRadius, extra: 0).path(in: node.bounds)
         var panel = RenderNode(id: id - (1 << 42), frame: node.bounds)
         panel.content = .shape(shape, .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
         if isBubble {
             panel.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: 0.42), radius: 70, offset: .zero)
         } else {
-            // The shadow of a larger shape, which itself stays out of sight. Sizes measured on iOS 18.
-            let grown = CGRect(x: -44.4, y: -44.4, width: frame.width + 88.8, height: frame.height + 88.8), away: CGFloat = 3000
+            // The shadow of a larger shape, which itself stays out of sight. Sizes measured on iOS 18.0 and 27.2, where it is a little green.
+            let more = isGlass ? 40 : 44.4, grown = CGRect(x: -more, y: -more, width: frame.width + 2 * more, height: frame.height + 2 * more), away: CGFloat = 3000
             panel.frame.origin.x -= away
             panel.content = .shape(Path(grown), .color(.init(red: 0, green: 0, blue: 0)), ShapeDrawing())
-            panel.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: 0.087 * Float(strength)), radius: 37.5, offset: CGSize(width: away, height: 0))
-            node.glassBlend = GlassBlend(isFill: false, isDark: false, isPanelShadow: true)
+            panel.shadow = ShadowEffect(color: isGlass ? .init(red: 0.055, green: 0.205, blue: 0, opacity: 0.108) : .init(red: 0, green: 0, blue: 0, opacity: 0.087 * Float(strength)), radius: isGlass ? 40 : 37.5, offset: CGSize(width: away, height: 0))
+            if !isGlass { node.glassBlend = GlassBlend(isFill: false, isDark: false, isPanelShadow: true) }
         }
         var around = Path(node.bounds.insetBy(dx: -reach, dy: -reach))
         around.addPath(shape)
@@ -206,7 +206,7 @@ private struct FloatingSource<Content: View, Presented: View>: View {
     @Environment(\.isWideWindow) private var isWide
     var body: some View {
         let binding = $isPresented, anchor = given ?? own, isLifted = isPresented && (style == .preview || usesGlass && style == .menu), previewShape = previewShape
-        let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : isWide && !usesGlass && style == .popover && gap < 0 ? 9 : gap, style, isInBar ? 44 : style == .menu && !usesGlass ? 34 : 0)
+        let _ = (anchor.gap, anchor.style, anchor.minHeight) = (isInBar && style == .menu ? 1 / 3 : isWide && style == .popover && gap < 0 ? 9 : gap, style, isInBar ? 44 : style == .menu && !usesGlass ? 34 : 0)
         let _ = anchor.barMargin = usesGlass && isInBar ? 10 : 0
         // A menu that shows the current choice keeps its order, and so does one among rows.
         let _ = anchor.isNearestFirst = style == .menu && (order == .priority || order == .automatic && !isInList && anchor.titleEnd == nil)

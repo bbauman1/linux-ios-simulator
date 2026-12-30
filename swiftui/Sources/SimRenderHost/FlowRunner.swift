@@ -18,7 +18,7 @@ public func installHost() {
 private struct Flow: Decodable {
     struct Scenario: Decodable { var args: [String]?, keyboard: Bool?; var steps: [Step] }
     struct Step: Decodable {
-        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, pinch: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, tapAt27: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, pinch: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
     var scenarios: [Scenario]
 }
@@ -80,7 +80,7 @@ private func isRightToLeft() -> Bool {
         let device = environment["SIM_DEVICE"] ?? ""
         scale = device.hasPrefix("ipad") ? 2 : 3
         if device.hasPrefix("ipadpro11") {
-            (size, insets) = (device.hasSuffix("-landscape") ? CGSize(width: 1210, height: 834) : CGSize(width: 834, height: 1210), EdgeInsets(top: 24, leading: 0, bottom: 25, trailing: 0))
+            (size, insets) = (device.hasSuffix("-landscape") ? CGSize(width: 1210, height: 834) : CGSize(width: 834, height: 1210), environment["SIM_IOS"].flatMap { Int($0) } ?? 27 >= 26 ? EdgeInsets(top: 32, leading: 0, bottom: 20, trailing: 0) : EdgeInsets(top: 24, leading: 0, bottom: 25, trailing: 0))
         } else if device == "iphone16-landscape" {
             (size, insets) = (CGSize(width: 852, height: 393), EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 59))
         } else if device == "iphone17-landscape" {
@@ -169,7 +169,10 @@ private func isRightToLeft() -> Bool {
         return step
     }
     private func perform(_ step: Flow.Step) {
-        let step = environment["SIM_MIRROR"] == nil ? step : mirrored(step)
+        var step = step
+        // With the look of iOS 27 the place may be another one, or none.
+        if let place = step.tapAt27, environment["SIM_IOS"].flatMap({ Int($0) }) ?? 18 >= 27 { step.tapAt = place.count == 2 ? place : nil }
+        if environment["SIM_MIRROR"] != nil { step = mirrored(step) }
         lastStep = step.tap ?? step.tapLabel ?? step.longPress ?? step.shot ?? "gesture"
         if let name = step.shot { save(name) }
         if let id = step.tap { check(host.tap(host.element(identifier: id)), "tap \(id)") }

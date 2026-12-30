@@ -9,6 +9,7 @@ import Foundation
     /// Whether the contents are light.
     private var isLight: Bool, isHomeLight: Bool
     private var wish = StatusBarWish()
+    private let name = ProcessInfo.processInfo.environment["SIM_LABEL"] ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ""
     init(size: CGSize, insets: EdgeInsets, version: Int, isDark: Bool) {
         (width, height, safeTop, safeBottom, self.version, isLight, isHomeLight) = (size.width, size.height, insets.top, insets.bottom, version, isDark, isDark)
         // A phone on its side has no status bar.
@@ -19,7 +20,7 @@ import Foundation
         if let scheme = new.scheme { isLight = scheme == .dark }
     }
     func draw(in context: OpaquePointer) {
-        if fits, !wish.isHidden { sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), isLight) }
+        if fits, !wish.isHidden { sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), isLight, name) }
         if !wish.hidesHomeIndicator { sim_home_indicator_draw(context, Double(width), Double(height), Double(safeBottom), Int32(version), isHomeLight) }
     }
     /// Looks at a finished frame. True if it needs drawing again, because the contents don't stand out from the page.

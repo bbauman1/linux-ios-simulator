@@ -13,8 +13,9 @@ struct PadKeyboard {
         let inset: CGFloat, foot: CGFloat, iconFoot: CGFloat
         /// Room at both sides of the suggestions.
         let side: CGFloat
+        var hasIcons = false
     }
-    static func look(_ width: CGFloat) -> Look { width > 1040 ? sideways : upright }
+    static func look(_ width: CGFloat, usesGlass: Bool = false) -> Look { width > 1040 ? (usesGlass ? glassSideways : sideways) : usesGlass ? glassUpright : upright }
     private static let upright = Look(width: 834, height: 285, edges: [
         [5, 74.5, 142.5, 211.5, 279, 348, 416, 485, 553, 621.5, 689.5, 758.5, 829], [5, 102, 170, 238, 305.5, 373.5, 441.5, 509.5, 577.5, 645, 713, 829],
         [5, 127.5, 194.5, 261.5, 328, 395, 462, 529, 596, 663, 729.5, 829], [5, 74.5, 144, 213.5, 621, 725, 829]],
@@ -23,12 +24,25 @@ struct PadKeyboard {
         [7, 125.5, 221.5, 317.5, 413, 509, 605, 701, 797, 892.5, 988.5, 1084.5, 1203], [7, 159, 255, 351, 447, 542.5, 638.5, 734.5, 830.5, 926.5, 1022, 1203],
         [7, 202.5, 299, 394, 490.5, 586, 682.5, 778, 874, 969.5, 1065, 1203], [7, 105, 202.5, 300.5, 932, 1067.5, 1203]],
         tops: [10, 96, 182, 268], heights: [79, 79, 79, 79], gap: 7, below: 3.5, letter: 27, hint: 18, name: 19, mark: 29, letterLine: 59.5, hintLine: 25, markLines: (35.5, 57), inset: 10, foot: 13.5, iconFoot: 9.5, side: 222)
+    /// The same on iOS 27.2, where the special keys have icons.
+    private static let glassUpright = Look(width: 834, height: 285, edges: [
+        [4, 86.5, 152.5, 219, 285, 351, 417, 483, 549, 615, 681.5, 747.5, 830],
+        [4, 106.5, 172.5, 238.5, 304.5, 370.5, 437, 503, 569, 635, 701, 830],
+        [4, 136, 202, 268.5, 334.5, 400.5, 466.5, 532.5, 598.5, 665, 731, 830],
+        [4, 73.5, 143.5, 213, 632, 731, 830]],
+        tops: [7, 71.5, 136, 201], heights: [64.5, 64.5, 64.5, 64.5], gap: 5, below: 8, letter: 22, hint: 14, name: 15, mark: 20, letterLine: 47, hintLine: 20, markLines: (25.5, 44), inset: 7, foot: 8.5, iconFoot: 5, side: 185, hasIcons: true)
+    private static let glassSideways = Look(width: 1210, height: 373, edges: [
+        [8, 127.5, 223, 318.5, 414, 509.5, 605, 700.5, 796, 891.5, 987, 1082.5, 1202],
+        [8, 156, 251.5, 347, 442.5, 538, 633.5, 729, 824.5, 920, 1015.5, 1202],
+        [8, 199, 294.5, 390, 485.5, 581, 676.5, 772, 867.5, 963, 1058.5, 1202],
+        [8, 103.5, 199, 295, 930.5, 1066, 1202]],
+        tops: [10, 96, 181.5, 267.5], heights: [86, 85.5, 86, 85.5], gap: 7, below: 11, letter: 27, hint: 18, name: 19, mark: 29, letterLine: 59.5, hintLine: 25, markLines: (35.5, 57), inset: 10, foot: 13.5, iconFoot: 9.5, side: 222, hasIcons: true)
     static let barHeight: CGFloat = 55
     static func keysHeight(_ width: CGFloat) -> CGFloat { look(width).height }
 
     /// `isShifted` is for keys with two signs, which a capital at the start of a sentence doesn't change.
     let traits: KeyboardTraits, page: Int, isCapital: Bool, isLocked: Bool, isShifted: Bool, canSubmit: Bool, width: CGFloat
-    private var look: Look { Self.look(width) }
+    private var look: Look { Self.look(width, usesGlass: traits.usesGlass) }
 
     /// From one edge of the row to another.
     private func key(_ label: String, _ action: KeyboardKey.Action, row: Int, _ from: CGFloat, _ to: CGFloat) -> KeyboardKey {
@@ -54,15 +68,15 @@ struct PadKeyboard {
     }
     var keys: [KeyboardKey] {
         let title = traits.returnKey.title
-        var delete = special("delete", .delete, text: "delete", row: 0, at: 11), lock = special("Caps Lock", .lock, text: "caps lock", row: 1, at: 0), submit = special(title, .submit, text: title, row: 1, at: 10)
+        var delete = special("delete", .delete, text: "delete", symbol: look.hasIcons ? "delete.left" : nil, row: 0, at: 11), lock = special("Caps Lock", .lock, text: "caps lock", symbol: look.hasIcons ? "capslock" : nil, row: 1, at: 0), submit = special(title, .submit, text: title, symbol: look.hasIcons ? traits.returnKey.symbol : nil, row: 1, at: 10)
         delete.identifier = "delete"
         if isLocked { lock.look = .light }
         submit.look = !canSubmit ? .off : [.done, .go, .send, .join, .route, .search].contains(traits.returnKey) ? .accent : .dark
-        var result = [special("Tab", .tab, text: "tab", row: 0, at: 0), delete, lock, submit]
+        var result = [special("Tab", .tab, text: "tab", symbol: look.hasIcons ? "arrow.right.to.line" : nil, row: 0, at: 0), delete, lock, submit]
         if page == 0 {
             let cased = { (keys: String) in isCapital ? keys.uppercased() : keys }
             for index in [0, 10] {
-                var shift = special("shift", .shift, text: "shift", row: 2, at: index)
+                var shift = special("shift", .shift, text: "shift", symbol: look.hasIcons ? (isCapital ? "shift.fill" : "shift") : nil, row: 2, at: index)
                 if isCapital { shift.look = .light }
                 if index == 0 { shift.identifier = "shift" }
                 result.append(shift)
@@ -124,14 +138,16 @@ struct PadBar: View {
     let editing: TextEditing, traits: KeyboardTraits
     var body: some View {
         ZStack {
-            HStack(spacing: 0) {
-                // The app's own undo is not known here.
-                Image(systemName: "arrow.uturn.backward").foregroundStyle(Color.primary.opacity(0.44)).accessibilityLabel("Undo").frame(width: 45)
-                Image(systemName: "arrow.uturn.forward").foregroundStyle(Color.primary.opacity(0.44)).accessibilityLabel("Redo").frame(width: 45)
-                Button { editing.perform(.paste) } label: { Image(systemName: "doc.on.clipboard").accessibilityLabel("Paste").frame(width: 45, height: PadKeyboard.barHeight).contentShape(Rectangle()) }.buttonStyle(.plain)
-                Spacer()
+            if !traits.usesGlass {
+                HStack(spacing: 0) {
+                    // The app's own undo is not known here.
+                    Image(systemName: "arrow.uturn.backward").foregroundStyle(Color.primary.opacity(0.44)).accessibilityLabel("Undo").frame(width: 45)
+                    Image(systemName: "arrow.uturn.forward").foregroundStyle(Color.primary.opacity(0.44)).accessibilityLabel("Redo").frame(width: 45)
+                    Button { editing.perform(.paste) } label: { Image(systemName: "doc.on.clipboard").accessibilityLabel("Paste").frame(width: 45, height: PadKeyboard.barHeight).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    Spacer()
+                }
+                .font(.system(size: 20)).padding(.leading, 12.5)
             }
-            .font(.system(size: 20)).padding(.leading, 12.5)
             Suggestions(editing: editing, offersPasswords: traits.isSecure || traits.kind == .email, usesGlass: traits.usesGlass, lineHeight: 34.5).offset(y: traits.usesGlass ? 0 : -3).frame(width: traits.padWidth.map { $0 - 2 * PadKeyboard.look($0).side })
         }
     }

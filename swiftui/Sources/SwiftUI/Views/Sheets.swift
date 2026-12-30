@@ -196,7 +196,7 @@ struct SheetView: View {
         }
     }
 }
-private struct SheetGrabber: View {
+struct SheetGrabber: View {
     @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         if usesGlass { bar(Color.adaptive(0xC4C4C7, 0xEBEBF5, 1, 0.43), CGSize(width: 60, height: 4.5), -4.5) } else { bar(Color.adaptive(0xC4C4C6, 0x626267), CGSize(width: 36, height: 5), -5) }
@@ -280,7 +280,7 @@ final class BubbleItem: UnaryItem {
         // In a wide window the content says how large it is.
         let wish = isWide ? base.size(.unspecified) : base.size(ProposedViewSize(width: area.width, height: area.height))
         let size = CGSize(width: min(wish.width, area.width), height: min(wish.height, area.height)), side = side(size, in: area)
-        let radius = usesGlass ? min(34, size.width / 2, size.height / 2) : 13
+        let radius = usesGlass ? min(isWide ? 27 : 34, size.width / 2, size.height / 2) : 13
         if side == .leading || side == .trailing {
             let isLeft = (side == .leading) != isRightToLeft
             let x = isLeft ? from.minX - arrow.height - size.width : from.maxX + arrow.height
@@ -315,7 +315,7 @@ final class BubbleItem: UnaryItem {
         content.clip = RoundedRectangle(cornerRadius: radius).path(in: node.bounds)
         content.children = base.render(in: node.bounds, ProposedViewSize(width: size.width, height: size.height), context.moved(by: frame.origin))
         if usesGlass {
-            back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: isSideways ? nil : .init(x: tip, height: arrow.height, pointsUp: !isFar))]))
+            back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: .init(at: tip, height: arrow.height, side: isSideways ? (isFar ? 8 : 4) : isFar ? 2 : 1))]))
             node.children = [back, content]
         } else { node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: radius, isBubble: !isWide), back, content] }
         // Keeps taps beside the content from closing it.

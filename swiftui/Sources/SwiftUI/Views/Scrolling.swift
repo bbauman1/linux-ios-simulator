@@ -395,7 +395,9 @@ struct ListSectionLabel<Content: View>: View {
     @Environment(\.columnKind) private var column
     @Environment(\.isWideWindow) private var isWide
     var body: some View {
-        if column == .sidebar, !usesGlass, style == .automatic || style == .sidebar {
+        if column == .sidebar, usesGlass, style == .automatic || style == .sidebar {
+            content.font(.body.weight(isHeader ? .medium : .regular)).containerForeground(Color.secondary)
+        } else if column == .sidebar, !usesGlass, style == .automatic || style == .sidebar {
             content.font(.body.weight(isHeader ? .medium : .regular)).containerForeground(Color.secondary)
         } else if usesGlass, isHeader {
             content.font(.headline).containerForeground(Color.secondary)
@@ -424,7 +426,13 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.listRowSpacing) private var rowSpacing
     @Environment(\.columnKind) private var columnKind
     @Environment(\.columnFloats) private var columnFloats
+    @Environment(\.isFirstOfThree) private var isFirstOfThree
+    @Environment(\.isOnPanel) private var isInInspector
+    @Environment(\.sheetFloat) private var sheetFloat
     @Environment(\.isWideWindow) private var isWide
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isRegular: Bool { isWide && sizeClass == .regular }
+    private var isOnPanel: Bool { isInInspector || isWide && sheetFloat == 1 }
     private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = [] }
     private static func groups(_ children: [ChildView]) -> [Group] {
         var result: [Group] = []
@@ -442,13 +450,13 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     public var body: some View {
         let selection = selection, isEditing = editMode?.wrappedValue.isEditing == true
         // In the first column of a split view on an iPad, rows have no card, and the chosen one is on a box. The second column's rows have lines too.
-        let isSidebar = !usesGlass && columnKind == .sidebar && (style == .automatic || style == .sidebar), isMiddle = !usesGlass && columnKind == .content && style == .automatic
+        let isSidebar = columnKind == .sidebar && (style == .automatic || style == .sidebar), isMiddle = columnKind == .content && style == .automatic
         let isPlain = style == .plain || isMiddle, isInset = !isPlain && style != .grouped && !isSidebar
-        let edge: CGFloat = usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
+        let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         let hasTitle = title != nil, hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
-        ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.sidebarChosen, isSidebar ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
-            let groups = Self.groups(children), side: CGFloat = usesGlass || isWide ? 16 : 20
+        ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
+            let groups = Self.groups(children), side: CGFloat = usesGlass && isRegular ? 20 : usesGlass || isWide ? 16 : 20
             // On iOS 27.2 a footer at the end has no margin below it.
             let endsLow = usesGlass && groups.last?.footers.isEmpty == false
             VStack(alignment: .leading, spacing: 0) {
@@ -463,14 +471,14 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         // Between sections there is the margin of the one above, and that of the one below, which is 0 when it has a header.
                         Color.clear.frame(height: (isFirst ? 0 : last ?? 17 + 2 / 3) + (margins[.top] ?? (group.headers.isEmpty ? 17 + 2 / 3 : 0)))
                     } else if let top = margins[.top] { Color.clear.frame(height: top) } else if isSidebar {
-                        if group.headers.isEmpty { Color.clear.frame(height: isFirst ? 0 : spacing ?? 20) }
+                        if group.headers.isEmpty { Color.clear.frame(height: isFirst ? 0 : spacing ?? (usesGlass ? 10 : 20)) }
                     } else if isPlain {
-                        if !group.headers.isEmpty { Color.clear.frame(height: isFirst && usesGlass && title?.startsAtHeader == true ? 0 : 22) }
+                        if !group.headers.isEmpty { Color.clear.frame(height: isFirst && usesGlass && (title?.startsAtHeader == true || isWide) ? 0 : 22) }
                     } else {
                         Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? spacing ?? 35 + 1 / 3 : spacing.map { max($0 - 17, 0) } ?? 17 + 2 / 3)
                     }
                     if isSidebar {
-                        ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11.75 : 22.25, leading: edge, bottom: 11.75, trailing: edge)) }
+                        ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11.75 : usesGlass ? 21.75 : 22.25, leading: edge, bottom: 11.75, trailing: edge)) }
                     } else if isPlain { ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1) } else {
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20).reachingEdges(reachesEdges) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)).padding(sides) }
                     }
@@ -479,15 +487,17 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                     .clipShape(RowsShape(radius: isInset && !hasCards && !reachesEdges ? radius : nil, beyond: look.isBare ? 30 : 0))
                     .padding(sides)
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
-                    ForEach(group.footers) { $0.padding(isPlain && isWide && !usesGlass ? EdgeInsets(top: 12, leading: edge, bottom: 12, trailing: edge) : EdgeInsets(top: 8, leading: edge, bottom: usesGlass ? 6 : 8, trailing: edge).reachingEdges(reachesEdges)).padding(sides) }
+                    ForEach(group.footers) { $0.frame(maxWidth: isPlain && isWide && usesGlass ? .infinity : nil, alignment: .leading).padding(isPlain && isWide && usesGlass ? EdgeInsets(top: 15.75, leading: isRegular ? 20 : 16, bottom: 15.75, trailing: 16) : isPlain && isWide ? EdgeInsets(top: 12, leading: edge, bottom: 12, trailing: edge) : EdgeInsets(top: 8, leading: edge, bottom: usesGlass ? 6 : 8, trailing: edge).reachingEdges(reachesEdges))
+                        .overlay(alignment: .bottom) { if isPlain, isWide, usesGlass { Color.adaptive(0x000000, 0x545458, 0.09, 0.5).frame(maxWidth: .infinity).frame(height: 1).padding(.horizontal, isRegular ? 20 : 16) } }.padding(sides) }
                     if let bottom = margins[.bottom], bottom > 0, isPlain || group.id == groups.last?.id { Color.clear.frame(height: bottom) }
                 }
             }
             .padding(EdgeInsets(top: isSidebar || usesGlass && !hasTitle && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0))
         })
+        .environment(\.isOnPanel, isOnPanel)
         // Without a size of its own, so that a popover goes by the size that the app gives it.
         .frame(idealHeight: isWide ? 10 : nil).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(isBare || look.isBare && columnFloats ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)
+        .background(isBare || look.isBare && (columnFloats || usesGlass && isSidebar) || isOnPanel ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)
         .transformPreference(BarKey.self) { $0.isGrouped = !isPlain }
         .testDetails(.init(type: "collectionView"))
         .modifier(SplitSelection(selection: selection, column: isEditing ? nil : column))
@@ -512,10 +522,11 @@ final class SectionExtentItem: UnaryItem {
 /// The header of a plain section, which stays at the top while its rows scroll by.
 private struct PlainHeader: View {
     let header: ChildView, extent: SectionExtent
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isWideWindow) private var isWide
     var body: some View {
-        header.padding(usesGlass ? EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16) : EdgeInsets(top: 4, leading: isWide ? 16 : 20, bottom: 4, trailing: isWide ? 16 : 20)).frame(maxWidth: .infinity, alignment: .leading)
+        header.padding(usesGlass ? EdgeInsets(top: 10, leading: isWide && sizeClass == .regular ? 20 : 16, bottom: 10, trailing: 16) : EdgeInsets(top: 4, leading: isWide ? 16 : 20, bottom: 4, trailing: isWide ? 16 : 20)).frame(maxWidth: .infinity, alignment: .leading)
             .modifyItems { PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: true) }
             .transformPreference(BarKey.self) { $0.hasPinnedHeaders = true }
     }
@@ -599,21 +610,26 @@ private struct ListRow: View {
             if deletes, asksToDelete { Text("Delete").foregroundStyle(Color.red).onTapGesture { asksToDelete = false; withAnimation { row.traits.delete?() } } }
         }
     }
-    private var chosenBox: some View { ChosenRowBox(fill: look.floats ? .adaptive(0xFFFFFF, 0xFFFFFF, 0.2, 0.1) : .groupedCell) }
+    @Environment(\.isFirstOfThree) private var isFirstOfThree
+    @Environment(\.isOnPanel) private var isOnPanel
+    @Environment(\.isWideWindow) private var isWide
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isRegular: Bool { isWide && sizeClass == .regular }
+    @ViewBuilder private var chosenBox: some View { if usesGlass, !look.isMiddle { Capsule().fill(isFirstOfThree ? AnyShapeStyle(Color.primary.opacity(0.087)) : AnyShapeStyle(TintShapeStyle())) } else if usesGlass { Color.selectedRow } else { ChosenRowBox(fill: look.floats ? .adaptive(0xFFFFFF, 0xFFFFFF, 0.2, 0.1) : .groupedCell) } }
     var body: some View {
         let traits = row.traits
-        var insets = traits.list.insets ?? (usesGlass ? EdgeInsets(top: 15, leading: isPlain ? 16 : 20, bottom: 15, trailing: isPlain ? 16 : 20) : EdgeInsets(top: 11, leading: look.margin, bottom: 11, trailing: look.margin)).reachingEdges(reachesEdges && traits.list.insets == nil)
+        var insets = traits.list.insets ?? (usesGlass ? EdgeInsets(top: look.isMiddle ? 11 : 15, leading: isPlain && !isRegular || look.isBare || look.isMiddle ? 16 : 20, bottom: look.isMiddle ? 11 : 15, trailing: look.isMiddle || look.isBare ? 16 : isPlain && !isRegular ? 16 : 20) : EdgeInsets(top: 11, leading: look.margin, bottom: 11, trailing: look.margin)).reachingEdges(reachesEdges && traits.list.insets == nil)
         let _ = insets.leading += traits.list.indent
         let picks = isEditing && selection?.isMultiple == true && !traits.list.isNotSelectable, deletes = isEditing && !picks && traits.delete != nil
         let isChosen = selection.flatMap { chosen in traits.tag.map { chosen.chosen.contains($0) } } ?? false
         content(picks: picks, deletes: deletes, isChosen: isChosen)
             .padding(insets)
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
-            .background { traits.list.background ?? AnyView(look.isBare ? Color.clear : isPlain ? Color.systemBackground : Color.groupedCell) }
+            .background { traits.list.background ?? AnyView(look.isBare ? Color.clear : isPlain ? Color.systemBackground : isOnPanel ? Color.primary.opacity(0.065) : Color.groupedCell) }
             .background { if isChosen { if look.isBare { chosenBox } else { Color.selectedRow } } }
             .movedAside(aside)
             .modifyItems { [aside] in
-                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass && !reachesEdges ? (isPlain ? 16 : 20) : look.isBare ? 8 : 0, startsList: startsList && !traits.list.hidesTopSeparator && !traits.list.hidesSectionTop)
+                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass && !reachesEdges ? (isPlain && (!isRegular || look.isMiddle) ? 16 : 20) : look.isBare ? 8 : 0, startsList: startsList && !traits.list.hidesTopSeparator && !traits.list.hidesSectionTop)
                 (item.cardRadius, item.reachesEdges) = (cardRadius, reachesEdges)
                 item.tint(traits.list, endsSection: endsSection, $2)
                 item.shift = aside.shift; item.isChosen = isChosen

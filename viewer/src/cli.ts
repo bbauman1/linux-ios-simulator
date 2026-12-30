@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { actions } from "./actions.ts";
 import { explain } from "./crash.ts";
-import { devices } from "./devices.ts";
+import { devices, forLook } from "./devices.ts";
 import { serveMcp } from "./mcp.ts";
 import { play } from "./play.ts";
 import { serve } from "./server.ts";
@@ -114,7 +114,7 @@ async function main(): Promise<void> {
   };
 
   const chosenDevice = () => {
-    const device = Object.hasOwn(devices, options.device) ? devices[options.device] : undefined;
+    const device = Object.hasOwn(devices, options.device) ? forLook(devices[options.device], options.ios) : undefined;
     if (!device) throw new Error(`Unknown device ${options.device}. Choose from ${Object.keys(devices).join(", ")}`);
     return device;
   };

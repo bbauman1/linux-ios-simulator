@@ -3,10 +3,14 @@
 #import "CALayerPrivate.h"
 #import <simstatusbar.h>
 
+static NSString *AppName(void) {
+  NSBundle *b = NSBundle.mainBundle;
+  return [b objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: [b objectForInfoDictionaryKey:@"CFBundleName"] ?: @"";
+}
 @interface _UIStatusBarLayer : CALayer { @public BOOL _light; }
 @end
 @implementation _UIStatusBarLayer
-- (void)drawInContext:(CGContextRef)c { sim_status_bar_draw(SIMContext(c), self.bounds.size.width, SIMScreenSafeArea().top, SIMSystemVersion(), _light); }
+- (void)drawInContext:(CGContextRef)c { sim_status_bar_draw(SIMContext(c), self.bounds.size.width, SIMScreenSafeArea().top, SIMSystemVersion(), _light, AppName().UTF8String); }
 @end
 
 @interface _UIHomeIndicatorLayer : CALayer { @public BOOL _light; }
