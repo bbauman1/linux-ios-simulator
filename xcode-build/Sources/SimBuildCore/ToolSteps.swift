@@ -116,8 +116,10 @@ public enum ToolSteps {
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged"].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?."].contains { text.contains($0) }
             || text.contains(#/\bUI[A-Z]|\.(keyboardType|textContentType)\(/#)
+            // An override that an extension declares
+            || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // These bring UIKit along, and their delegates need it.
             || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }

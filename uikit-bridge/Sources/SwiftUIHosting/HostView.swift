@@ -170,6 +170,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         setNeedsDisplay()
     }
     override func draw(_ rect: CGRect) {
+        // Outside a window only an image that the app makes asks for this, so the content is made now
+        if shown == nil, window == nil { _ = host; layoutSubviews() }
         guard let tree = shown, let context = UIGraphicsGetCurrentContext() else { return }
         Shared.drawing(isDark: isDark).draw(tree, OpaquePointer(context._simLive))
     }
