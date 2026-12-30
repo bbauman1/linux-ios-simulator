@@ -20,12 +20,26 @@ public struct _TableColumn<RowValue: Identifiable> {
     associatedtype TableColumnBody: TableColumnContent = Never
     var tableColumnBody: TableColumnBody { get }
     var _columns: [_TableColumn<TableRowValue>] { get }
+    nonisolated static func _makeContent(content: _GraphValue<Self>, inputs: _TableColumnInputs) -> _TableColumnOutputs
+}
+/// SwiftUI's own names for a value inside a view. Packages that wrap the contents of a table pass them on.
+public struct _GraphValue<Value> {
+    nonisolated(unsafe) let value: Value
+    public subscript<Part>(path: KeyPath<Value, Part>) -> _GraphValue<Part> { .init(value: value[keyPath: path]) }
+}
+public struct _TableColumnInputs {}
+public struct _TableColumnOutputs { nonisolated(unsafe) let columns: @MainActor () -> Any }
+extension TableColumnContent {
+    nonisolated public static func _makeContent(content: _GraphValue<Self>, inputs: _TableColumnInputs) -> _TableColumnOutputs { .init(columns: { content.value._columns }) }
 }
 extension Never: TableColumnContent {
     public var tableColumnBody: Never { fatalError() }
     public var _columns: [_TableColumn<Never>] { [] }
 }
-extension TableColumnContent where TableColumnBody == Never { public var tableColumnBody: Never { fatalError() } }
+extension TableColumnContent where TableColumnBody == Never {
+    public var tableColumnBody: Never { fatalError() }
+    public var _columns: [_TableColumn<TableRowValue>] { Self._makeContent(content: .init(value: self), inputs: .init()).columns() as? [_TableColumn<TableRowValue>] ?? [] }
+}
 extension TableColumnContent where TableColumnBody.TableRowValue == TableRowValue { public var _columns: [_TableColumn<TableRowValue>] { tableColumnBody._columns } }
 
 public struct TableColumn<RowValue: Identifiable, Sort: SortComparator, Content: View, Label: View>: TableColumnContent {
@@ -156,7 +170,10 @@ extension Never: TableRowContent {
     public var tableRowBody: Never { fatalError() }
     public var _rows: [_TableRow<Never>] { [] }
 }
-extension TableRowContent where TableRowBody == Never { public var tableRowBody: Never { fatalError() } }
+extension TableRowContent where TableRowBody == Never {
+    public var tableRowBody: Never { fatalError() }
+    public var _rows: [_TableRow<TableRowValue>] { [] }
+}
 extension TableRowContent where TableRowBody.TableRowValue == TableRowValue { public var _rows: [_TableRow<TableRowValue>] { tableRowBody._rows } }
 public struct TableRow<Value: Identifiable>: TableRowContent {
     public typealias TableRowValue = Value

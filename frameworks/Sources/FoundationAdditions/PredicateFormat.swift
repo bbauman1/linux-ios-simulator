@@ -555,17 +555,16 @@ extension NSSortDescriptor {
   public var key: String? { objc_getAssociatedObject(self, Self.nameKey) as? String }
   public convenience init(key: String?, ascending: Bool, comparator: Comparator? = nil) {
     let path = key?.split(separator: ".").map(String.init) ?? []
-    self.init(keyPath: \_Sortable.self, ascending: ascending, comparator: { a, b in
-      let a = KeyValue.value((a as! _Sortable).value, path: path), b = KeyValue.value((b as! _Sortable).value, path: path)
+    self.init(keyPath: whole(Any.self), ascending: ascending, comparator: { a, b in
+      let a = KeyValue.value(a, path: path), b = KeyValue.value(b, path: path)
       return comparator?(a ?? NSNull(), b ?? NSNull()) ?? Operand.sortOrder(a, b)
     })
     objc_setAssociatedObject(self, Self.nameKey, key, .OBJC_ASSOCIATION_RETAIN)
   }
-  /// Compares any two objects. compare(_:to:) stops the program if the descriptor was made with a name.
-  public func _order(_ a: Any, _ b: Any) -> ComparisonResult { objc_getAssociatedObject(self, Self.nameKey) == nil ? compare(a, to: b) : compare(_Sortable(value: a), to: _Sortable(value: b)) }
+  public func _order(_ a: Any, _ b: Any) -> ComparisonResult { compare(a, to: b) }
 }
-/// Holds an object while a descriptor compares it.
-public struct _Sortable { let value: Any }
+/// A key path to the object itself. The one for `Any` takes every object.
+private func whole<T>(_ type: T.Type) -> KeyPath<T, T> { \T.self }
 
 // On Apple's systems every object can stand for %@. The object is kept, because nobody knows when the formatting is over.
 private func encoded(_ object: AnyObject) -> [Int] { [Int(bitPattern: Unmanaged.passRetained(object).toOpaque())] }

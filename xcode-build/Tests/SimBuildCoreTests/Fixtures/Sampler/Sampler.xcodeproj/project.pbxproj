@@ -173,7 +173,7 @@
 		A00000000000000000000035 = {isa = PBXBuildFile; fileRef = A00000000000000000000009; settings = {COMPILER_FLAGS = "-Wall -DKIT=1"; }; };
 
 		A00000000000000000000050 = {isa = XCLocalSwiftPackageReference; relativePath = Packages/Greeter; };
-		A00000000000000000000051 = {isa = XCSwiftPackageProductDependency; productName = Greeter; };
+		A00000000000000000000051 = {isa = XCSwiftPackageProductDependency; package = A00000000000000000000050; productName = Greeter; };
 
 		A00000000000000000000060 /* SamplerTests */ = {
 			isa = PBXNativeTarget;

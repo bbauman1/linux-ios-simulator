@@ -108,6 +108,14 @@ extension ColorScheme {
 extension UIUserInterfaceStyle {
     public init(_ scheme: ColorScheme?) { self = scheme.map { $0 == .dark ? .dark : .light } ?? .unspecified }
 }
+extension UIAccessibilityContrast {
+    public init(_ contrast: ColorSchemeContrast?) { self = contrast.map { $0 == .increased ? .high : .normal } ?? .unspecified }
+}
+extension ColorSchemeContrast {
+    public init?(_ contrast: UIAccessibilityContrast) {
+        switch contrast { case .normal: self = .standard; case .high: self = .increased; default: return nil }
+    }
+}
 private let categories: [(UIContentSizeCategory, DynamicTypeSize)] = [
     (.extraSmall, .xSmall), (.small, .small), (.medium, .medium), (.large, .large), (.extraLarge, .xLarge), (.extraExtraLarge, .xxLarge), (.extraExtraExtraLarge, .xxxLarge),
     (.accessibilityMedium, .accessibility1), (.accessibilityLarge, .accessibility2), (.accessibilityExtraLarge, .accessibility3),

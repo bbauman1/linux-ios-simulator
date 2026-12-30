@@ -4,6 +4,34 @@ public struct NavigationPath: Equatable {
     var values: [AnyHashable] = []
     public init() {}
     public init<S: Sequence>(_ elements: S) where S.Element: Hashable { values = elements.map { AnyHashable($0) } }
+    public init(_ codable: CodableRepresentation) { values = codable.values.map { $0 as! AnyHashable } }
+    /// The path as data, or `nil` if one of its values can't be encoded.
+    public var codable: CodableRepresentation? {
+        let encodable = values.compactMap { $0.base as? any Codable & Hashable }
+        return encodable.count == values.count ? CodableRepresentation(values: encodable) : nil
+    }
+    /// Pairs of a type's name and its value as JSON text, the last one first.
+    public struct CodableRepresentation: Codable, Equatable {
+        let values: [any Codable & Hashable]
+        init(values: [any Codable & Hashable]) { self.values = values }
+        public static func == (a: Self, b: Self) -> Bool { a.values.map { $0 as! AnyHashable } == b.values.map { $0 as! AnyHashable } }
+        public init(from decoder: any Decoder) throws {
+            var list = try decoder.unkeyedContainer(), found: [any Codable & Hashable] = []
+            while !list.isAtEnd {
+                let name = try list.decode(String.self), text = try list.decode(String.self)
+                guard let type = _typeByName(name) as? any (Codable & Hashable).Type else { throw DecodingError.dataCorruptedError(in: list, debugDescription: "\(name) is not a type of this app") }
+                found.insert(try JSONDecoder().decode(type, from: Data(text.utf8)), at: 0)
+            }
+            values = found
+        }
+        public func encode(to encoder: any Encoder) throws {
+            var list = encoder.unkeyedContainer()
+            for value in values.reversed() {
+                try list.encode(_mangledTypeName(type(of: value)) ?? String(reflecting: type(of: value)))
+                try list.encode(String(decoding: try JSONEncoder().encode(value), as: UTF8.self))
+            }
+        }
+    }
     public var count: Int { values.count }
     public var isEmpty: Bool { values.isEmpty }
     public mutating func append<V: Hashable>(_ value: V) { values.append(AnyHashable(value)) }
@@ -118,6 +146,9 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     enum Side { case leading, trailing, center, bottom, keyboard }
     let side: Side
     var isEmphasized = false
+    /// Goes behind the button with three dots.
+    var isSecondary = false
+    public static let secondaryAction = Self(side: .trailing, isSecondary: true), largeTitle = Self(side: .center)
     public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom)
