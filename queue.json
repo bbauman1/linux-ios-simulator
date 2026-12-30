@@ -27,6 +27,13 @@
    "sha": "c5a1223ce5fb12f83094d950357b1791aa59f6b4",
    "title": "Draw glass, blur and the rest of a page side by side",
    "since": 1798660815.1510737
+  },
+  {
+   "pr": 462,
+   "branch": "ipad/ios27",
+   "sha": "6bd635f93d3fc237c1974767759e3829f37a7474",
+   "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
+   "since": 1798660848.7818072
   }
  ],
  "refused": {
