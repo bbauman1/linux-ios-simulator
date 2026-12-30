@@ -51,6 +51,10 @@ def merge_part(base, ours, theirs):
 def main(base, ours, theirs):
     merged = subprocess.run(["git", "merge-file", "-p", "--zdiff3", ours, base, theirs], capture_output=True)
     if merged.returncode < 0 or merged.returncode > 127: return 1
+    # What looks like a conflict in a clean merge is an example in the document.
+    if merged.returncode == 0:
+        with open(ours, "wb") as file: file.write(merged.stdout)
+        return 0
     text = merged.stdout.decode("utf-8", "surrogateescape")
     solved, code = 0, re.compile(r"^\s*(?:```|~~~)", re.M)
     def solve(match):
