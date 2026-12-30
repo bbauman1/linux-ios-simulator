@@ -2768,6 +2768,7 @@ static void covered() {
         CHECK(other <= 500);
     }
     std::printf("covered: at most %d of %d values differ by more than 4\n", most, w * h * 4);
+}
 // Frames on memory that the caller gives, with rows that are longer than the picture and rubbish in it from before.
 static void own_memory() {
     const SrColor white = sr_rgba(1, 1, 1, 1);
