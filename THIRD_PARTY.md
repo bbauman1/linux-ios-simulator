@@ -33,6 +33,7 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 | [GNUstep Make](https://github.com/gnustep/tools-make) 2.9.3 | Builds GNUstep Base | GPL-3.0; a build tool, not part of the result |
 | [swift-corelibs-libdispatch](https://github.com/swiftlang/swift-corelibs-libdispatch) | Queues under GNUstep | Apache 2.0 with Runtime Library Exception |
 | [swift-crypto](https://github.com/apple/swift-crypto) 5.4.0, with BoringSSL and XKCP inside | CryptoKit, CommonCrypto, Security | Apache 2.0; its LICENSE and NOTICE list the parts |
+| [Box2D](https://github.com/erincatto/box2d) 3.1.1 | SpriteKit's physics | MIT |
 | [swift-argument-parser](https://github.com/apple/swift-argument-parser) | `simbuild`'s command line | Apache 2.0 with Runtime Library Exception |
 | [Noto Sans CJK](https://github.com/notofonts/noto-cjk) | Chinese, Japanese and Korean text | SIL Open Font License 1.1 |
 | The viewer's npm packages, listed in `viewer/package-lock.json` | Viewer and agent API | MIT, ISC, BSD and Apache 2.0 |
@@ -60,6 +61,7 @@ A package with built files has to carry the license texts. [`licenses/`](license
 | Noto Sans CJK font | `noto-cjk-OFL-1.1.txt` |
 | `libobjc`, `libgnustep-base`, `libdispatch` | `libobjc2.txt`, `gnustep-base-LGPL-2.1.txt`, `libdispatch-and-swift-argument-parser.txt` |
 | CryptoKit, CommonCrypto, Security | `swift-crypto.txt`, `swift-crypto-NOTICE.txt`, `boringssl.txt`, `xkcp.txt` |
+| SpriteKit (Box2D is built in) | `box2d.txt` |
 | Swift's compiler and libraries | `swift-toolchain.txt`, `llvm.txt`, `swift-foundation-icu.txt`, `icu.txt` |
 | `simbuild` | `libdispatch-and-swift-argument-parser.txt` |
 
