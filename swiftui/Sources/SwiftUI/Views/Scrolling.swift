@@ -351,6 +351,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.hidesScrollBackground) private var isBare
     @Environment(\.listStyle) private var style
     @Environment(\.titleCollapse) private var title
+    @Environment(\.hasSmallTitles) private var hasSmallTitles
     @Environment(\.usesGlass) private var usesGlass
     public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(single: $0) }) }
     public init(selection: Binding<Set<SelectionValue>>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(set: $0) }) }
@@ -372,7 +373,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     public var body: some View {
         let selection = selection, isEditing = editMode?.wrappedValue.isEditing == true
         let isPlain = style == .plain, isInset = style != .plain && style != .grouped
-        let top: CGFloat = isPlain || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
+        let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass ? 16 : 20
             VStack(alignment: .leading, spacing: 0) {
