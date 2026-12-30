@@ -45,7 +45,7 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
     let anchored = HKAnchoredObjectQuery(type: steps, predicate: nil, anchor: nil, limit: HKObjectQueryNoLimit) { _, new, gone, _, _ in seen.add { $0.counts.append(new?.count ?? -1); $0.gone += gone?.count ?? 0 } }
     anchored.updateHandler = { _, new, gone, _, _ in seen.add { $0.counts.append(new?.count ?? -1); $0.gone += gone?.count ?? 0 } }; store.execute(anchored); await wait { seen.lock.withLock { seen.counts.count == 1 } }
     let morning = walk(0, 9, 1000); try await store.save([morning, walk(0, 15, 500)]); try await store.save([walk(1, 10, 700), walk(3, 23.5, 600, 1)])
-    await wait { seen.lock.withLock { seen.counts.reduce(0, +) == 4 } }; same(seen.lock.withLock { seen.counts.reduce(0, +) }, 4, "all arrive once"); check(seen.lock.withLock { seen.calls >= 3 }, "told each time")
+    await wait { seen.lock.withLock { seen.counts.reduce(0, +) == 4 } }; same(seen.lock.withLock { seen.counts.reduce(0, +) }, 4, "all arrive once"); await wait { seen.lock.withLock { seen.calls >= 3 } }; check(seen.lock.withLock { seen.calls >= 3 }, "told each time")
 
     // Queries
     func find(_ predicate: NSPredicate?, _ limit: Int? = nil, _ order: SortOrder = .forward) async throws -> [Double] {
@@ -76,7 +76,7 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
     same(try await find(HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier)), [20], "newest version")
     try await store.delete(morning); await wait { seen.lock.withLock { seen.gone == 2 } }; same(seen.lock.withLock { seen.gone }, 2, "deletions arrive"); await fails(.errorInvalidArgument, "gone already") { try await store.delete(morning) }
     same(try await store.deleteObjects(of: steps, predicate: HKQuery.predicateForSamples(withStart: at(3, 0), end: nil)), 2, "by predicate"); same(try await find(nil), [500, 700], "left")
-    store.stop(observer); store.stop(anchored); let calls = seen.lock.withLock { seen.calls }
+    store.stop(observer); store.stop(anchored); try await Task.sleep(for: .milliseconds(50)); let calls = seen.lock.withLock { seen.calls }
     let start = try await HKAnchoredObjectQueryDescriptor(predicates: [.quantitySample(type: steps)], anchor: nil).result(for: store); same(start.addedSamples.count, 2, "from the start")
     try await store.save(walk(6, 1, 1)); let next = try await HKAnchoredObjectQueryDescriptor(predicates: [.quantitySample(type: steps)], anchor: start.newAnchor).result(for: store); same(next.addedSamples.count, 1, "since then")
     let anchor = try NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: NSKeyedArchiver.archivedData(withRootObject: next.newAnchor, requiringSecureCoding: true)); same(anchor, next.newAnchor, "a kept anchor")

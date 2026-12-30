@@ -34,9 +34,9 @@ open class HKQuery: NSObject, @unchecked Sendable {
   func start() {
     let database = Database.shared
     database.queue.async { [self] in
+      // Watching starts first, so that no change falls between the two. Updates wait in this queue for the first answer.
+      if let update { database.lock.withLock { database.watchers[ObjectIdentifier(self)] = (self, Set(types), update) } }
       first()
-      guard let update else { return }
-      database.lock.withLock { database.watchers[ObjectIdentifier(self)] = (self, Set(types), update) }
     }
   }
   func found() throws -> [HKSample] { try types.flatMap { try Database.shared.find($0, predicate) } }
