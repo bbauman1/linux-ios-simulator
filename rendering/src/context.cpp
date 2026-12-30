@@ -5,7 +5,6 @@
 #include "glass.h"
 
 #include "include/utils/SkNWayCanvas.h"
-#include "include/utils/SkPaintFilterCanvas.h"
 #include "include/core/SkBBHFactory.h"
 #include "include/core/SkBitmap.h"
 #include "include/core/SkDrawable.h"
@@ -757,12 +756,25 @@ private:
     void onDrawEdgeAAImageSet2(const ImageSetEntry[], int, const SkPoint[], const SkMatrix[], const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { count_ += kMany; }
     int count_ = 0;
 };
-class Fainter final : public SkPaintFilterCanvas {
+// Plays what OneDrawing found. SkPaintFilterCanvas is as large as the canvas it draws to and begins at 0, 0. Recordings can lie
+// anywhere, and everything in them that is outside of that would be missing.
+class Fainter final : public SkNWayCanvas {
 public:
-    Fainter(SkCanvas *c, float alpha) : SkPaintFilterCanvas(c), alpha_(alpha) {}
+    static constexpr int kSize = 1 << 16;
+    static bool reaches(const SkRect &r) { return SkRect::MakeWH(kSize, kSize).contains(r); }
+    Fainter(SkCanvas *c, float alpha) : SkNWayCanvas(kSize, kSize), alpha_(alpha) { addCanvas(c); }
 
 private:
-    bool onFilter(SkPaint &p) const override { p.setAlphaf(p.getAlphaf() * alpha_); return true; }
+    using Base = SkNWayCanvas;
+    SkPaint faint(SkPaint p) const { p.setAlphaf(p.getAlphaf() * alpha_); return p; }
+    void onDrawPaint(const SkPaint &p) override { Base::onDrawPaint(faint(p)); }
+    void onDrawRect(const SkRect &r, const SkPaint &p) override { Base::onDrawRect(r, faint(p)); }
+    void onDrawOval(const SkRect &r, const SkPaint &p) override { Base::onDrawOval(r, faint(p)); }
+    void onDrawRRect(const SkRRect &r, const SkPaint &p) override { Base::onDrawRRect(r, faint(p)); }
+    void onDrawDRRect(const SkRRect &a, const SkRRect &b, const SkPaint &p) override { Base::onDrawDRRect(a, b, faint(p)); }
+    void onDrawPath(const SkPath &path, const SkPaint &p) override { Base::onDrawPath(path, faint(p)); }
+    void onDrawImage2(const SkImage *i, SkScalar x, SkScalar y, const SkSamplingOptions &s, const SkPaint *p) override { const SkPaint f = faint(p ? *p : SkPaint()); Base::onDrawImage2(i, x, y, s, &f); }
+    void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &to, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override { const SkPaint f = faint(p ? *p : SkPaint()); Base::onDrawImageRect2(i, from, to, s, &f, c); }
     float alpha_;
 };
 bool only_alpha(const SkPaint &p) { return p.isSrcOver() && !p.getImageFilter() && !p.getColorFilter() && !p.getShader() && !p.getMaskFilter(); }
@@ -900,7 +912,7 @@ struct SrContext : SrObject {
         if (g.shader && !box.isEmpty()) shader_filter_add(g.shader, inverse->mapRect(box));
         box.join(g.least);
         if (box.isEmpty()) return;
-        if (picture && picture->approximateOpCount() <= 12 && only_alpha(g.paint) && OneDrawing::in(picture.get())) {
+        if (picture && picture->approximateOpCount() <= 12 && only_alpha(g.paint) && Fainter::reaches(box) && OneDrawing::in(picture.get())) {
             canvas->save();
             canvas->setMatrix(SkM44());
             Fainter fainter(canvas, g.paint.getAlphaf());
