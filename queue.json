@@ -99,6 +99,14 @@
    "title": "SwiftUI: long lists that scroll by themselves show their rows, and red badges",
    "body": "SwiftUI: small faults found by timing pages and by new captures from Apple's simulator.\n\n- `scrollTo` and scroll positions with an animation: over more than a page, a lazy stack or list showed an empty page while it moved, because only the start and the end were laid out. Now rows go by.\n- `badgeProminence(.increased)` shows a red badge in list rows. Numbers in badges are grouped (1,234), and a badge on a `NavigationLink` itself is after the arrow. Measured on iOS 18.0 and 27.2; the test page matches to within 0.7% of the pixels.\n- The first screen of a navigation stack without a title, buttons or search has no bar, so its content starts below the status bar.\n- Views no longer look for an animation in every update, only when their value changed.",
    "since": 1798666719.6789458
+  },
+  {
+   "pr": 1000029,
+   "branch": "ipad/resize-fixes",
+   "sha": "141ae23198e15f1399e1ab194ae5b67bb2892b72",
+   "title": "iPad: test apps match Apple's on iOS 18, and SwiftUI in UIKit apps gets the iPad layout",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nTwenty iPhone test apps now have a short tour for the iPad (`flow-ipad.json`, `capture.py --ipad`, `./tapsim test --ipad 18` or `27`), with Apple's pictures from iOS 18.0 and 27.2, and six pages in a narrower window. Resizing windows, comparing with those pictures and running Apple's Food Truck sample showed these faults:\n\n**SwiftUI**\n- Apps that also use UIKit had the iPhone layout on an iPad: they didn't know their size class.\n- `NavigationView` has columns in a wide window, unless its style is `.stack`.\n- An active search field in a row of its own has the page's margins.\n\n**UIKit**\n- Under tabs at the top, a title that repeats its tab is left out, and any other gets a row of its own.\n- Collection views kept their items' old widths when their frame changed.\n- An active search field in the title bar grows and hides the large title. The buttons go back to the end of the bar when it leaves.\n- Badges that change show on the tabs at the top, and setting `preferredDisplayMode` no longer loses the old mode.\n\n**Both**\n- A popover whose button has no room beside it opens above, then below.\n- Calendars get no wider than 391 points, and stay in the middle.\n- Date buttons grow with the accessibility text sizes.\n- Behind a held view with a context menu the page only gets darker on iOS 18, without a blur.\n- The three dots in the status bar are only there for apps that support all four orientations.\n\nThe checks of an iPad's windows now run with the other UIKit tests, in both looks.\n\n**Checked**: on iOS 18.0 all shots of the tour are within 2.3% of Apple's pixels (13 were further off before, some with other content). The iOS 27.2 pictures are only added here; what they show comes next. UIKit's iPhone screens are as far from Apple's as before. 483 SwiftUI tests and 2,425 UIKit checks pass.",
+   "since": 1798666878.0737815
   }
  ],
  "refused": {
@@ -109,8 +117,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798666878.1831145,
-  "beat": 1798666878.1831145
+  "since": 1798666883.2638605,
+  "beat": 1798666883.2638605
  },
  "limit": 8,
  "runs": [
@@ -400,7 +408,7 @@
   1000014,
   1000019
  ],
- "last": 1000028,
+ "last": 1000029,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
