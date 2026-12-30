@@ -22,9 +22,7 @@
    "since": 1798628670.6364295
   }
  ],
- "refused": {
-  "366": "setup or the test apps fail on your branch together with main at e51b016. If main alone fails too, tell the thread that owns the part. The end of the output:\nCould not build swift. The end of /tmp/ln/.sim/merge/.sim/logs/swift.log:\nTraceback (most recent call last):\n  File \"/tmp/ln/.sim/merge/scripts/fetch-swift.py\", line 56, in <module>\n    subprocess.run([\"tar\", \"-xzf\", file.name, \"-C\", partial, \"--no-same-owner\", \"usr\"], check=True)\n    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '['tar', '-xzf', '/tmp/ln/.sim/merge/.sim/tmp9b8ok_3y', '-C', PosixPath('/tmp/ln/.sim/merge/.sim/tmpzvvbv_l5'), '--no-same-owner', 'usr']' returned non-zero exit status 2."
- },
+ "refused": {},
  "test": null,
  "limit": null
 }
