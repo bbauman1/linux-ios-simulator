@@ -19,6 +19,8 @@ cat > "$sim/toolchain.json" <<JSON
   "headerSearchPaths": ["$headers", "$sim/modules/uikit"],
   "linuxPackages": ["opencombine", "swift-log", "swift-numerics", "xctest-dynamic-overlay", "zipfoundation"],
   "pluralStrings": false,
+  "objcToolchain": "$sim/objc/toolchain.json",
+  "fetchObjcToolchain": ["$(dirname "$sim")/scripts/get-objc-compiler.sh", "$sim"],
   "runtimeLibraryPaths": ["$sim/foundation", "$sim/render/lib", "$sim/symbols/lib", "$sim/swift/usr/lib/swift/linux", "$sim/gnustep/lib"],
   "modulePathsWhenImported": {
     "Darwin": ["$sim/modules/uikit/darwin/include"], "MachO": ["$sim/modules/uikit/darwin/include"],

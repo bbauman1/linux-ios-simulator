@@ -1,0 +1,92 @@
+# Builds the Swift compiler that knows Objective-C from source and publishes it once, under the tag that is asked for.
+# scripts/get-objc-compiler.sh downloads it from there. This takes hours, so it runs only by hand or when its marker file changes.
+name: Compiler
+on:
+  workflow_dispatch:
+    inputs: { tag: { description: 'Tag of the new release, such as compiler-1', required: true } }
+  push: { branches: [main], paths: [compiler/RELEASE] }
+concurrency: { group: compiler }
+permissions: { contents: write, actions: read }
+env: { CCACHE_MAXSIZE: 6G, JOBS: 4 }
+jobs:
+  # One job may take six hours and Swift can need more, so the second one goes on with what the first one compiled.
+  first:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    # A failed run would send an email each time. Nothing is published then.
+    continue-on-error: true
+    outputs: { done: '${{ steps.swift.outputs.done }}' }
+    steps: &build
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/test-apps
+      - name: Make room
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache /usr/share/swift /usr/local/.ghcup
+          disk=$(df --output=avail,target / /mnt | sort -n | tail -1 | awk '{ print $2 }'); big=${disk%/}/build
+          sudo mkdir -p "$big"; sudo chown "$USER" "$big"; mkdir -p "$big/ccache"; df -h / /mnt
+          printf '%s\n' "BIG=$big" "WORK=$big/work" "CCACHE_DIR=$big/ccache" >> "$GITHUB_ENV"
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ccache patchelf autoconf automake bison build-essential clang cmake flex git icu-devtools libavahi-client-dev libcurl4-openssl-dev \
+            libedit-dev libffi-dev libgmp-dev libgnutls28-dev libicu-dev libncurses-dev libsqlite3-dev libssl-dev libtool libxml2-dev libxslt1-dev lld ninja-build \
+            pkg-config python3 python3-packaging python3-six rsync tzdata uuid-dev zlib1g-dev
+      # compiler/RELEASE may name an earlier run after the tag. What that one compiled is used again.
+      - run: echo "FROM=${{ github.job == 'first' && '$(cut -s -d" " -f2 compiler/RELEASE)' || github.run_id }}" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        if: env.FROM
+        continue-on-error: true
+        with: { name: ccache, path: '${{ env.BIG }}', run-id: '${{ env.FROM }}', github-token: '${{ github.token }}' }
+      - name: Unpack what was compiled before
+        run: '[ ! -f "$BIG/ccache.tar" ] || { tar -C "$BIG" -xf "$BIG/ccache.tar"; rm "$BIG/ccache.tar"; }'
+      - run: compiler/build-from-source.sh "$WORK" sources
+      - run: compiler/build-from-source.sh "$WORK" gnustep
+      - name: Swift
+        id: swift
+        run: |
+          TIME_LIMIT=${{ github.job == 'first' && '265m' || '320m' }} compiler/build-from-source.sh "$WORK" swift > "$BIG/swift.log" 2>&1 && status=0 || status=$?
+          tail -40 "$BIG/swift.log"; ccache -s; df -h / /mnt
+          [ $status != 0 ] || echo done=1 >> "$GITHUB_OUTPUT"
+          [ $status = 0 ] || [ $status = 75 ]
+      - name: Package
+        if: steps.swift.outputs.done
+        run: compiler/build-from-source.sh "$WORK" package
+      - uses: actions/upload-artifact@v4
+        if: steps.swift.outputs.done
+        with: { name: package, path: '${{ env.WORK }}/dist', retention-days: 7, compression-level: 0 }
+      - name: Keep what was compiled
+        if: ${{ !cancelled() }}
+        run: tar -C "$BIG" -cf "$BIG/ccache.tar" ccache
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: ccache, path: '${{ env.BIG }}/ccache.tar', retention-days: 30, overwrite: true, compression-level: 0 }
+  second:
+    needs: first
+    if: ${{ !needs.first.outputs.done }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 358
+    continue-on-error: true
+    steps: *build
+  publish:
+    needs: [first, second]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: compiler }
+      - uses: actions/download-artifact@v4
+        with: { name: package, path: dist }
+      - name: Publish
+        env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ inputs.tag }}' }
+        run: |
+          tag=${TAG:-$(cut -d' ' -f1 compiler/RELEASE)}
+          [[ $tag =~ ^compiler-[0-9]+$ ]]
+          # GNUstep Base is LGPL, so its source goes next to the package. Our changes are in compiler/patches.
+          curl -fsSL --retry 3 https://github.com/OpenSwiftProject/libs-base/archive/refs/tags/base-1_31_1.tar.gz -o dist/gnustep-base-1.31.1-source.tar.gz
+          tar -C compiler -czf dist/changes.tar.gz patches
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest=false --title "Swift compiler with Objective-C, $tag" \
+            --notes "Built from ${GITHUB_SHA::7} by compiler.yml. tapsim downloads it by itself when an app contains Objective-C."
