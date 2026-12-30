@@ -84,6 +84,9 @@ In dark mode `thick` and `ultraThick` are the same on every page.
 
 ## Text
 
+`shader-probe` is one screen with SwiftUI's shader effects on text and shapes, for iOS 18.0. The last text names a shader that
+does not exist, on purpose.
+
 `text-probe` shows right-to-left text, Chinese, Japanese, Korean, emoji, other scripts and paragraph styles on iOS 18.0.
 `scripts/capture_text.sh` writes these to `text-probe/reference/iphone16-ios18.0/`:
 
