@@ -41,6 +41,9 @@ import SwiftData
         same(try context.fetch(FetchDescriptor<Fruit>(sortBy: [sort])).map(\.name), ["item 1", "item 9", "item 10"], "a query sorted as people do")
 
         let event = CHHapticEvent(audioResourceID: 1, parameters: [], relativeTime: 0, duration: 1); same(event.type, .audioCustom, "a sound in a pattern")
+        let ahap = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).ahap"); defer { try? FileManager.default.removeItem(at: ahap) }
+        try Data(#"{"Version": 1, "Pattern": [{"Event": {"Time": 0, "EventType": "HapticTransient"}}, {"Event": {"Time": 0.5, "EventType": "HapticContinuous", "EventDuration": 0.25}}]}"#.utf8).write(to: ahap)
+        same(try CHHapticPattern(contentsOf: ahap).duration, 0.75, "a haptic pattern from a file")
         same(NSSwapHostIntToLittle(5), 5, "byte order"); same(NSSwapHostIntToBig(1), 0x01000000, "byte order")
         let problem = NSException(name: .init("Trouble"), reason: "none", userInfo: ["a": 1]); same(problem.reason, "none", "an exception"); same(problem.name.rawValue, "Trouble", "its name")
         finish("Older names")
