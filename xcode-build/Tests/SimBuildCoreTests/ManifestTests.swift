@@ -84,3 +84,15 @@ import Testing
         #expect(ToolSteps.rewriteSubmoduleImports("import UIKit\n") == nil)
     }
 }
+
+@Suite struct WalkTests {
+    /// A folder with another package in it is left out, but a source file may be called Package.swift too.
+    @Test func onlyManifestsMarkPackages() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("walk-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("struct Package {}\n", to: folder + "/Shop/Package.swift")
+        try Files.writeIfChanged("// swift-tools-version: 6.0\nimport PackageDescription\n", to: folder + "/Vendored/Package.swift")
+        try Files.writeIfChanged("let a = 1\n", to: folder + "/Vendored/Sources/A.swift")
+        #expect(Files.walk(folder) == ["Shop/Package.swift"])
+    }
+}
