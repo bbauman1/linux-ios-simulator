@@ -40,6 +40,7 @@ public enum Workspace {
     }
 
     public static func load(_ rawPath: String, options: LoadOptions) throws -> BuildGraph {
+        try XcodeGen.generateIfNeeded(for: rawPath, toolchain: options.toolchain)
         let path = try find(rawPath)
         let graph = BuildGraph(diagnostics: Diagnostics())
         let projects = XcodeProjectLoader(graph: graph, options: options)
@@ -76,6 +77,7 @@ public enum Workspace {
                     }
                     for id in ids where graph.targets[id] != nil { target.addDependency(id, link: true) }
                 }
+                for plugin in target.pluginProducts { packages.connectPlugin(target, named: plugin.product, package: plugin.package) }
             }
         }
         CocoaPods.adapt(graph)

@@ -181,7 +181,6 @@ extension _CGDataProviderMaking where Self: CGDataProvider {
 // MARK: Drawing
 
 extension CGContext {
-  public func flush() {}
   public func saveGState() { CGContextSaveGState(self) }
   public func restoreGState() { CGContextRestoreGState(self) }
   public var ctm: CGAffineTransform { CGContextGetCTM(self) }

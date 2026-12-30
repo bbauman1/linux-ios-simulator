@@ -187,6 +187,8 @@ public struct Text: View, Equatable, Sendable {
         text.minimumLines = env.minimumLines
         return text
     }
+    /// The words alone. Libraries that turn a Text back into a string call it, although Apple doesn't document it.
+    public func _resolveText(in environment: EnvironmentValues) -> String { resolve(in: environment).runs.map(\.string).joined() }
 }
 private struct TextModifiersKey: EnvironmentKey { static var defaultValue: [Text.Modifier] { [] } }
 extension EnvironmentValues { var textModifiers: [Text.Modifier] { get { self[TextModifiersKey.self] } set { self[TextModifiersKey.self] = newValue } } }
