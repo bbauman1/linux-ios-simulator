@@ -15,11 +15,8 @@ extension NSPersistentContainer {
   public func loadPersistentStores() async throws -> NSPersistentStoreDescription { try await withCheckedThrowingContinuation { (done: CheckedContinuation<NSPersistentStoreDescription, any Error>) in loadPersistentStores(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 extension NSManagedObjectModel {
-  public convenience init?(byMerging: [NSManagedObjectModel], forStoreMetadata: [String : Any]) { self.init() }
   public convenience init?(byMergingModels: [NSManagedObjectModel]? = nil) { self.init() }
-  public convenience init?(byMergingModels: [NSManagedObjectModel], forStoreMetadata: [String : Any]) { self.init() }
   public convenience init?(contentsOfURL: URL) { self.init() }
-  public static func mergedModel(from: [Bundle]? = nil, forStoreMetadata: [String : Any]) -> NSManagedObjectModel? { _idle(); return nil }
 }
 extension NSPropertyDescription {
   public func setValidationPredicates(_ a: [NSPredicate]?, withValidationWarnings: [String]? = nil) { _idle() }
@@ -320,105 +317,16 @@ extension NSMergePolicy {
 open class NSQueryGenerationToken: NSObject, @unchecked Sendable {
   public static let current: NSQueryGenerationToken = NSQueryGenerationToken()
 }
-open class NSStagedMigrationManager: NSObject, @unchecked Sendable {
-  open var container: NSPersistentContainer? = nil
-  open var stages: [NSMigrationStage] = []
-  public convenience init(_ a: [NSMigrationStage]) { self.init() }
-}
-open class NSLightweightMigrationStage: NSObject, @unchecked Sendable {
-  open var versionChecksums: [String] = []
-  public convenience init(_ a: [String]) { self.init() }
-}
-open class NSCustomMigrationStage: NSObject, @unchecked Sendable {
-  private var _currentModel: NSManagedObjectModelReference?; open var currentModel: NSManagedObjectModelReference { get { if let it = _currentModel { return it }; let it: NSManagedObjectModelReference = NSManagedObjectModelReference(); _currentModel = it; return it } set { _currentModel = newValue } }
-  private var _nextModel: NSManagedObjectModelReference?; open var nextModel: NSManagedObjectModelReference { get { if let it = _nextModel { return it }; let it: NSManagedObjectModelReference = NSManagedObjectModelReference(); _nextModel = it; return it } set { _nextModel = newValue } }
-  open var willMigrateHandler: ((NSStagedMigrationManager, NSCustomMigrationStage) throws -> Void)? = nil
-  open var didMigrateHandler: ((NSStagedMigrationManager, NSCustomMigrationStage) throws -> Void)? = nil
-  public convenience init(migratingFrom: NSManagedObjectModelReference, to: NSManagedObjectModelReference) { self.init() }
-}
-open class NSManagedObjectModelReference: NSObject, @unchecked Sendable {
-  private var _resolvedModel: NSManagedObjectModel?; open var resolvedModel: NSManagedObjectModel { get { if let it = _resolvedModel { return it }; let it: NSManagedObjectModel = NSManagedObjectModel(); _resolvedModel = it; return it } set { _resolvedModel = newValue } }
-  open var versionChecksum: String = ""
-  public convenience init(model: NSManagedObjectModel, versionChecksum: String) { self.init(); self.versionChecksum = versionChecksum }
-  public convenience init(fileURL: URL, versionChecksum: String) { self.init(); self.versionChecksum = versionChecksum }
-  public convenience init(name: String, in b: Bundle? = nil, versionChecksum: String) { self.init(); self.versionChecksum = versionChecksum }
-  public convenience init(entityVersionHashes: [AnyHashable : Any], in b: Bundle? = nil, versionChecksum: String) { self.init(); self.versionChecksum = versionChecksum }
-  public convenience init(entityVersionHashes: [AnyHashable : Any], inBundle: Bundle? = nil, versionChecksum: String) { self.init(); self.versionChecksum = versionChecksum }
-  public convenience init(name: String, inBundle: Bundle? = nil, versionChecksum: String) { self.init(); self.versionChecksum = versionChecksum }
-}
-open class NSMigrationStage: NSObject, @unchecked Sendable {
-  open var label: String! = nil
-}
-open class NSMigrationManager: NSObject, @unchecked Sendable {
-  private var _destinationModel: NSManagedObjectModel?; open var destinationModel: NSManagedObjectModel { get { if let it = _destinationModel { return it }; let it: NSManagedObjectModel = NSManagedObjectModel(); _destinationModel = it; return it } set { _destinationModel = newValue } }
-  private var _mappingModel: NSMappingModel?; open var mappingModel: NSMappingModel { get { if let it = _mappingModel { return it }; let it: NSMappingModel = NSMappingModel(); _mappingModel = it; return it } set { _mappingModel = newValue } }
-  private var _sourceModel: NSManagedObjectModel?; open var sourceModel: NSManagedObjectModel { get { if let it = _sourceModel { return it }; let it: NSManagedObjectModel = NSManagedObjectModel(); _sourceModel = it; return it } set { _sourceModel = newValue } }
-  open var userInfo: [AnyHashable : Any]? = nil
-  open var usesStoreSpecificMigrationManager: Bool = false
-  open var migrationProgress: Float = 0
-  private var _currentEntityMapping: NSEntityMapping?; open var currentEntityMapping: NSEntityMapping { get { if let it = _currentEntityMapping { return it }; let it: NSEntityMapping = NSEntityMapping(); _currentEntityMapping = it; return it } set { _currentEntityMapping = newValue } }
-  public convenience init(sourceModel: NSManagedObjectModel, destinationModel: NSManagedObjectModel) { self.init(); self.sourceModel = sourceModel; self.destinationModel = destinationModel }
-  open func destinationEntity(for a: NSEntityMapping) -> NSEntityDescription? { _idle(); return nil }
-  open func sourceEntity(for a: NSEntityMapping) -> NSEntityDescription? { _idle(); return nil }
-  open func associate(sourceInstance: NSManagedObject, withDestinationInstance: NSManagedObject, for c: NSEntityMapping) { _idle() }
-  open func destinationInstances(forEntityMappingName: String, sourceInstances: [NSManagedObject]? = nil) -> [NSManagedObject] { _idle(); return [] }
-  open func sourceInstances(forEntityMappingName: String, destinationInstances: [NSManagedObject]? = nil) -> [NSManagedObject] { _idle(); return [] }
-  open func migrateStore(from: URL, sourceType: String, options: [AnyHashable : Any]? = nil, with: NSMappingModel? = nil, toDestinationURL: URL, destinationType: String, destinationOptions: [AnyHashable : Any]? = nil) throws { throw _unavailable() }
-  open func cancelMigrationWithError(_ a: any Error) { _idle() }
-  open func reset() { _idle() }
-}
-open class NSMappingModel: NSObject, @unchecked Sendable {
-  open var entityMappings: [NSEntityMapping]! = nil
-  open var entityMappingsByName: [String : NSEntityMapping] = [:]
-  public convenience init?(from: [Bundle]? = nil, forSourceModel: NSManagedObjectModel? = nil, destinationModel: NSManagedObjectModel? = nil) { self.init() }
-  public convenience init?(contentsOf: URL? = nil) { self.init() }
-  public convenience init?(contentsOfURL: URL? = nil) { self.init() }
-  public convenience init?(fromBundles: [Bundle]? = nil, forSourceModel: NSManagedObjectModel? = nil, destinationModel: NSManagedObjectModel? = nil) { self.init() }
-  public static func inferredMappingModel(forSourceModel: NSManagedObjectModel, destinationModel: NSManagedObjectModel) throws -> NSMappingModel { throw _unavailable() }
-}
-open class NSEntityMapping: NSObject, @unchecked Sendable {
-  open var sourceEntityName: String? = nil
-  open var sourceEntityVersionHash: Data? = nil
-  open var destinationEntityName: String? = nil
-  open var destinationEntityVersionHash: Data? = nil
-  open var name: String! = nil
-  open var mappingType: NSEntityMappingType = .undefinedEntityMappingType
-  open var entityMigrationPolicyClassName: String? = nil
-  open var attributeMappings: [NSPropertyMapping]? = nil
-  open var relationshipMappings: [NSPropertyMapping]? = nil
-  open var userInfo: [AnyHashable : Any]? = nil
-}
-open class NSEntityMigrationPolicy: NSObject, @unchecked Sendable {
-  open func begin(_ a: NSEntityMapping, with: NSMigrationManager) throws { throw _unavailable() }
-  open func createDestinationInstances(forSource: NSManagedObject, in b: NSEntityMapping, manager: NSMigrationManager) throws { throw _unavailable() }
-  open func endInstanceCreation(forMapping: NSEntityMapping, manager: NSMigrationManager) throws { throw _unavailable() }
-  open func createRelationships(forDestination: NSManagedObject, in b: NSEntityMapping, manager: NSMigrationManager) throws { throw _unavailable() }
-  open func endRelationshipCreation(forMapping: NSEntityMapping, manager: NSMigrationManager) throws { throw _unavailable() }
-  open func performCustomValidation(forMapping: NSEntityMapping, manager: NSMigrationManager) throws { throw _unavailable() }
-  open func end(_ a: NSEntityMapping, manager: NSMigrationManager) throws { throw _unavailable() }
-}
-public enum NSEntityMappingType: UInt, Sendable {
-  case undefinedEntityMappingType
-  case customEntityMappingType
-  case addEntityMappingType
-  case removeEntityMappingType
-  case copyEntityMappingType
-  case transformEntityMappingType
-}
-open class NSPropertyMapping: NSObject, @unchecked Sendable {
-  open var name: String? = nil
-  open var userInfo: [AnyHashable : Any]? = nil
-}
 public let NSManagedObjectContextQueryGenerationKey: String = "NSManagedObjectContextQueryGenerationKey"
-public let NSEntityMigrationPolicyError: Int = 0
-public let NSManagedObjectModelReferenceNotFoundError: Int = 0
-public let NSMigrationCancelledError: Int = 0
-public let NSMigrationConstraintViolationError: Int = 0
-public let NSMigrationManagerDestinationStoreError: Int = 0
-public let NSMigrationManagerSourceStoreError: Int = 0
-public let NSPersistentHistoryTokenExpiredError: Int = 0
-public let NSStagedMigrationBackwardMigrationError: Int = 0
-public let NSStagedMigrationFrameworkVersionMismatchError: Int = 0
+public let NSEntityMigrationPolicyError: Int = 134170
+public let NSManagedObjectModelReferenceNotFoundError: Int = 134504
+public let NSMigrationCancelledError: Int = 134120
+public let NSMigrationConstraintViolationError: Int = 134111
+public let NSMigrationManagerDestinationStoreError: Int = 134160
+public let NSMigrationManagerSourceStoreError: Int = 134150
+public let NSPersistentHistoryTokenExpiredError: Int = 134301
+public let NSStagedMigrationBackwardMigrationError: Int = 134506
+public let NSStagedMigrationFrameworkVersionMismatchError: Int = 134505
 public let NSValidateXMLStoreOption: String = "NSValidateXMLStoreOption"
 public let NSExternalRecordsDirectoryOption: String = "NSExternalRecordsDirectoryOption"
 public let NSExternalRecordExtensionOption: String = "NSExternalRecordExtensionOption"

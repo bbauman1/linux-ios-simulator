@@ -170,6 +170,8 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
   open var configurations: [String] { configured.keys.sorted() }
   private var configured: [String: [String]] = [:], templates: [String: NSFetchRequest<any NSFetchRequestResult>] = [:]
   open var localizationDictionary: [String: String]?
+  /// The name of the version that this was read from
+  var fileName: String?
   /// The models that a coordinator uses, for `Book.entity()`.
   struct Weak { weak var model: NSManagedObjectModel? }
   nonisolated(unsafe) static var used: [Weak] = []
@@ -189,13 +191,14 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
     guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
       FileHandle.standardError.write(Data("CoreData: \(file.path) is not a model that this simulator's build made\n".utf8)); return nil
     }
-    read(json)
+    read(json); fileName = file.deletingPathExtension().lastPathComponent
   }
   public convenience init?(byMerging models: [NSManagedObjectModel]?) {
     guard let models, !models.isEmpty else { return nil }
     self.init()
     entities = models.flatMap { ($0.copy() as! NSManagedObjectModel).entities }
     for model in models { configured.merge(model.configured) { $0 + $1 }; templates.merge(model.templates) { $1 }; versionIdentifiers.formUnion(model.versionIdentifiers) }
+    if models.count == 1 { fileName = models[0].fileName }
   }
   open class func mergedModel(from bundles: [Bundle]?) -> NSManagedObjectModel? {
     var urls: [URL] = []
@@ -203,7 +206,7 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
     return NSManagedObjectModel(byMerging: urls.compactMap(NSManagedObjectModel.init(contentsOf:)))
   }
   open func copy(with zone: NSZone? = nil) -> Any {
-    let new = NSManagedObjectModel(); new.configured = configured; new.templates = templates; new.versionIdentifiers = versionIdentifiers
+    let new = NSManagedObjectModel(); new.configured = configured; new.templates = templates; new.versionIdentifiers = versionIdentifiers; new.fileName = fileName
     let roots = entities.filter { $0.superentity == nil }.map { $0.copy() as! NSEntityDescription }, all = Dictionary(roots.flatMap(\.family).map { ($0.name ?? "", $0) }) { $1 }
     new.entities = entities.compactMap { all[$0.name ?? ""] }
     withExtendedLifetime(roots) {}

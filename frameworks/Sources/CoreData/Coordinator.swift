@@ -59,6 +59,7 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
     guard url != nil || inMemory && type == NSInMemoryStoreType else { throw failure(NSPersistentStoreOpenError, "The store needs a URL.") }
     let entities = managedObjectModel.entities(forConfigurationName: configurationName)
     guard let entities else { fatalError("Unsupported configuration name: there is no configuration \(configurationName ?? "") in the model") }
+    if !inMemory, on(NSMigratePersistentStoresAutomaticallyOption) || options?[NSPersistentStoreStagedMigrationManagerOptionKey] != nil { try migrateByHand(url!, type: type, configuration: configurationName, options: options) }
     let file: SQLiteFile
     do { file = try SQLiteFile(inMemory ? ":memory:" : url!.standardizedFileURL.path, readOnly: on(NSReadOnlyPersistentStoreOption) && !inMemory) } catch { throw failure(NSPersistentStoreOpenError, "The file couldn’t be opened.", [NSUnderlyingErrorKey: error, NSFilePathErrorKey: url?.path ?? ""]) }
     let store = NSPersistentStore(file, type, configurationName, url, options, on(NSReadOnlyPersistentStoreOption))
