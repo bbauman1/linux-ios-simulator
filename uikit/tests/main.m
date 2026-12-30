@@ -2032,6 +2032,31 @@ static void TestZoom(void) {
   [page removeFromSuperview];
 }
 static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
+// A menu above the keyboard opens upwards and ends 8 points above it, instead of going on below it.
+static void TestMenuAboveKeyboard(void) {
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(80, 100, 200, 44)];
+  __block CGFloat top = 0;
+  id o = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardDidShowNotification object:nil queue:nil usingBlock:^(NSNotification *n) { top = [n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue].origin.y; }];
+  SIMHostSetHardwareKeyboard(NO);
+  [c.view addSubview:f]; [f becomeFirstResponder]; SIMHostAdvance(1);
+  [NSNotificationCenter.defaultCenter removeObserver:o];
+  CHECK(top > 300 && top < 700, "%g", top);
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  [b setTitle:@"Open" forState:UIControlStateNormal];
+  b.frame = CGRectMake(16, top - 52, 80, 44);
+  NSMutableArray *rows = [NSMutableArray new];
+  for (NSString *t in @[ @"One", @"Two", @"Three" ]) [rows addObject:[UIAction actionWithTitle:t image:nil identifier:nil handler:^(UIAction *a) {}]];
+  b.menu = [UIMenu menuWithTitle:@"" children:rows];
+  b.showsMenuAsPrimaryAction = YES;
+  [c.view addSubview:b]; SIMHostAdvance(0.1);
+  SIMHostTap(b.center); SIMHostAdvance(1);
+  for (NSString *t in @[ @"One", @"Two", @"Three" ]) CHECK(Center(t).y > 0 && Center(t).y < top - 8, "%s %g", t.UTF8String, Center(t).y);
+  SIMHostTap(Center(@"Two")); SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"Two"));
+  [f resignFirstResponder]; SIMHostAdvance(1);
+}
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;
   [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
@@ -7607,7 +7632,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
