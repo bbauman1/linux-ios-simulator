@@ -31,6 +31,8 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 - (UISplitViewControllerDisplayMode)displayMode { return _wide ? _wide.mode : _preferredDisplayMode ?: UISplitViewControllerDisplayModeSecondaryOnly; }
 - (UIBarButtonItem *)displayModeButtonItem {
   if (!_modeButton) _modeButton = self.collapsed ? [[UIBarButtonItem alloc] initWithCustomView:[UIView new]] : [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:_style == UISplitViewControllerStyleUnspecified ? @"chevron.backward" : @"sidebar.leading"] style:UIBarButtonItemStylePlain target:self action:@selector(simNextMode)];
+  // In Apple's pictures of iOS 27.2 this button is there without an icon: the split view's own button does the work.
+  if (SIMSystemVersion() >= 26 && !self.collapsed && _style == UISplitViewControllerStyleUnspecified) _modeButton.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(20, 20)] imageWithActions:^(UIGraphicsImageRendererContext *c) {}];
   return _modeButton;
 }
 - (void)simNextMode { [_wide next]; }
@@ -64,6 +66,8 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
   // A plain page takes the place of the last one in the column's own navigation controller, whose settings stay.
   UINavigationController *own = _wide ? (id)[_wide simIn:c] : nil;
   if (vc && own && [objc_getAssociatedObject(own, @selector(simColumn:)) boolValue] && ![vc isKindOfClass:[UINavigationController class]] && !vc.navigationController) { [own setViewControllers:@[ vc ]]; return; }
+  // Not on iOS 27: in Apple's pictures from an iPad a toolbar that an app shows this way right after setting its column is missing.
+  if (!_wide && !self.collapsed && c != UISplitViewControllerColumnCompact && SIMSystemVersion() >= 26) return;
   if (!self.collapsed && c != UISplitViewControllerColumnCompact) { UIViewController *n = [self simColumn:vc]; if (_wide) [_wide put:n in:c]; else if (n) objc_setAssociatedObject(vc, @selector(simColumn:), n, OBJC_ASSOCIATION_RETAIN_NONATOMIC); return; }
   if (!self.isViewLoaded) return;
   // A new secondary page replaces the one on screen, and otherwise waits until it is shown

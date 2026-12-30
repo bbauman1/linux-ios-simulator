@@ -28,7 +28,7 @@ struct CardSheet: View {
     private func lift(_ height: CGFloat?, _ window: CGSize) -> CGFloat {
         guard let editing, editing.coveredHeight > 0 else { return 0 }
         let above = editing.host.size.height - editing.coveredHeight, high = height ?? 0
-        return max((above - high) / 2, 45) + high / 2 - editing.host.safeAreaInsets.top - window.height / 2
+        return max((above - high) / 2, usesGlass ? 42 : 45) + high / 2 - editing.host.safeAreaInsets.top - window.height / 2
     }
     /// The heights that the card can have, from low to high. A lower card keeps its bottom edge where it is.
     private func heights(_ size: CGSize) -> [(detent: PresentationDetent, height: CGFloat)] {

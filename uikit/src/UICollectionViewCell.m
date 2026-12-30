@@ -194,7 +194,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   CGFloat v = Now() ? 15 : 11;
   self.contentView.layoutMargins = UIEdgeInsetsMake(v, 16, v, 16);
   _line = [UIView new];
-  _line.backgroundColor = UIColor.separatorColor;
+  _line.backgroundColor = SIMListLine();
   [self addSubview:_line];
   _accessories = @[];
   _extras = [NSMutableArray new];
@@ -347,14 +347,19 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   if (!a.simSelfHeight || a.simSelfWidth) return [super preferredLayoutAttributesFittingAttributes:a];
   SIMListRow r = a.simRow;
   CGFloat in = _indentationLevel * _indentationWidth, h = SIMFitHeight([self simFitted], [self simContentWidth:a.size.width] - in);
-  h = SIMCeilToPixel(MAX(h, r.on && !r.header && !r.footer ? (Now() ? 52 : 44) : 0));
+  h = SIMCeilToPixel(MAX(h, r.on && !r.header && !r.footer ? (Now() && !(SIMIsPad() && r.look == UICollectionLayoutListAppearanceSidebar) ? 52 : 44) : 0));
   a = [a copy];
   if (h > 0) a.size = CGSizeMake(a.size.width, h);
   return a;
 }
-// Measured on an iPad with iOS 18.0: a light card with a shadow, and a black symbol.
-static BOOL PadSidebar(void) { return SIMIsPad() && SIMSystemVersion() < 26; }
+// Measured on an iPad: with iOS 18.0 a light card with a shadow, and a black symbol. With iOS 27.2 a capsule in the tint color, and all in it white.
+static BOOL PadSidebar(void) { return SIMIsPad(); }
 - (void)simPickInSidebar:(BOOL)on {
+  if (Now()) {
+    _back.backgroundColor = on ? self.tintColor : nil;
+    if ([_content isKindOfClass:[UIListContentView class]]) ((UIListContentView *)_content).simPicked = on;
+    return;
+  }
   BOOL floats = SIMInFloatingColumn(self);
   _back.backgroundColor = !on ? nil : floats ? [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:1 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.1 : 0.2]; }] : UIColor.secondarySystemGroupedBackgroundColor;
   if (on && !_pickShade) { [_pickShade = [SIMPanelShadow new] small]; [self insertSubview:_pickShade atIndex:0]; }
@@ -368,7 +373,7 @@ static BOOL PadSidebar(void) { return SIMIsPad() && SIMSystemVersion() < 26; }
   UIColor *base = r.header || r.footer ? nil : r.look == UICollectionLayoutListAppearanceGrouped || r.look == UICollectionLayoutListAppearanceInsetGrouped ? UIColor.secondarySystemGroupedBackgroundColor : nil;
   BOOL on = self.selected || self.highlighted;
   _back.hidden = self.backgroundConfiguration != nil;
-  if (r.look == UICollectionLayoutListAppearanceSidebar) { _back.layer.cornerRadius = 10; _back.layer.cornerCurve = kCACornerCurveContinuous; }
+  if (r.look == UICollectionLayoutListAppearanceSidebar) { if (!PadSidebar() || !Now()) _back.layer.cornerRadius = 10; _back.layer.cornerCurve = kCACornerCurveContinuous; }
   if (r.look == UICollectionLayoutListAppearanceSidebar && PadSidebar()) [self simPickInSidebar:on];
   else _back.backgroundColor = on ? UIColor.systemGray4Color : base;
   [self simShowPick];
@@ -377,7 +382,7 @@ static BOOL PadSidebar(void) { return SIMIsPad() && SIMSystemVersion() < 26; }
   [super setSimRow:r];
   UIListSeparatorConfiguration *q = self.simSeparator;
   _line.hidden = q.bottomSeparatorVisibility == UIListSeparatorVisibilityAutomatic ? !r.separator : q.bottomSeparatorVisibility == UIListSeparatorVisibilityHidden;
-  _line.backgroundColor = q ? q.color : UIColor.separatorColor;
+  _line.backgroundColor = q ? q.color : SIMListLine();
   BOOL top = q.topSeparatorVisibility == UIListSeparatorVisibilityVisible;
   if (top && !_topLine) [self addSubview:_topLine = [UIView new]];
   _topLine.hidden = !top; _topLine.backgroundColor = _line.backgroundColor;
@@ -395,6 +400,7 @@ static BOOL PadSidebar(void) { return SIMIsPad() && SIMSystemVersion() < 26; }
   CGFloat k = UIScreen.mainScreen.scale, in = _indentationLevel * _indentationWidth, dx = -_simSwipe;
 #define PX(v) (round((v) * k) / k)
   _back.frame = CGRectOffset(self.simRow.look == UICollectionLayoutListAppearanceSidebar ? CGRectInset(b, PadSidebar() ? 0 : 8, 0) : b, dx, 0);
+  if (PadSidebar() && Now() && self.simRow.look == UICollectionLayoutListAppearanceSidebar) _back.layer.cornerRadius = MIN(22, b.size.height / 2);
   if (_pickShade) [_pickShade around:[UIBezierPath bezierPathWithRoundedRect:(CGRect){CGPointZero, _back.bounds.size} cornerRadius:10] in:_back.frame];
   CGFloat lead = [self simLead], at = dx;
   self.contentView.frame = CGRectMake(dx + lead + in, 0, [self simContentWidth:b.size.width] - in, b.size.height);

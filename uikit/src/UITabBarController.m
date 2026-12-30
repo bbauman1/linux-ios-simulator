@@ -1021,7 +1021,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 // A navigation controller gives each of its pages the bar's space by itself.
 - (void)simInset:(UIViewController *)c {
   if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(self.simTopShows || self.simSideShows ? SIMTopTabsRow : 0, 0, self.simBarHeight, 0);
-  else { ((UINavigationController *)c).navigationBar.simUnderTabs = self.simTopShows; ((UINavigationController *)c).navigationBar.simTallRow = _top && !_tabBarHidden; [c.viewIfLoaded setNeedsLayout]; }
+  else { ((UINavigationController *)c).navigationBar.simUnderTabs = self.simTopShows || (SIMSystemVersion() >= 26 && self.simSideShows && self.simCovers); ((UINavigationController *)c).navigationBar.simTallRow = _top && !_tabBarHidden; [c.viewIfLoaded setNeedsLayout]; }
 }
 - (void)simTap:(UITabBarItem *)i {
   UITab *was = self.selectedTab;

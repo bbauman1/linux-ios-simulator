@@ -77,6 +77,8 @@ static UIView *Panel(UIView *into, CGFloat radius) {
   [into addSubview:v];
   return v;
 }
+// Measured on iOS 27.2: how wide an action sheet is beside its source.
+static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
 @implementation UIAlertController {
   NSMutableArray<UIAlertAction *> *_actions; NSMutableArray<UITextField *> *_fields;
   UIView *_panel, *_bottom; UILabel *_titleLabel, *_messageLabel; NSMutableArray<_UIAlertButton *> *_buttons; NSMutableArray<UIView *> *_lines;
@@ -122,7 +124,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
 - (CGSize)preferredContentSize {
   if (!self.simInPopover) return [super preferredContentSize];
   [self loadViewIfNeeded];
-  return self.simGlass ? CGSizeMake(240, [self simLayoutGlass]) : CGSizeMake(304, [self simLayoutRows]);
+  return self.simGlass ? CGSizeMake(GlassBubble(), [self simLayoutGlass]) : CGSizeMake(304, [self simLayoutRows]);
 }
 - (UILabel *)simLabel:(NSString *)t size:(CGFloat)z weight:(UIFontWeight)w {
   UILabel *l = [UILabel new];
@@ -248,14 +250,14 @@ static UIView *Panel(UIView *into, CGFloat radius) {
 // Measured on iOS 27.2 with test-apps/04-settings-uikit and 11-sheets-uikit. Returns the height.
 - (CGFloat)simLayoutGlass {
   BOOL bubble = self.simInPopover;
-  CGFloat px = 1 / UIScreen.mainScreen.scale, w = bubble ? 240 : 320, m = 30, y = 22;
+  CGFloat px = 1 / UIScreen.mainScreen.scale, w = bubble ? GlassBubble() : 320, m = 30, y = 22;
   CGSize t = _titleLabel.text.length ? [_titleLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero, s = _messageLabel.text.length ? [_messageLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero;
   _titleLabel.frame = CGRectMake(m, y, w - 2 * m, t.height);
-  y += t.height + (t.height && s.height ? 22 * px : 0);
+  y += t.height + (t.height && s.height ? round(22 / 3.0 / px) * px : 0);
   _messageLabel.frame = CGRectMake(m, y, w - 2 * m, s.height);
   y += s.height;
   for (UITextField *f in _fields) { y += f == _fields.firstObject ? 16 : 8; f.frame = CGRectMake(15, y, w - 30, 48); y += 48; }
-  y = _fields.count ? y + 20 : t.height || s.height ? round((y + 61 * px) / px) * px : 16;
+  y = _fields.count ? y + 20 : t.height || s.height ? round((y + 61 / 3.0) / px) * px : 16;
   BOOL pair = _buttons.count == 2 && !bubble;
   for (_UIAlertButton *q in _buttons) pair = pair && q.label.intrinsicContentSize.width <= 140 - 24;
   for (UIView *l in _lines) l.hidden = YES;

@@ -30,17 +30,23 @@ typedef struct {
   CGFloat inset, foot, iconFoot;  // from the corner of a key to its name and to its icon
   CGFloat side;                   // room at both sides of the suggestions
 } PadLook;
-static const PadLook kPadLooks[2] = {
+static const PadLook kPadLooks[4] = {
   {834, 285, {{5, 74.5, 142.5, 211.5, 279, 348, 416, 485, 553, 621.5, 689.5, 758.5, 829}, {5, 102, 170, 238, 305.5, 373.5, 441.5, 509.5, 577.5, 645, 713, 829}, {5, 127.5, 194.5, 261.5, 328, 395, 462, 529, 596, 663, 729.5, 829}, {5, 74.5, 144, 213.5, 621, 725, 829}},
    {7, 73, 137, 201}, {62, 60, 60, 60}, 5, 4, 22, 14, 15, 20, 47, 20, {25.5, 44}, 7, 8.5, 5, 185},
   {1210, 373, {{7, 125.5, 221.5, 317.5, 413, 509, 605, 701, 797, 892.5, 988.5, 1084.5, 1203}, {7, 159, 255, 351, 447, 542.5, 638.5, 734.5, 830.5, 926.5, 1022, 1203}, {7, 202.5, 299, 394, 490.5, 586, 682.5, 778, 874, 969.5, 1065, 1203}, {7, 105, 202.5, 300.5, 932, 1067.5, 1203}},
-   {10, 96, 182, 268}, {79, 79, 79, 79}, 7, 3.5, 27, 18, 19, 29, 59.5, 25, {35.5, 57}, 10, 13.5, 9.5, 222}};
-static const PadLook *Pad(void) { return &kPadLooks[UIScreen.mainScreen.bounds.size.width > 1040]; }
+   {10, 96, 182, 268}, {79, 79, 79, 79}, 7, 3.5, 27, 18, 19, 29, 59.5, 25, {35.5, 57}, 10, 13.5, 9.5, 222},
+  // The same on iOS 27.2, where the special keys have icons.
+  {834, 285, {{4, 86.5, 152.5, 219, 285, 351, 417, 483, 549, 615, 681.5, 747.5, 830}, {4, 106.5, 172.5, 238.5, 304.5, 370.5, 437, 503, 569, 635, 701, 830}, {4, 136, 202, 268.5, 334.5, 400.5, 466.5, 532.5, 598.5, 665, 731, 830}, {4, 73.5, 143.5, 213, 632, 731, 830}},
+   {7, 71.5, 136, 201}, {64.5, 64.5, 64.5, 64.5}, 5, 8, 22, 14, 15, 20, 47, 20, {25.5, 44}, 7, 8.5, 5, 185},
+  {1210, 373, {{8, 127.5, 223, 318.5, 414, 509.5, 605, 700.5, 796, 891.5, 987, 1082.5, 1202}, {8, 156, 251.5, 347, 442.5, 538, 633.5, 729, 824.5, 920, 1015.5, 1202}, {8, 199, 294.5, 390, 485.5, 581, 676.5, 772, 867.5, 963, 1058.5, 1202}, {8, 103.5, 199, 295, 930.5, 1066, 1202}},
+   {10, 96, 181.5, 267.5}, {86, 85.5, 86, 85.5}, 7, 11, 27, 18, 19, 29, 59.5, 25, {35.5, 57}, 10, 13.5, 9.5, 222}};
+static const PadLook *Pad(void) { return &kPadLooks[(Glass() ? 2 : 0) + (UIScreen.mainScreen.bounds.size.width > 1040)]; }
 #define kKeysHeight (SIMIsPad() ? Pad()->height : Low() ? 163.0 : kKeysFull)
 #define kBelow (SIMIsPad() ? 0.0 : Low() ? 8.0 : Glass() ? 68.0 : 58.0)
 #define kSuggestions (SIMIsPad() ? 55.0 : Low() ? 38.0 : Glass() ? 44.0 : 45.0)
 // On glass, measured on iOS 27.2: a key is 2 points from the left of its area and 4 from the right, and the rows begin here.
-static const CGFloat kEdge = 14 / 3.0, kKeyCorner = 8;
+static const CGFloat kEdge = 14 / 3.0;
+#define kKeyCorner (SIMIsPad() ? 10.0 : 8.0)
 
 typedef NS_ENUM(int, KeyKind) { KeyText, KeyShift, KeyDelete, KeyPage, KeyReturn, KeyPlain, KeyHide, KeyLock, KeyTab };  // plain: emoji and dictation, which do nothing
 typedef NS_ENUM(int, Page) { PageLetters, PageNumbers, PageSymbols, PagePhone };
@@ -357,15 +363,16 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
     [self simPadLetters:numbers ? @"@#$&*()'\"" : @"€£¥_^[]{}" hints:nil row:1 to:all];
     [self simPadLetters:numbers ? @"%-+=/;:,." : @"§|~…\\<>!?" hints:nil row:2 to:all];
   }
-  special(KeyTab, @"tab", nil, 0, 0);
-  special(KeyDelete, @"delete", nil, 0, 11).accessibilityIdentifier = @"delete";
-  special(KeyLock, @"caps lock", nil, 1, 0).lit = _shift == 2;
+  BOOL icons = Glass();
+  special(KeyTab, @"tab", icons ? @"arrow.right.to.line" : nil, 0, 0);
+  special(KeyDelete, @"delete", icons ? @"delete.left" : nil, 0, 11).accessibilityIdentifier = @"delete";
+  special(KeyLock, @"caps lock", icons ? @"capslock" : nil, 1, 0).lit = _shift == 2;
   UIReturnKeyType rt = TRAIT(_client, returnKeyType);
-  _UIKBKey *ret = special(KeyReturn, ReturnTitle(rt), nil, 1, 10);
+  _UIKBKey *ret = special(KeyReturn, ReturnTitle(rt), icons ? ReturnSymbol(rt) : nil, 1, 10);
   ret.blue = rt != UIReturnKeyDefault && rt != UIReturnKeyNext; ret.off = off;
   ret.accessibilityIdentifier = rt == UIReturnKeyDefault ? @"Return" : [ReturnTitle(rt).capitalizedString stringByAppendingString:@":"];
   for (int i = 0; i < 2; i++) {
-    _UIKBKey *k = special(letters ? KeyShift : KeyPage, letters ? @"shift" : numbers ? @"#+=" : @"123", nil, 2, i * 10);
+    _UIKBKey *k = special(letters ? KeyShift : KeyPage, letters ? @"shift" : numbers ? @"#+=" : @"123", icons && letters ? (_shift ? @"shift.fill" : @"shift") : nil, 2, i * 10);
     if (letters) { k.lit = _shift != 0; if (!i) k.accessibilityIdentifier = @"shift"; } else k.page = numbers ? PageSymbols : PageNumbers;
   }
   // An email address and a link have two more keys beside the space key, and need no dictation. These are guesses.
@@ -646,6 +653,7 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
   CGContextSaveGState(c);
   if (SIMIsPad()) {
     if (!_small) {
+      if (!Glass()) {
       NSArray *names = @[ @"arrow.uturn.backward", @"arrow.uturn.forward", @"doc.on.clipboard" ];
       for (NSUInteger n = 0; n < names.count; n++) {
         UIImage *i = [[UIImage systemImageNamed:names[n]] imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:20]];
@@ -653,9 +661,10 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
         UIColor *ink = n == 2 ? UIColor.labelColor : [UIColor.labelColor colorWithAlphaComponent:0.44];
         [[i imageWithTintColor:ink renderingMode:UIImageRenderingModeAlwaysOriginal] drawInRect:CGRectMake(35 + 45 * n - i.size.width / 2, (self.bounds.size.height - i.size.height) / 2, i.size.width, i.size.height)];
       }
-      w -= 2 * Pad()->side; top = 11; high = 34.5;
+      }
+      w -= 2 * Pad()->side; top = Glass() ? 16 : 11; high = Glass() ? 29 : 34.5;
       CGContextTranslateCTM(c, Pad()->side, 0);
-      [[UIColor colorWithRed:188 / 255.0 green:191 / 255.0 blue:195 / 255.0 alpha:dark ? 0.2 : 1] setFill];
+      if (!Glass()) [[UIColor colorWithRed:188 / 255.0 green:191 / 255.0 blue:195 / 255.0 alpha:dark ? 0.2 : 1] setFill];
     } else top = (self.bounds.size.height - high) / 2;
   }
   if (!_passwords) for (int i = 1; i < 3; i++) UIRectFill(CGRectMake(Glass() ? w * i / 3 - 1 : round(w * i / 3), top, 1, high));
@@ -791,7 +800,7 @@ void SIMUpdateKeyboard(void) {
   for (UIResponder *n = r; n && !accessory; n = n.nextResponder) accessory = n.inputAccessoryView ?: n.inputAccessoryViewController.view;
   BOOL types = [r conformsToProtocol:@protocol(UIKeyInput)] && (![r respondsToSelector:@selector(simWantsKeyboard)] || [(id)r simWantsKeyboard]);
   if ([r respondsToSelector:@selector(simWantsKeyboard)] && !types) input = nil;
-  BOOL keys = types && !input && !Hardware(), typing = types && !input && !keys && SIMIsPad();
+  BOOL keys = types && !input && !Hardware(), typing = types && !input && !keys && SIMIsPad() && !Glass();
   CGSize screen = UIScreen.mainScreen.bounds.size;
   CGFloat safe = SIMScreenSafeArea().bottom, below = safe > 0 ? kBelow : 0;
   if (!gWindow && (keys || typing || input || accessory)) {

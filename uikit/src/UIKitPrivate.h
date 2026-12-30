@@ -93,7 +93,9 @@ extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, BOOL tinted
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
 // The tabs of a wide window: names in a row at the top, or a list in a sidebar.
 @class UITabBarItem, UITab;
-extern const CGFloat SIMTopTabsRow;
+extern UIColor *SIMListLine(void);  // between rows
+extern CGFloat SIMTopRow(void);
+#define SIMTopTabsRow SIMTopRow()
 @interface SIMTopTabs : UIView
 - (void)showItems:(NSArray<UITabBarItem *> *)items search:(UITabBarItem *)search;
 @property(nonatomic) UITabBarItem *selectedItem;
@@ -124,15 +126,19 @@ extern const CGFloat SIMTopTabsRow;
 /// Whether the view is in a column that lies over the last one. Lists are clear there, on the column's material.
 /// Of readableContentGuide at the usual text size.
 extern CGFloat SIMReadableWidth(void);
+extern UIColor *SIMSidebarColor(BOOL over);  // of iOS 27, beside a page or over one
 extern BOOL SIMInFloatingColumn(UIView *view);
 @interface SIMPanelShadow : UIView
 @property(nonatomic) CGFloat strength;  // 1 for a menu
 - (void)around:(UIBezierPath *)shape in:(CGRect)frame;
+- (void)green;  // of a card on iOS 27
 - (void)small;  // of a chosen row
 @end
 @interface UINavigationBar (SIMToggle)
 @property(nonatomic, copy) NSString *simToggleTitle;   // the button looks like one that goes back to this page
 @property(nonatomic) CGFloat simMargin;                // of titles and buttons; 0 for the usual one
+@property(nonatomic, copy) NSString *simToggleLabel;   // for VoiceOver
+@property(nonatomic) int simPanel;                     // the bar of a sidebar on iOS 27, beside the page (1) or over it (2)
 @property(nonatomic, copy) void (^simToggle)(void);  // shows and hides the columns of a split view
 @property(nonatomic) BOOL simTallRow;                  // as high as the row of the tabs, which are in a sidebar now
 @property(nonatomic) BOOL simUnderTabs;                // tabs are in the middle of its row, instead of the title

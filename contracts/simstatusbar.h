@@ -224,6 +224,20 @@ static inline void sim_status_bar_draw(SrContext *c, double width, double safe_t
     sr_context_restore(c);
 }
 
+/// The curved handle in the lower right corner of an iPad with iOS 27, for the window's size.
+static inline void sim_pad_handle_draw(SrContext *c, double width, double height, bool light) {
+    SrPath *line = sr_path_create();
+    double v = light ? 1 : 0;
+    for (int i = 0; i <= 24; i++) {
+        double a = 0.175 + (1.41 - 0.175) * i / 24, px = width - 30 + 24 * cos(a), py = height - 30 + 24 * sin(a);
+        if (i) sr_path_line(line, px, py); else sr_path_move(line, px, py);
+    }
+    sr_context_save(c);
+    sr_context_set_fill_color(c, sr_rgba(v, v, v, 0.5));
+    sim__fill(c, sr_path_copy_stroked(line, 3, SR_CAP_ROUND, SR_JOIN_ROUND, 10));
+    sr_context_restore(c);
+    sr_release(line);
+}
 /// The bar at the bottom for swiping home, on iOS 18 as it rests: it is fainter than right after a new page comes up, when
 /// Apple's is black or white. iOS 27.2 shows none on iPhones in the captures, and on an iPad also a handle for the window's size. Draw it above everything, like the status bar.
 /// `light` is for a dark page. Devices with a home button have a `safe_bottom` of 0, and no such bar.
@@ -231,7 +245,7 @@ static inline void sim_home_indicator_draw(SrContext *c, double width, double he
     bool pad = fmin(width, height) >= 700;
     if ((ios >= 27 && !pad) || safe_bottom <= 0) return;
     if (pad && ios >= 26) {
-        double v = light ? 1 : 0, long_side = floor(width * 0.3275), x = (width - long_side) / 2, top = height - 13;
+        double long_side = floor(width * 0.3275), x = (width - long_side) / 2, top = height - 13;
         const double ends[2] = {0, 1};
         const SrColor dark[2] = {sr_rgba(0, 0, 0, 0.71), sr_rgba(0, 0, 0, 0.51)}, pale[2] = {sr_rgba(0.324, 0.324, 0.324, 0.63), sr_rgba(0.245, 0.245, 0.245, 0.63)};
         SrPath *bar = sr_path_create();
@@ -242,16 +256,7 @@ static inline void sim_home_indicator_draw(SrContext *c, double width, double he
         if (width < height) sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, light ? pale : dark, ends, 2, sr_point(0, top), 0, sr_point(0, top + 5.5), 0, 3);
         sr_context_restore(c);
         sr_release(bar);
-        SrPath *line = sr_path_create();
-        for (int i = 0; i <= 24; i++) {
-            double a = 0.175 + (1.41 - 0.175) * i / 24, px = width - 30 + 24 * cos(a), py = height - 30 + 24 * sin(a);
-            if (i) sr_path_line(line, px, py); else sr_path_move(line, px, py);
-        }
-        sr_context_save(c);
-        sr_context_set_fill_color(c, sr_rgba(v, v, v, 0.5));
-        sim__fill(c, sr_path_copy_stroked(line, 3, SR_CAP_ROUND, SR_JOIN_ROUND, 10));
-        sr_context_restore(c);
-        sr_release(line);
+        sim_pad_handle_draw(c, width, height, light);
         return;
     }
     if (pad) {  // Measured on an 11-inch iPad Pro, where it stays black.

@@ -20,6 +20,8 @@ static NSString *AppName(void) {
   CGSize s = self.superlayer.bounds.size;
   UIEdgeInsets e = SIMScreenSafeArea();
   sr_context_translate(SIMContext(c), 0, self.bounds.size.height - s.height);
+  // Apple's bar fades out about a second after launch. In the captures of UIKit apps on an iPad only the handle beside it is left.
+  if (SIMIsPad() && SIMSystemVersion() >= 26) { sim_pad_handle_draw(SIMContext(c), s.width, s.height, _light); return; }
   sim_home_indicator_draw(SIMContext(c), s.width, s.height, e.bottom, SIMSystemVersion(), _light);
 }
 @end
@@ -139,7 +141,9 @@ void SIMUpdateStatusBar(CALayer *screen) {
   if (gBar.superlayer != screen) [screen addSublayer:gBar];
   if (!CGSizeEqualToSize(gBar.bounds.size, place.size)) { gBar.bounds = place; [gBar setNeedsDisplay]; }
   if (gHome.superlayer != screen) [screen addSublayer:gHome];
-  CGRect low = CGRectMake(0, screen.bounds.size.height - 14, screen.bounds.size.width, 14);
+  CGFloat high = SIMIsPad() && SIMSystemVersion() >= 26 ? 40 : 14;  // An iPad's handle in the corner is taller.
+  gHome.zPosition = high > 14 ? 9999 : 15000;  // the handle goes below the keyboard
+  CGRect low = CGRectMake(0, screen.bounds.size.height - high, screen.bounds.size.width, high);
   if (!CGRectEqualToRect(gHome.frame, low)) { gHome.frame = low; [gHome setNeedsDisplay]; }
   if (PagesChanged()) gAsk = YES;
   if (gAsk) {

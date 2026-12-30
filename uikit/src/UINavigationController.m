@@ -10,6 +10,8 @@
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 // A phone on its side, where titles are always small.
 static BOOL Low(void) { return SIMSizeClass(YES) == UIUserInterfaceSizeClassCompact; }
+// Of the pieces of glass in a bar, not of titles.
+static CGFloat BarSide(CGFloat w) { return SIMIsPad() ? 10 : SIMSideMargin(w); }
 static CGFloat BarHeight(void) { return Glass() ? 54 : SIMIsPad() ? 50 : 44; }
 static const CGFloat kInlineSearch = 240, kInlineGap = 8, kFloatingSearch = 42 /* as far as the top of the field */, kPushTime = 0.35;
 // The field itself, and with the space around it.
@@ -232,7 +234,7 @@ SETTER(UINavigationItemLargeTitleDisplayMode, setLargeTitleDisplayMode, _largeTi
 @property(nonatomic, copy) void (^tapped)(void);
 // On glass, neighbouring image buttons share one capsule. Each then has no glass of its own, but these margins around its image.
 @property(nonatomic) CGFloat lead, trail;
-@property(nonatomic) BOOL grouped, hidesGlass;
+@property(nonatomic) BOOL grouped, hidesGlass, apart;
 @end
 // A fixed or flexible space on glass: ends the capsule of the buttons before it.
 @interface _UIBarButtonSpace : UIView
@@ -292,7 +294,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   return self;
 }
 - (BOOL)simBack { return _back; }
-- (BOOL)simShares { return _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor; }
+- (BOOL)simShares { return !_apart && _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor; }
 - (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g || _hidesGlass; }
 - (void)setHidesGlass:(BOOL)h { _hidesGlass = h; _glass.hidden = h || _grouped; }
 // The title and the image, which fade by themselves: glass can't.
@@ -329,6 +331,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
   _label.textColor = c;
   _image.tintColor = c;
+  if (Glass() && SIMIsPad()) _image.tintAdjustmentMode = UIViewTintAdjustmentModeNormal;  // stays black behind a sheet
   if (_label && self.superview) {
     UIControlState s = !self.enabled ? UIControlStateDisabled : self.highlighted ? UIControlStateHighlighted : UIControlStateNormal;
     UIView *bar = self.superview;
@@ -345,6 +348,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   CGFloat w = _label.intrinsicContentSize.width + (_image ? _image.intrinsicContentSize.width : 0);
   if (!_label) w = _image ? _image.intrinsicContentSize.width : 0;
   if (_grouped) return CGSizeMake(w + _lead + _trail, 44);
+  if (_apart) return CGSizeMake(44, 44);
   if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 33 : 20))), 44);
   if (_image && !_label && !_back) return CGSizeMake(MAX(42, w + 8), 44);  // measured on iOS 18.0
   return CGSizeMake(_back ? (_label ? 31 + _label.intrinsicContentSize.width : 31) : w + 8, 44);
@@ -460,6 +464,7 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
   NSArray<UIView *> *_lefts, *_rights;
   CGFloat _margin, _row, _taken;  // `_taken` by a search field at the end
   NSArray<UIView *> *_middles;
+  int _panel;
   BOOL _leads;  // the title comes first, not in the middle
   NSMutableArray<NSArray<_UIButtonBarButton *> *> *_groups;  // from left to right
   NSMutableArray<SIMGlassView *> *_groupGlass;
@@ -478,7 +483,7 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUINavigationBarContentView]; }]; }
 - (void)simPlaceUINavigationBarContentView {
   [super layoutSubviews];
-  CGFloat w = self.bounds.size.width, h = BarHeight(), m = _margin ?: SIMSideMargin(w), gap = Glass() ? 12 : 0, l = Glass() ? m : m - 8, r = l;
+  CGFloat w = self.bounds.size.width, h = BarHeight(), m = _margin ?: SIMSideMargin(w), gap = Glass() ? 12 : 0, l = Glass() ? (_panel == 2 ? 16 : BarSide(w)) : m - 8, r = l;
   if (!Glass() && [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack]) l = 0;
   if (_taken > 0) r = m + _taken + kInlineGap;
   for (UIView *v in _lefts) {
@@ -513,7 +518,7 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
   CGFloat x = MIN(MAX((w - t.width) / 2, l), w - r - t.width), k = UIScreen.mainScreen.scale;
   // iOS 27 moves a title that can't be centred to the leading side.
   if (blocked) x = _lefts.count ? l : m;
-  if (_leads) x = _lefts.count ? l : m;
+  if (_leads) x = _lefts.count ? l : _panel ? 16 : m;
   CGRect place = CGRectMake(round(x * k) / k, floor(((Glass() ? 44 : h) - t.height) / 2 * k) / k, t.width, t.height);
   if (_rename) { CGFloat fw = MIN(MAX(0, w - 2 * MAX(l, r)), 280); _rename.frame = CGRectMake(PxRound((w - fw) / 2), PxRound(((Glass() ? 44 : h) - 30) / 2), fw, 30); }
   (_titleView ?: _title).frame = CGRectMake(place.origin.x, place.origin.y, MAX(0, t.width - arrow), t.height);
@@ -707,7 +712,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   _line.alpha = on ? 1 : 0;
 }
 - (BOOL)simWantsLarge {
-  if (!_prefersLargeTitles || Low()) return NO;
+  if (!_prefersLargeTitles || Low() || self.simPanel) return NO;
   for (UINavigationItem *i in _items.reverseObjectEnumerator)  // automatic follows the item below
     if (i.largeTitleDisplayMode != UINavigationItemLargeTitleDisplayModeAutomatic) return i.largeTitleDisplayMode == UINavigationItemLargeTitleDisplayModeAlways;
   return YES;
@@ -724,6 +729,10 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 - (void)setSimToggle:(void (^)(void))t { objc_setAssociatedObject(self, @selector(simToggle), t, OBJC_ASSOCIATION_COPY_NONATOMIC); [self simReload]; }
 - (NSString *)simToggleTitle { return objc_getAssociatedObject(self, @selector(simToggleTitle)); }
 - (void)setSimToggleTitle:(NSString *)t { objc_setAssociatedObject(self, @selector(simToggleTitle), t, OBJC_ASSOCIATION_COPY_NONATOMIC); if (self.simToggle) [self simReload]; }
+- (NSString *)simToggleLabel { return objc_getAssociatedObject(self, @selector(simToggleLabel)); }
+- (void)setSimToggleLabel:(NSString *)t { objc_setAssociatedObject(self, @selector(simToggleLabel), t, OBJC_ASSOCIATION_COPY_NONATOMIC); if (self.simToggle) [self simReload]; }
+- (int)simPanel { return [objc_getAssociatedObject(self, @selector(simPanel)) intValue]; }
+- (void)setSimPanel:(int)p { if (p == self.simPanel) return; objc_setAssociatedObject(self, @selector(simPanel), @(p), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self simReload]; }
 - (CGFloat)simMargin { return [objc_getAssociatedObject(self, @selector(simMargin)) doubleValue]; }
 - (void)setSimMargin:(CGFloat)m { if (m == self.simMargin) return; objc_setAssociatedObject(self, @selector(simMargin), @(m), OBJC_ASSOCIATION_RETAIN_NONATOMIC); _content->_margin = m; [_content setNeedsLayout]; }
 - (void)simReload { [self simShow:_items direction:0 animated:NO]; [_simOwner.viewIfLoaded setNeedsLayout]; }
@@ -753,6 +762,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     [l addObject:b];
   }
   for (UIBarButtonItem *b in top.leftBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [l addObject:v]; }
+  int panel = c->_panel = self.simPanel;
   c->_margin = self.simMargin; c->_row = self.simRow;
   if (self.simToggle && !under && self.simToggleTitle) {
     _UIButtonBarButton *b = [[_UIButtonBarButton alloc] initWithItem:nil title:self.simToggleTitle image:[UIImage systemImageNamed:@"chevron.backward"] back:YES];
@@ -760,13 +770,14 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     [l insertObject:b atIndex:0];
   } else if (self.simToggle && !under) {
     _UIButtonBarButton *b = [[_UIButtonBarButton alloc] initWithItem:nil title:nil image:[UIImage systemImageNamed:@"sidebar.leading"] back:NO];
-    b.accessibilityLabel = @"Toggle Sidebar"; b.accessibilityIdentifier = @"ToggleSidebar";
+    b.accessibilityLabel = self.simToggleLabel ?: @"Toggle Sidebar"; b.accessibilityIdentifier = @"ToggleSidebar";
     b.tapped = self.simToggle;
-    [l insertObject:b atIndex:0];
+    b.apart = Glass();
+    [panel ? r : l insertObject:b atIndex:0];
   }
   for (UIBarButtonItem *b in top.rightBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [r addObject:v]; }
   if (SIMIsPad() && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact) {
-    c->_leads = top.style != UINavigationItemStyleNavigator && !self.simUnderTabs;
+    c->_leads = panel ? _prefersLargeTitles : top.style != UINavigationItemStyleNavigator && !self.simUnderTabs;
     NSMutableArray *middles = [NSMutableArray new];
     if (top.style != UINavigationItemStyleNavigator) for (UIBarButtonItem *b in Flat(top.centerItemGroups)) { UIView *v = [self simViewFor:b]; if (v) [middles addObject:v]; }
     c->_middles = middles;
@@ -1230,8 +1241,8 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
   if (!self.view.window) top = SIMScreenSafeArea().top;
   // Under a tall status bar, iOS 18 starts the bar a little above the safe area.
   CGFloat lift = !Glass() && !_navigationBarHidden && top > 50 ? 16.0 / 3 : 0;
-  // On iOS 27.2 the bar starts 16 points below the top of a sheet.
-  if (Glass() && !_navigationBarHidden && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated) lift = -16;
+  // On iOS 27.2 the bar starts 16 points below the top of a sheet, 10 on an iPad.
+  if (Glass() && !_navigationBarHidden && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated) lift = SIMIsPad() ? -10 : -16;
   top -= lift;
   // Measured on iOS 18.0: in a sheet, 6 points of space above and below the items.
   _navigationBar.simPad = !Glass() && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated ? (SIMIsPad() ? 3 : 6) : 0;

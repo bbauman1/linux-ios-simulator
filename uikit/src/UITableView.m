@@ -86,6 +86,11 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 
 @interface UITableView () <UIGestureRecognizerDelegate>
 @end
+// Measured on iOS 27.2: fainter than separatorColor.
+UIColor *SIMListLine(void) {
+  if (SIMSystemVersion() < 26) return UIColor.separatorColor;
+  return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithRed:84 / 255.0 green:84 / 255.0 blue:88 / 255.0 alpha:0.5] : [UIColor colorWithWhite:0 alpha:0.09]; }];
+}
 @implementation UITableView { BOOL _simCleared;
   UIContextMenuInteraction *_held;
   NSIndexPath *_heldRow;
@@ -140,7 +145,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (void)setSeparatorInset:(UIEdgeInsets)i { _separatorInset = i; _hasInset = YES; for (UITableViewCell *c in _cells.allValues) [c setNeedsLayout]; }
 - (NSValue *)simSeparatorInset { return _hasInset ? [NSValue valueWithUIEdgeInsets:_separatorInset] : nil; }
-- (UIColor *)separatorColor { return _separatorColor ?: UIColor.separatorColor; }
+- (UIColor *)separatorColor { return _separatorColor ?: SIMListLine(); }
 - (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self reloadData]; }
 - (void)setDelegate:(id<UITableViewDelegate>)d {
   [super setDelegate:d];
@@ -227,7 +232,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (void)setInsetsContentViewsToSafeArea:(BOOL)i { _insetsContentViewsToSafeArea = i; [self setNeedsLayout]; }
 // Inside rows. In an iPad's narrow columns and cards it is smaller.
-- (CGFloat)simCellMargin { return SIMSystemVersion() >= 26 ? (_style == UITableViewStyleInsetGrouped ? 20 : 16) : SIMIsPad() && (_style == UITableViewStyleInsetGrouped || self.bounds.size.width < 414) ? 16 : 20; }
+- (CGFloat)simCellMargin { if (SIMIsPad() && SIMSystemVersion() >= 26) { UIEdgeInsets e = self.simEdges; return self.bounds.size.width - e.left - e.right < 414 ? 16 : 20; } return SIMSystemVersion() >= 26 ? (_style == UITableViewStyleInsetGrouped ? 20 : 16) : SIMIsPad() && (_style == UITableViewStyleInsetGrouped || self.bounds.size.width < 414) ? 16 : 20; }
 - (CGFloat)simRowWidth { UIEdgeInsets e = self.simEdges; return MAX(0, self.bounds.size.width - e.left - e.right - 2 * self.simSide); }
 - (CGFloat)simSide { return _style != UITableViewStyleInsetGrouped ? 0 : SIMSystemVersion() < 26 ? 20 : SIMSideMargin(self.bounds.size.width); }
 // On iOS 18 headers and footers of inset groups run the whole width.
@@ -289,12 +294,14 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
     if (t) {
       UITableViewHeaderFooterView *h = [[UITableViewHeaderFooterView alloc] initWithReuseIdentifier:nil];
       h.simGrouped = self.simGrouped;
-      if (_style == UITableViewStyleInsetGrouped || (SIMIsPad() && SIMSystemVersion() < 26)) h.simTextMargin = self.simCellMargin + self.simSide - self.simTitleSide;
+      if (_style == UITableViewStyleInsetGrouped || SIMIsPad()) h.simTextMargin = self.simCellMargin + self.simSide - self.simTitleSide;
+      // On iOS 27.2 a title beside a sidebar has no margin at all, unlike the rows below it.
+      if (SIMIsPad() && SIMSystemVersion() >= 26 && _style == UITableViewStylePlain && self.simEdges.left + self.simEdges.right > 0) h.simTextMargin = 0;
       UIListContentConfiguration *c = foot && self.simGrouped ? [UIListContentConfiguration groupedFooterConfiguration] : h.defaultContentConfiguration;
       c.text = !foot && self.simGrouped && SIMSystemVersion() < 26 ? t.uppercaseString : t;
       if (foot && h.simTextMargin > 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = h.simTextMargin; c.directionalLayoutMargins = m; }
-      // Measured on iOS 18.0: the first title is 17.33 points lower, except under a large title.
-      if (!foot && i == 0 && self.simGrouped && SIMSystemVersion() < 26 && self.simViewController.navigationController.simLargeHeight <= 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.top += 52 / 3.0; c.directionalLayoutMargins = m; }
+      // Measured on iOS 18.0, and on an iPad with iOS 27.2: the first title is 17.33 points lower, except under a large title.
+      if (!foot && i == 0 && self.simGrouped && (SIMSystemVersion() < 26 || SIMIsPad()) && self.simViewController.navigationController.simLargeHeight <= 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.top += 52 / 3.0; c.directionalLayoutMargins = m; }
       h.contentConfiguration = c;
       v = h; made = YES;
     }

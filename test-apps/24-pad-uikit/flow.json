@@ -1,11 +1,11 @@
 {
   "devices": ["ipad18", "ipad27"],
   "scenarios": [
-    {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"record": "split-toggle"}, {"tapAt": [32, 46]}, {"wait": 1.5}, {"tapAt": [700, 700]}, {"wait": 1.5}, {"stopRecord": true}, {"shot": "split-closed"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tap": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
+    {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"record": "split-toggle"}, {"tapAt": [32, 46], "tapAt27": [288, 54]}, {"wait": 1.5}, {"tapAt": [700, 700], "tapAt27": []}, {"wait": 1.5}, {"stopRecord": true}, {"shot": "split-closed"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tap": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
     {"args": ["-page", "split-overlay"], "steps": [{"shot": "overlay"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "overlay-sidebar"}]},
     {"args": ["-page", "sidebar-bands"], "steps": [{"shot": "bands"}, {"tapLabel": "Show Sidebar"}, {"wait": 1.5}, {"shot": "bands-sidebar"}]},
-    {"args": ["-page", "split-displace"], "steps": [{"shot": "displace"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "displace-sidebar"}]},
-    {"args": ["-page", "split-classic"], "steps": [{"shot": "classic"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "classic-sidebar"}]},
+    {"args": ["-page", "split-displace"], "steps": [{"shot": "displace"}, {"tapAt": [32, 46], "tapAt27": []}, {"wait": 1.2}, {"shot": "displace-sidebar"}]},
+    {"args": ["-page", "split-classic"], "steps": [{"shot": "classic"}, {"tapAt": [32, 46], "tapAt27": []}, {"wait": 1.2}, {"shot": "classic-sidebar"}]},
     {"args": ["-page", "split-three"], "steps": [{"shot": "three"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "three-content"}]},
     {"args": ["-page", "split-three"], "steps": [{"tapLabel": "All columns"}, {"wait": 1.2}, {"shot": "three-all"}]},
     {"args": ["-page", "tabs"], "steps": [{"shot": "tabs"}, {"tapLabel": "Library"}, {"wait": 1.2}, {"shot": "tabs-second"}, {"swipe": [400, 900, 400, 500]}, {"wait": 1.2}, {"shot": "tabs-scrolled"}]},
