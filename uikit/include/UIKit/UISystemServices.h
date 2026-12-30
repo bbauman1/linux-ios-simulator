@@ -38,11 +38,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, getter=isPerformingLowLatencyPhases) BOOL performingLowLatencyPhases;
 @end
 @interface UIUpdateLink : NSObject
-+ (instancetype)updateLinkForWindowScene:(UIWindowScene *)windowScene;
-+ (instancetype)updateLinkForView:(UIView *)view;
-+ (instancetype)updateLinkForView:(UIView *)view actionHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler;
-- (void)addActionWithHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler;
-- (void)addActionWithTarget:(id)target selector:(SEL)selector;
++ (instancetype)updateLinkForWindowScene:(UIWindowScene *)windowScene NS_SWIFT_NAME(init(windowScene:));
++ (instancetype)updateLinkForView:(UIView *)view NS_SWIFT_NAME(init(view:));
++ (instancetype)updateLinkForView:(UIView *)view actionHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(init(view:actionHandler:));
+- (void)addActionWithHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(addAction(handler:));
+- (void)addActionWithTarget:(id)target selector:(SEL)selector NS_SWIFT_NAME(addAction(target:selector:));
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 /// Without it, actions run only on frames that something else asked for. Here they run on each frame either way.
 @property(nonatomic) BOOL requiresContinuousUpdates;
@@ -57,7 +57,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 @interface UIImageReader : NSObject
 @property(class, nonatomic, readonly) UIImageReader *defaultReader;
-+ (instancetype)readerWithConfiguration:(UIImageReaderConfiguration *)configuration;
++ (instancetype)readerWithConfiguration:(UIImageReaderConfiguration *)configuration NS_SWIFT_NAME(init(configuration:));
 @property(nonatomic, readonly, copy) UIImageReaderConfiguration *configuration;
 - (nullable UIImage *)imageWithContentsOfFileURL:(NSURL *)url;
 - (nullable UIImage *)imageWithData:(NSData *)data;

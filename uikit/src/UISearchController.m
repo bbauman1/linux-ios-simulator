@@ -174,6 +174,12 @@
 - (void)setAutocorrectionType:(UITextAutocorrectionType)v { _searchTextField.autocorrectionType = v; }
 - (UITextSpellCheckingType)spellCheckingType { return _searchTextField.spellCheckingType; }
 - (void)setSpellCheckingType:(UITextSpellCheckingType)v { _searchTextField.spellCheckingType = v; }
+- (UITextInlinePredictionType)inlinePredictionType { return _searchTextField.inlinePredictionType; }
+- (void)setInlinePredictionType:(UITextInlinePredictionType)v { _searchTextField.inlinePredictionType = v; }
+- (UITextMathExpressionCompletionType)mathExpressionCompletionType { return _searchTextField.mathExpressionCompletionType; }
+- (void)setMathExpressionCompletionType:(UITextMathExpressionCompletionType)v { _searchTextField.mathExpressionCompletionType = v; }
+- (UIWritingToolsBehavior)writingToolsBehavior { return _searchTextField.writingToolsBehavior; }
+- (void)setWritingToolsBehavior:(UIWritingToolsBehavior)v { _searchTextField.writingToolsBehavior = v; }
 - (UITextSmartQuotesType)smartQuotesType { return _searchTextField.smartQuotesType; }
 - (void)setSmartQuotesType:(UITextSmartQuotesType)v { _searchTextField.smartQuotesType = v; }
 - (UITextSmartDashesType)smartDashesType { return _searchTextField.smartDashesType; }
