@@ -1,7 +1,7 @@
 #import "UIKitPrivate.h"
 
 #define KEY(n) UIImagePickerControllerInfoKey const UIImagePickerController##n = @"UIImagePickerController" #n
-KEY(MediaType); KEY(OriginalImage); KEY(EditedImage); KEY(CropRect); KEY(MediaURL); KEY(MediaMetadata); KEY(ImageURL);
+KEY(MediaType); KEY(OriginalImage); KEY(EditedImage); KEY(CropRect); KEY(MediaURL); KEY(MediaMetadata); KEY(ImageURL); KEY(ReferenceURL); KEY(LivePhoto); KEY(PHAsset);
 
 @interface SIMPhotoCell : UICollectionViewCell
 @property(nonatomic, readonly) UIImageView *picture;
@@ -91,5 +91,7 @@ KEY(MediaType); KEY(OriginalImage); KEY(EditedImage); KEY(CropRect); KEY(MediaUR
   } else if (!i && [d respondsToSelector:@selector(imagePickerControllerDidCancel:)]) [d imagePickerControllerDidCancel:self];
   else [self dismissViewControllerAnimated:YES completion:nil];
 }
+- (BOOL)startVideoCapture { return NO; }
+- (void)stopVideoCapture {}
 - (void)takePicture {}
 @end

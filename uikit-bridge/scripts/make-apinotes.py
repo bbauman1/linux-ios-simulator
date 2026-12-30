@@ -86,7 +86,7 @@ UITextPosition UITextPosition
 OUTER = """UITableViewHeaderFooterView UITableViewCell UITableViewController UITableView UICollectionViewLayout UICollectionViewCell UICollectionView UIScrollView
 UINavigationItem UINavigationController UINavigationBar UITabBarItem UITabBarController UITabBar UIProgressView UIImage UIFontDescriptor UIFont UITouch UIEvent
 UIGestureRecognizer UISwipeGestureRecognizer UIAlertController UIAlertAction UIContextualAction UIApplication UIScene UIStackView UIMenuElement UIMenu UIAction UIView UILabel
-UIButton UIControl UITextField UITextView UISearchBar UISearchController UISegmentedControl UIWindow UIPageControl UIPageViewController UISplitViewController UIImagePickerController UIDocumentPickerViewController
+UIButton UIControl UITextField UITextView UISearchBar UISearchController UISegmentedControl UIWindow UIPageControl UIPageViewController UISplitViewController UIDocumentPickerViewController
 UIToolbar UIBlurEffect UIGlassEffect UIVibrancyEffect UIImageView UIFeedbackGenerator UIImpactFeedbackGenerator UINotificationFeedbackGenerator""".split()
 STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", "UIEventSubtype": "UIEvent.EventSubtype", "UIButtonType": "UIButton.ButtonType",
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}

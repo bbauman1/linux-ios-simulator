@@ -1,8 +1,5 @@
 #import "UIKitPrivate.h"
 
-#define KEY(n) UIImagePickerControllerInfoKey const UIImagePickerController##n = @"UIImagePickerController" #n;
-KEY(MediaType) KEY(OriginalImage) KEY(EditedImage) KEY(CropRect) KEY(MediaURL) KEY(ReferenceURL) KEY(MediaMetadata) KEY(LivePhoto) KEY(PHAsset) KEY(ImageURL)
-#undef KEY
 
 @interface SIMEmptyPicker : UIViewController
 @property(nonatomic, copy) NSString *message;
@@ -21,40 +18,6 @@ KEY(MediaType) KEY(OriginalImage) KEY(EditedImage) KEY(CropRect) KEY(MediaURL) K
   [self.view addSubview:l];
 }
 - (void)cancel { if (_cancelled) _cancelled(); }
-@end
-
-@implementation UIImagePickerController
-@dynamic delegate;
-+ (BOOL)isSourceTypeAvailable:(UIImagePickerControllerSourceType)t { return t != UIImagePickerControllerSourceTypeCamera; }
-+ (BOOL)isCameraDeviceAvailable:(UIImagePickerControllerCameraDevice)d { return NO; }
-+ (BOOL)isFlashAvailableForCameraDevice:(UIImagePickerControllerCameraDevice)d { return NO; }
-+ (NSArray *)availableMediaTypesForSourceType:(UIImagePickerControllerSourceType)t { return [self isSourceTypeAvailable:t] ? @[ @"public.image", @"public.movie" ] : nil; }
-- (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
-  if ((self = [super initWithNibName:n bundle:b])) {
-    _mediaTypes = @[ @"public.image" ];
-    _showsCameraControls = YES;
-    _videoMaximumDuration = 600;
-    _videoQuality = UIImagePickerControllerQualityTypeMedium;
-    _cameraViewTransform = CGAffineTransformIdentity;
-    SIMEmptyPicker *p = [SIMEmptyPicker new];
-    p.title = @"Photos"; p.message = @"No Photos";
-    __weak UIImagePickerController *me = self;
-    p.cancelled = ^{
-      UIImagePickerController *c = me;
-      if ([c.delegate respondsToSelector:@selector(imagePickerControllerDidCancel:)]) [c.delegate imagePickerControllerDidCancel:c];  // which has to dismiss it
-      else [c dismissViewControllerAnimated:YES completion:nil];
-    };
-    self.viewControllers = @[ p ];
-  }
-  return self;
-}
-- (void)setSourceType:(UIImagePickerControllerSourceType)t {
-  if (![UIImagePickerController isSourceTypeAvailable:t]) [NSException raise:NSInvalidArgumentException format:@"Source type %d not available", (int)t];
-  _sourceType = t;
-}
-- (void)takePicture {}
-- (BOOL)startVideoCapture { return NO; }
-- (void)stopVideoCapture {}
 @end
 
 @implementation UIDocumentPickerViewController

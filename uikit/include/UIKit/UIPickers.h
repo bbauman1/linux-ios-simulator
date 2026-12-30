@@ -1,45 +1,7 @@
 #pragma once
-// Pickers for photos and files. The simulator has neither, so each shows an empty page that can only be cancelled.
+// Pickers for files. There are none, so each shows an empty page that can only be cancelled.
 #import <UIKit/UINavigationController.h>
 NS_ASSUME_NONNULL_BEGIN
-typedef NS_ENUM(NSInteger, UIImagePickerControllerSourceType) { UIImagePickerControllerSourceTypePhotoLibrary, UIImagePickerControllerSourceTypeCamera, UIImagePickerControllerSourceTypeSavedPhotosAlbum };
-typedef NS_ENUM(NSInteger, UIImagePickerControllerQualityType) {
-  UIImagePickerControllerQualityTypeHigh, UIImagePickerControllerQualityTypeMedium, UIImagePickerControllerQualityTypeLow,
-  UIImagePickerControllerQualityType640x480, UIImagePickerControllerQualityTypeIFrame1280x720, UIImagePickerControllerQualityTypeIFrame960x540,
-};
-typedef NS_ENUM(NSInteger, UIImagePickerControllerCameraCaptureMode) { UIImagePickerControllerCameraCaptureModePhoto, UIImagePickerControllerCameraCaptureModeVideo };
-typedef NS_ENUM(NSInteger, UIImagePickerControllerCameraDevice) { UIImagePickerControllerCameraDeviceRear, UIImagePickerControllerCameraDeviceFront };
-typedef NS_ENUM(NSInteger, UIImagePickerControllerCameraFlashMode) { UIImagePickerControllerCameraFlashModeOff = -1, UIImagePickerControllerCameraFlashModeAuto = 0, UIImagePickerControllerCameraFlashModeOn = 1 };
-typedef NSString *UIImagePickerControllerInfoKey NS_TYPED_ENUM;
-UIKIT_EXTERN UIImagePickerControllerInfoKey const UIImagePickerControllerMediaType, UIImagePickerControllerOriginalImage, UIImagePickerControllerEditedImage, UIImagePickerControllerCropRect,
-    UIImagePickerControllerMediaURL, UIImagePickerControllerReferenceURL, UIImagePickerControllerMediaMetadata, UIImagePickerControllerLivePhoto, UIImagePickerControllerPHAsset, UIImagePickerControllerImageURL;
-@class UIImagePickerController;
-@protocol UIImagePickerControllerDelegate <NSObject>
-@optional
-- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey, id> *)info;
-- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker;
-@end
-@interface UIImagePickerController : UINavigationController
-/// NO for the camera.
-+ (BOOL)isSourceTypeAvailable:(UIImagePickerControllerSourceType)sourceType;
-+ (BOOL)isCameraDeviceAvailable:(UIImagePickerControllerCameraDevice)cameraDevice;
-+ (BOOL)isFlashAvailableForCameraDevice:(UIImagePickerControllerCameraDevice)cameraDevice;
-+ (nullable NSArray<NSString *> *)availableMediaTypesForSourceType:(UIImagePickerControllerSourceType)sourceType;
-@property(nullable, nonatomic, weak) id<UINavigationControllerDelegate, UIImagePickerControllerDelegate> delegate;
-@property(nonatomic) UIImagePickerControllerSourceType sourceType;
-@property(nonatomic, copy) NSArray<NSString *> *mediaTypes;
-@property(nonatomic) BOOL allowsEditing, showsCameraControls;
-@property(nonatomic) NSTimeInterval videoMaximumDuration;
-@property(nonatomic) UIImagePickerControllerQualityType videoQuality;
-@property(nullable, nonatomic, strong) UIView *cameraOverlayView;
-@property(nonatomic) CGAffineTransform cameraViewTransform;
-@property(nonatomic) UIImagePickerControllerCameraCaptureMode cameraCaptureMode;
-@property(nonatomic) UIImagePickerControllerCameraDevice cameraDevice;
-@property(nonatomic) UIImagePickerControllerCameraFlashMode cameraFlashMode;
-- (void)takePicture;
-- (BOOL)startVideoCapture;
-- (void)stopVideoCapture;
-@end
 
 typedef NS_ENUM(NSUInteger, UIDocumentPickerMode) { UIDocumentPickerModeImport, UIDocumentPickerModeOpen, UIDocumentPickerModeExportToService, UIDocumentPickerModeMoveToService };
 @class UIDocumentPickerViewController;
