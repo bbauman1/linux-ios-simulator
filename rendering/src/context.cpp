@@ -564,6 +564,11 @@ void draw_pixels(SkCanvas *canvas, const SkImage *image, const SkPaint *paint, b
         canvas->drawImage(piece, (float)r.left(), (float)r.top(), SkSamplingOptions(), paint);
     }
 }
+// Whether a pixel that the picture covers in part can be drawn as a fainter pixel, which is how a copy holds it.
+static bool blends_edges(const SkPaint &paint) {
+    const auto mode = paint.asBlendMode();
+    return mode && (*mode == SkBlendMode::kSrcOver || *mode == SkBlendMode::kPlus || *mode == SkBlendMode::kScreen || (*mode >= SkBlendMode::kOverlay && *mode <= SkBlendMode::kMultiply));
+}
 void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels, const SkIRect *screen) {
     struct Inside { bool before = std::exchange(in_draw_image, true); ~Inside() { in_draw_image = before; } } inside;
     static ScaledImages &cache = *new ScaledImages;
@@ -571,7 +576,7 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
     const bool upright = m.isScaleTranslate() && m.getScaleX() > 0 && m.getScaleY() > 0;
     // A recording can be drawn at any size later, so its own matrix says nothing about pixels.
     in_pixels = in_pixels || canvas->imageInfo().colorType() != kUnknown_SkColorType;
-    if (in_pixels && upright && smp.filter == SkFilterMode::kLinear && paint.asBlendMode() == SkBlendMode::kSrcOver && !paint.getMaskFilter() && !paint.getImageFilter()) {
+    if (in_pixels && upright && smp.filter == SkFilterMode::kLinear && blends_edges(paint) && !paint.getMaskFilter() && !paint.getImageFilter()) {
         // To 1/256 of a pixel, since the same place comes out slightly different at another scroll position.
         auto near = [](float v) { return std::round(v * 256) / 256; };
         const SkRect d = m.mapRect(r);
@@ -622,6 +627,26 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
     }
     const SkSamplingOptions how = in_pixels && upright && !canvas->quickReject(r) ? ready_to_scale(image, m.mapRect(r), smp) : smp;
     canvas->drawImageRect(image, r, how, &paint);
+}
+void draw_image_part(SkCanvas *canvas, const SkImage *image, const SkRect &src, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels, const SkIRect *screen) {
+    const SkMatrix m = canvas->getTotalMatrix();
+    const float sx = r.width() / src.width(), sy = r.height() / src.height();
+    const float px = sx * m.getScaleX(), py = sy * m.getScaleY();  // pixels of the canvas for one of the image
+    in_pixels = in_pixels || canvas->imageInfo().colorType() != kUnknown_SkColorType;
+    // A small image that is stretched over the screen, of which each view shows the part behind it. All of them can share one copy.
+    // Others stay as they are: this would keep all of a sheet of symbols for the sake of one.
+    const bool stretched = m.isScaleTranslate() && px >= 1.2f && py >= 1.2f && smp.filter == SkFilterMode::kLinear && !smp.useCubic && !smp.isAniso() &&
+        SkRect::Make(image->bounds()).makeOutset(.01f, .01f).contains(src);
+    if (!in_pixels || !stretched) { canvas->drawImageRect(image, src, r, smp, &paint, in_pixels ? SkCanvas::kStrict_SrcRectConstraint : SkCanvas::kFast_SrcRectConstraint); return; }
+    SkRect all = m.mapRect(SkRect::MakeXYWH(r.x() - src.x() * sx, r.y() - src.y() * sy, image->width() * sx, image->height() * sy));
+    // Each view's numbers are rounded a little differently. This moves the image by no more than 1/32 of its own pixels.
+    auto snap = [](float v, float scale) { const float n = scale >= 16 ? 1 : scale >= 2 ? 8 : 64; return std::round(v * n) / n; };
+    all = {snap(all.fLeft, px), snap(all.fTop, py), snap(all.fRight, px), snap(all.fBottom, py)};
+    canvas->save();
+    canvas->clipRect(r, paint.isAntiAlias());
+    canvas->setMatrix(SkMatrix::I());
+    draw_image(canvas, image, all, smp, paint, true, screen);
+    canvas->restore();
 }
 sk_sp<SkColorFilter> tint_filter(SkColor4f c) { return SkColorFilters::Blend(c, SkColorSpace::MakeSRGB(), SkBlendMode::kSrcIn); }
 sk_sp<SkColorFilter> matrix_filter(const double *m) {
@@ -720,7 +745,56 @@ private:
         to_->clipRect(SkRect::MakeEmpty());
         return kNoLayer_SaveLayerStrategy;
     }
+    void onDrawRect(const SkRect &r, const SkPaint &p) override { if (p.asBlendMode() != SkBlendMode::kDstIn) SkNWayCanvas::onDrawRect(r, p); }
+    void onDrawPath(const SkPath &r, const SkPaint &p) override { if (p.asBlendMode() != SkBlendMode::kDstIn) SkNWayCanvas::onDrawPath(r, p); }
     SkCanvas *to_;
+};
+// Whether a mask is only one rectangle, usually with a gradient, that fills all of it. Then it needs no layer.
+class OneCover final : public SkNWayCanvas {
+public:
+    static bool in(const SkPicture *p, const SkIRect &all) { OneCover c(all); p->playback(&c); return c.fits_ && c.count_ == 1; }
+
+private:
+    explicit OneCover(const SkIRect &all) : SkNWayCanvas(1, 1), all_(all) { this->resetCanvas(all); }
+    void add(const SkRect &r, const SkPaint &p) {
+        count_++;
+        fits_ = p.isSrcOver() && p.getStyle() == SkPaint::kFill_Style && !p.getImageFilter() && !p.getMaskFilter() && !p.getPathEffect() && this->isClipRect() && this->getDeviceClipBounds() == all_ &&
+                this->getTotalMatrix().isScaleTranslate() && this->getTotalMatrix().mapRect(r).contains(SkRect::Make(all_));
+    }
+    void onDrawRect(const SkRect &r, const SkPaint &p) override { add(r, p); }
+    void onDrawPath(const SkPath &path, const SkPaint &p) override { SkRect r; if (!path.isInverseFillType() && path.isRect(&r)) add(r, p); else count_ += 2; }
+    void onDrawPaint(const SkPaint &) override { count_ += 2; }
+    void onDrawOval(const SkRect &, const SkPaint &) override { count_ += 2; }
+    void onDrawArc(const SkRect &, SkScalar, SkScalar, bool, const SkPaint &) override { count_ += 2; }
+    void onDrawRRect(const SkRRect &, const SkPaint &) override { count_ += 2; }
+    void onDrawDRRect(const SkRRect &, const SkRRect &, const SkPaint &) override { count_ += 2; }
+    void onDrawRegion(const SkRegion &, const SkPaint &) override { count_ += 2; }
+    void onDrawBehind(const SkPaint &) override { count_ += 2; }
+    void onDrawPoints(PointMode, size_t, const SkPoint[], const SkPaint &) override { count_ += 2; }
+    void onDrawImage2(const SkImage *, SkScalar, SkScalar, const SkSamplingOptions &, const SkPaint *) override { count_ += 2; }
+    void onDrawImageRect2(const SkImage *, const SkRect &, const SkRect &, const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { count_ += 2; }
+    void onDrawImageLattice2(const SkImage *, const Lattice &, const SkRect &, SkFilterMode, const SkPaint *) override { count_ += 2; }
+    void onDrawAtlas2(const SkImage *, const SkRSXform[], const SkRect[], const SkColor[], int, SkBlendMode, const SkSamplingOptions &, const SkRect *, const SkPaint *) override { count_ += 2; }
+    void onDrawVerticesObject(const SkVertices *, SkBlendMode, const SkPaint &) override { count_ += 2; }
+    void onDrawPatch(const SkPoint[], const SkColor[], const SkPoint[], SkBlendMode, const SkPaint &) override { count_ += 2; }
+    void onDrawGlyphRunList(const sktext::GlyphRunList &, const SkPaint &) override { count_ += 2; }
+    void onDrawTextBlob(const SkTextBlob *, SkScalar, SkScalar, const SkPaint &) override { count_ += 2; }
+    void onDrawShadowRec(const SkPath &, const SkDrawShadowRec &) override { count_ += 2; }
+    void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override { if (paint) count_ += 2; else SkCanvas::onDrawPicture(p, m, nullptr); }
+    void onDrawDrawable(SkDrawable *, const SkMatrix *) override { count_ += 2; }
+    void onDrawEdgeAAQuad(const SkRect &, const SkPoint[4], QuadAAFlags, const SkColor4f &, SkBlendMode) override { count_ += 2; }
+    void onDrawEdgeAAImageSet2(const ImageSetEntry[], int, const SkPoint[], const SkMatrix[], const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { count_ += 2; }
+    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { count_ += 2; return SkNWayCanvas::getSaveLayerStrategy(rec); }
+    SkIRect all_;
+    int count_ = 0;
+    bool fits_ = false;
+};
+class AsMask final : public SkPaintFilterCanvas {
+public:
+    explicit AsMask(SkCanvas *c) : SkPaintFilterCanvas(c) {}
+
+private:
+    bool onFilter(SkPaint &p) const override { p.setBlendMode(SkBlendMode::kDstIn); return true; }
 };
 // Whether a recording draws only one shape or picture. Then its opacity can go into that, and no layer is needed.
 class OneDrawing final : public SkNWayCanvas {
@@ -841,6 +915,7 @@ struct SrContext : SrObject {
         SkImageFilter *shader = nullptr;     // held by the paint
         bool live = false;  // holds drawing that has to see the real pixels
         bool masked = false;  // a layer in it only takes away
+        std::optional<SkIRect> mask = {};  // it is such a layer itself, for these pixels
     };
     std::vector<Group> groups;
     bool live = false;  // the same for a whole recording
@@ -858,8 +933,17 @@ struct SrContext : SrObject {
         const SkM44 m = canvas->getLocalToDevice();
         SkRect local = canvas->getLocalClipBounds();
         if (needs_everything(p) || m.asM33().hasPerspective() || !m.asM33().invert() || local.isEmpty()) {
-            if (!groups.empty() && p.asBlendMode() == SkBlendMode::kDstIn) groups.back().masked = true;
-            canvas->saveLayer(nullptr, &p);
+            const bool mask = p.asBlendMode() == SkBlendMode::kDstIn;
+            if (!groups.empty() && mask) groups.back().masked = true;
+            if (mask && p.getAlpha() == 255 && !p.getImageFilter() && !p.getColorFilter() && !local.isEmpty() && !m.asM33().hasPerspective() && m.asM33().invert()) {
+                Group g{stack.size() + 1, canvas, p, std::make_unique<SkPictureRecorder>(), nullptr};
+                g.mask = canvas->getDeviceClipBounds();
+                canvas = g.recorder->beginRecording(SkRect::Make(*g.mask));
+                canvas->setMatrix(m);
+                groups.push_back(std::move(g));
+            } else {
+                canvas->saveLayer(nullptr, &p);
+            }
         } else {
             // Things outside the clip can still throw a shadow or blur into it.
             if (auto *f = p.getImageFilter()) {
@@ -883,6 +967,17 @@ struct SrContext : SrObject {
         Group g = std::move(groups.back());
         groups.pop_back();
         canvas = g.outer;
+        if (g.mask) {
+            sk_sp<SkPicture> p;
+            sk_sp<SkDrawable> d;
+            if (g.live) d = g.recorder->finishRecordingAsDrawable(), (groups.empty() ? live : groups.back().live) = true; else p = g.recorder->finishRecordingAsPicture();
+            const bool plain = p && OneCover::in(p.get(), *g.mask);
+            if (plain) canvas->save(); else canvas->saveLayer(nullptr, &g.paint);
+            canvas->setMatrix(SkM44());
+            if (plain) { AsMask with(canvas); p->playback(&with); } else if (d) canvas->drawDrawable(d.get()); else canvas->drawPicture(p);
+            canvas->restore();
+            return;
+        }
         sk_sp<SkPicture> picture;
         sk_sp<SkDrawable> drawable;
         SkRect box;

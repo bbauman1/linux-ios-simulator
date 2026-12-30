@@ -282,6 +282,24 @@ private struct Resizing: View {
         tap(52)
         #expect(host.element(label: "Home page") != nil)
     }
+    /// Measured on iOS 27.2: with a menu open, the bar above the keyboard is 27 points lower and the letters are small.
+    @Test func menusLowerTheKeyboard() throws {
+        struct V: View {
+            @State private var text = ""
+            var body: some View {
+                Color.clear.safeAreaInset(edge: .bottom) { HStack { TextField("Say", text: $text).accessibilityIdentifier("say"); Menu("More") { Button("One") {} } }.frame(height: 44) }
+            }
+        }
+        let host = glassPhone(V())
+        host.showsKeyboard = true
+        host.render()
+        #expect(host.tap(host.element(identifier: "say")))
+        #expect(host.keyboardFrame.height == 328 && host.control(label: "Q") != nil)
+        #expect(host.tap(host.element(label: "More")))
+        #expect(host.keyboardFrame.height == 301 && host.control(label: "Q") == nil && host.control(label: "q")?.frame[1] == 597)
+        #expect(host.tap(host.element(label: "One")))
+        #expect(host.keyboardFrame.height == 328 && host.control(label: "Q") != nil)
+    }
     @Test func keyboardIsGlass() {
         struct Page: View {
             @State private var amount = ""
@@ -326,7 +344,7 @@ private struct Resizing: View {
         let host = glassPhone(Page())
         host.showsKeyboard = true
         host.render()
-        func keyboards(_ nodes: [AccessibilityElement]) -> Int { nodes.reduce(0) { $0 + ($1.label == "Q" ? 1 : 0) + keyboards($1.children ?? []) } }
+        func keyboards(_ nodes: [AccessibilityElement]) -> Int { nodes.reduce(0) { $0 + ($1.label?.lowercased() == "q" ? 1 : 0) + keyboards($1.children ?? []) } }
         host.tap(host.element(identifier: "field"))
         #expect(keyboards([host.accessibilityTree()]) == 1)
         host.tap(host.element(identifier: "more"))
