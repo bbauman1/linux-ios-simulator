@@ -153,6 +153,11 @@ Each of these has a test in `tests/main.m`:
   The rest is compared with Apple's iOS 18. The first request for permission shows iOS's question; `SIM_NOTIFICATIONS=allow` or `deny` answers it unseen
 - `prompt` above a page's title, compared with Apple's iOS 18, and popover bubbles that apps draw with `UIPopoverBackgroundView`
 - Titles with subtitles in navigation bars, small and large. Their sizes are not measured against Apple's yet.
+- Switches between tabs that an app animates itself, also under a finger, with the same animators as pushes.
+- Traits that an app defines, in Swift with both compilers.
+- Menus and key commands ask the responders to validate them, and are gray where nobody handles them.
+- Text fields and text views tell their delegates about several ranges at once (iOS 26), and change attributed text by range.
+- Popovers that turn into sheets ask their delegate to set the sheet up, and text storages post their notes about edits.
 - Long presses after taps and with several fingers, `shouldReceive(_:)`, window notifications, the main action of table rows, and what lists hear about their menus.
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.
   The names for focus and state restoration exist so that apps
