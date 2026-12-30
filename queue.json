@@ -48,6 +48,13 @@
    "sha": "7b8800b7a4b6f441d22f473a3d94e9b458c69a15",
    "title": "Let layers erase, stretch and filter pictures as large apps expect",
    "since": 1798602491.4126825
+  },
+  {
+   "pr": 235,
+   "branch": "xcode-build/display-fixes",
+   "sha": "9306e95adb1ac587d4ab456109fbd73a6d9b667c",
+   "title": "Read QR codes, and fix loose layouts and large cell pictures",
+   "since": 1798602683.71858
   }
  ],
  "refused": {},
