@@ -109,27 +109,31 @@ open class PKPaymentAuthorizationResult: NSObject {
 }
 
 /// What an app changes in the sheet when something was picked there
-open class PKPaymentRequestUpdate: NSObject {
+open class PKPaymentRequestUpdate: NSObject, @unchecked Sendable {
     open var status = PKPaymentAuthorizationStatus.success
     open var paymentSummaryItems: [PKPaymentSummaryItem]
     open var shippingMethods: [PKShippingMethod] = []
+    open var automaticReloadPaymentRequest: PKAutomaticReloadPaymentRequest?
+    open var multiTokenContexts: [PKPaymentTokenContext]?
+    open var recurringPaymentRequest: PKRecurringPaymentRequest?
+    open var deferredPaymentRequest: PKDeferredPaymentRequest?
     public init(paymentSummaryItems: [PKPaymentSummaryItem]) { self.paymentSummaryItems = paymentSummaryItems }
 }
-open class PKPaymentRequestPaymentMethodUpdate: PKPaymentRequestUpdate {
+open class PKPaymentRequestPaymentMethodUpdate: PKPaymentRequestUpdate, @unchecked Sendable {
     open var errors: [any Error]?
     public override init(paymentSummaryItems: [PKPaymentSummaryItem]) { super.init(paymentSummaryItems: paymentSummaryItems) }
     public init(errors: [any Error]?, paymentSummaryItems: [PKPaymentSummaryItem]) { self.errors = errors; super.init(paymentSummaryItems: paymentSummaryItems) }
 }
-open class PKPaymentRequestShippingMethodUpdate: PKPaymentRequestUpdate {}
-open class PKPaymentRequestShippingContactUpdate: PKPaymentRequestUpdate {
+open class PKPaymentRequestShippingMethodUpdate: PKPaymentRequestUpdate, @unchecked Sendable {}
+open class PKPaymentRequestShippingContactUpdate: PKPaymentRequestUpdate, @unchecked Sendable {
     open var errors: [any Error]?
-    public init(errors: [any Error]?, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) {
+    public init(errors: [any Error]? = nil, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) {
         self.errors = errors; super.init(paymentSummaryItems: paymentSummaryItems); self.shippingMethods = shippingMethods
     }
 }
-open class PKPaymentRequestCouponCodeUpdate: PKPaymentRequestUpdate {
+open class PKPaymentRequestCouponCodeUpdate: PKPaymentRequestUpdate, @unchecked Sendable {
     open var errors: [any Error]?
-    public init(errors: [any Error]?, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) {
+    public init(errors: [any Error]? = nil, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) {
         self.errors = errors; super.init(paymentSummaryItems: paymentSummaryItems); self.shippingMethods = shippingMethods
     }
 }
