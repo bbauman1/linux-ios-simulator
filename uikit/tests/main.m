@@ -1567,6 +1567,7 @@ static void TestSmallNames(void) {
   CGFloat h, s, b, a;
   [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
   NEAR(h, 0.7, 0.001); NEAR(s, 0.4, 0.001); NEAR(b, 0.8, 0.001); NEAR(a, 0.5, 0.001);
+  CHECK([UIColor.redColor.accessibilityName isEqual:@"red"] && [UIColor.whiteColor.accessibilityName isEqual:@"white"] && [[UIColor colorWithRed:0 green:0 blue:0.4 alpha:1].accessibilityName isEqual:@"dark blue"]);
   UIImage *dot = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(9, 9)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.whiteColor setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, 9, 9)] fill]; }];
   UIImage *wide = [dot stretchableImageWithLeftCapWidth:4 topCapHeight:4];
   CHECK(UIEdgeInsetsEqualToEdgeInsets(wide.capInsets, UIEdgeInsetsMake(4, 4, 4, 4)) && wide.leftCapWidth == 4 && wide.resizingMode == UIImageResizingModeStretch);
