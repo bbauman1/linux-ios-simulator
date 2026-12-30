@@ -68,6 +68,13 @@
    "sha": "f91bbabb95be5143e8174ac6eefce6ed8641aec7",
    "title": "Settings that survive, apps that leave and come back, picking many rows, and names for SwiftTerm",
    "since": 1798654712.2952042
+  },
+  {
+   "pr": 453,
+   "branch": "rendering/engine",
+   "sha": "110c95442f34eb1bc89fe8ba9697ff9ab3370f35",
+   "title": "Go on drawing animations while an app is busy",
+   "since": 1798654809.9374554
   }
  ],
  "refused": {
