@@ -1,4 +1,3 @@
-#include <dlfcn.h>
 #import "UIKitPrivate.h"
 #import "SIMHostPrivate.h"
 
@@ -58,6 +57,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
 
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
+- (instancetype)init { return [self initWithFrame:UIScreen.mainScreen.bounds]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _screen = UIScreen.mainScreen;
@@ -99,7 +99,8 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
 }
 - (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
-- (void)makeKeyWindow { [UIApplication.sharedApplication simMakeKey:self]; }
+- (BOOL)canBecomeKeyWindow { return YES; }
+- (void)makeKeyWindow { if (self.canBecomeKeyWindow) [UIApplication.sharedApplication simMakeKey:self]; }
 - (void)makeKeyAndVisible { self.hidden = NO; [self makeKeyWindow]; }
 - (void)endEditingForPresentation {
   UIResponder *f = UIApplication.sharedApplication.simFirstResponder;
@@ -317,10 +318,10 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
 }
 + (UIApplication *)sharedApplication {
   if (gApp) return gApp;
-  // Tests of a package run without an app. Apple's returns nil then, and Swift code that calls it gets nothing back. Swift on Linux
-  // stops at that nil, so tests get an application that never starts.
+  // Tests of a package run without an app, and a SwiftUI app's init runs before there is one. Apple's returns nil then, and Swift
+  // code that calls it gets nothing back. Swift on Linux stops at that nil, so it gets an application that never starts.
   static UIApplication *standIn;
-  if (!standIn && (dlopen("libXCTest.so", RTLD_LAZY | RTLD_NOLOAD) || dlopen("libTesting.so", RTLD_LAZY | RTLD_NOLOAD))) standIn = [UIApplication new];
+  if (!standIn) standIn = [UIApplication new];
   return standIn;
 }
 - (instancetype)init {
