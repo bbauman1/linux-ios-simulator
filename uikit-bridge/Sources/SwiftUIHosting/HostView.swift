@@ -34,7 +34,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
 }
 
-@MainActor final class HostView: UIView, _SIMFrameClient, UIKeyInput {
+@MainActor final class HostView: UIView, _SIMFrameClient, UIKeyInput, _SIMTypedText {
     /// Made when it is first needed. By then the view is usually in its place, so it knows the SwiftUI views around it.
     private(set) lazy var host: ViewHost = makeHost()
     private var isMade = false, root: AnyView
@@ -61,6 +61,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         contentMode = .redraw
         reference.view = self
         isDark = traitCollection.userInterfaceStyle == .dark
+        _simUseTypedText(self)
         _SIMFrames.add(self)
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in MainActor.assumeIsolated { self?.keyboardMoves(note) } }
@@ -217,6 +218,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { host.touchCancelled() }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { true }
+    var _textBeforeCaret: String { host.textBeforeCaret }
     func insertText(_ text: String) { _ = host.type(text) }
     func deleteBackward() { _ = host.type("\u{8}") }
 

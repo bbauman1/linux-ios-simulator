@@ -25,6 +25,17 @@ typedef NS_ENUM(NSInteger, UIReturnKeyType) {
   UIReturnKeyYahoo, UIReturnKeyDone, UIReturnKeyEmergencyCall, UIReturnKeyContinue,
 };
 typedef NSString *UITextContentType NS_TYPED_ENUM;
+UIKIT_EXTERN UITextContentType const UITextContentTypeName, UITextContentTypeNamePrefix, UITextContentTypeGivenName, UITextContentTypeMiddleName, UITextContentTypeFamilyName,
+    UITextContentTypeNameSuffix, UITextContentTypeNickname, UITextContentTypeJobTitle, UITextContentTypeOrganizationName,
+    UITextContentTypeLocation, UITextContentTypeFullStreetAddress, UITextContentTypeStreetAddressLine1, UITextContentTypeStreetAddressLine2,
+    UITextContentTypeAddressCity, UITextContentTypeAddressState, UITextContentTypeAddressCityAndState, UITextContentTypeSublocality,
+    UITextContentTypeCountryName, UITextContentTypePostalCode, UITextContentTypeTelephoneNumber, UITextContentTypeEmailAddress,
+    UITextContentTypeURL, UITextContentTypeCreditCardNumber, UITextContentTypeCreditCardName, UITextContentTypeCreditCardExpiration,
+    UITextContentTypeCreditCardExpirationMonth, UITextContentTypeCreditCardExpirationYear, UITextContentTypeCreditCardSecurityCode,
+    UITextContentTypeCreditCardType, UITextContentTypeUsername, UITextContentTypePassword, UITextContentTypeNewPassword,
+    UITextContentTypeOneTimeCode, UITextContentTypeShipmentTrackingNumber, UITextContentTypeFlightNumber, UITextContentTypeDateTime,
+    UITextContentTypeBirthdate, UITextContentTypeBirthdateDay, UITextContentTypeBirthdateMonth, UITextContentTypeBirthdateYear,
+    UITextContentTypeCellularEID, UITextContentTypeCellularIMEI;
 @class UIResponder;
 @protocol UITextInputTraits <NSObject>
 @optional

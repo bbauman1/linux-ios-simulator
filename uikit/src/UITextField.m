@@ -1,5 +1,15 @@
 #import "UIKitPrivate.h"
 
+// Kept but not used: nothing here offers to fill in names or passwords.
+#define TYPE(n) UITextContentType const UITextContentType##n = @"UITextContentType" @#n;
+TYPE(Name) TYPE(NamePrefix) TYPE(GivenName) TYPE(MiddleName) TYPE(FamilyName) TYPE(NameSuffix) TYPE(Nickname) TYPE(JobTitle)
+    TYPE(OrganizationName) TYPE(Location) TYPE(FullStreetAddress) TYPE(StreetAddressLine1) TYPE(StreetAddressLine2) TYPE(AddressCity)
+    TYPE(AddressState) TYPE(AddressCityAndState) TYPE(Sublocality) TYPE(CountryName) TYPE(PostalCode) TYPE(TelephoneNumber)
+    TYPE(EmailAddress) TYPE(URL) TYPE(CreditCardNumber) TYPE(CreditCardName) TYPE(CreditCardExpiration) TYPE(CreditCardExpirationMonth)
+    TYPE(CreditCardExpirationYear) TYPE(CreditCardSecurityCode) TYPE(CreditCardType) TYPE(Username) TYPE(Password) TYPE(NewPassword)
+    TYPE(OneTimeCode) TYPE(ShipmentTrackingNumber) TYPE(FlightNumber) TYPE(DateTime) TYPE(Birthdate) TYPE(BirthdateDay)
+    TYPE(BirthdateMonth) TYPE(BirthdateYear) TYPE(CellularEID) TYPE(CellularIMEI)
+#undef TYPE
 NSNotificationName const UITextFieldTextDidBeginEditingNotification = @"UITextFieldTextDidBeginEditingNotification";
 NSNotificationName const UITextFieldTextDidEndEditingNotification = @"UITextFieldTextDidEndEditingNotification";
 NSNotificationName const UITextFieldTextDidChangeNotification = @"UITextFieldTextDidChangeNotification";

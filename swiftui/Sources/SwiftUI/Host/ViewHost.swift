@@ -283,6 +283,8 @@ import Foundation
         }
         return true
     }
+    /// The focused text field's text up to the cursor, for a keyboard outside this host.
+    public var textBeforeCaret: String { editing.textBeforeCaret }
     /// Moves the cursor in the focused text field.
     @discardableResult public func moveCaret(by step: Int) -> Bool {
         guard editing.input != nil else { return false }
