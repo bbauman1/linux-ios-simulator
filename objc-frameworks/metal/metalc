@@ -122,6 +122,7 @@ class Branches:
         self.arrays, self.textures, self.impure, self.returns, self.passes, self.entry = arrays, textures, impure, returns, passes, entry
         self.region, self.count, self.scopes, self.loops = 0, 0, [{}], []
         self.returned = 0
+        self.switches = set()  # the numbers in `loops` that are switches: a break leaves them, a continue doesn't
         self.left, self.same = False, set()  # whether pixels may have returned; counters that are alike for all pixels
 
     def function(self, parameters, body):
@@ -170,8 +171,14 @@ class Branches:
 
     def out(self):
         """The pixels that no longer take part here."""
-        loop = self.loops[-1] if self.loops else None
-        return "tm_gone_" + (f" | tm_left{loop} | tm_next{loop}" if loop else "")
+        text = "tm_gone_"
+        for loop in reversed(self.loops):
+            if loop is None:
+                break
+            text += f" | tm_left{loop}"
+            if loop not in self.switches:
+                return text + f" | tm_next{loop}"
+        return text
 
     def statement(self, ts, i):
         i = solid(ts, i)
@@ -180,7 +187,7 @@ class Branches:
             return self.block(ts, i)
         if t == ";":
             return ";", i + 1
-        if t in ("switch", "goto", "case", "default", "struct", "asm", "typedef", "using"):
+        if t in ("goto", "case", "default", "struct", "asm", "typedef", "using"):
             raise Problem(f"{t} in a function")
         if t == "if":
             a = solid(ts, i + 1)
@@ -209,9 +216,12 @@ class Branches:
                 return (f"{{ const {self.returns} tm_last = {value}; return tm_pick(tm_on, tm_last, tm_value); }}" if self.left else f"return {value};"), end + 1
             return f"{{ const {self.returns} tm_now_ = {value}; tm_value = tm_pick(tm_on, tm_now_, tm_value); tm_gone_ |= tm_on; tm_on = 0; }}", self.leave(end)
         if t in ("break", "continue"):
-            if not self.loops:
+            loop = next((n for n in reversed(self.loops) if t == "break" or n not in self.switches), None)
+            if loop is None:
                 raise Problem(f"{t} outside of a loop")
-            return f"{{ tm_{'left' if t == 'break' else 'next'}{self.loops[-1]} |= tm_on; tm_on = 0; }}", self.end(ts, i) + 1
+            return f"{{ tm_{'left' if t == 'break' else 'next'}{loop} |= tm_on; tm_on = 0; }}", self.end(ts, i) + 1
+        if t == "switch":
+            return self.switch(ts, i)
         if t == "while":
             a = solid(ts, i + 1)
             return self.loop(ts, "", ts[a + 1:closing(ts, a)], [], closing(ts, a) + 1)
@@ -230,6 +240,50 @@ class Branches:
             return self.counted(ts, i)
         end = self.end(ts, i)
         return self.simple(ts[i:end]) + ";", end + 1
+
+    def switch(self, ts, i):
+        """Each case runs for the pixels that chose it, and for those that came through from the one before."""
+        a = solid(ts, i + 1)
+        body = solid(ts, closing(ts, a) + 1)
+        if ts[body] != "{":
+            raise Problem("a switch without braces")
+        n, returns, before = self.new(), self.returned, self.region
+        value = self.expression(ts[a + 1:closing(ts, a)])
+        self.region = self.new()
+        self.loops.append(n)
+        self.switches.add(n)
+        last, i, groups = closing(ts, body), solid(ts, body + 1), []  # of each case: what it asks for, whether it is the default, what it does
+        while i < last:
+            if ts[i] not in ("case", "default") or groups and groups[-1][2] is None:
+                raise Problem("a switch with statements before its first case")
+            asks, other = [], False
+            while ts[i] in ("case", "default"):
+                k = i + 1
+                while ts[k] != ":":
+                    k = closing(ts, k) + 1 if ts[k] in ("(", "[", "{") else k + 1
+                if ts[i] == "case":
+                    asks.append(f"tm_mask(tm_what{n} == ({self.expression(ts[i + 1:k])}))")
+                other |= ts[i] == "default"
+                i = solid(ts, k + 1)
+            does = []
+            self.scopes.append({})
+            while i < last and ts[i] not in ("case", "default"):
+                text, i = self.statement(ts, i)
+                does.append(text)
+                i = solid(ts, i)
+            self.scopes.pop()
+            groups.append((asks, other, "".join(does)))
+        chosen = " | ".join(a for g in groups for a in g[0]) or "(i8)0"
+        text = f"{{ const auto tm_what{n} = {value}; const i8 was{n} = tm_on; i8 tm_left{n} = 0; tm_on = 0;"
+        for asks, other, does in groups:
+            mine = " | ".join(asks + ([f"~({chosen})"] if other else []))
+            text += f" tm_on |= was{n} & ({mine}); if (any_of(tm_on)) {{ {does} }}"
+        self.loops.pop()
+        self.region = before
+        text += f" tm_on = was{n} & ~({self.out()}); }}"
+        if not self.region and self.returned != returns:
+            text += " if (!any_of(tm_on)) return tm_value;" if self.returns != "void" else " if (!any_of(tm_on)) return;"
+        return text, last + 1
 
     def leave(self, end):
         self.left = True
@@ -302,7 +356,7 @@ class Branches:
         i = solid(ts, i)
         if ts[i] == "{":
             return closing(ts, i) + 1
-        if ts[i] in ("if", "while", "for"):
+        if ts[i] in ("if", "while", "for", "switch"):
             i = self.after(ts, closing(ts, solid(ts, i + 1)) + 1)
             k = solid(ts, i)
             return self.after(ts, k + 1) if k < len(ts) and ts[k] == "else" else i

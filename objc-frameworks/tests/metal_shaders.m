@@ -90,7 +90,8 @@ static float loops(float2 p) { float s = 0; int n = 0; while (n < 40) { p = floa
 static Hit march(float2 p) { Hit h = {float3(p, -3), 0, 0}; for (int i = 0; i < MOST; i++) { float d = length(h.at) - 1.2; if (d < 0.01) { h.far = -h.far; break; } h.at.z += d; h.far += d; h.steps += 1; if (h.far > 6) { Hit far = {float3(9, 8, 7), 1, 2}; h = far; return h; } } return h; }\n\
 static float inner(float2 p) { float s = 0; for (int i = 0; i < 5; i++) { if (i == 2) continue; for (int j = 0; j < 4; j++) { if (p.x * i + p.y > j) { s += 0.1; continue; } if (j > 2 && p.y < 0) break; s += table[j] * 0.1; } } int k = 3; do { s += 0.01 * k; k--; if (s > 0.8) break; } while (k > 0 && p.x > 0); return s; }\n\
 static float mixed(float2 p) { int cell = int(floor((p.x + 2) * 1.99)); float v = table[clamp(cell, 0, 3)]; float2 q = p; if (p.x > p.y) { float t = q.x; q.x = q.y; q.y = t; v += 0.2; { float v = 3; v += q.x; q.x = v; } } else v *= p.y > 0 ? 2.0 : p.x > -1 ? 0.5 : 0.25; for (float x = abs(p.x); x > 0.3; x *= 0.6) { v += 0.05; q.x += x * 0.1; if (q.x > 2) return v; } bool side = p.x > 0 || q.y < 0; if (!side) { v = 1 - v; } return v + q.x * 0.1; }\n\
-static float4 way(float2 p, int which) { if (which == 0) return float4(early(p, 0.7), 1); if (which == 1) return float4(loops(p), 0, 0, 1); if (which == 2) { Hit h = march(p); return float4(h.at.z, h.far, h.steps * 0.1, h.at.x); } if (which == 3) return float4(inner(p), 0, 1, 1); return float4(mixed(p), 1, 0, 1); }\n\
+static float4 picks(float2 p, int which) { float4 c = float4(0, 0, 0, 1); int cell = int(floor((p.x + 2) * 1.99)), row = int(floor((p.y + 2) * 1.49)); switch (cell) { case 0: c.r = p.y; break; case 1: { float a = p.x * p.y; c.g = a; if (a > 0) return float4(a, 1, 0.5, 1); } default: c.b += 0.3; case 2: c.r += 0.25; break; case 3: case 4: switch (row) { case 2: c.g = 0.6; break; case 3: return c; } c.b = p.x; } for (int i = 0; i < 6; i++) { switch ((i + cell) % 4) { case 0: continue; case 1: c.r *= 0.9; if (p.y > 1) break; c.g += 0.05; break; default: { if (i > 4) break; c.b += 0.02 * i; } } c.r += 0.01; if (c.r > 1.2) break; } switch (which) { case 4: c.r = 9; break; case 5: c.g += 0.1; break; default: c = 0; } return c; }\n\
+static float4 way(float2 p, int which) { if (which == 0) return float4(early(p, 0.7), 1); if (which == 1) return float4(loops(p), 0, 0, 1); if (which == 2) { Hit h = march(p); return float4(h.at.z, h.far, h.steps * 0.1, h.at.x); } if (which == 3) return float4(inner(p), 0, 1, 1); if (which == 5) return picks(p, which); return float4(mixed(p), 1, 0, 1); }\n\
 fragment float4 eight(O in [[stage_in]], constant int &w [[buffer(0)]]) { return way(in.uv, w); }\n\
 fragment float4 single(O in [[stage_in]], constant int &w [[buffer(0)]], uint id [[primitive_id]]) { return way(in.uv, w) + 0 * float(id); }\n";
 
@@ -144,6 +145,20 @@ static void Draw(id<MTLTexture> t, MTLRenderPipelineDescriptor *d, const In *in,
 }
 static void Pixel(id<MTLTexture> t, int x, int y, float *c) { [t getBytes:c bytesPerRow:16 fromRegion:MTLRegionMake2D(x, y, 1, 1) mipmapLevel:0]; }
 static BOOL Near(float a, float b, float e) { return fabsf(a - b) <= e; }
+
+// Pictures as large as a screen, some of them soft, which the engine draws from some of their rows
+static NSString *const Soft = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+struct S { float4 position [[position]]; float2 uv; };\n\
+vertex S many(uint id [[vertex_id]], uint i [[instance_id]]) { S v; v.position = float4((float2(id & 1, id >> 1) + float2(i * 37 % 100, i * 61 % 90)) * 0.02 - 1, (i * 7 % 11) / 11.0, 1); v.uv = float2(i % 5, i % 3) * 0.2; return v; }\n\
+fragment float4 tinted(S in [[stage_in]]) { return float4(in.uv, 0.3, 0.5) * 0.5; }\n\
+vertex S whole(uint id [[vertex_id]], constant float &tilt [[buffer(0)]]) { float2 c = float2(id & 1, id >> 1) * 2 - 1; c.x += c.y * tilt; S v; v.position = float4(c, 0, 1); v.uv = c; return v; }\n\
+fragment float4 cloud(S in [[stage_in]]) { float2 p = in.uv * 3; for (int i = 1; i < 5; i++) p += 0.6 / i * sin(p.yx * i + float2(1, 2)); return float4(0.5 + 0.5 * sin(p.xyx + float3(0, 1, 2)), 1); }\n\
+fragment float4 edges(S in [[stage_in]]) { float2 p = in.uv; return float4(p * 0.4 + 0.5, length(p) < 0.5 ? 1.0 : 0.0, 1); }\n\
+fragment float4 grain(S in [[stage_in]]) { return float4(fract(in.position.xy * float2(0.37, 0.61)), 0, 1); }\n\
+fragment float4 holed(S in [[stage_in]]) { if (length(in.uv - float2(0.3, 0.2)) < 0.02) discard_fragment(); return float4(in.uv * 0.5 + 0.5, 0.2, 1); }\n\
+fragment float4 marks(S in [[stage_in]], device uint *seen [[buffer(1)]]) { seen[uint(in.position.y) * 700 + uint(in.position.x)] = 1; return float4(in.uv * 0.5 + 0.5, 0.2, 1); }";
 
 int main(void) {
   @autoreleasepool {
@@ -547,6 +562,70 @@ int main(void) {
     }
     [order[1] commit]; CHECK(*(uint8_t *)one.contents == 0);
     [order[0] commit]; [order[1] waitUntilCompleted]; CHECK(*(uint8_t *)one.contents == 2);
+  }
+  @autoreleasepool {
+    // Every pixel worked out, which blending asks for, against what the engine makes of pictures without sharp edges
+    NSError *error = nil;
+    id<MTLLibrary> soft = [device newLibraryWithSource:Soft options:nil error:&error];
+    if (!soft) printf("%s\n", error.localizedDescription.UTF8String);
+    enum { W = 700, H = 903 };
+    static uint8_t px[2][W * H * 4];
+    id<MTLBuffer> seen = [device newBufferWithLength:W * H * 4 options:0];
+    int wrong = 0;
+    for (int k = 0; k < 20; k++) {
+      const float tilt = k / 5 % 2 ? .3f : 0;
+      for (int each = 0; each < 2; each++) {
+        MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+        d.vertexFunction = [soft newFunctionWithName:@"whole"], d.fragmentFunction = [soft newFunctionWithName:@[@"cloud", @"edges", @"grain", @"holed", @"marks"][k % 5]];
+        d.colorAttachments[0].pixelFormat = k < 10 ? MTLPixelFormatBGRA8Unorm : MTLPixelFormatRGBA8Unorm;
+        d.colorAttachments[0].blendingEnabled = each, d.colorAttachments[0].destinationRGBBlendFactor = d.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorZero;
+        id<MTLTexture> out = Target(d.colorAttachments[0].pixelFormat, W, H, 1);
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
+        pass.colorAttachments[0].texture = out, pass.colorAttachments[0].loadAction = MTLLoadActionClear, pass.colorAttachments[0].storeAction = MTLStoreActionStore, pass.colorAttachments[0].clearColor = MTLClearColorMake(.2, .4, .6, 1);
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:pass];
+        [e setRenderPipelineState:[device newRenderPipelineStateWithDescriptor:d error:NULL]];
+        [e setVertexBytes:&tilt length:4 atIndex:0]; [e setFragmentBuffer:seen offset:0 atIndex:1];
+        memset(seen.contents, 0, W * H * 4);
+        [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        [out getBytes:px[each] bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+      }
+      int bad = 0, off = 0, missed = 0;
+      for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 2, off += px[0][i] != px[1][i];
+      if (k == 4) for (int i = 0; i < W * H; i++) missed += !((uint32_t *)seen.contents)[i];
+      if (getenv("SOFT")) printf("soft %d: %d of %d values differ, %d by more than two\n", k, off, W * H * 4, bad);
+      if (bad || missed) printf("soft %d: %d wrong, %d missed\n", k, bad, missed), wrong++;
+    }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // Many small see-through shapes with depth: all in one draw, and one by one
+    id<MTLLibrary> soft = [device newLibraryWithSource:Soft options:nil error:NULL];
+    enum { W = 320, H = 300, Count = 5000 };
+    static uint8_t px[2][W * H * 4];
+    MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+    d.vertexFunction = [soft newFunctionWithName:@"many"], d.fragmentFunction = [soft newFunctionWithName:@"tinted"];
+    d.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm, d.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+    d.colorAttachments[0].blendingEnabled = YES, d.colorAttachments[0].destinationRGBBlendFactor = d.colorAttachments[0].destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+    id<MTLRenderPipelineState> state = [device newRenderPipelineStateWithDescriptor:d error:NULL];
+    MTLDepthStencilDescriptor *nearer = [MTLDepthStencilDescriptor new];
+    nearer.depthCompareFunction = MTLCompareFunctionLessEqual, nearer.depthWriteEnabled = YES;
+    for (int each = 0; each < 2; each++) {
+      id<MTLTexture> out = Target(MTLPixelFormatRGBA8Unorm, W, H, 1);
+      MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
+      pass.colorAttachments[0].texture = out, pass.colorAttachments[0].loadAction = MTLLoadActionClear, pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+      pass.depthAttachment.texture = Target(MTLPixelFormatDepth32Float, W, H, 1), pass.depthAttachment.loadAction = MTLLoadActionClear, pass.depthAttachment.clearDepth = .8;
+      id<MTLCommandBuffer> b = [queue commandBuffer];
+      id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:pass];
+      [e setRenderPipelineState:state]; [e setDepthStencilState:[device newDepthStencilStateWithDescriptor:nearer]];
+      for (int i = 0; i < (each ? Count : 1); i++) [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:each ? 1 : Count baseInstance:i];
+      [e endEncoding]; [b commit]; [b waitUntilCompleted];
+      [out getBytes:px[each] bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+    }
+    int drawn = 0;
+    for (int i = 0; i < W * H; i++) drawn += px[0][i * 4 + 3] != 0;
+    CHECK(!memcmp(px[0], px[1], sizeof px[0]));
+    CHECK(drawn > W * H / 2);
   }
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;

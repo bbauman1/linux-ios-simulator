@@ -1,5 +1,7 @@
 #include "simsymbols.h"
 
+#define _GNU_SOURCE
+#include <math.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +17,8 @@ typedef struct {
     uint32_t name;
     uint16_t glyph, inner;            // inner: the drawing used inside a circle or square
     uint16_t flags;                   // 1: stand-in; then for each enclosure, 2 bits: iOS has it, and has its .fill.
-                                      // Bit 15: the layer behind takes the third colour
+                                      // Bit 15: the layer behind takes the third colour.
+                                      // Bit 14: before iOS 26 the two layers have each other's colours
     // Hundredths of a point at 100 pt, regular, medium. Width is 0 if not measured.
     uint16_t width, height;
     int16_t baseline, inset_left, inset_right;
@@ -30,6 +33,10 @@ typedef struct {
     uint8_t step;                     // which step of a variable value turns it on, from 1; 0 for what is always on
 } Part;
 #define ALL_ON 255
+// Other values of `step`: parts that a variable value fills evenly.
+#define FILL_FROM_TOP 250             // a ring, clockwise from the top
+#define FILL_FROM_SIDE 251            // a heart's outline, clockwise from the right side
+#define FILL_UP 252                   // the column of a thermometer, from the bulb
 #define PART_SCREEN 0x40              // only drawn when the layers have colours of their own
 #define PART_LAYER 0x3f
 #define PART_SIGN 0x80                // in `layer`: the holes are a sign, such as the plus of a badge
@@ -52,6 +59,10 @@ static const double kStroke[9] = {5, 8, 12, 16, 18.5, 21.5, 25, 29, 33};  // ult
 #define MARGIN 0.087         // empty edge around the ink
 static const double kScale[4] = {1, 0.788, 1, 1.299};
 static const double kWeight[10] = {0, -0.0551, -0.0428, -0.0232, 0, 0.0091, 0.0197, 0.0324, 0.052, 0.0672};
+
+static int32_t ios_version;
+void sim_symbols_set_ios_version(int32_t major) { ios_version = major; }
+static bool fills_evenly(void) { return ios_version >= 26; }
 
 static const Header *header(void) { return (const Header *)sim_symbols_data; }
 static const Entry *entries(void) { return (const Entry *)(header() + 1); }
@@ -190,8 +201,9 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
         const File *file = file_at(name);
         if (file) return from_file(file, point_size, w, scale, out);
     }
-    SimSymbol symbol = {.impl.steps_on = ALL_ON};
+    SimSymbol symbol = {.impl.steps_on = ALL_ON, .impl.fill = -1};
     const Entry *entry = resolve(name ? name : "", name ? strlen(name) : 0, &symbol.impl.enclosure, &symbol.match);
+    symbol.impl.swapped = !(symbol.impl.enclosure & 7) && entry->flags >> 14 & 1 && ios_version && ios_version < 26;
     symbol.impl.third = symbol.impl.enclosure & 7 ? (symbol.impl.enclosure & ENCLOSE_FILLED) != 0 : entry->flags >> 15;
     if ((entry->flags & 1) && symbol.match == SIM_SYMBOL_MATCH) symbol.match = SIM_SYMBOL_STAND_IN;
 
@@ -201,6 +213,7 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
     const Outline *glyph;
     if (shape) {
         symbol.layer_count = 2;
+        if (shape == ENCLOSE_CIRCLE && !(symbol.impl.enclosure & ENCLOSE_FILLED) && fills_evenly()) symbol.variable_steps = 100;
         glyph = outline(entry->inner, w);  // drawn thicker, to make up for the shrinking
         double gl = glyph->left * UNIT, gt = glyph->top * UNIT, gr = glyph->right * UNIT, gb = glyph->bottom * UNIT;
         double width = gr - gl, height = gb - gt, longest = width > height ? width : height;
@@ -219,7 +232,8 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
         for (int i = 0; i < glyph->part_count; i++) {
             int layer = parts[i].layer & PART_LAYER;
             if (layer >= symbol.layer_count) symbol.layer_count = layer + 1;
-            if (parts[i].step > symbol.variable_steps) symbol.variable_steps = parts[i].step;
+            if (parts[i].step >= FILL_FROM_TOP) symbol.variable_steps = fills_evenly() ? 100 : 0;
+            else if (parts[i].step > symbol.variable_steps) symbol.variable_steps = parts[i].step;
         }
         symbol.impl.glyph_scale = 1;
         left = glyph->left * UNIT; top = glyph->top * UNIT;
@@ -253,6 +267,10 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
     symbol.width = width * point_size;
     symbol.height = height * point_size;
     symbol.baseline = (height / 2 - CAP_HEIGHT / 2 + off_center * factor) * point_size;
+    if (ios_version && ios_version < 26 && w == 3 && factor == 1) {
+        symbol.height -= point_size / 30;
+        symbol.baseline -= point_size / 60;
+    }
     k *= point_size;
     symbol.impl.scale = k;
     symbol.impl.enclosure |= (int32_t)(sized - entries()) << 8;
@@ -313,12 +331,14 @@ static void emit_round_rect(Pen pen, double half_width, double half_height, doub
 
 void sim_symbol_set_value(SimSymbol *symbol, double value) {
     if (!(value > 0)) value = 0;
+    if (symbol->variable_steps == 100) { symbol->impl.fill = value; return; }
     int on = 0;
     while (on < symbol->variable_steps && value > (double)on / symbol->variable_steps) on++;
     symbol->impl.steps_on = symbol->variable_steps ? on : ALL_ON;
 }
 
 int32_t sim_symbol_layer_level(const SimSymbol *symbol, int32_t layer) {
+    if (symbol->impl.swapped) return layer == 0;
     return layer == 1 && symbol->layer_count == 2 && symbol->impl.third ? 2 : layer < 0 ? 0 : layer;
 }
 
@@ -336,12 +356,184 @@ static void find_outside(const int16_t *values, const uint8_t *verbs, int start,
     }
 }
 
+// Filling evenly. A contour becomes a polygon, in box units.
+typedef struct { double x, y; } Point;
+typedef struct { Point at[800]; int count; } Polygon;
+
+static void add(Polygon *p, double x, double y) {
+    if (p->count < 800) p->at[p->count++] = (Point){x, y};
+}
+
+static double area(const Polygon *p) {  // positive if it runs clockwise on the screen
+    double sum = 0;
+    for (int i = 0; i < p->count; i++) {
+        Point a = p->at[i], b = p->at[(i + 1) % p->count];
+        sum += a.x * b.y - b.x * a.y;
+    }
+    return sum / 2;
+}
+
+static int flatten(const int16_t *values, const uint8_t *verbs, int start, int end, Polygon *out, int most) {
+    int n = -1;
+    for (int i = start; i < end; values += kCounts[verbs[i++]]) {
+        double v[8] = {0};
+        for (int j = 0; j < kCounts[verbs[i]]; j++) v[j + 2] = values[j] * UNIT;
+        if (verbs[i] == 0) {
+            if (++n == most) return most;
+            out[n].count = 0;
+            add(&out[n], v[2], v[3]);
+        } else if (verbs[i] < 4) {
+            const Point last = out[n].at[out[n].count - 1];
+            v[0] = last.x; v[1] = last.y;
+            int degree = verbs[i], pieces = degree == 1 ? 1 : 12;
+            for (int k = 1; k <= pieces; k++) {
+                double t = (double)k / pieces, b[8];
+                memcpy(b, v, sizeof b);
+                for (int d = degree; d > 0; d--)
+                    for (int j = 0; j < 2 * d; j++) b[j] += t * (b[j + 2] - b[j]);
+                add(&out[n], b[0], b[1]);
+            }
+        }
+    }
+    return n + 1;
+}
+
+static void emit_polygon(Pen pen, const Polygon *p) {
+    for (int i = 0; i < p->count; i++) emit(pen, i ? 1 : 0, (double[]){p->at[i].x, p->at[i].y});
+    if (p->count) emit(pen, 4, NULL);
+}
+
+static Point between(const Polygon *p, double at) {
+    int i = (int)floor(at);
+    Point a = p->at[i % p->count], b = p->at[(i + 1) % p->count];
+    return (Point){a.x + (at - i) * (b.x - a.x), a.y + (at - i) * (b.y - a.y)};
+}
+
+// Where the polygon is nearest to a point, as an index with a fraction.
+static double nearest(const Polygon *p, Point q) {
+    double best = INFINITY, at = 0;
+    for (int i = 0; i < p->count; i++) {
+        Point a = p->at[i], b = p->at[(i + 1) % p->count];
+        double dx = b.x - a.x, dy = b.y - a.y, length = dx * dx + dy * dy;
+        double t = length > 0 ? fmin(1, fmax(0, ((q.x - a.x) * dx + (q.y - a.y) * dy) / length)) : 0;
+        double ex = a.x + t * dx - q.x, ey = a.y + t * dy - q.y, d = ex * ex + ey * ey;
+        if (d < best) { best = d; at = i + t; }
+    }
+    return at;
+}
+
+// Half a circle from a to b, on the side of `ahead`.
+static void add_cap(Polygon *out, Point a, Point b, Point ahead) {
+    double x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, ux = a.x - x, uy = a.y - y, fx = -uy, fy = ux;
+    if (fx * ahead.x + fy * ahead.y < 0) { fx = -fx; fy = -fy; }
+    for (int i = 1; i < 12; i++) {
+        double t = i * M_PI / 12;
+        add(out, x + ux * cos(t) + fx * sin(t), y + uy * cos(t) + fy * sin(t));
+    }
+}
+
+// The first part of a closed line, given its two edges, clockwise from `turn` (0 is up, 0.25 is right). False if it is all of it.
+static bool part_of_line(Polygon *outer, Polygon *inner, double turn, double value, Polygon *out) {
+    for (int k = 0; k < 2; k++) {
+        Polygon *p = k ? inner : outer;
+        if (area(p) < 0)
+            for (int i = 0, j = p->count - 1; i < j; i++, j--) { Point t = p->at[i]; p->at[i] = p->at[j]; p->at[j] = t; }
+    }
+    double left = INFINITY, right = -INFINITY, top = INFINITY, bottom = -INFINITY, total = 0;
+    for (int i = 0; i < outer->count; i++) {
+        Point a = outer->at[i], b = outer->at[(i + 1) % outer->count];
+        left = fmin(left, a.x); right = fmax(right, a.x); top = fmin(top, a.y); bottom = fmax(bottom, a.y);
+        total += hypot(b.x - a.x, b.y - a.y);
+    }
+    // Start where a ray from the middle leaves the outer edge.
+    double cx = (left + right) / 2, cy = (top + bottom) / 2, dx = sin(turn * 2 * M_PI), dy = -cos(turn * 2 * M_PI), far = 0, start = 0;
+    for (int i = 0; i < outer->count; i++) {
+        Point a = outer->at[i], b = outer->at[(i + 1) % outer->count];
+        double sa = (a.x - cx) * dy - (a.y - cy) * dx, sb = (b.x - cx) * dy - (b.y - cy) * dx;
+        if ((sa <= 0) == (sb <= 0)) continue;
+        double t = sa / (sa - sb), along = (a.x + t * (b.x - a.x) - cx) * dx + (a.y + t * (b.y - a.y) - cy) * dy;
+        if (along > far) { far = along; start = i + t; }
+    }
+    Point first = between(outer, start), inside = between(inner, nearest(inner, first));
+    double width = hypot(first.x - inside.x, first.y - inside.y);
+    if ((1 - value) * total <= width) return false;  // the round ends meet
+    out->count = 0;
+    add(out, first.x, first.y);
+    double rest = value * total, at = start;
+    Point here = first;
+    for (;;) {
+        double next = floor(at) + 1;
+        Point p = between(outer, next);
+        double step = hypot(p.x - here.x, p.y - here.y);
+        if (step >= rest) {
+            at += step > 0 ? (next - at) * rest / step : 0;
+            here = between(outer, at);
+            add(out, here.x, here.y);
+            break;
+        }
+        rest -= step; at = next; here = p;
+        add(out, p.x, p.y);
+    }
+    double from = nearest(inner, first), to = nearest(inner, here);
+    if (to < from && value > 0.02) to += inner->count;
+    Point end = between(inner, to);
+    // Clockwise along the outer edge, the middle is to the right.
+    add_cap(out, here, end, (Point){end.y - here.y, here.x - end.x});
+    add(out, end.x, end.y);
+    for (double i = ceil(to) - 1; i > from; i--) { Point p = between(inner, i); add(out, p.x, p.y); }
+    add(out, inside.x, inside.y);
+    add_cap(out, inside, first, (Point){-(inside.y - first.y), inside.x - first.x});
+    return true;
+}
+
+// What is below the level of a thermometer's column. The bulb, as high as it is wide, is always full.
+static void part_of_column(const Polygon *column, double value, Polygon *out) {
+    double left = INFINITY, right = -INFINITY, top = INFINITY, bottom = -INFINITY;
+    for (int i = 0; i < column->count; i++) {
+        Point a = column->at[i];
+        left = fmin(left, a.x); right = fmax(right, a.x); top = fmin(top, a.y); bottom = fmax(bottom, a.y);
+    }
+    double bulb = bottom - (right - left), level = bulb + value * (top - bulb);
+    out->count = 0;
+    for (int i = 0; i < column->count; i++) {
+        Point a = column->at[i], b = column->at[(i + 1) % column->count];
+        if (a.y >= level) add(out, a.x, a.y);
+        if ((a.y >= level) != (b.y >= level)) add(out, a.x + (level - a.y) / (b.y - a.y) * (b.x - a.x), level);
+    }
+}
+
+// Emits the part that is on; or, if `off`, everything and that part again, which leaves the rest (even-odd).
+static void emit_filled(Pen pen, Polygon *edges, int count, int kind, double value, bool off) {
+    static _Thread_local Polygon on;
+    on.count = 0;
+    bool some = value > 0 && value < 1;
+    if (some && kind == FILL_UP) part_of_column(&edges[0], value, &on);
+    else if (some && count == 2) {
+        bool turned = fabs(area(&edges[0])) < fabs(area(&edges[1]));
+        some = part_of_line(&edges[turned], &edges[!turned], kind == FILL_FROM_SIDE ? 0.2 : 0, value, &on);
+    }
+    if (value >= 1 || (value > 0 && !some)) {
+        if (!off) for (int i = 0; i < count; i++) emit_polygon(pen, &edges[i]);
+        return;
+    }
+    if (off) for (int i = 0; i < count; i++) emit_polygon(pen, &edges[i]);
+    emit_polygon(pen, &on);
+}
+
 static void visit(const SimSymbol *symbol, int32_t layer, bool off, SimSymbolVisitor visitor, void *user) {
     Pen pen = {symbol, visitor, user};
     int32_t shape = symbol->impl.enclosure & 7;
     bool sign = layer == SIM_SYMBOL_BADGE_SIGN;
     if (sign && shape) return;
-    if (shape && layer != 0 && !off) {
+    static _Thread_local Polygon edges[2];
+    if (shape && layer != 0 && symbol->impl.fill >= 0) {
+        for (int k = 0; k < 2; k++) {
+            double r = kEnclosures[shape].radius - k * symbol->impl.stroke;
+            edges[k].count = 0;
+            for (int i = 0; i < 180; i++) add(&edges[k], 128 + r * sin(i * M_PI / 90), 128 - r * cos(i * M_PI / 90));
+        }
+        emit_filled(pen, edges, 2, FILL_FROM_TOP, symbol->impl.fill, off);
+    } else if (shape && layer != 0 && !off) {
         const Enclosure e = kEnclosures[shape];
         double s = symbol->impl.stroke;
         emit_round_rect(pen, e.half_width, e.half_height, e.radius);
@@ -357,12 +549,19 @@ static void visit(const SimSymbol *symbol, int32_t layer, bool off, SimSymbolVis
     if (shape || !count) { count = 1; parts = &whole; }  // in a circle or square the whole drawing is the front layer
     for (int p = 0, start = 0; p < count; p++) {
         int end = start + parts[p].count[0] + 256 * parts[p].count[1], from = 0, to = -1;
-        bool shown = off == (parts[p].step > symbol->impl.steps_on);
+        int step = parts[p].step >= FILL_FROM_TOP ? 0 : parts[p].step;
+        bool shown = off == (step > symbol->impl.steps_on), fills = parts[p].step >= FILL_FROM_TOP && symbol->impl.fill >= 0 && !sign && !shape;
+        if (fills) shown = true;
         if (sign) {
             shown = shown && (parts[p].layer & PART_SIGN);
             if (shown) find_outside(values, verbs, start, end, &from, &to);
         } else {
             shown = shown && (layer < 0 ? !(parts[p].layer & PART_SCREEN) : layer == (parts[p].layer & PART_LAYER));
+        }
+        if (fills && shown) {
+            int contours = flatten(values, verbs, start, end, edges, 2);
+            emit_filled(pen, edges, contours, parts[p].step, symbol->impl.fill, off);
+            shown = false;
         }
         for (int i = start; i < end; values += kCounts[verbs[i++]]) {
             if (!shown || (i >= from && i <= to)) continue;
