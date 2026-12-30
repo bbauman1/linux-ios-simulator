@@ -20,6 +20,13 @@
    "sha": "a2f611ee05737e98814f0764a482dc9f389cd66a",
    "title": "Soft edges under bars of any height, and disabled glass buttons",
    "since": 1798629677.7658122
+  },
+  {
+   "pr": 366,
+   "branch": "viewer/lazy-notes",
+   "sha": "aa8f649395d9d4b8fd12d5b70aa74aa50b6a9f2b",
+   "title": "Free closed long lists, and place rows and headers right after a jump",
+   "since": 1798629765.3466246
   }
  ],
  "refused": {},
