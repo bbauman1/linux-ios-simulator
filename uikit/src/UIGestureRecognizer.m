@@ -7,7 +7,7 @@
 @implementation SIMTargetAction
 @end
 
-@implementation UIGestureRecognizer {
+@implementation UIGestureRecognizer { SIM_SWIFT_HALF
   NSMutableArray<SIMTargetAction *> *_targets;
   NSHashTable<UIGestureRecognizer *> *_mustFail, *_dependents;
   UIGestureRecognizerState _state, _held;  // _held: recognized, waiting for others to fail
@@ -333,4 +333,9 @@ static const NSTimeInterval kSwipeTime = 0.5;
 - (void)simTick:(NSTimeInterval)now {
   if (self.state == UIGestureRecognizerStatePossible && now - _downAt >= _minimumPressDuration) self.state = UIGestureRecognizerStateBegan;
 }
+@end
+
+@implementation UIHoverGestureRecognizer
+- (CGFloat)zOffset { return 0; }
+- (CGFloat)altitudeAngle { return M_PI_2; }
 @end

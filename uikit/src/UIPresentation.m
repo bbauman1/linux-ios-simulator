@@ -465,7 +465,7 @@ static const CGFloat kArrow = 13, kBubble = 13;
 @end
 
 #pragma mark Presentation controllers
-@implementation UIPresentationController
+@implementation UIPresentationController { SIM_SWIFT_HALF }
 - (instancetype)initWithPresentedViewController:(UIViewController *)p presentingViewController:(UIViewController *)b {
   if ((self = [super init])) { _presentedViewController = p; _presentingViewController = b; }
   return self;
@@ -673,6 +673,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
     v.frame = custom ? c.frameOfPresentedViewInContainerView : p.card.bounds;
     if (!alert && !custom) v.autoresizingMask = fill;
     if (covers) [root simBeginDisappear:a];
+    vc.beingPresented = YES;
     [vc simBeginAppear:a];
     [c presentationTransitionWillBegin];
     if (!custom) { if (!p.popover) [p.card insertSubview:v atIndex:0]; }
@@ -747,6 +748,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.2 : 0.35;
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:vc to:root animated:a duration:time];
   k.presentationStyle = p.style;
+  vc.beingDismissed = YES;
   [vc simBeginDisappear:a];
   if (covers) [root simBeginAppear:a];
   [c dismissalTransitionWillBegin];

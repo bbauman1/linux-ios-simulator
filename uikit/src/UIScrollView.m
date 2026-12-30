@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import <objc/runtime.h>
 
 const UIScrollViewDecelerationRate UIScrollViewDecelerationRateNormal = 0.998, UIScrollViewDecelerationRateFast = 0.99;
 
@@ -14,6 +15,25 @@ typedef struct {
 } SIMAxis;
 static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 
+@implementation UIScrollEdgeEffectStyle
++ (UIScrollEdgeEffectStyle *)automaticStyle { static UIScrollEdgeEffectStyle *s; return s ?: (s = [self new]); }
++ (UIScrollEdgeEffectStyle *)softStyle { static UIScrollEdgeEffectStyle *s; return s ?: (s = [self new]); }
++ (UIScrollEdgeEffectStyle *)hardStyle { static UIScrollEdgeEffectStyle *s; return s ?: (s = [self new]); }
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
+@implementation UIScrollEdgeEffect
+- (UIScrollEdgeEffectStyle *)style { return _style ?: UIScrollEdgeEffectStyle.automaticStyle; }
+@end
+@interface UIScrollView (SIMEdgeEffects)
+@end
+@implementation UIScrollView (SIMEdgeEffects)
+- (UIScrollEdgeEffect *)simEdge:(int)i {
+  static char key;
+  NSArray *all = objc_getAssociatedObject(self, &key);
+  if (!all) objc_setAssociatedObject(self, &key, all = @[ [UIScrollEdgeEffect new], [UIScrollEdgeEffect new], [UIScrollEdgeEffect new], [UIScrollEdgeEffect new] ], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return all[i];
+}
+@end
 @implementation UIScrollView {
   SIMAxis _axis[2];
   BOOL _animating;  // setContentOffset:animated:
@@ -28,6 +48,10 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   BOOL _rebase;      // the pan starts again from where the pinch left off
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
+- (UIScrollEdgeEffect *)topEdgeEffect { return [self simEdge:0]; }
+- (UIScrollEdgeEffect *)leftEdgeEffect { return [self simEdge:1]; }
+- (UIScrollEdgeEffect *)bottomEdgeEffect { return [self simEdge:2]; }
+- (UIScrollEdgeEffect *)rightEdgeEffect { return [self simEdge:3]; }
 - (BOOL)touchesShouldBegin:(NSSet *)t withEvent:(UIEvent *)e inContentView:(UIView *)v { return YES; }
 - (BOOL)touchesShouldCancelInContentView:(UIView *)v { return ![v isKindOfClass:UIControl.class]; }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -66,6 +90,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   [self setNeedsLayout];
   [self simPlaceBars];
   [_simBarOwner simContentScrolled:self];
+  [_simRefresh simFollow];
   if (_simBarOwner && (self.dragging || self.decelerating)) [self.simTabs simScrolled:self by:by];
   id<UIScrollViewDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(scrollViewDidScroll:)]) [d scrollViewDidScroll:self];
@@ -96,10 +121,11 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 - (UIEdgeInsets)adjustedContentInset {
   UIEdgeInsets i = _contentInset;
+  i.top += _simRefresh.simRoom;
   if (_contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) return i;
   UIEdgeInsets s = self.safeAreaInsets;
   BOOL all = _contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentAlways;
-  if (all || _contentSize.height > 0 || _alwaysBounceVertical) { i.top += s.top; i.bottom += MAX(s.bottom, _simKeyboardInset); }
+  if (all || _contentSize.height > 0 || _alwaysBounceVertical || _simRefresh) { i.top += s.top; i.bottom += MAX(s.bottom, _simKeyboardInset); }
   if (all || _contentSize.width > self.bounds.size.width || _alwaysBounceHorizontal) { i.left += s.left; i.right += s.right; }
   return i;
 }
@@ -113,6 +139,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 - (void)layoutSubviews {
   [super layoutSubviews];
+  [_simRefresh simFollow];
   [self simInsetsMayHaveChanged];  // Auto Layout moves the view without setFrame:
 }
 - (CGPoint)simMin { UIEdgeInsets i = self.adjustedContentInset; return CGPointMake(-i.left, -i.top - _simTopSlack); }
@@ -122,13 +149,13 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGPoint lo = self.simMin;
   CGPoint hi = CGPointMake(MAX(lo.x, _contentSize.width + i.right - v.width), MAX(lo.y, _contentSize.height + i.bottom - v.height));
   // Content that ends while a large title is folding away can still fold it all the way.
-  CGFloat large = [_simBarOwner simLargeHeight], closed = i.top + _simTopSlack - large;
+  CGFloat large = [_simBarOwner simLargeHeight] + [_simBarOwner simSearchFold], closed = i.top + _simTopSlack - large;
   if (large > 0 && hi.y > lo.y && hi.y < -closed) hi.y = -closed;
   return hi;
 }
 - (BOOL)simCanScroll:(int)axis {
   CGPoint lo = self.simMin, hi = self.simMax;
-  return axis == 0 ? hi.x > lo.x || (_bounces && _alwaysBounceHorizontal) : hi.y > lo.y || (_bounces && _alwaysBounceVertical);
+  return axis == 0 ? hi.x > lo.x || (_bounces && _alwaysBounceHorizontal) : hi.y > lo.y || (_bounces && (_alwaysBounceVertical || _simRefresh));
 }
 
 #pragma mark Dragging
@@ -203,6 +230,19 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (_lock != 2 && [self simCanScroll:0]) o.x = [self simBand:_dragStart.x - t.x lo:lo.x hi:hi.x view:s.width];
   if (_lock != 1 && [self simCanScroll:1]) o.y = [self simBand:_dragStart.y - t.y lo:lo.y hi:hi.y view:s.height];
   [self simMoveTo:o];
+  [_simRefresh simDragged];
+}
+- (void)simKeepPlace:(void (^)(void))change {
+  change();
+  if (_dragging) { CGPoint u = [self simUnband:self.contentOffset], t = [_panGestureRecognizer translationInView:nil]; _dragStart = CGPointMake(u.x + t.x, u.y + t.y); }
+}
+- (void)simRefreshRoomChanged:(BOOL)back {
+  CGFloat rest = self.simMin.y;
+  _appliedInset = self.adjustedContentInset;
+  [self setNeedsLayout];
+  [_simRefresh simFollow];
+  if (_dragging) [self simKeepPlace:^{}];
+  else if (back && self.contentOffset.y < rest) [self setContentOffset:CGPointMake(self.contentOffset.x, rest) animated:YES];
 }
 - (void)simRelease:(CGPoint)finger {
   id<UIScrollViewDelegate> d = self.delegate;
@@ -224,9 +264,12 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGPoint natural = CGPointMake(to[0], to[1]), target = natural;
   if ([d respondsToSelector:@selector(scrollViewWillEndDragging:withVelocity:targetContentOffset:)])
     [d scrollViewWillEndDragging:self withVelocity:CGPointMake(v[0] / 1000, v[1] / 1000) targetContentOffset:&target];
-  // A large title ends up fully open or fully closed.
-  CGFloat large = [_simBarOwner simLargeHeight], closed = self.adjustedContentInset.top + _simTopSlack - large;
-  if (large > 0 && target.y > -closed - large && target.y < -closed && hi.y >= -closed - 1e-6) target.y = target.y < -closed - large / 2 ? -closed - large : -closed;
+  // A large title, and a search field that folds, end up fully open or fully closed.
+  CGFloat title = [_simBarOwner simLargeHeight], large = title + [_simBarOwner simSearchFold], closed = self.adjustedContentInset.top + _simTopSlack - large;
+  if (large > 0 && target.y > -closed - large && target.y < -closed && hi.y >= -closed - 1e-6) {
+    CGFloat open = -closed - target.y, from = open > title ? title : 0, to = open > title ? large : title;
+    target.y = -closed - (open > (from + to) / 2 ? to : from);
+  }
   double tt[2] = {target.x, target.y}, now = SIMNow();
   BOOL moving = NO;
   for (int i = 0; i < 2; i++) {
