@@ -55,6 +55,13 @@
    "sha": "3cfdb787501e6cfa78e8f9450f84642cf5fc6a73",
    "title": "Shrink pictures for recordings with WebAssembly",
    "since": 1798627035.9175942
+  },
+  {
+   "pr": 364,
+   "branch": "swiftui/merge",
+   "sha": "e625b0f7673c47136f788f319a8e004aa024d1bc",
+   "title": "Add containers that read their children, own gestures, image paint, text renderers and shortcuts",
+   "since": 1798627153.1583977
   }
  ],
  "refused": {},
