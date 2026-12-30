@@ -170,7 +170,8 @@ public enum ToolSteps {
         DispatchQueue.concurrentPerform(iterations: keepConditions ? 0 : paths.count) { index in
             let path = paths[index]
             guard let text = readText(path) else { return }
-            let conditions = rewritePlatformConditions(text)
+            let shown = showDarwin(text)
+            let conditions = rewritePlatformConditions(shown ?? text) ?? shown
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let networking = (separateNetworking ? qualifyNetworking(imports ?? text) : nil) ?? imports
             guard let rewritten = (hasUIKit ? importUIKit(networking ?? text) : nil) ?? networking else { return }
@@ -260,6 +261,15 @@ public enum ToolSteps {
             return result
         }
         return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has
+    /// os_unfair_lock behind that question would lose the lock: we do have it, so the answer in such a file is yes.
+    static func showDarwin(_ text: String) -> String? {
+        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
+        // As long as before, so that errors point at the right place. The import comes with the first line that is code.
+        let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
+        return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
     }
 
     /// Apple's StoreKit and other frameworks with screens bring UIKit along. Ours don't, so files that rely on it get the import, on

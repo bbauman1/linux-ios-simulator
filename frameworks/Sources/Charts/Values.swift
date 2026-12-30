@@ -44,7 +44,7 @@ extension BinaryInteger where Self: PrimitivePlottableProtocol {
 }
 extension Double: PrimitivePlottableProtocol { public typealias PrimitivePlottable = Double }
 extension Float: PrimitivePlottableProtocol { public typealias PrimitivePlottable = Float }
-extension CGFloat: PrimitivePlottableProtocol { public typealias PrimitivePlottable = CGFloat }
+// Not CGFloat, as on iOS. Apps have functions that return either a Date or a CGFloat, and only one of them fits a mark.
 extension Int: PrimitivePlottableProtocol { public typealias PrimitivePlottable = Int }
 extension Int8: PrimitivePlottableProtocol { public typealias PrimitivePlottable = Int8 }
 extension Int16: PrimitivePlottableProtocol { public typealias PrimitivePlottable = Int16 }

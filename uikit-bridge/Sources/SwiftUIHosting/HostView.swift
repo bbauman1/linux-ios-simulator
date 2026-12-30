@@ -146,13 +146,14 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
     override func didMoveToWindow() { super.didMoveToWindow(); if isMade { host.isInWindow = window != nil }; if window != nil { readTraits(); setNeedsLayout() } }
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); setNeedsLayout() }
+    var safeAreaRegions: SafeAreaRegions = .all { didSet { needsRender = true; setNeedsLayout() } }
     override func layoutSubviews() {
         super.layoutSubviews()
         guard isMade || window != nil else { return }
         let i = safeAreaInsets
         host.size = bounds.size
-        host.safeAreaInsets = EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
-        host.outsideKeyboardHeight = keyboardTop.map { max(convert(bounds, to: nil).maxY - $0, 0) } ?? 0
+        host.safeAreaInsets = safeAreaRegions.contains(.container) ? EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right) : EdgeInsets()
+        host.outsideKeyboardHeight = !safeAreaRegions.contains(.keyboard) ? 0 : keyboardTop.map { max(convert(bounds, to: nil).maxY - $0, 0) } ?? 0
         _frame(at: now())
     }
 

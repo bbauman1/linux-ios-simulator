@@ -1,0 +1,61 @@
+import SwiftUI
+import UIKit
+
+// Names and habits of older UIKit apps: transitions of their own, storyboard-style rows, ignored touches, observed properties,
+// and a view that makes its layers in layoutSubviews.
+final class Fade: NSObject, UIViewControllerAnimatedTransitioning {
+    static var ran = 0
+    func transitionDuration(using transitionContext: UIViewControllerContextTransitioning?) -> TimeInterval { 0.1 }
+    func animateTransition(using context: UIViewControllerContextTransitioning) {
+        guard let to = context.view(forKey: .to), context.viewController(forKey: .from) != nil else { return context.completeTransition(false) }
+        Fade.ran += 1
+        context.containerView.addSubview(to)
+        to.alpha = 0
+        UIView.animate(withDuration: transitionDuration(using: context), animations: { to.alpha = 1 }) { _ in context.completeTransition(true) }
+    }
+}
+final class Tiles: UIView {
+    static var made = 0
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        for _ in 0..<10 { layer.addSublayer(CALayer()); Tiles.made += 1 }
+    }
+}
+final class Page: UIViewController, UIViewControllerTransitioningDelegate {
+    override func didReceiveMemoryWarning() { super.didReceiveMemoryWarning() }
+    func animationController(forPresented presented: UIViewController, presenting: UIViewController, source: UIViewController) -> UIViewControllerAnimatedTransitioning? { Fade() }
+}
+@main final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?, observation: NSKeyValueObservation?, changes = 0
+    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let page = Page(), tiles = Tiles(frame: CGRect(x: 0, y: 0, width: 50, height: 50)), image = UIImageView()
+        window = UIWindow(frame: UIScreen.main.bounds)
+        window!.rootViewController = page
+        window!.makeKeyAndVisible()
+        page.view.addSubview(tiles)
+        page.view.addSubview(image)
+        observation = image.observe(\.image, options: [.new]) { [unowned self] _, change in if change.newValue is UIImage { changes += 1 } }
+        let row = NSIndexPath(row: 3, section: 1), item = NSIndexPath(item: 2, section: 0)
+        a.beginIgnoringInteractionEvents()
+        let ignored = a.isIgnoringInteractionEvents
+        a.endIgnoringInteractionEvents()
+        let hosting = UIHostingController(rootView: Text("A"))
+        hosting.safeAreaRegions = []
+        let names = row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
+            && UIPointerEffect.highlight(UITargetedPreview(view: tiles)) is UIPointerHighlightEffect && RunLoop.Mode.tracking != .default
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
+            image.image = UIImage(systemName: "star")
+            let next = UIViewController()
+            next.modalPresentationStyle = .custom
+            next.transitioningDelegate = page
+            page.present(next, animated: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
+                let ok = names && Fade.ran == 1 && next.view.alpha == 1 && changes == 1 && Tiles.made <= 100
+                print(ok ? "old style: all passed" : "old style: FAILED \(names) \(Fade.ran) \(next.view.alpha) \(changes) \(Tiles.made)")
+                exit(ok ? 0 : 1)
+            }
+        }
+        return true
+    }
+}

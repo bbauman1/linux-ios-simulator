@@ -179,7 +179,7 @@ public enum ShieldActionResponse: Sendable {
 public struct Token<T>: @unchecked Sendable, Hashable, Codable {
   init() {}
 }
-public struct Application: Hashable, @unchecked Sendable {
+public struct Application: Hashable, Codable, @unchecked Sendable {
   public var bundleIdentifier: String? = nil
   public var token: ApplicationToken? = nil
   public var localizedDisplayName: String? = nil
@@ -188,14 +188,14 @@ public struct Application: Hashable, @unchecked Sendable {
   init() {}
 }
 public typealias ApplicationToken = Token<Application>
-public struct ActivityCategory: @unchecked Sendable {
+public struct ActivityCategory: Hashable, Codable, @unchecked Sendable {
   public var localizedDisplayName: String? = nil
   public var token: ActivityCategoryToken? = nil
   public init(token: ActivityCategoryToken) { self.token = token }
   init() {}
 }
 public typealias ActivityCategoryToken = Token<ActivityCategory>
-public struct WebDomain: Hashable, @unchecked Sendable {
+public struct WebDomain: Hashable, Codable, @unchecked Sendable {
   public var domain: String? = nil
   public var token: WebDomainToken? = nil
   public init(domain: String) { self.domain = domain }
