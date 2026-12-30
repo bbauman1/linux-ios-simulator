@@ -569,6 +569,8 @@ class Generator:
             result = "" if d.ret.swift == "Void" else f" -> {d.ret.swift}"
             # The layer that a layer's copy is made of has the same class
             if d.selector == "presentationLayer": result, call = " -> Self?", f"({call}).map {{ unsafeDowncast($0, to: Self.self) }}"
+            # Each kind of size makes its own class's, which extensions of apps give back as Self.
+            if d.cls and d.ret.swift == "NSCollectionLayoutDimension": result, call = " -> Self", f"unsafeDowncast({call}, to: Self.self)"
             if d.selector == "modelLayer": result, call = " -> Self", f"unsafeDowncast({call}, to: Self.self)"
             discard = ("@MainActor " if d.name in MAIN_METHODS else "") + "" if d.ret.swift == "Void" else "@discardableResult "
             self.line(f"  {discard}{lead.strip()} func {d.shown}({ps}){result} {{ {guard}return {call} }}")

@@ -256,7 +256,8 @@ public enum ToolSteps {
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let combine = publishCombine(imports ?? text) ?? imports
             let networking = (separateNetworking ? qualifyNetworking(combine ?? text) : nil) ?? combine
-            let versions = rewriteVersionChecks(networking ?? text) ?? networking
+            let numbered = (separateNetworking ? nameErrorCodes(networking ?? text) : nil) ?? networking
+            let versions = rewriteVersionChecks(numbered ?? text) ?? numbered
             guard let rewritten = (hasUIKit ? importUIKit(versions ?? text) : nil) ?? versions else { return }
             keep(rewritten)
         }
@@ -432,6 +433,12 @@ public enum ToolSteps {
             changed = true
         }
         return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// `URLError.Code(rawValue:)` can fail in Linux's Foundation and can't in Apple's. FoundationAdditions has one that can't.
+    static func nameErrorCodes(_ text: String) -> String? {
+        guard text.contains("URLError.Code(rawValue:") else { return nil }
+        return text.replacingOccurrences(of: "URLError.Code(rawValue:", with: "URLError.Code(_number:")
     }
 
     /// Turns `Foundation.URLRequest` into `FoundationNetworking.URLRequest`, which is where Linux has it.
