@@ -65,6 +65,15 @@ extension Ace {
 #if canImport(AppKit) && !targetEnvironment(macCatalyst)
 extension Ace { override func touchesEnded(with event: NSEvent) {} }
 #endif
+// A method in an extension that a subclass replaces, with a parameter that has no name
+class Bar: UIView {}
+extension Bar { @objc func send(_: Int, with _: String) -> String { "bar" } }
+class Loud: Bar { override func send(_ n: Int, with text: String) -> String { "\(text) \(n)" } }
+final class Batch: UIViewController {
+    var rows = 1
+    let table = UITableView()
+    func add() { table.performBatchUpdates({ rows += 1; table.reloadData() }, completion: nil) }
+}
 // Formatters that read text their own way
 class Cents: NumberFormatter {
     override func getObjectValue(_ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String, range rangep: UnsafeMutablePointer<NSRange>?) throws { obj?.pointee = NSNumber(value: (Double(string) ?? 0) / 100) }
@@ -145,6 +154,9 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check((make() as NSError).code, 3)
         check(ProcessInfo().processName.isEmpty, false)
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
+        check([Bar().send(1, with: "a"), (Loud() as Bar).send(2, with: "b")], ["bar", "b 2"])
+        let batch = Batch(); batch.add(); check(batch.rows, 2)
+        for url in Bundle.main.urls(forResourcesWithExtension: "none", subdirectory: "no") ?? [] { check(url.isFileURL, true) }
         check(Card().isEqual(Ace()), true); check(Ace().isEqual(Card()), false)
         check((Cents() as Formatter as? any FoundationAdditions._TextReading)?._read("250") as? Double ?? 0, 2.5)
         let table = UITableView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))

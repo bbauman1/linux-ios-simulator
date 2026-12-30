@@ -317,10 +317,21 @@ final class Rewriter: SyntaxVisitor {
             edits.append((range(n.name), overridden(path, base)))
             supers.append((n.id, base, ancestors(here).first(where: classes.contains).map { overridden([$0], base) } ?? original + base))
         } else if extensionAround(n) != nil, isFramework(here) || module[here]?.added.contains(name) == true, !isOverride(n.modifiers) {
-            let arguments = n.signature.parameterClause.parameters.map { p in (p.firstName.text == "_" ? "" : p.firstName.text + ": ") + (p.secondName ?? p.firstName).text }.joined(separator: ", ")
+            // A parameter that the app leaves without a name gets one here, to pass it on
+            var signature = n.signature, arguments: [String] = []
+            signature.parameterClause.parameters = FunctionParameterListSyntax(n.signature.parameterClause.parameters.enumerated().map { i, p in
+                var named = p, inner = (p.secondName ?? p.firstName).text
+                if inner == "_" {
+                    inner = "_simValue\(i)"
+                    named.firstName = .identifier(p.firstName.text, trailingTrivia: .space)
+                    named.secondName = .identifier(inner)
+                }
+                arguments.append((p.firstName.text == "_" ? "" : p.firstName.text + ": ") + inner)
+                return named
+            })
             let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
-            let asks = classes.filter { isFramework(here) || ancestors($0).contains(here) }.map { "if let o = self as? \($0) { return o.\(overridden([$0], base))(\(arguments)) }; " }.joined()
-            edits.append((start..<start, "\(words) func \(n.name.trimmedDescription)\(n.signature.trimmedDescription.replacingOccurrences(of: "\n", with: " ")) { \(asks)return \(original)\(base)(\(arguments)) }; "))
+            let asks = classes.filter { isFramework(here) || ancestors($0).contains(here) }.map { "if let o = self as? \($0) { return o.\(overridden([$0], base))(\(arguments.joined(separator: ", "))) }; " }.joined()
+            edits.append((start..<start, "\(words) func \(n.name.trimmedDescription)\(signature.trimmedDescription.replacingOccurrences(of: "\n", with: " ")) { \(asks)return \(original)\(base)(\(arguments.joined(separator: ", "))) }; "))
             edits.append((range(n.name), original + base))
         } else if extensionAround(n) != nil, isFramework(here), isOverride(n.modifiers), classes.contains(here) {
             supers.append((n.id, base, original + base))  // rename() does the rest
@@ -527,6 +538,8 @@ final class Rewriter: SyntaxVisitor {
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
+        // Foundation for Linux answers with NSURL
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "urls", n.arguments.map({ $0.label?.text }) == ["forResourcesWithExtension", "subdirectory"] { edits.append((range(m.declName), "_urls")) }
         // Every class of Objective-C has a description
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "description", n.arguments.isEmpty, n.trailingClosure == nil,
            let t = m.base {

@@ -171,3 +171,10 @@ extension Data.ReadingOptions {
   public static var mappedRead: Self { .mappedIfSafe }
   public static var uncachedRead: Self { .uncached }
 }
+
+extension Bundle {
+    /// What the rewriter puts in place of `urls(forResourcesWithExtension:subdirectory:)`, which gives NSURL on Linux.
+    public func _urls(forResourcesWithExtension ext: String?, subdirectory: String?) -> [URL]? {
+        urls(forResourcesWithExtension: ext, subdirectory: subdirectory)?.map { $0 as URL }
+    }
+}

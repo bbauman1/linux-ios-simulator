@@ -642,6 +642,11 @@ public final class Planner {
                     let needsLayer = texts.contains { $0.contains("CAMetal") }
                     arguments += (["Metal"] + (needsLayer ? ["_Metal_UIKit"] : [])).flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 }
+                // UIKit and SwiftUI bring Core Text along too.
+                if texts.contains(where: { $0.contains(#/\bCT(Font|Line|Frame|Run|Paragraph)[A-Z]?/#) && $0.contains(#/import (UIKit|SwiftUI)/#) }),
+                   simulatorModules.contains(where: { $0.contains("/CoreText.swiftmodule") }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CoreText"]
+                }
                 // What Linux's XCTest lacks, such as XCTAttachment
                 if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), texts.contains(where: { ImportReport.imports("XCTest", $0) }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "XCTestAdditions"]
@@ -735,6 +740,8 @@ public final class Planner {
         while let word = words.popFirst() {
             // These belong to the macOS linker or to Xcode's own bookkeeping.
             if word == "-framework" || word == "-weak_framework" { _ = words.popFirst(); continue }
+            // The simulator's modules cause warnings that Apple's don't
+            if word == "-warnings-as-errors" { continue }
             result.append(word)
         }
         return result
@@ -805,7 +812,8 @@ public final class Planner {
         // These are linked as dependencies.
         let built = Set(target.dependencies.compactMap { graph.targets[$0.id]?.settings.string("FULL_PRODUCT_NAME") })
         return result.filter { flag in
-            !builtIn.contains(flag) && !built.contains("lib\(flag.dropFirst(2)).a") && !built.contains("lib\(flag.dropFirst(2)).dylib")
+            // Swift's own parts, such as libswiftCoreGraphics, come with the modules
+            !builtIn.contains(flag) && !flag.hasPrefix("-lswift") && !built.contains("lib\(flag.dropFirst(2)).a") && !built.contains("lib\(flag.dropFirst(2)).dylib")
         }
     }
 

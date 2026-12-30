@@ -305,7 +305,9 @@ class Param:
     def declare(self, defaults=True, lent=False):
         label = f"{self.label} {self.name}" if self.label != self.name else self.name
         lent = lent and self.quiet
-        attr = "@_implicitSelfCapture " if self.quiet and not lent else ""
+        # Batch updates run before the call returns, so Apple's headers let them name members without `self.`
+        now = self.name == "updates" and self.type.optional
+        attr = "@_implicitSelfCapture " if self.quiet and not lent or now else ""
         return f"{attr}{label}: {'@escaping ' if self.escaping and not lent else ''}{self.type.swift}" + (f" = {self.default}" if self.default and defaults else "")
 KEYWORDS = {"continue", "return", "where", "switch", "self", "func", "import", "else", "in", "is", "as", "for", "class", "default", "init", "operator", "protocol", "repeat"}
 
