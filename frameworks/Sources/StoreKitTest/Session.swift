@@ -24,7 +24,7 @@ open class SKTestSession: NSObject, @unchecked Sendable {
     let near = [Bundle.main.bundleURL, URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent(), URL(fileURLWithPath: FileManager.default.currentDirectoryPath)]
     for folder in near {
       places.append(folder.appendingPathComponent(name + ".storekit"))
-      for inner in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where ["resources", "bundle", "xctest"].contains(inner.pathExtension) { places.append(inner.appendingPathComponent(name + ".storekit")) }
+      for inner in ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).map(folder.appendingPathComponent) where ["resources", "bundle", "xctest"].contains(inner.pathExtension) { places.append(inner.appendingPathComponent(name + ".storekit")) }
     }
     if let set = ProcessInfo.processInfo.environment["SIMULATOR_STOREKIT_CONFIG"], (set as NSString).lastPathComponent == name + ".storekit" { places.append(URL(fileURLWithPath: set)) }
     guard let url = places.first(where: { FileManager.default.fileExists(atPath: $0.path) }) else { throw SKTestError(.fileNotFound) }

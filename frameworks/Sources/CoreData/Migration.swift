@@ -54,7 +54,7 @@ open class NSMappingModel: NSObject, @unchecked Sendable {
     guard let from = source?.fileName, let to = destination?.fileName else { return nil }
     var urls = (bundles ?? _allBundles()).flatMap { ($0.urls(forResourcesWithExtension: "cdm", subdirectory: nil) ?? []).map { $0 as URL } }
     // Beside the models too, for those in a package's bundle.
-    if bundles == nil { for folder in [destination?.folder, source?.folder] { if let folder { urls += ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "cdm" } } } }
+    if bundles == nil { for folder in [destination?.folder, source?.folder] { if let folder { urls += ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).filter { $0.hasSuffix(".cdm") }.map(folder.appendingPathComponent) } } }
     for url in urls { if let found = NSMappingModel(contentsOf: url), found.versions?.from == from, found.versions?.to == to { self.init(contentsOf: url); return } }
     return nil
   }
