@@ -37,7 +37,7 @@ const usage = `Usage:
   simview <action> [name=value ...]       Do one thing in the running app
 
 Options:
-  --background       Return once the app is on screen, and keep it running until "stop"
+  --background       Return once the app is on screen, and keep it running until "stop". Again replaces the running one
   --session <name>   Name this session, to run several (default: "default")
   --device <id>      ${Object.keys(devices).join(", ")}
   --out <folder>     Where play saves its results
@@ -100,6 +100,11 @@ async function main(): Promise<void> {
 
   const alreadyRunning = () => new Error(`Session "${options.session}" is already running an app. Stop it with "${me} stop${sessionOption}", or use --session <name> to run another beside it`);
 
+  const end = async ({ pid }: Session) => {
+    process.kill(pid, "SIGTERM");
+    for (let i = 0; i < 100 && alive(pid); i++) await sleep(50);
+  };
+
   const chosenDevice = () => {
     const device = Object.hasOwn(devices, options.device) ? devices[options.device] : undefined;
     if (!device) throw new Error(`Unknown device ${options.device}. Choose from ${Object.keys(devices).join(", ")}`);
@@ -111,7 +116,7 @@ async function main(): Promise<void> {
     if (findSession(options.session)) throw alreadyRunning();
     const sim = new Simulator(app, device, options.dark, look);
     const server = await serve(sim, { host: options.host, port: Number(options.port) });
-    const forget = saveSession(options.session, { url: server.url, token: server.token, viewerUrl: server.viewerUrl, pid: process.pid });
+    const forget = saveSession(options.session, { url: server.url, token: server.token, viewerUrl: server.viewerUrl, pid: process.pid, app: app.join(" ") });
     let stopping: Promise<void> | undefined;
     const stop = () => stopping ??= (async () => {
       forget();
@@ -128,7 +133,10 @@ async function main(): Promise<void> {
   if (command === "run" && options.background) {
     chosenDevice();
     if (!app.length) throw new Error("Name an app to run in the background");
-    if (findSession(options.session)) throw alreadyRunning();
+    const old = findSession(options.session);
+    // Running the same app again shows its new version, as in Xcode.
+    if (old && old.app !== app.join(" ")) throw alreadyRunning();
+    if (old) await end(old);
     const session = await runInBackground(argv.filter((a, i) => a !== "--background" || (split >= 0 && i > split)), options.session);
     console.log(`Running. Viewer: ${session.viewerUrl}`);
     console.log(`Use it with "${me} tree${sessionOption}", "tap", "screenshot" and so on. End it with "${me} stop${sessionOption}"`);
@@ -136,9 +144,7 @@ async function main(): Promise<void> {
   }
 
   if (command === "stop") {
-    const { pid } = current();
-    process.kill(pid, "SIGTERM");
-    for (let i = 0; i < 100 && alive(pid); i++) await sleep(50);
+    await end(current());
     console.log("Stopped");
     return;
   }

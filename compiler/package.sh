@@ -24,6 +24,8 @@ for l in swiftCore swift_Concurrency swiftGlibc swift_Builtin_float swift_String
   cp "$S/lib/swift/linux/lib$l.so" "$P/usr/lib/host-runtime/"
 done
 mkdir -p "$P/gnustep"; cp -a "$G"/{lib,include} "$P/gnustep/"
+# With objc-frameworks/ on the path this include would find ours, which needs Core Graphics, which needs Foundation.
+sed -i 's|__has_include(<CoreFoundation/CoreFoundation.h>)|0|' "$P/gnustep/include/Foundation/Foundation.h"
 
 # Every library finds its neighbours relative to itself, never through this machine's folders.
 rp() { local r=$1; shift; for f in "$@"; do [ -L "$f" ] || { chmod u+w "$f"; patchelf $kind --set-rpath "$r" "$f"; }; done; }

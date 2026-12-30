@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export interface Session { url: string; token: string; viewerUrl: string; pid: number }
+export interface Session { url: string; token: string; viewerUrl: string; pid: number; app: string }
 
 const directory = process.env.SIMVIEW_HOME ?? join(homedir(), ".simview");
 
@@ -19,7 +19,8 @@ function path(name: string): string {
 export function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
-    return true;
+    // In a container, a process that has ended can stay listed for a second or two.
+    return !/\) Z /.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === "EPERM";
   }

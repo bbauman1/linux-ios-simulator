@@ -81,3 +81,4 @@
 #import <UIKit/UIActivityViewController.h>
 #import <UIKit/UIImagePickerController.h>
 #import <UIKit/UIDynamicAnimator.h>
+#import <UIKit/UIDragInteraction.h>
