@@ -54,8 +54,11 @@ import Foundation
     }
 
     private func draw(_ node: RenderNode, _ context: OpaquePointer) {
-        guard node.opacity > 0 else { return }
-        let node = node.collectingGlass()
+        // Springs take a while to come to rest. What they still change here is less than one step of a pixel's 255.
+        guard node.opacity > 0.0019 else { return }
+        var node = node.collectingGlass()
+        if node.opacity > 0.9981 { node.opacity = 1 }
+        if node.blurRadius < 0.03 { node.blurRadius = 0 }
         sr_context_save(context)
         defer { sr_context_restore(context) }
         sr_context_translate(context, Double(node.frame.minX), Double(node.frame.minY))
