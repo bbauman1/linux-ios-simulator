@@ -13,6 +13,13 @@
    "sha": "2a640e466dfccfeef1150896da1db0e998124680",
    "title": "Rebuild large apps faster after a small change",
    "since": 1798609324.410271
+  },
+  {
+   "pr": 274,
+   "branch": "swiftui/merge",
+   "sha": "00f3064df20dd9bef0f13b56547d9dae1f9f440b",
+   "title": "Fade content under bottom bars, keep last words company, dim disabled plain buttons",
+   "since": 1798609847.3617253
   }
  ],
  "refused": {},
