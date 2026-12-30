@@ -48,6 +48,13 @@
    "sha": "e6ff0f937b535b74319cabb3239d97aad91e82b7",
    "title": "Run an app's own Xcode UI tests",
    "since": 1798638177.2591794
+  },
+  {
+   "pr": 418,
+   "branch": "symbols/smooth-fills",
+   "sha": "966df6d84318fd6d64d629ed19f57014dbcbd3e1",
+   "title": "symbols: colour layers for 260 more icons",
+   "since": 1798638497.060964
   }
  ],
  "refused": {},
