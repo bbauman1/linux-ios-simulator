@@ -14,7 +14,7 @@
 static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "inside"
 
 @protocol SIMBoxedValue - (BOOL)simIsBoxedValue; @end
-@implementation UIControl { NSMutableArray<SIMControlTarget *> *_targets; UITouch *_touch; UIContextMenuInteraction *_menuInteraction; _UIContextMenuContainerView *_shown; }
+@implementation UIControl { NSMutableArray<SIMControlTarget *> *_targets; UITouch *_touch; UIContextMenuInteraction *_menuInteraction; _UIContextMenuContainerView *_shown; UIContextMenuConfiguration *_opening; }
 - (UIContextMenuInteraction *)contextMenuInteraction { return _menuInteraction; }
 - (BOOL)isContextMenuInteractionEnabled { return _menuInteraction != nil; }
 - (void)setContextMenuInteractionEnabled:(BOOL)on {
@@ -30,7 +30,7 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
 - (NSValue *)simMenuPointFor:(UIContextMenuConfiguration *)c {
   SEL s = @selector(menuAttachmentPointForConfiguration:);
   if ([self methodForSelector:s] == [UIControl instanceMethodForSelector:s]) return nil;
-  return [NSValue valueWithCGPoint:[self menuAttachmentPointForConfiguration:c ?: [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:nil]]];
+  return [NSValue valueWithCGPoint:[self menuAttachmentPointForConfiguration:c ?: _opening ?: [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:nil]]];
 }
 // Buttons have their own way; other controls answer for the menu by overriding the methods above.
 - (BOOL)simOpenOwnMenu:(UITouch *)t {
@@ -39,8 +39,10 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   UIMenu *m = c.simMenu;
   if (!m) return NO;
   __weak UIControl *me = self;
+  _opening = c;
   _shown = SIMShowMenu(m, self, CGRectZero, NO, ^(UIAction *a) { [me sendAction:a]; }, ^{ UIControl *us = me; if (us) { us->_shown = nil; [us->_menuInteraction simClosed]; } });
-  [_menuInteraction simOpened:_shown];
+  _opening = nil;
+  [_menuInteraction simOpened:_shown configuration:c];
   return _shown != nil;
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a {}

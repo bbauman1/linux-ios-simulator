@@ -7,6 +7,7 @@
   __weak UIScrollView<SIMSelectsMany> *_list;
   NSIndexPath *_first;
   NSMutableSet<NSIndexPath *> *_turned;
+  CGPoint _start;  // where the fingers came down: the pan only begins some way further on
   BOOL _picks, _asked, _may, _running;
 }
 - (instancetype)initWithList:(UIScrollView<SIMSelectsMany> *)list {
@@ -14,10 +15,14 @@
   return self;
 }
 - (void)reset { [super reset]; _asked = NO; }
+- (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e {
+  [super touchesBegan:t withEvent:e];
+  if (self.state == UIGestureRecognizerStatePossible) _start = [self locationInView:_list];
+}
 - (BOOL)decide {
   if (_asked) return _may;
   _asked = YES; _may = NO;
-  CGPoint p = [self locationInView:_list];
+  CGPoint p = _start;
   if (self.numberOfTouches < 2 && !(_list.simPicksMany && [_list simOverCircle:p])) return NO;
   _first = [_list simPathAt:p];
   return _may = _first && [_list simAskBegin:_first];

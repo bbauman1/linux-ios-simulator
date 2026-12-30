@@ -2404,7 +2404,7 @@ static void TestManyPicks(void) {
   SIMManyPicker *v = [SIMManyPicker new]; w.rootViewController = v; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
   UITableView *t = v.list;
   CGFloat (^at)(int) = ^CGFloat(int row) { return CGRectGetMidY([t convertRect:[t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:0]] toView:nil]); };
-  CGFloat top = t.contentOffset.y, y = at(2);
+  CGFloat top = t.contentOffset.y, y = at(2) + (at(3) - at(2)) / 2 - 3;  // close to the row's end, so that the pan begins in the next one
   SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(150, y)); SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(200, y)); SIMHostAdvance(0.02);
   for (int i = 1; i <= 10; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(150, y + 20 * i)); SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, y + 20 * i)); SIMHostAdvance(0.02); }
   CHECK(t.editing && t.indexPathsForSelectedRows.count == 5, "two fingers: %d rows, %s", (int)t.indexPathsForSelectedRows.count, v.log.description.UTF8String);
@@ -2430,13 +2430,13 @@ static void TestManyPicks(void) {
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
   __weak SIMMenuKnob *me = self;
   UIAction *a = [UIAction actionWithTitle:@"Louder" image:nil identifier:nil handler:^(UIAction *x) { me.picked++; }], *b = [UIAction actionWithTitle:@"Quieter" image:nil identifier:nil handler:^(UIAction *x) {}];
-  return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *s) { return [UIMenu menuWithTitle:@"" children:@[ a, b ]]; }];
+  return [UIContextMenuConfiguration configurationWithIdentifier:@"knob" previewProvider:nil actionProvider:^UIMenu *(NSArray *s) { return [UIMenu menuWithTitle:@"" children:@[ a, b ]]; }];
 }
-- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a { _opened++; }
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a { if ([(id)c.identifier isEqual:@"knob"]) _opened++; }
 - (void)triggered { _told++; }
 @end
 @interface SIMHungKnob : SIMMenuKnob @end
-@implementation SIMHungKnob - (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)c { return CGPointMake(10, 200); } @end
+@implementation SIMHungKnob - (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)c { return CGPointMake(10, [(id)c.identifier isEqual:@"knob"] ? 200 : 0); } @end
 static void TestKnobMenus(void) {
   UIWindow *before = UIApplication.sharedApplication.keyWindow;
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];

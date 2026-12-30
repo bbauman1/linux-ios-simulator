@@ -122,11 +122,12 @@ static const CGFloat kPressLift = 1.055;  // measured at the end of the press on
   [UIView animateWithDuration:0.42 delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{ v.transform = CGAffineTransformMakeScale(kPressLift, kPressLift); } completion:nil];
   return YES;
 }
-- (void)simOpened:(_UIContextMenuContainerView *)menu {
+- (void)simOpened:(_UIContextMenuContainerView *)menu { [self simOpened:menu configuration:nil]; }
+- (void)simOpened:(_UIContextMenuContainerView *)menu configuration:(UIContextMenuConfiguration *)own {
   if (!menu) return;
   UIMenu *m = menu.menu;
   _menu = menu;
-  _config = [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *a) { return m; }];
+  _config = own ?: [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *a) { return m; }];
   id<UIContextMenuInteractionDelegate> d = _delegate;
   if (![d respondsToSelector:@selector(contextMenuInteraction:willDisplayMenuForConfiguration:animator:)]) return;
   SIMMenuAnimator *a = [[SIMMenuAnimator alloc] initWithPreview:nil];

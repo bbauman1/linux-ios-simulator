@@ -329,6 +329,7 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 - (void)simStandFor:(UIView *)view;  // without a gesture of its own
 /// A menu that its control opened: tells the delegate, here and when it closes.
 - (void)simOpened:(_UIContextMenuContainerView *)menu;
+- (void)simOpened:(_UIContextMenuContainerView *)menu configuration:(UIContextMenuConfiguration *)configuration;  // the control's own
 - (void)simClosed;
 @end
 @interface UIMenu ()
