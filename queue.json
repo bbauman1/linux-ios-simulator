@@ -105,6 +105,13 @@
    "sha": "d2cec99f11baa03d1a224a53fbfc4adcb3528abe",
    "title": "Add the text.pad.header icon",
    "since": 1798651186.673253
+  },
+  {
+   "pr": 470,
+   "branch": "glass/speed",
+   "sha": "69b24270b2ebd9e68eb4e577dcd1cfd4cdda56ae",
+   "title": "Glass in the iOS 27 look: light over what fills it, menus that take a bar's place or open upwards",
+   "since": 1798651929.4694755
   }
  ],
  "refused": {
