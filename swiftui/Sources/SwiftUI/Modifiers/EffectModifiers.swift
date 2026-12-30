@@ -193,7 +193,7 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
             let old = self.view as! AnimatedView<Content, V>?
             super.update(view, env)
             let view = view as! AnimatedView<Content, V>
-            if let old, old.value != view.value { active = (view.animation, host.drawingCount) }
+            if let old { if old.value != view.value { active = (view.animation, host.drawingCount) } } else { host.hasNewAnimatedViews = true }
             return view.content
         }
         child = reconcile(child, content, env)

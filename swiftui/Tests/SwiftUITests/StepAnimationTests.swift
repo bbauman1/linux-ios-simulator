@@ -50,6 +50,28 @@ import Testing
         if case .shape = node.content, node.frame.height == 10 { return [frame] }
         return node.children.flatMap { shapes($0, frame.origin) }
     }
+    @Test func changesInOnAppearAnimate() {
+        struct Letter: View {
+            @State var isGone = false
+            var body: some View {
+                Color.red.frame(width: 50, height: 10).opacity(isGone ? 0 : 1).animation(.linear(duration: 1).delay(1).repeatForever(autoreverses: false), value: isGone).onAppear { isGone = true }
+            }
+        }
+        struct Page: View {
+            @State var shows = false
+            var body: some View { VStack { Button("Show") { shows = true }; if shows { Letter() } } }
+        }
+        func opacity(_ node: RenderNode) -> Double { node.children.reduce(node.frame.height == 10 ? node.opacity : 1) { min($0, opacity($1)) } }
+        for page in [AnyView(Letter()), AnyView(Page())] {
+            let host = phone(page), animator = Animator()
+            animator.update(host.render(at: 0), animation: host.animation, at: 0)
+            if let button = host.element(label: "Show") {
+                host.tap(button)
+                animator.update(host.render(at: 0), animation: host.animation, at: 0)
+            }
+            #expect([0.5, 1.5, 2.5, 3.5].map { opacity(animator.frame(at: $0)) } == [1, 0.5, 1, 0.5])
+        }
+    }
     @Test func matchedViewsMoveBetweenPlaces() throws {
         let host = ViewHost(size: CGSize(width: 200, height: 100), rootView: Tabs(content: false)), animator = Animator()
         animator.update(host.render(), animation: nil, at: 0)

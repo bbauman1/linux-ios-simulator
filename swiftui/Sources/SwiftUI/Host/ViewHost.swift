@@ -41,6 +41,9 @@ import Foundation
     private var isActing = false
     /// Changes without an animation that answer another change move along with it.
     private var mergesPlainChanges = false
+    /// Set by new views with `animation(_:value:)`. What their `onAppear` changes then starts from what they looked like before.
+    var hasNewAnimatedViews = false
+    private var isFirstChange = false
     /// The animation of the changes that are being applied.
     var currentAnimation: Animation? { pendingAnimation }
     /// Whether views with animatable data of their own run through the values in between. For hosts
@@ -179,14 +182,14 @@ import Foundation
     /// in `x = 1; withAnimation { x = 0 }` the view jumps to 1 and moves from there.
     func willChange(_ transaction: Transaction) {
         let new = transaction.disablesAnimations ? nil : transaction.animation
-        guard hasChanged || hasLaidOut, new != pendingAnimation, !(new == nil && mergesPlainChanges), !isRendering || isActing, steps.count < 200 else { return }
+        guard hasChanged || hasLaidOut, new != pendingAnimation || isFirstChange, !(new == nil && mergesPlainChanges), !isRendering || isActing, steps.count < 200 else { return }
         let wasRendering = isRendering, wasActing = isActing
         (isRendering, isActing) = (true, false)
         updateDirtyNodes()
         if needsLayout { layout() }
         (isRendering, isActing) = (wasRendering, wasActing)
         steps.append(DrawingStep(tree: tree, animation: pendingAnimation))
-        (pendingAnimation, hasChanged, hasLaidOut) = (nil, false, false)
+        (pendingAnimation, hasChanged, hasLaidOut, isFirstChange) = (nil, false, false, false)
         requestUpdate()
     }
     func nextNodeID() -> Int { lastNodeID += 1; return lastNodeID }
@@ -330,7 +333,9 @@ import Foundation
         for action in actions { action() }
         runEvents(.change)
         mergesPlainChanges = false
+        (isFirstChange, hasNewAnimatedViews) = (hasNewAnimatedViews, false)
         runEvents(.appearance)
+        isFirstChange = false
         if dirty.isEmpty, !needsLayout { runEvents(.disappearance) }
     }
     private func runEvents(_ kind: LifecycleKind) {
