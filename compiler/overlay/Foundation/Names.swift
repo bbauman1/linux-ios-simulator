@@ -41,3 +41,17 @@ extension NSPointerFunctions.Options { // Options of value 0, which the compiler
   public static var strongMemory: Self { [] }
   public static var objectPersonality: Self { [] }
 }
+
+// GNUstep has none of these, so nothing posts them: the simulated device never gets hot, low on power, or a new day.
+extension NSProcessInfo {
+  public enum ThermalState: Int, Sendable { case nominal, fair, serious, critical }
+  public static let thermalStateDidChangeNotification = NSNotification.Name("NSProcessInfoThermalStateDidChangeNotification")
+  public var thermalState: ThermalState { .nominal }
+  public var isLowPowerModeEnabled: Bool { false }
+}
+extension NSNotification.Name {
+  public static let NSProcessInfoPowerStateDidChange = Self("NSProcessInfoPowerStateDidChangeNotification")
+  public static let NSSystemClockDidChange = Self("NSSystemClockDidChangeNotification"), NSCalendarDayChanged = Self("NSCalendarDayChangedNotification")
+}
+public let NSUbiquitousKeyValueStoreChangedKeysKey = "NSUbiquitousKeyValueStoreChangedKeysKey", NSUbiquitousKeyValueStoreChangeReasonKey = "NSUbiquitousKeyValueStoreChangeReasonKey"
+public let NSUbiquitousKeyValueStoreServerChange = 0, NSUbiquitousKeyValueStoreInitialSyncChange = 1, NSUbiquitousKeyValueStoreQuotaViolationChange = 2, NSUbiquitousKeyValueStoreAccountChange = 3
