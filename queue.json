@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 244,
-   "branch": "frameworks/system-modules",
-   "sha": "e146d7d18269eec91b7db4b3660c9fffd147fe51",
-   "title": "Frameworks: CloudKit, TipKit, HealthKit, EventKit, Speech and more, and location and pushes in running apps",
-   "since": 1798603953.6071327
-  },
-  {
    "pr": 229,
    "branch": "uikit-bridge/core",
    "sha": "09a4fee419f096b5b0ba38fd9407069a1c34c6f4",
@@ -22,14 +15,9 @@
    "since": 1798604391.3903542
   }
  ],
- "refused": {},
- "test": {
-  "by": "129bced0",
-  "prs": [
-   244
-  ],
-  "since": 1798604490.107373,
-  "beat": 1798604490.1073732
+ "refused": {
+  "244": "setup or the test apps fail on your branch together with main at 7d1e43f. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 22 s\nCould not build frameworks. The end of /home/claude/linux-ios-simulator/.sim/merge/.sim/logs/frameworks.log:\nSources/ImageIO/ImageIO.swift:3:22: warning: using '@_implementationOnly' without enabling library evolution for 'ImageIO' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  1 | @_exported import CoreGraphics\n  2 | import Foundation\n  3 | @_implementationOnly import SimRender\n    |                      `- warning: using '@_implementationOnly' without enabling library evolution for 'ImageIO' may lead to instability during execution [#ImplementationOnlyDeprecated]\n  4 | \n  5 | private func text(_ s: String) -> CFString { s as NSString }\n\n[#ImplementationOnlyDeprecated]: <https://docs.swift.org/compiler/documentation/diagnostics/implementation-only-deprecated>\nSources/EventKit/Store.swift:31:52: warning: conformance of 'Query' to protocol 'Sendable' is already unavailable\n 29 | \n 30 | /// The predicates that EKEventStore makes. They work only there.\n 31 | private final class Query: NSPredicate, @unchecked Sendable {\n    |                     |                              `- warning: conformance of 'Query' to protocol 'Sendable' is already unavailable\n    |                     `- note: 'Query' inherits conformance to protocol 'Sendable' from superclass here\n 32 |   enum Kind { case events(Date, Date), reminders(done: Bool?, Date?, Date?) }\n 33 |   let kind: Kind, calendars: Set<String>?\nSources/EventKit/Store.swift:31:52: warning: conformance of 'Query' to protocol 'Sendable' is already unavailable\n 29 | \n 30 | /// The predicates that EKEventStore makes. They work only there.\n 31 | private final class Query: NSPredicate, @unchecked Sendable {\n    |                     |                              `- warning: conformance of 'Query' to protocol 'Sendable' is already unavailable\n    |                     `- note: 'Query' inherits conformance to protocol 'Sendable' from superclass here\n 32 |   enum Kind { case events(Date, Date), reminders(done: Bool?, Date?, Date?) }\n 33 |   let kind: Kind, calendars: Set<String>?\n"
  },
- "limit": 1
+ "test": null,
+ "limit": null
 }
