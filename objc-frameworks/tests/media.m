@@ -433,6 +433,21 @@ int main(void) {
       CHECK(fabs(turns / (loud / 48000.0) - 500) < 25);
       wait(0.2);
       CHECK(earLoud == loud);
+      // Silence as unsigned numbers, and a quiet sound with its bytes the other way round, which would be loud if read as they stand
+      [beat setRate:0 time:kCMTimeZero]; [speaker flush];
+      const long before = earLoud;
+      for (int kind = 0; kind < 2; kind++) {
+        AudioStreamBasicDescription odd = {44100, kAudioFormatLinearPCM, kAudioFormatFlagIsPacked | (kind ? kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsBigEndian : 0), 2, 1, 2, 1, 16, 0};
+        CMAudioFormatDescriptionRef format = NULL; CMAudioFormatDescriptionCreate(NULL, &odd, 0, NULL, 0, NULL, NULL, &format);
+        uint16_t wave[8820]; for (int i = 0; i < 8820; i++) wave[i] = kind ? __builtin_bswap16(i % 2) : 0x8000;
+        CMBlockBufferRef block = NULL; CMSampleBufferRef b = NULL; CMSampleTimingInfo t = {CMTimeMake(1, 44100), CMTimeMake(kind * 8820, 44100), kCMTimeInvalid}; const size_t size = 2;
+        CMBlockBufferCreateWithMemoryBlock(NULL, NULL, sizeof wave, NULL, NULL, 0, sizeof wave, 0, &block);
+        CMBlockBufferReplaceDataBytes(wave, block, 0, sizeof wave);
+        CMSampleBufferCreateReady(NULL, block, format, 8820, 1, &t, 1, &size, &b);
+        [speaker enqueueSampleBuffer:b]; CFRelease(b); CFRelease(block); CFRelease(format);
+      }
+      [beat setRate:1 time:kCMTimeZero]; wait(0.5); beat.rate = 0; wait(0.1);
+      CHECK(earLoud < before + 5);  // the listener counts the end of the tone before as one more
       CFRelease(tone);
     }
     for (int kind = 0; kind < 2; kind++) {  // Brightness and color in planes become a picture: pure red in Rec. 601 and 709.
