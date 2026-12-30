@@ -60,7 +60,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
     say "Compiling UIKit, SwiftUI and the other frameworks for it. This happens again only when they change"
     rm -f "$to/toolchain.json" "$to/modules.stamp"
     export SWIFTC=$S/bin/swiftc GNUSTEP_PREFIX=$S/gnustep UIKIT_LIB=$sim/build/uikit/lib RENDERING=$sim/render SYMBOLS=$sim/symbols
-    for part in uikit.sh swiftui.sh frameworks.py; do
+    for part in uikit.sh coredata.sh swiftui.sh frameworks.py; do
       start=$SECONDS
       if ! "$root/compiler/overlay/build-$part" "$S/overlay" > "$logs/objc-${part%.*}.log" 2>&1; then
         # Most apps can do without one of the many frameworks.
