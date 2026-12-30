@@ -81,7 +81,17 @@ extension RenderNode {
     /// The shadows of a view that something cuts off, below it. HostView adds them.
     private(set) var shadowViews: [UIView] = []
     /// Whether the view hides everything behind it
-    private var covers: Bool { inner.layer.isOpaque && String(describing: type(of: inner.layer)) == "CAMetalLayer" || (inner.backgroundColor?.cgColor.alpha ?? 0) >= 1 }
+    private var covers: Bool {
+        let l = inner.layer
+        if l.isOpaque && String(describing: type(of: l)) == "CAMetalLayer" || (inner.backgroundColor?.cgColor.alpha ?? 0) >= 1 { return true }
+        // A picture without gaps, such as a video's frame, that fills the view
+        guard let i = l.contents as? CGImage else { return false }
+        let size = l.bounds.size
+        guard [.none, .noneSkipLast, .noneSkipFirst].contains(i.alphaInfo), size.width > 0, size.height > 0 else { return false }
+        if l.contentsGravity == .resize || l.contentsGravity == .resizeAspectFill { return true }
+        let k = min(size.width / CGFloat(i.width), size.height / CGFloat(i.height))
+        return l.contentsGravity == .resizeAspect && size.width - CGFloat(i.width) * k < 1 && size.height - CGFloat(i.height) * k < 1
+    }
     private func cast(_ shadows: [(effect: ShadowEffect, within: CGRect)], _ cut: EmbeddedPlace?) {
         // A whole view's layer knows the outline of what it shows. That one can have a single shadow.
         let own = cut == nil ? shadows.last?.effect : nil
