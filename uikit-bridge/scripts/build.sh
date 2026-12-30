@@ -25,6 +25,7 @@ fi
 
 # CoreGraphics and the other system modules
 cp -ru "${FRAMEWORKS:-/mnt/project-files/frameworks/lib}"/* "$lib/"
+mkdir -p "$lib/shadow" && cp "$here"/Sources/ExtensionHost/ExtensionHost.swift "$lib/shadow/"  # simbuild compiles it into extensions
 swiftui=${SWIFTUI:-/mnt/project-files/swiftui/lib}
 # ImageResource and ColorResource, and Combine. The folder may have no SwiftUI yet.
 for f in DeveloperToolsSupport.swiftmodule libDeveloperToolsSupport.so Combine.swiftmodule _CombineNames.swiftmodule libCombine.so; do [ ! -f "$swiftui/$f" ] || cmp -s "$swiftui/$f" "$lib/$f" || cp "$swiftui/$f" "$lib/"; done

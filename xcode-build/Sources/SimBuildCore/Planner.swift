@@ -81,6 +81,9 @@ public final class Planner {
         plan = BuildPlan(configuration: configuration, productsDirectory: load.locations.products(configuration))
     }
 
+    /// What was asked for.
+    private var roots: Set<String> = []
+
     /// The compiler stops at a cached module that was made from other headers. So the cache goes when tapsim's modules are new.
     private func clearOldModuleCache() {
         guard toolchain.objcInterop, let newest = simulatorModules.compactMap({ SourceNotes.lastChange($0) }).max(by: <) else { return }
@@ -92,6 +95,7 @@ public final class Planner {
     }
 
     public func plan(targets roots: [String]) throws -> BuildPlan {
+        self.roots = Set(roots)
         clearOldModuleCache()
         leaveOutWhatCannotStart(roots)
         // Asked for by name, or all there is: building only its packages would look like success.
@@ -337,6 +341,7 @@ public final class Planner {
             }
         }
 
+        if !key.host, let host = extensionHost(target) { swift.append(host) }
         if !key.host, !isLinuxPackage(target), !toolchain.foundationSources.isEmpty, usesFoundation(swift) || headersImport("Foundation|UIKit", target) { swift += toolchain.foundationSources }
 
         let isTestProgram = options.runsTests && target.kind.isTest && !swift.isEmpty
@@ -455,7 +460,7 @@ public final class Planner {
                 executable: output.objects.isEmpty ? nil : layout.binary,
                 infoPlist: layout.wrapper?.appending(path: "Info.plist"),
                 bundleIdentifier: settings.string("PRODUCT_BUNDLE_IDENTIFIER"), moduleName: target.moduleName))
-            if target.kind == .appExtension, InfoPlistSpec(target: target).isForWidgets { plan.products[plan.products.count - 1].isForWidgets = true }
+            if target.kind == .appExtension, InfoPlistSpec(target: target).isForWidgets || extensionHost(target) != nil { plan.products[plan.products.count - 1].showsItself = true }
             if isTestProgram { plan.products[plan.products.count - 1].hostApp = hostApps(of: target).lazy.compactMap { host in
                 self.plan.products.first { $0.target == host.id }?.path
             }.first }
@@ -954,6 +959,11 @@ public final class Planner {
         }) else { return nil }
         return "simbuild_\(target.moduleName)_main"
     }
+    /// The source of the app that shows an extension for the share sheet, if that is what is built. It is compiled into the extension.
+    private func extensionHost(_ target: BuildTarget) -> String? {
+        guard target.kind == .appExtension, roots.contains(target.id), InfoPlistSpec(target: target).isForSharing else { return nil }
+        return toolchain.moduleSearchPaths.lazy.map { $0.appending(path: "shadow/ExtensionHost.swift") }.first(where: Files.exists)
+    }
     /// The same of the app that unit tests run in, if the project says that they do.
     private func hostFunction(of target: BuildTarget) -> String? {
         guard target.kind == .unitTestBundle, !target.settings.string("TEST_HOST").isEmpty,
@@ -998,7 +1008,8 @@ public final class Planner {
             diagnostics.warn("\(target.id) links a prebuilt library that cannot run on Linux", path: library)
         }
         // Extensions and tests are loaded by a host process, so they are libraries here. Widgets show themselves: see WidgetKit in frameworks/README.md.
-        let isLibrary = target.kind.isDynamicCode || (target.kind.isTest && !isTestProgram) || (target.kind == .appExtension && !InfoPlistSpec(target: target).isForWidgets)
+        // One for the share sheet gets a small app around it when it's what is built.
+        let isLibrary = target.kind.isDynamicCode || (target.kind.isTest && !isTestProgram) || (target.kind == .appExtension && !InfoPlistSpec(target: target).isForWidgets && extensionHost(target) == nil)
         var arguments = ["-o", layout.binary, "-g"]
         if isLibrary { arguments += ["-emit-library", "-Xlinker", "-soname=" + settings.string("EXECUTABLE_NAME")] }
         if isTestProgram {

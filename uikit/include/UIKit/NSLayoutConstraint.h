@@ -110,6 +110,9 @@ SIM_ANCHORS
 @property(nonatomic, readonly) NSArray<__kindof NSLayoutConstraint *> *constraints;
 /// For debugging: the active constraints that name the view, here or further up. Those that act on it through other views aren't found.
 - (NSArray<__kindof NSLayoutConstraint *> *)constraintsAffectingLayoutForAxis:(UILayoutConstraintAxis)axis NS_SWIFT_NAME(constraintsAffectingLayout(for:));
+/// Always NO: the layout here picks one answer and doesn't look for others.
+@property(nonatomic, readonly) BOOL hasAmbiguousLayout;
+- (void)exerciseAmbiguityInLayout;
 - (void)addConstraint:(NSLayoutConstraint *)constraint;
 - (void)addConstraints:(NSArray<__kindof NSLayoutConstraint *> *)constraints;
 - (void)removeConstraint:(NSLayoutConstraint *)constraint;
