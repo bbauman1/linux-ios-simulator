@@ -6,6 +6,11 @@ import ObjectiveC
 public typealias _ComparisonPredicate = NSComparisonPredicate
 public typealias _PredicateExpression = NSExpression
 
+func _names(_ type: AnyClass) -> (short: String, full: String) {
+  let full = NSStringFromClass(type)
+  return full.hasPrefix("_Tt") ? ("\(type)", String(reflecting: type)) : (full.split(separator: ".").last.map(String.init) ?? full, full)
+}
+
 private let lock = NSLock()
 nonisolated(unsafe) private var ready: Set<ObjectIdentifier> = []
 

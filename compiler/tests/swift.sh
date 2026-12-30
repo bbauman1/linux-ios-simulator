@@ -2,7 +2,7 @@
 # Runs the Swift tests: usage SWIFTC=path SWIFT_LIB=dir-with-libswiftCore tests/swift.sh OVERLAY_DIR
 # OVERLAY_DIR comes from overlay/build.sh.
 set -euo pipefail
-ov=$(realpath "$1"); cd "$(dirname "$0")"; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}; O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
+ov=$(realpath "$1"); cd "$(dirname "$0")"; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}; O=$(mktemp -d); trap 'rm -rf "$O" 2> /dev/null || { sleep 2; rm -rf "$O"; }' EXIT  # a browser can take a moment to stop writing
 mapfile -t F < "$ov/flags"; export LD_LIBRARY_PATH=$SWIFT_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; }; }
 # Three at a time; the results are printed in order.
@@ -40,7 +40,7 @@ quiet "$SWIFTC" "${F[@]}" -O -I "$O" -Xcc "$S" -Xcc '-DSWIFT_CLASS_NAMED(name)='
 LD_LIBRARY_PATH=$O:$LD_LIBRARY_PATH "$O/heirs"
 echo "== Objective-C with modules"
 quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
-  -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -I"$ov/include" -I"$ov/essentials" modules.m -o "$O/modules-test" -L"$G/lib" -Wl,-rpath,"$G/lib" -lgnustep-base -lobjc
+  -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -I"$ov/include" -I"$ov/essentials" modules.m -o "$O/modules-test" -L"$ov/lib" -lswiftFoundation -L"$G/lib" -Wl,-rpath,"$ov/lib:$G/lib:$(dirname "$SWIFTC")/../usr/lib/swift/linux" -Wl,--allow-shlib-undefined -ldispatch -lgnustep-base -lobjc
 "$O/modules-test"
 echo "== a separately built framework, then a newer version of it"
 for v in 1 2; do
@@ -55,4 +55,26 @@ if [ -e "$ov/include/CoreData.swiftmodule" ] && [ -d ../../frameworks/Tests ]; t
   python3 -I coredata.py ../../frameworks/Tests/CoreDataTests.swift "$O/CoreDataTests.swift"
   quiet "$SWIFTC" "${F[@]}" -swift-version 5 -parse-as-library "$O/CoreDataTests.swift" ../../frameworks/Tests/Support/Check.swift -o "$O/coredata"
   mkdir "$O/home"; (cd ../../frameworks/Tests; HOME=$O/home "$O/coredata")
+fi
+if [ -e "$ov/include/CoreData/CoreData.h" ]; then
+  echo "== Core Data from Objective-C"
+  quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
+    -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -Wno-nullability-completeness -I"$ov/include" -I"$ov/essentials" -c coredata/Notes.m -o "$O/Notes.o"
+  quiet "$SWIFTC" "${F[@]}" -swift-version 5 -Xcc -Wno-nullability-completeness -I coredata coredata/main.swift "$O/Notes.o" -o "$O/notes"
+  mkdir -p "$O/home"; HOME=$O/home "$O/notes"
+fi
+# OBJC_FRAMEWORKS: where objc-frameworks/ was built
+if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OBJC_FRAMEWORKS:-}" ]; then
+  echo "== Swift frameworks from Objective-C"
+  C=(clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
+    -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString -fmodules -fmodules-cache-path="$O/modules2" -Wno-nullability-completeness -include ../../objc-frameworks/include/SIMFoundation.h \
+    -I"$ov/include" -I"$ov/essentials" -I../../objc-frameworks/include)
+  quiet "${C[@]}" -c objc_frameworks.m -o "$O/objc_frameworks.o"; quiet "${C[@]}" -c web/Reader.m -o "$O/Reader.o"
+  libs=$UIKIT_LIB:$OBJC_FRAMEWORKS:${RENDERING:-}/lib:${SYMBOLS:-}/lib; mkdir -p "$O/home"
+  L=(-L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lswiftUIKit -lswiftWebKit -lswiftCoreLocation -lswiftUserNotifications -lswiftImageIO -lswiftCoreSpotlight -lCoreFoundation -lImageIO \
+    -Xlinker --allow-shlib-undefined)
+  quiet "$SWIFTC" "${F[@]}" "$O/objc_frameworks.o" "${L[@]}" -o "$O/objc_frameworks"
+  quiet "$SWIFTC" "${F[@]}" -I ../../objc-frameworks/include -import-objc-header web/Reader.h web/main.swift "$O/Reader.o" "${L[@]}" -o "$O/web"
+  HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/objc_frameworks"
+  HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"
 fi
