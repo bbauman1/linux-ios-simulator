@@ -35,7 +35,7 @@ Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbo
 
 ## Reference output
 
-`<app>/reference/<device>/<shot>-<light|dark>.png` is the screenshot. The `.json` beside it is the accessibility tree in the
+`<app>/reference/<device>/<shot>-<light|dark>.png` is the screenshot. The `.json` beside it, on one line (`python3 -m json.tool <file>` shows it indented), is the accessibility tree in the
 shared format (contract 6 in `docs/plan.md`): `role`, `label`, `identifier`, `value`, `frame` [x, y, w, h] in screen points,
 `children`, plus `enabled: false` when disabled. `device.json` records the device, iOS build, Xcode build and fixed settings.
 

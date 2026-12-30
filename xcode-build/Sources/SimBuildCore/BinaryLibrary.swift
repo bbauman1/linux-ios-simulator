@@ -84,19 +84,26 @@ struct BinaryLibrary {
         let same = Set((readText(support.deletingLastPathComponent.appending(path: "same-on-linux.txt")) ?? "")
             .split(separator: "\n").filter { !$0.hasPrefix("#") }.flatMap { $0.split(separator: " ") }.map(String.init))
         // What neither Linux's C library nor the support code has. The app may still define it. If not, using it stops the app and
-        // says why; most libraries bring along much that they never call.
+        // says why; most libraries bring along much that they never call. Another library may define it too, so the linker gets these
+        // last. Only for names that Linux uses for something else the stand-in stays here, before the system's function.
         let missing = needed.filter { !adapted.contains($0) && !same.contains($0) }.sorted()
-        if !missing.isEmpty {
-            let names = missing.filter { $0.allSatisfy { $0 == "_" || $0.isASCII && ($0.isLetter || $0.isNumber) } }
+        let plain = missing.filter { $0.allSatisfy { $0 == "_" || $0.isASCII && ($0.isLetter || $0.isNumber) } }
+        let system = dlopen(nil, RTLD_NOW)
+        func standIns(_ names: [String], _ file: String) throws -> [String] {
+            guard !names.isEmpty else { return [] }
             let code = "#include <stdio.h>\n#include <stdlib.h>\n" + names.map { name in
                 "__attribute__((weak, visibility(\"hidden\"))) void stop_\(name)(void) __asm__(\"\(name)\");\nvoid stop_\(name)(void) { "
                     + "fputs(\"\(archive.lastPathComponent) called \(name), which tapsim doesn't have for compiled libraries.\\n\", stderr); abort(); }\n"
             }.joined()
-            let source = folder.appending(path: "missing.c"), object = folder.appending(path: "missing.o")
+            let source = folder.appending(path: file + ".c"), object = folder.appending(path: file + ".o")
             try Data(code.utf8).write(to: URL(fileURLWithPath: source))
             try run([clang, "-O1", "-fPIC", "-c", source, "-o", object])
-            files.append(object)
+            return [object]
         }
+        files += try standIns(plain.filter { dlsym(system, $0) != nil }, "other")
+        let last = missingLibrary(for: output)
+        try? FileManager.default.removeItem(atPath: last)
+        try run([archiver, "rcs", last] + standIns(plain.filter { dlsym(system, $0) == nil }, "missing"))
         let list = folder.appending(path: "files.rsp")
         try Data(files.map { "\"\($0)\"" }.joined(separator: "\n").utf8).write(to: URL(fileURLWithPath: list))
         let result = output + ".new"
@@ -106,6 +113,9 @@ struct BinaryLibrary {
         if !missing.isEmpty { print("note: \(archive.lastPathComponent) can use \(missing.count) system functions that stop the app here: "
                                     + missing.joined(separator: ", ")) }
     }
+
+    /// The stand-ins for what a converted library misses.
+    static func missingLibrary(for archive: String) -> String { archive.deletingPathExtension + ".missing.a" }
 
     @discardableResult
     private static func run(_ command: [String]) throws -> String {
