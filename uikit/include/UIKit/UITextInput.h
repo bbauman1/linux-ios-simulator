@@ -18,6 +18,7 @@ typedef NS_ENUM(NSInteger, UITextGranularity) {
 typedef NS_ENUM(NSInteger, UIKeyboardType) {
   UIKeyboardTypeDefault, UIKeyboardTypeASCIICapable, UIKeyboardTypeNumbersAndPunctuation, UIKeyboardTypeURL, UIKeyboardTypeNumberPad, UIKeyboardTypePhonePad,
   UIKeyboardTypeNamePhonePad, UIKeyboardTypeEmailAddress, UIKeyboardTypeDecimalPad, UIKeyboardTypeTwitter, UIKeyboardTypeWebSearch, UIKeyboardTypeASCIICapableNumberPad,
+  UIKeyboardTypeAlphabet = UIKeyboardTypeASCIICapable,
 };
 typedef NS_ENUM(NSInteger, UIKeyboardAppearance) { UIKeyboardAppearanceDefault, UIKeyboardAppearanceDark, UIKeyboardAppearanceLight };
 typedef NS_ENUM(NSInteger, UIReturnKeyType) {

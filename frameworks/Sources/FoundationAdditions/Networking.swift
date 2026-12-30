@@ -163,6 +163,10 @@ extension URLRequest {
   @_disfavoredOverload public var allowsExpensiveNetworkAccess: Bool { get { true } set {} }
   @_disfavoredOverload public var assumesHTTP3Capable: Bool { get { false } set {} }
 }
+extension URLSessionConfiguration {
+  @_disfavoredOverload public var allowsConstrainedNetworkAccess: Bool { get { true } set {} }
+  @_disfavoredOverload public var allowsExpensiveNetworkAccess: Bool { get { true } set {} }
+}
 #endif
 
 extension URLCache {

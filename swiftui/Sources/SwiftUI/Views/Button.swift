@@ -112,6 +112,10 @@ public struct ButtonBorderShape: Equatable, Sendable {
     public static let automatic = Self(kind: .automatic), capsule = Self(kind: .capsule), circle = Self(kind: .circle), roundedRectangle = Self(kind: .rounded(nil))
     public static func roundedRectangle(radius: CGFloat) -> Self { Self(kind: .rounded(radius)) }
 }
+extension Shape where Self == ButtonBorderShape {
+    /// The shape of the button that the view is in.
+    public static var buttonBorder: ButtonBorderShape { .automatic }
+}
 extension ButtonBorderShape: InsettableShape {
     public func path(in rect: CGRect) -> Path {
         switch kind {

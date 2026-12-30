@@ -152,6 +152,9 @@ public struct AppIntentError: Error, Sendable {
   /// There is nobody to ask.
   public func requestValue(_ dialog: IntentDialog? = nil) async throws -> Value { throw AppIntentError.needsValue }
   public func requestDisambiguation(among items: [Value], dialog: IntentDialog? = nil) async throws -> Value { guard let first = items.first else { throw AppIntentError.needsValue }; return first }
+  // An optional parameter asks for a value that is there.
+  public func requestValue<T>(_ dialog: IntentDialog? = nil) async throws -> T where Value == T? { throw AppIntentError.needsValue }
+  public func requestDisambiguation<T>(among items: [T], dialog: IntentDialog? = nil) async throws -> T where Value == T? { guard let first = items.first else { throw AppIntentError.needsValue }; return first }
   public func requestConfirmation(for value: Value, dialog: IntentDialog? = nil) async throws -> Bool { true }
 }
 extension String {

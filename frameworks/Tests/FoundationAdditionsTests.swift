@@ -159,6 +159,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     let link = NSItemProvider(item: URL(string: "https://a.co"), typeIdentifier: UTType.url.identifier)
     same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
     check(wait { done in link.loadDataRepresentation(forTypeIdentifier: "public.png") { data, error in done(data == nil && error != nil) } } == true, "missing form")
+    struct Place: Codable, Equatable { var id = "a", floor: Int? = 2 }
+    let visit = NSUserActivity(activityType: "visit"); try? visit.setTypedPayload(Place())
+    check((try? visit.typedPayload(Place.self)) == Place() && visit.userInfo?["id"] as? String == "a" && (try? visit.setTypedPayload([1])) == nil, "a payload with a type")
+    let address = URL(string: "https://me@www.a.co:8080/b?c=d#e")!
+    same(address.formatted(), "https://www.a.co:8080/b", "an address as text"); same(URL(string: "https://a.co:443/b")!.formatted(), "https://a.co/b", "the usual port")
+    same(address.formatted(.url.scheme(.never).host(.omitSpecificSubdomains(["www"])).port(.never).query()), "a.co/b?c=d", "parts of an address")
     let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb); activity.webpageURL = URL(string: "https://a.co"); activity.addUserInfoEntries(from: ["a": 1]); same(activity.userInfo?["a"] as? Int, 1, "activity")
   }
 

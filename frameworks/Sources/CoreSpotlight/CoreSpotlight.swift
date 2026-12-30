@@ -1,6 +1,6 @@
 @_exported import Foundation
 import FoundationAdditions
-import UniformTypeIdentifiers
+@_exported import UniformTypeIdentifiers
 
 // What an app gives to Spotlight is kept in the app's own folder. There is no search page that shows it, but the app can ask for it.
 
@@ -30,6 +30,7 @@ open class CSSearchableItemAttributeSet: NSObject, NSCopying, @unchecked Sendabl
   open var htmlContentData: Data?
   private var custom: [String: Any] = [:]
   public init(itemContentType: String) { contentType = itemContentType }
+  public override init() {}
   public convenience init(contentType: UTType) { self.init(itemContentType: contentType.identifier) }
   open func setValue(_ value: Any?, forCustomKey key: CSCustomAttributeKey) { custom[key.keyName] = value }
   open func value(forCustomKey key: CSCustomAttributeKey) -> Any? { custom[key.keyName] }

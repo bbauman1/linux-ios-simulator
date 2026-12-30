@@ -6,7 +6,7 @@ public struct SearchFieldPlacement: Sendable {
     public static let automatic = Self(), toolbar = Self(), sidebar = Self(), navigationBarDrawer = Self(isDrawer: true)
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { Self(isDrawer: true, isAlwaysShown: displayMode == .always) }
 }
-struct SearchContent { let text: Binding<String>, prompt: Text; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic }
+struct SearchContent { let text: Binding<String>, prompt: Text; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic, tokens: SearchTokens? }
 extension View {
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), placement: placement)
@@ -22,6 +22,51 @@ extension View {
     }
     nonisolated public func searchable(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
     @_disfavoredOverload nonisolated public func searchable<S: StringProtocol>(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
+}
+/// What someone chose to search for, in front of the text in the field.
+struct SearchTokens { let chips: AnyView, isEmpty: () -> Bool, clear: () -> Void }
+extension View {
+    nonisolated public func searchable<C: RandomAccessCollection & RangeReplaceableCollection, T: View>(text: Binding<String>, tokens: Binding<C>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder token: @escaping (C.Element) -> T) -> some View where C.Element: Identifiable {
+        tokenSearch(text, tokens, isPresented, placement, prompt, token)
+    }
+    nonisolated public func searchable<C: RandomAccessCollection & RangeReplaceableCollection, T: View>(text: Binding<String>, tokens: Binding<C>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder token: @escaping (C.Element) -> T) -> some View where C.Element: Identifiable {
+        tokenSearch(text, tokens, nil, placement, prompt, token)
+    }
+    /// The suggested tokens are listed during the search. Choosing one puts it into the field in place of the text.
+    nonisolated public func searchable<C: RandomAccessCollection & RangeReplaceableCollection, T: View>(text: Binding<String>, tokens: Binding<C>, suggestedTokens: Binding<C>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder token: @escaping (C.Element) -> T) -> some View where C.Element: Identifiable {
+        tokenSearch(text, tokens, isPresented, placement, prompt, token).searchSuggestions { SuggestedTokens(text: text, tokens: tokens, suggested: suggestedTokens, token: token) }
+    }
+    nonisolated public func searchable<C: RandomAccessCollection & RangeReplaceableCollection, T: View>(text: Binding<String>, tokens: Binding<C>, suggestedTokens: Binding<C>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder token: @escaping (C.Element) -> T) -> some View where C.Element: Identifiable {
+        tokenSearch(text, tokens, nil, placement, prompt, token).searchSuggestions { SuggestedTokens(text: text, tokens: tokens, suggested: suggestedTokens, token: token) }
+    }
+    nonisolated private func tokenSearch<C: RandomAccessCollection & RangeReplaceableCollection, T: View>(_ text: Binding<String>, _ tokens: Binding<C>, _ isPresented: Binding<Bool>?, _ placement: SearchFieldPlacement, _ prompt: Text?, _ token: @escaping (C.Element) -> T) -> some View where C.Element: Identifiable {
+        let chips = AnyView(TokenChips(tokens: tokens, token: token))
+        let chosen = SearchTokens(chips: chips, isEmpty: { tokens.wrappedValue.isEmpty }, clear: { tokens.wrappedValue = C() })
+        return modifier(Searching(search: SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), isPresented: isPresented, placement: placement, tokens: chosen)))
+    }
+}
+/// A tap takes a token away. Its look is an estimate.
+private struct TokenChips<C: RandomAccessCollection & RangeReplaceableCollection, T: View>: View where C.Element: Identifiable {
+    let tokens: Binding<C>, token: (C.Element) -> T
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(tokens.wrappedValue)) { one in
+                Button { tokens.wrappedValue.removeAll { $0.id == one.id } } label: {
+                    token(one).font(.system(size: 15)).lineLimit(1).padding(.horizontal, 6).frame(height: 24).background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .fixedSize()
+    }
+}
+private struct SuggestedTokens<C: RandomAccessCollection & RangeReplaceableCollection, T: View>: View where C.Element: Identifiable {
+    let text: Binding<String>, tokens: Binding<C>, suggested: Binding<C>, token: (C.Element) -> T
+    var body: some View {
+        ForEach(suggested.wrappedValue.filter { one in !tokens.wrappedValue.contains { $0.id == one.id } }) { one in
+            Button { tokens.wrappedValue.append(one); text.wrappedValue = "" } label: { token(one).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+        }
+    }
 }
 /// Whether a search field in a toolbar can shrink to a button. Ours keeps its size.
 public struct SearchToolbarBehavior: Hashable, Sendable {
@@ -156,6 +201,7 @@ struct SearchField: View {
     enum Look: Equatable { case bar, floating, /** On glass that the tab bar draws. */ tabBar, /** Gray until someone searches, and folded by this much. */ folding(CGFloat) }
     let search: SearchContent
     var look = Look.bar
+    private var hasTokens: Bool { search.tokens?.isEmpty() == false }
     @Environment(\.usesGlass) private var usesGlass
     var body: some View { Group { if usesGlass { glass } else { plain } }.transformEnvironment(\.submitLabel) { if $0 == .return { $0 = .search } } }
     /// Measured on iOS 27.2 with test apps 03 and 14.
@@ -166,10 +212,11 @@ struct SearchField: View {
         return HStack(spacing: floats ? 8 + 2 / 3 : 7 + 1 / 3) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).frame(width: 20 + 2 / 3).accessibilityHidden(true)
                 .opacity(look == .tabBar ? 0 : 1)  // the tab bar brings its own
-            TextFieldBody(prompt: search.prompt, isSecure: false, text: search.text)
+            if hasTokens { search.tokens?.chips }
+            TextFieldBody(prompt: hasTokens ? Text(verbatim: "") : search.prompt, isSecure: false, text: search.text)
                 .accessible { $0.role = "searchField"; $0.label = "Search" }
-            if !search.text.wrappedValue.isEmpty {
-                Button { search.text.wrappedValue = "" } label: { Image(systemName: "xmark.circle.fill").frame(width: 20, height: 20) }
+            if hasTokens || !search.text.wrappedValue.isEmpty {
+                Button { search.text.wrappedValue = ""; search.tokens?.clear() } label: { Image(systemName: "xmark.circle.fill").frame(width: 20, height: 20) }
                     .buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Clear text"))
             }
         }
@@ -186,10 +233,11 @@ struct SearchField: View {
     private var plain: some View {
         HStack(spacing: 4) {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.secondary).accessibilityHidden(true)
-            TextFieldBody(prompt: search.prompt, isSecure: false, text: search.text)
+            if hasTokens { search.tokens?.chips }
+            TextFieldBody(prompt: hasTokens ? Text(verbatim: "") : search.prompt, isSecure: false, text: search.text)
                 .accessible { $0.role = "searchField"; $0.label = "Search" }
-            if !search.text.wrappedValue.isEmpty {
-                Button { search.text.wrappedValue = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary) }
+            if hasTokens || !search.text.wrappedValue.isEmpty {
+                Button { search.text.wrappedValue = ""; search.tokens?.clear() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary) }
                     .buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Clear text"))
             }
         }
