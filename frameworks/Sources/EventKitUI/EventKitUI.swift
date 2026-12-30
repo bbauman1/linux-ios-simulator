@@ -8,8 +8,8 @@ public enum EKEventEditViewAction: Int, Sendable { case canceled, saved, deleted
 public enum EKCalendarChooserSelectionStyle: Int, Sendable { case single, multiple }
 public enum EKCalendarChooserDisplayStyle: Int, Sendable { case allCalendars, writableCalendarsOnly }
 
-@MainActor public protocol EKEventViewDelegate: NSObjectProtocol { func eventViewController(_ controller: EKEventViewController, didCompleteWith action: EKEventViewAction) }
-@MainActor public protocol EKEventEditViewDelegate: NSObjectProtocol {
+@preconcurrency @MainActor public protocol EKEventViewDelegate: NSObjectProtocol { func eventViewController(_ controller: EKEventViewController, didCompleteWith action: EKEventViewAction) }
+@preconcurrency @MainActor public protocol EKEventEditViewDelegate: NSObjectProtocol {
   func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction)
   func eventEditViewControllerDefaultCalendar(forNewEvents controller: EKEventEditViewController) -> EKCalendar
 }
@@ -53,7 +53,7 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
 // MARK: One event
 
 /// Shows an event. It belongs in a navigation controller, or is presented in one.
-@MainActor open class EKEventViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, EKEventEditViewDelegate {
+@preconcurrency @MainActor open class EKEventViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, EKEventEditViewDelegate {
   open weak var delegate: (any EKEventViewDelegate)?
   open var event: EKEvent! { didSet { if isViewLoaded { show() } } }
   open var allowsEditing = false { didSet { if isViewLoaded { show() } } }
@@ -111,7 +111,7 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
 // MARK: Adding and changing
 
 /// A form for a new event, or for `event`. It is presented, and doesn't leave by itself: the delegate dismisses it.
-@MainActor open class EKEventEditViewController: UINavigationController {
+@preconcurrency @MainActor open class EKEventEditViewController: UINavigationController {
   open weak var editViewDelegate: (any EKEventEditViewDelegate)?
   open var eventStore: EKEventStore! = EKEventStore()
   open var event: EKEvent?
@@ -228,7 +228,7 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
 // MARK: Calendars
 
 /// A list of calendars with check marks. It belongs in a navigation controller.
-@MainActor open class EKCalendarChooser: UIViewController, UITableViewDataSource, UITableViewDelegate {
+@preconcurrency @MainActor open class EKCalendarChooser: UIViewController, UITableViewDataSource, UITableViewDelegate {
   open weak var delegate: (any EKCalendarChooserDelegate)?
   public let selectionStyle: EKCalendarChooserSelectionStyle
   open var showsDoneButton = false { didSet { buttons() } }
@@ -238,10 +238,19 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
   private let table = UITableView(frame: .zero, style: .insetGrouped), store: EKEventStore, type: EKEntityType, writable: Bool
   public convenience init(selectionStyle: EKCalendarChooserSelectionStyle, displayStyle: EKCalendarChooserDisplayStyle, eventStore: EKEventStore) { self.init(selectionStyle: selectionStyle, displayStyle: displayStyle, entityType: .event, eventStore: eventStore) }
   public init(selectionStyle: EKCalendarChooserSelectionStyle, displayStyle: EKCalendarChooserDisplayStyle, entityType: EKEntityType, eventStore: EKEventStore) {
-    self.selectionStyle = selectionStyle; store = eventStore; type = entityType; writable = displayStyle == .writableCalendarsOnly; super.init(nibName: nil, bundle: nil); title = "Calendars"; load()
+    self.selectionStyle = selectionStyle; store = eventStore; type = entityType; writable = displayStyle == .writableCalendarsOnly; super.init(nibName: nil, bundle: nil); start()
+  }
+  /// As from a storyboard: all calendars for events, one of which can be chosen
+  public override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?) {
+    selectionStyle = .single; store = EKEventStore(); type = .event; writable = false; super.init(nibName: nibNameOrNil, bundle: nibBundleOrNil); start()
+  }
+  public required init?(coder: NSCoder) {
+    selectionStyle = .single; store = EKEventStore(); type = .event; writable = false; super.init(coder: coder); start()
+  }
+  private func start() {
+    title = "Calendars"; load()
     watching = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: nil) { [weak self] _ in DispatchQueue.main.async { self?.load(); self?.table.reloadData() } }
   }
-  public required init?(coder: NSCoder) { nil }
   deinit { if let watching { NotificationCenter.default.removeObserver(watching) } }
   private func load() { all = store.calendars(for: type).filter { !writable || $0.allowsContentModifications } }
   private func buttons() {
