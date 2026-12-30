@@ -157,20 +157,25 @@ public struct IntentModes: OptionSet, Hashable, Sendable {
 public enum AppShortcutPhraseToken: Sendable { case applicationName }
 public struct AppShortcutPhrase<Intent: AppIntent>: ExpressibleByStringInterpolation, Hashable, Sendable {
   public struct StringInterpolation: StringInterpolationProtocol {
-    var text = ""
+    var text = "", pieces: [_PhrasePiece] = []
     public init(literalCapacity: Int, interpolationCount: Int) {}
-    public mutating func appendLiteral(_ literal: String) { text += literal }
-    public mutating func appendInterpolation(_ token: AppShortcutPhraseToken) { text += (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName")) as? String ?? "" }
-    public mutating func appendInterpolation<V>(_ parameter: KeyPath<Intent, IntentParameter<V>>) { text += "${parameter}" }
+    public mutating func appendLiteral(_ literal: String) { text += literal; pieces.append(.text(literal)) }
+    public mutating func appendInterpolation(_ token: AppShortcutPhraseToken) { appendLiteral((Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName")) as? String ?? "") }
+    public mutating func appendInterpolation<V>(_ parameter: KeyPath<Intent, IntentParameter<V>>) { text += "${parameter}"; nonisolated(unsafe) let path = parameter; pieces.append(.parameter { ($0 as? Intent)?[keyPath: path] }) }
   }
-  let text: String
-  public init(stringLiteral value: String) { text = value }
-  public init(stringInterpolation: StringInterpolation) { text = stringInterpolation.text }
+  let text: String, pieces: [_PhrasePiece]
+  public init(stringLiteral value: String) { text = value; pieces = [.text(value)] }
+  public init(stringInterpolation: StringInterpolation) { text = stringInterpolation.text; pieces = stringInterpolation.pieces }
+  public static func == (a: Self, b: Self) -> Bool { a.text == b.text }
+  public func hash(into hasher: inout Hasher) { hasher.combine(text) }
 }
+/// A part of a phrase: words, or the place of a parameter with a way to reach it in an intent.
+enum _PhrasePiece: Sendable { case text(String), parameter(@Sendable (any AppIntent) -> (any _FillableParameter)?) }
 public struct AppShortcut: Sendable {
+  let _pieces: [[_PhrasePiece]]
   public let _intent: any AppIntent, _phrases: [String], _shortTitle: LocalizedStringResource?, _systemImageName: String?
-  public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>]) { _intent = intent; _phrases = phrases.map(\.text); _shortTitle = nil; _systemImageName = nil }
-  public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], shortTitle: LocalizedStringResource, systemImageName: String) { _intent = intent; _phrases = phrases.map(\.text); _shortTitle = shortTitle; _systemImageName = systemImageName }
+  public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>]) { _intent = intent; _phrases = phrases.map(\.text); _pieces = phrases.map(\.pieces); _shortTitle = nil; _systemImageName = nil }
+  public init<Intent: AppIntent>(intent: Intent, phrases: [AppShortcutPhrase<Intent>], shortTitle: LocalizedStringResource, systemImageName: String) { _intent = intent; _phrases = phrases.map(\.text); _pieces = phrases.map(\.pieces); _shortTitle = shortTitle; _systemImageName = systemImageName }
 }
 @resultBuilder public enum AppShortcutsBuilder {
   public static func buildExpression(_ shortcut: AppShortcut) -> [AppShortcut] { [shortcut] }

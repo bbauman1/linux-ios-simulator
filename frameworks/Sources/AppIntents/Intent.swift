@@ -2,8 +2,8 @@
 @_exported import FoundationAdditions
 import UniformTypeIdentifiers
 
-// Nothing here shows up in Shortcuts, Siri or Spotlight, because there are none. Intents compile, and an app or a test can run them
-// with perform().
+// There is no Siri and no Shortcuts app here. An app or a test runs an intent with perform(), and a program outside the app by its name
+// or phrase (Runner.swift).
 
 // MARK: Intents
 public protocol AppIntent: Sendable {
@@ -131,6 +131,7 @@ public struct AppIntentError: Error, Sendable {
     set { lock.withLock { stored = newValue } }
   }
   public var projectedValue: IntentParameter<Value> { self }
+  var _hasValue: Bool { lock.withLock { stored != nil } }
   init(_ title: LocalizedStringResource?, _ description: LocalizedStringResource?, _ value: Value?, types: [UTType] = [], options: (@Sendable () async throws -> Any)? = nil) { self.title = title; self.description = description; stored = value; supportedContentTypes = types; self.options = options }
   /// What the options provider offers, for tests and hosts.
   public func _offered() async throws -> Any? { try await options?() }
