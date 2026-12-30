@@ -127,6 +127,9 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
   fi
 fi
 
+[ ! -e "$root/compiler/overlay/ProtocolReferences.c" ] ||
+  clang -O2 -fPIC -c -I "$S/gnustep/include" "$root/compiler/overlay/ProtocolReferences.c" -o "$to/ProtocolReferences.o"
+
 python3 -I - "$sim" "$S" "$to/uikit" "$root/objc-frameworks/include" > "$to/toolchain.new" <<'P'
 import json, os, sys
 sim, s, uikit, headers = sys.argv[1:]
@@ -149,7 +152,7 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in
     'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-lUIKit',
                   # Loaded only by what calls them
                   *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), *('-l' + l for l in stand_ins), '-Xlinker', '--no-as-needed'] if extra else []),
-                  '-lgnustep-base', '-lobjc'],
+                  '-lgnustep-base', '-lobjc', *(o for o in [sim + '/objc/ProtocolReferences.o'] if os.path.exists(o))],
     'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')} | {l: [s + '/overlay/stand-ins/include'] for l in stand_ins},
     'environment': {k: v for k, v in stock.get('environment', {}).items() if k != 'SWIFTUI_HOST'}}
 json.dump(out, sys.stdout, indent=2)
