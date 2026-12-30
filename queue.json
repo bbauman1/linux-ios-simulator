@@ -27,6 +27,13 @@
    "sha": "18a1fbc324abacf7cfa4460d95b620bafd82c313",
    "title": "Draw stretched and in-between pictures row by row, and scroll by whole pixels",
    "since": 1798634384.3843257
+  },
+  {
+   "pr": 395,
+   "branch": "metal/tensors",
+   "sha": "eda49f58aa550d7ef5cdfcdaf8213026e156aac9",
+   "title": "Training with Metal Performance Shaders, and MPSGraph as measured on Apple's simulator",
+   "since": 1798634715.4735339
   }
  ],
  "refused": {},
