@@ -78,7 +78,7 @@ struct BarContent {
     var isHidden = false, hidesBack = false, hidesSplitToggle = false
     /// `toolbar(removing: .title)`: the page still has its title, for the next page's back button.
     var hidesTitle = false
-    var shownTitle: Text? { hidesTitle ? nil : title }
+    var asShown: Self { var it = self; if hidesTitle { it.title = nil }; return it }
     /// The bar at the bottom, for `ToolbarItem(placement: .bottomBar)`.
     var hidesBottomBar = false, bottomBackground: AnyShapeStyle?, bottomVisibility = Visibility.automatic
     var search: SearchContent?
@@ -107,7 +107,7 @@ struct BarContent {
     }
     func hasItem(_ side: ToolbarItemPlacement.Side) -> Bool { items.contains { $0.placement.side == side } }
     var hasLargeSubtitle: Bool { subtitle != nil || hasItem(.largeSubtitle) }
-    func showsLargeTitle(isRoot: Bool) -> Bool { shownTitle?.isBlank == false && (mode == .large || (mode == .automatic && isRoot)) }
+    func showsLargeTitle(isRoot: Bool) -> Bool { asShown.title?.isBlank == false && (mode == .large || (mode == .automatic && isRoot)) }
 }
 struct BarKey: PreferenceKey {
     static var defaultValue: BarContent { BarContent() }
@@ -467,7 +467,7 @@ struct SearchRow: View {
 }
 /// Connects a screen's bar with the scroll view under it, whose movement hides a large title.
 @MainActor final class TitleCollapse {
-    static let titleHeight: CGFloat = 52, subtitleHeight: CGFloat = 20, searchHeight: CGFloat = 54
+    static let titleHeight: CGFloat = 52, searchHeight: CGFloat = 54
     let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false), hasNoBar = StateLocation(false)
     /// The search in the field of this screen, for `dismissSearch`.
     var search: SearchContent?
@@ -478,7 +478,9 @@ struct SearchRow: View {
     let hasFixedSearch = StateLocation(false)
     /// Whether there is a smaller text under the large title, which folds away with it.
     let hasSubtitle = StateLocation(false)
-    var height: CGFloat { Self.titleHeight + (hasSubtitle.current ? Self.subtitleHeight : 0) }
+    /// The height of that text, or of the app's own view there. A line of the usual text before it is laid out.
+    let subtitleHeight = StateLocation(CGFloat(13 + 1 / 3.0))
+    var height: CGFloat { hasSubtitle.current ? 58 + subtitleHeight.current : Self.titleHeight }
     /// Whether there is more content under a bar at the bottom.
     let bottom = TabBarEdge()
     /// The suggestion that is in the search field. The list of them stays away until the text changes.
@@ -536,7 +538,7 @@ private struct NavigationBarHost: View {
             // On an iPad a page shows sharp beside the row of tabs, and its scroll view fades only behind the status bar.
             let isUnderTabs = usesGlass && topTabsHeight > 0 && !hasTabsInSidebar && content.background == nil
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0))
-            NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.hasSubtitle.get() ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
+            NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
                 .testContainer("navigationBar", identifier: content.title)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
@@ -684,11 +686,11 @@ struct NavigationBar: View {
     @ViewBuilder private func titleView(isTitle: Bool) -> some View {
         if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle {
             HStack(spacing: 32) { ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) } }.imageScale(.large)
-        } else if topTabsHeight == 0 || hasTabsInSidebar, let title = bar.shownTitle, !isLarge || collapsed >= titleHeight - 1 {
+        } else if topTabsHeight == 0 || hasTabsInSidebar, let title = bar.title, !isLarge || collapsed >= titleHeight - 1 {
             let small = items(.subtitle).first?.element.content, hasSubtitle = usesGlass && (bar.subtitle != nil || small != nil)
             let text = VStack(spacing: 0) {
-                title.titleLook(look.title, .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
-                if hasSubtitle { Group { if let small { small } else { bar.subtitle } }.font(.caption).foregroundStyle(Color.secondary).lineLimit(1) }
+                title.titleLook(look.title, hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
+                if let small, usesGlass { small.imageScale(.large) } else if hasSubtitle { bar.subtitle.font(.caption).foregroundStyle(Color.secondary).lineLimit(1) }
             }
             if let menu = bar.titleMenu {
                 Menu { menu } label: {
@@ -710,6 +712,12 @@ struct NavigationBar: View {
                 }
             }
         }
+    }
+    /// With a subtitle as measured on iOS 27.2, for text and for a view of the app's own.
+    private func largeTitleInsets(hasSubtitle: Bool, isOwn: Bool) -> EdgeInsets {
+        var insets = EdgeInsets(top: 3 + 2 / 3, leading: margin, bottom: 7 + 2 / 3, trailing: margin)
+        if hasSubtitle { (insets.top, insets.bottom) = isOwn ? (11 + 2 / 3, 8) : (6 + 2 / 3, 13) } else if typeSize.isAccessibilitySize { (insets.top, insets.bottom) = (0, 4 + 1 / 3) }
+        return insets
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -746,17 +754,20 @@ struct NavigationBar: View {
             .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)
             .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
             }
-            if isLarge, collapsed < titleHeight - 1, let title = bar.shownTitle {
-                VStack(alignment: .leading, spacing: 0) {
+            if isLarge, collapsed < titleHeight - 1, let title = bar.title {
+                // Measured on iOS 27.2. The subtitle reaches into the title's line.
+                let hasSubtitle = usesGlass && bar.hasLargeSubtitle, own = items(.largeSubtitle).first
+                VStack(alignment: .leading, spacing: -2 - 1 / 3) {
                     if usesGlass, let own = items(.largeTitle).first { own.element.content } else {
                         title.titleLook(look.largeTitle, .largeTitle.bold()).lineLimit(1).accessibilityAddTraits(.isHeader)
                     }
-                    if usesGlass, bar.hasLargeSubtitle {
-                        Group { if let own = items(.largeSubtitle).first { own.element.content } else { bar.subtitle } }
-                            .font(.subheadline).foregroundStyle(Color.secondary).lineLimit(1).frame(height: TitleCollapse.subtitleHeight)
+                    if hasSubtitle {
+                        Group { if let own { own.element.content.imageScale(.large).frame(maxWidth: .infinity) } else { bar.subtitle.font(.caption2.weight(.medium)).foregroundStyle(Color.secondary).lineLimit(1) } }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { search.subtitleHeight.set($0, transaction: .current) }
                     }
                 }
-                    .padding(EdgeInsets(top: typeSize.isAccessibilitySize ? 0 : 3 + 2 / 3, leading: margin, bottom: typeSize.isAccessibilitySize ? 4 + 1 / 3 : 7 + 2 / 3, trailing: margin)).frame(minHeight: titleHeight, alignment: .bottom)
+                    .padding(largeTitleInsets(hasSubtitle: hasSubtitle, isOwn: own != nil)).frame(minHeight: titleHeight, alignment: .bottom)
                     .frame(height: collapsed > 0 ? titleHeight - collapsed : isWide && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < TitleCollapse.searchHeight {
