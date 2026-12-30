@@ -6,6 +6,13 @@
    "sha": "e81a776448d2e321c1050b8013e8870da9fab260",
    "title": "Add variable blurs, emitter behaviors, video decoding and iOS font names",
    "since": 1798628305.0053024
+  },
+  {
+   "pr": 366,
+   "branch": "viewer/lazy-notes",
+   "sha": "4b6ab8228cdd375bfb86151a5d3a33089ddb0413",
+   "title": "Free closed long lists, and place rows and headers right after a jump",
+   "since": 1798628339.755095
   }
  ],
  "refused": {},
