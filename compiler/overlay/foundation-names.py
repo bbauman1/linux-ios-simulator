@@ -59,7 +59,16 @@ GLOBALS = {'NSUserDefaultsDidChangeNotification': 'UserDefaults.didChangeNotific
   'NSCurrentLocaleDidChangeNotification': 'NSLocale.currentLocaleDidChangeNotification',
   'NSUbiquitousKeyValueStoreDidChangeExternallyNotification': 'NSUbiquitousKeyValueStore.didChangeExternallyNotification',
   'NSKeyValueChangeIndexesKey': 'indexesKey', 'NSKeyValueChangeKindKey': 'kindKey', 'NSKeyValueChangeNewKey': 'newKey', 'NSKeyValueChangeOldKey': 'oldKey', 'NSKeyValueChangeNotificationIsPriorKey': 'notificationIsPriorKey', 'NSRunLoopCommonModes': 'common', 'NSDefaultRunLoopMode': 'default'}
-ENUMERATORS = '''NSRoundPlain plain|NSRoundDown down|NSRoundUp up|NSRoundBankers bankers
+ENUMERATORS = '''NSDirectPredicateModifier direct|NSAllPredicateModifier all|NSAnyPredicateModifier any|NSCaseInsensitivePredicateOption caseInsensitive
+NSDiacriticInsensitivePredicateOption diacriticInsensitive|NSNotPredicateType not|NSAndPredicateType and|NSOrPredicateType or
+NSLessThanPredicateOperatorType lessThan|NSLessThanOrEqualToPredicateOperatorType lessThanOrEqualTo|NSGreaterThanPredicateOperatorType greaterThan|NSGreaterThanOrEqualToPredicateOperatorType greaterThanOrEqualTo
+NSEqualToPredicateOperatorType equalTo|NSNotEqualToPredicateOperatorType notEqualTo|NSMatchesPredicateOperatorType matches|NSLikePredicateOperatorType like
+NSBeginsWithPredicateOperatorType beginsWith|NSEndsWithPredicateOperatorType endsWith|NSInPredicateOperatorType in|NSCustomSelectorPredicateOperatorType customSelector
+NSContainsPredicateOperatorType contains|NSBetweenPredicateOperatorType between|NSConstantValueExpressionType constantValue|NSEvaluatedObjectExpressionType evaluatedObject
+NSVariableExpressionType variable|NSKeyPathExpressionType keyPath|NSFunctionExpressionType function|NSUnionSetExpressionType unionSet
+NSIntersectSetExpressionType intersectSet|NSMinusSetExpressionType minusSet|NSSubqueryExpressionType subquery|NSAggregateExpressionType aggregate
+NSAnyKeyExpressionType anyKey|NSBlockExpressionType block|NSConditionalExpressionType conditional
+NSRoundPlain plain|NSRoundDown down|NSRoundUp up|NSRoundBankers bankers
 NSPropertyListOpenStepFormat openStep|NSPropertyListXMLFormat_v1_0 xml|NSPropertyListBinaryFormat_v1_0 binary
 NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberFormatterCurrencyStyle currency
 NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut
@@ -74,7 +83,8 @@ enumeratorAtPath: __enumerator(atPath:)|enumeratorAtURL:includingPropertiesForKe
 attributesOfItemAtPath:error: __attributesOfItem(atPath:)|attributesOfFileSystemForPath:error: __attributesOfFileSystem(forPath:)|setAttributes:ofItemAtPath:error: __setAttributes(_:ofItemAtPath:)
 createDirectoryAtPath:withIntermediateDirectories:attributes:error: __createDirectory(atPath:withIntermediateDirectories:attributes:)|createDirectoryAtURL:withIntermediateDirectories:attributes:error: __createDirectory(at:withIntermediateDirectories:attributes:)
 createFileAtPath:contents:attributes: __createFile(atPath:contents:attributes:)|subpathsAtPath: __subpaths(atPath:)''',
-'NSBundle': '''URLForResource:withExtension: url(forResource:withExtension:)|URLForResource:withExtension:subdirectory: url(forResource:withExtension:subdirectory:)
+'NSBundle': '''pathsForResourcesOfType:inDirectory: paths(forResourcesOfType:inDirectory:)
+URLForResource:withExtension: url(forResource:withExtension:)|URLForResource:withExtension:subdirectory: url(forResource:withExtension:subdirectory:)
 pathForResource:ofType: path(forResource:ofType:)|pathForResource:ofType:inDirectory: path(forResource:ofType:inDirectory:)
 objectForInfoDictionaryKey: object(forInfoDictionaryKey:)|localizedStringForKey:value:table: localizedString(forKey:value:table:)''',
 'NSRunLoop': 'addTimer:forMode: add(_:forMode:)|addPort:forMode: add(_:forMode:)|runMode:beforeDate: run(mode:before:)',
@@ -124,6 +134,14 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     for p in 'baseURL', 'absoluteURL', 'filePathURL':
         f.write(f'  - Name: {p}\n    PropertyKind: Instance\n    SwiftName: {p}\n')
     f.write('- Name: NSProcessInfo\n  Properties:\n  - Name: systemUptime\n    PropertyKind: Instance\n    SwiftPrivate: true\n')  # A whole number here.
+    # Foundation/Decimals.swift and Foundation/Archiving.swift have the ones that apps see.
+    hidden = "    MethodKind: {}\n    SwiftPrivate: true\n"
+    decimal = '  Properties:\n  - Name: decimalValue\n    PropertyKind: Instance\n    SwiftPrivate: true\n'
+    f.write('- Name: NSNumber\n' + decimal)
+    f.write("- Name: NSDecimalNumber\n  Methods:\n  - Selector: 'initWithDecimal:'\n" + hidden.format('Instance') + decimal
+            + '  - Name: notANumber\n    PropertyKind: Class\n    SwiftName: notANumber\n')
+    f.write('- Name: NSKeyedUnarchiver\n  Methods:\n')
+    for m in 'Class:', 'Classes:': f.write(f"  - Selector: 'unarchivedObjectOf{m}fromData:error:'\n" + hidden.format('Class'))
     f.write('- Name: NSUserDefaults\n  SwiftName: UserDefaults\n  Methods:\n')
     for t in SET: f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
     f.write('- Name: NSUbiquitousKeyValueStore\n  Methods:\n')

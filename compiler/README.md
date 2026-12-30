@@ -21,27 +21,31 @@ Works, each covered by a test that passes:
 - `DispatchQueue`, groups, semaphores, timers and work items, also as Objective-C properties, arguments and block results
 - One app target with both languages: a bridging header one way, the generated `-Swift.h` the other
 - `URLSession` and `URLRequest`, attributed strings with typed keys, regular expressions, measurements, index sets and localized strings
+- Core Data from `../frameworks`, with the compiler's own `@NSManaged` for properties and relationship functions
+- `NSMapTable`, `weak` in Objective-C and associated objects with Swift classes that aren't `NSObject`s
 - 12 of the 14 UIKit test apps, unmodified, on `uikit/`, each playing every step of its flow. 07 needs a SwiftUI built with this compiler, and
   12 needs `UIToolbar` and a few text input properties that `uikit/` lacks
 
-Not tested yet: Core Data managed classes, prebuilt frameworks, threads under load, arm64.
+Not tested yet: prebuilt frameworks, threads under load, arm64.
 
 Known gaps:
 - Foundation here is GNUstep's classes with swift-foundation's value types on top. `PersonNameComponents` isn't there as a Swift value yet.
 - Bridging a collection copies it. Apple's doesn't.
 - Key-value observing or associated objects on a dispatch queue would break it. Dispatch sources for processes and Mach ports don't exist.
-- `os(iOS)` and `targetEnvironment(simulator)` are false.
-- Printing an `NSObject` subclass's name gives the mangled form.
+- `os(iOS)` and `targetEnvironment(simulator)` are true only with `-Xfrontend -simulate-ios`. `os(Linux)` is false then.
 
 ## Pieces
 - `patches/000*.patch`: the Swift fork, on the base above. `patches/libobjc2-swift-subclasses.patch`: libobjc2 v2.3 at the tag. It copies Swift's
-  method table into the hidden subclasses used for observing, and fixes a lookup bug in `class_setSuperclass`.
+  method table into the hidden subclasses used for observing, fixes a lookup bug in
+  `class_setSuperclass`, finds the methods of classes that no message was sent to yet, tells Swift's objects when it keeps weak references to them,
+  and warns about method signatures only when the call would go wrong.
   `patches/libdispatch-objc-objects.patch`: swift-corelibs-libdispatch at `ffcd1b8`, with queues, groups and so on as Objective-C objects. It needs the GNUstep Base patch, and
   goes into the same prefix as GNUstep.
-  `patches/gnustep-base-home-and-run-loop.patch`: GNUstep Base with those objects' classes, secure coding, protocols that are `NSObject`s, JSON written as Apple writes it, an app's home folder taken from `HOME`, and timers in the common run loop
+  `patches/gnustep-base-home-and-run-loop.patch`: GNUstep Base with those objects' classes, secure coding, protocols that are `NSObject`s, JSON written as Apple writes it, `Module.Class` names for Swift classes, Apple's function names in expressions, an app's home folder taken from `HOME`, and timers in the common run loop
   modes. Configure GNUstep Base with libcurl, or `URLSession` is missing.
 - `overlay/build-essentials.sh SOURCES OUT`: swift-foundation (release/6.3 at `d72ae913dc24`, with `patches/swift-foundation.patch` and `../frameworks/patches/swift-foundation-locale.patch`). Slow, needed once, runs before `build.sh`.
-- `overlay/build.sh OUT`: the Swift modules ObjectiveC, Dispatch, CoreFoundation, Foundation, os and Darwin over GNUstep. `overlay/build-uikit.sh OUT` adds CoreGraphics and UIKit.
+- `overlay/build.sh OUT`: the Swift modules ObjectiveC, Dispatch, CoreFoundation, Foundation, os and Darwin over GNUstep. `overlay/build-uikit.sh OUT` adds CoreGraphics and UIKit,
+  and `overlay/build-coredata.sh OUT` adds Core Data.
 - `overlay/CoreFoundation/CGFloat.swift` comes from swift-corelibs-foundation (Apache-2.0 with runtime exception).
 - `package.sh OUT.tar.xz`: everything above as one archive that runs from any folder. `package-readme.md` says how to install it.
-- `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation, value types, Dispatch, async code and the mixed app.
+- `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation, value types, Dispatch, async code, lifetimes, the mixed app and Core Data.

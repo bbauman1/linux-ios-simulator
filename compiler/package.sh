@@ -72,6 +72,7 @@ ICU_INCLUDE=$S/lib/swift SWIFTC=$P/bin/swiftc GNUSTEP_PREFIX=$P/gnustep "$here/o
 mapfile -t F < "$P/overlay/flags"
 find "$here/../swiftui/Sources/Combine" -name '*.swift' -print0 | xargs -0 "$P/bin/swiftc" "${F[@]}" -O -parse-as-library -emit-library -emit-module \
   -module-name Combine -module-link-name swiftCombine -emit-module-path "$P/overlay/include/Combine.swiftmodule" -o "$P/overlay/lib/libswiftCombine.so"
+SWIFTC=$P/bin/swiftc "$here/overlay/build-coredata.sh" "$P/overlay"
 rp '$ORIGIN:$ORIGIN/../../gnustep/lib:$ORIGIN/../../usr/lib/swift/linux' "$P"/overlay/lib/*.so
 rm "$P/overlay/flags"
 # A library with a missing symbol builds without complaint and then breaks every app that loads it.

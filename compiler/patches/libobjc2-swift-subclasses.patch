@@ -1,5 +1,5 @@
 diff --git a/arc.mm b/arc.mm
-index fbba14c..cf37a0d 100644
+index fbba14c..2d45094 100644
 --- a/arc.mm
 +++ b/arc.mm
 @@ -702,7 +702,7 @@ using weak_ref_table = tsl::robin_pg_map<const void*,
@@ -11,7 +11,40 @@ index fbba14c..cf37a0d 100644
  	return w;
  }
  
-@@ -873,7 +873,8 @@ extern "C" OBJC_PUBLIC id objc_storeWeak(id *addr, id obj)
+@@ -772,6 +772,20 @@ static inline BOOL weakRefRelease(WeakRef *ref)
+ 
+ extern "C" void* block_load_weak(void *block);
+ 
++/**
++ * Tells an object that counts its own references that the runtime keeps data
++ * about it, so that it calls objc_destructInstance() when it goes away.
++ * Swift's classes leave that out otherwise.
++ */
++extern "C" PRIVATE void objc_tell_object_np(id obj, SEL selector)
++{
++	Class cls = classForObject(obj);
++	if (class_respondsToSelector(cls, selector))
++	{
++		reinterpret_cast<void(*)(id, SEL)>(class_getMethodImplementation(cls, selector))(obj, selector);
++	}
++}
++
+ static BOOL setObjectHasWeakRefs(id obj)
+ {
+ 	BOOL isGlobalObject = isPersistentObject(obj);
+@@ -823,6 +837,11 @@ WeakRef *incrementWeakRefCount(id obj)
+ 	if (ref == nullptr)
+ 	{
+ 		ref = new WeakRef(obj);
++		if (!objc_test_class_flag(classForObject(obj), objc_class_flag_fast_arc))
++		{
++			static SEL weaklyReferenced = sel_registerName("_setWeaklyReferenced");
++			objc_tell_object_np(obj, weaklyReferenced);
++		}
+ 	}
+ 	else
+ 	{
+@@ -873,7 +892,8 @@ extern "C" OBJC_PUBLIC id objc_storeWeak(id *addr, id obj)
  			return nil;
  		}
  	}
@@ -21,7 +54,7 @@ index fbba14c..cf37a0d 100644
  	{
  		// If the object is being deallocated return nil.
  		*addr = nil;
-@@ -969,6 +970,13 @@ extern "C" OBJC_PUBLIC id objc_loadWeakRetained(id* addr)
+@@ -969,6 +989,13 @@ extern "C" OBJC_PUBLIC id objc_loadWeakRetained(id* addr)
  	else if (!objc_test_class_flag(cls, objc_class_flag_fast_arc))
  	{
  		obj = _objc_weak_load(obj);
@@ -35,7 +68,7 @@ index fbba14c..cf37a0d 100644
  	}
  	// _objc_weak_load() can return nil
  	if (obj == nil) { return nil; }
-@@ -1045,7 +1053,7 @@ extern "C" OBJC_PUBLIC id objc_initWeak(id *addr, id obj)
+@@ -1045,7 +1072,7 @@ extern "C" OBJC_PUBLIC id objc_initWeak(id *addr, id obj)
  		return obj;
  	}
  	// If the object is being deallocated return nil.
@@ -45,11 +78,15 @@ index fbba14c..cf37a0d 100644
  		*addr = nil;
  		return nil;
 diff --git a/associate.m b/associate.m
-index 2b987f9..51467f8 100644
+index 2b987f9..7bcdf3f 100644
 --- a/associate.m
 +++ b/associate.m
-@@ -201,8 +201,9 @@ static inline Class findHiddenClass(id obj)
+@@ -199,10 +199,13 @@ static inline Class findHiddenClass(id obj)
+ 	return cls;
+ }
  
++PRIVATE void objc_tell_object_np(id object, SEL selector);
++
  static Class allocateHiddenClass(Class superclass)
  {
 +	size_t classSize;
@@ -59,7 +96,7 @@ index 2b987f9..51467f8 100644
  
  	if (Nil == newClass) { return Nil; }
  
-@@ -214,7 +215,8 @@ static Class allocateHiddenClass(Class superclass)
+@@ -214,7 +217,8 @@ static Class allocateHiddenClass(Class superclass)
  	// static int count;
  	//asprintf(&newClass->name, "%s%d", superclass->name, count++);
  	newClass->info = objc_class_flag_resolved | objc_class_flag_user_created |
@@ -69,7 +106,7 @@ index 2b987f9..51467f8 100644
  	newClass->super_class = superclass;
  	newClass->dtable = uninstalled_dtable;
  	newClass->instance_size = superclass->instance_size;
-@@ -279,7 +281,7 @@ static void deallocHiddenClass(id obj, SEL _cmd)
+@@ -279,7 +283,7 @@ static void deallocHiddenClass(id obj, SEL _cmd)
  	freeMethodLists(hiddenClass);
  	freeIvarLists(hiddenClass);
  	// Free the class
@@ -78,6 +115,16 @@ index 2b987f9..51467f8 100644
  }
  
  static struct reference_list* referenceListForObject(id object, BOOL create)
+@@ -314,6 +318,9 @@ static struct reference_list* referenceListForObject(id object, BOOL create)
+ 		hiddenClass = findHiddenClass(object);
+ 		if (NULL == hiddenClass)
+ 		{
++			static SEL associated;
++			if (NULL == associated) { associated = sel_registerName("_noteAssociatedObjects"); }
++			objc_tell_object_np(object, associated);
+ 			hiddenClass = initHiddenClassForObject(object);
+ 			struct reference_list *list = object_getIndexedIvars(hiddenClass);
+ 			INIT_LOCK(list->lock);
 diff --git a/builtin_classes.c b/builtin_classes.c
 index 56879ef..eab6a0d 100644
 --- a/builtin_classes.c
@@ -240,3 +287,87 @@ index be03c3f..dff5ea1 100644
  	newClass->dtable = uninstalled_dtable;
  
  	newClass->abi_version = 2;
+diff --git a/sendmsg2.c b/sendmsg2.c
+index 4ffdebd..32ffddd 100644
+--- a/sendmsg2.c
++++ b/sendmsg2.c
+@@ -6,6 +6,7 @@
+ #include "objc/hooks.h"
+ #include <stdint.h>
+ #include <stdio.h>
++#include <string.h>
+ 
+ void objc_send_initialize(id object);
+ 
+@@ -43,9 +44,59 @@ __thread struct objc_method uncacheable_slot = { (IMP)nil_method, NULL, NULL };
+ __thread struct objc_slot uncacheable_slot_v1 = { Nil, Nil, 0, 0, (IMP)nil_method };
+ 
+ #ifndef NO_SELECTOR_MISMATCH_WARNINGS
++/**
++ * Skips the type at the start of an encoding. Returns the way that a value of
++ * this type is passed: all pointers and objects are the same.
++ */
++static char passed_as(const char **types)
++{
++	const char *t = *types;
++	while (('\0' != *t) && strchr("rnNoORVA+-0123456789", *t)) { t++; }
++	char kind = *t;
++	BOOL isPointer = NO;
++	while ('^' == *t) { t++; isPointer = YES; }
++	if (('{' == *t) || ('(' == *t) || ('[' == *t))
++	{
++		int depth = 0;
++		do
++		{
++			if (('{' == *t) || ('(' == *t) || ('[' == *t)) { depth++; }
++			if (('}' == *t) || (')' == *t) || (']' == *t)) { depth--; }
++			t++;
++		} while ((depth > 0) && ('\0' != *t));
++	}
++	else if ('\0' != *t)
++	{
++		BOOL isObject = '@' == *t++;
++		if (isObject && ('?' == *t)) { t++; }
++		if (isObject && ('"' == *t))
++		{
++			t = strchr(t + 1, '"');
++			t = t ? t + 1 : "";
++		}
++	}
++	while (('0' <= *t) && ('9' >= *t)) { t++; }
++	*types = t;
++	return (isPointer || (('\0' != kind) && strchr("@#:*", kind))) ? '^' : kind;
++}
++
+ static IMP objc_selector_type_mismatch(Class cls, SEL
+ 		selector, struct objc_slot2 *result)
+ {
++	// Swift writes void* where Objective-C has the name of a structure. That
++	// is no reason to warn, because the call works.
++	const char *method = ((struct objc_method*)result)->types;
++	const char *call = sel_getType_np(selector);
++	if ((NULL != method) && (NULL != call))
++	{
++		char expected, found;
++		do
++		{
++			expected = passed_as(&method);
++			found = passed_as(&call);
++		} while ((expected == found) && ('\0' != expected));
++		if (expected == found) { return result->method; }
++	}
+ 	fprintf(stderr, "Calling [%s %c%s] with incorrect signature.  "
+ 			"Method has %s (%s), selector has %s\n",
+ 			cls->name,
+@@ -374,8 +425,9 @@ struct objc_slot2 *objc_get_slot2(Class cls, SEL selector, uint64_t *version)
+ 		/* Install the dtable if it hasn't already been initialized. */
+ 		if (dtable == uninstalled_dtable)
+ 		{
+-			dtable = dtable_for_class(cls);
+-			result = objc_dtable_lookup(dtable, selector->index);
++			// Nobody has sent this class a message, so there is no table yet.
++			// Search the lists of methods, without sending +initialize.
++			return (struct objc_slot2*)class_getInstanceMethod(cls, selector);
+ 		}
+ 		else
+ 		{

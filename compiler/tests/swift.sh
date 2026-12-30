@@ -8,7 +8,7 @@ quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; 
 for t in interop_basic interop_foundation interop_apps interop_files; do
   echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O "$t.swift" -o "$O/$t"; "$O/$t"
 done
-for t in interop_async interop_dispatch interop_values; do
+for t in interop_async interop_dispatch interop_memory interop_values; do
   echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O -parse-as-library "$t.swift" -o "$O/$t"; "$O/$t"
 done
 echo "== mixed Swift and Objective-C"
@@ -18,3 +18,9 @@ quiet "${C[@]}" -c mixed/Main.swift -o "$O/Main.o"
 quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 \
   -fblocks -fobjc-arc -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString -I. -Imixed -I"$O" -I"$G/include" -c mixed/Legacy.m -o "$O/Legacy.o"
 quiet "$SWIFTC" "${F[@]}" "$O/Main.o" "$O/Legacy.o" -o "$O/mixed"; "$O/mixed"
+if [ -e "$ov/include/CoreData.swiftmodule" ] && [ -d ../../frameworks/Tests ]; then
+  echo "== Core Data with @NSManaged"
+  python3 -I coredata.py ../../frameworks/Tests/CoreDataTests.swift "$O/CoreDataTests.swift"
+  quiet "$SWIFTC" "${F[@]}" -swift-version 5 -parse-as-library "$O/CoreDataTests.swift" ../../frameworks/Tests/Support/Check.swift -o "$O/coredata"
+  mkdir "$O/home"; (cd ../../frameworks/Tests; HOME=$O/home "$O/coredata")
+fi
