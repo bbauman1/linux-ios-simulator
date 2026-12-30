@@ -2735,6 +2735,42 @@ static void TestCalendar(NSString *root) {
 #undef OPEN
 }
 
+@interface FadeListener : NSObject <CAAnimationDelegate> @property NSMutableArray *log; @property NSString *name; @end
+@implementation FadeListener
+- (void)animationDidStart:(CAAnimation *)a { [_log addObject:[_name stringByAppendingString:@" start"]]; }
+- (void)animationDidStop:(CAAnimation *)a finished:(BOOL)f { [_log addObject:[_name stringByAppendingString:f ? @" end" : @" cut"]]; }
+@end
+// As measured on iOS 27.2: what is replaced says so with the next frame, and a layer that moves to another parent goes on.
+static void TestReplacedAnimations(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  w.hidden = NO;
+  CALayer *l = [CALayer layer], *other = [CALayer layer];
+  [w.layer addSublayer:l]; [w.layer addSublayer:other];
+  SIMHostAdvance(0.1);
+  NSMutableArray *log = [NSMutableArray new];
+  CABasicAnimation *(^fade)(NSString *) = ^(NSString *name) {
+    FadeListener *f = [FadeListener new]; f.log = log; f.name = name;
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    a.fromValue = @1; a.toValue = @0; a.duration = 0.3; a.delegate = f;
+    return a;
+  };
+  [l addAnimation:fade(@"first") forKey:@"k"];
+  [l addAnimation:fade(@"second") forKey:@"k"];
+  CHECK(!log.count, "%@", log);
+  SIMHostAdvance(0.1);
+  CHECK([[NSSet setWithArray:log] isEqual:([NSSet setWithArray:@[ @"first start", @"first cut", @"second start" ]])], "%@", log);
+  SIMHostAdvance(0.3);
+  CHECK([log.lastObject isEqual:@"second end"], "%@", log);
+  [log removeAllObjects];
+  [l addAnimation:fade(@"moved") forKey:@"k"];
+  [other addSublayer:l];
+  SIMHostAdvance(0.1);
+  CHECK([l.animationKeys isEqual:@[ @"k" ]] && [log isEqual:@[ @"moved start" ]], "%@", log);
+  [l removeFromSuperlayer];
+  SIMHostAdvance(0.1);
+  CHECK(!l.animationKeys.count && [log.lastObject isEqual:@"moved cut"], "%@", log);
+  w.hidden = YES;
+}
 static void TestMotion(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"motion"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -8076,6 +8112,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
+      TestReplacedAnimations();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
