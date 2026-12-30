@@ -50,6 +50,23 @@ public struct UIOffset: Hashable, Sendable {
     public init(horizontal: CGFloat, vertical: CGFloat) { self.horizontal = horizontal; self.vertical = vertical }
     public static let zero = UIOffset()
 }
+public struct UIFloatRange: Hashable, Sendable {
+    public var minimum, maximum: CGFloat
+    public init() { self.init(minimum: 0, maximum: 0) }
+    public init(minimum: CGFloat, maximum: CGFloat) { self.minimum = minimum; self.maximum = maximum }
+    public static let zero = UIFloatRange(), infinite = UIFloatRange(minimum: -.infinity, maximum: .infinity)
+    public var isInfinite: Bool { self == .infinite }
+}
+/// Where an accessory sits around the pointer: how far out, and at which angle, clockwise from the top.
+public struct UIPointerAccessoryPosition: Hashable, Sendable {
+    public var offset, angle: CGFloat
+    public init() { self.init(offset: 0, angle: 0) }
+    public init(offset: CGFloat, angle: CGFloat) { self.offset = offset; self.angle = angle }
+    private init(turns: CGFloat) { self.init(offset: 21, angle: turns * .pi / 4) }
+    public static let top = Self(turns: 0), topRight = Self(turns: 1), right = Self(turns: 2), bottomRight = Self(turns: 3)
+    public static let bottom = Self(turns: 4), bottomLeft = Self(turns: 5), left = Self(turns: 6), topLeft = Self(turns: 7)
+}
+extension UIPointerAccessory { public typealias Position = UIPointerAccessoryPosition }
 extension CGRect {
     public func inset(by i: UIEdgeInsets) -> CGRect {
         CGRect(x: origin.x + i.left, y: origin.y + i.top, width: size.width - i.left - i.right, height: size.height - i.top - i.bottom)

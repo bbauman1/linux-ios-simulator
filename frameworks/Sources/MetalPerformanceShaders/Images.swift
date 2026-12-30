@@ -164,7 +164,7 @@ open class MPSStateResourceList: NSObject {
 }
 open class MPSState: NSObject {
   open var readCount = 1, label: String?
-  open private(set) var isTemporary = false
+  open internal(set) var isTemporary = false
   var all: [any MTLResource]
   public init(resources: [any MTLResource]?) { all = resources ?? [] }
   public convenience init(resource: (any MTLResource)?) { self.init(resources: resource.map { [$0] }) }
@@ -230,7 +230,7 @@ struct Tensor: @unchecked Sendable {
     self.init(w, h, c); guard w * h * c > 0 else { return }
     data.withUnsafeMutableBufferPointer { nonisolated(unsafe) let p = $0.baseAddress!; parallel(h, w * c * cost) { row($0, p + $0 * w * c) } }
   }
-  private static func slices(_ i: MPSImage, _ index: Int, _ from: Int, _ count: Int) -> [any MTLTexture] {
+  static func slices(_ i: MPSImage, _ index: Int, _ from: Int, _ count: Int) -> [any MTLTexture] {
     (0..<count).compactMap { k in let s = index * i.slices + from + k; return i.texture.arrayLength <= 1 && s == 0 ? i.texture : i.texture.makeTextureView(pixelFormat: i.pixelFormat, textureType: .type2D, levels: 0..<1, slices: s..<s + 1) }
   }
   init(_ i: MPSImage, _ index: Int) {

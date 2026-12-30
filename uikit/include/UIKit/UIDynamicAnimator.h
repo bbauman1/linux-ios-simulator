@@ -108,12 +108,19 @@ typedef NS_ENUM(NSInteger, UIAttachmentBehaviorType) { UIAttachmentBehaviorTypeI
 /// Both items turn around one point.
 + (instancetype)pinAttachmentWithItem:(id<UIDynamicItem>)item1 attachedToItem:(id<UIDynamicItem>)item2 attachmentAnchor:(CGPoint)point;
 + (instancetype)fixedAttachmentWithItem:(id<UIDynamicItem>)item1 attachedToItem:(id<UIDynamicItem>)item2 attachmentAnchor:(CGPoint)point;
+/// The first item moves along a line through the anchor and doesn't turn. The line turns with the second item.
++ (instancetype)slidingAttachmentWithItem:(id<UIDynamicItem>)item1 attachedToItem:(id<UIDynamicItem>)item2 attachmentAnchor:(CGPoint)point axisOfTranslation:(CGVector)axis;
++ (instancetype)slidingAttachmentWithItem:(id<UIDynamicItem>)item attachmentAnchor:(CGPoint)point axisOfTranslation:(CGVector)axis;
 @property(nonatomic, readonly, copy) NSArray<id<UIDynamicItem>> *items;
 @property(nonatomic, readonly) UIAttachmentBehaviorType attachedBehaviorType;
 @property(nonatomic) CGPoint anchorPoint;
 @property(nonatomic) CGFloat length;
 /// 0 frequency is a stiff rod; otherwise a spring.
 @property(nonatomic) CGFloat damping, frequency;
+/// How hard it is to turn around a pin. Its scale is a guess.
+@property(nonatomic) CGFloat frictionTorque;
+/// How far the first item may slide from where it was, in points along the axis, or turn around a pin, in radians.
+@property(nonatomic) UIFloatRange attachmentRange;
 @end
 
 @interface UISnapBehavior : UIDynamicBehavior

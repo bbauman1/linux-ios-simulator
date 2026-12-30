@@ -110,9 +110,10 @@ STYLE_FIELDS(SET)
 + (NSTextAttachment *)textAttachmentWithImage:(UIImage *)i { NSTextAttachment *a = [self new]; a.image = i; return a; }
 - (CGRect)attachmentBoundsForTextContainer:(NSTextContainer *)c proposedLineFragment:(CGRect)r glyphPosition:(CGPoint)p characterIndex:(NSUInteger)i { return _bounds; }
 - (UIImage *)imageForBounds:(CGRect)b textContainer:(NSTextContainer *)c characterIndex:(NSUInteger)i { return _image; }
-- (UIImage *)simImageWithFont:(UIFont *)f color:(UIColor *)c box:(CGRect *)box {
-  CGRect b = [self attachmentBoundsForTextContainer:nil proposedLineFragment:CGRectZero glyphPosition:CGPointZero characterIndex:0];
-  UIImage *i = [self imageForBounds:b textContainer:nil characterIndex:0];
+- (UIImage *)simImageWithFont:(UIFont *)f color:(UIColor *)c width:(CGFloat)w in:(NSTextContainer *)in at:(NSUInteger)at box:(CGRect *)box {
+  if (!(w > 0 && w < 1e7)) w = 1e7;  // no limit
+  CGRect b = [self attachmentBoundsForTextContainer:in proposedLineFragment:CGRectMake(0, 0, w, f.lineHeight) glyphPosition:CGPointMake(in.lineFragmentPadding, f.ascender) characterIndex:at];
+  UIImage *i = [self imageForBounds:b textContainer:in characterIndex:at];
   if (i.isSymbolImage && !i.configuration && f) i = [i imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithFont:f]];
   if (CGRectIsEmpty(b)) { b = (CGRect){CGPointZero, i.size}; if (i.isSymbolImage) b.origin.y = -i.baselineOffsetFromBottom; }
   *box = b;

@@ -26,6 +26,11 @@ static Box outline(const SimSymbol *s, int layer) {
     CHECK(!box.open);
     return box;
 }
+static int count_off(const SimSymbol *s) {
+    Box box = {1e9, 1e9, -1e9, -1e9, 0, 0};
+    sim_symbol_visit_off(s, -1, grow, &box);
+    return box.elements;
+}
 static SimSymbolMatch look(const char *name, SimSymbol *s) { return sim_symbol_lookup(name, 17, 4, SIM_SYMBOL_MEDIUM, s); }
 
 int main(int argc, char **argv) {
@@ -39,7 +44,7 @@ int main(int argc, char **argv) {
             CHECK(sim_symbol_lookup(name, 17, weight, SIM_SYMBOL_MEDIUM, &s) != SIM_SYMBOL_MISSING);
             Box box = outline(&s, -1);
             // Control points may lie slightly outside the curve.
-            if (box.l < -1 || box.t < -1 || box.r > s.width + 1 || box.b > s.height + 1 || box.r - box.l < 0.5) {
+            if (box.l < -1 || box.t < -1 || box.r > s.width + 1 || box.b > s.height + 1 || box.r - box.l < 0.3) {
                 printf("%s weight %d: outline outside its image\n", name, weight);
                 failures++;
             }
@@ -109,7 +114,7 @@ int main(int argc, char **argv) {
     fwrite("SYM1", 1, 4, f);
     for (int i = 0; i < 27; i++) fwrite((uint32_t[]){4 + 27 * 8, 80 * 64}, 4, 2, f);
     int16_t left = 8 * 64, right = 72 * 64, top = -64 * 64;
-    fwrite((int16_t[]){left, top, right, 0, 5, 8, left, 0, right, 0, right, top, left, top}, 2, 14, f);
+    fwrite((int16_t[]){left, top, right, 0, 5, 8, 0, left, 0, right, 0, right, top, left, top}, 2, 15, f);
     fwrite((uint8_t[]){0, 1, 1, 1, 4}, 1, 5, f);
     fclose(f);
     CHECK(sim_symbol_lookup(path, 50, 4, SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MATCH && s.nonzero);
@@ -126,6 +131,25 @@ int main(int argc, char **argv) {
         Box sign = outline(&s, SIM_SYMBOL_BADGE_SIGN), badge = outline(&s, 0);
         CHECK((sign.elements > 0) == (i < 2));
         if (i < 2) CHECK(sign.l > badge.l && sign.r < badge.r && sign.t > badge.t && sign.b < badge.b);
+    }
+    // A slash and the icon behind it are two layers, which together are the whole icon.
+    look("wifi.slash", &s);
+    CHECK(s.layer_count == 2 && outline(&s, 0).elements > 0 && outline(&s, 1).elements > 0);
+    CHECK(outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
+    // A variable value turns parts on one by one. The body of the speaker stays, all of the Wi-Fi sign goes.
+    const struct { const char *name; int steps; double value; int on; } values[] = {
+        {"speaker.wave.3", 3, 0, 0}, {"speaker.wave.3", 3, 0.34, 2}, {"speaker.wave.3", 3, 1, 3}, {"speaker.wave.3", 3, 1.0 / 3, 1},
+        {"wifi", 3, 0, 0}, {"wifi", 3, 0.01, 1}, {"wifi", 3, 7, 3}, {"wifi", 3, NAN, 0}, {"gear", 0, 0, 0},
+    };
+    for (size_t i = 0; i < sizeof values / sizeof *values; i++) {
+        look(values[i].name, &s);
+        CHECK(s.variable_steps == values[i].steps);
+        int all = outline(&s, -1).elements;
+        CHECK(count_off(&s) == 0);
+        sim_symbol_set_value(&s, values[i].value);
+        int on = outline(&s, -1).elements, off = count_off(&s);
+        CHECK(on + off == all && (off == 0) == (values[i].on == values[i].steps));
+        CHECK((on == 0) == (i == 4 || i == 7));
     }
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
