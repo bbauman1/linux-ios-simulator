@@ -42,5 +42,9 @@ import Testing
         target.sources = ["a.swift", "b.c", "empty.m"].map { SourceFile(path: folder + "/" + $0) }
         target.dependencies = []
         #expect(Toolchain.objectiveC(in: loaded, roots: roots) == nil)
+        // Functions that only send messages, as in SQLite.swift
+        try "int d(int c) { NSString * key = [NSString new]; return [key length]; }".write(toFile: folder + "/c.m", atomically: true, encoding: .utf8)
+        target.sources.append(SourceFile(path: folder + "/c.m"))
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/c.m")
     }
 }
