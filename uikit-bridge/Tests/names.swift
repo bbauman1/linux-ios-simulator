@@ -109,6 +109,22 @@ final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
     let grows = UIImageView(); grows.adjustsImageSizeForAccessibilityContentSizeCategory = true
     check(grows.adjustsImageSizeForAccessibilityContentSizeCategory)
     check(UITraitCollection.current[UITraitActiveAppearance.self] == .active)
+    let bill = UIMarkupTextPrintFormatter(markupText: "<h1>Bill</h1>" + String(repeating: "<p>Line</p>", count: 120))
+    let pages = UIPrintPageRenderer()
+    pages.addPrintFormatter(bill, startingAtPageAt: 0)
+    pages.setValue(NSValue(cgRect: CGRect(x: 0, y: 0, width: 595, height: 842)), forKey: "paperRect")
+    pages.setValue(NSValue(cgRect: CGRect(x: 20, y: 20, width: 555, height: 802)), forKey: "printableRect")
+    check(pages.numberOfPages > 2 && pages.numberOfPages < 7)
+    let file = UIGraphicsPDFRenderer(bounds: pages.paperRect).pdfData { c in
+      for i in 0..<pages.numberOfPages { c.beginPage(); pages.drawPage(at: i, in: pages.printableRect) }
+    }
+    check(file.count > 1000 && UIView().viewPrintFormatter().pageCount == 0)
+    var ran = false
+    let runs: any UIMenuLeaf = UIAction(title: "Run") { _ in ran = true }
+    runs.performWithSender(nil, target: nil)
+    check(ran)
+    let shortcut = UIMutableApplicationShortcutItem(type: "a", localizedTitle: "A"); shortcut.localizedTitle = "B"
+    check(shortcut.localizedTitle == "B" && UIPrintInfo(dictionary: ["jobName": "J"]).jobName == "J")
     print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
     exit(bad == 0 ? 0 : 1)
   }

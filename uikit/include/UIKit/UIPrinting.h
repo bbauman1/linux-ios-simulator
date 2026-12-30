@@ -6,7 +6,10 @@
 NS_ASSUME_NONNULL_BEGIN
 @class UIPrintPageRenderer, UIPrintInteractionController, UIPrintPaper, UIViewController;
 UIKIT_EXTERN NSErrorDomain const UIPrintErrorDomain;
-typedef NS_ERROR_ENUM(UIPrintErrorDomain, UIPrintErrorCode) { UIPrintingNotAvailableError = 1, UIPrintNoContentError, UIPrintUnknownImageFormatError, UIPrintJobFailedError };
+typedef NS_ENUM(NSInteger, UIPrintErrorCode) {
+  UIPrintingNotAvailableError NS_SWIFT_NAME(printingNotAvailableError) = 1, UIPrintNoContentError NS_SWIFT_NAME(printNoContentError),
+  UIPrintUnknownImageFormatError NS_SWIFT_NAME(printUnknownImageFormatError), UIPrintJobFailedError NS_SWIFT_NAME(printJobFailedError),
+};
 typedef NS_ENUM(NSInteger, UIPrintInfoOutputType) { UIPrintInfoOutputGeneral, UIPrintInfoOutputPhoto, UIPrintInfoOutputGrayscale, UIPrintInfoOutputPhotoGrayscale };
 typedef NS_ENUM(NSInteger, UIPrintInfoOrientation) { UIPrintInfoOrientationPortrait, UIPrintInfoOrientationLandscape };
 typedef NS_ENUM(NSInteger, UIPrintInfoDuplex) { UIPrintInfoDuplexNone, UIPrintInfoDuplexLongEdge, UIPrintInfoDuplexShortEdge };
