@@ -13,6 +13,13 @@
    "sha": "bfb020bf3dd508db7742bb25a5bb32e59fec2f1c",
    "title": "Draw layers' compositing filters and recolouring backdrops, and follow TZ in dates",
    "since": 1798618305.066516
+  },
+  {
+   "pr": 300,
+   "branch": "swiftui/merge",
+   "sha": "50c7e7f5e550d0d38ace39b74af0818cfab26021",
+   "title": "Run lifecycle events in the order of iOS, and scroll faster under soft bars",
+   "since": 1798618442.4783654
   }
  ],
  "refused": {},
