@@ -1,4 +1,5 @@
 import AVFoundation
+import SimSound
 
 @main struct EngineTests {
   static func tone(_ hertz: Double, _ seconds: Double, _ rate: Double = 48000, channels: UInt32 = 1, loud: Float = 0.5) -> AVAudioPCMBuffer {
@@ -23,6 +24,7 @@ import AVFoundation
   }
 
   static let ear = Ear()
+  nonisolated(unsafe) static var began: DispatchSemaphore?
   static func byHand() throws {
     // Two players in one mixer, one of them at another rate
     let engine = offline(), a = AVAudioPlayerNode(), b = AVAudioPlayerNode(), low = tone(500, 0.5), high = tone(2000, 0.5, 44100, channels: 2)
@@ -68,6 +70,13 @@ import AVFoundation
     let room = offline(), space = AVAudioEnvironmentNode(), bird = AVAudioPlayerNode(); room.attach(space); room.attach(bird); room.connect(bird, to: space, format: low.format); room.connect(space, to: room.mainMixerNode, format: nil); try room.start(); bird.position = AVAudioMake3DPoint(4, 0, 0); bird.scheduleBuffer(low); bird.play()
     heard = render(room, 0.2); check(heard.tone(500, right: true) > 0.1 && heard.tone(500) < 0.01, "to the right"); bird.position = AVAudioMake3DPoint(0, 0, -1); heard = render(room, 0.1); near(heard.tone(500), 0.5, 0.05, "in front")
 
+    // One player in two mixers, connected before anybody knows the format
+    for _ in 0..<8 {
+      let fan = offline(), source = AVAudioPlayerNode(), mixers = [AVAudioMixerNode(), AVAudioMixerNode()], slow = tone(500, 0.1, 44100); for node in [source] + mixers { fan.attach(node) }
+      fan.connect(source, to: mixers.map { AVAudioConnectionPoint(node: $0, bus: 0) }, fromBus: 0, format: nil); for mixer in mixers { fan.connect(mixer, to: fan.mainMixerNode, format: nil) }
+      try fan.start(); source.scheduleBuffer(slow); source.play(); heard = render(fan, 0.3); near(heard.seconds, 0.1, 0.011, "all of it"); near(heard.tone(500, from: 0.02, to: 0.09), 1, 0.02, "twice")
+    }
+
   }
 
   static func main() async throws {
@@ -80,6 +89,11 @@ import AVFoundation
     try await Task.sleep(for: .milliseconds(600)); live.mainMixerNode.removeTap(onBus: 0); live.stop(); try await Task.sleep(for: .milliseconds(100)); same(lock.withLock { ends }, 1, "over")
     let heard = ear.heard(begin, Ear.now); near(heard.seconds, 0.5, 0.03, "heard"); near(heard.tone(700, from: 0.1, to: 0.45), 0.5, 0.02, "loud and at the right pitch"); check(tapped.contains { $0 > 0.49 }, "tap"); check(times.count >= 5 && zip(times, times.dropFirst()).allSatisfy { $1 - $0 == 4800 }, "in order, a tenth of a second each")
     let quiet = Ear.now; try await Task.sleep(for: .milliseconds(200)); same(ear.heard(quiet, Ear.now).seconds, 0, "quiet once stopped")
+    // A player that is closed while the app is being told of its end waits, because what is told may go after that
+    let short = Ear.file("short.wav", 600, 0.05), told = UnsafeMutablePointer<Int32>.allocate(capacity: 1); told.pointee = 0; let player = simsound_player_open(short.path)
+    let began = DispatchSemaphore(value: 0); Self.began = began
+    simsound_player_on_end(player, { EngineTests.began?.signal(); usleep(50000); $0!.assumingMemoryBound(to: Int32.self).pointee = 1 }, told); simsound_player_play(player, 0, 1, 0)
+    check(began.wait(timeout: .now() + 5) == .success, "ends"); simsound_player_close(player); same(told.pointee, 1, "closed only after its end was told")
     finish("Engine")
   }
 }

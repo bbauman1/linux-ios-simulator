@@ -398,9 +398,9 @@ final class Core: @unchecked Sendable {
   /// A player that was connected without a format takes that of its first sound.
   func learn(_ node: AVAudioNode, _ format: AVAudioFormat) {
     lock.withLock {
-      guard let (to, bus) = graph.inputs.lazy.compactMap({ to, links in links.first { $0.value.from === node && !$0.value.asked }.map { (to, $0.key) } }).first,
-            let new = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: format.channelCount) else { return }
-      node.set(new, 0); graph.inputs[to]![bus] = Link(node, 0, new, asked: true)
+      let open = graph.inputs.flatMap { to, links in links.filter { $0.value.from === node && !$0.value.asked }.map { (to, $0.key) } }
+      guard !open.isEmpty, let new = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: format.channelCount) else { return }
+      node.set(new, 0); for (to, bus) in open { graph.inputs[to]![bus] = Link(node, 0, new, asked: true) }
     }
   }
 
