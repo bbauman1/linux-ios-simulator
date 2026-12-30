@@ -205,5 +205,17 @@ import Testing
             .accessibilityAction(.escape) {}.accessibilityFocused($isFocused).accessibilityLabel("Names", isEnabled: false).menuOrder(.fixed)
         }
     }
+    @Test func shadersKeepTheirArguments() {
+        func shaders(_ view: some View) -> [ShaderEffect] {
+            func all(_ node: RenderNode) -> [ShaderEffect] { node.shaders + node.children.flatMap(all) }
+            return all(host(300, 200, view).render())
+        }
+        let shader = ShaderLibrary.wave(.float2(1, 2), .boundingRect, .colorArray([.white, .primary]), .image(Image("a")))
+        let found = shaders(Color.red.distortionEffect(shader, maxSampleOffset: CGSize(width: 3, height: 4)).colorEffect(shader, isEnabled: false).environment(\.colorScheme, .dark))
+        #expect(found.count == 1 && found[0].kind == .distortion && found[0].reach == CGSize(width: 3, height: 4) && found[0].shader.name == "wave")
+        let white = Color.Resolved(red: 1, green: 1, blue: 1)
+        #expect(found.first?.shader.values == [.floats([1, 2]), .boundingRect, .colors([white, white]), .image(.named("a"))])
+        #expect(shaders(Color.red.visualEffect { $0.colorEffect(ShaderLibrary.wave(.float($1.size.width))) }).first?.shader.values == [.floats([300])])
+    }
     @Test func namesBuild() { #expect(host(300, 500, Names()).labels.contains("Send")) }
 }
