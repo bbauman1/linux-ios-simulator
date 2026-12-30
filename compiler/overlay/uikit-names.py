@@ -86,7 +86,7 @@ lines = "".join(l + "\n" for l in re.findall(r"- Name: \w+\n  SwiftName: \w+", l
 assert text.count("\nGlobals:\n") == 1 and keys
 notes.write_text(text.replace("\nGlobals:\n", "\nGlobals:\n" + lines))
 
-# Swift doesn't take a name inside a class from another module. UIKit/Text.swift has NSAttributedString.DocumentType and so on.
+# Swift doesn't take a name inside a class from another module. UIKit/AttributedText.swift has NSAttributedString.DocumentType and so on.
 path = inc / "UIKit/NSAttributedStringDocuments.h"
 text, k = re.subn(r" NS_SWIFT_NAME\(NSAttributedString\.\w+\)(?=;)", "", path.read_text())
 assert k == 3, k
@@ -96,12 +96,6 @@ path.write_text(text)
 path = inc / "UIKit/NSText.h"
 text, k = re.subn(r"^@interface NSAttributedString \(SIMEnumeration\)$.*?^@end$", "", path.read_text(), flags=re.M | re.S)
 assert k == 1
-path.write_text(text)
-
-# AttributedText.swift nests these in NSAttributedString. Our compiler can't do that for a class of another module.
-path = inc / "UIKit/NSAttributedStringDocuments.h"
-text, k = re.subn(r" NS_SWIFT_NAME\(NSAttributedString\.\w+\)", "", path.read_text())
-assert k == 3
 path.write_text(text)
 
 values = dict(line.split() for line in VALUES.strip().splitlines())

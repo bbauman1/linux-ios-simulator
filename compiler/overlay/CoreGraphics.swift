@@ -356,20 +356,3 @@ extension CGAffineTransform: @retroactive Codable {
   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(a); try list.encode(b); try list.encode(c); try list.encode(d); try list.encode(tx); try list.encode(ty) }
 }
 
-// MARK: Byte order
-public enum CGImageByteOrderInfo: UInt32, Sendable {
-  case orderMask = 0x7000, orderDefault = 0, order16Little = 0x1000, order32Little = 0x2000, order16Big = 0x3000, order32Big = 0x4000
-}
-extension CGBitmapInfo {
-  public init(alpha: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { self.init(rawValue: alpha.rawValue | byteOrder.rawValue) }
-}
-
-// Core Graphics takes a CFString here; the C function's own form takes a String.
-extension CGColorSpace: _CGColorSpaceMaking {}
-public protocol _CGColorSpaceMaking {}
-extension _CGColorSpaceMaking where Self: CGColorSpace {
-  public init?(name: CFString) {
-    guard let made = CGColorSpace(name: name as String) else { return nil }
-    self = unsafeDowncast(made, to: Self.self)
-  }
-}
