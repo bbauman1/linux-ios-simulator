@@ -14,7 +14,9 @@
    "branch": "metal/camera",
    "sha": "127278cef38c6f497f5cecad311c4ca228ffb464",
    "title": "A camera that shows a picture or a video, for testing camera apps",
-   "since": 1798661198.9868512
+   "since": 1798661198.9868512,
+   "ok": "127278cef38c6f497f5cecad311c4ca228ffb464",
+   "on": "d7450ede49ed2937b2ad5d2e3da740d03cb4dd81"
   },
   {
    "pr": 462,
@@ -90,28 +92,15 @@
    482,
    500,
    503,
-   504,
    505,
    506,
    507
   ],
-  "since": 1798661204.0885296,
-  "beat": 1798662019.531058
+  "since": 1798661523.4649727,
+  "beat": 1798662024.0236712
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "14b27a4b",
-   "kind": "check",
-   "prs": [
-    504
-   ],
-   "shas": [
-    "127278cef38c6f497f5cecad311c4ca228ffb464"
-   ],
-   "since": 1798661204.0885296,
-   "beat": 1798661966.9914958
-  },
   {
    "by": "47858168",
    "kind": "check",
