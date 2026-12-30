@@ -74,7 +74,9 @@
    "sha": "3e8bc12a3b310b2aeaca897823e439ee65e63407",
    "title": "Setup shows the first errors of a failed build",
    "body": "When a part doesn't build, setup printed the last 25 lines of its log. Several files are compiled at once, so these were often only warnings, and the merge queue passed exactly that on: two refusals this evening showed no error at all. The first errors now follow after the end of the log.",
-   "since": 1798664335.597137
+   "since": 1798664335.597137,
+   "ok": "3e8bc12a3b310b2aeaca897823e439ee65e63407",
+   "on": "01eb9663e1d17d5070900dc00d88cb0b7dd54bd7"
   },
   {
    "pr": 1000015,
@@ -136,8 +138,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798665580.570932,
-  "beat": 1798665580.570932
+  "since": 1798665583.0940528,
+  "beat": 1798665583.0940528
  },
  "limit": 8,
  "runs": [
@@ -152,18 +154,6 @@
    ],
    "since": 1798664629.1776752,
    "beat": 1798665496.965982
-  },
-  {
-   "by": "6cb7c056",
-   "kind": "check",
-   "prs": [
-    1000014
-   ],
-   "shas": [
-    "3e8bc12a3b310b2aeaca897823e439ee65e63407"
-   ],
-   "since": 1798664824.410108,
-   "beat": 1798665480.526
   },
   {
    "by": "75667fc3",
