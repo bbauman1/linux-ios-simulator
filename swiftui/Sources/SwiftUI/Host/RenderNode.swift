@@ -45,6 +45,8 @@ import Foundation
     case rotation(radians: Double, anchor: UnitPoint)
     case rotation3D(radians: Double, axis: [Double], anchor: UnitPoint, anchorZ: CGFloat, perspective: CGFloat)
     case wheel(WheelPlace)
+    /// The nine values of a `ProjectionTransform`, by rows, from the leading top corner.
+    case matrix([Double])
 }
 @_spi(Host) public struct ShadowEffect: Hashable, Sendable {
     public var color: Color.Resolved, radius: CGFloat, offset: CGSize
@@ -126,6 +128,7 @@ import Foundation
     var onStretch: ((CGSize) -> Void)?
     /// Loads new content, once the finger has pulled far enough and lets go.
     var onRefresh: (() -> Void)?
+    var dismissesKeyboard = false
     var scrollPosition = CGPoint.zero, scrollLimit = CGPoint.zero, isRightToLeft = false
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
@@ -283,6 +286,7 @@ extension RenderNode {
                     return CGPoint(x: x * k, y: y * k)
                 }
             case .wheel(let place): map(.center) { place.project($0) }
+            case .matrix(let m): map(.topLeading) { $0.applying(m) }
             }
         }
         return box.offsetBy(dx: frame.minX, dy: frame.minY)
@@ -333,6 +337,7 @@ extension RenderNode {
                 let d = point - c
                 return CGPoint(x: c.x + d.x * cos(angle) + d.y * sin(angle), y: c.y - d.x * sin(angle) + d.y * cos(angle))
             case .rotation3D: return point
+            case .matrix(let m): return inverse(of: m).map { (point - frame.origin).applying($0) + frame.origin } ?? CGPoint(x: -1e9, y: -1e9)
             case .wheel(let place):
                 let c = CGPoint(x: frame.midX, y: frame.midY)
                 return place.unproject(point - c) + c

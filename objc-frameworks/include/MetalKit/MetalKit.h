@@ -13,7 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithFrame:(CGRect)frame device:(nullable id<MTLDevice>)device;
 - (nullable instancetype)initWithCoder:(NSCoder *)coder;
 @property(nonatomic, weak, nullable) id<MTKViewDelegate> delegate;
-@property(nonatomic, nullable) id<MTLDevice> device;
+@property(nonatomic, strong, nullable) id<MTLDevice> device;
 @property(nonatomic, readonly, nullable) id<CAMetalDrawable> currentDrawable;
 @property(nonatomic, readonly, nullable) MTLRenderPassDescriptor *currentRenderPassDescriptor;
 @property(nonatomic) BOOL framebufferOnly, presentsWithTransaction, enableSetNeedsDisplay, autoResizeDrawable;

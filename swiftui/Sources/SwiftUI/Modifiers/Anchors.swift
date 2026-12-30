@@ -1,0 +1,75 @@
+import Foundation
+
+/// A place in a view, that a `GeometryProxy` turns into its own coordinates.
+public struct Anchor<Value> {
+    /// In window coordinates.
+    let value: Value
+    let moved: (Value, CGPoint) -> Value
+    public struct Source {
+        let make: (CGRect) -> Value, moved: (Value, CGPoint) -> Value
+    }
+}
+extension Anchor: Equatable where Value: Equatable { public static func == (a: Self, b: Self) -> Bool { a.value == b.value } }
+extension Anchor: Hashable where Value: Hashable { public func hash(into hasher: inout Hasher) { hasher.combine(value) } }
+extension Anchor: @unchecked Sendable where Value: Sendable {}
+extension Anchor.Source: @unchecked Sendable where Value: Sendable {}
+extension Anchor.Source where Value == CGRect {
+    public static func rect(_ rect: CGRect) -> Self { Self(make: { rect.offsetBy(dx: $0.minX, dy: $0.minY) }, moved: { $0.offsetBy(dx: $1.x, dy: $1.y) }) }
+    public static var bounds: Self { Self(make: { $0 }, moved: { $0.offsetBy(dx: $1.x, dy: $1.y) }) }
+}
+extension Anchor.Source where Value == CGPoint {
+    public static func point(_ point: CGPoint) -> Self { Self(make: { $0.origin + point }, moved: { $0 + $1 }) }
+    public static func unitPoint(_ point: UnitPoint) -> Self { Self(make: { CGPoint(x: $0.minX + $0.width * point.x, y: $0.minY + $0.height * point.y) }, moved: { $0 + $1 }) }
+    public static var topLeading: Self { unitPoint(.topLeading) }
+    public static var top: Self { unitPoint(.top) }
+    public static var topTrailing: Self { unitPoint(.topTrailing) }
+    public static var leading: Self { unitPoint(.leading) }
+    public static var center: Self { unitPoint(.center) }
+    public static var trailing: Self { unitPoint(.trailing) }
+    public static var bottomLeading: Self { unitPoint(.bottomLeading) }
+    public static var bottom: Self { unitPoint(.bottom) }
+    public static var bottomTrailing: Self { unitPoint(.bottomTrailing) }
+}
+extension GeometryProxy {
+    public subscript<T>(anchor: Anchor<T>) -> T { anchor.moved(anchor.value, CGPoint(x: -origin.x, y: -origin.y)) }
+}
+/// Reports where a view is drawn, once the layout is done.
+final class AnchorItem: UnaryItem {
+    let report: @MainActor (CGRect, ViewHost) -> Void
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, report: @escaping @MainActor (CGRect, ViewHost) -> Void) { self.report = report; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        report(rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context.host)
+        return super.render(in: rect, p, context)
+    }
+}
+private struct AnchorView<Content: View, A, K: PreferenceKey>: View {
+    let content: Content, source: Anchor<A>.Source, change: (inout K.Value, Anchor<A>) -> Void
+    /// The frame is known only after a first layout, which happens before anything is shown.
+    @State private var frame = CGRect.zero
+    var body: some View {
+        let anchor = Anchor(value: source.make(frame), moved: source.moved), known = frame
+        content.modifyItems { AnchorItem($0, id: $0.id, env: $2) { new, host in if new != known { host.scheduleAfterLayout { frame = new } } } }
+            .transformPreference(K.self) { change(&$0, anchor) }
+    }
+}
+extension View {
+    public func anchorPreference<A, K: PreferenceKey>(key: K.Type = K.self, value: Anchor<A>.Source, transform: @escaping (Anchor<A>) -> K.Value) -> some View {
+        AnchorView<Self, A, K>(content: self, source: value) { $0 = transform($1) }
+    }
+    public func transformAnchorPreference<A, K: PreferenceKey>(key: K.Type = K.self, value: Anchor<A>.Source, transform: @escaping (inout K.Value, Anchor<A>) -> Void) -> some View {
+        AnchorView<Self, A, K>(content: self, source: value, change: transform)
+    }
+    public func overlayPreferenceValue<K: PreferenceKey, V: View>(_ key: K.Type = K.self, alignment: Alignment = .center, @ViewBuilder _ transform: @escaping (K.Value) -> V) -> some View {
+        PreferenceDecoration<Self, K, V>(content: self, alignment: alignment, isBehind: false, make: transform)
+    }
+    public func backgroundPreferenceValue<K: PreferenceKey, V: View>(_ key: K.Type = K.self, alignment: Alignment = .center, @ViewBuilder _ transform: @escaping (K.Value) -> V) -> some View {
+        PreferenceDecoration<Self, K, V>(content: self, alignment: alignment, isBehind: true, make: transform)
+    }
+}
+private struct PreferenceDecoration<Content: View, K: PreferenceKey, V: View>: View {
+    let content: Content, alignment: Alignment, isBehind: Bool, make: (K.Value) -> V
+    @State private var value = K.defaultValue
+    var body: some View {
+        DecorationView(content: content.observePreference(K.self) { value = $0 }, decoration: make(value), alignment: alignment, isBehind: isBehind)
+    }
+}
