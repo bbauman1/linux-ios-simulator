@@ -205,17 +205,16 @@ extension UIOffset: Codable {
 }
 extension RunLoop.Mode { public static var tracking: RunLoop.Mode { UITrackingRunLoopMode } }
 public let MAXFLOAT: Float = .greatestFiniteMagnitude
-extension UIPointerStyle {
-    public convenience init(effect: UIPointerEffect) { self.init(effect: effect, shape: nil) }
-    public convenience init(shape: UIPointerShape) { self.init(shape: shape, constrainedAxes: []) }
-}
+extension UIPointerStyle { public convenience init(effect: UIPointerEffect) { self.init(effect: effect, shape: nil) } }
+extension UIPointerStyle { public convenience init(shape: UIPointerShape) { self.init(shape: shape, constrainedAxes: []) } }
 extension UIPointerRegion { public convenience init(rect: CGRect) { self.init(rect: rect, identifier: nil) } }
+// An enum at Apple. Made the same way, but `switch` can't take it apart.
 extension UIPointerShape {
     public static let defaultCornerRadius: CGFloat = 8
     public static func path(_ path: UIBezierPath) -> UIPointerShape { UIPointerShape(path: path) }
     public static func roundedRect(_ rect: CGRect, radius: CGFloat = UIPointerShape.defaultCornerRadius) -> UIPointerShape { UIPointerShape(roundedRect: rect, cornerRadius: radius) }
-    public static func verticalBeam(length: CGFloat) -> UIPointerShape { beam(withPreferredLength: length, axis: .vertical) }
-    public static func horizontalBeam(length: CGFloat) -> UIPointerShape { beam(withPreferredLength: length, axis: .horizontal) }
+    public static func verticalBeam(length: CGFloat) -> UIPointerShape { .beam(withPreferredLength: length, axis: .vertical) }
+    public static func horizontalBeam(length: CGFloat) -> UIPointerShape { .beam(withPreferredLength: length, axis: .horizontal) }
 }
 extension UIPointerEffect {
     public typealias TintMode = UIPointerEffectTintMode

@@ -98,6 +98,11 @@ struct BarContent {
     var scheme: ColorScheme?, bottomScheme: ColorScheme?
     /// On an iPad with iOS 18 the field is in the bar, beside the buttons.
     func hasInlineSearch(isPad: Bool, _ sizeClass: UserInterfaceSizeClass?) -> Bool { isPad && sizeClass == .regular && search.map { !$0.placement.isDrawer } == true }
+    /// Nothing asks for a bar. The first screen then has none, and its content starts below the status bar.
+    var hasNothing: Bool {
+        title == nil && mode == .automatic && search == nil && scopes == nil && titleMenu == nil && background == nil && backgroundVisibility == .automatic
+            && items.allSatisfy { $0.placement.side == .bottom }
+    }
     func showsLargeTitle(isRoot: Bool) -> Bool { shownTitle?.isBlank == false && (mode == .large || (mode == .automatic && isRoot)) }
 }
 struct BarKey: PreferenceKey {
@@ -345,6 +350,7 @@ public struct NavigationStack<Data, Root: View>: View {
                     bar.set(content, transaction: .current)
                     title.hasFixedSearch.set(content.search?.placement.isAlwaysShown == true, transaction: .current)
                     title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) && (!isWide || sizeClass != .regular || $0.placement.isDrawer) } == true, transaction: .current)
+                    title.hasNoBar.set(previous == nil && leave == nil && !isWide && $0.hasNothing && content.search == nil, transaction: .current)
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil) && !hasSmallTitles, transaction: .current)
                 }
                 // Outside of what is observed, since the list has settings for the bar of its own.
@@ -454,7 +460,7 @@ struct SearchRow: View {
 /// Connects a screen's bar with the scroll view under it, whose movement hides a large title.
 @MainActor final class TitleCollapse {
     static let height: CGFloat = 52, searchHeight: CGFloat = 54
-    let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false)
+    let offset = StateLocation(CGFloat(0)), isLarge = StateLocation(false), isSearching = StateLocation(false), hasNoBar = StateLocation(false)
     /// The search in the field of this screen, for `dismissSearch`.
     var search: SearchContent?
     /// Where the content starts in the window. Set while placing the screen.
@@ -512,7 +518,9 @@ private struct NavigationBarHost: View {
     var body: some View {
         let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
         let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), TitleCollapse.searchHeight) : 0, floats = content.search.map(floats) ?? false
-        if !content.isHidden, !(floats && isSearching) {
+        if previous == nil, !isWide, content.hasNothing {
+            // Nothing to show.
+        } else if !content.isHidden, !(floats && isSearching) {
             let isSoft = usesGlass && (content.hasSoftEdge ?? softEdges.contains(.top))
             // On an iPad a page shows sharp beside the row of tabs, and its scroll view fades only behind the status bar.
             let isUnderTabs = usesGlass && topTabsHeight > 0 && !hasTabsInSidebar && content.background == nil
@@ -870,8 +878,10 @@ public struct NavigationLink<Label: View, Destination: View>: View {
                 HStack {
                     ForEach(children) { $0 }
                     Spacer()
-                    if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
+                    if rowBadge == nil, let badge = children.lazy.compactMap(\.traits.list.badge).first { badge }
                     if arrow != .hidden, column != .sidebar || usesGlass { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
+                    // A badge of the link itself is after the arrow.
+                    if let rowBadge { rowBadge.padding(.leading, 2 + 2 / 3) }
                 }
             }
             .contentShape(Rectangle())

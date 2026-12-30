@@ -48,6 +48,14 @@ extension FileManager {
   }
 }
 
+// These compare their contents, but had the hash of their address. So equal ones weren't found in sets and dictionaries, and
+// a dictionary could stop the app for having the same key twice.
+extension NSAttributedString { @_silgen_name("tapsim_attributed_hash") public func _contentHash() -> Int { string.hashValue } }
+extension NSOrderedSet { @_silgen_name("tapsim_ordered_hash") public func _contentHash() -> Int { count } }
+extension NSRegularExpression { @_silgen_name("tapsim_expression_hash") public func _contentHash() -> Int { pattern.hashValue } }
+extension NSURLQueryItem { @_silgen_name("tapsim_query_hash") public func _contentHash() -> Int { name.hashValue } }
+extension NSPersonNameComponents { @_silgen_name("tapsim_person_hash") public func _contentHash() -> Int { (familyName ?? "").hashValue ^ (givenName ?? "").count } }
+
 @_cdecl("tapsim_fix_methods") func fixMethods() {
   let methods: [(type: AnyClass, old: String, new: String)] = [
     (InputStream.self, "$s10Foundation11InputStreamC11streamErrors0E0_pSgvg", "tapsim_input_stream_error"),
@@ -58,7 +66,14 @@ extension FileManager {
     (Bundle.self, "$s10Foundation6BundleC6object20forInfoDictionaryKeyypSgSS_tF", "tapsim_bundle_info"),
     (FileManager.self, "$s20FoundationEssentials11FileManagerC4urls3for2inSayAA3URLVGAC19SearchPathDirectoryO_AC0iJ10DomainMaskVtF", "tapsim_file_folders"),
   ]
-  for (type, old, new) in methods + socketMethods {
+  let objectHash = "$s10Foundation8NSObjectC4hashSivg"
+  let hashes: [(type: AnyClass, old: String, new: String)] = [
+    (NSAttributedString.self, objectHash, "tapsim_attributed_hash"), (NSMutableAttributedString.self, objectHash, "tapsim_attributed_hash"),
+    (NSOrderedSet.self, objectHash, "tapsim_ordered_hash"), (NSMutableOrderedSet.self, objectHash, "tapsim_ordered_hash"),
+    (NSRegularExpression.self, objectHash, "tapsim_expression_hash"), (NSURLQueryItem.self, objectHash, "tapsim_query_hash"),
+    (NSPersonNameComponents.self, objectHash, "tapsim_person_hash"),
+  ]
+  for (type, old, new) in methods + hashes + socketMethods {
     guard let old = dlsym(nil, old), let new = dlsym(nil, new) else { continue }
     let metadata = unsafeBitCast(type, to: UnsafeMutableRawPointer.self)
     let size = Int(metadata.load(fromByteOffset: 32, as: UInt32.self)) - Int(metadata.load(fromByteOffset: 36, as: UInt32.self))

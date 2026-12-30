@@ -248,6 +248,8 @@ An app is built without its widgets, other extensions and watch app, because the
 `--extensions` builds the extensions too, and `--target <name>` builds one by itself.
 `simbuild run --target <name>` with an extension that brings widgets opens a page that shows them, with the app's home folder. See Widgets in
 [frameworks/README.md](../frameworks/README.md#widgets).
+With an extension for the share sheet, or an action with a screen of its own, it opens a small app that shares something with it. What follows
+after `--` is shared: web addresses, files, or text. `tapsim run --target <name> --background -- https://example.com` does the same.
 
 ## Comparing with Xcode
 

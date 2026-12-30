@@ -97,6 +97,7 @@ KEPT_TEXT(accessibilityAttributedValue, setAccessibilityAttributedValue, accessi
 KEPT_TEXT(accessibilityAttributedHint, setAccessibilityAttributedHint, accessibilityHint, accessibilityHint)
 KEPT(UIBezierPath *, accessibilityPath, setAccessibilityPath)
 KEPT(NSString *, accessibilityLanguage, setAccessibilityLanguage)
+KEPT(NSString *, accessibilityTextualContext, setAccessibilityTextualContext)
 KEPT(NSArray *, accessibilityCustomActions, setAccessibilityCustomActions)
 KEPT(NSArray *, accessibilityUserInputLabels, setAccessibilityUserInputLabels)
 KEPT(NSArray *, accessibilityHeaderElements, setAccessibilityHeaderElements)
