@@ -128,6 +128,13 @@
    "sha": "8627ef1e5a9037232e644b8b34a83eb537b08d0f",
    "title": "Go on drawing animations while an app is busy",
    "since": 1798653007.4339182
+  },
+  {
+   "pr": 474,
+   "branch": "uikit-bridge/objc-compiler",
+   "sha": "014c118a078872d4110b1a227277bc3bf336bd35",
+   "title": "Apps with Objective-C from the ready-made install, and calls and names that packages need on stock Swift",
+   "since": 1798653037.8508058
   }
  ],
  "refused": {
