@@ -60,7 +60,7 @@ struct Page: View {
     func run() {
         var failed = 0
         func check(_ name: String, _ ok: Bool) { if !ok { failed += 1; print("FAILED \(name)") } }
-        func drag(_ x: Double, _ y: Double) { touch(0, 1, x, y); advance(0.02); for d in stride(from: 5.0, through: 40, by: 5) { touch(1, 1, x + d, y); advance(0.02) }; touch(3, 1, x + 40, y); advance(0.1) }
+        func drag(_ x: Double, _ y: Double, by far: Double = 40) { touch(0, 1, x, y); advance(0.02); for d in stride(from: 5.0, through: far, by: 5) { touch(1, 1, x + d, y); advance(0.02) }; touch(3, 1, x + far, y); advance(0.1) }
         func tap(_ x: Double, _ y: Double) { touch(0, 1, x, y); advance(0.05); touch(3, 1, x, y); advance(0.1) }
         advance(0.1)
         let log = Log.shared, left = window!.bounds.midX - 100, top = window!.bounds.midY - 150
@@ -72,7 +72,7 @@ struct Page: View {
         let count = log.states.count
         drag(left + 80, top + 100)
         check("not on the view above, \(log.states.count - count)", log.states.count == count)
-        drag(left + 10, top + 280)
+        drag(left + 10, top + 280, by: 80)  // too far for a tap
         check("not below, \(log.states.count - count)", log.states.count == count)
         tap(left + 100, top + 280)
         check("a tap, \(log.taps)", log.taps == 1)
