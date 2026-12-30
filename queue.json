@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 424,
-   "branch": "ipad/test-apps",
-   "sha": "b140da7da45aee0563a539e9e3ae1d471bb7136d",
-   "title": "Match iOS 18 on an iPad in SwiftUI and UIKit",
-   "since": 1798643169.771547
-  },
-  {
    "pr": 434,
    "branch": "sound/more",
    "sha": "a8da14e44eb201a6e55cd08016c971a438188021",
@@ -99,21 +92,9 @@
    "since": 1798645204.115825
   }
  ],
- "refused": {},
- "test": {
-  "by": "2968a9f6",
-  "prs": [
-   424,
-   434,
-   435,
-   436,
-   437,
-   438,
-   439,
-   432
-  ],
-  "since": 1798645455.2705455,
-  "beat": 1798645641.0119066
+ "refused": {
+  "424": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
- "limit": null
+ "test": null,
+ "limit": 2
 }
