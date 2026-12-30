@@ -92,6 +92,10 @@ extension Toggle where Label == Text {
     public init(_ title: LocalizedStringKey, isOn: Binding<Bool>) { self.init(isOn: isOn) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, isOn: Binding<Bool>) { self.init(isOn: isOn) { Text(title) } }
 }
+extension Toggle where Label == SwiftUI.Label<Text, Image> {
+    public init(_ title: LocalizedStringKey, systemImage: String, isOn: Binding<Bool>) { self.init(isOn: isOn) { SwiftUI.Label(title, systemImage: systemImage) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, isOn: Binding<Bool>) { self.init(isOn: isOn) { SwiftUI.Label(title, systemImage: systemImage) } }
+}
 
 public struct Slider<Label: View>: View {
     let fraction: Binding<Double>, label: Label
@@ -544,8 +548,8 @@ public enum _PickerStyleKind: Sendable { case automatic, menu, segmented, inline
 private struct PickerStyleKey: EnvironmentKey { static var defaultValue: _PickerStyleKind { .automatic } }
 extension EnvironmentValues { var pickerStyle: _PickerStyleKind { get { self[PickerStyleKey.self] } set { self[PickerStyleKey.self] = newValue } } }
 
-public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
-    @Binding var selection: Selection
+public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
+    @Binding var selection: SelectionValue
     let label: Label, content: Content
     @Environment(\.pickerStyle) private var style
     @Environment(\.colorScheme) private var scheme
@@ -557,11 +561,11 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isOpen = false
     @State private var anchor = FloatingAnchor()
-    public init(selection: Binding<Selection>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
-    public init(selection: Binding<Selection>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
+    public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (_selection, self.content, self.label) = (selection, content(), label()) }
+    public init(selection: Binding<SelectionValue>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
     private func matches(_ child: ChildView) -> Bool { child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) }
     private func choose(_ child: ChildView) {
-        if let value = child.traits.tag?.base as? Selection { selection = value }
+        if let value = child.traits.tag?.base as? SelectionValue { selection = value }
     }
     public var body: some View {
         if isInMenu { options } else { control }
@@ -633,6 +637,6 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     }
 }
 extension Picker where Label == Text {
-    public init(_ title: LocalizedStringKey, selection: Binding<Selection>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<Selection>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
+    public init(_ title: LocalizedStringKey, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { self.init(selection: selection, content: content) { Text(title) } }
 }

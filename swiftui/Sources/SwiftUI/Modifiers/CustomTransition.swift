@@ -45,21 +45,6 @@ extension AnyTransition {
         return parts(insertion: [part], removal: [part])
     }
 }
-public struct BlurReplaceTransition: Transition {
-    public struct Configuration: Equatable, Sendable {
-        let isUp: Bool
-        public static let downUp = Self(isUp: false), upUp = Self(isUp: true)
-    }
-    public var configuration: Configuration
-    nonisolated public init(configuration: Configuration) { self.configuration = configuration }
-    public func body(content: Content, phase: TransitionPhase) -> some View {
-        content.opacity(phase.isIdentity ? 1 : 0).blur(radius: phase.isIdentity ? 0 : 8).scaleEffect(phase.isIdentity ? 1 : 0.95)
-    }
-}
-extension Transition where Self == BlurReplaceTransition {
-    nonisolated public static func blurReplace(_ configuration: BlurReplaceTransition.Configuration = .downUp) -> Self { .init(configuration: configuration) }
-    nonisolated public static var blurReplace: Self { .init(configuration: .downUp) }
-}
 extension View {
     nonisolated public func transition<T: Transition>(_ transition: T) -> some View { self.transition(AnyTransition(transition)) }
 }

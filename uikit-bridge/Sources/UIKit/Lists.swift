@@ -102,7 +102,8 @@ extension AttributeScopes {
     }
 }
 extension AttributeDynamicLookup {
-    public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.UIKitAttributes, T>) -> T { self[T.self] }
+    // SwiftUI has attributes of the same names, which win where both are visible
+    @_disfavoredOverload public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.UIKitAttributes, T>) -> T { self[T.self] }
 }
 private typealias _U = AttributeScopes.UIKitAttributes
 private let _link = NSAttributedString.Key(rawValue: "NSLink")

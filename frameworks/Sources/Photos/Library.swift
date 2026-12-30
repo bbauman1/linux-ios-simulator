@@ -116,6 +116,17 @@ open class PHAssetChangeRequest: PHChangeRequest, @unchecked Sendable {
   /// Accepted, but a folder has no place for them
   open var isHidden = false, location: CLLocation?
   open func revertAssetContentToOriginal() {}
+  /// Puts the picture that the app has written in the place of the old one, which isn't kept.
+  open var contentEditingOutput: PHContentEditingOutput? {
+    didSet {
+      guard let url = contentEditingOutput?.renderedContentURL else { return }
+      let id = id
+      Self.later { _ in
+        guard let d = try? Data(contentsOf: url), !d.isEmpty else { throw PHPhotosError(.invalidResource) }
+        try d.write(to: _PhotoLibrary.shared.folder.appendingPathComponent(id), options: .atomic)
+      }
+    }
+  }
 
   fileprivate static func name(_ type: UTType) -> String { "IMG_\(UUID().uuidString.prefix(8)).\(type.preferredFilenameExtension ?? "png")" }
   fileprivate static func save(_ id: String, _ data: @escaping () throws -> Data?) {

@@ -1,5 +1,5 @@
 import CoreGraphics
-import CoreLocation
+@_exported import CoreLocation
 @_exported import _PhotosCore
 import FoundationAdditions
 import UIKit
@@ -63,7 +63,7 @@ open class PHAsset: PHObject, @unchecked Sendable {
   open var burstIdentifier: String? { nil }
   open var burstSelectionTypes: PHAssetBurstSelectionType { [] }
   open var representsBurst: Bool { false }
-  open func canPerform(_ operation: PHAssetEditOperation) -> Bool { operation != .content }
+  open func canPerform(_ operation: PHAssetEditOperation) -> Bool { operation != .content || mediaType == .image }
   public override func value(forKey key: String) -> Any? {
     switch key {
     case "mediaType": mediaType.rawValue
@@ -170,6 +170,7 @@ open class PHCollection: PHObject, @unchecked Sendable {
 /// Folders that hold albums. There are none.
 open class PHCollectionList: PHCollection, @unchecked Sendable {
   open class func fetchCollectionLists(with collectionListType: PHCollectionListType, subtype: PHCollectionListSubtype, options: PHFetchOptions?) -> PHFetchResult<PHCollectionList> { PHFetchResult([]) }
+  open class func fetchCollections(in collectionList: PHCollectionList, options: PHFetchOptions?) -> PHFetchResult<PHCollection> { PHFetchResult([]) }
 }
 open class PHAssetCollection: PHCollection, @unchecked Sendable {
   public let assetCollectionType: PHAssetCollectionType, assetCollectionSubtype: PHAssetCollectionSubtype

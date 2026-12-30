@@ -17,3 +17,7 @@ public var LC_SEGMENT_64: UInt32 { 0x19 }
 public var LC_UUID: UInt32 { 0x1b }
 public var MH_MAGIC_64: UInt32 { 0xfeed_facf }
 public func _dyld_get_image_header(_ index: UInt32) -> UnsafePointer<mach_header>? { nil }
+public var SEG_TEXT: String { "__TEXT" }
+public var SEG_DATA: String { "__DATA" }
+/// No image here has such a header, so there is no section to find.
+public func getsectiondata(_ header: UnsafePointer<mach_header_64>?, _ segment: UnsafePointer<CChar>?, _ section: UnsafePointer<CChar>?, _ size: UnsafeMutablePointer<UInt>?) -> UnsafeMutablePointer<UInt8>? { size?.pointee = 0; return nil }

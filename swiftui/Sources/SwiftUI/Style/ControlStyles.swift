@@ -109,14 +109,20 @@ extension ToggleStyle where Self == SwitchToggleStyle { public static var `switc
 extension ToggleStyle where Self == ButtonToggleStyle { public static var button: Self { .init() } }
 private struct ToggleStyleBody<S: ToggleStyle>: View {
     var box: StyleBox<S>
+    let outer: AnyToggleStyle?
     let configuration: ToggleStyleConfiguration
-    var body: some View { box.style.makeBody(configuration: configuration) }
+    var body: some View { box.style.makeBody(configuration: configuration).environment(\.toggleStyle, outer) }
 }
 struct AnyToggleStyle { let make: @MainActor (ToggleStyleConfiguration) -> AnyView }
 private struct ToggleStyleKey: EnvironmentKey { static var defaultValue: AnyToggleStyle? { nil } }
 extension EnvironmentValues { var toggleStyle: AnyToggleStyle? { get { self[ToggleStyleKey.self] } set { self[ToggleStyleKey.self] = newValue } } }
 extension View {
-    nonisolated public func toggleStyle<S: ToggleStyle>(_ style: S) -> some View { environment(\.toggleStyle, AnyToggleStyle { AnyView(ToggleStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+    nonisolated public func toggleStyle<S: ToggleStyle>(_ style: S) -> some View {
+        transformEnvironment(\.toggleStyle) { value in
+            let outer = value
+            value = AnyToggleStyle { AnyView(ToggleStyleBody(box: StyleBox(style: style), outer: outer, configuration: $0)) }
+        }
+    }
 }
 
 // MARK: - Labels

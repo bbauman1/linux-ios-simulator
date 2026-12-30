@@ -152,7 +152,7 @@ extension GraphicsContext {
         run.string = string
         part.runs = [run]
         (part.lineLimit, part.minimumLines, part.minimumScaleFactor, part.alignment, part.avoidsOrphans) = (1, 1, 1, .leading, false)
-        let metrics = host.textEngine.measure(part, in: .unspecified)
+        let metrics = MainActor.assumeIsolated { host.textEngine.measure(part, in: .unspecified) }
         addMapped([RenderNode(id: 0, frame: CGRect(x: place.origin.x, y: place.origin.y - metrics.firstBaseline, width: metrics.size.width, height: metrics.size.height), content: .text(part))])
     }
 }
