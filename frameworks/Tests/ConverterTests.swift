@@ -59,5 +59,6 @@ func filled(_ code: OSType, _ w: Int, _ h: Int) -> CVPixelBuffer { var b: CVPixe
     var primaries = vImageRGBPrimaries(red_x: 0.64, green_x: 0.3, blue_x: 0.15, white_x: 0.3127, red_y: 0.33, green_y: 0.6, blue_y: 0.06, white_y: 0.329), curve = vImageTransferFunction(c0: 1.055, c1: 1, c2: 0, c3: -0.055, gamma: 1 / 2.4, cutoff: 0.0031308, c4: 12.92, c5: 0)
     let own = vImageCreateRGBColorSpaceWithPrimariesAndTransferFunction(&primaries, &curve, .defaultIntent, 0, &error).takeRetainedValue(); check(near(turned([200, 100, 50, 255, 5, 3, 90, 255], 2, rgba, format(8, 32, 3, own)), [200, 100, 50, 255, 5, 3, 90, 255]), "sRGB by its numbers")
     var point = vImageWhitePoint(white_x: 0.3127, white_y: 0.329); let dark = vImageCreateMonochromeColorSpaceWithWhitePointAndTransferFunction(&point, &curve, .defaultIntent, 0, &error).takeRetainedValue(); same(dark.numberOfComponents, 1, "gray"); check(near(turned([90, 90, 90, 255], 1, rgba, format(8, 8, 0, dark)), [90]), "gray by its numbers")
+    finish("Converter")
   }
 }

@@ -61,14 +61,6 @@ open class CMRotationRateData: NSObject, @unchecked Sendable {
 open class CMRecordedRotationRateData: NSObject, @unchecked Sendable {
   open var startDate: Date = Date(timeIntervalSince1970: 0)
 }
-extension CMAltimeter {
-  public func stopAbsoluteAltitudeUpdates() { _idle() }
-}
-open class CMAbsoluteAltitudeData: NSObject, @unchecked Sendable {
-  open var altitude: Double = 0
-  open var accuracy: Double = 0
-  open var precision: Double = 0
-}
 open class CMRecordedPressureData: NSObject, @unchecked Sendable {
   open var identifier: UInt64 = 0
   open var startDate: Date = Date(timeIntervalSince1970: 0)
