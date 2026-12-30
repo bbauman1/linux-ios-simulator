@@ -170,6 +170,10 @@ int main(int argc, char **argv) {
         CHECK(on + off == all && (off == 0) == (values[i].on == values[i].steps));
         CHECK((on == 0) == (i == 4 || i == 7));
     }
+    for (int w = 1; w <= 9; w++) {  // the disc comes close to the ring at light weights, but stays a layer
+        sim_symbol_lookup("record.circle", 100, w, SIM_SYMBOL_MEDIUM, &s);
+        CHECK(s.layer_count == 2 && outline(&s, 0).r < outline(&s, 1).r);
+    }
     // Since iOS 26 a value fills some icons evenly. What is on and what is off together are the icon.
     look("heart", &s);
     CHECK(s.variable_steps == 0);
@@ -195,7 +199,7 @@ int main(int argc, char **argv) {
             Box whole = outline(&s, -1);
             sim_symbol_set_value(&s, 1);
             CHECK(outline(&s, -1).elements > 0 && count_off(&s) == 0);
-            sim_symbol_set_value(&s, 0);
+            sim_symbol_set_value(&s, 0);  // on iOS a thermometer's bulb is off too
             CHECK(count_off(&s) > 0);
             sim_symbol_set_value(&s, 0.25);
             Box quarter = outline(&s, i < 2 ? -1 : s.layer_count - 1);
