@@ -85,6 +85,7 @@ func _w<T>(_ type: T.Type, _ p: _P?) -> T? {
 /// An object of a protocol type. `proxy` makes a stand-in for private framework objects that have no Swift class of their own.
 func _w<T>(protocol type: T.Type, _ p: _P?, _ proxy: (_P) -> T) -> T? {
     guard let p else { return nil }
+    if p == so_null(), let nothing = NSNull() as? T { return nothing }
     if let o = _wrap(p) as? T { return o }
     return so_is_peer(p) ? nil : proxy(p)
 }
