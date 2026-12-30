@@ -9,6 +9,15 @@ import simd
     check(2 * m + n * 0.5 - m == simd_float3x3(diagonal: .init(3, 4, 5)) && -m == m * -1 && -(wide - 2 * wide) == wide && (0.5 * simd_float4x4(4) + simd_float4x4(1)) * simd_float4(1, 2, 3, 4) == simd_float4(3, 6, 9, 12), "shared operators")
     let r = 2, s: Float = 1, weights = r > 1 ? (-r...r).map { $0 == 0 ? 1 : exp(-Float($0 * $0) / (2 * s * s)) } : [1], tone = (0..<4).map { Float(sin(Double(r * 4410 + $0) * 441 * 2 * .pi / 44100) * 0.5) }
     check(weights.count == 5 && abs(weights[1] - 0.60653) < 0.0001 && abs(tone[1] - 0.484292) < 0.0001, "long arithmetic")
+    // Vectors beside all of that
+    let x = SIMD3<Float>(1, 0, 0), y = SIMD3<Float>(0, 1, 0), z = SIMD3<Float>(0, 0, 1), inner = SIMD3<Float>(2, 3, 4), u = (Float(0.5), Float(0)), d = SIMD3<Float>(0.6, 0, 0.8)
+    let flat = x * u.0 * simd_dot(abs(x), inner) + y * u.1 * simd_dot(abs(y), inner) + z * simd_dot(abs(z), inner), facing = simd_normalize(z + x * tan(u.1 * .pi / 4) + y * tan(u.1 * .pi / 4))
+    var c = inner; c += inner * (0.315392 * 0.315392 / 4 * (3 * d.z * d.z - 1))
+    check(flat == SIMD3(1, 0, 4) && facing == z && abs(c.x - 2.045758) < 0.0001 && [x].contains { abs($0.x - $0.y) < 1.5 && abs($0.y - $0.z) < 0.5 }, "long arithmetic with vectors")
+    // Every pair of shapes that fits
+    let a23 = simd_float2x3([.init(1, 2, 3), .init(4, 5, 6)]), a42 = simd_float4x2([.init(1, 0), .init(0, 1), .init(1, 1), .init(2, 0)]), a34 = simd_float3x4([.init(1, 0, 0, 1), .init(0, 1, 0, 0), .init(0, 0, 2, 0)])
+    let p: simd_float4x3 = a23 * a42, q: simd_float2x4 = a34 * a23, w: simd_float3x3 = p * a34, one = simd_float2(1, 1) * a42, two: simd_float3 = a23 * simd_float2(1, -1)
+    check(p.columns.2 == .init(5, 7, 9) && p.columns.3 == .init(2, 4, 6) && q.columns.1 == .init(4, 5, 12, 4) && w.columns.0 == .init(3, 6, 9) && one == .init(1, 1, 2, 2) && two == .init(-3, -3, -3), "products of shapes")
   }
   static func main() {
     let a = simd_double3(1, 2, 3), b = simd_double3(4, -5, 6)
