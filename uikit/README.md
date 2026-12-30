@@ -95,6 +95,9 @@ Each of these has a test in `tests/main.m`:
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
   - Missing: a floating search field above a tab bar, and the search field that a search tab opens
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
+- `UISearchToken`, `UIInputViewController` as an app's own keyboard, `NSDataAsset`, `UIUpdateLink`, `UIStatusBarManager`,
+  `UIPageControlProgress`, `UIImageReader`, unwinding through containers, and symbol effects on image views (in Swift, moving the
+  whole symbol). The looks are guesses. Printing, dictionary, spelling and Pencil classes say that there is no such service
 - Drag and drop within the app: `UIDragInteraction`, `UIDropInteraction`, and the drag and drop delegates of tables and collection
   views, with rows making way for one that moves inside its list. A line shows where something from elsewhere would go, where iOS
   opens a gap. From memory of iOS, not measured. Not yet: placeholders, adding items to a running drag, dragging text, and

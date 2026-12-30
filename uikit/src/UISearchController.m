@@ -1,10 +1,89 @@
 #import <objc/runtime.h>
 #import "UIKitPrivate.h"
 
+@interface UISearchToken () { @package UIImage *_icon; NSString *_text; }
+@end
+@implementation UISearchToken
++ (UISearchToken *)tokenWithIcon:(UIImage *)i text:(NSString *)t { UISearchToken *k = [[self alloc] simInit]; k->_icon = i; k->_text = [t copy]; return k; }
+- (instancetype)simInit { return [super init]; }
+@end
+@interface _UISearchTokenView : UIView
+@end
+@implementation _UISearchTokenView { UIImageView *_icon; UILabel *_label; }
+- (instancetype)initWithToken:(UISearchToken *)t font:(UIFont *)f {
+  if (!(self = [super initWithFrame:CGRectZero])) return nil;
+  self.userInteractionEnabled = NO;
+  self.layer.cornerRadius = 6;
+  self.layer.cornerCurve = kCACornerCurveContinuous;
+  self.isAccessibilityElement = YES;
+  self.accessibilityLabel = t->_text;
+  CGFloat x = 6, h = 24;
+  if (t->_icon) {
+    _icon = [[UIImageView alloc] initWithImage:t->_icon];
+    _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13];
+    _icon.tintColor = UIColor.labelColor;
+    _icon.contentMode = UIViewContentModeScaleAspectFit;
+    _icon.frame = CGRectMake(x, 4, 16, 16);
+    x += 20;
+    [self addSubview:_icon];
+  }
+  _label = [UILabel new];
+  _label.text = t->_text;
+  _label.font = f;
+  CGSize s = [_label sizeThatFits:CGSizeMake(200, h)];
+  _label.frame = CGRectMake(x, (h - s.height) / 2, MIN(200, s.width), s.height);
+  [self addSubview:_label];
+  self.bounds = CGRectMake(0, 0, ceil(CGRectGetMaxX(_label.frame) + 6), h);
+  return self;
+}
+@end
+@interface UITextField (SIMSearch)
+- (BOOL)simShowsClear;
+- (void)simClear;
+@end
 @interface UISearchTextField ()
 @property(nonatomic) BOOL simFloats;  // in the glass capsule at the bottom of the screen
 @end
-@implementation UISearchTextField
+@implementation UISearchTextField { NSArray<UISearchToken *> *_tokens; NSMutableArray<_UISearchTokenView *> *_chips; UIColor *_chipColor; }
+- (NSArray *)tokens { return _tokens ?: @[]; }
+- (void)setTokens:(NSArray *)t {
+  _tokens = [t copy];
+  for (UIView *v in _chips) [v removeFromSuperview];
+  _chips = [NSMutableArray new];
+  for (UISearchToken *k in _tokens) {
+    _UISearchTokenView *v = [[_UISearchTokenView alloc] initWithToken:k font:[UIFont systemFontOfSize:15]];
+    v.backgroundColor = self.tokenBackgroundColor;
+    [_chips addObject:v];
+    [self addSubview:v];
+  }
+  [self setNeedsLayout];
+  for (UIView *v in self.subviews) [v setNeedsDisplay];
+}
+- (void)insertToken:(UISearchToken *)t atIndex:(NSInteger)i { NSMutableArray *a = [self.tokens mutableCopy]; [a insertObject:t atIndex:(NSUInteger)i]; self.tokens = a; }
+- (void)removeTokenAtIndex:(NSInteger)i { NSMutableArray *a = [self.tokens mutableCopy]; [a removeObjectAtIndex:(NSUInteger)i]; self.tokens = a; }
+- (void)replaceTextualPortionOfRange:(UITextRange *)r withToken:(UISearchToken *)t atIndex:(NSUInteger)i { [self replaceRange:r withText:@""]; [self insertToken:t atIndex:(NSInteger)i]; }
+- (UITextRange *)textualRange { return [self textRangeFromPosition:self.beginningOfDocument toPosition:self.endOfDocument]; }
+- (UIColor *)tokenBackgroundColor { return _chipColor ?: UIColor.systemFillColor; }
+- (void)setTokenBackgroundColor:(UIColor *)c { _chipColor = c; for (UIView *v in _chips) v.backgroundColor = self.tokenBackgroundColor; }
+- (CGFloat)simChipsWidth { CGFloat w = 0; for (UIView *v in _chips) w += v.bounds.size.width + 4; return w; }
+- (void)deleteBackward {
+  UITextRange *s = self.selectedTextRange;
+  if (_tokens.count && _allowsDeletingTokens && s.isEmpty && [self offsetFromPosition:self.beginningOfDocument toPosition:s.start] == 0) {
+    [self removeTokenAtIndex:(NSInteger)_tokens.count - 1];
+    [self sendActionsForControlEvents:UIControlEventEditingChanged];
+    return;
+  }
+  [super deleteBackward];
+}
+- (BOOL)simShowsClear { return [super simShowsClear] || (_tokens.count && self.editing); }
+- (void)simClear { if (_tokens.count) self.tokens = @[]; [super simClear]; }
+- (void)drawPlaceholderInRect:(CGRect)r { if (!_tokens.count) [super drawPlaceholderInRect:r]; }
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  CGRect r = [self textRectForBounds:self.bounds];
+  CGFloat x = r.origin.x - [self simChipsWidth];
+  for (UIView *v in _chips) { v.frame = CGRectMake(x, r.origin.y + (r.size.height - v.bounds.size.height) / 2, v.bounds.size.width, v.bounds.size.height); x += v.bounds.size.width + 4; }
+}
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     UIImageView *i = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"magnifyingglass"]];
@@ -17,6 +96,7 @@
     i.bounds = CGRectMake(0, 0, 61.0 / 3, 56.0 / 3);
     self.leftView = i;
     self.leftViewMode = UITextFieldViewModeAlways;
+    _allowsDeletingTokens = _allowsCopyingTokens = YES;
     self.clearButtonMode = UITextFieldViewModeWhileEditing;
     self.placeholder = @"Search";
     self.returnKeyType = UIReturnKeySearch;
@@ -43,8 +123,8 @@
   return CGRectMake(CGRectGetMaxX(b) - 76.0 / 3, b.origin.y + 26.0 / 3, 59.0 / 3, 19);
 }
 - (CGRect)textRectForBounds:(CGRect)b {
-  CGFloat r = self.text.length && self.editing ? 30 : 6;
-  CGFloat l = _simFloats ? 41 : 31.5;
+  CGFloat r = (self.text.length || _tokens.count) && self.editing ? 30 : 6;
+  CGFloat l = (_simFloats ? 41 : 31.5) + [self simChipsWidth];
   if (_simFloats) r += 8;
   return CGRectMake(b.origin.x + l, b.origin.y, MAX(0, b.size.width - l - r), b.size.height);
 }
@@ -94,6 +174,12 @@
 - (void)setAutocorrectionType:(UITextAutocorrectionType)v { _searchTextField.autocorrectionType = v; }
 - (UITextSpellCheckingType)spellCheckingType { return _searchTextField.spellCheckingType; }
 - (void)setSpellCheckingType:(UITextSpellCheckingType)v { _searchTextField.spellCheckingType = v; }
+- (UITextInlinePredictionType)inlinePredictionType { return _searchTextField.inlinePredictionType; }
+- (void)setInlinePredictionType:(UITextInlinePredictionType)v { _searchTextField.inlinePredictionType = v; }
+- (UITextMathExpressionCompletionType)mathExpressionCompletionType { return _searchTextField.mathExpressionCompletionType; }
+- (void)setMathExpressionCompletionType:(UITextMathExpressionCompletionType)v { _searchTextField.mathExpressionCompletionType = v; }
+- (UIWritingToolsBehavior)writingToolsBehavior { return _searchTextField.writingToolsBehavior; }
+- (void)setWritingToolsBehavior:(UIWritingToolsBehavior)v { _searchTextField.writingToolsBehavior = v; }
 - (UITextSmartQuotesType)smartQuotesType { return _searchTextField.smartQuotesType; }
 - (void)setSmartQuotesType:(UITextSmartQuotesType)v { _searchTextField.smartQuotesType = v; }
 - (UITextSmartDashesType)smartDashesType { return _searchTextField.smartDashesType; }

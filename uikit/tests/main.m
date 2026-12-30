@@ -3841,6 +3841,140 @@ static void TestDragging(NSString *dir) {
   for (UICollectionViewCell *x in c.visibleCells) CHECK(x.alpha == 1);
   CHECK(c.visibleCells.count == 5);
 }
+// The smaller classes around the app: files, status bar, frame link, keyboards of the app's own.
+@interface PlainPage : UIViewController
+@end
+@implementation PlainPage
+- (BOOL)prefersStatusBarHidden { return YES; }
+- (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleLightContent; }
+@end
+@interface OwnKeys : UIInputViewController { @public int came, went; }
+@end
+@implementation OwnKeys
+- (void)viewDidLoad { [super viewDidLoad]; self.view.frame = CGRectMake(0, 0, 393, 200); }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; came++; }
+- (void)viewDidDisappear:(BOOL)a { [super viewDidDisappear:a]; went++; }
+@end
+@interface OwnField : UITextField
+@property(nonatomic, strong) OwnKeys *keys;
+@end
+@implementation OwnField
+- (UIInputViewController *)inputViewController { return _keys; }
+@end
+static void TestServices(NSString *dir) {
+  UIView *root = FreshRoot();
+  NSDataAsset *seed = [[NSDataAsset alloc] initWithName:@"seed"];
+  CHECK([[[NSString alloc] initWithData:seed.data encoding:NSUTF8StringEncoding] containsString:@"items"]);
+  CHECK([seed.typeIdentifier isEqual:@"public.json"] && [seed.name isEqual:@"seed"]);
+  CHECK([[NSDataAsset alloc] initWithName:@"nothing"] == nil);
+
+  UIStatusBarManager *bar = gWindow.windowScene.statusBarManager;
+  UIViewController *was = gWindow.rootViewController;
+  NEAR(bar.statusBarFrame.size.height, 59, 0.1);
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+  gWindow.rootViewController = n;
+  CHECK(!bar.statusBarHidden && bar.statusBarStyle == UIStatusBarStyleDefault);
+  gWindow.rootViewController = [PlainPage new];
+  CHECK(bar.statusBarHidden && bar.statusBarStyle == UIStatusBarStyleLightContent && CGRectIsEmpty(bar.statusBarFrame));
+  gWindow.rootViewController = was;
+
+  UIView *v = Block(root, 20, 100, 50);
+  __block int ticks = 0;
+  UIUpdateLink *link = [UIUpdateLink updateLinkForView:v actionHandler:^(UIUpdateLink *l, UIUpdateInfo *i) { ticks++; }];
+  link.enabled = YES;
+  SIMHostAdvance(0.5);
+  CHECK(ticks >= 28 && ticks <= 32);
+  [v removeFromSuperview];
+  int before = ticks;
+  SIMHostAdvance(0.2);
+  CHECK(ticks == before);
+  link.enabled = NO;
+  __weak UIUpdateLink *gone;
+  @autoreleasepool { UIUpdateLink *l = [UIUpdateLink updateLinkForView:root actionHandler:^(UIUpdateLink *l, UIUpdateInfo *i) {}]; l.enabled = YES; gone = l; }
+  SIMHostAdvance(0.1);
+  CHECK(gone == nil);
+
+  // A part of an animation that plays three times; the whole ends after it.
+  UIView *w = Block(root, 20, 200, 50);
+  __block double ended = 0;
+  SIMHostAdvance(0.1);
+  double start = CACurrentMediaTime();
+  [UIView animateWithDuration:0.2 animations:^{ [UIView modifyAnimationsWithRepeatCount:3 autoreverses:NO animations:^{ w.alpha = 0; }]; } completion:^(BOOL f) { ended = CACurrentMediaTime(); }];
+  SIMHostAdvance(0.3);
+  CHECK(!ended);
+  NEAR([w.layer.presentationLayer opacity], 0.5, 0.1);
+  SIMHostAdvance(0.5);
+  NEAR(ended - start, 0.6, 0.05);
+
+  CHECK(!w.needsUpdateConstraints);
+  [w setNeedsUpdateConstraints];
+  CHECK(w.needsUpdateConstraints);
+
+  // The app's own keyboard edits the field.
+  OwnField *f = [[OwnField alloc] initWithFrame:CGRectMake(20, 300, 300, 40)];
+  f.keys = [OwnKeys new];
+  [root addSubview:f];
+  [f becomeFirstResponder];
+  SIMHostAdvance(1);
+  CHECK(f.keys.view.window != nil && f.keys->came == 1);
+  NEAR([f.keys.view convertRect:f.keys.view.bounds toView:nil].origin.y, 852 - 34 - 200, 1);
+  id<UITextDocumentProxy> doc = f.keys.textDocumentProxy;
+  [doc insertText:@"hello there"];
+  [doc adjustTextPositionByCharacterOffset:-6];
+  CHECK([doc.documentContextBeforeInput isEqual:@"hello"] && [doc.documentContextAfterInput isEqual:@" there"]);
+  [doc deleteBackward];
+  CHECK([f.text isEqual:@"hell there"]);
+  CHECK(doc.keyboardType == UIKeyboardTypeDefault);
+  [f.keys dismissKeyboard];
+  SIMHostAdvance(1);
+  CHECK(!f.isFirstResponder && f.keys->went == 1);
+
+  // Tokens before the text of a search field.
+  UISearchTextField *s = [[UISearchTextField alloc] initWithFrame:CGRectMake(20, 360, 350, 36)];
+  [root addSubview:s];
+  s.tokens = @[ [UISearchToken tokenWithIcon:[UIImage systemImageNamed:@"photo"] text:@"Photos"], [UISearchToken tokenWithIcon:nil text:@"2024"] ];
+  CGRect plain = [[UISearchTextField new] textRectForBounds:s.bounds];
+  CHECK([s textRectForBounds:s.bounds].origin.x > plain.origin.x + 100);
+  [s becomeFirstResponder];
+  [s insertText:@"a"];
+  SIMHostAdvance(1);
+  WriteOutput(dir, @"search-tokens");
+  [s deleteBackward];
+  CHECK(s.tokens.count == 2);
+  [s deleteBackward];
+  CHECK(s.tokens.count == 1);
+  [s insertText:@"cat dog"];
+  [s replaceTextualPortionOfRange:[s textRangeFromPosition:s.beginningOfDocument toPosition:[s positionFromPosition:s.beginningOfDocument offset:4]] withToken:[UISearchToken tokenWithIcon:nil text:@"Cat"] atIndex:1];
+  CHECK(s.tokens.count == 2 && [s.text isEqual:@"dog"]);
+  [s resignFirstResponder];
+  SIMHostAdvance(1);
+
+  // A page control whose current dot fills, then moves on.
+  UIPageControl *p = [[UIPageControl alloc] initWithFrame:CGRectMake(20, 420, 200, 26)];
+  p.numberOfPages = 3;
+  p.backgroundColor = UIColor.darkGrayColor;
+  CGFloat width = p.intrinsicContentSize.width;
+  UIPageControlTimerProgress *t = [[UIPageControlTimerProgress alloc] initWithPreferredDuration:1];
+  p.progress = t;
+  CHECK(p.intrinsicContentSize.width > width);
+  [root addSubview:p];
+  [t resumeTimer];
+  SIMHostAdvance(0.6);
+  NEAR(t.currentProgress, 0.57, 0.06);
+  WriteOutput(dir, @"page-progress");
+  SIMHostAdvance(0.8);
+  CHECK(p.currentPage == 1);
+  SIMHostAdvance(3);
+  CHECK(p.currentPage == 2 && !t.isRunning);
+
+  CHECK(!UIPrintInteractionController.isPrintingAvailable && ![UIReferenceLibraryViewController dictionaryHasDefinitionForTerm:@"tree"]);
+  CHECK([[UITextChecker new] rangeOfMisspelledWordInString:@"teh" range:NSMakeRange(0, 3) startingAt:0 wrap:NO language:@"en"].location == NSNotFound);
+  NSLayoutConstraint *c = [w.widthAnchor constraintEqualToConstant:50];
+  [root.keyboardLayoutGuide setConstraints:@[ c ] activeWhenNearEdge:NSDirectionalRectEdgeBottom];
+  CHECK(c.active);
+  [root.keyboardLayoutGuide setConstraints:@[] activeWhenNearEdge:NSDirectionalRectEdgeBottom];
+  CHECK(!c.active);
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -3990,6 +4124,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "traits")) TestTraits();
         if (!strcmp(argv[3], "physics")) TestDynamics();
         if (!strcmp(argv[3], "pages")) TestPages(dir);
+        if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
@@ -4011,6 +4146,7 @@ int main(int argc, char **argv) {
     TestTraits(); TestImageFiles(); TestListEditing(dir);
     TestDynamics();
     TestDragging(dir);
+    TestServices(dir);
     TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
