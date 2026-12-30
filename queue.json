@@ -55,6 +55,13 @@
    "sha": "4b8870fbe038ff60a3ba0d6e5864b9a6cba1e715",
    "title": "Glass that reacts to a finger, a cleaner search animation, and a truer tab bar lens",
    "since": 1798626697.754306
+  },
+  {
+   "pr": 361,
+   "branch": "viewer/faster-swiftui-build",
+   "sha": "99c1c7f5ae8689d1d4cd0c6e53b01e6f113c0e88",
+   "title": "Build SwiftUI on all cores",
+   "since": 1798626745.1898103
   }
  ],
  "refused": {},
