@@ -63,6 +63,7 @@ import Foundation
     /// The list row that has moved aside to show its buttons.
     var openRow: (node: Int, close: () -> Void)?
     var coasting: Coasting?
+    var matchedFrames = MatchedFrames()
     var releasing: (interaction: Interaction, end: Double)?
     var lastTap: (node: Int, time: Double, count: Int)?
     /// Whether something changed that the next `render()` will show.
