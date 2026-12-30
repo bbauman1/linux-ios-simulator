@@ -72,12 +72,6 @@ public final class SCNetworkReachability: @unchecked Sendable {
     }
 }
 
-/// None of the functions here leaves an error behind.
-public let kSCStatusOK = 0
-public func SCError() -> Int32 { 0 }
-public func SCErrorString(_ status: Int32) -> UnsafePointer<CChar> { status == 0 ? successText : failureText }
-private nonisolated(unsafe) let successText = UnsafePointer(strdup("Success!")!), failureText = UnsafePointer(strdup("Failed!")!)
-
 public func SCNetworkReachabilityCreateWithName(_ allocator: CFAllocator?, _ nodename: UnsafePointer<CChar>) -> SCNetworkReachability? {
     let name = String(cString: nodename)
     if name.isEmpty { fail(1002); return nil }
