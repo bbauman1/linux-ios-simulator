@@ -8,6 +8,8 @@ struct LifecycleView<Content: View, V: Equatable>: View, PrimitiveView {
     var disappear: (@MainActor () -> Void)?
     var change: (@MainActor (V, V) -> Void)?
     var isInitial = false
+    /// For our own use: hidden tabs and covered screens count as shown.
+    var ignoresHiding = false
     /// Runs for as long as the content is shown, and restarts when `value` changes.
     var task: (@Sendable () async -> Void)?
     var priority: TaskPriority?
@@ -17,6 +19,8 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     private var child: Node?
     private var task: Task<Void, Never>?
     private var hasAppeared = false
+    /// The tab that this is around.
+    private var around: VisibilityScope?
     override var children: [Node] { child.map { [$0] } ?? [] }
     private var current: LifecycleView<Content, V> { view as! LifecycleView<Content, V> }
 
@@ -41,11 +45,15 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
             }
         }
     }
+    var ignoresHiding: Bool { current.ignoresHiding }
     private var waits: Bool { env.appearsWhenDrawn }
     private var wasToldInitially = false
     func appear() {
         guard isMounted, !hasAppeared else { return }
         guard host.isInWindow else { return host.waitForWindow(self) }
+        var scope = ignoresHiding ? nil : env.visibility
+        if scope?.holdsTabs == true, let tab = items.first?.traits.visibility { scope = tab; tab.surround(self); around = tab }
+        if let scope, !scope.isShown { return scope.wait(self) }
         hasAppeared = true
         current.appear?()
         if current.isInitial, !wasToldInitially { current.change?(current.value, current.value) }
@@ -72,11 +80,15 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     }
     override func willUnmount() {
         super.willUnmount()
+        env.visibility?.forget(self)
+        around?.forget(self)
         task?.cancel()
         if hasAppeared, let disappear = current.disappear { host.scheduleAfterLayout(disappear) }
     }
 }
 extension View {
+    /// Runs when the view is made and when it is removed, also on a hidden tab or under another screen.
+    func onMount(perform action: @escaping @MainActor () -> Void, onRemoval: (@MainActor () -> Void)? = nil) -> some View { LifecycleView(content: self, value: 0, appear: action, disappear: onRemoval, ignoresHiding: true) }
     nonisolated public func onAppear(perform action: (() -> Void)? = nil) -> some View { LifecycleView(content: self, value: 0, appear: action) }
     nonisolated public func onDisappear(perform action: (() -> Void)? = nil) -> some View { LifecycleView(content: self, value: 0, disappear: action) }
     nonisolated public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping (_ oldValue: V, _ newValue: V) -> Void) -> some View {

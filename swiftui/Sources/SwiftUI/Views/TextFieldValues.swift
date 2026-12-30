@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationAdditions)
+import FoundationAdditions
+#endif
 
 /// What a field tells the view that made it.
 struct FieldEvents { var editingChanged: ((Bool) -> Void)?, commit: (() -> Void)? }
@@ -23,11 +26,18 @@ struct FieldValue {
 }
 extension Formatter {
     fileprivate func _value<V>(from text: String, as type: V.Type) -> V? {
-        if let self = self as? NumberFormatter, let number = self.number(from: text) {
-            return number as? V ?? number.doubleValue as? V ?? number.intValue as? V ?? CGFloat(number.doubleValue) as? V ?? number.decimalValue as? V ?? Float(number.doubleValue) as? V ?? (number.doubleValue as Double?) as? V
+        #if canImport(FoundationAdditions) && !_runtime(_ObjC)
+        if let own = self as? any _TextReading {
+            let read = own._read(text)
+            return (read as? NSNumber).flatMap { Self.convert($0) } ?? read as? V
         }
+        #endif
+        if let self = self as? NumberFormatter, let number = self.number(from: text) { return Self.convert(number) }
         if let self = self as? DateFormatter { return self.date(from: text) as? V }
         return nil
+    }
+    fileprivate static func convert<V>(_ number: NSNumber) -> V? {
+        number as? V ?? number.doubleValue as? V ?? number.intValue as? V ?? CGFloat(number.doubleValue) as? V ?? number.decimalValue as? V ?? Float(number.doubleValue) as? V ?? (number.doubleValue as Double?) as? V
     }
 }
 struct ValueFieldBody: View {

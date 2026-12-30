@@ -1,4 +1,5 @@
 import CoreML
+@_exported import CoreMedia
 import CoreGraphics
 import CoreImage
 @_exported import Foundation
@@ -82,6 +83,9 @@ open class VNRecognizeTextRequest: VNImageBasedRequest, @unchecked Sendable {
   open func supportedRecognitionLanguages() throws -> [String] { ["en-US"] }
 }
 extension VNRecognizeTextRequest { public var results: [VNRecognizedTextObservation]? { found as? [VNRecognizedTextObservation] } }
+open class VNHorizonObservation: VNObservation, @unchecked Sendable { open var transform: CGAffineTransform { .identity }; open var angle: CGFloat { 0 } }
+open class VNDetectHorizonRequest: VNImageBasedRequest, @unchecked Sendable {}
+extension VNDetectHorizonRequest { public var results: [VNHorizonObservation]? { found as? [VNHorizonObservation] } }
 open class VNDetectTextRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open var reportCharacterBoxes = false }
 open class VNDetectFaceRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open override class var supportedRevisions: IndexSet { [2, 3] } }
 extension VNDetectFaceRectanglesRequest { public var results: [VNFaceObservation]? { found as? [VNFaceObservation] } }
@@ -109,7 +113,12 @@ private func perform(_ requests: [VNRequest], on image: CIImage?) {
     let kind = "\(type(of: request))", barcodes = (request as? VNDetectBarcodesRequest).map { $0.symbologies.isEmpty || $0.symbologies.contains(.qr) } ?? false
     if !barcodes, noted.withLock({ kinds.insert(kind).inserted }) { FileHandle.standardError.write(Data("Vision: \(kind) finds nothing, because recognition is not available on Linux.\n".utf8)) }
     guard !request.isCancelled else { request.completionHandler?(request, NSError(domain: VNErrorDomain, code: VNErrorCode.requestCancelled.rawValue)); continue }
-    request.found = barcodes ? image.map { image in _qrCodes(in: image).map { VNBarcodeObservation($0, in: image.extent) } } ?? [] : []
+    let region = (request as? VNImageBasedRequest)?.regionOfInterest ?? VNNormalizedIdentityRect
+    func part(_ image: CIImage) -> CIImage {
+      let all = image.extent
+      return region == VNNormalizedIdentityRect ? image : image.cropped(to: CGRect(x: all.minX + region.minX * all.width, y: all.minY + region.minY * all.height, width: region.width * all.width, height: region.height * all.height))
+    }
+    request.found = barcodes ? image.map { image in _qrCodes(in: part(image)).map { VNBarcodeObservation($0, in: image.extent) } } ?? [] : []
     request.completionHandler?(request, nil)
   }
 }
@@ -118,6 +127,10 @@ open class VNImageRequestHandler: NSObject, @unchecked Sendable {
   private init(_ image: CIImage?, _ orientation: CGImagePropertyOrientation?) { self.image = orientation.flatMap { image?.oriented($0) } ?? image }
   public convenience init(cgImage: CGImage, options: [VNImageOption: Any] = [:]) { self.init(CIImage(cgImage: cgImage), nil) }
   public convenience init(cgImage: CGImage, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) { self.init(CIImage(cgImage: cgImage), orientation) }
+  public convenience init(cvPixelBuffer: CVPixelBuffer, options: [VNImageOption: Any] = [:]) { self.init(CIImage(cvPixelBuffer: cvPixelBuffer), nil) }
+  public convenience init(cvPixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) { self.init(CIImage(cvPixelBuffer: cvPixelBuffer), orientation) }
+  public convenience init(cmSampleBuffer: CMSampleBuffer, options: [VNImageOption: Any] = [:]) { self.init(cmSampleBuffer.imageBuffer.map { CIImage(cvPixelBuffer: $0) }, nil) }
+  public convenience init(cmSampleBuffer: CMSampleBuffer, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) { self.init(cmSampleBuffer.imageBuffer.map { CIImage(cvPixelBuffer: $0) }, orientation) }
   public convenience init(ciImage: CIImage, options: [VNImageOption: Any] = [:]) { self.init(ciImage, nil) }
   public convenience init(ciImage: CIImage, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) { self.init(ciImage, orientation) }
   public convenience init(url: URL, options: [VNImageOption: Any] = [:]) { self.init(CIImage(contentsOf: url), nil) }
@@ -130,6 +143,9 @@ open class VNSequenceRequestHandler: NSObject, @unchecked Sendable {
   public override init() {}
   open func perform(_ requests: [VNRequest], on image: CGImage) throws { Vision.perform(requests, on: CIImage(cgImage: image)) }
   open func perform(_ requests: [VNRequest], on image: CGImage, orientation: CGImagePropertyOrientation) throws { Vision.perform(requests, on: CIImage(cgImage: image).oriented(orientation)) }
+  open func perform(_ requests: [VNRequest], on b: CVPixelBuffer) throws { Vision.perform(requests, on: CIImage(cvPixelBuffer: b)) }
+  open func perform(_ requests: [VNRequest], on b: CVPixelBuffer, orientation: CGImagePropertyOrientation) throws { Vision.perform(requests, on: CIImage(cvPixelBuffer: b).oriented(orientation)) }
+  open func perform(_ requests: [VNRequest], on b: CMSampleBuffer) throws { Vision.perform(requests, on: b.imageBuffer.map { CIImage(cvPixelBuffer: $0) }) }
   open func perform(_ requests: [VNRequest], on image: CIImage) throws { Vision.perform(requests, on: image) }
   open func perform(_ requests: [VNRequest], onImageData data: Data) throws { Vision.perform(requests, on: CIImage(data: data)) }
 }

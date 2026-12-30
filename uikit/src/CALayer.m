@@ -124,7 +124,7 @@ CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFo
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
-  BOOL _needsLayout, _needsDisplay, _shown;
+  BOOL _needsLayout, _needsDisplay, _shown, _trilinear;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
 }
@@ -363,8 +363,9 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)setContentsCenter:(CGRect)r { double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; sr_layer_set(_sr, SR_CONTENTS_CENTER, v, 4); }
 - (CALayerContentsFilter)magnificationFilter { return [self simNumber:SR_CONTENTS_FILTER] == SR_FILTER_NONE ? kCAFilterNearest : kCAFilterLinear; }
 - (void)setMagnificationFilter:(CALayerContentsFilter)f { sr_layer_set_number(_sr, SR_CONTENTS_FILTER, [f isEqualToString:kCAFilterNearest] ? SR_FILTER_NONE : SR_FILTER_LINEAR); }
-- (CALayerContentsFilter)minificationFilter { return self.magnificationFilter; }
-- (void)setMinificationFilter:(CALayerContentsFilter)f { self.magnificationFilter = f; }
+// Trilinear is drawn as linear, but reads back as it was set.
+- (CALayerContentsFilter)minificationFilter { return _trilinear ? kCAFilterTrilinear : self.magnificationFilter; }
+- (void)setMinificationFilter:(CALayerContentsFilter)f { self.magnificationFilter = f; _trilinear = [f isEqualToString:kCAFilterTrilinear]; }
 - (BOOL)isDoubleSided { return [self simNumber:SR_DOUBLE_SIDED] != 0; }
 - (void)setDoubleSided:(BOOL)d { sr_layer_set_number(_sr, SR_DOUBLE_SIDED, d); }
 - (CGSize)shadowOffset { double v[2] = {0}; sr_layer_get(_sr, SR_SHADOW_OFFSET, v, 2); return CGSizeMake(v[0], v[1]); }

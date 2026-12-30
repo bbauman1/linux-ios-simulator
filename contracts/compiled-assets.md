@@ -37,6 +37,7 @@ readers never have to open them. Where the catalog says to preserve vector data,
 - Absent keys mean "any" or "not set". Readers must ignore keys that they do not know.
 - Names in a folder that provides a namespace include it: `Icons/star`.
 - `vector`: beside `file`, the PDF or SVG that it was made from. App icons and symbols keep their source files as `file`.
+- `appIcons` also holds Icon Composer files (`AppIcon.icon`), drawn flat as one picture of 1024 pixels.
 - `rendering`: `original`, `template` or absent for automatic.
 - `renditions`: `scale` is absent for a single-scale file. App icons have `size` in points. Stretchable images have
   `capInsets` (`left`, `right`, `top`, `bottom`, in pixels) and `centerMode`.
