@@ -22,14 +22,14 @@ extension EnvironmentValues { var _uiHost: HostReference { get { self[HostKey.se
 
 private func now() -> Double { UIKit.CACurrentMediaTime() }
 
-@MainActor private enum Shared {
+@MainActor enum Shared {
     static let text = RenderTextEngine(scale: UIScreen.main.scale)
     static var drawings: [Bool: Drawing] = [:]
     static func drawing(isDark: Bool) -> Drawing {
         if let d = drawings[isDark] { return d }
         let d = Drawing(text: text, assets: AssetCatalog(folder: nil, scale: UIScreen.main.scale, isDark: isDark))
         drawings[isDark] = d
-        SwiftUI.Color.lookUp = { name, isDark in MainActor.assumeIsolated { drawing(isDark: isDark).assets.color(name, isDark: isDark) } }
+        _ = DynamicColor.install
         return d
     }
 }
@@ -59,6 +59,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         host = ViewHost(size: .zero, textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
                         symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
         host.playsAnimatedValues = true
+        host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_KEYBOARD"] == "1"  // SwiftUI draws its own
+        _simKeepKeyboardAway(self)
         _SIMFrames.add(self)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
