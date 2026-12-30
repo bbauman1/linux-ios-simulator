@@ -1,0 +1,5 @@
+{
+  "scenarios": [
+    { "steps": [{ "shot": "list" }, { "tap": "contact-barnes" }, { "wait": 1 }, { "shot": "detail" }] }
+  ]
+}
