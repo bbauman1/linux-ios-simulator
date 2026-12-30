@@ -20,5 +20,6 @@ typedef NS_ENUM(NSUInteger, CTCellularDataRestrictedState) { kCTCellularDataRest
 @property(nonatomic, copy, nullable) void (^cellularDataRestrictionDidUpdateNotifier)(CTCellularDataRestrictedState state);
 @end
 FOUNDATION_EXPORT NSString *const CTServiceRadioAccessTechnologyDidChangeNotification, *const CTRadioAccessTechnologyGPRS, *const CTRadioAccessTechnologyEdge, *const CTRadioAccessTechnologyWCDMA,
-    *const CTRadioAccessTechnologyHSDPA, *const CTRadioAccessTechnologyHSUPA, *const CTRadioAccessTechnologyLTE, *const CTRadioAccessTechnologyNRNSA, *const CTRadioAccessTechnologyNR;
+    *const CTRadioAccessTechnologyHSDPA, *const CTRadioAccessTechnologyHSUPA, *const CTRadioAccessTechnologyLTE,
+    *const CTRadioAccessTechnologyCDMA1x, *const CTRadioAccessTechnologyCDMAEVDORev0, *const CTRadioAccessTechnologyCDMAEVDORevA, *const CTRadioAccessTechnologyCDMAEVDORevB, *const CTRadioAccessTechnologyeHRPD, *const CTRadioAccessTechnologyNRNSA, *const CTRadioAccessTechnologyNR;
 NS_ASSUME_NONNULL_END

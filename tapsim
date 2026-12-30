@@ -24,7 +24,8 @@ usage() {
 
 Options of run:
   --scheme <name>            Which app to build if the project has several. --target, --configuration and --set NAME=VALUE work too
-  --background               Return once the app is on screen, and keep it running until $SIMVIEW_NAME stop
+  --background               Return once the app is on screen, and keep it running until $SIMVIEW_NAME stop.
+                             After a change, the same command shows the new version
   --device <id>              iphone-17 (default), iphone-17-pro-max, iphone-16, iphone-se, ipad-11
   --dark                     Start in dark mode
   --ios <18 | 27>            Whose look to use. 18 is the default, and 27 has Liquid Glass
