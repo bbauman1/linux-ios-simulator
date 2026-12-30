@@ -111,4 +111,15 @@ import Testing
             Text("h").transition(.scale(scale: 0.5).combined(with: .opacity).animation(.default)); Text("i").transition(.blurReplace(.upUp)); Text("j").transition(.identity)
         }
     }
+    @Test func aColumnWiderThanTheScreenIsMadeToFit() {
+        func frame(_ item: GridItem) -> [Double]? { host(200, 100, LazyVGrid(columns: [item]) { Color.red.frame(height: 20).accessibilityElement().accessibilityLabel("cell") }).element(label: "cell")?.frame }
+        #expect(frame(.init(.adaptive(minimum: 400)))?[2] == 200 && frame(.init(.adaptive(minimum: 90)))?[2] == 96)
+    }
+    @Test func backgroundsTakeTheShapeOfTheContainer() {
+        func all(_ node: RenderNode) -> [RenderNode] { [node] + node.children.flatMap(all) }
+        func shapes(_ view: some View) -> [Path] { all(host(100, 100, view).render()).compactMap { if case .shape(let path, _, _) = $0.content { path } else { nil } } }
+        let box = Color.clear.frame(width: 60, height: 40)
+        #expect(shapes(box.background(.red).containerShape(.rect(cornerRadius: 10))) == shapes(box.background(.red, in: .rect(cornerRadius: 10))))
+        #expect(shapes(box.background(.red)) == shapes(box.background(.red, in: .rect)))
+    }
 }
