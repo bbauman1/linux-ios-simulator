@@ -68,7 +68,7 @@ static void Lift(UIGestureRecognizer *g) { g.state = g.state == UIGestureRecogni
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {
   if (self.state == UIGestureRecognizerStatePossible) {
     CGPoint p = [self locationInView:nil];
-    CGSize s = UIScreen.mainScreen.bounds.size;
+    CGSize s = SIMWindowBounds().size;
     UIRectEdge at = (p.x < kEdge ? UIRectEdgeLeft : 0) | (p.x > s.width - kEdge ? UIRectEdgeRight : 0) | (p.y < kEdge ? UIRectEdgeTop : 0) | (p.y > s.height - kEdge ? UIRectEdgeBottom : 0);
     if (!(at & _edges)) { self.state = UIGestureRecognizerStateFailed; return; }
   }

@@ -17,6 +17,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
 }
 
 @implementation UIView {
+  UIEdgeInsets _layoutMargins;
   NSHashTable<UIView *> *_mirrored;
   CGFloat _mirrorSum;
   NSMutableArray<UIView *> *_subviews;
@@ -159,7 +160,12 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if ([self isKindOfClass:[UIScrollView class]]) return;  // its content does not sit under the bars
   for (UIView *v in [_subviews copy]) [v simSafeAreaChanged];
 }
-- (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = _layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
+// A page's margins, unless the app set others, are wider in a wide window, and in a card of 580 points but not in one of 400. Measured on an 11-inch iPad with iOS 18.0.
+- (UIEdgeInsets)layoutMargins {
+  if (self.simViewController && SIMIsPad() && UIEdgeInsetsEqualToEdgeInsets(_layoutMargins, UIEdgeInsetsMake(0, 16, 0, 16)) && (self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact || self.bounds.size.width >= 414)) return UIEdgeInsetsMake(0, 20, 0, 20);
+  return _layoutMargins;
+}
+- (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = self.layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
 - (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = self.simRTL ? UIEdgeInsetsMake(m.top, m.trailing, m.bottom, m.leading) : UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
 - (void)setLayoutMargins:(UIEdgeInsets)m {
   UIViewController *page = self.simViewController;
@@ -628,6 +634,7 @@ static __weak UIView *gWantsFocus;
     [self simPaintColors];
     [self setNeedsDisplay];
     if (resized) [self simTextSizeChanged];
+    if (old && old.horizontalSizeClass != now.horizontalSizeClass) [self.simViewController simWidthClassChanged];
     [self.simViewController traitCollectionDidChange:old];
     [self traitCollectionDidChange:old];
     if (old) { if (self.simViewController) SIMTraitsChanged(self.simViewController, old, now); SIMTraitsChanged(self, old, now); }

@@ -76,18 +76,3 @@ struct PatternPaint {
         } }
     }
 }
-
-/// Where a PDF is written to. Writing PDFs doesn't work yet, so making a context for one gives nil.
-public final class CGDataConsumer {
-    public init?(data: CFMutableData) {}
-    public init?(url: CFURL) {}
-}
-extension CGContext {
-    public convenience init?(consumer: CGDataConsumer, mediaBox: UnsafePointer<CGRect>?, _ auxiliaryInfo: CFDictionary?) { return nil }
-    public convenience init?(_ url: CFURL, mediaBox: UnsafePointer<CGRect>?, _ auxiliaryInfo: CFDictionary?) { return nil }
-    public func beginPage(mediaBox: UnsafePointer<CGRect>?) {}
-    public func endPage() {}
-    public func beginPDFPage(_ pageInfo: CFDictionary?) {}
-    public func endPDFPage() {}
-    public func closePDF() {}
-}
