@@ -55,6 +55,13 @@
    "sha": "dcac7e84ba1fafa3313f0ebaf75f4dd5fa85de49",
    "title": "Web pages in apps are heard",
    "since": 1798638086.0867572
+  },
+  {
+   "pr": 417,
+   "branch": "uitests/first",
+   "sha": "e6ff0f937b535b74319cabb3239d97aad91e82b7",
+   "title": "Run an app's own Xcode UI tests",
+   "since": 1798638177.2591794
   }
  ],
  "refused": {},
