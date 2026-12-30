@@ -714,7 +714,7 @@ func file(_ section: String) -> URL { FileManager.default.urls(for: .documentDir
         text.isEditable = false; text.font = .monospacedSystemFont(ofSize: 10, weight: .regular); text.text = "Metal, in numbers\n"
         for (name, section) in sections where only == nil || only == name {
             current = name
-            let all = section(); save(all)
+            let all = section(); save(all); try! Data(name.utf8).write(to: file(name).deletingLastPathComponent().appendingPathComponent("finished.txt"))
             text.text += "\(name): \(all.count) entries\n"
         }
         text.text += "done"

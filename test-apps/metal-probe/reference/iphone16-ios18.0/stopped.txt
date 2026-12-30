@@ -6,7 +6,6 @@ array-math
 array-sums
 graph-math
 graph-windows
-graph-random
 graph-boxes
 graph-random: state, seed 0
 graph-random: state, seed 1
