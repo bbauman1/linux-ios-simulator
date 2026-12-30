@@ -306,7 +306,13 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   }
   _screen = s;
 }
-- (CGRect)area { return CGRectInset(UIEdgeInsetsInsetRect(self.bounds, self.window.safeAreaInsets), kEdge, 0); }
+- (CGRect)area {
+  CGRect a = CGRectInset(UIEdgeInsetsInsetRect(self.bounds, self.window.safeAreaInsets), kEdge, 0);
+  // The keyboard lies above menus. Measured on iOS 27.2 in a SwiftUI app: they end 8 points above it.
+  CGFloat covered = SIMKeyboardOverlap(self);
+  if (covered > 0) a.size.height = MAX(0, MIN(CGRectGetMaxY(a), CGRectGetMaxY(self.bounds) - covered - 8) - a.origin.y);
+  return a;
+}
 - (_UIContextMenuView *)make:(UIMenu *)m submenu:(BOOL)sub {
   __weak _UIContextMenuContainerView *me = self;
   _UIContextMenuView *v = [[_UIContextMenuView alloc] initWithMenu:m submenu:sub reversed:_reversed && !sub late:^{ [me refresh]; }];
@@ -434,6 +440,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   self.frame = w.bounds;
   CGRect r = [from convertRect:from.bounds toView:w], a = self.area;
   a = CGRectInset(UIEdgeInsetsInsetRect(self.bounds, w.safeAreaInsets), kEdge, kEdge);
+  if (SIMKeyboardOverlap(w) > 0) a.size.height = MAX(0, MIN(CGRectGetMaxY(a), CGRectGetMaxY(self.bounds) - SIMKeyboardOverlap(w) - 8) - a.origin.y);
   [UIView performWithoutAnimation:^{
     [from.layer removeAllAnimations];  // it was growing under the finger
     UIView *copy = [from snapshotViewAfterScreenUpdates:NO];
