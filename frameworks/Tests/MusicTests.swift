@@ -51,7 +51,38 @@ import MusicKit
     ApplicationMusicPlayer.shared.queue = .init(for: songs, startingAt: songs[1])
     same(ApplicationMusicPlayer.shared.queue.currentEntry?.title, "Other", "start in the middle"); same(ApplicationMusicPlayer.shared.queue.entries.count, 2, "entries")
     try await ApplicationMusicPlayer.shared.queue.insert(song, position: .afterCurrentEntry); same(ApplicationMusicPlayer.shared.queue.entries.count, 3, "insert")
+    // What Apple Music would answer, from a server of our own
+    URLProtocol.registerClass(Server.self)
+    let suggestions = try await { var r = MusicCatalogSearchSuggestionsRequest(term: "ru", includingTopResultsOfTypes: [Song.self, Artist.self]); r.limit = 5; return try await r.response() }()
+    same(Server.asked, "/v1/catalog/us/search/suggestions?kinds=terms,topResults&limit=5&term=ru&types=songs,artists", "suggestions, asked")
+    same(suggestions.suggestions.map(\.displayTerm), ["Rush"], "suggestions"); same(suggestions.topResults.map(\.title), ["Rush", "Tom Sawyer"], "top results of two kinds")
+    if case .artist(let artist)? = suggestions.topResults.first { same(artist.id, "1", "the artist") } else { check(false, "the artist comes first") }
+    let charts = try await MusicCatalogChartsRequest(kinds: [.mostPlayed, .cityTop], types: [Song.self, Playlist.self]).response()
+    same(Server.asked, "/v1/catalog/us/charts?types=songs,playlists&with=cityCharts", "charts, asked")
+    same(charts.songCharts.first?.title, "Top Songs", "chart"); same(charts.songCharts.first?.items.count, 1, "songs of a chart"); same(charts.playlistCharts.map(\.kind), [.cityTop], "city charts"); same(charts.albumCharts.isEmpty, true, "no albums")
+    same(await failure { _ = try await MusicPersonalRecommendationsRequest().response() }, "userNotSignedIn", "recommendations need an account")
+    MusicDataRequest.tokenProvider = Signed()
+    let picks = try await MusicPersonalRecommendationsRequest().response().recommendations
+    same(picks.first?.title, "Made for You", "recommendation"); same(picks.first?.playlists.map(\.name), ["Chill"], "its playlists"); same(picks.first?.stations.count, 1, "its stations")
+    same(try await MusicRecentlyPlayedRequest<Song>().response().items.map(\.title), ["Limelight"], "played last"); same(Server.asked, "/v1/me/recent/played/tracks?types=songs", "played last, asked")
+    same(try await MusicLibrarySectionedRequest<Album, Song>().response().sections.isEmpty, true, "no sections")
     finish("MusicKit")
   }
 }
 final class Mine: MusicUserTokenProvider, MusicTokenProvider, @unchecked Sendable { func developerToken(options: MusicTokenRequestOptions) async throws -> String { "x" } }
+final class Signed: MusicTokenProvider { func developerToken(options: MusicTokenRequestOptions) async throws -> String { "x" }; func userToken(for developerToken: String, options: MusicTokenRequestOptions) async throws -> String { "u" } }
+final class Server: URLProtocol, @unchecked Sendable {
+  nonisolated(unsafe) static var asked = ""
+  static let answers = ["suggestions": #"{"results": {"suggestions": [{"kind": "terms", "searchTerm": "rush", "displayTerm": "Rush"}, {"kind": "topResults", "content": {"id": "1", "type": "artists", "attributes": {"name": "Rush"}}}, {"kind": "topResults", "content": {"id": "2", "type": "songs", "attributes": {"name": "Tom Sawyer"}}}]}}"#,
+    "charts": #"{"results": {"songs": [{"chart": "most-played", "name": "Top Songs", "data": [{"id": "2", "type": "songs", "attributes": {"name": "Tom Sawyer"}}]}], "cityCharts": [{"chart": "city-top", "name": "City Charts", "data": [{"id": "pl.1", "type": "playlists", "attributes": {"name": "Top 25: Paris"}}]}]}}"#,
+    "recommendations": #"{"data": [{"id": "6", "type": "personal-recommendation", "attributes": {"title": {"stringForDisplay": "Made for You"}}, "relationships": {"contents": {"data": [{"id": "pl.2", "type": "playlists", "attributes": {"name": "Chill"}}, {"id": "ra.1", "type": "stations", "attributes": {"name": "Radio"}}]}}}]}"#,
+    "tracks": #"{"data": [{"id": "7", "type": "songs", "attributes": {"name": "Limelight"}}]}"#]
+  override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "api.music.apple.com" }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override func startLoading() {
+    let url = request.url!; Self.asked = url.path + "?" + (url.query?.removingPercentEncoding ?? "")
+    client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+    client?.urlProtocol(self, didLoad: Data(Self.answers[url.lastPathComponent, default: "{}"].utf8)); client?.urlProtocolDidFinishLoading(self)
+  }
+  override func stopLoading() {}
+}

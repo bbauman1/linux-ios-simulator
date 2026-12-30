@@ -48,14 +48,19 @@ NSFormattingUnitStyle Formatter.UnitStyle|NSFormattingContext Formatter.Context|
 NSDateComponentsFormatterZeroFormattingBehavior DateComponentsFormatter.ZeroFormattingBehavior|NSDateIntervalFormatterStyle DateIntervalFormatter.Style
 NSPredicateOperatorType NSComparisonPredicate.Operator|NSComparisonPredicateModifier NSComparisonPredicate.Modifier
 NSComparisonPredicateOptions NSComparisonPredicate.Options|NSCompoundPredicateType NSCompoundPredicate.LogicalType
-NSExpressionType NSExpression.ExpressionType|NSRoundingMode NSDecimalNumber.RoundingMode|NSXMLParserError XMLParser.ErrorCode
+NSExpressionType NSExpression.ExpressionType|NSPointerFunctionsOptions NSPointerFunctions.Options|NSRoundingMode NSDecimalNumber.RoundingMode|NSXMLParserError XMLParser.ErrorCode
 NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options'''
 TYPEDEFS = {'NSKeyValueChangeKey': 'NSKeyValueChangeKey', 'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSAttributedStringKey': 'NSAttributedString.Key',
   'NSLinguisticTag': 'NSLinguisticTag', 'NSLinguisticTagScheme': 'NSLinguisticTagScheme'}
 # (The constants NSLinguisticTagWord and NSLinguisticTagSchemeLemma become .word and .lemma by themselves.)
 # Constants of a type above become its members, so these need no type name.
-GLOBALS = {'NSKeyValueChangeIndexesKey': 'indexesKey', 'NSKeyValueChangeKindKey': 'kindKey', 'NSKeyValueChangeNewKey': 'newKey', 'NSKeyValueChangeOldKey': 'oldKey', 'NSKeyValueChangeNotificationIsPriorKey': 'notificationIsPriorKey', 'NSRunLoopCommonModes': 'common', 'NSDefaultRunLoopMode': 'default'}
-ENUMERATORS = '''NSPropertyListOpenStepFormat openStep|NSPropertyListXMLFormat_v1_0 xml|NSPropertyListBinaryFormat_v1_0 binary
+GLOBALS = {'NSUserDefaultsDidChangeNotification': 'UserDefaults.didChangeNotification', 'NSBundleDidLoadNotification': 'Bundle.didLoadNotification',
+  'NSPortDidBecomeInvalidNotification': 'Port.didBecomeInvalidNotification', 'NSFileHandleReadCompletionNotification': 'FileHandle.readCompletionNotification',
+  'NSCurrentLocaleDidChangeNotification': 'NSLocale.currentLocaleDidChangeNotification',
+  'NSUbiquitousKeyValueStoreDidChangeExternallyNotification': 'NSUbiquitousKeyValueStore.didChangeExternallyNotification',
+  'NSKeyValueChangeIndexesKey': 'indexesKey', 'NSKeyValueChangeKindKey': 'kindKey', 'NSKeyValueChangeNewKey': 'newKey', 'NSKeyValueChangeOldKey': 'oldKey', 'NSKeyValueChangeNotificationIsPriorKey': 'notificationIsPriorKey', 'NSRunLoopCommonModes': 'common', 'NSDefaultRunLoopMode': 'default'}
+ENUMERATORS = '''NSRoundPlain plain|NSRoundDown down|NSRoundUp up|NSRoundBankers bankers
+NSPropertyListOpenStepFormat openStep|NSPropertyListXMLFormat_v1_0 xml|NSPropertyListBinaryFormat_v1_0 binary
 NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberFormatterCurrencyStyle currency
 NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut
 NSDateFormatterNoStyle none|NSDateFormatterShortStyle short|NSDateFormatterMediumStyle medium|NSDateFormatterLongStyle long|NSDateFormatterFullStyle full'''
@@ -121,6 +126,9 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     f.write('- Name: NSProcessInfo\n  Properties:\n  - Name: systemUptime\n    PropertyKind: Instance\n    SwiftPrivate: true\n')  # A whole number here.
     f.write('- Name: NSUserDefaults\n  SwiftName: UserDefaults\n  Methods:\n')
     for t in SET: f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
+    f.write('- Name: NSUbiquitousKeyValueStore\n  Methods:\n')
+    for t in 'Array', 'Bool', 'Data', 'Dictionary', 'Double', 'LongLong', 'Object', 'String':
+        f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
     f.write('Protocols:\n')
     for p in PROTOCOLS: f.write(f'- Name: {p}\n  SwiftName: {p[2:]}\n')
     f.write('Globals:\n')

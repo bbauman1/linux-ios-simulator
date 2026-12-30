@@ -73,7 +73,7 @@
   NSMutableDictionary<NSNumber *, _UICollectionViewOrthogonalScrollView *> *_scrollers;
   NSMutableSet<NSIndexPath *> *_selected;
   NSIndexPath *_pressed, *_making;
-  NSIndexPath *_dragFrom, *_dragTo; CGPoint _dragAt; CGFloat _dragLast;  // the item being moved
+  NSIndexPath *_dragFrom, *_dragTo; CGPoint _dragAt; CGFloat _dragLast; BOOL _gapOnly;  // the item being moved
   NSMutableSet<NSIndexPath *> *_ahead; CGPoint _lastAt; BOOL _backward;  // items told to the prefetcher
   NSMutableDictionary<NSNumber *, NSNumber *> *_movesS;
   NSArray<NSNumber *> *_countsBefore; NSArray<UICollectionViewUpdateItem *> *_updates;
@@ -417,6 +417,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
     if (a.simScroller >= 0) a.center = CGPointMake(_dragAt.x + [self simSidewaysOffset:a.simScroller], _dragAt.y);
   } else a = [a copy];
   a.indexPath = item;
+  if (_gapOnly && [item isEqual:_dragFrom]) a.alpha = 0;
   return a;
 }
 - (BOOL)beginInteractiveMovementForItemAtIndexPath:(NSIndexPath *)p {
@@ -469,13 +470,22 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   BOOL moved = keep && ![from isEqual:to];
   if (moved) [_dataSource collectionView:self moveItemAtIndexPath:from toIndexPath:to];
   [self simShiftSizes:to to:from];  // simMove takes them from where they started
-  _dragFrom = _dragTo = nil;
+  _dragFrom = _dragTo = nil; _gapOnly = NO;
   _counts = nil;
   [self simMove:^NSIndexPath *(NSIndexPath *p) { return moved ? Shift(p, from, to) : p; } sections:^NSInteger(NSInteger s) { return s; } animated:YES completion:nil];
 }
+// The others make way, while the item itself is carried by a drag.
+- (BOOL)simGapFrom:(NSIndexPath *)p {
+  if (_dragFrom || !_cells[p]) return NO;
+  _dragAt = [self convertPoint:_cells[p].center fromView:_cells[p].superview];
+  _dragFrom = _dragTo = p; _gapOnly = YES;
+  return YES;
+}
+- (NSIndexPath *)simGapTo:(CGPoint)q { [self updateInteractiveMovementTargetPosition:q]; return _dragTo; }
+- (void)simGapClose { [self simEndMovement:NO]; }
 // Held near an edge, the item scrolls the view.
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
-  if (!_dragFrom) return [super simFrameAtTime:now];
+  if (!_dragFrom || _gapOnly) return [super simFrameAtTime:now];
   CGFloat dt = _dragLast > 0 ? MIN(0.05, now - _dragLast) : 0;
   _dragLast = now;
   UIEdgeInsets i = self.adjustedContentInset;

@@ -56,6 +56,10 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 - (void)simToggle;
 @end
 @interface UICollectionView ()
+/// Makes room for a dragged item that starts at `path`; `simGapTo:` gives where it would land.
+- (BOOL)simGapFrom:(NSIndexPath *)path;
+- (NSIndexPath *)simGapTo:(CGPoint)point;
+- (void)simGapClose;
 - (void)simCell:(UICollectionViewCell *)cell touch:(UITouchPhase)phase;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 - (void)simOpenActionsOf:(UIView *)cell;
