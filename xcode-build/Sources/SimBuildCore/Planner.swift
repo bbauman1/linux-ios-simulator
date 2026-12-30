@@ -649,6 +649,11 @@ public final class Planner {
                    simulatorModules.contains(where: { $0.contains("/CoreText.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CoreText"]
                 }
+                // And the notification center, in apps that forget the import in some files.
+                if texts.contains(where: { $0.contains("UNUserNotificationCenter") && !$0.contains("import UserNotifications") && $0.contains(#/import (UIKit|SwiftUI)/#) }),
+                   simulatorModules.contains(where: { $0.contains("/UserNotifications.swiftmodule") }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UserNotifications"]
+                }
                 // What Linux's XCTest lacks, such as XCTAttachment
                 if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), texts.contains(where: { ImportReport.imports("XCTest", $0) }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "XCTestAdditions"]
