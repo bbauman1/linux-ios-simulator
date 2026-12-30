@@ -775,7 +775,7 @@ class Generator:
             fail = "return nil" if d.failable else 'fatalError("%s returned nil")' % d.selector
             self.line(f"  public {over}convenience init{'?' if d.failable else ''}({', '.join(p.declare() for p in d.params)}) {{ guard _prepare(type(of: self), alloc: {'false' if d.cls else 'true'}, {s}, {{ c, f in {call} }}) else {{ {fail} }}; self.init({a}) }}")
         # Objects that Objective-C makes of an app's class
-        if designated and not getattr(self, "generics", {}).get(name) or name in CODER or name == "UIResponder":
+        if designated and not getattr(self, "generics", {}).get(name) or name in CODER or name == "UIResponder" or not chain and "NSCopying" in self.conforms[name] and not getattr(self, "generics", {}).get(name):
             mine = (designated if name in FORWARD_INHERITED else self.designated[name]) or [empty]
             cases = []
             iso = "@MainActor " if self.is_main(name) else ""

@@ -2382,7 +2382,20 @@ static void anchors_in_front() {
     CHECK(sr_layer_convert_point(l, root, {50, 50}, NAN, &q)); NEAR(q.x, 70, 1e-3); NEAR(q.y, 50, 1e-3);
     sr_release(root);
 }
+// Apps ask for iOS's own fonts by name and expect to get one.
+static void ios_font_names() {
+    auto check = [](const char *name, double weight, bool italic) {
+        SrFont *f = sr_font_create_postscript(name, 12);
+        CHECK(f && sr_font_weight(f) == weight && sr_font_is_italic(f) == italic);
+        if (f) sr_release(f);
+    };
+    check("AvenirNext-Regular", 400, false); check("HelveticaNeue", 400, false); check("HelveticaNeue-CondensedBold", 700, false);
+    check("HelveticaNeue-UltraLightItalic", 100, true); check("AvenirNext-DemiBoldItalic", 600, true); check("Arial-BoldItalicMT", 700, true);
+    check("TimesNewRomanPSMT", 400, false); check("ArialRoundedMTBold", 700, false); check("Menlo-Regular", 400, false);
+    CHECK(!sr_font_create_postscript("HelveticaNeue-Bouncy", 12) && !sr_font_create_postscript("Lobster-Regular", 12) && !sr_font_create_postscript("System", 12));
+}
 int main() {
+    ios_font_names();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
     plus_darker(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
