@@ -1,0 +1,60 @@
+import Dispatch
+import Foundation
+import FoundationAdditions
+
+final class Receiver: NSObject, StreamDelegate, @unchecked Sendable {
+  let lock = NSLock(); var received = [UInt8](), ended = false, events: [String] = []
+  func stream(_ stream: Stream, handle event: Stream.Event) {
+    switch event {
+    case .openCompleted: events.append(stream is InputStream ? "in open" : "out open")
+    case .hasBytesAvailable:
+      var bytes = [UInt8](repeating: 0, count: 100); let n = (stream as! InputStream).read(&bytes, maxLength: 100); if n > 0 { received += bytes[..<n] }
+    case .hasSpaceAvailable: events.append("space")
+    case .endEncountered: events.append("end"); ended = true
+    default: events.append("other")
+    }
+  }
+}
+
+@main struct Main {
+  static func pair(_ size: Int) -> (InputStream, OutputStream) {
+    var input: InputStream?, output: OutputStream?
+    Stream.getBoundStreams(withBufferSize: size, inputStream: &input, outputStream: &output)
+    return (input!, output!)
+  }
+  static func main() {
+    let data = (0..<1_000_000).map { UInt8(truncatingIfNeeded: $0 &* 7 >> 2) }
+    let (input, output) = pair(4096)
+    same(input.streamStatus, .notOpen, "not open"); input.open(); output.open(); same(output.streamStatus, .open, "open"); check(output.hasSpaceAvailable && !input.hasBytesAvailable, "empty")
+    nonisolated(unsafe) let writer = output
+    Thread.detachNewThread {
+      var sent = 0
+      while sent < data.count { let n = data[sent...].withUnsafeBufferPointer { writer.write($0.baseAddress!, maxLength: min($0.count, 10_000)) }; if n <= 0 || n > 4096 { break }; sent += n }
+      writer.close()
+    }
+    var got = [UInt8](), chunk = [UInt8](repeating: 0, count: 3000)
+    while case let n = input.read(&chunk, maxLength: 3000), n > 0 { got += chunk[..<n] }
+    check(got == data, "everything arrived in order"); same(input.streamStatus, .atEnd, "at the end"); same(input.read(&chunk, maxLength: 1), 0, "still at the end")
+
+    let (first, second) = pair(10); first.open(); second.open(); first.close()
+    same(second.write([1, 2], maxLength: 2), -1, "nobody reads"); same(second.streamStatus, .error, "error")
+
+    // Through a run loop, on another thread
+    let done = DispatchSemaphore(value: 0), receiver = Receiver()
+    Thread.detachNewThread {
+      let (input, output) = pair(64)
+      input.delegate = receiver; output.delegate = receiver
+      input.schedule(in: .current, forMode: .default); output.schedule(in: .current, forMode: .default)
+      input.open(); output.open()
+      nonisolated(unsafe) let writer = output
+      Thread.detachNewThread { for i in 0..<50 { let line = Array("line \(i)\n".utf8); var sent = 0; while sent < line.count { sent += writer.write(Array(line[sent...]), maxLength: line.count - sent) } }; writer.close() }
+
+      let limit = Date() + 5; while !receiver.ended, Date() < limit { RunLoop.current.run(mode: .default, before: Date() + 0.05) }
+      done.signal()
+    }
+    done.wait()
+    same(String(decoding: receiver.received, as: UTF8.self), (0..<50).map { "line \($0)\n" }.joined(), "events")
+    check(receiver.events.contains("in open") && receiver.events.contains("out open") && receiver.events.contains("space") && receiver.events.last == "end", "kinds of events: \(receiver.events)")
+    finish("Bound streams")
+  }
+}
