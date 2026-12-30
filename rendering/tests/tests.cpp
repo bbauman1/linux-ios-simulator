@@ -703,6 +703,27 @@ static void glass_layers() {
     CHECK(p.at(200, 170)[2] > 200 && p.at(200, 170)[0] < 40);
     sr_layer_set_color(g, SR_GLASS_TINT, none);
 
+    // Glass in a faded layer still sees the screen: it fades like glass with the opacity itself.
+    {
+        auto faded = [&](double outer, double inner) {
+            SrLayer *r = box(sr_rect(0, 0, 200, 200), {0.1, 0.25, 0.15, 1}), *view = box(sr_rect(0, 0, 200, 200), none, r);
+            SrLayer *piece = glass(sr_rect(40, 70, 120, 60), 30, SR_GLASS_REGULAR, view);
+            box(sr_rect(95, 95, 10, 10), white, view);
+            sr_layer_set_number(view, SR_OPACITY, outer);
+            sr_layer_set_number(piece, SR_OPACITY, inner);
+            Pixels q = render(r, 200, 200, 2);
+            sr_release(r);
+            return q;
+        };
+        Pixels full = faded(1, 1), half = faded(0.5, 1), same = faded(1, 0.5);
+        for (int c = 0; c < 3; c++) {
+            const int page = full.at(4, 4)[c];
+            CHECK(std::abs(half.at(120, 200)[c] - same.at(120, 200)[c]) <= 1);
+            CHECK(std::abs(half.at(120, 200)[c] - (full.at(120, 200)[c] + page) / 2) <= 2);
+            CHECK(half.at(200, 200)[c] < full.at(200, 200)[c] - 20);  // what is on it fades too
+        }
+    }
+
     // Blends for what sits on glass, over plain grey: d is the grey.
     auto on_grey = [&](double d, SrColor c, int mode) {
         SrLayer *r = box(sr_rect(0, 0, 20, 20), {d, d, d, 1}), *top = box(sr_rect(5, 5, 10, 10), c, r);

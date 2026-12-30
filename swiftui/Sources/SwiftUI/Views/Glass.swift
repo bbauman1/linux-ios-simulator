@@ -111,12 +111,16 @@ private struct GlassButtonBody: View {
         case .small, .mini: (10, 5)
         }
         let shape = border.kind == .automatic || isInBar ? .capsule : border.kind == .rounded(nil) ? .roundedRectangle(radius: size == .large || size == .extraLarge ? 12 : 7) : border
-        let tint = isProminent ? Color(environment.prominentTint ?? environment.tintColor) : glass.tint
-        configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil)
-            .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
+        // A disabled prominent button is a little grayer than plain glass. Measured on iOS 27.2.
+        let off = environment.colorScheme == .dark ? Color(white: 0.59, opacity: 0.19) : Color(white: 0.65, opacity: 0.24)
+        let tint = isProminent ? (isEnabled ? Color(environment.prominentTint ?? environment.tintColor) : off) : isEnabled ? glass.tint : nil
+        // With a tint, the label of plain glass has its colour, and lets the light behind through.
+        let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil
+        configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isEnabled: hasTintedLabel)
+            .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
-            .glassEffect((isInBar && glass == .regular ? .bar : glass).tint(isEnabled ? tint : nil), in: shape)
+            .glassEffect((isInBar && glass == .regular ? .bar : glass).tint(tint), in: shape)
             .opacity(configuration.isPressed ? 0.8 : 1)
             .trait { $0.drawsOwnGlass = true }
     }

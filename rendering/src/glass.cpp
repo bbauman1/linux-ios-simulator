@@ -657,7 +657,8 @@ SR_CLONES void frost(const float *w, int stride, uint32_t *out) {
 
 // The colour response. For regular glass, everything that depends on W is worked out at every eighth pixel, as
 //   out[c] = base[c] + a (lift[c] + kaa a) + S[c] (gain[c] + kss S[c])
-// where a is the luminance of S.
+// where a is the luminance of S. The tint comes on top: T[c] = tint_base[c] + tint_gain[c] (0.65 luminance of W + 0.35 a), after
+// the glass below is limited to what a screen can show.
 struct Shade {
     float k[11];
     float plain[5];  // see kPlain
@@ -667,28 +668,32 @@ struct Shade {
     bool clear, frosted, dark;  // clear: reads S only
     float alpha;
 };
-constexpr int kPlanes = 7;  // base, gain and one lift
+constexpr int kPlanes = 8;  // base, gain, one lift, and the luminance for the tint
 SR_CLONES void response(const Shade &f, const float *w, float *out, int n, int stride) {
     const float k0 = f.k[0], ka = f.k[1], kb = f.k[2], kbb = f.k[4], kab = f.k[5], ks = f.k[6], kw = f.k[7], kww = f.k[9], ksw = f.k[10];
-    const float t = f.tint[3], rest = 1 - t;
     for (int i = 0; i < n; i++) out[6 * stride + i] = 0.2126f * w[i] + 0.7152f * w[stride + i] + 0.0722f * w[2 * stride + i];
     for (int c = 0; c < 3; c++) {
         for (int i = 0; i < n; i++) {
             float v = w[c * stride + i], b = out[6 * stride + i];
-            out[c * stride + i] = rest * (k0 + b * (kb + kbb * b) + v * (kw + kww * v)) + t * (f.tint_base[c] + f.tint_gain[c] * 0.65f * b);
-            out[(3 + c) * stride + i] = rest * (ks + ksw * v);
+            out[c * stride + i] = k0 + b * (kb + kbb * b) + v * (kw + kww * v);
+            out[(3 + c) * stride + i] = ks + ksw * v;
         }
     }
-    for (int i = 0; i < n; i++) out[6 * stride + i] = rest * (ka + kab * out[6 * stride + i]);
+    for (int i = 0; i < n; i++) {
+        const float b = out[6 * stride + i];
+        out[6 * stride + i] = ka + kab * b;
+        out[7 * stride + i] = 0.65f * b;
+    }
 }
 // What shade() makes of frosted glass without rim light, at the knots. In between it is as good as straight.
 SR_CLONES void frosted_response(const Shade &f, const float *w, const float *planes, float *out, int n) {
-    const float rest = 1 - f.tint[3], kaa = rest * f.k[3], kss = rest * f.k[8];
+    const float t = f.tint[3], rest = 1 - t, kaa = f.k[3], kss = f.k[8];
     for (int c = 0; c < 3; c++) {
-        const float lift = f.tint[3] * f.tint_gain[c] * 0.35f;
+        const float base = t * f.tint_base[c], gain = t * f.tint_gain[c];
         for (int i = 0; i < n; i++) {
             const float s = w[c * n + i], a = 0.2126f * w[i] + 0.7152f * w[n + i] + 0.0722f * w[2 * n + i];
-            out[c * n + i] = std::min(std::max(planes[c * n + i] + a * (planes[6 * n + i] + lift + kaa * a) + s * (planes[(3 + c) * n + i] + kss * s), 0.f), 1.f);
+            const float plain = std::min(std::max(planes[c * n + i] + a * (planes[6 * n + i] + kaa * a) + s * (planes[(3 + c) * n + i] + kss * s), 0.f), 1.f);
+            out[c * n + i] = std::min(std::max(rest * plain + base + gain * (planes[7 * n + i] + 0.35f * a), 0.f), 1.f);
         }
     }
 }
@@ -713,18 +718,20 @@ SR_CLONES void shade(const Shade &f, const Run &q, bool solid, uint32_t *out) {
         }
     } else {
         alignas(64) float plane[kPlanes][kRun];
-        for (int p = 0; p < kPlanes; p++) {
+        const float t = f.tint[3], rest = 1 - t;
+        for (int p = 0; p < (t > 0 ? kPlanes : 7); p++) {
             const float *k = q.knots + p * q.stride;
             for (int j = 0; j < kRun / kKnot; j++) {
                 const Eight v = k[j] + (k[j + 1] - k[j]) * kRamp;
                 std::memcpy(&plane[p][j * kKnot], &v, sizeof v);
             }
         }
-        const float rest = 1 - f.tint[3], kaa = rest * f.k[3], kss = rest * f.k[8];
+        const float kaa = f.k[3], kss = f.k[8];
         for (int ch = 0; ch < 3; ch++) {
-            const float lift = f.tint[3] * f.tint_gain[ch] * 0.35f;
-            for (int i = 0; i < kRun; i++)
-                c[ch][i] = plane[ch][i] + a[i] * (plane[6][i] + lift + kaa * a[i]) + s[ch][i] * (plane[3 + ch][i] + kss * s[ch][i]);
+            for (int i = 0; i < kRun; i++) c[ch][i] = plane[ch][i] + a[i] * (plane[6][i] + kaa * a[i]) + s[ch][i] * (plane[3 + ch][i] + kss * s[ch][i]);
+            if (t <= 0) continue;
+            const float base = t * f.tint_base[ch], gain = t * f.tint_gain[ch];
+            for (int i = 0; i < kRun; i++) c[ch][i] = rest * std::min(std::max(c[ch][i], 0.f), 1.f) + base + gain * (plane[7][i] + 0.35f * a[i]);
         }
     }
     if (solid) {
@@ -868,12 +875,14 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     f.glare = clear && !keyboard ? 1.1f : 0;
     f.edge[0] = 1.15f, f.edge[1] = 0.45f, f.edge[2] = 1.7f;
     f.alpha = d.alpha;
-    const float tint[4] = {style.tint.fR, style.tint.fG, style.tint.fB, style.tint.fA}, glow[3] = {0.118f, 0.039f, -0.024f};
+    const float tint[4] = {style.tint.fR, style.tint.fG, style.tint.fB, style.tint.fA};
     for (int i = 0; i < 4; i++) f.tint[i] = tint[i];
-    // Tinted glass keeps the tint's hue; the backdrop only moves its brightness.
+    // Tinted glass keeps the tint's hue; the backdrop only moves its brightness. Dark glass mixes in some light gray, light glass
+    // makes the tint a little stronger. Measured with blue, green, yellow, orange and pink. Clear glass has the bare tint over white.
+    const float gray = 0.2126f * tint[0] + 0.7152f * tint[1] + 0.0722f * tint[2];
     for (int i = 0; i < 3; i++) {
-        f.tint_base[i] = style.dark ? tint[i] : tint[i] * 0.808f;
-        f.tint_gain[i] = style.dark ? glow[i] : tint[i] * 0.192f;
+        f.tint_base[i] = clear ? tint[i] * 0.808f : style.dark ? tint[i] : tint[i] * 0.787f + 0.065f * (tint[i] - gray);
+        f.tint_gain[i] = clear ? tint[i] * 0.192f : style.dark ? 0.118f - 0.142f * tint[i] : tint[i] * 0.192f;
     }
     float size = 0;
     for (auto &s : d.shapes) size = std::max(size, std::min(s.rect.width(), s.rect.height()) / style.scale);
