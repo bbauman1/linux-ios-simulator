@@ -46,6 +46,30 @@ struct TurnedPage: View {
     }
 }
 
+/// Glass at opacities of 1, 0.7, 0.4 and 0.1 on a flat dark green, to show how it fades: plain glass, and buttons that are on and off.
+struct FadedPage: View {
+    private static let opacities: [Double] = [1, 0.7, 0.4, 0.1]
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color(red: 0.1, green: 0.25, blue: 0.15)
+            ForEach(0..<4, id: \.self) { row(opacity: Self.opacities[$0], y: 110 + CGFloat($0) * 170) }
+        }
+        .ignoresSafeArea()
+    }
+
+    @ViewBuilder private func row(opacity: Double, y: CGFloat) -> some View {
+        Text("Glass").frame(width: 160, height: 50).glassEffect().opacity(opacity).offset(x: 25, y: y)
+        button("Off", .glassProminent).disabled(true).opacity(opacity).offset(x: 215, y: y)
+        button("Prominent", .glassProminent).opacity(opacity).offset(x: 25, y: y + 75)
+        button("Button", .glass).opacity(opacity).offset(x: 215, y: y + 75)
+    }
+
+    private func button(_ title: String, _ style: some PrimitiveButtonStyle) -> some View {
+        Button {} label: { Text(title).frame(width: 120) }.buttonStyle(style).controlSize(.large)
+    }
+}
+
 /// Tinted glass and controls with another accent than blue: `-accent orange|green|pink|yellow`.
 struct AccentPage: View {
     private static let accents: [String: Color] = ["orange": .orange, "green": .green, "pink": .pink, "yellow": .yellow]

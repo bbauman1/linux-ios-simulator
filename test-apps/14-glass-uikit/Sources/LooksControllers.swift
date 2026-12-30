@@ -75,6 +75,33 @@ final class TurnedController: UIViewController {
     }
 }
 
+/// Glass at opacities of 1, 0.7, 0.4 and 0.1 on a flat dark green, to show how it fades: plain glass, and buttons that are on and off.
+final class FadedController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.1, green: 0.25, blue: 0.15, alpha: 1)
+        for (index, alpha) in [1, 0.7, 0.4, 0.1].enumerated() {
+            let y = 110 + CGFloat(index) * 170
+            func add(_ item: UIView) {
+                item.alpha = alpha
+                view.addSubview(item)
+            }
+            func button(_ title: String, _ configuration: UIButton.Configuration, _ x: CGFloat, _ y: CGFloat) -> UIButton {
+                let button = UIButton(configuration: configuration)
+                button.configuration?.title = title
+                button.frame = CGRect(x: x, y: y, width: 160, height: 50)
+                return button
+            }
+            add(makeGlass("Glass", CGRect(x: 25, y: y, width: 160, height: 50)))
+            let off = button("Off", .prominentGlass(), 215, y)
+            off.isEnabled = false
+            add(off)
+            add(button("Prominent", .prominentGlass(), 25, y + 75))
+            add(button("Button", .glass(), 215, y + 75))
+        }
+    }
+}
+
 /// Tinted glass and controls with another accent than blue: `-accent orange|green|pink|yellow`.
 final class AccentController: UITabBarController {
     private let accents: [String: UIColor] = ["orange": .systemOrange, "green": .systemGreen, "pink": .systemPink, "yellow": .systemYellow]
