@@ -1,6 +1,7 @@
 import Combine
 @_spi(SwiftUI) import MapKit
 import SwiftUI
+import UIKit
 
 // `Map`: MapKit's picture of the ground, and the app's own content as SwiftUI views on it.
 
@@ -188,14 +189,15 @@ public struct MapCameraBounds: Sendable {
 public struct Map<Content: View>: View {
   let position: Binding<MapCameraPosition>?, initial: MapCameraPosition
   let modes: MapInteractionModes, bounds: MapCameraBounds?, marks: [_MapMark]
-  let selected: AnyHashable?, select: ((AnyHashable?) -> Void)?
+  let selected: AnyHashable?, select: ((AnyHashable?) -> Void)?, takesFeatures: Bool
   /// The older kind of map stays inside the safe area.
   var isOld = false
   @StateObject private var model: MapModel
   @Environment(\.mapLook) private var look
+  @Environment(\.mapFeatureIsDisabled) private var isDisabled
 
-  init(position: Binding<MapCameraPosition>?, initial: MapCameraPosition, bounds: MapCameraBounds?, modes: MapInteractionModes, scope: Namespace.ID? = nil, selected: AnyHashable? = nil, select: ((AnyHashable?) -> Void)? = nil, marks: [_MapMark]) {
-    self.position = position; self.initial = initial; self.bounds = bounds; self.modes = modes; self.selected = selected; self.select = select; self.marks = marks
+  init(position: Binding<MapCameraPosition>?, initial: MapCameraPosition, bounds: MapCameraBounds?, modes: MapInteractionModes, scope: Namespace.ID? = nil, selected: AnyHashable? = nil, select: ((AnyHashable?) -> Void)? = nil, takesFeatures: Bool = false, marks: [_MapMark]) {
+    self.position = position; self.initial = initial; self.bounds = bounds; self.modes = modes; self.selected = selected; self.select = select; self.takesFeatures = takesFeatures; self.marks = marks
     _model = StateObject(wrappedValue: MapModel.of(scope))
   }
   public var body: some View {
@@ -204,7 +206,7 @@ public struct Map<Content: View>: View {
       let size = CGSize(width: geometry.size.width + edges.leading + edges.trailing, height: geometry.size.height + edges.top + edges.bottom)
       if geometry.size.width > 0, geometry.size.height > 0 {
         let goal = prepare(size, edges)
-        MapStage(numbers: .init(goal, model.turn), size: size, insets: edges, modes: modes, marks: marks, selected: selected, select: select, model: model)
+        MapStage(numbers: .init(goal, model.turn), size: size, insets: edges, modes: modes, marks: marks, selected: selected, select: select, takesFeatures: takesFeatures, model: model)
           .frame(width: size.width, height: size.height)
           .offset(x: -edges.leading, y: -edges.top)
       }
@@ -234,17 +236,18 @@ struct MapNumbers: VectorArithmetic {
 
 struct MapStage: View, Animatable {
   var numbers: MapNumbers
-  let size: CGSize, insets: EdgeInsets, modes: MapInteractionModes, marks: [_MapMark], selected: AnyHashable?, select: ((AnyHashable?) -> Void)?
+  let size: CGSize, insets: EdgeInsets, modes: MapInteractionModes, marks: [_MapMark], selected: AnyHashable?, select: ((AnyHashable?) -> Void)?, takesFeatures: Bool
   @ObservedObject var model: MapModel
   @State private var start: Projection?
   @State private var pinched: Projection?
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.displayScale) private var pixels
   @Environment(\.mapLook) private var look
+  @Environment(\.mapFeatureIsDisabled) private var isDisabled
   nonisolated var animatableData: MapNumbers { get { numbers } set { numbers = newValue } }
 
-  init(numbers: MapNumbers, size: CGSize, insets: EdgeInsets, modes: MapInteractionModes, marks: [_MapMark], selected: AnyHashable?, select: ((AnyHashable?) -> Void)?, model: MapModel) {
-    self.numbers = numbers; self.size = size; self.insets = insets; self.modes = modes; self.marks = marks; self.selected = selected; self.select = select; self.model = model
+  init(numbers: MapNumbers, size: CGSize, insets: EdgeInsets, modes: MapInteractionModes, marks: [_MapMark], selected: AnyHashable?, select: ((AnyHashable?) -> Void)?, takesFeatures: Bool, model: MapModel) {
+    self.numbers = numbers; self.size = size; self.insets = insets; self.modes = modes; self.marks = marks; self.selected = selected; self.select = select; self.takesFeatures = takesFeatures; self.model = model
   }
 
   var body: some View {
@@ -259,8 +262,12 @@ struct MapStage: View, Animatable {
       }
       .frame(width: size.width, height: size.height)
       .contentShape(Rectangle())
-      .modifier(Selecting(action: select.map { select in { if selected != nil { select(nil) } } }))
-      ForEach(pins) { pin in view(pin).position(projection.point(pin.place)) }
+      .modifier(SelectingFeature(action: select.map { select in { p in
+        let spot = takesFeatures ? model.feed.spot(at: p, in: projection) : nil, feature = spot.map(MapFeature.init).flatMap { isDisabled($0) ? nil : $0 }
+        if feature != nil || selected != nil { select(feature.map { AnyHashable($0) }) }
+      } }))
+      let pins = pins, titled = titled(pins, projection)
+      ForEach(pins) { pin in view(pin, hasTitle: titled.contains(pin.id)).position(projection.point(pin.place)) }
     }
     .frame(width: size.width, height: size.height)
     .overlay(alignment: .bottomLeading) {
@@ -319,7 +326,8 @@ struct MapStage: View, Animatable {
   private struct Pin: Identifiable { let id: AnyHashable, mark: _MapMark, place: CLLocationCoordinate2D, anchor: UnitPoint, content: AnyView }
   private struct Outline: Identifiable { let id: AnyHashable, mark: _MapMark, closed: Bool, path: (Projection) -> Path }
   private var pins: [Pin] {
-    marks.compactMap {
+    let chosen = selected?.base as? MapFeature
+    return (marks + (chosen.map(Self.marks) ?? [])).compactMap {
       switch $0.kind {
       case .view(let place, let anchor, let content): Pin(id: $0.id, mark: $0, place: place, anchor: anchor, content: content)
       case .user(let anchor, let content): model.location.map { [mark = $0] in Pin(id: mark.id, mark: mark, place: $0.coordinate, anchor: anchor, content: content) }
@@ -327,10 +335,39 @@ struct MapStage: View, Animatable {
       }
     }
   }
+  /// The balloon over a place of the map that was tapped.
+  private static func marks(_ feature: MapFeature) -> [_MapMark] {
+    Marker(coordinate: feature.coordinate) { feature.image ?? Image(systemName: "mappin") }._marks.map { var mark = $0; mark.id = AnyHashable(feature); mark.title = feature.title.map { Text(verbatim: $0) }; mark.tag = AnyHashable(feature); mark.tint = feature.backgroundColor ?? .red; return mark }
+  }
   private func shapes(_ level: MKOverlayLevel) -> [Outline] { marks.compactMap { if $0.level == level, case .shape(_, let closed, let path) = $0.kind { Outline(id: $0.id, mark: $0, closed: closed, path: path) } else { nil } } }
 
+  private static var rooms: [String: CGSize] = [:]
+  /// On up to two lines
+  private static func room(_ words: String) -> CGSize {
+    if let known = rooms[words] { return known }
+    let size = NSAttributedString(string: words, attributes: [.font: UIFont.systemFont(ofSize: 11, weight: .semibold)]).boundingRect(with: CGSize(width: 120, height: 30), options: [.usesLineFragmentOrigin], context: nil).size
+    if rooms.count > 5000 { rooms = [:] }
+    rooms[words] = CGSize(width: size.width.rounded(.up), height: min(size.height.rounded(.up), 28))
+    return rooms[words]!
+  }
+  /// The pins whose titles have room. The selected one comes first, then those further down, which stand in front.
+  private func titled(_ pins: [Pin], _ projection: Projection) -> Set<AnyHashable> {
+    let whole = CGRect(origin: .zero, size: size).insetBy(dx: -60, dy: -60)
+    let seen = pins.map { ($0, projection.point($0.place)) }.filter { whole.contains($0.1) }
+    let balloons = seen.map { pin, p in pin.anchor == .bottom ? CGRect(x: p.x - 12, y: p.y - 32, width: 24, height: 28) : CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8) }
+    var taken: [CGRect] = [], result: Set<AnyHashable> = []
+    func isChosen(_ pin: Pin) -> Bool { pin.mark.tag != nil && pin.mark.tag == selected }
+    for i in seen.indices.sorted(by: { isChosen(seen[$0].0) != isChosen(seen[$1].0) ? isChosen(seen[$0].0) : seen[$0].1.y > seen[$1].1.y }) {
+      let (pin, p) = seen[i]
+      guard pin.mark.title != nil, !pin.mark.hidesTitle else { continue }
+      let room = Self.room(pin.mark.words), box = CGRect(x: p.x - room.width / 2, y: p.y + 2, width: room.width, height: room.height)
+      guard isChosen(pin) || !taken.contains(where: { $0.intersects(box) }) && !balloons.indices.contains(where: { $0 != i && balloons[$0].intersects(box) }) else { continue }
+      taken.append(box); result.insert(pin.id)
+    }
+    return result
+  }
   /// The content hangs on a point without a size, so that its anchor lies on the place whatever its size is.
-  private func view(_ pin: Pin) -> some View {
+  private func view(_ pin: Pin, hasTitle: Bool) -> some View {
     let anchor = Alignment(horizontal: pin.anchor.x < 0.25 ? .leading : pin.anchor.x > 0.75 ? .trailing : .center,
                            vertical: pin.anchor.y < 0.25 ? .top : pin.anchor.y > 0.75 ? .bottom : .center)
     let tag = pin.mark.tag, halo = isDark ? Color.black.opacity(0.7) : Color.white
@@ -339,15 +376,19 @@ struct MapStage: View, Animatable {
         .environment(\.markColor, pin.mark.tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(Color.red))
         .environment(\.markIsSelected, tag != nil && tag == selected)
         .overlay(alignment: .bottom) {
-          if let title = pin.mark.title, !pin.mark.hidesTitle {
+          if let title = pin.mark.title, hasTitle {
             title.font(.system(size: 11, weight: .semibold)).foregroundStyle(isDark ? Color.white : Color.black).shadow(color: halo, radius: 1).shadow(color: halo, radius: 1)
-              .multilineTextAlignment(.center).fixedSize().frame(height: 0, alignment: .top).offset(y: 2).allowsHitTesting(false)
+              .multilineTextAlignment(.center).lineLimit(2).frame(width: pin.mark.words.isEmpty ? nil : Self.room(pin.mark.words).width + 2).fixedSize().frame(height: 0, alignment: .top).offset(y: 2).allowsHitTesting(false)
           }
         }
         .fixedSize()
         .modifier(Selecting(action: tag == nil ? nil : select.map { select in { select(tag) } }))
     }
   }
+}
+private struct SelectingFeature: ViewModifier {
+  let action: ((CGPoint) -> Void)?
+  func body(content: Content) -> some View { if let action { content.contentShape(Rectangle()).onTapGesture(coordinateSpace: .local) { action($0) } } else { content } }
 }
 private struct Selecting: ViewModifier {
   let action: (() -> Void)?
@@ -364,8 +405,8 @@ extension Map where Content == EmptyView {
   }
   public init<V: Hashable, C: MapContent>(initialPosition: MapCameraPosition = .automatic, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, selection: Binding<V?>,
                                           scope: Namespace.ID? = nil, @MapContentBuilder content: () -> C) {
-    self.init(position: nil, initial: initialPosition, bounds: bounds, modes: interactionModes, scope: scope, selected: selection.wrappedValue.map { AnyHashable($0) },
-              select: { selection.wrappedValue = $0?.base as? V }, marks: content()._marks)
+    self.init(position: nil, initial: initialPosition, bounds: bounds, modes: interactionModes, scope: scope, selected: selection.wrappedValue.map(_key),
+              select: { selection.wrappedValue = $0.flatMap(_value) }, takesFeatures: V.self == MapFeature.self || V.self is any _FeatureSelecting.Type, marks: content()._marks)
   }
   public init(position: Binding<MapCameraPosition>, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, scope: Namespace.ID? = nil) {
     self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, scope: scope, marks: [])
@@ -376,8 +417,8 @@ extension Map where Content == EmptyView {
   }
   public init<V: Hashable, C: MapContent>(position: Binding<MapCameraPosition>, bounds: MapCameraBounds? = nil, interactionModes: MapInteractionModes = .all, selection: Binding<V?>,
                                           scope: Namespace.ID? = nil, @MapContentBuilder content: () -> C) {
-    self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, scope: scope, selected: selection.wrappedValue.map { AnyHashable($0) },
-              select: { selection.wrappedValue = $0?.base as? V }, marks: content()._marks)
+    self.init(position: position, initial: .automatic, bounds: bounds, modes: interactionModes, scope: scope, selected: selection.wrappedValue.map(_key),
+              select: { selection.wrappedValue = $0.flatMap(_value) }, takesFeatures: V.self == MapFeature.self || V.self is any _FeatureSelecting.Type, marks: content()._marks)
   }
 }
 

@@ -161,7 +161,7 @@ function showState(next) {
   $("device").style.setProperty("--corner", device.cornerRadius);
   $("stopped").hidden = status !== "exited";
   $("stop-reason").textContent = exit ? `It ${exit}. See the output for details.` : "";
-  for (const id of ["inspect", "appearance", "simulate", "screenshot"]) $(id).disabled = status !== "running";
+  for (const id of ["inspect", "appearance", "rotate", "simulate", "screenshot"]) $(id).disabled = status !== "running";
   if (status === "running") refreshTreeSoon();
   else showTree(null);
 }
@@ -402,6 +402,7 @@ $("inspect").addEventListener("click", () => {
   if (!inspecting) select(null);
 });
 $("appearance").addEventListener("click", () => attempt("set_appearance", { style: state.dark ? "light" : "dark" }));
+$("rotate").addEventListener("click", () => attempt("rotate", { orientation: state.device.width > state.device.height ? "portrait" : "landscape" }));
 $("simulate").addEventListener("click", () => {
   const panel = $("simulate-panel");
   panel.hidden = !panel.hidden;
