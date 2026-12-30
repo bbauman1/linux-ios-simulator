@@ -126,7 +126,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), one = place.appendingPathComponent("a"), two = place.appendingPathComponent("b"); var isStale = true
     try! FileManager.default.createDirectory(at: place, withIntermediateDirectories: true); try! Data([1]).write(to: one); let bookmark = try! one.bookmarkData()
     check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == one.path && !isStale, "a bookmark"); try! FileManager.default.moveItem(at: one, to: two)
-    check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == two.path && isStale, "after a new name"); try! FileManager.default.removeItem(at: place)
+    check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == two.path && isStale, "after a new name")
+    func found() -> String? { try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path }
+    try! Data([2]).write(to: one); same(found(), two.path, "another file has the old name"); check(isStale, "and the bookmark is stale")
+    let handle = FileHandle(forWritingAtPath: two.path)!; handle.write(Data([3, 4])); try! handle.close(); same(found(), two.path, "after writing to it")
+    try! FileManager.default.removeItem(at: two); try! Data([5]).write(to: place.appendingPathComponent("c")); same(found(), one.path, "replaced by a new file"); check(isStale, "which is stale too")
+    try! FileManager.default.removeItem(at: place)
     check((try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)) == nil, "a file that is gone")
     let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.a")!
     check(FileManager.default.fileExists(atPath: group.path) && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "../x") == nil, "shared folder")
