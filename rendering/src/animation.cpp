@@ -128,7 +128,7 @@ bool is_transform(int p) { return p == SR_TRANSFORM || p == SR_SUBLAYER_TRANSFOR
 bool is_discrete(int p) {
     switch (p) {
         case SR_HIDDEN: case SR_MASKS_TO_BOUNDS: case SR_DOUBLE_SIDED: case SR_CORNER_MASK: case SR_CORNER_CURVE:
-        case SR_CONTENTS_GRAVITY: case SR_CONTENTS_FILTER: case SR_BLEND_MODE: case SR_GRADIENT_TYPE:
+        case SR_CONTENTS_GRAVITY: case SR_CONTENTS_FILTER: case SR_BLEND_MODE: case SR_BACKGROUND_BLEND_MODE: case SR_GRADIENT_TYPE:
         case SR_FILL_EVEN_ODD: case SR_LINE_CAP: case SR_LINE_JOIN: return true;
     }
     return false;
@@ -213,6 +213,9 @@ Presentation::Presentation(const SrLayer *l, double time) : layer(l), path(l->pa
             continue;
         }
         if (v.empty()) continue;
+        const bool sublayers = k >= SR_KEY_SUBLAYERS_ROTATION_X && k <= SR_KEY_SUBLAYERS_TRANSLATION_Y;
+        const int whole = sublayers ? SR_SUBLAYER_TRANSFORM : SR_TRANSFORM;
+        if (sublayers) k -= SR_KEY_SUBLAYERS_ROTATION_X - SR_KEY_ROTATION_X;
         auto part = [&](int prop, int at) {
             Values b = get(prop);
             for (size_t i = 0; i < v.size() && at + i < b.size(); i++) b[at + i] = a->additive ? b[at + i] + v[i] : v[i];
@@ -223,10 +226,10 @@ Presentation::Presentation(const SrLayer *l, double time) : layer(l), path(l->pa
             case SR_KEY_POSITION_Y: part(SR_POSITION, 1); continue;
             case SR_KEY_BOUNDS_ORIGIN: part(SR_BOUNDS, 0); continue;
             case SR_KEY_BOUNDS_SIZE: part(SR_BOUNDS, 2); continue;
-            case SR_KEY_TRANSLATION_X: part(SR_TRANSFORM, 12); continue;
-            case SR_KEY_TRANSLATION_Y: part(SR_TRANSFORM, 13); continue;
+            case SR_KEY_TRANSLATION_X: part(whole, 12); continue;
+            case SR_KEY_TRANSLATION_Y: part(whole, 13); continue;
         }
-        M16 m = m16(get(SR_TRANSFORM));
+        M16 m = m16(get(whole));
         double x = v[0];
         if (k == SR_KEY_SCALE || k == SR_KEY_SCALE_X || k == SR_KEY_SCALE_Y) {
             // Replace the scale of the axis, keeping its direction.
@@ -238,25 +241,27 @@ Presentation::Presentation(const SrLayer *l, double time) : layer(l), path(l->pa
                 else r[row] = to;
             }
         } else {
-            double c = std::cos(x), s = std::sin(x);
+            // Replaces the turn around that axis rather than adding to it.
+            if (!a->additive) x -= sr_transform_angle(m.data(), k == SR_KEY_ROTATION_X ? 0 : k == SR_KEY_ROTATION_Y ? 1 : 2);
+            const double c = std::cos(x), s = std::sin(x);
             M16 r = identity();
             if (k == SR_KEY_ROTATION_X) { r[5] = c; r[6] = s; r[9] = -s; r[10] = c; }
             else if (k == SR_KEY_ROTATION_Y) { r[0] = c; r[2] = -s; r[8] = s; r[10] = c; }
-            else {
-                // Replace the turn in the plane rather than adding to it.
-                if (!a->additive) {
-                    double t = -std::atan2(m[1], m[0]);
-                    c = std::cos(x + t); s = std::sin(x + t);
-                }
-                r[0] = c; r[1] = s; r[4] = -s; r[5] = c;
-            }
+            else { r[0] = c; r[1] = s; r[4] = -s; r[5] = c; }
             m = mul(r, m);
         }
-        changed[SR_TRANSFORM] = Values(m.begin(), m.end());
+        changed[whole] = Values(m.begin(), m.end());
     }
 }
 
 // -------------------------------------------------------------------- API
+double sr_transform_angle(const double *m, int axis) {
+    if (axis == 2) return std::atan2(m[1], m[0]);
+    // Half a turn around y turns x and z over.
+    const bool over = m[0] < 0 && m[10] < 0;
+    if (axis == 0) return over ? std::atan2(-m[6], -m[10]) : std::atan2(m[6], m[10]);
+    return std::atan2(-m[2], over ? -std::hypot(m[0], m[1]) : std::hypot(m[0], m[1]));
+}
 SrAnimation *sr_animation_create(SrLayerProperty p, double duration) {
     auto *a = new SrAnimation;
     a->property = p;

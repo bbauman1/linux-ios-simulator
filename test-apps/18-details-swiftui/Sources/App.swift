@@ -48,6 +48,9 @@ import SwiftUI
             case "ignoring": IgnoringPage()
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
             case "underlines": UnderlinesPage()
+            case "tilted": TiltedPage()
+            case "phases": PhasesPage()
+            case "spaces": SpacesPage()
             case "bar-places": BarPlacesPage()
             case "spinners": SpinnersPage()
             case "field-rows": FieldRowsPage()
@@ -927,6 +930,40 @@ struct UnderlinesPage: View {
         }
     }
 }
+/// Lists when an app learns that it comes to the front.
+struct PhasesPage: View {
+    @MainActor final class Log { var lines: [String] = [] }
+    @Environment(\.scenePhase) private var phase
+    @State private var log = Log()
+    @State private var shown: [String] = []
+    private func note(_ text: String) { log.lines.append("\(log.lines.count + 1). \(text)") }
+    private func body(_ phase: ScenePhase) -> some View {
+        if log.lines.isEmpty { note("first body, \(phase)") }
+        return VStack(alignment: .leading, spacing: 8) { ForEach(shown, id: \.self) { Text($0) } }
+    }
+    var body: some View {
+        body(phase)
+            .onAppear { note("appears, \(phase)") }
+            .task { note("task, \(phase)"); try? await Task.sleep(for: .milliseconds(300)); shown = log.lines }
+            .onChange(of: phase, initial: true) { old, new in note("phase \(old) to \(new)") }
+    }
+}
+/// How wide spaces are at the start and end of texts, and in texts of nothing else.
+struct SpacesPage: View {
+    private let texts: [(String, String)] = [("none", ""), ("one", " "), ("two", "  "), ("after", "a "), ("before", " a"), ("both", " a "), ("many after", "a    "), ("line", "\n"), ("space, line", " \n"), ("line after", "a\n"), ("no-break", "\u{a0}"), ("tab", "\t")]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(texts, id: \.0) { name, text in
+                HStack(spacing: 12) {
+                    Text(name).font(.caption).frame(width: 80, alignment: .leading)
+                    HStack(spacing: 0) { Color.red.frame(width: 4, height: 10).accessibilityElement().accessibilityLabel("\(name) start"); Text(text).border(.blue); Color.red.frame(width: 4, height: 10).accessibilityElement().accessibilityLabel("\(name) end") }
+                }
+            }
+            // As apps do that move each letter by itself.
+            HStack(spacing: 0) { ForEach(Array("Is it so".enumerated()), id: \.offset) { Text(String($0.element)) } }
+        }
+    }
+}
 /// Where a sheet's bar puts a destructive button, and how far symbols are from each other.
 struct BarPlacesPage: View {
     var body: some View {
@@ -1043,6 +1080,31 @@ struct OffersPage: View {
         case "lazy": ScrollView { LazyVStack(spacing: 6) { rows; more } }
         case "list": List { rows; more }.listStyle(.plain)
         default: ScrollView { VStack(spacing: 6) { rows; more } }
+        }
+    }
+}
+
+/// Turns about each axis, past the edge of the frame, and an image that doesn't exist.
+struct TiltedPage: View {
+    private var box: some View {
+        ZStack {
+            Circle().stroke(.orange, lineWidth: 4).frame(width: 60, height: 60)
+            Text("AB")
+            Circle().fill(.blue).frame(width: 12, height: 12).offset(x: 40)
+        }
+    }
+    var body: some View {
+        VStack(spacing: 14) {
+            box
+            ForEach([20, 60, 120, 180, 300], id: \.self) { degrees in
+                HStack(spacing: 50) {
+                    box.rotation3DEffect(.degrees(degrees), axis: (x: 1, y: 0, z: 0))
+                    box.rotation3DEffect(.degrees(degrees), axis: (x: 0, y: 1, z: 0))
+                    box.rotation3DEffect(.degrees(degrees), axis: (x: 1, y: 1, z: 0), perspective: 0.5)
+                }
+            }
+            HStack(spacing: 0) { Text("no"); Image("nothing-here").border(.red); Text("image") }
+            Image("nothing-here").resizable().frame(width: 60, height: 30).border(.red)
         }
     }
 }

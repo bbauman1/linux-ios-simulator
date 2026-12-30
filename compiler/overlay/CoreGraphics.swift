@@ -358,3 +358,7 @@ extension _CGColorSpaceMaking where Self: CGColorSpace {
     self = unsafeDowncast(made, to: Self.self)
   }
 }
+
+@_silgen_name("sr_thread_yields") private func threadYields(_ yields: Bool)
+/// Draws in the background of a thread that draws frames: the frames get most cores. Other frameworks of ours use it.
+public func _simYielding<T>(_ draw: () -> T) -> T { threadYields(true); defer { threadYields(false) }; return draw() }

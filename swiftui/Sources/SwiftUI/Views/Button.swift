@@ -48,8 +48,11 @@ struct PressableButton<S: ButtonStyle>: View {
     let style: S, configuration: PrimitiveButtonStyleConfiguration
     @State private var isPressed = false
     @Environment(\.showsMenu) private var showsMenu
+    @Environment(\.isInBar) private var isInBar
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
-        PressStyleBody(box: StyleBox(style: style), configuration: .init(role: configuration.role, label: configuration.label, isPressed: isPressed || showsMenu))
+        // In the bars of iOS 18, destructive buttons aren't red.
+        PressStyleBody(box: StyleBox(style: style), configuration: .init(role: isInBar && !usesGlass && S.self == BorderlessLook.self ? nil : configuration.role, label: configuration.label, isPressed: isPressed || showsMenu))
             .environment(\.isInButton, true)
             .buttonBehavior(configuration.action) { isPressed = $0 }
     }
@@ -101,7 +104,7 @@ private struct BorderlessLook: ButtonStyle {
         configuration.label
             // Unlike a plain button's, its label also takes touches between its parts, unless the app gave it a shape.
             .effect { if !$0.hasOwnShape { $0.contentShape = Path($0.bounds) } }
-            .buttonForeground(own, isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle()))
+            .buttonForeground(own, isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle()))
             .opacity(configuration.isPressed ? 0.2 : 1)
     }
 }
@@ -158,7 +161,7 @@ struct FilledButtonBody: View {
         let padding: (h: CGFloat, v: CGFloat, radius: CGFloat) = size == .large || size == .extraLarge ? (20, 15, 12) : size == .regular ? (12, 7, 7) : (10, 5, 14)
         // Next to glass, buttons are capsules.
         let shape = border.kind == .automatic || border.kind == .rounded(nil) ? (usesGlass && border.kind == .automatic ? .capsule : .roundedRectangle(radius: padding.radius)) : border
-        let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())
+        let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())
         let label = own ?? (isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(DisabledLabelStyle()))
         let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? tint : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
         configuration.label
