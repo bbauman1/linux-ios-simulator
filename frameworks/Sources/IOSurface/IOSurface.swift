@@ -97,16 +97,17 @@ open class IOSurface: NSObject, @unchecked Sendable {
     let least = (w.width + w.elementWidth - 1) / w.elementWidth * w.bytesPerElement; w.bytesPerRow = number(p, "BytesPerRow") ?? aligned(least)
     guard w.bytesPerRow >= least else { return nil }
     var size = w.offset + w.bytesPerRow * ((w.height + w.elementHeight - 1) / w.elementHeight), list: [Plane] = []
-    if let info = p["IOSurfacePlaneInfo"] as? [[String: Any]] {
-      var next = 0
+    if let info = p["IOSurfacePlaneInfo"] as? [[String: Any]] ?? (p["IOSurfacePlaneInfo"] as? [[IOSurfacePropertyKey: Any]])?.map({ Dictionary(uniqueKeysWithValues: $0.map { ($0.key.rawValue, $0.value) }) }) {
+      var next = 0, most = 0
       for one in info {
         var q = Plane(); q.width = number(one, "PlaneWidth") ?? 0; q.height = number(one, "PlaneHeight") ?? 0; q.bytesPerElement = number(one, "PlaneBytesPerElement") ?? 1
         q.elementWidth = max(1, number(one, "PlaneElementWidth") ?? 1); q.elementHeight = max(1, number(one, "PlaneElementHeight") ?? 1)
         let least = (q.width + q.elementWidth - 1) / q.elementWidth * q.bytesPerElement; q.bytesPerRow = number(one, "PlaneBytesPerRow") ?? aligned(least); q.offset = number(one, "PlaneOffset") ?? next
         guard q.width >= 0, q.height >= 0, q.offset >= 0, q.bytesPerRow >= least else { return nil }
-        next = q.offset + aligned(number(one, "PlaneSize") ?? q.bytesPerRow * ((q.height + q.elementHeight - 1) / q.elementHeight)); list.append(q)
+        let needs = q.bytesPerRow * ((q.height + q.elementHeight - 1) / q.elementHeight), given = number(one, "PlaneSize") ?? needs; guard given >= needs else { return nil }
+        next = q.offset + aligned(given); most = max(most, next); list.append(q)
       }
-      size = list.isEmpty ? size : next
+      size = list.isEmpty ? size : most
     }
     if let wanted = number(p, "AllocSize") { guard wanted >= size else { return nil }; size = wanted }
     guard size > 0 else { return nil }
