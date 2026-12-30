@@ -73,6 +73,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
 mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"
 (swift_module simd Sources/simd:"$objects/simd" -swift-version 6; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
+for name in AppTrackingTransparency AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
 for name in WidgetKit Symbols Accelerate _Testing_UIKit _Testing_CoreImage CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
@@ -105,6 +106,7 @@ for job in $(jobs -p); do wait "$job"; done
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &
+swift_module ActivityKit Sources/ActivityKit -swift-version 5 &
 swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swift-version 5 &
 for job in $(jobs -p); do wait "$job"; done
 swift_module AppIntents Sources/AppIntents -swift-version 5
