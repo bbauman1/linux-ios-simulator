@@ -76,6 +76,13 @@
    "sha": "4753c629fd5186e683b766fa342190eac8448d9f",
    "title": "Banner pictures and actions, selection ends, and a status bar that fades",
    "since": 1798621093.4090977
+  },
+  {
+   "pr": 332,
+   "branch": "metal/networks",
+   "sha": "7e350a78381c1c67c447325c8d2fe67a4e783731",
+   "title": "Neural network layers in Metal Performance Shaders",
+   "since": 1798621227.9142697
   }
  ],
  "refused": {},
