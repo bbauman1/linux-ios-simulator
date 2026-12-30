@@ -74,12 +74,14 @@ enum { NSDataReadingMappedIfSafe = 1, NSDataReadingUncached = 2, NSDataReadingMa
 + (nonnull NSTextCheckingResult *)linkCheckingResultWithRange:(NSRange)range URL:(nonnull NSURL *)url;
 + (nonnull NSTextCheckingResult *)phoneNumberCheckingResultWithRange:(NSRange)range phoneNumber:(nonnull NSString *)number;
 @end
+#ifndef __swift__  // Swift's Foundation has a detector of its own
 /// Finds web addresses and phone numbers by their form. Dates, places and flights are never found.
 @interface NSDataDetector : NSRegularExpression
 + (nullable NSDataDetector *)dataDetectorWithTypes:(NSTextCheckingTypes)types error:(NSError *_Nullable *_Nullable)error;
 - (nullable instancetype)initWithTypes:(NSTextCheckingTypes)types error:(NSError *_Nullable *_Nullable)error;
 @property(readonly) NSTextCheckingTypes checkingTypes;
 @end
+#endif
 enum { NSURLBookmarkCreationMinimalBookmark = 1 << 9, NSURLBookmarkCreationSuitableForBookmarkFile = 1 << 10 };
 /// Apps aren't kept in a sandbox here: every file is open to them, and a bookmark is the file's address.
 @interface NSURL (SIMFoundation)

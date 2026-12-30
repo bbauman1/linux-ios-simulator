@@ -119,7 +119,7 @@ import Foundation
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: RootContent(view)).observePreference(StatusBarKey.self) { [unowned self] in statusBar = $0 }, environment)
+        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in statusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }
@@ -324,6 +324,8 @@ import Foundation
             interaction.onPress?(false)
             interaction.onTap?()
             if interaction.isSwipeButton { openRow = nil }
+            editing.isCopiedNew = false
+            editing.endCopy()
             update()
             return true
         }
@@ -364,6 +366,40 @@ import Foundation
             }
             update()
         }
+        return true
+    }
+    /// Presses a key of a hardware keyboard: "return", "delete", "tab", "escape", "space", "up", "down", "left", "right" or a
+    /// character, with "command+", "shift+", "option+" or "control+" before it. The focused view comes first,
+    /// then `keyboardShortcut`, and then what the key does in a text field.
+    @discardableResult public func pressKey(_ name: String) -> Bool {
+        guard let press = KeyPress(name) else { return false }
+        if perform(press, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); return true }
+        let isPlain = press.modifiers.isSubset(of: .shift)
+        // Plain keys belong to the text field, except those that it has no use for.
+        if !isPlain || editing.input == nil || [.escape, .tab].contains(press.key), performShortcut(press) { return true }
+        guard isPlain, editing.input != nil else { return false }
+        switch press.key {
+        case .leftArrow: return moveCaret(by: -1)
+        case .rightArrow: return moveCaret(by: 1)
+        case .return: return type("\n")
+        case .delete: return type("\u{8}")
+        case .escape, .tab, .upArrow, .downArrow, .deleteForward: return false
+        default: return type(press.characters, capitalizes: false)
+        }
+    }
+    private func performShortcut(_ press: KeyPress) -> Bool {
+        let wanted = KeyboardShortcut(press.key, modifiers: press.modifiers)
+        func tap(in node: RenderNode) -> Interaction? {
+            if let own = node.interaction, own.onTap != nil { return own }
+            return node.children.lazy.compactMap(tap).first
+        }
+        // What lies on top comes last. Hidden buttons count, because apps use them for this.
+        func find(in node: RenderNode) -> Interaction? {
+            node.children.reversed().lazy.compactMap(find).first ?? (node.shortcut == wanted ? tap(in: node) : nil)
+        }
+        guard let found = find(in: update()), found.isEnabled else { return false }
+        found.onTap?()
+        update()
         return true
     }
     /// The focused text field's text up to the cursor, for a keyboard outside this host.

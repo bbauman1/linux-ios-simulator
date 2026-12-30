@@ -565,6 +565,9 @@ extension Animator {
             for i in mesh.colors.indices { self.code(&mesh.colors[i]) }
             self.code(&mesh.background)
             paint = .mesh(mesh)
+        case .image(let i, let part, var scale, var o):
+            mark(8); self.code(&scale); self.code(&o)
+            paint = .image(i, part: part, scale: scale, opacity: min(max(o, 0), 1))
         case .shader(let s, var o): mark(6); self.code(&o); paint = .shader(s, opacity: min(max(o, 0), 1))
         }
     }

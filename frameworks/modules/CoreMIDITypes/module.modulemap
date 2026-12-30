@@ -1,0 +1,4 @@
+module CoreMIDITypes [system] [extern_c] {
+  header "CoreMIDITypes.h"
+  export *
+}

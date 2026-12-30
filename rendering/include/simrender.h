@@ -172,7 +172,10 @@ typedef enum {  // same numbering as CGBlendMode
     // "destOut"). SR_BLEND_DESTINATION_OUT cuts everything up to the next group, or the whole screen.
     SR_BLEND_CUT_SIBLINGS = 111
 } SrBlendMode;
-typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
+// How pictures are scaled. LINEAR and HIGH look at all pixels when they make a picture smaller. BILINEAR is what iOS does with a
+// layer's contents and with SwiftUI's images: it looks at the four nearest pixels at any size, which is sharper. For layers,
+// LINEAR means that too, and HIGH is the trilinear filter.
+typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2, SR_FILTER_BILINEAR = 3 } SrImageFilter;
 typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
 enum { SR_GRADIENT_DRAW_BEFORE = 1, SR_GRADIENT_DRAW_AFTER = 2 };  // = CGGradientDrawingOptions
 enum { SR_DRAW_FILL = 1, SR_DRAW_EVEN_ODD = 2, SR_DRAW_STROKE = 4 };
@@ -307,7 +310,10 @@ SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd,
 typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                SR_GLASS_FROSTED = 3, /* alerts: like regular glass, but nothing behind it stays sharp */
                SR_GLASS_LENS = 4     /* the lifted lens while a tab is dragged: bends its surroundings into the rim, with colour fringes */,
-               SR_GLASS_KEYBOARD = 5 /* behind the keys of the on-screen keyboard: frosted and nearly gray */ } SrGlass;
+               SR_GLASS_KEYBOARD = 5 /* behind the keys of the on-screen keyboard: frosted and nearly gray */,
+               // Draws nothing. Give it the lens's shape and put it right below what lies in the lens, such as the tinted tabs:
+               // the lens then stretches those to its rim, and shows its surroundings in the rim as before.
+               SR_GLASS_LENS_BELOW = 6 } SrGlass;
 typedef struct {
     SrRect rect;
     double corner_radius;

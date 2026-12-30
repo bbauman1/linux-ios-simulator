@@ -17,6 +17,8 @@ import Foundation
     case glass(GlassDrawing)
 }
 @_spi(Host) public struct ImageDrawing: Hashable, Sendable {
+    /// For accessibility, instead of the picture's name
+    var label: String?
     /// Draws the image's alpha in this paint.
     public var tint: Paint?
     /// Top, leading, bottom and trailing parts that keep their size, in points.
@@ -28,6 +30,8 @@ import Foundation
     public var fillsFrame = false
     /// The colors of a symbol's layers, front first. Empty for all of it in `tint`.
     public var layers: [Paint] = []
+    /// The sign on a badge is white. Otherwise what is behind shows through it.
+    public var hasWhiteSign = false
 }
 /// A symbol by name, in the font and scale around it.
 @_spi(Host) public struct SymbolRequest: Hashable, Sendable {
@@ -92,6 +96,8 @@ import Foundation
     public var opacity = 1.0
     /// In the node's own coordinates.
     public var clip: Path?
+    /// The clip only cuts the drawing. What it hides shows elsewhere, so touches still count there.
+    var clipLetsTouchesIn = false
     /// From `matchedGeometryEffect`.
     public var match: MatchKey?
     public var clipsEvenOdd = false
@@ -123,6 +129,10 @@ import Foundation
     /// Nothing inside takes touches outside of this.
     var touchArea: CGRect?
     public var interaction: Interaction?
+    /// Isn't drawn, and still has accessibility elements.
+    var standsForAnother = false
+    /// A key that taps the first button inside.
+    var shortcut: KeyboardShortcut?
     public var accessibility: AccessibilityProperties?
     /// Animation to use for changes of this node and under it, from `.animation(_:value:)`.
     public var animation = AnimationScope.inherited
@@ -168,6 +178,8 @@ import Foundation
         }
     }
     public var onPress: ((Bool) -> Void)?
+    /// Whether a finger that came down here is still on the screen. It only watches, whoever else takes the touch. Scrolling ends it.
+    var onTouch: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5
     /// Set where a drag may only follow the long press. Runs when the finger lifts without one.
@@ -231,6 +243,8 @@ import Foundation
     public var role: String?
     public var label: String?, value: String?, hint: String?, identifier: String?
     public var isHidden = false
+    /// Elements with these roles become plain texts.
+    var removedRoles: Set<String> = []
     public var isDisabled = false
     /// List rows: a single button or text inside is reported with the row's frame.
     var givesFrameToContent = false
@@ -266,15 +280,15 @@ extension RenderNode {
             AccessibilityElement(role: role, label: label, identifier: nil, value: value, frame: [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) })
         }
         let properties = accessibility
-        if properties?.isHidden == true || opacity <= 0 { return [] }
+        if properties?.isHidden == true || (opacity <= 0 && !standsForAnother) { return [] }
         var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
         case .image(.system(let symbol), let drawing):
-            var image = element("image", label: BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
+            var image = element("image", label: drawing.label ?? BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
             if let part = drawing.outline { image.frame = [image.frame[0] + image.frame[2] * part.minX, image.frame[1] + image.frame[3] * part.minY, image.frame[2] * part.width, image.frame[3] * part.height] }
-            result.insert(image, at: 0)
-        case .image(.named(let name), _): result.insert(element("image", label: BundledName.split(name).name), at: 0)
+            if drawing.label != "" { result.insert(image, at: 0) }
+        case .image(.named(let name), let drawing): if drawing.label != "" { result.insert(element("image", label: drawing.label ?? BundledName.split(name).name), at: 0) }
         case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)
         case .group, .shape, .glass, .image(.pixels, _): break
         }
@@ -319,6 +333,7 @@ extension RenderNode {
             result = [container]
         }
         for index in result.indices {
+            if properties.removedRoles.contains(result[index].role) { result[index].role = "staticText" }
             if properties.element == .inherit, let role = properties.role { result[index].role = role }
             if let label = properties.label { result[index].label = label }
             if let value = properties.value { result[index].value = value }
@@ -387,7 +402,7 @@ extension RenderNode {
     @MainActor public func hitTest(_ point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)]? {
         guard allowsHitTesting, opacity > 0 else { return nil }
         let local = untransformed(point) - frame.origin
-        if let clip, !clip.contains(local) { return nil }
+        if let clip, !clipLetsTouchesIn, !clip.contains(local) { return nil }
         if let touchArea, !touchArea.contains(local) { return nil }
         func mine() -> [(interaction: Interaction, unit: CGPoint)] {
             interaction.map { [($0, CGPoint(x: frame.width > 0 ? local.x / frame.width : 0, y: frame.height > 0 ? local.y / frame.height : 0))] } ?? []

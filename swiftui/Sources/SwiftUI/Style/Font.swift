@@ -36,6 +36,8 @@ public struct Font: Hashable, Sendable {
     var weight: Weight?
     var isItalic = false
     var monospacedDigits = false
+    var capitals: SmallCaps?
+    enum SmallCaps: Hashable, Sendable { case all, lowercase, uppercase }
 
     public static func system(size: CGFloat, weight: Weight? = nil, design: Design? = nil) -> Font { Font(base: .system(size), design: design ?? .default, weight: weight) }
     public static func system(_ style: TextStyle, design: Design? = nil, weight: Weight? = nil) -> Font { Font(base: .style(style), design: design ?? .default, weight: weight) }
@@ -51,6 +53,9 @@ public struct Font: Hashable, Sendable {
     public func bold() -> Font { weight(.bold) }
     public func italic() -> Font { with { $0.isItalic = true } }
     public func monospaced() -> Font { with { $0.design = .monospaced } }
+    public func smallCaps() -> Font { with { $0.capitals = .all } }
+    public func lowercaseSmallCaps() -> Font { with { $0.capitals = $0.capitals == .uppercase ? .all : .lowercase } }
+    public func uppercaseSmallCaps() -> Font { with { $0.capitals = $0.capitals == .lowercase ? .all : .uppercase } }
     public func monospacedDigit() -> Font { with { $0.monospacedDigits = true } }
 
     func resolve(in env: EnvironmentValues) -> ResolvedFont {

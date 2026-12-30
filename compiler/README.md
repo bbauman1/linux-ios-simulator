@@ -55,4 +55,7 @@ Known gaps:
   With `C_CORE_FOUNDATION=1`, both leave out the Swift names of Core Foundation's types (`CFData` and the like), for apps built with a Core Foundation in C, such as `../objc-frameworks`.
 - `overlay/CoreFoundation/CGFloat.swift` comes from swift-corelibs-foundation (Apache-2.0 with runtime exception).
 - `package.sh OUT.tar.xz`: everything above as one archive that runs from any folder. `package-readme.md` says how to install it.
+- `build-from-source.sh WORK sources|gnustep|swift|package`: the package from nothing but pinned sources, about four hours on four cores.
+  `.github/workflows/compiler.yml` runs it and publishes the result under the tag named in `RELEASE`, whenever that file changes on main.
+  `../scripts/get-objc-compiler.sh` downloads it from there when an app needs it.
 - `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation, value types, Dispatch, async code, lifetimes, the mixed app and Core Data.
