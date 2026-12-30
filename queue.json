@@ -69,6 +69,14 @@
    "title": "Storyboard fixes, Swift 4 names, and packages for iOS 27",
    "body": "Fixes for open source apps that did not build or looked wrong, most of them older UIKit projects.\n\n**Storyboards**\n- Blur and vibrancy styles, title attributes, dates with locale and time zone, bar appearances, and Metal, SceneKit, SpriteKit and ARKit views are read. They were ignored before.\n- The baselines of buttons and text fields are where their text is, so labels beside them line up.\n\n**Names**\n- About 140 names from Swift 4 (`UIControlState` and the like) with Apple's renaming hints, Bonjour's `NetService` classes, web view previews, `perform` on `NSObjectProtocol`, error codes by number, CTFont functions that take a `UIFont`, and others.\n- ARKit brings SceneKit and SpriteKit along, and files that import only SwiftUI see UserNotifications.\n\n**SwiftUI**\n- `Color(.clear)` is no longer ambiguous. `ToolbarItemPlacement.title` and `GraphicsContext.Filter.projectionTransform` exist.\n- Closures of `alert` and `confirmationDialog` needn't escape.\n- Links in a row that scrolls sideways have no arrow.\n\n**simbuild**\n- Packages written for iOS 27 and newer Swift tools can be read.\n- Files meant only for systems with Objective-C are kept when all they need is Foundation.\n- Package products that are only for the Mac are skipped.\n- Of several apps in a project, the one named like the project is built.\n\nTests were added for storyboards, baselines, alerts, links, manifests and Bonjour.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798674331.7639601
+  },
+  {
+   "pr": 1000071,
+   "branch": "mapkit/kiedybus",
+   "sha": "f86b7f8b09ad359ddf570a7f44de44f935fbbc40",
+   "title": "Run KiedyBus, a transit app, and show one tip at a time",
+   "body": "KiedyBus (OneBusAway for Warsaw, without Firebase) builds from its unedited project. This adds what it was missing, and shows tip popovers one at a time.\n\n- An app's own `@objc init()` is found by Objective-C also when its parent class has no `init()` to override. An app delegate made that way stopped the app at start.\n- TipKit: a page with several popover tips shows one, and the next after it closes. They used to lie on top of each other.\n- App Intents: `SnippetIntent`, `IntentValueQuery`, `NSUserActivity.appEntityIdentifier`.\n- MetricKit: histograms and averages with their unit types, launch and hang metrics.\n- Accessibility attributes of `AttributedString`, `WKPreferences` that can be archived, `UISceneSession.stateRestorationActivity` (kept, not yet restored).\n- `#bundle` in apps and packages, and `static let` constants on the main actor that are read elsewhere.\n- An `MKAnnotationView` can be made from a frame alone.\n\nChecked on my build: MapKit 123, TipKit 29 and 9, map app names 27, location 33, App Intents 20 checks; the UIKit bridge's tests own-init (new), swift6, answers, weak, objc, names, member-names, services, recognizers, scenedelegate and generic; 23 of simbuild's tests. KiedyBus opens and goes through its first pages; its data server isn't reachable from the test machine. Four popover tips on one page came one after the other in a small app; there is no automatic test for that, because popovers need a screen.",
+   "since": 1798674354.3938262
   }
  ],
  "refused": {
@@ -81,8 +89,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798674348.295989,
-  "beat": 1798674348.295989
+  "since": 1798674356.115363,
+  "beat": 1798674356.1153631
  },
  "limit": 8,
  "runs": [
@@ -380,7 +388,7 @@
   1000044,
   475
  ],
- "last": 1000070,
+ "last": 1000071,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
