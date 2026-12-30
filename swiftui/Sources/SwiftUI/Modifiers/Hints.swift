@@ -80,7 +80,6 @@ extension View {
     nonisolated public func textSelection(_ selectability: TextSelectability) -> some View { self }
     nonisolated public func formStyle(_ style: FormStyleKind) -> some View { self }
     nonisolated public func presentationSizing(_ sizing: PresentationSizingKind) -> some View { self }
-    nonisolated public func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View { self }
     nonisolated public func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { self }
     nonisolated public func containerBackground<S: ShapeStyle>(_ style: S, for placement: ContainerBackgroundPlacement) -> some View { background(style) }
     nonisolated public func containerBackground<V: View>(for placement: ContainerBackgroundPlacement, alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { background(alignment: alignment) { content().ignoresSafeArea() } }

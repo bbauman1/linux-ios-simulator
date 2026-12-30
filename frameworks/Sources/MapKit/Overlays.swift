@@ -1,3 +1,4 @@
+import _MapData
 import CoreGraphics
 import CoreLocation
 import UIKit
@@ -78,7 +79,39 @@ open class MKMultiPoint: MKShape, @unchecked Sendable {
   }
 }
 open class MKPolyline: MKMultiPoint, MKOverlay, @unchecked Sendable {}
-open class MKGeodesicPolyline: MKPolyline, @unchecked Sendable {}
+/// Follows the shortest way around the Earth.
+open class MKGeodesicPolyline: MKPolyline, @unchecked Sendable {
+  public override init(coordinates: [CLLocationCoordinate2D] = []) { super.init(coordinates: coordinates.isEmpty ? [] : zip(coordinates, coordinates.dropFirst()).flatMap(Self.curve) + [coordinates.last!]) }
+  /// From one place towards the next, without the end.
+  static func curve(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> [CLLocationCoordinate2D] {
+    func vector(_ c: CLLocationCoordinate2D) -> SIMD3<Double> {
+      let latitude = c.latitude * .pi / 180, longitude = c.longitude * .pi / 180
+      return SIMD3(cos(latitude) * cos(longitude), cos(latitude) * sin(longitude), sin(latitude))
+    }
+    let u = vector(a), v = vector(b), angle = acos(min(max((u * v).sum(), -1), 1)), steps = max(1, Int(angle * 180 / .pi))
+    guard steps > 1, sin(angle) > 1e-9 else { return [a] }
+    var last = a.longitude
+    return (0..<steps).map { i in
+      let t = Double(i) / Double(steps), p = (u * sin((1 - t) * angle) + v * sin(t * angle)) / sin(angle)
+      var longitude = atan2(p.y, p.x) * 180 / .pi
+      longitude += ((last - longitude) / 360).rounded() * 360  // no jump at the date line
+      last = longitude
+      return i == 0 ? a : .init(latitude: asin(min(max(p.z, -1), 1)) * 180 / .pi, longitude: longitude)
+    }
+  }
+}
+open class MKMultiPolyline: MKShape, MKOverlay, @unchecked Sendable {
+  public let polylines: [MKPolyline]
+  public init(_ polylines: [MKPolyline]) { self.polylines = polylines }
+  open var boundingMapRect: MKMapRect { polylines.reduce(.null) { $0.union($1.boundingMapRect) } }
+  open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
+}
+open class MKMultiPolygon: MKShape, MKOverlay, @unchecked Sendable {
+  public let polygons: [MKPolygon]
+  public init(_ polygons: [MKPolygon]) { self.polygons = polygons }
+  open var boundingMapRect: MKMapRect { polygons.reduce(.null) { $0.union($1.boundingMapRect) } }
+  open var coordinate: CLLocationCoordinate2D { MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate }
+}
 open class MKPolygon: MKMultiPoint, MKOverlay, @unchecked Sendable {
   open private(set) var interiorPolygons: [MKPolygon]?
   public convenience init(coordinates: [CLLocationCoordinate2D], interiorPolygons: [MKPolygon]?) {
@@ -97,86 +130,271 @@ open class MKCircle: MKShape, MKOverlay, @unchecked Sendable {
     return MKMapRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
   }
 }
-/// Its pictures come from a server of the app's choice. They are not loaded.
+public struct MKTileOverlayPath: Hashable, Sendable {
+  public var x: Int, y: Int, z: Int, contentScaleFactor: CGFloat
+  public init() { self.init(x: 0, y: 0, z: 0, contentScaleFactor: 1) }
+  public init(x: Int, y: Int, z: Int, contentScaleFactor: CGFloat) { self.x = x; self.y = y; self.z = z; self.contentScaleFactor = contentScaleFactor }
+}
+/// Pictures from a server or a file of the app's choice.
 open class MKTileOverlay: NSObject, MKOverlay, @unchecked Sendable {
   public let urlTemplate: String?
   open var tileSize = CGSize(width: 256, height: 256), isGeometryFlipped = false, minimumZ = 0, maximumZ = 21, canReplaceMapContent = false
   public init(urlTemplate: String?) { self.urlTemplate = urlTemplate }
   open var coordinate: CLLocationCoordinate2D { .init() }
   open var boundingMapRect: MKMapRect { .world }
+  open func url(forTilePath path: MKTileOverlayPath) -> URL {
+    let y = isGeometryFlipped ? (1 << path.z) - 1 - path.y : path.y
+    let text = (urlTemplate ?? "").replacingOccurrences(of: "{scale}", with: "\(Int(path.contentScaleFactor))")
+    return Maps.address(text, .init(z: path.z, x: path.x, y: y)) ?? URL(fileURLWithPath: "/")
+  }
+  open func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, (any Error)?) -> Void) {
+    let url = url(forTilePath: path)
+    nonisolated(unsafe) let result = result
+    Self.workers.addOperation { do { result(try Maps.download(url), nil) } catch { result(nil, error) } }
+  }
+  open func loadTile(at path: MKTileOverlayPath) async throws -> Data {
+    try await withCheckedThrowingContinuation { next in loadTile(at: path) { data, error in if let data { next.resume(returning: data) } else { next.resume(throwing: error ?? MKError(.serverFailure)) } } }
+  }
+  private static let workers: OperationQueue = { let queue = OperationQueue(); queue.maxConcurrentOperationCount = 6; return queue }()
 }
 
 // MARK: Renderers
 
+/// Apple's renderers draw in a space of their own, whose unit is a map point. A subclass of the app does that here too.
+/// The shapes below are drawn directly on the view instead, which also works on a map that leans back.
 @MainActor open class MKOverlayRenderer: NSObject {
   public nonisolated let overlay: any MKOverlay
-  open var alpha: CGFloat = 1
+  open var alpha: CGFloat = 1 { didSet { setNeedsDisplay() } }
+  open var blendMode = CGBlendMode.normal
+  open private(set) var contentScaleFactor: CGFloat = 3
+  weak var map: MKMapView?
   public nonisolated init(overlay: any MKOverlay) { self.overlay = overlay }
-  open func setNeedsDisplay() {}
+  open func setNeedsDisplay() { map?.redrawShapes() }
+  open func setNeedsDisplay(_ mapRect: MKMapRect) { setNeedsDisplay() }
+  open func setNeedsDisplay(_ mapRect: MKMapRect, zoomScale: MKZoomScale) { setNeedsDisplay() }
+
+  private var origin: MKMapPoint { overlay.boundingMapRect.isNull ? .init() : overlay.boundingMapRect.origin }
+  open func point(for mapPoint: MKMapPoint) -> CGPoint { CGPoint(x: mapPoint.x - origin.x, y: mapPoint.y - origin.y) }
+  open func mapPoint(for point: CGPoint) -> MKMapPoint { .init(x: point.x + origin.x, y: point.y + origin.y) }
+  open func rect(for mapRect: MKMapRect) -> CGRect { CGRect(origin: point(for: mapRect.origin), size: CGSize(width: mapRect.width, height: mapRect.height)) }
+  open func mapRect(for rect: CGRect) -> MKMapRect { .init(origin: mapPoint(for: rect.origin), size: .init(width: rect.width, height: rect.height)) }
+  open func canDraw(_ mapRect: MKMapRect, zoomScale: MKZoomScale) -> Bool { true }
+  open func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {}
+
   /// The shape on the view, in points.
   func path(_ projection: Projection) -> CGPath? { nil }
-  func paint(_ context: CGContext, _ projection: Projection) {}
-}
-@MainActor open class MKOverlayPathRenderer: MKOverlayRenderer {
-  open var fillColor: UIColor?, strokeColor: UIColor?, lineWidth: CGFloat = 0, lineJoin = CGLineJoin.round, lineCap = CGLineCap.round
-  open var miterLimit: CGFloat = 10, lineDashPhase: CGFloat = 0, lineDashPattern: [NSNumber]?
-  override func paint(_ context: CGContext, _ projection: Projection) {
-    guard let path = path(projection) else { return }
+  /// Whether the app may have changed how this draws.
+  var isOwn: Bool { String(reflecting: type(of: self)).hasPrefix("MapKit.") }
+  func paint(_ context: CGContext, _ projection: Projection) {
+    let zoom = 1 / projection.scale, shown = projection.bounds
+    guard canDraw(shown, zoomScale: zoom) else { return }
+    let zero = projection.point(origin)
     context.saveGState()
-    context.setAlpha(alpha)
-    if let fillColor {
-      context.addPath(path); context.setFillColor(fillColor.cgColor); context.fillPath(using: .evenOdd)
-    }
-    if let strokeColor {
-      context.addPath(path); context.setStrokeColor(strokeColor.cgColor)
-      context.setLineWidth(lineWidth > 0 ? lineWidth : 2); context.setLineJoin(lineJoin); context.setLineCap(lineCap)
-      if let lineDashPattern { context.setLineDash(phase: lineDashPhase, lengths: lineDashPattern.map { CGFloat($0.doubleValue) }) }
-      context.strokePath()
-    }
+    context.setAlpha(alpha); context.setBlendMode(blendMode)
+    context.translateBy(x: zero.x, y: zero.y); context.rotate(by: -projection.heading * .pi / 180); context.scaleBy(x: zoom, y: zoom)
+    UIGraphicsPushContext(context)
+    draw(shown, zoomScale: zoom, in: context)
+    UIGraphicsPopContext()
     context.restoreGState()
   }
 }
-func outline(_ places: [CLLocationCoordinate2D], closed: Bool, _ projection: Projection) -> CGPath {
-  let path = CGMutablePath()
-  path.addLines(between: places.map(projection.point))
-  if closed, !places.isEmpty { path.closeSubpath() }
+public typealias MKZoomScale = CGFloat
+public func MKRoadWidthAtZoomScale(_ zoomScale: MKZoomScale) -> CGFloat { 8 / max(zoomScale, 1e-9) }
+
+@MainActor open class MKOverlayPathRenderer: MKOverlayRenderer {
+  open var fillColor: UIColor? { didSet { setNeedsDisplay() } }
+  open var strokeColor: UIColor? { didSet { setNeedsDisplay() } }
+  open var lineWidth: CGFloat = 0 { didSet { setNeedsDisplay() } }
+  open var lineJoin = CGLineJoin.round, lineCap = CGLineCap.round, miterLimit: CGFloat = 10, lineDashPhase: CGFloat = 0, lineDashPattern: [NSNumber]?, shouldRasterize = false
+  private var made: CGPath?
+  /// In the renderer's own space.
+  open var path: CGPath! { get { if made == nil { createPath() }; return made } set { made = newValue; setNeedsDisplay() } }
+  open func createPath() {
+    let bounds = overlay.boundingMapRect
+    guard !bounds.isNull else { return }
+    made = path(Projection(center: .init(x: bounds.minX, y: bounds.minY), scale: 1, size: .zero))
+  }
+  open func invalidatePath() { made = nil; setNeedsDisplay() }
+  open func applyStrokeProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) { stroke(context, 1 / zoomScale) }
+  open func applyFillProperties(to context: CGContext, atZoomScale zoomScale: MKZoomScale) { if let fillColor { context.setFillColor(fillColor.cgColor) } }
+  open func strokePath(_ path: CGPath, in context: CGContext) { context.addPath(path); context.strokePath() }
+  open func fillPath(_ path: CGPath, in context: CGContext) { context.addPath(path); context.fillPath(using: .evenOdd) }
+  private func stroke(_ context: CGContext, _ unit: CGFloat) {
+    if let strokeColor { context.setStrokeColor(strokeColor.cgColor) }
+    context.setLineWidth((lineWidth > 0 ? lineWidth : 2) * unit); context.setLineJoin(lineJoin); context.setLineCap(lineCap); context.setMiterLimit(miterLimit)
+    context.setLineDash(phase: lineDashPhase * unit, lengths: lineDashPattern?.map { CGFloat($0.doubleValue) * unit } ?? [])
+  }
+  open override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
+    guard let path = path as CGPath? else { return }
+    if fillColor != nil { applyFillProperties(to: context, atZoomScale: zoomScale); fillPath(path, in: context) }
+    if strokeColor != nil { applyStrokeProperties(to: context, atZoomScale: zoomScale); strokePath(path, in: context) }
+  }
+  override func paint(_ context: CGContext, _ projection: Projection) {
+    guard isOwn else { return super.paint(context, projection) }
+    guard let path = path(projection) else { return }
+    context.saveGState()
+    context.setAlpha(alpha); context.setBlendMode(blendMode)
+    if let fillColor { context.setFillColor(fillColor.cgColor); fillPath(path, in: context) }
+    if strokeColor != nil { stroke(context, 1); line(path, context, projection) }
+    context.restoreGState()
+  }
+  func line(_ path: CGPath, _ context: CGContext, _ projection: Projection) { strokePath(path, in: context) }
+}
+/// The parts of a line that lie in front of the eye.
+func add(_ places: [MKMapPoint], closed: Bool, to path: CGMutablePath, _ projection: Projection) {
+  guard projection.pitch > 0 else {
+    path.addLines(between: places.map(projection.point))
+    if closed, !places.isEmpty { path.closeSubpath() }
+    return
+  }
+  let limit = projection.nearest
+  var points: [CGPoint] = [], before = closed ? places.last.map(projection.flat) : nil
+  func finish() { if points.count > 1 { path.addLines(between: points); if closed { path.closeSubpath() } }; points = [] }
+  for place in places {
+    let q = projection.flat(place)
+    if let a = before, (a.y > limit) != (q.y > limit) { points.append(projection.onScreen(a + (q - a) * ((limit - a.y) / (q.y - a.y)))); if !closed, q.y > limit { finish() } }
+    if q.y <= limit { points.append(projection.onScreen(q)) }
+    before = q
+  }
+  finish()
+}
+/// The outline of a circle, which looks like an ellipse from the side.
+@_spi(SwiftUI) public func circle(_ center: CLLocationCoordinate2D, _ radius: CLLocationDistance, _ projection: Projection) -> CGPath {
+  let r = radius * MKMapPointsPerMeterAtLatitude(center.latitude)
+  if projection.pitch == 0 { let p = projection.point(center), s = r / projection.scale; return CGPath(ellipseIn: CGRect(x: p.x - s, y: p.y - s, width: 2 * s, height: 2 * s), transform: nil) }
+  let c = MKMapPoint(center), path = CGMutablePath()
+  add((0..<72).map { i in let a = Double(i) * .pi / 36; return MKMapPoint(x: c.x + cos(a) * r, y: c.y + sin(a) * r) }, closed: true, to: path, projection)
   return path
 }
-func circle(_ center: CLLocationCoordinate2D, _ radius: CLLocationDistance, _ projection: Projection) -> CGPath {
-  let p = projection.point(center), r = radius * MKMapPointsPerMeterAtLatitude(center.latitude) / projection.scale
-  return CGPath(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r), transform: nil)
+@_spi(SwiftUI) public func outline(_ places: [CLLocationCoordinate2D], closed: Bool, _ projection: Projection) -> CGPath {
+  let path = CGMutablePath()
+  add(places.map(MKMapPoint.init), closed: closed, to: path, projection)
+  return path
 }
 @MainActor open class MKPolylineRenderer: MKOverlayPathRenderer {
-  open var strokeStart: CGFloat = 0, strokeEnd: CGFloat = 1
+  open var strokeStart: CGFloat = 0 { didSet { setNeedsDisplay() } }
+  open var strokeEnd: CGFloat = 1 { didSet { setNeedsDisplay() } }
   open var polyline: MKPolyline { overlay as! MKPolyline }
   public nonisolated init(polyline: MKPolyline) { super.init(overlay: polyline) }
   public nonisolated override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
-  override func path(_ projection: Projection) -> CGPath? { (overlay as? MKMultiPoint).map { outline($0.places, closed: false, projection) } }
+  var lines: [[CLLocationCoordinate2D]] { (overlay as? MKMultiPoint).map { [$0.places] } ?? [] }
+  override func path(_ projection: Projection) -> CGPath? {
+    let path = CGMutablePath()
+    for line in lines { add(part(line.map(MKMapPoint.init), strokeStart, strokeEnd), closed: false, to: path, projection) }
+    return path
+  }
+  /// The part between two shares of the length.
+  func part(_ points: [MKMapPoint], _ from: CGFloat, _ to: CGFloat) -> [MKMapPoint] {
+    guard from > 0 || to < 1, points.count > 1 else { return points }
+    let total = zip(points, points.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }, a = Double(from) * total, b = Double(to) * total
+    var result: [MKMapPoint] = [], at = 0.0
+    for (p, q) in zip(points, points.dropFirst()) {
+      let length = hypot(q.x - p.x, q.y - p.y), low = max(a, at), high = min(b, at + length)
+      if length > 0, low < high {
+        func point(_ d: Double) -> MKMapPoint { let t = (d - at) / length; return .init(x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t) }
+        if result.isEmpty { result.append(point(low)) }
+        result.append(point(high))
+      }
+      at += length
+    }
+    return result
+  }
+}
+@MainActor open class MKMultiPolylineRenderer: MKPolylineRenderer {
+  open var multiPolyline: MKMultiPolyline { overlay as! MKMultiPolyline }
+  public nonisolated init(multiPolyline: MKMultiPolyline) { super.init(overlay: multiPolyline) }
+  override var lines: [[CLLocationCoordinate2D]] { (overlay as? MKMultiPolyline)?.polylines.map(\.places) ?? [] }
 }
 @MainActor open class MKGradientPolylineRenderer: MKPolylineRenderer {
-  open func setColors(_ colors: [UIColor], locations: [CGFloat]) { strokeColor = colors.first }
+  open private(set) var locations: [CGFloat] = [], colors: [UIColor] = []
+  open func setColors(_ colors: [UIColor], locations: [CGFloat]) { self.colors = colors; self.locations = locations; strokeColor = colors.first }
+  /// In short pieces, each with the color of its place.
+  override func line(_ path: CGPath, _ context: CGContext, _ projection: Projection) {
+    guard colors.count > 1, colors.count == locations.count, let line = lines.first else { return super.line(path, context, projection) }
+    let stops = colors.map(\.cgColor._simComponents), points = line.map(MKMapPoint.init), count = 64
+    for i in 0..<count {
+      let from = CGFloat(i) / CGFloat(count), to = CGFloat(i + 1) / CGFloat(count), t = (from + to) / 2, piece = CGMutablePath()
+      let next = locations.firstIndex { $0 >= t } ?? locations.count - 1, last = max(next - 1, 0), span = locations[next] - locations[last], share = span > 0 ? Double((t - locations[last]) / span) : 0
+      let c = zip(stops[last], stops[next]).map { $0 + ($1 - $0) * min(max(share, 0), 1) }
+      add(part(points, max(from, strokeStart), min(to + 0.001, strokeEnd)), closed: false, to: piece, projection)
+      context.setStrokeColor(CGColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: c[3])); context.addPath(piece); context.strokePath()
+    }
+  }
 }
 @MainActor open class MKPolygonRenderer: MKOverlayPathRenderer {
   open var polygon: MKPolygon { overlay as! MKPolygon }
+  open var strokeStart: CGFloat = 0, strokeEnd: CGFloat = 1
   public nonisolated init(polygon: MKPolygon) { super.init(overlay: polygon) }
   public nonisolated override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
+  var polygons: [MKPolygon] { (overlay as? MKPolygon).map { [$0] } ?? [] }
   override func path(_ projection: Projection) -> CGPath? {
-    guard let polygon = overlay as? MKPolygon else { return nil }
     let path = CGMutablePath()
-    path.addPath(outline(polygon.places, closed: true, projection))
-    for hole in polygon.interiorPolygons ?? [] { path.addPath(outline(hole.places, closed: true, projection)) }
+    for polygon in polygons {
+      path.addPath(outline(polygon.places, closed: true, projection))
+      for hole in polygon.interiorPolygons ?? [] { path.addPath(outline(hole.places, closed: true, projection)) }
+    }
     return path
   }
 }
+@MainActor open class MKMultiPolygonRenderer: MKPolygonRenderer {
+  open var multiPolygon: MKMultiPolygon { overlay as! MKMultiPolygon }
+  public nonisolated init(multiPolygon: MKMultiPolygon) { super.init(overlay: multiPolygon) }
+  override var polygons: [MKPolygon] { (overlay as? MKMultiPolygon)?.polygons ?? [] }
+}
 @MainActor open class MKCircleRenderer: MKOverlayPathRenderer {
   open var circle: MKCircle { overlay as! MKCircle }
+  open var strokeStart: CGFloat = 0, strokeEnd: CGFloat = 1
   public nonisolated init(circle: MKCircle) { super.init(overlay: circle) }
   public nonisolated override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
   override func path(_ projection: Projection) -> CGPath? { (overlay as? MKCircle).map { MapKit.circle($0.coordinate, $0.radius, projection) } }
 }
 @MainActor open class MKTileOverlayRenderer: MKOverlayRenderer {
+  private enum Slot { case loading, ready(CGImage), failed }
+  private var tiles: [MKTileOverlayPath: Slot] = [:]
   public nonisolated init(tileOverlay: MKTileOverlay) { super.init(overlay: tileOverlay) }
-  open func reloadData() {}
+  public nonisolated override init(overlay: any MKOverlay) { super.init(overlay: overlay) }
+  open func reloadData() { tiles = [:]; setNeedsDisplay() }
+  override func paint(_ context: CGContext, _ projection: Projection) {
+    guard isOwn else { return super.paint(context, projection) }
+    guard let source = overlay as? MKTileOverlay, let shown = Optional(projection.bounds.intersection(source.boundingMapRect)), !shown.isNull else { return }
+    let whole = MKMapSize.world.width, exact = log2(whole / projection.scale / max(Double(source.tileSize.width), 1))
+    let z = min(max(Int(exact.rounded()), source.minimumZ, 0), source.maximumZ, 22), side = whole / Double(1 << z), last = (1 << z) - 1
+    guard exact > Double(source.minimumZ) - 1 else { return }
+    func index(_ v: Double) -> Int { min(max(Int((v / side).rounded(.down)), 0), last) }
+    let columns = index(shown.minX)...index(shown.maxX), rows = index(shown.minY)...index(shown.maxY)
+    guard columns.count * rows.count <= 200 else { return }
+    if tiles.count > 400 { tiles = [:] }
+    for x in columns {
+      for y in rows {
+        let path = MKTileOverlayPath(x: x, y: y, z: z, contentScaleFactor: 2)
+        // Until it is there, a part of a larger one that is
+        for up in 0...min(z, 4) {
+          guard case .ready(let image)? = tiles[.init(x: x >> up, y: y >> up, z: z - up, contentScaleFactor: 2)] else { continue }
+          let n = 1 << up, w = CGFloat(image.width) / CGFloat(n), h = CGFloat(image.height) / CGFloat(n)
+          let part = up == 0 ? image : image.cropping(to: CGRect(x: CGFloat(x & (n - 1)) * w, y: CGFloat(y & (n - 1)) * h, width: w, height: h))
+          if let part { draw(part, in: MKMapRect(x: Double(x) * side, y: Double(y) * side, width: side, height: side), context, projection) }
+          break
+        }
+        guard tiles[path] == nil else { continue }
+        tiles[path] = .loading
+        source.loadTile(at: path) { [weak self] data, _ in
+          let image = data.flatMap { UIImage(data: $0)?.cgImage }
+          DispatchQueue.main.async { MainActor.assumeIsolated { self?.tiles[path] = image.map { .ready($0) } ?? .failed; self?.setNeedsDisplay() } }
+        }
+      }
+    }
+  }
+  private func draw(_ image: CGImage, in rect: MKMapRect, _ context: CGContext, _ projection: Projection) {
+    let a = projection.point(rect.origin), b = projection.point(MKMapPoint(x: rect.maxX, y: rect.minY)), c = projection.point(MKMapPoint(x: rect.minX, y: rect.maxY))
+    context.saveGState()
+    context.setAlpha(alpha); context.setBlendMode(blendMode)
+    // Slightly larger, so that no lines show between tiles. On a map that leans back, the corners fit only roughly.
+    context.concatenate(CGAffineTransform(a: b.x - a.x, b: b.y - a.y, c: c.x - a.x, d: c.y - a.y, tx: a.x, ty: a.y))
+    context.translateBy(x: 0, y: 1); context.scaleBy(x: 1, y: -1)
+    let more = 0.3 / max(hypot(b.x - a.x, b.y - a.y), 1)
+    context.draw(image, in: CGRect(x: -more, y: -more, width: 1 + 2 * more, height: 1 + 2 * more))
+    context.restoreGState()
+  }
 }
 
 // MARK: Annotation views
@@ -193,14 +411,29 @@ public enum MKFeatureVisibility: Int, Sendable { case adaptive, hidden, visible 
 public final class MKClusterAnnotation: NSObject, MKAnnotation, @unchecked Sendable {
   public let memberAnnotations: [any MKAnnotation]
   public var title: String?, subtitle: String?
-  public init(memberAnnotations: [any MKAnnotation]) { self.memberAnnotations = memberAnnotations; title = memberAnnotations.first?.heading }
-  public var coordinate: CLLocationCoordinate2D { memberAnnotations.first?.coordinate ?? .init() }
+  public init(memberAnnotations: [any MKAnnotation]) {
+    self.memberAnnotations = memberAnnotations; title = memberAnnotations.first?.heading
+    subtitle = memberAnnotations.count > 1 ? "+\(memberAnnotations.count - 1) more" : nil
+    let points = memberAnnotations.map { MKMapPoint($0.coordinate) }, n = Double(max(points.count, 1))
+    coordinate = points.isEmpty ? .init() : MKMapPoint(x: points.reduce(0) { $0 + $1.x } / n, y: points.reduce(0) { $0 + $1.y } / n).coordinate
+  }
+  /// In the middle of its members.
+  public let coordinate: CLLocationCoordinate2D
+}
+
+public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
+  public var rawValue: Float
+  public init(rawValue: Float) { self.rawValue = rawValue }
+  public static let max = Self(rawValue: 1000), defaultSelected = Self(rawValue: 1000), defaultUnselected = Self(rawValue: 500), min = Self(rawValue: 0)
 }
 
 @MainActor open class MKAnnotationView: UIView {
   public enum DragState: UInt, Sendable { case none, starting, dragging, canceling, ending }
   public enum CollisionMode: Int, Sendable { case rectangle, circle, none }
   open var annotation: (any MKAnnotation)?
+  /// The view of the cluster that this one is hidden in.
+  open internal(set) weak var cluster: MKAnnotationView?
+  open var zPriority = MKAnnotationViewZPriority.defaultUnselected, selectedZPriority = MKAnnotationViewZPriority.defaultSelected
   open private(set) var reuseIdentifier: String?
   open var image: UIImage? { didSet { picture.image = image; fit() } }
   open var centerOffset = CGPoint.zero, calloutOffset = CGPoint.zero, isEnabled = true, isHighlighted = false, canShowCallout = false, isDraggable = false
@@ -238,12 +471,52 @@ public final class MKClusterAnnotation: NSObject, MKAnnotation, @unchecked Senda
     backgroundColor = .clear; isOpaque = false; clipsToBounds = false
   }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
+  open override var annotation: (any MKAnnotation)? { didSet { setNeedsLayout(); if annotation is MKClusterAnnotation { setNeedsDisplay() } } }
+  private let title = UILabel(), halo = UILabel()
+  private var written: (text: String, size: CGSize)?
+  /// Measures and writes the title once: a label that gets a new text asks for a new layout.
+  private func write(_ text: String) -> CGSize {
+    if let written, written.text == text { return written.size }
+    let words = Self.words(text, halo: false), size = UILabel.size(of: words)
+    written = (text, size); halo.attributedText = Self.words(text, halo: true); title.attributedText = words
+    return size
+  }
+  /// The map hides the title when there is no room.
+  var titleHasRoom = true { didSet { if titleHasRoom != oldValue { setNeedsLayout() } } }
+  /// Below the balloon, in the view's own space, or nil without a title.
+  var titleFrame: CGRect? {
+    guard titleVisibility != .hidden, let text = annotation?.heading, !text.isEmpty else { return nil }
+    let size = write(text)
+    return CGRect(x: bounds.midX - size.width / 2, y: bounds.maxY + 1, width: size.width, height: size.height)
+  }
+  private static func words(_ text: String, halo: Bool) -> NSAttributedString {
+    let paragraph = NSMutableParagraphStyle(); paragraph.alignment = .center
+    var attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: UIColor.label, .paragraphStyle: paragraph]
+    if halo { attributes[.strokeWidth] = 22; attributes[.strokeColor] = UIColor.systemBackground }
+    return NSAttributedString(string: text, attributes: attributes)
+  }
+  open override func layoutSubviews() {
+    super.layoutSubviews()
+    if title.superview == nil { for label in [halo, title] { label.numberOfLines = 2; label.isAccessibilityElement = false; addSubview(label) } }
+    let frame = titleFrame
+    for label in [halo, title] { label.isHidden = frame == nil || !(titleHasRoom || titleVisibility == .visible || isSelected) }
+    if let frame, title.frame != frame { halo.frame = frame; title.frame = frame }
+  }
+  /// The balloon grows from its tip.
+  open override func setSelected(_ selected: Bool, animated: Bool) {
+    super.setSelected(selected, animated: animated)
+    let change = { self.transform = selected ? CGAffineTransform(translationX: 0, y: -self.bounds.height * 0.25).scaledBy(x: 1.5, y: 1.5) : .identity }
+    if animated { UIView.animate(withDuration: 0.2, animations: change) } else { change() }
+    setNeedsLayout()
+  }
+  open override func prepareForReuse() { super.prepareForReuse(); transform = .identity }
   open override func draw(_ rect: CGRect) {
     let balloon = UIBezierPath(ovalIn: CGRect(x: 2, y: 0, width: 28, height: 28))
     balloon.move(to: CGPoint(x: 21, y: 25)); balloon.addLine(to: CGPoint(x: 16, y: 35)); balloon.addLine(to: CGPoint(x: 11, y: 25)); balloon.close()
     (markerTintColor ?? .systemRed).setFill()
     balloon.fill()
     let tint = glyphTintColor ?? .white
+    let glyphText = glyphText ?? (glyphImage == nil ? (annotation as? MKClusterAnnotation).map { "\($0.memberAnnotations.count)" } : nil)
     if let glyphText {
       let text = NSAttributedString(string: glyphText, attributes: [.font: UIFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: tint]), size = text.size()
       text.draw(at: CGPoint(x: 16 - size.width / 2, y: 14 - size.height / 2))
@@ -251,6 +524,13 @@ public final class MKClusterAnnotation: NSObject, MKAnnotation, @unchecked Senda
       let scale = min(16 / max(image.size.width, 1), 16 / max(image.size.height, 1)), size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
       image.withTintColor(tint, renderingMode: .alwaysOriginal).draw(in: CGRect(x: 16 - size.width / 2, y: 14 - size.height / 2, width: size.width, height: size.height))
     }
+  }
+}
+extension UILabel {
+  /// On up to two lines, as below a balloon.
+  static func size(of text: NSAttributedString) -> CGSize {
+    let size = text.boundingRect(with: CGSize(width: 110, height: 30), options: [.usesLineFragmentOrigin], context: nil).size
+    return CGSize(width: size.width.rounded(.up) + 1, height: min(size.height.rounded(.up), 30))
   }
 }
 @MainActor open class MKPinAnnotationView: MKAnnotationView {
