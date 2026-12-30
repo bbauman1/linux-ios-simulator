@@ -267,7 +267,10 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 @implementation UIWindowScene
 - (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
 - (UIWindowSceneGeometry *)effectiveGeometry { return [UIWindowSceneGeometry new]; }
-- (UITraitCollection *)traitCollection { return self.screen.traitCollection; }
+- (UITraitCollection *)traitCollection {
+  UITraitCollection *t = self.screen.traitCollection;
+  return SIMAnyOverrides ? [t simWith:SIMOverridesOf(self, NO).simValues] : t;
+}
 - (id<UICoordinateSpace>)coordinateSpace { return self.screen.coordinateSpace; }
 - (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)p errorHandler:(void (^)(NSError *))failed {
   if (!failed || ![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]] || ((UIWindowSceneGeometryPreferencesIOS *)p).interfaceOrientations & 1 << SIMOrientation()) return;

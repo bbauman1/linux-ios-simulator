@@ -517,7 +517,7 @@ import Foundation
             for layer in (0..<count).reversed() {
                 let path = outline(count == 1 ? -1 : Int32(layer)), paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(layer, drawing.layers.count - 1)]
                 sr_context_set_fill_color(context, paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1))
-                sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
+                sr_context_draw_path(context, path, UInt32(symbol.nonzero ? SR_DRAW_FILL : SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
                 sr_release(UnsafeMutableRawPointer(path))
             }
         }
@@ -552,14 +552,23 @@ extension SrRect {
         }
         var images: [String: ImageEntry]?, colors: [String: [ColorEntry]]?, accentColor: String?
     }
-    private let compiled: Compiled?, compiledFolder: URL, isDark: Bool
+    private struct Source { var catalog: Compiled?, folder: URL }
+    /// By bundle path. The app's own is under "".
+    private var sources: [String: Source] = [:]
+    private let isDark: Bool
     init(folder: URL?, scale: CGFloat, isDark: Bool) {
         (self.folder, self.scale, self.isDark) = (folder, scale, isDark)
-        compiledFolder = Bundle.main.bundleURL.appendingPathComponent("Assets.simassets")
-        let index = compiledFolder.appendingPathComponent("index.json")
+    }
+    private func source(_ bundle: String?) -> Source {
+        if let known = sources[bundle ?? ""] { return known }
+        let folder = URL(fileURLWithPath: bundle ?? Bundle.main.bundlePath).appendingPathComponent("Assets.simassets")
+        let index = folder.appendingPathComponent("index.json")
+        var source = Source(catalog: nil, folder: folder)
         if let data = try? Data(contentsOf: index) {
-            do { compiled = try JSONDecoder().decode(Compiled.self, from: data) } catch { print("Cannot read \(index.path): \(error)"); compiled = nil }
-        } else { compiled = nil }
+            do { source.catalog = try JSONDecoder().decode(Compiled.self, from: data) } catch { print("Cannot read \(index.path): \(error)") }
+        }
+        sources[bundle ?? ""] = source
+        return source
     }
     /// Nil when a trait contradicts the environment, otherwise how many match.
     private func rank(_ traits: [String: Compiled.Trait]?, isDark: Bool) -> Int? {
@@ -578,19 +587,21 @@ extension SrRect {
         }
         return matches
     }
-    private func compiledImage(_ name: String) -> OpaquePointer? {
-        let choices = (compiled?.images?[name]?.renditions ?? []).compactMap { r in rank(r.traits, isDark: isDark).map { (r, $0) } }
+    private func compiledImage(_ asset: String) -> OpaquePointer? {
+        let (bundle, name) = AssetName.split(asset), source = source(bundle)
+        let choices = (source.catalog?.images?[name]?.renditions ?? []).compactMap { r in rank(r.traits, isDark: isDark).map { (r, $0) } }
         guard let most = choices.map(\.1).max() else { return nil }
         // Nearest scale from above, else the largest there is.
         let best = choices.filter { $0.1 == most }.map(\.0).min {
             let a = $0.scale ?? 1, b = $1.scale ?? 1, target = Double(scale)
             return (a >= target ? a : 1000 - a) < (b >= target ? b : 1000 - b)
         }!
-        guard let data = try? Data(contentsOf: compiledFolder.appendingPathComponent(best.file)) else { return nil }
+        guard let data = try? Data(contentsOf: source.folder.appendingPathComponent(best.file)) else { return nil }
         return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.scale ?? 1) }
     }
     func color(_ name: String, isDark: Bool) -> SwiftUI.Color.Resolved? {
-        let name = name == SwiftUI.Color.accentName ? compiled?.accentColor ?? "" : name
+        let (bundle, plain) = AssetName.split(name), compiled = source(bundle).catalog
+        let name = plain == SwiftUI.Color.accentName ? compiled?.accentColor ?? "" : plain
         let choices = (compiled?.colors?[name] ?? []).compactMap { c in rank(c.traits, isDark: isDark).map { (c, $0) } }
         guard let entry = choices.max(by: { $0.1 < $1.1 })?.0, let c = entry.components, c.count == 4 else { return nil }
         let space: SwiftUI.Color.RGBColorSpace = entry.space == "display-p3" ? .displayP3 : entry.space == "extended-linear-srgb" ? .sRGBLinear : .sRGB

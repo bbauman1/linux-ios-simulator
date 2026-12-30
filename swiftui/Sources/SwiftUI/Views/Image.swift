@@ -17,8 +17,10 @@ public struct Image: View, Equatable, Sendable {
     /// Draws all of the symbol, whatever the value.
     nonisolated public init(systemName: String, variableValue: Double?) { source = .system(systemName) }
     nonisolated init(pixels: PixelImage?, scale: CGFloat, label: Text?) { source = .pixels(pixels, scale: scale, label: label) }
-    nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(name) }
-    nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(name) }
+    nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(AssetName.join(name, bundle)) }
+    nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(AssetName.join(name, bundle)) }
+    /// The source to draw: names of symbols in asset catalogs stand for their files.
+    var drawn: Source { if case .named(let name) = source, let file = AssetName.symbol(name) { .system(file) } else { source } }
     nonisolated public func resizable(capInsets: EdgeInsets = EdgeInsets(), resizingMode: ResizingMode = .stretch) -> Image { var copy = self; copy.isResizable = true; copy.capInsets = capInsets == EdgeInsets() ? nil : capInsets; copy.isTiled = resizingMode == .tile; return copy }
     nonisolated public func renderingMode(_ mode: TemplateRenderingMode?) -> Image { var copy = self; copy.renderingMode = mode; return copy }
     nonisolated public func interpolation(_ interpolation: Interpolation) -> Image { self }
@@ -66,7 +68,7 @@ extension Image {
     func inline(_ font: ResolvedFont, _ paint: Paint, _ env: EnvironmentValues) -> ResolvedText.InlineImage? {
         guard let host = env.editing?.host else { return nil }
         let tint = renderingMode == .template ? paint : nil
-        switch source {
+        switch drawn {
         case .system(let name):
             let request = SymbolRequest(name: env.directed(name), font: font, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2), side = (font.size * 1.2).rounded()
             let metrics = host.symbolMetrics(request) ?? SymbolMetrics(size: CGSize(width: side, height: side), baseline: side / 5)
@@ -86,7 +88,7 @@ extension Image: PrimitiveView {
             let image = view as! Image, env = node.env
             let natural: CGSize, content: RenderContent
             var baseline: CGFloat?
-            switch image.source {
+            switch image.drawn {
             case .system(let plain):
                 // The variants that the environment asks for, where the symbol has them.
                 let name = env.symbolVariants.suffixes.reduce(plain) { let next = $0 + "." + $1; return !$0.hasSuffix("." + $1) && node.host.hasSymbol(next) ? next : $0 }

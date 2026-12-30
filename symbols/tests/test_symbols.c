@@ -28,7 +28,7 @@ static Box outline(const SimSymbol *s, int layer) {
 }
 static SimSymbolMatch look(const char *name, SimSymbol *s) { return sim_symbol_lookup(name, 17, 4, SIM_SYMBOL_MEDIUM, s); }
 
-int main(void) {
+int main(int argc, char **argv) {
     SimSymbol s, t;
     int count = 0;
     const char *previous = "";
@@ -93,6 +93,23 @@ int main(void) {
     sim_symbol_lookup("circle", 17, 4, SIM_SYMBOL_LARGE, &s);
     layout = sim_symbol_layout(&s, 17);
     CHECK(fabs(layout.ink_width - 21.67) < 0.5 && fabs(layout.ink_x - 2) < 0.3 && fabs(layout.ink_y - 2) < 0.3);
+    // A symbol file: a square of 64 x 64 points on the baseline, with margins of 8.
+    const char *path = argc > 1 ? argv[1] : "/tmp/test-symbol";
+    FILE *f = fopen(path, "wb");
+    CHECK(f && path[0] == '/');
+    fwrite("SYM1", 1, 4, f);
+    for (int i = 0; i < 27; i++) fwrite((uint32_t[]){4 + 27 * 8, 80 * 64}, 4, 2, f);
+    int16_t left = 8 * 64, right = 72 * 64, top = -64 * 64;
+    fwrite((int16_t[]){left, top, right, 0, 5, 8, left, 0, right, 0, right, top, left, top}, 2, 14, f);
+    fwrite((uint8_t[]){0, 1, 1, 1, 4}, 1, 5, f);
+    fclose(f);
+    CHECK(sim_symbol_lookup(path, 50, 4, SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MATCH && s.nonzero);
+    Box box = outline(&s, -1);
+    CHECK(fabs(s.width - 40) < 0.01 && fabs(box.l - 4) < 0.01 && fabs(box.r - 36) < 0.01);
+    CHECK(fabs(box.b - box.t - 32) < 0.01 && fabs(s.height - s.baseline - box.b) < 0.01);  // stands on the baseline
+    layout = sim_symbol_layout(&s, 50);
+    CHECK(layout.left == 0 && fabs(layout.ink_x - 4) < 0.01 && fabs(layout.ink_width - 32) < 0.01);
+    CHECK(look("/nowhere/at/all", &s) == SIM_SYMBOL_MISSING && !s.nonzero);
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }

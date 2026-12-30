@@ -48,7 +48,7 @@ import FoundationNetworking
   private let scroller = Scroller(), picture = PageView(), note = UILabel()
   private var edges: [UIScreenEdgePanGestureRecognizer] = []
   private var page: String?, target: String?, mainFrame = "", waiting: [() -> Void] = []
-  private var hasFrame = false
+  private var hasFrame = false, obscured = UIEdgeInsets.zero
 
   public init(frame: CGRect, configuration: WKWebViewConfiguration) {
     self.configuration = configuration.copy() as! WKWebViewConfiguration
@@ -552,6 +552,13 @@ import FoundationNetworking
     evaluate("window.find(\(Self.json(string) ?? "''"), \(configuration.caseSensitive), \(configuration.backwards), \(configuration.wraps))", waits: false) { v, _ in completionHandler(WKFindResult(v as? Bool ?? false)) }
   }
   open func closeAllMediaPresentations(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { completionHandler?() }
+  /// Pauses what plays now, or lets it go on. A page can still start something new while suspended.
+  open func setAllMediaPlaybackSuspended(_ suspended: Bool, completionHandler: (@MainActor @Sendable () -> Void)? = nil) {
+    evaluate(suspended ? "document.querySelectorAll('video,audio').forEach(e => { if (!e.paused) { e.pause(); e.simSuspended = true } })"
+      : "document.querySelectorAll('video,audio').forEach(e => { if (e.simSuspended) { e.simSuspended = false; e.play() } })", waits: false) { _, _ in completionHandler?() }
+  }
+  /// Parts of the page under the app's own bars. Kept for the app to read: the page isn't told.
+  open var obscuredContentInsets: UIEdgeInsets { get { obscured } set { obscured = newValue } }
   open func pauseAllMediaPlayback(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { evaluate("document.querySelectorAll('video,audio').forEach(e => e.pause())", waits: false) { _, _ in completionHandler?() } }
 
   // MARK: Touches and typing

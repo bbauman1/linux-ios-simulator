@@ -47,6 +47,9 @@ typedef NS_ENUM(NSUInteger, UISystemAnimation) { UISystemAnimationDelete };
 @property(nullable, nonatomic, strong) UIImage *largeContentImage;
 @property(nonatomic) BOOL showsLargeContentViewer, scalesLargeContentImage;
 @end
+@interface UIWindowScene (UIWindowSceneMore)
+@property(nonatomic, strong) UITraitOverrides *traitOverrides;  // setting it does nothing; Swift needs a setter for mutating extensions
+@end
 @interface UIViewController (UIViewControllerMore)
 @property(nonatomic, strong) UITraitOverrides *traitOverrides;  // setting it does nothing; Swift needs a setter for mutating extensions
 /// The older way to change a child's traits.

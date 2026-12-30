@@ -1,5 +1,8 @@
 #include "simsymbols.h"
 
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // data/symbols.bin, written by scripts/generate.py. Little-endian, 4-byte aligned up to the outlines.
@@ -20,7 +23,7 @@ typedef struct { uint32_t outline[9]; } Glyph;  // ultralight to black; byte off
 typedef struct { int16_t left, top, right, bottom; uint16_t verb_count, value_count; } Outline;
 // followed by int16 values[value_count], uint8 verbs[verb_count]
 
-enum { ENCLOSE_NONE = 0, ENCLOSE_CIRCLE, ENCLOSE_SQUARE, ENCLOSE_RECTANGLE, ENCLOSE_PORTRAIT, ENCLOSE_APP, ENCLOSE_FILLED = 8 };
+enum { ENCLOSE_NONE = 0, ENCLOSE_CIRCLE, ENCLOSE_SQUARE, ENCLOSE_RECTANGLE, ENCLOSE_PORTRAIT, ENCLOSE_APP, ENCLOSE_FILLED = 8, FROM_FILE = 16 };
 static const char *const kEnclosureNames[6] = {"", "circle", "square", "rectangle", "rectangle.portrait", "app"};
 typedef struct { double half_width, half_height, radius; } Enclosure;
 static const Enclosure kEnclosures[6] = {{0, 0, 0}, {104, 104, 104}, {96, 96, 46}, {128, 94, 42}, {94, 109, 40}, {96, 96, 54}};
@@ -106,8 +109,72 @@ static const Entry *resolve(const char *name, size_t length, int32_t *enclosure,
     return find("=fallback", 9);
 }
 
+// An app's own symbol: "SYM1", then small, medium and large with nine weights each, then outlines whose
+// coordinates are points at 100 pt, from the left margin and the baseline.
+typedef struct { char magic[4]; struct { uint32_t outline; int32_t width; } variants[27]; } File;
+typedef struct Loaded { struct Loaded *next; File *file; char path[]; } Loaded;  // file is NULL if there is none
+
+static File *read_file(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    long size = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    char *bytes = size >= (long)sizeof(File) && size < 1 << 26 ? malloc((size_t)size) : NULL;
+    bool good = bytes && fseek(f, 0, SEEK_SET) == 0 && fread(bytes, 1, (size_t)size, f) == (size_t)size && memcmp(bytes, "SYM1", 4) == 0;
+    fclose(f);
+    for (int i = 0; good && i < 27; i++) {
+        size_t at = ((File *)bytes)->variants[i].outline;
+        good = at % 4 == 0 && at + sizeof(Outline) <= (size_t)size;
+        if (!good) break;
+        const Outline *o = (const Outline *)(bytes + at);
+        size_t end = at + sizeof *o + 2 * (size_t)o->value_count + o->verb_count, values = 0;
+        good = end <= (size_t)size;
+        const uint8_t *verbs = (const uint8_t *)((const int16_t *)(o + 1) + o->value_count);
+        for (int v = 0; good && v < o->verb_count; v++) { good = verbs[v] < 5; if (good) values += (size_t[]){2, 2, 4, 6, 0}[verbs[v]]; }
+        good = good && values <= o->value_count;
+    }
+    if (!good) { free(bytes); return NULL; }
+    return (File *)bytes;
+}
+
+static const File *file_at(const char *path) {
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    static Loaded *all;
+    pthread_mutex_lock(&lock);
+    Loaded *l = all;
+    while (l && strcmp(l->path, path) != 0) l = l->next;
+    if (!l) {
+        size_t n = strlen(path) + 1;
+        l = malloc(sizeof *l + n);
+        if (l) { memcpy(l->path, path, n); l->file = read_file(path); l->next = all; all = l; }
+    }
+    const File *file = l ? l->file : NULL;
+    pthread_mutex_unlock(&lock);
+    return file;
+}
+
+static SimSymbolMatch from_file(const File *file, double point_size, int w, SimSymbolScale scale, SimSymbol *out) {
+    int s = scale >= 1 && scale <= 3 ? scale - 1 : 1;
+    const Outline *g = (const Outline *)((const char *)file + file->variants[9 * s + w].outline);
+    double k = point_size / 100, margin = MARGIN * kScale[s + 1] * point_size;
+    SimSymbol symbol = {.match = SIM_SYMBOL_MATCH, .layer_count = 1, .nonzero = true};
+    symbol.width = file->variants[9 * s + w].width * UNIT * k;
+    symbol.height = (g->bottom - g->top) * UNIT * k + 2 * margin;
+    symbol.baseline = g->bottom * UNIT * k + margin;
+    symbol.impl.glyph = g;
+    symbol.impl.glyph_scale = 1;
+    symbol.impl.scale = k;
+    symbol.impl.y = margin - g->top * UNIT * k;
+    symbol.impl.enclosure = FROM_FILE;
+    *out = symbol;
+    return symbol.match;
+}
+
 SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t weight, SimSymbolScale scale, SimSymbol *out) {
     int w = weight < 1 || weight > 9 ? 3 : weight - 1;
+    if (name && name[0] == '/') {
+        const File *file = file_at(name);
+        if (file) return from_file(file, point_size, w, scale, out);
+    }
     SimSymbol symbol = {0};
     const Entry *entry = resolve(name ? name : "", name ? strlen(name) : 0, &symbol.impl.enclosure, &symbol.match);
     if ((entry->flags & 1) && symbol.match == SIM_SYMBOL_MATCH) symbol.match = SIM_SYMBOL_STAND_IN;
@@ -176,7 +243,7 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
 SimSymbolLayout sim_symbol_layout(const SimSymbol *symbol, double point_size) {
     const Entry *sized = &entries()[symbol->impl.enclosure >> 8];
     SimSymbolLayout layout = {0};
-    if (sized->width) {
+    if (sized->width && !(symbol->impl.enclosure & FROM_FILE)) {
         layout.left = symbol->width * sized->inset_left / sized->width;
         layout.right = symbol->width * sized->inset_right / sized->width;
     }

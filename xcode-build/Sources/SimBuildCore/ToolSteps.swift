@@ -44,8 +44,9 @@ public enum ToolSteps {
         for (name, file) in icons.made {
             compiler.assets.appIcons[name] = .init(preservesVector: false, renditions: [.init(file: file, scale: 1, size: [1024, 1024], traits: .init())])
         }
-        for warning in compiler.warnings + vectors.warnings + icons.warnings { print(warning.description) }
-        let files = compiler.files.filter { !vectors.unused.contains($0.key) }
+        let symbols = try SymbolTemplate.write(&compiler.assets.symbols, from: compiler.files, into: output)
+        for warning in compiler.warnings + vectors.warnings + icons.warnings + symbols.warnings { print(warning.description) }
+        let files = compiler.files.filter { !vectors.unused.contains($0.key) && !symbols.unused.contains($0.key) }
         let folder = output.appending(path: "files")
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
         where files["files/" + name] == nil && !vectors.made.contains("files/" + name) && !icons.made.values.contains("files/" + name) {

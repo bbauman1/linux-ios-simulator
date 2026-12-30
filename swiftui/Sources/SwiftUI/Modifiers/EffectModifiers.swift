@@ -10,7 +10,7 @@ final class EffectItem: UnaryItem {
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var inner = context.moved(by: rect.origin)
-        if let space { inner.spaces[space] = inner.origin }
+        if let space { (inner.spaces[space], inner.spaceSizes[space]) = (inner.origin, rect.size) }
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: CGRect(origin: .zero, size: rect.size), p, inner)
         ContainerArea.drawing(context.containerShape, at: inner.origin) { configure(&node) }
@@ -175,6 +175,7 @@ public struct GeometryProxy: Equatable {
     public let safeAreaInsets: EdgeInsets
     let origin: CGPoint
     let spaces: [AnyHashable: CGPoint]
+    var spaceSizes: [AnyHashable: CGSize] = [:]
     /// The window's own bottom inset where the view reaches it, even inside `ignoresSafeArea`.
     var windowBottomInset: CGFloat = 0
     @_disfavoredOverload
@@ -184,6 +185,11 @@ public struct GeometryProxy: Equatable {
         case .global: return CGRect(origin: origin, size: size)
         case .named(let name): return CGRect(origin: origin - (spaces[name] ?? .zero), size: size)
         }
+    }
+    /// The view that has this space, such as the scroll view around, in the coordinates of this one. Nil if there is none.
+    public func bounds(of space: NamedCoordinateSpace) -> CGRect? {
+        guard let start = spaces[space.name], let size = spaceSizes[space.name] else { return nil }
+        return CGRect(origin: start - origin, size: size)
     }
     public func frame(in space: some CoordinateSpaceProtocol) -> CGRect { frame(in: space.coordinateSpace) }
 }
@@ -226,7 +232,7 @@ extension RenderContext {
         let insets = EdgeInsets(top: origin.y <= safe.minY ? safe.minY - container.minY : 0, leading: origin.x <= safe.minX ? safe.minX - container.minX : 0,
                                 bottom: origin.y + rect.height >= safe.maxY ? container.maxY - safe.maxY : 0,
                                 trailing: origin.x + rect.width >= safe.maxX ? container.maxX - safe.maxX : 0)
-        return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)))
+        return GeometryProxy(size: rect.size, safeAreaInsets: insets, origin: origin, spaces: spaces, spaceSizes: spaceSizes, windowBottomInset: max(0, origin.y + rect.height - (container.maxY - host.safeAreaInsets.bottom)))
     }
 }
 final class GeometryItem: LayoutItem {

@@ -135,6 +135,7 @@ public struct ContainerRelativeShape: InsettableShape {
     }
     nonisolated public func inset(by amount: CGFloat) -> some InsettableShape { var new = self; new.amount += amount; return new }
 }
+extension Shape where Self == ContainerRelativeShape { public static var containerRelative: ContainerRelativeShape { .init() } }
 /// A container on the screen, and where what is being drawn starts in the window.
 struct ContainerArea {
     let shape: any InsettableShape, frame: CGRect

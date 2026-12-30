@@ -40,7 +40,7 @@ public struct Color: Hashable, Sendable {
         self.init(red: r + m, green: g + m, blue: b + m, opacity: opacity)
     }
     /// A color from the asset catalog. The host looks the name up.
-    public init(_ name: String, bundle: Bundle? = nil) { provider = .named(name) }
+    public init(_ name: String, bundle: Bundle? = nil) { provider = .named(AssetName.join(name, bundle)) }
     /// Finds a color of the app's asset catalog, by name and whether the appearance is dark. The host sets this.
     @_spi(Host) nonisolated(unsafe) public static var lookUp: (String, Bool) -> Resolved? = { _, _ in nil }
     /// What to look up for the accent color of the app's asset catalog, whatever the app calls it.
@@ -361,7 +361,7 @@ public struct Material: PaintableStyle {
     }
 }
 
-public struct Gradient: Hashable, Sendable {
+public struct Gradient: PaintableStyle, Hashable, Sendable {
     public struct Stop: Hashable, Sendable {
         public var color: Color, location: CGFloat
         public init(color: Color, location: CGFloat) { (self.color, self.location) = (color, location) }
@@ -372,6 +372,8 @@ public struct Gradient: Hashable, Sendable {
     public init(colors: [Color]) {
         stops = colors.enumerated().map { Stop(color: $1, location: colors.count < 2 ? 0 : CGFloat($0) / CGFloat(colors.count - 1)) }
     }
+    /// Used as a style of its own, a gradient runs from top to bottom.
+    func paint(in env: EnvironmentValues) -> Paint { .linear(resolve(env), .top, .bottom) }
     func resolve(_ env: EnvironmentValues) -> [Paint.Stop] {
         let all = stops.map { Paint.Stop(color: $0.color.resolve(in: env), location: $0.location) }
         guard space.isPerceptual, let first = all.first else { return all }
