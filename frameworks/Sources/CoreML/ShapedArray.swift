@@ -50,11 +50,11 @@ extension MLShapedArrayProtocol {
       func converted<From>(_ type: From.Type, _ convert: (From) -> Scalar) -> Self { Self(scalars: placesInOrder(shape, steps).map { convert(bytes.loadUnaligned(fromByteOffset: $0 * MemoryLayout<From>.stride, as: From.self)) }, shape: shape) }
       switch array.dataType {
       case Scalar.multiArrayDataType: return Self(copying: bytes, shape, steps)
-      case .double: return converted(Double.self) { scalar($0) }
-      case .float32: return converted(Float.self) { scalar(Double($0)) }
-      case .float16: return converted(Float16.self) { scalar(Double($0)) }
-      case .int32: return converted(Int32.self) { scalar(Double($0)) }
-      case .int8: return converted(Int8.self) { scalar(Double($0)) }
+      case .double: return converted(Double.self) { scalarFrom($0) }
+      case .float32: return converted(Float.self) { scalarFrom(Double($0)) }
+      case .float16: return converted(Float16.self) { scalarFrom(Double($0)) }
+      case .int32: return converted(Int32.self) { scalarFrom(Double($0)) }
+      case .int8: return converted(Int8.self) { scalarFrom(Double($0)) }
       }
     }
   }
@@ -111,7 +111,7 @@ extension MLShapedArrayProtocol {
     return words(0, 0, strides)
   }
 }
-private func scalar<To: MLShapedArrayScalar>(_ value: Double) -> To {
+private func scalarFrom<To: MLShapedArrayScalar>(_ value: Double) -> To {
   switch To.self {
   case is Double.Type: value as! To
   case is Float.Type: Float(value) as! To
