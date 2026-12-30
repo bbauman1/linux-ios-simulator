@@ -1058,6 +1058,7 @@ static void TestLiquidLens(NSString *root) {
   bar.frame = CGRectMake(21, 740, 360, 62);
   bar.layer.cornerRadius = 31;
   [page.view addSubview:bar];
+  ((UIGlassEffect *)bar.effect).interactive = YES; bar.effect = bar.effect;
   UIView *holder = [[UIView alloc] initWithFrame:bar.bounds], *chosen = [[UIView alloc] initWithFrame:bar.bounds], *items = [[UIView alloc] initWithFrame:bar.bounds];
   [bar.contentView addSubview:holder];
   UIView *pill = [[UIView alloc] initWithFrame:bar.bounds];
@@ -1118,10 +1119,25 @@ static void TestLiquidLens(NSString *root) {
   SIMHostAdvance(1);
   CHECK(done == 3 && !lifted() && fabs(still()) < 0.01);
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-landed.png"]);
+  // A stretched lens shows the same content in the same place and size.
+  lift(YES, NO);
+  lens.transform = CGAffineTransformMakeScale(1.3, 0.8);
+  SIMHostAdvance(0.05);
+  CGRect whole = [chosen convertRect:chosen.bounds toView:holder];
+  CHECK(fabs(whole.size.width - 360 * 1.15) < 0.1 && fabs(whole.size.height - 62 * 1.15) < 0.1);
+  lens.transform = CGAffineTransformIdentity;
+  lift(NO, NO);
+  int before = done;
+  // The bar grows under a finger, which its frame doesn't say.
+  CGFloat (^wide)(void) = ^{ return bar.layer.presentationLayer.frame.size.width; };
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(100, 771)); SIMHostAdvance(0.4);
+  CHECK(fabs(wide() - 374) < 0.5 && bar.frame.size.width == 360, "%g", wide());
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(100, 771)); SIMHostAdvance(0.5);
+  CHECK(fabs(wide() - 360) < 0.1);
   // Taken away while it moves, it still reports back.
   lift(YES, YES);
   [lens removeFromSuperview];
-  CHECK(done == 4);
+  CHECK(done == before + 1);
 }
 static void TestStore(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"store"];
@@ -1609,6 +1625,101 @@ static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 @implementation LateItem
 - (id)item { return @"made"; }
 @end
+// Cells and headers that follow their state.
+@interface StateCell : UITableViewCell { @public int updates; BOOL last; }
+@end
+@implementation StateCell
+- (void)updateConfigurationUsingState:(UICellConfigurationState *)s { [super updateConfigurationUsingState:s]; updates++; last = s.selected; }
+@end
+@interface Follower : NSObject <UIContentConfiguration> { @public BOOL on; }
+@end
+@implementation Follower
+- (id)copyWithZone:(NSZone *)z { Follower *f = [Follower new]; f->on = on; return f; }
+- (UIView<UIContentView> *)makeContentView { return [[UIListContentView alloc] initWithConfiguration:[UIListContentConfiguration cellConfiguration]]; }
+- (instancetype)updatedConfigurationForState:(id<UIConfigurationState>)s { Follower *f = [Follower new]; f->on = [(UICellConfigurationState *)s isSelected] || [[s customStateForKey:@"on"] boolValue]; return f; }
+@end
+static void TestCellStates(NSString *dir) {
+  UIView *root = FreshRoot();
+  StateCell *c = [[StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+  c.frame = CGRectMake(0, 100, 300, 44);
+  __block int asked = 0;
+  c.configurationUpdateHandler = ^(StateCell *me, UICellConfigurationState *s) {
+    asked++;
+    UIListContentConfiguration *l = me.defaultContentConfiguration;
+    l.text = s.selected ? @"Chosen" : @"Free";
+    me.contentConfiguration = l;
+  };
+  CHECK(!c->updates && !asked);  // not before it is laid out
+  [root addSubview:c]; SIMHostAdvance(0.05);
+  CHECK(c->updates == 1 && asked == 1, "%d %d", c->updates, asked);
+  CHECK([((UIListContentConfiguration *)c.contentConfiguration).text isEqual:@"Free"]);
+  c.selected = YES; c.highlighted = YES; SIMHostAdvance(0.05);
+  CHECK(c->updates == 2 && c->last && [((UIListContentConfiguration *)c.contentConfiguration).text isEqual:@"Chosen"], "%d", c->updates);
+  c.selected = YES; SIMHostAdvance(0.05); CHECK(c->updates == 2);  // nothing changed
+  c.highlighted = NO; c.selected = NO; c.editing = YES;
+  CHECK(c.configurationState.editing && !c.configurationState.selected && !c.configurationState.disabled);
+  // Content of the app's own is asked for its look in the new state.
+  c.configurationUpdateHandler = nil; c.contentConfiguration = [Follower new];
+  // A list content view doesn't take it, so ask the function itself.
+  UICellConfigurationState *s = c.configurationState;
+  [s setCustomState:@YES forKey:@"on"];
+  CHECK(((Follower *)[[Follower new] updatedConfigurationForState:s])->on && [[[s copy] customStateForKey:@"on"] boolValue]);
+
+  // The background: gray while selected, unless the app chose the colour.
+  StateCell *d = [[StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+  d.frame = CGRectMake(0, 200, 300, 44);
+  UIBackgroundConfiguration *b = [UIBackgroundConfiguration listPlainCellConfiguration];
+  b.cornerRadius = 12; b.backgroundInsets = NSDirectionalEdgeInsetsMake(2, 10, 2, 10); b.strokeColor = UIColor.redColor; b.strokeWidth = 2; b.strokeOutset = 3;
+  d.backgroundConfiguration = b;
+  [root addSubview:d]; SIMHostAdvance(0.05);
+  CHECK([d.backgroundConfiguration.backgroundColor isEqual:UIColor.systemBackgroundColor]);
+  d.selected = YES; SIMHostAdvance(0.05);
+  CHECK([d.backgroundConfiguration.backgroundColor isEqual:UIColor.systemGray4Color]);
+  WriteOutput(dir, @"cell-background");
+  b.backgroundColor = UIColor.yellowColor; d.backgroundConfiguration = b; SIMHostAdvance(0.05);
+  CHECK([d.backgroundConfiguration.backgroundColor isEqual:UIColor.yellowColor]);
+  b.backgroundColorTransformer = ^(UIColor *x) { return UIColor.greenColor; };
+  CHECK([[b resolvedBackgroundColorForTintColor:UIColor.redColor] isEqual:UIColor.greenColor]);
+  b.backgroundColorTransformer = nil; b.backgroundColor = nil;
+  CHECK([[b resolvedBackgroundColorForTintColor:UIColor.redColor] isEqual:UIColor.redColor]);
+  d.backgroundConfiguration = nil; SIMHostAdvance(0.05); CHECK(!d.backgroundConfiguration);
+
+  UITableViewHeaderFooterView *h = [[UITableViewHeaderFooterView alloc] initWithReuseIdentifier:nil];
+  h.frame = CGRectMake(0, 300, 300, 30);
+  __block int heads = 0;
+  h.configurationUpdateHandler = ^(UITableViewHeaderFooterView *me, UIViewConfigurationState *st) { heads++; };
+  UIBackgroundConfiguration *g = [UIBackgroundConfiguration clearConfiguration]; g.backgroundColor = UIColor.orangeColor; h.backgroundConfiguration = g;
+  [root addSubview:h]; SIMHostAdvance(0.05);
+  CHECK(heads == 1 && h.backgroundConfiguration, "%d", heads);
+}
+// Base classes of renderers, highlighted text, and pictures that grow with the text.
+@interface Seeker : NSObject <UISearchTextFieldDelegate>
+@end
+@implementation Seeker
+@end
+static void TestCommonNames(void) {
+  UIGraphicsRenderer *r = [[UIGraphicsImageRenderer alloc] initWithBounds:CGRectMake(5, 5, 4, 4)];
+  CHECK(r.allowsImageOutput && [r.format isKindOfClass:[UIGraphicsRendererFormat class]]);
+  UIImage *i = [(UIGraphicsImageRenderer *)r imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.redColor setFill]; [c fillRect:c.format.bounds];
+    [UIColor.whiteColor setFill]; [c fillRect:CGRectMake(5, 5, 2, 2) blendMode:kCGBlendModeClear];
+  }];
+  CHECK(PixelAt(i, 1, 1, 3) == 0 && PixelAt(i, 10, 10, 0) == 1 && PixelAt(i, 10, 10, 3) == 1);
+  UIGraphicsPDFRenderer *pdf = [[UIGraphicsPDFRenderer alloc] initWithBounds:CGRectMake(0, 0, 50, 60)];
+  __block CGRect page = CGRectZero;
+  NSData *d = [pdf PDFDataWithActions:^(UIGraphicsPDFRendererContext *c) { [c beginPage]; [c fillRect:CGRectMake(0, 0, 9, 9)]; page = c.format.bounds; }];
+  CHECK(d.length > 100 && page.size.height == 60 && !pdf.allowsImageOutput);
+  UIImage *(^draw)(NSDictionary *) = ^(NSDictionary *a) {
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 20)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [@"     x" drawAtPoint:CGPointZero withAttributes:a]; }];
+  };
+  UIImage *plain = draw(@{}), *marked = draw(@{ NSTextHighlightStyleAttributeName: NSTextHighlightStyleDefault, NSTextHighlightColorSchemeAttributeName: NSTextHighlightColorSchemePink });
+  CHECK(PixelAt(plain, 6, 15, 3) == 0 && PixelAt(marked, 6, 15, 3) > 0.2 && PixelAt(marked, 6, 15, 0) > PixelAt(marked, 6, 15, 1));
+  CHECK(UITraitCollection.currentTraitCollection.activeAppearance == UIUserInterfaceActiveAppearanceActive);
+  UIImageView *v = [[UIImageView alloc] initWithImage:i];
+  CGFloat was = v.intrinsicContentSize.width;
+  v.adjustsImageSizeForAccessibilityContentSizeCategory = YES;
+  NEAR(v.intrinsicContentSize.width, was, 0.01);  // only at the accessibility sizes
+}
 static void TestGeometryText(void) {
   CHECK(CGRectEqualToRect(CGRectFromString(NSStringFromCGRect(CGRectMake(1, 2.5, -3, 4))), CGRectMake(1, 2.5, -3, 4)));
   CHECK(CGPointEqualToPoint(CGPointFromString(@"{7,8}"), CGPointMake(7, 8)) && CGSizeEqualToSize(CGSizeFromString(@"nonsense"), CGSizeZero));
@@ -1682,6 +1793,20 @@ static void TestDocumentFormats(void) {
   CHECK(gone[NSStrikethroughStyleAttributeName] && gone[NSBackgroundColorAttributeName] && IsBold(gone) && IsItalic(gone) && [gone[NSFontAttributeName] pointSize] == 15);
   s = FromHTML(@"<table><tr><td>a<td>b<tr><td>c</table><pre>x\n  y</pre> 1 < 2");
   CHECK([s.string isEqual:@"a\nb\nc\nx\u2028  y\n1 < 2"], "%@", s.string);
+  s = FromHTML(@"<li>One</li><p style='text-indent:20px'><span>x</span></p>");
+  CHECK([s.string isEqual:@"\t•\tOne\nx\n"] && [StyleAt(s, @"x")[NSParagraphStyleAttributeName] firstLineHeadIndent] == 20, "%@", s.string);
+  for (NSString *head in @[ @"\xEF\xBB\xBF", @"" ]) {
+    NSMutableData *page = [NSMutableData dataWithBytes:"\xEF\xBB\xBF" length:head.length ? 3 : 0];
+    if (head.length) [page appendData:[@"<html><b>Bé</b></html>" dataUsingEncoding:NSUTF8StringEncoding]];
+    else { unichar mark = 0xFEFF; [page appendBytes:&mark length:2]; [page appendData:[@"<html><b>Bé</b></html>" dataUsingEncoding:NSUTF16LittleEndianStringEncoding]]; }
+    s = [[NSAttributedString alloc] initWithData:page options:@{} documentAttributes:NULL error:NULL];
+    CHECK([s.string isEqual:@"Bé"], "%@", s.string);
+  }
+  for (NSString *text in @[ @"a  b\tc", @" lead", @"tail ", @"one two" ]) {
+    NSData *kept = [[[NSAttributedString alloc] initWithString:text] dataFromRange:NSMakeRange(0, text.length) documentAttributes:@{NSDocumentTypeDocumentAttribute : NSHTMLTextDocumentType} error:NULL];
+    s = [[NSAttributedString alloc] initWithData:kept options:@{} documentAttributes:NULL error:NULL];
+    CHECK([s.string isEqual:[text stringByAppendingString:@"\n"]], "%@", s.string);
+  }
   CHECK(FromHTML(@"").length == 0 && FromHTML(@"<<<>>&&; <b").length > 0);
   // Without an encoding, iOS reads Windows Latin 1.
   s = [[NSAttributedString alloc] initWithData:[@"é" dataUsingEncoding:NSUTF8StringEncoding] options:@{NSDocumentTypeDocumentOption : NSHTMLTextDocumentType} documentAttributes:NULL error:NULL];
@@ -3254,14 +3379,14 @@ static void TestRefresh(NSString *root) {
     CHECK(k.n == 0 && t.contentOffset.y == rest, "%d %f", k.n, t.contentOffset.y);
     SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(200, 300)); SIMHostAdvance(0.02);
     CGFloat last = 0, jump = 0;
-    for (int i = 1; i <= 30; i++) {
+    for (int i = 1; i <= 50; i++) {
       SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, 300 + 8 * i)); SIMHostAdvance(0.016);
       if (i > 3) jump = MAX(jump, fabs(t.contentOffset.y - last));
       last = t.contentOffset.y;
-      if (i == 12) WriteOutput(root, large ? @"refresh-pulled-large" : @"refresh-pulled");
+      if (i == 28) WriteOutput(root, large ? @"refresh-pulled-large" : @"refresh-pulled");
     }
     CHECK(k.n == 1 && c.refreshing && jump < 9, "%d %f", k.n, jump);
-    SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, 540)); SIMHostAdvance(1.5);
+    SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, 700)); SIMHostAdvance(1.5);
     NEAR(t.contentOffset.y, rest - 60, 0.5);
     CHECK(!c.hidden);
     WriteOutput(root, large ? @"refresh-running-large" : @"refresh-running");
@@ -4867,6 +4992,87 @@ static BOOL Finishes(void (^start)(void (^)(BOOL))) {
   NSDate *end = [NSDate dateWithTimeIntervalSinceNow:3];
   while (got < 0 && end.timeIntervalSinceNow > 0) { SIMHostAdvance(0); usleep(2000); }
   return got == 1;
+}
+@interface Runs : NSObject { @public id got; } @end
+@implementation Runs
+- (void)go:(id)s { got = s; }
+@end
+static void TestRareNames(void) {
+  UIMutableApplicationShortcutItem *m = [[UIMutableApplicationShortcutItem alloc] initWithType:@"new" localizedTitle:@"New"];
+  UIApplicationShortcutItem *was = [m copy];
+  m.localizedTitle = @"Newer"; m.targetContentIdentifier = @"x";
+  CHECK([was.localizedTitle isEqual:@"New"] && ![was isKindOfClass:[UIMutableApplicationShortcutItem class]] && ![was isEqual:m] && [[[m mutableCopy] copy] isEqual:m]);
+  __block id from = nil;
+  UIAction *a = [UIAction actionWithTitle:@"A" image:nil identifier:nil handler:^(UIAction *x) { from = x.sender; }];
+  a.discoverabilityTitle = @"Do A";
+  [(id<UIMenuLeaf>)a performWithSender:@"me" target:nil];
+  CHECK([from isEqual:@"me"] && [[(UIAction *)[a copy] discoverabilityTitle] isEqual:@"Do A"]);
+  Runs *r = [Runs new];
+  UICommand *c = [UICommand commandWithTitle:@"Go" image:nil action:@selector(go:) propertyList:nil];
+  [c performWithSender:a target:r];
+  CHECK(r->got == c && c.sender == a);
+  CHECK([[UILargeContentViewerInteraction alloc] initWithDelegate:nil].delegate == nil && [UIImageView new].accessibilityIdentifier == nil && !((UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject).sizeRestrictions);
+}
+@interface Paged : UIPrintPageRenderer { @public NSMutableArray *seen; } @end
+@implementation Paged
+- (void)drawHeaderForPageAtIndex:(NSInteger)i inRect:(CGRect)r { [seen addObject:[NSString stringWithFormat:@"h%ld %g", (long)i, r.size.height]]; }
+- (void)drawFooterForPageAtIndex:(NSInteger)i inRect:(CGRect)r { [seen addObject:[NSString stringWithFormat:@"f%ld %g", (long)i, r.origin.y]]; }
+@end
+static CGFloat Ink(UIImage *i, CGRect r) {  // the share of dark pixels
+  size_t w = CGImageGetWidth(i.CGImage), h = CGImageGetHeight(i.CGImage), n = 0, all = 0;
+  NSMutableData *d = [NSMutableData dataWithLength:w * h * 4];
+  CGColorSpaceRef s = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(d.mutableBytes, w, h, 8, w * 4, s, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), i.CGImage);
+  CGContextRelease(c); CGColorSpaceRelease(s);
+  const uint8_t *b = d.bytes;
+  for (size_t y = (size_t)r.origin.y; y < (size_t)CGRectGetMaxY(r); y++) for (size_t x = (size_t)r.origin.x; x < (size_t)CGRectGetMaxX(r); x++, all++) { const uint8_t *q = b + (y * w + x) * 4; if (q[3] > 128 && q[0] + q[1] + q[2] < 380) n++; }
+  return (CGFloat)n / all;
+}
+static UIImage *PrintedPage(UIPrintPageRenderer *p, NSInteger i) {
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = 1;
+  return [[[UIGraphicsImageRenderer alloc] initWithSize:p.paperRect.size format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.whiteColor setFill]; [c fillRect:p.paperRect]; [p drawPageAtIndex:i inRect:p.printableRect]; }];
+}
+static void TestPrinting(void) {
+  NSMutableString *html = [NSMutableString stringWithString:@"<h1>Bill</h1>"];
+  for (int i = 1; i <= 120; i++) [html appendFormat:@"<p>Line %d</p>", i];
+  UIMarkupTextPrintFormatter *m = [[UIMarkupTextPrintFormatter alloc] initWithMarkupText:html];
+  CHECK(m.pageCount == 0 && CGRectIsEmpty([m rectForPageAtIndex:0]));
+  Paged *p = [Paged new]; p->seen = [NSMutableArray new];
+  [p addPrintFormatter:m startingAtPageAtIndex:0];
+  CHECK(m.printPageRenderer == p && p.numberOfPages == 0);
+  [p setValue:[NSValue valueWithCGRect:CGRectMake(0, 0, 595, 842)] forKey:@"paperRect"];
+  [p setValue:[NSValue valueWithCGRect:CGRectMake(20, 20, 555, 802)] forKey:@"printableRect"];
+  NSInteger n = p.numberOfPages;
+  CHECK(n >= 3 && n <= 6, "%ld pages", (long)n);
+  CGFloat full = [m rectForPageAtIndex:0].size.height, last = [m rectForPageAtIndex:n - 1].size.height;
+  CHECK(full == 802 && last > 0 && last < 802 && CGRectIsEmpty([m rectForPageAtIndex:n]));
+  UIImage *one = PrintedPage(p, 0), *end = PrintedPage(p, n - 1), *past = PrintedPage(p, n);
+  CHECK(Ink(one, CGRectMake(20, 20, 200, 60)) > 0.01 && Ink(one, CGRectMake(0, 0, 595, 19)) == 0 && Ink(one, CGRectMake(20, 740, 100, 80)) > 0.005);
+  CHECK(Ink(end, CGRectMake(20, 20, 100, last)) > 0.005 && Ink(past, CGRectMake(0, 0, 595, 842)) == 0 && !p->seen.count);
+  p.headerHeight = 40; p.footerHeight = 30;
+  m.contentInsets = UIEdgeInsetsMake(100, 10, 0, 10);
+  CHECK(CGRectEqualToRect([m rectForPageAtIndex:0], CGRectMake(30, 160, 535, 632)) && CGRectEqualToRect([m rectForPageAtIndex:1], CGRectMake(30, 60, 535, 732)));
+  PrintedPage(p, 1);
+  CHECK([p->seen isEqual:(@[ @"h1 40", @"f1 792" ])], "%@", p->seen);
+  UISimpleTextPrintFormatter *t = [[UISimpleTextPrintFormatter alloc] initWithText:@"After"];
+  [p addPrintFormatter:t startingAtPageAtIndex:p.numberOfPages];
+  CHECK(t.pageCount == 1 && p.numberOfPages == t.startPage + 1 && [[p printFormattersForPageAtIndex:t.startPage] isEqual:@[ t ]]);
+  [t removeFromPrintPageRenderer];
+  CHECK(!t.printPageRenderer && p.printFormatters.count == 1);
+
+  // A tall view is cut into pages, and made smaller to fit the width.
+  UIView *tall = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 1110, 2000)], *mark = [[UIView alloc] initWithFrame:CGRectMake(0, 1900, 1110, 100)];
+  tall.backgroundColor = UIColor.whiteColor; mark.backgroundColor = UIColor.blackColor; [tall addSubview:mark];
+  Paged *q = [Paged new];
+  [q setValue:[NSValue valueWithCGRect:CGRectMake(0, 0, 595, 842)] forKey:@"paperRect"];
+  [q setValue:[NSValue valueWithCGRect:CGRectMake(20, 20, 555, 802)] forKey:@"printableRect"];
+  UIViewPrintFormatter *v = tall.viewPrintFormatter;
+  [q addPrintFormatter:v startingAtPageAtIndex:0];
+  CHECK(v.view == tall && q.numberOfPages == 2);
+  UIImage *two = PrintedPage(q, 1);  // 950 to 1000 of 1000, less the first 802
+  CHECK(Ink(two, CGRectMake(30, 172, 500, 40)) > 0.99 && Ink(two, CGRectMake(30, 20, 500, 140)) == 0 && Ink(two, CGRectMake(30, 222, 500, 40)) == 0);
+  CHECK([UIPrintInfo printInfoWithDictionary:(@{@"jobName" : @"J", @"orientation" : @1})].orientation == UIPrintInfoOrientationLandscape && !UIPrintInteractionController.printingAvailable);
 }
 static void TestDocuments(void) {
   NSURL *u = [NSURL fileURLWithPath:[Scratch() stringByAppendingPathComponent:@"simnote.txt"]];
@@ -7182,10 +7388,13 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "finding")) TestFinding(dir);
         if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
+        if (!strcmp(argv[3], "states")) TestCellStates(dir);
         if (!strcmp(argv[3], "places")) TestPlaceholders(dir);
         if (!strcmp(argv[3], "links")) TestTextItems(dir);
         if (!strcmp(argv[3], "lines")) TestSeparators(dir);
         if (!strcmp(argv[3], "documents")) TestDocuments();
+        if (!strcmp(argv[3], "rare")) TestRareNames();
+        if (!strcmp(argv[3], "printing")) TestPrinting();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
         if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir); }
@@ -7204,7 +7413,9 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
-      TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestGeometryText();
+      TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
+    TestCommonNames();
+    TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
@@ -7226,6 +7437,8 @@ int main(int argc, char **argv) {
     TestInnerPanGoesFirst();
     TestDrawingState();
     TestSeparators(dir);
+    TestRareNames();
+    TestPrinting();
     TestDocuments();
     TestTicksAndBadges(dir);
     TestTitleMenu(dir);

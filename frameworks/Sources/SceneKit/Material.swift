@@ -77,7 +77,7 @@ open class SCNMaterialProperty: NSObject {
   var color: SIMD4<Float>? {
     switch given {
     case let c as UIColor: linear(c.cgColor)
-    case let c as CGColor: linear(c)
+    case let c as CGColor where isTruly(c, CGColor.self): linear(c)
     case let n as NSNumber: SIMD4(n.floatValue, n.floatValue, n.floatValue, 1)
     case let n as Double: SIMD4(Float(n), Float(n), Float(n), 1)
     case let n as Float: SIMD4(n, n, n, 1)
@@ -112,7 +112,7 @@ open class SCNMaterialProperty: NSObject {
     switch given {
     case let six as [Any]: Self.strip(six)
     case let i as UIImage: i.cgImage
-    case let i as CGImage: i
+    case let i as CGImage where isTruly(i, CGImage.self): i
     case let s as String: (UIImage(named: s) ?? UIImage(contentsOfFile: s) ?? Bundle.main.path(forResource: s, ofType: nil).flatMap { UIImage(contentsOfFile: $0) })?.cgImage
     case let u as URL: UIImage(contentsOfFile: u.path)?.cgImage
     case let l as CALayer:
@@ -250,3 +250,11 @@ open class SCNCamera: NSObject, NSCopying {
     return c
   }
 }
+
+// A cast to a Core Graphics type takes any object when these are Objective-C's, as with Apple's own.
+#if SIM_OBJC_RUNTIME
+private func isTruly(_ v: CGColor, _: CGColor.Type) -> Bool { CFGetTypeID(v) == CGColor.typeID }
+private func isTruly(_ v: CGImage, _: CGImage.Type) -> Bool { CFGetTypeID(v) == CGImage.typeID }
+#else
+private func isTruly<T>(_: T, _: T.Type) -> Bool { true }
+#endif

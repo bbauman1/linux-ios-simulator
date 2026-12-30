@@ -8,11 +8,17 @@ public struct NSKeyValueObservedChange<Value> {
   public let indexes: IndexSet?
   public let isPrior: Bool
 }
+extension NSKeyValueObservedChange {
+  /// For objects that tell their watchers themselves
+  public init(_newValue: Value?, oldValue: Value?) { self.init(kind: .setting, newValue: _newValue, oldValue: oldValue, indexes: nil, isPrior: false) }
+}
+extension NSKeyValueObservedChange: @unchecked Sendable where Value: Sendable {}
 
 /// Observes until it is invalidated or released.
-public final class NSKeyValueObservation: NSObject {
+public final class NSKeyValueObservation: NSObject, @unchecked Sendable {
   private let lock = NSLock(), path: String, callback: (NSObject, [NSKeyValueChangeKey: Any]) -> Void
   private weak var object: NSObject?
+  private var stop: (() -> Void)?
   // What the object is called by, for removing the observer after the weak reference is gone.
   private var active = true
 
@@ -21,6 +27,8 @@ public final class NSKeyValueObservation: NSObject {
     super.init()
     object.addObserver(self, forKeyPath: path, options: options, context: nil)
   }
+  /// Other modules make these for objects that tell their watchers themselves.
+  public init(_stop: @escaping () -> Void) { stop = _stop; path = ""; callback = { _, _ in }; super.init() }
   public override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
     guard lock.withLock({ active }), let object = object as? NSObject else { return }
     callback(object, change ?? [:])
@@ -28,6 +36,7 @@ public final class NSKeyValueObservation: NSObject {
   public func invalidate() {
     guard lock.withLock({ defer { active = false }; return active }) else { return }
     object?.removeObserver(self, forKeyPath: path)
+    stop?(); stop = nil
   }
   deinit { invalidate() }
 }

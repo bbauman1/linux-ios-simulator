@@ -135,51 +135,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, readonly, strong) UIInputViewController *inputViewController, *inputAccessoryViewController;
 @end
 
-typedef NS_ENUM(NSInteger, UIPrintInfoOutputType) { UIPrintInfoOutputGeneral, UIPrintInfoOutputPhoto, UIPrintInfoOutputGrayscale, UIPrintInfoOutputPhotoGrayscale };
-typedef NS_ENUM(NSInteger, UIPrintInfoOrientation) { UIPrintInfoOrientationPortrait, UIPrintInfoOrientationLandscape };
-typedef NS_ENUM(NSInteger, UIPrintInfoDuplex) { UIPrintInfoDuplexNone, UIPrintInfoDuplexLongEdge, UIPrintInfoDuplexShortEdge };
-@interface UIPrintInfo : NSObject <NSCopying>
-+ (UIPrintInfo *)printInfo;
-@property(nonatomic, copy) NSString *jobName;
-@property(nullable, nonatomic, copy) NSString *printerID;
-@property(nonatomic) UIPrintInfoOutputType outputType;
-@property(nonatomic) UIPrintInfoOrientation orientation;
-@property(nonatomic) UIPrintInfoDuplex duplex;
-@end
-@interface UIPrintFormatter : NSObject <NSCopying>
-@property(nonatomic) UIEdgeInsets perPageContentInsets;
-@property(nonatomic) CGFloat maximumContentHeight, maximumContentWidth;
-@property(nonatomic) NSInteger startPage;
-@end
-/// Kept for the app: nothing prints.
-@interface UIMarkupTextPrintFormatter : UIPrintFormatter
-- (instancetype)initWithMarkupText:(NSString *)markupText;
-@property(nullable, nonatomic, copy) NSString *markupText;
-@end
-@interface UISimpleTextPrintFormatter : UIPrintFormatter
-- (instancetype)initWithText:(NSString *)text;
-- (instancetype)initWithAttributedText:(NSAttributedString *)attributedText;
-@property(nullable, nonatomic, copy) NSString *text;
-@property(nullable, nonatomic, copy) NSAttributedString *attributedText;
-@end
-@class UIPrintInteractionController;
-typedef void (^UIPrintInteractionCompletionHandler)(UIPrintInteractionController *printInteractionController, BOOL completed, NSError *_Nullable error);
-/// There is no printer: printing isn't available and showing the panel returns NO.
-@interface UIPrintInteractionController : NSObject
-@property(class, nonatomic, readonly, getter=isPrintingAvailable) BOOL printingAvailable;
-@property(class, nonatomic, readonly) UIPrintInteractionController *sharedPrintController;
-+ (BOOL)canPrintURL:(NSURL *)url;
-+ (BOOL)canPrintData:(NSData *)data;
-@property(nullable, nonatomic, strong) UIPrintInfo *printInfo;
-@property(nullable, nonatomic, strong) UIPrintFormatter *printFormatter;
-@property(nullable, nonatomic, copy) id printingItem;
-@property(nullable, nonatomic, copy) NSArray *printingItems;
-@property(nonatomic) BOOL showsNumberOfCopies, showsPaperSelectionForLoadedPapers;
-- (BOOL)presentAnimated:(BOOL)animated completionHandler:(nullable UIPrintInteractionCompletionHandler)completion;
-- (BOOL)presentFromRect:(CGRect)rect inView:(UIView *)view animated:(BOOL)animated completionHandler:(nullable UIPrintInteractionCompletionHandler)completion;
-- (void)dismissAnimated:(BOOL)animated;
-@end
-
 /// There is no dictionary, so no term has a definition.
 @interface UIReferenceLibraryViewController : UIViewController
 + (BOOL)dictionaryHasDefinitionForTerm:(NSString *)term;
@@ -228,7 +183,17 @@ typedef NS_ENUM(NSInteger, UIPencilPreferredAction) { UIPencilPreferredActionIgn
 @property(nullable, nonatomic, strong) UIImage *largeContentImage;
 @property(nonatomic) UIEdgeInsets largeContentImageInsets;
 @end
+@class UILargeContentViewerInteraction, UIViewController;
+@protocol UILargeContentViewerInteractionDelegate <NSObject>
+@optional
+- (void)largeContentViewerInteraction:(UILargeContentViewerInteraction *)interaction didEndOnItem:(nullable id<UILargeContentViewerItem>)item atPoint:(CGPoint)point;
+- (nullable id<UILargeContentViewerItem>)largeContentViewerInteraction:(UILargeContentViewerInteraction *)interaction itemAtPoint:(CGPoint)point;
+- (UIViewController *)viewControllerForLargeContentViewerInteraction:(UILargeContentViewerInteraction *)interaction;
+@end
 @interface UILargeContentViewerInteraction : NSObject <UIInteraction>
+- (instancetype)init;
+- (instancetype)initWithDelegate:(nullable id<UILargeContentViewerInteractionDelegate>)delegate;
+@property(nullable, nonatomic, weak, readonly) id<UILargeContentViewerInteractionDelegate> delegate;
 @property(class, nonatomic, readonly, getter=isEnabled) BOOL enabled;
 /// Never begins, because the viewer never opens.
 @property(nonatomic, readonly, strong) UIGestureRecognizer *gestureRecognizerForExclusionRelationship;

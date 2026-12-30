@@ -43,9 +43,12 @@ NSString *SIMWriteHTML(NSAttributedString *s) {
     if (p.alignment != NSTextAlignmentNatural && p) [css appendFormat:@"; text-align: %@", p.alignment == NSTextAlignmentCenter ? @"center" : p.alignment == NSTextAlignmentRight ? @"right" : p.alignment == NSTextAlignmentJustified ? @"justify" : @"left"];
     if (p.maximumLineHeight > 0) [css appendFormat:@"; line-height: %gpx", p.maximumLineHeight]; else if (p.lineHeightMultiple > 0) [css appendFormat:@"; line-height: %g", p.lineHeightMultiple];
     if (p.baseWritingDirection == NSWritingDirectionRightToLeft) [css appendString:@"; direction: rtl"];
-    [body appendFormat:@"<p class=\"%@\">", class(@"p", css)];
     NSRange text = r;
     while (text.length && ([all characterAtIndex:NSMaxRange(text) - 1] == '\n' || [all characterAtIndex:NSMaxRange(text) - 1] == '\r')) text.length--;
+    // Without this, a reader makes one space of several, and drops those at the ends.
+    NSString *line = [all substringWithRange:text];
+    if ([line rangeOfString:@"\t|  |^ | $" options:NSRegularExpressionSearch].length) [css appendString:@"; white-space: pre-wrap"];
+    [body appendFormat:@"<p class=\"%@\">", class(@"p", css)];
     if (!text.length) [body appendString:@"<br>"];
     [s enumerateAttributesInRange:text options:0 usingBlock:^(NSDictionary *a, NSRange q, BOOL *stop) {
       UIFont *f = a[NSFontAttributeName] ?: Plain();

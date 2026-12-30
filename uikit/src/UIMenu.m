@@ -25,9 +25,10 @@
 - (void)setImage:(UIImage *)i { _image = i; }
 - (id)copyWithZone:(NSZone *)z {
   UIAction *a = [UIAction actionWithTitle:self.title image:self.image identifier:_identifier handler:self.simHandler];
-  a.attributes = _attributes; a.state = _state; a.subtitle = self.subtitle;
+  a.attributes = _attributes; a.state = _state; a.subtitle = self.subtitle; a.discoverabilityTitle = _discoverabilityTitle;
   return a;
 }
+- (void)performWithSender:(id)s target:(id)t { [self simPerformFrom:s]; }
 - (void)simPerformFrom:(id)s { self.sender = s; if (self.simHandler) self.simHandler(self); }
 @end
 

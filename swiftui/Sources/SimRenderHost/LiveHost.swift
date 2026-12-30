@@ -20,7 +20,7 @@ import Foundation
     private var finger: (id: Int64, clockOffset: Double)?
     private var place = CGPoint.zero
     /// The second finger of a pinch, and where both were when it came down.
-    private var second: (id: Int64, place: CGPoint, start: CGSize)?
+    private var second: (id: Int64, place: CGPoint, start: CGSize, middle: CGPoint)?
     private var turn = 0.0  // of the second finger around the first, in radians
     private var lastFrame = 0.0
 
@@ -218,8 +218,9 @@ import Foundation
         if event.phase == SIMLINK_BEGAN {
             if finger != nil, second == nil {
                 turn = 0
-                second = (event.touch_id, point, CGSize(width: point.x - place.x, height: point.y - place.y))
-                host.pinchBegan(at: CGPoint(x: (point.x + place.x) / 2, y: (point.y + place.y) / 2), time: now())
+                let middle = CGPoint(x: (point.x + place.x) / 2, y: (point.y + place.y) / 2)
+                second = (event.touch_id, point, CGSize(width: point.x - place.x, height: point.y - place.y), middle)
+                host.pinchBegan(at: middle, time: now())
                 return
             }
             guard finger == nil else { return }
@@ -238,7 +239,8 @@ import Foundation
                 // atan2 starts again after half a turn, so the angle goes on from the last one.
                 let angle = atan2(start.width * line.height - start.height * line.width, start.width * line.width + start.height * line.height)
                 turn += (angle - turn).remainder(dividingBy: 2 * .pi)
-                host.pinchChanged(scale: hypot(line.width, line.height) / max(hypot(start.width, start.height), 1), rotation: .radians(turn), time: time)
+                host.pinchChanged(scale: hypot(line.width, line.height) / max(hypot(start.width, start.height), 1), rotation: .radians(turn),
+                                  moved: CGSize(width: (second!.place.x + place.x) / 2 - pinch.middle.x, height: (second!.place.y + place.y) / 2 - pinch.middle.y), time: time)
             } else {  // the other finger does nothing more, until it comes down again
                 host.pinchEnded(time: time)
                 self.finger = nil

@@ -22,7 +22,7 @@
 }
 - (id)copyWithZone:(NSZone *)z {
   SIMHTMLStyle *s = [SIMHTMLStyle new];
-  s->_families = _families; s->_size = _size; s->_shift = _shift; s->_kern = _kern; s->_lineHeight = _lineHeight; s->_lineTimes = _lineTimes; s->_indent = _indent; s->_weight = _weight;
+  s->_families = _families; s->_size = _size; s->_shift = _shift; s->_kern = _kern; s->_lineHeight = _lineHeight; s->_lineTimes = _lineTimes; s->_indent = _indent; s->_firstIndent = _firstIndent; s->_weight = _weight;
   s->_italic = _italic; s->_under = _under; s->_strike = _strike; s->_pre = _pre; s->_hidden = _hidden; s->_upper = _upper; s->_lower = _lower; s->_align = _align; s->_rtl = _rtl;
   s->_color = _color; s->_back = _back; s->_link = _link;
   return s;
@@ -219,6 +219,8 @@ static NSString *Unescape(NSString *s) {
   if (s->_lower) t = t.lowercaseString;
   if (s->_pre) {
     t = [t stringByReplacingOccurrencesOfString:@"\r\n" withString:@"\n"];
+    if (_space && t.length && ![self empty]) [self put:@" "];
+    _space = NO;
     if (t.length) [self put:[t stringByReplacingOccurrencesOfString:@"\n" withString:@"\u2028"]];
     return;
   }
@@ -427,8 +429,8 @@ static BOOL Fits(NSArray *p, SIMHTMLElement *e) { return (![p[0] length] || [p[0
       SIMHTMLElement *list = nil;
       int depth = 0;
       for (SIMHTMLElement *o in _open) if ([o->_tag isEqual:@"ul"] || [o->_tag isEqual:@"ol"]) { list = o; depth++; }
-      if (a[@"value"]) list->_number = a[@"value"].integerValue;
-      _marker = [list->_tag isEqual:@"ol"] ? [NSString stringWithFormat:@"%ld.", (long)list->_number++] : depth <= 1 ? @"•" : depth == 2 ? @"◦" : @"▪";
+      if (list && a[@"value"]) list->_number = a[@"value"].integerValue;
+      _marker = list && [list->_tag isEqual:@"ol"] ? [NSString stringWithFormat:@"%ld.", (long)list->_number++] : depth <= 1 ? @"•" : depth == 2 ? @"◦" : @"▪";
     }
   }
   if ([tag isEqual:@"hr"]) return;

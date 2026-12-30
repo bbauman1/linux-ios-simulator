@@ -448,6 +448,9 @@
     _list.chosen = ^(id<UISearchSuggestion> s) {
       UISearchController *c = me;
       c.searchSuggestions = nil;
+      UISearchTextField *f = c.searchBar.searchTextField;
+      id<UISearchTextFieldDelegate> d = (id)f.delegate;
+      if ([d respondsToSelector:@selector(searchTextField:didSelectSuggestion:)]) [d searchTextField:f didSelectSuggestion:s];
       id<UISearchResultsUpdating> u = c.searchResultsUpdater;
       if ([u respondsToSelector:@selector(updateSearchResultsForSearchController:selectingSearchSuggestion:)]) [u updateSearchResultsForSearchController:c selectingSearchSuggestion:s];
     };

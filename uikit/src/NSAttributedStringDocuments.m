@@ -53,9 +53,10 @@ static NSAttributedString *Read(NSData *data, NSURL *base, NSDictionary *options
   const unsigned char *b = data.bytes;
   NSString *type = options[NSDocumentTypeDocumentOption];
   NSMutableDictionary *found = [NSMutableDictionary new];
-  NSString *start = [[[[NSString alloc] initWithBytes:b length:MIN(data.length, (NSUInteger)1024) encoding:NSISOLatin1StringEncoding] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] lowercaseString];
-  if (!type) type = [start hasPrefix:@"{\\rtf"] ? NSRTFTextDocumentType : [start hasPrefix:@"<!doctype html"] || [start hasPrefix:@"<html"] || [start hasPrefix:@"<head"] || [start hasPrefix:@"<body"] ? NSHTMLTextDocumentType : NSPlainTextDocumentType;
   BOOL marked = data.length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF, wide = data.length >= 2 && ((b[0] == 0xFF && b[1] == 0xFE) || (b[0] == 0xFE && b[1] == 0xFF));
+  NSUInteger skip = marked ? 3 : 0, look = MIN(data.length - skip, (NSUInteger)1024);
+  NSString *start = [[[[NSString alloc] initWithBytes:b + skip length:wide ? look & ~(NSUInteger)1 : look encoding:wide ? NSUTF16StringEncoding : NSISOLatin1StringEncoding] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] lowercaseString];
+  if (!type) type = [start hasPrefix:@"{\\rtf"] ? NSRTFTextDocumentType : [start hasPrefix:@"<!doctype html"] || [start hasPrefix:@"<html"] || [start hasPrefix:@"<head"] || [start hasPrefix:@"<body"] ? NSHTMLTextDocumentType : NSPlainTextDocumentType;
   NSStringEncoding enc = [options[NSCharacterEncodingDocumentOption] unsignedIntegerValue];
   if (wide) enc = NSUTF16StringEncoding;
   if (marked) { enc = NSUTF8StringEncoding; data = [data subdataWithRange:NSMakeRange(3, data.length - 3)]; }

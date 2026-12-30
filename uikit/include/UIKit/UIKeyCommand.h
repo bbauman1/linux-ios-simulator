@@ -7,7 +7,7 @@ typedef NS_OPTIONS(NSInteger, UIKeyModifierFlags) {
   UIKeyModifierAlphaShift = 1 << 16, UIKeyModifierShift = 1 << 17, UIKeyModifierControl = 1 << 18,
   UIKeyModifierAlternate = 1 << 19, UIKeyModifierCommand = 1 << 20, UIKeyModifierNumericPad = 1 << 21,
 };
-@interface UICommand : UIMenuElement
+@interface UICommand : UIMenuElement <UIMenuLeaf>
 + (instancetype)commandWithTitle:(NSString *)title image:(nullable UIImage *)image action:(SEL)action propertyList:(nullable id)propertyList;
 @property(nonatomic, copy) NSString *title;
 @property(nullable, nonatomic, copy) UIImage *image;

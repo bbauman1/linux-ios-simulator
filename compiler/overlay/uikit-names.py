@@ -23,7 +23,7 @@ CGImageMaskCreate CGImage.init(maskWidth:height:bitsPerComponent:bitsPerPixel:by
 CGBitmapContextCreate CGContext.init(data:width:height:bitsPerComponent:bytesPerRow:space:bitmapInfo:)
 CGDataProviderCreateWithData CGDataProvider.init(dataInfo:data:size:releaseData:)
 CGBitmapContextCreateWithData CGContext.init(data:width:height:bitsPerComponent:bytesPerRow:space:bitmapInfo:releaseCallback:releaseInfo:)
-CGGradientCreateWithColors CGGradient.init(colorsSpace:colors:locations:)
+CGGradientCreateWithColors _CGGradientCreate(_:_:_:)
 CGGradientCreateWithColorComponents CGGradient.init(colorSpace:colorComponents:locations:count:)
 """
 # Objective-C class, and the Swift struct in UIKit/ that stands for it wherever the class appears.
@@ -33,13 +33,14 @@ UIButtonConfiguration _UIButtonConfigurationValue
 UIBackgroundConfiguration UIBackgroundConfiguration
 UICollectionLayoutListConfiguration UICollectionLayoutListConfiguration
 UICellConfigurationState UICellConfigurationState
+UIViewConfigurationState UIViewConfigurationState
 UICellAccessory UICellAccessory
 """
 # Written again in Swift, on top of the original.
 HIDDEN = """UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView
 UIListContentTextProperties UIListContentImageProperties NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot UICellAccessoryOutlineDisclosure
 UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource UIPointerEffect UIPointerHighlightEffect UIPointerLiftEffect UIPointerHoverEffect UIPointerShape
-UIContentConfiguration UIContentView""".split()
+UIContentConfiguration UIContentView UIConfigurationState""".split()
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
 DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:"}
 # Classes at the top of a family that belongs to the main actor (subclasses inherit that), and the protocols that don't.

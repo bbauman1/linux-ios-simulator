@@ -15,6 +15,7 @@ NSString *const UIApplicationStateRestorationBundleVersionKey = @"UIApplicationS
 - (void)extendStateRestoration {}
 - (void)completeStateRestoration {}
 - (void)ignoreSnapshotOnNextApplicationLaunch {}
++ (void)registerObjectForStateRestoration:(id<UIStateRestoring>)o restorationIdentifier:(NSString *)i {}
 @end
 @implementation UITextInputPasswordRules
 + (instancetype)passwordRulesWithDescriptor:(NSString *)d { UITextInputPasswordRules *r = [self new]; r->_passwordRulesDescriptor = [d copy]; return r; }

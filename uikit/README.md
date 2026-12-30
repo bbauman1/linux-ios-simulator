@@ -117,7 +117,7 @@ Each of these has a test in `tests/main.m`:
   whole symbol). The looks are guesses. Printing, dictionary, spelling and Pencil classes say that there is no such service
 - Drag and drop within the app: `UIDragInteraction`, `UIDropInteraction`, and the drag and drop delegates of tables and collection
   views, with rows making way for one that moves inside its list. A line shows where something from elsewhere would go, where iOS
-  opens a gap. From memory of iOS, not measured. A second finger adds
+  opens a gap. A carried row looks as on iOS 18 (size, shadows, see-through); the rest is from memory of iOS. A second finger adds
   items to a running drag, and placeholders (`UITableViewDropPlaceholder`, `UICollectionViewDropPlaceholder`) wait for the data, except
   with diffable data sources. Not yet: dragging between UIKit and SwiftUI views
 - Dragging selected text in text fields and text views, with `UITextDragDelegate` and `UITextDropDelegate`, and spring loading for

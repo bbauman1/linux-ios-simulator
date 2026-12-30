@@ -100,7 +100,28 @@ public struct UICellConfigurationState: _ObjectValue, UIConfigurationState {
   public typealias _ObjectiveCType = _UICellConfigurationState
   public var _shared: _Shared<_UICellConfigurationState>
   public init(_shared: _Shared<_UICellConfigurationState>) { self._shared = _shared }
+  public init(traitCollection: UITraitCollection) { self.init(_ObjectiveCType(traitCollection: traitCollection)) }
   public var traitCollection: UITraitCollection { _object.traitCollection }
+  public typealias DragState = UICellConfigurationDragState
+  public typealias DropState = UICellConfigurationDropState
+  /// The app's own states.
+  public subscript(key: UIConfigurationStateCustomKey) -> AnyHashable? {
+    get { (_object.customState(forKey: key) as? OwnState)?.value } set { _own().setCustomState(newValue.map(OwnState.init), forKey: key) }
+  }
+}
+public struct UIViewConfigurationState: _ObjectValue, UIConfigurationState {
+  public typealias _ObjectiveCType = _UIViewConfigurationState
+  public var _shared: _Shared<_UIViewConfigurationState>
+  public init(_shared: _Shared<_UIViewConfigurationState>) { self._shared = _shared }
+  public init(traitCollection: UITraitCollection) { self.init(_ObjectiveCType(traitCollection: traitCollection)) }
+  public var traitCollection: UITraitCollection { _object.traitCollection }
+  public subscript(key: UIConfigurationStateCustomKey) -> AnyHashable? {
+    get { (_object.customState(forKey: key) as? OwnState)?.value } set { _own().setCustomState(newValue.map(OwnState.init), forKey: key) }
+  }
+}
+private final class OwnState: NSObject {
+  let value: AnyHashable
+  init(_ v: AnyHashable) { value = v }
 }
 public struct UIBackgroundConfiguration: _ObjectValue {
   public typealias _ObjectiveCType = _UIBackgroundConfiguration
@@ -109,6 +130,23 @@ public struct UIBackgroundConfiguration: _ObjectValue {
   public static func clear() -> Self { Self(_ObjectiveCType.clear()) }
   public static func listPlainCell() -> Self { Self(_ObjectiveCType.listPlainCell()) }
   public static func listGroupedCell() -> Self { Self(_ObjectiveCType.listGroupedCell()) }
+  public static func listCell() -> Self { Self(_ObjectiveCType.listCell()) }
+  public static func listHeader() -> Self { Self(_ObjectiveCType.listHeader()) }
+  public static func listFooter() -> Self { Self(_ObjectiveCType.listFooter()) }
+  public static func listPlainHeaderFooter() -> Self { Self(_ObjectiveCType.listPlainHeaderFooter()) }
+  public static func listGroupedHeaderFooter() -> Self { Self(_ObjectiveCType.listGroupedHeaderFooter()) }
+  public func resolvedBackgroundColor(for tintColor: UIColor) -> UIColor { _object.resolvedBackgroundColor(for: tintColor) }
+  public func resolvedStrokeColor(for tintColor: UIColor) -> UIColor { _object.resolvedStrokeColor(for: tintColor) }
+  public func updated(for state: any UIConfigurationState) -> Self {
+    let on = (state as? UICellConfigurationState).map { $0.isSelected || $0.isHighlighted } ?? (state as? UIViewConfigurationState).map { $0.isSelected || $0.isHighlighted }
+    return Self(_object.simUpdated(whenOn: on ?? false) as _ObjectiveCType)
+  }
+  public var backgroundColorTransformer: UIConfigurationColorTransformer? {
+    get { _object.backgroundColorTransformer.map { .init($0) } } set { _own().backgroundColorTransformer = newValue?.transform }
+  }
+  public var strokeColorTransformer: UIConfigurationColorTransformer? {
+    get { _object.strokeColorTransformer.map { .init($0) } } set { _own().strokeColorTransformer = newValue?.transform }
+  }
 }
 public struct UICollectionLayoutListConfiguration: _ObjectValue {
   public typealias _ObjectiveCType = _UICollectionLayoutListConfiguration
@@ -177,6 +215,12 @@ final class ContentBox: NSObject, _UIContentConfiguration {
   let value: any UIContentConfiguration
   init(_ v: any UIContentConfiguration) { value = v }
   func copy(with zone: NSZone? = nil) -> Any { self }  // it never changes
+  /// Cells ask for the look in their new state.
+  @objc(updatedConfigurationForState:) func updated(forState state: AnyObject) -> AnyObject {
+    if let s = state as? _UICellConfigurationState { return object(value.updated(for: UICellConfigurationState(s))) }
+    if let s = state as? _UIViewConfigurationState { return object(value.updated(for: UIViewConfigurationState(s))) }
+    return self
+  }
   func makeContentView() -> UIView & _UIContentView {
     let view = value.makeContentView()
     // UIKit changes the configuration through Objective-C, which can't see the app's property.

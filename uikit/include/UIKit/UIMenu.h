@@ -14,11 +14,22 @@ typedef NS_OPTIONS(NSUInteger, UIMenuElementAttributes) { UIMenuElementAttribute
 @end
 typedef NSString *UIActionIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 typedef void (^UIActionHandler)(__kindof UIAction *action);
-@interface UIAction : UIMenuElement
+/// A menu item that does something, and can also be run from code. Without a target, a command goes up the responder chain.
+@protocol UIMenuLeaf <NSObject>
+@property(nonatomic, copy) NSString *title;
+@property(nullable, nonatomic, copy) UIImage *image;
+@property(nullable, nonatomic, copy) NSString *discoverabilityTitle;
+@property(nonatomic) UIMenuElementAttributes attributes;
+@property(nonatomic) UIMenuElementState state;
+@property(nonatomic, readonly, nullable) id sender;
+- (void)performWithSender:(nullable id)sender target:(nullable id)target;
+@end
+@interface UIAction : UIMenuElement <UIMenuLeaf>
 + (instancetype)actionWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(nullable UIActionIdentifier)identifier handler:(UIActionHandler)handler;
 + (instancetype)actionWithHandler:(UIActionHandler)handler;
 @property(nonatomic, copy) NSString *title;
-@property(nullable, nonatomic, strong) UIImage *image;
+@property(nullable, nonatomic, copy) UIImage *image;
+@property(nullable, nonatomic, copy) NSString *discoverabilityTitle;
 @property(nonatomic, readonly) UIActionIdentifier identifier;
 @property(nonatomic) UIMenuElementAttributes attributes;
 @property(nonatomic) UIMenuElementState state;

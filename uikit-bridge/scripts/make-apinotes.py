@@ -72,6 +72,7 @@ UISystemAnimation UIView.SystemAnimation
 UIFontWidth UIFont.Width
 UITextContentType UITextContentType
 UIGraphicsImageRendererContext UIGraphicsImageRendererContext
+UISceneCaptureState UISceneCaptureState
 UINibOptionsKey UINib.OptionsKey
 UIImageSymbolConfiguration UIImage.SymbolConfiguration
 UIImageConfiguration UIImage.Configuration
@@ -271,6 +272,18 @@ UIListContentConfiguration +groupedFooterConfiguration groupedFooter()
 UIBackgroundConfiguration +clearConfiguration clear()
 UIBackgroundConfiguration +listPlainCellConfiguration listPlainCell()
 UIBackgroundConfiguration +listGroupedCellConfiguration listGroupedCell()
+UIBackgroundConfiguration +listCellConfiguration listCell()
+UIBackgroundConfiguration +listHeaderConfiguration listHeader()
+UIBackgroundConfiguration +listFooterConfiguration listFooter()
+UIBackgroundConfiguration +listPlainHeaderFooterConfiguration listPlainHeaderFooter()
+UIBackgroundConfiguration +listGroupedHeaderFooterConfiguration listGroupedHeaderFooter()
+UIBackgroundConfiguration resolvedBackgroundColorForTintColor: resolvedBackgroundColor(for:)
+UIBackgroundConfiguration resolvedStrokeColorForTintColor: resolvedStrokeColor(for:)
+UIBackgroundConfiguration simUpdatedWhenOn: simUpdated(whenOn:)
+UICellConfigurationState setCustomState:forKey: setCustomState(_:forKey:)
+UIViewConfigurationState setCustomState:forKey: setCustomState(_:forKey:)
+UITableViewCell updateConfigurationUsingState: updateConfiguration(using:)
+UITableViewHeaderFooterView updateConfigurationUsingState: updateConfiguration(using:)
 UICollectionViewCompositionalLayout +layoutWithListConfiguration: list(using:)
 NSCollectionLayoutSection +sectionWithListConfiguration:layoutEnvironment: list(using:layoutEnvironment:)
 UICollectionViewCompositionalLayout initWithSectionProvider: init(sectionProvider:)
