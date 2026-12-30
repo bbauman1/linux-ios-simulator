@@ -78,6 +78,7 @@ private final class Unit: @unchecked Sendable {
   var converters: [UInt32: Converter] = [:], effect: Processor?, stretcher: Stretcher?, bands = 16, linked: Linked?, midi: ((UInt8, UInt8, UInt8) -> Void)?, own: UnsafeMutableRawPointer?, ownSize = 0, regions: [ScheduledAudioFileRegion] = [], playing = 0, startsAt = 0.0, begun = false
   /// Parameters that live elsewhere, in a node of the audio engine.
   struct Linked { let get: (UInt32) -> Float?, set: (UInt32, Float) -> Void }
+  var bypassed: Bool { linked?.get(simBypass).map { $0 != 0 } ?? (other[Key(id: kAudioUnitProperty_BypassEffect, scope: 0, element: 0)]?.first ?? 0 != 0) }
   private(set) lazy var knobs = Knob.all(kind, bands: bands)
   func use(bands: Int) { self.bands = bands; knobs = Knob.all(kind, bands: bands); effect = nil }
   /// What a parameter is now, or what it is at first.
@@ -156,7 +157,7 @@ private final class Unit: @unchecked Sendable {
       return noErr
     }
     let from = format(kAudioUnitScope_Input, 0), to = kind == kAudioUnitSubType_AUConverter ? format(kAudioUnitScope_Output, 0) : { var same = from; same.mChannelsPerFrame = UInt32(channels); return same }()
-    var rate = 1.0; if kind == kAudioUnitSubType_Varispeed { rate = max(0.25, min(4, Double(value(kVarispeedParam_PlaybackRate)) * pow(2, Double(linked == nil ? value(kVarispeedParam_PlaybackCents) : 0) / 1200))) }
+    var rate = 1.0; if kind == kAudioUnitSubType_Varispeed, !bypassed { rate = max(0.25, min(4, Double(value(kVarispeedParam_PlaybackRate)) * pow(2, Double(linked == nil ? value(kVarispeedParam_PlaybackCents) : 0) / 1200))) }
     if from.mSampleRate != to.mSampleRate || rate != 1 {
       var faster = from; faster.mSampleRate *= rate
       if converters[0] == nil || converters[0]!.from.mSampleRate != faster.mSampleRate { converters[0] = Converter(faster, to) }
@@ -164,7 +165,6 @@ private final class Unit: @unchecked Sendable {
       while converter.ready(ended: false) < frames { let wanted = Int((Double(frames - converter.ready(ended: false)) * converter.step).rounded(.up)) + 1, (input, _, status, done) = pull(0, wanted, at); defer { done() }; guard status == noErr else { return status }; guard let input else { return kAudioUnitErr_FormatNotSupported }; converter.take(input, wanted) }
       converter.put(output, 0, frames); return noErr
     }
-    let bypassed = other[Key(id: kAudioUnitProperty_BypassEffect, scope: 0, element: 0)]?.first ?? 0 != 0
     if !bypassed, kind == kAudioUnitSubType_NewTimePitch || kind == kAudioUnitSubType_AUiPodTimeOther {
       var status = noErr; if stretcher == nil { stretcher = Stretcher() }
       let made = stretcher!.run(Int(from.mChannelsPerFrame), frames, max(from.mSampleRate, 1), speed: Double(max(1 / 32, min(32, value(0)))), cents: Double(max(-2400, min(2400, value(1))))) { wanted in
@@ -286,7 +286,7 @@ public func AudioUnitSetProperty(_ unit: AudioUnit, _ property: AudioUnitPropert
     let (ins, outs, all) = one.levels(); guard let data, Int(size) >= all.count * 4 else { return bad }; let new = data.assumingMemoryBound(to: Float32.self)
     for i in 0...ins { for o in 0...outs { one.parameters[.init(id: 0, scope: i < ins && o < outs || i == ins && o == outs ? 0 : i < ins ? 1 : 2, element: i < ins && o < outs ? UInt32(i) << 16 | UInt32(o) : i < ins ? UInt32(i) : o < outs ? UInt32(o) : .max)] = new[i * (outs + 1) + o] } }
   case kAudioUnitProperty_ParameterList, kAudioUnitProperty_ParameterInfo, kAudioUnitProperty_TailTime, kAudioUnitProperty_MatrixDimensions, kAUNBandEQProperty_MaxNumberOfBands, kAudioOutputUnitProperty_IsRunning, kAudioUnitProperty_Latency, kAudioUnitProperty_SupportedNumChannels, kAudioOutputUnitProperty_HasIO, kAudioUnitProperty_LastRenderError: return kAudioUnitErr_PropertyNotWritable
-  default: guard let data, property < 4000 else { return kAudioUnitErr_InvalidProperty }; one.other[.init(id: property, scope: scope, element: element)] = Data(bytes: data, count: Int(size))
+  default: guard let data, property < 4000 else { return kAudioUnitErr_InvalidProperty }; one.other[.init(id: property, scope: scope, element: element)] = Data(bytes: data, count: Int(size)); if property == kAudioUnitProperty_BypassEffect { one.linked?.set(simBypass, (value(UInt32.self) ?? 0) == 0 ? 0 : 1) }
   }
   one.changed(property, scope, element); return noErr
 }
@@ -320,7 +320,7 @@ public func AudioUnitGetProperty(_ unit: AudioUnit, _ property: AudioUnitPropert
     guard scope == 0, let knob = one.knobs.first(where: { $0.id == element }) else { return kAudioUnitErr_InvalidElement }
     var info = AudioUnitParameterInfo(); info.cfNameString = .passRetained(knob.title as NSString); info.unit = knob.unit; info.minValue = knob.least; info.maxValue = knob.most; info.defaultValue = knob.normal
     info.flags = knob.readsOnly ? [.flag_IsReadable, .flag_HasCFNameString, .flag_CFNameRelease] : [.flag_IsReadable, .flag_IsWritable, .flag_HasCFNameString, .flag_CFNameRelease, .flag_CanRamp]; return give(info, size, out, bad)
-  case kAudioUnitProperty_BypassEffect: return give(UInt32(one.other[.init(id: property, scope: 0, element: 0)]?.first ?? 0), size, out, bad)
+  case kAudioUnitProperty_BypassEffect: return give(UInt32(one.bypassed ? 1 : 0), size, out, bad)
   case kAUNBandEQProperty_NumberOfBands where one.kind == kAudioUnitSubType_NBandEQ: return give(UInt32(one.bands), size, out, bad)
   case kAUNBandEQProperty_MaxNumberOfBands where one.kind == kAudioUnitSubType_NBandEQ: return give(UInt32(64), size, out, bad)
   case kAudioUnitProperty_MatrixLevels where one.kind == kAudioUnitSubType_MatrixMixer: return give(one.levels().2.withUnsafeBytes { Data($0) }, size, out, bad)
@@ -346,6 +346,8 @@ public func AudioUnitGetParameter(_ unit: AudioUnit, _ id: AudioUnitParameterID,
 @discardableResult public func MusicDeviceMIDIEvent(_ unit: AudioUnit, _ status: UInt32, _ data1: UInt32, _ data2: UInt32, _ offset: UInt32) -> OSStatus { Unit.of(unit).midi?(UInt8(truncatingIfNeeded: status), UInt8(truncatingIfNeeded: data1), UInt8(truncatingIfNeeded: data2)); return noErr }
 @discardableResult public func MusicDeviceSysEx(_ unit: AudioUnit, _ data: UnsafePointer<UInt8>, _ count: UInt32) -> OSStatus { noErr }
 
+/// The number that stands for kAudioUnitProperty_BypassEffect here.
+@_spi(Simulator) public let simBypass = UInt32.max - 1
 /// For the audio engine: a unit that stands for a node, whose parameters and notes belong to the node.
 @_spi(Simulator) public func simLink(_ unit: AudioUnit, get: @escaping (UInt32) -> Float?, set: @escaping (UInt32, Float) -> Void, midi: ((UInt8, UInt8, UInt8) -> Void)? = nil) { let one = Unit.of(unit); one.lock.withLock { one.linked = .init(get: get, set: set); one.midi = midi } }
 /// Whether the component is one of this list, and what it is called.

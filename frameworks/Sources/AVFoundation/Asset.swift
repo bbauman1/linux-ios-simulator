@@ -364,6 +364,12 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
   }
   open class func allExportPresets() -> [String] { sizes.map(\.0) + [AVAssetExportPresetPassthrough, AVAssetExportPresetAppleM4A] }
   open class func exportPresets(compatibleWith asset: AVAsset) -> [String] { asset.isExportable ? allExportPresets() : [] }
+  /// What the file may be for this preset. Apple's answer needs the asset to be read; ours goes by the preset alone.
+  open func determineCompatibleFileTypes(completionHandler handler: @escaping @Sendable ([AVFileType]) -> Void) { let types = supportedFileTypes; DispatchQueue.global().async { handler(types) } }
+  open var compatibleFileTypes: [AVFileType] { get async { supportedFileTypes } }
+  open class func determineCompatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?, completionHandler handler: @escaping @Sendable (Bool) -> Void) {
+    let fits = asset.isExportable && AVAssetExportSession(asset: asset, presetName: presetName).map { session in outputFileType.map { session.supportedFileTypes.contains($0) } ?? true } ?? false; DispatchQueue.global().async { handler(fits) }
+  }
   open func cancelExport() { status = .cancelled; process?.terminate() }
   private func run() throws {
     guard status == .unknown else { throw AVError(.unknown) }

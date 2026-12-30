@@ -1,3 +1,4 @@
+@_spi(Simulator) import AudioToolbox
 import Foundation
 internal import SimSound
 
@@ -78,6 +79,7 @@ struct Round { let graph: Graph, number: UInt64, host: UInt64 }
 final class Link {
   let from: AVAudioNode, bus: Int, format: AVAudioFormat, asked: Bool
   var gains: [Float]?
+  lazy var speed = Rate()
   private let rate = Rate()
   init(_ from: AVAudioNode, _ bus: Int, _ format: AVAudioFormat, asked: Bool) { self.from = from; self.bus = bus; self.format = format; self.asked = asked }
   func pull(_ frames: Int, _ wanted: Double, _ round: Round) -> Block {
@@ -130,6 +132,14 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
   fileprivate private(set) var clock: Int64 = 0, moment: (host: UInt64, sample: Int64) = (0, 0)
   open var numberOfInputs: Int { 1 }
   open var numberOfOutputs: Int { 1 }
+  private lazy var stand = Host(stands)
+  /// The unit that Apple's node of this kind is made of.
+  var stands: AudioComponentDescription { Self.about(kAudioUnitType_Generator, kAudioUnitSubType_ScheduledSoundPlayer) }
+  var unit: AudioUnit { stand!.unit }
+  /// An app's own unit, which this node only holds.
+  var hosted: AUAudioUnit? { nil }
+  private var asked: AUAudioUnit?
+  open var auAudioUnit: AUAudioUnit { if let hosted { return hosted }; if let asked = guarded.withLock({ asked }) { return asked }; let new = AUAudioUnit._wrap(unit); return guarded.withLock { if asked == nil { asked = new }; return asked! } }
   open var latency: TimeInterval { 0 }
   open var outputPresentationLatency: TimeInterval { 0 }
   open var lastRenderTime: AVAudioTime? {
@@ -162,6 +172,7 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
     block.size(width(bus), frames); numbers[bus] = round.number
     guard !busy else { block.clear(); return block }  // connected in a circle
     busy = true; if bus == 0 { guarded.withLock { moment = (round.host, clock) } }
+    if bus == 0, let asked = guarded.withLock({ asked }) { asked.hand(clock, frames, round.host) }
     render(bus, block, round); busy = false
     let (tap, rate) = guarded.withLock { if bus == 0 { clock += Int64(frames) }; return (taps[bus], formats[bus]?.sampleRate) }
     tap?.hear(block, rate ?? outputFormat(forBus: bus).sampleRate, round.host, AVAudioEngine.calls); return block
@@ -178,6 +189,8 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
 open class AVAudioIONode: AVAudioNode, @unchecked Sendable {
   open private(set) var isVoiceProcessingEnabled = false
   open var presentationLatency: TimeInterval { 0 }
+  override var stands: AudioComponentDescription { Self.about(kAudioUnitType_Output, kAudioUnitSubType_RemoteIO) }
+  open var audioUnit: AudioUnit? { unit }
   open func setVoiceProcessingEnabled(_ enabled: Bool) throws { isVoiceProcessingEnabled = enabled }
 }
 public typealias AVAudioSourceNodeRenderBlock = (UnsafeMutablePointer<ObjCBool>, UnsafePointer<AudioTimeStamp>, AVAudioFrameCount, UnsafeMutablePointer<AudioBufferList>) -> OSStatus
@@ -255,20 +268,28 @@ open class AVAudioMixerNode: AVAudioNode, AVAudioMixing, @unchecked Sendable {
   open var outputVolume: Float = 1, volume: Float = 1, pan: Float = 0
   public let simPlace = AVAudio3DPlace()
   private var last: Float?
+  override var stands: AudioComponentDescription { Self.about(kAudioUnitType_Mixer, kAudioUnitSubType_MultiChannelMixer) }
   public override init() {}
   open override var numberOfInputs: Int { max(1, nextAvailableInputBus) }
   open var nextAvailableInputBus: AVAudioNodeBus { engine?.core.free(self) ?? 0 }
   override var level: (volume: Float, pan: Float) { get { (volume, pan) } set {} }
   override func begin() { super.begin(); last = nil }
+  // For an environment: before the first source, after each, and after the last
+  func begin(_ frames: Int, _ channels: Int) {}
+  var changesSpeed: Bool { false }
+  func heard(_ source: AVAudioNode, _ block: Block, _ old: [Float], _ new: [Float]) {}
+  func finish(_ block: Block, _ rate: Double) {}
   /// How loud a source is on the left and on the right.
   func gains(_ source: AVAudioNode) -> [Float] { let (volume, pan) = source.level; return [max(0, volume) * min(1, 1 - pan), max(0, volume) * min(1, 1 + pan)] }
   override func render(_ bus: Int, _ block: Block, _ round: Round) {
-    block.clear(); let rate = outputFormat(forBus: bus).sampleRate
+    block.clear(); let rate = outputFormat(forBus: bus).sampleRate; begin(block.frames, block.channels.count)
     for (_, link) in round.graph.inputs[ObjectIdentifier(self)] ?? [:] {
-      let heard = link.pull(block.frames, rate, round); var source = link.from
-      while source.passes, let before = source.link(0, round) { source = before.from }
-      let new = gains(source); block.add(heard, link.gains ?? new, new); link.gains = new
+      var source = link.from; while source.passes, let before = source.link(0, round) { source = before.from }
+      let fast = Double((changesSpeed ? source as? any AVAudio3DMixing : nil).map { max(0.5, min(2, $0.simPlace.rate)) } ?? 1)
+      let heard = fast == 1 ? link.pull(block.frames, rate, round) : link.speed.run(fast, block.frames, link.from.width(link.bus)) { link.pull($0, rate, round) }
+      let new = gains(source); block.add(heard, link.gains ?? new, new); self.heard(source, heard, link.gains ?? new, new); link.gains = new
     }
+    finish(block, rate)
     let loud = max(0, outputVolume); block.scale(last ?? loud, loud); last = loud
   }
 }
@@ -284,7 +305,7 @@ open class AVAudioPlayerNode: AVAudioNode, AVAudioMixing, @unchecked Sendable {
   }
   private let lock = NSLock()
   private var pieces: [Piece] = [], playing = false, start: AVAudioTime?, played: Int64 = 0, before: Int64 = 0
-  open var volume: Float = 1, pan: Float = 0, rate: Float = 1
+  open var volume: Float = 1, pan: Float = 0
   public let simPlace = AVAudio3DPlace()
   public override init() {}
   open override var numberOfInputs: Int { 0 }
@@ -410,7 +431,7 @@ final class Core: @unchecked Sendable {
   func learn(_ node: AVAudioNode, _ format: AVAudioFormat) {
     lock.withLock {
       let open = graph.inputs.flatMap { to, links in links.filter { $0.value.from === node && !$0.value.asked }.map { (to, $0.key) } }
-      guard !open.isEmpty, let new = AVAudioFormat(standardFormatWithSampleRate: format.sampleRate, channels: format.channelCount) else { return }
+      guard !open.isEmpty else { return }; let new = AVAudioFormat(plain: format.sampleRate, Int(format.channelCount))
       node.set(new, 0); for (to, bus) in open { graph.inputs[to]![bus] = Link(node, 0, new, asked: true) }
     }
   }
