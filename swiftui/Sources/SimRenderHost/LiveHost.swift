@@ -21,6 +21,7 @@ import Foundation
     private var place = CGPoint.zero
     /// The second finger of a pinch, and where both were when it came down.
     private var second: (id: Int64, place: CGPoint, start: CGSize)?
+    private var turn = 0.0  // of the second finger around the first, in radians
     private var lastFrame = 0.0
 
     init(makeRootView: @escaping () -> AnyView) {
@@ -192,6 +193,7 @@ import Foundation
         let point = CGPoint(x: event.x, y: event.y), sent = event.time_ms / 1000
         if event.phase == SIMLINK_BEGAN {
             if finger != nil, second == nil {
+                turn = 0
                 second = (event.touch_id, point, CGSize(width: point.x - place.x, height: point.y - place.y))
                 host.pinchBegan(at: CGPoint(x: (point.x + place.x) / 2, y: (point.y + place.y) / 2), time: now())
                 return
@@ -209,7 +211,9 @@ import Foundation
             if event.touch_id == finger.id { place = point } else { second!.place = point }
             if event.phase == SIMLINK_MOVED {
                 let start = pinch.start, line = CGSize(width: second!.place.x - place.x, height: second!.place.y - place.y)
-                let turn = atan2(start.width * line.height - start.height * line.width, start.width * line.width + start.height * line.height)
+                // atan2 starts again after half a turn, so the angle goes on from the last one.
+                let angle = atan2(start.width * line.height - start.height * line.width, start.width * line.width + start.height * line.height)
+                turn += (angle - turn).remainder(dividingBy: 2 * .pi)
                 host.pinchChanged(scale: hypot(line.width, line.height) / max(hypot(start.width, start.height), 1), rotation: .radians(turn), time: time)
             } else {  // the other finger does nothing more, until it comes down again
                 host.pinchEnded(time: time)

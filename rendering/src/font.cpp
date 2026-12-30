@@ -42,7 +42,7 @@ std::string lower(const char *s) {
 const std::map<std::string, std::vector<const char *>> &aliases() {
     static const std::map<std::string, std::vector<const char *>> t = {
         {"system", {"inter", "noto sans", "dejavu sans"}},
-        {"system-rounded", {"nunito", "inter", "dejavu sans"}},
+        {"system-rounded", {"tapsim rounded", "inter", "dejavu sans"}},
         {"system-serif", {"noto serif", "liberation serif", "dejavu serif"}},
         {"system-mono", {"jetbrains mono", "dejavu sans mono", "liberation mono"}},
         {"helvetica neue", {"liberation sans", "inter"}},
@@ -72,8 +72,13 @@ struct LetterWidth { char16_t letter; short em[2]; };
 const LetterWidth kLetters[] = {
 #include "system_letter_widths.inc"
 };
+// The same for our rounded version of Inter and the rounded system font.
+const LetterWidth kRoundedLetters[] = {
+#include "rounded_letter_widths.inc"
+};
+bool is_rounded(const std::string &family) { return family.rfind("tapsim rounded", 0) == 0; }
 // The font with those widths. Only the horizontal metrics table changes.
-sk_sp<SkTypeface> with_letter_widths(const sk_sp<SkTypeface> &face, bool display, SkFontMgr &loader) {
+sk_sp<SkTypeface> with_letter_widths(const sk_sp<SkTypeface> &face, SkSpan<const LetterWidth> letters, bool display, SkFontMgr &loader) {
     int index = 0;
     auto stream = face->openStream(&index);
     if (!stream || index) return nullptr;
@@ -102,7 +107,7 @@ sk_sp<SkTypeface> with_letter_widths(const sk_sp<SkTypeface> &face, bool display
         if (c >= 0xC0 && U_SUCCESS(e) && unorm2_getRawDecomposition(nfd, c, parts, 8, &bad) > 0 && U_SUCCESS(bad)) base = parts[0];
         const int glyph = face->unicharToGlyph(c);
         if (!glyph || glyph >= count || !done.insert(glyph).second) continue;
-        for (auto &l : kLetters) if (l.letter == base) {
+        for (auto &l : letters) if (l.letter == base) {
             const size_t at = hmtx + 4 * (size_t)glyph;
             const int w = std::max(0, u16(at) + (int)std::lround(l.em[display] * em));
             d[at] = (uint8_t)(w >> 8); d[at + 1] = (uint8_t)w;
@@ -113,14 +118,14 @@ sk_sp<SkTypeface> with_letter_widths(const sk_sp<SkTypeface> &face, bool display
 
 struct Registry {
     std::map<int, int> tuned;
-    // The face to use for "system" in place of an Inter face.
+    // The face to use for "system" or "system-rounded" in place of an Inter face or our rounded one.
     int tuned_face(int face) {
         static const bool off = std::getenv("SIMRENDER_NO_SPACING") != nullptr;  // for fitting
         if (off) return face;
         auto known = tuned.find(face);
         if (known != tuned.end()) return known->second;
         Face f = faces[face];
-        f.typeface = with_letter_widths(f.typeface, f.family == "inter display", *loader);
+        f.typeface = with_letter_widths(f.typeface, is_rounded(f.family) ? SkSpan<const LetterWidth>(kRoundedLetters) : SkSpan<const LetterWidth>(kLetters), f.family.ends_with(" display"), *loader);
         f.tuned = true;
         if (!f.typeface) return tuned[face] = face;
         faces.push_back(f);
@@ -307,21 +312,24 @@ constexpr double kAscent = 1950.0 / 2048, kDescent = 494.0 / 2048, kCap = 1443.0
 
 // Letter spacing that brings Inter to San Francisco's measured text widths.
 // Digits have their own, because Inter's are narrower.
-struct Spacing { double size; double em[4][2]; };
+struct Spacing { double size; double em[5][2]; };  // the last weight, 800, only for the rounded font
 const Spacing kSpacing[] = {
 #include "system_font_spacing.inc"
 };
-void system_spacing(double size, double weight, double *other, double *digit) {
+const Spacing kRoundedSpacing[] = {
+#include "rounded_font_spacing.inc"
+};
+void system_spacing(SkSpan<const Spacing> table, int weights, double size, double weight, double *other, double *digit) {
     static const bool off = std::getenv("SIMRENDER_NO_SPACING") != nullptr;  // for fitting
     if (off) return;
-    const Spacing *a = kSpacing, *end = std::end(kSpacing) - 1;
+    const Spacing *a = table.data(), *end = a + table.size() - 1;
     while (a < end && a[1].size <= size) a++;
     const Spacing *b = a < end ? a + 1 : a;
     // The text and display cuts meet at 20 pt; do not blend across them.
     if (a->size < 20 && b->size >= 20) b = a;
     double u = b == a ? 0 : std::clamp((size - a->size) / (b->size - a->size), 0.0, 1.0);
-    double w = std::clamp((weight - 400) / 100, 0.0, 3.0), out[2];
-    int i = std::min(2, (int)w);
+    double w = std::clamp((weight - 400) / 100, 0.0, weights - 1.0), out[2];
+    int i = std::min(weights - 2, (int)w);
     for (int k = 0; k < 2; k++) {
         auto at = [&](const Spacing *s) { return s->em[i][k] + (s->em[i + 1][k] - s->em[i][k]) * (w - i); };
         out[k] = at(a) + (at(b) - at(a)) * u;
@@ -347,7 +355,9 @@ double equal_digit_width(double size, double weight) {
 
 SrFont *make(int face, const std::string &family, double size, double weight, bool italic) {
     auto &r = registry();
-    if (family == "system" && face >= 0 && r.faces[face].family.rfind("inter", 0) == 0) face = r.tuned_face(face);
+    const bool plain = family == "system" && face >= 0 && r.faces[face].family.rfind("inter", 0) == 0;
+    const bool rounded = family == "system-rounded" && face >= 0 && is_rounded(r.faces[face].family);
+    if (plain || rounded) face = r.tuned_face(face);
     auto *f = new SrFont;
     f->face = face;
     f->typeface = face >= 0 ? r.faces[face].typeface : SkTypeface::MakeEmpty();
@@ -366,7 +376,8 @@ SrFont *make(int face, const std::string &family, double size, double weight, bo
     if (family.rfind("system", 0) == 0) {
         // Match capital height to San Francisco's.
         if (family != "system-mono" && m.fCapHeight > 0) f->draw_scale = kCap * size / m.fCapHeight;
-        if (family == "system" && face >= 0 && r.faces[face].family.rfind("inter", 0) == 0) system_spacing(size, weight, &f->tracking, &f->digit_tracking);
+        if (plain) system_spacing(kSpacing, 4, size, weight, &f->tracking, &f->digit_tracking);
+        if (rounded) system_spacing(kRoundedSpacing, 5, size, weight, &f->tracking, &f->digit_tracking);
         o.ascent = kAscent * size;
         o.descent = kDescent * size;
         o.cap_height = kCap * size;
@@ -473,6 +484,7 @@ SrFont *sr_font_create(const char *family, double size, double weight, bool ital
     if (real.empty()) { name = "system"; real = r.resolve(name); }
     // Like San Francisco, the stand-in has separate text and display cuts.
     if (name == "system" && real == "inter" && size >= 20 && r.has("inter display")) real = "inter display";
+    if (name == "system-rounded" && real == "tapsim rounded" && size >= 20 && r.has("tapsim rounded display")) real = "tapsim rounded display";
     return make(r.match(real, weight, italic), name, size, weight, italic);
 }
 SrFont *sr_font_create_postscript(const char *ps, double size) {
