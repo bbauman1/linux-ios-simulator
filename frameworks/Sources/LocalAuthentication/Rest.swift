@@ -23,26 +23,26 @@ open class LARight: NSObject, @unchecked Sendable {
   open func checkCanAuthorize() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in checkCanAuthorize(completion: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
 }
 extension LARight { public enum State: Int, Sendable {
-  case authorizing
-  case authorized
-  case notAuthorized
-  case unknown
+  case authorizing = 1
+  case authorized = 2
+  case notAuthorized = 3
+  case unknown = 0
 } }
 extension LAContext {
   public func setCredential(_ a: Data?, type: LACredentialType) -> Bool { _idle(); return false }
   public func isCredentialSet(_ a: LACredentialType) -> Bool { _idle(); return false }
 }
 public enum LAAccessControlOperation: Int, Sendable {
-  case createItem
-  case useItem
-  case createKey
-  case useKeySign
-  case useKeyDecrypt
-  case useKeyKeyExchange
+  case createItem = 0
+  case useItem = 1
+  case createKey = 2
+  case useKeySign = 3
+  case useKeyDecrypt = 4
+  case useKeyKeyExchange = 5
 }
 public enum LACredentialType: Int, Sendable {
-  case applicationPassword
-  case smartCardPIN
+  case applicationPassword = 0
+  case smartCardPIN = -3
 }
 open class LARightStore: NSObject, @unchecked Sendable {
   public static let shared: LARightStore = LARightStore()
@@ -143,15 +143,15 @@ extension LAEnvironment.Observer {
   public func environment(_ a: LAEnvironment, stateDidChangeFromOldState: LAEnvironment.State) {  }
 }
 public enum LACompanionType: Int, Sendable {
-  case mac
-  case vision
+  case mac = 2
+  case vision = 4
   case watch
 }
 public let kLAPolicyDeviceOwnerAuthenticationWithBiometrics: Int32 = 1
-public let kLAPolicyDeviceOwnerAuthenticationWithWatch: Int32 = 0
-public let kLAPolicyDeviceOwnerAuthenticationWithBiometricsOrWatch: Int32 = 0
+public let kLAPolicyDeviceOwnerAuthenticationWithWatch: Int32 = 3
+public let kLAPolicyDeviceOwnerAuthenticationWithBiometricsOrWatch: Int32 = 4
 public let kLAPolicyDeviceOwnerAuthentication: Int32 = 2
-public let kLAPolicyDeviceOwnerAuthenticationWithWristDetection: Int32 = 0
+public let kLAPolicyDeviceOwnerAuthenticationWithWristDetection: Int32 = 5
 public let LATouchIDAuthenticationMaximumAllowableReuseDuration: TimeInterval = 300
 public let kLACredentialTypeApplicationPassword: Int32 = 0
 public let kLACredentialSmartCardPIN: Int32 = -3
@@ -184,10 +184,10 @@ public let kLAAccessControlOperationUseItem: Int32 = 1
 public let kLAAccessControlOperationUseKeyDecrypt: Int32 = 4
 public let kLAAccessControlOperationUseKeyKeyExchange: Int32 = 5
 public let kLAAccessControlOperationUseKeySign: Int32 = 3
-public let kLACompanionTypeMac: Int32 = 0
+public let kLACompanionTypeMac: Int32 = 2
 public let kLACompanionTypeNone: Int32 = 0
-public let kLACompanionTypeVision: Int32 = 0
-public let kLACompanionTypeWatch: Int32 = 0
-public let kLAErrorCompanionNotAvailable: Int32 = 0
-public let kLAPolicyDeviceOwnerAuthenticationWithBiometricsOrCompanion: Int32 = 0
-public let kLAPolicyDeviceOwnerAuthenticationWithCompanion: Int32 = 0
+public let kLACompanionTypeVision: Int32 = 4
+public let kLACompanionTypeWatch: Int32 = 1
+public let kLAErrorCompanionNotAvailable: Int32 = -11
+public let kLAPolicyDeviceOwnerAuthenticationWithBiometricsOrCompanion: Int32 = 4
+public let kLAPolicyDeviceOwnerAuthenticationWithCompanion: Int32 = 3

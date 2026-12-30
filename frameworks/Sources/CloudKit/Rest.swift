@@ -13,8 +13,8 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension CKRecordZone { public enum EncryptionScope: Int, Sendable {
-  case perRecord
-  case perZone
+  case perRecord = 0
+  case perZone = 1
 } }
 extension CKRecord {
   public func allTokens() -> [String] { _idle(); return [] }
@@ -294,23 +294,23 @@ extension CKShare { open class Participant: NSObject, @unchecked Sendable {
   public static func oneTimeURLParticipant() -> Self { _missing("oneTimeURLParticipant") }
 } }
 extension CKShare { public enum ParticipantAcceptanceStatus: Int, Sendable {
-  case unknown
-  case pending
-  case accepted
-  case removed
+  case unknown = 0
+  case pending = 1
+  case accepted = 2
+  case removed = 3
 } }
 extension CKShare { public enum ParticipantPermission: Int, Sendable {
-  case none
-  case readOnly
-  case readWrite
-  case unknown
+  case none = 1
+  case readOnly = 2
+  case readWrite = 3
+  case unknown = 0
 } }
 extension CKShare { public enum ParticipantRole: Int, Sendable {
-  case owner
-  case privateUser
-  case publicUser
-  case unknown
-  case administrator
+  case owner = 1
+  case privateUser = 3
+  case publicUser = 4
+  case unknown = 0
+  case administrator = 2
 } }
 extension CKShare { open class Metadata: NSObject, @unchecked Sendable {
   private var _share: CKShare?; open var share: CKShare { get { if let it = _share { return it }; let it: CKShare = CKShare(); _share = it; return it } set { _share = newValue } }
@@ -474,14 +474,14 @@ extension CKDatabase {
   public func perform(_ a: CKQuery, inZoneWith: CKRecordZone.ID? = nil) async throws -> [CKRecord] { throw _unavailable() }
 }
 extension CKOperationGroup { public enum TransferSize: Int, Sendable {
-  case kilobytes
-  case megabytes
-  case gigabytes
-  case tensOfMegabytes
-  case tensOfGigabytes
-  case hundredsOfMegabytes
-  case hundredsOfGigabytes
-  case unknown
+  case kilobytes = 1
+  case megabytes = 2
+  case gigabytes = 5
+  case tensOfMegabytes = 3
+  case tensOfGigabytes = 6
+  case hundredsOfMegabytes = 4
+  case hundredsOfGigabytes = 7
+  case unknown = 0
 } }
 open class CKFetchWebAuthTokenOperation: NSObject, @unchecked Sendable {
   open var apiToken: String? = nil

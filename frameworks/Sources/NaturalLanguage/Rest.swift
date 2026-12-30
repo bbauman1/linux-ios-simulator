@@ -23,9 +23,9 @@ extension NLTagger {
   public static func requestAssets(for a: NLLanguage, tagScheme: NLTagScheme) async throws -> NLTagger.AssetsResult { try await withCheckedThrowingContinuation { (done: CheckedContinuation<NLTagger.AssetsResult, any Error>) in requestAssets(for: a, tagScheme: tagScheme, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 extension NLTagger { public enum AssetsResult: Int, Sendable {
-  case available
-  case notAvailable
-  case error
+  case available = 0
+  case notAvailable = 1
+  case error = 2
 } }
 open class NLGazetteer: NSObject, @unchecked Sendable {
   open var data: Data = Data()
@@ -78,9 +78,9 @@ open class NLContextualEmbedding: NSObject, @unchecked Sendable {
   open func requestAssets() async throws -> NLContextualEmbedding.AssetsResult { try await withCheckedThrowingContinuation { (done: CheckedContinuation<NLContextualEmbedding.AssetsResult, any Error>) in requestAssets(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 extension NLContextualEmbedding { public enum AssetsResult: Int, Sendable {
-  case available
-  case notAvailable
-  case error
+  case available = 0
+  case notAvailable = 1
+  case error = 2
 } }
 open class NLContextualEmbeddingResult: NSObject, @unchecked Sendable {
   private var _language: NLLanguage?; open var language: NLLanguage { get { _language ?? _missing() } set { _language = newValue } }
@@ -150,6 +150,6 @@ open class NLModelConfiguration: NSObject, @unchecked Sendable {
   public static func currentRevision(for a: NLModel.ModelType) -> Int { _idle(); return 0 }
 }
 extension NLModel { public enum ModelType: Int, Sendable {
-  case sequence
-  case classifier
+  case sequence = 1
+  case classifier = 0
 } }

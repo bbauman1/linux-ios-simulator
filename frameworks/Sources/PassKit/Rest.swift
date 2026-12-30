@@ -286,9 +286,9 @@ public struct PKDisbursementError: CustomNSError, Hashable, Sendable {
   public static var unsupportedCardError: PKDisbursementError.Code { .unsupportedCardError }
 }
 extension PKDisbursementError { public enum Code: Int, Sendable {
-  case recipientContactInvalidError
-  case unsupportedCardError
-  case unknownError
+  case recipientContactInvalidError = 2
+  case unsupportedCardError = 1
+  case unknownError = -1
 } }
 public struct PKDisbursementErrorKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -309,12 +309,12 @@ public struct PKPaymentError: CustomNSError, Hashable, Sendable {
   public static var unknownError: PKPaymentError.Code { .unknownError }
 }
 extension PKPaymentError { public enum Code: Int, Sendable {
-  case couponCodeExpiredError
-  case couponCodeInvalidError
-  case billingContactInvalidError
-  case shippingContactInvalidError
-  case shippingAddressUnserviceableError
-  case unknownError
+  case couponCodeExpiredError = 5
+  case couponCodeInvalidError = 4
+  case billingContactInvalidError = 2
+  case shippingContactInvalidError = 1
+  case shippingAddressUnserviceableError = 3
+  case unknownError = -1
 } }
 public struct PKPaymentErrorKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -393,13 +393,13 @@ extension PKPassLibrary {
   public func encryptedServiceProviderData(for a: PKSecureElementPass) async throws -> [AnyHashable : Any] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AnyHashable : Any], any Error>) in encryptedServiceProviderData(for: a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 extension PKPassLibrary { public enum AuthorizationStatus: Int, Sendable {
-  case authorized
-  case denied
-  case notDetermined
-  case restricted
+  case authorized = 1
+  case denied = 0
+  case notDetermined = -1
+  case restricted = 2
 } }
 extension PKPassLibrary { public enum Capability: Int, Sendable {
-  case backgroundAddPasses
+  case backgroundAddPasses = 0
 } }
 public enum PKPassLibraryAddPassesStatus: Int, Sendable {
   case didAddPasses
@@ -441,11 +441,11 @@ open class PKSecureElementPass: NSObject, @unchecked Sendable {
   open var isProvisioningAvailable: Bool = false
 }
 extension PKSecureElementPass { public enum PassActivationState: Int, Sendable {
-  case requiresActivation
-  case activating
-  case activated
-  case suspended
-  case deactivated
+  case requiresActivation = 1
+  case activating = 2
+  case activated = 0
+  case suspended = 3
+  case deactivated = 4
 } }
 open class PKAddSecureElementPassConfiguration: NSObject, @unchecked Sendable {
   open var issuerIdentifier: String? = nil
@@ -856,13 +856,13 @@ public struct PKAddSecureElementPassError: CustomNSError, Hashable, Sendable {
   public static var osVersionNotSupportedError: PKAddSecureElementPassError.Code { .osVersionNotSupportedError }
 }
 extension PKAddSecureElementPassError { public enum Code: Int, Sendable {
-  case deviceNotReadyError
-  case deviceNotSupportedError
-  case genericError
-  case invalidConfigurationError
-  case osVersionNotSupportedError
-  case unavailableError
-  case userCanceledError
+  case deviceNotReadyError = 5
+  case deviceNotSupportedError = 4
+  case genericError = 0
+  case invalidConfigurationError = 3
+  case osVersionNotSupportedError = 6
+  case unavailableError = 2
+  case userCanceledError = 1
   public static var unknownError: PKAddSecureElementPassError.Code { .deviceNotReadyError }
 } }
 public struct PKIdentityError: CustomNSError, Hashable, Sendable {
@@ -882,15 +882,15 @@ public struct PKIdentityError: CustomNSError, Hashable, Sendable {
   public static var regionNotSupported: PKIdentityError.Code { .regionNotSupported }
 }
 extension PKIdentityError { public enum Code: Int, Sendable {
-  case cancelled
-  case invalidElement
-  case invalidNonce
-  case notSupported
-  case networkUnavailable
-  case noElementsRequested
-  case requestAlreadyInProgress
-  case unknown
-  case regionNotSupported
+  case cancelled = 2
+  case invalidElement = 7
+  case invalidNonce = 6
+  case notSupported = 1
+  case networkUnavailable = 3
+  case noElementsRequested = 4
+  case requestAlreadyInProgress = 5
+  case unknown = 0
+  case regionNotSupported = 8
 } }
 public struct PKShareSecureElementPassError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
@@ -902,8 +902,8 @@ public struct PKShareSecureElementPassError: CustomNSError, Hashable, Sendable {
   public static var unknownError: PKShareSecureElementPassError.Code { .unknownError }
 }
 extension PKShareSecureElementPassError { public enum Code: Int, Sendable {
-  case setupError
-  case unknownError
+  case setupError = 1
+  case unknownError = 0
 } }
 public enum PKVehicleConnectionErrorCode: Int, Sendable {
   case sessionNotActive = 2

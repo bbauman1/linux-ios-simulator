@@ -141,6 +141,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   public weak var _entity: AnyObject?
   private var children: [SCNNode] = []
   weak var owner: SCNScene?
+  var clouds: [Cloud] = []
   var scene: SCNScene? { parent.map { $0.scene } ?? owner }
   open var childNodes: [SCNNode] { children }
   open func addChildNode(_ child: SCNNode) { insertChildNode(child, at: children.count) }
@@ -243,6 +244,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
       }
     }
     if tweens.active(at: time) || morpher?.active(at: time) == true || light?.moving == true || camera?.moving == true || geometry?.materials.contains(where: { $0.moving }) == true { moving = true }
+    if !clouds.isEmpty { let m = drawnWorld(at: time), scene = scene; for c in clouds where c.step(seconds, c.frame ?? m, scene, time) { moving = true } }
     for c in children where c.step(seconds, at: time) { moving = true }
     return moving
   }

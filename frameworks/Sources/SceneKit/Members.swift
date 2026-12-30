@@ -12,7 +12,6 @@ import SpriteKit
 import FoundationAdditions
 
 extension SCNScene {
-  public var particleSystems: [SCNParticleSystem]? { get { _simKept(self, "particleSystems") ?? nil } set { _simKeep(self, "particleSystems", newValue) } }
   public var screenSpaceReflectionMaximumDistance: CGFloat { get { _simKept(self, "screenSpaceReflectionMaximumDistance") ?? 0 } set { _simKeep(self, "screenSpaceReflectionMaximumDistance", newValue) } }
   public var screenSpaceReflectionSampleCount: Int { get { _simKept(self, "screenSpaceReflectionSampleCount") ?? 0 } set { _simKeep(self, "screenSpaceReflectionSampleCount", newValue) } }
   public var screenSpaceReflectionStride: CGFloat { get { _simKept(self, "screenSpaceReflectionStride") ?? 0 } set { _simKeep(self, "screenSpaceReflectionStride", newValue) } }
@@ -28,7 +27,6 @@ extension SCNCameraController {
 extension SCNNode {
   public var filters: [CIFilter]? { get { _simKept(self, "filters") ?? nil } set { _simKeep(self, "filters", newValue) } }
   public var rendererDelegate: (any SCNNodeRendererDelegate)? { get { _simKept(self, "rendererDelegate") ?? nil } set { _simKeep(self, "rendererDelegate", newValue) } }
-  public var particleSystems: [SCNParticleSystem]? { get { _simKept(self, "particleSystems") ?? nil } set { _simKeep(self, "particleSystems", newValue) } }
 }
 extension SCNDebugOptions {
   public static let showFeaturePoints = SCNDebugOptions(rawValue: 1 << 11)
@@ -80,8 +78,8 @@ extension SCNGeometry {
   public var geometrySourceChannels: [NSNumber]? { get { _simKept(self, "geometrySourceChannels") ?? nil } set { _simKeep(self, "geometrySourceChannels", newValue) } }
 }
 extension SCNGeometrySource.Semantic {
-  public static let edgeCrease = SCNGeometrySource.Semantic(rawValue: "edgeCrease")
-  public static let vertexCrease = SCNGeometrySource.Semantic(rawValue: "vertexCrease")
+  public static let edgeCrease = SCNGeometrySource.Semantic(rawValue: "kGeometrySourceSemanticEdgeCrease")
+  public static let vertexCrease = SCNGeometrySource.Semantic(rawValue: "kGeometrySourceSemanticVertexCrease")
 }
 extension SCNGeometryElement {
   public var hasInterleavedIndicesChannels: Bool { get { _simKept(self, "hasInterleavedIndicesChannels") ?? false } set { _simKeep(self, "hasInterleavedIndicesChannels", newValue) } }

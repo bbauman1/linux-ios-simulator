@@ -516,12 +516,12 @@ public struct MXError: CustomNSError, Hashable, Sendable {
   public static var launchTaskUnknown: MXError.Code { .launchTaskUnknown }
 }
 extension MXError { public enum Code: Int, Sendable {
-  case launchTaskDuplicated
-  case launchTaskInternalFailure
-  case launchTaskInvalidID
-  case launchTaskMaxCount
-  case launchTaskPastDeadline
-  case launchTaskUnknown
+  case launchTaskDuplicated = 3
+  case launchTaskInternalFailure = 5
+  case launchTaskInvalidID = 0
+  case launchTaskMaxCount = 1
+  case launchTaskPastDeadline = 2
+  case launchTaskUnknown = 4
 } }
 open class MXCrashDiagnosticObjectiveCExceptionReason: NSObject, @unchecked Sendable {
   open var arguments: [String] = []

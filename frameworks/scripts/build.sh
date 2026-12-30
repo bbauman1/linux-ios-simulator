@@ -32,6 +32,7 @@ swift_module() {  # name, source folders separated by colons, extra flags
   if [ "${ONLY:-}" ] && [[ " $ONLY " != *" $1 "* ]]; then touch "$objects/ended-$1"; return 0; fi
   local name=$1 dirs; IFS=: read -ra dirs <<< "$2"; shift 2
   local files=(); while IFS= read -r -d '' f; do files+=("$f"); done < <(find "${dirs[@]}" -name '*.swift' -print0 | sort -z)
+  [ "$name" = FoundationAdditions ] || ! grep -qE '^(@[A-Za-z_]+ )?import FoundationAdditions' "${files[@]}" || after FoundationAdditions
   # Bash forgets the status of a job that ends before it is waited for, so a module that fails leaves its name behind.
   swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
     -emit-module-path "$out/$name.swiftmodule" -o "$out/lib$name.so" -I "$out" -L "$out" -Xlinker -rpath -Xlinker '$ORIGIN' "$@" "${files[@]}" || { echo "$name" >> "$objects/failed"; touch "$objects/ended-$name"; return 1; }

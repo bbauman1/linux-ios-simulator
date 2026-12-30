@@ -294,20 +294,20 @@ public struct VTFrameProcessorError: CustomNSError, Hashable, Sendable {
   public static var unsupportedResolution: VTFrameProcessorError.Code { .unsupportedResolution }
 }
 extension VTFrameProcessorError { public enum Code: Int, Sendable {
-  case fatalError
-  case initializationFailed
-  case invalidFrameTiming
-  case invalidParameterError
-  case memoryAllocationFailure
-  case processingError
-  case revisionNotSupported
-  case sessionAlreadyActive
-  case sessionLevelError
-  case sessionNotStarted
-  case unknownError
-  case unsupportedInput
-  case unsupportedResolution
-  case assetDownloadFailed
+  case fatalError = -19734
+  case initializationFailed = -19736
+  case invalidFrameTiming = -19742
+  case invalidParameterError = -19741
+  case memoryAllocationFailure = -19738
+  case processingError = -19740
+  case revisionNotSupported = -19739
+  case sessionAlreadyActive = -19733
+  case sessionLevelError = -19735
+  case sessionNotStarted = -19732
+  case unknownError = -19730
+  case unsupportedInput = -19737
+  case unsupportedResolution = -19731
+  case assetDownloadFailed = -19743
 } }
 open class VTMotionEstimationSession: NSObject, @unchecked Sendable {
   open var label: String? = nil

@@ -92,9 +92,9 @@ open class CMWaterSubmersionEvent: NSObject, @unchecked Sendable {
   open var state: CMWaterSubmersionEvent.State = .unknown
 }
 extension CMWaterSubmersionEvent { public enum State: Int, Sendable {
-  case notSubmerged
-  case submerged
-  case unknown
+  case notSubmerged = 1
+  case submerged = 2
+  case unknown = 0
 } }
 open class CMWaterSubmersionMeasurement: NSObject, @unchecked Sendable {
   open var date: Date = Date(timeIntervalSince1970: 0)
@@ -104,13 +104,13 @@ open class CMWaterSubmersionMeasurement: NSObject, @unchecked Sendable {
   open var submersionState: CMWaterSubmersionMeasurement.DepthState = .unknown
 }
 extension CMWaterSubmersionMeasurement { public enum DepthState: Int, Sendable {
-  case notSubmerged
-  case submergedShallow
-  case submergedDeep
-  case approachingMaxDepth
-  case pastMaxDepth
-  case sensorDepthError
-  case unknown
+  case notSubmerged = 100
+  case submergedShallow = 200
+  case submergedDeep = 300
+  case approachingMaxDepth = 400
+  case pastMaxDepth = 500
+  case sensorDepthError = 600
+  case unknown = 0
 } }
 open class CMWaterTemperature: NSObject, @unchecked Sendable {
   open var date: Date = Date(timeIntervalSince1970: 0)
@@ -127,8 +127,8 @@ open class CMHeadphoneActivityManager: NSObject, @unchecked Sendable {
   open func stopStatusUpdates() { _idle() }
 }
 extension CMHeadphoneActivityManager { public enum Status: Int, Sendable {
-  case connected
-  case disconnected
+  case connected = 1
+  case disconnected = 0
 } }
 extension CMPedometer {
   public func stopEventUpdates() { _idle() }

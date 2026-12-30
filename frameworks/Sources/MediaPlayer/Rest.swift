@@ -135,8 +135,8 @@ open class MPNowPlayingInfoLanguageOption: NSObject, @unchecked Sendable {
   open func isAutomaticLegibleLanguageOption() -> Bool { _idle(); return false }
 }
 public enum MPNowPlayingInfoLanguageOptionType: UInt, Sendable {
-  case audible
-  case legible
+  case audible = 0
+  case legible = 1
 }
 open class MPNowPlayingInfoLanguageOptionGroup: NSObject, @unchecked Sendable {
   open var allowEmptySelection: Bool = false
@@ -154,9 +154,9 @@ open class MPChangeLanguageOptionCommandEvent: NSObject, @unchecked Sendable {
   open var setting: MPChangeLanguageOptionSetting = .none
 }
 public enum MPChangeLanguageOptionSetting: Int, Sendable {
-  case none
-  case nowPlayingItemOnly
-  case permanent
+  case none = 0
+  case nowPlayingItemOnly = 1
+  case permanent = 2
 }
 open class MPContentItem: NSObject, @unchecked Sendable {
   open var artwork: MPMediaItemArtwork? = nil
@@ -254,42 +254,42 @@ open class MPMoviePlayerController: NSObject, @unchecked Sendable {
   open func cancelAllThumbnailImageRequests() { _idle() }
 }
 public enum MPMovieControlStyle: Int, Sendable {
-  case none
-  case embedded
-  case fullscreen
+  case none = 0
+  case embedded = 1
+  case fullscreen = 2
   public static var `default`: MPMovieControlStyle { .none }
 }
 public enum MPMovieFinishReason: Int, Sendable {
-  case playbackEnded
-  case playbackError
-  case userExited
+  case playbackEnded = 0
+  case playbackError = 1
+  case userExited = 2
 }
 public enum MPMoviePlaybackState: Int, Sendable {
-  case stopped
-  case playing
-  case paused
-  case interrupted
-  case seekingForward
-  case seekingBackward
+  case stopped = 0
+  case playing = 1
+  case paused = 2
+  case interrupted = 3
+  case seekingForward = 4
+  case seekingBackward = 5
 }
 public enum MPMovieRepeatMode: Int, Sendable {
-  case none
-  case one
+  case none = 0
+  case one = 1
 }
 public enum MPMovieScalingMode: Int, Sendable {
-  case none
-  case aspectFit
-  case aspectFill
-  case fill
+  case none = 0
+  case aspectFit = 1
+  case aspectFill = 2
+  case fill = 3
 }
 public enum MPMovieTimeOption: Int, Sendable {
-  case nearestKeyFrame
-  case exact
+  case nearestKeyFrame = 0
+  case exact = 1
 }
 public enum MPMovieSourceType: Int, Sendable {
-  case unknown
-  case file
-  case streaming
+  case unknown = 0
+  case file = 1
+  case streaming = 2
 }
 open class MPMoviePlayerViewController: UIViewController {
   open var moviePlayer: MPMoviePlayerController! = nil
@@ -346,54 +346,54 @@ open class MPPlayableContentManagerContext: NSObject, @unchecked Sendable {
 }
 open class MPAppEntityIdentifier: NSObject, @unchecked Sendable {
 }
-public let MPMediaItemPropertyBeatsPerMinute: String = "MPMediaItemPropertyBeatsPerMinute"
-public let MPMediaItemPropertyComments: String = "MPMediaItemPropertyComments"
-public let MPMediaItemPropertyIsPreorder: String = "MPMediaItemPropertyIsPreorder"
-public let MPMediaItemPropertyAlbumArtistPersistentID: String = "MPMediaItemPropertyAlbumArtistPersistentID"
-public let MPMediaItemPropertyComposerPersistentID: String = "MPMediaItemPropertyComposerPersistentID"
-public let MPMediaItemPropertyGenrePersistentID: String = "MPMediaItemPropertyGenrePersistentID"
-public let MPMediaItemPropertyHasProtectedAsset: String = "MPMediaItemPropertyHasProtectedAsset"
-public let MPMediaItemPropertyPodcastPersistentID: String = "MPMediaItemPropertyPodcastPersistentID"
-public let MPMediaItemPropertyPodcastTitle: String = "MPMediaItemPropertyPodcastTitle"
-public let MPMediaItemPropertyUserGrouping: String = "MPMediaItemPropertyUserGrouping"
-public let MPMediaPlaylistPropertyAuthorDisplayName: String = "MPMediaPlaylistPropertyAuthorDisplayName"
-public let MPMediaPlaylistPropertyDescriptionText: String = "MPMediaPlaylistPropertyDescriptionText"
-public let MPMediaPlaylistPropertyPlaylistAttributes: String = "MPMediaPlaylistPropertyPlaylistAttributes"
-public let MPMediaPlaylistPropertyCloudGlobalID: String = "MPMediaPlaylistPropertyCloudGlobalID"
-public let MPMediaPlaylistPropertySeedItems: String = "MPMediaPlaylistPropertySeedItems"
-public let MPMediaEntityPropertyPersistentID: String = "MPMediaEntityPropertyPersistentID"
+public let MPMediaItemPropertyBeatsPerMinute: String = "beatsPerMinute"
+public let MPMediaItemPropertyComments: String = "comments"
+public let MPMediaItemPropertyIsPreorder: String = "isPreorder"
+public let MPMediaItemPropertyAlbumArtistPersistentID: String = "albumArtistPID"
+public let MPMediaItemPropertyComposerPersistentID: String = "composerPID"
+public let MPMediaItemPropertyGenrePersistentID: String = "genrePID"
+public let MPMediaItemPropertyHasProtectedAsset: String = "hasProtectedAsset"
+public let MPMediaItemPropertyPodcastPersistentID: String = "podcastPID"
+public let MPMediaItemPropertyPodcastTitle: String = "podcastTitle"
+public let MPMediaItemPropertyUserGrouping: String = "userGrouping"
+public let MPMediaPlaylistPropertyAuthorDisplayName: String = "externalVendorDisplayName"
+public let MPMediaPlaylistPropertyDescriptionText: String = "descriptionInfo"
+public let MPMediaPlaylistPropertyPlaylistAttributes: String = "playlistAttributes"
+public let MPMediaPlaylistPropertyCloudGlobalID: String = "cloudGlobalID"
+public let MPMediaPlaylistPropertySeedItems: String = "seedItems"
+public let MPMediaEntityPropertyPersistentID: String = "persistentID"
 public let MPNowPlayingInfoCollectionIdentifier: String = "MPNowPlayingInfoCollectionIdentifier"
 public let MPNowPlayingInfoPropertyAdTimeRanges: String = "MPNowPlayingInfoPropertyAdTimeRanges"
 public let MPNowPlayingInfoPropertyAvailableLanguageOptions: String = "MPNowPlayingInfoPropertyAvailableLanguageOptions"
 public let MPNowPlayingInfoPropertyCreditsStartTime: String = "MPNowPlayingInfoPropertyCreditsStartTime"
-public let MPNowPlayingInfoPropertyCurrentLanguageOptions: String = "MPNowPlayingInfoPropertyCurrentLanguageOptions"
+public let MPNowPlayingInfoPropertyCurrentLanguageOptions: String = "MPNowPlayingInfoPropertyCurrentLanguageOption"
 public let MPNowPlayingInfoPropertyCurrentPlaybackDate: String = "MPNowPlayingInfoPropertyCurrentPlaybackDate"
 public let MPNowPlayingInfoPropertyExcludeFromSuggestions: String = "MPNowPlayingInfoPropertyExcludeFromSuggestions"
 public let MPNowPlayingInfoPropertyExternalUserProfileIdentifier: String = "MPNowPlayingInfoPropertyExternalUserProfileIdentifier"
 public let MPNowPlayingInfoPropertyInternationalStandardRecordingCode: String = "MPNowPlayingInfoPropertyInternationalStandardRecordingCode"
 public let MPNowPlayingInfoProperty1x1AnimatedArtwork: String = "MPNowPlayingInfoProperty1x1AnimatedArtwork"
 public let MPNowPlayingInfoProperty3x4AnimatedArtwork: String = "MPNowPlayingInfoProperty3x4AnimatedArtwork"
-public let MPLanguageOptionCharacteristicContainsOnlyForcedSubtitles: String = "MPLanguageOptionCharacteristicContainsOnlyForcedSubtitles"
-public let MPLanguageOptionCharacteristicDescribesMusicAndSound: String = "MPLanguageOptionCharacteristicDescribesMusicAndSound"
-public let MPLanguageOptionCharacteristicDescribesVideo: String = "MPLanguageOptionCharacteristicDescribesVideo"
-public let MPLanguageOptionCharacteristicDubbedTranslation: String = "MPLanguageOptionCharacteristicDubbedTranslation"
-public let MPLanguageOptionCharacteristicEasyToRead: String = "MPLanguageOptionCharacteristicEasyToRead"
-public let MPLanguageOptionCharacteristicIsAuxiliaryContent: String = "MPLanguageOptionCharacteristicIsAuxiliaryContent"
-public let MPLanguageOptionCharacteristicIsMainProgramContent: String = "MPLanguageOptionCharacteristicIsMainProgramContent"
-public let MPLanguageOptionCharacteristicLanguageTranslation: String = "MPLanguageOptionCharacteristicLanguageTranslation"
-public let MPLanguageOptionCharacteristicTranscribesSpokenDialog: String = "MPLanguageOptionCharacteristicTranscribesSpokenDialog"
-public let MPLanguageOptionCharacteristicVoiceOverTranslation: String = "MPLanguageOptionCharacteristicVoiceOverTranslation"
+public let MPLanguageOptionCharacteristicContainsOnlyForcedSubtitles: String = "public.subtitles.forced-only"
+public let MPLanguageOptionCharacteristicDescribesMusicAndSound: String = "public.accessibility.describes-music-and-sound"
+public let MPLanguageOptionCharacteristicDescribesVideo: String = "public.accessibility.describes-video"
+public let MPLanguageOptionCharacteristicDubbedTranslation: String = "public.translation.dubbed"
+public let MPLanguageOptionCharacteristicEasyToRead: String = "public.easy-to-read"
+public let MPLanguageOptionCharacteristicIsAuxiliaryContent: String = "public.auxiliary-content"
+public let MPLanguageOptionCharacteristicIsMainProgramContent: String = "public.main-program-content"
+public let MPLanguageOptionCharacteristicLanguageTranslation: String = "public.translation"
+public let MPLanguageOptionCharacteristicTranscribesSpokenDialog: String = "public.accessibility.transcribes-spoken-dialog"
+public let MPLanguageOptionCharacteristicVoiceOverTranslation: String = "public.translation.voice-over"
 public let MPMoviePlayerThumbnailImageKey: String = "MPMoviePlayerThumbnailImageKey"
 public let MPMoviePlayerThumbnailTimeKey: String = "MPMoviePlayerThumbnailTimeKey"
 public let MPMoviePlayerThumbnailErrorKey: String = "MPMoviePlayerThumbnailErrorKey"
 public let MPMoviePlayerFullscreenAnimationDurationUserInfoKey: String = "MPMoviePlayerFullscreenAnimationDurationUserInfoKey"
 public let MPMoviePlayerFullscreenAnimationCurveUserInfoKey: String = "MPMoviePlayerFullscreenAnimationCurveUserInfoKey"
 public let MPMoviePlayerPlaybackDidFinishReasonUserInfoKey: String = "MPMoviePlayerPlaybackDidFinishReasonUserInfoKey"
-public let MPMoviePlayerTimedMetadataKeyName: String = "MPMoviePlayerTimedMetadataKeyName"
-public let MPMoviePlayerTimedMetadataKeyInfo: String = "MPMoviePlayerTimedMetadataKeyInfo"
-public let MPMoviePlayerTimedMetadataKeyMIMEType: String = "MPMoviePlayerTimedMetadataKeyMIMEType"
-public let MPMoviePlayerTimedMetadataKeyDataType: String = "MPMoviePlayerTimedMetadataKeyDataType"
-public let MPMoviePlayerTimedMetadataKeyLanguageCode: String = "MPMoviePlayerTimedMetadataKeyLanguageCode"
+public let MPMoviePlayerTimedMetadataKeyName: String = "name"
+public let MPMoviePlayerTimedMetadataKeyInfo: String = "info"
+public let MPMoviePlayerTimedMetadataKeyMIMEType: String = "mimeType"
+public let MPMoviePlayerTimedMetadataKeyDataType: String = "dataType"
+public let MPMoviePlayerTimedMetadataKeyLanguageCode: String = "languageCode"
 public let MPMoviePlayerTimedMetadataUserInfoKey: String = "MPMoviePlayerTimedMetadataUserInfoKey"
 public func MPVolumeSettingsAlertShow() { _idle() }
 public func MPVolumeSettingsAlertHide() { _idle() }

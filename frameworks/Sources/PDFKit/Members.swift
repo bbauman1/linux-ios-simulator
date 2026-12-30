@@ -28,7 +28,7 @@ extension PDFDocument {
   public var accessPermissions: PDFAccessPermissions { get { _simKept(self, "accessPermissions") ?? .allowsCommenting } set { _simKeep(self, "accessPermissions", newValue) } }
 }
 extension PDFDocumentWriteOption {
-  public static let accessPermissionsOption = PDFDocumentWriteOption(rawValue: "accessPermissionsOption")
+  public static let accessPermissionsOption = PDFDocumentWriteOption(rawValue: "PDFDocumentAccessPermissionsOption")
 }
 extension PDFAnnotation {
   public var hasAppearanceStream: Bool { get { _simKept(self, "hasAppearanceStream") ?? false } set { _simKeep(self, "hasAppearanceStream", newValue) } }
@@ -54,31 +54,31 @@ extension PDFAnnotation {
   public var isActivatableTextField: Bool { get { _simKept(self, "isActivatableTextField") ?? false } set { _simKeep(self, "isActivatableTextField", newValue) } }
 }
 extension PDFAnnotationKey {
-  public static let parent = PDFAnnotationKey(rawValue: "parent")
-  public static let appearanceState = PDFAnnotationKey(rawValue: "appearanceState")
-  public static let borderStyle = PDFAnnotationKey(rawValue: "borderStyle")
-  public static let defaultAppearance = PDFAnnotationKey(rawValue: "defaultAppearance")
-  public static let highlightingMode = PDFAnnotationKey(rawValue: "highlightingMode")
-  public static let iconName = PDFAnnotationKey(rawValue: "iconName")
-  public static let quadding = PDFAnnotationKey(rawValue: "quadding")
-  public static let lineEndingStyles = PDFAnnotationKey(rawValue: "lineEndingStyles")
-  public static let popup = PDFAnnotationKey(rawValue: "popup")
-  public static let open = PDFAnnotationKey(rawValue: "open")
-  public static let widgetAppearanceDictionary = PDFAnnotationKey(rawValue: "widgetAppearanceDictionary")
-  public static let widgetBackgroundColor = PDFAnnotationKey(rawValue: "widgetBackgroundColor")
-  public static let widgetBorderColor = PDFAnnotationKey(rawValue: "widgetBorderColor")
-  public static let widgetCaption = PDFAnnotationKey(rawValue: "widgetCaption")
-  public static let widgetDefaultValue = PDFAnnotationKey(rawValue: "widgetDefaultValue")
-  public static let widgetDownCaption = PDFAnnotationKey(rawValue: "widgetDownCaption")
-  public static let widgetFieldFlags = PDFAnnotationKey(rawValue: "widgetFieldFlags")
-  public static let widgetFieldType = PDFAnnotationKey(rawValue: "widgetFieldType")
-  public static let widgetMaxLen = PDFAnnotationKey(rawValue: "widgetMaxLen")
-  public static let widgetOptions = PDFAnnotationKey(rawValue: "widgetOptions")
-  public static let widgetRolloverCaption = PDFAnnotationKey(rawValue: "widgetRolloverCaption")
-  public static let widgetRotation = PDFAnnotationKey(rawValue: "widgetRotation")
-  public static let widgetTextLabelUI = PDFAnnotationKey(rawValue: "widgetTextLabelUI")
-  public static let widgetValue = PDFAnnotationKey(rawValue: "widgetValue")
-  public static let additionalActions = PDFAnnotationKey(rawValue: "additionalActions")
+  public static let parent = PDFAnnotationKey(rawValue: "/Parent")
+  public static let appearanceState = PDFAnnotationKey(rawValue: "/AS")
+  public static let borderStyle = PDFAnnotationKey(rawValue: "/BS")
+  public static let defaultAppearance = PDFAnnotationKey(rawValue: "/DA")
+  public static let highlightingMode = PDFAnnotationKey(rawValue: "/H")
+  public static let iconName = PDFAnnotationKey(rawValue: "/Name")
+  public static let quadding = PDFAnnotationKey(rawValue: "/Q")
+  public static let lineEndingStyles = PDFAnnotationKey(rawValue: "/LE")
+  public static let popup = PDFAnnotationKey(rawValue: "/Popup")
+  public static let open = PDFAnnotationKey(rawValue: "/Open")
+  public static let widgetAppearanceDictionary = PDFAnnotationKey(rawValue: "/MK")
+  public static let widgetBackgroundColor = PDFAnnotationKey(rawValue: "/BG")
+  public static let widgetBorderColor = PDFAnnotationKey(rawValue: "/BC")
+  public static let widgetCaption = PDFAnnotationKey(rawValue: "/CA")
+  public static let widgetDefaultValue = PDFAnnotationKey(rawValue: "/DV")
+  public static let widgetDownCaption = PDFAnnotationKey(rawValue: "/AC")
+  public static let widgetFieldFlags = PDFAnnotationKey(rawValue: "/Ff")
+  public static let widgetFieldType = PDFAnnotationKey(rawValue: "/FT")
+  public static let widgetMaxLen = PDFAnnotationKey(rawValue: "/MaxLen")
+  public static let widgetOptions = PDFAnnotationKey(rawValue: "/Opt")
+  public static let widgetRolloverCaption = PDFAnnotationKey(rawValue: "/RC")
+  public static let widgetRotation = PDFAnnotationKey(rawValue: "/R")
+  public static let widgetTextLabelUI = PDFAnnotationKey(rawValue: "/TU")
+  public static let widgetValue = PDFAnnotationKey(rawValue: "/V")
+  public static let additionalActions = PDFAnnotationKey(rawValue: "/AA")
 }
 extension PDFBorder {
   public var borderKeyValues: [AnyHashable : Any] { get { _simKept(self, "borderKeyValues") ?? [:] } set { _simKeep(self, "borderKeyValues", newValue) } }

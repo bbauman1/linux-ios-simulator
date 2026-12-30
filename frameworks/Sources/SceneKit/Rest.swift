@@ -21,9 +21,6 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension SCNScene {
   public convenience init(URL: URL, options: [SCNSceneSource.LoadingOption : Any]? = nil) throws { self.init(); try SceneFile(URL).fill(self) }
-  public func addParticleSystem(_ a: SCNParticleSystem, transform: SCNMatrix4) { _idle() }
-  public func removeParticleSystem(_ a: SCNParticleSystem) { _idle() }
-  public func removeAllParticleSystems() { _idle() }
 }
 public protocol SCNSceneExportDelegate: NSObjectProtocol {
   func write(_ a: UIImage, withSceneDocumentURL: URL, originalImageURL: URL?) -> URL?
@@ -70,18 +67,15 @@ extension SCNCameraControllerDelegate {
   public func cameraInertiaWillStart(for a: SCNCameraController) {  }
 }
 extension SCNNode {
-  public func addParticleSystem(_ a: SCNParticleSystem) { _idle() }
-  public func removeParticleSystem(_ a: SCNParticleSystem) { _idle() }
-  public func removeAllParticleSystems() { _idle() }
 }
 public protocol SCNBoundingVolume {
   var boundingBox: (min: SCNVector3, max: SCNVector3) { get }
   var boundingSphere: (center: SCNVector3, radius: Float) { get }
 }
 public enum SCNNodeFocusBehavior: Int, Sendable {
-  case none
-  case occluding
-  case focusable
+  case none = 0
+  case occluding = 1
+  case focusable = 2
 }
 extension SCNSceneRenderer {
   public func present(_ a: SCNScene, with: SKTransition, incomingPointOfView: SCNNode?, completionHandler: (() -> Void)?) { completionHandler?() }
@@ -125,9 +119,9 @@ open class SCNGeometryTessellator: NSObject, @unchecked Sendable {
   private var _tessellationPartitionMode: MTLTessellationPartitionMode?; open var tessellationPartitionMode: MTLTessellationPartitionMode { get { _tessellationPartitionMode ?? _missing() } set { _tessellationPartitionMode = newValue } }
 }
 public enum SCNTessellationSmoothingMode: Int, Sendable {
-  case none
-  case phong
-  case pnTriangles
+  case none = 0
+  case phong = 2
+  case pnTriangles = 1
 }
 extension SCNGeometrySource.Semantic {
   public init(_ rawValue: String) { self.rawValue = rawValue }
@@ -205,157 +199,6 @@ open class SCNIKConstraint: NSObject, @unchecked Sendable {
   open func maxAllowedRotationAngle(forJoint: SCNNode) -> CGFloat { _idle(); return 0 }
   open func setMaxAllowedRotationAngle(_ a: CGFloat, forJoint: SCNNode) { _idle() }
 }
-open class SCNParticleSystem: NSObject, @unchecked Sendable {
-  open var emissionDuration: CGFloat = 0
-  open var emissionDurationVariation: CGFloat = 0
-  open var idleDuration: CGFloat = 0
-  open var idleDurationVariation: CGFloat = 0
-  open var loops: Bool = false
-  open var warmupDuration: CGFloat = 0
-  open var birthRate: CGFloat = 0
-  open var birthRateVariation: CGFloat = 0
-  open var emitterShape: SCNGeometry? = nil
-  open var birthLocation: SCNParticleBirthLocation = .surface
-  open var birthDirection: SCNParticleBirthDirection = .constant
-  private var _emittingDirection: SCNVector3?; open var emittingDirection: SCNVector3 { get { if let it = _emittingDirection { return it }; let it: SCNVector3 = SCNVector3(); _emittingDirection = it; return it } set { _emittingDirection = newValue } }
-  open var spreadingAngle: CGFloat = 0
-  open var particleAngle: CGFloat = 0
-  open var particleAngleVariation: CGFloat = 0
-  open var particleVelocity: CGFloat = 0
-  open var particleVelocityVariation: CGFloat = 0
-  open var particleAngularVelocity: CGFloat = 0
-  open var particleAngularVelocityVariation: CGFloat = 0
-  open var particleLifeSpan: CGFloat = 0
-  open var particleLifeSpanVariation: CGFloat = 0
-  open var particleSize: CGFloat = 0
-  open var particleSizeVariation: CGFloat = 0
-  open var particleColor: UIColor = .clear
-  private var _particleColorVariation: SCNVector4?; open var particleColorVariation: SCNVector4 { get { if let it = _particleColorVariation { return it }; let it: SCNVector4 = SCNVector4(); _particleColorVariation = it; return it } set { _particleColorVariation = newValue } }
-  open var particleImage: Any? = nil
-  open var fresnelExponent: CGFloat = 0
-  open var stretchFactor: CGFloat = 0
-  open var imageSequenceRowCount: Int = 0
-  open var imageSequenceColumnCount: Int = 0
-  open var imageSequenceInitialFrame: CGFloat = 0
-  open var imageSequenceInitialFrameVariation: CGFloat = 0
-  open var imageSequenceFrameRate: CGFloat = 0
-  open var imageSequenceFrameRateVariation: CGFloat = 0
-  open var imageSequenceAnimationMode: SCNParticleImageSequenceAnimationMode = .`repeat`
-  open var isAffectedByGravity: Bool = false
-  open var isAffectedByPhysicsFields: Bool = false
-  open var colliderNodes: [SCNNode]? = nil
-  open var particleDiesOnCollision: Bool = false
-  private var _acceleration: SCNVector3?; open var acceleration: SCNVector3 { get { if let it = _acceleration { return it }; let it: SCNVector3 = SCNVector3(); _acceleration = it; return it } set { _acceleration = newValue } }
-  open var dampingFactor: CGFloat = 0
-  open var particleMass: CGFloat = 0
-  open var particleMassVariation: CGFloat = 0
-  open var particleCharge: CGFloat = 0
-  open var particleChargeVariation: CGFloat = 0
-  open var particleBounce: CGFloat = 0
-  open var particleBounceVariation: CGFloat = 0
-  open var particleFriction: CGFloat = 0
-  open var particleFrictionVariation: CGFloat = 0
-  open var systemSpawnedOnCollision: SCNParticleSystem? = nil
-  open var systemSpawnedOnDying: SCNParticleSystem? = nil
-  open var systemSpawnedOnLiving: SCNParticleSystem? = nil
-  open var blendMode: SCNParticleBlendMode = .additive
-  open var orientationMode: SCNParticleOrientationMode = .billboardScreenAligned
-  open var sortingMode: SCNParticleSortingMode = .none
-  open var isLightingEnabled: Bool = false
-  open var isBlackPassEnabled: Bool = false
-  open var isLocal: Bool = false
-  open var speedFactor: CGFloat = 0
-  open var propertyControllers: [SCNParticleSystem.ParticleProperty : SCNParticlePropertyController]? = nil
-  private var _orientationDirection: SCNVector3?; open var orientationDirection: SCNVector3 { get { if let it = _orientationDirection { return it }; let it: SCNVector3 = SCNVector3(); _orientationDirection = it; return it } set { _orientationDirection = newValue } }
-  open var particleIntensity: CGFloat = 0
-  open var particleIntensityVariation: CGFloat = 0
-  open var writesToDepthBuffer: Bool = false
-  public convenience init?(named: String, inDirectory: String? = nil) { self.init() }
-  open func reset() { _idle() }
-  open func removeModifiers(at: SCNParticleModifierStage) { _idle() }
-  open func removeAllModifiers() { _idle() }
-}
-public enum SCNParticleBirthLocation: Int, Sendable {
-  case surface
-  case volume
-  case vertex
-}
-public enum SCNParticleBirthDirection: Int, Sendable {
-  case constant
-  case surfaceNormal
-  case random
-}
-public enum SCNParticleImageSequenceAnimationMode: Int, Sendable {
-  case `repeat`
-  case clamp
-  case autoReverse
-}
-public enum SCNParticleBlendMode: Int, Sendable {
-  case additive
-  case subtract
-  case multiply
-  case screen
-  case alpha
-  case replace
-}
-public enum SCNParticleOrientationMode: Int, Sendable {
-  case billboardScreenAligned
-  case billboardViewAligned
-  case free
-  case billboardYAligned
-}
-public enum SCNParticleSortingMode: Int, Sendable {
-  case none
-  case projectedDepth
-  case distance
-  case oldestFirst
-  case youngestFirst
-}
-public enum SCNParticleEvent: Int, Sendable {
-  case birth
-  case death
-  case collision
-}
-extension SCNParticleSystem { public struct ParticleProperty: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: String
-  public init(rawValue: String) { self.rawValue = rawValue }
-  public static let angle = ParticleProperty(rawValue: "angle")
-  public static let angularVelocity = ParticleProperty(rawValue: "angularVelocity")
-  public static let bounce = ParticleProperty(rawValue: "bounce")
-  public static let charge = ParticleProperty(rawValue: "charge")
-  public static let color = ParticleProperty(rawValue: "color")
-  public static let contactNormal = ParticleProperty(rawValue: "contactNormal")
-  public static let contactPoint = ParticleProperty(rawValue: "contactPoint")
-  public static let frame = ParticleProperty(rawValue: "frame")
-  public static let frameRate = ParticleProperty(rawValue: "frameRate")
-  public static let friction = ParticleProperty(rawValue: "friction")
-  public static let life = ParticleProperty(rawValue: "life")
-  public static let opacity = ParticleProperty(rawValue: "opacity")
-  public static let position = ParticleProperty(rawValue: "position")
-  public static let rotationAxis = ParticleProperty(rawValue: "rotationAxis")
-  public static let size = ParticleProperty(rawValue: "size")
-  public static let velocity = ParticleProperty(rawValue: "velocity")
-} }
-public enum SCNParticleModifierStage: Int, Sendable {
-  case preDynamics
-  case postDynamics
-  case preCollision
-  case postCollision
-}
-open class SCNParticlePropertyController: NSObject, @unchecked Sendable {
-  private var _animation: CAAnimation?; open var animation: CAAnimation { get { _animation ?? _missing() } set { _animation = newValue } }
-  open var inputMode: SCNParticleInputMode = .overLife
-  open var inputBias: CGFloat = 0
-  open var inputScale: CGFloat = 0
-  open var inputOrigin: SCNNode? = nil
-  open var inputProperty: SCNParticleSystem.ParticleProperty? = nil
-  public convenience init(animation: CAAnimation) { self.init(); self.animation = animation }
-}
-public enum SCNParticleInputMode: Int, Sendable {
-  case overLife
-  case overDistance
-  case overOtherProperty
-}
 public protocol SCNShadable {
   var program: SCNProgram? { get }
   var shaderModifiers: [SCNShaderModifierEntryPoint : String]? { get }
@@ -393,9 +236,9 @@ extension SCNProgramDelegate {
   public func program(_ a: SCNProgram, unbindValueForSymbol: String, atLocation: UInt32, programID: UInt32, renderer: SCNRenderer) {  }
 }
 public enum SCNBufferFrequency: Int, Sendable {
-  case perFrame
-  case perNode
-  case perShadable
+  case perFrame = 0
+  case perNode = 1
+  case perShadable = 2
 }
 public protocol SCNBufferStream {
   func writeBytes(_ a: UnsafeRawPointer, count: Int)
@@ -423,16 +266,16 @@ extension SCNNodeRendererDelegate {
   public func renderNode(_ a: SCNNode, renderer: SCNRenderer, arguments: [String : Any]) {  }
 }
 public enum SCNLightAreaType: Int, Sendable {
-  case polygon
-  case rectangle
+  case polygon = 4
+  case rectangle = 1
 }
 public enum SCNLightProbeType: Int, Sendable {
-  case irradiance
-  case radiance
+  case irradiance = 0
+  case radiance = 1
 }
 public enum SCNLightProbeUpdateType: Int, Sendable {
-  case never
-  case realtime
+  case never = 0
+  case realtime = 1
 }
 public let SCNSceneExportDestinationURL: String = "SCNSceneExportDestinationURL"
 public let SCNLightAttenuationStartKey: String = "SCNLightAttenuationStartKey"
@@ -442,36 +285,36 @@ public let SCNLightSpotInnerAngleKey: String = "SCNLightSpotInnerAngleKey"
 public let SCNLightSpotOuterAngleKey: String = "SCNLightSpotOuterAngleKey"
 public let SCNLightShadowFarClippingKey: String = "SCNLightShadowFarClippingKey"
 public let SCNLightShadowNearClippingKey: String = "SCNLightShadowNearClippingKey"
-public let SCNProgramMappingChannelKey: String = "SCNProgramMappingChannelKey"
-public let SCNModelTransform: String = "SCNModelTransform"
-public let SCNModelViewProjectionTransform: String = "SCNModelViewProjectionTransform"
-public let SCNModelViewTransform: String = "SCNModelViewTransform"
-public let SCNNormalTransform: String = "SCNNormalTransform"
-public let SCNProjectionTransform: String = "SCNProjectionTransform"
-public let SCNViewTransform: String = "SCNViewTransform"
+public let SCNProgramMappingChannelKey: String = "mappingChannel"
+public let SCNModelTransform: String = "kModelTransform"
+public let SCNModelViewProjectionTransform: String = "kModelViewProjectionTransform"
+public let SCNModelViewTransform: String = "kModelViewTransform"
+public let SCNNormalTransform: String = "kNormalTransform"
+public let SCNProjectionTransform: String = "kProjectionTransform"
+public let SCNViewTransform: String = "kViewTransform"
 public let SCNErrorDomain: String = "SCNErrorDomain"
-public let SCNProgramCompilationError: Int = 0
-public let SCNSceneSourceAssetContributorsKey: String = "SCNSceneSourceAssetContributorsKey"
-public let SCNSceneSourceAssetCreatedDateKey: String = "SCNSceneSourceAssetCreatedDateKey"
-public let SCNSceneSourceAssetModifiedDateKey: String = "SCNSceneSourceAssetModifiedDateKey"
-public let SCNSceneSourceAssetUpAxisKey: String = "SCNSceneSourceAssetUpAxisKey"
-public let SCNSceneSourceAssetUnitKey: String = "SCNSceneSourceAssetUnitKey"
-public let SCNSceneSourceAssetAuthoringToolKey: String = "SCNSceneSourceAssetAuthoringToolKey"
-public let SCNSceneSourceAssetAuthorKey: String = "SCNSceneSourceAssetAuthorKey"
-public let SCNSceneSourceAssetUnitNameKey: String = "SCNSceneSourceAssetUnitNameKey"
-public let SCNSceneSourceAssetUnitMeterKey: String = "SCNSceneSourceAssetUnitMeterKey"
+public let SCNProgramCompilationError: Int = 1
+public let SCNSceneSourceAssetContributorsKey: String = "contributors"
+public let SCNSceneSourceAssetCreatedDateKey: String = "created"
+public let SCNSceneSourceAssetModifiedDateKey: String = "modified"
+public let SCNSceneSourceAssetUpAxisKey: String = "up_axis"
+public let SCNSceneSourceAssetUnitKey: String = "unit"
+public let SCNSceneSourceAssetAuthoringToolKey: String = "authoring_tool"
+public let SCNSceneSourceAssetAuthorKey: String = "author"
+public let SCNSceneSourceAssetUnitNameKey: String = "unitName"
+public let SCNSceneSourceAssetUnitMeterKey: String = "unitMeter"
 public let SCNDetailedErrorsKey: String = "SCNDetailedErrorsKey"
 public let SCNConsistencyElementIDErrorKey: String = "SCNConsistencyElementIDErrorKey"
 public let SCNConsistencyElementTypeErrorKey: String = "SCNConsistencyElementTypeErrorKey"
 public let SCNConsistencyLineNumberErrorKey: String = "SCNConsistencyLineNumberErrorKey"
-public let SCNConsistencyInvalidURIError: Int = 0
-public let SCNConsistencyInvalidCountError: Int = 0
-public let SCNConsistencyInvalidArgumentError: Int = 0
-public let SCNConsistencyMissingElementError: Int = 0
-public let SCNConsistencyMissingAttributeError: Int = 0
-public let SCNConsistencyXMLSchemaValidationError: Int = 0
+public let SCNConsistencyInvalidURIError: Int = 1000
+public let SCNConsistencyInvalidCountError: Int = 1001
+public let SCNConsistencyInvalidArgumentError: Int = 1002
+public let SCNConsistencyMissingElementError: Int = 1003
+public let SCNConsistencyMissingAttributeError: Int = 1004
+public let SCNConsistencyXMLSchemaValidationError: Int = 1005
 // let SCNVector3Zero: SCNVector3
 // let SCNVector4Zero: SCNVector4
 // let SCNMatrix4Identity: SCNMatrix4
-public let SCN_ENABLE_METAL: Int32 = 0
-public let SCN_ENABLE_OPENGL: Int32 = 0
+public let SCN_ENABLE_METAL: Int32 = 1
+public let SCN_ENABLE_OPENGL: Int32 = 1

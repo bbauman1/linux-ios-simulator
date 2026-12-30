@@ -250,8 +250,8 @@ open class NSPersistentCloudKitContainerEventResult: NSObject, @unchecked Sendab
   open var resultType: NSPersistentCloudKitContainerEventResult.ResultType = .events
 }
 extension NSPersistentCloudKitContainerEventResult { public enum ResultType: Int, Sendable {
-  case events
-  case countEvents
+  case events = 0
+  case countEvents = 1
 } }
 extension NSPersistentCloudKitContainer { public struct EventChangedMessage: @unchecked Sendable {
   private var _event: NSPersistentCloudKitContainer.Event?; public var event: NSPersistentCloudKitContainer.Event { get { _event ?? NSPersistentCloudKitContainer.Event() } set { _event = newValue } }

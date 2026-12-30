@@ -543,10 +543,10 @@ public struct CSSearchQueryError: CustomNSError, Hashable, Sendable {
   public static var unknown: CSSearchQueryError.Code { .unknown }
 }
 extension CSSearchQueryError { public enum Code: Int, Sendable {
-  case cancelled
-  case indexUnreachable
-  case invalidQuery
-  case unknown
+  case cancelled = -2003
+  case indexUnreachable = -2001
+  case invalidQuery = -2002
+  case unknown = -2000
 } }
 public struct SearchableItem: @unchecked Sendable {
   init() {}

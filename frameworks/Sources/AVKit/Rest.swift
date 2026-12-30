@@ -40,10 +40,10 @@ public enum AVPlayerViewControllerSkippingBehavior: Int, Sendable {
   case skipItem
 }
 public enum AVDisplayDynamicRange: Int, Sendable {
-  case automatic
-  case standard
-  case constrainedHigh
-  case high
+  case automatic = 0
+  case standard = 1
+  case constrainedHigh = 2
+  case high = 3
 }
 extension AVPlayerViewControllerDelegate {
   public func playerViewControllerShouldDismiss(_ a: AVPlayerViewController) -> Bool { false }
@@ -317,8 +317,8 @@ public struct AVLegibleMediaOptionsMenuState: @unchecked Sendable {
   public init(enabled: ObjCBool, reason: AVLegibleMediaOptionsMenuController.StateChangeReason) { self.enabled = enabled; self.reason = reason }
 }
 extension AVLegibleMediaOptionsMenuController { public enum StateChangeReason: Int, Sendable {
-  case none
-  case languageMismatch
+  case none = 0
+  case languageMismatch = 1
 } }
 extension AVLegibleMediaOptionsMenuController { public protocol Delegate: NSObjectProtocol {
   func legibleMenuController(_ a: AVLegibleMediaOptionsMenuController, didChange: AVLegibleMediaOptionsMenuState)
@@ -374,9 +374,9 @@ extension AVPlaybackUserInterfacePlaybackControllable {
   public var supportedSeekCapabilities: AVPlaybackUserInterfaceSeekCapabilities { [] }
 }
 public enum AVPlaybackUserInterfacePlaybackState: Int, Sendable {
-  case normal
-  case scanning
-  case scrubbing
+  case normal = 0
+  case scanning = 1
+  case scrubbing = 2
 }
 public struct AVPlaybackUserInterfaceSeekCapabilities: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -413,14 +413,14 @@ open class AVPlaybackUserInterfaceTimelineSegment: NSObject, @unchecked Sendable
   public convenience init(timeRange: CMTimeRange, segmentType: AVPlaybackUserInterfaceTimelineSegmentType, marked: Bool, requiresLinearPlayback: Bool, identifier: String? = nil) { self.init(); self.timeRange = timeRange; self.segmentType = segmentType; self.requiresLinearPlayback = requiresLinearPlayback; self.identifier = identifier }
 }
 public enum AVPlaybackUserInterfaceTimelineSegmentType: Int, Sendable {
-  case advertisement
-  case bonus
-  case credits
-  case intro
-  case other
-  case primary
-  case recap
-  case trailer
+  case advertisement = 1
+  case bonus = 2
+  case credits = 3
+  case intro = 4
+  case other = 7
+  case primary = 0
+  case recap = 5
+  case trailer = 6
 }
 public protocol AVPlaybackUserInterfaceMediaSelectionControllable {
   var audioDescriptionOptions: [AVPlaybackUserInterfaceMediaSelectionOption] { get }
@@ -493,9 +493,9 @@ open class AVCaptureEvent: NSObject, @unchecked Sendable {
   open func play(_ a: AVCaptureEventSound) -> Bool { _idle(); return false }
 }
 public enum AVCaptureEventPhase: UInt, Sendable {
-  case began
-  case ended
-  case cancelled
+  case began = 0
+  case ended = 1
+  case cancelled = 2
 }
 open class AVCaptureEventSound: NSObject, @unchecked Sendable {
   public static let cameraShutter: AVCaptureEventSound = AVCaptureEventSound()
@@ -586,10 +586,10 @@ public struct AVKitError: CustomNSError, Hashable, Sendable {
   public static var pictureInPictureStartFailed: AVKitError.Code { .pictureInPictureStartFailed }
 }
 extension AVKitError { public enum Code: Int, Sendable {
-  case unknown
+  case unknown = -1000
   case contentRatingUnknown
   case contentDisallowedByPasscode
-  case pictureInPictureStartFailed
+  case pictureInPictureStartFailed = -1001
   case contentDisallowedByProfile
 } }
 public let AVKitMetadataIdentifierExactStartDate: String = "AVKitMetadataIdentifierExactStartDate"

@@ -27,6 +27,10 @@ extension SceneArchive.Object {
     return object(key).flatMap(SceneArchive.color)
   }
   func objects(_ key: String) -> [SceneArchive.Object] { object(key)?.array ?? [] }
+  /// An object inside a dictionary.
+  func inner(_ key: String) -> SceneArchive.Object? {
+    for (k, v) in zip(list("NS.keys"), list("NS.objects")) { if case .string(let k) = k, k == key { return archive.object(v) } }; return nil
+  }
 }
 
 final class SceneFile {
@@ -86,6 +90,7 @@ final class SceneFile {
     if let one = file.object("physicsBody") { node.physicsBody = body(one, node) }
     if let one = file.object("light") { node.light = light(one) }
     if let one = file.object("camera") { node.camera = camera(one) }
+    for one in file.objects("particleSystem") { let system = SCNParticleSystem(); fill(system, one); node.addParticleSystem(system) }
     for one in file.objects("childNodes") { node.addChildNode(self.node(one)) }
     if let keys = file.object("action-keys")?.plain as? [String], let all = file.object("actions") {
       for (key, value) in zip(all.list("NS.keys"), all.list("NS.objects")) { if case .string(let k) = key, keys.contains(k), let one = archive.object(value), let action = action(one) { node.runAction(action, forKey: k) } }
@@ -182,6 +187,59 @@ final class SceneFile {
     let one = SCNGeometryElement(data: data, primitiveType: kind, primitiveCount: count, bytesPerIndex: bytes)
     if let v = file.number("ptSize") { one.pointSize = v }
     return one
+  }
+
+  // MARK: Particles
+
+  /// A .scnp file, which holds a system and nothing else.
+  static func particles(_ url: URL, _ system: SCNParticleSystem) throws {
+    guard let archive = SceneArchive(try Data(contentsOf: url)), let root = archive.top["root"].flatMap({ archive.object($0) }), root.className == "SCNParticleSystem" else { throw CocoaError(.fileReadCorruptFile) }
+    SceneFile(url.deletingLastPathComponent(), archive, root).fill(system, root)
+  }
+  private init(_ folder: URL, _ archive: SceneArchive, _ root: SceneArchive.Object) { (self.folder, self.archive, self.root) = (folder, archive, root) }
+  private func fill(_ s: SCNParticleSystem, _ file: SceneArchive.Object) {
+    for (key, path) in SCNParticleSystem.numbers { if let v = file.number(key) { s[keyPath: path] = v } }
+    for (key, path) in SCNParticleSystem.flags { if let v = file.flag(key) { s[keyPath: path] = v } }
+    if let v = file.whole("imageSequenceRowCount") { s.imageSequenceRowCount = v }
+    if let v = file.whole("imageSequenceColumnCount") { s.imageSequenceColumnCount = v }
+    func choice<T: RawRepresentable>(_ key: String, _ path: ReferenceWritableKeyPath<SCNParticleSystem, T>) where T.RawValue == Int { if let v = file.whole(key).flatMap(T.init(rawValue:)) { s[keyPath: path] = v } }
+    choice("birthLocation", \.birthLocation); choice("birthDirection", \.birthDirection); choice("imageSequenceAnimationMode", \.imageSequenceAnimationMode); choice("blendMode", \.blendMode)
+    choice("orientationMode", \.orientationMode); choice("sortingMode", \.sortingMode)
+    if let v = file.vector("emittingDirection") { s.emittingDirection = SCNVector3(v) }
+    if let v = file.vector("acceleration") { s.acceleration = SCNVector3(v) }
+    if let v = file.vector("orientationDirection") { s.orientationDirection = SCNVector3(v) }
+    if let v = file.floats("particleColorVariation", 4) { s.particleColorVariation = SCNVector4(v[0], v[1], v[2], v[3]) }
+    if let v = file.shade("particleColor") { s.particleColor = v }
+    if let one = file.object("emitterShape"), !one.className.isEmpty { s.emitterShape = geometry(one) }
+    if let image = file.object("particleImage") {
+      let place = image.dictionary
+      if let name = place["path"] as? String ?? place["URL"] as? String ?? image.string("NS.relative"), let url = find(name) { s.particleImage = url }
+      else if let data = image.data("data") ?? place["data"] as? Data, let picture = UIImage(data: data) { s.particleImage = picture }
+    } else if let name = file.string("particleImage"), let url = find(name) { s.particleImage = url }
+    for (key, path) in [("systemSpawnedOnCollision", \SCNParticleSystem.systemSpawnedOnCollision), ("systemSpawnedOnDying", \.systemSpawnedOnDying), ("systemSpawnedOnLiving", \.systemSpawnedOnLiving)] as [(String, ReferenceWritableKeyPath<SCNParticleSystem, SCNParticleSystem?>)] {
+      if let one = file.object(key), one.className == "SCNParticleSystem" { let child = SCNParticleSystem(); fill(child, one); s[keyPath: path] = child }
+    }
+    guard let all = file.object("propertyControllers") else { return }
+    var controllers: [SCNParticleSystem.ParticleProperty: SCNParticlePropertyController] = [:]
+    for (name, value) in zip(all.list("NS.keys"), all.list("NS.objects")) {
+      guard case .string(let name) = name, let one = archive.object(value), let curve = curve(one) else { continue }
+      let c = SCNParticlePropertyController(animation: curve); c.inputMode = file.whole("inputMode").flatMap(SCNParticleInputMode.init(rawValue:)) ?? .overLife
+      if let v = one.whole("inputMode").flatMap(SCNParticleInputMode.init(rawValue:)) { c.inputMode = v }
+      if let v = one.number("inputScale") { c.inputScale = v }; if let v = one.number("inputBias") { c.inputBias = v }
+      if let v = one.string("inputProperty") { c.inputProperty = .init(rawValue: v) }
+      controllers[.init(rawValue: name)] = c
+    }
+    s.propertyControllers = controllers
+  }
+  /// The keys of an animation: times as wide numbers and values as plain ones, both with the high byte first.
+  private func curve(_ file: SceneArchive.Object) -> CAAnimation? {
+    guard let plan = file.object("animation")?.inner("animation"), let keys = plan.inner("keyframeController"), let times = keys.inner("keytimes-data")?.data("NS.data"), let values = keys.inner("values-data")?.data("NS.data"),
+      let layout = keys.inner("values")?.inner("accessor")?.dictionary, let count = layout["valuesCount"] as? Int, let stride = layout["stride"] as? Int, count > 0, stride >= 4, count <= times.count / 8, count <= values.count / stride else { return nil }
+    let a = CAKeyframeAnimation(); a.duration = plan.dictionary["duration"] as? Double ?? 1
+    a.keyTimes = times.withUnsafeBytes { raw in (0..<count).map { NSNumber(value: Double(bitPattern: UInt64(bigEndian: raw.loadUnaligned(fromByteOffset: $0 * 8, as: UInt64.self)))) } }
+    let all = values.withUnsafeBytes { raw in (0..<count).map { i in (0..<min(stride / 4, 4)).map { Float(bitPattern: UInt32(bigEndian: raw.loadUnaligned(fromByteOffset: i * stride + $0 * 4, as: UInt32.self))) } } }
+    a.values = all.map { v in v.count == 1 ? NSNumber(value: v[0]) as Any : SCNVector4(v[0], v[1], v[2], v.count > 3 ? v[3] : 1) as Any }
+    return a
   }
 
   // MARK: Materials

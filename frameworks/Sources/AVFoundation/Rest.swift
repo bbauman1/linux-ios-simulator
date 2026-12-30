@@ -117,21 +117,21 @@ extension AVMetadataKeySpace {
 public struct AVMetadataExtraAttributeKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let valueURI = AVMetadataExtraAttributeKey(rawValue: "valueURI")
-  public static let baseURI = AVMetadataExtraAttributeKey(rawValue: "baseURI")
+  public static let valueURI = AVMetadataExtraAttributeKey(rawValue: "URL")
+  public static let baseURI = AVMetadataExtraAttributeKey(rawValue: "baseURL")
   public static let info = AVMetadataExtraAttributeKey(rawValue: "info")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
 public struct AVMetadataFormat: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let hlsMetadata = AVMetadataFormat(rawValue: "hlsMetadata")
-  public static let iTunesMetadata = AVMetadataFormat(rawValue: "iTunesMetadata")
-  public static let id3Metadata = AVMetadataFormat(rawValue: "id3Metadata")
-  public static let isoUserData = AVMetadataFormat(rawValue: "isoUserData")
-  public static let quickTimeMetadata = AVMetadataFormat(rawValue: "quickTimeMetadata")
-  public static let quickTimeUserData = AVMetadataFormat(rawValue: "quickTimeUserData")
-  public static let unknown = AVMetadataFormat(rawValue: "unknown")
+  public static let hlsMetadata = AVMetadataFormat(rawValue: "com.apple.quicktime.HLS")
+  public static let iTunesMetadata = AVMetadataFormat(rawValue: "com.apple.itunes")
+  public static let id3Metadata = AVMetadataFormat(rawValue: "org.id3")
+  public static let isoUserData = AVMetadataFormat(rawValue: "org.mp4ra")
+  public static let quickTimeMetadata = AVMetadataFormat(rawValue: "com.apple.quicktime.mdta")
+  public static let quickTimeUserData = AVMetadataFormat(rawValue: "com.apple.quicktime.udta")
+  public static let unknown = AVMetadataFormat(rawValue: "public.unknown")
 }
 open class AVMetadataItemFilter: NSObject, @unchecked Sendable {
   public static func forSharing() -> AVMetadataItemFilter { _idle(); return AVMetadataItemFilter() }
@@ -319,21 +319,21 @@ open class AVOutputSettingsAssistant: NSObject, @unchecked Sendable {
 public struct AVOutputSettingsPreset: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let preset640x480 = AVOutputSettingsPreset(rawValue: "preset640x480")
-  public static let preset960x540 = AVOutputSettingsPreset(rawValue: "preset960x540")
-  public static let preset1280x720 = AVOutputSettingsPreset(rawValue: "preset1280x720")
-  public static let preset1920x1080 = AVOutputSettingsPreset(rawValue: "preset1920x1080")
-  public static let preset3840x2160 = AVOutputSettingsPreset(rawValue: "preset3840x2160")
-  public static let hevc1920x1080WithAlpha = AVOutputSettingsPreset(rawValue: "hevc1920x1080WithAlpha")
-  public static let hevc1920x1080 = AVOutputSettingsPreset(rawValue: "hevc1920x1080")
-  public static let hevc3840x2160WithAlpha = AVOutputSettingsPreset(rawValue: "hevc3840x2160WithAlpha")
-  public static let hevc3840x2160 = AVOutputSettingsPreset(rawValue: "hevc3840x2160")
-  public static let hevc4320x2160 = AVOutputSettingsPreset(rawValue: "hevc4320x2160")
-  public static let hevc7680x4320 = AVOutputSettingsPreset(rawValue: "hevc7680x4320")
-  public static let mvhevc1440x1440 = AVOutputSettingsPreset(rawValue: "mvhevc1440x1440")
-  public static let mvhevc4320x4320 = AVOutputSettingsPreset(rawValue: "mvhevc4320x4320")
-  public static let mvhevc7680x7680 = AVOutputSettingsPreset(rawValue: "mvhevc7680x7680")
-  public static let mvhevc960x960 = AVOutputSettingsPreset(rawValue: "mvhevc960x960")
+  public static let preset640x480 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPreset640x480")
+  public static let preset960x540 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPreset960x540")
+  public static let preset1280x720 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPreset1280x720")
+  public static let preset1920x1080 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPreset1920x1080")
+  public static let preset3840x2160 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPreset3840x2160")
+  public static let hevc1920x1080WithAlpha = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetHEVC1920x1080WithAlpha")
+  public static let hevc1920x1080 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetHEVC1920x1080")
+  public static let hevc3840x2160WithAlpha = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetHEVC3840x2160WithAlpha")
+  public static let hevc3840x2160 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetHEVC3840x2160")
+  public static let hevc4320x2160 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetHEVC4320x2160")
+  public static let hevc7680x4320 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetHEVC7680x4320")
+  public static let mvhevc1440x1440 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetMVHEVC1440x1440")
+  public static let mvhevc4320x4320 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetMVHEVC4320x4320")
+  public static let mvhevc7680x7680 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetMVHEVC7680x7680")
+  public static let mvhevc960x960 = AVOutputSettingsPreset(rawValue: "AVOutputSettingsPresetMVHEVC960x960")
 }
 extension AVAssetWriter {
   public func inputReceiver(for a: AVAssetWriterInput) -> AVAssetWriterInput.SampleBufferReceiver { _idle(); return AVAssetWriterInput.SampleBufferReceiver() }
@@ -361,8 +361,8 @@ open class AVAssetSegmentReport: NSObject, @unchecked Sendable {
   open var trackReports: [AVAssetSegmentTrackReport] = []
 }
 public enum AVAssetSegmentType: Int, Sendable {
-  case initialization
-  case separable
+  case initialization = 1
+  case separable = 2
 }
 open class AVAssetSegmentTrackReport: NSObject, @unchecked Sendable {
   private var _trackID: CMPersistentTrackID?; open var trackID: CMPersistentTrackID { get { _trackID ?? _missing() } set { _trackID = newValue } }
@@ -456,14 +456,14 @@ open class AVCaption: NSObject, @unchecked Sendable {
   open func textCombine(at: String.Index) -> (AVCaption.TextCombine, Range<String.Index>) { _missing("textCombine") }
 }
 extension AVCaption { public enum FontStyle: Int, Sendable {
-  case unknown
-  case normal
-  case italic
+  case unknown = 0
+  case normal = 1
+  case italic = 2
 } }
 extension AVCaption { public enum FontWeight: Int, Sendable {
-  case unknown
-  case normal
-  case bold
+  case unknown = 0
+  case normal = 1
+  case bold = 2
 } }
 extension AVCaption { public struct Decoration: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -473,15 +473,15 @@ extension AVCaption { public struct Decoration: OptionSet, @unchecked Sendable {
   public static let overline = Decoration(rawValue: 1 << 2)
 } }
 extension AVCaption { public enum TextAlignment: Int, Sendable {
-  case start
-  case end
-  case center
-  case left
-  case right
+  case start = 0
+  case end = 1
+  case center = 2
+  case left = 3
+  case right = 4
 } }
 extension AVCaption { public enum Animation: Int, Sendable {
-  case none
-  case characterReveal
+  case none = 0
+  case characterReveal = 1
 } }
 extension AVCaption { open class Ruby: NSObject, @unchecked Sendable {
   open var text: String = ""
@@ -491,22 +491,22 @@ extension AVCaption { open class Ruby: NSObject, @unchecked Sendable {
   public convenience init(text: String, position: AVCaption.Ruby.Position, alignment: AVCaption.Ruby.Alignment) { self.init(); self.text = text; self.position = position; self.alignment = alignment }
 } }
 extension AVCaption.Ruby { public enum Position: Int, Sendable {
-  case before
-  case after
+  case before = 0
+  case after = 1
 } }
 extension AVCaption.Ruby { public enum Alignment: Int, Sendable {
-  case start
-  case center
-  case distributeSpaceBetween
-  case distributeSpaceAround
+  case start = 0
+  case center = 1
+  case distributeSpaceBetween = 2
+  case distributeSpaceAround = 3
 } }
 extension AVCaption { public enum TextCombine: Int, Sendable {
-  case all
-  case none
-  case oneDigit
-  case twoDigits
-  case threeDigits
-  case fourDigits
+  case all = -1
+  case none = 0
+  case oneDigit = 1
+  case twoDigits = 2
+  case threeDigits = 3
+  case fourDigits = 4
 } }
 open class AVMutableCaption: NSObject, @unchecked Sendable {
   open var text: String = ""
@@ -550,9 +550,9 @@ public struct AVCaptionDimension: @unchecked Sendable {
   public init(value: CGFloat, units: AVCaptionUnitsType) { self.value = value; self.units = units }
 }
 public enum AVCaptionUnitsType: Int, Sendable {
-  case cells
-  case percent
-  case unspecified
+  case cells = 1
+  case percent = 2
+  case unspecified = 0
 }
 public struct AVCaptionPoint: @unchecked Sendable {
   private var _x: AVCaptionDimension?; public var x: AVCaptionDimension { get { _x ?? AVCaptionDimension() } set { _x = newValue } }
@@ -567,17 +567,17 @@ public struct AVCaptionSize: @unchecked Sendable {
   public init(width: AVCaptionDimension, height: AVCaptionDimension) { self.width = width; self.height = height }
 }
 extension AVCaptionRegion { public enum DisplayAlignment: Int, Sendable {
-  case before
-  case center
-  case after
+  case before = 0
+  case center = 1
+  case after = 2
 } }
 extension AVCaptionRegion { public enum Scroll: Int, Sendable {
-  case none
-  case rollUp
+  case none = 0
+  case rollUp = 1
 } }
 extension AVCaptionRegion { public enum WritingMode: Int, Sendable {
-  case leftToRightAndTopToBottom
-  case topToBottomAndRightToLeft
+  case leftToRightAndTopToBottom = 0
+  case topToBottomAndRightToLeft = 2
 } }
 open class AVMutableCaptionRegion: NSObject, @unchecked Sendable {
   private var _origin: AVCaptionPoint?; open var origin: AVCaptionPoint { get { if let it = _origin { return it }; let it: AVCaptionPoint = AVCaptionPoint(); _origin = it; return it } set { _origin = newValue } }
@@ -627,10 +627,10 @@ open class AVAssetWriterInputCaptionAdaptor: NSObject, @unchecked Sendable {
 public struct AVCaptionSettingsKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let mediaType = AVCaptionSettingsKey(rawValue: "mediaType")
-  public static let mediaSubType = AVCaptionSettingsKey(rawValue: "mediaSubType")
-  public static let timeCodeFrameDuration = AVCaptionSettingsKey(rawValue: "timeCodeFrameDuration")
-  public static let useDropFrameTimeCode = AVCaptionSettingsKey(rawValue: "useDropFrameTimeCode")
+  public static let mediaType = AVCaptionSettingsKey(rawValue: "AVCaptionMediaTypeKey")
+  public static let mediaSubType = AVCaptionSettingsKey(rawValue: "AVCaptionMediaSubTypeKey")
+  public static let timeCodeFrameDuration = AVCaptionSettingsKey(rawValue: "AVCaptionTimeCodeFrameDurationKey")
+  public static let useDropFrameTimeCode = AVCaptionSettingsKey(rawValue: "AVCaptionUseDropFrameTimeCodeKey")
 }
 open class AVCaptionFormatConformer: NSObject, @unchecked Sendable {
   open var conformsCaptionsToTimeRange: Bool = false
@@ -669,10 +669,10 @@ extension AVCaptionConversionWarning { public struct WarningType: RawRepresentab
   public static let excessMediaData = WarningType(rawValue: "excessMediaData")
 } }
 extension AVCaptionConversionValidator { public enum Status: Int, Sendable {
-  case unknown
-  case validating
-  case completed
-  case stopped
+  case unknown = 0
+  case validating = 1
+  case completed = 2
+  case stopped = 3
 } }
 extension AVMediaType {
 }
@@ -684,8 +684,8 @@ extension AVFileType {
 public struct AVFileTypeProfile: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let mpeg4AppleHLS = AVFileTypeProfile(rawValue: "mpeg4AppleHLS")
-  public static let mpeg4CMAFCompliant = AVFileTypeProfile(rawValue: "mpeg4CMAFCompliant")
+  public static let mpeg4AppleHLS = AVFileTypeProfile(rawValue: "MPEG4AppleHLS")
+  public static let mpeg4CMAFCompliant = AVFileTypeProfile(rawValue: "MPEG4CMAFCompliant")
 }
 extension AVPlayer {
   public static var rateDidChangeOriginatingParticipantKey: String { "" }
@@ -716,9 +716,9 @@ extension AVPlayer { public struct HDRMode: OptionSet, @unchecked Sendable {
   public static let dolbyVision = HDRMode(rawValue: 1 << 2)
 } }
 extension AVPlayer { public enum NetworkResourcePriority: Int, Sendable {
-  case `default`
-  case high
-  case low
+  case `default` = 0
+  case high = 2
+  case low = 1
 } }
 extension AVPlayerItem {
   public static var timeJumpedOriginatingParticipantKey: String { "" }
@@ -810,9 +810,9 @@ open class AVPlayerItemErrorLogEvent: NSObject, @unchecked Sendable {
 public struct AVVideoApertureMode: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let cleanAperture = AVVideoApertureMode(rawValue: "cleanAperture")
-  public static let encodedPixels = AVVideoApertureMode(rawValue: "encodedPixels")
-  public static let productionAperture = AVVideoApertureMode(rawValue: "productionAperture")
+  public static let cleanAperture = AVVideoApertureMode(rawValue: "CleanAperture")
+  public static let encodedPixels = AVVideoApertureMode(rawValue: "EncodedPixels")
+  public static let productionAperture = AVVideoApertureMode(rawValue: "ProductionAperture")
 }
 public struct AVAudioSpatializationFormats: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -835,8 +835,8 @@ extension AVQueuePlayer {
 extension AVPlayerLooper {
 }
 extension AVPlayerLooper { public enum ItemOrdering: Int, Sendable {
-  case loopingItemsPrecedeExistingItems
-  case loopingItemsFollowExistingItems
+  case loopingItemsPrecedeExistingItems = 0
+  case loopingItemsFollowExistingItems = 1
 } }
 open class AVPlaybackCoordinator: NSObject, @unchecked Sendable {
   open var suspensionReasonsThatTriggerWaiting: [AVCoordinatedPlaybackSuspension.Reason] = []
@@ -1053,14 +1053,14 @@ extension AVPlayerInterstitialEvent { public struct Restrictions: OptionSet, @un
   public static let requiresPlaybackAtPreferredRateForAdvancement = Restrictions(rawValue: 1 << 1)
 } }
 extension AVPlayerInterstitialEvent { public enum TimelineOccupancy: Int, Sendable {
-  case singlePoint
-  case fill
+  case singlePoint = 0
+  case fill = 1
 } }
 extension AVPlayerInterstitialEvent { public enum SkippableEventState: Int, Sendable {
-  case eligible
-  case noLongerEligible
-  case notSkippable
-  case notYetEligible
+  case eligible = 2
+  case noLongerEligible = 3
+  case notSkippable = 0
+  case notYetEligible = 1
 } }
 open class AVPlayerInterstitialEventController: NSObject, @unchecked Sendable {
   open var events: [AVPlayerInterstitialEvent]! = nil
@@ -1099,9 +1099,9 @@ open class AVPlayerInterstitialEventMonitor: NSObject, @unchecked Sendable {
   public convenience init(primaryPlayer: AVPlayer) { self.init(); self.primaryPlayer = primaryPlayer }
 }
 public enum AVPlayerInterstitialEventAssetListResponseStatus: Int, Sendable {
-  case available
-  case cleared
-  case unavailable
+  case available = 0
+  case cleared = 1
+  case unavailable = 2
 }
 extension AVPlayerInterstitialEventMonitor { public struct ScheduleRequestCompleted: @unchecked Sendable {
   public var scheduleIdentifier: String = ""
@@ -1133,15 +1133,15 @@ open class AVPlayerItemSegment: NSObject, @unchecked Sendable {
   open var interstitialEvent: AVPlayerInterstitialEvent? = nil
 }
 extension AVPlayerItemSegment { public enum SegmentType: Int, Sendable {
-  case primary
-  case interstitial
+  case primary = 0
+  case interstitial = 1
 } }
 public struct AVPlayerIntegratedTimelineSnapshotsOutOfSyncReason: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let segmentsChanged = AVPlayerIntegratedTimelineSnapshotsOutOfSyncReason(rawValue: "segmentsChanged")
-  public static let currentSegmentChanged = AVPlayerIntegratedTimelineSnapshotsOutOfSyncReason(rawValue: "currentSegmentChanged")
-  public static let loadedTimeRangesChanged = AVPlayerIntegratedTimelineSnapshotsOutOfSyncReason(rawValue: "loadedTimeRangesChanged")
+  public static let segmentsChanged = AVPlayerIntegratedTimelineSnapshotsOutOfSyncReason(rawValue: "AVPlayerIntegratedTimelineSnapshotsOutOfSyncReasonSegmentsChanged")
+  public static let currentSegmentChanged = AVPlayerIntegratedTimelineSnapshotsOutOfSyncReason(rawValue: "AVPlayerIntegratedTimelineSnapshotsOutOfSyncReasonCurrentSegmentChanged")
+  public static let loadedTimeRangesChanged = AVPlayerIntegratedTimelineSnapshotsOutOfSyncReason(rawValue: "AVPlayerIntegratedTimelineSnapshotsOutOfSyncReasonLoadedTimeRangesChanged")
 }
 extension AVPlayerItemIntegratedTimeline { public struct BoundaryTimes: @unchecked Sendable {
   init() {}
@@ -1270,8 +1270,8 @@ open class AVMetricPlayerItemSeekDidCompleteEvent: NSObject, @unchecked Sendable
 open class AVMetricPlayerItemSeekEvent: NSObject, @unchecked Sendable {
 }
 public enum AVMetricPlaybackMode: Int, Sendable {
-  case local
-  case airPlayVideo
+  case local = 0
+  case airPlayVideo = 1
 }
 open class AVMetricPlaybackModeSwitchEvent: NSObject, @unchecked Sendable {
   open var mode: AVMetricPlaybackMode = .local
@@ -1457,11 +1457,11 @@ open class AVAssetPlaybackAssistant: NSObject, @unchecked Sendable {
 public struct AVAssetPlaybackConfigurationOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let stereoVideo = AVAssetPlaybackConfigurationOption(rawValue: "stereoVideo")
-  public static let stereoMultiviewVideo = AVAssetPlaybackConfigurationOption(rawValue: "stereoMultiviewVideo")
-  public static let spatialVideo = AVAssetPlaybackConfigurationOption(rawValue: "spatialVideo")
+  public static let stereoVideo = AVAssetPlaybackConfigurationOption(rawValue: "AVAssetPlaybackConfigurationOptionStereoVideo")
+  public static let stereoMultiviewVideo = AVAssetPlaybackConfigurationOption(rawValue: "AVAssetPlaybackConfigurationOptionStereoMultiviewVideo")
+  public static let spatialVideo = AVAssetPlaybackConfigurationOption(rawValue: "AVAssetPlaybackConfigurationOptionSpatialVideo")
   public static let appleImmersiveVideo = AVAssetPlaybackConfigurationOption(rawValue: "appleImmersiveVideo")
-  public static let nonRectilinearProjection = AVAssetPlaybackConfigurationOption(rawValue: "nonRectilinearProjection")
+  public static let nonRectilinearProjection = AVAssetPlaybackConfigurationOption(rawValue: "AVAssetPlaybackConfigurationOptionNonRectilinearProjection")
 }
 open class AVAssetDownloadURLSession: NSObject, @unchecked Sendable {
   public convenience init(configuration: URLSessionConfiguration, assetDownloadDelegate: (any AVAssetDownloadDelegate)? = nil, delegateQueue: OperationQueue? = nil) { self.init() }
@@ -1542,9 +1542,9 @@ extension AVAssetVariant { open class VideoAttributes: NSObject, @unchecked Send
 public struct AVVideoRange: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let pq = AVVideoRange(rawValue: "pq")
-  public static let hlg = AVVideoRange(rawValue: "hlg")
-  public static let sdr = AVVideoRange(rawValue: "sdr")
+  public static let pq = AVVideoRange(rawValue: "AVVideoRangePQ")
+  public static let hlg = AVVideoRange(rawValue: "AVVideoRangeHLG")
+  public static let sdr = AVVideoRange(rawValue: "AVVideoRangeSDR")
 }
 extension AVAssetVariant.VideoAttributes { open class LayoutAttributes: NSObject, @unchecked Sendable {
   private var _stereoViewComponents: CMStereoViewComponents?; open var stereoViewComponents: CMStereoViewComponents { get { _stereoViewComponents ?? _missing() } set { _stereoViewComponents = newValue } }
@@ -1634,9 +1634,9 @@ open class AVContentKeySession: NSObject, @unchecked Sendable {
 public struct AVContentKeySystem: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let fairPlayStreaming = AVContentKeySystem(rawValue: "fairPlayStreaming")
-  public static let clearKey = AVContentKeySystem(rawValue: "clearKey")
-  public static let authorizationToken = AVContentKeySystem(rawValue: "authorizationToken")
+  public static let fairPlayStreaming = AVContentKeySystem(rawValue: "FairPlayStreaming")
+  public static let clearKey = AVContentKeySystem(rawValue: "ClearKeySystem")
+  public static let authorizationToken = AVContentKeySystem(rawValue: "AuthorizationTokenSystem")
 }
 public protocol AVContentKeyRecipient {
   var mayRequireContentKeysForMediaDataProcessing: Bool { get }
@@ -1649,8 +1649,8 @@ extension AVContentKeyRecipient {
 public struct AVContentKeySessionServerPlaybackContextOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let protocolVersions = AVContentKeySessionServerPlaybackContextOption(rawValue: "protocolVersions")
-  public static let serverChallenge = AVContentKeySessionServerPlaybackContextOption(rawValue: "serverChallenge")
+  public static let protocolVersions = AVContentKeySessionServerPlaybackContextOption(rawValue: "ProtocolVersionsKey")
+  public static let serverChallenge = AVContentKeySessionServerPlaybackContextOption(rawValue: "ServerChallenge")
 }
 public protocol AVContentKeySessionDelegate: NSObjectProtocol {
   func contentKeySession(_ a: AVContentKeySession, didProvide: AVContentKeyRequest)
@@ -1718,12 +1718,12 @@ open class AVContentKeyRequest: NSObject, @unchecked Sendable {
   open func makeOptionalStreamingContentKeyRequestData(forApp: Data, contentIdentifier: Data? = nil, options: [String : Any]? = nil) async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in makeOptionalStreamingContentKeyRequestData(forApp: forApp, contentIdentifier: contentIdentifier, options: options, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 extension AVContentKeyRequest { public enum Status: Int, Sendable {
-  case cancelled
-  case failed
-  case receivedResponse
-  case renewed
-  case requestingResponse
-  case retried
+  case cancelled = 4
+  case failed = 5
+  case receivedResponse = 1
+  case renewed = 2
+  case requestingResponse = 0
+  case retried = 3
 } }
 open class AVPersistableContentKeyRequest: NSObject, @unchecked Sendable {
   open func persistableContentKey(fromKeyVendorResponse: Data, options: [String : Any]? = nil) throws -> Data { throw _unavailable() }
@@ -1734,9 +1734,9 @@ open class AVContentKeyResponse: NSObject, @unchecked Sendable {
   public convenience init(authorizationTokenData: Data) { self.init() }
 }
 public enum AVExternalContentProtectionStatus: Int, Sendable {
-  case pending
-  case sufficient
-  case insufficient
+  case pending = 0
+  case sufficient = 1
+  case insufficient = 2
 }
 open class AVSampleBufferRequest: NSObject, @unchecked Sendable {
   open var direction: AVSampleBufferRequest.Direction = .none
@@ -1750,14 +1750,14 @@ open class AVSampleBufferRequest: NSObject, @unchecked Sendable {
   public convenience init(startCursor: AVSampleCursor) { self.init(); self.startCursor = startCursor }
 }
 extension AVSampleBufferRequest { public enum Direction: Int, Sendable {
-  case forward
-  case none
-  case reverse
+  case forward = 1
+  case none = 0
+  case reverse = -1
 } }
 extension AVSampleBufferRequest { public enum Mode: Int, Sendable {
-  case immediate
-  case scheduled
-  case opportunistic
+  case immediate = 0
+  case scheduled = 1
+  case opportunistic = 2
 } }
 open class AVSampleBufferGenerator: NSObject, @unchecked Sendable {
   public convenience init(asset: AVAsset, timebase: CMTimebase? = nil) { self.init() }
@@ -1904,12 +1904,12 @@ extension AVCaptureSessionControlsDelegate {
   public func sessionControlsDidBecomeInactive(_ a: AVCaptureSession) {  }
 }
 extension AVCaptureSession { public enum InterruptionReason: Int, Sendable {
-  case videoDeviceNotAvailableInBackground
-  case audioDeviceInUseByAnotherClient
-  case videoDeviceInUseByAnotherClient
-  case videoDeviceNotAvailableWithMultipleForegroundApps
-  case videoDeviceNotAvailableDueToSystemPressure
-  case sensitiveContentMitigationActivated
+  case videoDeviceNotAvailableInBackground = 1
+  case audioDeviceInUseByAnotherClient = 2
+  case videoDeviceInUseByAnotherClient = 3
+  case videoDeviceNotAvailableWithMultipleForegroundApps = 4
+  case videoDeviceNotAvailableDueToSystemPressure = 5
+  case sensitiveContentMitigationActivated = 6
 } }
 extension AVCaptureMultiCamSession {
 }
@@ -2000,33 +2000,33 @@ extension AVCaptureDevice.Format {
   public func supportsExposureModeCustom(lensAperture: Float, duration: CMTime, iso: Float) -> Bool { _idle(); return false }
 }
 public enum AVCaptureVideoStabilizationMode: Int, Sendable {
-  case off
-  case standard
-  case cinematic
-  case cinematicExtended
-  case previewOptimized
-  case cinematicExtendedEnhanced
-  case auto
-  case lowLatency
+  case off = 0
+  case standard = 1
+  case cinematic = 2
+  case cinematicExtended = 3
+  case previewOptimized = 4
+  case cinematicExtendedEnhanced = 5
+  case auto = -1
+  case lowLatency = 6
 }
 extension AVCaptureDevice.Format { public enum AutoFocusSystem: Int, Sendable {
-  case none
-  case contrastDetection
-  case phaseDetection
+  case none = 0
+  case contrastDetection = 1
+  case phaseDetection = 2
 } }
 extension AVCaptureDevice { public enum AutoFocusRangeRestriction: Int, Sendable {
-  case none
-  case near
-  case far
+  case none = 0
+  case near = 1
+  case far = 2
 } }
 public struct AVCaptureDeviceExposureSignal: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let document = AVCaptureDeviceExposureSignal(rawValue: "document")
-  public static let flicker = AVCaptureDeviceExposureSignal(rawValue: "flicker")
-  public static let groupPhoto = AVCaptureDeviceExposureSignal(rawValue: "groupPhoto")
-  public static let starburst = AVCaptureDeviceExposureSignal(rawValue: "starburst")
-  public static let subjectMotion = AVCaptureDeviceExposureSignal(rawValue: "subjectMotion")
+  public static let document = AVCaptureDeviceExposureSignal(rawValue: "AVCaptureDeviceExposureSignalDocument")
+  public static let flicker = AVCaptureDeviceExposureSignal(rawValue: "AVCaptureDeviceExposureSignalFlicker")
+  public static let groupPhoto = AVCaptureDeviceExposureSignal(rawValue: "AVCaptureDeviceExposureSignalGroupPhoto")
+  public static let starburst = AVCaptureDeviceExposureSignal(rawValue: "AVCaptureDeviceExposureSignalStarburst")
+  public static let subjectMotion = AVCaptureDeviceExposureSignal(rawValue: "AVCaptureDeviceExposureSignalSubjectMotion")
 }
 extension AVCaptureDevice { public struct WhiteBalanceGains: @unchecked Sendable {
   public var blueGain: Float = 0
@@ -2054,21 +2054,21 @@ extension AVCaptureDevice { public struct WhiteBalanceTemperatureAndTintValues: 
   public init(temperature: Float, tint: Float) { self.temperature = temperature; self.tint = tint }
 } }
 public enum AVCaptureColorSpace: Int, Sendable {
-  case sRGB
-  case P3_D65
-  case HLG_BT2020
-  case appleLog
-  case appleLog2
+  case sRGB = 0
+  case P3_D65 = 1
+  case HLG_BT2020 = 2
+  case appleLog = 3
+  case appleLog2 = 4
 }
 extension AVCaptureDevice { public enum CinematicVideoFocusMode: Int, Sendable {
-  case none
-  case strong
-  case weak
+  case none = 0
+  case strong = 1
+  case weak = 2
 } }
 public struct AVCaptureSceneMonitoringStatus: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let notEnoughLight = AVCaptureSceneMonitoringStatus(rawValue: "notEnoughLight")
+  public static let notEnoughLight = AVCaptureSceneMonitoringStatus(rawValue: "AVCaptureSceneMonitoringStatusNotEnoughLight")
 }
 open class AVCaptureSmartFramingMonitor: NSObject, @unchecked Sendable {
   open var supportedFramings: [AVCaptureFraming] = []
@@ -2094,8 +2094,8 @@ extension AVCaptureDevice { public struct AspectRatio: RawRepresentable, Hashabl
 public struct AVSpatialCaptureDiscomfortReason: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let notEnoughLight = AVSpatialCaptureDiscomfortReason(rawValue: "notEnoughLight")
-  public static let subjectTooClose = AVSpatialCaptureDiscomfortReason(rawValue: "subjectTooClose")
+  public static let notEnoughLight = AVSpatialCaptureDiscomfortReason(rawValue: "AVSpatialCaptureDiscomfortReasonNotEnoughLight")
+  public static let subjectTooClose = AVSpatialCaptureDiscomfortReason(rawValue: "AVSpatialCaptureDiscomfortReasonSubjectTooClose")
 }
 open class AVCaptureReactionEffectState: NSObject, @unchecked Sendable {
   private var _reactionType: AVCaptureReactionType?; open var reactionType: AVCaptureReactionType { get { _reactionType ?? _missing() } set { _reactionType = newValue } }
@@ -2105,29 +2105,29 @@ open class AVCaptureReactionEffectState: NSObject, @unchecked Sendable {
 public struct AVCaptureReactionType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let balloons = AVCaptureReactionType(rawValue: "balloons")
-  public static let confetti = AVCaptureReactionType(rawValue: "confetti")
-  public static let fireworks = AVCaptureReactionType(rawValue: "fireworks")
-  public static let heart = AVCaptureReactionType(rawValue: "heart")
-  public static let lasers = AVCaptureReactionType(rawValue: "lasers")
-  public static let rain = AVCaptureReactionType(rawValue: "rain")
-  public static let thumbsUp = AVCaptureReactionType(rawValue: "thumbsUp")
-  public static let thumbsDown = AVCaptureReactionType(rawValue: "thumbsDown")
+  public static let balloons = AVCaptureReactionType(rawValue: "ReactionBalloons")
+  public static let confetti = AVCaptureReactionType(rawValue: "ReactionConfetti")
+  public static let fireworks = AVCaptureReactionType(rawValue: "ReactionFireworks")
+  public static let heart = AVCaptureReactionType(rawValue: "ReactionHeart")
+  public static let lasers = AVCaptureReactionType(rawValue: "ReactionLasers")
+  public static let rain = AVCaptureReactionType(rawValue: "ReactionRain")
+  public static let thumbsUp = AVCaptureReactionType(rawValue: "ReactionThumbsUp")
+  public static let thumbsDown = AVCaptureReactionType(rawValue: "ReactionThumbsDown")
   public var systemImageName: String { "" }
 }
 extension AVCaptureDevice { public enum CenterStageControlMode: Int, Sendable {
-  case user
-  case app
-  case cooperative
+  case user = 0
+  case app = 1
+  case cooperative = 2
 } }
 extension AVCaptureDevice { public enum MicrophoneMode: Int, Sendable {
-  case standard
-  case wideSpectrum
-  case voiceIsolation
+  case standard = 0
+  case wideSpectrum = 1
+  case voiceIsolation = 2
 } }
 extension AVCaptureDevice { public enum SystemUserInterface: Int, Sendable {
-  case videoEffects
-  case microphoneModes
+  case videoEffects = 1
+  case microphoneModes = 2
 } }
 extension AVCaptureDevice { open class SystemPressureState: NSObject, @unchecked Sendable {
   private var _level: AVCaptureDevice.SystemPressureState.Level?; open var level: AVCaptureDevice.SystemPressureState.Level { get { _level ?? _missing() } set { _level = newValue } }
@@ -2152,10 +2152,10 @@ extension AVCaptureDevice.SystemPressureState { public struct Factors: OptionSet
   public static let batteryStress = Factors(rawValue: 1 << 4)
 } }
 extension AVCaptureDevice { public enum PrimaryConstituentDeviceSwitchingBehavior: Int, Sendable {
-  case unsupported
-  case auto
-  case restricted
-  case locked
+  case unsupported = 0
+  case auto = 1
+  case restricted = 2
+  case locked = 3
 } }
 extension AVCaptureDevice { public struct PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -2173,17 +2173,17 @@ extension AVCaptureDevice { open class InputSource: NSObject, @unchecked Sendabl
   open var localizedName: String = ""
 } }
 extension AVCaptureDevice { public enum LensStabilizationStatus: Int, Sendable {
-  case unsupported
-  case off
-  case active
-  case outOfRange
-  case unavailable
+  case unsupported = 0
+  case off = 1
+  case active = 2
+  case outOfRange = 3
+  case unavailable = 4
 } }
 public enum AVCaptureCameraLensSmudgeDetectionStatus: Int, Sendable {
-  case disabled
-  case smudgeNotDetected
-  case smudged
-  case unknown
+  case disabled = 0
+  case smudgeNotDetected = 1
+  case smudged = 2
+  case unknown = 3
 }
 extension AVCaptureDeviceInput {
   public func isMultichannelAudioModeSupported(_ a: AVCaptureMultichannelAudioMode) -> Bool { _idle(); return false }
@@ -2192,9 +2192,9 @@ extension AVCaptureDeviceInput {
   public func ports(for a: AVMediaType? = nil, sourceDeviceType: AVCaptureDevice.DeviceType? = nil, sourceDevicePosition: AVCaptureDevice.Position) -> [AVCaptureInput.Port] { _idle(); return [] }
 }
 public enum AVCaptureMultichannelAudioMode: Int, Sendable {
-  case none
-  case stereo
-  case firstOrderAmbisonics
+  case none = 0
+  case stereo = 1
+  case firstOrderAmbisonics = 2
 }
 open class AVContinuityDevice: NSObject, @unchecked Sendable {
   open var isConnected: Bool = false
@@ -2318,14 +2318,14 @@ extension AVCaptureTimecodeGeneratorDelegate {
   public func timecodeGenerator(_ a: AVCaptureTimecodeGenerator, transitionedTo: AVCaptureTimecodeGenerator.SynchronizationStatus, for c: AVCaptureTimecode.Source) {  }
 }
 extension AVCaptureTimecodeGenerator { public enum SynchronizationStatus: Int, Sendable {
-  case notRequired
-  case sourceSelected
-  case sourceUnavailable
-  case sourceUnsupported
-  case synchronized
-  case synchronizing
-  case timedOut
-  case unknown
+  case notRequired = 7
+  case sourceSelected = 1
+  case sourceUnavailable = 5
+  case sourceUnsupported = 6
+  case synchronized = 3
+  case synchronizing = 2
+  case timedOut = 4
+  case unknown = 0
 } }
 extension AVCaptureTimecode { open class Source: NSObject, @unchecked Sendable {
   open var displayName: String = ""
@@ -2333,9 +2333,9 @@ extension AVCaptureTimecode { open class Source: NSObject, @unchecked Sendable {
   open var uuid: UUID = UUID()
 } }
 extension AVCaptureTimecode { public enum SourceType: Int, Sendable {
-  case external
-  case frameCount
-  case realTimeClock
+  case external = 2
+  case frameCount = 0
+  case realTimeClock = 1
 } }
 public struct AVCaptureTimecode: @unchecked Sendable {
   public var frameDuration: CMTime = .invalid
@@ -2374,11 +2374,11 @@ extension AVExternalSyncDeviceDelegate {
   public func externalSyncDeviceStatusDidChange(_ a: AVExternalSyncDevice) {  }
 }
 public enum AVExternalSyncDeviceStatus: Int, Sendable {
-  case activeSync
-  case calibrating
-  case freeRunSync
-  case ready
-  case unavailable
+  case activeSync = 3
+  case calibrating = 2
+  case freeRunSync = 4
+  case ready = 1
+  case unavailable = 0
 }
 open class AVProVideoStorage: NSObject, @unchecked Sendable {
   public static var shared: AVProVideoStorage? { nil }
@@ -2430,16 +2430,16 @@ extension AVCapturePhotoOutput {
   public func supportedRawPhotoCodecTypes(forRawPhotoPixelFormatType: OSType, fileType: AVFileType) -> [AVVideoCodecType] { _idle(); return [] }
 }
 extension AVCapturePhotoOutput { public enum CaptureReadiness: Int, Sendable {
-  case sessionNotRunning
-  case notReadyMomentarily
-  case notReadyWaitingForCapture
-  case notReadyWaitingForProcessing
-  case ready
+  case sessionNotRunning = 0
+  case notReadyMomentarily = 2
+  case notReadyWaitingForCapture = 3
+  case notReadyWaitingForProcessing = 4
+  case ready = 1
 } }
 extension AVCapturePhotoOutput { public enum QualityPrioritization: Int, Sendable {
-  case speed
-  case quality
-  case balanced
+  case speed = 1
+  case quality = 3
+  case balanced = 2
 } }
 extension AVCapturePhotoCaptureDelegate {
   public func photoOutput(_ a: AVCapturePhotoOutput, didFinishRecordingLivePhotoMovieForEventualFileAt: URL, resolvedSettings: AVCaptureResolvedPhotoSettings) {  }
@@ -2593,8 +2593,8 @@ open class AVCaptureBroadcastVideoOutput: NSObject, @unchecked Sendable {
   public static func new() -> Self { _missing("new") }
 }
 extension AVCaptureBroadcastVideoOutput { public enum DroppedFrameReplacementPolicy: Int, Sendable {
-  case blackFrame
-  case repeatPreviousFrame
+  case blackFrame = 1
+  case repeatPreviousFrame = 0
 } }
 public protocol AVCaptureBroadcastVideoOutputDelegate: NSObjectProtocol {
   func broadcastVideoOutput(_ a: AVCaptureBroadcastVideoOutput, didDropVideoFrameWithPresentationTimeStamp: CMTime, from: AVCaptureConnection)
@@ -2614,9 +2614,9 @@ open class AVCaptureAncillaryDataEncoder: NSObject, @unchecked Sendable {
 public struct AVCaptureAncillaryDataUserKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let rdd18InstanceUID = AVCaptureAncillaryDataUserKey(rawValue: "rdd18InstanceUID")
-  public static let rdd18UDAMSetVersion = AVCaptureAncillaryDataUserKey(rawValue: "rdd18UDAMSetVersion")
-  public static let rdd18UserItems = AVCaptureAncillaryDataUserKey(rawValue: "rdd18UserItems")
+  public static let rdd18InstanceUID = AVCaptureAncillaryDataUserKey(rawValue: "AVCaptureAncillaryDataUserKeyRDD18InstanceUID")
+  public static let rdd18UDAMSetVersion = AVCaptureAncillaryDataUserKey(rawValue: "AVCaptureAncillaryDataUserKeyRDD18UDAMSetVersion")
+  public static let rdd18UserItems = AVCaptureAncillaryDataUserKey(rawValue: "AVCaptureAncillaryDataUserKeyRDD18UserItems")
 }
 extension AVCaptureDepthDataOutput {
 }
@@ -3370,7 +3370,7 @@ open class AVMetadataFocusTrackedObject: NSObject, @unchecked Sendable {
 public let AVURLAssetAllowsConstrainedNetworkAccessKey: String = "AVURLAssetAllowsConstrainedNetworkAccessKey"
 public let AVURLAssetAllowsExpensiveNetworkAccessKey: String = "AVURLAssetAllowsExpensiveNetworkAccessKey"
 public let AVURLAssetHTTPUserAgentKey: String = "AVURLAssetHTTPUserAgentKey"
-public let AVURLAssetOverrideMIMETypeKey: String = "AVURLAssetOverrideMIMETypeKey"
+public let AVURLAssetOverrideMIMETypeKey: String = "AVURLAssetOutOfBandMIMETypeKey"
 public let AVURLAssetPrimarySessionIdentifierKey: String = "AVURLAssetPrimarySessionIdentifierKey"
 public let AVURLAssetReferenceRestrictionsKey: String = "AVURLAssetReferenceRestrictionsKey"
 public let AVURLAssetShouldSupportAliasDataReferencesKey: String = "AVURLAssetShouldSupportAliasDataReferencesKey"
@@ -3398,37 +3398,37 @@ public let AVAssetExportPresetAppleProRes4444LPCM: String = "AVAssetExportPreset
 public let AVVideoCodecAppleProRes422: String = "AVVideoCodecAppleProRes422"
 public let AVVideoCodecAppleProRes4444: String = "AVVideoCodecAppleProRes4444"
 public let AVVideoColorPrimaries_EBU_3213: String = "AVVideoColorPrimaries_EBU_3213"
-public let AVVideoColorPrimaries_SMPTE_C: String = "AVVideoColorPrimaries_SMPTE_C"
-public let AVVideoLogTransferFunctionKey: String = "AVVideoLogTransferFunctionKey"
-public let AVVideoLogTransferFunction_AppleLog: String = "AVVideoLogTransferFunction_AppleLog"
-public let AVVideoLogTransferFunction_AppleLog2: String = "AVVideoLogTransferFunction_AppleLog2"
-public let AVVideoTransferFunction_IEC_sRGB: String = "AVVideoTransferFunction_IEC_sRGB"
-public let AVVideoTransferFunction_ITU_R_2100_HLG: String = "AVVideoTransferFunction_ITU_R_2100_HLG"
-public let AVVideoTransferFunction_Linear: String = "AVVideoTransferFunction_Linear"
+public let AVVideoColorPrimaries_SMPTE_C: String = "SMPTE_C"
+public let AVVideoLogTransferFunctionKey: String = "LogTransferFunction"
+public let AVVideoLogTransferFunction_AppleLog: String = "com.apple.rec2020.apple-log"
+public let AVVideoLogTransferFunction_AppleLog2: String = "com.apple.apple-wide-gamut.apple-log"
+public let AVVideoTransferFunction_IEC_sRGB: String = "IEC_sRGB"
+public let AVVideoTransferFunction_ITU_R_2100_HLG: String = "ITU_R_2100_HLG"
+public let AVVideoTransferFunction_Linear: String = "Linear"
 public let AVVideoTransferFunction_SMPTE_240M_1995: String = "AVVideoTransferFunction_SMPTE_240M_1995"
-public let AVVideoTransferFunction_SMPTE_ST_2084_PQ: String = "AVVideoTransferFunction_SMPTE_ST_2084_PQ"
+public let AVVideoTransferFunction_SMPTE_ST_2084_PQ: String = "SMPTE_ST_2084_PQ"
 public let AVVideoYCbCrMatrix_SMPTE_240M_1995: String = "AVVideoYCbCrMatrix_SMPTE_240M_1995"
 public let AVVideoDecompressionPropertiesKey: String = "AVVideoDecompressionPropertiesKey"
-public let AVVideoAppleProRAWBitDepthKey: String = "AVVideoAppleProRAWBitDepthKey"
-public let AVStreamingKeyDeliveryContentKeyType: String = "AVStreamingKeyDeliveryContentKeyType"
-public let AVStreamingKeyDeliveryPersistentContentKeyType: String = "AVStreamingKeyDeliveryPersistentContentKeyType"
+public let AVVideoAppleProRAWBitDepthKey: String = "AppleProRAWBitDepthKey"
+public let AVStreamingKeyDeliveryContentKeyType: String = "com.apple.streamingkeydelivery.contentkey"
+public let AVStreamingKeyDeliveryPersistentContentKeyType: String = "com.apple.streamingkeydelivery.persistentcontentkey"
 public let AVVideoEncoderSpecificationKey: String = "AVVideoEncoderSpecificationKey"
 public let AVPlayerItemTrackVideoFieldModeDeinterlaceFields: String = "AVPlayerItemTrackVideoFieldModeDeinterlaceFields"
-public let AVCoreAnimationBeginTimeAtZero: CFTimeInterval = 0
-public let AVPlayerInterstitialEventMonitorScheduleRequestErrorKey: String = "AVPlayerInterstitialEventMonitorScheduleRequestErrorKey"
-public let AVPlayerInterstitialEventMonitorScheduleRequestIdentifierKey: String = "AVPlayerInterstitialEventMonitorScheduleRequestIdentifierKey"
-public let AVPlayerInterstitialEventMonitorScheduleRequestResponseKey: String = "AVPlayerInterstitialEventMonitorScheduleRequestResponseKey"
+public let AVCoreAnimationBeginTimeAtZero: CFTimeInterval = 1e-100
+public let AVPlayerInterstitialEventMonitorScheduleRequestErrorKey: String = "InterstitialScheduleRequestCompletedErrorKey"
+public let AVPlayerInterstitialEventMonitorScheduleRequestIdentifierKey: String = "InterstitialScheduleRequestCompletedIdentifierKey"
+public let AVPlayerInterstitialEventMonitorScheduleRequestResponseKey: String = "InterstitialScheduleRequestCompletedResponseKey"
 public let AVAssetDownloadTaskMinimumRequiredMediaBitrateKey: String = "AVAssetDownloadTaskMinimumRequiredMediaBitrateKey"
 public let AVAssetDownloadTaskMinimumRequiredPresentationSizeKey: String = "AVAssetDownloadTaskMinimumRequiredPresentationSizeKey"
 public let AVAssetDownloadTaskMediaSelectionKey: String = "AVAssetDownloadTaskMediaSelectionKey"
 public let AVAssetDownloadTaskMediaSelectionPrefersMultichannelKey: String = "AVAssetDownloadTaskMediaSelectionPrefersMultichannelKey"
 public let AVAssetDownloadTaskPrefersHDRKey: String = "AVAssetDownloadTaskPrefersHDRKey"
 public let AVAssetDownloadTaskPrefersLosslessAudioKey: String = "AVAssetDownloadTaskPrefersLosslessAudioKey"
-public let AVAssetResourceLoadingRequestStreamingContentKeyRequestRequiresPersistentKey: String = "AVAssetResourceLoadingRequestStreamingContentKeyRequestRequiresPersistentKey"
-public let AVContentKeyRequestProtocolVersionsKey: String = "AVContentKeyRequestProtocolVersionsKey"
-public let AVContentKeyRequestRequiresValidationDataInSecureTokenKey: String = "AVContentKeyRequestRequiresValidationDataInSecureTokenKey"
-public let AVContentKeyRequestRandomDeviceIdentifierSeedKey: String = "AVContentKeyRequestRandomDeviceIdentifierSeedKey"
-public let AVContentKeyRequestShouldRandomizeDeviceIdentifierKey: String = "AVContentKeyRequestShouldRandomizeDeviceIdentifierKey"
+public let AVAssetResourceLoadingRequestStreamingContentKeyRequestRequiresPersistentKey: String = "StreamingContentKeyRequestRequiresPersistentKey"
+public let AVContentKeyRequestProtocolVersionsKey: String = "ProtocolVersionsKey"
+public let AVContentKeyRequestRequiresValidationDataInSecureTokenKey: String = "RequiresValidationDataInSecureTokenKey"
+public let AVContentKeyRequestRandomDeviceIdentifierSeedKey: String = "RandomDeviceIdentifierSeedKey"
+public let AVContentKeyRequestShouldRandomizeDeviceIdentifierKey: String = "ShouldRandomizeDeviceIdentifierKey"
 public func AVSampleBufferAttachContentKey(_ a: CMSampleBuffer, _ b: AVContentKey, _ c: UnsafeMutablePointer<NSError?>?) -> Bool { _idle(); return false }
 public let AVSampleBufferDisplayLayerFailedToDecodeNotificationErrorKey: String = "AVSampleBufferDisplayLayerFailedToDecodeNotificationErrorKey"
 public let AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotificationRequiresFlushKey: String = "AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotificationRequiresFlushKey"

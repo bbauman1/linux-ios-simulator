@@ -13,97 +13,97 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 public enum CFNetworkErrors: Int32, Sendable {
-  case cfHostErrorHostNotFound
-  case cfHostErrorUnknown
-  case cfsocksErrorUnknownClientVersion
-  case cfsocksErrorUnsupportedServerVersion
-  case cfsocks4ErrorRequestFailed
-  case cfsocks4ErrorIdentdFailed
-  case cfsocks4ErrorIdConflict
-  case cfsocks4ErrorUnknownStatusCode
-  case cfsocks5ErrorBadState
-  case cfsocks5ErrorBadResponseAddr
-  case cfsocks5ErrorBadCredentials
-  case cfsocks5ErrorUnsupportedNegotiationMethod
-  case cfsocks5ErrorNoAcceptableMethod
-  case cfftpErrorUnexpectedStatusCode
-  case cfErrorHTTPAuthenticationTypeUnsupported
-  case cfErrorHTTPBadCredentials
-  case cfErrorHTTPConnectionLost
-  case cfErrorHTTPParseFailure
-  case cfErrorHTTPRedirectionLoopDetected
-  case cfErrorHTTPBadURL
-  case cfErrorHTTPProxyConnectionFailure
-  case cfErrorHTTPBadProxyCredentials
-  case cfErrorPACFileError
-  case cfErrorPACFileAuth
-  case cfErrorHTTPSProxyConnectionFailure
-  case cfStreamErrorHTTPSProxyFailureUnexpectedResponseToCONNECTMethod
-  case cfurlErrorUnknown
-  case cfurlErrorCancelled
-  case cfurlErrorBadURL
-  case cfurlErrorTimedOut
-  case cfurlErrorUnsupportedURL
-  case cfurlErrorCannotFindHost
-  case cfurlErrorCannotConnectToHost
-  case cfurlErrorNetworkConnectionLost
-  case cfurlErrorDNSLookupFailed
-  case cfurlErrorHTTPTooManyRedirects
-  case cfurlErrorResourceUnavailable
-  case cfurlErrorNotConnectedToInternet
-  case cfurlErrorRedirectToNonExistentLocation
-  case cfurlErrorBadServerResponse
-  case cfurlErrorUserCancelledAuthentication
-  case cfurlErrorUserAuthenticationRequired
-  case cfurlErrorZeroByteResource
-  case cfurlErrorCannotDecodeRawData
-  case cfurlErrorCannotDecodeContentData
-  case cfurlErrorCannotParseResponse
-  case cfurlErrorInternationalRoamingOff
-  case cfurlErrorCallIsActive
-  case cfurlErrorDataNotAllowed
-  case cfurlErrorRequestBodyStreamExhausted
-  case cfurlErrorFileDoesNotExist
-  case cfurlErrorFileIsDirectory
-  case cfurlErrorNoPermissionsToReadFile
-  case cfurlErrorDataLengthExceedsMaximum
-  case cfurlErrorSecureConnectionFailed
-  case cfurlErrorServerCertificateHasBadDate
-  case cfurlErrorServerCertificateUntrusted
-  case cfurlErrorServerCertificateHasUnknownRoot
-  case cfurlErrorServerCertificateNotYetValid
-  case cfurlErrorClientCertificateRejected
-  case cfurlErrorClientCertificateRequired
-  case cfurlErrorCannotLoadFromNetwork
-  case cfurlErrorCannotCreateFile
-  case cfurlErrorCannotOpenFile
-  case cfurlErrorCannotCloseFile
-  case cfurlErrorCannotWriteToFile
-  case cfurlErrorCannotRemoveFile
-  case cfurlErrorCannotMoveFile
-  case cfurlErrorDownloadDecodingFailedMidStream
-  case cfurlErrorDownloadDecodingFailedToComplete
-  case cfhttpCookieCannotParseCookieFile
-  case cfNetServiceErrorUnknown
-  case cfNetServiceErrorCollision
-  case cfNetServiceErrorNotFound
-  case cfNetServiceErrorInProgress
-  case cfNetServiceErrorBadArgument
-  case cfNetServiceErrorCancel
-  case cfNetServiceErrorInvalid
-  case cfNetServiceErrorTimeout
-  case cfNetServiceErrorDNSServiceFailure
-  case cfurlErrorAppTransportSecurityRequiresSecureConnection
-  case cfurlErrorBackgroundSessionInUseByAnotherProcess
-  case cfurlErrorBackgroundSessionWasDisconnected
-  case cfurlErrorFileOutsideSafeArea
+  case cfHostErrorHostNotFound = 1
+  case cfHostErrorUnknown = 2
+  case cfsocksErrorUnknownClientVersion = 100
+  case cfsocksErrorUnsupportedServerVersion = 101
+  case cfsocks4ErrorRequestFailed = 110
+  case cfsocks4ErrorIdentdFailed = 111
+  case cfsocks4ErrorIdConflict = 112
+  case cfsocks4ErrorUnknownStatusCode = 113
+  case cfsocks5ErrorBadState = 120
+  case cfsocks5ErrorBadResponseAddr = 121
+  case cfsocks5ErrorBadCredentials = 122
+  case cfsocks5ErrorUnsupportedNegotiationMethod = 123
+  case cfsocks5ErrorNoAcceptableMethod = 124
+  case cfftpErrorUnexpectedStatusCode = 200
+  case cfErrorHTTPAuthenticationTypeUnsupported = 300
+  case cfErrorHTTPBadCredentials = 301
+  case cfErrorHTTPConnectionLost = 302
+  case cfErrorHTTPParseFailure = 303
+  case cfErrorHTTPRedirectionLoopDetected = 304
+  case cfErrorHTTPBadURL = 305
+  case cfErrorHTTPProxyConnectionFailure = 306
+  case cfErrorHTTPBadProxyCredentials = 307
+  case cfErrorPACFileError = 308
+  case cfErrorPACFileAuth = 309
+  case cfErrorHTTPSProxyConnectionFailure = 310
+  case cfStreamErrorHTTPSProxyFailureUnexpectedResponseToCONNECTMethod = 311
+  case cfurlErrorUnknown = -998
+  case cfurlErrorCancelled = -999
+  case cfurlErrorBadURL = -1000
+  case cfurlErrorTimedOut = -1001
+  case cfurlErrorUnsupportedURL = -1002
+  case cfurlErrorCannotFindHost = -1003
+  case cfurlErrorCannotConnectToHost = -1004
+  case cfurlErrorNetworkConnectionLost = -1005
+  case cfurlErrorDNSLookupFailed = -1006
+  case cfurlErrorHTTPTooManyRedirects = -1007
+  case cfurlErrorResourceUnavailable = -1008
+  case cfurlErrorNotConnectedToInternet = -1009
+  case cfurlErrorRedirectToNonExistentLocation = -1010
+  case cfurlErrorBadServerResponse = -1011
+  case cfurlErrorUserCancelledAuthentication = -1012
+  case cfurlErrorUserAuthenticationRequired = -1013
+  case cfurlErrorZeroByteResource = -1014
+  case cfurlErrorCannotDecodeRawData = -1015
+  case cfurlErrorCannotDecodeContentData = -1016
+  case cfurlErrorCannotParseResponse = -1017
+  case cfurlErrorInternationalRoamingOff = -1018
+  case cfurlErrorCallIsActive = -1019
+  case cfurlErrorDataNotAllowed = -1020
+  case cfurlErrorRequestBodyStreamExhausted = -1021
+  case cfurlErrorFileDoesNotExist = -1100
+  case cfurlErrorFileIsDirectory = -1101
+  case cfurlErrorNoPermissionsToReadFile = -1102
+  case cfurlErrorDataLengthExceedsMaximum = -1103
+  case cfurlErrorSecureConnectionFailed = -1200
+  case cfurlErrorServerCertificateHasBadDate = -1201
+  case cfurlErrorServerCertificateUntrusted = -1202
+  case cfurlErrorServerCertificateHasUnknownRoot = -1203
+  case cfurlErrorServerCertificateNotYetValid = -1204
+  case cfurlErrorClientCertificateRejected = -1205
+  case cfurlErrorClientCertificateRequired = -1206
+  case cfurlErrorCannotLoadFromNetwork = -2000
+  case cfurlErrorCannotCreateFile = -3000
+  case cfurlErrorCannotOpenFile = -3001
+  case cfurlErrorCannotCloseFile = -3002
+  case cfurlErrorCannotWriteToFile = -3003
+  case cfurlErrorCannotRemoveFile = -3004
+  case cfurlErrorCannotMoveFile = -3005
+  case cfurlErrorDownloadDecodingFailedMidStream = -3006
+  case cfurlErrorDownloadDecodingFailedToComplete = -3007
+  case cfhttpCookieCannotParseCookieFile = -4000
+  case cfNetServiceErrorUnknown = -72000
+  case cfNetServiceErrorCollision = -72001
+  case cfNetServiceErrorNotFound = -72002
+  case cfNetServiceErrorInProgress = -72003
+  case cfNetServiceErrorBadArgument = -72004
+  case cfNetServiceErrorCancel = -72005
+  case cfNetServiceErrorInvalid = -72006
+  case cfNetServiceErrorTimeout = -72007
+  case cfNetServiceErrorDNSServiceFailure = -73000
+  case cfurlErrorAppTransportSecurityRequiresSecureConnection = -1022
+  case cfurlErrorBackgroundSessionInUseByAnotherProcess = -996
+  case cfurlErrorBackgroundSessionWasDisconnected = -997
+  case cfurlErrorFileOutsideSafeArea = -1104
 }
 open class CFHost: NSObject, @unchecked Sendable {
 }
 public enum CFHostInfoType: Int32, Sendable {
-  case addresses
-  case names
-  case reachability
+  case addresses = 0
+  case names = 1
+  case reachability = 2
 }
 public struct CFHostClientContext: @unchecked Sendable {
   public var info: UnsafeMutableRawPointer? = nil
@@ -115,11 +115,11 @@ open class CFHTTPAuthentication: NSObject, @unchecked Sendable {
 open class CFNetDiagnostic: NSObject, @unchecked Sendable {
 }
 public enum CFNetDiagnosticStatusValues: Int32, Sendable {
-  case noErr
-  case err
-  case connectionUp
-  case connectionIndeterminate
-  case connectionDown
+  case noErr = 0
+  case err = -66560
+  case connectionUp = -66559
+  case connectionIndeterminate = -66558
+  case connectionDown = -66557
 }
 open class CFNetService: NSObject, @unchecked Sendable {
 }
@@ -128,7 +128,7 @@ open class CFNetServiceBrowser: NSObject, @unchecked Sendable {
 public struct CFNetServiceBrowserFlags: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: CFOptionFlags
   public init(rawValue: CFOptionFlags) { self.rawValue = rawValue }
-  public static let isDefault = CFNetServiceBrowserFlags(rawValue: 0)
+  public static let isDefault = CFNetServiceBrowserFlags(rawValue: 4)
   public static let isDomain = CFNetServiceBrowserFlags(rawValue: 1)
   public static let isRegistrationDomain = CFNetServiceBrowserFlags(rawValue: 2)
   public static let moreComing = CFNetServiceBrowserFlags(rawValue: 3)
@@ -137,7 +137,7 @@ public struct CFNetServiceBrowserFlags: RawRepresentable, Hashable, @unchecked S
 open class CFNetServiceMonitor: NSObject, @unchecked Sendable {
 }
 public enum CFNetServiceMonitorType: Int32, Sendable {
-  case TXT
+  case TXT = 1
 }
 public struct CFNetServiceClientContext: @unchecked Sendable {
   public var info: UnsafeMutableRawPointer? = nil
@@ -147,28 +147,28 @@ public struct CFNetServiceClientContext: @unchecked Sendable {
 public struct CFNetServiceRegisterFlags: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: CFOptionFlags
   public init(rawValue: CFOptionFlags) { self.rawValue = rawValue }
-  public static let noAutoRename = CFNetServiceRegisterFlags(rawValue: 0)
+  public static let noAutoRename = CFNetServiceRegisterFlags(rawValue: 1)
 }
 public enum CFNetServicesError: Int32, Swift.Error, Sendable {
-  case unknown
-  case collision
-  case notFound
-  case inProgress
-  case badArgument
-  case cancel
-  case invalid
-  case timeout
-  case missingRequiredConfiguration
+  case unknown = -72000
+  case collision = -72001
+  case notFound = -72002
+  case inProgress = -72003
+  case badArgument = -72004
+  case cancel = -72005
+  case invalid = -72006
+  case timeout = -72007
+  case missingRequiredConfiguration = -72008
 }
 public enum CFStreamErrorHTTP: Int32, Sendable {
-  case parseFailure
-  case redirectionLoop
-  case badURL
+  case parseFailure = -1
+  case redirectionLoop = -2
+  case badURL = -3
 }
 public enum CFStreamErrorHTTPAuthentication: Int32, Sendable {
-  case typeUnsupported
-  case badUserName
-  case badPassword
+  case typeUnsupported = -1000
+  case badUserName = -1001
+  case badPassword = -1002
 }
 nonisolated(unsafe) public let kCFURLErrorFailingURLErrorKey: CFString = "kCFURLErrorFailingURLErrorKey"
 nonisolated(unsafe) public let kCFURLErrorFailingURLStringErrorKey: CFString = "kCFURLErrorFailingURLStringErrorKey"
@@ -331,12 +331,12 @@ nonisolated(unsafe) public let kCFStreamNetworkServiceTypeCallSignaling: CFStrin
 nonisolated(unsafe) public let kCFStreamNetworkServiceTypeVideo: CFString = "kCFStreamNetworkServiceTypeVideo"
 nonisolated(unsafe) public let kCFStreamNetworkServiceTypeVoIP: CFString = "kCFStreamNetworkServiceTypeVoIP"
 nonisolated(unsafe) public let kCFStreamNetworkServiceTypeVoice: CFString = "kCFStreamNetworkServiceTypeVoice"
-public let kCFStreamErrorDomainFTP: Int32 = 0
-public let kCFStreamErrorDomainHTTP: Int32 = 0
-public let kCFStreamErrorDomainMach: Int32 = 0
-public let kCFStreamErrorDomainNetDB: Int32 = 0
-public let kCFStreamErrorDomainNetServices: Int32 = 0
-public let kCFStreamErrorDomainSystemConfiguration: Int32 = 0
+public let kCFStreamErrorDomainFTP: Int32 = 6
+public let kCFStreamErrorDomainHTTP: Int32 = 4
+public let kCFStreamErrorDomainMach: Int32 = 11
+public let kCFStreamErrorDomainNetDB: Int32 = 12
+public let kCFStreamErrorDomainNetServices: Int32 = 10
+public let kCFStreamErrorDomainSystemConfiguration: Int32 = 13
 // let kCFStreamErrorDomainWinSock: CFIndex
 nonisolated(unsafe) public let kCFStreamPropertyConnectionIsCellular: CFString = "kCFStreamPropertyConnectionIsCellular"
 nonisolated(unsafe) public let kCFStreamPropertyNoCellular: CFString = "kCFStreamPropertyNoCellular"
@@ -356,19 +356,19 @@ nonisolated(unsafe) public let kCFStreamSSLIsServer: CFString = "kCFStreamSSLIsS
 nonisolated(unsafe) public let kCFStreamSSLLevel: CFString = "kCFStreamSSLLevel"
 nonisolated(unsafe) public let kCFStreamSSLPeerName: CFString = "kCFStreamSSLPeerName"
 nonisolated(unsafe) public let kCFStreamSSLValidatesCertificateChain: CFString = "kCFStreamSSLValidatesCertificateChain"
-public let kCFStreamErrorSOCKS4IdConflict: Int = 0
-public let kCFStreamErrorSOCKS4IdentdFailed: Int = 0
-public let kCFStreamErrorSOCKS4RequestFailed: Int = 0
-public let kCFStreamErrorSOCKS4SubDomainResponse: Int = 0
-public let kCFStreamErrorSOCKS5SubDomainMethod: Int = 0
-public let kCFStreamErrorSOCKS5SubDomainResponse: Int = 0
-public let kCFStreamErrorSOCKS5SubDomainUserPass: Int = 0
+public let kCFStreamErrorSOCKS4IdConflict: Int = 93
+public let kCFStreamErrorSOCKS4IdentdFailed: Int = 92
+public let kCFStreamErrorSOCKS4RequestFailed: Int = 91
+public let kCFStreamErrorSOCKS4SubDomainResponse: Int = 2
+public let kCFStreamErrorSOCKS5SubDomainMethod: Int = 4
+public let kCFStreamErrorSOCKS5SubDomainResponse: Int = 5
+public let kCFStreamErrorSOCKS5SubDomainUserPass: Int = 3
 public let kCFStreamErrorSOCKSSubDomainNone: Int = 0
-public let kCFStreamErrorSOCKSSubDomainVersionCode: Int = 0
-public let kSOCKS5NoAcceptableMethod: Int = 0
-public let kCFStreamErrorSOCKS5BadResponseAddr: Int = 0
-public let kCFStreamErrorSOCKS5BadState: Int = 0
-public let kCFStreamErrorSOCKSUnknownClientVersion: Int = 0
+public let kCFStreamErrorSOCKSSubDomainVersionCode: Int = 1
+public let kSOCKS5NoAcceptableMethod: Int = 255
+public let kCFStreamErrorSOCKS5BadResponseAddr: Int = 1
+public let kCFStreamErrorSOCKS5BadState: Int = 2
+public let kCFStreamErrorSOCKSUnknownClientVersion: Int = 3
 nonisolated(unsafe) public let kCFStreamNetworkServiceTypeAVStreaming: CFString = "kCFStreamNetworkServiceTypeAVStreaming"
 nonisolated(unsafe) public let kCFStreamNetworkServiceTypeResponsiveAV: CFString = "kCFStreamNetworkServiceTypeResponsiveAV"
 nonisolated(unsafe) public let kCFStreamNetworkServiceTypeResponsiveData: CFString = "kCFStreamNetworkServiceTypeResponsiveData"

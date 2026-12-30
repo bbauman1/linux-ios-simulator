@@ -357,26 +357,26 @@ open class HKElectrocardiogram: NSObject, @unchecked Sendable {
   open var samplingFrequency: HKQuantity? = nil
 }
 extension HKElectrocardiogram { public enum Classification: Int, Sendable {
-  case sinusRhythm
-  case atrialFibrillation
-  case inconclusiveHighHeartRate
-  case inconclusiveLowHeartRate
-  case inconclusivePoorReading
-  case inconclusiveOther
-  case unrecognized
-  case notSet
+  case sinusRhythm = 1
+  case atrialFibrillation = 2
+  case inconclusiveHighHeartRate = 4
+  case inconclusiveLowHeartRate = 3
+  case inconclusivePoorReading = 5
+  case inconclusiveOther = 6
+  case unrecognized = 100
+  case notSet = 0
 } }
 extension HKElectrocardiogram { public enum SymptomsStatus: Int, Sendable {
-  case none
-  case present
-  case notSet
+  case none = 1
+  case present = 2
+  case notSet = 0
 } }
 extension HKElectrocardiogram { open class VoltageMeasurement: NSObject, @unchecked Sendable {
   open var timeSinceSampleStart: TimeInterval = 0
   open func quantity(for a: HKElectrocardiogram.Lead) -> HKQuantity? { _idle(); return nil }
 } }
 extension HKElectrocardiogram { public enum Lead: Int, Sendable {
-  case appleWatchSimilarToLeadI
+  case appleWatchSimilarToLeadI = 1
 } }
 open class HKAudiogramSample: NSObject, @unchecked Sendable {
   open var sensitivityPoints: [HKAudiogramSensitivityPoint] = []
@@ -718,16 +718,16 @@ open class HKMedicationDoseEvent: NSObject, @unchecked Sendable {
   open var scheduledDoseQuantity: Double? = nil
 }
 extension HKMedicationDoseEvent { public enum LogStatus: Int, Sendable {
-  case notInteracted
-  case notLogged
-  case notificationNotSent
-  case skipped
-  case snoozed
-  case taken
+  case notInteracted = 1
+  case notLogged = 6
+  case notificationNotSent = 2
+  case skipped = 5
+  case snoozed = 3
+  case taken = 4
 } }
 extension HKMedicationDoseEvent { public enum ScheduleType: Int, Sendable {
-  case asNeeded
-  case schedule
+  case asNeeded = 1
+  case schedule = 2
 } }
 open class HKMedicationDoseEventType: NSObject, @unchecked Sendable {
 }
@@ -948,103 +948,103 @@ public enum HKAudiogramSensitivityTestSide: Int, Sendable {
   case right
 }
 extension HKGAD7Assessment { public enum Answer: Int, Sendable {
-  case moreThanHalfTheDays
-  case nearlyEveryDay
-  case notAtAll
-  case severalDays
+  case moreThanHalfTheDays = 2
+  case nearlyEveryDay = 3
+  case notAtAll = 0
+  case severalDays = 1
 } }
 extension HKGAD7Assessment { public enum Risk: Int, Sendable {
-  case mild
-  case moderate
-  case noneToMinimal
-  case severe
+  case mild = 2
+  case moderate = 3
+  case noneToMinimal = 1
+  case severe = 4
 } }
 extension HKPHQ9Assessment { public enum Answer: Int, Sendable {
-  case moreThanHalfTheDays
-  case nearlyEveryDay
-  case notAtAll
-  case preferNotToAnswer
-  case severalDays
+  case moreThanHalfTheDays = 2
+  case nearlyEveryDay = 3
+  case notAtAll = 0
+  case preferNotToAnswer = 4
+  case severalDays = 1
 } }
 extension HKPHQ9Assessment { public enum Risk: Int, Sendable {
-  case mild
-  case moderate
-  case moderatelySevere
-  case noneToMinimal
-  case severe
+  case mild = 2
+  case moderate = 3
+  case moderatelySevere = 4
+  case noneToMinimal = 1
+  case severe = 5
 } }
 extension HKStateOfMind { public enum Association: Int, Sendable {
-  case community
-  case currentEvents
-  case dating
-  case education
-  case family
-  case fitness
-  case friends
-  case health
-  case hobbies
-  case identity
-  case money
-  case partner
-  case selfCare
-  case spirituality
-  case tasks
-  case travel
-  case weather
-  case work
+  case community = 1
+  case currentEvents = 2
+  case dating = 3
+  case education = 4
+  case family = 5
+  case fitness = 6
+  case friends = 7
+  case health = 8
+  case hobbies = 9
+  case identity = 10
+  case money = 11
+  case partner = 12
+  case selfCare = 13
+  case spirituality = 14
+  case tasks = 15
+  case travel = 16
+  case weather = 18
+  case work = 17
 } }
 extension HKStateOfMind { public enum Kind: Int, Sendable {
-  case dailyMood
-  case momentaryEmotion
+  case dailyMood = 2
+  case momentaryEmotion = 1
 } }
 extension HKStateOfMind { public enum Label: Int, Sendable {
-  case amazed
-  case amused
-  case angry
-  case annoyed
-  case anxious
-  case ashamed
-  case brave
-  case calm
-  case confident
-  case content
-  case disappointed
-  case discouraged
-  case disgusted
-  case drained
-  case embarrassed
-  case excited
-  case frustrated
-  case grateful
-  case guilty
-  case happy
-  case hopeful
-  case hopeless
-  case indifferent
-  case irritated
-  case jealous
-  case joyful
-  case lonely
-  case overwhelmed
-  case passionate
-  case peaceful
-  case proud
-  case relieved
-  case sad
-  case satisfied
-  case scared
-  case stressed
-  case surprised
-  case worried
+  case amazed = 1
+  case amused = 2
+  case angry = 3
+  case annoyed = 32
+  case anxious = 4
+  case ashamed = 5
+  case brave = 6
+  case calm = 7
+  case confident = 33
+  case content = 8
+  case disappointed = 9
+  case discouraged = 10
+  case disgusted = 11
+  case drained = 34
+  case embarrassed = 12
+  case excited = 13
+  case frustrated = 14
+  case grateful = 15
+  case guilty = 16
+  case happy = 17
+  case hopeful = 35
+  case hopeless = 18
+  case indifferent = 36
+  case irritated = 19
+  case jealous = 20
+  case joyful = 21
+  case lonely = 22
+  case overwhelmed = 37
+  case passionate = 23
+  case peaceful = 24
+  case proud = 25
+  case relieved = 26
+  case sad = 27
+  case satisfied = 38
+  case scared = 28
+  case stressed = 29
+  case surprised = 30
+  case worried = 31
 } }
 extension HKStateOfMind { public enum ValenceClassification: Int, Sendable {
-  case neutral
-  case pleasant
-  case slightlyPleasant
-  case slightlyUnpleasant
-  case unpleasant
-  case veryPleasant
-  case veryUnpleasant
+  case neutral = 4
+  case pleasant = 6
+  case slightlyPleasant = 5
+  case slightlyUnpleasant = 3
+  case unpleasant = 2
+  case veryPleasant = 7
+  case veryUnpleasant = 1
 } }
 public enum HKWorkoutEffortRelationshipQueryOptions: Int, Sendable {
   case `default`

@@ -266,12 +266,12 @@ public struct SFSpeechError: CustomNSError, Hashable, Sendable {
   public static var undefinedTemplateClassName: SFSpeechError.Code { .undefinedTemplateClassName }
 }
 extension SFSpeechError { public enum Code: Int, Sendable {
-  case audioReadFailed
-  case timeout
-  case malformedSupplementalModel
-  case missingParameter
-  case undefinedTemplateClassName
-  case internalServiceError
+  case audioReadFailed = 2
+  case timeout = 12
+  case malformedSupplementalModel = 8
+  case missingParameter = 13
+  case undefinedTemplateClassName = 7
+  case internalServiceError = 1
   public static var audioDisordered: SFSpeechError.Code { .audioReadFailed }
   public static var incompatibleAudioFormats: SFSpeechError.Code { .audioReadFailed }
   public static var unexpectedAudioFormat: SFSpeechError.Code { .audioReadFailed }

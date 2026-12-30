@@ -55,9 +55,9 @@ extension GCMicroGamepad {
 open class GCDirectionalGamepad: NSObject, @unchecked Sendable {
 }
 extension GCControllerElement { public enum SystemGestureState: Int, Sendable {
-  case enabled
-  case alwaysReceive
-  case disabled
+  case enabled = 0
+  case alwaysReceive = 1
+  case disabled = 2
 } }
 open class GCControllerTouchpad: NSObject, @unchecked Sendable {
   private var _touchSurface: GCControllerDirectionPad?; open var touchSurface: GCControllerDirectionPad { get { if let it = _touchSurface { return it }; let it: GCControllerDirectionPad = GCControllerDirectionPad(); _touchSurface = it; return it } set { _touchSurface = newValue } }
@@ -67,9 +67,9 @@ open class GCControllerTouchpad: NSObject, @unchecked Sendable {
   open func setValueForXAxis(_ a: Float, yAxis: Float, touchDown: Bool, buttonValue: Float) { _idle() }
 }
 extension GCControllerTouchpad { public enum TouchState: Int, Sendable {
-  case up
-  case down
-  case moving
+  case up = 0
+  case down = 1
+  case moving = 2
 } }
 open class GCDeviceCursor: NSObject, @unchecked Sendable {
 }
@@ -87,11 +87,11 @@ open class GCDualSenseAdaptiveTrigger: NSObject, @unchecked Sendable {
   open func setModeSlopeFeedback(startPosition: Float, endPosition: Float, startStrength: Float, endStrength: Float) { _idle() }
 }
 extension GCDualSenseAdaptiveTrigger { public enum Mode: Int, Sendable {
-  case off
-  case feedback
-  case weapon
-  case vibration
-  case slopeFeedback
+  case off = 0
+  case feedback = 1
+  case weapon = 2
+  case vibration = 3
+  case slopeFeedback = 4
 } }
 extension GCDualSenseAdaptiveTrigger { public struct PositionalResistiveStrengths: @unchecked Sendable {
   private var _values: (Float, Float, Float, Float, Float, Float, Float, Float, Float, Float)?; public var values: (Float, Float, Float, Float, Float, Float, Float, Float, Float, Float) { get { _values ?? _missing() } set { _values = newValue } }
@@ -104,17 +104,17 @@ extension GCDualSenseAdaptiveTrigger { public struct PositionalAmplitudes: @unch
   public init() {  }
 } }
 extension GCDualSenseAdaptiveTrigger { public enum Status: Int, Sendable {
-  case unknown
-  case feedbackNoLoad
-  case feedbackLoadApplied
-  case weaponReady
-  case weaponFiring
-  case weaponFired
-  case vibrationNotVibrating
-  case vibrationIsVibrating
-  case slopeFeedbackReady
-  case slopeFeedbackApplyingLoad
-  case slopeFeedbackFinished
+  case unknown = -1
+  case feedbackNoLoad = 0
+  case feedbackLoadApplied = 1
+  case weaponReady = 2
+  case weaponFiring = 3
+  case weaponFired = 4
+  case vibrationNotVibrating = 5
+  case vibrationIsVibrating = 6
+  case slopeFeedbackReady = 7
+  case slopeFeedbackApplyingLoad = 8
+  case slopeFeedbackFinished = 9
 } }
 public protocol GCGameControllerSceneDelegate: NSObjectProtocol {
 }
@@ -459,10 +459,10 @@ open class GCDeviceBattery: NSObject, @unchecked Sendable {
   open var batteryState: GCDeviceBattery.State = .unknown
 }
 extension GCDeviceBattery { public enum State: Int, Sendable {
-  case unknown
-  case discharging
-  case charging
-  case full
+  case unknown = -1
+  case discharging = 0
+  case charging = 1
+  case full = 2
 } }
 open class GCDeviceHaptics: NSObject, @unchecked Sendable {
   open var supportedLocalities: Set<GCHapticsLocality> = []

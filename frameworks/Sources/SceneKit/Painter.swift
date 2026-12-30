@@ -218,6 +218,13 @@ final class Painter {
           items.append(Item(node: n, geometry: g, mesh: mesh, world: m, part: part, look: Look(g.material(for: part) ?? SCNMaterial(), opacity: alpha, view: view), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow))
         }
       }
+      for cloud in n.clouds {
+        cloud.draw(cloud.frame ?? m, eye, shot.time) { mesh, one in
+          var look = Look(one.system.material, opacity: alpha, view: view); look.clear = true; one.shape.materials = []
+          for corner in corners(mesh.box) { let z = -view.point(corner).z; reach = (min(reach.0, z), max(reach.1, z)) }
+          items.append(Item(node: n, geometry: one.shape, mesh: mesh, world: .same, part: 0, look: look, order: n.renderingOrder, distance: simd_length((mesh.box.min + mesh.box.max) / 2 - eye.columns.3.xyz), mask: n.categoryBitMask, casts: false))
+        }
+      }
       for c in n.childNodes { visit(c, m, alpha) }
     }
     visit(scene.rootNode, .same, 1)

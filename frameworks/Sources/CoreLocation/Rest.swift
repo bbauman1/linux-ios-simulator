@@ -60,11 +60,11 @@ public struct CLLocationPushServiceError: CustomNSError, Hashable, Sendable {
   public static var unsupportedPlatform: CLLocationPushServiceError.Code { .unsupportedPlatform }
 }
 extension CLLocationPushServiceError { public enum Code: Int, Sendable {
-  case unknown
-  case missingPushExtension
-  case missingPushServerEnvironment
-  case missingEntitlement
-  case unsupportedPlatform
+  case unknown = 0
+  case missingPushExtension = 1
+  case missingPushServerEnvironment = 2
+  case missingEntitlement = 3
+  case unsupportedPlatform = 4
 } }
 extension CLError {
   public static var rangingUnavailable: CLError.Code { .rangingUnavailable }
