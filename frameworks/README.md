@@ -219,6 +219,10 @@ for another compiler.
   recordings. Without the viewer, sounds take their time and nobody hears them. `Tests/Support/Ear.swift` listens in tests.
 - **Speech.** `SIM_SPEECH="open the door"` is what a listener hears, one word each fifth of a second once the app sends sound.
   `SIM_SPEECH=deny` refuses permission.
+- **Sounds that apps recognize.** `SIM_SOUNDS="laughter@2-4:0.8,speech"` is what Sound Analysis hears: names, and if you like the seconds and how sure it is.
+  Silence is recognized by itself, and an app's own model gets the real sound.
+- **Captions.** `SIM_CAPTIONS=on|off|automatic`, and `SIM_CAPTION_STYLE=classic|large|outline|transparent` or
+  `"size=2,color=FFFF00,background=000000,opacity=0.5,edge=dropShadow"`. `SIM_AUDIO_DESCRIPTIONS=1` asks for spoken descriptions.
 - **Calendars.** `SIM_CALENDAR=allow|deny|write-only` answers the question for access.
 - **Health.** An app's question for access is shown once; `SIM_HEALTH=allow` or `deny` answers it. `SIM_HEALTH_PROFILE="born=1990-05-04,sex=female,blood=O+,skin=2,wheelchair=no"` says who the person is, and what it leaves out isn't set. `deny` refuses what an app asks to write. As on a phone, the app isn't told what it may not read.
 - **iCloud.** `SIM_ICLOUD=1` signs in to a stand-in that keeps its records in the app's `Library/Caches/CloudKit`, and
