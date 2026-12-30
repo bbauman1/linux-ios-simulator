@@ -22,7 +22,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     let us = Locale(identifier: "en_US")
     var calendar = Calendar(identifier: .gregorian); calendar.locale = us; calendar.timeZone = TimeZone(identifier: "UTC")!
     // The rewriter gives apps this under Apple's name, Date.ComponentsFormatStyle
-    let us = Locale(identifier: "en_US"), begin = Date(timeIntervalSinceReferenceDate: 0), later = begin ..< begin + 7800
+    let begin = Date(timeIntervalSinceReferenceDate: 0), later = begin ..< begin + 7800
     same(Date._ComponentsFormatStyle(style: .narrow, locale: us, fields: [.minute]).format(begin ..< begin + 480), "8m", "minutes")
     same(Date._ComponentsFormatStyle(style: .wide, locale: us).format(later), "2 hours, 10 minutes", "wide"); same(Date._ComponentsFormatStyle(style: .abbreviated, locale: us).format(later), "2 hr, 10 min", "abbreviated")
     same(UnitTemperature(forLocale: us).symbol + UnitTemperature(forLocale: Locale(identifier: "de_DE")).symbol, "°F°C", "a place's unit")
