@@ -70,7 +70,7 @@ SIM_FOCUS(@[])
 - (CGRect)frame { return _layer.frame; }
 - (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; SIMMovedCorners(self); }
 - (CGRect)bounds { return _layer.bounds; }
-- (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; }
+- (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; SIMMovedCorners(self); }
 - (CGPoint)center { return _layer.position; }
 - (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; SIMMovedCorners(self); }
 - (CGAffineTransform)transform { return _layer.affineTransform; }

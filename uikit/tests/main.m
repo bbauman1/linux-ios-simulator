@@ -5077,6 +5077,15 @@ static void TestCorners(void) {
   in.center = CGPointMake(20, 20);  // 5 from both sides
   SIMHostAdvance(0.05);
   NEAR(in.layer.cornerRadius, 15, 0.01);  // 24 - 5, but no more than half its size
+  // A plain view between the two moves, and takes it along.
+  UIView *between = [[UIView alloc] initWithFrame:card.bounds];
+  [card addSubview:between]; [between addSubview:in];
+  in.center = CGPointMake(25, 25);
+  SIMHostAdvance(0.05);
+  NEAR(in.layer.cornerRadius, 14, 0.01);
+  between.center = CGPointMake(56, 56);
+  SIMHostAdvance(0.05);
+  NEAR(in.layer.cornerRadius, 8, 0.01);
   in.cornerConfiguration = nil;
   CHECK(in.layer.cornerRadius == 0 && [in.cornerConfiguration isEqual:[UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:0]]]);
   // Near the corner of the screen
