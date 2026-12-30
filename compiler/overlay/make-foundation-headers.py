@@ -236,7 +236,7 @@ weekdaySymbols knownTimeZoneNames localizations preferredLocalizations pathCompo
 preferredLocalizationsFromArray localizationsArray valueTransformerNames pathsForResourcesOfType pathWithComponents fileURLWithPathComponents
 componentsToDisplayForPath directoryContentsAtPath contentsOfDirectoryAtPath subpathsAtPath subpathsOfDirectoryAtPath stringArrayForKey
 stringsByAppendingPaths persistentDomainNames NSSearchPathForDirectoriesInDomains""",
-            'NSURL': 'contentsOfDirectoryAtURL URLsForDirectory URLsForResourcesWithExtension', 'NSBundle': 'allBundles allFrameworks',
+            'NSNumber': 'callStackReturnAddresses', 'NSURL': 'contentsOfDirectoryAtURL URLsForDirectory URLsForResourcesWithExtension', 'NSBundle': 'allBundles allFrameworks',
             'NSURLQueryItem': 'queryItems percentEncodedQueryItems', 'NSOperation': 'operations dependencies addOperations', 'NSHTTPCookie': 'cookies cookiesForURL cookiesWithResponseHeaderFields setCookies requestHeaderFieldsWithCookies'}
 
 def elements(text):
@@ -309,7 +309,7 @@ FIXES = {
                              (r'^([-+] \()NSArray( \*\) availableTagSchemes)', r'\1NSArray<NSLinguisticTagScheme>\2'), (r'nonnull\) NSArray \* tagSchemes', 'nonnull) NSArray<NSLinguisticTagScheme> *tagSchemes'),
                              (r'nonnull\) NSString \* string', 'nullable) NSString *string'), (r'\bNSRangePointer\)', 'nullable NSRangePointer)'),
                              (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
-    'NSObject.h': [(r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)')],
+    'NSObject.h': [(r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),

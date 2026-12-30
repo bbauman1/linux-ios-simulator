@@ -96,3 +96,6 @@ extension Process { // macOS only, and what tools for it use
     launch()
   }
 }
+
+/// Frameworks call it in the defaults of optional methods, for the source rewriter's sake. Objective-C asks whether a method is there.
+public func _simMissing(_ name: StaticString = #function) {}
