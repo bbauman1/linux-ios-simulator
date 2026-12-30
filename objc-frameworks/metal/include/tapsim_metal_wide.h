@@ -1,0 +1,364 @@
+// Metal's shading language with eight pixels in every number, for SwiftUI's shader effects. metalc compiles an effect a
+// second time with these types: `float` becomes F, `float3` becomes V<F, 3>, and so on.
+// Where these pixels want to go different ways in an if, a loop or ?:, the wide version gives up (tm_apart) and the
+// ordinary version draws them. What can't be written with these types doesn't compile, and metalc leaves it out.
+#pragma once
+#include "tapsim_metal_runtime.h"
+#define TM_IN __attribute__((always_inline)) inline
+
+namespace wide {
+constexpr int L = 8;
+typedef float f8 __attribute__((ext_vector_type(8)));
+typedef double d8 __attribute__((ext_vector_type(8)));
+typedef int i8 __attribute__((ext_vector_type(8)));
+typedef unsigned u8 __attribute__((ext_vector_type(8)));
+
+[[noreturn]] TM_IN void tm_apart() { tm_leave(); }
+
+template <class T> struct plain { static constexpr int is = 0; };
+template <> struct plain<float> { static constexpr int is = 1, rank = 3; };
+template <> struct plain<double> { static constexpr int is = 1, rank = 3; };
+template <> struct plain<int> { static constexpr int is = 1, rank = 1; };
+template <> struct plain<unsigned> { static constexpr int is = 1, rank = 2; };
+template <> struct plain<bool> { static constexpr int is = 1, rank = 0; };
+template <bool, class T = void> struct only {};
+template <class T> struct only<true, T> { typedef T type; };
+
+struct B; struct I; struct U;
+struct F {
+  f8 v;
+  F() = default;
+  TM_IN F(f8 a) : v(a) {}
+  template <class T, class = typename only<plain<T>::is>::type> TM_IN F(T a) : v((float)a) {}
+  TM_IN F(const I &); TM_IN F(const U &); TM_IN explicit F(const B &);
+};
+struct I {
+  i8 v;
+  I() = default;
+  TM_IN I(i8 a) : v(a) {}
+  template <class T, class = typename only<plain<T>::is>::type> TM_IN I(T a) : v((int)a) {}
+  TM_IN explicit I(const F &a) : v(__builtin_convertvector(a.v, i8)) {}
+  TM_IN I(const U &); TM_IN explicit I(const B &);
+  TM_IN operator int() const { int a = v[0], same = -1; for (int i = 1; i < L; i++) same &= -(v[i] == a); if (!same) tm_apart(); return a; }
+};
+struct U {
+  u8 v;
+  U() = default;
+  TM_IN U(u8 a) : v(a) {}
+  template <class T, class = typename only<plain<T>::is>::type> TM_IN U(T a) : v((unsigned)a) {}
+  TM_IN explicit U(const F &a) : v(__builtin_convertvector(a.v, u8)) {}
+  TM_IN U(const I &a) : v((u8)a.v) {} TM_IN explicit U(const B &);
+  TM_IN operator unsigned() const { return (unsigned)(int)I((i8)v); }
+};
+struct B {
+  i8 v;  // -1 or 0
+  B() = default;
+  TM_IN B(i8 a) : v(a) {}
+  TM_IN B(bool a) : v(a ? -1 : 0) {}
+  TM_IN B(const I &a) : v(a.v != 0) {} TM_IN B(const U &a) : v((i8)(a.v != 0)) {} TM_IN explicit B(const F &a) : v((i8)(a.v != 0)) {}
+  TM_IN bool any() const { return __builtin_reduce_or(v) != 0; }
+  // Through operations that the compiler can work out ahead, so that it can unroll loops.
+  TM_IN explicit operator bool() const { if (__builtin_reduce_and(v) != 0) return true; if (any()) tm_apart(); return false; }
+};
+TM_IN F::F(const I &a) : v(__builtin_convertvector(a.v, f8)) {}
+TM_IN F::F(const U &a) : v(__builtin_convertvector(a.v, f8)) {}
+TM_IN F::F(const B &a) : v(__builtin_convertvector(-a.v, f8)) {}
+TM_IN I::I(const U &a) : v((i8)a.v) {}
+TM_IN I::I(const B &a) : v(-a.v) {}
+TM_IN U::U(const B &a) : v((u8)-a.v) {}
+
+TM_IN f8 pick(i8 m, f8 a, f8 b) { return (f8)((m & (i8)a) | (~m & (i8)b)); }
+TM_IN F pick(const B &m, const F &a, const F &b) { return pick(m.v, a.v, b.v); }
+TM_IN I pick(const B &m, const I &a, const I &b) { return (m.v & a.v) | (~m.v & b.v); }
+TM_IN U pick(const B &m, const U &a, const U &b) { return (u8)((m.v & (i8)a.v) | (~m.v & (i8)b.v)); }
+TM_IN B pick(const B &m, const B &a, const B &b) { return (m.v & a.v) | (~m.v & b.v); }
+
+template <class E, int N> struct V;
+template <class T> struct of { static constexpr int any = 0, wide = 0; };
+template <> struct of<F> { typedef F E; static constexpr int any = 1, wide = 1, N = 1, rank = 3; };
+template <> struct of<U> { typedef U E; static constexpr int any = 1, wide = 1, N = 1, rank = 2; };
+template <> struct of<I> { typedef I E; static constexpr int any = 1, wide = 1, N = 1, rank = 1; };
+template <> struct of<B> { typedef B E; static constexpr int any = 1, wide = 1, N = 1, rank = 0; };
+template <> struct of<float> { typedef F E; static constexpr int any = 1, wide = 0, N = 1, rank = 3; };
+template <> struct of<double> : of<float> {};
+template <> struct of<unsigned> { typedef U E; static constexpr int any = 1, wide = 0, N = 1, rank = 2; };
+template <> struct of<int> { typedef I E; static constexpr int any = 1, wide = 0, N = 1, rank = 1; };
+template <> struct of<bool> { typedef B E; static constexpr int any = 1, wide = 0, N = 1, rank = 0; };
+template <class T, int K> struct of<V<T, K>> { typedef T E; static constexpr int any = 1, wide = 1, N = K, rank = of<T>::rank; };
+template <int R> struct ranked;
+template <> struct ranked<0> { typedef B E; }; template <> struct ranked<1> { typedef I E; };
+template <> struct ranked<2> { typedef U E; }; template <> struct ranked<3> { typedef F E; };
+template <class E, int N> struct sized { typedef V<E, N> T; };
+template <class E> struct sized<E, 1> { typedef E T; };
+constexpr int most(int a) { return a; }
+template <class... A> constexpr int most(int a, A... b) { int c = most(b...); return a > c ? a : c; }
+// What several operands have in common: the higher type and the most components
+template <class... A> struct both { typedef typename ranked<most(of<A>::rank...)>::E E; static constexpr int N = most(of<A>::N...); typedef typename sized<E, N>::T T; typedef typename sized<B, N>::T M; };
+template <class E, class A> TM_IN E at(const A &a, int i) {
+  if constexpr (of<A>::N == 1) return E(a);
+  else return E(a.v[i]);
+}
+template <class R, class A> TM_IN void put(R &r, int i, const A &a) {
+  if constexpr (of<R>::N == 1) r = a;
+  else r.v[i] = a;
+}
+template <class E, int N, int... K> struct Ref {
+  V<E, N> &to;
+  template <class A> TM_IN Ref &operator=(const A &a) { const int k[] = {K...}; E t[sizeof...(K)]; for (int i = 0; i < (int)sizeof...(K); i++) t[i] = at<E>(a, i); for (int i = 0; i < (int)sizeof...(K); i++) to.v[k[i]] = t[i]; return *this; }
+  template <class A> TM_IN Ref &operator+=(const A &a) { return *this = to.template tm_s<K...>() + a; }
+  template <class A> TM_IN Ref &operator-=(const A &a) { return *this = to.template tm_s<K...>() - a; }
+  template <class A> TM_IN Ref &operator*=(const A &a) { return *this = to.template tm_s<K...>() * a; }
+  template <class A> TM_IN Ref &operator/=(const A &a) { return *this = to.template tm_s<K...>() / a; }
+};
+#define TM_BODY(COUNT) \
+  V() = default; \
+  template <class A, class = typename only<of<A>::any && of<A>::N == 1>::type> TM_IN V(const A &a) { for (int i = 0; i < COUNT; i++) v[i] = E(a); } \
+  template <int... K> TM_IN V<E, sizeof...(K)> tm_s() const { V<E, sizeof...(K)> o; int n = 0; ((o.v[n++] = v[K]), ...); return o; } \
+  template <int... K> TM_IN Ref<E, COUNT, K...> tm_ref() { return {*this}; } \
+  TM_IN E &operator[](int i) { return v[i]; } \
+  TM_IN const E &operator[](int i) const { return v[i]; }
+template <class E> struct V<E, 2> { union { E v[2]; struct { E x, y; }; struct { E r, g; }; }; TM_BODY(2) TM_IN V(const E &a, const E &b) { x = a, y = b; } };
+template <class E> struct V<E, 3> { union { E v[3]; struct { E x, y, z; }; struct { E r, g, b; }; }; TM_BODY(3) TM_IN V(const E &a, const E &b, const E &c) { x = a, y = b, z = c; } };
+template <class E> struct V<E, 4> { union { E v[4]; struct { E x, y, z, w; }; struct { E r, g, b, a; }; }; TM_BODY(4) TM_IN V(const E &a, const E &b, const E &c, const E &d) { x = a, y = b, z = c, w = d; } };
+
+#define TM_WHEN(...) class = typename only<(__VA_ARGS__)>::type
+#define TM_OP(OP, LEAST) \
+  template <class A, class C, TM_WHEN(of<A>::any && of<C>::any && (of<A>::wide || of<C>::wide))> TM_IN auto operator OP(const A &a, const C &b) { \
+    typedef typename ranked<most(LEAST, of<A>::rank, of<C>::rank)>::E E; typename sized<E, both<A, C>::N>::T o; \
+    for (int i = 0; i < both<A, C>::N; i++) put(o, i, E(at<E>(a, i).v OP at<E>(b, i).v)); return o; } \
+  template <class A, class C, TM_WHEN(of<A>::wide && of<C>::any)> TM_IN A &operator OP##=(A &a, const C &b) { typedef typename of<A>::E E; auto t = a OP b; for (int i = 0; i < of<A>::N; i++) put(a, i, E(at<typename of<decltype(t)>::E>(t, i))); return a; }
+TM_OP(+, 1) TM_OP(-, 1) TM_OP(*, 1) TM_OP(/, 1) TM_OP(%, 1) TM_OP(<<, 1) TM_OP(>>, 1)
+TM_OP(&, 0) TM_OP(|, 0) TM_OP(^, 0)
+#define TM_CMP(OP) \
+  template <class A, class C, TM_WHEN(of<A>::any && of<C>::any && (of<A>::wide || of<C>::wide))> TM_IN auto operator OP(const A &a, const C &b) { \
+    typedef typename both<A, C>::E E; typename both<A, C>::M o; for (int i = 0; i < both<A, C>::N; i++) put(o, i, B((i8)(at<E>(a, i).v OP at<E>(b, i).v))); return o; }
+TM_CMP(<) TM_CMP(>) TM_CMP(<=) TM_CMP(>=) TM_CMP(==) TM_CMP(!=)
+// Both sides are worked out, as nothing in a shader minds.
+template <class A, class C, TM_WHEN(of<A>::any && of<C>::any && of<A>::N == 1 && of<C>::N == 1 && (of<A>::wide || of<C>::wide))> TM_IN B operator&&(const A &a, const C &b) { return truth(a).v & truth(b).v; }
+template <class A, class C, TM_WHEN(of<A>::any && of<C>::any && of<A>::N == 1 && of<C>::N == 1 && (of<A>::wide || of<C>::wide))> TM_IN B operator||(const A &a, const C &b) { return truth(a).v | truth(b).v; }
+template <class A> TM_IN B truth(const A &a) { typedef typename of<A>::E E; if constexpr (of<A>::rank == 0) return B(a); else return a != E(0); }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN typename both<A>::M operator!(const A &a) { typename both<A>::M o; for (int i = 0; i < of<A>::N; i++) put(o, i, B(~truth(at<typename of<A>::E>(a, i)).v)); return o; }
+template <class A, TM_WHEN(of<A>::wide && of<A>::rank > 0)> TM_IN A operator-(const A &a) { typedef typename of<A>::E E; A o; for (int i = 0; i < of<A>::N; i++) put(o, i, E(-at<E>(a, i).v)); return o; }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN A operator+(const A &a) { return a; }
+template <class A, TM_WHEN(of<A>::wide && of<A>::rank < 3)> TM_IN A operator~(const A &a) { typedef typename of<A>::E E; A o; for (int i = 0; i < of<A>::N; i++) put(o, i, E(~at<E>(a, i).v)); return o; }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN A &operator++(A &a) { return a += 1; }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN A operator++(A &a, int) { A t = a; a += 1; return t; }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN A &operator--(A &a) { return a -= 1; }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN A operator--(A &a, int) { A t = a; a -= 1; return t; }
+
+// float3(v.xy, 1)
+template <class T, class... A> TM_IN T make(const A &...a) {
+  typedef typename of<T>::E E;
+  constexpr int N = of<T>::N, given = (0 + ... + (int)of<A>::N);
+  static_assert(given == N || (sizeof...(A) == 1 && given == 1), "wrong number of values for this vector");
+  E t[N + 1];
+  int n = 0;
+  ([&] { for (int i = 0; i < of<A>::N; i++) t[n++] = E(at<typename of<A>::E>(a, i)); }(), ...);
+  T o;
+  for (int i = 0; i < N; i++) o.v[i] = t[given == 1 ? 0 : i];
+  return o;
+}
+template <class T> TM_IN T make() { return T(0); }
+
+template <int C, int R> struct Mat {
+  typedef V<F, R> K; typedef V<F, C> H;
+  K columns[C];
+  Mat() = default;
+  TM_IN explicit Mat(float d) { for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c].v[r] = c == r ? d : 0.f; }
+  template <class A, class D, class... G> TM_IN Mat(const A &a, const D &d, const G &...g) {
+    static_assert((int)of<A>::N + (int)of<D>::N + (0 + ... + (int)of<G>::N) == C * R, "wrong number of values for this matrix");
+    F t[C * R]; int n = 0;
+    auto add = [&](const auto &x) { for (int i = 0; i < of<__remove_cvref(decltype(x))>::N; i++) t[n++] = at<F>(x, i); };
+    add(a), add(d), (add(g), ...);
+    for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c].v[r] = t[c * R + r];
+  }
+  TM_IN K &operator[](int c) { return columns[c]; }
+  TM_IN const K &operator[](int c) const { return columns[c]; }
+  TM_IN friend K operator*(const Mat &m, const H &v) { K o = m.columns[0] * v.v[0]; for (int c = 1; c < C; c++) o += m.columns[c] * v.v[c]; return o; }
+  TM_IN friend H operator*(const K &v, const Mat &m) { H o; for (int c = 0; c < C; c++) { F d = v.v[0] * m.columns[c].v[0]; for (int r = 1; r < R; r++) d += v.v[r] * m.columns[c].v[r]; o.v[c] = d; } return o; }
+  TM_IN friend Mat operator*(const Mat &m, const F &s) { Mat o; for (int c = 0; c < C; c++) o.columns[c] = m.columns[c] * s; return o; }
+  TM_IN friend Mat operator*(const F &s, const Mat &m) { return m * s; }
+};
+template <int C, int R, int K> TM_IN Mat<K, R> operator*(const Mat<C, R> &a, const Mat<K, C> &b) { Mat<K, R> o; for (int k = 0; k < K; k++) o.columns[k] = a * b.columns[k]; return o; }
+// v *= m and p.xy *= m
+template <class A, int C> TM_IN A &operator*=(A &a, const Mat<C, C> &m) { return a = a * m; }
+
+// Functions of single numbers
+TM_IN bool any_of(i8 m) { return B(m).any(); }
+template <class G> TM_IN f8 lanes(f8 a, G g) { f8 o; for (int i = 0; i < L; i++) o[i] = g(a[i]); return o; }
+template <class G> TM_IN f8 lanes(f8 a, f8 b, G g) { f8 o; for (int i = 0; i < L; i++) o[i] = g(a[i], b[i]); return o; }
+// What is left of a after whole quarter turns, exact as long as a is below 8192: q times each of the first two parts has no rounding.
+TM_IN f8 less_turns(f8 a, f8 q) {
+#pragma clang fp reassociate(off)
+  a = a - q * 1.5703125f;
+  a = a - q * 4.837512969970703125e-4f;
+  return a - q * 7.54978995489188216e-8f;
+}
+// Sine of a + quarter * 90 degrees
+TM_IN f8 turn(f8 a, int quarter) {
+  const f8 q = __builtin_elementwise_roundeven(a * 0.636619772f), r = less_turns(a, q), s = r * r;
+  const i8 n = __builtin_convertvector(q, i8) + quarter;
+  const f8 sine = r + r * s * (-1.6666654611e-1f + s * (8.3321608736e-3f + s * -1.9515295891e-4f));
+  const f8 cosine = 1 - s * 0.5f + s * s * (4.166664568298827e-2f + s * (-1.388731625493765e-3f + s * 2.443315711809948e-5f));
+  return (f8)((i8)pick((n & 1) != 0, cosine, sine) ^ ((n & 2) << 30));
+}
+__attribute__((noinline)) static f8 far_sin(f8 a) { return lanes(a, [](float x) { return __builtin_sinf(x); }); }
+__attribute__((noinline)) static f8 far_cos(f8 a) { return lanes(a, [](float x) { return __builtin_cosf(x); }); }
+TM_IN f8 vabs(f8 a) { return (f8)((i8)a & 0x7fffffff); }
+TM_IN f8 vmin(f8 a, f8 b) { return pick((i8)(a < b), a, b); }
+TM_IN f8 vmax(f8 a, f8 b) { return pick((i8)(a > b), a, b); }
+TM_IN f8 vsin(f8 a) { return __builtin_expect(any_of(vabs(a) > 8000), 0) ? far_sin(a) : turn(a, 0); }
+TM_IN f8 vcos(f8 a) { return __builtin_expect(any_of(vabs(a) > 8000), 0) ? far_cos(a) : turn(a, 1); }
+TM_IN f8 vfloor(f8 a) { return __builtin_elementwise_floor(a); }
+TM_IN f8 vsqrt(f8 a) {
+#ifdef __AVX__
+  return (f8)__builtin_ia32_sqrtps256((__attribute__((vector_size(32))) float)a);
+#else
+  return lanes(a, [](float x) { return __builtin_sqrtf(x); });
+#endif
+}
+TM_IN f8 vexp(f8 a) {
+  a = vmin(vmax(a, -87.3f), 88.7f);
+  const f8 n = __builtin_elementwise_roundeven(a * 1.44269504f);
+  const f8 r = __builtin_convertvector(__builtin_convertvector(a, d8) - __builtin_convertvector(n, d8) * 0.6931471805599453, f8);
+  const f8 p = 1 + r + r * r * (5.0000001201e-1f + r * (1.6666665459e-1f + r * (4.1665795894e-2f + r * (8.3334519073e-3f + r * (1.3981999507e-3f + r * 1.9875691500e-4f)))));
+  // In two steps, as 2 to the 128th is no float
+  const i8 e = __builtin_convertvector(n, i8), half = e >> 1;
+  return p * (f8)((half + 127) << 23) * (f8)((e - half + 127) << 23);
+}
+// For numbers above 0
+TM_IN f8 vlog(f8 a) {
+  const i8 small = (i8)(a < 1.17549435e-38f);
+  a = pick(small, a * 0x1p25f, a);
+  const i8 bits = (i8)a - 0x3f3504f3, e = bits >> 23;
+  const f8 x = (f8)((bits & 0x7fffff) + 0x3f3504f3) - 1, z = x * x;
+  const f8 n = __builtin_convertvector(e - (small & 25), f8);
+  const f8 p = x * z * (3.3333331174e-1f + x * (-2.4999993993e-1f + x * (2.0000714765e-1f + x * (-1.6668057665e-1f + x * (1.4249322787e-1f + x * (-1.2420140846e-1f + x * (1.1676998740e-1f + x * (-1.1514610310e-1f + x * 7.0376836292e-2f))))))));
+  return x + (p - z * 0.5f) + n * 0.693147181f;
+}
+__attribute__((noinline)) static f8 odd_log(f8 a) { return lanes(a, [](float x) { return __builtin_logf(x); }); }
+__attribute__((noinline)) static f8 odd_pow(f8 a, f8 b) { return lanes(a, b, [](float x, float y) { return __builtin_powf(x, y); }); }
+TM_IN f8 vlogany(f8 a) { return __builtin_expect(any_of(a <= 0), 0) ? odd_log(a) : vlog(a); }
+TM_IN f8 vpow(f8 a, f8 b) { return __builtin_expect(any_of(a <= 0), 0) ? odd_pow(a, b) : vexp(b * vlog(a)); }
+
+#define TM_EACH(NAME, EXPR) \
+  template <class A, TM_WHEN(of<A>::any)> TM_IN typename sized<F, of<A>::N>::T NAME(const A &a_) { typename sized<F, of<A>::N>::T o; for (int i = 0; i < of<A>::N; i++) { const f8 a = at<F>(a_, i).v; put(o, i, F(EXPR)); } return o; }
+#define TM_EACH2(NAME, EXPR) \
+  template <class A, class C, TM_WHEN(of<A>::any && of<C>::any)> TM_IN typename sized<F, both<A, C>::N>::T NAME(const A &a_, const C &b_) { \
+    typename sized<F, both<A, C>::N>::T o; for (int i = 0; i < both<A, C>::N; i++) { const f8 a = at<F>(a_, i).v, b = at<F>(b_, i).v; put(o, i, F(EXPR)); } return o; }
+#define TM_EACH3(NAME, EXPR) \
+  template <class A, class C, class D, TM_WHEN(of<A>::any && of<C>::any && of<D>::any)> TM_IN typename sized<F, both<A, C, D>::N>::T NAME(const A &a_, const C &b_, const D &c_) { \
+    typename sized<F, both<A, C, D>::N>::T o; for (int i = 0; i < both<A, C, D>::N; i++) { const f8 a = at<F>(a_, i).v, b = at<F>(b_, i).v, c = at<F>(c_, i).v; put(o, i, F(EXPR)); } return o; }
+#define TM_SLOW(NAME, BUILTIN) TM_EACH(NAME, lanes(a, [](float x) { return BUILTIN(x); }))
+TM_EACH(sin, vsin(a)) TM_EACH(cos, vcos(a)) TM_EACH(exp, vexp(a)) TM_EACH(exp2, vexp(a * 0.693147181f)) TM_EACH(exp10, vexp(a * 2.302585093f))
+TM_EACH(log, vlogany(a)) TM_EACH(log2, vlogany(a) * 1.44269504f) TM_EACH(log10, vlogany(a) * 0.434294482f)
+TM_SLOW(tan, __builtin_tanf) TM_SLOW(asin, __builtin_asinf) TM_SLOW(acos, __builtin_acosf) TM_SLOW(atan, __builtin_atanf)
+TM_SLOW(sinh, __builtin_sinhf) TM_SLOW(cosh, __builtin_coshf) TM_SLOW(tanh, __builtin_tanhf)
+TM_EACH(sqrt, vsqrt(a)) TM_EACH(rsqrt, 1 / vsqrt(a)) TM_EACH(floor, vfloor(a)) TM_EACH(ceil, __builtin_elementwise_ceil(a)) TM_EACH(trunc, __builtin_elementwise_trunc(a))
+TM_EACH(rint, __builtin_elementwise_roundeven(a)) TM_EACH(round, __builtin_elementwise_trunc(a + pick((i8)(a < 0), (f8)-0.5f, (f8)0.5f)))
+TM_EACH(fabs, vabs(a)) TM_EACH(fract, vmin(a - vfloor(a), 0x1.fffffep-1f)) TM_EACH(saturate, vmin(vmax(a, 0), 1))
+TM_EACH(sign, pick((i8)(a > 0), (f8)1.f, pick((i8)(a < 0), (f8)-1.f, (f8)0.f)))
+TM_EACH(degrees, a * (180 / M_PI_F)) TM_EACH(radians, a * (M_PI_F / 180))
+TM_EACH2(pow, vpow(a, b)) TM_EACH2(powr, vpow(a, b)) TM_EACH2(fmin, vmin(a, b)) TM_EACH2(fmax, vmax(a, b)) TM_EACH2(step, pick((i8)(b < a), (f8)0.f, (f8)1.f))
+TM_EACH2(atan2, lanes(a, b, [](float x, float y) { return __builtin_atan2f(x, y); })) TM_EACH2(fmod, lanes(a, b, [](float x, float y) { return __builtin_fmodf(x, y); }))
+TM_EACH2(copysign, (f8)(((i8)a & 0x7fffffff) | ((i8)b & (int)0x80000000)))
+TM_EACH3(mix, a + (b - a) * c) TM_EACH3(fma, a * b + c)
+TM_IN f8 vsmooth(f8 t) { t = vmin(vmax(t, 0), 1); return t * t * (3 - 2 * t); }
+TM_EACH3(smoothstep, vsmooth((c - a) / (b - a)))
+template <class A, class C, TM_WHEN(of<A>::any && of<C>::wide)> TM_IN auto sincos(const A &a, C &c) { c = cos(a); return sin(a); }
+template <class A, class C, TM_WHEN(of<A>::any && of<C>::wide)> TM_IN auto modf(const A &a, C &w) { w = trunc(a); return a - w; }
+#define TM_LESS(NAME, OP) \
+  template <class A, class C, TM_WHEN(of<A>::any && of<C>::any)> TM_IN typename both<A, C>::T NAME(const A &a, const C &b) { \
+    typedef typename both<A, C>::E E; typename both<A, C>::T o; for (int i = 0; i < both<A, C>::N; i++) { const E x = at<E>(a, i), y = at<E>(b, i); put(o, i, pick(B((i8)(x.v OP y.v)), x, y)); } return o; }
+TM_LESS(min, <) TM_LESS(max, >)
+template <class A, class C, class D, TM_WHEN(of<A>::any && of<C>::any && of<D>::any)> TM_IN auto clamp(const A &a, const C &b, const D &c) { return min(max(a, b), c); }
+template <class A, class C, class D, TM_WHEN(of<A>::any && of<C>::any && of<D>::any)> TM_IN auto min3(const A &a, const C &b, const D &c) { return min(min(a, b), c); }
+template <class A, class C, class D, TM_WHEN(of<A>::any && of<C>::any && of<D>::any)> TM_IN auto max3(const A &a, const C &b, const D &c) { return max(max(a, b), c); }
+template <class A, TM_WHEN(of<A>::any)> TM_IN auto abs(const A &a) { if constexpr (of<A>::rank == 3) return fabs(a); else return max(a, 0 - typename both<A>::T(a)); }
+
+// Geometry
+template <class A, class C, TM_WHEN(of<A>::wide && of<C>::wide)> TM_IN F dot(const A &a, const C &b) { F s = at<F>(a, 0) * at<F>(b, 0); for (int i = 1; i < of<A>::N; i++) s += at<F>(a, i) * at<F>(b, i); return s; }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN F length_squared(const A &a) { return dot(a, a); }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN F length(const A &a) { return sqrt(dot(a, a)); }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN F fast_length(const A &a) { return length(a); }
+template <class A, class C, TM_WHEN(of<A>::any && of<C>::any && (of<A>::wide || of<C>::wide))> TM_IN F distance(const A &a, const C &b) { return length(a - b); }
+template <class A, class C, TM_WHEN(of<A>::any && of<C>::any && (of<A>::wide || of<C>::wide))> TM_IN F distance_squared(const A &a, const C &b) { return length_squared(a - b); }
+template <class A, TM_WHEN(of<A>::wide)> TM_IN A normalize(const A &a) { return a * (1.f / length(a)); }
+template <int N> TM_IN V<F, N> reflect(const V<F, N> &i, const V<F, N> &n) { return i - 2 * dot(n, i) * n; }
+template <int N, class E> TM_IN V<F, N> refract(const V<F, N> &i, const V<F, N> &n, const E &eta_) {
+  const F eta(eta_), d = dot(n, i), k = 1 - eta * eta * (1 - d * d);
+  return select(eta * i - (eta * d + sqrt(max(k, 0))) * n, F(0), k < 0);
+}
+template <int N> TM_IN V<F, N> faceforward(const V<F, N> &n, const V<F, N> &i, const V<F, N> &r) { return select(-n, n, dot(r, i) < 0); }
+TM_IN V<F, 3> cross(const V<F, 3> &a, const V<F, 3> &b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+template <int N, int M> TM_IN Mat<M, N> transpose(const Mat<N, M> &m) { Mat<M, N> o; for (int c = 0; c < N; c++) for (int r = 0; r < M; r++) o.columns[r].v[c] = m.columns[c].v[r]; return o; }
+TM_IN F determinant(const Mat<2, 2> &m) { return m[0].x * m[1].y - m[1].x * m[0].y; }
+
+// Logic
+template <int N> TM_IN B any(const V<B, N> &a) { i8 m = a.v[0].v; for (int i = 1; i < N; i++) m |= a.v[i].v; return m; }
+template <int N> TM_IN B all(const V<B, N> &a) { i8 m = a.v[0].v; for (int i = 1; i < N; i++) m &= a.v[i].v; return m; }
+TM_IN B any(const B &a) { return a; }
+TM_IN B all(const B &a) { return a; }
+template <class A, class C, class M, TM_WHEN(of<A>::any && of<C>::any && of<M>::any && of<M>::rank == 0)> TM_IN typename both<A, C>::T select(const A &a, const C &b, const M &m) {
+  typedef typename both<A, C>::E E; typename both<A, C>::T o; for (int i = 0; i < both<A, C>::N; i++) put(o, i, pick(at<B>(m, i), at<E>(b, i), at<E>(a, i))); return o; }
+template <class T, class A, TM_WHEN(of<A>::wide)> TM_IN T as_type(const A &a) { static_assert(of<T>::N == of<A>::N); typedef typename of<T>::E E; T o; for (int i = 0; i < of<A>::N; i++) put(o, i, E((decltype(E::v))at<typename of<A>::E>(a, i).v)); return o; }
+
+// Textures: one pixel after the other
+using metal::sampler; using metal::coord; using metal::filter; using metal::min_filter; using metal::mag_filter; using metal::mip_filter; using metal::address; using metal::s_address;
+using metal::t_address; using metal::border_color; using metal::access;
+typedef V<F, 4> F4;
+template <class G> TM_IN F4 each_pixel(G g) { alignas(64) float t[4][L]; for (int i = 0; i < L; i++) { const float4 c = g(i); for (int k = 0; k < 4; k++) t[k][i] = c[k]; } F4 o; for (int k = 0; k < 4; k++) memcpy(&o.v[k], t[k], sizeof t[k]); return o; }
+template <class T, access A = access::sample> struct texture2d;
+template <access A> struct texture2d<F, A> {
+  const TMTexture *t;
+  TM_IN texture2d(const TMTexture *t) : t(t) {}
+  TM_IN F4 sample(const sampler &s, const V<F, 2> &p) const { return each_pixel([&](int i) { return metal::tm_sample(t, s.v, float2{p.x.v[i], p.y.v[i]}, 0); }); }
+  TM_IN F4 read(const V<U, 2> &p) const { const metal::texture2d<float> m{t}; return each_pixel([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}); }); }
+  TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
+  TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
+};
+struct Layer {
+  SwiftUI::Layer l;
+  TM_IN F4 sample(const V<F, 2> &p) const { return each_pixel([&](int i) { return l.sample(float2{p.x.v[i], p.y.v[i]}); }); }
+};
+// Numbers in memory, given to the shader
+template <class T> struct Array {
+  typedef typename of<T>::E E;
+  static constexpr int N = of<T>::N, step = N == 3 ? 4 : N;
+  const int *p;  // floats or ints
+  TM_IN T operator[](const I &i) const { T o; for (int k = 0; k < N; k++) { i8 t; for (int j = 0; j < L; j++) t[j] = p[(long)i.v[j] * step + k]; put(o, k, E((decltype(E::v))t)); } return o; }
+  TM_IN T operator[](int i) const { T o; for (int k = 0; k < N; k++) put(o, k, E((decltype(E::v))(i8)p[(long)i * step + k])); return o; }
+  TM_IN T operator[](const U &i) const { return (*this)[I(i)]; }
+  TM_IN T operator[](unsigned i) const { return (*this)[(int)i]; }
+};
+namespace fast { using namespace wide; }
+namespace precise { using namespace wide; }
+
+// What metalc's wrappers use
+template <class T> TM_IN T value(const TMValue &v) {
+  typedef typename of<T>::E E;
+  T o; for (int k = 0; k < of<T>::N; k++) put(o, k, E((decltype(E::v))(i8)((const int *)v.data)[k])); return o;
+}
+TM_IN F4 colors(const float *c) {
+  typedef float P __attribute__((ext_vector_type(L * 4)));
+  P p;
+  memcpy(&p, c, sizeof p);
+  F4 o;
+#define TM_COLOR(k) __builtin_shufflevector(p, p, k, k + 4, k + 8, k + 12, k + 16, k + 20, k + 24, k + 28)
+  o.v[0] = F(TM_COLOR(0)), o.v[1] = F(TM_COLOR(1)), o.v[2] = F(TM_COLOR(2)), o.v[3] = F(TM_COLOR(3));
+  return o;
+}
+template <class T> TM_IN void store(float *out, const T &c) {
+  const f8 x = at<F>(c, 0).v, y = at<F>(c, 1).v, z = of<T>::N > 2 ? at<F>(c, of<T>::N > 2 ? 2 : 0).v : (f8)0.f, w = of<T>::N > 3 ? at<F>(c, of<T>::N > 3 ? 3 : 0).v : (f8)1.f;
+  for (int i = 0; i < L; i += 8) {
+    typedef float P __attribute__((ext_vector_type(8)));
+    P a, b, d, e;
+    memcpy(&a, (const char *)&x + i * 4, 32), memcpy(&b, (const char *)&y + i * 4, 32), memcpy(&d, (const char *)&z + i * 4, 32), memcpy(&e, (const char *)&w + i * 4, 32);
+    const P lo = __builtin_shufflevector(a, b, 0, 8, 1, 9, 2, 10, 3, 11), lo2 = __builtin_shufflevector(d, e, 0, 8, 1, 9, 2, 10, 3, 11);
+    const P hi = __builtin_shufflevector(a, b, 4, 12, 5, 13, 6, 14, 7, 15), hi2 = __builtin_shufflevector(d, e, 4, 12, 5, 13, 6, 14, 7, 15);
+    const P r[4] = {__builtin_shufflevector(lo, lo2, 0, 1, 8, 9, 2, 3, 10, 11), __builtin_shufflevector(lo, lo2, 4, 5, 12, 13, 6, 7, 14, 15),
+                    __builtin_shufflevector(hi, hi2, 0, 1, 8, 9, 2, 3, 10, 11), __builtin_shufflevector(hi, hi2, 4, 5, 12, 13, 6, 7, 14, 15)};
+    memcpy(out + i * 4, r, sizeof r);
+  }
+}
+}  // namespace wide

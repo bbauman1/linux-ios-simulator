@@ -1485,6 +1485,16 @@ static void shaders() {
     CHECK(is(p.at(20, 10), 0, 255, 0));
     sr_release(s);
 
+    // Pixels are drawn eight at a time. That doesn't show where they part ways, nor at the end of a row.
+    s = make("parting", {});
+    for (double width : {40., 37., 5.}) {
+        p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {width, 20}}, {0, 0}); sr_context_end_layer(c); });
+        bool right = true;
+        for (int x = 0; x < 40; x++) right = right && (x < width ? is(p.at(x, 10), 0, x > 20 && x != 30 ? 255 : x % 5 * 51, x < 7 ? 255 : 0, 255) : is(p.at(x, 10), 0, 0, 0, 0));
+        CHECK(right);
+    }
+    sr_release(s);
+
     // Derivatives count pixels, not points. Missing arguments are zero.
     s = make("steep", {});
     p = draw(2, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{0, 0}, {40, 20}}); sr_context_end_layer(c); });
