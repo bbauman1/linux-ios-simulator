@@ -57,6 +57,7 @@ public final class Planner {
     private var closures: [Key: [Key]] = [:]
     private var plan: BuildPlan
     private var claimedOutputs: Set<String> = []
+    private var headerImportsFound: [String: [String]] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
@@ -637,6 +638,12 @@ public final class Planner {
                     .contains(where: { readText($0)?.contains(#/[#@]import\s+(<UIKit/|UIKit;)/#) == true }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
+                if !toolchain.objcInterop {
+                    // The same goes for the code that uses the framework: importing it also imports Apple's frameworks that its header names.
+                    let used = graph.allTargets.filter { other in other === target || !headerImports(other).isEmpty && texts.contains { ImportReport.imports(other.moduleName, $0) } }
+                    let brought = Set(used.flatMap { other in headerImports(other).filter { other !== target || $0 != "UIKit" } }).subtracting([target.moduleName])
+                    arguments += brought.sorted().flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                }
                 // UIKit and SwiftUI bring Metal along on Apple, through QuartzCore. Only code that uses it has to load it here.
                 if texts.contains(where: { $0.contains("MTL") || $0.contains("CAMetal") }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
                     let needsLayer = texts.contains { $0.contains("CAMetal") }
@@ -722,6 +729,21 @@ public final class Planner {
             }
             return imports?.split(separator: " ").map(String.init).contains { !$0.hasPrefix("_") && !independent.contains($0) && !provided.contains($0) } ?? false
         }
+    }
+
+    /// Apple's frameworks that the public headers of a framework or pod import, as far as they exist here
+    private func headerImports(_ target: BuildTarget) -> [String] {
+        if let known = headerImportsFound[target.id] { return known }
+        var found: Set<String> = []
+        if target.kind.isFramework || target.podModuleMap != nil {
+            for path in [target.podModuleMap?.umbrella].compactMap({ $0 }) + target.headers.filter({ $0.visibility == .public }).map(\.path) {
+                guard let text = readText(path) else { continue }
+                for line in text.split(separator: "\n") where line.contains("import") || line.contains("include") { if let name = ImportReport.clangImport(line) { found.insert(name) } }
+            }
+            found = found.filter { name in !["Foundation", "CoreFoundation"].contains(name) && simulatorModules.contains { $0.contains("/\(name).swiftmodule") } }
+        }
+        headerImportsFound[target.id] = found.sorted()
+        return found.sorted()
     }
 
     private func conditions(_ settings: SettingsScope) -> [String] {
