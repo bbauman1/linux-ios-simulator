@@ -196,7 +196,7 @@ final class PackageLoader {
         if let pins, let data = FileManager.default.contents(atPath: pins) {
             // SwiftPM rewrites its own copy, so the comparison is with the last one taken.
             pinsChanged = try Files.writeIfChanged(data, to: directory.appending(path: "Xcode.resolved"))
-            if pinsChanged { try Files.writeIfChanged(data, to: directory.appending(path: "Package.resolved")) }
+            if pinsChanged { try Files.writeIfChanged(mirrors?.adapt(data) ?? data, to: directory.appending(path: "Package.resolved")) }
         }
         return try resolve(package: directory, scratch: directory.appending(path: ".build"), changed: changed || pinsChanged)
     }
@@ -210,8 +210,17 @@ final class PackageLoader {
         if changed || manifestChanged || options.updatePackages { try? FileManager.default.removeItem(atPath: incomplete) }
         if Files.exists(incomplete) { return checkouts(in: scratch) }
         if changed || manifestChanged || !Files.exists(state) || options.updatePackages {
-            let result = try runProcess(try swiftPackage + ["--package-path", package,
-                                         "--scratch-path", scratch, "resolve"])
+            var result: ProcessResult
+            // Revisions of our copies must not end up in a package of the user's.
+            let own = package.appending(path: "Package.resolved"), before = FileManager.default.contents(atPath: own)
+            defer {
+                if package != options.locations.packages, mirrors?.arguments.isEmpty == false, FileManager.default.contents(atPath: own) != before {
+                    if let before { try? before.write(to: URL(fileURLWithPath: own)) } else { try? FileManager.default.removeItem(atPath: own) }
+                }
+            }
+            repeat {
+                result = try runProcess(try swiftPackage + (mirrors?.arguments ?? []) + ["--package-path", package, "--scratch-path", scratch, "resolve"])
+            } while try result.status != 0 && useMirrors(for: result.errors, package: package, scratch: scratch)
             guard result.status == 0 else {
                 // Binary downloads come last and cannot run on Linux anyway, so carry on when they fail.
                 let failures = result.errors.split(separator: "\n").filter { $0.contains("error:") && !$0.hasSuffix("fatalError") }
@@ -240,6 +249,20 @@ final class PackageLoader {
             guard let subpath = entry["subpath"] as? String else { return nil }
             return (identity, scratch.appending(path: "checkouts/" + subpath))
         }
+    }
+
+    private var mirrors: PackageMirrors? {
+        (try? installedTools()).flatMap { $0 }.map { PackageMirrors(folder: options.locations.packages.appending(path: "older-tools/mirrors"), installed: $0) }
+    }
+    private func useMirrors(for errors: String, package: String, scratch: String) throws -> Bool {
+        guard let mirrors else { return false }
+        let refused = try mirrors.add(PackageMirrors.suspects(in: errors), scratch: scratch)
+        guard !refused.isEmpty else { return false }
+        graph.diagnostics.warn("\(refused.joined(separator: ", ")) asks for newer Swift tools; reading it with \(mirrors.installed.major).\(mirrors.installed.minor)")
+        // Only a file of our own is changed.
+        let pins = package.appending(path: "Package.resolved")
+        if package == options.locations.packages, let data = FileManager.default.contents(atPath: pins) { try Files.writeIfChanged(mirrors.adapt(data), to: pins) }
+        return true
     }
 
     /// The packages that were fetched before SwiftPM gave up.

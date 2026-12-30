@@ -151,6 +151,9 @@ toolchain that `objcToolchain` names instead, and says which file made it do so.
 file; it runs before each such build and should be quick when there is nothing to do. `./tapsim setup` points both at
 `scripts/get-objc-compiler.sh`. `--keep-toolchain` stays with the first toolchain, for apps that can do without that code.
 
+Packages that ask for newer Swift tools than the installed ones are read as if they asked for the installed ones. Those from the internet
+get a copy of their repository for that, in the build folder.
+
 A folder with a `project.yml` and no Xcode project is for XcodeGen. `xcodeGen` is a command that prints where that program is, and builds
 it the first time (`scripts/get-xcodegen.sh`). simbuild then runs `xcodegen generate` in the folder, as its developer would.
 
