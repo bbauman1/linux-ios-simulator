@@ -1,3 +1,4 @@
+import FoundationAdditions
 import SwiftUI
 import UIKit
 
@@ -64,6 +65,14 @@ extension Ace {
 #if canImport(AppKit) && !targetEnvironment(macCatalyst)
 extension Ace { override func touchesEnded(with event: NSEvent) {} }
 #endif
+// Formatters that read text their own way
+class Cents: NumberFormatter {
+    override func getObjectValue(_ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String, range rangep: UnsafeMutablePointer<NSRange>?) throws { obj?.pointee = NSNumber(value: (Double(string) ?? 0) / 100) }
+}
+class Yes: Formatter {
+    override func string(for obj: Any?) -> String? { obj as? Bool == true ? "yes" : "no" }
+    override func getObjectValue(_ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String, errorDescription error: AutoreleasingUnsafeMutablePointer<NSString?>?) -> Bool { obj?.pointee = NSNumber(value: string == "yes"); return !string.isEmpty }
+}
 // Prepared for a container, as chart libraries do
 class Slice: UIAccessibilityElement {
     weak var chart: UIView?
@@ -122,6 +131,8 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check(ProcessInfo().processName.isEmpty, false)
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
         check(Card().isEqual(Ace()), true); check(Ace().isEqual(Card()), false)
+        check((Cents() as Formatter as? any FoundationAdditions._TextReading)?._read("250") as? Double ?? 0, 2.5)
+        check((Yes() as Formatter as? any FoundationAdditions._TextReading)?._read("yes") as? Bool ?? false, true); check(Yes()._read("") == nil, true)
         let card = Card(); check(Slice(accessibilityContainer: card).chart === card, true)
         let still = CALayer(); still.actions = ["position": NSNull()]; check(still.actions?["position"] is NSNull, true)
         check(CATransform3DIsIdentity(CATransform3D(m11: 1, m12: 0, m13: 0, m14: 0, m21: 0, m22: 1, m23: 0, m24: 0, m31: 0, m32: 0, m33: 1, m34: 0, m41: 0, m42: 0, m43: 0, m44: 1)), true)

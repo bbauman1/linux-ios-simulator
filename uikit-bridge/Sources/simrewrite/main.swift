@@ -248,6 +248,17 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         rename(n.name, n.modifiers, n)
+        // A formatter that reads text. Its class says so with a protocol, because there is nothing to override.
+        if n.name.text == "getObjectValue", isOverride(n.modifiers), n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true {
+            let throwing = labels(n.signature.parameterClause) == ["_", "for", "range"]
+            if throwing || labels(n.signature.parameterClause) == ["_", "for", "errorDescription"] {
+                for m in n.modifiers where m.name.text == "override" { blank(m) }
+                let call = throwing ? "(try? getObjectValue(.init(&o), for: text, range: nil)) != nil" : "getObjectValue(.init(&o), for: text, errorDescription: nil)"
+                if !defaults.contains("extension \(path.joined(separator: ".")): FoundationAdditions._TextReading") {
+                    defaults += "import FoundationAdditions\nextension \(path.joined(separator: ".")): FoundationAdditions._TextReading { public func _read(_ text: String) -> Any? { var o: AnyObject?; return \(call) ? o : nil } }\n"
+                }
+            }
+        }
         // Foundation for Linux compares numbers itself, so an app's own `<` for NSNumber (SwiftyJSON has one) is ambiguous. Foundation's stays.
         if n.name.text == "<", n.signature.parameterClause.parameters.map({ $0.type.trimmedDescription }) == ["NSNumber", "NSNumber"], n.parent?.parent?.parent?.is(SourceFileSyntax.self) == true {
             edits.append((range(n.name), "_simIsLess"))

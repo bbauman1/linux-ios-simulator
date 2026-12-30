@@ -36,3 +36,7 @@ extension CGFloat {
   // Foundation for Linux has only a static one, which hides the free function in an app's extension of CGFloat.
   public func abs(_ x: CGFloat) -> CGFloat { Swift.abs(x) }
 }
+
+/// A formatter of the app that reads text its own way. Foundation for Linux has no getObjectValue(_:for:…) to override, so
+/// simrewrite turns that override into this.
+public protocol _TextReading: Formatter { func _read(_ text: String) -> Any? }
