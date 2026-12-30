@@ -70,6 +70,10 @@ import SimSound
     let room = offline(), space = AVAudioEnvironmentNode(), bird = AVAudioPlayerNode(); room.attach(space); room.attach(bird); room.connect(bird, to: space, format: low.format); room.connect(space, to: room.mainMixerNode, format: nil); try room.start(); bird.position = AVAudioMake3DPoint(4, 0, 0); bird.scheduleBuffer(low); bird.play()
     heard = render(room, 0.2); check(heard.tone(500, right: true) > 0.1 && heard.tone(500) < 0.01, "to the right"); bird.position = AVAudioMake3DPoint(0, 0, -1); heard = render(room, 0.1); near(heard.tone(500), 0.5, 0.05, "in front")
 
+    // A sound that waits already when its player is connected
+    let early = offline(), waiting = AVAudioPlayerNode(); early.attach(waiting); waiting.scheduleBuffer(tone(500, 0.1, 24000)); early.connect(waiting, to: early.mainMixerNode, format: nil); try early.start(); waiting.play()
+    heard = render(early, 0.3); near(heard.seconds, 0.1, 0.011, "not faster"); near(heard.tone(500, from: 0.02, to: 0.09), 0.5, 0.02, "nor higher")
+
     // One player in two mixers, connected before anybody knows the format
     for _ in 0..<8 {
       let fan = offline(), source = AVAudioPlayerNode(), mixers = [AVAudioMixerNode(), AVAudioMixerNode()], slow = tone(500, 0.1, 44100); for node in [source] + mixers { fan.attach(node) }
@@ -89,6 +93,13 @@ import SimSound
     try await Task.sleep(for: .milliseconds(600)); live.mainMixerNode.removeTap(onBus: 0); live.stop(); try await Task.sleep(for: .milliseconds(100)); same(lock.withLock { ends }, 1, "over")
     let heard = ear.heard(begin, Ear.now); near(heard.seconds, 0.5, 0.03, "heard"); near(heard.tone(700, from: 0.1, to: 0.45), 0.5, 0.02, "loud and at the right pitch"); check(tapped.contains { $0 > 0.49 }, "tap"); check(times.count >= 5 && zip(times, times.dropFirst()).allSatisfy { $1 - $0 == 4800 }, "in order, a tenth of a second each")
     let quiet = Ear.now; try await Task.sleep(for: .milliseconds(200)); same(ear.heard(quiet, Ear.now).seconds, 0, "quiet once stopped")
+    // What is called for sound may ask about the engine while that stops
+    let asked = AVAudioEngine(), asking = DispatchSemaphore(value: 0), stopped = DispatchSemaphore(value: 0), once = NSLock(); nonisolated(unsafe) var calls = 0
+    let source = AVAudioSourceNode { [unowned asked] _, _, _, _ in if once.withLock({ calls += 1; return calls }) == 1 { asking.signal(); usleep(100000) }; _ = asked.isRunning; return 0 }
+    asked.attach(source); asked.connect(source, to: asked.mainMixerNode, format: nil); try asked.start(); check(asking.wait(timeout: .now() + 5) == .success, "asked for sound")
+    DispatchQueue.global().async { asked.stop(); stopped.signal() }
+    check(stopped.wait(timeout: .now() + 5) == .success, "stops"); check(!asked.isRunning, "and says so")
+
     // A player that is closed while the app is being told of its end waits, because what is told may go after that
     let short = Ear.file("short.wav", 600, 0.05), told = UnsafeMutablePointer<Int32>.allocate(capacity: 1); told.pointee = 0; let player = simsound_player_open(short.path)
     let began = DispatchSemaphore(value: 0); Self.began = began

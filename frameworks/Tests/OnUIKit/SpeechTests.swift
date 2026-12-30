@@ -2,6 +2,11 @@ import AVFAudio
 import Speech
 
 final class Heard: @unchecked Sendable { let lock = NSLock(); var texts: [String] = [], frames = 0, ends = 0, code = 0; func change(_ body: (Heard) -> Void) { lock.withLock { body(self) } } }
+final class Talk: NSObject, AVSpeechSynthesizerDelegate {
+  let said = Heard()
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) { said.change { $0.texts.append("start " + utterance.speechString) } }
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { said.change { $0.texts.append("end " + utterance.speechString) } }
+}
 @main struct SpeechTests {
   static func until(_ test: () -> Bool) async { for _ in 0..<200 where !test() { try? await Task.sleep(for: .milliseconds(25)) } }
   static func main() async throws {
@@ -40,6 +45,12 @@ final class Heard: @unchecked Sendable { let lock = NSLock(); var texts: [String
     let spoken = Heard(), words = AVSpeechUtterance(string: "one two three")
     AVSpeechSynthesizer().write(words) { buffer in let count = Int((buffer as! AVAudioPCMBuffer).frameLength); spoken.change { $0.frames += count; if count == 0 { $0.ends += 1 } } }
     await until { spoken.lock.withLock { spoken.ends } > 0 }; check(spoken.ends == 1 && spoken.frames > 2205, "speech as sound, was \(spoken.frames)")
+
+    // Paused between two sentences
+    let speaker = AVSpeechSynthesizer(), talk = Talk(), first = AVSpeechUtterance(string: "one"), second = AVSpeechUtterance(string: "two"); speaker.delegate = talk; first.postUtteranceDelay = 0.5
+    await MainActor.run { speaker.speak(first); speaker.speak(second) }; await until { talk.said.lock.withLock { talk.said.texts.last } == "end one" }
+    await MainActor.run { check(speaker.pauseSpeaking(at: .immediate), "pauses"); check(speaker.continueSpeaking(), "goes on") }; await until { talk.said.lock.withLock { talk.said.texts.last } == "end two" }
+    same(talk.said.lock.withLock { talk.said.texts }, ["start one", "end one", "start two", "end two"], "both are said")
 
     unsetenv("SIM_SPEECH"); check(!SFSpeechRecognizer()!.isAvailable && !SpeechTranscriber.isAvailable, "nothing to hear")
     let deaf = SFSpeechRecognizer()!; deaf.queue = OperationQueue(); _ = deaf.recognitionTask(with: SFSpeechAudioBufferRecognitionRequest()) { _, error in heard.change { $0.code = (error as NSError?)?.code ?? 0 } }; await until { heard.lock.withLock { heard.code } != 0 }; same(heard.code, 201, "says so")

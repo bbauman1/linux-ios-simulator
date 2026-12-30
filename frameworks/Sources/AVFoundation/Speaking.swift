@@ -75,7 +75,7 @@ open class AVSpeechSynthesizer: NSObject, @unchecked Sendable {
   private func word(_ mine: Int) {
     guard run == mine, !isPaused, let u = queue.first else { return }
     guard !words.isEmpty else {
-      quiet(); queue.removeFirst(); if queue.isEmpty { isSpeaking = false }
+      quiet(); started = false; queue.removeFirst(); if queue.isEmpty { isSpeaking = false }
       delegate?.speechSynthesizer(self, didFinish: u); if run == mine, isSpeaking { DispatchQueue.main.asyncAfter(deadline: .now() + max(0, u.postUtteranceDelay)) { if self.run == mine { self.begin() } } }; return
     }
     let next = words.removeFirst(); delegate?.speechSynthesizer(self, willSpeakRangeOfSpeechString: next.range, utterance: u)

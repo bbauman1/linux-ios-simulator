@@ -283,6 +283,8 @@ open class AVAudioPlayerNode: AVAudioNode, AVAudioMixing, @unchecked Sendable {
   public override init() {}
   open override var numberOfInputs: Int { 0 }
   open var isPlaying: Bool { lock.withLock { playing } }
+  /// The format of what is played next.
+  var first: AVAudioFormat? { lock.withLock { pieces.first?.format } }
   override var level: (volume: Float, pan: Float) { get { (volume, pan) } set {} }
 
   open func scheduleBuffer(_ buffer: AVAudioPCMBuffer, at when: AVAudioTime? = nil, options: AVAudioPlayerNodeBufferOptions = [], completionHandler: AVAudioNodeCompletionHandler? = nil) { add(buffer, when, options) { completionHandler?() } }
@@ -394,8 +396,9 @@ final class Core: @unchecked Sendable {
     let new = format ?? (node.passes ? link(node, 0)?.format : nil) ?? (node.formats[bus] ?? node.outputFormat(forBus: bus)); node.set(new, bus)
     let own = node.outputFormat(forBus: bus)
     lock.withLock { for (to, at) in points { graph.inputs[ObjectIdentifier(to), default: [:]][at] = Link(node, bus, own, asked: format != nil) } }
+    if format == nil, let first = (node as? AVAudioPlayerNode)?.first { learn(node, first) }
   }
-  /// A player that was connected without a format takes that of its first sound.
+  /// A player that was connected without a format takes that of its first sound, whichever comes first.
   func learn(_ node: AVAudioNode, _ format: AVAudioFormat) {
     lock.withLock {
       let open = graph.inputs.flatMap { to, links in links.filter { $0.value.from === node && !$0.value.asked }.map { (to, $0.key) } }
@@ -412,7 +415,7 @@ final class Core: @unchecked Sendable {
       for i in 0..<Int(frames) { samples![2 * i] = left[i]; samples![2 * i + 1] = right[i] }
     }, Unmanaged.passUnretained(self).toOpaque())
   }
-  func stop() { simsound_voice_stop(voice); voice = nil }
+  func voiceToStop() -> OpaquePointer? { defer { voice = nil }; return voice }
   func restart() { nodes.forEach { $0.begin() }; rounds = 0; began = 0 }
   private let last = Block()
   func round(_ frames: Int, _ format: AVAudioFormat, _ host: UInt64) -> Block {
@@ -436,7 +439,7 @@ open class AVAudioEngine: NSObject, @unchecked Sendable {
   open var mainMixerNode: AVAudioMixerNode { core.mixer }
   open var attachedNodes: Set<AVAudioNode> { Set(core.nodes) }
   public override init() { super.init(); for node in core.nodes { node.engine = self } }
-  deinit { core.stop() }
+  deinit { simsound_voice_stop(core.voiceToStop()) }
   open func attach(_ node: AVAudioNode) { node.engine = self; core.attach(node) }
   open func detach(_ node: AVAudioNode) { core.detach(node); node.engine = nil }
   /// The next free input of a mixer, or else the first.
@@ -460,7 +463,8 @@ open class AVAudioEngine: NSObject, @unchecked Sendable {
   open func start() throws { lock.withLock { guard !running else { return }; running = true; if !isInManualRenderingMode { core.start() } } }
   open func pause() { stop() }
   open func reset() { for node in core.nodes { node.reset() } }
-  open func stop() { lock.withLock { running = false; core.stop() } }
+  /// Waits for a round that is under way, but without the lock: what is called there may ask whether the engine runs.
+  open func stop() { let voice = lock.withLock { running = false; return core.voiceToStop() }; simsound_voice_stop(voice) }
 
   // Rendering by hand
   open private(set) var isInManualRenderingMode = false, manualRenderingMode = AVAudioEngineManualRenderingMode.offline
