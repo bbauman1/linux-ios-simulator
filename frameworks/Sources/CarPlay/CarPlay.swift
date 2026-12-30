@@ -57,6 +57,15 @@ open class CPInterfaceController: NSObject, @unchecked Sendable {
   open func presentTemplate(_ a: CPTemplate, animated: Bool) {  }
   open func pushTemplate(_ a: CPTemplate, animated: Bool) {  }
   open func setRootTemplate(_ a: CPTemplate, animated: Bool) {  }
+  @discardableResult open func setRootTemplate(_ a: CPTemplate, animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in setRootTemplate(a, animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func pushTemplate(_ a: CPTemplate, animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in pushTemplate(a, animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func popTemplate(animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in popTemplate(animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func popToRootTemplate(animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in popToRootTemplate(animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func pop(to: CPTemplate, animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in pop(to: to, animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func presentTemplate(_ a: CPTemplate, animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in presentTemplate(a, animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func dismissTemplate(animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in dismissTemplate(animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func showOverlayTemplate(_ a: CPTemplate, animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in showOverlayTemplate(a, animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func hideOverlayTemplate(animated: Bool) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in hideOverlayTemplate(animated: animated, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 public protocol CPInterfaceControllerDelegate: NSObjectProtocol {
   func templateWillAppear(_ a: CPTemplate, animated: Bool)
@@ -178,6 +187,11 @@ open class CPMapTemplate: CPTemplate, @unchecked Sendable {
   open func popPanel(completion: ((Bool, (any Error)?) -> Void)? = nil) { completion?(false, _unavailable()) }
   open func showPanningInterface(animated: Bool) {  }
   open func dismissPanningInterface(animated: Bool) {  }
+  @discardableResult open func dismissNavigationAlert(animated: Bool) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in dismissNavigationAlert(animated: animated, completion: { x in done.resume(returning: x) }) } }
+  @discardableResult open func showPanel(_ a: CPMapPanel) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in showPanel(a, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func hidePanel() async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in hidePanel(completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func pushPanel(_ a: CPMapPanel) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in pushPanel(a, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  @discardableResult open func popPanel() async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in popPanel(completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 public protocol CPMapTemplateDelegate: NSObjectProtocol {
   func mapTemplate(_ a: CPMapTemplate, displayStyleFor: CPManeuver) -> CPManeuverDisplayStyle

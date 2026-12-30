@@ -169,6 +169,9 @@ open class ShieldActionDelegate: NSObject, @unchecked Sendable {
   open func handle(action: ShieldAction, for b: ApplicationToken, completionHandler: @escaping (ShieldActionResponse) -> Void) { completionHandler(.none) }
   open func handle(action: ShieldAction, for b: ActivityCategoryToken, completionHandler: @escaping (ShieldActionResponse) -> Void) { completionHandler(.none) }
   open func handle(action: ShieldAction, for b: WebDomainToken, completionHandler: @escaping (ShieldActionResponse) -> Void) { completionHandler(.none) }
+  open func handle(action: ShieldAction, for b: ApplicationToken) async -> ShieldActionResponse { await withCheckedContinuation { (done: CheckedContinuation<ShieldActionResponse, Never>) in handle(action: action, for: b, completionHandler: { x in done.resume(returning: x) }) } }
+  open func handle(action: ShieldAction, for b: ActivityCategoryToken) async -> ShieldActionResponse { await withCheckedContinuation { (done: CheckedContinuation<ShieldActionResponse, Never>) in handle(action: action, for: b, completionHandler: { x in done.resume(returning: x) }) } }
+  open func handle(action: ShieldAction, for b: WebDomainToken) async -> ShieldActionResponse { await withCheckedContinuation { (done: CheckedContinuation<ShieldActionResponse, Never>) in handle(action: action, for: b, completionHandler: { x in done.resume(returning: x) }) } }
 }
 public enum ShieldActionResponse: Sendable {
   case close

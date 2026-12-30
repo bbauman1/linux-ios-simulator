@@ -104,7 +104,8 @@ for another compiler.
 | Symbols | Every SF Symbols effect and its options, as values | Playing them, which is up to SwiftUI and UIKit: read `configuration` |
 | ObjectiveC | Associated objects, names and parents of classes | Methods: looking one up finds nothing, so apps that swap methods leave them alone |
 | MachO | The list of loaded images | Everything about the Mach-O file format |
-| The 77 frameworks in `scripts/services.txt` that this table doesn't name | Their names, so that apps build. See [Frameworks for things that are not here](#frameworks-for-things-that-are-not-here) | What they do on a device |
+| `GameKit` | One player: signing in, scores, leaderboards, achievements, saved games, their screens, the access point and banners. `SIM_GAME_CENTER=<name>` signs that player in; without it, signing in fails | Matches, turns, challenges, voice, friends. Titles and pictures from App Store Connect: a leaderboard's title is the last part of its ID |
+| The 78 frameworks in `scripts/services.txt` that this table doesn't name | Their names, so that apps build. See [Frameworks for things that are not here](#frameworks-for-things-that-are-not-here) | What they do on a device |
 | SQLite3, zlib, libxml2 | The system's libraries under Apple's module names. libxml2 needs `libxml2-dev` when these are built | |
 
 ## Worth knowing

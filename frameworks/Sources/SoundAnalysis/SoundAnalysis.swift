@@ -17,6 +17,7 @@ open class SNAudioFileAnalyzer: NSObject, @unchecked Sendable {
   open func analyze() {  }
   open func analyze(completionHandler: @escaping (Bool) -> Void) { completionHandler(false) }
   open func cancelAnalysis() {  }
+  @discardableResult open func analyze() async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in analyze(completionHandler: { x in done.resume(returning: x) }) } }
 }
 public protocol SNRequest: NSObjectProtocol {
 }
