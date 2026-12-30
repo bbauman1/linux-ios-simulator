@@ -110,7 +110,7 @@
   {
    "pr": 431,
    "branch": "uikit/core",
-   "sha": "ce24f2860ee266b1e9b09f3a745fb94ebd6283b9",
+   "sha": "8b3a14bb1d0e236c05706a28994f874d7350b1d0",
    "title": "Members of common classes, subtitles, animated tab switches, and names that UIKit libraries use",
    "since": 1798652173.1322632
   },
