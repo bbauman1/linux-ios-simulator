@@ -62,7 +62,9 @@
    "sha": "9d96682799056c827089414b1448758508449c1a",
    "title": "Operations that say when they are ready, video and SwiftUI on the Objective-C compiler",
    "body": "Repairs for the compiler that knows Objective-C, found by building everything on the newest main with it. Stock Swift isn't affected.\n\n- An `Operation` subclass that tells its queue `willChangeValue(for: \\.isReady)` never started, because the key path's name is \"ready\" and queues watch \"isReady\". Combine's delays on an `OperationQueue` hung the same way. The states are now named by their getters. `interop_names.swift` tests ready and finished, by key path and by name.\n- AVFoundation didn't compile, and 24 modules with it: Core Graphics lacked `flush()` and `synchronize()`.\n- SwiftUI's host module is built with `SIM_OBJC_RUNTIME`, which its picture check needs.\n- `XATTR_CREATE` and `XATTR_REPLACE` were there twice.\n- A line in `CoreImageTests` took this compiler too long to type-check, so it's two lines now.\n\nTested with this compiler before the last merge of main: all framework modules build, 434 language checks and all 38 test apps pass, and the framework tests pass except Music, which needs a host that isn't reachable here.",
-   "since": 1798663564.4342484
+   "since": 1798663564.4342484,
+   "ok": "9d96682799056c827089414b1448758508449c1a",
+   "on": "0a6d0a4827d6b183cee00f94725f288e3b90c8c4"
   },
   {
    "pr": 1000011,
@@ -104,8 +106,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798664186.217493,
-  "beat": 1798664186.217493
+  "since": 1798664190.1061032,
+  "beat": 1798664190.1061032
  },
  "limit": 8,
  "runs": [
@@ -144,18 +146,6 @@
    ],
    "since": 1798663514.8587189,
    "beat": 1798664178.0842066
-  },
-  {
-   "by": "b693bccc",
-   "kind": "check",
-   "prs": [
-    1000010
-   ],
-   "shas": [
-    "9d96682799056c827089414b1448758508449c1a"
-   ],
-   "since": 1798663572.234618,
-   "beat": 1798664114.0170383
   },
   {
    "by": "75667fc3",
