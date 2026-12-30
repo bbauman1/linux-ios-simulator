@@ -24,7 +24,9 @@
    "sha": "28eed9fa37bdddf762421cce3ec608e7663646d2",
    "title": "Added test pages merge by themselves, and the first in line gets its own test",
    "body": "Two things that kept a finished change from landing, sometimes for hours:\n\n- Nearly every thread adds test pages at the end of a test app's `flow.json`, and git calls that a conflict, because the last line has no comma. Such additions are now merged by `scripts/merge-lists.py`, as tables and lists in documents are. The result has to be valid and hold exactly the scenes of both sides. Two different scenes that start the same way stay a conflict.\n- A change that clashed with another one in the groups under test wasn't tested until those had landed, and then it conflicted with main. The first in line now gets a test of its own.\n\nTried with the two branches that clashed today, and with new cases in `scripts/test-merge.py`.",
-   "since": 1798670983.7536163
+   "since": 1798670983.7536163,
+   "ok": "28eed9fa37bdddf762421cce3ec608e7663646d2",
+   "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495"
   },
   {
    "pr": 1000043,
@@ -129,8 +131,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798671757.5757504,
-  "beat": 1798671757.5757504
+  "since": 1798671761.8202431,
+  "beat": 1798671761.8202431
  },
  "limit": 8,
  "runs": [
@@ -145,18 +147,6 @@
    ],
    "since": 1798670298.1808152,
    "beat": 1798671735.6586046
-  },
-  {
-   "by": "46c59e11",
-   "kind": "check",
-   "prs": [
-    1000052
-   ],
-   "shas": [
-    "28eed9fa37bdddf762421cce3ec608e7663646d2"
-   ],
-   "since": 1798671005.2741494,
-   "beat": 1798671668.358091
   },
   {
    "by": "c933da49",
