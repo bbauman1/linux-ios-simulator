@@ -114,6 +114,7 @@ private func isRightToLeft() -> Bool {
             steps = [Flow.Step(shot: "initial")]
         }
         // A script that uses the keyboard on the screen has it from the start.
+        host.showsTypingBar = true
         host.showsKeyboard = hasKeyboard || steps.contains { $0.keys != nil }
         for step in steps { perform(step) }
         exit(failures == 0 ? 0 : 1)

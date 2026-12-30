@@ -7,11 +7,14 @@ struct CardSheet: View {
     @State private var distance: CGFloat = 0
     @State private var chosen: PresentationDetent?
     @Environment(\.self) private var environment
+    @Environment(\.editing) private var editing
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        GeometryReader { proxy in card(in: proxy.size) }.avoidsKeyboard().onAppear { setFull(false) }
+        // Above a keyboard it is in the middle of all that is left, the status bar included.
+        let covered = editing?.coveredHeight ?? 0
+        GeometryReader { proxy in card(in: proxy.size).offset(y: covered > 0 ? -min(editing!.host.safeAreaInsets.top / 2, max(0, (proxy.size.height - 640) / 2)) : 0) }.avoidsKeyboard().onAppear { setFull(false) }
     }
     /// Nil where the content says how large it is. Measured on an 11-inch iPad with iOS 18.0: a page has the shape of A4 paper.
     private func size(in window: CGSize) -> CGSize? {

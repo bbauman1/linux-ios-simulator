@@ -318,7 +318,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   CGSize all = _stage.bounds.size;
   CGFloat w = self.cardSize.width, tall = MAX(h, low), px = 1 / UIScreen.mainScreen.scale,
       y = floor((all.height - self.full) / 2 / px) * px + self.full - tall /* a lower one keeps its bottom edge */, kb = SIMKeyboardHeight();
-  if (kb > 0) y = MAX(MIN(y, all.height - kb - tall - 10), _stage.window.safeAreaInsets.top);
+  if (kb > 0) y = MAX(MIN(y, floor((all.height - kb - tall) / 2 / px) * px), _stage.window.safeAreaInsets.top);  // in the middle of what is left
   CGFloat r = self.sheet.preferredCornerRadius;
   if (r == UISheetPresentationControllerAutomaticDimension) r = Glass() ? 38 : 10;
   _card.frame = CGRectMake(floor((all.width - w) / 2 / px) * px, y + MAX(0, low - h), w, tall);

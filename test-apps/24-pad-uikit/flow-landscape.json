@@ -24,6 +24,8 @@
     {"args": ["-page", "margins"], "steps": [{"shot": "margins"}]},
     {"args": ["-page", "lists"], "steps": [{"shot": "lists"}]},
     {"args": ["-page", "lists-plain"], "steps": [{"shot": "lists-plain"}]},
-    {"args": ["-page", "bars"], "steps": [{"shot": "bars"}]}
+    {"args": ["-page", "bars"], "steps": [{"shot": "bars"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-bar"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-keyboard"}], "keyboard": true}
   ]
 }
