@@ -211,14 +211,16 @@ final class ScrollItem: UnaryItem {
             // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
             inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
         }
-        let hidden = env.hiddenEdgeEffects, isSoftUnderTitle = isUnderTitle && env.usesGlass && env.softEdgeEffects.contains(.top) && position.y > title!.stops.last!
+        let hidden = env.hiddenEdgeEffects, isUnderTabs = env.usesGlass && env.topTabsHeight > 0 && !env.hasTabsInSidebar
+        let isSoftUnderTitle = isUnderTitle && env.usesGlass && (isUnderTabs || env.softEdgeEffects.contains(.top)) && position.y > title!.stops.last!
         let top = axes.contains(.vertical) && !hidden.contains(.top) ? context.fadeTop ?? (isSoftUnderTitle ? title!.contentTop : nil) : nil, bottom = axes.contains(.vertical) && !hidden.contains(.bottom) ? context.fadeBottom : nil
         (inner.fadeTop, inner.fadeBottom, inner.fadePush, inner.fadeSafeTop) = (nil, nil, (0, 0), 0)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
         if top != nil || bottom != nil {
-            let soft = env.softEdgeEffects, ends = (top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y })
+            let soft = env.softEdgeEffects.union(isUnderTabs ? .top : []), safeTop = context.host.safeAreaInsets.top, ends = (top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y })
+            // On an iPad a page shows sharp beside the row of tabs, and fades only behind the status bar.
             // Under the title bar of a sheet the fade was measured to begin 39 points below the bar.
-            let above = soft.contains(.top) ? ends.top.flatMap { isSoftUnderTitle ? EdgeFade.Reach(length: $0 + 39) : EdgeFade.reach(under: $0, safeArea: context.fadeSafeTop, push: context.fadePush.top) } : nil
+            let above = soft.contains(.top) ? ends.top.flatMap { isUnderTabs ? EdgeFade.Reach(length: safeTop, scale: safeTop / (120 + safeTop)) : isSoftUnderTitle ? EdgeFade.Reach(length: $0 + 39) : EdgeFade.reach(under: $0, safeArea: context.fadeSafeTop, push: context.fadePush.top) } : nil
             let below = soft.contains(.bottom) ? ends.bottom.flatMap { EdgeFade.reach(under: area.height - $0, safeArea: 0, push: context.fadePush.bottom) } : nil
             node.children = EdgeFade.apply(node.children, in: area, top: above, bottom: below, id: id)
             // Without content underneath there is nothing to veil.

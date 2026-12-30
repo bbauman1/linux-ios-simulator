@@ -127,6 +127,7 @@ extern CGFloat SIMTopRow(void);
 /// Of readableContentGuide at the usual text size.
 extern CGFloat SIMReadableWidth(void);
 extern UIColor *SIMSidebarColor(BOOL over);  // of iOS 27, beside a page or over one
+UIColor *SIMSidebarHeaderColor(void);
 extern BOOL SIMInFloatingColumn(UIView *view);
 @interface SIMPanelShadow : UIView
 @property(nonatomic) CGFloat strength;  // 1 for a menu

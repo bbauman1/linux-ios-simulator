@@ -4,13 +4,13 @@ import Foundation
 
 /// The sizes and colors that differ between the looks. Those of iOS 18 on an 11-inch iPad.
 enum ColumnLook {
-    static let width: CGFloat = 320, contentWidth: CGFloat = 375, inspectorWidth: CGFloat = 320, dim = 0.2
+    static let width: CGFloat = 320, contentWidth: CGFloat = 375, inspectorWidth: CGFloat = 320
     static let motion = Animation.spring(response: 0.35, dampingFraction: 1)
     /// On iOS 27.2 the second column and the inspector are narrower, and so is the first beside a second.
     static let glassContentWidth: CGFloat = 340, glassInspectorWidth: CGFloat = 280, glassFirstOfThree: CGFloat = 280
     /// The last column keeps at least this on iOS 27.2, or the first one stays away.
     static let leastDetail: CGFloat = 400
-    static let panel = Color.adaptive(0xE6EAEE, 0x1C1C1E), coveringPanel = Color.adaptive(0xDFE3E7, 0x1C1C1E)
+    static let panel = Color.adaptive(0xE6EAEE, 0x181D20), coveringPanel = Color.adaptive(0xDFE3E7, 0x1E2326)
     /// A last column narrower than this counts as compact. One of 514 points is regular.
     static let regularWidth: CGFloat = 500
 }
@@ -175,8 +175,9 @@ struct SplitColumns: View {
 /// Over the page behind a column that lies on it. A tap there closes the column.
 struct ColumnShade: View {
     let close: @MainActor () -> Void
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
-        Color.black.opacity(ColumnLook.dim).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { close() }
+        Color.black.opacity(scheme == .dark ? 0.48 : 0.2).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { close() }
             .accessibilityElement().accessibilityLabel("dismiss popup").transition(.opacity)
     }
 }

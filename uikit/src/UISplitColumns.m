@@ -10,6 +10,10 @@ UIColor *SIMSidebarColor(BOOL over) {
     return [UIColor colorWithRed:r / 255.0 green:g / 255.0 blue:b / 255.0 alpha:1];
   }];
 }
+UIColor *SIMSidebarHeaderColor(void) {
+  if (SIMSystemVersion() < 26) return UIColor.secondaryLabelColor;
+  return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:1 alpha:0.35] : [UIColor.secondaryLabelColor resolvedColorWithTraitCollection:t]; }];
+}
 static const CGFloat kWidth = 320, kSecond = 375;  // of a column, unless the app asks for another
 // iOS 27 measured on 27.2: the first column is a gray panel and is narrower beside a second one.
 static const CGFloat kGlassFirstOfThree = 280, kGlassSecond = 340;
@@ -59,7 +63,7 @@ BOOL SIMInFloatingColumn(UIView *v) {
     self.backgroundColor = UIColor.systemBackgroundColor;  // seen through the lines
     _shown = [NSMutableDictionary new];
     _dim = [UIControl new];
-    _dim.backgroundColor = [UIColor colorWithWhite:0 alpha:0.2];
+    _dim.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:0 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.48 : 0.2]; }];
     _dim.alpha = 0;
     _dim.accessibilityLabel = @"dismiss popup"; _dim.accessibilityIdentifier = @"PopoverDismissRegion";
     [_dim addTarget:self action:@selector(simDismiss) forControlEvents:UIControlEventTouchUpInside];

@@ -26,13 +26,15 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 @property(nonatomic) UITabBarItem *item;
 @property(nonatomic) BOOL icon;
 @end
-@implementation _UITopTab { UILabel *_label, *_badge; UIImageView *_image; }
+@implementation _UITopTab { UIView *_pill; UILabel *_label, *_badge; UIImageView *_image; }
 - (instancetype)initWithItem:(UITabBarItem *)i icon:(BOOL)icon {
   if ((self = [super initWithFrame:CGRectZero])) {
     _item = i; _icon = icon;
     self.enabled = i.enabled;
     self.layer.cornerRadius = kHeight / 2 - kInset;
     self.accessibilityLabel = i.title;
+    // A view of its own, because it blends with the glass behind it and its label does so in another way.
+    if (Glass()) { [self addSubview:_pill = [UIView new]]; _pill.userInteractionEnabled = NO; _pill.backgroundColor = UIColor.blackColor; _pill.layer.cornerRadius = kHeight / 2 - kInset; }
     if (icon) { [self addSubview:_image = [[UIImageView alloc] initWithImage:i.image]]; if (Glass()) _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold scale:UIImageSymbolScaleMedium]; _image.contentMode = UIViewContentModeCenter; }
     else { [self addSubview:_label = [UILabel new]]; _label.text = i.title; }
     if (i.badgeValue) {
@@ -49,11 +51,12 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (void)setSelected:(BOOL)s { [super setSelected:s]; [self simLook]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self simLook]; }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; if (Glass()) [self simLook]; }
 - (void)simLook {
   BOOL s = self.selected;
   _label.font = [UIFont systemFontOfSize:17 weight:s ? UIFontWeightSemibold : UIFontWeightMedium];
   _label.textColor = _image.tintColor = !self.enabled ? UIColor.tertiaryLabelColor : s ? self.tintColor : UIColor.labelColor;
-  if (Glass()) self.backgroundColor = s ? UIColor.secondarySystemFillColor : nil;
+  if (Glass()) { _pill.hidden = !s; SIMBlendOnGlass(_pill, YES, YES); if (_label) SIMBlendOnGlass(_label, s && self.enabled, NO); if (_image) SIMBlendOnGlass(_image, s && self.enabled, NO); }
   else {
     self.backgroundColor = s ? Pair(UIColor.whiteColor, UIColor.systemGray2Color) : nil;
     self.layer.shadowOpacity = s ? 0.08 : 0; self.layer.shadowRadius = 4; self.layer.shadowOffset = CGSizeMake(0, 2);
@@ -64,6 +67,7 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 - (CGFloat)simWidth { return _icon ? (Glass() ? 48.5 : 48) : (Glass() ? SIMCeilToPixel : ceil)([_item.title sizeWithAttributes:@{ NSFontAttributeName : [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold] }].width) + 32; }
 - (void)layoutSubviews {
   [super layoutSubviews];
+  _pill.frame = self.bounds;
   _label.textAlignment = NSTextAlignmentCenter;
   _label.frame = _image.frame = self.bounds;
   CGFloat w = MAX(18, ceil([_badge sizeThatFits:CGSizeMake(100, 18)].width) + 8);
@@ -166,7 +170,7 @@ static const CGFloat kRow = 44, kSide = 16;
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (void)setSelected:(BOOL)s { [super setSelected:s]; _box.hidden = !s; _label.textColor = !s ? UIColor.labelColor : Glass() ? UIColor.whiteColor : self.tintColor;
-  if (Glass()) { _label.font = [UIFont systemFontOfSize:17 weight:s ? UIFontWeightMedium : UIFontWeightRegular]; _box.backgroundColor = self.tintColor; _icon.tintColor = s ? UIColor.whiteColor : nil; _badge.textColor = s ? UIColor.whiteColor : UIColor.secondaryLabelColor; }
+  if (Glass()) { _label.font = [UIFont systemFontOfSize:17 weight:s ? UIFontWeightMedium : UIFontWeightRegular]; _box.backgroundColor = self.tintColor; _icon.tintColor = s ? UIColor.whiteColor : nil; _badge.textColor = s ? UIColor.whiteColor : SIMSidebarHeaderColor(); }
 }
 - (void)tintColorDidChange { [super tintColorDidChange]; self.selected = self.selected; }
 - (void)layoutSubviews {
@@ -189,10 +193,10 @@ static const CGFloat kRow = 44, kSide = 16;
 - (instancetype)initWithTitle:(NSString *)t {
   if ((self = [super initWithFrame:CGRectZero])) {
     [self addSubview:_label = [UILabel new]];
-    _label.text = t; _label.font = [UIFont systemFontOfSize:17 weight:UIFontWeightMedium]; _label.textColor = UIColor.secondaryLabelColor;
+    _label.text = t; _label.font = [UIFont systemFontOfSize:17 weight:UIFontWeightMedium]; _label.textColor = SIMSidebarHeaderColor();
     [self addSubview:_arrow = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right"]]];
     _arrow.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold];
-    _arrow.contentMode = UIViewContentModeCenter; if (Glass()) _arrow.tintColor = UIColor.secondaryLabelColor;
+    _arrow.contentMode = UIViewContentModeCenter; if (Glass()) _arrow.tintColor = SIMSidebarHeaderColor();
     self.accessibilityLabel = t; self.accessibilityTraits = UIAccessibilityTraitHeader | UIAccessibilityTraitButton;
   }
   return self;

@@ -717,7 +717,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   if (_mode == UITabBarControllerModeTabBar || (_mode != UITabBarControllerModeTabSidebar && !groups)) return;
   (void)self.sidebar;
   _shade = [UIControl new];
-  _shade.backgroundColor = [UIColor colorWithWhite:0 alpha:0.2];
+  _shade.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:0 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.48 : 0.2]; }];
   _shade.accessibilityLabel = @"dismiss popup"; _shade.accessibilityIdentifier = @"PopoverDismissRegion";
   [_shade addTarget:self action:@selector(simCloseSidebar) forControlEvents:UIControlEventTouchUpInside];
   [self.view addSubview:_shade];

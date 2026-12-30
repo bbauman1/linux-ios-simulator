@@ -171,7 +171,7 @@ BOOL SIMStatusBarFollows(const void *pixels, int64_t row) {
     BOOL light = sim_status_bar_wants_light(pixels, row, scale, size.width, MAX(SIMScreenSafeArea().top, 20), gBar->_light);
     if (light != gBar->_light) { Show(light); changed = YES; }
   }
-  if (!gHome.hidden && SIMSystemVersion() < 27 && SIMScreenSafeArea().bottom > 0) {
+  if (!gHome.hidden && (SIMIsPad() || SIMSystemVersion() < 27) && SIMScreenSafeArea().bottom > 0) {
     BOOL light = sim_home_indicator_wants_light(pixels, row, scale, size.width, size.height, gHome->_light);
     if (light != gHome->_light) { gHome->_light = light; [gHome setNeedsDisplay]; changed = YES; }
   }

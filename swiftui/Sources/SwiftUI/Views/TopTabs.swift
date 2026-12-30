@@ -16,6 +16,7 @@ struct TopTabs<Pages: View>: View {
     let setSidebar: (@MainActor (Bool) -> Void)?, select: @MainActor (Int) -> Void, pages: Pages
     @State private var closed: Set<Int> = []
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.colorScheme) private var scheme
     private var look: TopTabsLook { .of(usesGlass) }
 
     var body: some View {
@@ -50,9 +51,9 @@ struct TopTabs<Pages: View>: View {
                     Button { select(offset) } label: {
                         Group { if let section = item.section { section.title } else { TopTabLabel(content: item.label, part: item.isSearch ? .icon : .title) } }
                             .fontWeight(isChosen ? .semibold : .medium)
-                            .padding(.horizontal, 16).frame(height: look.height - 8)
-                            .foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
-                            .background { if isChosen { Capsule().fill(usesGlass ? Color.secondaryFill : Color.adaptive(0xFFFFFF, 0x636366)).shadow(color: .black.opacity(usesGlass ? 0 : 0.06), radius: 6, y: 1) } }
+                            .padding(.horizontal, 16).frame(width: usesGlass && item.isSearch && item.section == nil ? 48.5 : nil, height: look.height - 8)
+                            .foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary)).glassBlend(isEnabled: usesGlass && isChosen)
+                            .background { if isChosen { if usesGlass { Capsule().fill(.black).glassBlend(isFill: true) } else { Capsule().fill(Color.adaptive(0xFFFFFF, 0x636366)).shadow(color: .black.opacity(0.06), radius: 6, y: 1) } } }
                             .overlay(alignment: .topTrailing) { if let badge = item.badge { TabBadge(label: badge).offset(y: -2) } }
                             .contentShape(Capsule())
                     }
@@ -90,12 +91,14 @@ struct TopTabs<Pages: View>: View {
             .accessibilityLabel("Hide Sidebar").buttonStyle(.plain).foregroundStyle(Color.primary).glassEffect(.bar, in: Circle())
             .padding(.trailing, 16).frame(maxWidth: .infinity, alignment: .trailing).frame(height: look.rowHeight, alignment: .top)
     }
+    /// Fainter than elsewhere in the dark look of iOS 27.
+    private var quiet: Color { usesGlass && scheme == .dark ? Color.white.opacity(0.35) : Color.secondary }
     private func header(_ title: AnyView, _ id: Int) -> some View {
         Button { withAnimation(.easeInOut(duration: 0.3)) { if closed.remove(id) == nil { closed.insert(id) } } } label: {
             HStack {
-                title.fontWeight(.medium).foregroundStyle(Color.secondary)
+                title.fontWeight(.medium).foregroundStyle(quiet)
                 Spacer()
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).rotationEffect(.degrees(closed.contains(id) ? 0 : 90)).foregroundStyle(usesGlass ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(TintShapeStyle())).frame(width: 14).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).rotationEffect(.degrees(closed.contains(id) ? 0 : 90)).foregroundStyle(usesGlass ? AnyShapeStyle(quiet) : AnyShapeStyle(TintShapeStyle())).frame(width: 14).accessibilityHidden(true)
             }
             .padding(.horizontal, usesGlass ? 16 : 8).frame(height: 44).contentShape(Rectangle())
         }
@@ -105,9 +108,9 @@ struct TopTabs<Pages: View>: View {
         Button { select(offset); if covers { setSidebar?(false) } } label: {
             HStack(spacing: 0) {
                 TopTabLabel(content: labels[offset].label, part: .icon).imageScale(.large).accessibilityHidden(true).frame(width: usesGlass ? 60 : 44).foregroundStyle(TintShapeStyle())
-                TopTabLabel(content: labels[offset].label, part: .title).fontWeight(offset == current && usesGlass ? .semibold : nil).padding(.leading, usesGlass ? -6 : 2).foregroundStyle(offset == current && !usesGlass ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+                TopTabLabel(content: labels[offset].label, part: .title).fontWeight(offset == current && usesGlass ? .medium : nil).padding(.leading, usesGlass ? -6 : 2).foregroundStyle(offset == current && !usesGlass ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
                 Spacer(minLength: 0)
-                labels[offset].badge?.foregroundStyle(Color.secondary).accessibilityHidden(true)
+                labels[offset].badge?.foregroundStyle(quiet).accessibilityHidden(true)
             }
             .padding(.trailing, usesGlass ? 16 : 8).frame(height: 44).contentShape(Rectangle())
             .background { if offset == current, usesGlass { Capsule().fill(Color.primary.opacity(0.087)) } else if offset == current { ChosenRowBox(fill: .adaptive(0xFFFFFF, 0xFFFFFF, 1, 0.1)) } }

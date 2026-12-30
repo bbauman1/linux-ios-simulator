@@ -97,7 +97,7 @@ static CGFloat SidebarSide(void) { return SIMSystemVersion() >= 26 ? 16 : 8; }
 + (instancetype)accompaniedSidebarSubtitleCellConfiguration { return [self subtitleCellConfiguration]; }
 + (instancetype)sidebarHeaderConfiguration {
   UIListContentConfiguration *c = [self new];
-  if (PadSidebar()) { c.textProperties.color = UIColor.secondaryLabelColor; CGFloat side = SIMSystemVersion() >= 26 ? 16 : 24; c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(11.75, side, 11.75, side);
+  if (PadSidebar()) { c.textProperties.color = SIMSidebarHeaderColor(); CGFloat side = SIMSystemVersion() >= 26 ? 16 : 24; c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(11.75, side, 11.75, side);
     if (SIMSystemVersion() >= 26) c.textProperties.font = [UIFont systemFontOfSize:c.textProperties.font.pointSize weight:UIFontWeightMedium];
     return c; }
   c.textProperties.font = [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleTitle3].pointSize weight:UIFontWeightSemibold];
