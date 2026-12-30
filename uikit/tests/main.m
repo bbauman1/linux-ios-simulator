@@ -2036,6 +2036,7 @@ static void TestSmallNames(void) {
   CGFloat h, s, b, a;
   [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
   NEAR(h, 0.7, 0.001); NEAR(s, 0.4, 0.001); NEAR(b, 0.8, 0.001); NEAR(a, 0.5, 0.001);
+  CHECK([UIColor.redColor.accessibilityName isEqual:@"red"] && [UIColor.whiteColor.accessibilityName isEqual:@"white"] && [[UIColor colorWithRed:0 green:0 blue:0.4 alpha:1].accessibilityName isEqual:@"dark blue"]);
   UIImage *dot = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(9, 9)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.whiteColor setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, 9, 9)] fill]; }];
   UIImage *wide = [dot stretchableImageWithLeftCapWidth:4 topCapHeight:4];
   CHECK(UIEdgeInsetsEqualToEdgeInsets(wide.capInsets, UIEdgeInsetsMake(4, 4, 4, 4)) && wide.leftCapWidth == 4 && wide.resizingMode == UIImageResizingModeStretch);
@@ -3052,6 +3053,11 @@ static void TestOldNames(void) {
   t.transitionProgress = 0.5;
   [c layoutIfNeeded];
   CHECK([c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame.size.width == 75, "%f", [c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame.size.width);
+  UICollectionViewCell *stored = [[UICollectionViewCell alloc] initWithFrame:CGRectMake(0, 0, 50, 50)];
+  stored.contentView.autoresizingMask = UIViewAutoresizingNone;  // as storyboards have it
+  stored.frame = CGRectMake(0, 0, 80, 120);
+  [stored layoutIfNeeded];
+  CHECK(stored.contentView.frame.size.height == 120);
 }
 @interface Bubble : UIView <UIEditMenuInteractionDelegate>
 @end
@@ -4079,6 +4085,10 @@ static void TestTableMembers(NSString *dir) {
 #define AT(i, s) [NSIndexPath indexPathForItem:i inSection:s]
 static NSString *TileText(UICollectionView *c, NSIndexPath *p) { return ((UILabel *)[c cellForItemAtIndexPath:p].contentView.subviews.firstObject).text; }
 static void TestCollectionMembers(NSString *dir) {
+  UICollectionViewController *bare = [[UICollectionViewController alloc] initWithNibName:nil bundle:nil];
+  UICollectionView *own = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 100, 200) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  bare.view = own;  // as a storyboard does it
+  CHECK(bare.collectionView == own && own.superview == bare.view && own.dataSource == bare);
   UpdatesLayout *l = [UpdatesLayout new];
   l.itemSize = CGSizeMake(90, 60); l.headerReferenceSize = CGSizeMake(0, 30); l.sectionInset = UIEdgeInsetsMake(10, 10, 10, 10);
   TilesPage *page = [[TilesPage alloc] initWithCollectionViewLayout:l];
@@ -4560,6 +4570,15 @@ static void TestTraits(void) {
   CHECK(child.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular && parent.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact);
   UITraitCollection *made = [root.traitCollection traitCollectionByModifyingTraits:^(id<UIMutableTraits> m) { m.legibilityWeight = UILegibilityWeightBold; }];
   CHECK(made.legibilityWeight == UILegibilityWeightBold && made.displayScale == UIScreen.mainScreen.scale && ![made isEqual:root.traitCollection]);
+  // A scene's overrides reach its windows, where nothing nearer has its own.
+  UIWindowScene *scene = [UIWindowScene new];
+  UIWindowScene *before = root.window.windowScene;
+  root.window.windowScene = scene;
+  scene.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassCompact;
+  scene.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  CHECK(scene.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact && root.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact);
+  CHECK(root.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
+  root.window.windowScene = before;
   FreshRoot();
 }
 // Falling, resting, stacking, bouncing, hanging, snapping and pushing.
@@ -6927,6 +6946,13 @@ static void TestRightToLeft(NSString *dir) {
   WriteOutput(out, @"store");
   gWindow.rootViewController = [[CalendarPage alloc] initWithPage:@"inline"]; SIMHostAdvance(0.5);
   WriteOutput(out, @"calendar");
+  // The Cancel button moves to the left, and the field makes room for it there.
+  UISearchBar *seeker = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 100, 390, 56)];
+  [FreshRoot() addSubview:seeker];
+  seeker.showsCancelButton = YES; SIMHostAdvance(0.5);
+  UITextField *inner = seeker.searchTextField;
+  CGRect at = [inner convertRect:inner.bounds toView:seeker];
+  CHECK(fabs(CGRectGetMaxX(at) - 382) < 0.5 && at.origin.x > 60, "%@", NSStringFromCGRect(at));
   SIMHostSetRightToLeft(NO);
   FreshRoot();
 }
@@ -7396,6 +7422,10 @@ static void TestLayerContents(void) {
   CHECK(scroll.layer.sublayers[1] == bare && scroll.layer.sublayers[2] == between.layer);
   // Fonts of iOS that other fonts stand in for are found by their exact names.
   UIFont *menlo = [UIFont fontWithName:@"Menlo-Bold" size:14];
+  CHECK([[menlo fontWithSize:20].fontName isEqual:@"Menlo-Bold"] && [[menlo fontWithSize:14] isEqual:menlo]);
+  UIFontDescriptor *slanted = [menlo.fontDescriptor fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitItalic];
+  CHECK(![[UIFont fontWithDescriptor:slanted size:0].fontName isEqual:@"Menlo-Bold"] && !([UIFont fontWithDescriptor:slanted size:0].fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold));
+  CHECK([[UIFont fontWithDescriptor:[UIFontDescriptor fontDescriptorWithFontAttributes:menlo.fontDescriptor.fontAttributes] size:0] isEqual:menlo]);
   CHECK([menlo.fontName isEqual:@"Menlo-Bold"] && [@"iiii" sizeWithAttributes:@{NSFontAttributeName : menlo}].width == [@"WWWW" sizeWithAttributes:@{NSFontAttributeName : menlo}].width);
   CHECK([UIFont fontWithName:@"HelveticaNeue-Light" size:14] && [UIFont fontWithName:@"TimesNewRomanPSMT" size:14] && ![UIFont fontWithName:@"NoSuchFont-Bold" size:14]);
   // A variable blur is as wide as the alpha of a named sublayer says: stripes stay sharp on the left and go grey on the right.

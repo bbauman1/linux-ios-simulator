@@ -65,6 +65,11 @@ typedef NS_ENUM(NSInteger, UIBackgroundRefreshStatus) { UIBackgroundRefreshStatu
 /// Follows the language. Views are laid out from left to right all the same.
 @property(nonatomic, readonly) UIUserInterfaceLayoutDirection userInterfaceLayoutDirection;
 @property(nonatomic, getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
+@property(nonatomic, getter=isNetworkActivityIndicatorVisible) BOOL networkActivityIndicatorVisible;  // iPhones without a home button showed it
+/// Between these, touches are thrown away. Calls nest.
+- (void)beginIgnoringInteractionEvents;
+- (void)endIgnoringInteractionEvents;
+@property(nonatomic, readonly, getter=isIgnoringInteractionEvents) BOOL ignoringInteractionEvents;
 @property(nonatomic) NSInteger applicationIconBadgeNumber;
 @property(nonatomic, readonly, getter=isProtectedDataAvailable) BOOL protectedDataAvailable;
 @property(nonatomic, readonly) UIBackgroundRefreshStatus backgroundRefreshStatus;

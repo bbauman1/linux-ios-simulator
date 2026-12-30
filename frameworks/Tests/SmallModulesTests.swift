@@ -1,3 +1,4 @@
+import CoreFoundation
 import ActivityKit
 import AdSupport
 import AppTrackingTransparency
@@ -25,6 +26,7 @@ final class Watch: NSObject, WCSessionDelegate, @unchecked Sendable {
     func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: (any Error)?) { problems.append((error as? WCError)?.code); seen.signal() }
 }
 
+final class Heard { nonisolated(unsafe) var names: [String] = [] }
 @main struct Tests {
     static func wait(_ semaphore: DispatchSemaphore, _ what: String) { check(semaphore.wait(timeout: .now() + 5) == .success, what) }
 
@@ -69,6 +71,19 @@ final class Watch: NSObject, WCSessionDelegate, @unchecked Sendable {
         try await Task.sleep(for: .milliseconds(100)); endless.cancel(); await endless.value
         do { _ = try Activity.request(attributes: Delivery(order: String(repeating: "x", count: 5000)), content: start); check(false, "large") }
         catch { check((error as? ActivityAuthorizationError) == .attributesTooLarge, "too large") }
+        // Darwin notifications carry their name only, and arrive on the main run loop.
+        let heard = Heard(), center = CFNotificationCenterGetDarwinNotifyCenter()
+        let me = Unmanaged.passUnretained(heard).toOpaque()
+        CFNotificationCenterAddObserver(center, me, { _, observer, name, object, info in
+            Unmanaged<Heard>.fromOpaque(observer!).takeUnretainedValue().names.append("\(name!.rawValue) \(object == nil && info == nil)")
+        }, "test.changed" as NSString, nil, .deliverImmediately)
+        CFNotificationCenterPostNotification(center, CFNotificationName("test.other" as NSString), nil, nil, true)
+        CFNotificationCenterPostNotification(center, CFNotificationName("test.changed" as NSString), me, ["a": 1] as NSDictionary, true)
+        same(heard.names, [], "later")
+        try await Task.sleep(for: .milliseconds(50)); same(heard.names, ["test.changed true"], "Darwin notification")
+        CFNotificationCenterRemoveEveryObserver(center, me)
+        CFNotificationCenterPostNotification(center, CFNotificationName("test.changed" as NSString), nil, nil, true)
+        try await Task.sleep(for: .milliseconds(50)); same(heard.names.count, 1, "removed")
         finish("Small modules")
     }
 }

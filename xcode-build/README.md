@@ -180,7 +180,7 @@ the build. These modules are compiled whole after a change, because one file's r
 
 ## Resources
 
-- Asset catalogs become `Assets.simassets`, described in [`contracts/compiled-assets.md`](../contracts/compiled-assets.md).
+- Asset catalogs become `Assets.simassets`, described in [`contracts/compiled-assets.md`](../contracts/compiled-assets.md). Symbols of the app's own are taken from Apple's SVG template, and weights that it leaves out are drawn between the others.
   App icons get the Info.plist keys that Xcode writes, so an app can show its own icon. Icon Composer files are drawn flat,
   without glass edges and shadows, which needs `rsvg-convert`.
   The Swift names for assets, such as `Image(.logo)`, are generated when the frameworks include `DeveloperToolsSupport`.

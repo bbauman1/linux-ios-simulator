@@ -148,10 +148,11 @@ public func CFReadStreamSetDispatchQueue(_ stream: CFReadStream!, _ queue: Dispa
 public func CFWriteStreamSetDispatchQueue(_ stream: CFWriteStream!, _ queue: DispatchQueue!) { writeQueue(stream.raw, queue) }
 // MARK: Notifications
 
-public typealias CFNotificationCallback = (CFNotificationCenter?, UnsafeMutableRawPointer?, CFNotificationName?, UnsafeRawPointer?, CFDictionary?) -> Void
+public typealias CFNotificationCallback = @Sendable (CFNotificationCenter?, UnsafeMutableRawPointer?, CFNotificationName?, UnsafeRawPointer?, CFDictionary?) -> Void
 public enum CFNotificationSuspensionBehavior: CFIndex, Sendable { case drop = 1, coalesce, hold, deliverImmediately }
 public let kCFNotificationDeliverImmediately: CFOptionFlags = 1, kCFNotificationPostToAllSessions: CFOptionFlags = 2
 /// The local center is `NotificationCenter.default`. The Darwin center reaches only this process, since nothing on Linux passes its notifications on.
+/// It tells its observers on the main run loop, as Apple's does.
 public final class CFNotificationCenter: @unchecked Sendable {
   fileprivate struct Entry { let observer: UnsafeRawPointer?, name: CFNotificationName?, object: UnsafeRawPointer?, token: NSObjectProtocol }
   fileprivate let center: NotificationCenter, darwin: Bool
@@ -182,8 +183,10 @@ public func CFNotificationCenterRemoveObserver(_ center: CFNotificationCenter!, 
 public func CFNotificationCenterRemoveEveryObserver(_ center: CFNotificationCenter!, _ observer: UnsafeRawPointer!) { center.remove { $0.observer == observer } }
 public func CFNotificationCenterPostNotification(_ center: CFNotificationCenter!, _ name: CFNotificationName!, _ object: UnsafeRawPointer!, _ userInfo: CFDictionary!, _ immediately: Bool) {
   var info: [AnyHashable: Any]?
-  if !center.darwin, let userInfo { info = [:]; userInfo.enumerateKeysAndObjects(options: []) { key, value, _ in if let key = key as? AnyHashable { info![key] = value } } }
-  center.center.post(name: NSNotification.Name(name.rawValue as String), object: center.darwin ? nil : object.map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }, userInfo: info)
+  if let userInfo { info = [:]; userInfo.enumerateKeysAndObjects(options: []) { key, value, _ in if let key = key as? AnyHashable { info![key] = value } } }
+  let title = NSNotification.Name(name.rawValue as String)
+  if center.darwin { let posts = center.center; DispatchQueue.main.async { posts.post(name: title, object: nil) }; return }
+  center.center.post(name: title, object: object.map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }, userInfo: info)
 }
 public func CFNotificationCenterPostNotificationWithOptions(_ center: CFNotificationCenter!, _ name: CFNotificationName!, _ object: UnsafeRawPointer!, _ userInfo: CFDictionary!, _ options: CFOptionFlags) { CFNotificationCenterPostNotification(center, name, object, userInfo, options & kCFNotificationDeliverImmediately != 0) }
 public func CFNotificationCenterGetTypeID() -> CFTypeID { 74 }

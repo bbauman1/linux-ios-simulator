@@ -72,6 +72,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     isolated deinit { if isMade { host.close() } }
     private func makeHost() -> ViewHost {
         isMade = true
+        _ = TextAttributes.install  // before the host, which reads its views when it is made
         var values = surrounding ?? environmentAround() ?? EnvironmentValues()
         values._uiHost = reference
         fill(&values)
@@ -80,7 +81,6 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         let i = safeAreaInsets
         let host = ViewHost(size: bounds.size, safeAreaInsets: EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right), textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
                             symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
-        _ = TextAttributes.install
         host.playsAnimatedValues = true
         host.isInWindow = window != nil  // onAppear and tasks wait for it
         host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.
@@ -157,13 +157,14 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
     override func didMoveToWindow() { super.didMoveToWindow(); if isMade { host.isInWindow = window != nil }; if window != nil { readTraits(); setNeedsLayout() } }
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); setNeedsLayout() }
+    var safeAreaRegions: SafeAreaRegions = .all { didSet { needsRender = true; setNeedsLayout() } }
     override func layoutSubviews() {
         super.layoutSubviews()
         guard isMade || window != nil else { return }
         let i = safeAreaInsets
         host.size = bounds.size
-        host.safeAreaInsets = EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
-        host.outsideKeyboardHeight = keyboardTop.map { max(convert(bounds, to: nil).maxY - $0, 0) } ?? 0
+        host.safeAreaInsets = safeAreaRegions.contains(.container) ? EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right) : EdgeInsets()
+        host.outsideKeyboardHeight = !safeAreaRegions.contains(.keyboard) ? 0 : keyboardTop.map { max(convert(bounds, to: nil).maxY - $0, 0) } ?? 0
         _frame(at: now())
     }
 

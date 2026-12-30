@@ -546,6 +546,11 @@ static __weak UIView *gWantsFocus;
     if (!s && !more[@"userInterfaceStyle"]) s = v->_overrideUserInterfaceStyle ?: v.simViewController.overrideUserInterfaceStyle;
     up |= v->_simElevated;
   }
+  if (SIMAnyOverrides) {
+    NSDictionary *d = SIMOverridesOf(self.window.windowScene, NO).simValues;
+    if (!more && d.count) more = [NSMutableDictionary new];
+    for (NSString *k in d) if (!more[k] && !(s && [k isEqual:@"userInterfaceStyle"])) more[k] = d[k];
+  }
   UITraitCollection *t = [UITraitCollection simStyle:s ?: SIMSystemStyle() elevated:up];
   if (SIMAnyOverrides) {
     NSInteger was = SIMSizeIndex(more[@"preferredContentSizeCategory"] ?: t.preferredContentSizeCategory), k = was;

@@ -163,6 +163,8 @@ public final class Maps: @unchecked Sendable {
     /// Nothing is on its way any more.
     public var isComplete = true
     public var failed = false
+    /// Small places, which can come later than the rest, are on their way.
+    public var awaitsPlaces = false
     public init() {}
   }
   /// What is there now for a part of the world, whose sides are 1 long. Starts to load the rest.
@@ -177,19 +179,21 @@ public final class Maps: @unchecked Sendable {
       guard let level = source.level(of: theme, for: zoom) else { continue }
       let a = TileID(z: level, at: low), b = TileID(z: level, at: high)
       guard (b.x - a.x + 1) * (b.y - a.y + 1) <= 110 else { continue }
+      var empty: [TileID] = [], hasSome = false
       for x in a.x...b.x {
         for y in a.y...b.y {
           let key = TileKey(theme, .init(z: level, x: x, y: y))
           switch slot(key, source) {
           case .ready(let tile):
-            // Where a server has nothing from far away, the built-in map is better than empty land.
-            if theme == .all || theme == .base, tile != nil || level > 9 { answer.ground.insert(key.id) }
-            if let tile { answer.tiles.append(tile) }
-          case .loading: if theme != .places { answer.isComplete = false }
+            if let tile { hasSome = true; answer.tiles.append(tile) }
+            if theme == .all || theme == .base { if tile != nil { answer.ground.insert(key.id) } else if level > 9 { empty.append(key.id) } }
+          case .loading: if theme != .places { answer.isComplete = false } else { answer.awaitsPlaces = true }
           case .failed: answer.failed = true
           }
         }
       }
+      // Where a server has nothing from far away or all around, as outside of a map of one region, the built-in map is better than empty land.
+      if hasSome { answer.ground.formUnion(empty) }
     }
     return answer
   }

@@ -77,6 +77,45 @@ import Testing
     }
 }
 extension ShapeAndSelectionTests {
+    private struct CodeEditor: View {
+        @State var text: AttributedString = { var a = AttributedString("let x"); a[a.range(of: "let")!].foregroundColor = .red; return a }()
+        @State var selection = AttributedTextSelection()
+        /// Colors everything from the letter x on, as a highlighter would.
+        private var edited: Binding<AttributedString> { Binding(get: { text }, set: { new in
+            text = new
+            text.transform(updating: &selection) { if let x = $0.range(of: "x") { $0[x.lowerBound..<$0.endIndex].foregroundColor = .blue } }
+        }) }
+        private var runs: String { text.runs.map { "\(String(text[$0.range].characters)):\($0.foregroundColor.map { "\($0)" } ?? "none")" }.joined(separator: "|") }
+        private var place: String { "\(text.characters.distance(from: text.startIndex, to: selection.range(in: text).lowerBound))+\(text[selection].characters.count)" }
+        var body: some View {
+            VStack {
+                TextEditor(text: edited, selection: $selection).textEditorStyle(.plain).frame(height: 100)
+                Button("Pick") { selection = AttributedTextSelection(range: text.startIndex..<text.index(text.startIndex, offsetByCharacters: 3)) }
+                Button("Insert") { text.replaceSelection(&selection, withCharacters: "{}") }
+                Button("Bold") { text.transformAttributes(in: &selection) { $0.foregroundColor = .green } }
+                Text("runs \(runs)"); Text("place \(place)")
+            }
+        }
+    }
+    @Test func attributedTextIsEdited() {
+        let h = phone(CodeEditor())
+        func shown(_ word: String) -> String { String(h.labels.first { $0.hasPrefix(word + " ") }!.dropFirst(word.count + 1)) }
+        func press(_ label: String) { _ = h.element(label: label).map { h.tap($0) } }
+        #expect(shown("runs") == "let:red| x:none")
+        h.tap(at: CGPoint(x: 300, y: 390))
+        #expect(shown("place") == "5+0", "\(h.labels)")
+        #expect(h.type("y") && h.type("z"))
+        #expect(shown("runs") == "let:red| :none|xyz:blue" && shown("place") == "7+0", "\(h.labels)")
+        press("Insert")
+        #expect(shown("runs") == "let:red| :none|xyz{}:blue" && shown("place") == "9+0", "\(h.labels)")
+        press("Pick")
+        #expect(shown("place") == "0+3")
+        press("Bold")
+        #expect(shown("runs") == "let:green| :none|xyz{}:blue" && shown("place") == "0+3")
+        // Typing replaces the selection and keeps the look of the rest.
+        #expect(h.type("v"))
+        #expect(shown("runs").hasSuffix(" :none|xyz{}:blue") && shown("place") == "1+0", "\(h.labels)")
+    }
     @Test func colorsDescribeThemselves() {
         #expect("\(Color(red: 1, green: 0.5, blue: 0))" == "#FF8000FF" && "\(Color.red)" == "red")
     }

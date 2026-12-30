@@ -307,14 +307,29 @@ extension MKMapViewDelegate {
   // MARK: Annotations
 
   open func addAnnotation(_ annotation: any MKAnnotation) { addAnnotations([annotation]) }
-  open func addAnnotations(_ new: [any MKAnnotation]) { annotations += new; clustersAreOld = true; if started { show(new) }; setNeedsLayout() }
+  open func addAnnotations(_ new: [any MKAnnotation]) {
+    for case let point as MKPointAnnotation in new {
+      point.listeners[ObjectIdentifier(self)] = { [weak self, weak point] in
+        if Thread.isMainThread { MainActor.assumeIsolated { if let point { self?.moved(point) } } } else { DispatchQueue.main.async { if let point { self?.moved(point) } } }
+      }
+    }
+    annotations += new; clustersAreOld = true; if started { show(new) }; setNeedsLayout() }
   open func removeAnnotation(_ annotation: any MKAnnotation) {
     annotations.removeAll { $0 === annotation }
     clustersAreOld = true
     drop(annotation)
     setNeedsLayout()
   }
+  /// The app gave it another place. Inside of an animation, its view travels there.
+  private func moved(_ point: MKPointAnnotation) {
+    guard let view = views[ObjectIdentifier(point)], projection.size == bounds.size else { return }
+    let p = projection.point(point.coordinate)
+    view.center = CGPoint(x: p.x + view.centerOffset.x, y: p.y + view.centerOffset.y)
+    clustersAreOld = clustersAreOld || view.clusteringIdentifier != nil
+    setNeedsLayout()
+  }
   private func drop(_ annotation: any MKAnnotation) {
+    (annotation as? MKPointAnnotation)?.listeners[ObjectIdentifier(self)] = nil
     if selectedAnnotations.contains(where: { $0 === annotation }) { selectedAnnotations.removeAll { $0 === annotation }; callout.isHidden = true }
     guard let view = views.removeValue(forKey: ObjectIdentifier(annotation)) else { return }
     view.removeFromSuperview(); view.cluster = nil; view.isHidden = false
@@ -372,6 +387,7 @@ extension MKMapViewDelegate {
     guard let annotation, let index = selectedAnnotations.firstIndex(where: { $0 === annotation }) else { return }
     selectedAnnotations.remove(at: index)
     callout.isHidden = true
+    if let card = shownCard { shownCard = nil; card.finished = nil; card.dismiss(animated: animated) }
     if let view = view(for: annotation) { view.setSelected(false, animated: animated); delegate?.mapView(self, didDeselect: view) }
     delegate?.mapView(self, didDeselect: annotation)
     if let old = chosen, old === annotation { chosen = nil; views.removeValue(forKey: ObjectIdentifier(old))?.removeFromSuperview() }
@@ -381,6 +397,8 @@ extension MKMapViewDelegate {
   func annotation(at p: CGPoint) -> MKAnnotationView? {
     subviews.reversed().lazy.compactMap { $0 as? MKAnnotationView }.first { !$0.isHidden && $0.isEnabled && $0.frame.insetBy(dx: -6, dy: -6).contains(p) }
   }
+  /// The sheet of the selected annotation, which goes away with the selection.
+  weak var shownCard: MKMapItemDetailViewController?
   /// The place of the map that is selected. It is an annotation only as long.
   private var chosen: MKMapFeatureAnnotation?
   open var selectableMapFeatures: MKMapFeatureOptions = []
@@ -518,7 +536,7 @@ extension MKMapViewDelegate {
     guard started, projection.size == bounds.size else { return }
     var scene = Self.scene(projection, pixels: window?.screen.scale ?? UIScreen.main.scale, dark: traitCollection.userInterfaceStyle == .dark, type: mapType, buildings: showsBuildings, places: showsPointsOfInterest, filter: pointOfInterestFilter)
     isReplaced = shapes.contains { $0.overlay.canReplaceMapContent() || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }
-    scene.showsNames = !isReplaced
+    scene.showsNames = !isReplaced; scene.markers = markers
     ground.isHidden = isReplaced; names.isHidden = isReplaced
     feed.want(scene)
     place()
@@ -567,7 +585,27 @@ extension MKMapViewDelegate {
     }
     cluster()
     layOutAnnotations()
+    let old = markers; findMarkers(); if markers != old { refresh() }
     layOutControls()
+  }
+  private var markers: [Scene.Marker] = [], boxes: [ObjectIdentifier: Scene.Marker?] = [:]
+  /// Where names of the map leave room. This only changes with the annotations, not while the map moves or while one of them is selected or dragged.
+  /// Those that travel over the map get no room, because each step would draw the map again: they are nil in `boxes`.
+  private func findMarkers() {
+    let seen = (annotations + clusters).lazy.compactMap { [views] a in views[ObjectIdentifier(a)].map { (a, $0) } }.filter { a, view in !(a is MKUserLocation) && view.cluster == nil }
+    var new: [ObjectIdentifier: Scene.Marker?] = [:], list: [Scene.Marker] = []
+    for (annotation, view) in seen {
+      let id = ObjectIdentifier(annotation), before = boxes[id], marker: Scene.Marker
+      if case .some(.none) = before { new[id] = .some(nil); continue }
+      if case .some(.some(let old)) = before, view.isSelected || view.dragState != .none { marker = old } else {
+        let size = view.bounds.size, corner = CGPoint(x: view.centerOffset.x - size.width / 2, y: view.centerOffset.y - size.height / 2), whole = CGRect(origin: corner, size: size)
+        marker = .init(annotation.coordinate, (view as? MKMarkerAnnotationView)?.titleFrame.map { whole.union($0.offsetBy(dx: corner.x, dy: corner.y)) } ?? whole)
+      }
+      if case .some(.some(let old)) = before, !(annotation is MKClusterAnnotation), old.at != marker.at { new[id] = .some(nil); continue }
+      new[id] = marker; list.append(marker)
+      if list.count > Scene.mostMarkers { list = []; break }
+    }
+    boxes = new; markers = list
   }
   private func layOutAnnotations() {
     var visible: [MKAnnotationView] = []

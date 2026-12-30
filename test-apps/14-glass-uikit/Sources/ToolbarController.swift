@@ -37,3 +37,30 @@ final class ToolbarController: UINavigationController {
         }
     }
 }
+
+/// A bar above the keyboard with a text field and a button that opens a menu, to see what the keyboard does meanwhile.
+final class KeyboardMenuController: StripesViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        var look = UIButton.Configuration.glass()
+        look.image = UIImage(systemName: "plus")
+        let more = UIButton(configuration: look), field = UITextField(), row = UIStackView()
+        more.accessibilityLabel = "Attach"
+        more.menu = UIMenu(children: ["First", "Second", "Third"].map { UIAction(title: $0) { _ in } })
+        more.showsMenuAsPrimaryAction = true
+        field.placeholder = "Message"
+        field.accessibilityIdentifier = "message"
+        field.borderStyle = .roundedRect
+        row.spacing = 8
+        row.alignment = .center
+        row.addArrangedSubview(more)
+        row.addArrangedSubview(field)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(row)
+        NSLayoutConstraint.activate([
+            more.widthAnchor.constraint(equalToConstant: 44), more.heightAnchor.constraint(equalToConstant: 44), field.heightAnchor.constraint(equalToConstant: 44),
+            row.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16), row.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),
+            row.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor, constant: -8),
+        ])
+    }
+}

@@ -6,7 +6,8 @@ import UIKit
 @_silgen_name("tapsim_on_question") func onQuestion(_ handler: (@convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void)?)
 @_silgen_name("tapsim_answer_question") func answerQuestion(_ identifier: UnsafePointer<CChar>, _ allowed: Int32)
 @main struct Test {
-    @MainActor static func main() { UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(App.self)) }
+    // Nobody is here to answer the question for access.
+    @MainActor static func main() { setenv("SIM_PHOTOS_ACCESS", "allow", 1); UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(App.self)) }
 }
 class App: UIResponder, UIApplicationDelegate {
     var window: UIWindow?

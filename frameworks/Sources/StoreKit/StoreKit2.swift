@@ -167,7 +167,8 @@ public struct Product: Identifiable, Hashable, Sendable {
 public struct Transaction: Identifiable, Hashable, Sendable {
   public enum OwnershipType: String, Sendable { case purchased = "PURCHASED", familyShared = "FAMILY_SHARED" }
   public struct RevocationReason: RawRepresentable, Hashable, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }
-    public static let other = Self(rawValue: 0), developerIssue = Self(rawValue: 1) }
+    public static let other = Self(rawValue: 0), developerIssue = Self(rawValue: 1)
+    public var localizedDescription: String { self == .developerIssue ? "Developer Issue" : "Other" } }
   public let id: UInt64, originalID: UInt64, productID: String, subscriptionGroupID: String?, purchaseDate: Date, originalPurchaseDate: Date, expirationDate: Date?, purchasedQuantity: Int
   public let productType: Product.ProductType, appAccountToken: UUID?, revocationDate: Date?
   public var revocationReason: RevocationReason? { revocationDate == nil ? nil : .other }
