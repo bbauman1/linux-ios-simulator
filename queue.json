@@ -41,6 +41,13 @@
    "sha": "6a8e64e0679490bcdcee5e131d263032ed62b8a1",
    "title": "Let styles cast shadows, draw the home indicator, and scroll charts as on iOS 27",
    "since": 1798616118.2580767
+  },
+  {
+   "pr": 301,
+   "branch": "mapkit/client-name",
+   "sha": "ce4d40f9d3e2b759e40339a44a153cf94e868e48",
+   "title": "Ask map servers with a generic client name",
+   "since": 1798616521.8199456
   }
  ],
  "refused": {},
