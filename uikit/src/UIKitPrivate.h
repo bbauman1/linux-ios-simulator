@@ -177,7 +177,20 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simEndDisappear;
 /// A container is animating this controller and sends the End calls itself.
 @property(nonatomic) BOOL simInTransition;
+/// Each is cleared when the appearance change it describes ends.
+@property(nonatomic, getter=isBeingPresented) BOOL beingPresented;
+@property(nonatomic, getter=isBeingDismissed) BOOL beingDismissed;
+@property(nonatomic, getter=isMovingToParentViewController) BOOL movingToParentViewController;
+@property(nonatomic, getter=isMovingFromParentViewController) BOOL movingFromParentViewController;
+/// Just before the view of this controller lays out.
+- (void)simWillLayout;
 @end
+@interface UIViewController (SIMUnavailable)
+/// The "nothing here" page follows the size of the view.
+- (void)simPlaceUnavailable;
+@end
+/// Runs what was registered for the traits that differ.
+void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITraitCollection *now);
 /// A navigation or tab bar controller whose bars follow a scroll view.
 @protocol SIMBarOwner <NSObject>
 - (void)simContentScrolled:(UIScrollView *)s;
@@ -194,7 +207,21 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic) CGFloat simTopSlack;
 /// What the keyboard covers, in a table controller's table.
 @property(nonatomic) CGFloat simKeyboardInset;
+@property(nonatomic, strong) UIRefreshControl *simRefresh;
+/// Changes the insets without the content jumping under the finger.
+- (void)simKeepPlace:(void (^)(void))change;
+- (void)simRefreshRoomChanged:(BOOL)back;
 @end
+@interface UIRefreshControl ()
+@property(nonatomic, readonly) CGFloat simRoom;
+- (void)simFollow;
+- (void)simDragged;
+@end
+@interface UIView (SIMTint)
+@property(nonatomic, readonly) UIColor *simSetTint;  // nil when it comes from above
+@end
+/// `count` of 8 spokes in a circle; turning ones fade away behind the one at `turn`.
+void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int count, BOOL turning);
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
 - (BOOL)simHidesTabs:(UIViewController *)c;

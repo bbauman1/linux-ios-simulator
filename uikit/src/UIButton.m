@@ -257,6 +257,8 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 - (void)setTitleEdgeInsets:(UIEdgeInsets)i { _titleEdgeInsets = i; [self setNeedsLayout]; }
 - (void)setImageEdgeInsets:(UIEdgeInsets)i { _imageEdgeInsets = i; [self setNeedsLayout]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self simUpdate]; }
+- (void)setRole:(UIButtonRole)r { _role = r; [self simUpdate]; }
+- (UIColor *)simAccent { return _role == UIButtonRoleDestructive ? UIColor.systemRedColor : self.tintColor; }
 - (void)simStateChanged {
   [super simStateChanged];
   if (_automaticallyUpdatesConfiguration && (_configuration || _configurationUpdateHandler)) [self setNeedsUpdateConfiguration]; else [self simUpdate];
@@ -269,16 +271,16 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   if (c.baseForegroundColor) return c.baseForegroundColor;
   if (c.simLook == GlassLook || c.simLook == GlassClear) return UIColor.labelColor;
   if (c.simLook > GlassLook) return UIColor.whiteColor;
-  return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : self.tintColor;
+  return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : self.simAccent;
 }
 - (UIColor *)simFill {
   UIButtonConfiguration *c = _configuration;
   if (c.background.backgroundColor) return c.background.backgroundColor;
   if (c.simLook >= GlassLook) return UIColor.clearColor;
   BOOL on = self.selected && c.automaticallyUpdateForSelection;
-  if (c.simLook == Plain) return on ? [(c.baseBackgroundColor ?: self.tintColor) colorWithAlphaComponent:0.18] : UIColor.clearColor;
+  if (c.simLook == Plain) return on ? [(c.baseBackgroundColor ?: self.simAccent) colorWithAlphaComponent:0.18] : UIColor.clearColor;
   if (self.simFaint) return UIColor.tertiarySystemFillColor;
-  UIColor *base = c.baseBackgroundColor ?: self.tintColor;
+  UIColor *base = c.baseBackgroundColor ?: self.simAccent;
   if (c.simLook == Filled || on) return base;
   if (c.simLook == Tinted) return [base colorWithAlphaComponent:0.18];
   return c.baseBackgroundColor ?: UIColor.secondarySystemFillColor;
@@ -309,7 +311,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     if (_glass.kind != kind) { [_glass removeFromSuperview]; _glass = nil; }
     if (!_glass) { _glass = [[SIMGlassView alloc] initWithKind:kind]; [self insertSubview:_glass atIndex:0]; }
     BOOL prominent = c.simLook == GlassProminent || c.simLook == GlassClearProminent;
-    _glass.glassTint = !self.enabled ? nil : c.baseBackgroundColor ?: prominent ? self.tintColor : nil;
+    _glass.glassTint = !self.enabled ? nil : c.baseBackgroundColor ?: prominent ? self.simAccent : nil;
   }
   UIBackgroundConfiguration *b = c.background;
   UIView *custom = b.customView;

@@ -33,7 +33,23 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)loadViewIfNeeded;
 - (void)viewDidLoad;
 - (void)viewWillAppear:(BOOL)animated;
+/// Once per appearance: the view is in the window with its traits and size, and hasn't laid out yet.
+- (void)viewIsAppearing:(BOOL)animated;
 - (void)viewDidAppear:(BOOL)animated;
+/// YES inside the appearance methods of the change they name.
+@property(nonatomic, readonly, getter=isBeingPresented) BOOL beingPresented;
+@property(nonatomic, readonly, getter=isBeingDismissed) BOOL beingDismissed;
+@property(nonatomic, readonly, getter=isMovingToParentViewController) BOOL movingToParentViewController;
+@property(nonatomic, readonly, getter=isMovingFromParentViewController) BOOL movingFromParentViewController;
+/// Containers that return NO send their children's appearance methods themselves, with the two below.
+@property(nonatomic, readonly) BOOL shouldAutomaticallyForwardAppearanceMethods;
+- (void)beginAppearanceTransition:(BOOL)isAppearing animated:(BOOL)animated;
+- (void)endAppearanceTransition;
+/// Kept for the app; presenting always covers the whole screen.
+@property(nonatomic) BOOL definesPresentationContext, providesPresentationContextTransitionStyle;
+/// Kept for the app; no status bar is drawn.
+@property(nonatomic) BOOL modalPresentationCapturesStatusBarAppearance;
+@property(nonatomic, readonly) BOOL disablesAutomaticKeyboardDismissal;
 - (void)viewWillDisappear:(BOOL)animated;
 - (void)viewDidDisappear:(BOOL)animated;
 - (void)viewWillLayoutSubviews;
@@ -56,6 +72,10 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 @property(nonatomic, readonly) UIBarButtonItem *editButtonItem;
 - (void)addChildViewController:(UIViewController *)child;
 - (void)removeFromParentViewController;
+/// Both must be children already. `animations` runs with the new view in place.
+- (void)transitionFromViewController:(UIViewController *)from toViewController:(UIViewController *)to duration:(NSTimeInterval)duration options:(UIViewAnimationOptions)options animations:(void (^_Nullable)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
+@property(nullable, nonatomic, readonly) UIViewController *childViewControllerForStatusBarStyle, *childViewControllerForStatusBarHidden,
+    *childViewControllerForHomeIndicatorAutoHidden, *childViewControllerForScreenEdgesDeferringSystemGestures;
 - (void)willMoveToParentViewController:(nullable UIViewController *)parent;
 - (void)didMoveToParentViewController:(nullable UIViewController *)parent;
 @end

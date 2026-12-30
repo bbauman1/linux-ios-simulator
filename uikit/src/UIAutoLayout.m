@@ -447,6 +447,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (UILayoutGuide *)safeAreaLayoutGuide { return [self simGuide:GuideSafeArea name:@"UIViewSafeAreaLayoutGuide"]; }
 - (UIKeyboardLayoutGuide *)keyboardLayoutGuide { SIMFollowKeyboard(self); return (UIKeyboardLayoutGuide *)[self simGuide:GuideKeyboard name:@"UIKeyboardLayoutGuide"]; }
 - (UILayoutGuide *)layoutMarginsGuide { return [self simGuide:GuideMargins name:@"UIViewLayoutMarginsGuide"]; }
+- (UILayoutGuide *)readableContentGuide { return self.layoutMarginsGuide; }
 @end
 @implementation UILayoutGuide (UILayoutSupport)
 - (CGFloat)length { return self.simKind == GuideBottom ? self.owningView.safeAreaInsets.bottom : self.owningView.safeAreaInsets.top; }

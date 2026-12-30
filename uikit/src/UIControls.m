@@ -501,7 +501,20 @@ static NSString *FirstText(UIView *v) {
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: [NSString stringWithFormat:@"%d%%", (int)roundf(_progress * 100)]; }
 @end
 
-@implementation UIActivityIndicatorView
+void SIMDrawSpokes(CGContextRef c, CGFloat R, UIColor *color, int turn, int count, BOOL turning) {
+  CGContextSetLineWidth(c, R * 0.22);
+  CGContextSetLineCap(c, kCGLineCapRound);
+  for (int i = 0; i < count; i++) {
+    double a = i * M_PI / 4;
+    [[color colorWithAlphaComponent:turning ? 0.25 + 0.75 * ((i - turn + 15) % 8) / 7.0 : 1] setStroke];
+    CGContextMoveToPoint(c, sin(a) * R * 0.5, -cos(a) * R * 0.5);
+    CGContextAddLineToPoint(c, sin(a) * R * 0.88, -cos(a) * R * 0.88);
+    CGContextStrokePath(c);
+  }
+}
+@interface UIActivityIndicatorView () <SIMFrameClient>
+@end
+@implementation UIActivityIndicatorView { int _turn; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) { _activityIndicatorViewStyle = UIActivityIndicatorViewStyleMedium; _hidesWhenStopped = YES; self.opaque = NO; self.hidden = YES; }
   return self;
@@ -512,7 +525,15 @@ static NSString *FirstText(UIView *v) {
 }
 - (UIColor *)color { return _color ?: UIColor.systemGrayColor; }
 - (void)setHidesWhenStopped:(BOOL)h { _hidesWhenStopped = h; self.hidden = h && !_animating; }
-- (void)startAnimating { _animating = YES; self.hidden = NO; }
+- (void)startAnimating { _animating = YES; self.hidden = NO; SIMAddFrameClient(self); }
+- (void)didMoveToWindow { [super didMoveToWindow]; if (_animating && self.window) SIMAddFrameClient(self); }
+- (BOOL)simNeverSettles { return YES; }
+- (BOOL)simFrameAtTime:(NSTimeInterval)now {
+  if (!_animating || !self.window) return NO;
+  int t = (int)(now * 8) & 7;
+  if (t != _turn) { _turn = t; [self setNeedsDisplay]; }
+  return YES;
+}
 - (void)stopAnimating { _animating = NO; if (_hidesWhenStopped) self.hidden = YES; }
 - (CGSize)intrinsicContentSize { CGFloat d = _activityIndicatorViewStyle == UIActivityIndicatorViewStyleLarge ? 37 : 20; return CGSizeMake(d, d); }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
@@ -520,15 +541,7 @@ static NSString *FirstText(UIView *v) {
   CGContextRef c = UIGraphicsGetCurrentContext();
   CGFloat R = MIN(self.bounds.size.width, self.bounds.size.height) / 2;
   CGContextTranslateCTM(c, CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
-  CGContextSetLineWidth(c, R * 0.22);
-  CGContextSetLineCap(c, kCGLineCapRound);
-  for (int i = 0; i < 8; i++) {
-    double a = i * M_PI / 4;
-    [[self.color colorWithAlphaComponent:0.25 + 0.75 * i / 7.0] setStroke];
-    CGContextMoveToPoint(c, sin(a) * R * 0.5, -cos(a) * R * 0.5);
-    CGContextAddLineToPoint(c, sin(a) * R * 0.88, -cos(a) * R * 0.88);
-    CGContextStrokePath(c);
-  }
+  SIMDrawSpokes(c, R, self.color, _animating ? _turn : 7, 8, YES);
 }
 @end
 
