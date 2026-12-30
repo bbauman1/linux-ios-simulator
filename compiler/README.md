@@ -49,4 +49,7 @@ Known gaps:
   and `overlay/build-coredata.sh OUT` adds Core Data.
 - `overlay/CoreFoundation/CGFloat.swift` comes from swift-corelibs-foundation (Apache-2.0 with runtime exception).
 - `package.sh OUT.tar.xz`: everything above as one archive that runs from any folder. `package-readme.md` says how to install it.
+- `build-from-source.sh WORK sources|gnustep|swift|package`: the package from nothing but pinned sources, about four hours on four cores.
+  `.github/workflows/compiler.yml` runs it and publishes the result under the tag named in `RELEASE`, whenever that file changes on main.
+  `../scripts/get-objc-compiler.sh` downloads it from there when an app needs it.
 - `tests/run.sh`: the Objective-C side alone. `tests/swift.sh OUT`: Swift, Foundation, value types, Dispatch, async code, lifetimes, the mixed app and Core Data.
