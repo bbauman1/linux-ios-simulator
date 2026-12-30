@@ -153,6 +153,8 @@
     [self addInteraction:_held = [[UIContextMenuInteraction alloc] initWithDelegate:(id)self]];
   [_collectionViewLayout invalidateLayout];
 }
+- (UIContextMenuInteraction *)contextMenuInteraction { return _held; }
+- (NSIndexPath *)indexPathForSupplementaryView:(UICollectionReusableView *)v { NSArray *k = [_others allKeysForObject:v].firstObject; return k && !_collectionViewLayout.simDecorations[k[0]] ? k[1] : nil; }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
   id<UICollectionViewDelegate> d = self.simAsked;
   _heldItem = [self indexPathForItemAtPoint:p];

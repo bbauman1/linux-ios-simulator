@@ -202,6 +202,8 @@ UIKIT_EXTERN NSString *const UITableViewIndexSearch;
 UIKIT_EXTERN NSNotificationName const UITableViewSelectionDidChangeNotification;
 
 @interface UITableView : UIScrollView
+/// Nil while the delegate has no menus.
+@property(nullable, nonatomic, readonly, strong) UIContextMenuInteraction *contextMenuInteraction;
 - (instancetype)initWithFrame:(CGRect)frame style:(UITableViewStyle)style NS_DESIGNATED_INITIALIZER;
 @property(nonatomic, readonly) UITableViewStyle style;
 @property(nullable, nonatomic, weak) id<UITableViewDataSource> dataSource;

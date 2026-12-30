@@ -27,6 +27,10 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @interface UIBarButtonItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
 - (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithImage:(nullable UIImage *)image style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
+/// The second image is for a phone on its side.
+- (instancetype)initWithImage:(nullable UIImage *)image landscapeImagePhone:(nullable UIImage *)landscapeImagePhone style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
+/// Shows the image, and the title in menus. With a menu and an action, the menu opens when the button is held.
+- (instancetype)initWithTitle:(nullable NSString *)title image:(nullable UIImage *)image target:(nullable id)target action:(nullable SEL)action menu:(nullable UIMenu *)menu;
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithBarButtonSystemItem:(UIBarButtonSystemItem)item primaryAction:(nullable UIAction *)action;
 - (instancetype)initWithPrimaryAction:(nullable UIAction *)action;
@@ -48,6 +52,9 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @property(nullable, nonatomic, strong) UIView *customView;
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) CGFloat width;
+@property(nullable, nonatomic, copy) NSString *identifier;
+/// On iOS 26 and later: whether the button may be in one piece of glass with its neighbours, YES unless set, and whether it has no glass at all.
+@property(nonatomic) BOOL sharesBackground, hidesSharedBackground;
 @property(nullable, nonatomic, strong) UIColor *tintColor;
 /// Kept for the app; these change nothing on screen, and the button is as wide as its title.
 @property(nonatomic, getter=isSelected) BOOL selected;

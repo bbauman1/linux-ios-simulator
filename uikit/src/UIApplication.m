@@ -283,13 +283,19 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (UIInterfaceOrientation)interfaceOrientation { return _was ?: SIMOrientation(); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
+@implementation UISceneOpenExternalURLOptions
+@end
 @implementation UIScene
+- (void)openURL:(NSURL *)u options:(UISceneOpenExternalURLOptions *)o completionHandler:(void (^)(BOOL))done {
+  [UIApplication.sharedApplication openURL:u options:o.universalLinksOnly ? @{ UIApplicationOpenURLOptionUniversalLinksOnly : @YES } : @{} completionHandler:done];
+}
 - (NSString *)title { return _title ?: @""; }
 - (NSString *)subtitle { return _subtitle ?: @""; }
 - (UISceneSession *)session { return self.simSession; }
 - (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
 @end
 @implementation UIWindowScene
+- (BOOL)isFullScreen { return YES; }
 - (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
 - (UIWindowSceneGeometry *)effectiveGeometry { UIWindowSceneGeometry *g = [UIWindowSceneGeometry new]; g->_was = SIMOrientation(); return g; }
 - (UITraitCollection *)traitCollection {

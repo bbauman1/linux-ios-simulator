@@ -20,6 +20,9 @@ typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearc
 - (void)replaceTextualPortionOfRange:(UITextRange *)textRange withToken:(UISearchToken *)token atIndex:(NSUInteger)tokenIndex;
 /// The text, without the tokens before it.
 @property(nonatomic, readonly) UITextRange *textualRange;
+/// Tokens have no place among the letters here: all are at the start of the text.
+- (UITextPosition *)positionOfTokenAtIndex:(NSInteger)tokenIndex NS_SWIFT_NAME(positionOfToken(at:));
+- (NSArray<UISearchToken *> *)tokensInRange:(UITextRange *)textRange NS_SWIFT_NAME(tokens(in:));
 @property(null_resettable, nonatomic, strong) UIColor *tokenBackgroundColor;
 /// Deleting before the first letter takes the last token away.
 @property(nonatomic) BOOL allowsDeletingTokens;

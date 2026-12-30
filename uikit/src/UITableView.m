@@ -141,6 +141,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (!_held && [d respondsToSelector:@selector(tableView:contextMenuConfigurationForRowAtIndexPath:point:)]) [self addInteraction:_held = [[UIContextMenuInteraction alloc] initWithDelegate:(id)self]];
   [self reloadData];
 }
+- (UIContextMenuInteraction *)contextMenuInteraction { return _held; }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
   id<UITableViewDelegate> d = self.simAsked;
   _heldRow = [self indexPathForRowAtPoint:p];

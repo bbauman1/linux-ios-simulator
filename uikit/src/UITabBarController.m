@@ -77,7 +77,7 @@ static void Appear(UIView *v, BOOL on) {
   a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
   [v.layer addAnimation:a forKey:@"simAppear"];
 }
-@implementation _UITabBarButton { @package BOOL _folded, _gone; UITabBarItem *_item; UIImageView *_icon; UILabel *_label, *_badge; UIView *_dot; }
+@implementation _UITabBarButton { @package BOOL _folded, _gone; UITabBarItem *_item; UIImageView *_icon, *_behind; UILabel *_label, *_badge; UIView *_dot; }
 - (instancetype)initWithItem:(UITabBarItem *)item {
   if ((self = [super initWithFrame:CGRectZero])) {
     _item = item;
@@ -120,6 +120,10 @@ static void Appear(UIView *v, BOOL on) {
   UIControlState state = !self.enabled ? UIControlStateDisabled : on ? UIControlStateSelected : UIControlStateNormal;
   UITabBarItemStateAppearance *part = [look simState:state];
   if (part.iconColor) _icon.tintColor = part.iconColor;
+  UITabBar *bar = (UITabBar *)self.superview;
+  UIImage *behind = Glass() || !on || ![bar isKindOfClass:[UITabBar class]] ? nil : bar.selectionIndicatorImage;
+  if (behind && !_behind) { _behind = [UIImageView new]; [self insertSubview:_behind atIndex:0]; }
+  if (_behind.image != behind) { _behind.image = behind; [self setNeedsLayout]; }
   _dot.backgroundColor = _item.badgeColor ?: part.badgeBackgroundColor ?: UIColor.systemRedColor;
   NSDictionary *number = [_item badgeTextAttributesForState:state] ?: [_item badgeTextAttributesForState:UIControlStateNormal] ?: part.badgeTextAttributes;
   _badge.textColor = number[NSForegroundColorAttributeName] ?: UIColor.whiteColor;
@@ -132,6 +136,7 @@ static void Appear(UIView *v, BOOL on) {
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGSize i = _icon.intrinsicContentSize, t = _label.intrinsicContentSize;
+  if (_behind) { CGSize z = _behind.image.size; _behind.frame = CGRectMake((self.bounds.size.width - z.width) / 2, 0, z.width, z.height); }
   CGFloat mid = CGRectGetMidX(self.bounds), k = UIScreen.mainScreen.scale, y = _folded ? self.bounds.size.height / 2 : Glass() ? 20 : 18;
   // Each part fades by itself: a group with an opacity would hide the glass from the parts that blend with it.
   Appear(_icon, !_gone);
@@ -142,6 +147,7 @@ static void Appear(UIView *v, BOOL on) {
   _icon.frame = UIEdgeInsetsInsetRect(CGRectMake(x, round((y - i.height / 2) * k) / k, i.width, i.height), _item.imageInsets);
   t.width = MIN(t.width, self.bounds.size.width);
   _label.frame = CGRectMake(round((mid - t.width / 2) * k) / k, round(((Glass() ? 41 : 40.5) - t.height / 2) * k) / k, t.width, t.height);
+  if (!Low()) _label.frame = CGRectOffset(_label.frame, _item.titlePositionAdjustment.horizontal, _item.titlePositionAdjustment.vertical);
   if (Low()) {
     CGFloat all = i.width + (i.width > 0 && t.width > 0 ? 6 : 0) + t.width, at = mid - all / 2;
     _icon.frame = UIEdgeInsetsInsetRect(CGRectMake(round(at * k) / k, round((15 - i.height / 2) * k) / k, i.width, i.height), _item.landscapeImagePhoneInsets);
@@ -181,6 +187,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   CGFloat _step, _tab, _from, _start, _to;
   BOOL _down, _moving, _noButton;
 }
+- (void)setSelectionIndicatorImage:(UIImage *)i { _selectionIndicatorImage = i; [self simColors]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _back = Glass() ? [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR] : [UIView new];

@@ -4,6 +4,7 @@
 NS_ASSUME_NONNULL_BEGIN
 @class UITabBar, UITabBarController;
 
+typedef NS_ENUM(NSInteger, UITabBarItemPositioning) { UITabBarItemPositioningAutomatic, UITabBarItemPositioningFill, UITabBarItemPositioningCentered };
 typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
   UITabBarSystemItemMore, UITabBarSystemItemFavorites, UITabBarSystemItemFeatured, UITabBarSystemItemTopRated, UITabBarSystemItemRecents, UITabBarSystemItemContacts,
   UITabBarSystemItemHistory, UITabBarSystemItemBookmarks, UITabBarSystemItemSearch, UITabBarSystemItemDownloads, UITabBarSystemItemMostRecent, UITabBarSystemItemMostViewed,
@@ -19,6 +20,8 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
 - (nullable NSDictionary<NSAttributedStringKey, id> *)badgeTextAttributesForState:(UIControlState)state;
 /// Moves the image: positive values move an edge inwards.
 @property(nonatomic) UIEdgeInsets imageInsets;
+/// Moves the title.
+@property(nonatomic) UIOffset titlePositionAdjustment;
 @end
 
 @protocol UITabBarDelegate <NSObject>
@@ -36,6 +39,12 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
 @property(nonatomic, getter=isTranslucent) BOOL translucent;
 /// An empty image takes the background or the line away.
 @property(nullable, nonatomic, strong) UIImage *backgroundImage, *shadowImage;
+/// Behind the selected tab, on iOS 18.
+@property(nullable, nonatomic, strong) UIImage *selectionIndicatorImage;
+/// Kept: the look of a bar follows light and dark mode, and a phone's tabs always fill it.
+@property(nonatomic) UIBarStyle barStyle;
+@property(nonatomic) UITabBarItemPositioning itemPositioning;
+@property(nonatomic) CGFloat itemWidth, itemSpacing;
 @end
 
 typedef NS_ENUM(NSInteger, UITabBarMinimizeBehavior) { UITabBarMinimizeBehaviorAutomatic, UITabBarMinimizeBehaviorNever, UITabBarMinimizeBehaviorOnScrollDown, UITabBarMinimizeBehaviorOnScrollUp };

@@ -178,3 +178,19 @@ extension UINavigationItem {
     public var attributedSubtitle: AttributedString? { get { _attributedSubtitle.map { AttributedString($0) } } set { _attributedSubtitle = newValue.map { NSAttributedString($0) } } }
     public var largeAttributedSubtitle: AttributedString? { get { _largeAttributedSubtitle.map { AttributedString($0) } } set { _largeAttributedSubtitle = newValue.map { NSAttributedString($0) } } }
 }
+extension UICommand {
+    public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, selectedImage: UIImage? = nil, action: Selector, propertyList: Any? = nil,
+                            alternates: [UICommandAlternate] = [], discoverabilityTitle: String? = nil, attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off) {
+        self.init(title: title, image: state == .on ? selectedImage ?? image : image, action: action, propertyList: propertyList)
+        self.subtitle = subtitle; self.discoverabilityTitle = discoverabilityTitle; self.attributes = attributes; self.state = state
+        simSetAlternates(alternates)
+    }
+}
+extension UIKeyCommand {
+    public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, selectedImage: UIImage? = nil, action: Selector, input: String, modifierFlags: UIKeyModifierFlags = [],
+                            propertyList: Any? = nil, alternates: [UICommandAlternate] = [], discoverabilityTitle: String? = nil, attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off) {
+        self.init(title: title, image: state == .on ? selectedImage ?? image : image, action: action, input: input, modifierFlags: modifierFlags, propertyList: propertyList)
+        self.subtitle = subtitle; self.discoverabilityTitle = discoverabilityTitle; self.attributes = attributes; self.state = state
+        simSetAlternates(alternates)
+    }
+}

@@ -6,7 +6,13 @@ NSString *const UIKeyInputEscape = @"UIKeyInputEscape", *const UIKeyInputPageUp 
 NSString *const UIKeyInputHome = @"UIKeyInputHome", *const UIKeyInputEnd = @"UIKeyInputEnd", *const UIKeyInputDelete = @"\b";
 
 UIResponder *SIMKeyResponder(void);
-@implementation UICommand { @protected SEL _action; id _propertyList; }
+@implementation UICommandAlternate
++ (instancetype)alternateWithTitle:(NSString *)t action:(SEL)a modifierFlags:(UIKeyModifierFlags)m { UICommandAlternate *c = [self new]; c->_title = [t copy]; c->_action = a; c->_modifierFlags = m; return c; }
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
+@implementation UICommand { @protected SEL _action; id _propertyList; NSArray *_alternates; }
+- (NSArray *)alternates { return _alternates ?: @[]; }
+- (void)simSetAlternates:(NSArray *)a { _alternates = [a copy]; }
 @synthesize title = _title, image = _image, sender = _sender;
 + (instancetype)commandWithTitle:(NSString *)t image:(UIImage *)i action:(SEL)a propertyList:(id)p {
   UICommand *c = [self new];
@@ -23,7 +29,7 @@ UIResponder *SIMKeyResponder(void);
 - (id)propertyList { return _propertyList; }
 - (id)copyWithZone:(NSZone *)z {
   UICommand *c = [[self class] commandWithTitle:self.title image:self.image action:_action propertyList:_propertyList];
-  c.subtitle = self.subtitle; c.discoverabilityTitle = _discoverabilityTitle; c.attributes = _attributes; c.state = _state;
+  c.subtitle = self.subtitle; c.discoverabilityTitle = _discoverabilityTitle; c.attributes = _attributes; c.state = _state; c->_alternates = _alternates;
   return c;
 }
 @end

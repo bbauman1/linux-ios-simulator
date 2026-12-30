@@ -304,6 +304,9 @@ typedef NS_ENUM(NSInteger, UICollectionViewSelfSizingInvalidation) { UICollectio
 @property(nullable, nonatomic, weak) id<UICollectionViewDataSource> dataSource;
 @property(nullable, nonatomic, weak) id<UICollectionViewDelegate> delegate;
 @property(nullable, nonatomic, strong) UIView *backgroundView;
+- (nullable NSIndexPath *)indexPathForSupplementaryView:(UICollectionReusableView *)supplementaryView;
+/// Nil while the delegate has no menus.
+@property(nullable, nonatomic, readonly, strong) UIContextMenuInteraction *contextMenuInteraction;
 @property(nonatomic) BOOL allowsSelection, allowsMultipleSelection, allowsSelectionDuringEditing, allowsMultipleSelectionDuringEditing;
 @property(nonatomic, getter=isEditing) BOOL editing;
 @property(nullable, nonatomic, weak) id<UICollectionViewDataSourcePrefetching> prefetchDataSource;

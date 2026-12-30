@@ -87,7 +87,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 + (instancetype)indicatorBadge { return [self new]; }
 - (id)copyWithZone:(NSZone *)z { UIBarButtonItemBadge *b = [UIBarButtonItemBadge badgeWithString:_stringValue]; b.foregroundColor = _foregroundColor; b.backgroundColor = _backgroundColor; b.font = _font; return b; }
 @end
-@implementation UIBarButtonItem
+@implementation UIBarButtonItem { BOOL _simAlone; }
 - (instancetype)initWithTitle:(NSString *)t style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {
   if ((self = [self init])) { self.title = t; _style = s; _target = g; _action = a; }
   return self;
@@ -136,6 +136,11 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
   return self;
 }
 - (instancetype)initWithCustomView:(UIView *)v { if ((self = [self init])) _customView = v; return self; }
+- (instancetype)initWithImage:(UIImage *)i landscapeImagePhone:(UIImage *)l style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a { if ((self = [self initWithImage:i style:s target:g action:a])) self.landscapeImagePhone = l; return self; }
+- (instancetype)initWithTitle:(NSString *)t image:(UIImage *)i target:(id)g action:(SEL)a menu:(UIMenu *)m {
+  if ((self = [self initWithTitle:t style:UIBarButtonItemStylePlain target:g action:a])) { self.image = i; _menu = [m copy]; }
+  return self;
+}
 - (instancetype)initWithTitle:(NSString *)t menu:(UIMenu *)m { if ((self = [self initWithTitle:t style:UIBarButtonItemStylePlain target:nil action:NULL])) _menu = [m copy]; return self; }
 - (instancetype)initWithImage:(UIImage *)i menu:(UIMenu *)m { if ((self = [self initWithImage:i style:UIBarButtonItemStylePlain target:nil action:NULL])) _menu = [m copy]; return self; }
 - (instancetype)initWithPrimaryAction:(UIAction *)a menu:(UIMenu *)m { if ((self = [self initWithPrimaryAction:a])) _menu = [m copy]; return self; }
@@ -147,6 +152,9 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 #define SETTER(type, set, ivar, value) - (void)set:(type)v { ivar = value; [self simChanged]; }
 SETTER(UIBarButtonItemBadge *, setBadge, _badge, [v copy])
 SETTER(UIBarButtonItemStyle, setStyle, _style, v)
+- (BOOL)sharesBackground { return !_simAlone; }
+- (void)setSharesBackground:(BOOL)s { _simAlone = !s; [self simChanged]; }
+SETTER(BOOL, setHidesSharedBackground, _hidesSharedBackground, v)
 SETTER(UIView *, setCustomView, _customView, v)
 SETTER(UIMenu *, setMenu, _menu, [v copy])
 SETTER(BOOL, setHidden, _hidden, v)
@@ -313,9 +321,9 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   return self;
 }
 - (BOOL)simBack { return _back; }
-- (BOOL)simShares { return _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor; }
-- (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g || _hidesGlass; }
-- (void)setHidesGlass:(BOOL)h { _hidesGlass = h; _glass.hidden = h || _grouped; }
+- (BOOL)simShares { return _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor && _item.sharesBackground && !_item.hidesSharedBackground; }
+- (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g || _hidesGlass || _item.hidesSharedBackground; }
+- (void)setHidesGlass:(BOOL)h { _hidesGlass = h; _glass.hidden = h || _grouped || _item.hidesSharedBackground; }
 // The title and the image, which fade by themselves: glass can't.
 - (void)simFade:(CGFloat)a { _label.alpha = _image.alpha = a; }
 - (void)simOpenMenu {
@@ -739,7 +747,9 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   if (b.simSpace && Glass()) return [[_UIBarButtonSpace alloc] initWithFrame:CGRectMake(0, 0, b.simSpace == 2 ? b.width : 0, 1)];
   if (b.simSpace == 2) return [[UIView alloc] initWithFrame:CGRectMake(0, 0, b.width, 1)];
   if (b.customView) { if (CGSizeEqualToSize(b.customView.bounds.size, CGSizeZero)) [b.customView sizeToFit]; return b.customView; }
-  return [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:b.image back:NO];
+  _UIButtonBarButton *v = [[_UIButtonBarButton alloc] initWithItem:b title:b.title image:Low() && b.landscapeImagePhone ? b.landscapeImagePhone : b.image back:NO];
+  if (b.hidesSharedBackground) v.hidesGlass = NO;  // looks at the item
+  return v;
 }
 static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
   if (view) return view;

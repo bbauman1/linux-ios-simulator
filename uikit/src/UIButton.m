@@ -153,6 +153,11 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 - (void)setTitleColor:(UIColor *)c forState:(UIControlState)s { _colors[@(s)] = c; [self simUpdate]; }
 - (void)setImage:(UIImage *)i forState:(UIControlState)s { _images[@(s)] = i; [self simNew]; }
 - (void)setBackgroundImage:(UIImage *)i forState:(UIControlState)s { _backs[@(s)] = i; [self simNew]; }
+- (UIImageSymbolConfiguration *)preferredSymbolConfigurationForImageInState:(UIControlState)s { return _symbols[@(s)]; }
+- (UIImageSymbolConfiguration *)currentPreferredSymbolConfiguration { return _symbols[@(self.state)] ?: _symbols[@0]; }
+- (UILabel *)subtitleLabel { return _configuration.subtitle.length ? _sub : nil; }
+- (BOOL)isHeld { return _shownMenu != nil; }
+- (BOOL)isHovered { return NO; }
 - (void)setPreferredSymbolConfiguration:(UIImageSymbolConfiguration *)c forImageInState:(UIControlState)s { _symbols[@(s)] = c; [self simNew]; }
 - (NSString *)titleForState:(UIControlState)s { return _titles[@(s)]; }
 - (NSAttributedString *)attributedTitleForState:(UIControlState)s { return _rich[@(s)]; }

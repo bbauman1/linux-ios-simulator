@@ -130,6 +130,17 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     let bars = UINavigationItem(title: "T"); bars.subtitle = "S"; bars.largeTitle = "L"; bars.largeSubtitle = "LS"; bars.subtitleView = nil; bars.largeSubtitleView = UIView()
     bars.attributedSubtitle = AttributedString("Styled"); bars.attributedTitle = nil; check(bars.attributedSubtitle.map { String($0.characters) } == "Styled" && bars.largeAttributedSubtitle == nil, "subtitles")
     let looks = UINavigationBarAppearance(); looks.subtitleTextAttributes = [.foregroundColor: UIColor.red]; check(looks.subtitleTextAttributes.count == 1 && looks.largeSubtitleTextAttributes.isEmpty, "looks of subtitles")
+    let key = UIKeyCommand(title: "Bold", image: nil, action: #selector(UIResponderStandardEditActions.copy(_:)), input: "b", modifierFlags: .command, propertyList: nil,
+                           alternates: [UICommandAlternate(title: "Italic", action: #selector(UIResponderStandardEditActions.cut(_:)), modifierFlags: .alternate)], state: .on)
+    check(key.alternates.first?.title == "Italic" && key.state == .on && UICommand(title: "C", action: #selector(UIResponderStandardEditActions.copy(_:))).alternates.isEmpty, "commands")
+    let both = UIBarButtonItem(title: "T", image: UIImage(), target: nil, action: nil, menu: menu); both.identifier = "i"; both.hidesSharedBackground = true; both.sharesBackground = false
+    check(both.image != nil && both.menu != nil && !both.sharesBackground, "more bar buttons")
+    let kind: UITabBarItem.SystemItem = .search; let system = UITabBarItem(tabBarSystemItem: kind, tag: 1); system.titlePositionAdjustment = UIOffset(horizontal: 0, vertical: 2)
+    let tabs = UITabBar(); tabs.itemPositioning = .centered; tabs.barStyle = .black; tabs.selectionIndicatorImage = UIImage(); check(tabs.itemPositioning == .centered, "tab bars")
+    check(button.subtitleLabel == nil && !button.isHeld && button.preferredSymbolConfigurationForImage(in: .normal) == nil, "buttons")
+    let open: (UIScene) -> Void = { $0.open(URL(string: "https://example.com")!, options: nil, completionHandler: nil); _ = UIScene.OpenExternalURLOptions().universalLinksOnly }; _ = open
+    let tokens = UISearchTextField(); tokens.insertToken(UISearchToken(icon: nil, text: "K"), at: 0); check(tokens.tokens(in: tokens.textualRange).count == 1, "tokens")
+    check(UITableView().contextMenuInteraction == nil, "menus of lists")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

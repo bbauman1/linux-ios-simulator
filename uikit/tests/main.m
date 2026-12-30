@@ -2142,6 +2142,44 @@ static void TestHugeOrder(void) {
   for (UIView *v in c.subviews) if ([v isKindOfClass:[UICollectionReusableView class]]) [order addObject:@([(UICollectionReusableView *)v simOrder] == NSIntegerMax)];
   CHECK([order isEqual:(@[ @NO, @YES ])], "huge orders: %s", order.description.UTF8String);
 }
+static void TestBarsAndCommands(void) {
+  UIImage *plus = [UIImage systemImageNamed:@"plus"];
+  UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, 393, 54)];
+  UINavigationItem *item = [[UINavigationItem alloc] initWithTitle:@"T"];
+  NSMutableArray *b = [NSMutableArray new];
+  for (int i = 0; i < 3; i++) [b addObject:[[UIBarButtonItem alloc] initWithImage:plus landscapeImagePhone:nil style:UIBarButtonItemStylePlain target:nil action:NULL]];
+  item.rightBarButtonItems = b;
+  bar.items = @[ item ];
+  [bar layoutIfNeeded];
+  UIView *(^content)(void) = ^UIView * { for (UIView *v in bar.subviews) if ([v isKindOfClass:NSClassFromString(@"_UINavigationBarContentView")]) return v; return nil; };
+  int (^pieces)(void) = ^{ int n = 0; for (UIView *v in content().subviews) if ([v isKindOfClass:NSClassFromString(@"SIMGlassView")]) n++; return n; };
+  if (SIMSystemVersion() >= 26) {
+    CHECK(pieces() == 1, "one piece of glass: %d", pieces());
+    [b[0] setSharesBackground:NO]; [bar layoutIfNeeded];
+    CHECK(pieces() == 1 && [b[1] sharesBackground] && ![b[0] sharesBackground], "two of three share");
+    [b[1] setHidesSharedBackground:YES]; [bar layoutIfNeeded];
+    CHECK(pieces() == 0, "none share: %d", pieces());
+  }
+  UITabBar *tabs = [[UITabBar alloc] initWithFrame:CGRectMake(0, 0, 393, 49)];
+  UITabBarItem *one = [[UITabBarItem alloc] initWithTitle:@"One" image:plus tag:0];
+  tabs.items = @[ one ];
+  [tabs layoutIfNeeded];
+  UILabel *(^label)(UIView *) = nil;
+  __block __weak UILabel *(^again)(UIView *);
+  again = label = ^UILabel *(UIView *v) { if ([v isKindOfClass:[UILabel class]]) return (UILabel *)v; for (UIView *x in v.subviews) { UILabel *l = again(x); if (l) return l; } return nil; };
+  CGFloat y = label(tabs).frame.origin.y;
+  one.titlePositionAdjustment = UIOffsetMake(0, -3);
+  tabs.items = @[ one ]; [tabs layoutIfNeeded];
+  CHECK(label(tabs).frame.origin.y == y - 3, "moved title: %g %g", y, label(tabs).frame.origin.y);
+  UICommand *c = [UICommand commandWithTitle:@"C" image:nil action:@selector(copy:) propertyList:nil];
+  [c simSetAlternates:@[ [UICommandAlternate alternateWithTitle:@"D" action:@selector(cut:) modifierFlags:UIKeyModifierAlternate] ]];
+  CHECK([[(UICommand *)[c copy] alternates].firstObject.title isEqual:@"D"], "alternates");
+  UIScene *scene = UIApplication.sharedApplication.connectedScenes.anyObject;
+  __block int answered = 0;
+  [scene openURL:[NSURL URLWithString:@"nothing-has-this:x"] options:nil completionHandler:^(BOOL ok) { answered = ok ? 1 : 2; }];
+  for (int i = 0; i < 5 && !answered; i++) { SIMHostAdvance(0.1); [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
+  CHECK(!scene || answered == 2, "links from a scene: %d", answered);
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -8535,7 +8573,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -8626,7 +8664,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir);
+    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

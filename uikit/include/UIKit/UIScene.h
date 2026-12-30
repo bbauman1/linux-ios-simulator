@@ -69,7 +69,13 @@ UIKIT_EXTERN NSNotificationName const UISceneWillConnectNotification, UISceneDid
     UISceneWillDeactivateNotification, UISceneWillEnterForegroundNotification, UISceneDidEnterBackgroundNotification;
 UIKIT_EXTERN NSErrorDomain const UISceneErrorDomain;
 typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNotSupported, UISceneErrorCodeRequestDenied, UISceneErrorCodeGeometryRequestUnsupported = 100, UISceneErrorCodeGeometryRequestDenied };
+@interface UISceneOpenExternalURLOptions : NSObject
+/// Opens nothing but apps that own the link, which are never there.
+@property(nonatomic) BOOL universalLinksOnly;
+@end
 @interface UIScene : UIResponder
+/// As `UIApplication` does it.
+- (void)openURL:(NSURL *)url options:(nullable UISceneOpenExternalURLOptions *)options completionHandler:(void (^_Nullable)(BOOL success))completion NS_SWIFT_NAME(open(_:options:completionHandler:));
 @property(null_resettable, nonatomic, copy) NSString *title;
 @property(nonatomic, copy) NSString *subtitle;
 @property(nonatomic, readonly) UISceneSession *session;
@@ -107,6 +113,8 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @property(nonatomic) BOOL allowsFullScreen;
 @end
 @interface UIWindowScene : UIScene
+/// Always YES on a phone.
+@property(nonatomic, readonly, getter=isFullScreen) BOOL fullScreen;
 /// nil, as on a phone.
 @property(nonatomic, readonly, nullable) UISceneSizeRestrictions *sizeRestrictions;
 /// The screen stays upright.

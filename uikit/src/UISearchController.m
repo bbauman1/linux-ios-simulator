@@ -81,6 +81,8 @@
 }
 - (BOOL)simShowsClear { return [super simShowsClear] || (_tokens.count && self.editing); }
 - (void)simClear { if (_tokens.count) self.tokens = @[]; [super simClear]; }
+- (UITextPosition *)positionOfTokenAtIndex:(NSInteger)i { return self.beginningOfDocument; }
+- (NSArray *)tokensInRange:(UITextRange *)r { return [self offsetFromPosition:self.beginningOfDocument toPosition:r.start] == 0 ? self.tokens : @[]; }
 - (void)drawPlaceholderInRect:(CGRect)r { if (!_tokens.count) [super drawPlaceholderInRect:r]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
