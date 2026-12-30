@@ -582,6 +582,21 @@ static void TestStacksAndScroll(NSString *dir) {
   SIMHostAdvance(0);
   FRAME(sv, 0, 200, 402, 674);
   CHECK(CGSizeEqualToSize(sv.contentSize, CGSizeMake(402, 1510)), "%@", NSStringFromCGSize(sv.contentSize));
+  // Only left and top are tied to the content: its size stays what the app set, here a pager of three pages.
+  UIScrollView *pages = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 402, 600)];
+  UIView *page = [UIView new];
+  page.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:pages]; [pages addSubview:page];
+  [NSLayoutConstraint activateConstraints:@[ [page.leftAnchor constraintEqualToAnchor:pages.leftAnchor constant:402], [page.topAnchor constraintEqualToAnchor:pages.topAnchor],
+    [page.widthAnchor constraintEqualToConstant:402], [page.heightAnchor constraintEqualToAnchor:pages.heightAnchor] ]];
+  pages.contentSize = CGSizeMake(1206, 0);
+  [root layoutIfNeeded];
+  CHECK(CGSizeEqualToSize(pages.contentSize, CGSizeMake(1206, 0)), "%@", NSStringFromCGSize(pages.contentSize));
+  CHECK(CGRectEqualToRect(page.frame, CGRectMake(402, 0, 402, 600)), "%@", NSStringFromCGRect(page.frame));
+  [page.bottomAnchor constraintEqualToAnchor:pages.bottomAnchor].active = YES;
+  [root layoutIfNeeded];
+  CHECK(CGSizeEqualToSize(pages.contentSize, CGSizeMake(1206, 600)), "%@", NSStringFromCGSize(pages.contentSize));
+  [pages removeFromSuperview];
   SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 400), 0.1);
   SIMHostAdvance(3);
   CHECK(sv.contentOffset.y > 200);
