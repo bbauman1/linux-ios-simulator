@@ -72,6 +72,18 @@ extension Formatter {
   }
 }
 
+/// The framework or app that holds the code at an address
+public func simulatorBundle(_ code: UnsafeRawPointer) -> Bundle {
+  var info = (file: UnsafePointer<CChar>?.none, base: UnsafeRawPointer?.none, symbol: UnsafePointer<CChar>?.none, address: UnsafeRawPointer?.none)
+  guard withUnsafeMutablePointer(to: &info, { _whereIs(code, $0) }) != 0, let file = info.file else { return .main }
+  var place = URL(fileURLWithPath: String(cString: file)).deletingLastPathComponent()
+  for _ in 0..<4 {
+    if ["framework", "app", "appex", "bundle"].contains(place.pathExtension) { return place == Bundle.main.bundleURL ? .main : Bundle(url: place) ?? .main }
+    place.deleteLastPathComponent()
+  }
+  return .main
+}
+@_silgen_name("dladdr") private func _whereIs(_ address: UnsafeRawPointer?, _ info: UnsafeMutableRawPointer?) -> Int32
 /// Linux Foundation doesn't know what kind of file one is. UniformTypeIdentifiers tells it from the name, so that is read too.
 public func simulatorResourceValues(_ url: URL, _ keys: Set<URLResourceKey>) throws -> URLResourceValues {
   var keys = keys

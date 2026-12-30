@@ -40,7 +40,11 @@ struct ArrayTip: Tip {
   check(false, what, line: line)
 }
 @MainActor func all(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap(all) }
-final class Heard: @unchecked Sendable { var statuses: [Tips.Status] = []; var actions: [String] = [] }
+final class Heard: @unchecked Sendable { var statuses: [Tips.Status] = []; var actions: [String] = [], open: Set<String> = [] }
+struct Logged: TipViewStyle {
+  let heard: Heard
+  func makeBody(configuration: Configuration) -> some View { let id = configuration.tip.id; return Text(id).onAppear { heard.open.insert(id) }.onDisappear { heard.open.remove(id) } }
+}
 
 @main struct TipKitTests {
   @MainActor static func main() async throws {
@@ -88,6 +92,12 @@ final class Heard: @unchecked Sendable { var statuses: [Tips.Status] = []; var a
     group.currentTip?.invalidate(reason: .tipClosed); for _ in 0..<100 where group.currentTip?.id != "b" { try await Task.sleep(for: .milliseconds(20)) }
     same(group.currentTip?.id, "b", "the group moves on"); view.removeFromSuperview()
     await PlainTip(id: "a").resetEligibility(); same(PlainTip(id: "a").status, .available, "as new")
+    // Three tips on one page open one after the other
+    let many = UIHostingController(rootView: VStack(spacing: 60) { ForEach(["p", "q", "r"], id: \.self) { Text($0).popoverTip(PlainTip(id: $0)) } }.tipViewStyle(Logged(heard: heard))); window.rootViewController = many
+    func open() -> [String] { ["p", "q", "r"].filter { heard.open.contains($0) } }
+    soon("the first") { open() == ["p"] }; RunLoop.main.run(until: Date().addingTimeInterval(0.3)); same(open(), ["p"], "alone")
+    PlainTip(id: "p").invalidate(reason: .tipClosed); soon("the second") { open() == ["q"] }; PlainTip(id: "q").invalidate(reason: .actionPerformed); soon("the third") { open() == ["r"] }
+    PlainTip(id: "r").invalidate(reason: .tipClosed); soon("none") { open() == [] }
     showPlain()
     let again = Process(); again.executableURL = URL(fileURLWithPath: "/proc/self/exe").resolvingSymlinksInPath(); again.arguments = [folder.path]; try again.run(); again.waitUntilExit(); same(again.terminationStatus, 0, "second start")
     try? FileManager.default.removeItem(at: folder); finish("TipKit")

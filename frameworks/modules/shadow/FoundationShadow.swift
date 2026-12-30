@@ -28,6 +28,10 @@ extension Bundle {
   @usableFromInline
   nonisolated func localizedString(forKey key: String, value: String?, table: String?) -> String { simulatorLocalizedString(key, table, self, value ?? "") }
 }
+extension Bundle {
+  /// What `#bundle` stands for in a module without a resource bundle of its own: the framework or app that holds the code.
+  nonisolated static func _simOwn(_ code: UnsafeRawPointer) -> Bundle { simulatorBundle(code) }
+}
 extension URL {
   @usableFromInline
   nonisolated func resourceValues(forKeys keys: Set<URLResourceKey>) throws -> URLResourceValues { try simulatorResourceValues(self, keys) }

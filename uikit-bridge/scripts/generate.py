@@ -29,7 +29,7 @@ UIContentConfiguration CAFrameRateRange""".split()
 INNER = {n: "_" + n.replace(".", "") for n in STRUCT_CLASSES + HAND}
 OUTSIDE = {v: k for k, v in INNER.items()}
 # Members with types that only exist in Swift. They are here, not in an extension, so that apps can override them.
-SWIFT_MEMBERS = {"UIResponder": [
+SWIFT_MEMBERS = {"UISceneSession": ["/// What the app kept to open the window as it was. It is there until the app ends.", "open var stateRestorationActivity: NSUserActivity?"], "UIResponder": [
     "/// Kept by the Swift object, so only objects of the app's own classes are sure to keep it.",
     "open var userActivity: NSUserActivity?",
     "open func restoreUserActivityState(_ activity: NSUserActivity) {}",

@@ -4,6 +4,7 @@ import AppIntents
 import CoreImage
 import CoreLocation
 import FoundationAdditions
+import MetricKit
 import Vision
 
 struct Stop: AppEntity {
@@ -64,6 +65,9 @@ struct Show: AppIntent {
         same(((try await Show().perform()) as? IntentResultContainer<Never>)?.snippetIntent.flatMap { ($0 as? Card)?.key }, "one", "a card")
         let activity = NSUserActivity(activityType: "stop"); check(activity.appEntityIdentifier == nil, "none yet")
         activity.appEntityIdentifier = EntityIdentifier(for: Stop.self, identifier: "7"); same(activity.appEntityIdentifier?.identifier, "7", "the entity"); activity.appEntityIdentifier = nil; check(activity.appEntityIdentifier == nil, "gone")
+
+        // A report's launch times, of which there are none
+        let launch = MXAppLaunchMetric().histogrammedTimeToFirstDraw; same(launch.totalBucketCount, 0, "no launches"); check(launch.bucketEnumerator.nextObject() as? MXHistogramBucket<UnitDuration> == nil, "nothing to go through")
 
         // An announcement
         var said = AttributedString("Tracking"); said.accessibilitySpeechAnnouncementPriority = .high; same(said.accessibilitySpeechAnnouncementPriority, .high, "priority")

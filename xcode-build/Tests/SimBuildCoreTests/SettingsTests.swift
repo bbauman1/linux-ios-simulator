@@ -123,6 +123,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         if #available(macOS 26, *) { }
         """)
         #expect(ToolSteps.rewriteVersionChecks("if #available(iOS 16, *) { }") == nil)
+        #expect(ToolSteps.nameBundle("let a = text(bundle: #bundle)", hasOwn: true) == "let a = text(bundle: Foundation.Bundle.module)")
+        #expect(ToolSteps.nameBundle("let a = text(bundle: #bundle)", hasOwn: false) == "let a = text(bundle: Foundation.Bundle._simOwn(#dsohandle))")
+        #expect(ToolSteps.nameBundle("let bundles = 1", hasOwn: true) == nil)
     }
 
     @Test func platformConditionsKeepTheirLength() {
