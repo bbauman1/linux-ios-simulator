@@ -54,6 +54,18 @@ extension Card {
     override var intrinsicContentSize: CGSize { CGSize(width: 9, height: 9) }
     override class var layerClass: AnyClass { CAGradientLayer.self }
 }
+final class Ace: Card {}
+extension Ace {
+    override func isEqual(_ object: Any?) -> Bool { object is Ace }
+#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+    override func touchesBegan(with event: NSEvent) {}
+#endif
+}
+// Prepared for a container, as chart libraries do
+class Slice: UIAccessibilityElement {
+    weak var chart: UIView?
+    override init(accessibilityContainer container: Any) { chart = container as? UIView; super.init(accessibilityContainer: container) }
+}
 public class Info: NSObject {}
 public extension Info { override var debugDescription: String { "info!" } }
 
@@ -106,6 +118,10 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check((make() as NSError).code, 3)
         check(ProcessInfo().processName.isEmpty, false)
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
+        check(Card().isEqual(Ace()), true); check(Ace().isEqual(Card()), false)
+        let card = Card(); check(Slice(accessibilityContainer: card).chart === card, true)
+        let still = CALayer(); still.actions = ["position": NSNull()]; check(still.actions?["position"] is NSNull, true)
+        check(CATransform3DIsIdentity(CATransform3D(m11: 1, m12: 0, m13: 0, m14: 0, m21: 0, m22: 1, m23: 0, m24: 0, m31: 0, m32: 0, m33: 1, m34: 0, m41: 0, m42: 0, m43: 0, m44: 1)), true)
         check(Pipe<Int>.Stage<String>().run(4) { "\($0)" }, ["4", "4"])
         // Work on a thread of its own, from a class of the main actor
         let page = Loader(); page.go(); for _ in 0..<100 where page.log.count < 2 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }

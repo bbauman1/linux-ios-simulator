@@ -127,3 +127,6 @@ extension UISlider.TrackConfiguration {
     }
 }
 extension UISlider.TrackConfiguration.Tick { public convenience init(position: Float) { self.init(position: position, title: nil, image: nil) } }
+
+/// In a layer's actions, NSNull stands for "no animation".
+extension NSNull: @retroactive CAAction { public func run(forKey event: String, object anObject: Any, arguments dict: [AnyHashable: Any]?) {} }

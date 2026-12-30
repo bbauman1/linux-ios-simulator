@@ -357,7 +357,7 @@ private let _boxInit: @convention(c) (_P, _P) -> _P? = { p, _ in
 }
 
 /// The Objective-C object for any Swift object.
-func _object(_ o: AnyObject) -> _P { (o as? _SIMObject)?._p ?? _classes.box(o) }
+func _object(_ o: AnyObject) -> _P { (o as? _SIMObject)?._p ?? (o is NSNull ? so_null() : _classes.box(o)) }
 func _objectOrNil(_ o: AnyObject?) -> _P? { guard let o else { return nil }; return (o as? _SIMObject)?._p ?? _classes.box(o) }
 /// The same for a value that a Swift method returns to Objective-C.
 func _returned(_ o: _SIMObject?) -> _P? { o?._p.map { so_autorelease(so_retain($0)) } }

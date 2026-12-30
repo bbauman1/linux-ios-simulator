@@ -125,6 +125,7 @@ public final class CGImage: Hashable, @unchecked Sendable {
     public let width, height, bytesPerRow: Int
     public let colorSpace: CGColorSpace?
     public let shouldInterpolate: Bool
+    public var decode: UnsafePointer<CGFloat>? { nil }
     public let renderingIntent: CGColorRenderingIntent = .defaultIntent
     public let isMask: Bool
 

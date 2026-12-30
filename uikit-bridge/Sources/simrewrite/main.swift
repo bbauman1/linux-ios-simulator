@@ -20,7 +20,8 @@ struct TypeInfo { var isClass = false, isGeneric = false; var names: Set<String>
 var optionals: [String: Bool] = [:]
 /// Protocols that have nothing to do with UIKit. A class with only these needs no table.
 let valueProtocols: Set = ["Sendable", "Equatable", "Hashable", "Comparable", "Identifiable", "Codable", "Encodable", "Decodable", "Error", "CustomStringConvertible", "CustomDebugStringConvertible", "ObservableObject"]
-let overridden = "_simOverride_"
+/// The name of an override that stands in an extension. A subclass can have one of the same name, so the class is part of it.
+func overridden(_ path: [String], _ name: String) -> String { "_simOverride_" + path.joined(separator: "_").replacingOccurrences(of: ".", with: "_") + "_" + name }
 
 let removed: Set<String> = ["objc", "objcMembers", "nonobjc", "IBAction", "IBOutlet", "IBInspectable", "IBDesignable", "IBSegueAction", "GKInspectable"]
 
@@ -53,7 +54,8 @@ func extensionAround(_ n: some SyntaxProtocol) -> ExtensionDeclSyntax? {
     while let q = p {
         if let c = q.as(IfConfigClauseSyntax.self) {
             let text = c.condition?.trimmedDescription ?? "true"
-            if ["false", "0", "os(macOS)", "os(tvOS)", "os(watchOS)", "os(visionOS)", "os(Linux)", "canImport(AppKit)"].contains(text) { return nil }
+            let parts = text.contains("||") || text.contains("(") && text.hasPrefix("(") ? [text] : text.components(separatedBy: "&&").map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.contains(where: ["false", "0", "os(macOS)", "os(OSX)", "os(tvOS)", "os(watchOS)", "os(visionOS)", "os(Linux)", "canImport(AppKit)", "canImport(Cocoa)"].contains) { return nil }
         }
         if let e = q.as(ExtensionDeclSyntax.self) { return e }
         if q.is(ClassDeclSyntax.self) || q.is(CodeBlockSyntax.self) { return nil }
@@ -148,7 +150,7 @@ final class Collector: SyntaxVisitor {
             }
             let effects = n.signature.effectSpecifiers, call = (effects?.throwsClause != nil ? "try " : "") + (effects?.asyncSpecifier != nil ? "await " : "")
             let head = n.name.trimmedDescription + (n.genericParameterClause?.trimmedDescription ?? "") + n.signature.trimmedDescription + " " + (n.genericWhereClause?.trimmedDescription ?? "")
-            types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(overridden)\(base)(\(arguments.joined(separator: ", "))) }")
+            types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) func \(head.replacingOccurrences(of: "\n", with: " ")) { \(call)\(overridden(path, base))(\(arguments.joined(separator: ", "))) }")
         }
         if isObjC(n.attributes), argument(of: n.attributes, "nonobjc") == nil, argument(of: n.attributes, "NSManaged") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
            !n.signature.parameterClause.parameters.contains(where: { $0.type.trimmedDescription.hasPrefix("inout") || $0.type.trimmedDescription.contains("->") }) {
@@ -168,7 +170,7 @@ final class Collector: SyntaxVisitor {
             if isOverride(n.modifiers), let e = extensionAround(n), let type = b.typeAnnotation?.trimmedDescription {
                 var settable = false
                 if case .accessors(let list)? = b.accessorBlock?.accessors { settable = list.contains { $0.accessorSpecifier.text == "set" } }
-                let body = settable ? "get { \(overridden)\(id) } set { \(overridden)\(id) = newValue }" : "\(overridden)\(id)"
+                let own = overridden(path, id), body = settable ? "get { \(own) } set { \(own) = newValue }" : own
                 types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(body) }")
             }
             if argument(of: n.attributes, "IBOutlet") != nil || argument(of: n.attributes, "IBInspectable") != nil { types[key]!.outlets.append(id) }
@@ -223,7 +225,7 @@ final class Rewriter: SyntaxVisitor {
     private func rename(_ name: TokenSyntax, _ modifiers: DeclModifierListSyntax, _ n: some SyntaxProtocol) {
         guard isOverride(modifiers), extensionAround(n) != nil, module[path.joined(separator: ".")]?.isClass == true else { return }
         for m in modifiers where m.name.text == "override" { blank(m) }
-        edits.append((range(name), overridden + name.text.trimmingCharacters(in: ["`"])))
+        edits.append((range(name), overridden(path, name.text.trimmingCharacters(in: ["`"]))))
     }
 
     /// Defaults of the optional members of this file's @objc protocols.

@@ -595,6 +595,13 @@ public final class Planner {
             if target.package == nil { arguments += ["-F", layout.products] }
             if simulated, !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple.
+                let texts = sources.map { readText($0) ?? "" }
+                for name in ["CoreData", "SwiftData"] where simulatorModules.contains(where: { $0.contains("/_\(name)_SwiftUI.swiftmodule") }) {
+                    if texts.contains(where: { ImportReport.imports(name, $0) }), texts.contains(where: { ImportReport.imports("SwiftUI", $0) }) {
+                        arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_\(name)_SwiftUI"]
+                    }
+                }
                 // Apple's XCTest brings UIKit along.
                 if target.kind.isTest, simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
