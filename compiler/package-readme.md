@@ -24,13 +24,14 @@ Any folder works in place of `/opt`. Run `setup.sh` again if you move it.
 
 - `import Foundation` brings `Data`, `Date`, `URL`, `UUID`, `IndexPath`, `Locale`, `Calendar`, `Notification`, JSON and property list
   coding, `DispatchQueue` and the C library. They convert to and from `NSData`, `NSDate` and so on by copying.
+- `Combine`, `os` and `OSLog` work the same way. `import Darwin` needs `-I $S/overlay/darwin/include` too, because packages that also
+  support Linux ask whether that module exists.
 - Pass only `$S/overlay/include` to Swift, not `$S/gnustep/include` as well: both define the module Dispatch.
 - `Task`, actors and `async` work. In a command line tool, GNUstep's run loop doesn't serve the main queue;
   `compiler/tests/interop_async.swift` shows how to. UIKit apps already do it.
 
 ## Not there yet
-- `IndexSet`, `CharacterSet`, `URLRequest`, `Measurement` and `PersonNameComponents` as Swift values. The `NS` classes are there.
-- `Combine`, and attributed strings with typed keys.
+- `PersonNameComponents` as a Swift value. The `NS` class is there.
 - A Swift method that takes a `DispatchQueue` can't be handed to an Objective-C one that takes `dispatch_queue_t`.
 - Without a locale set, `Locale.current` is `en_001`.
 - Core Data and prebuilt frameworks are untested. `os(iOS)` is false. The Swift package manager is not included.
