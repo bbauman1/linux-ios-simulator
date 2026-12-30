@@ -59,7 +59,7 @@ static const NSInteger Most = 8;
   if (next >= c.numberOfPages) { if (!_resetsToInitialPageAfterEnd) { [self pauseTimer]; return NO; } next = 0; }
   if ([d respondsToSelector:@selector(pageControlTimerProgress:shouldAdvanceToPage:)] && ![d pageControlTimerProgress:self shouldAdvanceToPage:next]) { [self pauseTimer]; return NO; }
   c.currentPage = next;
-  [c sendActionsForControlEvents:UIControlEventValueChanged];
+  [c simValueChanged];
   return _running;
 }
 @end
@@ -240,7 +240,7 @@ static const NSInteger Most = 8;
   _interactionState = how;
   self.currentPage = page;
   if (_defersCurrentPageDisplay) { _shown = shown; [self simColour]; }
-  [self sendActionsForControlEvents:UIControlEventValueChanged];
+  [self simValueChanged];
 }
 /// How far along the dots a touch is, in the order of the pages.
 - (CGFloat)simAlong:(UITouch *)t {

@@ -29,6 +29,8 @@ export interface State {
   app: { name: string; bundleId: string } | null;
   device: Device;
   dark: boolean;
+  /** Whether someone left the app. It goes on running, and its last picture stays. */
+  away: boolean;
   recording: boolean;
   /** Why the app is not running, when it exited. */
   exit: string | null;
@@ -81,7 +83,7 @@ export class Simulator extends EventEmitter<Events> {
     this.#environment = environment;
     this.#directory = mkdtempSync(join(tmpdir(), "simview-"));
     this.socketPath = join(this.#directory, "app.sock");
-    this.state = { status: "stopped", app: null, device, dark, recording: false, exit: null };
+    this.state = { status: "stopped", app: null, device, dark, away: false, recording: false, exit: null };
   }
 
   /** Resolves when the app has drawn its first frame. */
@@ -94,7 +96,7 @@ export class Simulator extends EventEmitter<Events> {
     }
     this.#sound ??= new SoundInput(join(this.#directory, "sound.sock"), (sound) => this.emit("sound", sound));
     this.#wantedTurn = undefined;
-    this.#update({ status: "starting", app: null, exit: null });
+    this.#update({ status: "starting", app: null, away: false, exit: null });
     if (this.#command.length) this.#spawn();
   }
 
@@ -250,6 +252,12 @@ export class Simulator extends EventEmitter<Events> {
     this.#update({ dark });
   }
 
+  /** Sends the app to the background, as the home gesture does, or brings it back. */
+  async setAway(away: boolean): Promise<void> {
+    if (away === this.state.away) return;
+    await this.request("key", { key: away ? "background" : "foreground" }, REQUEST_TIMEOUT, () => this.#update({ away }));
+  }
+
   #update(change: Partial<State>): void {
     this.state = { ...this.state, ...change };
     this.emit("state", this.state);
@@ -333,7 +341,7 @@ export class Simulator extends EventEmitter<Events> {
       return;
     }
     this.#socket = socket;
-    if (!this.#command.length) this.#update({ status: "starting", app: null, exit: null });
+    if (!this.#command.length) this.#update({ status: "starting", app: null, away: false, exit: null });
     socket.on("error", (error: NodeJS.ErrnoException) => {
       // A crash also resets the connection. The exit reason says it better.
       if (error.code !== "ECONNRESET" && error.code !== "EPIPE") this.#log("simulator", error.message);

@@ -172,3 +172,9 @@ extension PropertyListSerialization { public typealias ReadOptions = MutabilityO
 
 /// With stock Swift, the default of an optional protocol method says with this that nobody implements it. Objective-C knows that by itself.
 @inlinable public func _simMissing(_ name: StaticString = #function) {}
+
+extension ProgressUserInfoKey {
+  public static let estimatedTimeRemainingKey = Self(rawValue: "NSProgressEstimatedTimeRemainingKey"), throughputKey = Self(rawValue: "NSProgressThroughputKey")
+  public static let fileOperationKindKey = Self(rawValue: "NSProgressFileOperationKindKey"), fileURLKey = Self(rawValue: "NSProgressFileURLKey")
+  public static let fileTotalCountKey = Self(rawValue: "NSProgressFileTotalCountKey"), fileCompletedCountKey = Self(rawValue: "NSProgressFileCompletedCountKey")
+}

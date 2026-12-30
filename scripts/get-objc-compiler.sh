@@ -2,10 +2,11 @@
 # Gets the Swift compiler that knows Objective-C, for apps that contain Objective-C, and writes <.sim folder>/objc/toolchain.json.
 # simbuild runs it when a build needs that compiler. Setup doesn't, because it is large. Once all is there it only checks that.
 #   scripts/get-objc-compiler.sh [--only-compiler] [.sim folder]
-# With --only-compiler it stops before the frameworks and writes no toolchain.json.
+# With --only-compiler it stops before the frameworks and writes no toolchain.json. Status 3 means that the download failed.
 # In the ready-made tapsim it comes with UIKit, SwiftUI and the other frameworks compiled for it. In the repo they are compiled here.
 # TAPSIM_OBJC_COMPILER=<sim-swift-x86_64.tar.xz, or tapsim-objc-linux-x86_64.tar.zst for the ready-made one> uses a file instead of downloading.
 set -euo pipefail
+only=; [ "${1:-}" != --only-compiler ] || { only=1; shift; }
 root=$(cd "$(dirname "$0")/.." && pwd); sim=$(realpath "${1:-$root/.sim}"); to=$sim/objc; logs=$sim/logs
 # Each tapsim uses the compiler that it was tested with, so the version is fixed here.
 version='compiler-1' sha256='e7bee05f997f0ce9838d73d746f7384a40b7b21b685b6768e2ccde3b495a3c76'
@@ -59,7 +60,7 @@ else
   have=$(cat "$to/sim-swift/.archive" 2> /dev/null || true)
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
     work=$(mktemp -d "$to/new.XXXXXX"); package=${local:-$work/$file}
-    [ -n "$local" ] || { fetch "$releases/$version/$file" "$package" || exit 1; check "$package" "$want"; }
+    [ -n "$local" ] || { fetch "$releases/$version/$file" "$package" || exit 3; check "$package" "$want"; }
     say "Unpacking the compiler for Objective-C"
     tar -C "$work" -xf "$package"
     echo "$want" > "$work/sim-swift/.archive"
