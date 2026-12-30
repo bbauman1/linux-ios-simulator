@@ -136,6 +136,12 @@ overlay on iOS 18.0. `scripts/capture_alignment.sh` writes `alignment-probe/refe
 - A guide for a custom alignment does pass up through the same `HStack` and `VStack`, and moves the overlay (case F).
 - A guide directly on the view that has the overlay moves it (case E).
 
+## Shaders
+
+`shader-probe` draws SwiftUI's shader effects and shader fills on iOS 18.0. `scripts/capture_shader.sh` writes
+`shader-probe/reference/iphone16-ios18.0/shaders-<light|dark>.png`. A `colorEffect` whose shader doesn't exist leaves the
+text "Missing" as it is.
+
 ## flow.json
 
 `scenarios` each start from a fresh install, with optional launch `args`. An optional `devices` list, such as `["ios27"]`,
