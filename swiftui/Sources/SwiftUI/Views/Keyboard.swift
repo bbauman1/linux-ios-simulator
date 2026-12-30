@@ -209,6 +209,7 @@ private struct KeyboardView: View {
             }
             // Taps between the keys do not reach what is behind.
             .contentShape(Rectangle()).interactive { $0.onTap = {} }
+            .testContainer("keyboard")
         }
         .environment(\.dynamicTypeSize, .large)
         .ignoresSafeArea()
@@ -305,7 +306,7 @@ private struct KeyBehavior: ViewModifier {
         .padding(EdgeInsets(top: key.face.minY - key.cell.minY, leading: key.face.minX - key.cell.minX, bottom: key.cell.maxY - key.face.maxY, trailing: key.cell.maxX - key.face.maxX))
         .contentShape(Rectangle())
         .interactive { $0.onTap = action; $0.onPress = { isPressed = $0 } }
-        .accessible { $0.element = .ignoreChildren; $0.role = "button"; $0.label = key.label; $0.identifier = key.identifier; $0.fieldMargins = EdgeInsets() }
+        .accessible { $0.element = .ignoreChildren; $0.role = "button"; $0.label = key.label; $0.identifier = key.identifier; $0.fieldMargins = EdgeInsets(); $0.details = .init(type: { if case .insert = key.action { true } else { false } }() ? "key" : nil) }
     }
 }
 /// The word being typed, or an offer to fill in a password. There is no dictionary to suggest others from.

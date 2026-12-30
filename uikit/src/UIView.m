@@ -117,14 +117,14 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 // What is left of the superview's safe area here, plus bars and the controller's own additions.
 - (UIEdgeInsets)safeAreaInsets {
   if (!self.window) return UIEdgeInsetsZero;
-  if (!_superview) return [self simSafeAreaAt:CGRectZero in:CGRectZero of:SIMScreenSafeArea()];
+  UIView *p = _superview;
   // A transform, such as a slide during a push, doesn't count.
   CGPoint c = self.center, k = self.layer.anchorPoint;
   CGSize z = self.bounds.size;
-  return [self simSafeAreaAt:CGRectMake(c.x - k.x * z.width, c.y - k.y * z.height, z.width, z.height) in:_superview.bounds of:_superview.safeAreaInsets];
+  return [self simSafeAreaAt:CGRectMake(c.x - k.x * z.width, c.y - k.y * z.height, z.width, z.height) in:p.bounds with:p ? p.safeAreaInsets : SIMScreenSafeArea()];
 }
-/// The safe area if this view were at `f` in a superview with these bounds and this safe area.
-- (UIEdgeInsets)simSafeAreaAt:(CGRect)f in:(CGRect)b of:(UIEdgeInsets)s {
+// What is left of the superview's safe area for a view that lies there.
+- (UIEdgeInsets)simSafeAreaAt:(CGRect)f in:(CGRect)b with:(UIEdgeInsets)s {
   UIView *p = _superview;
   if (p) {
     if ([p isKindOfClass:[UIScrollView class]]) {  // what a scroll view already keeps clear by insetting its content
@@ -529,6 +529,7 @@ static __weak UIView *gWantsFocus;
   for (UIView *v in _subviews) if (!v->_tint) [v simTintChanged];
 }
 - (void)tintColorDidChange {}
+- (NSString *)simTestDetails { return nil; }
 - (NSString *)simActivation {
   NSValue *v = objc_getAssociatedObject(self, @selector(accessibilityActivationPoint));
   if (!v) return nil;

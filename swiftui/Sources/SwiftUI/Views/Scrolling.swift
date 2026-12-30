@@ -479,6 +479,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         .frame(idealHeight: isWide ? 10 : nil).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isBare || look.isBare && columnFloats ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)
         .transformPreference(BarKey.self) { $0.isGrouped = !isPlain }
+        .testDetails(.init(type: "collectionView"))
         .modifier(SplitSelection(selection: selection, column: isEditing ? nil : column))
     }
 }
@@ -609,7 +610,7 @@ private struct ListRow: View {
                 let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : look.isBare ? 8 : 0, startsList: startsList && !traits.list.hidesTopSeparator && !traits.list.hidesSectionTop)
                 item.cardRadius = cardRadius
                 item.tint(traits.list, endsSection: endsSection, $2)
-                item.shift = aside.shift
+                item.shift = aside.shift; item.isChosen = isChosen
                 if !isEditing, aside.hasActions { item.swipe = aside.moveAside; item.canMove = aside.canMove }
                 return item
             }
@@ -630,7 +631,7 @@ private final class RowItem: UnaryItem {
         if let color = traits.topTint ?? traits.sectionTopTint { topSeparator = .color(color.resolve(in: env)) }
     }
     /// How far the content has moved aside.
-    var shift: CGFloat = 0
+    var shift: CGFloat = 0, isChosen = false
     var swipe: (@MainActor (CGFloat, Int, ViewHost) -> DragHandler)?, canMove: @MainActor (CGFloat) -> Bool = { _ in false }
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, rowDrop: RowDrop?, separatorInset: CGFloat?, separatorEnd: CGFloat, startsList: Bool) {
         self.startsList = startsList
@@ -666,13 +667,21 @@ private final class RowItem: UnaryItem {
         if let cardRadius { node.clip = RoundedRectangle(cornerRadius: cardRadius).path(in: node.bounds) } else if shift != 0 { node.clip = Path(node.bounds) }
         if let rowDrop {
             interaction.drop = rowDrop.target
-            if rowDrop.move != nil {
+            if let move = rowDrop.move {
+                interaction.moveRow = move
+                if let gap = context.host.dragSession?.gap, gap.source == rowDrop.source {
+                    interaction.rowShift = gap.shift(of: rowDrop.index)
+                    node.frame.origin.y += interaction.rowShift
+                    // The finger carries it.
+                    if gap.old == rowDrop.index { node.opacity = 0 }
+                }
                 interaction.row = (rowDrop.source, rowDrop.index)
                 interaction.lift = { DragPayload(row: (rowDrop.source, rowDrop.index)) }
             }
         }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(givesFrameToContent: true)
+        node.accessibility?.container = .init(type: "cell", selected: isChosen)
         if let separatorInset {
             func firstText(_ nodes: [RenderNode], _ x: CGFloat) -> CGRect? {
                 for node in nodes {

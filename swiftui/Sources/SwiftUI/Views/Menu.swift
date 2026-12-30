@@ -472,7 +472,12 @@ public struct Menu<Label: View, Content: View>: View {
             style.make(MenuStyleConfiguration(label: .init(view: AnyView(label)), content: .init(view: AnyView(content)), primaryAction: primaryAction)).environment(\.menuStyle, nil)
         } else {
             Button { if let primaryAction { primaryAction() } else { isOpen = true } } label: { label }
-                .interactive { if primaryAction != nil { $0.onLongPress = { isOpen = true } } }
+                .modifyItems { [content] base, id, env in
+                    let interaction = Interaction()
+                    interaction.isEnabled = env.isEnabled
+                    if primaryAction != nil { interaction.onLongPress = { isOpen = true } }
+                    return EffectItem(base, id: id, env: env) { $0.interaction = interaction; $0.keyExtras = env.isEnabled ? .closed(content, env) : nil }
+                }
                 .environment(\.showsMenu, isOpen)
                 .menu(isPresented: $isOpen) { content }
         }

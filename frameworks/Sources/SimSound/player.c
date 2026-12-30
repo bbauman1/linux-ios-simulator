@@ -54,6 +54,9 @@ struct simsound_player {
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t moved = PTHREAD_COND_INITIALIZER;
 static clip *kept;
+/// The player whose end is being told right now, and the mixer's thread, which tells it.
+static simsound_player *telling;
+static pthread_t teller;
 
 // ---- Clips ----
 
@@ -348,13 +351,26 @@ static void render(void *context, float *samples, uint32_t frames, int64_t time)
     if (over || p->ending) { done = p->voice; p->voice = NULL; p->ending = 0; }
     void (*ended)(void *) = over && !was_ending ? p->ended : NULL;
     void *of = p->context;
+    if (ended && done) { telling = p; teller = pthread_self(); }
     pthread_mutex_unlock(&lock);
     simsound_voice_stop(done);
-    if (ended && done) ended(of);
+    if (!ended || !done) return;
+    ended(of);
+    // The player may be gone by now, if that closed it.
+    pthread_mutex_lock(&lock);
+    telling = NULL;
+    pthread_cond_broadcast(&moved);
+    pthread_mutex_unlock(&lock);
+}
+
+/// Waits until nobody uses the context of the player's end any more. With the lock.
+static void wait_for_end(const simsound_player *p) {
+    while (telling == p && !pthread_equal(teller, pthread_self())) pthread_cond_wait(&moved, &lock);
 }
 
 void simsound_player_on_end(simsound_player *p, void (*ended)(void *), void *context) {
     pthread_mutex_lock(&lock);
+    wait_for_end(p);
     p->ended = ended; p->context = context;
     pthread_mutex_unlock(&lock);
 }
@@ -380,6 +396,7 @@ void simsound_player_close(simsound_player *p) {
     pthread_mutex_unlock(&lock);
     simsound_voice_stop(voice);
     pthread_mutex_lock(&lock);
+    wait_for_end(p);
     cancel(p->clip);
     pthread_mutex_unlock(&lock);
     free(p->location); free(p);

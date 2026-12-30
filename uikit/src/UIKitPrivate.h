@@ -239,6 +239,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
+@property(nonatomic, readonly, nullable) NSString *simTestDetails;  // JSON with more fields for UI tests, from views that stand for a SwiftUI element
 @property(nonatomic, readonly) NSString *simActivation;  // where a tap works, as "{x, y}", if that is not the middle
 /// Content depends on size, so a resize must redraw.
 @property(nonatomic, readonly) BOOL simRedrawsOnResize;
@@ -254,9 +255,6 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simSafeAreaChanged;
 @end
 
-@interface UIView (SIMSafeArea)
-- (UIEdgeInsets)simSafeAreaAt:(CGRect)f in:(CGRect)b of:(UIEdgeInsets)s;
-@end
 @interface UIView (SIMLayoutEngine)
 @property(nonatomic, readonly) SIMLayoutState *simLayout;
 - (void)simMarkLayoutDirty;
@@ -264,12 +262,14 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simApplySolvedFrames;
 - (void)simDropOutsideConstraints;
 @property(nonatomic, readonly) UIEdgeInsets simEffectiveMargins;
-- (UIEdgeInsets)simEffectiveMarginsWithSafeArea:(UIEdgeInsets)s;
 @property(nonatomic, readonly) CGSize simLayoutIntrinsicSize;
 @property(nonatomic, readonly) CGFloat simFirstBaseline;  // from the top
 @property(nonatomic, readonly) CGFloat simLastBaseline;   // from the bottom
 /// Tells a label its width. YES when that changes its height.
 - (BOOL)simSetLayoutWidth:(CGFloat)w;
+@end
+@interface UIView (SIMSafeArea)
+- (UIEdgeInsets)simSafeAreaAt:(CGRect)frame in:(CGRect)bounds with:(UIEdgeInsets)parentSafeArea;
 @end
 @interface UIViewController ()
 /// Appearance callbacks, each sent once per change however often these are called.

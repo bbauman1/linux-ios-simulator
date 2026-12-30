@@ -16,6 +16,17 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (void)drawRect:(CGRect)r { [_owner simDrawText]; }
 @end
 
+@interface UITextPlaceholder () { @package __weak UITextView *_text; NSTextAttachment *_room; }
+@end
+@interface UITextView (SIMPlaceholder)
+- (NSRange)simRangeOfRoom:(NSTextAttachment *)room;
+@end
+@implementation UITextPlaceholder
+- (NSArray *)rects {
+  NSRange r = _text ? [_text simRangeOfRoom:_room] : NSMakeRange(NSNotFound, 0);
+  return r.location == NSNotFound ? @[] : [_text selectionRectsForRange:SIMTextRange(r)];
+}
+@end
 @implementation UITextView {
   NSTextStorage *_storage; NSTextContainer *_container;
   NSMutableDictionary *_typing;
@@ -447,6 +458,34 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   NSMutableArray *a = [NSMutableArray new];
   if (!r.empty) [_layoutManager enumerateEnclosingRectsForGlyphRange:r.simRange withinSelectedGlyphRange:r.simRange inTextContainer:_container usingBlock:^(CGRect b, BOOL *stop) { [a addObject:[NSValue valueWithCGRect:CGRectOffset(b, self->_textContainerInset.left, self->_textContainerInset.top)]]; }];
   return SIMSelectionRects(a);
+}
+// An empty attachment as large as asked for, which goes again without the delegate hearing of it.
+- (UITextPlaceholder *)insertTextPlaceholderWithSize:(CGSize)size {
+  UITextPlaceholder *p = [UITextPlaceholder new];
+  p->_text = self;
+  p->_room = [NSTextAttachment new];
+  p->_room.image = [UIImage new];
+  p->_room.bounds = (CGRect){CGPointZero, size};
+  NSMutableAttributedString *s = [[NSAttributedString attributedStringWithAttachment:p->_room] mutableCopy];
+  [s addAttributes:_typing ?: @{} range:NSMakeRange(0, 1)];
+  [_storage replaceCharactersInRange:_selection withAttributedString:s];
+  _selection = NSMakeRange(_selection.location + 1, 0);
+  _marked = NSMakeRange(0, 0);
+  [self simTextChanged];
+  return p;
+}
+- (NSRange)simRangeOfRoom:(NSTextAttachment *)room {
+  __block NSRange at = NSMakeRange(NSNotFound, 0);
+  [_storage enumerateAttribute:NSAttachmentAttributeName inRange:NSMakeRange(0, _storage.length) options:0 usingBlock:^(id a, NSRange r, BOOL *stop) { if (a == room) { at = r; *stop = YES; } }];
+  return at;
+}
+- (void)removeTextPlaceholder:(UITextPlaceholder *)p {
+  NSRange r = [self simRangeOfRoom:p->_room];
+  if (r.location == NSNotFound) return;
+  [_storage replaceCharactersInRange:r withString:@""];
+  if (_selection.location > r.location) _selection.location -= r.length;
+  else _selection.length -= MIN(_selection.length, NSIntersectionRange(_selection, r).length);
+  [self simTextChanged];
 }
 - (UITextPosition *)closestPositionToPoint:(CGPoint)p {
   if (!_storage.length) return SIMPosition(0);
