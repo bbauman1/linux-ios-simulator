@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 316,
-   "branch": "metal/swift",
-   "sha": "a2a16708352280a0c931a018a5b531cb48148d93",
-   "title": "Metal, MetalKit and Metal Performance Shaders for Swift apps",
-   "since": 1798619540.2638621
-  },
-  {
    "pr": 318,
    "branch": "frameworks/system-modules",
    "sha": "cc1b9329b9710e6ed4db856c1c1490e0b41a49a9",
@@ -65,13 +58,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "9776df97",
-  "prs": [
-   316
-  ],
-  "since": 1798620331.1462357,
-  "beat": 1798620606.9709394
- },
- "limit": 1
+ "test": null,
+ "limit": null
 }
