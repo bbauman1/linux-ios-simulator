@@ -13,6 +13,13 @@
    "sha": "f10e0d33af1e6e98d8f3e10c7c188ba75a595ece",
    "title": "Document apps, UIKit's gesture recognizers and symbols that show a level",
    "since": 1798635596.114632
+  },
+  {
+   "pr": 394,
+   "branch": "telegram/rows",
+   "sha": "346e59d300adfcad68c7b534e8d690edc50c50d0",
+   "title": "Draw stretched and in-between pictures row by row, and scroll by whole pixels",
+   "since": 1798635646.628552
   }
  ],
  "refused": {},
