@@ -8,5 +8,7 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 public struct SemanticContentDescriptor: @unchecked Sendable {
   public var labels: [String] = []
+  /// What the camera sees.
+  public var pixelBuffer: CVReadOnlyPixelBuffer? { nil }
   init() {}
 }

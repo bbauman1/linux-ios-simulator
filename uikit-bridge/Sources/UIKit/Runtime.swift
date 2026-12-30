@@ -339,6 +339,10 @@ final class _Classes: @unchecked Sendable {
             take(reached(p, from: t), from: p.name)
             so_add_protocol(c, p.name)
         }
+        if t is any _SIMAnswering.Type {
+            so_add_method(c, so_sel("respondsToSelector:"), _answersImp, "B@::", nil)
+            so_add_method(c, so_sel("forwardingTargetForSelector:"), _targetImp, "@@::", nil)
+        }
         addActions(own?.actions.keys.map { $0 } ?? [], to: c)
     }
     /// When a parent class conforms, Swift calls what that class or one above it has, and overrides of those. An optional method that only

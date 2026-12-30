@@ -105,6 +105,7 @@ public final class Planner {
             if foreign.count == roots.count { diagnostics.error(message) } else { diagnostics.warn(message) }
         }
         let roots = roots.filter { !foreign.contains($0) }
+        plan.roots = roots
         let targets = try graph.closure(of: roots)
         usedTargets = Set(targets.flatMap { $0.dependencies.map(\.id) })
         // Each brings along what it depends on. Programs that only run during the build are not made for the simulator.
@@ -700,6 +701,11 @@ public final class Planner {
                 if sources.contains(where: { notes.isTrue("needs CoreText", about: $0) { $0.contains("CT") && $0.contains(#/\bCT(Font|Line|Frame|Run|Paragraph)[A-Z]?/#) && $0.contains(#/import (UIKit|SwiftUI)/#) } }),
                    simulatorModules.contains(where: { $0.contains("/CoreText.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CoreText"]
+                }
+                // And the notification center, in apps that forget the import in some files.
+                if sources.contains(where: { notes.isTrue("needs UserNotifications", about: $0) { $0.contains("UNUserNotificationCenter") && !$0.contains("import UserNotifications") && $0.contains(#/import (UIKit|SwiftUI)/#) } }),
+                   simulatorModules.contains(where: { $0.contains("/UserNotifications.swiftmodule") }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UserNotifications"]
                 }
                 // What Linux's XCTest lacks, such as XCTAttachment
                 if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), imported.contains("XCTest") {

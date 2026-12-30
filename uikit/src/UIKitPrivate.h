@@ -67,6 +67,11 @@ extern CGFloat SIMCeilToPixel(CGFloat v);
 /// The container that text is laid out for, and where in the storage that text begins, for the pictures in it.
 extern __thread __unsafe_unretained NSTextContainer *SIMLaidOutContainer;
 extern __thread NSUInteger SIMLaidOutFrom;
+// How wide a text is with the spaces at the ends of its paragraphs, which sr_text_layout_size leaves out. Measured on
+// iOS 27.2: they count in full. In a paragraph that wraps, only text views and layout managers count the ones at its end
+// (`always`), while the space at which a line wraps counts everywhere; on iOS 18 it did only in attributed text.
+// `limit` is the widest it may get, or 0.
+extern double SIMTextWidth(const SrTextLayout *l, NSString *s, double limit, BOOL always);
 extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit, NSInteger lines,
                                          NSTextAlignment align, NSLineBreakMode lineBreak);
 
