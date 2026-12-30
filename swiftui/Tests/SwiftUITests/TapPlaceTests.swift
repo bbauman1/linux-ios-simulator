@@ -13,6 +13,8 @@ import Testing
         for p in [CGPoint(x: 60, y: 70), CGPoint(x: 80, y: 120)] { h.touchBegan(at: p, time: 1); h.touchEnded(at: p, time: 1.05) }
         #expect(local == CGPoint(x: 10, y: 20) && global == CGPoint(x: 80, y: 120))
     }
+    // Markdown is read by the frameworks beside this package.
+    #if canImport(FoundationAdditions)
     @Test func linksInTextOpen() {
         var opened: [URL] = []
         let h = host(300, 100, Text("See [the docs](https://a.example/docs) or [help](app:help)").environment(\.openURL, OpenURLAction { opened.append($0); return .handled }))
@@ -22,12 +24,14 @@ import Testing
         }
         let found = links(h.render(), .zero)
         #expect(found.count == 2)
+        guard found.count == 2 else { return }
         for box in found { let p = CGPoint(x: box.midX, y: box.midY); h.touchBegan(at: p, time: 1); h.touchEnded(at: p, time: 1.05) }
         h.touchBegan(at: CGPoint(x: found[0].minX - 15, y: found[0].midY), time: 2); h.touchEnded(at: CGPoint(x: found[0].minX - 15, y: found[0].midY), time: 2.05)
         #expect(opened.map(\.absoluteString) == ["https://a.example/docs", "app:help"])
         // A literal is text to look up, and not an attributed string, which can be written as a literal too.
         if case .localized = Text("plain").storage {} else { Issue.record("a literal is not looked up") }
     }
+    #endif
     @Test func textsCanBeReadOutDifferently() {
         let text = Text("a ") + Text("👋🏽").accessibilityLabel("wave") + Text(" b")
         let resolved = text.resolve(in: EnvironmentValues())
